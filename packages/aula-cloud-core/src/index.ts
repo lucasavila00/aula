@@ -1,17 +1,38 @@
-// aula-cloud-core: the data of aula-cloud's pages and cards, the finished cues of the cloud voice,
+// aula-cloud-core: the data of aula-cloud's pages and cards, contract 1 with the aula of a video,
 // and the link formats that the Worker, the web app and the player share. No I/O, no React and no
 // Worker API.
 export { cardLine } from "./card.ts";
-export { CONTRACT, CONTRACT_AULA } from "./contract.ts";
-export type { ContractAula } from "./contract.ts";
+export {
+  CONTRACT,
+  CONTRACT_AULA,
+  contractMismatch,
+  HOST_FILE,
+  METADATA_FILE,
+  noMetadata,
+  readHostData,
+  readLiteStart,
+  readMetadata,
+} from "./contract.ts";
+export type { ContractAula, Read } from "./contract.ts";
 export { Parsers } from "./parsers.ts";
 export type {
-  AulaBuildError,
-  AulaBuildJson,
-  AulaBuildTimes,
-  CloudVoiceJson,
+  BuildBuilt,
+  BuildError,
+  BuildFailed,
+  BuildHosted,
+  BuildMetadata,
+  BuildNarration,
+  BuildPlayer,
+  BuildPlayerFile,
+  BuildSite,
+  BuildVideo,
+  CloudLanguage,
+  HostData,
+  LiteStart,
   NarrationCuesAnswer,
   NarrationCuesRequest,
+  NarrationStart,
+  NarrationVoice,
 } from "./parsers.ts";
 export { isLimit, LIMIT_VARS, limitsOf } from "./limits.ts";
 export type { Limits, LimitsOf, LimitVar } from "./limits.ts";

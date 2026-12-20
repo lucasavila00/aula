@@ -1,7 +1,8 @@
 // The site store of a build (src/upload.ts): a site over the limit of bytes is refused with 413,
 // also when its tar is streamed in chunks with no Content-Length, and a stream that is not a tar
-// with 400. Each refusal aborts the upload. R2 is immutable (ADR 33): a second store of the site
-// of a job keeps it and writes no object.
+// with 400. Each refusal aborts the upload. The record keeps what the metadata file said, the tar
+// keeps no player file, and a video with no page is refused. R2 is immutable (ADR 33): a second
+// store of the site of a job keeps it and writes no object.
 
 import { spawnSync } from "node:child_process";
 import { mkdir, mkdtempDisposable, writeFile } from "node:fs/promises";
@@ -10,11 +11,27 @@ import { join } from "node:path";
 
 import { expect, test } from "vitest";
 
+import type { BuildBuilt } from "aula-cloud-core";
+
 import type { Settings } from "../src/env.ts";
 import { keptSite, siteId, storeSite, type StoreEnv, type StorePartSession } from "../src/upload.ts";
 import { clockAt, NOW } from "./capabilities.ts";
 
 const capabilities = clockAt(() => NOW);
+
+/** The metadata file of a build of one video, `v`, with the player file lite.html. */
+const metadata: BuildBuilt = {
+  contract: 1,
+  aula: "1.2.3",
+  result: "built",
+  site: { root: "video", series: [{ title: "S", videos: ["v"] }] },
+  videos: [{ id: "v", title: "V", description: null, chapters: 1, page: "v/" }],
+  player: { files: [{ path: "lite.html", sha256: "0".repeat(64), bytes: 15 }], lite: "lite.html" },
+  hosted: [],
+  narration: { narrator: "cloud-aura2/pandora", cueVoice: "voice", cueBuild: "build", cueHashes: [] },
+  snapshot: { aula: "1.2.3", videos: [] },
+  times: { check: 1, narration: 2, site: 3 },
+};
 
 const config: Settings = {
   app: new URL("https://videos.example.com"),
@@ -75,7 +92,7 @@ test("a site over the limit is refused with 413", async () => {
       controller.close();
     },
   });
-  const stored = await storeSite(capabilities, body, env, config, "abcdefghijkl", null, "0".repeat(64));
+  const stored = await storeSite(capabilities, body, env, config, "abcdefghijkl", metadata, "0".repeat(64));
   if (stored._tag === "Right") throw new Error("no refusal");
   expect(stored.left.status).toBe(413);
   expect(stored.left.message).toBe("the site is larger than 2 MB");
@@ -92,7 +109,7 @@ test("a site that is not a tar is refused with 400", async () => {
       controller.close();
     },
   });
-  const stored = await storeSite(capabilities, body, env, config, "abcdefghijkl", null, "0".repeat(64));
+  const stored = await storeSite(capabilities, body, env, config, "abcdefghijkl", metadata, "0".repeat(64));
   if (stored._tag === "Right") throw new Error("no refusal");
   expect(stored.left.status).toBe(400);
   expect(stored.left.message).toBe("the site is not a tar of the folder of aula site (a header is not ustar)");
@@ -143,23 +160,13 @@ class FakeR2 {
   }
 }
 
-/** The tar of a folder of aula site with one video, `v`, as the Container sends it. */
-async function siteTar(): Promise<ReadableStream<Uint8Array>> {
+/** The tar of `dist/` of a build with one video, `v` (with its page when `page`), and the player
+ * file lite.html, as the Container sends it. */
+async function siteTar(page: boolean): Promise<ReadableStream<Uint8Array>> {
   await using folder = await mkdtempDisposable(join(tmpdir(), "aula-site-"));
-  const page = "<!doctype html><title>V</title>";
   await mkdir(join(folder.path, "v"));
-  await writeFile(join(folder.path, "v/index.html"), page);
-  const manifest = {
-    format: 1,
-    aula: "1.2.3",
-    entry: "index.html",
-    files: [{ path: "index.html", bytes: page.length }],
-    title: "V",
-    chapters: 1,
-  };
-  await writeFile(join(folder.path, "v/aula-bundle.json"), JSON.stringify(manifest));
-  const list = { right: { root: "video", series: [{ title: "S", videos: [{ id: "v" }] }] } };
-  await writeFile(join(folder.path, "site-abc.json"), JSON.stringify(list));
+  if (page) await writeFile(join(folder.path, "v/index.html"), "<!doctype html><title>V</title>");
+  await writeFile(join(folder.path, "lite.html"), "<!doctype html>");
   const tar = spawnSync("tar", ["-C", folder.path, "-c", "."]);
   if (tar.status !== 0) throw new Error(`tar failed: ${String(tar.stderr)}`);
   return new Response(new Uint8Array(tar.stdout)).body ?? new ReadableStream();
@@ -177,9 +184,29 @@ test("the site of a job is stored one time: a second store keeps it and writes n
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a fake R2 bucket with the calls that a site store uses
   const r2 = bucket as unknown as R2Bucket;
   expect(await keptSite(r2, id)).toBeNull();
-  const stored = await storeSite(capabilities, await siteTar(), { BUNDLES: bucket }, config, id, null, "0".repeat(64));
+  const stored = await storeSite(
+    capabilities,
+    await siteTar(true),
+    { BUNDLES: bucket },
+    config,
+    id,
+    metadata,
+    "0".repeat(64),
+  );
   expect(stored).toEqual({ _tag: "Right", right: { id, videos: ["v"] } });
   expect([...bucket.objects.keys()].toSorted()).toEqual([`sites/${id}.json`, `sites/${id}.tar`]);
+  // The record keeps what the metadata file said, and no file of the player.
+  const record: unknown = JSON.parse(new TextDecoder().decode(bucket.objects.get(`sites/${id}.json`)));
+  expect(record).toMatchObject({
+    contract: 1,
+    aula: "1.2.3",
+    site: metadata.site,
+    videos: metadata.videos,
+    player: "0".repeat(64),
+    lite: "lite.html",
+    narration: metadata.narration,
+  });
+  expect(Object.keys(Object(Reflect.get(Object(record), "files")))).toEqual(["v/index.html"]);
   const writes = bucket.writes;
 
   // A second store of the job finds the site, and stores none.
@@ -187,7 +214,23 @@ test("the site of a job is stored one time: a second store keeps it and writes n
   // A tar with no index is of a store that stopped: R2 never replaces it.
   bucket.objects.delete(`sites/${id}.json`);
   await expect(
-    storeSite(capabilities, await siteTar(), { BUNDLES: bucket }, config, id, null, "0".repeat(64)),
+    storeSite(capabilities, await siteTar(true), { BUNDLES: bucket }, config, id, metadata, "0".repeat(64)),
   ).rejects.toThrow(`R2 has sites/${id}.tar and no index of it`);
   expect(bucket.writes).toBe(writes);
+});
+
+test("a site with no page of a video of the metadata file is refused", async () => {
+  const bucket = new FakeR2();
+  const stored = await storeSite(
+    capabilities,
+    await siteTar(false),
+    { BUNDLES: bucket },
+    config,
+    "x",
+    metadata,
+    "0".repeat(64),
+  );
+  if (stored._tag === "Right") throw new Error("no refusal");
+  expect(stored.left.message).toBe("the site has no page v/index.html of the video v");
+  expect(bucket.objects.has("sites/x.json")).toBe(false);
 });

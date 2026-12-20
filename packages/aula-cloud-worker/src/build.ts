@@ -4,12 +4,14 @@
 // proxy accepted it already when the push came through it) and to run it. The Job owns its job
 // (job.ts, ADR 39): its states, its deadlines and its row. The Job starts a Container (container/Dockerfile of @beff/aula-cloud) that runs the
 // normal CLI: `npm ci`, then `aula build --json-metadata aula-build.json --narration
-// http://narration` (after a check of the `language` of aula.json). The Worker reads only the
-// metadata file (metadata.ts, contract 1: reference/build.md of @beff/aula-method): the errors,
-// the videos, the snapshot and the times. Before the build passes, R2 gets each hosted file that
-// the site names for the voices of `bundle.voices` when aula.json lists them, else each one
-// (hosted.ts). The Worker stores the player files of the site one time each (player-files.ts) and
-// the rest of the site with `storeSite` (upload.ts), writes the job in R2 at jobs/<job id>.json:
+// http://narration`, the build API of contract 1 (reference/build.md of @beff/aula-method). Before
+// `aula build`, the Worker reads the version of the installed @beff/aula-cli: an aula older than the
+// first of contract 1 cannot write a metadata file. Then it reads only the metadata file
+// (metadata.ts). `POST /start` of the narration service refuses another contract or language in one
+// line, which becomes the error of the build. Before the build passes, R2 gets each hosted file of
+// `hosted` of the metadata file (hosted.ts). The Worker stores the files of `player.files` one time
+// each (player-files.ts) and the other files of `dist/` with `storeSite` (upload.ts), with what the
+// metadata file says of the site, and writes the job in R2 at jobs/<job id>.json:
 // the site and its videos, or the errors, its snapshot at jobs/<job id>.snapshot.json, and records
 // the job in D1 (records.ts). A commit has a list of `build` jobs; the newest one that passed is
 // its current job, and its site is the link of the commit. The changes of a commit are made on
@@ -43,8 +45,9 @@ import {
 } from "cloudflare:workers";
 
 import {
-  type AulaBuildJson,
-  type CloudVoiceJson,
+  type BuildMetadata,
+  METADATA_FILE as METADATA,
+  noMetadata,
   parseVersion,
   type Snapshot,
   type Version,
@@ -55,13 +58,11 @@ import { parseJson } from "aula-engine/errors";
 import { type WallClockCapability, create, isoTime, parseTime } from "./capabilities.ts";
 import { type CommandResult, retryCommand, runCommand, stopContainer, TIMED_OUT } from "./container.ts";
 import { type Env, settings } from "./env.ts";
-import { Parsers, type RepositoryAulaJson } from "./parsers.ts";
 import { archiveRef, gitRefs, refMoved, versionsAt, versionsKept } from "./cache.ts";
-import { buildSteps, errorsText, parseMetadata, tooOldAula } from "./metadata.ts";
-import { cueVoice } from "./narration.ts";
+import { buildSteps, errorsText, NO_CLI, parseMetadata, tooOldAula } from "./metadata.ts";
 import { type HoldState, type Lock, locked } from "./hold.ts";
-import { hostedHost, hostedUrls, mirrorHosted, readHosted } from "./hosted.ts";
-import { hasPlayer, PLAYER_ID, storePlayer } from "./player-files.ts";
+import { HOSTED_PATH, hostedHost, mirrorHosted, readHosted } from "./hosted.ts";
+import { hasPlayer, playerId, storePlayer } from "./player-files.ts";
 import { once } from "./r2.ts";
 import { jobOwner, QUEUED_MS, RUNNING_MS, type Results } from "./job.ts";
 import {
@@ -81,7 +82,7 @@ import {
 } from "./records.ts";
 import { historyOf, MAIN, password, PUBLISH_SECONDS, pushRefs, repository as openRepository } from "./repos.ts";
 import { objectId, onePack, publishBase, squashBytes, squashedOf } from "./squash.ts";
-import { keptSite, PLAYER_FILES, siteId, storeSite } from "./upload.ts";
+import { keptSite, siteId, storeSite } from "./upload.ts";
 
 /** The version of @beff/aula, which the build of the Worker writes in (scripts/build.ts). */
 declare const AULA_VERSION: string;
@@ -161,8 +162,6 @@ export async function retryJob(env: Env, id: string, by: string): Promise<Retrie
  * (`dist/` of the repository). */
 const SOURCE = "/work/repository";
 const OUT = `${SOURCE}/dist`;
-/** The metadata file that `aula build --json-metadata` writes, in the repository folder. */
-const METADATA = "aula-build.json";
 const METADATA_FILE = `${SOURCE}/${METADATA}`;
 const CA = "/etc/cloudflare/certs/cloudflare-containers-ca.crt";
 const REGISTRY = "registry.npmjs.org";
@@ -340,63 +339,23 @@ export type Published =
   | { readonly version: Version; readonly merged: boolean; readonly built: Built }
   | { readonly refused: string };
 
-/** The aula.json of the repository, or null when the Worker cannot read it. */
-async function repositoryAulaJson(container: Container): Promise<RepositoryAulaJson | null | undefined> {
-  const file = await run(container, ["cat", "aula.json"], SOURCE, COMMAND_TIMEOUT_MS);
-  if (file.code !== 0) return null;
-  const json = parseJson(file.output);
-  if (json._tag === "Left") return null;
-  const parsed = Parsers.RepositoryAulaJson.safeParse(json.right);
-  return parsed.success ? parsed.data : null;
-}
-
-/** The `language` of the aula.json of the repository, or null when it has none that the Worker
- * reads (then `aula build` fails and says why). */
-async function repositoryLanguage(container: Container): Promise<string | null | undefined> {
-  return (await repositoryAulaJson(container))?.language;
-}
-
-/** The version of the installed aula CLI of the repository (its package.json), or null when the
- * Container has none. An older aula is refused before `aula build` runs. */
+/** The version of the installed aula CLI of the repository (`version` of
+ * node_modules/@beff/aula-cli/package.json), or null when the Container has none: the one fact that
+ * the Worker reads out of the metadata file, as an aula that is too old writes none. */
 async function containerAulaVersion(container: Container): Promise<string | null | undefined> {
-  for (const name of ["@beff/aula-cli", "@beff/aula"]) {
-    const file = await containerCat(container, `${SOURCE}/node_modules/${name}/package.json`);
-    if (file.code !== 0) continue;
-    const parsed = parseJson(file.output);
-    if (parsed._tag === "Left") continue;
-    const version: unknown = Reflect.get(Object(parsed.right), "version");
-    if (typeof version === "string" && version !== "") return version;
-  }
-  return null;
+  const file = await containerCat(container, `${SOURCE}/node_modules/@beff/aula-cli/package.json`);
+  if (file.code !== 0) return null;
+  const parsed = parseJson(file.output);
+  if (parsed._tag === "Left") return null;
+  const version: unknown = Reflect.get(Object(parsed.right), "version");
+  return typeof version === "string" && version !== "" ? version : null;
 }
 
 /** The step times of list, with the phases of the metadata file (`check`, `narration`, `site`) in
  * place of the time of the whole `aula build` command. */
-function withMetadataTimes(times: readonly StepTime[], metadata: AulaBuildJson): readonly StepTime[] {
-  const phases = buildSteps(metadata.times, metadata.errors.length === 0);
+function withMetadataTimes(times: readonly StepTime[], metadata: BuildMetadata): readonly StepTime[] {
+  const phases = buildSteps(metadata);
   return times.flatMap((entry) => (entry.step === "aula build" ? phases : [entry]));
-}
-
-/** The `bundle.voices` list of the aula.json of the repository, or null when it names every voice
- * (none, or `"all"`), or undefined when the Worker cannot read it. */
-async function repositoryBundledVoices(container: Container): Promise<readonly string[] | null | undefined> {
-  const aulaJson = await repositoryAulaJson(container);
-  if (aulaJson == null) return undefined;
-  const voices = aulaJson.bundle?.voices;
-  return voices === "all" ? null : voices;
-}
-
-/** The URL of each hosted file that the site list `text` (`site-<build>.json` of `aula build`)
- * names for the bundled `voices`, or why it is not a site list. */
-function siteHostedUrls(text: string, bundled: readonly string[] | null | undefined): readonly string[] | string {
-  const json = parseJson(text);
-  if (json._tag === "Left") return "the site has no site list (site-<build>.json) that the app reads";
-  const list = Parsers.SiteListHosted.safeParse(json.right);
-  if (!list.success) return "the site list (site-<build>.json) has no hosted files";
-  const { paths, catalog } = list.data.right;
-  if (bundled == null) return hostedUrls(paths.hosted, [], bundled);
-  if (catalog == null) return "the site list (site-<build>.json) has no voices";
-  return hostedUrls(paths.hosted, catalog.voices, bundled);
 }
 
 /** Waits for a slot of the build gate for the merge of a publish `key`; closing the slot releases
@@ -407,10 +366,6 @@ async function gateSlot(env: Env, key: string): Promise<AsyncDisposable | null |
   if (!(await gate.acquire(key))) return null;
   return { [Symbol.asyncDispose]: () => gate.release(key) };
 }
-
-/** The command that gives the player id of the site in OUT: the SHA-256 of the output of
- * `sha256sum` of its player files, sorted by path (`playerId` of player-files.ts). */
-const PLAYER_ID_COMMAND = `cd ${OUT} && test -d assets && test -f isolation.js && test -f lite.html && find assets isolation.js lite.html -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum`;
 
 /** The results of the jobs in R2 (`Results` of job.ts): the result JSON, and on a pass its
  * snapshot, each at a key of the job (ADR 33: written once). A write gives the result that R2 has
@@ -476,14 +431,14 @@ export class Job extends DurableObject<Env> {
     await this.owner.hold.alarm();
   }
 
-  /** The narration of the job: its steps, the build of aula of its cues (`aula build
-   * --narration`), the hashes of the cues that it makes, and the number of cues that R2 has.
+  /** The narration of the job: its steps, the refusal of `POST /start` (one line), the hashes of
+   * the cues of `POST /cues`, the cues that R2 did not have and the cues that the Container gave.
    * Null before the step `aula build`. */
   private narration:
     | {
         steps: Steps;
-        build: string | null | undefined;
-        cues: readonly string[];
+        refused: string | null | undefined;
+        cues: readonly string[] | null | undefined;
         total: number;
         made: Set<string>;
         asked: Set<string>;
@@ -491,12 +446,16 @@ export class Job extends DurableObject<Env> {
     | null
     | undefined = null;
 
-  /** The Container asked for `total` cues of the build of aula `build`, and R2 does not have
-   * `missing`: they are the cues that it can give. */
-  async narrationCues(build: string, cues: readonly string[], missing: readonly string[]): Promise<void> {
+  /** `POST /start` refused the build with `line`: the error of the build. */
+  async narrationRefused(line: string): Promise<void> {
+    if (this.narration != null) this.narration.refused = line;
+  }
+
+  /** The Container asked for the cues `cues`, and R2 does not have `missing`: they are the cues
+   * that it can give. */
+  async narrationCues(cues: readonly string[], missing: readonly string[]): Promise<void> {
     const narration = this.narration;
     if (narration == null) throw new Error("the Container asked for cues outside the step aula build");
-    narration.build = build;
     narration.cues = cues;
     narration.total = cues.length;
     narration.asked = new Set(missing);
@@ -785,26 +744,11 @@ export class Job extends DurableObject<Env> {
     for (const [name, command] of STEPS) {
       await steps.next(name);
       if (name === "aula build") {
-        // R2 has the hosted files of the language of the app only.
-        const language = await repositoryLanguage(container);
-        const own = settings(this.env).language;
-        if (language != null && language !== own) {
-          return {
-            built: {
-              errors: `the repository is in ${language}: this app builds repositories in ${own} (language ${own} of aula-cloud.jsonc)`,
-              state: "failed",
-              steps: steps.end(),
-            },
-            merge,
-            step: name,
-          };
-        }
         aulaVersion = await containerAulaVersion(container);
-        const older = aulaVersion == null ? null : tooOldAula(aulaVersion, AULA_VERSION);
-        if (older != null) {
-          return { built: { errors: older, state: "failed", steps: steps.end() }, merge, step: name };
-        }
-        this.narration = { steps, build: null, cues: [], total: 0, made: new Set(), asked: new Set() };
+        const refused = aulaVersion == null ? NO_CLI : tooOldAula(aulaVersion, AULA_VERSION);
+        if (refused != null)
+          return { built: { errors: refused, state: "failed", steps: steps.end() }, merge, step: name };
+        this.narration = { steps, refused: null, cues: null, total: 0, made: new Set(), asked: new Set() };
       }
       const timeout = name === "aula build" ? BUILD_TIMEOUT_MS : COMMAND_TIMEOUT_MS;
       const ran = await retryCommand(() => run(container, command, SOURCE, timeout), {
@@ -827,81 +771,78 @@ export class Job extends DurableObject<Env> {
         },
       });
       if (ran.code !== 0) {
+        // A refusal of `POST /start` is the error of the build, in its one line.
+        const refused = name === "aula build" ? this.narration?.refused : null;
         return {
-          built: { errors: `${name} failed:\n${tail(ran.output)}`, state: "failed", steps: steps.end() },
+          built: { errors: refused ?? `${name} failed:\n${tail(ran.output)}`, state: "failed", steps: steps.end() },
           merge,
           step: name,
         };
       }
     }
+    if (aulaVersion == null) throw new Error("the step aula build ran with no aula");
     const metadataFile = await containerCat(container, METADATA_FILE);
-    if (metadataFile.code !== 0) {
-      return {
-        built: {
-          errors: `aula build failed:\nthe build wrote no metadata file (${METADATA})`,
-          state: "failed",
-          steps: steps.end(),
-        },
-        merge,
-        step: "aula build",
-      };
-    }
-    const parsed = parseMetadata(metadataFile.output, aulaVersion);
-    if ("refused" in parsed) {
+    const parsed =
+      metadataFile.code === 0
+        ? parseMetadata(metadataFile.output, aulaVersion)
+        : { refused: noMetadata(metadataFile.output) };
+    if ("refused" in parsed)
       return { built: { errors: parsed.refused, state: "failed", steps: steps.end() }, merge, step: "aula build" };
-    }
-    if ("bad" in parsed) {
-      return {
-        built: { errors: `aula build failed:\n${parsed.bad}`, state: "failed", steps: steps.end() },
-        merge,
-        step: "aula build",
-      };
-    }
-    const metadata = parsed.metadata;
+    const metadata = parsed.value;
     const timedSteps = (): readonly StepTime[] => withMetadataTimes(steps.end(), metadata);
-    const failed = (step: string, output: string): Attempt => ({
-      built: { errors: `${step} failed:\n${tail(output)}`, state: "failed", steps: timedSteps() },
-      merge,
-      step,
-    });
-    if (metadata.errors.length > 0) {
+    if (metadata.result === "failed") {
       return {
         built: { errors: `aula build failed:\n${errorsText(metadata.errors)}`, state: "failed", steps: timedSteps() },
         merge,
         step: "aula build",
       };
     }
-    const snapshot = metadata.snapshot;
-    if (snapshot == null) return failed("aula build", "the metadata file has no snapshot");
+    const refuse = (check: string): Attempt => ({
+      built: { errors: `the site of aula build is refused: ${check}`, state: "failed", steps: timedSteps() },
+      merge,
+      step: "aula build",
+    });
+    // The cloud voice: the cues of `POST /cues` of this build, each in R2 (R2 had the others then).
+    const narration = this.narration;
+    const cues = metadata.narration.cueHashes;
+    if (narration?.cues == null || narration.cues.join() !== cues.join()) {
+      return refuse("its cueHashes are not the cues that it asked for with POST /cues");
+    }
+    if ([...narration.asked].some((hash) => !narration.made.has(hash))) {
+      return refuse("it did not give each missing cue with PUT /cue/<hash>");
+    }
+    if (!metadata.player.files.some((file) => file.path === metadata.player.lite)) {
+      return refuse(`its lite page ${metadata.player.lite} is not a file of its player`);
+    }
     await steps.next("hosted files");
-    // Each hosted file that the site names for the bundled voices is in R2 before the build
-    // passes: a viewer never waits for aula's host.
-    const list = await run(container, ["sh", "-c", `cat ${OUT}/site-*.json`], SOURCE, COMMAND_TIMEOUT_MS);
-    if (list.code !== 0) return failed("aula build", "the site has no site list (site-<build>.json)");
-    const bundled = await repositoryBundledVoices(container);
-    const urls = siteHostedUrls(list.output, bundled);
-    if (typeof urls === "string") return failed("aula build", urls);
-    for (const url of urls) {
-      const got = await mirrorHosted(this.capabilities, this.env, new URL(url).pathname);
-      if (got != null && "refused" in got) return failed("hosted files", got.refused.message);
+    // Each hosted file of the site is in R2 before the build passes: a viewer never waits for
+    // aula's host.
+    for (const file of metadata.hosted) {
+      if (HOSTED_PATH.exec(`/${file.key}`)?.[1] !== file.sha256) {
+        return refuse(`the hosted file ${file.key} is not a key of aula's host with its SHA-256`);
+      }
+      const got = await mirrorHosted(this.capabilities, this.env, `/${file.key}`);
+      if (got != null && "refused" in got) {
+        return {
+          built: { errors: `hosted files failed:\n${got.refused.message}`, state: "failed", steps: timedSteps() },
+          merge,
+          step: "hosted files",
+        };
+      }
     }
     await steps.next("store");
-    // The player files: one copy of each in R2, by the SHA-256 of its bytes. The Container gives
-    // only the player id; the Worker hashes each file that it stores.
-    const hashed = await run(container, ["sh", "-c", PLAYER_ID_COMMAND], "/", COMMAND_TIMEOUT_MS);
-    const player = /^([0-9a-f]{64})\s/.exec(hashed.output)?.[1];
-    if (hashed.code !== 0 || player == null || !PLAYER_ID.test(player)) {
-      return failed("aula build", "the site has no player files (assets/, isolation.js, lite.html)");
-    }
+    // The player files: one copy of each in R2, by the SHA-256 of its bytes. The Worker sends for
+    // them only when R2 does not have the player, and checks each against the metadata file.
+    const player = await playerId(metadata.player.files);
     if (!(await hasPlayer(this.env.BUNDLES, player))) {
-      const files = await container.exec(["tar", "-C", OUT, "-c", "./assets", "./isolation.js", "./lite.html"], {
-        stderr: "ignore",
-      });
+      const files = await container.exec(
+        ["tar", "-C", OUT, "-c", "--", ...metadata.player.files.map((file) => `./${file.path}`)],
+        { stderr: "ignore" },
+      );
       if (files.stdout == null) throw new Error("the Container gave no output for the tar of the player files");
-      const stored = await storePlayer(this.env.BUNDLES, files.stdout, player, (path) => PLAYER_FILES.test(path));
-      if (stored._tag === "Left")
-        return failed("aula build", `the site of aula build is refused: ${stored.left.message}`);
-      if ((await files.exitCode) !== 0) throw new Error("the tar of the player files failed in the Container");
+      const stored = await storePlayer(this.env.BUNDLES, files.stdout, metadata.player.files, player);
+      if (stored._tag === "Left") return refuse(stored.left.message);
+      if ((await files.exitCode) !== 0) return refuse("the tar of its player files failed in the Container");
     }
     // The site of the job (ADR 33): a key that R2 has is not written again.
     const id = await siteId(siteOf());
@@ -911,7 +852,7 @@ export class Job extends DurableObject<Env> {
         built: { site: kept.id, videos: kept.videos, steps: timedSteps() },
         merge,
         step: null,
-        snapshot: `${JSON.stringify(snapshot)}\n`,
+        snapshot: `${JSON.stringify(metadata.snapshot)}\n`,
       };
     }
     const execStart = this.capabilities.clock.wall();
@@ -921,11 +862,9 @@ export class Job extends DurableObject<Env> {
         "-C",
         OUT,
         "-c",
-        "--exclude=./assets",
-        "--exclude=./isolation.js",
-        "--exclude=./lite.html",
-        "--exclude=./aula-cloud-voice.json",
-        "--exclude=./aula-cue",
+        "--anchored",
+        "--no-wildcards",
+        ...metadata.player.files.map((file) => `--exclude=./${file.path}`),
         ".",
       ],
       { stderr: "ignore" },
@@ -941,30 +880,15 @@ export class Job extends DurableObject<Env> {
     );
     if (tar.stdout == null) throw new Error("the Container gave no output for the tar of the site");
     // The output of the Container is user input: the checks of storeSite.
-    // The finished cues of the site: the build of aula that `aula build --narration` gave.
-    const narration = this.narration;
-    const build = narration?.build;
-    const cloud: CloudVoiceJson | null | undefined =
-      build == null ? null : { voice: cueVoice(this.env), build, cues: narration?.cues ?? [] };
-    const stored = await storeSite(this.capabilities, tar.stdout, this.env, settings(this.env), id, cloud, player);
+    const stored = await storeSite(this.capabilities, tar.stdout, this.env, settings(this.env), id, metadata, player);
     // A refusal can stop reading the tar early: its Container then goes with the job.
-    if (stored._tag === "Left") {
-      return {
-        built: {
-          errors: `the site of aula build is refused: ${stored.left.message}`,
-          state: "failed",
-          steps: timedSteps(),
-        },
-        merge,
-        step: "aula build",
-      };
-    }
+    if (stored._tag === "Left") return refuse(stored.left.message);
     if ((await tar.exitCode) !== 0) throw new Error("the tar of the site failed in the Container");
     return {
-      built: { site: stored.right.id, videos: metadata.videos, steps: timedSteps() },
+      built: { site: stored.right.id, videos: stored.right.videos, steps: timedSteps() },
       merge,
       step: null,
-      snapshot: `${JSON.stringify(snapshot)}\n`,
+      snapshot: `${JSON.stringify(metadata.snapshot)}\n`,
     };
   }
 

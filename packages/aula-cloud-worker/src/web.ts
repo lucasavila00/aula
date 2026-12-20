@@ -94,9 +94,8 @@ import {
 import { clientCallback } from "./oauth.ts";
 import { developerModeOf, updatePreferences } from "./preferences.ts";
 import { callback, levelOf, login, logout, sessionEmail, sessionUser, signedOut, webSignIn } from "./session.ts";
-import { fileJson, readSite } from "./site.ts";
+import { readSite } from "./site.ts";
 import { publishBase, squashedOf } from "./squash.ts";
-import { MANIFEST, SITE_LIST } from "./upload.ts";
 
 /** The namespace of the binding ARTIFACTS, as the handler and the block name it. */
 const NAMESPACE = "default";
@@ -186,8 +185,8 @@ async function stateOf(
 const foldersOf = (built: Built | null | undefined): readonly string[] =>
   built == null || "errors" in built ? [] : built.videos;
 
-/** The videos of the build of a commit of a repository, with the title and the description of the
- * aula-bundle.json of each, and their links: of the commit, or of main (published) when `commit`
+/** The videos of the build of a commit of a repository, with the title, the description and the
+ * chapters that the metadata file of its build gave (the site record), and their links: of the commit, or of main (published) when `commit`
  * is null. */
 async function videosOf(
   env: Env,
@@ -201,18 +200,9 @@ async function videosOf(
   const site = await readSite(env.BUNDLES, built.site);
   return Promise.all(
     built.videos.map(async (video, at): Promise<Video> => {
-      // The check of the site (storeSite, upload.ts) let in only a manifest with a title, a
-      // description and a chapter count.
-      const manifest =
-        site == null
-          ? null
-          : await fileJson<{
-              title: string;
-              description: string | null | undefined;
-              chapters: number;
-            }>(env.BUNDLES, site, `${video}/${MANIFEST}`);
-      if (manifest == null) throw new Error(`the site ${built.site} has no ${MANIFEST} for ${video}`);
-      const { title, description, chapters } = manifest;
+      const known = site?.videos.find((one) => one.id === video);
+      if (known == null) throw new Error(`the site ${built.site} has no video ${video}`);
+      const { title, description, chapters } = known;
       return { video, title, description, chapters, link: links[at] ?? "" };
     }),
   );
@@ -231,21 +221,13 @@ async function publishedOf(
   if (built == null || "errors" in built) return { kind: "series", series: [] };
   const videos = await videosOf(env, config, repository, built, null);
   const site = await readSite(env.BUNDLES, built.site);
-  const path = site == null ? undefined : Object.keys(site.files).find((one) => SITE_LIST.test(one));
-  // The check of the site (storeSite, upload.ts) let in only a site list with a root and its series.
-  const list =
-    site == null || path == null
-      ? null
-      : await fileJson<{
-          right: { root: Published["kind"]; series: { title: string; videos: { id: string }[] }[] };
-        }>(env.BUNDLES, site, path);
-  if (list == null) throw new Error(`the site ${built.site} has no site list`);
+  if (site == null) throw new Error(`the site ${built.site} is missing`);
   return {
-    kind: list.right.root,
-    series: list.right.series
+    kind: site.site.root,
+    series: site.site.series
       .map(({ title, videos: ids }) => ({
         title,
-        videos: ids.flatMap(({ id }) => videos.filter((video) => video.video === id)),
+        videos: ids.flatMap((id) => videos.filter((video) => video.video === id)),
       }))
       .filter((series) => series.videos.length > 0),
   };
@@ -429,16 +411,15 @@ async function videoLinkPage(
     return text(404, "no video at this link");
   }
   const site = await readSite(env.BUNDLES, build.site);
-  if (site == null) return text(404, "no video at this link");
-  const manifest = await fileJson<{ title: string }>(env.BUNDLES, site, `${video}/${MANIFEST}`);
-  if (manifest == null) throw new Error(`the site ${build.site} has no ${MANIFEST} for ${video}`);
+  const known = site?.videos.find((one) => one.id === video);
+  if (known == null) return text(404, "no video at this link");
   const user = sessionUser(request);
-  const frame = await mediaUrl(capabilities, env.OAUTH_KV, config, build.site, `${video}/`, user);
-  const props = { repository, video, title: manifest.title, frame };
+  const frame = await mediaUrl(capabilities, env.OAUTH_KV, config, build.site, known.page, user);
+  const props = { repository, video, title: known.title, frame };
   return page(request, env, "Video", props, {
     page: "video",
     job: current,
-    title: manifest.title,
+    title: known.title,
     href: new URL(request.url).pathname,
   });
 }

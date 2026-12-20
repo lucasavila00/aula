@@ -3,7 +3,7 @@
 
 import { expect, test } from "vitest";
 
-import { byteRange, fileBody, fileJson, readSite } from "../src/site.ts";
+import { byteRange, fileBody, readSite } from "../src/site.ts";
 
 const encoder = new TextEncoder();
 
@@ -48,12 +48,12 @@ test("byteRange: no range, a sub-range, an open end, a suffix, and an unsatisfia
   expect(byteRange("bytes=0-1,4-5", 300)).toEqual({ kind: "full", offset: 0, length: 300 });
 });
 
-test("readSite keeps the index in memory, fileBody serves a sub-range of the tar and fileJson its JSON", async () => {
+test("readSite keeps the record in memory, and fileBody serves a sub-range of the tar", async () => {
   const json = encoder.encode(JSON.stringify({ aula: "1.2.3", title: "A video", chapters: 2 }));
   const tar = Uint8Array.from({ length: 500 }, (_, at) => at % 256);
   tar.set(json, 100);
   const file = { offset: 100, size: json.length, type: "application/json" };
-  const record = { aula: "1.2.3", player: "0".repeat(64), open: "v/", files: { "v/aula-bundle.json": file } };
+  const record = { aula: "1.2.3", player: "0".repeat(64), lite: "lite.html", files: { "v/aula-bundle.json": file } };
   const { bucket, getCount } = bucketWith({
     "sites/abc.json": encoder.encode(JSON.stringify(record)),
     "sites/abc.tar": tar,
@@ -61,7 +61,7 @@ test("readSite keeps the index in memory, fileBody serves a sub-range of the tar
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a fake R2 bucket with the get that a site uses
   const r2 = bucket as unknown as R2Bucket;
   const site = await readSite(r2, "abc");
-  expect(site).toMatchObject({ id: "abc", aula: "1.2.3", open: "v/" });
+  expect(site).toMatchObject({ id: "abc", aula: "1.2.3", lite: "lite.html" });
   if (site == null) throw new Error("no site");
   expect(await readSite(r2, "abc")).toBe(site);
   expect(getCount()).toBe(1);
@@ -81,7 +81,4 @@ test("readSite keeps the index in memory, fileBody serves a sub-range of the tar
   expect(refused?.status).toBe(416);
   expect(refused?.headers.get("content-range")).toBe(`bytes */${String(json.length)}`);
   expect(await fileBody(r2, site, "missing", null)).toBeNull();
-
-  expect(await fileJson<{ aula: string }>(r2, site, "v/aula-bundle.json")).toMatchObject({ aula: "1.2.3" });
-  expect(await fileJson(r2, site, "missing")).toBeNull();
 });

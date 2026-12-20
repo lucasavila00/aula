@@ -6,14 +6,14 @@ use crate::bindings::aula::engine::files::PathKind as WitPathKind;
 use crate::bindings::aula::engine::types::Diagnostic;
 use crate::bindings::aula::engine::types::NarrationLanguage;
 use crate::bindings::exports::aula::engine::site::{
-    AulaJsonFields as WitAulaJsonFields, BedDucks, BedMix, BundleBytes, BundleFile, BundleRead,
-    BundledVoices as WitBundledVoices, ChangeVideo, CodeFile, CopyFile, DownloadFailure,
-    FileRepository, Gender, Guest, HostedFile, LanguageFiles, LanguageInfo, ManifestFile,
-    ModuleKind as WitModuleKind, MusicInstrument, MusicTrack, NarrationCatalog, PagePath, Paths,
-    PinnedFile, PlayerPageData, PlayerPageOptions, Provider, RepositoryInput, RepositoryPlan,
-    SeriesPaths, SiteContent, SiteFile, SiteFilesOptions, SiteFilesResult, SiteOptions,
-    SiteRemoval as WitSiteRemoval, SiteRoot as WitSiteRoot, SiteSource, SiteSourceVideo, SiteVideo,
-    VideoPaths, Voice, VoicePins,
+    AulaJsonFields as WitAulaJsonFields, BedDucks, BedMix, BuiltSeries, BuiltVideo, BundleBytes,
+    BundleFile, BundleRead, BundledVoices as WitBundledVoices, ChangeVideo, CodeFile, CopyFile,
+    DownloadFailure, FileRepository, Gender, Guest, HostedFile, LanguageFiles, LanguageInfo,
+    ManifestFile, ModuleKind as WitModuleKind, MusicInstrument, MusicTrack, NarrationCatalog,
+    PagePath, Paths, PinnedFile, PlayerPageData, PlayerPageOptions, Provider, RepositoryInput,
+    RepositoryPlan, SeriesPaths, SiteBuilt, SiteContent, SiteFile, SiteFilesOptions,
+    SiteFilesResult, SiteOptions, SiteRemoval as WitSiteRemoval, SiteRoot as WitSiteRoot,
+    SiteSource, SiteSourceVideo, SiteVideo, VideoPaths, Voice, VoicePins,
 };
 use aula_site::catalog;
 
@@ -52,7 +52,13 @@ fn voice(voice: &catalog::Voice) -> Voice {
 }
 
 fn hosted(file: aula_site::HostedFile) -> HostedFile {
-    HostedFile { path: file.path, url: file.url, bytes: file.bytes, sha256: file.sha256 }
+    HostedFile {
+        path: file.path,
+        url: file.url,
+        key: file.key,
+        bytes: file.bytes,
+        sha256: file.sha256,
+    }
 }
 
 fn page(page: aula_site::PagePath) -> PagePath {
@@ -131,6 +137,7 @@ fn files_options(options: SiteFilesOptions) -> aula_site::SiteFilesOptions {
         local_assets: options.local_assets,
         cloud: options.cloud,
         narrator: options.narrator,
+        host: options.host,
         diagnostics: options
             .diagnostics
             .unwrap_or_default()
@@ -250,11 +257,37 @@ impl Guest for Component {
                 })
                 .collect(),
             copied: built.copied,
+            built: SiteBuilt {
+                root: match built.built.root {
+                    aula_site::SiteRoot::Library => WitSiteRoot::Library,
+                    aula_site::SiteRoot::Series => WitSiteRoot::Series,
+                    aula_site::SiteRoot::Video => WitSiteRoot::Video,
+                },
+                series: built
+                    .built
+                    .series
+                    .into_iter()
+                    .map(|(title, videos)| BuiltSeries { title, videos })
+                    .collect(),
+                videos: built
+                    .built
+                    .videos
+                    .into_iter()
+                    .map(|video| BuiltVideo {
+                        id: video.id,
+                        title: video.title,
+                        description: video.description,
+                        chapters: video.chapters,
+                        page: video.page,
+                    })
+                    .collect(),
+                hosted: built.built.hosted.into_iter().map(hosted).collect(),
+            },
         })
     }
 
     fn player_page(template: String, options: PlayerPageOptions) -> Result<String, Diagnostic> {
-        let PlayerPageData { list, weights_url, weights, language, voices, narrator } =
+        let PlayerPageData { list, weights_url, weights, language, voices, narrator, host } =
             options.data;
         let page = aula_site::PlayerPage {
             title: options.title,
@@ -268,6 +301,7 @@ impl Guest for Component {
                 language: language.into(),
                 voices,
                 narrator,
+                host,
             },
         };
         aula_site::player_page(&template, &page).map_err(|error| crate::convert::diagnostic(&error))

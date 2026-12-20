@@ -64,8 +64,8 @@ finance/
 
 ## build
 
-- `aula build --json-metadata <file> --narration <url>` is the whole build of a repository for aula-cloud in one process: the check, the cloud narration with `--narration` and the site, written into `dist/` of the current folder. Refer to [Contract 1 of aula-cloud](./build.md).
-- It writes the metadata file only with `--json-metadata`, and narrates only with `--narration`.
+- `aula build --json-metadata <file> --narration <url>` is the whole build of a repository for aula-cloud in one process: the check, the cloud narration through the narration service at `<url>` and the site, written into `dist/` of the current folder. Refer to [Contract 1 of aula-cloud](./build.md).
+- Both flags are required. A refusal of the narration service (`POST /start`) stops the command with its line.
 - A check error writes the metadata with the errors, writes no site and exits with 0.
 
 ## check

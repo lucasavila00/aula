@@ -7,18 +7,18 @@
 // `/r/<repository>/<video>/` for main: pages of the app that frame the video), and the hosted
 // files (`/…/<sha256>/<name>`, the path of the file on aula's host, hosted.ts: a repository whose
 // aula.json has the app as its `cloud` downloads them from here). The media origin (MEDIA_URL)
-// serves each site at `/s/<id>/`: the files of `aula site` from R2, and its player files
-// (`assets/`, `isolation.js`, `lite.html`) from blobs/<sha256> of its player (player-files.ts). The card of
+// serves each site at `/s/<id>/`: the files of its `dist/` from R2, and its player files
+// (`player.files` of its metadata file) from blobs/<sha256> of its player (player-files.ts). The card of
 // show (show.ts) reads the same files at `/card/<token>/s/<id>/` (the token of the tool watch,
 // media-auth.ts), the player files at `/public/player/<player id>/` and the hosted files, with CORS
 // `*` and no cookie.
-// A site whose build made the cues of the voice of aula-cloud (narration.ts) names that voice in
-// the page data of each HTML page (`narrator`, written by its `aula build`), and gets its
-// `CloudVoiceJson` at `/s/<id>/aula-cloud-voice.json` and
-// each finished cue at `/s/<id>/aula-cue/<hash>`, from R2. The page that runs the code of a bundle
+// On both routes the site has its host data (`aula-host.json`, contract 1: the player API of
+// reference/build.md of @beff/aula-method), from its record: the voice of its cues, the folder of
+// its cues (`aula-cue/<hash>`, from R2) and the base URL of the hosted files. The page that runs the code of a bundle
 // is on the media origin, so that code cannot act as the app.
 
 import { createMcpHandler } from "agents/mcp/server";
+import { CONTRACT, HOST_FILE, type HostData } from "aula-cloud-core";
 
 import { create } from "./capabilities.ts";
 import { decodePath, type Env, type Settings, settings, text } from "./env.ts";
@@ -28,10 +28,9 @@ import { authorizeMedia, mediaRedirect, validCardToken } from "./media-auth.ts";
 import { mcpServer } from "./mcp.ts";
 import { authorize, grantName, grantUser, oauthServer } from "./oauth.ts";
 import { limitMcpRequest } from "./rate.ts";
-import { CLOUD_VOICE_FILE, CUE_FOLDER, fileBody, readSite, siteFile } from "./site.ts";
+import { CUE_FOLDER, fileBody, readSite, siteFile } from "./site.ts";
 import { CUE_HASH, cueKey } from "./narration.ts";
 import { web } from "./web.ts";
-import { PLAYER_FILES } from "./upload.ts";
 import { blobKey, readPlayer } from "./player-files.ts";
 
 // The Durable Objects of the jobs and the publish lock, the Workflow, and the entrypoints of the
@@ -135,7 +134,6 @@ async function playerBlob(
   id: string,
   path: string,
 ): Promise<{ readonly body: ReadableStream; readonly headers: Headers } | null | undefined> {
-  if (!PLAYER_FILES.test(path)) return null;
   const player = await readPlayer(env.BUNDLES, id);
   const file = player != null && Object.hasOwn(player, path) ? player[path] : null;
   if (file == null) return null;
@@ -158,8 +156,8 @@ async function playerFile(request: Request, env: Env, id: string, raw: string): 
   return new Response(request.method === "HEAD" ? null : blob.body, { headers: blob.headers });
 }
 
-/** A file of the site `id` after its access check: a file of `aula site`, a file of its player,
- * its `aula-cloud-voice.json` or a cue. `setCookie` is the media cookie of a traded
+/** A file of the site `id` after its access check: a file of its `dist/`, a file of its player,
+ * its host data (`aula-host.json`, contract 1) or a cue. `setCookie` is the media cookie of a traded
  * grant; `extra` are the headers of the route, set last. */
 async function siteResponse(
   request: Request,
@@ -179,14 +177,20 @@ async function siteResponse(
     if (setCookie != null) headers.append("Set-Cookie", setCookie);
     return new Response(request.method === "HEAD" ? null : body, { status, headers });
   };
-  if (path === CLOUD_VOICE_FILE) {
-    if (site.cloud == null) return text(404, "this build made no cue of the voice of aula-cloud");
+  if (path === HOST_FILE) {
+    // The hosted files are at the root of this origin, the cues in the folder of the site.
+    const { narrator, cueVoice, cueBuild } = site.narration;
+    const host: HostData = {
+      contract: CONTRACT,
+      hosted: "/",
+      narration: { narrator, cueVoice, cueBuild, cueFolder: `${CUE_FOLDER}/` },
+    };
     const headers = new Headers({
       "Content-Type": "application/json",
       "Cache-Control": "private, max-age=31536000, immutable",
       "Cross-Origin-Resource-Policy": "same-origin",
     });
-    return respond(JSON.stringify(site.cloud), headers, 200);
+    return respond(JSON.stringify(host), headers, 200);
   }
   if (path.startsWith(`${CUE_FOLDER}/`)) {
     const hash = path.slice(CUE_FOLDER.length + 1);
@@ -203,7 +207,7 @@ async function siteResponse(
     return respond(object.body, headers, 200);
   }
   if (path === "" || path.endsWith("/")) path += "index.html";
-  if (PLAYER_FILES.test(path)) {
+  if (siteFile(site, path) == null) {
     // The build stored the player of the site before the link existed.
     const blob = await playerBlob(env, site.player, path);
     if (blob == null) return text(404, "not found");
@@ -211,7 +215,6 @@ async function siteResponse(
     blob.headers.set("Cache-Control", "private, max-age=31536000, immutable");
     return respond(blob.body, blob.headers, 200);
   }
-  if (siteFile(site, path) == null) return text(404, "not found");
   const etag = JSON.stringify(`${id}:${path}`);
   const headers = new Headers();
   headers.set("ETag", etag);

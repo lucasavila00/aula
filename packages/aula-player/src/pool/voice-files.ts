@@ -11,6 +11,10 @@ import { CORE, G2P_DATA, SAMPLER } from "aula-engine/capability";
  * worker of a card is a `blob:` URL, and its player files are not in the site). */
 export const SITE_ROOT = "site-root";
 
+/** The name of the shared value that holds the host data of the page (`PageHost` of
+ * src/host-data.ts, or null): a worker reads the cues of the voice of aula-cloud from it. */
+export const HOST_DATA = "host-data";
+
 /** The file name of each file of aula's packages, by its URL in this bundle. A bundler gives a file
  * another URL in each build, so a page and a worker of two builds name the file by its file name. */
 const FILE_NAMES = new Map(
