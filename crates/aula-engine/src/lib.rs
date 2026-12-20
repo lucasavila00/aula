@@ -2969,7 +2969,8 @@ impl Guest for Component {
         check::snapshot(&aula, &videos)
     }
     fn diff_snapshots(base: Option<String>, head: String) -> Result<String, Diagnostic> {
-        check::diff_snapshots(base.as_deref(), &head)
+        aula_site::snapshot::diff_snapshots(base.as_deref(), &head)
+            .map_err(|error| convert::diagnostic(&error))
     }
     fn timeline_text(v: bindings::exports::aula::engine::engine::CheckedVideo) -> String {
         check::timeline_text(&v)

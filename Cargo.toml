@@ -9,7 +9,8 @@
 # aula-highlight (syntax highlighting of m.Code), aula-install (the plan of `aula install`),
 # aula-kernels (the shared float kernels of the narrator and the tagger), aula-voice-g2p
 # (text -> phonemes), aula-voice-tts (the narrator's inference engine: tokens -> audio),
-# aula-engine (the engine component).
+# aula-engine (the engine component), aula-cloud (the cloud component: what the aula-cloud
+# Worker needs of the engine).
 [workspace]
 resolver = "3"
 members = ["crates/*"]
