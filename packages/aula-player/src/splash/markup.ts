@@ -25,10 +25,9 @@
 import { RELOAD_MARK } from "../isolation/register.ts";
 import { SETTINGS, siteKey } from "../settings.ts";
 import { UI_CATALOGS, uiStrings, type UiStrings } from "../ui-catalog/index.ts";
-import { inlineMark } from "aula-engine";
 
 /** The keys of the splash strings (`splash` of the UI strings) that the markup shows. */
-type SplashKey =
+export type SplashKey =
   | "appRow"
   | "engineRow"
   | "videosRow"
@@ -50,27 +49,8 @@ export const byLanguage = (pick: (strings: UiStrings) => string): Record<string,
   Object.fromEntries(TAGS.map((tag) => [tag, pick(uiStrings(tag))]));
 
 /** The splash string `key` of each language, each in a span of its `lang`. */
-const spans = (key: SplashKey): string =>
+export const splashSpans = (key: SplashKey): string =>
   TAGS.map((tag) => `<span lang="${tag}">${escapeHtml(uiStrings(tag).splash[key])}</span>`).join("");
-
-/** The inside of `#splash`, with the text of each language: the build writes it into the page.
- * `mark` is the source of aula's mark (`aula-engine/mark.svg`, #1532), which goes before the
- * wordmark. */
-export function splashMarkup(mark: string): string {
-  const stages: [name: string, label: string, detail: string, mode: string][] = [
-    ["app", spans("appRow"), spans("loadingRow"), "loading"],
-    ["engine", spans("engineRow"), spans("waiting"), "waiting"],
-    ["videos", spans("videosRow"), spans("waiting"), "waiting"],
-    ["voice", spans("voiceRow"), spans("waiting"), "waiting"],
-  ];
-  const rows = stages
-    .map(
-      ([name, label, detail, mode]) =>
-        `<li data-stage="${name}" data-mode="${mode}"><span class="splash-mark"></span><span class="splash-label">${label}</span><span class="splash-detail">${detail}</span></li>`,
-    )
-    .join("");
-  return `<div class="splash-card"><p class="splash-name">${inlineMark(mark, "splash-logo")}<span>aula</span></p><p class="splash-status" role="status">${spans("loadingAula")}</p><div class="splash-bar" aria-hidden="true"><span></span></div><ul class="splash-stages">${rows}</ul><noscript><style>#splash .splash-card>.splash-status,#splash .splash-bar,#splash .splash-stages{display:none}</style><p class="splash-status">${spans("needsJavaScript")}</p></noscript></div>`;
-}
 
 /** The CSS that shows the text of the page's language only: the spans of `splashMarkup`. */
 const LANGUAGE_STYLE = `#splash [lang]{display:none}\n${TAGS.map((tag) => `#splash:lang(${tag}) [lang="${tag}"]`).join(",")}{display:inline}`;
