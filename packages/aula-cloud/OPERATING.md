@@ -225,8 +225,8 @@ The voice **Cloud** (`cloud/voice`) is the voice of the install. Cloudflare AI s
 | Item | What |
 | --- | --- |
 | The cost | An `en` or `es` install uses Workers AI: its calls are part of the 10,000 free Neurons each day, and it needs no credits. A `pt-BR` install uses AI Gateway credits: load AI credits on the Cloudflare account before the first build. |
-| When | The step `narration` of each build, after `aula check`. It makes each cue of the videos that R2 does not have, at `cues/<sha256>`. A changed cue is a new call; an unchanged cue is not. A play makes no call. |
-| A failed call | The build fails at the step `narration`, with the error of Cloudflare AI. Retry the job, or push again. |
+| When | The narration phase of `aula build --narration` of each build, after the check. It makes each cue of the videos that R2 does not have, at `cues/<sha256>`. A changed cue is a new call; an unchanged cue is not. A play makes no call. |
+| A failed call | The build fails at the step `aula build`, with the error of Cloudflare AI. Retry the job, or push again. |
 | A new pick | The model and the speaker are in the key of each cue. A new model or speaker in the table makes new cues at the next build of each commit. |
 
 ## The hosted files
@@ -241,7 +241,7 @@ The Worker is a mirror of aula's host (`aula.lucasavila.com`) for the hosted fil
 
 So a viewer never waits for aula's host, and a video plays when aula's host is down.
 
-An install has one language. A repository of another language fails each build before `aula check`.
+An install has one language. A repository of another language fails each build before `aula build`.
 
 ## The `cloud` field of the repositories
 
@@ -342,18 +342,18 @@ A trace gives the time of each binding call and subrequest of one request: D1, R
 | The logs of the Worker     | `npx wrangler tail aula-cloud`, with the two Cloudflare settings in the environment.                                                                                                       |
 | The logs of `wrangler dev` | Its output.                                                                                                                                                                                |
 
-For each pushed commit, the app runs a build in a new Container: `npm ci`, `aula check`, `narration`, `aula site`, then the Worker gets the hosted files of the site (`hosted files`) and stores it (`store`). The Worker logs the time of each step:
+For each pushed commit, the app runs a build in a new Container: `npm ci`, then `aula build --json-metadata aula-build.json --narration http://narration` (which checks, narrates and makes the site), then the Worker gets the hosted files of the site (`hosted files`) and stores it (`store`). The Worker reads only the metadata file for the videos, the errors of the check and the times of the phases. The Worker logs the time of each step:
 
 ```
-aula-cloud build finance@1a2b3c4: start 2.1 s
-aula-cloud build finance@1a2b3c4: fetch 0.8 s
+aula-cloud build finance@1a2b3c4: Container start 2.1 s
+aula-cloud build finance@1a2b3c4: git checkout 0.8 s
 aula-cloud build finance@1a2b3c4: npm ci 41.3 s
-aula-cloud build finance@1a2b3c4: aula check 95.0 s
-aula-cloud build finance@1a2b3c4: narration 30.2 s
-aula-cloud build finance@1a2b3c4: aula site 20.4 s
+aula-cloud build finance@1a2b3c4: aula build 146.8 s
 aula-cloud build finance@1a2b3c4: hosted files 0.3 s
 aula-cloud build finance@1a2b3c4: store 0.8 s
 ```
+
+The line of `list` shows the phases of `aula build` from its metadata: `aula check`, `narration` and `aula site`.
 
 The build of a publish that merges has `with main` after the commit, and a step `merge`.
 
@@ -361,8 +361,10 @@ The build of a publish that merges has `with main` after the commit, and a step 
 | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- | -------------------------------------------------------------------------------- |
 | `the repository is in <language>: this app builds repositories in <language> (language <language> of aula-cloud.jsonc)` | A repository of another language.                         | None in the install: an install has one language.                                |
 | `hosted files failed: <url> gave <status>` or `… does not have its SHA-256`                                                 | aula's host does not have a hosted file of the site, or gave other bytes. | Check that the Worker can reach `aula.lucasavila.com`, then run the build again. |
-| `npm ci failed`, `aula check failed` or `aula site failed`                                                                                                  | The repository.                                           | None in the install: the agent that makes the video fixes it.                    |
-| `narration failed: … Cloudflare AI …`                                                                                                                       | A call of Cloudflare AI failed.                           | Load AI credits for `pt-BR`, or check the language of the install, then run the build again. |
+| `npm ci failed` or `aula build failed`                                                                                                                      | The repository or the build.                              | None in the install: the agent that makes the video fixes it.                    |
+| `aula build failed: … Cloudflare AI …`                                                                                                                      | A call of Cloudflare AI failed.                           | Load AI credits for `pt-BR`, or check the language of the install, then run the build again. |
+| `aula <version> has no aula build: use aula 0.42.0 or later`                                                                                                | The repository pins an aula older than 0.42.0.            | Update `@beff/aula-cli` (and `@beff/aula`) in the repository to 0.42.0 or later, then push. |
+| `aula <version> writes contract <n>: this install reads up to <m>: update aula-cloud`                                                                       | The repository pins an aula with a newer contract.        | Update `@beff/aula-cloud` to a release that reads that contract, then deploy.    |
 
 A build has 30 minutes, and the app does not start it again by itself. A person or an agent retries a job by hand with **Retry** on its page or the commit page, or with the MCP tool `retry(job)`. The Worker logs a JSON line at the end of each step of a build (`"message": "aula-cloud build step"`, with the repository, the commit, the step and its milliseconds), and one at the end of the build (`"aula-cloud build ended"`). `wrangler tail` and the Workers logs show them. The Container has no Internet and no token: it reads only the commit, npm's registry and the hosted files through the Worker, and asks the Worker for the speech of the voice Cloud.
 
@@ -372,8 +374,7 @@ A build has 30 minutes, and the app does not start it again by itself. A person 
 | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | `sites/<id>.tar`, `sites/<id>.json`  | The files of one build's site as one tar (but its player files), and the index of its files (their offsets, sizes and content types, the aula version, the player id and the open path). | Each link of that site stops, a published link too.                                                               |
 | `jobs/<job id>.json`                 | The result of the job: its site and videos, or its errors, and the time of each step.                                                              | The job cannot be published or show its full errors; its row still has its state and first error line.            |
-| `jobs/<job id>.snapshot.json`        | The snapshot of a passed build (`aula check --snapshot`), for the diff of a branch.                                                                | A branch build cannot use this job as a base.                                                                     |
-| `jobs/<job id>.diff.json`            | The diff of a passed branch build (`aula diff`) against its base.                                                                                 | The draft page and list lose the changes line of this job.                                                        |
+| `jobs/<job id>.snapshot.json`        | The snapshot of a passed build (`snapshot` of the metadata file of `aula build`). No diff is stored: the app diffs two snapshots on demand.       | The changes of that commit stop; the commit still plays and publishes.                                            |
 | `hosted/<sha256>/<name>`             | A hosted file, from aula's host.                                                                                                                   | The Worker gets it from aula's host again the next time it needs it.                                             |
 | `blobs/<sha256>`                     | One player file, by the SHA-256 of its bytes. Each site with the same file uses it.                                                                | Each video whose player has the file stops.                                                                       |
 | `players/<player id>.json`           | The paths of the files of one player, each with its SHA-256. Each site with the same player bytes uses it.                                         | Each video of that player stops.                                                                                  |

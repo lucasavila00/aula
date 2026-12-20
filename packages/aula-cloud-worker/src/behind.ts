@@ -16,15 +16,20 @@ function triple(version: string): readonly [number, number, number] | null | und
   return [Number(match[1]), Number(match[2]), Number(match[3])];
 }
 
-/** Whether `site` was made with an older aula than this app, by semver of `x.y.z`. A version that
- * is not `x.y.z` is not older. The same version, or a newer one, is not older. */
-function behind(site: { readonly aula: string }): boolean {
-  const made = triple(site.aula);
-  const app = triple(AULA_VERSION);
+/** Whether version `made` is older than `app`, by semver of `x.y.z`. A version that is not
+ * `x.y.z` is not older. The same version, or a newer one, is not older. */
+export function olderVersion(madeText: string, appText: string): boolean {
+  const made = triple(madeText);
+  const app = triple(appText);
   if (made == null || app == null) return false;
   if (made[0] !== app[0]) return made[0] < app[0];
   if (made[1] !== app[1]) return made[1] < app[1];
   return made[2] < app[2];
+}
+
+/** Whether `site` was made with an older aula than this app. */
+function behind(site: { readonly aula: string }): boolean {
+  return olderVersion(site.aula, AULA_VERSION);
 }
 
 /** The warning of a passed build whose site is older than this app, or null. */

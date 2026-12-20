@@ -7,7 +7,8 @@
   "exports": {
     ".": "./src/top-bar.tsx",
     "./playlist": "./src/playlist.tsx",
-    "./data": "./src/parsers.ts"
+    "./data": "./src/parsers.ts",
+    "./kumo": "./src/kumo.ts"
   },
   "scripts": {
     "prepare": "beff -p beff.json && node scripts/css.ts",

@@ -1,17 +1,18 @@
-// What a version changes, for the pages: the stored diff of a build (`aula diff`) joined with the
-// items of its two snapshots. The Worker joins, it does not diff: the line diff of a changed
-// chapter is the `timeline` of `aula diff`, and only its tags (` `, `-`, `+`) are read here.
+// What a commit changes, for the pages and list: the diff of two snapshots joined with their
+// items (changes-for.ts makes the diff on demand with the engine of aula; no diff is stored). The
+// line diff of a changed chapter is the `timeline` of the diff, and only its tags (` `, `-`, `+`)
+// are read here.
 
-import type {
-  Changes,
-  ChapterChange,
-  ScriptKind,
-  ScriptLine,
-  Snapshot,
-  SnapshotChapterEntry,
-  SnapshotItem,
-  StoredDiff,
-  VideoChange,
+import {
+  type Changes,
+  type ChapterChange,
+  type Diff,
+  type ScriptKind,
+  type ScriptLine,
+  type Snapshot,
+  type SnapshotChapterEntry,
+  type SnapshotItem,
+  type VideoChange,
 } from "aula-cloud-core";
 
 const KINDS: readonly ScriptKind[] = ["paragraph", "say", "show", "open", "embed"];
@@ -57,10 +58,11 @@ function timelineLines(timeline: string, before: SnapshotChapterEntry, after: Sn
   return lines;
 }
 
-/** What `diff` changes from `base` (null: no base snapshot, each video is new) to `head`. `link`
- * gives the link of a video of this version, or of the published one for a removed video. */
+/** What `diff` changes from `baseCommit` (null: no base snapshot, each video is new) to `head`.
+ * `link` gives the link of a video of this version, or of the published one for a removed video. */
 export function changesOf(
-  diff: StoredDiff,
+  baseCommit: string | null | undefined,
+  diff: Diff,
   base: Snapshot | null | undefined,
   head: Snapshot,
   link: (video: string, removed: boolean) => string | null | undefined,
@@ -130,5 +132,5 @@ export function changesOf(
       chapters,
     };
   });
-  return { base: diff.base, aula: diff.aula, videos };
+  return { base: baseCommit, aula: diff.aula, videos };
 }
