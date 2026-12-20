@@ -729,7 +729,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       "lucas-video-01-edit-1219",
       "A draft is a branch with a name",
       "the branch is its id",
-      "the first push of a branch names the draft from the subject of its first new commit",
+      "The first push of a branch names the draft from the subject of its first new commit",
       "the title of the version is the draft's name",
       "A draft branch stays taken forever",
       "Never rebase or force push",
