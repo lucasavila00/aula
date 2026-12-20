@@ -10,7 +10,6 @@ import { fakeNarrator } from "../narrator-swap.ts";
 import { profileContext } from "../profile.ts";
 import { PAGES_SITE } from "../sites.ts";
 
-const ASSETS = join(PAGES_SITE, "aula-npm", "assets");
 const STEMS = CATALOG.tracks.find((track) => track.id === "major-125")?.instruments.length ?? 0;
 
 // The worker of the pool of the Pages build: the entry chunk `aula-npm/assets/<id>/pool-worker.js`. The
@@ -21,7 +20,7 @@ const STEMS = CATALOG.tracks.find((track) => track.id === "major-125")?.instrume
 
 /** The worker of the pool: the entry chunk in the build's folder, which index.html names. */
 function poolWorker(): string {
-  const page = readFileSync(join(ASSETS, "../index.html"), "utf8");
+  const page = readFileSync(join(PAGES_SITE, "index.html"), "utf8");
   const id = /src="\.\/aula-npm\/assets\/([\da-f]{8})\/index\.js"/.exec(page)?.[1];
   if (id == null) throw new Error("index.html has no entry script in aula-npm/assets/<id>/");
   return `/aula-npm/assets/${id}/pool-worker.js`;

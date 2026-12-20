@@ -460,7 +460,9 @@ test(
     const { out } = await builtSeries();
     // The only Markdown files are the licenses of the player page.
     const files = await fs.readdir(out, { recursive: true });
-    expect(files.filter((file) => file.endsWith(".md") && !file.startsWith("third-party-licenses"))).toEqual([]);
+    expect(files.filter((file) => file.endsWith(".md") && !file.startsWith("aula-npm/third-party-licenses"))).toEqual(
+      [],
+    );
     expect(await fs.readFile(path.join(out, "llms.txt"), "utf8")).toBe(
       "# Series\n\n- [Start Here](start-here/article/)\n",
     );

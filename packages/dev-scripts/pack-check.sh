@@ -78,10 +78,10 @@ done
 [ "$(license aula-cloud)" = "MIT" ]
 # Both have the license texts of every Rust crate compiled into the engine wasm (#1609).
 node packages/aula-engine/scripts/rust-licenses.ts --check "$out/aula.tgz" "$out/aula-cli.tgz"
-tar -tzf "$out/aula-cli.tgz" | grep -x 'package/dist/web/site/third-party-licenses.md' > /dev/null
+tar -tzf "$out/aula-cli.tgz" | grep -x 'package/dist/web/site/aula-npm/third-party-licenses.md' > /dev/null
 # The page's notices of the engine are the files of dist/licenses/ (web/shared.json).
-grep -F '"web/site/third-party-licenses/espeak-ng-COPYING.txt": "licenses/espeak-ng-COPYING.txt"' <(tar -xOzf "$out/aula-cli.tgz" package/dist/web/shared.json) > /dev/null
-grep -F '"web/site/third-party-licenses/rust-crates-LICENSES.txt": "licenses/rust-crates-LICENSES.txt"' <(tar -xOzf "$out/aula-cli.tgz" package/dist/web/shared.json) > /dev/null
+grep -F '"web/site/aula-npm/third-party-licenses/espeak-ng-COPYING.txt": "licenses/espeak-ng-COPYING.txt"' <(tar -xOzf "$out/aula-cli.tgz" package/dist/web/shared.json) > /dev/null
+grep -F '"web/site/aula-npm/third-party-licenses/rust-crates-LICENSES.txt": "licenses/rust-crates-LICENSES.txt"' <(tar -xOzf "$out/aula-cli.tgz" package/dist/web/shared.json) > /dev/null
 # The license texts of misaki (Apache-2.0) and spaCy (MIT), whose data the engine ships
 # (gb_gold.bin, gb_silver.bin, tagger.bin).
 for package in aula aula-cli; do
@@ -91,7 +91,7 @@ for package in aula aula-cli; do
 done
 # The page has them too (third-party-licenses/, from dist/licenses/ through web/shared.json).
 for file in misaki-LICENSE.txt spacy-LICENSE.txt spacy-en_core_web_sm-LICENSE.txt; do
-  grep -F "\"web/site/third-party-licenses/$file\": \"licenses/$file\"" <(tar -xOzf "$out/aula-cli.tgz" package/dist/web/shared.json) > /dev/null
+  grep -F "\"web/site/aula-npm/third-party-licenses/$file\": \"licenses/$file\"" <(tar -xOzf "$out/aula-cli.tgz" package/dist/web/shared.json) > /dev/null
 done
 # Each tarball has the MIT text of aula's own code at its root, and each manifest has keywords.
 for package in $packages; do
