@@ -1359,6 +1359,8 @@ fn push_paths(out: &mut String, paths: &SitePaths) {
         push_string(out, &file.path);
         out.push_str(",\"url\":");
         push_string(out, &file.url);
+        out.push_str(",\"key\":");
+        push_string(out, &file.key);
         out.push_str(&format!(",\"bytes\":{},\"sha256\":", file.bytes));
         push_string(out, &file.sha256);
         out.push('}');
@@ -1887,6 +1889,11 @@ mod tests {
             text(&site.files, "index.html")
                 .contains("\"narrator\":null,\"host\":\"aula-host.json\"")
         );
+        // The site list gives the key of each hosted file: the player finds it on the host by it.
+        let list = text(&site.files, "site-0a1b2c3d.json");
+        for file in &site.built.hosted {
+            assert!(list.contains(&format!("\"key\":\"{}\"", file.key)), "{list}");
+        }
         let built = site.built;
         assert_eq!(built.root, SiteRoot::Series);
         assert_eq!(
