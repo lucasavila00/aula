@@ -22,7 +22,7 @@
 //! file (a weight file of a voice, a stem of the music, a file of a tagger) is at
 //! `<sha256>/<file>` of its host, so its URL never changes and a copy kept by its URL cannot be
 //! old. Each file of aula's host is a row of the manifest `hosted.tsv`, and the origin of the host
-//! is one constant (`hosted`): [docs/asset-host.md](../../docs/asset-host.md) says how to make
+//! is one constant (`hosted`): [docs/adr/38-asset-host.md](../../docs/adr/38-asset-host.md) says how to make
 //! and upload each file. No drawing code.
 
 pub mod aula_json;

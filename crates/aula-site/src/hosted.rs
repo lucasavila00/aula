@@ -1,5 +1,5 @@
 //! aula's host: its origin, and the files of `hosted.tsv` (the manifest of every file of the host,
-//! `docs/asset-host.md`) that are at `<prefix><sha256>/<name>`. A registry (the voices, the
+//! `docs/adr/38-asset-host.md`) that are at `<prefix><sha256>/<name>`. A registry (the voices, the
 //! taggers, the stems) names a file by its SHA-256 with [`hosted`]: a file that is not in the
 //! manifest with the role `engine` does not compile.
 

@@ -1,4 +1,4 @@
-// aula's host is in one place (docs/asset-host.md): its origin is the Rust constant of
+// aula's host is in one place (docs/adr/38-asset-host.md): its origin is the Rust constant of
 // crates/aula-site/src/hosted.rs, which the engine gives (`hosted-origin`), and each of its files is
 // a row of crates/aula-site/hosted.tsv, which the registry files name by SHA-256. The test reads
 // every tracked file (`git ls-files`, with no CHANGELOG.md): no other file has the host name, a

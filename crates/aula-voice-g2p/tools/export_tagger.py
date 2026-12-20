@@ -21,7 +21,7 @@ table: line i is the string whose id is i (the string store gives these strings 
 not their hash). It is the same for each model.
 
 `crates/aula-site/src/taggers.rs` pins the files of the pt-BR and es taggers, and
-`docs/asset-host.md` says how to put them on aula's host.
+`docs/adr/38-asset-host.md` says how to put them on aula's host.
 """
 
 import sys
