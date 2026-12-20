@@ -24,7 +24,6 @@ export type {
   SnapshotChapterEntry,
   SnapshotItem,
   SnapshotVideoEntry,
-  StoredDiff,
 } from "./diff.ts";
 export {
   behindListLine,
