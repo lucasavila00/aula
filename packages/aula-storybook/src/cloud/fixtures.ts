@@ -767,6 +767,7 @@ export const commitTypicalWriter: CommitProps = {
   ...page(DEMO_FEATURE.slice(0, 7), { trail: repoTrail("demo-videos") }),
   repository: "demo-videos",
   changes: null,
+  retryable: true,
   commit: {
     hash: DEMO_FEATURE,
     message: "Add the docs page and its screenshots",
@@ -781,6 +782,7 @@ export const commitFailedWriter: CommitProps = {
   ...page(DEMO_FEATURE.slice(0, 7), { trail: repoTrail("demo-videos") }),
   repository: "demo-videos",
   changes: null,
+  retryable: true,
   commit: {
     hash: DEMO_FEATURE,
     message: "Add the docs page and its screenshots",
@@ -807,6 +809,7 @@ export const commitBuildingWriter: CommitProps = {
   ...page(DEMO_FEATURE.slice(0, 7), { trail: repoTrail("demo-videos") }),
   repository: "demo-videos",
   changes: null,
+  retryable: false,
   commit: {
     hash: DEMO_FEATURE,
     message: "Add the docs page and its screenshots",
@@ -828,6 +831,7 @@ export const commitDeveloperModeOff: CommitProps = {
   }),
   repository: "demo-videos",
   changes: null,
+  retryable: true,
   commit: {
     hash: DEMO_FEATURE,
     message: "Add the docs page and its screenshots",
@@ -843,6 +847,7 @@ export const commitLongNames: CommitProps = {
   ...page(LONG_FEATURE.slice(0, 7), { trail: repoTrail(longRepository), user: LONG_AUTHOR }),
   repository: longRepository,
   changes: null,
+  retryable: true,
   commit: {
     hash: LONG_FEATURE,
     message: "Add the very long branch's documentation change with an equally long commit message that keeps going",
@@ -1036,14 +1041,28 @@ const jobTrail = (repository: string, branch: string): Crumb[] => [
 export const jobTypicalWriter: JobProps = {
   ...page(DEMO_FEATURE.slice(0, 7), { trail: jobTrail("demo-videos", "feature/add-docs") }),
   job: typicalJobDetail("passed", "demo-videos"),
+  retryable: true,
 };
 export const jobFailedBuild: JobProps = {
   ...page(DEMO_FEATURE.slice(0, 7), { trail: jobTrail("demo-videos", "feature/add-docs") }),
   job: typicalJobDetail("failed", "demo-videos"),
+  retryable: true,
+};
+export const jobStopped: JobProps = {
+  ...page(DEMO_FEATURE.slice(0, 7), { trail: jobTrail("demo-videos", "feature/add-docs") }),
+  job: {
+    ...typicalJobDetail("failed", "demo-videos"),
+    state: "stopped",
+    step: null,
+    error: "the build failed:",
+    errors: "the build failed:\nthe Container stopped in the middle of the narration",
+  },
+  retryable: true,
 };
 export const jobBuilding: JobProps = {
   ...page(DEMO_FEATURE.slice(0, 7), { trail: jobTrail("demo-videos", "feature/add-docs") }),
   job: typicalJobDetail("running", "demo-videos"),
+  retryable: false,
 };
 export const jobLongNames: JobProps = {
   ...page(LONG_FEATURE.slice(0, 7), { trail: jobTrail(longRepository, longBranchName), user: LONG_AUTHOR }),
@@ -1054,6 +1073,7 @@ export const jobLongNames: JobProps = {
     step: "aula check in chapter a-very-long-chapter-name",
     errors: `aula check failed in chapter a-very-long-chapter-name:\n${failed.errors}`,
   },
+  retryable: true,
 };
 
 // The History tab and the page of a version.

@@ -24,6 +24,7 @@ import {
   branchUrl,
   changesLine,
   COMMITS_PER_PAGE,
+  commitUrl,
   draftsUrl,
   historyUrl,
   jobUrl,
@@ -52,7 +53,7 @@ import {
 } from "aula-cloud-core";
 
 import { behindOfBuild } from "./behind.ts";
-import { type Built, readDiff, readJob, readSnapshot } from "./build.ts";
+import { type Built, readDiff, readJob, readSnapshot, retryJob } from "./build.ts";
 import {
   archiveRef,
   draftState,
@@ -72,10 +73,11 @@ import {
   archivedRepositories,
   archivedRepository,
   currentJob,
+  jobIsActive,
   jobOf,
   jobs,
   jobsOf,
-  newJob,
+  newestJob,
   type JobRecord,
 } from "./records.ts";
 import {
@@ -511,6 +513,10 @@ async function commitPage(
       ? await videosOf(env, config, repository, currentBuilt, sha)
       : [];
   const rows = await jobsOf(env.DB, repository, sha);
+  const newest = rows.reduce<JobRecord | null | undefined>(
+    (latest, row) => (latest == null || row.n > latest.n ? row : latest),
+    null,
+  );
   const detail: CommitDetail = {
     hash: commit.hash,
     message: commit.message,
@@ -525,6 +531,7 @@ async function commitPage(
     commit: detail,
     changes: await changesFor(env, config, repository, sha),
     behind: await behindOfBuild(env.BUNDLES, currentBuilt),
+    retryable: newest == null || !jobIsActive(newest),
   };
   return page(
     request,
@@ -699,7 +706,8 @@ async function jobPage(
     videos: videos.map(({ video, title, link }): VideoLink => ({ video, title, link })),
     steps: built != null && built.steps != null ? built.steps : null,
   };
-  const props = { job: detail };
+  const newest = await newestJob(env.DB, row);
+  const props = { job: detail, retryable: newest == null || !jobIsActive(newest) };
   return page(
     request,
     env,
@@ -855,7 +863,8 @@ export async function web(
     return artifactsHandler(env, config)(request);
   }
   const buildRoute = /^\/builds(?:\/([^/]+))?$/.exec(pathname);
-  const jobRoute = /^\/(?:repositories|projects)\/([^/]+)\/jobs\/([0-9a-f]{40})\/([^/]+)\/([1-9]\d*)$/.exec(pathname);
+  const jobRoute =
+    /^\/(?:repositories|projects)\/([^/]+)\/jobs\/([0-9a-f]{40})\/([^/]+)\/([1-9]\d*)(?:\/(retry))?$/.exec(pathname);
   const repositoryRoute =
     /^\/projects(?:\/([^/]+)(?:\/(drafts|tree|blob|builds|commits|commit|history)(?:\/(.+))?)?)?$/.exec(pathname);
   const app =
@@ -865,7 +874,6 @@ export async function web(
     pathname.startsWith("/projects/") ||
     pathname.startsWith("/builds") ||
     pathname.startsWith("/repositories/") ||
-    pathname === "/api/jobs/start" ||
     pathname.startsWith("/r/");
   if (!app) return null;
   const method = request.method;
@@ -885,30 +893,28 @@ export async function web(
     return text(403, "an action of the web app comes from its own pages");
   }
   if (jobRoute != null) {
-    if (method !== "GET" && method !== "HEAD") return text(405, "get a job with GET");
     const project = decodePath(jobRoute[1] ?? "");
     if (project == null) return text(404, "not found");
-    return jobPage(request, env, config, project, jobRoute[2] ?? "", jobRoute[3] ?? "", jobRoute[4] ?? "");
-  }
-  if (pathname === "/api/jobs/start") {
-    if (method !== "POST") return text(405, "start a job with POST");
-    const fields = await actionFields(request, ["project", "commit"]);
-    const project = fields.get("project") ?? "";
-    const commit = fields.get("commit") ?? "";
-    if (!validRepository(project) || !/^[0-9a-f]{40}$/.test(commit)) return text(400, "give project and commit");
-    if ((await archivedRepository(env.DB, project)) != null) return text(404, `there is no repository ${project}`);
-    const previous = (await jobsOf(env.DB, project, commit)).find((row) => row.kind === "build");
-    if (previous == null) return text(404, `there is no job for ${commit}`);
-    const made = await newJob(env.DB, {
-      kind: "build",
-      project,
-      branch: previous.branch,
-      commit,
-      pushedBy: null,
-      startedAt: new Date().toISOString(),
-    });
-    await env.JOB.getByName(made.id).run();
-    return Response.json({ job: await jobOf(env.DB, made.id) });
+    const commit = jobRoute[2] ?? "";
+    const kind = jobRoute[3] ?? "";
+    const n = jobRoute[4] ?? "";
+    if (jobRoute[5] != null) {
+      if (method !== "POST") return text(405, "retry a job with POST");
+      const bodyType = request.headers.get("content-type") ?? "";
+      const fields = bodyType.includes("application/json")
+        ? await actionFields(request, ["redirect"])
+        : new Map<string, string>();
+      const existing = await jobOf(env.DB, `${project}@${commit}/${kind}/${n}`);
+      if (existing == null || (await archivedRepository(env.DB, existing.project)) != null) {
+        return text(404, "not found");
+      }
+      const result = await retryJob(env, existing.id, sessionUser(request));
+      if ("refused" in result) return text(409, result.refused);
+      if (fields.get("redirect") === "commit") return redirect(commitUrl(result.job.project, result.job.commit));
+      return redirect(jobUrl(result.job.project, result.job.commit, result.job.kind, result.job.n));
+    }
+    if (method !== "GET" && method !== "HEAD") return text(405, "get a job with GET");
+    return jobPage(request, env, config, project, commit, kind, n);
   }
   if (pathname === "/logout") return method === "POST" ? logout(request, config) : text(405, "sign out with POST");
   if (pathname === "/") {

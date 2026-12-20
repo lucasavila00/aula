@@ -277,6 +277,8 @@ export type CommitProps = PageProps & {
   readonly changes: Changes | null | undefined;
   /** The warning when the build used an older aula than the app. */
   readonly behind?: string | null | undefined;
+  /** Whether a job of the commit is waiting or running: Retry is disabled then. */
+  readonly retryable: boolean;
 };
 
 /** The props of the History tab: the versions of main, newest first. */
@@ -315,6 +317,8 @@ export type RepositoryBuildsProps = PageProps & {
 /** The props of the page of one job. */
 export type JobProps = PageProps & {
   readonly job: JobDetail;
+  /** Whether a job of the input is waiting or running: Retry is disabled then. */
+  readonly retryable: boolean;
 };
 
 /** The props of the page of a video link: the app's top bar and the video in a frame of the media
@@ -383,6 +387,10 @@ export const commitUrl = (repository: string, commit: string): string => `/proje
 /** The page of one job: its project, commit, kind and number. */
 export const jobUrl = (project: string, commit: string, kind: JobKind, n: number): string =>
   `/repositories/${project}/jobs/${commit}/${kind}/${String(n)}`;
+
+/** The action of Retry: POST starts a new job of the same kind and input. */
+export const retryJobUrl = (project: string, commit: string, kind: JobKind, n: number): string =>
+  `${jobUrl(project, commit, kind, n)}/retry`;
 
 /** What the code URL reads of a place in the code browser. */
 type LinkLocation = {

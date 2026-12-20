@@ -10,12 +10,12 @@ Each install sets its limits in the required field `limits` of `aula-cloud.jsonc
 
 | Field | Limits |
 | --- | --- |
-| `buildsPerPersonPerHour` | The builds that one person's pushes start in one hour |
+| `buildsPerPersonPerHour` | The builds that one person's pushes and retries start in one hour |
 | `buildsAtOnce` | The builds that run at once in the install; a new build waits for a free one |
 | `tokensPerPersonPerHour` | The write tokens that `remote` gives one person in one hour |
 | `toolCallsPerPersonPerHour` | The MCP tool calls of one person in one hour |
 
-- **Builds.** The Workflow `Build` takes the email of the pusher from the committer of the pushed commit. The D1 row of each build job keeps that email (`pushed_by`) and the time of the start, the push time for a push build (`started_at`): a push over `buildsPerPersonPerHour` is refused before it starts a Container. Its row and its R2 job have the state `refused` and the message with the time to push a new commit. A refused build is not built later by itself; a new push starts a new build. The message goes through the same pages and `list` line as a failed build.
+- **Builds.** The Workflow `Build` takes the email of the pusher from the committer of the pushed commit. A manual retry keeps the email of the person who retries it. The D1 row of each build job keeps that email (`pushed_by`) and the time of the start, the push time for a push build (`started_at`): a push or retry over `buildsPerPersonPerHour` is refused before it starts a Container. Its row and its R2 job have the state `refused` and the message with the time to push a new commit. A refused build is not built later by itself; a new push or retry starts a new build. The message goes through the same pages and `list` line as a failed build.
 - **Builds at once.** The Durable Object `BuildGate` holds the active build keys of the install, in its storage. A build asks it for a slot and waits in FIFO order when `buildsAtOnce` builds run; it releases the slot when the build ends. A base build that a running build starts uses its parent's slot. There is no separate queue of refused builds and no retry of one.
 - **Write tokens and tool calls.** The D1 table `starts` keeps one row for each write token of `remote` and each MCP tool call of the last hour: its kind, the email of the person and the time. A call adds its row only when the person has fewer rows of that kind than the limit; the same batch deletes the rows older than one hour. A call over a limit gets HTTP 429 with the message and the time to try again: one hour after the oldest row.
 

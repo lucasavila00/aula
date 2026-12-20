@@ -63,10 +63,13 @@ import {
   claimJobStart,
   currentJob,
   jobEnded,
+  jobIsActive,
   jobOf,
   jobsOf,
   newJob,
   newJobOnce,
+  newestJob,
+  newRetryJob,
   setJobStep,
   type JobKind,
   type JobRecord,
@@ -118,6 +121,39 @@ export async function readDiff(bucket: R2Bucket, jobId: string): Promise<StoredD
   const object = await bucket.get(diffKey(jobId));
   // The app wrote it.
   return object == null ? null : object.json<StoredDiff>();
+}
+
+/** What a retry did: the new job, after it ran, or why the retry refused. */
+export type Retried = { readonly job: JobRecord } | { readonly refused: string };
+
+/** Retries the job `id` by hand: starts a new job of the same kind and input, when the newest job
+ * of the input is not waiting or running, and runs it. The retrying person `by` counts as the
+ * start of its kind for `buildsPerPersonPerHour`. There are no automatic retries. */
+export async function retryJob(env: Env, id: string, by: string): Promise<Retried> {
+  const previous = await jobOf(env.DB, id);
+  if (previous == null) return { refused: `there is no job ${id}` };
+  if ((await archivedRepository(env.DB, previous.project)) != null) {
+    return { refused: `the repository ${previous.project} is archived` };
+  }
+  const made = await newRetryJob(env.DB, {
+    kind: previous.kind,
+    project: previous.project,
+    branch: previous.branch,
+    commit: previous.commit,
+    video: previous.video,
+    pushedBy: by,
+    startedAt: new Date().toISOString(),
+  });
+  if (made == null) {
+    const newest = await newestJob(env.DB, previous);
+    const state =
+      newest != null && jobIsActive(newest) ? ` (${newest.kind} ${String(newest.n)} is ${newest.state})` : "";
+    return {
+      refused: `the ${previous.kind} of ${previous.project}@${previous.commit} has a job that is waiting or running${state}: retry it when it ends`,
+    };
+  }
+  await env.JOB.getByName(made.id).run();
+  return { job: (await jobOf(env.DB, made.id)) ?? made };
 }
 
 /** The folder in the Container where the repository is, and where aula site writes. */

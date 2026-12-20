@@ -83,12 +83,12 @@ Each install sets its limits in the required field `limits` of `aula-cloud.jsonc
 
 | Field | What it limits |
 | --- | --- |
-| `buildsPerPersonPerHour` | The builds that one person's pushes start in one hour |
+| `buildsPerPersonPerHour` | The builds that one person's pushes and retries start in one hour |
 | `buildsAtOnce` | The builds that run at once in the install; a new build waits for a free one |
 | `tokensPerPersonPerHour` | The write tokens that `remote` gives one person in one hour |
 | `toolCallsPerPersonPerHour` | The MCP tool calls of one person in one hour |
 
-- A push over `buildsPerPersonPerHour` starts no Container. Its build job has the state `refused` in `list` and on its draft, commit and job pages, with this message:
+- A push or a manual retry over `buildsPerPersonPerHour` starts no Container. The retry counts for the signed-in person who starts it. Its build job has the state `refused` in `list` and on its draft, commit and job pages, with this message:
 
   ```
   Build limit reached: 20 builds in one hour (buildsPerPersonPerHour) for ana@acme.com.
@@ -151,7 +151,7 @@ Make one Access for SaaS application with OIDC: `POST /accounts/<account>/access
 
 ## The web app
 
-The web app says project and draft. The page of a project is `/projects/<repository>`. The page of a draft is `/projects/<repository>/drafts/<branch>`. The history of a draft is `/projects/<repository>/commits/<branch>`. One change is `/projects/<repository>/commit/<sha>`. The history is the first-parent log, newest first, 30 commits a page (`?offset=`). Each row shows the message, author and time. With developer mode on, a row also shows the short hash and the state of the build. A commit page shows its message, the jobs of the commit newest first, the links of its videos when the newest build that passed passed, and, with developer mode on, its code diff against its parent. A job page is `/repositories/<project>/jobs/<commit>/<kind>/<n>`: its state, steps, times and errors. A commit has a list of builds; its links are of the newest that passed.
+The web app says project and draft. The page of a project is `/projects/<repository>`. The page of a draft is `/projects/<repository>/drafts/<branch>`. The history of a draft is `/projects/<repository>/commits/<branch>`. One change is `/projects/<repository>/commit/<sha>`. The history is the first-parent log, newest first, 30 commits a page (`?offset=`). Each row shows the message, author and time. With developer mode on, a row also shows the short hash and the state of the build. A commit page shows its message, the jobs of the commit newest first, the links of its videos when the newest build that passed passed, **Retry**, and, with developer mode on, its code diff against its parent. A job page is `/repositories/<project>/jobs/<commit>/<kind>/<n>`: its state, steps, times, errors and **Retry**. `POST /repositories/<project>/jobs/<commit>/<kind>/<n>/retry` starts a new job of the same kind and input. A commit has a list of builds; its links are of the newest that passed. The retry is disabled while a job of that input is waiting or running. There are no automatic retries: a failed, stopped, refused or passed job can be retried by hand, and a new job writes only the R2 objects that are missing.
 
 The history of a project is `main` in git ([ADR 31](../../docs/adr/31-cloud-git-is-the-only-ledger.md)). Each **Publish** adds one commit to `main`: a version, with its title, its draft, its source commit, who published it and the commits that it squashed. The **History** tab (`/projects/<repository>/history`) lists the versions; each has a page (`/projects/<repository>/history/<n>`) with what it changed.
 
@@ -199,6 +199,8 @@ In claude.ai, add a custom connector with the URL `<APP_URL>/mcp`, and nothing i
 
 To cut a person off, remove them from the policy of the issuer, or revoke their session there. Their client can still call the app until its access token expires: one hour at most.
 
+The MCP tools are `list`, `remote`, `publish`, `retry(job)` and `show`. `retry(job)` starts a new job with the same kind and input as the job id `<project>@<commit>/<kind>/<n>`; it refuses while the newest job of that input is waiting or running. Use it to retry a job that stopped or failed because of the install, not one whose video has errors.
+
 ## The Cloudflare account
 
 The API token is an account token with these permissions:
@@ -224,7 +226,7 @@ The voice **Cloud** (`cloud/voice`) is the voice of the install. Cloudflare AI s
 | --- | --- |
 | The cost | An `en` or `es` install uses Workers AI: its calls are part of the 10,000 free Neurons each day, and it needs no credits. A `pt-BR` install uses AI Gateway credits: load AI credits on the Cloudflare account before the first build. |
 | When | The step `narration` of each build, after `aula check`. It makes each cue of the videos that R2 does not have, at `cues/<sha256>`. A changed cue is a new call; an unchanged cue is not. A play makes no call. |
-| A failed call | The build fails at the step `narration`, with the error of Cloudflare AI. Push again, or start the build again. |
+| A failed call | The build fails at the step `narration`, with the error of Cloudflare AI. Retry the job, or push again. |
 | A new pick | The model and the speaker are in the key of each cue. A new model or speaker in the table makes new cues at the next build of each commit. |
 
 ## The hosted files
@@ -362,7 +364,7 @@ The build of a publish that merges has `with main` after the commit, and a step 
 | `npm ci failed`, `aula check failed` or `aula site failed`                                                                                                  | The repository.                                           | None in the install: the agent that makes the video fixes it.                    |
 | `narration failed: … Cloudflare AI …`                                                                                                                       | A call of Cloudflare AI failed.                           | Load AI credits for `pt-BR`, or check the language of the install, then run the build again. |
 
-A build has 30 minutes, and the app does not start it again. The Worker logs a JSON line at the end of each step of a build (`"message": "aula-cloud build step"`, with the repository, the commit, the step and its milliseconds), and one at the end of the build (`"aula-cloud build ended"`). `wrangler tail` and the Workers logs show them. The Container has no Internet and no token: it reads only the commit, npm's registry and the hosted files through the Worker, and asks the Worker for the speech of the voice Cloud.
+A build has 30 minutes, and the app does not start it again by itself. A person or an agent retries a job by hand with **Retry** on its page or the commit page, or with the MCP tool `retry(job)`. The Worker logs a JSON line at the end of each step of a build (`"message": "aula-cloud build step"`, with the repository, the commit, the step and its milliseconds), and one at the end of the build (`"aula-cloud build ended"`). `wrangler tail` and the Workers logs show them. The Container has no Internet and no token: it reads only the commit, npm's registry and the hosted files through the Worker, and asks the Worker for the speech of the voice Cloud.
 
 ## What R2 holds
 

@@ -674,6 +674,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       ["list", {}],
       ["remote", { repository: "finance" }],
       ["publish", { repository: "finance", draft: "maria/two-columns", commit: "0".repeat(40) }],
+      ["retry", { job: `finance@${"0".repeat(40)}/build/1` }],
     ];
     for (const [name, args] of calls) {
       expect((await mcp(null, "tools/call", { name, arguments: args })).status, name).toBe(401);
@@ -753,6 +754,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       "lucas-video-01-edit-1219",
       "A draft name stays taken forever",
       "Never rebase or force push",
+      "retry a job that stopped or failed because of the install, not one whose video has errors",
       // What a repository must have.
       "aula.json at the top",
       "package.json and package-lock.json",
@@ -815,6 +817,14 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       expect(description("publish")).toContain(phrase);
     }
     expect(description("publish")).not.toMatch(/approv|verdict/i);
+    for (const phrase of [
+      "same kind and input",
+      "waiting or running",
+      "<project>@<commit>/<kind>/<n>",
+      "no automatic retries",
+    ]) {
+      expect(description("retry")).toContain(phrase);
+    }
   });
 
   // The source in git: the repository "finance", cloned and pushed with real git through the Worker.
@@ -1859,7 +1869,7 @@ document.body.append(frame);
     await expect(versions.first()).toContainText("alice@example.com published it");
   });
 
-  await test.step("a second job of a commit gets n = 2, a new site, and the links follow it; a failed n = 3 leaves them", async () => {
+  await test.step("a build stopped in the middle is retried in the web app, passes, and the commit page lists both jobs", async () => {
     const carol = commits["carol/columns"] ?? "";
     const before = d1Rows(
       app,
@@ -1872,48 +1882,125 @@ document.body.append(frame);
     const requestsBefore = cloud.host.requests.length;
     const playersBefore = storedPlayers().length;
     const callsBefore = aiCalls().length;
-    const answer = await actionAs(session, "/api/jobs/start", "POST", { project: "finance", commit: carol });
-    expect(answer.status).toBe(200);
-    const body: unknown = await answer.json();
-    const started = Object(Reflect.get(Object(body), "job"));
-    expect(Reflect.get(started, "id")).toBe(`finance@${carol}/build/2`);
-    expect(Reflect.get(started, "state")).toBe("passed");
+    // The build 1 stopped in the middle: its Container went away during narration. Its state is
+    // `stopped`, with no site; the commit has no links until a job passes.
+    const stoppedAt = new Date().toISOString();
+    d1Execute(
+      app,
+      `UPDATE jobs SET state = 'stopped', step = 'narration', site = NULL, error = 'the build failed: the Container stopped', ended_at = '${stoppedAt}' WHERE id = 'finance@${carol}/build/1'`,
+    );
+    const stoppedPage = await writerHtml(session, `/repositories/finance/jobs/${carol}/build/1`);
+    expect(stoppedPage).toContain('"state":"stopped"');
+    expect(stoppedPage).toContain("the build failed: the Container stopped");
+    // Retry on the job page starts a new job of the same input and shows its page.
+    await page.goto(`${APP}/repositories/finance/jobs/${carol}/build/1`);
+    const retryButton = page.getByRole("button", { name: "Retry", exact: true });
+    await expect(retryButton).toBeEnabled();
+    await retryButton.click();
+    await page.waitForURL(`${APP}/repositories/finance/jobs/${carol}/build/2`, { timeout: 180_000 });
+    await expect(page.getByText("passed", { exact: true }).first()).toBeVisible();
     const after = d1Rows(
       app,
       `SELECT id, n, state, site FROM jobs WHERE project = 'finance' AND "commit" = '${carol}' ORDER BY n`,
     );
     expect(after.map(({ id, n, state }) => ({ id, n, state }))).toEqual([
-      { id: `finance@${carol}/build/1`, n: 1, state: "passed" },
+      { id: `finance@${carol}/build/1`, n: 1, state: "stopped" },
       { id: `finance@${carol}/build/2`, n: 2, state: "passed" },
     ]);
+    expect(after[0]?.["site"]).toBeNull();
     expect(after[1]?.site).not.toBe(siteBefore);
     expect(r2Has(app, `jobs/finance@${carol}/build/2.json`)).toBe(true);
     expect(r2Has(app, `jobs/finance@${carol}/build/2.snapshot.json`)).toBe(true);
     expect(r2Has(app, `jobs/finance@${carol}/build/2.diff.json`)).toBe(true);
-    // The content keys were not written again.
+    // The new job wrote only the objects that R2 did not have.
     expect(cloud.host.requests.length).toBe(requestsBefore);
     expect(storedPlayers().length).toBe(playersBefore);
     expect(aiCalls().length).toBe(callsBefore);
     const frameAfter = await frameUrlOf(preview("carol/columns", "two-columns"), session);
     expect(/\/s\/([a-z2-7]+)\//.exec(frameAfter)?.[1]).toBe(String(after[1]?.site));
-    // The list line shows the links of the current job and the other job one line.
     const listLine = await listed("finance", "carol/columns");
     expect(listLine).toContain(`@${carol}: ${preview("carol/columns", "two-columns")}`);
-    expect(listLine).toContain("build 1 passed");
-    // A failed build 3 leaves the links on the passed job 2.
-    const failedAt = new Date().toISOString();
+    expect(listLine).toContain(`build 1 stopped: the build failed: the Container stopped (finance@${carol}/build/1)`);
+    // The commit page lists both jobs, newest first, and passed jobs can be retried.
+    await page.goto(`${APP}/projects/finance/commit/${carol}`);
+    const jobs = page.getByRole("region", { name: "Jobs" });
+    await expect(jobs).toContainText(`finance@${carol}/build/1`);
+    await expect(jobs).toContainText(`finance@${carol}/build/2`);
+    await expect(jobs).toContainText("stopped");
+    await expect(jobs).toContainText("passed");
+    await expect(jobs.getByRole("button", { name: "Retry", exact: true })).toBeEnabled();
+  });
+
+  await test.step("a retry of a passed build by the MCP tool adds a third job, and the links follow the newest that passed", async () => {
+    const carol = commits["carol/columns"] ?? "";
+    const second = d1Rows(
+      app,
+      `SELECT site FROM jobs WHERE project = 'finance' AND "commit" = '${carol}' AND n = 2`,
+    )[0]?.["site"];
+    const requestsBefore = cloud.host.requests.length;
+    const playersBefore = storedPlayers().length;
+    const callsBefore = aiCalls().length;
+    const retried = await tool(bearer, "retry", { job: `finance@${carol}/build/2` });
+    expect(retried.refused, retried.text).toBe(false);
+    expect(retried.text).toContain(`build 3 of finance@${carol} passed (finance@${carol}/build/3)`);
+    expect(retried.text).toContain(preview("carol/columns", "two-columns"));
+    const after = d1Rows(
+      app,
+      `SELECT id, n, state, site FROM jobs WHERE project = 'finance' AND "commit" = '${carol}' ORDER BY n`,
+    );
+    expect(after.map(({ id, n, state }) => ({ id, n, state }))).toEqual([
+      { id: `finance@${carol}/build/1`, n: 1, state: "stopped" },
+      { id: `finance@${carol}/build/2`, n: 2, state: "passed" },
+      { id: `finance@${carol}/build/3`, n: 3, state: "passed" },
+    ]);
+    expect(after[2]?.site).not.toBe(second);
+    expect(r2Has(app, `jobs/finance@${carol}/build/3.json`)).toBe(true);
+    expect(r2Has(app, `jobs/finance@${carol}/build/3.snapshot.json`)).toBe(true);
+    expect(r2Has(app, `jobs/finance@${carol}/build/3.diff.json`)).toBe(true);
+    expect(cloud.host.requests.length).toBe(requestsBefore);
+    expect(storedPlayers().length).toBe(playersBefore);
+    expect(aiCalls().length).toBe(callsBefore);
+    const frameAfter = await frameUrlOf(preview("carol/columns", "two-columns"), session);
+    expect(/\/s\/([a-z2-7]+)\//.exec(frameAfter)?.[1]).toBe(String(after[2]?.site));
+    const listLine = await listed("finance", "carol/columns");
+    expect(listLine).toContain(`@${carol}: ${preview("carol/columns", "two-columns")}`);
+    expect(listLine).toContain("build 1 stopped");
+    expect(listLine).toContain("build 2 passed");
+    const commitHtml = await writerHtml(session, `/projects/finance/commit/${carol}`);
+    expect(commitHtml).toContain(`finance@${carol}/build/1`);
+    expect(commitHtml).toContain(`finance@${carol}/build/2`);
+    expect(commitHtml).toContain(`finance@${carol}/build/3`);
+
+    // A retry of an input whose newest job is waiting or running is refused, and the buttons are
+    // disabled. A request with no session goes to the sign-in page.
+    const at = new Date().toISOString();
     d1Execute(
       app,
-      `INSERT INTO jobs (id, kind, project, branch, "commit", video, n, state, step, site, error, pushed_by, started_at, ended_at) VALUES ('finance@${carol}/build/3', 'build', 'finance', 'carol/columns', '${carol}', NULL, 3, 'failed', 'aula check', NULL, 'aula check failed:', NULL, '${failedAt}', '${failedAt}')`,
+      `INSERT INTO jobs (id, kind, project, branch, "commit", video, n, state, step, site, error, pushed_by, started_at, ended_at) VALUES ('finance@${carol}/build/4', 'build', 'finance', 'carol/columns', '${carol}', NULL, 4, 'waiting', NULL, NULL, NULL, NULL, '${at}', NULL)`,
     );
-    const frameFailed = await frameUrlOf(preview("carol/columns", "two-columns"), session);
-    expect(/\/s\/([a-z2-7]+)\//.exec(frameFailed)?.[1]).toBe(String(after[1]?.site));
-    const afterFailure = await listed("finance", "carol/columns");
-    expect(afterFailure.split("\n")[0]).toContain(`@${carol}: ${preview("carol/columns", "two-columns")}`);
-    expect(afterFailure).toContain("build 3 failed: aula check failed:");
-    const commitHtml = await writerHtml(session, `/projects/finance/commit/${carol}`);
-    expect(commitHtml).toContain(`finance@${carol}/build/3`);
-    expect(commitHtml).toContain('"state":"failed"');
+    for (const state of ["waiting", "running"]) {
+      d1Execute(app, `UPDATE jobs SET state = '${state}' WHERE id = 'finance@${carol}/build/4'`);
+      const refused = await tool(bearer, "retry", { job: `finance@${carol}/build/3` });
+      expect(refused.refused, refused.text).toBe(true);
+      expect(refused.text).toContain("waiting or running");
+    }
+    const webRefused = await actionAs(session, `/repositories/finance/jobs/${carol}/build/3/retry`, "POST", {
+      redirect: "job",
+    });
+    expect(webRefused.status).toBe(409);
+    expect(await webRefused.text()).toContain("waiting or running");
+    const signedOut = await actionAs(null, `/repositories/finance/jobs/${carol}/build/3/retry`, "POST", {
+      redirect: "job",
+    });
+    expect(signedOut.status).toBe(302);
+    expect(signedOut.headers.get("location")).toContain("/login?next=");
+    await page.goto(`${APP}/projects/finance/commit/${carol}`);
+    await expect(
+      page.getByRole("region", { name: "Jobs" }).getByRole("button", { name: "Retry", exact: true }),
+    ).toBeDisabled();
+    await page.goto(`${APP}/repositories/finance/jobs/${carol}/build/3`);
+    await expect(page.getByRole("button", { name: "Retry", exact: true })).toBeDisabled();
+    d1Execute(app, `DELETE FROM jobs WHERE id = 'finance@${carol}/build/4'`);
   });
 
   await test.step("a signed-in preview link stays on the app, has the top bar, and its grant works once", async () => {
@@ -2601,6 +2688,28 @@ document.body.append(frame);
         { timeout: 180_000, intervals: [2000] },
       )
       .toContain(`@${afterHour}: ${APP}/r/finance/@${afterHour}/two-columns/`);
+
+    // A retried job counts as a start of its kind for buildsPerPersonPerHour: age the builds again
+    // so the retry is allowed, and the next retry is refused by the limit.
+    d1Execute(app, `UPDATE jobs SET started_at = '${old}' WHERE pushed_by = '${email}' AND state <> 'refused'`);
+    const retried = await tool(bearer, "retry", { job: `finance@${afterHour}/build/1` });
+    expect(retried.refused, retried.text).toBe(false);
+    expect(retried.text).toContain(`build 2 of finance@${afterHour} passed (finance@${afterHour}/build/2)`);
+    expect(retried.text).toContain(`${APP}/r/finance/@${afterHour}/two-columns/`);
+    const retriedJob = d1Rows(app, `SELECT state, pushed_by FROM jobs WHERE id = 'finance@${afterHour}/build/2'`)[0];
+    expect(retriedJob).toEqual({ state: "passed", pushed_by: email });
+    const refusedRetry = await tool(bearer, "retry", { job: `finance@${afterHour}/build/1` });
+    expect(refusedRetry.refused, refusedRetry.text).toBe(true);
+    expect(refusedRetry.text).toContain(
+      `Build limit reached: 1 build in one hour (buildsPerPersonPerHour) for ${email}.`,
+    );
+    expect(d1Rows(app, `SELECT state, pushed_by FROM jobs WHERE id = 'finance@${afterHour}/build/3'`)[0]).toEqual({
+      state: "refused",
+      pushed_by: email,
+    });
+    expect((await listed("finance", "limits/refused")).split("\n")[0]).toContain(
+      `@${afterHour}: ${APP}/r/finance/@${afterHour}/two-columns/`,
+    );
 
     // A write token of remote over tokensPerPersonPerHour (1) gets HTTP 429 with the time. The
     // tokens of the steps before are in the hour: age them, as the builds above.
