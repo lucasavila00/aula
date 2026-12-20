@@ -570,12 +570,15 @@ export async function runSite(
   };
   if (!ok) return fail(asBuildErrors(errors));
 
-  let narration: {
-    narrator: string;
-    cueVoice: string;
-    cueBuild: string;
-    cueHashes: readonly string[];
-  } | null | undefined = null;
+  let narration:
+    | {
+        narrator: string;
+        cueVoice: string;
+        cueBuild: string;
+        cueHashes: readonly string[];
+      }
+    | null
+    | undefined = null;
   let narrated = 0;
   if (narrationUrl != null) {
     if (voice == null) return fault("the check passed, and the narration did not start", "report it");
