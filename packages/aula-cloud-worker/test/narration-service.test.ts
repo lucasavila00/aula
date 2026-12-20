@@ -140,7 +140,7 @@ test("POST /cues refuses a body that is not a cues request or has a hash that is
   }
 });
 
-test("POST /speech speaks the sentence through Cloudflare AI and answers a 24 kHz WAV file", async () => {
+test("POST /speech speaks the sentence through Cloudflare AI and answers the WAV file of the model", async () => {
   const service = env("en", bucket([]));
   const response = await handleNarration(
     service,
@@ -151,7 +151,7 @@ test("POST /speech speaks the sentence through Cloudflare AI and answers a 24 kH
   expect(response.headers.get("content-type")).toBe("audio/wav");
   expect(service.calls).toEqual([{ text: "Hello.", speaker: "pandora" }]);
   const bytes = new Uint8Array(await response.arrayBuffer());
-  expect(new DataView(bytes.buffer).getUint32(24, true)).toBe(24_000);
+  expect(bytes).toEqual(wav([0, 800, -800, 0], 48_000));
 });
 
 test("PUT /cue/<hash> stores a cue only when the build asked for it, and records it", async () => {
