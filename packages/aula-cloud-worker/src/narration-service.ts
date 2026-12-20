@@ -7,27 +7,12 @@
 import type { Capabilities } from "@beff/diy";
 import { CONTRACT, contractMismatch, type NarrationCuesAnswer, type NarrationVoice, Parsers } from "aula-cloud-core";
 
-import type { FetchCapability } from "./capabilities.ts";
-import { CUE_HASH, cueKey, cueVoice, type NarrationEnv, narratorId, speak } from "./narration.ts";
+import type { BindingsCapability, FetchCapability } from "./capabilities.ts";
+import { CUE_HASH, cueKey, cueVoice, narratorId, speak } from "./narration.ts";
 import { once } from "./r2.ts";
 
 /** The largest finished cue that the Worker stores: 50 MB. */
 const MAX_CUE_BYTES = 50_000_000;
-
-/** The bucket of the narration service: R2 in a deploy, a plain fake in a test. */
-export interface NarrationBucket {
-  head(key: string): Promise<unknown>;
-  put(
-    key: string,
-    value: Uint8Array,
-    options: { readonly httpMetadata: { readonly contentType: string }; readonly onlyIf: Headers },
-  ): Promise<unknown>;
-}
-
-/** The environment of the narration service. */
-export interface NarrationServiceEnv extends NarrationEnv {
-  readonly BUNDLES: NarrationBucket;
-}
 
 /** The Durable Object of the build whose narration the service answers: the refusal of its start,
  * its progress and the cues that it expects. */
@@ -41,8 +26,7 @@ export interface NarrationBuilder {
 /** The answer of the narration service to `request`: POST /start, POST /cues, POST /speech,
  * PUT /cue/<hash>, or 403 for anything else. The request bodies and the cue hash are parsed here. */
 export async function handleNarration(
-  capabilities: Capabilities<FetchCapability>,
-  env: NarrationServiceEnv,
+  capabilities: Capabilities<FetchCapability | BindingsCapability>,
   builder: NarrationBuilder,
   request: Request,
 ): Promise<Response> {
@@ -51,7 +35,7 @@ export async function handleNarration(
     const parsed = Parsers.NarrationStart.safeParse(await request.json());
     if (!parsed.success) return new Response("give { contract, aula, language }\n", { status: 400 });
     const { contract, aula, language } = parsed.data;
-    const own = env.AULA_LANGUAGE;
+    const own = capabilities.bindings.AULA_LANGUAGE;
     const refused =
       contract !== CONTRACT
         ? contractMismatch({ aula, contract })
@@ -62,7 +46,7 @@ export async function handleNarration(
       await builder.narrationRefused(refused);
       return new Response(`${refused}\n`, { status: 409 });
     }
-    const voice: NarrationVoice = { narrator: narratorId(env), cueVoice: cueVoice(env) };
+    const voice: NarrationVoice = { narrator: narratorId(capabilities), cueVoice: cueVoice(capabilities) };
     return Response.json(voice);
   }
   if (request.method === "POST" && url.pathname === "/cues") {
@@ -73,14 +57,14 @@ export async function handleNarration(
     }
     const { cues } = parsed.data;
     const missing: string[] = [];
-    for (const hash of cues) if ((await env.BUNDLES.head(cueKey(hash))) == null) missing.push(hash);
+    for (const hash of cues) if ((await capabilities.bindings.BUNDLES.head(cueKey(hash))) == null) missing.push(hash);
     await builder.narrationCues(cues, missing);
     const answer: NarrationCuesAnswer = { missing };
     return Response.json(answer);
   }
   if (request.method === "POST" && url.pathname === "/speech") {
     const text = await request.text();
-    const spoken = await speak(capabilities, env, text);
+    const spoken = await speak(capabilities, text);
     if ("failed" in spoken) return new Response(`${spoken.failed}\n`, { status: 502 });
     return new Response(spoken.wav, { headers: { "Content-Type": "audio/wav" } });
   }
@@ -94,7 +78,7 @@ export async function handleNarration(
     // R2 is immutable (ADR 33): the Worker writes a cue only when its key is free, and never
     // overwrites it. The model gives other bytes on each call, so when two builds made the same
     // cue at the same time, the first one that R2 stored is the cue of both.
-    await env.BUNDLES.put(cueKey(hash), bytes, {
+    await capabilities.bindings.BUNDLES.put(cueKey(hash), bytes, {
       httpMetadata: { contentType: "application/octet-stream" },
       ...once(),
     });

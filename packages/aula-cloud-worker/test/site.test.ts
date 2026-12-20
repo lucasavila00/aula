@@ -4,6 +4,7 @@
 import { expect, test } from "vitest";
 
 import { byteRange, fileBody, readSite } from "../src/site.ts";
+import { bindingsOf } from "./capabilities.ts";
 
 const encoder = new TextEncoder();
 
@@ -60,25 +61,26 @@ test("readSite keeps the record in memory, and fileBody serves a sub-range of th
   });
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a fake R2 bucket with the get that a site uses
   const r2 = bucket as unknown as R2Bucket;
-  const site = await readSite(r2, "abc");
+  const capabilities = bindingsOf({ BUNDLES: r2 });
+  const site = await readSite(capabilities, "abc");
   expect(site).toMatchObject({ id: "abc", aula: "1.2.3", lite: "lite.html" });
   if (site == null) throw new Error("no site");
-  expect(await readSite(r2, "abc")).toBe(site);
+  expect(await readSite(capabilities, "abc")).toBe(site);
   expect(getCount()).toBe(1);
-  expect(await readSite(r2, "missing")).toBeNull();
+  expect(await readSite(capabilities, "missing")).toBeNull();
 
-  const full = await fileBody(r2, site, "v/aula-bundle.json", null);
+  const full = await fileBody(capabilities, site, "v/aula-bundle.json", null);
   expect(full?.status).toBe(200);
   expect(await full?.arrayBuffer()).toEqual(tar.subarray(100, 100 + json.length).buffer);
   expect(full?.headers.get("content-type")).toBe("application/json");
 
-  const part = await fileBody(r2, site, "v/aula-bundle.json", "bytes=10-19");
+  const part = await fileBody(capabilities, site, "v/aula-bundle.json", "bytes=10-19");
   expect(part?.status).toBe(206);
   expect(part?.headers.get("content-range")).toBe(`bytes 10-19/${String(json.length)}`);
   expect(new Uint8Array((await part?.arrayBuffer()) ?? [])).toEqual(tar.subarray(110, 120));
 
-  const refused = await fileBody(r2, site, "v/aula-bundle.json", `bytes=${String(json.length)}-`);
+  const refused = await fileBody(capabilities, site, "v/aula-bundle.json", `bytes=${String(json.length)}-`);
   expect(refused?.status).toBe(416);
   expect(refused?.headers.get("content-range")).toBe(`bytes */${String(json.length)}`);
-  expect(await fileBody(r2, site, "missing", null)).toBeNull();
+  expect(await fileBody(capabilities, site, "missing", null)).toBeNull();
 });

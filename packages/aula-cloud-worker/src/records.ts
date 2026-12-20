@@ -17,7 +17,7 @@
 
 import type { Capabilities } from "@beff/diy";
 import type { Built } from "./build.ts";
-import { type WallClockCapability, isoTime } from "./capabilities.ts";
+import { type BindingsCapability, type WallClockCapability, isoTime } from "./capabilities.ts";
 
 /** The kind of work of a job. `mp4` will be another kind. */
 export type JobKind = "build";
@@ -121,24 +121,24 @@ const SCHEMA = [
 const made = new WeakSet<D1Database>();
 
 /** `db`, after it has the tables: the first call of an isolate makes them if they are absent. */
-async function tables(db: D1Database): Promise<D1Database> {
-  if (!made.has(db)) {
-    await db.batch(SCHEMA.map((sql) => db.prepare(sql)));
-    made.add(db);
+async function tables(capabilities: Capabilities<BindingsCapability>): Promise<D1Database> {
+  if (!made.has(capabilities.bindings.DB)) {
+    await capabilities.bindings.DB.batch(SCHEMA.map((sql) => capabilities.bindings.DB.prepare(sql)));
+    made.add(capabilities.bindings.DB);
   }
-  return db;
+  return capabilities.bindings.DB;
 }
 
 /** How many build jobs of `pushedBy` started (were queued) in the hour from `since`, and the time
  * of the oldest. `except` leaves out one job (the job that asks if it may start). */
 export async function buildsSince(
-  db: D1Database,
+  capabilities: Capabilities<BindingsCapability>,
   pushedBy: string,
   since: string,
   except: string,
 ): Promise<{ readonly count: number; readonly oldest: string | null | undefined }> {
   const row = await (
-    await tables(db)
+    await tables(capabilities)
   )
     .prepare(
       `SELECT COUNT(*) AS count, MIN(queued_at) AS oldest FROM jobs
@@ -160,10 +160,15 @@ export const jobIdOf = (input: Pick<JobStart, "kind" | "project" | "commit">, n:
 /** Inserts the job `n` of an input as `accepted`, only when `n` is the next number of the input
  * and no job of the input is not ended: `n` = 1 for a commit with no job (a push), or one more than
  * the newest, ended job (a retry). Answers whether it inserted the row. */
-export async function acceptJob(db: D1Database, input: JobStart, n: number, createdAt: string): Promise<boolean> {
+export async function acceptJob(
+  capabilities: Capabilities<BindingsCapability>,
+  input: JobStart,
+  n: number,
+  createdAt: string,
+): Promise<boolean> {
   const video = valueOrNull(input.video);
   const result = await (
-    await tables(db)
+    await tables(capabilities)
   )
     .prepare(
       `INSERT INTO jobs (id, kind, project, branch, "commit", video, n, state, pushed_by, created_at)
@@ -202,14 +207,14 @@ export async function acceptJob(db: D1Database, input: JobStart, n: number, crea
  * builds it (its run has the slot and the Container), or `passed` with `site` when it is a copy of
  * the draft's job (same tree, no run). The squash commit is new, so it has no job. */
 export async function newPublishJob(
-  db: D1Database,
+  capabilities: Capabilities<BindingsCapability>,
   input: JobStart,
   at: string,
   end: { readonly state: "running" } | { readonly state: "passed"; readonly site: string },
 ): Promise<JobRecord> {
   const passed = end.state === "passed";
   const row = await (
-    await tables(db)
+    await tables(capabilities)
   )
     .prepare(
       `INSERT INTO jobs (id, kind, project, branch, "commit", video, n, state, site, pushed_by, created_at, queued_at, ended_at)
@@ -239,12 +244,12 @@ export async function newPublishJob(
  * fewer than `window.perHour` build jobs of `window.pushedBy` were queued since `window.since`.
  * Answers whether the row changed. */
 export async function queueJob(
-  db: D1Database,
+  capabilities: Capabilities<BindingsCapability>,
   id: string,
   queuedAt: string,
   window: { readonly pushedBy: string; readonly since: string; readonly perHour: number } | null | undefined,
 ): Promise<boolean> {
-  const database = await tables(db);
+  const database = await tables(capabilities);
   if (window == null) {
     const result = await database
       .prepare("UPDATE jobs SET state = 'queued', queued_at = ? WHERE id = ? AND state = 'accepted'")
@@ -266,9 +271,9 @@ export async function queueJob(
 }
 
 /** `queued` → `running`: the job `id` has a slot. Answers whether the row changed. */
-export async function jobRunning(db: D1Database, id: string): Promise<boolean> {
+export async function jobRunning(capabilities: Capabilities<BindingsCapability>, id: string): Promise<boolean> {
   const result = await (
-    await tables(db)
+    await tables(capabilities)
   )
     .prepare("UPDATE jobs SET state = 'running' WHERE id = ? AND state = 'queued'")
     .bind(id)
@@ -277,23 +282,31 @@ export async function jobRunning(db: D1Database, id: string): Promise<boolean> {
 }
 
 /** The step now of the job `id`, while it is `running`. */
-export async function setJobStep(db: D1Database, id: string, step: string): Promise<void> {
-  await (await tables(db)).prepare("UPDATE jobs SET step = ? WHERE id = ? AND state = 'running'").bind(step, id).run();
+export async function setJobStep(
+  capabilities: Capabilities<BindingsCapability>,
+  id: string,
+  step: string,
+): Promise<void> {
+  await (
+    await tables(capabilities)
+  )
+    .prepare("UPDATE jobs SET step = ? WHERE id = ? AND state = 'running'")
+    .bind(step, id)
+    .run();
 }
 
 /** Ends the job `id` with its result `built` (the result in R2): `passed` with its site, or the
  * state of its errors, with the step that failed. Only a job that is not ended changes. Answers
  * whether the row changed. */
 export async function jobEnded(
-  capabilities: Capabilities<WallClockCapability>,
-  db: D1Database,
+  capabilities: Capabilities<WallClockCapability | BindingsCapability>,
   id: string,
   built: Built,
   step: string | null | undefined,
 ): Promise<boolean> {
   const failed = "errors" in built;
   const result = await (
-    await tables(db)
+    await tables(capabilities)
   )
     .prepare(
       `UPDATE jobs SET state = ?, step = ?, site = ?, error = ?, ended_at = ?
@@ -313,11 +326,11 @@ export async function jobEnded(
 
 /** The newest job of an input, whatever its state, or null. */
 export async function newestJob(
-  db: D1Database,
+  capabilities: Capabilities<BindingsCapability>,
   input: Pick<JobStart, "kind" | "project" | "commit" | "video">,
 ): Promise<JobRecord | null | undefined> {
   const row = await (
-    await tables(db)
+    await tables(capabilities)
   )
     .prepare(
       `SELECT ${JOB_COLUMNS} FROM jobs
@@ -331,14 +344,14 @@ export async function newestJob(
 
 /** The newest job of the input whose state is `passed`, or null. */
 export async function currentJob(
-  db: D1Database,
+  capabilities: Capabilities<BindingsCapability>,
   kind: JobKind,
   project: string,
   commit: string,
   video?: string | null | undefined,
 ): Promise<JobRecord | null | undefined> {
   const row = await (
-    await tables(db)
+    await tables(capabilities)
   )
     .prepare(
       `SELECT ${JOB_COLUMNS} FROM jobs
@@ -351,9 +364,13 @@ export async function currentJob(
 }
 
 /** Every job of the commit, newest first. */
-export async function jobsOf(db: D1Database, project: string, commit: string): Promise<JobRecord[]> {
+export async function jobsOf(
+  capabilities: Capabilities<BindingsCapability>,
+  project: string,
+  commit: string,
+): Promise<JobRecord[]> {
   const result = await (
-    await tables(db)
+    await tables(capabilities)
   )
     .prepare(`SELECT ${JOB_COLUMNS} FROM jobs WHERE project = ? AND "commit" = ? ORDER BY created_at DESC, id DESC`)
     .bind(project, commit)
@@ -364,7 +381,7 @@ export async function jobsOf(db: D1Database, project: string, commit: string): P
 /** The jobs, newest first: of one project when `project` is given, of one branch when `branch` is
  * given, before `before` (the created_at of the last row of the page before) for the next page. */
 export async function jobs(
-  db: D1Database,
+  capabilities: Capabilities<BindingsCapability>,
   options: {
     readonly project?: string | null | undefined;
     readonly branch?: string | null | undefined;
@@ -387,7 +404,7 @@ export async function jobs(
   }
   const clause = where.length === 0 ? "" : ` WHERE ${where.join(" AND ")}`;
   const result = await (
-    await tables(db)
+    await tables(capabilities)
   )
     .prepare(`SELECT ${JOB_COLUMNS} FROM jobs${clause} ORDER BY created_at DESC, id DESC LIMIT ${String(PAGE)}`)
     .bind(...values)
@@ -396,9 +413,12 @@ export async function jobs(
 }
 
 /** The job with the id `id`, or null. */
-export async function jobOf(db: D1Database, id: string): Promise<JobRecord | null | undefined> {
+export async function jobOf(
+  capabilities: Capabilities<BindingsCapability>,
+  id: string,
+): Promise<JobRecord | null | undefined> {
   const row = await (
-    await tables(db)
+    await tables(capabilities)
   )
     .prepare(`SELECT ${JOB_COLUMNS} FROM jobs WHERE id = ?`)
     .bind(id)
@@ -409,13 +429,12 @@ export async function jobOf(db: D1Database, id: string): Promise<JobRecord | nul
 /** Archives a repository: its pages and links give 404, and pushes and publishes are refused. The
  * git repository in Artifacts and the sites in R2 stay. Deleting its row restores it. */
 export async function archiveRepository(
-  capabilities: Capabilities<WallClockCapability>,
-  db: D1Database,
+  capabilities: Capabilities<WallClockCapability | BindingsCapability>,
   repository: string,
   archivedBy: string,
 ): Promise<void> {
   await (
-    await tables(db)
+    await tables(capabilities)
   )
     .prepare(
       `INSERT INTO archived_repositories (repository, archived_by, archived) VALUES (?, ?, ?)
@@ -427,19 +446,19 @@ export async function archiveRepository(
 
 /** The archive row of `repository`, or null when it is not archived. */
 export async function archivedRepository(
-  db: D1Database,
+  capabilities: Capabilities<BindingsCapability>,
   repository: string,
 ): Promise<ArchivedRepository | null | undefined> {
-  return (await tables(db))
+  return (await tables(capabilities))
     .prepare("SELECT repository, archived_by, archived FROM archived_repositories WHERE repository = ?")
     .bind(repository)
     .first<ArchivedRepository>();
 }
 
 /** The names of the archived repositories. */
-export async function archivedRepositories(db: D1Database): Promise<string[]> {
+export async function archivedRepositories(capabilities: Capabilities<BindingsCapability>): Promise<string[]> {
   const result = await (
-    await tables(db)
+    await tables(capabilities)
   )
     .prepare("SELECT repository FROM archived_repositories ORDER BY repository")
     .all<{ readonly repository: string }>();

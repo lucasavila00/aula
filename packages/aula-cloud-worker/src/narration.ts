@@ -28,7 +28,7 @@
 // text with the word `xyzzy`. The code of the Worker is the same in dev and in a deploy.
 
 import type { Capabilities } from "@beff/diy";
-import type { FetchCapability } from "./capabilities.ts";
+import type { BindingsCapability, FetchCapability } from "./capabilities.ts";
 
 /** The voice of one language: its id in the voice registry of aula, a model of Cloudflare AI and
  * a speaker of that model. */
@@ -51,18 +51,6 @@ export const VOICE_TABLE: Readonly<Record<CloudLanguage, CloudVoice>> = {
   "pt-BR": { id: "cloud-gemini/kore", model: "google/gemini-3.8-flash-tts", speaker: "Kore" },
 };
 
-/** The narration environment: the language of the install and the `AI` binding. */
-export interface NarrationEnv {
-  readonly AULA_LANGUAGE?: string | null | undefined;
-  readonly AI: {
-    run(
-      model: string,
-      input: Readonly<Record<string, string>>,
-      options?: { readonly returnRawResponse?: boolean | null | undefined } | null | undefined,
-    ): unknown;
-  };
-}
-
 /** The samples a second of the voices of aula, and of a raw PCM speech with no rate. */
 export const RATE = 24_000;
 /** The hash of a cue key. */
@@ -84,19 +72,19 @@ function voiceForLanguage(language: string | null | undefined): CloudVoice {
 }
 
 /** The model and the speaker of the language of the install. */
-function voiceOf(env: Pick<NarrationEnv, "AULA_LANGUAGE">): CloudVoice {
-  return voiceForLanguage(env.AULA_LANGUAGE);
+function voiceOf(capabilities: Capabilities<BindingsCapability>): CloudVoice {
+  return voiceForLanguage(capabilities.bindings.AULA_LANGUAGE);
 }
 
 /** The voice of the cue keys of the install: the voice id, the model and the speaker of its
  * language. */
-export const cueVoice = (env: Pick<NarrationEnv, "AULA_LANGUAGE">): string => {
-  const { id, model, speaker } = voiceOf(env);
+export const cueVoice = (capabilities: Capabilities<BindingsCapability>): string => {
+  const { id, model, speaker } = voiceOf(capabilities);
   return `${id}:${model}:${speaker}`;
 };
 
 /** The voice id of the install: the voice of its language in the registry of aula. */
-export const narratorId = (env: Pick<NarrationEnv, "AULA_LANGUAGE">): string => voiceOf(env).id;
+export const narratorId = (capabilities: Capabilities<BindingsCapability>): string => voiceOf(capabilities).id;
 
 /** The key of a finished cue in R2. */
 export const cueKey = (hash: string): string => `cues/${hash}`;
@@ -213,20 +201,19 @@ async function answerBytes(
 /** The speech of `text` from the `AI` binding, with the model and speaker of the language of the
  * install, as the WAV file of the model, or the error of the call. */
 export async function speak(
-  capabilities: Capabilities<FetchCapability>,
-  env: NarrationEnv,
+  capabilities: Capabilities<FetchCapability | BindingsCapability>,
   text: string,
 ): Promise<{ readonly wav: Uint8Array<ArrayBuffer> } | { readonly failed: string }> {
   let pick: CloudVoice | null | undefined = undefined;
   try {
-    pick = voiceOf(env);
+    pick = voiceOf(capabilities);
     const adapter = MODEL_ADAPTERS[pick.model];
     if (adapter == null) throw new Error(`there is no adapter for the model ${pick.model}`);
     const input = adapter.input(text, pick.speaker);
     const answer =
       adapter.raw === true
-        ? await env.AI.run(pick.model, input, { returnRawResponse: true })
-        : await env.AI.run(pick.model, input);
+        ? await capabilities.bindings.AI.run(pick.model, input, { returnRawResponse: true })
+        : await capabilities.bindings.AI.run(pick.model, input);
     return { wav: await answerBytes(capabilities, answer, pick.model) };
   } catch (error) {
     const who = pick == null ? "Cloudflare AI" : `Cloudflare AI (${pick.model})`;

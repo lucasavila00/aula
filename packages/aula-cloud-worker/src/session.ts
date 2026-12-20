@@ -7,8 +7,8 @@ import type { Capabilities } from "@beff/diy";
 import { decodeJwt } from "jose";
 
 import { discovery, validToken } from "./auth.ts";
-import type { FetchCapability } from "./capabilities.ts";
-import { type Settings, text } from "./env.ts";
+import type { BindingsCapability, FetchCapability } from "./capabilities.ts";
+import { settings, text } from "./env.ts";
 import { away } from "./inertia.ts";
 import { base64url } from "./token.ts";
 
@@ -30,28 +30,32 @@ export function cookie(request: Request, name: string): string | null | undefine
   return null;
 }
 
-const setCookie = (config: Settings, name: string, value: string, path: string, seconds: number): string =>
-  `${name}=${value}; Path=${path}; Max-Age=${String(seconds)}; HttpOnly; SameSite=Lax${config.app.protocol === "https:" ? "; Secure" : ""}`;
+const setCookie = (
+  capabilities: Capabilities<BindingsCapability>,
+  name: string,
+  value: string,
+  path: string,
+  seconds: number,
+): string =>
+  `${name}=${value}; Path=${path}; Max-Age=${String(seconds)}; HttpOnly; SameSite=Lax${settings(capabilities.bindings).app.protocol === "https:" ? "; Secure" : ""}`;
 
 /** Whether the browser has a session: a valid token of the issuer for the app. */
 async function hasSession(
-  capabilities: Capabilities<FetchCapability>,
+  capabilities: Capabilities<FetchCapability | BindingsCapability>,
   request: Request,
-  config: Settings,
 ): Promise<boolean> {
   const token = cookie(request, SESSION);
-  return token != null && token !== "" && validToken(capabilities, token, config);
+  return token != null && token !== "" && validToken(capabilities, token);
 }
 
 /** The level of a request: a session is a writer; with no session it gives null, which sends the
  * browser to /login. Pass null for a request that has no app session (the media origin, which has
  * its own cookie). */
 export async function levelOf(
-  capabilities: Capabilities<FetchCapability>,
+  capabilities: Capabilities<FetchCapability | BindingsCapability>,
   request: Request | null | undefined,
-  config: Settings,
 ): Promise<"writer" | null | undefined> {
-  if (request != null && (await hasSession(capabilities, request, config))) return "writer";
+  if (request != null && (await hasSession(capabilities, request))) return "writer";
   return null;
 }
 
@@ -74,11 +78,11 @@ export function sessionEmail(request: Request): string | null | undefined {
  * back to the app. With an issuer that has no sign-out, the browser goes to /signed-out: the app
  * would sign it in again at once. */
 export async function logout(
-  capabilities: Capabilities<FetchCapability>,
+  capabilities: Capabilities<FetchCapability | BindingsCapability>,
   request: Request,
-  config: Settings,
 ): Promise<Response> {
-  const { logout: end } = await discovery(capabilities, config.issuer);
+  const config = settings(capabilities.bindings);
+  const { logout: end } = await discovery(capabilities);
   let target = "/signed-out";
   if (end != null) {
     const url = new URL(end);
@@ -87,7 +91,7 @@ export async function logout(
     target = url.href;
   }
   const response = away(request, target);
-  response.headers.append("Set-Cookie", setCookie(config, SESSION, "", "/", 0));
+  response.headers.append("Set-Cookie", setCookie(capabilities, SESSION, "", "/", 0));
   return response;
 }
 
@@ -100,12 +104,12 @@ const backTo = (next: string | null | undefined): string =>
  * challenge of `verifier`. The web app (/login) and the OAuth server of the MCP clients (oauth.ts)
  * sign in with it; both come back to /callback. */
 export async function issuerSignIn(
-  capabilities: Capabilities<FetchCapability>,
-  config: Settings,
+  capabilities: Capabilities<FetchCapability | BindingsCapability>,
   state: string,
   verifier: string,
 ): Promise<URL> {
-  const { authorization } = await discovery(capabilities, config.issuer);
+  const config = settings(capabilities.bindings);
+  const { authorization } = await discovery(capabilities);
   const challenge = base64url(new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(verifier))));
   const target = new URL(authorization);
   for (const [name, value] of [
@@ -125,11 +129,11 @@ export async function issuerSignIn(
 
 /** A request to the token endpoint of the issuer, as the client of the app: its answer as JSON. */
 export async function issuerToken(
-  capabilities: Capabilities<FetchCapability>,
-  config: Settings,
+  capabilities: Capabilities<FetchCapability | BindingsCapability>,
   grant: Record<string, string>,
 ): Promise<{ readonly status: number; readonly tokens: unknown }> {
-  const { token } = await discovery(capabilities, config.issuer);
+  const config = settings(capabilities.bindings);
+  const { token } = await discovery(capabilities);
   const answer = await capabilities.http(token, {
     method: "POST",
     body: new URLSearchParams({ ...grant, client_id: config.clientId, client_secret: config.clientSecret }),
@@ -140,8 +144,7 @@ export async function issuerToken(
 /** The tokens of the code of a sign-in at the issuer: its access token, checked as a token of the
  * issuer for the app, with its lifetime and the refresh token; or the page of the refusal. */
 export async function codeTokens(
-  capabilities: Capabilities<FetchCapability>,
-  config: Settings,
+  capabilities: Capabilities<FetchCapability | BindingsCapability>,
   code: string,
   verifier: string,
 ): Promise<
@@ -155,7 +158,8 @@ export async function codeTokens(
     }
   | { readonly refused: Response }
 > {
-  const { status, tokens } = await issuerToken(capabilities, config, {
+  const config = settings(capabilities.bindings);
+  const { status, tokens } = await issuerToken(capabilities, {
     grant_type: "authorization_code",
     code,
     redirect_uri: `${config.app.origin}/callback`,
@@ -165,7 +169,7 @@ export async function codeTokens(
   if (status !== 200 || typeof access !== "string") {
     return { refused: text(403, `the issuer gave no token for the code (${String(status)})`) };
   }
-  if (!(await validToken(capabilities, access, config))) {
+  if (!(await validToken(capabilities, access))) {
     return {
       refused: text(
         403,
@@ -184,18 +188,20 @@ export async function codeTokens(
 
 /** /login?next=<path>: sends the browser to the issuer. */
 export async function login(
-  capabilities: Capabilities<FetchCapability>,
+  capabilities: Capabilities<FetchCapability | BindingsCapability>,
   url: URL,
-  config: Settings,
 ): Promise<Response> {
   const state = random();
   const verifier = random();
-  const target = await issuerSignIn(capabilities, config, state, verifier);
+  const target = await issuerSignIn(capabilities, state, verifier);
   // state and verifier are base64url: they have no ".".
   const pending = `${state}.${verifier}.${backTo(url.searchParams.get("next"))}`;
   return new Response(null, {
     status: 302,
-    headers: { Location: target.href, "Set-Cookie": setCookie(config, LOGIN, pending, "/callback", LOGIN_SECONDS) },
+    headers: {
+      Location: target.href,
+      "Set-Cookie": setCookie(capabilities, LOGIN, pending, "/callback", LOGIN_SECONDS),
+    },
   });
 }
 
@@ -208,11 +214,11 @@ export const webSignIn = (request: Request, url: URL): boolean => {
 
 /** /callback?code=…&state=…: takes the token of the code, and starts the session. */
 export async function callback(
-  capabilities: Capabilities<FetchCapability>,
+  capabilities: Capabilities<FetchCapability | BindingsCapability>,
   request: Request,
   url: URL,
-  config: Settings,
 ): Promise<Response> {
+  const config = settings(capabilities.bindings);
   const error = url.searchParams.get("error");
   if (error != null) return text(403, `the sign-in at ${config.issuer} failed: ${error}`);
   const [state, verifier, ...next] = (cookie(request, LOGIN) ?? "").split(".");
@@ -221,15 +227,15 @@ export async function callback(
     return text(400, "this sign-in did not start here: open the app again");
   }
   if (code == null) return text(400, "the issuer gave no code");
-  const tokens = await codeTokens(capabilities, config, code, verifier);
+  const tokens = await codeTokens(capabilities, code, verifier);
   if ("refused" in tokens) return tokens.refused;
   const { access, seconds } = tokens;
   const headers = new Headers({ Location: backTo(next.join(".")) });
-  headers.append("Set-Cookie", setCookie(config, SESSION, access, "/", seconds));
-  headers.append("Set-Cookie", setCookie(config, LOGIN, "", "/callback", 0));
+  headers.append("Set-Cookie", setCookie(capabilities, SESSION, access, "/", seconds));
+  headers.append("Set-Cookie", setCookie(capabilities, LOGIN, "", "/callback", 0));
   return new Response(null, { status: 302, headers });
 }
 
 /** /signed-out: the page after a sign-out at an issuer that has no sign-out of its own. */
-export const signedOut = (config: Settings): Response =>
-  text(200, `You signed out of aula-cloud. To sign in again, open ${config.app.origin}/`);
+export const signedOut = (capabilities: Capabilities<BindingsCapability>): Response =>
+  text(200, `You signed out of aula-cloud. To sign in again, open ${settings(capabilities.bindings).app.origin}/`);

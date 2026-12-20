@@ -14,8 +14,9 @@ import { type MainCommit, type Version, versionsOf } from "aula-cloud-core";
 import { listServerRefs } from "isomorphic-git";
 import http from "isomorphic-git/http/web";
 
-import { isoTime, parseTime } from "./capabilities.ts";
-import type { Env } from "./env.ts";
+import type { Capabilities } from "@beff/diy";
+
+import { type BindingsCapability, isoTime, parseTime } from "./capabilities.ts";
 import { password, repository as openRepository } from "./repos.ts";
 
 const HEADS = "refs/heads/";
@@ -95,13 +96,16 @@ export async function gitRefs(repo: ArtifactsRepo): Promise<{ ref: string; oid: 
 }
 
 /** The refs of a repository, or null when there is no repository. */
-export async function refsOf(env: Env, repository: string): Promise<Refs | null | undefined> {
-  if ((await env.CACHE.get(filledKey(repository))) != null) {
+export async function refsOf(
+  capabilities: Capabilities<BindingsCapability>,
+  repository: string,
+): Promise<Refs | null | undefined> {
+  if ((await capabilities.bindings.CACHE.get(filledKey(repository))) != null) {
     const entries: { ref: string; meta: RefMeta }[] = [];
     const prefix = refKey(repository, "");
     let cursor: string | null | undefined;
     do {
-      const page = await env.CACHE.list<RefMeta>(cursor == null ? { prefix } : { prefix, cursor });
+      const page = await capabilities.bindings.CACHE.list<RefMeta>(cursor == null ? { prefix } : { prefix, cursor });
       for (const key of page.keys) {
         if (key.metadata != null) entries.push({ ref: key.name.slice(prefix.length), meta: key.metadata });
       }
@@ -109,64 +113,74 @@ export async function refsOf(env: Env, repository: string): Promise<Refs | null 
     } while (cursor != null);
     return refsFrom(entries);
   }
-  using repo = await openRepository(env.ARTIFACTS, repository);
+  using repo = await openRepository(capabilities, repository);
   if (repo == null) return null;
   const entries = await Promise.all(
     (await gitRefs(repo)).map(async ({ ref, oid }) => {
       const commit = await repo.readCommit(oid);
       const pushed = isoTime((commit?.committedAt ?? 0) * 1000);
       const meta: RefMeta = { commit: oid, pushed };
-      await env.CACHE.put(refKey(repository, ref), "", { metadata: meta });
+      await capabilities.bindings.CACHE.put(refKey(repository, ref), "", { metadata: meta });
       return { ref, meta };
     }),
   );
-  await env.CACHE.put(filledKey(repository), "");
+  await capabilities.bindings.CACHE.put(filledKey(repository), "");
   return refsFrom(entries);
 }
 
 /** The commit of main of a repository, or null when it has none. */
-export async function mainOf(env: Env, repository: string): Promise<string | null | undefined> {
-  return (await refsOf(env, repository))?.heads.find(({ name }) => name === MAIN)?.commit;
+export async function mainOf(
+  capabilities: Capabilities<BindingsCapability>,
+  repository: string,
+): Promise<string | null | undefined> {
+  return (await refsOf(capabilities, repository))?.heads.find(({ name }) => name === MAIN)?.commit;
 }
 
 /** A ref moved to `commit` (null: deleted), at `pushed` (ISO 8601). */
 export async function refMoved(
-  env: Env,
+  capabilities: Capabilities<BindingsCapability>,
   repository: string,
   ref: string,
   commit: string | null | undefined,
   pushed: string,
 ): Promise<void> {
   if (commit == null) {
-    await env.CACHE.delete(refKey(repository, ref));
+    await capabilities.bindings.CACHE.delete(refKey(repository, ref));
     return;
   }
   const meta: RefMeta = { commit, pushed };
-  await env.CACHE.put(refKey(repository, ref), "", { metadata: meta });
+  await capabilities.bindings.CACHE.put(refKey(repository, ref), "", { metadata: meta });
 }
 
 /** Forgets every key of a repository: when it is deleted, or made again. */
-export async function forgetRepository(env: Env, repository: string): Promise<void> {
+export async function forgetRepository(
+  capabilities: Capabilities<BindingsCapability>,
+  repository: string,
+): Promise<void> {
   for (const prefix of [`ref:${repository}:`, `versions:${repository}:`]) {
     let cursor: string | null | undefined;
     do {
-      const page = await env.CACHE.list(cursor == null ? { prefix } : { prefix, cursor });
-      await Promise.all(page.keys.map(({ name }) => env.CACHE.delete(name)));
+      const page = await capabilities.bindings.CACHE.list(cursor == null ? { prefix } : { prefix, cursor });
+      await Promise.all(page.keys.map(({ name }) => capabilities.bindings.CACHE.delete(name)));
       cursor = page.list_complete ? null : page.cursor;
     } while (cursor != null);
   }
-  await env.CACHE.delete(filledKey(repository));
+  await capabilities.bindings.CACHE.delete(filledKey(repository));
 }
 
 /** The versions of main at the commit `main`, newest first (`git log --first-parent main`,
  * parsed). A commit of main that is not a version throws: only the app writes main. */
-export async function versionsAt(env: Env, repository: string, main: string | null | undefined): Promise<Version[]> {
+export async function versionsAt(
+  capabilities: Capabilities<BindingsCapability>,
+  repository: string,
+  main: string | null | undefined,
+): Promise<Version[]> {
   if (main == null) return [];
   const key = versionsKey(repository, main);
   // The app wrote it.
-  const cached = await env.CACHE.get<Version[]>(key, "json");
+  const cached = await capabilities.bindings.CACHE.get<Version[]>(key, "json");
   if (cached != null) return cached;
-  using repo = await openRepository(env.ARTIFACTS, repository);
+  using repo = await openRepository(capabilities, repository);
   if (repo == null) return [];
   const log: MainCommit[] = [];
   const limit = 1000;
@@ -182,45 +196,51 @@ export async function versionsAt(env: Env, repository: string, main: string | nu
     if (page.length < limit) break;
   }
   const versions = versionsOf(log);
-  await env.CACHE.put(key, JSON.stringify(versions));
+  await capabilities.bindings.CACHE.put(key, JSON.stringify(versions));
   return versions;
 }
 
 /** Keeps the versions of main at the commit `main` (newest first): after a publish. */
 export async function versionsKept(
-  env: Env,
+  capabilities: Capabilities<BindingsCapability>,
   repository: string,
   main: string,
   versions: readonly Version[],
 ): Promise<void> {
-  await env.CACHE.put(versionsKey(repository, main), JSON.stringify(versions));
+  await capabilities.bindings.CACHE.put(versionsKey(repository, main), JSON.stringify(versions));
 }
 
 /** The versions of a repository, newest first. */
-export async function versionsOfRepository(env: Env, repository: string): Promise<Version[]> {
-  return versionsAt(env, repository, await mainOf(env, repository));
+export async function versionsOfRepository(
+  capabilities: Capabilities<BindingsCapability>,
+  repository: string,
+): Promise<Version[]> {
+  return versionsAt(capabilities, repository, await mainOf(capabilities, repository));
 }
 
 /** The versions of a repository, newest first, from git: main and the versions at its commit.
  * For a cache miss (ADR 31: a miss reads git, and git wins), such as a version page right after
  * a publish whose ref is not visible in KV yet. Updates the cached main and the versions. */
-export async function versionsFromGit(env: Env, repository: string): Promise<Version[]> {
-  using repo = await openRepository(env.ARTIFACTS, repository);
+export async function versionsFromGit(
+  capabilities: Capabilities<BindingsCapability>,
+  repository: string,
+): Promise<Version[]> {
+  using repo = await openRepository(capabilities, repository);
   if (repo == null) return [];
   const main = (await gitRefs(repo)).find(({ ref }) => ref === HEADS + MAIN)?.oid;
   if (main == null) return [];
   const commit = await repo.readCommit(main);
   const committed = (commit?.committedAt ?? 0) * 1000;
   const key = refKey(repository, HEADS + MAIN);
-  const cached = await env.CACHE.getWithMetadata<RefMeta>(key, "text");
+  const cached = await capabilities.bindings.CACHE.getWithMetadata<RefMeta>(key, "text");
   // Another publish may have moved main in the cache while this request read git: do not put an
   // older main over a newer one.
   if (cached.metadata == null || parseTime(cached.metadata.pushed) <= committed) {
     const meta: RefMeta = { commit: main, pushed: isoTime(committed) };
-    await env.CACHE.put(key, "", { metadata: meta });
+    await capabilities.bindings.CACHE.put(key, "", { metadata: meta });
   }
-  await env.CACHE.put(filledKey(repository), "");
-  return await versionsAt(env, repository, main);
+  await capabilities.bindings.CACHE.put(filledKey(repository), "");
+  return await versionsAt(capabilities, repository, main);
 }
 
 /** The state of a draft: open when no archive ref is at its head; else published or closed, by

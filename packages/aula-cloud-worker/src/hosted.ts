@@ -10,8 +10,7 @@
 import type { Capabilities } from "@beff/diy";
 import { cloud } from "aula-engine/cloud";
 
-import type { FetchCapability } from "./capabilities.ts";
-import { type Env } from "./env.ts";
+import type { BindingsCapability, FetchCapability } from "./capabilities.ts";
 import { once } from "./r2.ts";
 import { Refusal } from "./tar.ts";
 
@@ -19,9 +18,11 @@ import { Refusal } from "./tar.ts";
 export const hostedHost = async (): Promise<string> => new URL((await cloud()).hostedOrigin()).hostname;
 
 /** The origin that the Worker gets a hosted file from: aula's host (`hosted-origin` of the cloud
- * component), or `HOSTED_ORIGIN` of `env` (the fake host of the cloud tests). */
-const hostedOrigin = async (env: Env): Promise<string> =>
-  env.HOSTED_ORIGIN == null || env.HOSTED_ORIGIN === "" ? (await cloud()).hostedOrigin() : env.HOSTED_ORIGIN;
+ * component), or `HOSTED_ORIGIN` of the bindings (the fake host of the cloud tests). */
+const hostedOrigin = async (capabilities: Capabilities<BindingsCapability>): Promise<string> =>
+  capabilities.bindings.HOSTED_ORIGIN == null || capabilities.bindings.HOSTED_ORIGIN === ""
+    ? (await cloud()).hostedOrigin()
+    : capabilities.bindings.HOSTED_ORIGIN;
 
 /** The path of a hosted file: it ends in /<sha256>/<name>. */
 export const HOSTED_PATH = /\/([0-9a-f]{64})\/([^/]+)$/;
@@ -29,17 +30,16 @@ export const HOSTED_PATH = /\/([0-9a-f]{64})\/([^/]+)$/;
 /** The hosted file at `path` (`…/<sha256>/<name>`), from R2. When R2 does not have it, it gets
  * the same path from aula's host first (`mirrorHosted`). Null when the path names no hosted file. */
 export async function readHosted(
-  capabilities: Capabilities<FetchCapability>,
-  env: Env,
+  capabilities: Capabilities<FetchCapability | BindingsCapability>,
   path: string,
 ): Promise<{ readonly object: R2ObjectBody } | { readonly refused: Refusal } | null | undefined> {
   const key = hostedKey(path);
   if (key == null) return null;
-  const stored = await env.BUNDLES.get(key);
+  const stored = await capabilities.bindings.BUNDLES.get(key);
   if (stored != null) return { object: stored };
-  const mirrored = await mirrorHosted(capabilities, env, path);
+  const mirrored = await mirrorHosted(capabilities, path);
   if (mirrored != null && "refused" in mirrored) return mirrored;
-  const object = await env.BUNDLES.get(key);
+  const object = await capabilities.bindings.BUNDLES.get(key);
   if (object == null) throw new Error(`R2 has no ${key} after its put`);
   return { object };
 }
@@ -55,15 +55,14 @@ function hostedKey(path: string): string | null | undefined {
  * a refusal when aula's host does not have the file or gives other bytes (then R2 keeps nothing
  * of it). */
 export async function mirrorHosted(
-  capabilities: Capabilities<FetchCapability>,
-  env: Env,
+  capabilities: Capabilities<FetchCapability | BindingsCapability>,
   path: string,
 ): Promise<{ readonly key: string } | { readonly refused: Refusal } | null | undefined> {
   const key = hostedKey(path);
   const sha256 = HOSTED_PATH.exec(path)?.[1];
   if (key == null || sha256 == null) return null;
-  if ((await env.BUNDLES.head(key)) != null) return { key };
-  const url = `${(await hostedOrigin(env)).replace(/\/+$/, "")}${path}`;
+  if ((await capabilities.bindings.BUNDLES.head(key)) != null) return { key };
+  const url = `${(await hostedOrigin(capabilities)).replace(/\/+$/, "")}${path}`;
   const answer = await capabilities.http(url);
   if (!answer.ok || answer.body == null) {
     await answer.body?.cancel();
@@ -72,7 +71,7 @@ export async function mirrorHosted(
   const lengthText = answer.headers.get("content-length");
   const length = lengthText == null ? Number.NaN : Number(lengthText);
   const stored = await putChecked(
-    env.BUNDLES,
+    capabilities,
     key,
     answer.body,
     Number.isSafeInteger(length) && length >= 0 ? length : null,
@@ -85,7 +84,7 @@ export async function mirrorHosted(
  * keeps nothing when the bytes have another SHA-256 (then false). A FixedLengthStream gives R2 the
  * length that the response announced. */
 async function putChecked(
-  bucket: R2Bucket,
+  capabilities: Capabilities<BindingsCapability>,
   key: string,
   body: ReadableStream<Uint8Array>,
   length: number | null | undefined,
@@ -93,7 +92,7 @@ async function putChecked(
 ): Promise<boolean> {
   try {
     if (length == null) {
-      await bucket.put(key, body, { sha256, ...once() });
+      await capabilities.bindings.BUNDLES.put(key, body, { sha256, ...once() });
       return true;
     }
     const fixed = new FixedLengthStream(length);
@@ -102,7 +101,7 @@ async function putChecked(
       () => null,
       (error: unknown) => error,
     );
-    await bucket.put(key, fixed.readable, { sha256, ...once() });
+    await capabilities.bindings.BUNDLES.put(key, fixed.readable, { sha256, ...once() });
     const pumped = await pumping;
     if (pumped != null) throw pumped;
     return true;

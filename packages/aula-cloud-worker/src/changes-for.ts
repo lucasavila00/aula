@@ -5,14 +5,16 @@
 // whose commit of main or whose source is in its history (the same base that publish uses,
 // `publishBase`); null when it has none.
 
+import type { Capabilities } from "@beff/diy";
 import { type Changes, Parsers, videoLinks } from "aula-cloud-core";
 import { cloud } from "aula-engine/cloud";
 import { parseJson } from "aula-engine/errors";
 
 import { readSnapshot } from "./build.ts";
 import { versionsOfRepository } from "./cache.ts";
+import type { BindingsCapability } from "./capabilities.ts";
 import { changesOf } from "./changes.ts";
-import type { Env } from "./env.ts";
+import { settings } from "./env.ts";
 import { currentJob } from "./records.ts";
 import { historyOf, repository as openRepository } from "./repos.ts";
 import { publishBase } from "./squash.ts";
@@ -20,12 +22,16 @@ import { publishBase } from "./squash.ts";
 /** The commit that the changes of `commit` compare with: for a version of main, the version
  * before it; for a draft commit, the newest version whose commit of main or whose source is in
  * its history; null when it has no version before it. */
-async function baseCommitOf(env: Env, repository: string, commit: string): Promise<string | null | undefined> {
-  const versions = await versionsOfRepository(env, repository);
+async function baseCommitOf(
+  capabilities: Capabilities<BindingsCapability>,
+  repository: string,
+  commit: string,
+): Promise<string | null | undefined> {
+  const versions = await versionsOfRepository(capabilities, repository);
   const versionAt = versions.findIndex((version) => version.commit === commit);
   if (versionAt >= 0) return versions[versionAt + 1]?.commit;
   if (versions.length === 0) return null;
-  using repo = await openRepository(env.ARTIFACTS, repository);
+  using repo = await openRepository(capabilities, repository);
   if (repo == null) return null;
   const history = await historyOf(repo, commit);
   // A commit that was published is the source of its own version: compare it with the version
@@ -35,25 +41,25 @@ async function baseCommitOf(env: Env, repository: string, commit: string): Promi
 }
 
 /** The snapshot of the newest passed build job of `commit`, or null when it has none. */
-async function snapshotOf(env: Env, repository: string, commit: string) {
-  const job = await currentJob(env.DB, "build", repository, commit);
-  return job == null ? null : await readSnapshot(env.BUNDLES, job.id);
+async function snapshotOf(capabilities: Capabilities<BindingsCapability>, repository: string, commit: string) {
+  const job = await currentJob(capabilities, "build", repository, commit);
+  return job == null ? null : await readSnapshot(capabilities, job.id);
 }
 
 /** What the build of `commit` changes from its base, or null while it has none: the build runs or
  * failed, it has no snapshot, or its base has none. The link of a video is of this commit, or of
  * main for a removed video. */
 export async function changesFor(
-  env: Env,
-  app: URL,
+  capabilities: Capabilities<BindingsCapability>,
   repository: string,
   commit: string,
   href: (video: string) => string | null | undefined,
 ): Promise<Changes | null | undefined> {
-  const head = await snapshotOf(env, repository, commit);
+  const { app } = settings(capabilities.bindings);
+  const head = await snapshotOf(capabilities, repository, commit);
   if (head == null) return null;
-  const baseCommit = await baseCommitOf(env, repository, commit);
-  const base = baseCommit == null ? null : await snapshotOf(env, repository, baseCommit);
+  const baseCommit = await baseCommitOf(capabilities, repository, commit);
+  const base = baseCommit == null ? null : await snapshotOf(capabilities, repository, baseCommit);
   if (baseCommit != null && base == null) return null;
   const baseText = base == null ? null : JSON.stringify(base);
   const json = (await cloud()).diffSnapshots(baseText, JSON.stringify(head));

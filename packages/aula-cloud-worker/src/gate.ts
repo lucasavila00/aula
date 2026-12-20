@@ -6,6 +6,7 @@
 
 import { DurableObject } from "cloudflare:workers";
 
+import { create } from "./capabilities.ts";
 import { type Env, settings } from "./env.ts";
 import { Slots } from "./slots.ts";
 
@@ -19,7 +20,7 @@ export class BuildGate extends DurableObject<Env> {
     super(ctx, env);
     void ctx.blockConcurrencyWhile(async () => {
       const active = (await ctx.storage.get<string[]>(ACTIVE_KEY)) ?? [];
-      this.slots = new Slots(settings(env).limits.buildsAtOnce, active);
+      this.slots = new Slots(settings(create(env).bindings).limits.buildsAtOnce, active);
     });
   }
 

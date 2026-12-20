@@ -10,10 +10,10 @@ import { cardLine, type Changes, plural, videoLinks } from "aula-cloud-core";
 import { behindListOfBuild } from "./behind.ts";
 import { type Built, ERRORS_LENGTH, readJob, retryJob, stepLine } from "./build.ts";
 import { draftState, refsOf, versionsAt } from "./cache.ts";
-import { type WallClockCapability, parseTime } from "./capabilities.ts";
+import { type BindingsCapability, type WallClockCapability, parseTime } from "./capabilities.ts";
 import { changesFor } from "./changes-for.ts";
 import { displayDraftNameOf, draftNamesOf } from "./drafts.ts";
-import type { Env, Settings } from "./env.ts";
+import { settings, type Settings } from "./env.ts";
 import {
   archivedRepositories,
   archivedRepository,
@@ -174,12 +174,11 @@ function branchLine(
 }
 
 export function mcpServer(
-  capabilities: Capabilities<WallClockCapability>,
-  env: Env,
-  config: Settings,
+  capabilities: Capabilities<WallClockCapability | BindingsCapability>,
   user: string,
   personName: string,
 ): McpServer {
+  const config = settings(capabilities.bindings);
   const server = new McpServer({ name: "aula-cloud", version: "1.0.0" }, { instructions: instructions(config) });
   server.registerTool(
     "list",
@@ -187,17 +186,17 @@ export function mcpServer(
       description: `Lists the repositories (the folders with aula.json) that the app keeps in git: the latest version of each (its number and title), main, and the last commit of each open draft: the links of its videos when its newest build that passed (npm ci, aula site) passed, its errors when it failed, then the time of each step of the build; or, while it has not ended, "building: <step>, <seconds since the push> s" (the step is "not started" until the push event starts the build, and "in the queue" while it waits for a free slot). A draft is shown as "<name> (<branch>) @<commit>": the name is what people read (the subject of its first commit, or the name a person gave it), and the branch is the id in git. A build that did not start in 2 minutes, or that ran for more than 60 minutes, or whose run stopped shows "the build stopped: retry the job <job id>": call retry with that job id. A commit with no build shows "not built". A commit has a list of builds; its links are of the newest that passed. The line of the commit gives the job id of the job that it shows, in parentheses: <project>@<commit>/<kind>/<n>. Each other job of the commit is one line with its job id, for example "build 1 failed: <first error line> (finance@<commit>/build/1)". A failed build shows the step that failed ("npm ci failed:" or "aula site failed:") and the last ${ERRORS} characters of the output of that step. A build with a check error shows the errors from the metadata file of aula site. A project pinned to an aula older than the first release with aula site fails with one line that names that release. A build refused by a limit shows "the build was refused" and the message with the time to push a new commit. When a passed build used an older aula than this app, the line of the commit says aula <version> (the app is on <version>). The links of main are the published links (/r/<repository>/<video>/); the links of each draft are of its commit (/r/<repository>/@<commit>/<video>/). A published or closed draft is not listed; a push of new commits opens it again.`,
     },
     async () => {
-      const archived = new Set(await archivedRepositories(env.DB));
-      const names = (await repositoryNames(env.ARTIFACTS)).filter((name) => !archived.has(name));
+      const archived = new Set(await archivedRepositories(capabilities));
+      const names = (await repositoryNames(capabilities)).filter((name) => !archived.has(name));
       if (names.length === 0)
         return answer("The app keeps no repository yet. Call remote with a new repository name to make one.", false);
       const lines: string[] = [];
       const now = capabilities.clock.wall();
       for (const repository of names) {
-        const refs = await refsOf(env, repository);
+        const refs = await refsOf(capabilities, repository);
         const heads = refs?.heads ?? [];
         const main = heads.find(({ name }) => name === "main");
-        const versions = await versionsAt(env, repository, main?.commit);
+        const versions = await versionsAt(capabilities, repository, main?.commit);
         const latest = versions[0];
         lines.push(
           `${repository}: ${latest == null ? "no version yet" : `version ${String(latest.number)}, "${latest.title}"`}`,
@@ -206,18 +205,18 @@ export function mcpServer(
           refs == null
             ? []
             : heads.filter((head) => head.name !== "main" && draftState(head, refs, versions) !== "open");
-        const draftNames = await draftNamesOf(env.DB, repository);
+        const draftNames = await draftNamesOf(capabilities, repository);
         for (const { name, commit } of heads) {
           if (ended.some((head) => head.name === name)) continue;
-          const rows = await jobsOf(env.DB, repository, commit);
-          const current = await currentJob(env.DB, "build", repository, commit);
+          const rows = await jobsOf(capabilities, repository, commit);
+          const current = await currentJob(capabilities, "build", repository, commit);
           const display = current ?? rows.find((row) => row.kind === "build") ?? rows[0];
-          const built = display == null ? null : await readJob(env.BUNDLES, display.id);
+          const built = display == null ? null : await readJob(capabilities, display.id);
           const changes =
             name === "main" || current == null || built == null || "errors" in built
               ? null
-              : await changesFor(env, config.app, repository, commit, () => null);
-          const older = current == null ? null : await behindListOfBuild(env.BUNDLES, built);
+              : await changesFor(capabilities, repository, commit, () => null);
+          const older = current == null ? null : await behindListOfBuild(capabilities, built);
           const draftName = name === "main" ? name : displayDraftNameOf(draftNames, name);
           lines.push(
             branchLine(
@@ -250,10 +249,10 @@ export function mcpServer(
     },
     async ({ repository }) => {
       if (!validRepository(repository)) return answer(REPOSITORY_RULE, true);
-      if ((await archivedRepository(env.DB, repository)) != null) {
+      if ((await archivedRepository(capabilities, repository)) != null) {
         return answer(`the repository ${repository} is archived`, true);
       }
-      const git = await remote(env.ARTIFACTS, env.OAUTH_KV, config.app, repository, {
+      const git = await remote(capabilities, repository, {
         name: personName === "" ? user : personName,
         email: user,
       });
@@ -296,7 +295,7 @@ export function mcpServer(
     },
     async ({ repository, draft, commit }) => {
       if (!validRepository(repository)) return answer(REPOSITORY_RULE, true);
-      if ((await archivedRepository(env.DB, repository)) != null) {
+      if ((await archivedRepository(capabilities, repository)) != null) {
         return answer(`publish refused: the repository ${repository} is archived`, true);
       }
       if (!/^[0-9a-f]{40}$/.test(commit)) {
@@ -305,7 +304,12 @@ export function mcpServer(
           true,
         );
       }
-      const result = await env.PUBLISHER.getByName(`publish:${repository}`).publish(repository, draft, commit, user);
+      const result = await capabilities.bindings.PUBLISHER.getByName(`publish:${repository}`).publish(
+        repository,
+        draft,
+        commit,
+        user,
+      );
       if ("refused" in result) return answer(`publish refused: ${result.refused}`, true);
       const videos = "videos" in result.built ? result.built.videos : [];
       const { version } = result;
@@ -326,10 +330,10 @@ export function mcpServer(
       inputSchema: strings({ job: "The id of the job: <project>@<commit>/<kind>/<n>, as list gives it." }),
     },
     async ({ job }) => {
-      const result = await retryJob(env, job.trim(), user);
+      const result = await retryJob(capabilities, job.trim(), user);
       if ("refused" in result) return answer(`retry refused: ${result.refused}`, true);
       const row = result.job;
-      const built = await readJob(env.BUNDLES, row.id);
+      const built = await readJob(capabilities, row.id);
       if (row.state === "passed") {
         const videos = built != null && !("errors" in built) ? built.videos : [];
         return answer(
@@ -368,7 +372,7 @@ export function mcpServer(
       _meta: { ui: { resourceUri: CARD_URI } },
     },
     async ({ links }) => {
-      const shown = await show(env, config, links);
+      const shown = await show(capabilities, links);
       if ("refused" in shown) return answer(`show refused:\n${shown.refused}`, true);
       return {
         content: [{ type: "text", text: shown.cards.map(cardLine).join("\n") }],
@@ -386,7 +390,7 @@ export function mcpServer(
       _meta: { ui: { resourceUri: CARD_URI, visibility: ["app"] } },
     },
     async ({ link }) => {
-      const watched = await watch(capabilities, env, config, link);
+      const watched = await watch(capabilities, link);
       if ("refused" in watched) return answer(`watch refused:\n${watched.refused}`, true);
       return {
         content: [

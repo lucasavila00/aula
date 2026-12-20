@@ -5,7 +5,10 @@
 // site never change, so readSite keeps the record in memory once it has read it. A file of a site
 // is a ranged get of the tar, and a browser's Range request is a sub-range of that file.
 
+import type { Capabilities } from "@beff/diy";
 import type { BuildNarration, BuildSite, BuildVideo } from "aula-cloud-core";
+
+import type { BindingsCapability } from "./capabilities.ts";
 
 /** One file of a site in its tar. */
 export interface SiteTarFile {
@@ -42,10 +45,13 @@ const sites = new Map<string, Site>();
 
 /** The site with the id `id`, or null when R2 has no record of it: sites/<id>.json is written
  * last, so a site with no record is never served. */
-export async function readSite(bucket: R2Bucket, id: string): Promise<Site | null | undefined> {
+export async function readSite(
+  capabilities: Capabilities<BindingsCapability>,
+  id: string,
+): Promise<Site | null | undefined> {
   const cached = sites.get(id);
   if (cached != null) return cached;
-  const object = await bucket.get(`sites/${id}.json`);
+  const object = await capabilities.bindings.BUNDLES.get(`sites/${id}.json`);
   if (object == null) return null;
   const record = await object.json<SiteRecord>();
   const site = { ...record, id };
@@ -102,7 +108,7 @@ export function byteRange(header: string | null | undefined, size: number): Byte
  * index or the tar does not have it. The caller adds the ETag, the Cache-Control and the isolation
  * headers of the media origin. */
 export async function fileBody(
-  bucket: R2Bucket,
+  capabilities: Capabilities<BindingsCapability>,
   site: Site,
   path: string,
   rangeHeader: string | null | undefined,
@@ -130,7 +136,7 @@ export async function fileBody(
       },
     });
   }
-  const object = await bucket.get(`sites/${site.id}.tar`, {
+  const object = await capabilities.bindings.BUNDLES.get(`sites/${site.id}.tar`, {
     range: { offset: file.offset + range.offset, length: range.length },
   });
   if (object == null) return null;

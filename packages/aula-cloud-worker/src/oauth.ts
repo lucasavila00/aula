@@ -26,8 +26,8 @@ import type { AuthorizeProps } from "aula-cloud-core";
 import { decodeJwt } from "jose";
 
 import { validToken } from "./auth.ts";
-import type { FetchCapability } from "./capabilities.ts";
-import { type Env, type Settings, settings, text } from "./env.ts";
+import type { BindingsCapability, FetchCapability } from "./capabilities.ts";
+import { type Env, settings, text } from "./env.ts";
 import { cloudVersion, page } from "./inertia.ts";
 import { codeTokens, issuerSignIn, issuerToken } from "./session.ts";
 import { base64url } from "./token.ts";
@@ -67,14 +67,14 @@ interface Pending {
  * keeps the new refresh token of the issuer. A refusal of the issuer, or a token that is no
  * longer for the app, refuses the refresh (invalid_grant), and the library deletes the grant. */
 async function refreshAtIssuer(
-  capabilities: Capabilities<FetchCapability>,
-  { grantType, props, env }: TokenExchangeCallbackOptions<Env>,
+  capabilities: Capabilities<FetchCapability | BindingsCapability>,
+  { grantType, props }: TokenExchangeCallbackOptions<Env>,
 ): Promise<TokenExchangeCallbackResult> {
   // The exchange of a code keeps the grant of the sign-in as it is.
   if (grantType !== GrantType.REFRESH_TOKEN) return {};
-  const config = settings(env);
+  const config = settings(capabilities.bindings);
   const { user, name, upstream }: Grant = props;
-  const { status, tokens } = await issuerToken(capabilities, config, {
+  const { status, tokens } = await issuerToken(capabilities, {
     grant_type: "refresh_token",
     refresh_token: upstream,
   });
@@ -85,7 +85,7 @@ async function refreshAtIssuer(
     });
   }
   const access: unknown = Reflect.get(Object(tokens), "access_token");
-  if (status !== 200 || typeof access !== "string" || !(await validToken(capabilities, access, config))) {
+  if (status !== 200 || typeof access !== "string" || !(await validToken(capabilities, access))) {
     throw new OAuthError("invalid_grant", { description: `${config.issuer} refused the sign-in: sign in again` });
   }
   const next: unknown = Reflect.get(Object(tokens), "refresh_token");
@@ -97,12 +97,12 @@ let built: { readonly origin: string; readonly provider: OAuthProvider<Env> } | 
 
 /** The OAuth server of the app at `config.app`, with `mcp` as the handler of /mcp and `app` as
  * the handler of every other request. The library gives `app` its helpers as
- * `env.OAUTH_PROVIDER`. */
+ * `OAUTH_PROVIDER` of the bindings. */
 export function oauthServer(
-  capabilities: Capabilities<FetchCapability>,
-  config: Settings,
+  capabilities: Capabilities<FetchCapability | BindingsCapability>,
   handlers: { readonly mcp: ExportedHandlerFetchHandler<Env>; readonly app: ExportedHandlerFetchHandler<Env> },
 ): OAuthProvider<Env> {
+  const config = settings(capabilities.bindings);
   if (built?.origin === config.app.origin) return built.provider;
   const provider = new OAuthProvider<Env>({
     apiRoute: "/mcp",
@@ -120,9 +120,10 @@ export function oauthServer(
   return provider;
 }
 
-function helpers(env: Env): OAuthHelpers {
-  if (env.OAUTH_PROVIDER == null) throw new Error("the request did not come through the OAuth server of the app");
-  return env.OAUTH_PROVIDER;
+function helpers(capabilities: Capabilities<BindingsCapability>): OAuthHelpers {
+  if (capabilities.bindings.OAUTH_PROVIDER == null)
+    throw new Error("the request did not come through the OAuth server of the app");
+  return capabilities.bindings.OAUTH_PROVIDER;
 }
 
 const random = (): string => base64url(crypto.getRandomValues(new Uint8Array(32)));
@@ -150,12 +151,10 @@ function withHeaders(answer: Response, headers: Headers): Response {
 /** /authorize: GET shows the consent page; POST takes the answer. Allow sends the browser to the
  * issuer; Deny goes back to the client with access_denied. */
 export function authorize(
-  capabilities: Capabilities<FetchCapability>,
+  capabilities: Capabilities<FetchCapability | BindingsCapability>,
   request: Request,
-  env: Env,
-  config: Settings,
 ): Promise<Response> {
-  const oauth = helpers(env);
+  const oauth = helpers(capabilities);
   return shown(async () => {
     if (request.method === "POST") {
       const form = await request.formData();
@@ -171,7 +170,7 @@ export function authorize(
         data: pending,
         headers: approved.headers,
       });
-      headers.set("Location", (await issuerSignIn(capabilities, config, state, pending.verifier)).href);
+      headers.set("Location", (await issuerSignIn(capabilities, state, pending.verifier)).href);
       return new Response(null, { status: 302, headers });
     }
     const asked = await oauth.parseAuthRequest(request);
@@ -191,13 +190,12 @@ export function authorize(
 /** /callback of a sign-in of a client: takes the tokens of the code at the issuer, and gives the
  * client a code of the app. */
 export function clientCallback(
-  capabilities: Capabilities<FetchCapability>,
+  capabilities: Capabilities<FetchCapability | BindingsCapability>,
   request: Request,
   url: URL,
-  env: Env,
-  config: Settings,
 ): Promise<Response> {
-  const oauth = helpers(env);
+  const oauth = helpers(capabilities);
+  const config = settings(capabilities.bindings);
   return shown(async () => {
     const { request: asked, data, headers } = await oauth.finishUpstream<Pending>(request);
     const code = url.searchParams.get("code");
@@ -208,7 +206,7 @@ export function clientCallback(
       );
       return new Response(null, { status: 302, headers });
     }
-    const tokens = await codeTokens(capabilities, config, code, data.verifier);
+    const tokens = await codeTokens(capabilities, code, data.verifier);
     if ("refused" in tokens) return tokens.refused;
     if (tokens.refresh == null) {
       return text(

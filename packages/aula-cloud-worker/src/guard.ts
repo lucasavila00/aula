@@ -15,10 +15,10 @@
 // gets a git ERR answer that says how to keep one.
 
 import type { Capabilities } from "@beff/diy";
-import { type FetchCapability, isoTime, type WallClockCapability } from "./capabilities.ts";
+import { type BindingsCapability, type FetchCapability, isoTime, type WallClockCapability } from "./capabilities.ts";
 import { refMoved } from "./cache.ts";
 import { nameDraft } from "./drafts.ts";
-import { type Env, text } from "./env.ts";
+import { text } from "./env.ts";
 import { archivedRepository, jobIdOf, type JobStart } from "./records.ts";
 import { type PackCommit, packCommits } from "./pack.ts";
 import { descends, MAIN, repository as openRepository, tokenEmail, validRepository } from "./repos.ts";
@@ -289,8 +289,7 @@ async function pushedDraftName(
  * Job of the first `build` job of its commit to accept it (`accepted`, with a deadline of 2
  * minutes). The Workflow `Build` of the push event then runs that job. */
 async function pushAccepted(
-  capabilities: Capabilities<WallClockCapability>,
-  env: Env,
+  capabilities: Capabilities<WallClockCapability | BindingsCapability>,
   repository: string,
   commands: readonly Command[],
   accepted: readonly string[],
@@ -302,10 +301,10 @@ async function pushAccepted(
   for (const { ref, old, next } of commands) {
     if (next === ZERO || !accepted.includes(ref)) continue;
     const branch = ref.slice(BRANCH.length);
-    await refMoved(env, repository, ref, next, now);
+    await refMoved(capabilities, repository, ref, next, now);
     if (old === ZERO) {
       const subject = await pushedDraftName(repo, next, commits);
-      await nameDraft(env.DB, repository, branch, subject === "" ? branch : subject);
+      await nameDraft(capabilities, repository, branch, subject === "" ? branch : subject);
     }
     const input: JobStart = {
       kind: "build",
@@ -314,14 +313,13 @@ async function pushAccepted(
       commit: next,
       pushedBy: email,
     };
-    await env.JOB.getByName(jobIdOf(input, 1)).accept(input, now);
+    await capabilities.bindings.JOB.getByName(jobIdOf(input, 1)).accept(input, now);
   }
 }
 
 export async function guard(
-  capabilities: Capabilities<FetchCapability | WallClockCapability>,
+  capabilities: Capabilities<FetchCapability | WallClockCapability | BindingsCapability>,
   request: Request,
-  env: Env,
   repository: string,
   path: string,
 ): Promise<Response> {
@@ -330,10 +328,10 @@ export async function guard(
   if (request.headers.get("authorization")?.includes(",") === true) {
     return gitError(request, path, twoTokensMessage(repository, new URL(request.url)));
   }
-  if ((await archivedRepository(env.DB, repository)) != null) {
+  if ((await archivedRepository(capabilities, repository)) != null) {
     return gitError(request, path, `the repository ${repository} is archived`);
   }
-  using repo = await openRepository(env.ARTIFACTS, repository);
+  using repo = await openRepository(capabilities, repository);
   if (repo == null) return text(404, `there is no repository ${repository}: call the tool remote`);
   const upstream = (await repo.info()).remote;
   const headers = artifactHeaders(request);
@@ -368,7 +366,7 @@ export async function guard(
     }
     const moves = start.commands.filter(({ old, next }) => old !== ZERO && old !== next);
     const adds = start.commands.filter(({ old, next }) => next !== ZERO && old !== next);
-    const email = await tokenEmail(env.OAUTH_KV, headers.get("authorization"));
+    const email = await tokenEmail(capabilities, headers.get("authorization"));
     if (email != null) push = { start, email };
     headers.delete("content-length");
     if (start.commands.length === 0 || (moves.length === 0 && (email == null || adds.length === 0))) {
@@ -405,7 +403,7 @@ export async function guard(
   // The report of a push is small: read it whole to see which refs Artifacts accepted.
   const report = new Uint8Array(await answer.arrayBuffer());
   const accepted = acceptedRefs(report, push.start.features);
-  await pushAccepted(capabilities, env, repository, push.start.commands, accepted, push.email, repo, commits);
+  await pushAccepted(capabilities, repository, push.start.commands, accepted, push.email, repo, commits);
   // The bytes read are decoded and whole: their old encoding and length no longer hold.
   const sent = new Headers(answer.headers);
   sent.delete("content-encoding");

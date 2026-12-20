@@ -24,11 +24,11 @@ interface DevAIInput {
 /** The narration service of the Container of a job (http://narration/): see the top of
  * narration.ts. `job` is the id of the Job Durable Object, which keeps its progress. */
 export class Narration extends WorkerEntrypoint<Env, { job: string }> {
-  private readonly capabilities = create();
+  private readonly capabilities = create(this.env);
 
   override async fetch(request: Request): Promise<Response> {
-    const job = this.env.JOB.getByName(this.ctx.props.job);
-    return await handleNarration(this.capabilities, this.env, job, request);
+    const job = this.capabilities.bindings.JOB.getByName(this.ctx.props.job);
+    return await handleNarration(this.capabilities, job, request);
   }
 }
 

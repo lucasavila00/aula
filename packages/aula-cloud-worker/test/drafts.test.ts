@@ -4,35 +4,38 @@
 import { expect, test } from "vitest";
 
 import { cleanDraftName, displayDraftName, draftName, draftNamesOf, nameDraft, renameDraft } from "../src/drafts.ts";
+import { bindingsOf } from "./capabilities.ts";
 import { memoryD1 } from "./d1.ts";
 
 test("a draft with no row shows its branch, and the table is made on first use", async () => {
   const db = memoryD1(async () => {});
-  expect(await draftName(db, "finance", "ana/intro")).toBeUndefined();
-  expect(await displayDraftName(db, "finance", "ana/intro")).toBe("ana/intro");
-  expect(await draftNamesOf(db, "finance")).toEqual(new Map());
+  const capabilities = bindingsOf({ DB: db });
+  expect(await draftName(capabilities, "finance", "ana/intro")).toBeUndefined();
+  expect(await displayDraftName(capabilities, "finance", "ana/intro")).toBe("ana/intro");
+  expect(await draftNamesOf(capabilities, "finance")).toEqual(new Map());
 });
 
 test("the first push names a draft, a later push keeps its name, and a rename replaces it", async () => {
   const db = memoryD1(async () => {});
-  await nameDraft(db, "finance", "ana/intro", "Add the intro");
-  expect(await draftName(db, "finance", "ana/intro")).toBe("Add the intro");
+  const capabilities = bindingsOf({ DB: db });
+  await nameDraft(capabilities, "finance", "ana/intro", "Add the intro");
+  expect(await draftName(capabilities, "finance", "ana/intro")).toBe("Add the intro");
   // A later push never replaces the name that a person may have changed.
-  await nameDraft(db, "finance", "ana/intro", "Another subject");
-  expect(await draftName(db, "finance", "ana/intro")).toBe("Add the intro");
+  await nameDraft(capabilities, "finance", "ana/intro", "Another subject");
+  expect(await draftName(capabilities, "finance", "ana/intro")).toBe("Add the intro");
   // Rename saves the new name, as one line.
-  await renameDraft(db, "finance", "ana/intro", "  Intro\r\nwith the voice  ");
-  expect(await draftName(db, "finance", "ana/intro")).toBe("Intro with the voice");
-  expect(await displayDraftName(db, "finance", "ana/intro")).toBe("Intro with the voice");
+  await renameDraft(capabilities, "finance", "ana/intro", "  Intro\r\nwith the voice  ");
+  expect(await draftName(capabilities, "finance", "ana/intro")).toBe("Intro with the voice");
+  expect(await displayDraftName(capabilities, "finance", "ana/intro")).toBe("Intro with the voice");
   // A rename of a draft with no row names it too.
-  await renameDraft(db, "finance", "ana/other", "The other draft");
-  expect(await draftNamesOf(db, "finance")).toEqual(
+  await renameDraft(capabilities, "finance", "ana/other", "The other draft");
+  expect(await draftNamesOf(capabilities, "finance")).toEqual(
     new Map([
       ["ana/intro", "Intro with the voice"],
       ["ana/other", "The other draft"],
     ]),
   );
-  expect(await draftNamesOf(db, "other")).toEqual(new Map());
+  expect(await draftNamesOf(capabilities, "other")).toEqual(new Map());
 });
 
 test("cleanDraftName keeps one line", () => {

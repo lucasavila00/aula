@@ -9,10 +9,9 @@ import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
 import type { FetchCapability } from "../src/capabilities.ts";
-import type { Env } from "../src/env.ts";
 import { acceptedRefs, artifactHeaders, gitResponse, guard } from "../src/guard.ts";
 import { concat, FLUSH, pkt } from "../src/pkt.ts";
-import { clockAt, NO_NETWORK, NOW } from "./capabilities.ts";
+import { bindingsOf, clockAt, NO_NETWORK, NOW } from "./capabilities.ts";
 import { memoryD1 } from "./d1.ts";
 
 const ZERO = "0".repeat(40);
@@ -97,9 +96,7 @@ const TWO_TOKENS =
 
 test("a request with two Authorization headers is a git ERR pkt-line, before any other check", async () => {
   // The guard answers before it reads the bindings: the test gives none.
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the guard reads no binding for this request
-  const env = {} as Env;
-  const capabilities = { ...NO_NETWORK, ...clockAt(() => NOW) };
+  const capabilities = { ...NO_NETWORK, ...clockAt(() => NOW), ...bindingsOf({}) };
   const cases: [string, string, string, string][] = [
     ["GET", "/info/refs", "?service=git-upload-pack", "application/x-git-upload-pack-advertisement"],
     ["GET", "/info/refs", "?service=git-receive-pack", "application/x-git-receive-pack-advertisement"],
@@ -115,7 +112,7 @@ test("a request with two Authorization headers is a git ERR pkt-line, before any
       ],
       body: method === "POST" ? FLUSH : null,
     });
-    const answer = await guard(capabilities, request, env, "finance", path);
+    const answer = await guard(capabilities, request, "finance", path);
     expect(answer.status).toBe(200);
     expect(answer.headers.get("content-type")).toBe(type);
     expect(new TextDecoder().decode(await answer.arrayBuffer()).slice(4)).toBe(`ERR ${TWO_TOKENS}\n`);
@@ -161,14 +158,16 @@ test("a push of two refs is refused, and Artifacts gets nothing", async () => {
   const artifacts = { get: async () => repo };
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a fake Artifacts binding with the methods the guard uses
   const binding = artifacts as unknown as Artifacts;
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the guard reads only DB and ARTIFACTS for this push
-  const env = { DB: memoryD1(async () => {}), ARTIFACTS: binding } as Env;
+  const bag = {
+    ...capabilities,
+    ...bindingsOf({ DB: memoryD1(async () => {}), ARTIFACTS: binding }),
+  };
   const request = new Request("https://videos.example.com/git/finance.git/git-receive-pack", {
     method: "POST",
     headers: { Authorization: "Bearer art_v2_x_secret?expires=4000000000" },
     body: twoRefs("refs/heads/ana/one", "refs/heads/ana/two"),
   });
-  const answer = await guard(capabilities, request, env, "finance", "/git-receive-pack");
+  const answer = await guard(bag, request, "finance", "/git-receive-pack");
   expect(answer.status).toBe(200);
   expect(answer.headers.get("content-type")).toBe("application/x-git-receive-pack-result");
   expect(payloads(new Uint8Array(await answer.arrayBuffer()))).toEqual([

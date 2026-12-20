@@ -7,8 +7,11 @@
 // each of its files, with the SHA-256, the size and the content type. The same player bytes give
 // the same id, so 100 builds with the same aula share one engine. A site record names its player.
 
+import type { Capabilities } from "@beff/diy";
 import type { BuildPlayerFile } from "aula-cloud-core";
 import type { Either } from "aula-engine/errors";
+
+import type { BindingsCapability } from "./capabilities.ts";
 
 import { contentType } from "./mime.ts";
 import { concat } from "./pkt.ts";
@@ -41,11 +44,14 @@ export const blobKey = (sha256: string): string => `blobs/${sha256}`;
 const players = new Map<string, Player>();
 
 /** The player `id`, or null when R2 does not have it. */
-export async function readPlayer(bucket: R2Bucket, id: string): Promise<Player | null | undefined> {
+export async function readPlayer(
+  capabilities: Capabilities<BindingsCapability>,
+  id: string,
+): Promise<Player | null | undefined> {
   const cached = players.get(id);
   if (cached != null) return cached;
   if (!PLAYER_ID.test(id)) return null;
-  const object = await bucket.get(playerKey(id));
+  const object = await capabilities.bindings.BUNDLES.get(playerKey(id));
   if (object == null) return null;
   // The app wrote it.
   const player = await object.json<Player>();
@@ -54,8 +60,8 @@ export async function readPlayer(bucket: R2Bucket, id: string): Promise<Player |
 }
 
 /** Whether R2 has the player `id`: then a build sends none of its files. */
-export async function hasPlayer(bucket: R2Bucket, id: string): Promise<boolean> {
-  return PLAYER_ID.test(id) && (await bucket.head(playerKey(id))) != null;
+export async function hasPlayer(capabilities: Capabilities<BindingsCapability>, id: string): Promise<boolean> {
+  return PLAYER_ID.test(id) && (await capabilities.bindings.BUNDLES.head(playerKey(id))) != null;
 }
 
 /** The id of the player of `files` (`player.files` of a metadata file): the SHA-256 of the lines
@@ -78,7 +84,7 @@ const PLAYER_TAR: TarMessages = {
  * the Worker refuses the build when a file of the tar is not in the list, has other bytes, or a
  * file of the list is not in the tar. `Left` with why it refused the player. */
 export async function storePlayer(
-  bucket: R2Bucket,
+  capabilities: Capabilities<BindingsCapability>,
   body: ReadableStream<Uint8Array>,
   files: readonly BuildPlayerFile[],
   id: string,
@@ -108,7 +114,7 @@ export async function storePlayer(
         return new Refusal(400, `the player file ${path} does not have the SHA-256 and the size of the metadata file`);
       }
       // A blob never changes: its key is the hash of its bytes.
-      const put = await bucket.put(blobKey(sha256), bytes, { sha256, ...once() });
+      const put = await capabilities.bindings.BUNDLES.put(blobKey(sha256), bytes, { sha256, ...once() });
       if (put != null) blobs += 1;
       hashes.set(path, sha256);
       player[path] = { sha256, size, type: contentType(path) };
@@ -121,7 +127,7 @@ export async function storePlayer(
   if (absent != null) return { _tag: "Left", left: new Refusal(400, `the site has no player file ${absent.path}`) };
   // Last: a player with no players/<id>.json is never served. Written one time (ADR 33): a key that
   // R2 has is the same player, as its id is the hash of its files.
-  await bucket.put(playerKey(id), JSON.stringify(player), once());
+  await capabilities.bindings.BUNDLES.put(playerKey(id), JSON.stringify(player), once());
   // A new player, and how many of its files R2 did not have (`wrangler tail`, the Workers logs).
   console.log(JSON.stringify({ message: "aula-cloud store player", player: id, files: hashes.size, blobs }));
   return { _tag: "Right", right: null };

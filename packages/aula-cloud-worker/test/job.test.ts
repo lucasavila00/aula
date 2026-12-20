@@ -3,16 +3,15 @@
 // gate, the storage and the alarm of each Job, and its Container. An instance that stops (a deploy,
 // a crash) is an owner whose calls never return; its storage stays for the next instance.
 
-import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
 import type { Built } from "../src/build.ts";
-import { isoTime, type WallClockCapability } from "../src/capabilities.ts";
+import { isoTime } from "../src/capabilities.ts";
 import type { HoldState } from "../src/hold.ts";
 import { ACCEPTED_MS, type JobOwner, jobOwner, type Ran, QUEUED_MS, RUNNING_MS } from "../src/job.ts";
 import { jobOf, type JobRecord, type JobStart } from "../src/records.ts";
 import { Slots } from "../src/slots.ts";
-import { NOW } from "./capabilities.ts";
+import { bindingsOf, NOW } from "./capabilities.ts";
 import { memoryD1 } from "./d1.ts";
 
 const MINUTE = 60_000;
@@ -47,10 +46,11 @@ function install(options: {
     calls += 1;
     if (stopping && calls === options.stopAt) await new Promise<never>(() => {});
   };
-  const clock: Capabilities<WallClockCapability> = Capabilities.create<WallClockCapability>({
-    clock: { wall: () => now },
-  });
   const db = memoryD1(step);
+  const capabilities = {
+    clock: { wall: () => now },
+    ...bindingsOf({ DB: db, BUILDS_PER_PERSON_PER_HOUR: options.perHour, BUILDS_AT_ONCE: options.buildsAtOnce }),
+  };
   const r2 = new Map<string, Built>();
   const slots = new Slots(options.buildsAtOnce, []);
   const storage = new Map<string, Storage>();
@@ -66,9 +66,8 @@ function install(options: {
   const instance = (name: string): JobOwner => {
     const kept = storage.get(name) ?? { hold: null, alarm: null };
     storage.set(name, kept);
-    const owner = jobOwner(clock, {
+    const owner = jobOwner(capabilities, {
       name,
-      db,
       results: {
         read: async (job) => {
           await step();
@@ -116,7 +115,6 @@ function install(options: {
         await step();
         containers.delete(name);
       },
-      buildsPerPersonPerHour: options.perHour,
     });
     owners.set(name, owner);
     return owner;
@@ -146,7 +144,7 @@ function install(options: {
     build,
     mostContainers: () => mostContainers,
     calls: () => calls,
-    row: async (id: string) => await jobOf(db, id),
+    row: async (id: string) => await jobOf(capabilities, id),
     /** Moves the clock by `ms`, one minute at a time, and runs each alarm that is due. */
     wait: async (ms: number): Promise<void> => {
       const end = now + ms;
