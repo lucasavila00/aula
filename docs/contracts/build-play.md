@@ -186,7 +186,7 @@ interface ViewerSettings {
 | --- | --- |
 | Version | A reader accepts only its own `CONTRACT`. No range. |
 | Too old | aula older than `CONTRACT_AULA[1].first` is refused before `aula site`. |
-| Built site | Never changes (ADR 33). |
+| Built site | Never changes. |
 | Validation | Every record is parsed with its Beff type after `contract`. |
 
 | Refusal | Line |
