@@ -16,7 +16,8 @@
 // - packages/ has one stylesheet, the one Tailwind entry of aula-ui (#2156): no second
 //   `@import "tailwindcss"`, and the entry holds only `@import`, `@source`, `@theme` and
 //   `@custom-variant`, with no selector rules;
-// - the cloud app has one palette, Kumo's: no `app-` colour class or colour token.
+// - the cloud app has one palette, Kumo's: no `app-` colour class or colour token;
+// - the player and the playlist of aula-ui import no `@cloudflare/kumo` (ADR 37).
 import { execFileSync, spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -230,6 +231,17 @@ test("the cloud app has one palette: no app- colour class or token in packages/"
   expect(run.error).toBeUndefined();
   expect(run.stdout.split("\n").filter((line) => line !== "")).toEqual([]);
   // git grep exits with 1 when nothing matches, and with 2 or more on an error.
+  expect(run.status).toBe(1);
+});
+
+test("the player and the playlist import no Kumo (ADR 37)", () => {
+  const run = spawnSync(
+    "git",
+    ["grep", "-n", "-F", "@cloudflare/kumo", "--", "packages/aula-player/src", "packages/aula-ui/src/playlist.tsx"],
+    { cwd: ROOT, encoding: "utf8" },
+  );
+  expect(run.error).toBeUndefined();
+  expect(run.stdout.split("\n").filter((line) => line !== "")).toEqual([]);
   expect(run.status).toBe(1);
 });
 
