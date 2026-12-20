@@ -1,9 +1,10 @@
 // The commits of a git pack (gitformat-pack): the guard reads them from a push, to see that the
-// push only adds to each draft (ADR 31) and that each new commit has the committer email of the
-// person who pushed it. Each entry is a type and a size, then zlib data; a delta names its base by
-// its offset in the pack or by its id. Only the parents and the committer email of the commits are
-// kept: the other objects are inflated only to find where the next entry starts. A commit that is
-// a delta of an object that is not in the pack (a thin pack) is not read.
+// push only adds to each draft (ADR 31), that each new commit has the committer email of the
+// person who pushed it and, for the first push of a draft, the subject of its first commit (the
+// name of the draft). Each entry is a type and a size, then zlib data; a delta names its base by
+// its offset in the pack or by its id. Only the parents, the committer email and the subject of
+// the commits are kept: the other objects are inflated only to find where the next entry starts.
+// A commit that is a delta of an object that is not in the pack (a thin pack) is not read.
 
 import pako from "pako";
 
@@ -114,10 +115,11 @@ function entriesOf(pack: Uint8Array): Map<number, Entry> | null | undefined {
   return entries;
 }
 
-/** A commit of a pack: its parents and its committer email. */
+/** A commit of a pack: its parents, its committer email and the subject of its message. */
 export interface PackCommit {
   readonly parents: readonly string[];
   readonly committer: string;
+  readonly subject: string;
 }
 
 /** The email of the committer in its header line `committer Name <email> time zone`. */
@@ -163,7 +165,9 @@ export async function packCommits(pack: Uint8Array): Promise<Map<string, PackCom
       const headers = (end < 0 ? text : text.slice(0, end)).split("\n");
       const parents = headers.filter((line) => line.startsWith("parent ")).map((line) => line.slice("parent ".length));
       const committer = headers.find((line) => line.startsWith("committer "));
-      commits.set(id, { parents, committer: committerEmail(committer) });
+      const message = end < 0 ? "" : text.slice(end + 2);
+      const subject = message.split("\n")[0]?.trim() ?? "";
+      commits.set(id, { parents, committer: committerEmail(committer), subject });
     }
   }
   return commits;

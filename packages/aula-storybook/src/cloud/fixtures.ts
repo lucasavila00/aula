@@ -273,16 +273,27 @@ const homePath: TopBarLevel[] = [{ kind: "projects", name: "Projects", href: "/"
 const projectPath = (repository: string): TopBarLevel[] => [
   { kind: "project", name: repository, href: repositoryUrl(repository) },
 ];
-const draftPath = (repository: string, branch: string): TopBarLevel[] =>
+const draftPath = (repository: string, branch: string, name?: string | null | undefined): TopBarLevel[] =>
   branch === "main"
     ? projectPath(repository)
-    : [...projectPath(repository), { kind: "draft", name: branch, href: branchUrl(repository, branch) }];
-const commitPath = (repository: string, branch: string, commit: string): TopBarLevel[] => [
-  ...draftPath(repository, branch),
+    : [...projectPath(repository), { kind: "draft", name: name ?? branch, href: branchUrl(repository, branch) }];
+const commitPath = (
+  repository: string,
+  branch: string,
+  commit: string,
+  name?: string | null | undefined,
+): TopBarLevel[] => [
+  ...draftPath(repository, branch, name),
   { kind: "commit", name: commit.slice(0, 7), href: commitUrl(repository, commit) },
 ];
-const buildPath = (repository: string, branch: string, commit: string, n: number): TopBarLevel[] => [
-  ...draftPath(repository, branch),
+const buildPath = (
+  repository: string,
+  branch: string,
+  commit: string,
+  n: number,
+  name?: string | null | undefined,
+): TopBarLevel[] => [
+  ...draftPath(repository, branch, name),
   { kind: "build", name: `Build ${String(n)}`, href: jobUrl(repository, commit, "build", n) },
 ];
 const versionPath = (repository: string, version: number): TopBarLevel[] => [
@@ -295,10 +306,12 @@ const videoPath = (repository: string, title: string): TopBarLevel[] => [
   { kind: "video", name: title, href: "about:blank" },
 ];
 /** The path of a pinned draft video with Code mode on. */
-const pinnedDraftVideoPath = (repository: string, branch: string, title: string): TopBarLevel[] => [
-  ...draftPath(repository, branch),
-  { kind: "video", name: title, href: "about:blank" },
-];
+const pinnedDraftVideoPath = (
+  repository: string,
+  branch: string,
+  title: string,
+  name?: string | null | undefined,
+): TopBarLevel[] => [...draftPath(repository, branch, name), { kind: "video", name: title, href: "about:blank" }];
 
 // The Videos page.
 const typicalRepositories: VideosProps["repositories"] = [
@@ -466,7 +479,7 @@ const draftHead = (repository: string, branch: string, commit: string) => ({
   site: `${APP}/r/${repository}/@${commit}/`,
 });
 export const branchEmptyWriter: BranchProps = {
-  ...page(draftPath("demo-videos", "feature/add-docs")),
+  ...page(draftPath("demo-videos", "feature/add-docs", "Add the docs page and its screenshots")),
   ...draftHead("demo-videos", "feature/add-docs", DEMO_FEATURE),
   repository: "demo-videos",
   branch: "feature/add-docs",
@@ -475,12 +488,12 @@ export const branchEmptyWriter: BranchProps = {
   check: passed,
   videos: [],
   state: "open",
-  title: "Add the docs page and its screenshots",
+  name: "Add the docs page and its screenshots",
   changes: null,
   refused: null,
 };
 const branchTypicalWriter: BranchProps = {
-  ...page(draftPath("demo-videos", "feature/add-docs")),
+  ...page(draftPath("demo-videos", "feature/add-docs", "Add the docs page and its screenshots")),
   ...draftHead("demo-videos", "feature/add-docs", DEMO_FEATURE),
   repository: "demo-videos",
   branch: "feature/add-docs",
@@ -489,12 +502,12 @@ const branchTypicalWriter: BranchProps = {
   check: passed,
   videos: branchVideos,
   state: "open",
-  title: "Add the docs page and its screenshots",
+  name: "Add the docs page and its screenshots",
   changes: null,
   refused: null,
 };
 export const branchLongNames: BranchProps = {
-  ...page(draftPath(longRepository, longBranchName), { user: LONG_AUTHOR }),
+  ...page(draftPath(longRepository, longBranchName, "Add the docs page and its screenshots"), { user: LONG_AUTHOR }),
   ...draftHead(longRepository, longBranchName, LONG_FEATURE),
   repository: longRepository,
   branch: longBranchName,
@@ -508,7 +521,7 @@ export const branchLongNames: BranchProps = {
     },
   ],
   state: "open",
-  title: "Add the docs page and its screenshots",
+  name: "Add the docs page and its screenshots",
   changes: null,
   refused: null,
 };
@@ -539,7 +552,7 @@ export const branchNotBuilt: BranchProps = {
   videos: [],
 };
 export const branchPublishRefused: BranchProps = {
-  ...page(draftPath("demo-videos", "feature/add-docs")),
+  ...page(draftPath("demo-videos", "feature/add-docs", "Add the docs page and its screenshots")),
   ...draftHead("demo-videos", "feature/add-docs", DEMO_FEATURE),
   repository: "demo-videos",
   branch: "feature/add-docs",
@@ -548,7 +561,7 @@ export const branchPublishRefused: BranchProps = {
   check: passed,
   videos: branchVideos,
   state: "open",
-  title: "Add the docs page and its screenshots",
+  name: "Add the docs page and its screenshots",
   changes: null,
   refused:
     "publish refused: 7c9d46d conflicts with main in intro/index.ts: pull main, merge it into the draft (never rebase), fix these files, push and publish again",
@@ -665,7 +678,7 @@ const noChanges: Changes = { base: DEMO_MAIN, aula: null, videos: scriptChanges.
 export const branchChanges: BranchProps = { ...branchTypicalWriter, changes: scriptChanges };
 export const branchChangesCodeMode: BranchProps = {
   ...branchTypicalWriter,
-  ...page(draftPath("demo-videos", "feature/add-docs"), { codeMode: true }),
+  ...page(draftPath("demo-videos", "feature/add-docs", "Add the docs page and its screenshots"), { codeMode: true }),
   changes: scriptChanges,
 };
 export const branchChangesWholeAndRemoved: BranchProps = { ...branchTypicalWriter, changes: otherChanges };
@@ -714,16 +727,18 @@ const mainCommits: CommitRow[] = [
 ];
 
 export const commitsTypicalWriter: CommitsProps = {
-  ...page(draftPath("demo-videos", "feature/add-docs")),
+  ...page(draftPath("demo-videos", "feature/add-docs", "Add the docs page and its screenshots")),
   repository: "demo-videos",
+  name: "Add the docs page and its screenshots",
   branch: "feature/add-docs",
   commits: typicalCommits,
   offset: 0,
   hasMore: false,
 };
 export const commitsEmptyWriter: CommitsProps = {
-  ...page(draftPath("demo-videos", "feature/add-docs")),
+  ...page(draftPath("demo-videos", "feature/add-docs", "Add the docs page and its screenshots")),
   repository: "demo-videos",
+  name: "Add the docs page and its screenshots",
   branch: "feature/add-docs",
   commits: [],
   offset: 0,
@@ -732,6 +747,7 @@ export const commitsEmptyWriter: CommitsProps = {
 export const commitsMoreWriter: CommitsProps = {
   ...page(draftPath("demo-videos", "main")),
   repository: "demo-videos",
+  name: "main",
   branch: "main",
   commits: mainCommits,
   offset: 0,
@@ -740,14 +756,16 @@ export const commitsMoreWriter: CommitsProps = {
 export const commitsLaterPageWriter: CommitsProps = {
   ...page(draftPath("demo-videos", "main")),
   repository: "demo-videos",
+  name: "main",
   branch: "main",
   commits: mainCommits.slice(1),
   offset: 30,
   hasMore: false,
 };
 export const commitsLongNames: CommitsProps = {
-  ...page(draftPath(longRepository, longBranchName), { user: LONG_AUTHOR }),
+  ...page(draftPath(longRepository, longBranchName, "Add the docs page and its screenshots"), { user: LONG_AUTHOR }),
   repository: longRepository,
+  name: "Add the docs page and its screenshots",
   branch: longBranchName,
   commits: [
     commitRow(
@@ -771,8 +789,10 @@ const commitVideos = [
 const typicalCommitJob = jobRow("demo-videos", "feature/add-docs", DEMO_FEATURE, 1, "passed", "2 min ago", null, 4);
 
 export const commitTypicalWriter: CommitProps = {
-  ...page(commitPath("demo-videos", "feature/add-docs", DEMO_FEATURE)),
+  ...page(commitPath("demo-videos", "feature/add-docs", DEMO_FEATURE, "Add the docs page and its screenshots")),
   repository: "demo-videos",
+  name: "Add the docs page and its screenshots",
+  branch: "feature/add-docs",
   changes: null,
   retryable: true,
   commit: {
@@ -786,8 +806,10 @@ export const commitTypicalWriter: CommitProps = {
   },
 };
 export const commitFailedWriter: CommitProps = {
-  ...page(commitPath("demo-videos", "feature/add-docs", DEMO_FEATURE)),
+  ...page(commitPath("demo-videos", "feature/add-docs", DEMO_FEATURE, "Add the docs page and its screenshots")),
   repository: "demo-videos",
+  name: "Add the docs page and its screenshots",
+  branch: "feature/add-docs",
   changes: null,
   retryable: true,
   commit: {
@@ -813,8 +835,10 @@ export const commitFailedWriter: CommitProps = {
   },
 };
 export const commitBuildingWriter: CommitProps = {
-  ...page(commitPath("demo-videos", "feature/add-docs", DEMO_FEATURE)),
+  ...page(commitPath("demo-videos", "feature/add-docs", DEMO_FEATURE, "Add the docs page and its screenshots")),
   repository: "demo-videos",
+  name: "Add the docs page and its screenshots",
+  branch: "feature/add-docs",
   changes: null,
   retryable: false,
   commit: {
@@ -832,10 +856,12 @@ export const commitOlderAula: CommitProps = {
   behind: behindWarning("0.38.0", "0.41.0"),
 };
 export const commitCodeModeOff: CommitProps = {
-  ...page(commitPath("demo-videos", "feature/add-docs", DEMO_FEATURE), {
+  ...page(commitPath("demo-videos", "feature/add-docs", DEMO_FEATURE, "Add the docs page and its screenshots"), {
     codeMode: false,
   }),
   repository: "demo-videos",
+  name: "Add the docs page and its screenshots",
+  branch: "feature/add-docs",
   changes: null,
   retryable: true,
   commit: {
@@ -850,8 +876,12 @@ export const commitCodeModeOff: CommitProps = {
 };
 export const commitChanges: CommitProps = { ...commitTypicalWriter, changes: scriptChanges };
 export const commitLongNames: CommitProps = {
-  ...page(commitPath(longRepository, longBranchName, LONG_FEATURE), { user: LONG_AUTHOR }),
+  ...page(commitPath(longRepository, longBranchName, LONG_FEATURE, "Add the docs page and its screenshots"), {
+    user: LONG_AUTHOR,
+  }),
   repository: longRepository,
+  name: "Add the docs page and its screenshots",
+  branch: longBranchName,
   changes: null,
   retryable: true,
   commit: {
@@ -1089,17 +1119,17 @@ export const repositoryDeploymentsLongNames: RepositoryDeploymentsProps = {
   deployments: [deploymentRow(longRepository, longBranchName, LONG_MAIN, "passed", "1 h ago", 2)],
 };
 export const jobTypicalWriter: JobProps = {
-  ...page(buildPath("demo-videos", "feature/add-docs", DEMO_FEATURE, 1)),
+  ...page(buildPath("demo-videos", "feature/add-docs", DEMO_FEATURE, 1, "Add the docs page and its screenshots")),
   job: typicalJobDetail("passed", "demo-videos"),
   retryable: true,
 };
 export const jobFailedBuild: JobProps = {
-  ...page(buildPath("demo-videos", "feature/add-docs", DEMO_FEATURE, 1)),
+  ...page(buildPath("demo-videos", "feature/add-docs", DEMO_FEATURE, 1, "Add the docs page and its screenshots")),
   job: typicalJobDetail("failed", "demo-videos"),
   retryable: true,
 };
 export const jobStopped: JobProps = {
-  ...page(buildPath("demo-videos", "feature/add-docs", DEMO_FEATURE, 1)),
+  ...page(buildPath("demo-videos", "feature/add-docs", DEMO_FEATURE, 1, "Add the docs page and its screenshots")),
   job: {
     ...typicalJobDetail("failed", "demo-videos"),
     state: "stopped",
@@ -1110,22 +1140,24 @@ export const jobStopped: JobProps = {
   retryable: true,
 };
 export const jobNotStarted: JobProps = {
-  ...page(buildPath("demo-videos", "feature/add-docs", DEMO_FEATURE, 1)),
+  ...page(buildPath("demo-videos", "feature/add-docs", DEMO_FEATURE, 1, "Add the docs page and its screenshots")),
   job: { ...typicalJobDetail("running", "demo-videos"), state: "accepted", step: "Not started", queued_at: null },
   retryable: false,
 };
 export const jobQueued: JobProps = {
-  ...page(buildPath("demo-videos", "feature/add-docs", DEMO_FEATURE, 1)),
+  ...page(buildPath("demo-videos", "feature/add-docs", DEMO_FEATURE, 1, "Add the docs page and its screenshots")),
   job: { ...typicalJobDetail("running", "demo-videos"), state: "queued", step: "In the queue" },
   retryable: false,
 };
 export const jobBuilding: JobProps = {
-  ...page(buildPath("demo-videos", "feature/add-docs", DEMO_FEATURE, 1)),
+  ...page(buildPath("demo-videos", "feature/add-docs", DEMO_FEATURE, 1, "Add the docs page and its screenshots")),
   job: typicalJobDetail("running", "demo-videos"),
   retryable: false,
 };
 export const jobLongNames: JobProps = {
-  ...page(buildPath(longRepository, longBranchName, LONG_FEATURE, 1), { user: LONG_AUTHOR }),
+  ...page(buildPath(longRepository, longBranchName, LONG_FEATURE, 1, "Add the docs page and its screenshots"), {
+    user: LONG_AUTHOR,
+  }),
   job: {
     ...typicalJobDetail("failed", longRepository),
     branch: longBranchName,
@@ -1226,16 +1258,26 @@ export const videoDraftCodeModeOff: VideoProps = {
   frame: "about:blank",
 };
 export const videoDraftCodeModeOn: VideoProps = {
-  ...page(pinnedDraftVideoPath("demo-videos", "maya-add-docs-1218", "Review a branch before publishing"), {
-    codeMode: true,
-  }),
+  ...page(
+    pinnedDraftVideoPath(
+      "demo-videos",
+      "maya-add-docs-1218",
+      "Review a branch before publishing",
+      "Add the docs page and its screenshots",
+    ),
+    {
+      codeMode: true,
+    },
+  ),
   repository: "demo-videos",
   video: "branch-review",
   title: "Review a branch before publishing",
   frame: "about:blank",
 };
 export const videoLongNames: VideoProps = {
-  ...page(pinnedDraftVideoPath(longRepository, longBranchName, longTitle), { user: LONG_AUTHOR }),
+  ...page(pinnedDraftVideoPath(longRepository, longBranchName, longTitle, "Add the docs page and its screenshots"), {
+    user: LONG_AUTHOR,
+  }),
   repository: longRepository,
   video: "long-video",
   title: longTitle,

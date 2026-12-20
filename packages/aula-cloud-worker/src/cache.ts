@@ -201,6 +201,28 @@ export async function versionsOfRepository(env: Env, repository: string): Promis
   return versionsAt(env, repository, await mainOf(env, repository));
 }
 
+/** The versions of a repository, newest first, from git: main and the versions at its commit.
+ * For a cache miss (ADR 31: a miss reads git, and git wins), such as a version page right after
+ * a publish whose ref is not visible in KV yet. Updates the cached main and the versions. */
+export async function versionsFromGit(env: Env, repository: string): Promise<Version[]> {
+  using repo = await openRepository(env.ARTIFACTS, repository);
+  if (repo == null) return [];
+  const main = (await gitRefs(repo)).find(({ ref }) => ref === HEADS + MAIN)?.oid;
+  if (main == null) return [];
+  const commit = await repo.readCommit(main);
+  const committed = (commit?.committedAt ?? 0) * 1000;
+  const key = refKey(repository, HEADS + MAIN);
+  const cached = await env.CACHE.getWithMetadata<RefMeta>(key, "text");
+  // Another publish may have moved main in the cache while this request read git: do not put an
+  // older main over a newer one.
+  if (cached.metadata == null || parseTime(cached.metadata.pushed) <= committed) {
+    const meta: RefMeta = { commit: main, pushed: isoTime(committed) };
+    await env.CACHE.put(key, "", { metadata: meta });
+  }
+  await env.CACHE.put(filledKey(repository), "");
+  return await versionsAt(env, repository, main);
+}
+
 /** The state of a draft: open when no archive ref is at its head; else published or closed, by
  * the newest archive ref at its head. */
 export type DraftState = "open" | "published" | "closed";

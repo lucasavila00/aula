@@ -163,7 +163,9 @@ export type Changes = {
 /** A draft of a repository: its name, its id (the branch), its state, its check, and the time of
  * its newest commit. `updated` is that time as relative text ("12 min ago"). */
 export type BranchRow = {
+  /** The name of the draft: what people read, and the title that Publish gives the version. */
   readonly name: string;
+  /** The branch of git: the id of the draft. */
   readonly branch: string;
   readonly state: DraftState;
   readonly check: Check;
@@ -244,12 +246,15 @@ export const behindWarning = (made: string, app: string): string =>
 /** The line of `list` of a commit that was made with an older aula than the app. */
 export const behindListLine = (made: string, app: string): string => `aula ${made} (the app is on ${app})`;
 
-/** The props of the page of a draft: its state, who pushed its head and when, the builds of its
- * head, its videos and the links of the same videos on main, what it changes from its base, the
- * title that Publish gives the version, the commits that Publish squashes, and why Publish
- * refused. */
+/** The props of the page of a draft: its name and branch, its state, who pushed its head and when,
+ * the builds of its head, its videos and the links of the same videos on main, what it changes
+ * from its base, the commits that Publish squashes, and why Publish refused. The name of the draft
+ * is the title that Publish gives the version. */
 export type BranchProps = PageProps & {
   readonly repository: string;
+  /** The name of the draft: what people read, and the title that Publish gives the version. */
+  readonly name: string;
+  /** The branch of git: the id of the draft. */
   readonly branch: string;
   readonly commit: string;
   /** The author of the head commit, and its time (ISO 8601). */
@@ -266,7 +271,6 @@ export type BranchProps = PageProps & {
   readonly retryable: boolean;
   /** The commits that Publish squashes, oldest first. */
   readonly commits: readonly Squashed[];
-  readonly title: string;
   readonly videos: readonly BranchVideo[];
   readonly changes: Changes | null | undefined;
   readonly refused: string | null | undefined;
@@ -279,6 +283,9 @@ export type BranchProps = PageProps & {
 /** The props of the history of a branch of a repository. */
 export type CommitsProps = PageProps & {
   readonly repository: string;
+  /** The name of the draft, or `main`. */
+  readonly name: string;
+  /** The branch of git: the id of the draft, or `main`. */
   readonly branch: string;
   readonly commits: readonly CommitRow[];
   /** How many commits of the history come before this page. */
@@ -290,6 +297,10 @@ export type CommitsProps = PageProps & {
 /** The props of the page of one commit. */
 export type CommitProps = PageProps & {
   readonly repository: string;
+  /** The name of the draft of the newest job of the commit, or `main`; null when it has no job. */
+  readonly name: string | null | undefined;
+  /** The branch of the newest job of the commit; null when it has no job. */
+  readonly branch: string | null | undefined;
   readonly commit: CommitDetail;
   readonly changes: Changes | null | undefined;
   /** The warning when the build used an older aula than the app. */
