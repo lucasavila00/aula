@@ -1,10 +1,11 @@
-// aula's hosted files (the voice weights, the taggers, the music stems) in R2, at
-// hosted/<sha256>/<name>. The Worker is a mirror of aula's host: the path of a hosted file ends in
-// /<sha256>/<name>, and the first request of a file that R2 does not have gets the same path from
-// aula's host, stores it with its SHA-256 (R2 keeps nothing when the bytes have another), and
-// answers it. A build mirrors each file of `hosted` of its metadata file (contract 1), by its key.
-// The Container (`Hosted` of
-// build.ts) and the app (`/…/<sha256>/<name>`, index.ts) read the same files. Two first readers at
+// aula's CDN files (the voice weights, the taggers, the music stems) in R2, at cdn/<key>, where the
+// key is the key of the file on aula's CDN (`crates/aula-cdn/hosted.tsv`, ADR 38). The Worker is
+// a mirror of aula's CDN: the first request of a key that R2 does not have gets the key from aula's
+// CDN, stores it, and answers it. R2 stores each file with its SHA-256, and keeps nothing when the
+// bytes have another: the SHA-256 of a row of `cdn` of a metadata file (contract 1), or the SHA-256
+// in a key `<prefix><sha256>/<name>` (ADR 38) for a request. The CDN is append-only, so a key that
+// R2 has with its SHA-256 holds for all time. The Container (`Hosted` of build.ts) and the
+// app and the media origin (`/aula-cdn/<key>`, index.ts) read the same files. Two first readers at
 // the same time write the same bytes to the same key: there is no lock.
 
 import type { Capabilities } from "@beff/diy";
@@ -14,55 +15,66 @@ import type { BindingsCapability, FetchCapability } from "./capabilities.ts";
 import { once } from "./r2.ts";
 import { Refusal } from "./tar.ts";
 
-/** The host name of aula's host (`hosted-origin` of the cloud component). */
+/** The host name of aula's CDN (`hosted-origin` of the cloud component). */
 export const hostedHost = async (): Promise<string> => new URL((await cloud()).hostedOrigin()).hostname;
 
-/** The origin that the Worker gets a hosted file from: aula's host (`hosted-origin` of the cloud
- * component), or `HOSTED_ORIGIN` of the bindings (the fake host of the cloud tests). */
+/** The origin that the Worker gets a CDN file from: aula's CDN (`hosted-origin` of the cloud
+ * component), or `HOSTED_ORIGIN` of the bindings (the fake CDN of the cloud tests). */
 const hostedOrigin = async (capabilities: Capabilities<BindingsCapability>): Promise<string> =>
   capabilities.bindings.HOSTED_ORIGIN == null || capabilities.bindings.HOSTED_ORIGIN === ""
     ? (await cloud()).hostedOrigin()
     : capabilities.bindings.HOSTED_ORIGIN;
 
-/** The path of a hosted file: it ends in /<sha256>/<name>. */
-export const HOSTED_PATH = /\/([0-9a-f]{64})\/([^/]+)$/;
+/** Whether `key` can be a key of aula's CDN: a relative path with no empty, `.` or `..` part. */
+const isKey = (key: string): boolean =>
+  key !== "" && !key.includes("\\") && key.split("/").every((part) => part !== "" && part !== "." && part !== "..");
 
-/** The hosted file at `path` (`…/<sha256>/<name>`), from R2. When R2 does not have it, it gets
- * the same path from aula's host first (`mirrorHosted`). Null when the path names no hosted file. */
-export async function readHosted(
+/** The SHA-256 in the key `<prefix><sha256>/<name>` of a file that aula loads (ADR 38), or null
+ * for another key. */
+function keySha256(key: string): string | null | undefined {
+  const parts = key.split("/");
+  const sha256 = parts.at(-2);
+  return sha256 != null && /^[0-9a-f]{64}$/.test(sha256) ? sha256 : null;
+}
+
+/** The key in R2 of the CDN file `key`. */
+const cdnKey = (key: string): string => `cdn/${key}`;
+
+/** The CDN file `key`, from R2. When R2 does not have it, it gets the key from aula's CDN first
+ * (`mirrorCdn`). Null when `key` is not a key. */
+export async function readCdn(
   capabilities: Capabilities<FetchCapability | BindingsCapability>,
-  path: string,
+  key: string,
 ): Promise<{ readonly object: R2ObjectBody } | { readonly refused: Refusal } | null | undefined> {
-  const key = hostedKey(path);
-  if (key == null) return null;
-  const stored = await capabilities.bindings.BUNDLES.get(key);
+  if (!isKey(key)) return null;
+  const stored = await capabilities.bindings.BUNDLES.get(cdnKey(key));
   if (stored != null) return { object: stored };
-  const mirrored = await mirrorHosted(capabilities, path);
-  if (mirrored != null && "refused" in mirrored) return mirrored;
-  const object = await capabilities.bindings.BUNDLES.get(key);
-  if (object == null) throw new Error(`R2 has no ${key} after its put`);
+  const mirrored = await mirrorCdn(capabilities, key, keySha256(key));
+  if ("refused" in mirrored) return mirrored;
+  const object = await capabilities.bindings.BUNDLES.get(cdnKey(key));
+  if (object == null) throw new Error(`R2 has no ${cdnKey(key)} after its put`);
   return { object };
 }
 
-/** The key in R2 of the hosted file at `path`, or null when the path names no hosted file. */
-function hostedKey(path: string): string | null | undefined {
-  const match = HOSTED_PATH.exec(path);
-  return match?.[1] == null || match[2] == null ? null : `hosted/${match[1]}/${match[2]}`;
-}
-
-/** Makes sure that R2 has the hosted file at `path`: when it does not, gets the same path from
- * aula's host and stores it with its SHA-256. Null when the path names no hosted file;
- * a refusal when aula's host does not have the file or gives other bytes (then R2 keeps nothing
- * of it). */
-export async function mirrorHosted(
+/** Makes sure that R2 has the CDN file `key` with the SHA-256 `sha256`: when it does not, gets
+ * the key from aula's CDN and stores it with its SHA-256. A refusal when `key` is not a key or has
+ * no SHA-256, aula's CDN does not have it or gives other bytes (then R2 keeps nothing of it), or R2
+ * has the key with another SHA-256. */
+export async function mirrorCdn(
   capabilities: Capabilities<FetchCapability | BindingsCapability>,
-  path: string,
-): Promise<{ readonly key: string } | { readonly refused: Refusal } | null | undefined> {
-  const key = hostedKey(path);
-  const sha256 = HOSTED_PATH.exec(path)?.[1];
-  if (key == null || sha256 == null) return null;
-  if ((await capabilities.bindings.BUNDLES.head(key)) != null) return { key };
-  const url = `${(await hostedOrigin(capabilities)).replace(/\/+$/, "")}${path}`;
+  key: string,
+  sha256: string | null | undefined,
+): Promise<{ readonly key: string } | { readonly refused: Refusal }> {
+  if (!isKey(key) || sha256 == null) {
+    return { refused: new Refusal(400, `${key} is not a key <prefix><sha256>/<name> of aula's CDN`) };
+  }
+  const head = await capabilities.bindings.BUNDLES.head(cdnKey(key));
+  if (head != null) {
+    const stored = head.checksums.sha256;
+    if (stored != null && hex(stored) === sha256) return { key };
+    return { refused: new Refusal(502, `R2 has ${key} with another SHA-256 than ${sha256}`) };
+  }
+  const url = `${(await hostedOrigin(capabilities)).replace(/\/+$/, "")}/${key}`;
   const answer = await capabilities.http(url);
   if (!answer.ok || answer.body == null) {
     await answer.body?.cancel();
@@ -72,7 +84,7 @@ export async function mirrorHosted(
   const length = lengthText == null ? Number.NaN : Number(lengthText);
   const stored = await putChecked(
     capabilities,
-    key,
+    cdnKey(key),
     answer.body,
     Number.isSafeInteger(length) && length >= 0 ? length : null,
     sha256,

@@ -28,7 +28,7 @@ Set these once. Each later step uses them.
 | --------------------------------------- | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Containers (the builds)                 | Workers Paid    | Included: 25 GiB-hours of memory and 375 vCPU-minutes a month ([pricing](https://developers.cloudflare.com/containers/platform/pricing/))                      |
 | Workers, Durable Objects, Workflows, D1 | Workers Paid    | Included ([pricing](https://developers.cloudflare.com/workers/platform/pricing/), [Workflows](https://developers.cloudflare.com/workflows/reference/pricing/)) |
-| R2 (the sites and the hosted files)     | R2              | Included: 10 GB-month ([pricing](https://developers.cloudflare.com/r2/pricing/))                                                                               |
+| R2 (the sites and the CDN files)       | R2              | Included: 10 GB-month ([pricing](https://developers.cloudflare.com/r2/pricing/))                                                                               |
 | Artifacts (the git repositories)        | All plans       | Included: 10,000 operations and 1 GB on Workers Paid ([pricing](https://developers.cloudflare.com/artifacts/platform/pricing/))                                |
 | Access for SaaS                         | Zero Trust Free | Free for up to 50 users ([changelog](https://developers.cloudflare.com/changelog/product/cf/))                                                                 |
 
@@ -51,7 +51,7 @@ Do steps 1, 2 and 4 to 6 of [The first install](../OPERATING.md#the-first-instal
 | Check                                                                                                                                              | Expected                                                                                                       |
 | -------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
 | The output of `wrangler deploy`                                                                                                                    | It made the R2 bucket and the D1 database, and lists the hosts of `APP_URL` and `MEDIA_URL` as custom domains. |
-| `curl -s -o /dev/null -w "%{http_code}\n" <MEDIA_URL>/public/player/0000000000000000000000000000000000000000000000000000000000000000/isolation.js` | `404`: no player has this id. The certificate of a new custom domain can take some minutes.                    |
+| `curl -s -o /dev/null -w "%{http_code}\n" <MEDIA_URL>/aula-npm/0000000000000000000000000000000000000000000000000000000000000000/lite.html` | `404`: no player has this id. The certificate of a new custom domain can take some minutes.                    |
 | [Check a deploy](../OPERATING.md#check-a-deploy) of OPERATING.md                                                                                   | Each result as it shows.                                                                                       |
 
 ## 3. Test the web app

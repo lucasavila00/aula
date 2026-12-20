@@ -4,7 +4,7 @@
 // on Play of a card plays the video in the card, in a nested sandboxed frame of the lite page of the
 // player (the player lite). The link Open in the app is `ui/open-link`. The card does not publish.
 // The tool watch, that only the card calls on Play, gives the URL of the lite page of its player
-// (`/public/player/<player id>/<player.lite>`) and the lite start data of the video (contract 1):
+// (`/aula-npm/<player id>/<npm.lite>`) and the lite start data of the video (contract 1):
 // the card URL of its site (media-auth.ts), the video and its page. The result of show holds no
 // token.
 
@@ -158,7 +158,7 @@ export async function watch(
   if (stored == null || video == null) return { refused: `${link} is no video: its site is missing` };
   return {
     state: "ready",
-    player: `${settings(capabilities.bindings).media.origin}/public/player/${stored.player}/${stored.lite}`,
+    player: `${settings(capabilities.bindings).media.origin}/aula-npm/${stored.player}/${stored.lite}`,
     start: {
       contract: CONTRACT,
       site: await cardUrl(capabilities, site, ""),

@@ -4,27 +4,27 @@
 // The Worker has two origins. The app (APP_URL) serves the web app (web.ts), the MCP server
 // (`/mcp`) and its OAuth server (oauth.ts), the git URLs of the repositories (`/git/<repository>.git`),
 // the links of the builds of the repositories (`/r/<repository>/@<commit>/<video>/`,
-// `/r/<repository>/<video>/` for main: pages of the app that frame the video), and the hosted
-// files (`/…/<sha256>/<name>`, the path of the file on aula's host, hosted.ts: a repository whose
-// aula.json has the app as its `cloud` downloads them from here). The media origin (MEDIA_URL)
-// serves each site at `/s/<id>/`: the files of its `dist/` from R2, and its player files
-// (`player.files` of its metadata file) from blobs/<sha256> of its player (player-files.ts). The card of
-// show (show.ts) reads the same files at `/card/<token>/s/<id>/` (the token of the tool watch,
-// media-auth.ts), the player files at `/public/player/<player id>/` and the hosted files, with CORS
-// `*` and no cookie.
+// `/r/<repository>/<video>/` for main: pages of the app that frame the video), and the CDN files
+// (`/aula-cdn/<key>`, hosted.ts: a repository whose aula.json has the app as its `cloud` downloads
+// them from here). The media origin (MEDIA_URL) serves each site at `/s/<id>/`: the files of its
+// `dist/` from R2 behind the access check, and its player at `/s/<id>/aula-npm/` from
+// npm/blobs/<sha256> of its player (player-files.ts) for anyone. The card of show (show.ts) reads
+// the same files at `/card/<token>/s/<id>/` (the token of the tool watch, media-auth.ts), the
+// player at `/aula-npm/<player id>/` and the CDN files at `/aula-cdn/<key>`, with CORS `*` and no
+// cookie. The first folder of a path gives its kind: `aula-npm/`, then `aula-cdn/`, then the tar.
 // On both routes the site has its host data (`aula-host.json`, contract 1: the player API of
 // reference/build.md of @beff/aula-method), from its record: the voice of its cues, the folder of
-// its cues (`aula-cue/<hash>`, from R2) and the base URL of the hosted files. The page that runs the code of a bundle
-// is on the media origin, so that code cannot act as the app.
+// its cues (`aula-cue/<hash>`, from R2) and the base URL of the CDN files. The page that runs the
+// code of a bundle is on the media origin, so that code cannot act as the app.
 
 import type { Capabilities } from "@beff/diy";
 import { createMcpHandler } from "agents/mcp/server";
-import { CONTRACT, HOST_FILE, type HostData } from "aula-cloud-core";
+import { CDN_FOLDER, CONTRACT, HOST_FILE, type HostData } from "aula-cloud-core";
 
 import { type BindingsCapability, create, type FetchCapability, type WallClockCapability } from "./capabilities.ts";
 import { decodePath, type Env, settings, text } from "./env.ts";
 import { guard } from "./guard.ts";
-import { HOSTED_PATH, readHosted } from "./hosted.ts";
+import { readCdn } from "./hosted.ts";
 import { authorizeMedia, mediaRedirect, validCardToken } from "./media-auth.ts";
 import { mcpServer } from "./mcp.ts";
 import { authorize, grantName, grantUser, oauthServer } from "./oauth.ts";
@@ -74,10 +74,10 @@ const app: ExportedHandlerFetchHandler<Env> = async (request, env) => {
   const repository = /^\/git\/([^/]+)\.git(\/.*)$/.exec(url.pathname);
   if (repository?.[1] != null && repository[2] != null)
     return guard(capabilities, request, repository[1], repository[2]);
+  if (url.pathname.startsWith(`/${CDN_FOLDER}`)) return cdnFile(capabilities, request, url.pathname);
   // The web app: its pages are isolated too, so that the players in their frames are.
   const page = await web(capabilities, request);
   if (page != null) return isolated(page);
-  if (HOSTED_PATH.test(url.pathname)) return hostedFile(capabilities, request, url.pathname);
   return isolated(await capabilities.bindings.ASSETS.fetch(request));
 };
 
@@ -86,7 +86,7 @@ export default {
 } satisfies ExportedHandler<Env>;
 
 /** The headers of a file of the card URL (`/card/<token>/s/<id>/`) and of the player
- * (`/public/player/<player id>/`): the nested frame of the card has an opaque origin and sends no cookie, and the
+ * (`/aula-npm/<player id>/`): the nested frame of the card has an opaque origin and sends no cookie, and the
  * token in the path (or none, for the player) is the access. */
 const OPEN = [
   ["Access-Control-Allow-Origin", "*"],
@@ -100,16 +100,26 @@ function opened(response: Response): Response {
   return open;
 }
 
-/** The media origin: /s/<id>/<path> with the grant or cookie of a site, /card/<token>/s/<id>/<path>
- * with the token of a card URL, /public/player/<player id>/<path>, the files of a player, and the
- * hosted files (`/…/<sha256>/<name>`). */
+/** The media origin: the player at /aula-npm/<player id>/<path> and the CDN files at
+ * /aula-cdn/<key>, for anyone; /s/<id>/<path> with the grant or cookie of a site, and
+ * /card/<token>/s/<id>/<path> with the token of a card URL, but the player of the site at
+ * `aula-npm/<path>` of both, for anyone. */
 async function media(
   capabilities: Capabilities<FetchCapability | WallClockCapability | BindingsCapability>,
   request: Request,
   url: URL,
 ): Promise<Response> {
-  const player = /^\/public\/player\/([0-9a-f]{64})\/(.*)$/.exec(url.pathname);
-  if (player?.[1] != null) return playerFile(capabilities, request, player[1], player[2] ?? "");
+  const player = /^\/aula-npm\/([0-9a-f]{64})\/(.*)$/.exec(url.pathname);
+  if (player?.[1] != null) return playerFile(capabilities, request, player[1], player[2] ?? "", OPEN);
+  // The CDN files, as on the app: the card in Claude may connect only to this origin.
+  if (url.pathname.startsWith(`/${CDN_FOLDER}`)) return cdnFile(capabilities, request, url.pathname);
+  const site = /^(?:\/card\/[^/]+)?\/s\/([a-z2-7]+)\/aula-npm\/(.*)$/.exec(url.pathname);
+  if (site?.[1] != null) {
+    const record = await readSite(capabilities, site[1]);
+    if (record == null) return text(404, "no video at this link");
+    const extra = url.pathname.startsWith("/card/") ? OPEN : [];
+    return playerFile(capabilities, request, record.player, site[2] ?? "", extra);
+  }
   const card = /^\/card\/([^/]+)\/s\/([a-z2-7]+)\/(.*)$/.exec(url.pathname);
   if (card?.[1] != null && card[2] != null) {
     // A refusal is open too: the frame reads its message (an expired link) and shows it.
@@ -119,9 +129,7 @@ async function media(
   }
   const match = /^\/s\/([a-z2-7]+)\/(.*)$/.exec(url.pathname);
   const id = match?.[1];
-  // The hosted files, as on the app: the card in Claude may connect only to this origin.
-  if (id == null)
-    return HOSTED_PATH.test(url.pathname) ? hostedFile(capabilities, request, url.pathname) : text(404, "not found");
+  if (id == null) return text(404, "not found");
   const access = await authorizeMedia(capabilities, request, url, id);
   if ("denied" in access) return access.denied;
   const { setCookie, redirect } = access;
@@ -129,9 +137,8 @@ async function media(
   return siteResponse(capabilities, request, id, match?.[2] ?? "", setCookie, []);
 }
 
-/** The file at `path` of the player `id` (a path of `PLAYER_FILES`): its blob in R2 and its
- * headers, or null when the player does not have it. The ETag is its SHA-256: a blob never
- * changes. */
+/** The file at `path` of the player `id` (a path in `aula-npm/`): its blob in R2 and its headers,
+ * or null when the player does not have it. The ETag is its SHA-256: a blob never changes. */
 async function playerBlob(
   capabilities: Capabilities<BindingsCapability>,
   id: string,
@@ -147,26 +154,28 @@ async function playerBlob(
   return { body: object.body, headers };
 }
 
-/** A file of the player `id`, for anyone: the same URL for each video with the same player bytes,
- * so a browser keeps one copy of the engine. */
+/** A file of the player `id`, for anyone: its bytes are the bytes of the published CLI. At
+ * `/aula-npm/<id>/`, each video with the same player bytes has the same URL, so a browser keeps one
+ * copy of the engine. `extra` are the headers of the route, set last. */
 async function playerFile(
   capabilities: Capabilities<BindingsCapability>,
   request: Request,
   id: string,
   raw: string,
+  extra: readonly (readonly [string, string])[],
 ): Promise<Response> {
   const path = decodePath(raw);
   const blob = path == null ? null : await playerBlob(capabilities, id, path);
   if (blob == null) return text(404, "not found");
   // A player never changes.
   blob.headers.set("Cache-Control", "public, max-age=31536000, immutable");
-  for (const [name, value] of OPEN) blob.headers.set(name, value);
+  for (const [name, value] of extra) blob.headers.set(name, value);
   return new Response(request.method === "HEAD" ? null : blob.body, { headers: blob.headers });
 }
 
-/** A file of the site `id` after its access check: a file of its `dist/`, a file of its player,
- * its host data (`aula-host.json`, contract 1) or a cue. `setCookie` is the media cookie of a traded
- * grant; `extra` are the headers of the route, set last. */
+/** A file of the site `id` after its access check: a file of its tar, its host data
+ * (`aula-host.json`, contract 1) or a cue. `setCookie` is the media cookie of a traded grant;
+ * `extra` are the headers of the route, set last. */
 async function siteResponse(
   capabilities: Capabilities<BindingsCapability>,
   request: Request,
@@ -186,11 +195,11 @@ async function siteResponse(
     return new Response(request.method === "HEAD" ? null : body, { status, headers });
   };
   if (path === HOST_FILE) {
-    // The hosted files are at the root of this origin, the cues in the folder of the site.
+    // The CDN files are in the CDN folder of this origin, the cues in the folder of the site.
     const { narrator, cueVoice, cueBuild } = site.narration;
     const host: HostData = {
       contract: CONTRACT,
-      hosted: "/",
+      cdn: `/${CDN_FOLDER}`,
       narration: { narrator, cueVoice, cueBuild, cueFolder: `${CUE_FOLDER}/` },
     };
     const headers = new Headers({
@@ -215,14 +224,7 @@ async function siteResponse(
     return respond(object.body, headers, 200);
   }
   if (path === "" || path.endsWith("/")) path += "index.html";
-  if (siteFile(site, path) == null) {
-    // The build stored the player of the site before the link existed.
-    const blob = await playerBlob(capabilities, site.player, path);
-    if (blob == null) return text(404, "not found");
-    // A player never changes. An install is private: keep it out of shared caches.
-    blob.headers.set("Cache-Control", "private, max-age=31536000, immutable");
-    return respond(blob.body, blob.headers, 200);
-  }
+  if (siteFile(site, path) == null) return text(404, "not found");
   const etag = JSON.stringify(`${id}:${path}`);
   const headers = new Headers();
   headers.set("ETag", etag);
@@ -251,22 +253,23 @@ function etagMatches(header: string | null | undefined, etag: string): boolean {
   });
 }
 
-/** A hosted file (`readHosted`), for anyone, on both origins: the CLI of a root whose `cloud` is the
- * app, and the players of its pages on other origins (CORS). 404 when aula's host does not have it
- * either. */
-async function hostedFile(
+/** The CDN file at `/aula-cdn/<key>` (`readCdn`), for anyone, on both origins: the CLI of a root
+ * whose `cloud` is the app, and the players of its pages on other origins (CORS). 404 when aula's
+ * CDN does not have it either. */
+async function cdnFile(
   capabilities: Capabilities<FetchCapability | BindingsCapability>,
   request: Request,
-  path: string,
+  raw: string,
 ): Promise<Response> {
-  if (request.method !== "GET" && request.method !== "HEAD") return text(405, "get a hosted file with GET");
-  const hosted = await readHosted(capabilities, path);
+  if (request.method !== "GET" && request.method !== "HEAD") return text(405, "get a CDN file with GET");
+  const key = decodePath(raw.slice(CDN_FOLDER.length + 1));
+  const hosted = key == null ? null : await readCdn(capabilities, key);
   if (hosted == null) return text(404, "not found");
-  if ("refused" in hosted) return text(404, `this app cannot get this hosted file: ${hosted.refused.message}`);
+  if ("refused" in hosted) return text(404, `this app cannot get this CDN file: ${hosted.refused.message}`);
   const { object } = hosted;
   const headers = new Headers({
     ETag: object.httpEtag,
-    // A hosted file is named by its SHA-256: it never changes.
+    // aula's CDN is append-only: a key never gets other bytes.
     "Cache-Control": "public, max-age=31536000, immutable",
     "Access-Control-Allow-Origin": "*",
     "Cross-Origin-Resource-Policy": "cross-origin",

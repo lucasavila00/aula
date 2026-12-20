@@ -50,7 +50,7 @@ export interface FilesLike {
    * page opens; null on a page that has none. Another contract rejects with its one line. */
   host(): Promise<PageHost | null | undefined>;
   /** The absolute URL of the hosted file `file`, found by its SHA-256 in the hosted files of the
-   * paths (at the `hosted` of the host data when the page has it). A file that the site does not
+   * paths (at the `cdn` of the host data when the page has it). A file that the site does not
    * list rejects with an error that names it. */
   hostedUrl(file: Pick<PinnedFile, "name" | "sha256">): Promise<string>;
   /** The engine's catalog (`SiteList.catalog` of aula-engine): the voices and the narration

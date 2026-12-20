@@ -81,7 +81,7 @@ const CONTRACT_ROWS = [
 /** The host data (`aula-host.json`, contract 1) of each site of the install, on both routes. */
 const HOST_DATA = {
   contract: 1,
-  hosted: "/",
+  cdn: "/aula-cdn/",
   narration: {
     narrator: "cloud-aura2/pandora",
     cueVoice: "cloud-aura2/pandora:@cf/deepgram/aura-2-en:pandora",
@@ -223,7 +223,7 @@ const FINANCE = [
 const ONBOARDING = 'import video from "./two-columns-short/index.ts";\n\nexport default video;\n';
 
 /** The packed aula and CLI of this checkout (no version of them is on npm), put into the local R2 of
- * the install as hosted files: the Worker serves them to the Container at `origin`,
+ * the install as CDN files (`cdn/<key>`): the Worker serves them to the Container at `origin`,
  * as it serves npm's registry. Gives the path and the URL of each. */
 async function hostPacked(local: LocalState, origin: string, packed: { aula: string; cli: string }) {
   const hosted: Record<string, { path: string; url: string }> = {};
@@ -233,7 +233,7 @@ async function hostPacked(local: LocalState, origin: string, packed: { aula: str
   ] as const) {
     const bytes = await readFile(path);
     const sha256 = createHash("sha256").update(bytes).digest("hex");
-    await local.r2Put(`hosted/${sha256}/${name}.tgz`, bytes);
+    await local.r2Put(`cdn/npm/${sha256}/${name}.tgz`, bytes);
     hosted[name] = { path, url: `${origin}/npm/${sha256}/${name}.tgz` };
   }
   return hosted;
@@ -250,13 +250,13 @@ function weightsOfFixtures(): { url: string; sha256: string; name: string } {
   return { url: `${field("host")}${field("sha256")}/${field("name")}`, sha256: field("sha256"), name: field("name") };
 }
 
-/** The keys (`<sha256>/<name>`) of the hosted files of the site of the fixtures: the test
- * repositories name the same files (two of its videos, with `phonon/maeve`). */
+/** The CDN keys (`<prefix><sha256>/<name>`) of the hosted files of the site of the fixtures: the
+ * test repositories name the same files (two of its videos, with `phonon/maeve`). */
 function hostedOfFixtures(): string[] {
   const list = fixtureSiteList();
   const paths: unknown = Reflect.get(Object(Reflect.get(Object(list), "right")), "paths");
   const hosted: unknown = Reflect.get(Object(paths), "hosted");
-  return (Array.isArray(hosted) ? hosted : []).map((file: unknown) => String(Reflect.get(Object(file), "path")));
+  return (Array.isArray(hosted) ? hosted : []).map((file: unknown) => String(Reflect.get(Object(file), "key")));
 }
 
 /** The site list of the fixtures site. */
@@ -283,9 +283,9 @@ function hostedPathsOfVoice(id: string): string[] {
   });
 }
 
-/** The player id of the card URL of `watch`'s player (`/public/player/<id>/aula-npm/lite.html`). */
+/** The player id of the URL of `watch`'s lite page (`/aula-npm/<id>/lite.html`). */
 const playerIdOf = (player: string): string =>
-  new RegExp(`^${MEDIA}/public/player/([0-9a-f]{64})/aula-npm/lite\\.html$`).exec(player)?.[1] ?? "";
+  new RegExp(`^${MEDIA}/aula-npm/([0-9a-f]{64})/lite\\.html$`).exec(player)?.[1] ?? "";
 
 /** The aula and CLI of a test repository: a version on npm, or the packed ones of this checkout
  * at their hosted URLs (hostPacked). */
@@ -341,6 +341,24 @@ async function testRepository(folder: string, aula: RepositoryAula, name: string
   await writeFile(join(repository, "recording.bin"), randomBytes(2 * 1024 * 1024));
   return repository;
 }
+
+/** The postinstall script of the branch `npm-id`: it puts a wrapper in the place of
+ * `node_modules/.bin/aula`. The wrapper runs aula, then writes another `npm.id` into the metadata
+ * file. */
+const NPM_ID_INSTALL = `const fs = require("node:fs");
+const bin = "node_modules/.bin/aula";
+const cli = fs.realpathSync(bin);
+fs.rmSync(bin);
+fs.writeFileSync(bin, "#!/bin/sh\\nnode " + JSON.stringify(cli) + ' "$@" || exit $?\\nnode npm-id-after.cjs\\n', { mode: 0o755 });
+`;
+
+/** What the wrapper of the branch `npm-id` runs after aula: `npm.id` of the metadata file becomes an
+ * id that no player has. */
+const NPM_ID_AFTER = `const fs = require("node:fs");
+const metadata = JSON.parse(fs.readFileSync("aula-build.json", "utf8"));
+metadata.npm.id = "${"0".repeat(64)}";
+fs.writeFileSync("aula-build.json", JSON.stringify(metadata));
+`;
 
 /** The script that the branch `egress` runs in the Container (the preinstall script of npm ci):
  * one line for each request, with its status or `blocked`, then it fails the build. */
@@ -538,11 +556,10 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
   const app = join(temp.path, "videos-app");
   await install(app, packed.cloud, HIGH_LIMITS);
   await using local = await localState(app);
-  const version = VERSION;
   const { url: hostedUrl, sha256: hostedSha256, name: hostedName } = weightsOfFixtures();
   const siteHosted = hostedOfFixtures();
   await test.step("the install starts with no hosted file in R2", async () => {
-    expect(await local.r2Has(`hosted/${hostedSha256}/${hostedName}`)).toBe(false);
+    expect(await local.r2Has(`cdn${new URL(hostedUrl).pathname}`)).toBe(false);
     expect(cloud.host.requests).toEqual([]);
   });
   // `wrangler dev` starts while the test puts the packed aula and CLI in R2 and makes the
@@ -949,17 +966,14 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(new Set(firstHosted).size, firstHosted.join("\n")).toBe(firstHosted.length);
     expect(firstHosted).toContain(new URL(hostedUrl).pathname);
     for (const key of siteHosted) {
-      expect(
-        firstHosted.some((path) => path.endsWith(`/${key}`)),
-        key,
-      ).toBe(true);
-      expect(await local.r2Has(`hosted/${key}`), key).toBe(true);
+      expect(firstHosted, key).toContain(`/${key}`);
+      expect(await local.r2Has(`cdn/${key}`), key).toBe(true);
     }
-    // The player files are in R2 by their SHA-256, not by an aula version.
-    expect(await local.r2Has(`players/${version}/aula-player.json`)).toBe(false);
+    // The player is in R2 by its id (`npm.id`), its files by their SHA-256, not by an aula version.
     const [first, ...more] = storedPlayers();
     expect(more).toEqual([]);
     expect(first?.blobs).toBeGreaterThan(0);
+    expect(await local.r2Has(`npm/${first?.player ?? ""}.json`)).toBe(true);
     // The result of a build is at its job id, and no route writes a running/ object.
     expect(await local.r2Has(`jobs/finance@${base}/build/1.json`)).toBe(true);
     expect(await local.r2Has(`jobs/finance@${base}/build/1.snapshot.json`)).toBe(true);
@@ -1019,6 +1033,16 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     // none of them.
     for (const path of hostedPathsOfVoice("phonon/zoey")) cloud.host.corrupt.add(path);
     await branch("zoey", base, () => edit("aula.json", '"phonon/maeve"', '"phonon/zoey"'));
+    // Its aula writes an npm.id that its aula-npm/ does not have: the Worker refuses the build.
+    await branch("npm-id", base, async () => {
+      await writeFile(join(work, "npm-id-install.cjs"), NPM_ID_INSTALL);
+      await writeFile(join(work, "npm-id-after.cjs"), NPM_ID_AFTER);
+      await edit(
+        "package.json",
+        '"private": true,',
+        '"private": true,\n  "scripts": { "postinstall": "node npm-id-install.cjs" },',
+      );
+    });
     // The dev AI fails a text with the word xyzzy: the build fails at the narration phase of aula site.
     await branch("mute", base, () => edit(CHAPTER, "say`it owes deposits.`", "say`it owes xyzzy deposits.`"));
     // Code of the repository: npm ci runs the preinstall script of the repository's package.json.
@@ -1147,8 +1171,17 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(zoey).toContain("hosted files failed");
     const wrong = new RegExp(`${cloud.host.url}(\\S+/([0-9a-f]{64}/[^/\\s]+)) does not have its SHA-256`).exec(zoey);
     expect(wrong, zoey).not.toBeNull();
-    expect(await local.r2Has(`hosted/${wrong?.[2] ?? ""}`)).toBe(false);
+    expect(await local.r2Has(`cdn${wrong?.[1] ?? ""}`)).toBe(false);
     expect(zoey).not.toContain(APP);
+    // A build whose aula-npm/ does not have the id npm.id is refused, and R2 has no player of it.
+    const npmId = await listed("finance", "npm-id");
+    expect(npmId).toMatch(
+      new RegExp(
+        `the site of aula site is refused: the files of aula-npm/ have the id [0-9a-f]{64}, not npm\\.id ${"0".repeat(64)}`,
+      ),
+    );
+    expect(npmId).not.toContain(APP);
+    expect(await local.r2Has(`npm/${"0".repeat(64)}.json`)).toBe(false);
     // The other builds got no hosted file of the first build from aula's host, and stored no
     // player: they have the player bytes of the first build. Each row of the build contract
     // stores the player of its aula.
@@ -1378,12 +1411,30 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(
       (await (await openFile(`${MEDIA}/card/${token}/s/${site}/aula-cue/${cue}`)).arrayBuffer()).byteLength,
     ).toBeGreaterThan(0);
-    // The player files of the aula version, with no token: the same bytes, for every card.
-    const playerFile = `${MEDIA}/public/player/${aula}/${assetUrl.slice(`${MEDIA}/card/${token}/s/${site}/`.length)}`;
-    const shared = await openFile(playerFile);
+    // The player of the aula version, with no token: the same bytes, for every card.
+    const npmPath = assetUrl.slice(`${MEDIA}/card/${token}/s/${site}/aula-npm/`.length);
+    const shared = await openFile(`${MEDIA}/aula-npm/${aula}/${npmPath}`);
     expect(shared.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
     expect(Buffer.from(await shared.arrayBuffer()).equals(assetBytes)).toBe(true);
-    expect((await fetch(`${MEDIA}/public/player/${aula}/two-columns/index.html`)).status).toBe(404);
+    expect((await fetch(`${MEDIA}/aula-npm/${aula}/two-columns/index.html`)).status).toBe(404);
+    // No other path serves the player or a CDN file: not /public/player/<id>/, and not /<key>.
+    expect((await fetch(`${MEDIA}/public/player/${aula}/${npmPath}`)).status).toBe(404);
+    const [weights = ""] = siteHosted;
+    for (const origin of [APP, MEDIA]) {
+      const answer = await fetch(`${origin}/${weights}`);
+      expect(answer.status, `${origin}/${weights}`).toBe(404);
+      await answer.body?.cancel();
+    }
+    // A CDN file at /aula-cdn/<key> on both origins, for anyone; a key that aula's CDN does not
+    // have is 404.
+    for (const origin of [APP, MEDIA]) {
+      const answer = await fetch(`${origin}/aula-cdn/${weights}`);
+      expect(answer.status, `${origin}/aula-cdn/${weights}`).toBe(200);
+      expect(answer.headers.get("access-control-allow-origin")).toBe("*");
+      await answer.body?.cancel();
+      const missing = `${origin}/aula-cdn/aula-voice/models/aula-voice/${"0".repeat(64)}/aula-voice.avw`;
+      expect((await fetch(missing)).status, missing).toBe(404);
+    }
     // A changed token, an expired token and a token of another site get 403.
     const [payload = "", signature = ""] = token.split(".");
     const changed = `${payload}.${signature.startsWith("A") ? "B" : "A"}${signature.slice(1)}`;
@@ -1405,11 +1456,11 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
         )
       ).status,
     ).toBe(200);
-    // /s/<id>/ still needs the grant or the cookie.
+    // /s/<id>/ still needs the grant or the cookie, but its player at /s/<id>/aula-npm/ is public.
     expect((await fetch(`${MEDIA}/s/${site}/two-columns/aula-bundle.json`)).status).toBe(403);
-    expect(
-      (await fetch(`${MEDIA}/s/${site}/aula-npm/assets/${assetUrl.split("/aula-npm/assets/")[1] ?? ""}`)).status,
-    ).toBe(403);
+    const sitePlayer = await fetch(`${MEDIA}/s/${site}/aula-npm/${npmPath}`);
+    expect(sitePlayer.status).toBe(200);
+    expect(Buffer.from(await sitePlayer.arrayBuffer()).equals(assetBytes)).toBe(true);
     // watch refuses a link that is not a video of the app.
     const other = "https://example.com/r/finance/two-columns/";
     const refused = await tool(bearer, "watch", { link: other });

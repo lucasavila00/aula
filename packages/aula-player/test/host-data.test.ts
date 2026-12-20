@@ -1,5 +1,5 @@
 // The host data and the lite start data of contract 1 (src/host-data.ts): the player reads the cues
-// and the hosted files from `aula-host.json`, another contract or another type is refused with one
+// and the CDN files from `aula-host.json`, another contract or another type is refused with one
 // line, and the lite player reads the `aula-lite` element, with no `<meta>` and no `<base>`.
 
 import { expect, test } from "vitest";
@@ -10,7 +10,7 @@ const ROOT = new URL("https://media.example/s/abc/");
 
 const HOST = {
   contract: 1,
-  hosted: "/",
+  cdn: "/aula-cdn/",
   narration: {
     narrator: "cloud-aura2/pandora",
     cueVoice: "cloud-aura2/pandora:@cf/deepgram/aura-2-en:pandora",
@@ -31,10 +31,10 @@ function serving(body: string) {
   };
 }
 
-test("the host data gives the hosted files and the cues, each URL absolute from aula-host.json", async () => {
+test("the host data gives the CDN files and the cues, each URL absolute from aula-host.json", async () => {
   const host = serving(JSON.stringify(HOST));
   expect(await pageHost(host.download, "aula-host.json", ROOT)).toEqual({
-    hosted: "https://media.example/",
+    cdn: "https://media.example/aula-cdn/",
     narration: { ...HOST.narration, cueFolder: "https://media.example/s/abc/aula-cue/" },
   });
   expect(host.asked).toEqual(["https://media.example/s/abc/aula-host.json"]);
@@ -52,7 +52,7 @@ test("a host of another contract, or data that is not of the type, is refused wi
   ).rejects.toThrow(
     "aula-cloud follows contract 2: the player of this video follows contract 1: build the video again",
   );
-  const bad = pageHost(serving(JSON.stringify({ contract: 1, hosted: "/" })).download, "aula-host.json", ROOT);
+  const bad = pageHost(serving(JSON.stringify({ contract: 1, cdn: "/aula-cdn/" })).download, "aula-host.json", ROOT);
   await expect(bad).rejects.toThrow(/^the host data \(aula-host\.json\) is not of contract 1: [^\n]+$/);
   await expect(pageHost(serving("not json").download, "aula-host.json", ROOT)).rejects.toThrow(
     /^the host data \(aula-host\.json\) is not of contract 1: /,

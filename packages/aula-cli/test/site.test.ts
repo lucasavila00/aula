@@ -1735,13 +1735,22 @@ test(
       times: { check: expect.any(Number), narration: expect.any(Number), site: expect.any(Number) },
     });
     expect(isPng(await fs.readFile(thumb))).toBe(true);
-    expect(metadata.player.lite).toBe("aula-npm/lite.html");
-    expect(metadata.player.files.every((file) => file.path.startsWith("aula-npm/"))).toBe(true);
-    for (const file of metadata.player.files) {
-      const bytes = await fs.readFile(path.join(out, file.path));
-      expect(file.bytes).toBe(bytes.length);
-      expect(file.sha256).toBe(createHash("sha256").update(bytes).digest("hex"));
+    // The npm id: the SHA-256 of the `sha256sum` lines of the files of `aula-npm/`, sorted by path.
+    expect(metadata.npm.lite).toBe("lite.html");
+    const npm = path.join(out, "aula-npm");
+    const paths = (await fs.readdir(npm, { recursive: true, withFileTypes: true }))
+      .filter((entry) => entry.isFile())
+      .map((entry) => path.relative(npm, path.join(entry.parentPath, entry.name)).split(path.sep).join("/"))
+      .toSorted((a, b) => (a < b ? -1 : 1));
+    expect(paths).toContain("lite.html");
+    let sums = "";
+    for (const file of paths) {
+      const sha256 = createHash("sha256")
+        .update(await fs.readFile(path.join(npm, file)))
+        .digest("hex");
+      sums += `${sha256}  ${file}\n`;
     }
+    expect(metadata.npm.id).toBe(createHash("sha256").update(sums).digest("hex"));
     for (const page of ["index.html", "two-columns/index.html", "two-columns/article/index.html"]) {
       const html = await fs.readFile(path.join(out, page), "utf8");
       expect(html).toContain('"narrator":"cloud-aura2/pandora","host":"aula-host.json"}');

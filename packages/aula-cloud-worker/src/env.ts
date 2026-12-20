@@ -40,15 +40,15 @@ export interface Env extends LimitEnv {
       options?: { readonly returnRawResponse?: boolean | null | undefined } | null | undefined,
     ): unknown;
   };
-  /** The origin that the Worker gets a hosted file from when R2 does not have it: the fake host
-   * of the cloud tests. Unset: aula's host (`hosted-origin` of the cloud component, hosted.ts). */
+  /** The origin that the Worker gets a CDN file from when R2 does not have it: the fake CDN of
+   * the cloud tests. Unset: aula's CDN (`hosted-origin` of the cloud component, hosted.ts). */
   readonly HOSTED_ORIGIN?: string | null | undefined;
   /** The D1 database: the records of the jobs (records.ts), the names of the drafts (drafts.ts),
    * the starts of the hourly MCP limits (rate.ts) and the preferences. */
   readonly DB: D1Database;
   /** The web app's files: dist/public/ of @beff/aula-cloud. */
   readonly ASSETS: Fetcher;
-  /** The sites, jobs, player files (`blobs/`, `players/`) and hosted files. */
+  /** The sites, jobs, players (`npm/`) and CDN files (`cdn/`). */
   readonly BUNDLES: R2Bucket;
   /** The source of the repositories: one git repository for each. */
   readonly ARTIFACTS: Artifacts;
