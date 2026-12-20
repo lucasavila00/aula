@@ -2422,6 +2422,27 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(main()).toBe(merge);
   });
 
+  await test.step("a narrator edit reuses the site and pre-narrates a catalog voice without a provider call", async () => {
+    const available = await tool(bearer, "voices", {});
+    expect(available.refused, available.text).toBe(false);
+    expect(available.text).toContain("cloud-gemini/kore");
+    expect(available.text).not.toContain("cloud-aura2/aquila");
+    const calls = aiCalls().length;
+    const change = { repository: "onboarding", commit: firstWeek, video: "two-columns-short", narrator: "aula/emma" };
+    const rejected = await tool(bearer, "narrators", { ...change, preNarrators: ["cloud-aura2/pandora"] });
+    expect(rejected.refused).toBe(true);
+    expect(rejected.text).toContain("include the initial narrator");
+    const updated = await tool(bearer, "narrators", { ...change, preNarrators: ["aula/emma", "cloud-aura2/pandora"] });
+    expect(updated.refused, updated.text).toBe(false);
+    expect(updated.text).toBe(`onboarding@${firstWeek}/build/2 passed`);
+    const rows = await local.d1Rows(
+      `SELECT site FROM pipelines WHERE repository='onboarding' AND "commit"='${firstWeek}' ORDER BY n`,
+    );
+    expect(rows).toHaveLength(2);
+    expect(rows[1]?.site).toBe(rows[0]?.site);
+    expect(aiCalls()).toHaveLength(calls);
+  });
+
   await test.step("the web app archives a repository", async () => {
     await page.goto(`${APP}/`);
     // Archive with the name hides the repository from the pages and the MCP tools, refuses its
