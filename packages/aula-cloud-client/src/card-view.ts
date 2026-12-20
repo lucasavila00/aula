@@ -1,14 +1,20 @@
 // The DOM of the MCP card view (aula-cloud-client/src/card.ts) and of the Storybook card stories:
 // one card per video, with its title, project and draft (or published), the warning of an older
-// aula, the player box (Play, then the player in a nested frame, 16:9) and its link Open in the
-// app. The view has the actions that a host gives it; it does no JSON-RPC itself.
+// aula, the player box (Play, then Loading… while its build runs, Error when it failed, or the
+// player in a nested frame, 16:9) and its link Open in the app. The view has the actions that a
+// host gives it; it does no JSON-RPC itself.
 import type { Card } from "aula-cloud-core";
+
+/** The state of a cloud video in the player box of a card: the build still runs, or it failed. */
+type CardVideoState = "loading" | "error";
 
 /** What a card does: open its link, and give the frame of its player. */
 export interface CardActions {
   open(link: string): void;
-  /** The URL of the player page of the video of `link`, or why it does not play. */
-  play(link: string): Promise<{ readonly frame: string } | { readonly refused: string }>;
+  /** The URL of the player page of the video of `link`, its build state, or why it does not play. */
+  play(
+    link: string,
+  ): Promise<{ readonly frame: string } | { readonly state: CardVideoState } | { readonly refused: string }>;
 }
 
 /** One element with its class and text. */
@@ -44,35 +50,54 @@ export const CARD_RESULT =
 /** The classes of a refused answer of the tool. */
 export const CARD_REFUSED = "refused text-[color:var(--color-text-danger,#c62828)]";
 
+/** The text of a build state in the player box. */
+const stateText = (state: CardVideoState): string => (state === "loading" ? "Loading…" : "Error");
+
 /** The box of the player: Play, then the player in a frame of scripts only (never
- * `allow-same-origin`: the video's code runs in an opaque origin), or the refusal of the video. */
+ * `allow-same-origin`: the video's code runs in an opaque origin), Loading… or Error while the
+ * build of the link runs or failed, or the refusal of the video. */
 function playerBox(link: string, actions: CardActions): HTMLElement {
   const box = element(
     "div",
     "player mb-[10px] flex aspect-video w-full items-center justify-center overflow-hidden rounded-[var(--border-radius-md,8px)] bg-black",
     "",
   );
+  const showState = (state: CardVideoState): void => {
+    const status = element("p", "status m-0 text-[14px] leading-5 text-white/70", stateText(state));
+    status.dataset["state"] = state;
+    box.replaceChildren(status);
+  };
   const play = element(
     "button",
-    "play cursor-pointer rounded-full border-0 bg-white px-5 py-2 [font:inherit] [font-weight:var(--font-weight-semibold,600)] text-black disabled:cursor-default disabled:opacity-60",
+    "play cursor-pointer rounded-full border-0 bg-white px-5 py-2 [font:inherit] [font-weight:var(--font-semibold,600)] text-black disabled:cursor-default disabled:opacity-60",
     "▶ Play",
   );
   play.type = "button";
   play.ariaLabel = "Play";
   play.addEventListener("click", () => {
     play.disabled = true;
-    void actions.play(link).then((answer) => {
-      if ("refused" in answer) {
-        box.replaceWith(element("p", `${CARD_RESULT} ${CARD_REFUSED} mt-0 mb-[10px]`, answer.refused));
-        return;
-      }
-      const frame = document.createElement("iframe");
-      frame.setAttribute("sandbox", "allow-scripts");
-      frame.className = "block h-full w-full border-0";
-      frame.title = "The video";
-      frame.src = answer.frame;
-      box.replaceChildren(frame);
-    });
+    const attempt = (): void => {
+      void actions.play(link).then((answer) => {
+        if ("refused" in answer) {
+          box.replaceWith(element("p", `${CARD_RESULT} ${CARD_REFUSED} mt-0 mb-[10px]`, answer.refused));
+          return;
+        }
+        if ("state" in answer) {
+          showState(answer.state);
+          // A build of the link ends in about a minute: ask again until it turns into the video or
+          // an error. The card stops when the host removes it.
+          if (answer.state === "loading" && box.isConnected) window.setTimeout(attempt, 2000);
+          return;
+        }
+        const frame = document.createElement("iframe");
+        frame.setAttribute("sandbox", "allow-scripts");
+        frame.className = "block h-full w-full border-0";
+        frame.title = "The video";
+        frame.src = answer.frame;
+        box.replaceChildren(frame);
+      });
+    };
+    attempt();
   });
   box.append(play);
   return box;

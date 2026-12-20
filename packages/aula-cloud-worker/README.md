@@ -12,11 +12,11 @@ The Cloudflare Worker of aula-cloud, as TypeScript with the Workers types. It is
 | `src/oauth.ts` | The OAuth server of the MCP clients (`@cloudflare/workers-oauth-provider`, ADR 28): the consent page, the sign-in at the issuer, and the refresh at the issuer of each refresh. It checks the token of each call of `/mcp`. |
 | `src/media-auth.ts` | The sign-in of the media origin: the single-use signed grant in a frame URL, its KV id, the redirect that drops it, the cookie for one site, and the token of a card URL. |
 | `src/token.ts` | The signed tokens of the app (media grants and media cookies), kept apart by their `kind`. |
-| `src/web.ts` | The web app: its pages and actions (including the video link page, the history of a branch, a commit page with the jobs of each commit and Retry, the job page with Retry, and Archive), and the handler of the git views at `/api/artifacts/`. Its page props come from `aula-cloud-core`. |
+| `src/web.ts` | The web app: its pages and actions (including the video link page, the history of a branch, the **Builds** and **Deployments** job tables, a commit page with the **Open video** button and, with developer mode, the jobs of the commit and Retry, the job page with Retry, and Archive), and the handler of the git views at `/api/artifacts/`. Its page props come from `aula-cloud-core`. |
 | `src/inertia.ts` | The Inertia protocol: a page as HTML or JSON, and the redirects. |
 | `src/mcp.ts` | The MCP server and its tools `list` (the latest version, the open drafts, the diff line of a draft, the older-aula line, and the job ids), `remote`, `publish`, `retry` and `show`. |
 | `src/behind.ts` | Whether a site was made with an older aula than this app, and the warning and the list line of that build. |
-| `src/show.ts` | The tool `show`: the cards of the links that it reads, with the title, project, draft or published, and link, from `aula-cloud-core`. The card view itself is in `aula-cloud-client`. |
+| `src/show.ts` | The tool `show`: the cards of the links that it reads, with the title, project, draft or published, and link, from `aula-cloud-core`; and the tool `watch`, which gives the card URL and player of a ready build or the state `loading` or `error` of its build. The card view itself is in `aula-cloud-client`. |
 | `src/upload.ts` | The store of a site of `aula build` from a build: one multipart upload of its tar into R2 and the checks of the site. The id of a site comes from the id of its job (`siteId`). |
 | `src/r2.ts` | The put options of every R2 write (`once`, `If-None-Match: *`): R2 is immutable (ADR 33). |
 | `src/tar.ts` | Reads a tar stream one file at a time, with the offset of each file's data in the archive. |
