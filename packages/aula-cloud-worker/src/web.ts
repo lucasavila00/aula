@@ -14,20 +14,19 @@
 // History), Builds (developer mode) and Video (the page of a video link: the app's top bar, then
 // the video in a frame of the media origin). The History of a project is main in git (ADR 31):
 // its versions, and what each changed. A build link goes to its project, its draft and, if it is
-// a version, the version. Every page has the top bar (aula-ui): the name, the breadcrumbs and
-// the signed-in user.
+// a version, the version. Every page has the top bar (aula-ui): the path of the page (pathOf),
+// the other projects and the signed-in user.
 
 import type { Capabilities } from "@beff/diy";
 import { createArtifactsClient } from "@cloudflare/artifacts";
 import { type AuthorizeRule, createArtifactsHandler, createBindingTransport } from "@cloudflare/artifacts/server";
-import type { TopBarData } from "aula-ui/data";
+import type { TopBarData, TopBarLevel } from "aula-ui/data";
 import {
   branchUrl,
   changesLine,
   COMMITS_PER_PAGE,
   commitUrl,
   draftsUrl,
-  historyUrl,
   jobUrl,
   repositoryUrl,
   splitCodePath,
@@ -246,12 +245,6 @@ async function publishedOf(
   };
 }
 
-/** A link of the trail of the top bar. */
-interface Crumb {
-  readonly label: string;
-  readonly href: string;
-}
-
 const shortCommit = (commit: string): string => commit.slice(0, 7);
 
 /** A time, relative to `now` (ms): "just now", "3 min ago", "2 h ago", "4 d ago". */
@@ -267,23 +260,88 @@ const relativeTime = (time: string, now: number): string => {
   return `${String(Math.floor(hours / 24))} d ago`;
 };
 
-/** A page, with the top bar: its name, its home, the trail and the current breadcrumb, the
- * signed-in user, its email and developer mode. */
+/** Where a page is: what the path of its top bar is made of. */
+type Where =
+  | { readonly page: "home" }
+  | { readonly page: "project"; readonly repository: string }
+  | { readonly page: "draft"; readonly repository: string; readonly branch: string }
+  | {
+      readonly page: "commit";
+      readonly repository: string;
+      readonly commit: string;
+      readonly job: JobRecord | null | undefined;
+    }
+  | { readonly page: "build"; readonly job: JobRecord }
+  | { readonly page: "version"; readonly repository: string; readonly version: number }
+  | { readonly page: "video"; readonly job: JobRecord; readonly title: string; readonly href: string };
+
+const projectLevel = (repository: string): TopBarLevel => ({
+  kind: "project",
+  name: repository,
+  href: repositoryUrl(repository),
+});
+
+const versionLevel = (repository: string, version: number): TopBarLevel => ({
+  kind: "version",
+  name: `v${String(version)}`,
+  href: versionUrl(repository, version),
+});
+
+/** The level of the source of a job under its project: its version when the job is a version of
+ * main, its draft when it is not, and none for a commit of main that is no version. */
+async function sourceLevel(env: Env, job: JobRecord): Promise<readonly TopBarLevel[]> {
+  if (job.branch !== "main") return [{ kind: "draft", name: job.branch, href: branchUrl(job.project, job.branch) }];
+  const version = await versionOfBuild(env, job.project, job.branch, job.commit);
+  return version == null ? [] : [versionLevel(job.project, version)];
+}
+
+/** The path of the top bar of a page: the project, then the draft or the version, then the page.
+ * The home pages have one level, "Projects". */
+async function pathOf(env: Env, where: Where): Promise<readonly TopBarLevel[]> {
+  if (where.page === "home") return [{ kind: "projects", name: "Projects", href: "/" }];
+  if (where.page === "project") return [projectLevel(where.repository)];
+  if (where.page === "draft") {
+    return [
+      projectLevel(where.repository),
+      { kind: "draft", name: where.branch, href: branchUrl(where.repository, where.branch) },
+    ];
+  }
+  if (where.page === "commit") {
+    return [
+      projectLevel(where.repository),
+      ...(where.job == null ? [] : await sourceLevel(env, where.job)),
+      { kind: "commit", name: shortCommit(where.commit), href: commitUrl(where.repository, where.commit) },
+    ];
+  }
+  if (where.page === "version") return [projectLevel(where.repository), versionLevel(where.repository, where.version)];
+  const { job } = where;
+  const page: TopBarLevel =
+    where.page === "build"
+      ? { kind: "build", name: `Build ${String(job.n)}`, href: jobUrl(job.project, job.commit, job.kind, job.n) }
+      : { kind: "video", name: where.title, href: where.href };
+  return [projectLevel(job.project), ...(await sourceLevel(env, job)), page];
+}
+
+/** A page, with the top bar: the path of the page, the other projects, the signed-in user, its
+ * email and developer mode. */
 const page = async <Name extends keyof Pages>(
   request: Request,
   env: Env,
   component: Name,
   props: Omit<Pages[Name], keyof PageProps>,
-  trail: readonly Crumb[],
-  current: string,
+  where: Where,
 ): Promise<Response> => {
   const user = sessionUser(request);
   const email = sessionEmail(request);
   const developerMode = user !== "" ? await developerModeOf(env.DB, user) : false;
+  const path = await pathOf(env, where);
+  const project = path[0]?.kind === "project" ? path[0].name : null;
   const bar: TopBarData = {
-    name: "aula-cloud",
     home: "/",
-    trail,
+    path,
+    projects: (await shownRepositories(env))
+      .filter((name) => name !== project)
+      .map((name) => ({ name, href: repositoryUrl(name) })),
     user: user === "" ? null : user,
     email,
     developerMode,
@@ -291,7 +349,7 @@ const page = async <Name extends keyof Pages>(
   };
   // TypeScript cannot prove that the shared fields plus the route props are Pages[Name].
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the wrapper adds PageProps, and the route already typed the rest as Omit<Pages[Name], keyof PageProps>
-  return inertiaPage(request, component, { bar, current, ...props } as Pages[Name]);
+  return inertiaPage(request, component, { bar, ...props } as Pages[Name]);
 };
 
 /** The head of each branch of a repository (main too), from the cache of git, or null when there
@@ -324,7 +382,7 @@ async function videosPage(
     }),
   );
   const props = { repositories: rows, errors };
-  return page(request, env, "Videos", props, [], "Projects");
+  return page(request, env, "Videos", props, { page: "home" });
 }
 
 /** The page of a repository: the published videos of its main, by series. */
@@ -333,30 +391,12 @@ async function mainPage(request: Request, env: Env, config: Settings, repository
   if (refs == null) return text(404, `there is no repository ${repository}`);
   const { kind, series } = await publishedOf(env, config, repository, refs);
   const props = { repository, kind, series };
-  return page(request, env, "Repository", props, [], repository);
+  return page(request, env, "Repository", props, { page: "project", repository });
 }
 
 /** The page of the published videos of a repository, when a link has no video at its root. */
 const repositoryPage = (repository: string): Response =>
   new Response(null, { status: 302, headers: { Location: repositoryUrl(repository) } });
-
-/** The trail of the top bar of a video page: the project, the version when the job is a version
- * of main, the draft when it is not, and the job with developer mode on. */
-async function videoTrail(env: Env, job: JobRecord, developerMode: boolean): Promise<readonly Crumb[]> {
-  const trail: Crumb[] = [{ label: job.project, href: repositoryUrl(job.project) }];
-  const version =
-    job.branch === "main"
-      ? (await versionsOfRepository(env, job.project)).find(({ commit }) => commit === job.commit)
-      : null;
-  if (version != null) {
-    trail.push({ label: `version ${String(version.number)}`, href: versionUrl(job.project, version.number) });
-  } else if (job.branch !== "main") {
-    trail.push({ label: job.branch, href: branchUrl(job.project, job.branch) });
-  }
-  if (developerMode)
-    trail.push({ label: shortCommit(job.commit), href: jobUrl(job.project, job.commit, job.kind, job.n) });
-  return trail;
-}
 
 /** The page of a video link: /r/<repository>/@<commit>/<video>/ plays the build of a commit,
  * /r/<repository>/<video>/ the build of main. The page is the app's: the top bar, then the video
@@ -387,11 +427,14 @@ async function videoLinkPage(
   const manifest = await fileJson<{ title: string }>(env.BUNDLES, site, `${video}/${MANIFEST}`);
   if (manifest == null) throw new Error(`the site ${build.site} has no ${MANIFEST} for ${video}`);
   const user = sessionUser(request);
-  const developerMode = user !== "" ? await developerModeOf(env.DB, user) : false;
   const frame = await mediaUrl(capabilities, env.OAUTH_KV, config, build.site, `${video}/`, user);
-  const trail = await videoTrail(env, current, developerMode);
   const props = { repository, video, title: manifest.title, frame };
-  return page(request, env, "Video", props, trail, manifest.title);
+  return page(request, env, "Video", props, {
+    page: "video",
+    job: current,
+    title: manifest.title,
+    href: new URL(request.url).pathname,
+  });
 }
 
 /** The Drafts tab of a repository: the drafts (not main) of the filter (`?state=`: open, published,
@@ -440,7 +483,7 @@ async function branchesPage(
     counts: { open: count("open"), published: count("published"), closed: count("closed"), all: count("all") },
     branches: rows.toSorted((a, b) => b.time.localeCompare(a.time) || a.name.localeCompare(b.name)),
   };
-  return page(request, env, "Branches", props, [{ label: repository, href: repositoryUrl(repository) }], "Drafts");
+  return page(request, env, "Branches", props, { page: "project", repository });
 }
 
 /** The history of a branch, newest first, a page of 30 commits: the commit, its author and time,
@@ -480,11 +523,7 @@ async function commitsPage(
     env,
     "Commits",
     props,
-    [
-      { label: repository, href: repositoryUrl(repository) },
-      ...(branch === "main" ? [] : [{ label: branch, href: branchUrl(repository, branch) }]),
-    ],
-    "Commits",
+    branch === "main" ? { page: "project", repository } : { page: "draft", repository, branch },
   );
 }
 
@@ -532,14 +571,7 @@ async function commitPage(
     behind: await behindOfBuild(env.BUNDLES, currentBuilt),
     retryable: newest == null || !jobIsActive(newest),
   };
-  return page(
-    request,
-    env,
-    "Commit",
-    props,
-    [{ label: repository, href: repositoryUrl(repository) }],
-    shortCommit(commit.hash),
-  );
+  return page(request, env, "Commit", props, { page: "commit", repository, commit: commit.hash, job: newest });
 }
 
 /** The page of a draft: its state, who pushed its head and when, the builds of its head, what it
@@ -600,17 +632,7 @@ async function branchPage(
     refused,
     behind: await behindOfBuild(env.BUNDLES, built),
   };
-  return page(
-    request,
-    env,
-    "Branch",
-    props,
-    [
-      { label: repository, href: repositoryUrl(repository) },
-      { label: "Drafts", href: draftsUrl(repository) },
-    ],
-    branch,
-  );
+  return page(request, env, "Branch", props, { page: "draft", repository, branch });
 }
 
 /** The version of main that the build of `commit` is, or null. */
@@ -677,15 +699,8 @@ async function buildsPage(
   const now = capabilities.clock.wall();
   const listed: JobRow[] = await Promise.all(rows.map((row) => jobRowOf(env, row, now)));
   const props = { builds: listed };
-  if (repository == null) return page(request, env, "Builds", { ...props, repository }, [], "Builds");
-  return page(
-    request,
-    env,
-    "RepositoryBuilds",
-    { ...props, repository },
-    [{ label: repository, href: repositoryUrl(repository) }],
-    "Builds",
-  );
+  if (repository == null) return page(request, env, "Builds", { ...props, repository }, { page: "home" });
+  return page(request, env, "RepositoryBuilds", { ...props, repository }, { page: "project", repository });
 }
 
 /** The page of the deployments: the build jobs of main (one for each publish), newest first, or
@@ -712,15 +727,8 @@ async function deploymentsPage(
   const now = capabilities.clock.wall();
   const listed: DeploymentRow[] = await Promise.all(rows.map((row) => deploymentRowOf(env, row, now)));
   const props = { deployments: listed };
-  if (repository == null) return page(request, env, "Deployments", { ...props, repository }, [], "Deployments");
-  return page(
-    request,
-    env,
-    "RepositoryDeployments",
-    { ...props, repository },
-    [{ label: repository, href: repositoryUrl(repository) }],
-    "Deployments",
-  );
+  if (repository == null) return page(request, env, "Deployments", { ...props, repository }, { page: "home" });
+  return page(request, env, "RepositoryDeployments", { ...props, repository }, { page: "project", repository });
 }
 
 /** The page of one job: its state, its steps and times, the step that failed and the errors (R2),
@@ -752,17 +760,7 @@ async function jobPage(
   };
   const newest = await newestJob(env.DB, row);
   const props = { job: detail, retryable: newest == null || !jobIsActive(newest) };
-  return page(
-    request,
-    env,
-    "Job",
-    props,
-    [
-      { label: row.project, href: repositoryUrl(row.project) },
-      { label: row.branch, href: branchUrl(row.project, row.branch) },
-    ],
-    shortCommit(row.commit),
-  );
+  return page(request, env, "Job", props, { page: "build", job: row });
 }
 
 /** The History tab of a repository: its versions, newest first, each with what it changed in one
@@ -777,14 +775,7 @@ async function historyPage(request: Request, env: Env, config: Settings, reposit
       return { ...version, summary: changes == null ? null : changesLine(changes) };
     }),
   );
-  return page(
-    request,
-    env,
-    "History",
-    { repository, versions: rows },
-    [{ label: repository, href: repositoryUrl(repository) }],
-    "History",
-  );
+  return page(request, env, "History", { repository, versions: rows }, { page: "project", repository });
 }
 
 /** The page of one version: who published it, from which draft, what it squashed, its videos, and
@@ -809,17 +800,7 @@ async function versionPage(
     videos: videos.map(({ video, title, link }): VideoLink => ({ video, title, link })),
     changes: await changesFor(env, config.app, repository, version.commit),
   };
-  return page(
-    request,
-    env,
-    "Version",
-    props,
-    [
-      { label: repository, href: repositoryUrl(repository) },
-      { label: "History", href: historyUrl(repository) },
-    ],
-    `Version ${String(version.number)}`,
-  );
+  return page(request, env, "Version", props, { page: "version", repository, version: version.number });
 }
 
 /** Closes a draft: the archive ref `refs/archive/<draft>/closed-<unix seconds>` at its head. Its
@@ -882,7 +863,7 @@ async function codePage(
       ? { repo: repository, ref, tab: "files", path: slash < 0 ? "" : path.slice(0, slash), file: path }
       : { repo: repository, ref, tab: "files", path, file: null };
   const props = { repository, location };
-  return page(request, env, "Code", props, [{ label: repository, href: repositoryUrl(repository) }], "Code");
+  return page(request, env, "Code", props, { page: "project", repository });
 }
 
 /** The routes of the web app, or null when the path is none of them. */

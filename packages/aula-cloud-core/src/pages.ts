@@ -6,10 +6,9 @@ import type { TopBarData } from "aula-ui/data";
 
 import type { Squashed, Version } from "./version.ts";
 
-/** What every page gets: the top bar and the current breadcrumb. */
+/** What every page gets: the top bar. */
 export type PageProps = {
   readonly bar: TopBarData;
-  readonly current: string;
 };
 
 /** The result of the check of a commit: its build (npm ci, aula check, aula site). A build over

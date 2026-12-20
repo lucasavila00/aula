@@ -1,7 +1,7 @@
 {
   "name": "aula-ui",
-  "private": true,
   "version": "0.0.0",
+  "private": true,
   "description": "The shared React UI of aula's web apps: the top bar of aula-cloud and the playlist of videos.",
   "type": "module",
   "exports": {
@@ -18,8 +18,8 @@
   },
   "dependencies": {
     "@beff/client": "^1.0.1",
-    "react": "^19.3.1",
-    "@cloudflare/kumo": "2.22.0"
+    "@cloudflare/kumo": "2.22.0",
+    "react": "^19.3.1"
   },
   "devDependencies": {
     "@tailwindcss/node": "^4.3.5",

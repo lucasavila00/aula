@@ -2,16 +2,21 @@
 // of @beff/aula-cloud runs it first, then adds its command. It bundles the Worker (src/index.ts
 // and its dependencies) into one ES module, dist/worker.js, with node:* and cloudflare:* external:
 // the Wrangler of an install bundles it again from node_modules. It writes in the version of
-// @beff/aula as AULA_VERSION (behind.ts), and embeds the view of
+// @beff/aula as AULA_VERSION (behind.ts), the origin of aula's host from the engine
+// (`hosted-origin`) as HOSTED_ORIGIN (hosted.ts), and embeds the view of
 // the tool show (../aula-cloud-client/dist/card.html) as the constant CARD_HTML (src/show.ts). It copies the web app (../aula-cloud-client/dist/app/) into
 // dist/public/app/: the static assets of an install, served at /app/. The license file of each
 // package that the bundles inline goes into dist/licenses/: the client's licenses are copied, and
 // the license of each package that the Worker inlines is written. A package with no license file
 // gets a note of its license field; a package with neither stops the build.
 import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { CORE } from "aula-engine/capability";
+import { engineClient } from "aula-engine";
+import { packagedFiles } from "aula-engine/node";
 import * as esbuild from "esbuild-wasm";
 
 const PACKAGE = fileURLToPath(new URL("..", import.meta.url));
@@ -21,6 +26,12 @@ const DIST = join(PUBLISHED, "dist");
 const aulaManifest: unknown = JSON.parse(readFileSync(join(PACKAGE, "../aula/package.json"), "utf8"));
 const aulaVersion: unknown = Reflect.get(Object(aulaManifest), "version");
 if (typeof aulaVersion !== "string") throw new Error("the package.json of @beff/aula has no version");
+
+const { wasm } = packagedFiles(readFile);
+const engine = await engineClient(
+  Object.fromEntries(await Promise.all(Object.values(CORE).map(async (url) => [url.href, await wasm(url)]))),
+);
+const hostedOrigin = engine.site.hostedOrigin();
 
 rmSync(DIST, { recursive: true, force: true });
 const card = readFileSync(join(CLIENT, "card.html"), "utf8");
@@ -41,6 +52,7 @@ const worker = await esbuild.build({
   define: {
     CARD_HTML: JSON.stringify(card),
     AULA_VERSION: JSON.stringify(aulaVersion),
+    HOSTED_ORIGIN: JSON.stringify(hostedOrigin),
   },
   logLevel: "warning",
   metafile: true,

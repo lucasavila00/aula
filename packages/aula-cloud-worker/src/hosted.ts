@@ -13,8 +13,18 @@ import { type Env } from "./env.ts";
 import { once } from "./r2.ts";
 import { Refusal } from "./tar.ts";
 
-/** The origin of aula's hosted files; `HOSTED_ORIGIN` names another one (the tests' fake host). */
-const HOSTED_ORIGIN = "https://aula.lucasavila.com";
+/** The origin of aula's host: the build of the Worker (scripts/build.ts) writes it in from the
+ * engine (`hosted-origin`). */
+declare const HOSTED_ORIGIN: string;
+
+/** The host name of aula's host. */
+export const hostedHost = (): string => new URL(HOSTED_ORIGIN).hostname;
+
+/** The origin that the Worker gets a hosted file from: aula's host, or `HOSTED_ORIGIN` of `env`
+ * (the fake host of the cloud tests). */
+const hostedOrigin = (env: Env): string =>
+  env.HOSTED_ORIGIN == null || env.HOSTED_ORIGIN === "" ? HOSTED_ORIGIN : env.HOSTED_ORIGIN;
+
 /** The path of a hosted file: it ends in /<sha256>/<name>. */
 export const HOSTED_PATH = /\/([0-9a-f]{64})\/([^/]+)$/;
 
@@ -55,8 +65,7 @@ export async function mirrorHosted(
   const sha256 = HOSTED_PATH.exec(path)?.[1];
   if (key == null || sha256 == null) return null;
   if ((await env.BUNDLES.head(key)) != null) return { key };
-  const origin = env.HOSTED_ORIGIN == null || env.HOSTED_ORIGIN === "" ? HOSTED_ORIGIN : env.HOSTED_ORIGIN;
-  const url = `${origin.replace(/\/+$/, "")}${path}`;
+  const url = `${hostedOrigin(env).replace(/\/+$/, "")}${path}`;
   const answer = await capabilities.http(url);
   if (!answer.ok || answer.body == null) {
     await answer.body?.cancel();

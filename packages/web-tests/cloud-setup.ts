@@ -8,7 +8,7 @@
 // `wrangler dev` serves the app at http://localhost:8787. So the cloud project of
 // playwright.config.ts runs one test at a time, in one worker: the fixture `cloud` packs the
 // packages and starts Keycloak one time.
-import { execFileSync, spawn, spawnSync, type SpawnOptions } from "node:child_process";
+import { execFileSync, spawn, type SpawnOptions } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { once } from "node:events";
 import { existsSync, readFileSync } from "node:fs";
@@ -17,7 +17,7 @@ import { createServer } from "node:http";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import process from "node:process";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { type BrowserContext, expect, test as base } from "@playwright/test";
 
@@ -130,34 +130,81 @@ export async function wranglerDev(app: string, log: string, host: string) {
   };
 }
 
-/** Runs the Wrangler of the install `app`. */
-export const wrangler = (app: string, args: string[]) =>
-  execFileSync("node", [join(app, "node_modules/wrangler/bin/wrangler.js"), ...args], {
-    cwd: app,
-    env: WRANGLER_ENV,
-    encoding: "utf8",
-    timeout: 180_000,
-  });
-
-/** Whether the local R2 of `app` has `key`. */
-export function r2Has(app: string, key: string): boolean {
-  const done = spawnSync(
-    "node",
-    [
-      join(app, "node_modules/wrangler/bin/wrangler.js"),
-      "r2",
-      "object",
-      "get",
-      `aula-cloud-bundles/${key}`,
-      "--pipe",
-      "--local",
-    ],
-    { cwd: app, env: WRANGLER_ENV, stdio: "ignore", timeout: 60_000 },
-  );
-  return done.status === 0;
+/** Calls `method` of `target`, an object of Wrangler's API, with `args`. */
+async function call(target: unknown, method: string, ...args: unknown[]): Promise<unknown> {
+  const found: unknown = Reflect.get(Object(target), method);
+  if (typeof found !== "function") throw new Error(`Wrangler's API has no ${method}`);
+  return await Reflect.apply(found, target, args);
 }
 
-/** A fake aula host of the cloud tests (aula.lucasavila.com): it serves each hosted file
+/** The local R2 bucket and D1 database of an install, which `wrangler dev` keeps in
+ * .wrangler/state/v3 of the install. */
+export interface LocalState {
+  /** Whether R2 has `key`. */
+  r2Has(key: string): Promise<boolean>;
+  /** The JSON object at `key` of R2. */
+  r2Json(key: string): Promise<unknown>;
+  r2Put(key: string, body: string | Uint8Array): Promise<void>;
+  /** The rows of `sql` (one statement) on D1. */
+  d1Rows(sql: string): Promise<Record<string, unknown>[]>;
+  /** Runs `sql` (one statement) on D1. */
+  d1Run(sql: string): Promise<void>;
+  [Symbol.asyncDispose](): Promise<void>;
+}
+
+/** The local state of the install `app`, through one Workers runtime of Wrangler's
+ * getPlatformProxy for the whole test: a command of Wrangler for each read takes about 1.3 s. Its
+ * config has only the bucket and the database of the generated config (the bucket that
+ * writeWrangler names, and the database with no ID): getPlatformProxy cannot start the Worker of
+ * aula-cloud. Another workerd on the same SQLite files sees the writes of `wrangler dev`. */
+export async function localState(app: string): Promise<LocalState> {
+  const config = join(app, "local-state.json");
+  await writeFile(
+    config,
+    JSON.stringify({
+      name: "aula-cloud",
+      compatibility_date: "2026-12-01",
+      r2_buckets: [{ binding: "BUNDLES", bucket_name: "aula-cloud-bundles" }],
+      d1_databases: [{ binding: "DB" }],
+    }),
+  );
+  const api: unknown = await import(pathToFileURL(join(app, "node_modules/wrangler/wrangler-dist/cli.js")).href);
+  const proxy = await call(api, "getPlatformProxy", {
+    configPath: config,
+    persist: { path: join(app, ".wrangler/state/v3") },
+  });
+  const env: unknown = Reflect.get(Object(proxy), "env");
+  const bucket: unknown = Reflect.get(Object(env), "BUNDLES");
+  const db: unknown = Reflect.get(Object(env), "DB");
+  const statement = (sql: string) => call(db, "prepare", sql);
+  return {
+    r2Has: async (key) => (await call(bucket, "head", key)) != null,
+    async r2Json(key) {
+      const object = await call(bucket, "get", key);
+      if (object == null) throw new Error(`the local R2 has no ${key}`);
+      return JSON.parse(String(await call(object, "text")));
+    },
+    async r2Put(key, body) {
+      await call(bucket, "put", key, body);
+    },
+    async d1Rows(sql) {
+      const results: unknown = Reflect.get(Object(await call(await statement(sql), "all")), "results");
+      return Array.isArray(results)
+        ? results.flatMap((row: unknown) =>
+            row != null && typeof row === "object" ? [Object.fromEntries(Object.entries(row))] : [],
+          )
+        : [];
+    },
+    async d1Run(sql) {
+      await call(await statement(sql), "run");
+    },
+    [Symbol.asyncDispose]: async () => {
+      await call(proxy, "dispose");
+    },
+  };
+}
+
+/** A fake aula host of the cloud tests (in place of aula's host): it serves each hosted file
  * (`…/<sha256>/<name>`) of the asset cache, and other bytes for a file that the cache does not
  * have. It records each path that the Worker asks for. */
 export interface FakeHost {
@@ -307,7 +354,7 @@ export const test = base.extend<
 });
 
 /** The Wrangler config that `npx aula-cloud wrangler` writes in an install. */
-export const GENERATED_CONFIG = ".aula-cloud/wrangler.jsonc";
+const GENERATED_CONFIG = ".aula-cloud/wrangler.jsonc";
 
 /** The secret of the test client of the Keycloak of the tests: it also signs the media tokens of
  * the app. */

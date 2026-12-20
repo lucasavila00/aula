@@ -34,7 +34,8 @@ import type {
   VideoProps,
   VideosProps,
 } from "aula-cloud-core";
-import { behindWarning, branchUrl, changesLine, draftsUrl, historyUrl, repositoryUrl } from "aula-cloud-core";
+import { behindWarning, branchUrl, changesLine, commitUrl, jobUrl, repositoryUrl, versionUrl } from "aula-cloud-core";
+import type { TopBarLevel } from "aula-ui/data";
 import type { StoryArtifacts } from "../../../aula-cloud-client/src/pages.tsx";
 
 /** The real origin of the fixture links; links are placeholders in Storybook. */
@@ -243,21 +244,19 @@ const artifactsFetch: NonNullable<StoryArtifacts["artifacts"]>["fetch"] = async 
 
 export const storyArtifacts = { fetch: artifactsFetch };
 
-type PageBase = Pick<PageProps, "bar" | "current">;
-type Crumb = { readonly label: string; readonly href: string };
+type PageBase = Pick<PageProps, "bar">;
 
 type PageOptions = {
-  readonly trail?: readonly Crumb[] | null | undefined;
   readonly user?: string | null | undefined;
   readonly developerMode?: boolean | null | undefined;
 };
 
-const page = (current: string, options?: PageOptions | null | undefined): PageBase => ({
-  current,
+/** The props of the top bar of a page: its path, the other projects of the install and the user. */
+const page = (path: readonly TopBarLevel[], options?: PageOptions | null | undefined): PageBase => ({
   bar: {
-    name: "aula-cloud",
     home: "/",
-    trail: options?.trail ?? [],
+    path,
+    projects: ["bank-funding", "first-video"].map((name) => ({ name, href: repositoryUrl(name) })),
     user: options?.user ?? AUTHOR,
     email: options?.user ?? AUTHOR,
     developerMode: options?.developerMode ?? true,
@@ -265,7 +264,30 @@ const page = (current: string, options?: PageOptions | null | undefined): PageBa
   },
 });
 
-const repoTrail = (repository: string): Crumb[] => [{ label: repository, href: repositoryUrl(repository) }];
+const homePath: TopBarLevel[] = [{ kind: "projects", name: "Projects", href: "/" }];
+const projectPath = (repository: string): TopBarLevel[] => [
+  { kind: "project", name: repository, href: repositoryUrl(repository) },
+];
+const draftPath = (repository: string, branch: string): TopBarLevel[] =>
+  branch === "main"
+    ? projectPath(repository)
+    : [...projectPath(repository), { kind: "draft", name: branch, href: branchUrl(repository, branch) }];
+const commitPath = (repository: string, branch: string, commit: string): TopBarLevel[] => [
+  ...draftPath(repository, branch),
+  { kind: "commit", name: commit.slice(0, 7), href: commitUrl(repository, commit) },
+];
+const buildPath = (repository: string, branch: string, commit: string, n: number): TopBarLevel[] => [
+  ...draftPath(repository, branch),
+  { kind: "build", name: `Build ${String(n)}`, href: jobUrl(repository, commit, "build", n) },
+];
+const versionPath = (repository: string, version: number): TopBarLevel[] => [
+  ...projectPath(repository),
+  { kind: "version", name: `v${String(version)}`, href: versionUrl(repository, version) },
+];
+const videoPath = (repository: string, branch: string, title: string): TopBarLevel[] => [
+  ...draftPath(repository, branch),
+  { kind: "video", name: title, href: "about:blank" },
+];
 
 // The Videos page.
 const typicalRepositories = [
@@ -274,17 +296,17 @@ const typicalRepositories = [
 ];
 
 export const videosEmptyWriter: VideosProps = {
-  ...page("Projects"),
+  ...page(homePath),
   repositories: [],
   errors: {},
 };
 export const videosTypicalWriter: VideosProps = {
-  ...page("Projects"),
+  ...page(homePath),
   repositories: typicalRepositories,
   errors: {},
 };
 export const videosLongNames: VideosProps = {
-  ...page("Projects", { user: LONG_AUTHOR }),
+  ...page(homePath, { user: LONG_AUTHOR }),
   repositories: [
     {
       repository: longRepository,
@@ -295,25 +317,25 @@ export const videosLongNames: VideosProps = {
   errors: {},
 };
 export const videosFailedBuild: VideosProps = {
-  ...page("Projects"),
+  ...page(homePath),
   repositories: [{ repository: longRepository, series: 0, videos: [] }],
   errors: {},
 };
 export const videosBuilding: VideosProps = {
-  ...page("Projects"),
+  ...page(homePath),
   repositories: [{ repository: "demo-videos", series: 0, videos: [] }],
   errors: {},
 };
 
 // The Repository page.
 export const repositoryEmptyWriter: RepositoryProps = {
-  ...page("demo-videos"),
+  ...page(projectPath("demo-videos")),
   repository: "demo-videos",
   kind: "video",
   series: [],
 };
 export const repositoryTypicalWriter: RepositoryProps = {
-  ...page("demo-videos"),
+  ...page(projectPath("demo-videos")),
   repository: "demo-videos",
   kind: "library",
   series: [
@@ -322,7 +344,7 @@ export const repositoryTypicalWriter: RepositoryProps = {
   ],
 };
 export const repositoryLongNames: RepositoryProps = {
-  ...page(longRepository, { user: LONG_AUTHOR }),
+  ...page(projectPath(longRepository), { user: LONG_AUTHOR }),
   repository: longRepository,
   kind: "series",
   series: [
@@ -333,13 +355,13 @@ export const repositoryLongNames: RepositoryProps = {
   ],
 };
 export const repositoryFailedBuild: RepositoryProps = {
-  ...page("demo-videos"),
+  ...page(projectPath("demo-videos")),
   repository: "demo-videos",
   kind: "library",
   series: [],
 };
 export const repositoryBuilding: RepositoryProps = {
-  ...page("demo-videos"),
+  ...page(projectPath("demo-videos")),
   repository: "demo-videos",
   kind: "video",
   series: [],
@@ -347,21 +369,21 @@ export const repositoryBuilding: RepositoryProps = {
 
 // The Branches page.
 export const branchesEmptyWriter: BranchesProps = {
-  ...page("Drafts", { trail: repoTrail("demo-videos") }),
+  ...page(projectPath("demo-videos")),
   repository: "demo-videos",
   filter: "open",
   counts,
   branches: [],
 };
 export const branchesTypicalWriter: BranchesProps = {
-  ...page("Drafts", { trail: repoTrail("demo-videos") }),
+  ...page(projectPath("demo-videos")),
   repository: "demo-videos",
   filter: "open",
   counts,
   branches: typicalBranches,
 };
 export const branchesFailedBuild: BranchesProps = {
-  ...page("Drafts", { trail: repoTrail("demo-videos") }),
+  ...page(projectPath("demo-videos")),
   repository: "demo-videos",
   filter: "open",
   counts,
@@ -370,7 +392,7 @@ export const branchesFailedBuild: BranchesProps = {
   ],
 };
 export const branchesBuilding: BranchesProps = {
-  ...page("Drafts", { trail: repoTrail("demo-videos") }),
+  ...page(projectPath("demo-videos")),
   repository: "demo-videos",
   filter: "open",
   counts,
@@ -386,21 +408,21 @@ export const branchesBuilding: BranchesProps = {
   ],
 };
 export const branchesAll: BranchesProps = {
-  ...page("Drafts", { trail: repoTrail("demo-videos") }),
+  ...page(projectPath("demo-videos")),
   repository: "demo-videos",
   filter: "all",
   counts,
   branches: allBranches,
 };
 export const branchesPublished: BranchesProps = {
-  ...page("Drafts", { trail: repoTrail("demo-videos") }),
+  ...page(projectPath("demo-videos")),
   repository: "demo-videos",
   filter: "published",
   counts,
   branches: allBranches.filter(({ state }) => state === "published"),
 };
 export const branchesLongNames: BranchesProps = {
-  ...page("Drafts", { trail: repoTrail(longRepository), user: LONG_AUTHOR }),
+  ...page(projectPath(longRepository), { user: LONG_AUTHOR }),
   repository: longRepository,
   filter: "open",
   counts,
@@ -464,13 +486,8 @@ const draftHead = (repository: string, branch: string, commit: string) => ({
     { commit, subject: "Add the docs page and its screenshots" },
   ],
 });
-const branchTrail = (repository: string): Crumb[] => [
-  ...repoTrail(repository),
-  { label: "Drafts", href: draftsUrl(repository) },
-];
-
 export const branchEmptyWriter: BranchProps = {
-  ...page("feature/add-docs", { trail: branchTrail("demo-videos") }),
+  ...page(draftPath("demo-videos", "feature/add-docs")),
   ...draftHead("demo-videos", "feature/add-docs", DEMO_FEATURE),
   repository: "demo-videos",
   branch: "feature/add-docs",
@@ -484,7 +501,7 @@ export const branchEmptyWriter: BranchProps = {
   refused: null,
 };
 const branchTypicalWriter: BranchProps = {
-  ...page("feature/add-docs", { trail: branchTrail("demo-videos") }),
+  ...page(draftPath("demo-videos", "feature/add-docs")),
   ...draftHead("demo-videos", "feature/add-docs", DEMO_FEATURE),
   repository: "demo-videos",
   branch: "feature/add-docs",
@@ -498,7 +515,7 @@ const branchTypicalWriter: BranchProps = {
   refused: null,
 };
 export const branchLongNames: BranchProps = {
-  ...page(longBranchName, { trail: branchTrail(longRepository), user: LONG_AUTHOR }),
+  ...page(draftPath(longRepository, longBranchName), { user: LONG_AUTHOR }),
   ...draftHead(longRepository, longBranchName, LONG_FEATURE),
   repository: longRepository,
   branch: longBranchName,
@@ -517,7 +534,7 @@ export const branchLongNames: BranchProps = {
   refused: null,
 };
 export const branchPublishRefused: BranchProps = {
-  ...page("feature/add-docs", { trail: branchTrail("demo-videos") }),
+  ...page(draftPath("demo-videos", "feature/add-docs")),
   ...draftHead("demo-videos", "feature/add-docs", DEMO_FEATURE),
   repository: "demo-videos",
   branch: "feature/add-docs",
@@ -643,7 +660,7 @@ const noChanges: Changes = { base: DEMO_MAIN, aula: null, videos: scriptChanges.
 export const branchChanges: BranchProps = { ...branchTypicalWriter, changes: scriptChanges };
 export const branchChangesDeveloperMode: BranchProps = {
   ...branchTypicalWriter,
-  ...page("feature/add-docs", { trail: branchTrail("demo-videos"), developerMode: true }),
+  ...page(draftPath("demo-videos", "feature/add-docs"), { developerMode: true }),
   changes: scriptChanges,
 };
 export const branchChangesWholeAndRemoved: BranchProps = { ...branchTypicalWriter, changes: otherChanges };
@@ -691,13 +708,8 @@ const mainCommits: CommitRow[] = [
   ),
 ];
 
-const commitsTrail = (repository: string, branch: string): Crumb[] =>
-  branch === "main"
-    ? repoTrail(repository)
-    : [...repoTrail(repository), { label: branch, href: `${repositoryUrl(repository)}/drafts/${branch}` }];
-
 export const commitsTypicalWriter: CommitsProps = {
-  ...page("Commits", { trail: commitsTrail("demo-videos", "feature/add-docs") }),
+  ...page(draftPath("demo-videos", "feature/add-docs")),
   repository: "demo-videos",
   branch: "feature/add-docs",
   commits: typicalCommits,
@@ -705,7 +717,7 @@ export const commitsTypicalWriter: CommitsProps = {
   hasMore: false,
 };
 export const commitsEmptyWriter: CommitsProps = {
-  ...page("Commits", { trail: commitsTrail("demo-videos", "feature/add-docs") }),
+  ...page(draftPath("demo-videos", "feature/add-docs")),
   repository: "demo-videos",
   branch: "feature/add-docs",
   commits: [],
@@ -713,7 +725,7 @@ export const commitsEmptyWriter: CommitsProps = {
   hasMore: false,
 };
 export const commitsMoreWriter: CommitsProps = {
-  ...page("Commits", { trail: commitsTrail("demo-videos", "main") }),
+  ...page(draftPath("demo-videos", "main")),
   repository: "demo-videos",
   branch: "main",
   commits: mainCommits,
@@ -721,7 +733,7 @@ export const commitsMoreWriter: CommitsProps = {
   hasMore: true,
 };
 export const commitsLaterPageWriter: CommitsProps = {
-  ...page("Commits", { trail: commitsTrail("demo-videos", "main") }),
+  ...page(draftPath("demo-videos", "main")),
   repository: "demo-videos",
   branch: "main",
   commits: mainCommits.slice(1),
@@ -729,7 +741,7 @@ export const commitsLaterPageWriter: CommitsProps = {
   hasMore: false,
 };
 export const commitsLongNames: CommitsProps = {
-  ...page("Commits", { trail: commitsTrail(longRepository, longBranchName), user: LONG_AUTHOR }),
+  ...page(draftPath(longRepository, longBranchName), { user: LONG_AUTHOR }),
   repository: longRepository,
   branch: longBranchName,
   commits: [
@@ -754,7 +766,7 @@ const commitVideos = [
 const typicalCommitJob = jobRow("demo-videos", "feature/add-docs", DEMO_FEATURE, 1, "passed", "2 min ago", null, 4);
 
 export const commitTypicalWriter: CommitProps = {
-  ...page(DEMO_FEATURE.slice(0, 7), { trail: repoTrail("demo-videos") }),
+  ...page(commitPath("demo-videos", "feature/add-docs", DEMO_FEATURE)),
   repository: "demo-videos",
   changes: null,
   retryable: true,
@@ -769,7 +781,7 @@ export const commitTypicalWriter: CommitProps = {
   },
 };
 export const commitFailedWriter: CommitProps = {
-  ...page(DEMO_FEATURE.slice(0, 7), { trail: repoTrail("demo-videos") }),
+  ...page(commitPath("demo-videos", "feature/add-docs", DEMO_FEATURE)),
   repository: "demo-videos",
   changes: null,
   retryable: true,
@@ -796,7 +808,7 @@ export const commitFailedWriter: CommitProps = {
   },
 };
 export const commitBuildingWriter: CommitProps = {
-  ...page(DEMO_FEATURE.slice(0, 7), { trail: repoTrail("demo-videos") }),
+  ...page(commitPath("demo-videos", "feature/add-docs", DEMO_FEATURE)),
   repository: "demo-videos",
   changes: null,
   retryable: false,
@@ -815,8 +827,7 @@ export const commitOlderAula: CommitProps = {
   behind: behindWarning("0.38.0", "0.41.0"),
 };
 export const commitDeveloperModeOff: CommitProps = {
-  ...page(DEMO_FEATURE.slice(0, 7), {
-    trail: repoTrail("demo-videos"),
+  ...page(commitPath("demo-videos", "feature/add-docs", DEMO_FEATURE), {
     developerMode: false,
   }),
   repository: "demo-videos",
@@ -834,7 +845,7 @@ export const commitDeveloperModeOff: CommitProps = {
 };
 export const commitChanges: CommitProps = { ...commitTypicalWriter, changes: scriptChanges };
 export const commitLongNames: CommitProps = {
-  ...page(LONG_FEATURE.slice(0, 7), { trail: repoTrail(longRepository), user: LONG_AUTHOR }),
+  ...page(commitPath(longRepository, longBranchName, LONG_FEATURE), { user: LONG_AUTHOR }),
   repository: longRepository,
   changes: null,
   retryable: true,
@@ -851,22 +862,22 @@ export const commitLongNames: CommitProps = {
 
 // The Code page.
 export const codeEmptyWriter: CodeProps = {
-  ...page("Code", { trail: repoTrail("empty-repo") }),
+  ...page(projectPath("empty-repo")),
   repository: "empty-repo",
   location: { repo: "empty-repo", ref: "main", tab: "files" },
 };
 export const codeTreeWriter: CodeProps = {
-  ...page("Code", { trail: repoTrail("demo-videos") }),
+  ...page(projectPath("demo-videos")),
   repository: "demo-videos",
   location: { repo: "demo-videos", ref: "main", tab: "files", path: "src" },
 };
 export const codeFileWriter: CodeProps = {
-  ...page("Code", { trail: repoTrail("demo-videos") }),
+  ...page(projectPath("demo-videos")),
   repository: "demo-videos",
   location: { repo: "demo-videos", ref: "main", tab: "files", path: "src", file: "src/pages.tsx" },
 };
 export const codeLongNames: CodeProps = {
-  ...page("Code", { trail: repoTrail(longRepository), user: LONG_AUTHOR }),
+  ...page(projectPath(longRepository), { user: LONG_AUTHOR }),
   repository: longRepository,
   location: {
     repo: longRepository,
@@ -948,27 +959,27 @@ const typicalJobDetail = (state: "passed" | "failed" | "running", project: strin
 };
 
 export const buildsEmptyWriter: BuildsProps = {
-  ...page("Builds"),
+  ...page(homePath),
   repository: null,
   builds: [],
 };
 export const buildsTypicalWriter: BuildsProps = {
-  ...page("Builds"),
+  ...page(homePath),
   repository: null,
   builds: typicalBuilds,
 };
 export const buildsFailedBuild: BuildsProps = {
-  ...page("Builds"),
+  ...page(homePath),
   repository: null,
   builds: [typicalBuilds[2] ?? typicalBuilds[0]].filter((row): row is JobRow => row != null),
 };
 export const buildsBuilding: BuildsProps = {
-  ...page("Builds"),
+  ...page(homePath),
   repository: null,
   builds: [typicalBuilds[1] ?? typicalBuilds[0]].filter((row): row is JobRow => row != null),
 };
 export const buildsLongNames: BuildsProps = {
-  ...page("Builds", { user: LONG_AUTHOR }),
+  ...page(homePath, { user: LONG_AUTHOR }),
   repository: longRepository,
   builds: [
     jobRow(
@@ -986,27 +997,27 @@ export const buildsLongNames: BuildsProps = {
 };
 
 export const repositoryBuildsEmptyWriter: RepositoryBuildsProps = {
-  ...page("Builds", { trail: repoTrail("demo-videos") }),
+  ...page(projectPath("demo-videos")),
   repository: "demo-videos",
   builds: [],
 };
 export const repositoryBuildsTypicalWriter: RepositoryBuildsProps = {
-  ...page("Builds", { trail: repoTrail("demo-videos") }),
+  ...page(projectPath("demo-videos")),
   repository: "demo-videos",
   builds: typicalBuilds,
 };
 export const repositoryBuildsFailedBuild: RepositoryBuildsProps = {
-  ...page("Builds", { trail: repoTrail("demo-videos") }),
+  ...page(projectPath("demo-videos")),
   repository: "demo-videos",
   builds: typicalBuilds.filter((one) => one.state === "failed"),
 };
 export const repositoryBuildsBuilding: RepositoryBuildsProps = {
-  ...page("Builds", { trail: repoTrail("demo-videos") }),
+  ...page(projectPath("demo-videos")),
   repository: "demo-videos",
   builds: typicalBuilds.filter((one) => one.state === "running"),
 };
 export const repositoryBuildsLongNames: RepositoryBuildsProps = {
-  ...page("Builds", { trail: repoTrail(longRepository), user: LONG_AUTHOR }),
+  ...page(projectPath(longRepository), { user: LONG_AUTHOR }),
   repository: longRepository,
   builds: [
     jobRow(
@@ -1042,54 +1053,48 @@ const typicalDeployments: DeploymentRow[] = [
 ];
 
 export const deploymentsEmptyWriter: DeploymentsProps = {
-  ...page("Deployments"),
+  ...page(homePath),
   repository: null,
   deployments: [],
 };
 export const deploymentsTypicalWriter: DeploymentsProps = {
-  ...page("Deployments"),
+  ...page(homePath),
   repository: null,
   deployments: typicalDeployments,
 };
 export const deploymentsLongNames: DeploymentsProps = {
-  ...page("Deployments", { user: LONG_AUTHOR }),
+  ...page(homePath, { user: LONG_AUTHOR }),
   repository: null,
   deployments: [deploymentRow(longRepository, longBranchName, LONG_MAIN, "passed", "1 h ago", 2)],
 };
 
 export const repositoryDeploymentsEmptyWriter: RepositoryDeploymentsProps = {
-  ...page("Deployments", { trail: repoTrail("demo-videos") }),
+  ...page(projectPath("demo-videos")),
   repository: "demo-videos",
   deployments: [],
 };
 export const repositoryDeploymentsTypicalWriter: RepositoryDeploymentsProps = {
-  ...page("Deployments", { trail: repoTrail("demo-videos") }),
+  ...page(projectPath("demo-videos")),
   repository: "demo-videos",
   deployments: typicalDeployments.filter(({ project }) => project === "demo-videos"),
 };
 export const repositoryDeploymentsLongNames: RepositoryDeploymentsProps = {
-  ...page("Deployments", { trail: repoTrail(longRepository), user: LONG_AUTHOR }),
+  ...page(projectPath(longRepository), { user: LONG_AUTHOR }),
   repository: longRepository,
   deployments: [deploymentRow(longRepository, longBranchName, LONG_MAIN, "passed", "1 h ago", 2)],
 };
-
-const jobTrail = (repository: string, branch: string): Crumb[] => [
-  ...repoTrail(repository),
-  { label: branch, href: branchUrl(repository, branch) },
-];
-
 export const jobTypicalWriter: JobProps = {
-  ...page(DEMO_FEATURE.slice(0, 7), { trail: jobTrail("demo-videos", "feature/add-docs") }),
+  ...page(buildPath("demo-videos", "feature/add-docs", DEMO_FEATURE, 1)),
   job: typicalJobDetail("passed", "demo-videos"),
   retryable: true,
 };
 export const jobFailedBuild: JobProps = {
-  ...page(DEMO_FEATURE.slice(0, 7), { trail: jobTrail("demo-videos", "feature/add-docs") }),
+  ...page(buildPath("demo-videos", "feature/add-docs", DEMO_FEATURE, 1)),
   job: typicalJobDetail("failed", "demo-videos"),
   retryable: true,
 };
 export const jobStopped: JobProps = {
-  ...page(DEMO_FEATURE.slice(0, 7), { trail: jobTrail("demo-videos", "feature/add-docs") }),
+  ...page(buildPath("demo-videos", "feature/add-docs", DEMO_FEATURE, 1)),
   job: {
     ...typicalJobDetail("failed", "demo-videos"),
     state: "stopped",
@@ -1100,12 +1105,12 @@ export const jobStopped: JobProps = {
   retryable: true,
 };
 export const jobBuilding: JobProps = {
-  ...page(DEMO_FEATURE.slice(0, 7), { trail: jobTrail("demo-videos", "feature/add-docs") }),
+  ...page(buildPath("demo-videos", "feature/add-docs", DEMO_FEATURE, 1)),
   job: typicalJobDetail("running", "demo-videos"),
   retryable: false,
 };
 export const jobLongNames: JobProps = {
-  ...page(LONG_FEATURE.slice(0, 7), { trail: jobTrail(longRepository, longBranchName), user: LONG_AUTHOR }),
+  ...page(buildPath(longRepository, longBranchName, LONG_FEATURE, 1), { user: LONG_AUTHOR }),
   job: {
     ...typicalJobDetail("failed", longRepository),
     branch: longBranchName,
@@ -1143,29 +1148,24 @@ const typicalVersions: VersionRow[] = [
   { ...version(2, "Add the inflation video", AUTHOR, "2026-12-12T10:00:00Z", 3), summary: null },
   { ...version(1, "The first videos", AUTHOR, "2026-12-10T10:00:00Z", 5), summary: "3 of 3 videos changed: 9 new." },
 ];
-const historyTrail = (repository: string): Crumb[] => [
-  ...repoTrail(repository),
-  { label: "History", href: historyUrl(repository) },
-];
-
 export const historyEmpty: HistoryProps = {
-  ...page("History", { trail: repoTrail("demo-videos") }),
+  ...page(projectPath("demo-videos")),
   repository: "demo-videos",
   versions: [],
 };
 export const historyTypicalWriter: HistoryProps = {
-  ...page("History", { trail: repoTrail("demo-videos") }),
+  ...page(projectPath("demo-videos")),
   repository: "demo-videos",
   versions: typicalVersions,
 };
 export const historyDeveloperMode: HistoryProps = {
-  ...page("History", { trail: repoTrail("demo-videos"), developerMode: true }),
+  ...page(projectPath("demo-videos"), { developerMode: true }),
   repository: "demo-videos",
   versions: typicalVersions,
 };
 
 const versionTypicalWriter: VersionProps = {
-  ...page("Version 4", { trail: historyTrail("demo-videos") }),
+  ...page(versionPath("demo-videos", 4)),
   repository: "demo-videos",
   version: version(4, "Add the doubling example", "ana@acme.test", "2026-12-19T10:00:00Z", 2),
   check: passed,
@@ -1182,7 +1182,7 @@ export const versionBuilding: VersionProps = { ...versionTypicalWriter, check: b
 
 // The profile menu's developer mode off: the repository tabs leave out Code.
 export const repositoryDeveloperModeOff: RepositoryProps = {
-  ...page("demo-videos", { developerMode: false }),
+  ...page(projectPath("demo-videos"), { developerMode: false }),
   repository: "demo-videos",
   kind: "library",
   series: [
@@ -1193,14 +1193,14 @@ export const repositoryDeveloperModeOff: RepositoryProps = {
 
 // The Video page: a video link stays on the app, with the video in a frame.
 export const videoTypical: VideoProps = {
-  ...page("Introducing the video catalog", { trail: repoTrail("demo-videos") }),
+  ...page(videoPath("demo-videos", "main", "Introducing the video catalog")),
   repository: "demo-videos",
   video: "intro",
   title: "Introducing the video catalog",
   frame: "about:blank",
 };
 export const videoLongNames: VideoProps = {
-  ...page(longTitle, { trail: repoTrail(longRepository), user: LONG_AUTHOR }),
+  ...page(videoPath(longRepository, longBranchName, longTitle), { user: LONG_AUTHOR }),
   repository: longRepository,
   video: "long-video",
   title: longTitle,

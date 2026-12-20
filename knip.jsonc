@@ -2,6 +2,8 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   // Only entry points that knip cannot see. Each has its reason.
   "ignoreBinaries": [
+    // packages/dev-scripts/hosted.ts lists and uploads to aula's host with the owner's rclone.
+    "rclone",
     // The Manim comparison starts uv; it is not an npm package.
     "uv",
     // The cargo commands of the scripts use sccache when it is installed (cargo-env.ts).

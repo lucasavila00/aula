@@ -21,11 +21,14 @@
 //! in a URL as `encodeURIComponent` does, and stays as written in the name of a file. A hosted
 //! file (a weight file of a voice, a stem of the music, a file of a tagger) is at
 //! `<sha256>/<file>` of its host, so its URL never changes and a copy kept by its URL cannot be
-//! old. No drawing code.
+//! old. Each file of aula's host is a row of the manifest `hosted.tsv`, and the origin of the host
+//! is one constant (`hosted`): [docs/asset-host.md](../../docs/asset-host.md) says how to make
+//! and upload each file. No drawing code.
 
 pub mod aula_json;
 pub mod catalog;
 mod files;
+pub mod hosted;
 pub mod out;
 pub mod stems;
 pub mod taggers;
@@ -89,7 +92,7 @@ pub fn hosted_file(file: &PinnedFile, cloud: Option<&str>) -> HostedFile {
     }
 }
 
-/// The path of the base URL `host` (`https://aula.lucasavila.com/aula-ost/stems/` gives
+/// The path of the base URL `host` (`https://assets.example/aula-ost/stems/` gives
 /// `/aula-ost/stems/`).
 fn host_path(host: &str) -> &str {
     let rest = host.split_once("://").map_or(host, |(_, rest)| rest);
