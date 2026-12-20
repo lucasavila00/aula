@@ -136,43 +136,78 @@ export async function buildsSince(
   return { count: row?.count ?? 0, oldest: row?.oldest };
 }
 
-/** A new job of an input: its `n` is one more than the greatest of the input, in one statement, so
- * two starts never get the same `n`. Its row starts `waiting`. */
-export async function newJob(
+/** Whether a job is waiting or running: a new job of its input may not start yet. */
+export const jobIsActive = (row: Pick<JobRecord, "state">): boolean =>
+  row.state === "waiting" || row.state === "running";
+
+/** Inserts a new job of an input: its `n` is one more than the greatest of the input, in one
+ * statement, so two starts never get the same `n`. With `whenIdle`, it inserts only when the
+ * newest job of the input is not waiting or running. Its row starts `waiting`. */
+async function insertJob(
   capabilities: Capabilities<WallClockCapability>,
   db: D1Database,
   input: JobStart,
-): Promise<JobRecord> {
+  whenIdle: boolean,
+): Promise<JobRecord | null | undefined> {
   const database = await tables(db);
   const video = valueOrNull(input.video);
   const pushedBy = valueOrNull(input.pushedBy);
   const startedAt = input.startedAt ?? isoTime(capabilities.clock.wall());
   const prefix = `${input.project}@${input.commit}/${input.kind}/`;
-  const row = await database
+  const guard = whenIdle
+    ? `WHERE COALESCE((SELECT state FROM jobs
+                     WHERE kind = ? AND project = ? AND "commit" = ? AND video IS ?
+                     ORDER BY n DESC LIMIT 1), '') NOT IN ('waiting', 'running')`
+    : "";
+  const args = [
+    prefix,
+    input.kind,
+    input.project,
+    input.branch,
+    input.commit,
+    video,
+    pushedBy,
+    startedAt,
+    input.kind,
+    input.project,
+    input.commit,
+    video,
+    ...(whenIdle ? [input.kind, input.project, input.commit, video] : []),
+  ];
+  return await database
     .prepare(
       `INSERT INTO jobs (id, kind, project, branch, "commit", video, n, state, step, site, error, pushed_by, started_at, ended_at)
        SELECT ? || CAST(next.n AS TEXT), ?, ?, ?, ?, ?, next.n, 'waiting', NULL, NULL, NULL, ?, ?, NULL
        FROM (SELECT COALESCE(MAX(n), 0) + 1 AS n FROM jobs
              WHERE kind = ? AND project = ? AND "commit" = ? AND video IS ?) AS next
+       ${guard}
        RETURNING ${JOB_COLUMNS}`,
     )
-    .bind(
-      prefix,
-      input.kind,
-      input.project,
-      input.branch,
-      input.commit,
-      video,
-      pushedBy,
-      startedAt,
-      input.kind,
-      input.project,
-      input.commit,
-      video,
-    )
+    .bind(...args)
     .first<JobRecord>();
+}
+
+/** A new job of an input: its `n` is one more than the greatest of the input. Its row starts
+ * `waiting`. */
+export async function newJob(
+  capabilities: Capabilities<WallClockCapability>,
+  db: D1Database,
+  input: JobStart,
+): Promise<JobRecord> {
+  const row = await insertJob(capabilities, db, input, false);
   if (row == null) throw new Error(`could not make a job for ${input.project}@${input.commit}`);
   return row;
+}
+
+/** A new job of a retry of the input: its `n` is one more than the greatest of the input, and it
+ * inserts only when the newest job of the input is not waiting or running. Null when a job of the
+ * input is waiting or running. */
+export async function newRetryJob(
+  capabilities: Capabilities<WallClockCapability>,
+  db: D1Database,
+  input: JobStart,
+): Promise<JobRecord | null | undefined> {
+  return await insertJob(capabilities, db, input, true);
 }
 
 /** The first job of an input: it inserts `n = 1` only when the input has no job (a push event that
@@ -280,6 +315,24 @@ export async function jobEnded(
     .prepare("UPDATE jobs SET state = ?, step = ?, site = ?, error = ?, ended_at = ? WHERE id = ?")
     .bind(state, failedStep, site, error, isoTime(capabilities.clock.wall()), id)
     .run();
+}
+
+/** The newest job of an input, whatever its state, or null. */
+export async function newestJob(
+  db: D1Database,
+  input: Pick<JobStart, "kind" | "project" | "commit" | "video">,
+): Promise<JobRecord | null | undefined> {
+  const row = await (
+    await tables(db)
+  )
+    .prepare(
+      `SELECT ${JOB_COLUMNS} FROM jobs
+       WHERE kind = ? AND project = ? AND "commit" = ? AND video IS ?
+       ORDER BY n DESC LIMIT 1`,
+    )
+    .bind(input.kind, input.project, input.commit, valueOrNull(input.video))
+    .first<JobRecord>();
+  return row;
 }
 
 /** The newest job of the input whose state is `passed`, or null. */

@@ -50,7 +50,7 @@ An install has five files. [`example/`](example/) has them, and [aula-cloud-cons
 }
 ```
 
-Each value of `limits` is a whole number of 1 or more, and each is necessary. A build over `buildsPerPersonPerHour` is refused with the time to push a new commit. When `buildsAtOnce` builds run, a new build waits for a free one. A write token of `remote` or an MCP tool call over its limit gets HTTP 429 with the time to try again. Refer to [Limits](OPERATING.md#limits).
+Each value of `limits` is a whole number of 1 or more, and each is necessary. A build or retry over `buildsPerPersonPerHour` is refused with the time to push a new commit. When `buildsAtOnce` builds run, a new build waits for a free one. A write token of `remote` or an MCP tool call over its limit gets HTTP 429 with the time to try again. Refer to [Limits](OPERATING.md#limits).
 
 The Wrangler config comes with each release of the package. `npx aula-cloud wrangler` adds the settings to it and writes `.aula-cloud/wrangler.jsonc`, which `npx wrangler deploy` reads. An upgrade is a new version of the package.
 
@@ -85,7 +85,7 @@ Then ask Claude for a video. Claude shows a card for each video with its title, 
 | **Play** | Plays the video in the card. Then click the play button of the player to start the sound. |
 | `Open in the app: <link>` | Plays the video in a new browser tab. |
 
-The card plays only the voice that the app made in the build. It does not publish. The agent publishes with the MCP tool `publish`, or a person publishes the draft on its page in the web app.
+The card plays only the voice that the app made in the build. It does not publish. The agent publishes with the MCP tool `publish`, or a person publishes the draft on its page in the web app. To retry a job that stopped or failed because of the install, the agent calls the MCP tool `retry` with its job id, or a person clicks **Retry** on the job page or the commit page. There are no automatic retries.
 
 ### See and publish the videos
 
@@ -95,12 +95,13 @@ The web app shows each project's videos and drafts. Git words stay in the MCP to
 | --- | --- |
 | The front page | Each project with its published videos. The tab is **Projects**. With Developer mode on, the front page also has **Builds**. A project is one video, one series or a library of series. |
 | A project | Its published videos, by series. The tabs are **Videos**, **Drafts** and **History**. With Developer mode on, the tabs also have **Code** and **Builds**. |
-| The builds | Every job of every project, newest first. This page shows only with Developer mode on. A commit has a list of builds; its links are of the newest that passed. |
+| The builds | Every job of every project, newest first. This page shows only with Developer mode on. A commit has a list of builds; its links are of the newest that passed. **Retry** on the job page or the commit page starts a new job of the same kind and input. It is disabled while a job of that input is waiting or running. |
 | The drafts of a project | Each draft, by state: **Open**, **Published**, **Closed** or **All**. |
 | A draft | Its state, what it changes in each video, the new video beside the published video, **Publish** with the title of the version, **Close** and its **Commits**. With Developer mode on, the page also shows the code diff and the build state. |
 | The history of a project | The **History** tab: each version, newest first, with its title, who published it and what it changed. A version opens its page. |
 | The history of a draft | Each change, newest first: its message, author and time. A row opens the page of that change. |
-| A change | Its message and the links of its videos when the build passed. With Developer mode on, the page also shows the code diff against its parent. |
+| A change | Its message, the jobs of the commit newest first with **Retry**, and the links of its videos when the newest build that passed passed. With Developer mode on, the page also shows the code diff against its parent. |
+| A job | Its state, steps, times, errors and video links, and **Retry**. A new job writes only the objects that R2 is missing; the links of the commit change only when it passes. |
 
 Every page has the same top bar: the name of the app, the breadcrumbs of the page and the signed-in user's profile menu. The menu shows the name and the email, **Developer mode** and **Sign out**. A video link is a page of the app with the same top bar, and the video in a frame of the media origin. The address bar keeps the link of the app, and the breadcrumbs go back to the project, the version or draft, and the build with developer mode on.
 

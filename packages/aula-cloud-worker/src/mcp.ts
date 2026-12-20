@@ -1,13 +1,14 @@
 // The MCP server of a request: its instructions (how an agent uses the app), the tools list,
-// remote, publish and show, the view of show and its tool watch (show.ts). /mcp lets in only a request with
-// a token of the app (oauth.ts). An agent learns the use of the app from these texts only.
+// remote, publish, retry and show, the view of show and its tool watch (show.ts). /mcp lets in only
+// a request with a token of the app (oauth.ts). An agent learns the use of the app from these texts
+// only.
 
 import type { Capabilities } from "@beff/diy";
 import { type CallToolResult, fromJsonSchema, McpServer } from "@modelcontextprotocol/server";
 import { cardLine, type Changes, plural, videoLinks } from "aula-cloud-core";
 
 import { behindListOfBuild } from "./behind.ts";
-import { type Built, ERRORS_LENGTH, readJob, stepLine } from "./build.ts";
+import { type Built, ERRORS_LENGTH, readJob, retryJob, stepLine } from "./build.ts";
 import { draftState, refsOf, versionsAt } from "./cache.ts";
 import { type WallClockCapability, parseTime } from "./capabilities.ts";
 import { changesFor } from "./changes-for.ts";
@@ -49,7 +50,8 @@ A video in a repository:
    Name a new draft with the person's name, what it changes and the date (month and day): lucas-video-01-edit-1219. A draft name stays taken forever: git here is append-only, and no ref is deleted.
    Never rebase or force push: a force push is refused. To take new commits of main, merge main into the draft (git pull origin main, or git merge origin/main) and push.
    If git says that the token expired, call remote again and run the git config command that it gives.
-4. Call list again until the commit shows links (the build passed) or errors (the build failed). While it shows "building", the build has not ended: list gives its step and the seconds since the push ("building: npm ci, 20 s"). A build usually takes about a minute: call list again after about 15 seconds. Each other job of the commit is one line, for example "build 1 failed: <first error line>".
+4. Call list again until the commit shows links (the build passed) or errors (the build failed). While it shows "building", the build has not ended: list gives its step and the seconds since the push ("building: npm ci, 20 s"). A build usually takes about a minute: call list again after about 15 seconds. Each other job of the commit is one line, for example "build 1 failed: <first error line> (<job id>)".
+   To retry a job that stopped or failed because of the install, not one whose video has errors, call retry with its job id. There are no automatic retries.
 5. If the build failed, fix the errors, commit, push, and go to step 4.
    When list says that a commit was made with an older aula, update @beff/aula-cli to the version of the app. A project with an aula older than the first release with aula build is refused with one line that names that release.
 6. Call show with the links, so that the person watches the videos in the chat. The card does not publish.
@@ -70,19 +72,20 @@ The links. Give the person only links that list or publish gave:
 - ${app.origin}/r/<repository>/<video>/ plays the build of main: the published video.`;
 
 /** One line of a job of a commit that is not the one shown on the line of the commit: its kind,
- * number and state, and the first line of its error. `now` is the time of the call (ms). */
+ * number and state, the first line of its error, and its job id. `now` is the time of the call
+ * (ms). */
 function jobLine(row: JobRecord, now: number): string {
   if (row.state === "failed" || row.state === "stopped" || row.state === "refused") {
     const error = row.error == null || row.error === "" ? "" : `: ${row.error}`;
-    return `\n    ${row.kind} ${String(row.n)} ${row.state}${error}`;
+    return `\n    ${row.kind} ${String(row.n)} ${row.state}${error} (${row.id})`;
   }
   if (row.state === "waiting" || row.state === "running") {
-    if (row.step == null || row.step === "") return `\n    ${row.kind} ${String(row.n)} building`;
+    if (row.step == null || row.step === "") return `\n    ${row.kind} ${String(row.n)} building (${row.id})`;
     const started = parseTime(row.started_at);
     const seconds = Number.isNaN(started) ? 0 : Math.round((now - started) / 1000);
-    return `\n    ${row.kind} ${String(row.n)} building: ${row.step}, ${String(seconds)} s`;
+    return `\n    ${row.kind} ${String(row.n)} building: ${row.step}, ${String(seconds)} s (${row.id})`;
   }
-  return `\n    ${row.kind} ${String(row.n)} ${row.state}`;
+  return `\n    ${row.kind} ${String(row.n)} ${row.state} (${row.id})`;
 }
 
 /** The lines of a draft (or of main) in list: its commit, the links of its newest passed build
@@ -125,9 +128,9 @@ function branchLine(
     const aula = older == null || older === "" ? "" : `\n    ${older}`;
     if ("errors" in built) {
       const state = built.refused === true ? "the build was refused" : "the build failed";
-      return `${head}: ${state}${moved}${times}\n${built.errors.replace(/^/gm, "    ")}${otherJobs}`;
+      return `${head}: ${state} (${display.id})${moved}${times}\n${built.errors.replace(/^/gm, "    ")}${otherJobs}`;
     }
-    return `${head}: ${videoLinks(app, repository, built.videos, name === "main" ? null : commit).join(" ")}${aula}${moved}${times}${otherJobs}`;
+    return `${head}: ${videoLinks(app, repository, built.videos, name === "main" ? null : commit).join(" ")} (${display.id})${aula}${moved}${times}${otherJobs}`;
   }
   if (display.state === "waiting" || display.state === "running") {
     if (display.step == null || display.step === "") return `${head}: building${otherJobs}`;
@@ -138,10 +141,10 @@ function branchLine(
   const times = built != null && built.steps != null ? `\n    ${stepLine(built.steps)}` : "";
   if (built != null && "errors" in built) {
     const state = built.refused === true || display.state === "refused" ? "the build was refused" : "the build failed";
-    return `${head}: ${state}${times}\n${built.errors.replace(/^/gm, "    ")}${otherJobs}`;
+    return `${head}: ${state} (${display.id})${times}\n${built.errors.replace(/^/gm, "    ")}${otherJobs}`;
   }
   const state = display.state === "refused" ? "the build was refused" : "the build failed";
-  return `${head}: ${state}${times}\n${(display.error ?? "").replace(/^/gm, "    ")}${otherJobs}`;
+  return `${head}: ${state} (${display.id})${times}\n${(display.error ?? "").replace(/^/gm, "    ")}${otherJobs}`;
 }
 
 export function mcpServer(
@@ -155,7 +158,7 @@ export function mcpServer(
   server.registerTool(
     "list",
     {
-      description: `Lists the repositories (the folders with aula.json) that the app keeps in git: the latest version of each (its number and title), main, and the last commit of each open draft: the links of its videos when its newest build that passed (npm ci, aula build) passed, its errors when it failed, then the time of each step of the build; or, while it runs, "building: <step>, <seconds since the push> s". A commit has a list of builds; its links are of the newest that passed. Each other job of the commit is one line, for example "build 1 failed: <first error line>". A failed build shows the step that failed ("npm ci failed:" or "aula build failed:") and the last ${ERRORS} characters of the output of that step. A build with a check error shows the errors from the metadata file of aula build. A project pinned to an aula older than the first release with aula build fails with one line that names that release. A build refused by a limit shows "the build was refused" and the message with the time to push a new commit. When a passed build used an older aula than this app, the line of the commit says aula <version> (the app is on <version>). The links of main are the published links (/r/<repository>/<video>/); the links of each draft are of its commit (/r/<repository>/@<commit>/<video>/). A published or closed draft is not listed; a push of new commits opens it again.`,
+      description: `Lists the repositories (the folders with aula.json) that the app keeps in git: the latest version of each (its number and title), main, and the last commit of each open draft: the links of its videos when its newest build that passed (npm ci, aula build) passed, its errors when it failed, then the time of each step of the build; or, while it runs, "building: <step>, <seconds since the push> s". A commit has a list of builds; its links are of the newest that passed. The line of the commit gives the job id of the job that it shows, in parentheses: <project>@<commit>/<kind>/<n>. Each other job of the commit is one line with its job id, for example "build 1 failed: <first error line> (finance@<commit>/build/1)". A failed build shows the step that failed ("npm ci failed:" or "aula build failed:") and the last ${ERRORS} characters of the output of that step. A build with a check error shows the errors from the metadata file of aula build. A project pinned to an aula older than the first release with aula build fails with one line that names that release. A build refused by a limit shows "the build was refused" and the message with the time to push a new commit. When a passed build used an older aula than this app, the line of the commit says aula <version> (the app is on <version>). The links of main are the published links (/r/<repository>/<video>/); the links of each draft are of its commit (/r/<repository>/@<commit>/<video>/). A published or closed draft is not listed; a push of new commits opens it again.`,
     },
     async () => {
       const archived = new Set(await archivedRepositories(env.DB));
@@ -282,6 +285,36 @@ export function mcpServer(
           ...videoLinks(config.app, repository, videos, null),
         ].join("\n"),
         false,
+      );
+    },
+  );
+  server.registerTool(
+    "retry",
+    {
+      description:
+        "Retries a job by hand: starts a new job with the same kind and input, and runs it now. Allowed when the newest job of that input is not waiting or running: a failed, stopped, refused or passed job can be retried. There are no automatic retries. A new job writes only the R2 objects that R2 does not have, and counts as a start of its kind for the hourly limits of the signed-in person. The links of the commit change only when the new job passes. Give the job id that list and the job page give: <project>@<commit>/<kind>/<n>. The answer gives the new job's id and state, its links when it passed, or its errors; retry a job that stopped or failed because of the install, not one whose video has errors.",
+      inputSchema: strings({ job: "The id of the job: <project>@<commit>/<kind>/<n>, as list gives it." }),
+    },
+    async ({ job }) => {
+      const result = await retryJob(capabilities, env, job.trim(), user);
+      if ("refused" in result) return answer(`retry refused: ${result.refused}`, true);
+      const row = result.job;
+      const built = await readJob(env.BUNDLES, row.id);
+      if (row.state === "passed") {
+        const videos = built != null && !("errors" in built) ? built.videos : [];
+        return answer(
+          [
+            `${row.kind} ${String(row.n)} of ${row.project}@${row.commit} passed (${row.id})`,
+            ...videoLinks(config.app, row.project, videos, row.commit),
+          ].join("\n"),
+          false,
+        );
+      }
+      const errors = built != null && "errors" in built ? built.errors : (row.error ?? "");
+      const why = row.state === "refused" ? "was refused" : row.state === "stopped" ? "stopped" : "failed";
+      return answer(
+        `retry failed: ${row.kind} ${String(row.n)} of ${row.project}@${row.commit} ${why} (${row.id})${errors === "" ? "" : `\n${errors}`}`,
+        true,
       );
     },
   );

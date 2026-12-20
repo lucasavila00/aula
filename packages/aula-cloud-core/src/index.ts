@@ -44,6 +44,7 @@ export {
   jobUrl,
   plural,
   repositoryUrl,
+  retryJobUrl,
   shortTime,
   splitCodePath,
   versionUrl,

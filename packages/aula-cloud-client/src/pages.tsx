@@ -24,6 +24,7 @@ import {
   jobUrl,
   plural,
   repositoryUrl,
+  retryJobUrl,
   shortTime,
   versionUrl,
   type BranchProps,
@@ -600,6 +601,16 @@ function publishDraft(event: FormEvent<HTMLFormElement>, repository: string, bra
   });
 }
 
+/** Retries a job by hand: starts a new job of the same kind and input, then shows the new job or the
+ * commit's list. */
+function retryJob(job: Pick<JobRow, "project" | "commit" | "kind" | "n">, redirect: "job" | "commit"): void {
+  router.post(retryJobUrl(job.project, job.commit, job.kind, job.n), { redirect });
+}
+
+/** The newest job of a list: the one with the greatest number. */
+const newestJob = (jobs: readonly JobRow[]): JobRow | null | undefined =>
+  jobs.reduce<JobRow | null | undefined>((newest, job) => (newest == null || job.n > newest.n ? job : newest), null);
+
 export function Branch({
   bar,
   current,
@@ -864,8 +875,18 @@ function CommitDiff({ repository, hash }: { repository: string; hash: string }) 
 
 /** One commit: its message, author and time, the state of its build, its videos when the build
  * passed, and, with developer mode on, the code diff against its parent. */
-export function Commit({ bar, current, repository, commit, changes, behind, artifacts }: CommitProps & StoryArtifacts) {
+export function Commit({
+  bar,
+  current,
+  repository,
+  commit,
+  changes,
+  behind,
+  retryable,
+  artifacts,
+}: CommitProps & StoryArtifacts) {
   const body = commitBody(commit.message);
+  const latest = newestJob(commit.jobs);
   return (
     <Shell bar={bar} current={current} tabs={<RepositoryTabs repository={repository} current="branches" />}>
       <div className="flex flex-wrap items-center gap-3">
@@ -899,7 +920,20 @@ export function Commit({ bar, current, repository, commit, changes, behind, arti
       <VideoChanges changes={changes} check={commit.check} developerMode={bar.developerMode} />
       {commit.jobs.length > 0 && (
         <section aria-label="Jobs" className="flex flex-col gap-2">
-          <Text variant="heading">Jobs</Text>
+          <div className="flex flex-wrap items-center gap-3">
+            <Text variant="heading">Jobs</Text>
+            {latest != null && (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => retryJob(latest, "commit")}
+                disabled={!retryable}
+                title={retryable ? undefined : "A job of this commit is waiting or running."}
+              >
+                Retry
+              </Button>
+            )}
+          </div>
           <ul className="flex flex-col gap-1">
             {commit.jobs.map((job) => (
               <li key={job.id} className="flex flex-wrap items-center gap-2">
@@ -1019,15 +1053,24 @@ export function RepositoryBuilds({ bar, current, repository, builds }: Repositor
 
 /** The page of one job: its kind, state, steps and times, the failed step and its errors, its
  * video links and its version. */
-export function Job({ bar, current, job }: JobProps) {
+export function Job({ bar, current, job, retryable }: JobProps) {
   return (
     <Shell bar={bar} current={current} tabs={<HomeTabs current="builds" />}>
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <Text variant="heading" size="lg">
           {job.kind} <span className="font-mono text-[16px]">{job.commit.slice(0, 7)}</span>{" "}
           <span className="font-mono text-[16px]">#{String(job.n)}</span>
         </Text>
         <JobStateBadge state={job.state} />
+        <Button
+          variant="secondary"
+          className="ml-auto"
+          onClick={() => retryJob(job, "job")}
+          disabled={!retryable}
+          title={retryable ? undefined : "A job of this commit is waiting or running."}
+        >
+          Retry
+        </Button>
       </div>
       <dl className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-2 text-[14px] leading-5">
         <dt className="text-kumo-subtle">Project</dt>
