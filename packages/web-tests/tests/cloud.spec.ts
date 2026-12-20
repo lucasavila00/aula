@@ -2335,10 +2335,13 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
   await test.step("Sign out ends the session at Keycloak too", async () => {
     await page.getByRole("button", { name: "alice@example.com" }).click();
     await page.getByRole("menuitem", { name: "Sign out" }).click();
-    // Keycloak asks to confirm a sign-out that has no ID token, then comes back to the app, which
-    // has no session: it sends the browser to the sign-in page of the issuer.
-    await page.locator("#kc-logout").click();
-    await page.waitForURL((url) => url.href.startsWith(`${ISSUER}/protocol/openid-connect/auth`));
+    // Keycloak ends its session with no page to confirm (the app sends client_id and
+    // post_logout_redirect_uri) and comes back to the app, which has no session: it sends the
+    // browser to the sign-in page of the issuer, which asks for the password again.
+    await page.waitForURL((url) => url.href.startsWith(`${ISSUER}/protocol/openid-connect/auth`), {
+      timeout: 30_000,
+    });
+    await expect(page.locator("#username")).toBeVisible();
     await expect(page.getByText("alice@example.com")).toHaveCount(0);
   });
 
