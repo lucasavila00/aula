@@ -4,6 +4,7 @@
 // videos; it does not protect it (ADR 25).
 
 import { type Env, text } from "./env.ts";
+import { redirect } from "./inertia.ts";
 
 /** The D1 databases whose `preferences` table this isolate has made. */
 const ready = new WeakMap<D1Database, Promise<void>>();
@@ -44,30 +45,31 @@ async function setDeveloperMode(db: D1Database, user: string, developerMode: boo
     .run();
 }
 
-/** The body of POST /api/preferences: its `developerMode` boolean, or null when absent or not
- * JSON. */
-async function preferenceBody(request: Request): Promise<boolean | null | undefined> {
+/** The body of POST /preferences: its `developerMode` boolean and `back`, the path of the page
+ * that sent it, or null when one is absent or the body is not JSON. */
+async function preferenceBody(
+  request: Request,
+): Promise<{ readonly developerMode: boolean; readonly back: string } | null | undefined> {
   try {
-    const value: unknown = Reflect.get(Object(await request.json()), "developerMode");
-    return typeof value === "boolean" ? value : null;
+    const json: unknown = await request.json();
+    const developerMode: unknown = Reflect.get(Object(json), "developerMode");
+    const back: unknown = Reflect.get(Object(json), "back");
+    return typeof developerMode === "boolean" && typeof back === "string" ? { developerMode, back } : null;
   } catch {
     return null;
   }
 }
 
-/** POST /api/preferences: saves the developer mode of the signed-in person `user`. The request
- * comes from a page of `origin` (the app or the media origin). */
-export async function updatePreferences(
-  request: Request,
-  env: Env,
-  origin: string,
-  user: string | null | undefined,
-): Promise<Response> {
+/** POST /preferences, an action of the web app (web.ts checks its session and origin): saves the
+ * developer mode of the signed-in person `user`, then sends the browser back to the page `back` of
+ * the app at `origin` (303). Inertia loads that page as a visit. */
+export async function updatePreferences(request: Request, env: Env, origin: string, user: string): Promise<Response> {
   if (request.method !== "POST") return text(405, "save preferences with POST");
-  if (request.headers.get("Origin") !== origin) return text(403, "an action of the web app comes from its own pages");
-  if (user == null || user === "") return text(401, "sign in to change your preferences");
-  const developerMode = await preferenceBody(request);
-  if (developerMode == null) return text(400, "the body needs developerMode: true or false");
-  await setDeveloperMode(env.DB, user, developerMode);
-  return Response.json({ developerMode }, { headers: { "Cache-Control": "no-store" } });
+  if (user === "") return text(401, "sign in to change your preferences");
+  const body = await preferenceBody(request);
+  if (body == null) return text(400, "the body needs developerMode (true or false) and back (the path of the page)");
+  const back = new URL(body.back, origin);
+  if (back.origin !== origin) return text(400, "back is a path of the web app");
+  await setDeveloperMode(env.DB, user, body.developerMode);
+  return redirect(back.pathname + back.search);
 }

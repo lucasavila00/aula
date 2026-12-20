@@ -67,7 +67,7 @@ import {
 import { type FetchCapability, type WallClockCapability, isoTime, parseTime } from "./capabilities.ts";
 import { changesFor } from "./changes-for.ts";
 import { decodePath, type Env, type Settings, text } from "./env.ts";
-import { actionFields, away, page as inertiaPage, redirect } from "./inertia.ts";
+import { actionFields, appVersion, away, page as inertiaPage, redirect } from "./inertia.ts";
 import { mediaUrl } from "./media-auth.ts";
 import {
   archiveRepository,
@@ -349,7 +349,7 @@ const page = async <Name extends keyof Pages>(
   };
   // TypeScript cannot prove that the shared fields plus the route props are Pages[Name].
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the wrapper adds PageProps, and the route already typed the rest as Omit<Pages[Name], keyof PageProps>
-  return inertiaPage(request, component, { bar, ...props } as Pages[Name]);
+  return inertiaPage(request, appVersion(), component, { bar, ...props } as Pages[Name]);
 };
 
 /** The head of each branch of a repository (main too), from the cache of git, or null when there
@@ -882,10 +882,6 @@ export async function web(
       : clientCallback(capabilities, request, url, env, config);
   }
   if (pathname === "/signed-out") return signedOut(config);
-  if (pathname === "/api/preferences") {
-    const signedIn = (await levelOf(capabilities, request, config)) != null;
-    return updatePreferences(request, env, config.app.origin, signedIn ? sessionUser(request) : null);
-  }
   if (pathname.startsWith(`${API}/`)) {
     const named = /^\/api\/artifacts\/namespaces\/[^/]+\/repos\/([^/]+)/.exec(pathname)?.[1];
     const name = named == null ? null : decodePath(named);
@@ -903,6 +899,7 @@ export async function web(
   const app =
     pathname === "/" ||
     pathname === "/logout" ||
+    pathname === "/preferences" ||
     pathname === "/projects" ||
     pathname.startsWith("/projects/") ||
     pathname.startsWith("/builds") ||
@@ -926,6 +923,7 @@ export async function web(
   if (method !== "GET" && method !== "HEAD" && request.headers.get("Origin") !== config.app.origin) {
     return text(403, "an action of the web app comes from its own pages");
   }
+  if (pathname === "/preferences") return updatePreferences(request, env, config.app.origin, sessionUser(request));
   if (jobRoute != null) {
     const project = decodePath(jobRoute[1] ?? "");
     if (project == null) return text(404, "not found");
