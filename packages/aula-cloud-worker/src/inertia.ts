@@ -6,6 +6,7 @@
 
 import type { Pages } from "aula-cloud-core";
 import { PAGE_STYLE } from "aula-engine/page-tokens";
+import { KUMO_BODY } from "aula-ui/kumo";
 
 /** The scripts and the style of the web app: dist/public/app/ of @beff/aula-cloud, the static
  * assets of an install. */
@@ -39,7 +40,7 @@ export function page<Name extends keyof Pages>(request: Request, component: Name
 <link rel="stylesheet" href="${APP}/app.css">
 <script type="module" src="${APP}/app.js"></script>
 </head>
-<body class="bg-kumo-base">
+<body class="bg-kumo-base ${KUMO_BODY}">
 <script data-page="app" type="application/json">${json}</script>
 <div id="app"></div>
 </body>
