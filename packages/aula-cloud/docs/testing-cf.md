@@ -113,7 +113,7 @@ git -C <this repository> archive "v<V>" fixtures/two-columns examples/example-ki
 mv fixtures/two-columns two-columns && mv examples/example-kit example-kit && rm -r fixtures examples
 ```
 
-Then write the root, as `testRepository` of `packages/web-tests/tests/cloud.spec.ts` does:
+Then write the root, as `testRepository` of `packages/web-tests/cloud-flow.ts` does:
 
 | File | Contents |
 | --- | --- |

@@ -14,4 +14,4 @@ The web app and the MCP card of aula-cloud. It is private: `aula-cloud-worker` e
 - `pnpm build` writes `dist/app/`, `dist/card.html` and `dist/licenses/`. `dist/app/app.css` and the `<style>` of `dist/card.html` are the one Tailwind stylesheet of the repository (`generated/app.css` of `aula-ui`), byte for byte. `aula-cloud-worker`'s build runs it first, copies the output into the `dist/` of `@beff/aula-cloud`, and embeds `dist/card.html` in the Worker.
 - It imports `aula-cloud-core` and never `aula-cloud-worker`. The boundary test checks that the client has no import of the Worker.
 - Its pages and card are in `packages/aula-storybook`: `pnpm storybook` shows each page and state without a server or a release.
-- The test is `packages/web-tests/tests/cloud.spec.ts`: it runs the packed `@beff/aula-cloud` in a copy of its `example/` with `wrangler dev`.
+- The tests are `packages/web-tests/tests/cloud*.spec.ts`: they run the packed `@beff/aula-cloud` in a copy of its `example/` with `wrangler dev`.
