@@ -9,9 +9,9 @@
 import type { NarrationLanguage } from "@beff/aula";
 import type { TextCue } from "aula-voice";
 import type { VoiceLike } from "aula-project";
+import { ForeignError } from "aula-ui/crash";
 
 import type { Speech } from "../capabilities.ts";
-import { ForeignError } from "../crash.ts";
 import type { SpeakRequest, NarratorAnswer } from "./protocol.ts";
 
 /** The workers of the page that speak the cues: the workers of the pool for aula-voice, and the

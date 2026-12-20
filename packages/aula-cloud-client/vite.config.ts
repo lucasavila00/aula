@@ -3,7 +3,8 @@
 // (generated/app.css of aula-ui, #2156), which the build copies, and the license texts of the
 // packages that the app inlines. The build writes app.js and app.css at the root of dist/app/, as
 // the Worker's Inertia page loads them. The git views are Cloudflare's Kumo (`src/kumo/`), which
-// is not compiled.
+// is not compiled. It writes in the version of @beff/aula-cloud as AULA_CLOUD_VERSION, for the bug
+// report of the error screen (src/main.tsx).
 import { cpSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -12,6 +13,9 @@ import { reactCompiler } from "aula-engine/web";
 import { defineConfig, type Plugin } from "vite";
 
 const PACKAGE = fileURLToPath(new URL(".", import.meta.url));
+const cloudManifest: unknown = JSON.parse(readFileSync(join(PACKAGE, "../aula-cloud/package.json"), "utf8"));
+const cloudVersion: unknown = Reflect.get(Object(cloudManifest), "version");
+if (typeof cloudVersion !== "string") throw new Error("the package.json of @beff/aula-cloud has no version");
 
 /** The license file of each package that the app inlines: its file in the package's folder, and
  * its name in dist/licenses/ (packages with the same text share one file). A package with no
@@ -71,6 +75,7 @@ export default defineConfig({
   root: PACKAGE,
   base: "./",
   plugins: [reactCompiler(), stylesheet(), licenses()],
+  define: { AULA_CLOUD_VERSION: JSON.stringify(cloudVersion) },
   oxc: { jsx: { runtime: "automatic", importSource: "react" } },
   build: {
     outDir: join(PACKAGE, "dist/app"),

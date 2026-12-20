@@ -24,8 +24,9 @@ import type { Capabilities } from "@beff/diy";
 
 import { getBuildClientMemoized } from "./build/page-build.ts";
 import type { PageIo, Site } from "./capabilities.ts";
-import { type Crash, showCrash, showStale } from "./crash.ts";
+import { showCrash, showStale } from "./crash.ts";
 import type { Listing } from "aula-engine";
+import type { Crash } from "aula-ui/crash";
 import { listedVideos } from "./library.ts";
 import { uiStrings, type UiStrings } from "./ui-catalog/index.ts";
 import { markup } from "./markup.ts";

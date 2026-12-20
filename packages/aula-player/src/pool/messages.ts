@@ -3,8 +3,7 @@
 // them in the same run, so each side reads them as their type (AGENTS.md).
 
 import type { ParentMessage, WorkerMessage } from "aula-project";
-
-import type { Crash } from "../crash.ts";
+import type { Crash } from "aula-ui/crash";
 
 /** Page to worker: a task or a shutdown, or the value of a shared name that the worker asked for. */
 export type ToWorker = ParentMessage | { readonly kind: "shared"; readonly name: string; readonly value: unknown };

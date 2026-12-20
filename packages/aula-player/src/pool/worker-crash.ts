@@ -6,15 +6,28 @@
 import type { Capabilities } from "@beff/diy";
 import {
   type AssetsCapability,
+  type Diagnostic,
   diagnosticOf,
   getEngineMemoized,
   type Host,
+  type Location,
   type RunStorageCapability,
   settled,
 } from "aula-engine";
 import { plainFrames } from "aula-video";
+import { type Crash, crashOf } from "aula-ui/crash";
 
-import { type Crash, crashOf, diagnosticCrash } from "../crash.ts";
+const at = (place: Location): string => `${place.file}:${String(place.line)}:${String(place.col)}`;
+
+/** The crash of `d`, the engine's diagnostic of an error: its message (with its causes), its
+ * place, and its place and the frames under it as the stack. */
+export function diagnosticCrash(d: Diagnostic): Crash {
+  const place = d.location == null ? null : at(d.location);
+  const frames = d.stack.map((frame) =>
+    frame.function === "" ? `at ${at(frame.location)}` : `at ${frame.function} (${at(frame.location)})`,
+  );
+  return { message: d.message, place, stack: place == null ? frames : [`at ${place}`, ...frames] };
+}
 
 /** The crash of `error`, an error that no code of the worker handled, with the engine of the
  * worker. */

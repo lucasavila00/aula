@@ -10,10 +10,10 @@
 
 import { Capabilities } from "@beff/diy";
 import { type FileUrl, getEngineModulesMemoized, memoryStorage, once } from "aula-engine";
+import { crashOf, ForeignError, placeStack, placeText } from "aula-ui/crash";
 
 import { type App, pageApp } from "./app.ts";
 import type { FilesModule, PageCapabilities, PageIo } from "./capabilities.ts";
-import { crashOf, ForeignError, placeStack, placeText } from "./crash.ts";
 import { RELOAD_MARK } from "./isolation/register.ts";
 import { getPageNarratorMemoized } from "./narrator/page-narrator.ts";
 import { pageData, readSite } from "./page-data.ts";
