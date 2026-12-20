@@ -20,9 +20,11 @@ bar of every page of aula-cloud and the playlist of videos of a project (#2155).
   `@theme` there.
 - The cloud app and the top bar use Kumo's colour classes (`text-kumo-default`, `bg-kumo-tint`,
   `border-kumo-line`). Do not add a second palette: a class with no token makes no CSS and no
-  error, and the boundary test of `dev-scripts` fails on an `app-` colour class. The one change to
-  Kumo's colours is the muted text (`text-kumo-subtle`): Kumo's light value is under 4.5:1 on
-  `kumo-tint`, so the `@theme` sets a darker one.
+  error, and the boundary test of `dev-scripts` fails on an `app-` colour class.
+- Kumo takes aula's colours ([ADR 37](../../docs/adr/37-one-design-system.md)): the `@theme` binds
+  Kumo's brand, base, tint, line and text tokens to the page tokens, with the WCAG ratio beside
+  each. The binding is `inline`, so it changes each `kumo-*` class. Kumo code that reads the
+  custom property itself (for example the fill of the primary button) keeps Kumo's value.
 - `pnpm --filter aula-ui typecheck` checks it; `pnpm build:parsers` makes its parser;
   `pnpm --filter aula-ui build:css` makes the stylesheet.
 - A component is generic: it takes its data as props and names no host.

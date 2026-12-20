@@ -86,7 +86,7 @@ const SHELL = "mx-auto flex max-w-[1360px] flex-col gap-8 px-10 py-6 upto640:gap
 const SHELL_BODY =
   "mx-auto flex max-w-[1360px] flex-col gap-12 px-10 pt-6 pb-[72px] upto640:gap-8 upto640:px-4 upto640:pt-4 upto640:pb-12";
 /** The edge of a card, the fill of a banner and a card, and the shadow of the mockup. */
-const CARD_SHADOW = "[box-shadow:0_0_0_1px_var(--color-kumo-line)]!";
+const CARD_SHADOW = "[box-shadow:0_0_0_1px_var(--color-page-line)]!";
 const PICTURE_FILL = "bg-kumo-fill";
 const BANNER_TEXT = "text-[18px] leading-7 text-kumo-subtle upto640:text-lg upto640:leading-6";
 const SMALL = "text-kumo-subtle text-[14px] leading-5";
@@ -302,7 +302,7 @@ function RepositoryMenu({ repository }: { repository: string }) {
         <DropdownMenu.Content
           align="end"
           sideOffset={4}
-          className="absolute top-[calc(100%_+_4px)] right-0 z-5 flex min-w-[140px] flex-col rounded-lg bg-kumo-base p-1 text-kumo-default ring-0 [box-shadow:0_0_0_1px_var(--color-kumo-line),0_8px_24px_oklch(0%_0_0/0.12)]!"
+          className="absolute top-[calc(100%_+_4px)] right-0 z-5 flex min-w-[140px] flex-col rounded-lg bg-kumo-base p-1 text-kumo-default ring-0 [box-shadow:0_0_0_1px_var(--color-page-line),0_8px_24px_oklch(0%_0_0/0.12)]!"
         >
           <DropdownMenu.Item variant="danger" className="min-h-0 leading-5" onClick={() => setArchiveOpen(true)}>
             Archive

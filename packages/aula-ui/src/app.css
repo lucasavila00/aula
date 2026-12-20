@@ -162,9 +162,16 @@
   --font-site: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   --font-code: ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  /* The cloud app uses Kumo's tokens. Kumo's muted text in light mode (`oklch(55.6% 0 0)`) is
-   * 4.3:1 on `kumo-tint`, under the 4.5:1 of WCAG AA: this one is 6:1. The dark value is Kumo's. */
-  --text-color-kumo-subtle: light-dark(oklch(48% 0 0), oklch(70.8% 0 0));
+  /* Kumo takes aula's colours (ADR 37): its core tokens are the page tokens, so the cloud app and
+   * the player have one palette. The ratios are of the light page, the one mode of the cloud app.
+   * Kumo puts white text on its brand colour: the dark accent fails that (ADR 37). Kumo's own
+   * muted text (`oklch(55.6% 0 0)`) is 4.3:1 on its tint, under the 4.5:1 of WCAG AA. */
+  --color-kumo-brand: var(--aula-accent); /* white text on it 6.39:1 */
+  --color-kumo-base: var(--aula-page-bg);
+  --color-kumo-tint: var(--aula-page-hover);
+  --color-kumo-line: var(--aula-page-line);
+  --text-color-kumo-default: var(--aula-page-fg); /* 16.8:1 on the base, 15.1:1 on the tint */
+  --text-color-kumo-subtle: var(--aula-page-fg-2); /* 6.05:1 on the base, 5.42:1 on the tint */
 
   @keyframes making {
     to {
