@@ -152,6 +152,10 @@ function signedToken(claims: object): string {
 /** The published link of a video of the repository of the test. */
 const published = (video: string) => `${APP}/r/finance/${video}/`;
 
+/** The constant of the Inertia version `semver` in the bundled worker.js of @beff/aula-cloud
+ * (cloudVersion of aula-cloud-worker's inertia.ts). */
+const versionInWorker = (semver: string): string => `var cloudVersion = () => ${JSON.stringify(semver)};`;
+
 /** The Inertia page data in the HTML of `link` (the first load of a browser), with `session`. */
 async function pageDataOf(link: string, session: string): Promise<{ version: string; props: unknown }> {
   const answer = await fetch(link, { headers: { Cookie: `aula-session=${session}` } });
@@ -2051,6 +2055,27 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await expect(section("finance")).toContainText("2 videos");
     await expect(section("onboarding")).toContainText("1 video");
     await expect(section("safety")).toContainText("No videos yet");
+
+    // A page component that throws in its render stops the web app with the error screen of the
+    // player and its bug report (#2266). Here the front page gets the component of another page.
+    await page.route(`${APP}/`, async (route) => {
+      const answer = await route.fetch();
+      const body = (await answer.text()).replace('"component":"Videos"', '"component":"Job"');
+      await route.fulfill({ response: answer, body });
+    });
+    await page.goto(`${APP}/`);
+    await page.unroute(`${APP}/`);
+    const crash = page.getByRole("alert");
+    await expect(crash).toContainText("The app stopped because of an error.");
+    const message = (await crash.locator(".message").textContent()) ?? "";
+    expect(message).toMatch(/^TypeError: /);
+    await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: APP });
+    await crash.getByRole("button", { name: "Copy a bug report" }).click();
+    await expect(crash.getByRole("button", { name: "Copied" })).toBeVisible();
+    const report = await page.evaluate(() => navigator.clipboard.readText());
+    expect(report).toMatch(/^## aula bug report\n\n- aula-cloud: \d+\.\d+\.\d+\n/);
+    expect(report).toContain(`- page: ${APP}/\n`);
+    expect(report).toContain(`\`\`\`text\n${message}\n`);
   });
 
   await test.step("a push that names main is refused as a whole", async () => {
@@ -2384,17 +2409,20 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
   });
 
   await test.step("Sign out ends the session at Keycloak too", async () => {
-    // A deploy changes the web app (#2244): a tab of the old one does not render the props of the
-    // new Worker with its old code. Its next visit gets 409 and loads the page in full.
+    // A deploy of a new version of @beff/aula-cloud changes the web app (#2244): a tab of the old
+    // one does not render the props of the new Worker with its old code. Its next visit gets 409
+    // and loads the page in full. The version of the pages is the semver of the package.
     await page.goto(`${APP}/projects/finance`);
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     const old = (await pageDataOf(`${APP}/`, session)).version;
+    const manifest: unknown = JSON.parse(await readFile(join(ROOT, "packages/aula-cloud/package.json"), "utf8"));
+    expect(old).toBe(Reflect.get(Object(manifest), "version"));
     const workerFile = join(app, "node_modules/@beff/aula-cloud/dist/worker.js");
     const code = await readFile(workerFile, "utf8");
-    expect(code.split(old).length - 1).toBe(1);
-    const deployed = "0".repeat(64);
-    await writeFile(workerFile, code.replace(old, deployed));
+    expect(code.split(versionInWorker(old)).length - 1).toBe(1);
+    const deployed = old.replace(/\d+$/, (patch) => String(Number(patch) + 1));
+    await writeFile(workerFile, code.replace(versionInWorker(old), versionInWorker(deployed)));
     await expect.poll(async () => (await pageDataOf(`${APP}/`, session)).version, { timeout: 30_000 }).toBe(deployed);
     const loaded = loads;
     await page.locator(".aula-top-bar").getByRole("link", { name: "Projects", exact: true }).click();

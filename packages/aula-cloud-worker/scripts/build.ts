@@ -2,16 +2,14 @@
 // of @beff/aula-cloud runs it first, then adds its command. It bundles the Worker (src/index.ts
 // and its dependencies) into one ES module, dist/worker.js, with node:* and cloudflare:* external:
 // the Wrangler of an install bundles it again from node_modules. It writes in the version of
-// @beff/aula as AULA_VERSION (behind.ts), and embeds the view of
+// @beff/aula as AULA_VERSION (behind.ts) and the version of @beff/aula-cloud as AULA_CLOUD_VERSION:
+// the version of the Inertia pages (src/inertia.ts). It embeds the view of
 // the tool show (../aula-cloud-client/dist/card.html) as the constant CARD_HTML (src/show.ts). It copies the web app (../aula-cloud-client/dist/app/) into
-// dist/public/app/: the static assets of an install, served at /app/. The SHA-256 of the files of
-// the web app (each path and its bytes) is the constant APP_VERSION: the version of the Inertia
-// pages (src/inertia.ts). The license file of each
+// dist/public/app/: the static assets of an install, served at /app/. The license file of each
 // package that the bundles inline goes into dist/licenses/: the client's licenses are copied, and
 // the license of each package that the Worker inlines is written. A package with no license file
 // gets a note of its license field; a package with neither stops the build.
-import { createHash } from "node:crypto";
-import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -24,14 +22,12 @@ const DIST = join(PUBLISHED, "dist");
 const aulaManifest: unknown = JSON.parse(readFileSync(join(PACKAGE, "../aula/package.json"), "utf8"));
 const aulaVersion: unknown = Reflect.get(Object(aulaManifest), "version");
 if (typeof aulaVersion !== "string") throw new Error("the package.json of @beff/aula has no version");
+const cloudManifest: unknown = JSON.parse(readFileSync(join(PUBLISHED, "package.json"), "utf8"));
+const cloudVersion: unknown = Reflect.get(Object(cloudManifest), "version");
+if (typeof cloudVersion !== "string") throw new Error("the package.json of @beff/aula-cloud has no version");
 
 rmSync(DIST, { recursive: true, force: true });
 const card = readFileSync(join(CLIENT, "card.html"), "utf8");
-const appVersion = createHash("sha256");
-for (const file of readdirSync(join(CLIENT, "app"), { recursive: true, encoding: "utf8" }).toSorted()) {
-  const path = join(CLIENT, "app", file);
-  if (statSync(path).isFile()) appVersion.update(file).update("\0").update(readFileSync(path)).update("\0");
-}
 const worker = await esbuild.build({
   absWorkingDir: PACKAGE,
   entryPoints: ["src/index.ts"],
@@ -49,7 +45,7 @@ const worker = await esbuild.build({
   define: {
     CARD_HTML: JSON.stringify(card),
     AULA_VERSION: JSON.stringify(aulaVersion),
-    APP_VERSION: JSON.stringify(appVersion.digest("hex")),
+    AULA_CLOUD_VERSION: JSON.stringify(cloudVersion),
   },
   logLevel: "warning",
   metafile: true,

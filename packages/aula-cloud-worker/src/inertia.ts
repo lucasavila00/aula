@@ -4,7 +4,7 @@
 // the page as JSON. An action answers with a redirect (303) to a page, and a page outside the app
 // (the sign-in) with 409 and X-Inertia-Location.
 //
-// The version of a page is the version of the web app that the Worker serves (appVersion). The
+// The version of a page is the version of @beff/aula-cloud that the Worker is (cloudVersion). The
 // client sends the version of its page in X-Inertia-Version. A visit from a tab of another version
 // gets 409 and X-Inertia-Location: the tab then loads the URL again, with the new web app.
 
@@ -16,11 +16,11 @@ import { KUMO_BODY } from "aula-ui/kumo";
  * assets of an install. */
 const APP = "/app";
 
-/** The SHA-256 of the files of the web app in dist/public/app/: scripts/build.ts defines it. */
-declare const APP_VERSION: string;
+/** The version of @beff/aula-cloud, from its package.json: scripts/build.ts defines it. */
+declare const AULA_CLOUD_VERSION: string;
 
-/** The version of the web app that this Worker serves. */
-export const appVersion = (): string => APP_VERSION;
+/** The version of @beff/aula-cloud that this Worker is: the version of its Inertia pages. */
+export const cloudVersion = (): string => AULA_CLOUD_VERSION;
 
 const isVisit = (request: Request): boolean => request.headers.get("X-Inertia") === "true";
 

@@ -30,11 +30,11 @@
 //   the stopped work (a closed pool, a question of the build that gets no answer) show nothing.
 
 import type { Either, Listing, ViewName } from "aula-engine";
+import type { Crash } from "aula-ui/crash";
 import { shownAt } from "./library.ts";
 import { viewTitle } from "./views.ts";
 
 import type { ShownDiagnostic } from "./build/protocol.ts";
-import type { Crash } from "./crash.ts";
 
 /** The list of the videos of the module's files. A failed list's errors are the build worker's
  * `shown` diagnostics, with their texts. */

@@ -67,7 +67,7 @@ import {
 import { type FetchCapability, type WallClockCapability, isoTime, parseTime } from "./capabilities.ts";
 import { changesFor } from "./changes-for.ts";
 import { decodePath, type Env, type Settings, text } from "./env.ts";
-import { actionFields, appVersion, away, page as inertiaPage, redirect } from "./inertia.ts";
+import { actionFields, cloudVersion, away, page as inertiaPage, redirect } from "./inertia.ts";
 import { mediaUrl } from "./media-auth.ts";
 import {
   archiveRepository,
@@ -355,7 +355,7 @@ const page = async <Name extends keyof Pages>(
   };
   // TypeScript cannot prove that the shared fields plus the route props are Pages[Name].
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the wrapper adds PageProps, and the route already typed the rest as Omit<Pages[Name], keyof PageProps>
-  return inertiaPage(request, appVersion(), component, { bar, ...props } as Pages[Name]);
+  return inertiaPage(request, cloudVersion(), component, { bar, ...props } as Pages[Name]);
 };
 
 /** The head of each branch of a repository (main too), from the cache of git, or null when there

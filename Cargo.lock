@@ -58,9 +58,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "aula-cdn"
+version = "0.1.0"
+dependencies = [
+ "sha2",
+]
+
+[[package]]
 name = "aula-cloud"
 version = "0.1.0"
 dependencies = [
+ "aula-cdn",
  "aula-diagnostic",
  "aula-site",
  "wit-bindgen",
@@ -81,6 +89,7 @@ version = "0.1.0"
 name = "aula-engine"
 version = "0.1.0"
 dependencies = [
+ "aula-cdn",
  "aula-diagnostic",
  "aula-highlight",
  "aula-install",
@@ -173,6 +182,7 @@ dependencies = [
 name = "aula-site"
 version = "0.1.0"
 dependencies = [
+ "aula-cdn",
  "aula-diagnostic",
  "aula-media",
  "aula-stage",

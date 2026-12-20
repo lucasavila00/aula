@@ -9,9 +9,10 @@
 use aula_diagnostic::Diagnostic;
 
 use crate::PinnedFile;
-use crate::hosted::HOSTED_ORIGIN;
 pub use crate::voices::NarrationLanguage;
 use crate::voices::{LANGUAGES, VOICES};
+use aula_cdn::HOSTED_ORIGIN;
+pub use aula_cdn::Pin;
 
 /// The notice of a video that a non-commercial voice (Phonon 40M, `CC-BY-NC-4.0`) speaks.
 pub const VOICE_NOTICE: &str =
@@ -48,29 +49,13 @@ pub enum Gender {
     Male,
 }
 
-/// A pinned file of the registry, a row of the manifest of aula's host ([`crate::hosted`]): its
-/// key on the host is `<prefix><sha256>/<name>`.
-#[derive(Clone, Copy, Debug)]
-pub struct Pin {
-    /// The prefix of its key (`aula-ost/stems/`).
-    pub prefix: &'static str,
-    /// Its name on the host.
-    pub name: &'static str,
-    /// Its size in bytes.
-    pub bytes: u32,
-    /// Its SHA-256, in hex.
-    pub sha256: &'static str,
-}
-
-impl Pin {
-    /// The file as a [`PinnedFile`]: its host is the origin of aula's host and the prefix.
-    pub fn file(&self) -> PinnedFile {
-        PinnedFile {
-            host: format!("{HOSTED_ORIGIN}/{}", self.prefix),
-            name: self.name.to_string(),
-            bytes: self.bytes,
-            sha256: self.sha256.to_string(),
-        }
+/// The pinned file `pin` as a [`PinnedFile`]: its host is the origin of aula's host and the prefix.
+pub fn pinned_file(pin: &Pin) -> PinnedFile {
+    PinnedFile {
+        host: format!("{HOSTED_ORIGIN}/{}", pin.prefix),
+        name: pin.name.to_string(),
+        bytes: pin.bytes,
+        sha256: pin.sha256.to_string(),
     }
 }
 
@@ -164,8 +149,10 @@ impl Voice {
     /// does not speak `language`.
     pub fn files_in(&self, language: NarrationLanguage) -> Vec<PinnedFile> {
         match self.provider {
-            Provider::Aula => vec![language.info().aula_voice.file()],
-            Provider::Phonon if self.speaks(language) => self.files.iter().map(Pin::file).collect(),
+            Provider::Aula => vec![pinned_file(&language.info().aula_voice)],
+            Provider::Phonon if self.speaks(language) => {
+                self.files.iter().map(pinned_file).collect()
+            }
             Provider::Phonon => Vec::new(),
             Provider::Cloud => Vec::new(),
         }
@@ -174,8 +161,10 @@ impl Voice {
     /// Every file of the voice: of `aula/aula`, the weight file of each language.
     pub fn all_files(&self) -> Vec<PinnedFile> {
         match self.provider {
-            Provider::Aula => LANGUAGES.iter().map(|language| language.aula_voice.file()).collect(),
-            Provider::Phonon => self.files.iter().map(Pin::file).collect(),
+            Provider::Aula => {
+                LANGUAGES.iter().map(|language| pinned_file(&language.aula_voice)).collect()
+            }
+            Provider::Phonon => self.files.iter().map(pinned_file).collect(),
             Provider::Cloud => Vec::new(),
         }
     }
@@ -290,7 +279,36 @@ pub fn run_notice(id: &str, video: Option<&str>) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeSet;
+
     use super::*;
+    use crate::stems;
+    use crate::taggers;
+
+    #[test]
+    fn a_language_a_voice_a_tagger_or_a_track_names_each_file_of_the_role_engine() {
+        let mut named = BTreeSet::new();
+        for voice in voices() {
+            named.extend(voice.all_files().into_iter().map(|file| file.sha256));
+        }
+        for (_, tagger) in taggers::taggers() {
+            named.extend(tagger.files().into_iter().map(|file| file.sha256));
+        }
+        for track in stems::tracks() {
+            for instrument in track.instruments {
+                named.extend(instrument.takes.iter().map(|take| take.sha256.to_owned()));
+            }
+        }
+        let unnamed: Vec<&str> = aula_cdn::HOSTED
+            .iter()
+            .filter(|row| row.engine && !named.contains(row.pin.sha256))
+            .map(|row| row.pin.sha256)
+            .collect();
+        assert!(
+            unnamed.is_empty(),
+            "hosted.tsv has files of the role engine that no registry names: {unnamed:?}"
+        );
+    }
 
     #[test]
     fn the_languages_are_in_the_order_of_the_enum() {

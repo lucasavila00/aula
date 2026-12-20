@@ -100,7 +100,7 @@ test.each<[string, string[], CiJobs]>([
       ...NONE,
       lint: true,
       pack: true,
-      vitest: "packages/aula-cloud/ packages/aula-cloud-worker/ packages/aula-storybook/",
+      vitest: "packages/aula-cloud/ packages/aula-cloud-client/ packages/aula-cloud-worker/ packages/aula-storybook/",
       web: "cloud",
       webJobs: [...CLOUD_JOBS],
     },

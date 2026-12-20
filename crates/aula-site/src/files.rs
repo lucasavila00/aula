@@ -11,6 +11,7 @@ use aula_diagnostic::{Diagnostic, Severity};
 use aula_media::is_asset_file;
 use aula_stage::markdown;
 
+use crate::catalog::pinned_file;
 use crate::catalog::{self, NarrationLanguage, Voice};
 use crate::{HostedFile, PinnedFile, SiteOptions, SitePaths, SiteVideo, hosted_file, site_paths};
 
@@ -517,7 +518,7 @@ fn hosted_files(
         .code("wrong-argument")
         .hint(format!("add \"{}\" to bundle.voices of aula.json", video.narrator)));
     }
-    let weights = language.info().aula_voice.file();
+    let weights = pinned_file(&language.info().aula_voice);
     let mut files = vec![weights.clone()];
     for video in videos {
         for voice in &in_site {
@@ -642,7 +643,7 @@ fn picked_stems(track_id: &str, seed: &str) -> Result<Vec<PinnedFile>, Diagnosti
         .iter()
         .zip(picks)
         .map(|(instrument, pick)| {
-            instrument.takes.get(pick as usize).map(|file| file.file()).ok_or_else(|| {
+            instrument.takes.get(pick as usize).map(pinned_file).ok_or_else(|| {
                 error(format!("the music library has no take of {} in {track_id}", instrument.name))
             })
         })
@@ -1310,7 +1311,7 @@ fn push_catalog(out: &mut String) {
             language.locales.iter().map(|locale| (*locale).to_owned()).collect();
         push_strings(out, &locales);
         out.push_str(",\"aulaVoice\":");
-        push_pinned(out, &language.aula_voice.file());
+        push_pinned(out, &pinned_file(&language.aula_voice));
         out.push('}');
     }
     out.push_str("],\"voices\":[");
@@ -1401,7 +1402,7 @@ fn push_catalog(out: &mut String) {
                 if take > 0 {
                     out.push(',');
                 }
-                push_pinned(out, &file.file());
+                push_pinned(out, &pinned_file(file));
             }
             out.push_str("]}");
         }
@@ -1699,7 +1700,7 @@ mod tests {
     /// `text` with `<origin>` for the origin of aula's host and `<sha256>` for each SHA-256: the
     /// manifest of the host (`hosted.tsv`) is the one place of its SHA-256 values.
     fn masked(text: &str) -> String {
-        let text = text.replace(crate::hosted::HOSTED_ORIGIN, "<origin>");
+        let text = text.replace(aula_cdn::HOSTED_ORIGIN, "<origin>");
         let mut out = String::new();
         let mut rest = text.as_str();
         while let Some(at) = rest.find(|c: char| c.is_ascii_hexdigit()) {

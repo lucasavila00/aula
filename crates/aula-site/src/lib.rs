@@ -22,14 +22,12 @@
 //! in a URL as `encodeURIComponent` does, and stays as written in the name of a file. A hosted
 //! file (a weight file of a voice, a stem of the music, a file of a tagger) is at
 //! `<sha256>/<file>` of its host, so its URL never changes and a copy kept by its URL cannot be
-//! old. Each file of aula's host is a row of the manifest `hosted.tsv`, and the origin of the host
-//! is one constant (`hosted`): [docs/adr/38-asset-host.md](../../docs/adr/38-asset-host.md) says how to make
-//! and upload each file. No drawing code.
+//! old. Each file of aula's host is a row of the manifest of `aula-cdn`, which has the origin of the
+//! host. No drawing code.
 
 pub mod aula_json;
 pub mod catalog;
 mod files;
-pub mod hosted;
 pub mod out;
 pub mod snapshot;
 pub mod stems;
