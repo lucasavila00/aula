@@ -5,9 +5,9 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { TopBar, type TopBarProps } from "../../../aula-ui/src/top-bar.tsx";
 
 const data: TopBarProps["data"] = {
-  name: "aula-cloud",
   home: "/",
-  trail: [{ label: "demo-videos", href: "/projects/demo-videos" }],
+  path: [{ kind: "project", name: "demo-videos", href: "/projects/demo-videos" }],
+  projects: [],
   user: "alice@acme.test",
   email: "alice@acme.test",
   developerMode: false,
@@ -20,7 +20,6 @@ const meta = {
   parameters: { layout: "fullscreen" },
   args: {
     data,
-    current: "Projects",
     onSignOut: () => undefined,
     onDeveloperModeChange: () => undefined,
   },
@@ -33,7 +32,7 @@ type Story = StoryObj<typeof meta>;
 export const DeveloperModeOff: Story = {
   args: { data: { ...data, developerMode: false } },
   play: async ({ canvasElement }) => {
-    const button = canvasElement.querySelector<HTMLButtonElement>("button[aria-haspopup='menu']");
+    const button = canvasElement.querySelector<HTMLButtonElement>("button[aria-label='alice@acme.test']");
     button?.click();
   },
 };
@@ -41,7 +40,7 @@ export const DeveloperModeOff: Story = {
 export const DeveloperModeOn: Story = {
   args: { data: { ...data, developerMode: true } },
   play: async ({ canvasElement }) => {
-    const button = canvasElement.querySelector<HTMLButtonElement>("button[aria-haspopup='menu']");
+    const button = canvasElement.querySelector<HTMLButtonElement>("button[aria-label='alice@acme.test']");
     button?.click();
   },
 };

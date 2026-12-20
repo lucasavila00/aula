@@ -72,8 +72,8 @@ function plainClick(event: MouseEvent<HTMLAnchorElement>): boolean {
 }
 
 /** An anchor whose plain click the host may take: `onActivate` prevents the browser's move when
- * it is there, and a click with a key or another button is the browser's. The top bar uses it too. */
-export function Anchor({
+ * it is there, and a click with a key or another button is the browser's. */
+function Anchor({
   href,
   className,
   onActivate,

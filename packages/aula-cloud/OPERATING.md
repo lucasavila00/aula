@@ -28,14 +28,14 @@ npx wrangler deploy
 
 Do not edit `.aula-cloud/wrangler.jsonc`: the next `npx aula-cloud wrangler` writes it again.
 
-| On Cloudflare                                                                            | Who makes it                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The Worker `aula-cloud`, its Durable Object, its Workflow and the image of its Container | `wrangler deploy`.                                                                                                                                                                                                                                                                                                                                                                                                           |
+| On Cloudflare                                                                            | Who makes it                                                                                                                                                                                                                                                                                                                                                                                                               |
+| ---------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The Worker `aula-cloud`, its Durable Object, its Workflow and the image of its Container | `wrangler deploy`.                                                                                                                                                                                                                                                                                                                                                                                                         |
 | The R2 bucket, the D1 database and the KV namespaces `OAUTH_KV` and `CACHE`              | The first `wrangler deploy` makes them: their bindings have no name and no ID. The Worker fills them: `OAUTH_KV` keeps the MCP clients, their grants and their tokens, and the single-use ids of media grants; `CACHE` keeps a copy of the refs and the versions of each repository, which the Worker can make again from git. It makes the tables of D1 on first use (`jobs`, `preferences` and `archived_repositories`). |
-| The two custom domains                                                                   | `wrangler deploy`, from the hosts of `app` and `media`.                                                                                                                                                                                                                                                                                                                                                                      |
-| The git repositories of the videos                                                       | The Worker, in Cloudflare Artifacts, the namespace `default`.                                                                                                                                                                                                                                                                                                                                                                |
-| The player files and the hosted files, in R2                                             | The Worker: the player files from each build, and each hosted file from aula's host, the first time it needs it.                                                                                                                                                                                                                                                                                                             |
-| The client of the app                                                                    | You, or the admin of the issuer, at the OIDC issuer.                                                                                                                                                                                                                                                                                                                                                                         |
+| The two custom domains                                                                   | `wrangler deploy`, from the hosts of `app` and `media`.                                                                                                                                                                                                                                                                                                                                                                    |
+| The git repositories of the videos                                                       | The Worker, in Cloudflare Artifacts, the namespace `default`.                                                                                                                                                                                                                                                                                                                                                              |
+| The player files and the hosted files, in R2                                             | The Worker: the player files from each build, and each hosted file from aula's host, the first time it needs it.                                                                                                                                                                                                                                                                                                           |
+| The client of the app                                                                    | You, or the admin of the issuer, at the OIDC issuer.                                                                                                                                                                                                                                                                                                                                                                       |
 
 The largest site that a build stores (500 MB) is a constant, not a setting.
 
@@ -60,16 +60,16 @@ The Worker keeps its secrets. Each later deploy is `npx aula-cloud wrangler`, th
 
 The settings are the fields of `aula-cloud.jsonc`, and one secret that the Worker keeps. Each field and each value of `limits` is necessary, except `traces`. `npx aula-cloud wrangler` gives each field to the Worker as a var and turns the limits into the bindings.
 
-| Field      | Var                  | What                                                                                                                                                                                                            | From                          |
-| ---------- | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
-| `app`      | `APP_URL`            | The URL of the app, for example `https://videos.acme.com`. The MCP server is at `<app>/mcp`.                                                                                                                    | Ask the person.               |
-| `media`    | `MEDIA_URL`          | A second origin that serves the videos in a frame of the app, for example `https://media.acme.com`. The code of a video runs there, so that it cannot act as the app. A person sees only the domain of the app. | Ask the person.               |
-| `issuer`   | `OIDC_ISSUER`        | The issuer of the tokens, for example `https://keycloak.acme.com/realms/videos`. The app reads its keys from its OIDC discovery.                                                                                | Ask the person.               |
-| `clientId` | `OIDC_CLIENT_ID`     | The client of the app at the issuer.                                                                                                                                                                            | The example has `aula-cloud`. |
-| `language` | `AULA_LANGUAGE`      | The language of the videos that the app builds: `en`, `pt-BR` or `es`.                                                                                                                                          | Ask the person.               |
-| `limits`   | `BUILDS_PER_PERSON_PER_HOUR`, `BUILDS_AT_ONCE`, `TOKENS_PER_PERSON_PER_HOUR`, `TOOL_CALLS_PER_PERSON_PER_HOUR` | The limits of each person and of the install, each a whole number of 1 or more. Refer to [Limits](#limits). | Ask the person.               |
-| `traces`   |                      | `true` turns on Workers traces. Refer to [A slow page](#a-slow-page). The default is `false`.                                                                                                                   | Leave it out.                 |
-|            | `OIDC_CLIENT_SECRET` | A secret: the secret of the client `clientId`.                                                                                                                                                                  | The issuer (step 4).          |
+| Field      | Var                                                                                                            | What                                                                                                                                                                                                            | From                          |
+| ---------- | -------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| `app`      | `APP_URL`                                                                                                      | The URL of the app, for example `https://videos.acme.com`. The MCP server is at `<app>/mcp`.                                                                                                                    | Ask the person.               |
+| `media`    | `MEDIA_URL`                                                                                                    | A second origin that serves the videos in a frame of the app, for example `https://media.acme.com`. The code of a video runs there, so that it cannot act as the app. A person sees only the domain of the app. | Ask the person.               |
+| `issuer`   | `OIDC_ISSUER`                                                                                                  | The issuer of the tokens, for example `https://keycloak.acme.com/realms/videos`. The app reads its keys from its OIDC discovery.                                                                                | Ask the person.               |
+| `clientId` | `OIDC_CLIENT_ID`                                                                                               | The client of the app at the issuer.                                                                                                                                                                            | The example has `aula-cloud`. |
+| `language` | `AULA_LANGUAGE`                                                                                                | The language of the videos that the app builds: `en`, `pt-BR` or `es`.                                                                                                                                          | Ask the person.               |
+| `limits`   | `BUILDS_PER_PERSON_PER_HOUR`, `BUILDS_AT_ONCE`, `TOKENS_PER_PERSON_PER_HOUR`, `TOOL_CALLS_PER_PERSON_PER_HOUR` | The limits of each person and of the install, each a whole number of 1 or more. Refer to [Limits](#limits).                                                                                                     | Ask the person.               |
+| `traces`   |                                                                                                                | `true` turns on Workers traces. Refer to [A slow page](#a-slow-page). The default is `false`.                                                                                                                   | Leave it out.                 |
+|            | `OIDC_CLIENT_SECRET`                                                                                           | A secret: the secret of the client `clientId`.                                                                                                                                                                  | The issuer (step 4).          |
 
 - The hosts of `app` and `media` become the two custom domains of the Worker.
 - Do not guess a value that the person must give.
@@ -81,12 +81,12 @@ The settings are the fields of `aula-cloud.jsonc`, and one secret that the Worke
 
 Each install sets its limits in the required field `limits` of `aula-cloud.jsonc`. There is no default: `npx aula-cloud wrangler` refuses a config without `limits`, or with a field of `limits` missing, zero or not a whole number, and names the field. Each value is a whole number of 1 or more.
 
-| Field | What it limits |
-| --- | --- |
-| `buildsPerPersonPerHour` | The builds that one person's pushes and retries start in one hour |
-| `buildsAtOnce` | The builds that run at once in the install; a new build waits for a free one |
-| `tokensPerPersonPerHour` | The write tokens that `remote` gives one person in one hour |
-| `toolCallsPerPersonPerHour` | The MCP tool calls of one person in one hour |
+| Field                       | What it limits                                                               |
+| --------------------------- | ---------------------------------------------------------------------------- |
+| `buildsPerPersonPerHour`    | The builds that one person's pushes and retries start in one hour            |
+| `buildsAtOnce`              | The builds that run at once in the install; a new build waits for a free one |
+| `tokensPerPersonPerHour`    | The write tokens that `remote` gives one person in one hour                  |
+| `toolCallsPerPersonPerHour` | The MCP tool calls of one person in one hour                                 |
 
 - A push or a manual retry over `buildsPerPersonPerHour` starts no Container. The retry counts for the signed-in person who starts it. Its build job has the state `refused` in `list` and on its draft, commit and job pages, with this message:
 
@@ -97,6 +97,7 @@ Each install sets its limits in the required field `limits` of `aula-cloud.jsonc
   ```
 
   A refused build is not built later by itself: push a new commit after the time. The install counts the builds of each person in D1 (`pushed_by`, `started_at`).
+
 - A build job waits when `buildsAtOnce` jobs run in the install. The Worker gives the free slot to the oldest waiting job (the Durable Object `BuildGate`, keyed by the job id).
 - A job whose run stops before it ends (a deploy, a crash, `wrangler dev` stopped) does not keep its slot. Within about one minute, the job gets the state `stopped` with the error `the build stopped before it ended: … Retry the job.`, its Container stops and its slot is free. Retry the job.
 - A call of `remote` over `tokensPerPersonPerHour`, or an MCP tool call over `toolCallsPerPersonPerHour`, gets HTTP 429 with the message and the time to try again: one hour after the oldest call of the hour. The install counts the calls of each person in D1 (the table `starts`).
@@ -206,10 +207,10 @@ The MCP tools are `list`, `remote`, `publish`, `retry(job)` and `show`. `retry(j
 
 The API token is an account token with these permissions:
 
-| Scope                     | Permissions                                                                                                                                           |
-| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Scope                     | Permissions                                                                                                                                                            |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | The account               | Workers Scripts Write, Workers Containers Write, D1 Write, Workers R2 Storage Write, Workers KV Storage Write, Artifacts Write, Workers AI Read, Account Settings Read |
-| The zone of the two hosts | Workers Routes Write, Zone Read                                                                                                                       |
+| The zone of the two hosts | Workers Routes Write, Zone Read                                                                                                                                        |
 
 On the Free and Pro plans of Cloudflare, a Worker takes a request body of at most 100 MB. That limits a git push.
 
@@ -217,28 +218,28 @@ On the Free and Pro plans of Cloudflare, a Worker takes a request body of at mos
 
 The voice **Cloud** (`cloud/voice`) is the voice of the install. Cloudflare AI speaks it, through the `AI` binding of the Worker. The table picks the model and the speaker of each language, the same for every install. There is no setting. Only aula-cloud has it: `aula site`, `aula web` and `aula export` do not.
 
-| Language | Model | Speaker | Billing |
-| --- | --- | --- | --- |
-| `en` | `@cf/deepgram/aura-2-en` | `pandora` | Workers AI (10,000 free Neurons each day) |
-| `es` | `@cf/deepgram/aura-2-es` | `aquila` | Workers AI (10,000 free Neurons each day) |
-| `pt-BR` | `google/gemini-3.8-flash-tts` | `Kore` | AI Gateway credits (no Workers AI model speaks Portuguese) |
+| Language | Model                         | Speaker   | Billing                                                    |
+| -------- | ----------------------------- | --------- | ---------------------------------------------------------- |
+| `en`     | `@cf/deepgram/aura-2-en`      | `pandora` | Workers AI (10,000 free Neurons each day)                  |
+| `es`     | `@cf/deepgram/aura-2-es`      | `aquila`  | Workers AI (10,000 free Neurons each day)                  |
+| `pt-BR`  | `google/gemini-3.8-flash-tts` | `Kore`    | AI Gateway credits (no Workers AI model speaks Portuguese) |
 
-| Item | What |
-| --- | --- |
-| The cost | An `en` or `es` install uses Workers AI: its calls are part of the 10,000 free Neurons each day, and it needs no credits. A `pt-BR` install uses AI Gateway credits: load AI credits on the Cloudflare account before the first build. |
-| When | The narration phase of `aula build --narration` of each build, after the check. It makes each cue of the videos that R2 does not have, at `cues/<sha256>`. A changed cue is a new call; an unchanged cue is not. A play makes no call. |
-| A failed call | The build fails at the step `aula build`, with the error of Cloudflare AI. Retry the job, or push again. |
-| A new pick | The model and the speaker are in the key of each cue. A new model or speaker in the table makes new cues at the next build of each commit. |
+| Item          | What                                                                                                                                                                                                                                   |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The cost      | An `en` or `es` install uses Workers AI: its calls are part of the 10,000 free Neurons each day, and it needs no credits. A `pt-BR` install uses AI Gateway credits: load AI credits on the Cloudflare account before the first build. |
+| When          | The narration phase of `aula build --narration` of each build, after the check. It makes each cue of the videos that R2 does not have, at `cues/<sha256>`. A changed cue is a new call; an unchanged cue is not. A play makes no call. |
+| A failed call | The build fails at the step `aula build`, with the error of Cloudflare AI. Retry the job, or push again.                                                                                                                               |
+| A new pick    | The model and the speaker are in the key of each cue. A new model or speaker in the table makes new cues at the next build of each commit.                                                                                             |
 
 ## The hosted files
 
-The Worker is a mirror of aula's host (`aula.lucasavila.com`) for the hosted files: aula-voice, the taggers, the Phonon voices and the music stems. The first time the Worker needs a file, it gets the same path from aula's host and stores it in R2 at `hosted/<sha256>/<name>`. R2 checks the SHA-256 and keeps nothing when the bytes are wrong.
+The Worker is a mirror of aula's host (aula's host) for the hosted files: aula-voice, the taggers, the Phonon voices and the music stems. The first time the Worker needs a file, it gets the same path from aula's host and stores it in R2 at `hosted/<sha256>/<name>`. R2 checks the SHA-256 and keeps nothing when the bytes are wrong.
 
-| Reader of the hosted files                                                         | How                                                                                                  |
-| ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| A build                                                                            | Through the Worker. Its Container cannot reach aula's host.                                          |
+| Reader of the hosted files                                                         | How                                                                                                                                                                              |
+| ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A build                                                                            | Through the Worker. Its Container cannot reach aula's host.                                                                                                                      |
 | A build, before it passes                                                          | The Worker gets each hosted file that the site names, or only the files of the voices of `bundle.voices` when `aula.json` lists them. A file that it cannot get fails the build. |
-| The CLI and the pages of a repository whose `aula.json` has `"cloud": "<APP_URL>"` | From the app, at `<APP_URL>` with the path of the file on aula's host. Each person can read them: no token. |
+| The CLI and the pages of a repository whose `aula.json` has `"cloud": "<APP_URL>"` | From the app, at `<APP_URL>` with the path of the file on aula's host. Each person can read them: no token.                                                                      |
 
 So a viewer never waits for aula's host, and a video plays when aula's host is down.
 
@@ -252,7 +253,7 @@ Each repository of videos has the URL of the app in its `aula.json`:
 { "entry": "./index.ts", "theme": "./theme.ts", "language": "en", "cloud": "https://videos.acme.com" }
 ```
 
-You do not set it: the MCP tool `remote` tells the agent that makes the video to set it. With it, aula downloads the hosted files from the app, not from `aula.lucasavila.com`, with the same SHA-256 check. Thus behind a firewall, only the domain of the app must be open.
+You do not set it: the MCP tool `remote` tells the agent that makes the video to set it. With it, aula downloads the hosted files from the app, not from aula's host, with the same SHA-256 check. Thus behind a firewall, only the domain of the app must be open.
 
 ## Run it on this machine
 
@@ -265,14 +266,14 @@ OIDC_ISSUER=http://127.0.0.1:8080/realms/aula
 OIDC_CLIENT_SECRET=<the secret of the client>
 ```
 
-| `wrangler dev` uses | Value                                                                                                           |
-| ------------------- | --------------------------------------------------------------------------------------------------------------- |
-| The app             | `http://localhost:8787`                                                                                         |
-| The media origin    | `http://127.0.0.1:8787` (the same port, another host name)                                                      |
-| The issuer          | `http://127.0.0.1:8080/realms/aula`, with the client `aula-cloud` and the secret of the tests. You must run it. |
-| Docker              | For the builds.                                                                                                 |
+| `wrangler dev` uses | Value                                                                                                                                            |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| The app             | `http://localhost:8787`                                                                                                                          |
+| The media origin    | `http://127.0.0.1:8787` (the same port, another host name)                                                                                       |
+| The issuer          | `http://127.0.0.1:8080/realms/aula`, with the client `aula-cloud` and the secret of the tests. You must run it.                                  |
+| Docker              | For the builds.                                                                                                                                  |
 | Cloudflare AI       | None: with `--dev`, the binding `AI` is the entrypoint `DevAI` of the Worker. It answers a tone of 60 ms for each character, and logs each call. |
-| Git 2.32 or later   | For the git repositories.                                                                                       |
+| Git 2.32 or later   | For the git repositories.                                                                                                                        |
 
 ## Check a deploy
 
@@ -289,8 +290,9 @@ curl -s -i https://videos.acme.com/mcp
 curl -s -i https://videos.acme.com/
 # a redirect to /login
 
-curl -s -o /dev/null -w '%{http_code}\n' https://videos.acme.com/aula-voice/models/aula-voice/1c1077cbeb8b63c356eb7eded3829e568d9b3408d724fa96cb43b54c4fce2e89/aula-voice.avw
-# 200: the weights of aula-voice in English, from aula's host the first time
+curl -s -o /dev/null -w '%{http_code}\n' https://videos.acme.com/<path of a hosted file>
+# 200: the file, from aula's host the first time. The site list of a build (`site-<build>.json`)
+# has the URL of each hosted file of the site: use its path.
 ```
 
 | Result                                                                                                         | Cause                                                                                                              |
@@ -358,28 +360,28 @@ The line of `list` shows the phases of `aula build` from its metadata: `aula che
 
 The build of a publish that merges has `with main` after the commit, and a step `merge`.
 
-| A build fails with                                                                                                                                          | Cause                                                     | Fix                                                                              |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| `the repository is in <language>: this app builds repositories in <language> (language <language> of aula-cloud.jsonc)` | A repository of another language.                         | None in the install: an install has one language.                                |
-| `hosted files failed: <url> gave <status>` or `… does not have its SHA-256`                                                 | aula's host does not have a hosted file of the site, or gave other bytes. | Check that the Worker can reach `aula.lucasavila.com`, then run the build again. |
-| `npm ci failed` or `aula build failed`                                                                                                                      | The repository or the build.                              | None in the install: the agent that makes the video fixes it.                    |
-| `aula build failed: … Cloudflare AI …`                                                                                                                      | A call of Cloudflare AI failed.                           | Load AI credits for `pt-BR`, or check the language of the install, then run the build again. |
-| `aula <version> has no aula build: use aula <first> or later`                                                                                               | The repository pins an aula older than `<first>`, the first release that writes contract 1 (0.43.0). | Update `@beff/aula-cli` (and `@beff/aula`) in the repository to `<first>` or later, then push. |
-| `aula <version> writes contract <n>: this install reads up to <m>: update aula-cloud`                                                                       | The repository pins an aula with a newer contract.        | Update `@beff/aula-cloud` to a release that reads that contract, then deploy.    |
+| A build fails with                                                                                                      | Cause                                                                                                | Fix                                                                                            |
+| ----------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `the repository is in <language>: this app builds repositories in <language> (language <language> of aula-cloud.jsonc)` | A repository of another language.                                                                    | None in the install: an install has one language.                                              |
+| `hosted files failed: <url> gave <status>` or `… does not have its SHA-256`                                             | aula's host does not have a hosted file of the site, or gave other bytes.                            | Check that the Worker can reach aula's host, then run the build again.                         |
+| `npm ci failed` or `aula build failed`                                                                                  | The repository or the build.                                                                         | None in the install: the agent that makes the video fixes it.                                  |
+| `aula build failed: … Cloudflare AI …`                                                                                  | A call of Cloudflare AI failed.                                                                      | Load AI credits for `pt-BR`, or check the language of the install, then run the build again.   |
+| `aula <version> has no aula build: use aula <first> or later`                                                           | The repository pins an aula older than `<first>`, the first release that writes contract 1 (0.43.0). | Update `@beff/aula-cli` (and `@beff/aula`) in the repository to `<first>` or later, then push. |
+| `aula <version> writes contract <n>: this install reads up to <m>: update aula-cloud`                                   | The repository pins an aula with a newer contract.                                                   | Update `@beff/aula-cloud` to a release that reads that contract, then deploy.                  |
 
 A build has 30 minutes, and the app does not start it again by itself. A person or an agent retries a job by hand with **Retry** on its page or the commit page, or with the MCP tool `retry(job)`. The Worker logs a JSON line at the end of each step of a build (`"message": "aula-cloud build step"`, with the repository, the commit, the step and its milliseconds), and one at the end of the build (`"aula-cloud build ended"`). `wrangler tail` and the Workers logs show them. The Container has no Internet and no token: it reads only the commit, npm's registry and the hosted files through the Worker, and asks the Worker for the speech of the voice Cloud.
 
 ## What R2 holds
 
-| Key                                  | Is                                                                                                                                                 | If you delete it                                                                                                  |
-| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `sites/<id>.tar`, `sites/<id>.json`  | The files of one build's site as one tar (but its player files), and the index of its files (their offsets, sizes and content types, the aula version, the player id and the open path). | Each link of that site stops, a published link too.                                                               |
-| `jobs/<job id>.json`                 | The result of the job: its site and videos, or its errors, and the time of each step.                                                              | The job cannot be published or show its full errors; its row still has its state and first error line.            |
-| `jobs/<job id>.snapshot.json`        | The snapshot of a passed build (`snapshot` of the metadata file of `aula build`). No diff is stored: the app diffs two snapshots on demand.       | The changes of that commit stop; the commit still plays and publishes.                                            |
-| `hosted/<sha256>/<name>`             | A hosted file, from aula's host.                                                                                                                   | The Worker gets it from aula's host again the next time it needs it.                                             |
-| `blobs/<sha256>`                     | One player file, by the SHA-256 of its bytes. Each site with the same file uses it.                                                                | Each video whose player has the file stops.                                                                       |
-| `players/<player id>.json`           | The paths of the files of one player, each with its SHA-256. Each site with the same player bytes uses it.                                         | Each video of that player stops.                                                                                  |
-| `cues/<sha256>`                      | A finished cue of the voice Cloud: its sound and its word times. A cue never changes.                                                              | The voice Cloud stops at that cue, until the next build of the commit makes it again.                             |
+| Key                                 | Is                                                                                                                                                                                       | If you delete it                                                                                       |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `sites/<id>.tar`, `sites/<id>.json` | The files of one build's site as one tar (but its player files), and the index of its files (their offsets, sizes and content types, the aula version, the player id and the open path). | Each link of that site stops, a published link too.                                                    |
+| `jobs/<job id>.json`                | The result of the job: its site and videos, or its errors, and the time of each step.                                                                                                    | The job cannot be published or show its full errors; its row still has its state and first error line. |
+| `jobs/<job id>.snapshot.json`       | The snapshot of a passed build (`snapshot` of the metadata file of `aula build`). No diff is stored: the app diffs two snapshots on demand.                                              | The changes of that commit stop; the commit still plays and publishes.                                 |
+| `hosted/<sha256>/<name>`            | A hosted file, from aula's host.                                                                                                                                                         | The Worker gets it from aula's host again the next time it needs it.                                   |
+| `blobs/<sha256>`                    | One player file, by the SHA-256 of its bytes. Each site with the same file uses it.                                                                                                      | Each video whose player has the file stops.                                                            |
+| `players/<player id>.json`          | The paths of the files of one player, each with its SHA-256. Each site with the same player bytes uses it.                                                                               | Each video of that player stops.                                                                       |
+| `cues/<sha256>`                     | A finished cue of the voice Cloud: its sound and its word times. A cue never changes.                                                                                                    | The voice Cloud stops at that cue, until the next build of the commit makes it again.                  |
 
 ## Never do this
 
