@@ -4,7 +4,9 @@
 // of the code of the site.
 
 import type { CloudVoiceJson } from "aula-cloud-core";
+import { type Either, parseJson } from "aula-engine/errors";
 
+import { type BundleManifest, Parsers } from "../cli/parsers.ts";
 import type { Settings } from "./env.ts";
 import { contentType } from "./mime.ts";
 import { concat } from "./pkt.ts";
@@ -71,8 +73,8 @@ export interface StoredSite {
 }
 
 /** Stores a tar of the folder of aula site at sites/<id>.tar and checks the site, or gives why it
- * is refused (then nothing of it stays in R2). Each build of the app goes through it: the output
- * of a Container is user input. The index of the files goes to sites/<id>.json last. */
+ * is refused as a `Left` (then nothing of it stays in R2). Each build of the app goes through it:
+ * the output of a Container is user input. The index of the files goes to sites/<id>.json last. */
 export async function storeSite(
   body: ReadableStream<Uint8Array>,
   env: StoreEnv,
@@ -80,7 +82,7 @@ export async function storeSite(
   id: string,
   cloud: CloudVoiceJson | null | undefined,
   player: string,
-): Promise<StoredSite | { readonly refused: Refusal }> {
+): Promise<Either<Refusal, StoredSite>> {
   const files = new Map<string, SiteTarFile>();
   const manifests = new Map<string, string>();
   const lists: string[] = [];
@@ -89,67 +91,70 @@ export async function storeSite(
   const multipart = await env.BUNDLES.createMultipartUpload(`sites/${id}.tar`, {
     httpMetadata: { contentType: "application/x-tar" },
   });
+  // A refused site, or an error, aborts the upload: nothing of it stays in R2.
+  await using upload = {
+    completed: false,
+    [Symbol.asyncDispose]: async () => {
+      if (!upload.completed) await multipart.abort();
+    },
+  };
   const parts = new Parts(multipart, time);
-  let completed = false;
-  try {
-    const tooLarge = tooLargeRefusal(config.maxBytes);
-    const stream = indexedStream(body, parts, config.maxBytes, tooLarge, time);
-    await readTar(stream, config.maxBytes, tooLarge, async (path, size, offset, raw) => {
-      if (PLAYER_FILES.test(path)) return;
-      if (path === CLOUD_VOICE_FILE || path.startsWith(`${CUE_FOLDER}/`)) {
-        throw new Refusal(400, `the site has ${path}: the media origin answers that path itself`);
-      }
-      const isManifest = path === MANIFEST || path.endsWith(`/${MANIFEST}`);
-      const isList = SITE_LIST.test(path);
-      let source: string | null | undefined = null;
-      if (isManifest || isList) {
-        const chunks: Uint8Array[] = [];
-        for await (const chunk of raw) chunks.push(chunk);
-        source = new TextDecoder().decode(concat(chunks));
-      }
-      time.bytes += size;
-      files.set(path, { offset, size, type: contentType(path) });
-      if (isManifest && source != null) manifests.set(path, source);
-      if (isList && source != null) lists.push(source);
-    });
-    const tarEnd = Date.now();
-    const site = check({ files, manifests, lists }, player);
-    const checked = Date.now();
-    const completeStart = Date.now();
-    await multipart.complete(parts.uploaded);
-    completed = true;
-    time.upload += Date.now() - completeStart;
-    // Where the time of a store goes (`wrangler tail`, the Workers logs, the output of `dev`).
-    console.log(
-      JSON.stringify({
-        message: "aula-cloud store tar",
-        site: id,
-        parts: parts.uploaded.length,
-        ms: time.upload,
-      }),
-    );
-    const recordStart = Date.now();
-    await env.BUNDLES.put(`sites/${id}.json`, JSON.stringify({ ...site, cloud }));
-    console.log(
-      JSON.stringify({
-        message: "aula-cloud store",
-        site: id,
-        files: files.size,
-        bytes: time.bytes,
-        tarMs: tarEnd - started,
-        readMs: time.read,
-        uploadMs: time.upload,
-        checkMs: checked - tarEnd,
-        siteJsonMs: Date.now() - recordStart,
-      }),
-    );
-    const videos = [...manifests.keys()].map((path) => path.slice(0, -MANIFEST.length).replace(/\/$/, ""));
-    return { id, videos: videos.toSorted() };
-  } catch (error) {
-    if (!completed) await multipart.abort();
-    if (!(error instanceof Refusal)) throw error;
-    return { refused: error };
-  }
+  const tooLarge = tooLargeRefusal(config.maxBytes);
+  const stream = indexedStream(body, parts, config.maxBytes, time);
+  const read = await readTar(stream, config.maxBytes, tooLarge, async (path, size, offset, raw) => {
+    if (PLAYER_FILES.test(path)) return null;
+    if (path === CLOUD_VOICE_FILE || path.startsWith(`${CUE_FOLDER}/`)) {
+      return new Refusal(400, `the site has ${path}: the media origin answers that path itself`);
+    }
+    const isManifest = path === MANIFEST || path.endsWith(`/${MANIFEST}`);
+    const isList = SITE_LIST.test(path);
+    let source: string | null | undefined = null;
+    if (isManifest || isList) {
+      const chunks: Uint8Array[] = [];
+      for await (const chunk of raw) chunks.push(chunk);
+      source = new TextDecoder().decode(concat(chunks));
+    }
+    time.bytes += size;
+    files.set(path, { offset, size, type: contentType(path) });
+    if (isManifest && source != null) manifests.set(path, source);
+    if (isList && source != null) lists.push(source);
+    return null;
+  });
+  if (read._tag === "Left") return read;
+  const tarEnd = Date.now();
+  const site = check({ files, manifests, lists }, player);
+  if (site._tag === "Left") return site;
+  const checked = Date.now();
+  const completeStart = Date.now();
+  await multipart.complete(parts.uploaded);
+  upload.completed = true;
+  time.upload += Date.now() - completeStart;
+  // Where the time of a store goes (`wrangler tail`, the Workers logs, the output of `dev`).
+  console.log(
+    JSON.stringify({
+      message: "aula-cloud store tar",
+      site: id,
+      parts: parts.uploaded.length,
+      ms: time.upload,
+    }),
+  );
+  const recordStart = Date.now();
+  await env.BUNDLES.put(`sites/${id}.json`, JSON.stringify({ ...site.right, cloud }));
+  console.log(
+    JSON.stringify({
+      message: "aula-cloud store",
+      site: id,
+      files: files.size,
+      bytes: time.bytes,
+      tarMs: tarEnd - started,
+      readMs: time.read,
+      uploadMs: time.upload,
+      checkMs: checked - tarEnd,
+      siteJsonMs: Date.now() - recordStart,
+    }),
+  );
+  const videos = [...manifests.keys()].map((path) => path.slice(0, -MANIFEST.length).replace(/\/$/, ""));
+  return { _tag: "Right", right: { id, videos: videos.toSorted() } };
 }
 
 const megabytes = (bytes: number): string => String(Math.round(bytes / 1e6));
@@ -213,12 +218,12 @@ class Parts {
 }
 
 /** The tar stream for the index: each chunk of `body` goes to `parts` and on to the reader. Over
- * the limit of the site, it stops uploading and drains the body, then refuses with `tooLarge`. */
+ * the limit of the site, it stops uploading and only gives the chunks on: the reader refuses the
+ * site. */
 function indexedStream(
   body: ReadableStream<Uint8Array>,
   parts: Parts,
   limit: number,
-  tooLarge: Refusal,
   time: StoreTime,
 ): ReadableStream<Uint8Array> {
   const reader = body.getReader();
@@ -232,7 +237,7 @@ function indexedStream(
         time.read += Date.now() - start;
         if (done) {
           if (over) {
-            controller.error(tooLarge);
+            controller.close();
             return;
           }
           try {
@@ -244,12 +249,14 @@ function indexedStream(
           controller.close();
           return;
         }
-        if (over) continue;
         total += value.length;
-        if (total > limit) {
+        if (!over && total > limit) {
           over = true;
           parts.drop();
-          continue;
+        }
+        if (over) {
+          controller.enqueue(value);
+          return;
         }
         try {
           await parts.write(value);
@@ -276,104 +283,64 @@ interface SiteInput {
   readonly lists: string[];
 }
 
-interface Manifest {
-  readonly aula: string;
-  readonly files: readonly { readonly path: string; readonly bytes: number }[];
-}
-
 /** The manifest in text, or null when it is not one of a video bundle of aula. */
-function parseManifest(source: string): Manifest | null | undefined {
-  let json: unknown;
-  try {
-    json = JSON.parse(source);
-  } catch {
-    return null;
-  }
-  const get = (key: string): unknown => Reflect.get(Object(json), key);
-  const aula = get("aula");
-  const entry = get("entry");
-  const files = get("files");
-  if (typeof json !== "object" || json == null || get("format") !== 1) return null;
-  if (typeof aula !== "string" || !/^[0-9A-Za-z.+-]+$/.test(aula)) return null;
-  if (typeof entry !== "string" || !Array.isArray(files)) return null;
-  // The web app shows them (web.ts).
-  const description = get("description");
-  if (typeof get("title") !== "string" || (description != null && typeof description !== "string")) return null;
-  if (typeof get("chapters") !== "number") return null;
-  const listed: { path: string; bytes: number }[] = [];
-  for (const file of files) {
-    const path: unknown = Reflect.get(Object(file), "path");
-    const bytes: unknown = Reflect.get(Object(file), "bytes");
-    if (typeof path !== "string" || typeof bytes !== "number") return null;
-    listed.push({ path, bytes });
-  }
-  if (!listed.some((file) => file.path === entry)) return null;
-  return { aula, files: listed };
+function parseManifest(source: string): BundleManifest | null | undefined {
+  const json = parseJson(source);
+  if (json._tag === "Left") return null;
+  const parsed = Parsers.BundleManifest.safeParse(json.right);
+  if (!parsed.success) return null;
+  const manifest = parsed.data;
+  if (!/^[0-9A-Za-z.+-]+$/.test(manifest.aula)) return null;
+  if (!manifest.files.some((file) => file.path === manifest.entry)) return null;
+  return manifest;
 }
 
 /** Whether the text is a site list of aula site: what the web app reads of it (web.ts), the
  * kind of the root and the title and the videos of each series. */
 function isSiteList(source: string): boolean {
-  let json: unknown;
-  try {
-    json = JSON.parse(source);
-  } catch {
-    return false;
-  }
-  const right: unknown = Reflect.get(Object(json), "right");
-  const series: unknown = Reflect.get(Object(right), "series");
-  const root: unknown = Reflect.get(Object(right), "root");
-  if (root !== "video" && root !== "series" && root !== "library") return false;
-  if (!Array.isArray(series)) return false;
-  return series.every((one: unknown) => {
-    const videos: unknown = Reflect.get(Object(one), "videos");
-    return (
-      typeof Reflect.get(Object(one), "title") === "string" &&
-      Array.isArray(videos) &&
-      videos.every((video: unknown) => typeof Reflect.get(Object(video), "id") === "string")
-    );
-  });
+  const json = parseJson(source);
+  return json._tag === "Right" && Parsers.SiteList.safeParse(json.right).success;
 }
+
+/** A site refused with 400 and `message`. */
+const refused = (message: string): Either<Refusal, SiteRecord> => ({ _tag: "Left", left: new Refusal(400, message) });
 
 /** The checks of a site: the site record of sites/<id>.json, with the id of its player, or a
  * refusal. */
-function check({ files, manifests, lists }: SiteInput, player: string): SiteRecord {
+function check({ files, manifests, lists }: SiteInput, player: string): Either<Refusal, SiteRecord> {
   if (manifests.size === 0) {
-    throw new Refusal(400, `the site has no ${MANIFEST}: run aula site in the folder of the repository`);
+    return refused(`the site has no ${MANIFEST}: run aula site in the folder of the repository`);
   }
   if (![...files.keys()].some((path) => SITE_LIST.test(path))) {
-    throw new Refusal(400, "the site has no site list (site-<build>.json): aula site writes it beside the videos");
+    return refused("the site has no site list (site-<build>.json): aula site writes it beside the videos");
   }
   if (lists.length !== 1 || !lists.every(isSiteList)) {
-    throw new Refusal(400, "the site list (site-<build>.json) is not the one of aula site");
+    return refused("the site list (site-<build>.json) is not the one of aula site");
   }
   let aula: string | null | undefined = null;
   for (const [path, source] of manifests) {
     const folder = path.slice(0, -MANIFEST.length);
     const manifest = parseManifest(source);
-    if (manifest == null) throw new Refusal(400, `${path} is not the manifest of a video bundle of aula`);
+    if (manifest == null) return refused(`${path} is not the manifest of a video bundle of aula`);
     for (const file of manifest.files) {
       if (files.get(folder + file.path)?.size !== file.bytes) {
-        throw new Refusal(
-          400,
-          `${path} lists ${file.path} (${String(file.bytes)} bytes), and the site does not have it`,
-        );
+        return refused(`${path} lists ${file.path} (${String(file.bytes)} bytes), and the site does not have it`);
       }
     }
     if (aula != null && aula !== manifest.aula) {
-      throw new Refusal(
-        400,
-        `the site has bundles of aula ${aula} and ${manifest.aula}: make the site again with one version`,
-      );
+      return refused(`the site has bundles of aula ${aula} and ${manifest.aula}: make the site again with one version`);
     }
     aula = manifest.aula;
   }
-  if (aula == null) throw new Refusal(400, `the site has no ${MANIFEST}`);
+  if (aula == null) return refused(`the site has no ${MANIFEST}`);
   const only = manifests.size === 1 ? [...manifests.keys()][0] : undefined;
   return {
-    aula,
-    player,
-    open: only == null ? "" : only.slice(0, -MANIFEST.length),
-    files: Object.fromEntries(files),
+    _tag: "Right",
+    right: {
+      aula,
+      player,
+      open: only == null ? "" : only.slice(0, -MANIFEST.length),
+      files: Object.fromEntries(files),
+    },
   };
 }

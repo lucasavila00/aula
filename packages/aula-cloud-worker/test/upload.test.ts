@@ -1,5 +1,6 @@
 // The site store of a build (src/upload.ts): a site over the limit of bytes is refused with 413,
-// also when its tar is streamed in chunks with no Content-Length.
+// also when its tar is streamed in chunks with no Content-Length, and a stream that is not a tar
+// with 400. Each refusal aborts the upload.
 
 import { expect, test } from "vitest";
 
@@ -66,9 +67,26 @@ test("a site over the limit is refused with 413", async () => {
     },
   });
   const stored = await storeSite(body, env, config, "abcdefghijkl", null, "0".repeat(64));
-  expect("refused" in stored && stored.refused.status).toBe(413);
-  if (!("refused" in stored)) throw new Error("no refusal");
-  expect(stored.refused.message).toBe("the site is larger than 2 MB");
+  if (stored._tag === "Right") throw new Error("no refusal");
+  expect(stored.left.status).toBe(413);
+  expect(stored.left.message).toBe("the site is larger than 2 MB");
+  expect(bucket.aborted).toBe(true);
+  expect(bucket.keys).toEqual([]);
+});
+
+test("a site that is not a tar is refused with 400", async () => {
+  const bucket = new FakeBucket();
+  const env: StoreEnv = { BUNDLES: bucket };
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(new Uint8Array(512).fill(1));
+      controller.close();
+    },
+  });
+  const stored = await storeSite(body, env, config, "abcdefghijkl", null, "0".repeat(64));
+  if (stored._tag === "Right") throw new Error("no refusal");
+  expect(stored.left.status).toBe(400);
+  expect(stored.left.message).toBe("the site is not a tar of the folder of aula site (a header is not ustar)");
   expect(bucket.aborted).toBe(true);
   expect(bucket.keys).toEqual([]);
 });

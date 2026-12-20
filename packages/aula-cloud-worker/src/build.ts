@@ -45,10 +45,11 @@ import {
   type Version,
   versionMessage,
 } from "aula-cloud-core";
+import { parseJson } from "aula-engine/errors";
 
 import { type CommandResult, retryCommand, runCommand, stopContainer, TIMED_OUT } from "./container.ts";
 import { type Env, settings } from "./env.ts";
-import { Parsers } from "../cli/parsers.ts";
+import { Parsers, type RepositoryAulaJson } from "../cli/parsers.ts";
 import { archiveRef, gitRefs, refMoved, versionsAt, versionsKept, versionsOfRepository } from "./cache.ts";
 import { cueVoice } from "./narration.ts";
 import { hostedUrls, mirrorHosted, readHosted } from "./hosted.ts";
@@ -293,25 +294,17 @@ async function containerCat(container: Container, path: string): Promise<Command
 
 /** The snapshot text after Beff checks its shape, or why it is refused. */
 function parseSnapshot(text: string): Snapshot | string {
-  let value: unknown;
-  try {
-    value = JSON.parse(text);
-  } catch {
-    return "the snapshot is not JSON";
-  }
-  const parsed = Parsers.Snapshot.safeParse(value);
+  const json = parseJson(text);
+  if (json._tag === "Left") return "the snapshot is not JSON";
+  const parsed = Parsers.Snapshot.safeParse(json.right);
   return parsed.success ? parsed.data : "the snapshot has a bad shape";
 }
 
 /** The diff text after Beff checks its shape, or why it is refused. */
 function parseDiff(text: string): Diff | string {
-  let value: unknown;
-  try {
-    value = JSON.parse(text);
-  } catch {
-    return "the diff is not JSON";
-  }
-  const parsed = Parsers.Diff.safeParse(value);
+  const json = parseJson(text);
+  if (json._tag === "Left") return "the diff is not JSON";
+  const parsed = Parsers.Diff.safeParse(json.right);
   return parsed.success ? parsed.data : "the diff has a bad shape";
 }
 
@@ -353,52 +346,50 @@ export type Published =
   | { readonly version: Version; readonly merged: boolean; readonly built: Built }
   | { readonly refused: string };
 
+/** The aula.json of the repository, or null when the Worker cannot read it. */
+async function repositoryAulaJson(container: Container): Promise<RepositoryAulaJson | null | undefined> {
+  const file = await run(container, ["cat", "aula.json"], SOURCE, COMMAND_TIMEOUT_MS);
+  if (file.code !== 0) return null;
+  const json = parseJson(file.output);
+  if (json._tag === "Left") return null;
+  const parsed = Parsers.RepositoryAulaJson.safeParse(json.right);
+  return parsed.success ? parsed.data : null;
+}
+
 /** The `language` of the aula.json of the repository, or null when it has none that the Worker
  * reads (then `aula check` fails and says why). */
 async function repositoryLanguage(container: Container): Promise<string | null | undefined> {
-  const file = await run(container, ["cat", "aula.json"], SOURCE, COMMAND_TIMEOUT_MS);
-  if (file.code !== 0) return null;
-  try {
-    const language: unknown = Reflect.get(Object(JSON.parse(file.output)), "language");
-    return typeof language === "string" ? language : null;
-  } catch {
-    return null;
-  }
+  return (await repositoryAulaJson(container))?.language;
 }
 
 /** The `bundle.voices` list of the aula.json of the repository, or null when it names every voice
  * (none, or `"all"`), or undefined when the Worker cannot read it. */
 async function repositoryBundledVoices(container: Container): Promise<readonly string[] | null | undefined> {
-  const file = await run(container, ["cat", "aula.json"], SOURCE, COMMAND_TIMEOUT_MS);
-  if (file.code !== 0) return undefined;
-  try {
-    const bundle: unknown = Reflect.get(Object(JSON.parse(file.output)), "bundle");
-    const voices: unknown = Reflect.get(Object(bundle), "voices");
-    if (!Array.isArray(voices)) return null;
-    return voices.filter((voice: unknown): voice is string => typeof voice === "string");
-  } catch {
-    return undefined;
-  }
+  const aulaJson = await repositoryAulaJson(container);
+  if (aulaJson == null) return undefined;
+  const voices = aulaJson.bundle?.voices;
+  return voices === "all" ? null : voices;
 }
 
 /** The URL of each hosted file that the site list `text` (`site-<build>.json` of `aula site`)
  * names for the bundled `voices`, or why it is not a site list. */
 function siteHostedUrls(text: string, bundled: readonly string[] | null | undefined): readonly string[] | string {
-  let list: unknown;
-  try {
-    list = JSON.parse(text);
-  } catch {
-    return "the site has no site list (site-<build>.json) that the app reads";
-  }
-  const right: unknown = Reflect.get(Object(list), "right");
-  const paths: unknown = Reflect.get(Object(right), "paths");
-  const hosted: unknown = Reflect.get(Object(paths), "hosted");
-  if (!Array.isArray(hosted)) return "the site list (site-<build>.json) has no hosted files";
-  if (bundled == null) return hostedUrls(hosted, [], bundled);
-  const catalog: unknown = Reflect.get(Object(right), "catalog");
-  const voices: unknown = Reflect.get(Object(catalog), "voices");
-  if (!Array.isArray(voices)) return "the site list (site-<build>.json) has no voices";
-  return hostedUrls(hosted, voices, bundled);
+  const json = parseJson(text);
+  if (json._tag === "Left") return "the site has no site list (site-<build>.json) that the app reads";
+  const list = Parsers.SiteListHosted.safeParse(json.right);
+  if (!list.success) return "the site list (site-<build>.json) has no hosted files";
+  const { paths, catalog } = list.data.right;
+  if (bundled == null) return hostedUrls(paths.hosted, [], bundled);
+  if (catalog == null) return "the site list (site-<build>.json) has no voices";
+  return hostedUrls(paths.hosted, catalog.voices, bundled);
+}
+
+/** Waits for a slot of the build gate for the job `key`; closing the slot releases it. The gate is
+ * a Durable Object: its stub gives no disposable over RPC, so the Worker makes it here. */
+async function gateSlot(env: Env, key: string): Promise<AsyncDisposable> {
+  const gate = env.BUILD_GATE.getByName("gate");
+  await gate.acquire(key);
+  return { [Symbol.asyncDispose]: () => gate.release(key) };
 }
 
 /** The command that gives the player id of the site in OUT: the SHA-256 of the output of
@@ -506,48 +497,38 @@ export class Builder extends DurableObject<Env> {
         }
         return;
       }
-      const slotKey = `build:${repository}:${commit}`;
-      const gate = this.env.BUILD_GATE.getByName("gate");
-      let slotted = false;
-      if (holdsSlot !== true) {
-        await gate.acquire(slotKey);
-        slotted = true;
-      }
+      await using slot = holdsSlot === true ? null : await gateSlot(this.env, `build:${repository}:${commit}`);
+      const running = runningKey(repository, commit);
+      await using clearRunning = {
+        [Symbol.asyncDispose]: async () => {
+          await this.env.BUNDLES.delete(running);
+        },
+      };
+      const log = { repository, commit, main: null };
+      const steps = recordSteps(log, pushedAt, async (next) => {
+        await this.env.BUNDLES.put(running, JSON.stringify(next));
+      });
+      let job: Job;
       try {
-        const running = runningKey(repository, commit);
-        await using clearRunning = {
-          [Symbol.asyncDispose]: async () => {
-            await this.env.BUNDLES.delete(running);
-          },
-        };
-        const log = { repository, commit, main: null };
-        const steps = recordSteps(log, pushedAt, async (next) => {
-          await this.env.BUNDLES.put(running, JSON.stringify(next));
-        });
-        let job: Job;
-        try {
-          job = await this.job(repository, commit, null, branch, steps, null);
-        } catch (error) {
-          // A thrown Container or infrastructure error still ends the build, so list never leaves
-          // it "building" forever.
-          const message = error instanceof Error ? error.message : String(error);
-          job = { built: { errors: `the build failed:\n${message}`, steps: steps.end() }, merge: null, step: null };
-        }
-        if ("built" in job) {
-          await this.env.BUNDLES.put(buildKey(repository, commit), JSON.stringify(job.built));
-          if (!("errors" in job.built)) {
-            if (job.snapshot != null) {
-              await this.env.BUNDLES.put(snapshotKey(repository, commit), job.snapshot);
-            }
-            if (job.diff != null) {
-              await this.env.BUNDLES.put(diffKey(repository, commit), JSON.stringify(job.diff));
-            }
+        job = await this.job(repository, commit, null, branch, steps, null);
+      } catch (error) {
+        // A thrown Container or infrastructure error still ends the build, so list never leaves
+        // it "building" forever.
+        const message = error instanceof Error ? error.message : String(error);
+        job = { built: { errors: `the build failed:\n${message}`, steps: steps.end() }, merge: null, step: null };
+      }
+      if ("built" in job) {
+        await this.env.BUNDLES.put(buildKey(repository, commit), JSON.stringify(job.built));
+        if (!("errors" in job.built)) {
+          if (job.snapshot != null) {
+            await this.env.BUNDLES.put(snapshotKey(repository, commit), job.snapshot);
           }
-          await buildEnded(this.env.DB, repository, commit, job.built, job.step);
-          ended(log, job.built);
+          if (job.diff != null) {
+            await this.env.BUNDLES.put(diffKey(repository, commit), JSON.stringify(job.diff));
+          }
         }
-      } finally {
-        if (slotted) await gate.release(slotKey);
+        await buildEnded(this.env.DB, repository, commit, job.built, job.step);
+        ended(log, job.built);
       }
     });
   }
@@ -651,11 +632,9 @@ export class Builder extends DurableObject<Env> {
       result = built;
     } else {
       const log = { repository, commit, main };
-      const gate = this.env.BUILD_GATE.getByName("gate");
-      const slotKey = `publish:${repository}:${commit}:merge`;
-      await gate.acquire(slotKey);
       let job: Job;
-      try {
+      {
+        await using slot = await gateSlot(this.env, `publish:${repository}:${commit}:merge`);
         job = await this.job(
           repository,
           commit,
@@ -666,8 +645,6 @@ export class Builder extends DurableObject<Env> {
             await buildStarted(this.env.DB, { repository, branch: "main", commit: merge.oid });
           },
         );
-      } finally {
-        await gate.release(slotKey);
       }
       if ("conflicts" in job) {
         return {
@@ -719,11 +696,9 @@ export class Builder extends DurableObject<Env> {
       if (own != null && fits) {
         await this.env.BUNDLES.put(diffKey(repository, squash), JSON.stringify({ ...own, base: main }));
       } else {
-        const gate = this.env.BUILD_GATE.getByName("gate");
-        const slotKey = `publish:${repository}:${commit}:diff`;
-        await gate.acquire(slotKey);
         let job: Job;
-        try {
+        {
+          await using slot = await gateSlot(this.env, `publish:${repository}:${commit}:diff`);
           job = await this.job(
             repository,
             squash,
@@ -733,8 +708,6 @@ export class Builder extends DurableObject<Env> {
             null,
             { base: main },
           );
-        } finally {
-          await gate.release(slotKey);
         }
         if ("built" in job && job.diff != null) {
           await this.env.BUNDLES.put(diffKey(repository, squash), JSON.stringify(job.diff));
@@ -1068,8 +1041,9 @@ export class Builder extends DurableObject<Env> {
         stderr: "ignore",
       });
       if (files.stdout == null) throw new Error("the Container gave no output for the tar of the player files");
-      const refused = await storePlayer(this.env.BUNDLES, files.stdout, player, (path) => PLAYER_FILES.test(path));
-      if (refused != null) return failed("aula site", `the site of aula site is refused: ${refused.refused.message}`);
+      const stored = await storePlayer(this.env.BUNDLES, files.stdout, player, (path) => PLAYER_FILES.test(path));
+      if (stored._tag === "Left")
+        return failed("aula site", `the site of aula site is refused: ${stored.left.message}`);
       if ((await files.exitCode) !== 0) throw new Error("the tar of the player files failed in the Container");
     }
     const execStart = Date.now();
@@ -1088,16 +1062,16 @@ export class Builder extends DurableObject<Env> {
       build == null ? null : { voice: cueVoice(this.env), build, cues: narration?.cues ?? [] };
     const stored = await storeSite(tar.stdout, this.env, settings(this.env), randomId(), cloud, player);
     // A refusal can stop reading the tar early: its Container then goes with the job.
-    if ("refused" in stored) {
+    if (stored._tag === "Left") {
       return {
-        built: { errors: `the site of aula site is refused: ${stored.refused.message}`, steps: steps.end() },
+        built: { errors: `the site of aula site is refused: ${stored.left.message}`, steps: steps.end() },
         merge,
         step: "aula site",
       };
     }
     if ((await tar.exitCode) !== 0) throw new Error("the tar of the site failed in the Container");
     return {
-      built: { site: stored.id, videos: stored.videos, steps: steps.end() },
+      built: { site: stored.right.id, videos: stored.right.videos, steps: steps.end() },
       merge,
       step: null,
       snapshot: snapshotFile.output,
