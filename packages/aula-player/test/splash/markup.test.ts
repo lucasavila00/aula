@@ -56,10 +56,11 @@ test("the splash has no colour of its own: it uses the page tokens (#1270)", () 
 });
 
 /** The mode that the splash script sets on a page whose base URL is `baseURI`, with the origin's
- * `localStorage` `store`, in a browser whose own mode is light. */
-const splashMode = (store: SettingStore, baseURI: string): string | null | undefined => {
+ * `localStorage` `store` (none when the page keeps no settings), in a browser whose own mode is
+ * light. */
+const splashMode = (store: SettingStore, baseURI: string, kept: boolean): string | null | undefined => {
   let mode: string | null | undefined;
-  runInNewContext(splashScript({ en: "The app did not load. Reload the page." }, true), {
+  runInNewContext(splashScript({ en: "The app did not load. Reload the page." }, kept), {
     URL,
     localStorage: store,
     matchMedia: () => ({ matches: false }),
@@ -91,12 +92,22 @@ test("the splash script reads the mode under the key of the page's site, the key
     },
   };
   keepChoice(siteStore(origin, "https://example.com/aula/en/"), "mode", viewer("dark"));
-  expect(splashMode(origin, "https://example.com/aula/en/")).toBe("dark");
-  expect(splashMode(origin, "https://example.com/aula/en/index.html")).toBe("dark");
+  expect(splashMode(origin, "https://example.com/aula/en/", true)).toBe("dark");
+  expect(splashMode(origin, "https://example.com/aula/en/index.html", true)).toBe("dark");
   // Another site of the origin: the browser's mode.
-  expect(splashMode(origin, "https://example.com/aula/pt-br/")).toBe("light");
+  expect(splashMode(origin, "https://example.com/aula/pt-br/", true)).toBe("light");
   // The old key, with no path before it, is not read.
   entries.clear();
   entries.set("aula.mode", '{"mode":"dark"}');
-  expect(splashMode(origin, "https://example.com/aula/en/")).toBe("light");
+  expect(splashMode(origin, "https://example.com/aula/en/", true)).toBe("light");
+});
+
+test("the splash script of the player lite sets the browser's mode in a blob: document", () => {
+  // The card's frame is a `blob:` document of lite.html: its base URL has no path to key on.
+  const store: SettingStore = {
+    getItem: () => '{"mode":"dark"}',
+    setItem: () => undefined,
+    removeItem: () => undefined,
+  };
+  expect(splashMode(store, "blob:https://claude.ai/0a1b2c3d", false)).toBe("light");
 });
