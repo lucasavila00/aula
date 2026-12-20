@@ -1,0 +1,99 @@
+{
+  "bar": {
+    "name": "aula-cloud",
+    "home": "/",
+    "trail": [
+      {
+        "label": "test123",
+        "href": "/projects/test123"
+      },
+      {
+        "label": "History",
+        "href": "/projects/test123/history"
+      }
+    ],
+    "user": "Lucas",
+    "email": "owner@example.com",
+    "developerMode": false,
+    "signIn": null
+  },
+  "current": "Version 1",
+  "repository": "test123",
+  "version": {
+    "number": 1,
+    "title": "The first videos",
+    "draft": "lucas-first-videos-1218",
+    "source": "e019e019e019e019e019e019e019e019e019e019",
+    "publishedBy": "Lucas Avila",
+    "aula": "0.43.0",
+    "squashed": [
+      {
+        "commit": "e019e019e019e019e019e019e019e019e019e019",
+        "subject": "The first videos"
+      }
+    ],
+    "date": "2026-12-18T10:12:00.000Z",
+    "commit": "3f1c9a7e52d04b8a9e6f0c2d71b84a5e9c0d3f12"
+  },
+  "check": {
+    "state": "passed"
+  },
+  "videos": [
+    {
+      "video": "aula-tour",
+      "title": "A tour of aula",
+      "link": "https://videos.lucasavila.com/r/test123/aula-tour/"
+    }
+  ],
+  "changes": {
+    "base": null,
+    "aula": null,
+    "videos": [
+      {
+        "id": "aula-tour",
+        "title": "A tour of aula",
+        "state": "new",
+        "whole": false,
+        "head": {
+          "changed": false,
+          "before": null,
+          "after": null
+        },
+        "link": "https://videos.lucasavila.com/r/test123/aula-tour/",
+        "chapters": [
+          {
+            "id": "what-aula-is",
+            "heading": "What aula is",
+            "state": "new",
+            "fingerprint": {
+              "before": null,
+              "after": "c93e11d"
+            },
+            "lines": null
+          },
+          {
+            "id": "the-cloud",
+            "heading": "The cloud",
+            "state": "new",
+            "fingerprint": {
+              "before": null,
+              "after": "77ab03e"
+            },
+            "lines": null
+          },
+          {
+            "id": "install",
+            "heading": "Install",
+            "state": "new",
+            "fingerprint": {
+              "before": null,
+              "after": "0be41a9"
+            },
+            "lines": null
+          }
+        ]
+      }
+    ]
+  },
+  "errors": {}
+}

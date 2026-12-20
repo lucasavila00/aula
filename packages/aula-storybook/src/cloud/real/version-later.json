@@ -1,0 +1,158 @@
+{
+  "bar": {
+    "name": "aula-cloud",
+    "home": "/",
+    "trail": [
+      {
+        "label": "test123",
+        "href": "/projects/test123"
+      },
+      {
+        "label": "History",
+        "href": "/projects/test123/history"
+      }
+    ],
+    "user": "Lucas",
+    "email": "owner@example.com",
+    "developerMode": false,
+    "signIn": null
+  },
+  "current": "Version 2",
+  "repository": "test123",
+  "version": {
+    "number": 2,
+    "title": "aula 0.43.0",
+    "draft": "lucas-aula-0-43-0-1220",
+    "source": "8c4f8c4f8c4f8c4f8c4f8c4f8c4f8c4f8c4f8c4f",
+    "publishedBy": "Lucas Avila",
+    "aula": "0.43.0",
+    "squashed": [
+      {
+        "commit": "91d091d091d091d091d091d091d091d091d091d0",
+        "subject": "aula 0.43.0"
+      },
+      {
+        "commit": "8c4f8c4f8c4f8c4f8c4f8c4f8c4f8c4f8c4f8c4f",
+        "subject": "aula 0.43.0: the tour says what the cloud does"
+      }
+    ],
+    "date": "2026-12-20T15:30:00.000Z",
+    "commit": "b72e4d1a09c3f58e6a7d2b4c0f9e1a8d3c5b7e60"
+  },
+  "check": {
+    "state": "passed"
+  },
+  "videos": [
+    {
+      "video": "aula-tour",
+      "title": "A tour of aula",
+      "link": "https://videos.lucasavila.com/r/test123/aula-tour/"
+    },
+    {
+      "video": "aula-0-43",
+      "title": "What is new in aula 0.43",
+      "link": "https://videos.lucasavila.com/r/test123/aula-0-43/"
+    }
+  ],
+  "changes": {
+    "base": "3f1c9a7e52d04b8a9e6f0c2d71b84a5e9c0d3f12",
+    "aula": null,
+    "videos": [
+      {
+        "id": "aula-tour",
+        "title": "A tour of aula",
+        "state": "changed",
+        "whole": false,
+        "head": {
+          "changed": false,
+          "before": null,
+          "after": null
+        },
+        "link": "https://videos.lucasavila.com/r/test123/aula-tour/",
+        "chapters": [
+          {
+            "id": "what-aula-is",
+            "heading": "What aula is",
+            "state": "changed",
+            "fingerprint": {
+              "before": "a41f0c2",
+              "after": "c93e11d"
+            },
+            "lines": [
+              {
+                "change": "removed",
+                "kind": "say",
+                "seconds": 0,
+                "text": "aula turns a script into a video.",
+                "timing": null
+              },
+              {
+                "change": "added",
+                "kind": "say",
+                "seconds": 0,
+                "text": "aula turns a TypeScript script into a narrated video.",
+                "timing": null
+              },
+              {
+                "change": "same",
+                "kind": "show",
+                "seconds": 2.5,
+                "text": "the title card",
+                "timing": "1.2s"
+              }
+            ]
+          },
+          {
+            "id": "the-cloud",
+            "heading": "The cloud",
+            "state": "new",
+            "fingerprint": {
+              "before": null,
+              "after": "77ab03e"
+            },
+            "lines": [
+              {
+                "change": "added",
+                "kind": "paragraph",
+                "seconds": 0,
+                "text": "Publish from a draft",
+                "timing": null
+              },
+              {
+                "change": "added",
+                "kind": "say",
+                "seconds": 0.4,
+                "text": "An agent pushes a draft, and the cloud builds it.",
+                "timing": null
+              }
+            ]
+          },
+          {
+            "id": "install",
+            "heading": "Install",
+            "state": "same",
+            "fingerprint": {
+              "before": "0be41a9",
+              "after": "0be41a9"
+            },
+            "lines": null
+          }
+        ]
+      },
+      {
+        "id": "aula-0-43",
+        "title": "What is new in aula 0.43",
+        "state": "new",
+        "whole": false,
+        "head": {
+          "changed": false,
+          "before": null,
+          "after": null
+        },
+        "link": "https://videos.lucasavila.com/r/test123/aula-0-43/",
+        "chapters": []
+      }
+    ]
+  },
+  "errors": {}
+}

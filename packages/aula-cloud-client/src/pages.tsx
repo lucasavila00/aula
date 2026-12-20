@@ -8,7 +8,19 @@
 // handler of the Worker at /api/artifacts/. The playlist of videos is `Playlist` of aula-ui
 // (#2155): the same look as the player. The cloud builds no stills yet, so the cards show its
 // empty stage box until the Worker gives a still URL.
-import { Badge, Banner, Button, DropdownMenu, Empty, Input, Loader, Popover, Table, Text } from "@cloudflare/kumo";
+import {
+  Badge,
+  Banner,
+  Button,
+  DropdownMenu,
+  Empty,
+  Input,
+  LayerCard,
+  Loader,
+  Popover,
+  Table,
+  Text,
+} from "@cloudflare/kumo";
 import { ArtifactsProvider, useArtifactsLoaders, useCommitDiff, useCompareCommits } from "@cloudflare/artifacts/react";
 import { Link, router, usePage } from "@inertiajs/react";
 import {
@@ -44,6 +56,7 @@ import {
   type Pages,
   type RepositoryBuildsProps,
   type RepositoryProps,
+  type Squashed,
   type VersionProps,
   type Video as CloudVideo,
   type VideoProps,
@@ -595,15 +608,107 @@ function retryJob(job: Pick<JobRow, "project" | "commit" | "kind" | "n">, redire
 const newestJob = (jobs: readonly JobRow[]): JobRow | null | undefined =>
   jobs.reduce<JobRow | null | undefined>((newest, job) => (newest == null || job.n > newest.n ? job : newest), null);
 
+/** A part of the page of a draft or of a version: a Kumo layer card with its title, and actions
+ * at the end of the title. */
+function Part({
+  label,
+  title,
+  actions,
+  children,
+}: {
+  label: string;
+  title: ReactNode;
+  actions?: ReactNode | null | undefined;
+  children: ReactNode;
+}) {
+  return (
+    <section aria-label={label}>
+      <LayerCard>
+        <LayerCard.Secondary className="flex flex-wrap items-center gap-3">
+          <span className="font-medium text-kumo-strong">{title}</span>
+          {actions != null && <span className="ml-auto flex items-center gap-2">{actions}</span>}
+        </LayerCard.Secondary>
+        <LayerCard.Primary className="flex flex-col gap-3">{children}</LayerCard.Primary>
+      </LayerCard>
+    </section>
+  );
+}
+
+/** The newest build of a draft: its state, its step while it runs, when it started, the link to
+ * its page, and Retry when it failed. */
+function BuildLine({ job, retryable }: { job: JobRow | null | undefined; retryable: boolean }) {
+  if (job == null) return <p className="text-kumo-subtle">The build starts soon.</p>;
+  const active = job.state === "waiting" || job.state === "running";
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <JobStateBadge state={job.state} />
+      {job.step != null && job.step !== "" && <span>{job.step}</span>}
+      <span className="text-kumo-subtle">{active ? `started ${job.time}` : job.time}</span>
+      <span className="ml-auto flex items-center gap-2">
+        {(job.state === "failed" || job.state === "stopped") && (
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => retryJob(job, "job")}
+            disabled={!retryable}
+            title={retryable ? undefined : "A build of this commit is waiting or running."}
+          >
+            Retry
+          </Button>
+        )}
+        <Link
+          className="font-medium text-kumo-link hover:underline"
+          href={jobUrl(job.project, job.commit, job.kind, job.n)}
+        >
+          View build
+        </Link>
+      </span>
+    </div>
+  );
+}
+
+/** The commits of a draft or of a version: each subject links to its commit page. */
+function CommitList({
+  repository,
+  commits,
+  developerMode,
+}: {
+  repository: string;
+  commits: readonly Squashed[];
+  developerMode: boolean;
+}) {
+  return (
+    <ul className="flex flex-col gap-1">
+      {commits.map((one) => (
+        <li key={one.commit} className="flex min-w-0 gap-2">
+          {developerMode && <span className="font-mono text-kumo-subtle">{one.commit.slice(0, 7)}</span>}
+          <Link className="truncate text-kumo-link hover:underline" href={commitUrl(repository, one.commit)}>
+            {one.subject || "(no message)"}
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** The page of a draft, in the order of a review: what the draft is, its build, its videos or its
+ * errors, what it changes, Publish, and the commits that Publish squashes. Developer mode adds
+ * every build of the head commit and the code diff against main. */
 export function Branch({
   bar,
   current,
   repository,
   branch,
   commit,
+  author,
+  time,
   main,
   state,
+  version,
   check,
+  builds,
+  retryable,
+  commits,
   title,
   videos,
   changes,
@@ -613,64 +718,128 @@ export function Branch({
 }: BranchProps & StoryArtifacts) {
   return (
     <Shell bar={bar} current={current} tabs={<RepositoryTabs repository={repository} current="branches" />}>
-      <div className="flex flex-wrap items-center gap-3">
-        <Text variant="heading" size="lg">
-          {branch}
-        </Text>
-        {bar.developerMode && <Text variant="mono-secondary">{commit.slice(0, 7)}</Text>}
-        <StateBadge state={state} />
-        {bar.developerMode && <CheckBadge check={check} />}
-        <Link
-          href={commitsUrl(repository, branch)}
-          className="ml-auto inline-flex min-h-8 items-center rounded-md border border-kumo-line bg-kumo-base px-3 text-sm font-medium text-kumo-strong hover:underline"
-        >
-          Commits
-        </Link>
-        {state === "open" && (
-          <Button variant="secondary" onClick={() => closeDraft(repository, branch, commit)}>
-            Close
-          </Button>
-        )}
+      <div className="flex flex-col gap-2">
+        <div className="flex flex-wrap items-center gap-3">
+          <Text variant="heading" size="lg" as="h1">
+            {title}
+          </Text>
+          <StateBadge state={state} />
+          {state === "open" && (
+            <Button variant="secondary" className="ml-auto" onClick={() => closeDraft(repository, branch, commit)}>
+              Close
+            </Button>
+          )}
+        </div>
+        <p className={`flex flex-wrap items-center gap-2 ${SMALL}`}>
+          <span className="font-mono">{branch}</span>
+          <span aria-hidden="true">·</span>
+          <span>{author}</span>
+          <span aria-hidden="true">·</span>
+          <time dateTime={time}>{shortTime(time)}</time>
+          {bar.developerMode && (
+            <>
+              <span aria-hidden="true">·</span>
+              <span className="font-mono" title={commit}>
+                {commit.slice(0, 7)}
+              </span>
+            </>
+          )}
+        </p>
       </div>
-      {state !== "published" && (
-        <form
-          aria-label="Publish"
-          className="flex flex-wrap items-end gap-2"
-          onSubmit={(event) => publishDraft(event, repository, branch, commit)}
-        >
-          <div className="min-w-64 flex-1">
-            <Input name="title" label="Title of the version" defaultValue={title} />
-          </div>
-          <Button type="submit" variant="primary" disabled={check.state !== "passed"}>
-            Publish
-          </Button>
-        </form>
-      )}
-      {behind != null && behind !== "" && <Banner variant="alert" title="Older aula" description={behind} />}
-      {refused != null && <Banner variant="error" title="Publish refused" description={refused} />}
-      {(check.state === "failed" || check.state === "refused") && (
-        <pre className="overflow-x-auto rounded-lg border border-kumo-hairline p-4 text-xs">{check.errors}</pre>
+      <Part label="Build" title="Build">
+        <BuildLine job={newestJob(builds)} retryable={retryable} />
+        {behind != null && behind !== "" && <Banner variant="alert" title="Older aula" description={behind} />}
+      </Part>
+      {check.state === "failed" || check.state === "refused" ? (
+        <Part label="Errors" title="Errors">
+          <pre className="m-0 overflow-x-auto text-xs whitespace-pre-wrap">{check.errors}</pre>
+        </Part>
+      ) : (
+        <Part label="Videos" title={check.state === "passed" ? plural(videos.length, "video", "videos") : "Videos"}>
+          {check.state === "building" ? (
+            <p className="text-kumo-subtle">The videos show when the build passes.</p>
+          ) : videos.length === 0 ? (
+            <p className="text-kumo-subtle">The build has no video.</p>
+          ) : (
+            <ul className="flex flex-col gap-2">
+              {videos.map((video) => (
+                <li key={video.video} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <a className="font-medium text-kumo-link hover:underline" href={video.link}>
+                    {video.title}
+                  </a>
+                  <span className="text-kumo-subtle">{plural(video.chapters, "chapter", "chapters")}</span>
+                  {bar.developerMode && <code className="text-[12px] text-kumo-subtle">{video.video}</code>}
+                  {video.main != null && (
+                    <a
+                      className="ml-auto text-kumo-subtle hover:underline"
+                      href={video.main}
+                      aria-label={`Published version of ${video.title}`}
+                    >
+                      Published version
+                    </a>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </Part>
       )}
       <VideoChanges changes={changes} check={check} developerMode={bar.developerMode} />
-      {videos.map((video) => (
-        <section key={video.video} aria-label={`Video ${video.video}`} className="flex flex-col gap-2">
-          <Text variant="heading">{video.title}</Text>
-          <div className="grid grid-cols-2 gap-4">
-            <div className="flex flex-col gap-1">
-              <Text variant="secondary">This draft</Text>
-              <VideoFrame title={`${video.video} on ${branch}`} src={video.frame} />
+      <Part label="Publish" title="Publish">
+        {state === "published" ? (
+          <p>
+            {version == null ? (
+              "Published."
+            ) : (
+              <>
+                Published as{" "}
+                <Link className="font-medium text-kumo-link hover:underline" href={versionUrl(repository, version)}>
+                  version {String(version)}
+                </Link>
+                .
+              </>
+            )}
+          </p>
+        ) : (
+          <form
+            aria-label="Publish"
+            className="flex flex-wrap items-end gap-2"
+            onSubmit={(event) => publishDraft(event, repository, branch, commit)}
+          >
+            <div className="min-w-64 flex-1">
+              <Input name="title" label="Title of the version" defaultValue={title} />
             </div>
-            <div className="flex flex-col gap-1">
-              <Text variant="secondary">Published</Text>
-              {video.mainFrame == null ? (
-                <Empty title="Not published" description="Publish adds this video to main." />
-              ) : (
-                <VideoFrame title={`${video.video} on main`} src={video.mainFrame} />
-              )}
-            </div>
-          </div>
+            <Button type="submit" variant="primary" disabled={check.state !== "passed"}>
+              Publish
+            </Button>
+          </form>
+        )}
+        {check.state !== "passed" && state !== "published" && (
+          <p className="text-kumo-subtle">Publish is possible when the build passes.</p>
+        )}
+        {refused != null && <Banner variant="error" title="Publish refused" description={refused} />}
+      </Part>
+      <Part
+        label="Commits"
+        title={commits.length === 0 ? "Commits" : `${plural(commits.length, "commit", "commits")} to publish`}
+        actions={
+          <Link className="text-kumo-link hover:underline" href={commitsUrl(repository, branch)}>
+            All commits
+          </Link>
+        }
+      >
+        {commits.length === 0 ? (
+          <p className="text-kumo-subtle">Nothing new to publish.</p>
+        ) : (
+          <CommitList repository={repository} commits={commits} developerMode={bar.developerMode} />
+        )}
+      </Part>
+      {bar.developerMode && (
+        <section aria-label="Builds" className="flex flex-col gap-2">
+          <Text variant="heading">Builds of {commit.slice(0, 7)}</Text>
+          <BuildsTable builds={builds} />
         </section>
-      ))}
+      )}
       {bar.developerMode && (
         <section aria-label="Code diff" className="flex flex-col gap-2">
           <Text variant="heading">Code diff against main</Text>
@@ -1193,8 +1362,9 @@ export function History({ bar, current, repository, versions }: HistoryProps) {
   );
 }
 
-/** The page of one version: who published it, from which draft, the commits that it squashed, its
- * videos, and what it changed from the version before it. */
+/** The page of one version, in the order of a review: the version, its videos, what it changed
+ * (its draft, the commits that it squashed, and the changes of its videos), then, with developer
+ * mode on, its commits and the code diff against the version before it. */
 export function Version({
   bar,
   current,
@@ -1207,67 +1377,64 @@ export function Version({
 }: VersionProps & StoryArtifacts) {
   return (
     <Shell bar={bar} current={current} tabs={<RepositoryTabs repository={repository} current="history" />}>
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-col gap-2">
         <Text variant="heading" size="lg" as="h1">
           Version {String(version.number)} · {version.title}
         </Text>
-        <CheckBadge check={check} />
+        <p className={`flex flex-wrap items-center gap-2 ${SMALL}`}>
+          <span>{version.publishedBy} published it</span>
+          <span aria-hidden="true">·</span>
+          <time dateTime={version.date}>{versionDate(version.date)}</time>
+        </p>
       </div>
-      <dl className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-2 text-[14px] leading-5">
-        <dt className="text-kumo-subtle">Published by</dt>
-        <dd>{version.publishedBy}</dd>
-        <dt className="text-kumo-subtle">Date</dt>
-        <dd>
-          <time dateTime={version.date}>{shortTime(version.date)}</time>
-        </dd>
-        <dt className="text-kumo-subtle">Draft</dt>
-        <dd>
-          <Link href={branchUrl(repository, version.draft)}>{version.draft}</Link>
-        </dd>
-        <dt className="text-kumo-subtle">aula</dt>
-        <dd>{version.aula}</dd>
-        {bar.developerMode && (
-          <>
-            <dt className="text-kumo-subtle">Commit</dt>
-            <dd className="font-mono">{version.commit}</dd>
-            <dt className="text-kumo-subtle">Source</dt>
-            <dd className="font-mono">
-              <Link href={commitUrl(repository, version.source)}>{version.source}</Link>
-            </dd>
-          </>
-        )}
-      </dl>
-      <section aria-label="Squashed commits" className="flex flex-col gap-2">
-        <Text variant="heading">{plural(version.squashed.length, "commit", "commits")} of the draft</Text>
-        <ul className="flex flex-col gap-1">
-          {version.squashed.map((one) => (
-            <li key={one.commit} className="flex gap-2">
-              {bar.developerMode && <span className="font-mono text-kumo-subtle">{one.commit.slice(0, 7)}</span>}
-              <span>{one.subject}</span>
-            </li>
-          ))}
-        </ul>
-      </section>
-      {videos.length > 0 && (
-        <section aria-label="Videos" className="flex flex-col gap-2">
-          <Text variant="heading">Videos of this version</Text>
-          <ul className="flex flex-col gap-1">
+      <Part label="Videos" title={check.state === "passed" ? plural(videos.length, "video", "videos") : "Videos"}>
+        {check.state !== "passed" ? (
+          <div className="flex flex-wrap items-center gap-3">
+            <CheckBadge check={check} />
+            <span className="text-kumo-subtle">The videos show when the build passes.</span>
+          </div>
+        ) : videos.length === 0 ? (
+          <p className="text-kumo-subtle">This version has no video.</p>
+        ) : (
+          <ul className="flex flex-col gap-2">
             {videos.map((video) => (
               <li key={video.video}>
-                <a className="underline" href={video.link}>
+                <a className="font-medium text-kumo-link hover:underline" href={video.link}>
                   {video.title}
                 </a>
               </li>
             ))}
           </ul>
-        </section>
-      )}
+        )}
+      </Part>
+      <Part label="What changed" title="What changed">
+        <p>
+          From the draft{" "}
+          <Link className="font-medium text-kumo-link hover:underline" href={branchUrl(repository, version.draft)}>
+            {version.draft}
+          </Link>
+          , {plural(version.squashed.length, "commit", "commits")}:
+        </p>
+        <CommitList repository={repository} commits={version.squashed} developerMode={bar.developerMode} />
+      </Part>
       <VideoChanges
         changes={changes}
         check={check}
         developerMode={bar.developerMode}
         base={version.number === 1 ? "nothing: it is the first version" : `version ${String(version.number - 1)}`}
       />
+      {bar.developerMode && (
+        <dl className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-2 text-[14px] leading-5">
+          <dt className="text-kumo-subtle">aula</dt>
+          <dd>{version.aula}</dd>
+          <dt className="text-kumo-subtle">Commit</dt>
+          <dd className="font-mono">{version.commit}</dd>
+          <dt className="text-kumo-subtle">Source</dt>
+          <dd className="font-mono">
+            <Link href={commitUrl(repository, version.source)}>{version.source}</Link>
+          </dd>
+        </dl>
+      )}
       {bar.developerMode && version.number > 1 && (
         <section aria-label="Code diff" className="flex flex-col gap-2">
           <Text variant="heading">Code diff against version {String(version.number - 1)}</Text>

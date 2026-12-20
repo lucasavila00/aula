@@ -6,7 +6,7 @@ With aula-cloud, your whole team makes videos with Claude and keeps them in one 
 | --- | --- |
 | A person who asks Claude for a video | A card for the video in the chat, which opens it. |
 | A viewer | A link that plays the video in the browser. The person signs in first. |
-| A reviewer | A page for each change: the new video beside the published video, what changed in the script, the code diff and the result of the checks. A person publishes the change or closes it there. |
+| A reviewer | A page for each change: its build, the links of its new videos and of the published videos, what changed in the script, and the code diff. A person publishes the change or closes it there. |
 | The IT admin | A small project with one settings file. Each deploy, the first one too, is `npx aula-cloud wrangler`, then `npx wrangler deploy`. |
 
 Each build narrates its videos with the voice **Cloud** of the install: Cloudflare AI speaks it, with the model and the speaker of the language of the install, and a viewer picks it in the player. An `en` or `es` install needs no AI credits; a `pt-BR` install needs AI Gateway credits. Refer to [The voice Cloud](OPERATING.md#the-voice-cloud).
@@ -97,8 +97,9 @@ The web app shows each project's videos and drafts. Git words stay in the MCP to
 | A project | Its published videos, by series. The tabs are **Videos**, **Drafts** and **History**. With Developer mode on, the tabs also have **Code** and **Builds**. |
 | The builds | Every job of every project, newest first. This page shows only with Developer mode on. A commit has a list of builds; its links are of the newest that passed. **Retry** on the job page or the commit page starts a new job of the same kind and input. It is disabled while a job of that input is waiting or running. |
 | The drafts of a project | Each draft, by state: **Open**, **Published**, **Closed** or **All**. |
-| A draft | Its state, what it changes in each video, the new video beside the published video, **Publish** with the title of the version, **Close** and its **Commits**. With Developer mode on, the page also shows the code diff and the build state. |
+| A draft | In this order: its title, state, author and time; its newest build with **View build** (and **Retry** when it failed); the links of its videos and of the published videos, or the errors of the build; what it changes in each video; **Publish** with the title of the version; the commits that Publish squashes. **Close** ends the draft. With Developer mode on, the page also shows every build of the head commit and the code diff against main. |
 | The history of a project | The **History** tab: each version, newest first, with its title, who published it and what it changed. A version opens its page. |
+| A version | In this order: its number, title, who published it and when; the links of its videos; its draft and the commits that it squashed; what it changed in each video. With Developer mode on, the page also shows its aula version, its commits and the code diff against the version before it. |
 | The history of a draft | Each change, newest first: its message, author and time. A row opens the page of that change. |
 | A change | Its message, the jobs of the commit newest first with **Retry**, and the links of its videos when the newest build that passed passed. With Developer mode on, the page also shows the code diff against its parent. |
 | A job | Its state, steps, times, errors and video links, and **Retry**. A new job writes only the objects that R2 is missing; the links of the commit change only when it passes. |

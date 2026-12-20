@@ -58,8 +58,8 @@ import { FIXTURES_SITE } from "../sites.ts";
 // a deletion and a push to a taken draft name. A second repository of one video, "onboarding", is
 // built and published too. The web app signs in at Keycloak, creates a repository, lists the
 // published videos of each repository and plays one, plays a video of main in a frame, shows a
-// draft (its commits with their builds, a commit's diff and videos, its check, its code diff, its
-// video beside the video of main), publishes it (the History tab lists the version), closes a
+// draft (its commits with their builds, a commit's diff and videos, its build, its code diff, the
+// links of its video and of the video of main), publishes it (the History tab lists the version), closes a
 // draft and archives a repository. Only in Chromium: the other browsers play the same player in
 // player-package.spec.ts.
 
@@ -2260,7 +2260,7 @@ document.body.append(frame);
     expect(refOf(work, "refs/tags/v1")).toBe("");
   });
 
-  await test.step("a branch shows its check, its code diff, and its video beside the video of main", async () => {
+  await test.step("a branch shows its build, its code diff, and the links of its video and of the video of main", async () => {
     const bob = commits["bob/columns"] ?? "";
     await page.goto(`${APP}/projects/finance/drafts`);
     const row = page.getByRole("row").filter({ hasText: "bob/columns" });
@@ -2270,24 +2270,36 @@ document.body.append(frame);
     await expect(page.getByRole("row").filter({ hasText: "broken" })).toContainText("check failed");
     await row.getByRole("link", { name: "bob/columns" }).click();
     await page.waitForURL(`${APP}/projects/finance/drafts/bob/columns`);
-    await expect(page.getByText(bob.slice(0, 7))).toBeVisible();
-    await expect(page.getByText("check passed")).toBeVisible();
+    await expect(page.getByRole("main").locator("p").getByText(bob.slice(0, 7))).toBeVisible();
+    const build = page.getByRole("region", { name: "Build", exact: true });
+    await expect(build.getByText("passed", { exact: true })).toBeVisible();
+    await expect(build.getByRole("link", { name: "View build" })).toHaveAttribute(
+      "href",
+      new RegExp(`^/repositories/finance/jobs/${bob}/build/\\d+$`),
+    );
+    await expect(page.getByRole("region", { name: "Builds", exact: true })).toContainText("check passed");
     const diff = page.getByRole("region", { name: "Code diff" });
     await expect(diff).toContainText(COLUMNS);
     await expect(diff).toContainText("Two Columns by Bob");
-    const mainFrame = await page.locator('iframe[title="two-columns on main"]').getAttribute("src");
-    const branchFrame = await page.locator('iframe[title="two-columns on bob/columns"]').getAttribute("src");
-    expect(mainFrame).toMatch(new RegExp(`^${MEDIA}/s/[a-z2-7]+/two-columns/\\?grant=`));
-    expect(branchFrame).toMatch(new RegExp(`^${MEDIA}/s/[a-z2-7]+/two-columns/\\?grant=`));
-    const framed = page.frameLocator('iframe[title="two-columns on bob/columns"]');
-    await expect(framed.locator(".aula-top-bar")).toHaveCount(0);
-    await plays(framed);
+    const videos = page.getByRole("region", { name: "Videos", exact: true });
+    await expect(videos.getByRole("link", { name: "Published version of Two Columns by Bob" })).toHaveAttribute(
+      "href",
+      published("two-columns"),
+    );
+    await videos.getByRole("link", { name: "Two Columns by Bob", exact: true }).click();
+    await page.waitForURL(preview("bob/columns", "two-columns"));
+    await plays(page);
   });
 
   await test.step("a branch history shows two commits with their builds, and a commit shows its diff and videos", async () => {
     const bob = commits["bob/columns"] ?? "";
     await page.goto(`${APP}/projects/finance/drafts/bob/columns`);
-    await page.getByRole("link", { name: "Commits", exact: true }).click();
+    const draftCommits = page.getByRole("region", { name: "Commits", exact: true });
+    await expect(draftCommits.getByRole("link", { name: "bob/columns", exact: true })).toHaveAttribute(
+      "href",
+      `/projects/finance/commit/${bob}`,
+    );
+    await draftCommits.getByRole("link", { name: "All commits", exact: true }).click();
     await page.waitForURL(`${APP}/projects/finance/commits/bob/columns`);
     const rows = page.getByRole("list", { name: "History" }).getByRole("listitem");
     await expect(rows).toHaveCount(2);
@@ -2802,9 +2814,5 @@ document.body.append(frame);
     await page.goto(preview("maria/two-columns", "two-columns"));
     expect(page.url()).toBe(preview("maria/two-columns", "two-columns"));
     await plays(page);
-    // The branch page frames the media origin from the app origin: the grant's cookie works in
-    // that cross-site iframe too.
-    await page.goto(`${APP}/projects/finance/drafts/bob/columns`);
-    await plays(page.frameLocator('iframe[title="two-columns on bob/columns"]'));
   });
 });

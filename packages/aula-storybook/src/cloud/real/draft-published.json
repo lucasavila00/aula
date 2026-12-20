@@ -1,0 +1,86 @@
+{
+  "bar": {
+    "name": "aula-cloud",
+    "home": "/",
+    "trail": [
+      {
+        "label": "test123",
+        "href": "/projects/test123"
+      },
+      {
+        "label": "Drafts",
+        "href": "/projects/test123/drafts"
+      }
+    ],
+    "user": "Lucas",
+    "email": "owner@example.com",
+    "developerMode": false,
+    "signIn": null
+  },
+  "current": "lucas-first-videos-1218",
+  "repository": "test123",
+  "branch": "lucas-first-videos-1218",
+  "commit": "e019e019e019e019e019e019e019e019e019e019",
+  "author": "Lucas Avila",
+  "time": "2026-12-20T14:01:52.000Z",
+  "main": "b72e4d1a09c3f58e6a7d2b4c0f9e1a8d3c5b7e60",
+  "state": "published",
+  "version": 1,
+  "check": {
+    "state": "passed"
+  },
+  "builds": [
+    {
+      "id": "test123@e019e019e019e019e019e019e019e019e019e019/build/1",
+      "kind": "build",
+      "project": "test123",
+      "branch": "lucas-first-videos-1218",
+      "commit": "e019e019e019e019e019e019e019e019e019e019",
+      "video": null,
+      "n": 1,
+      "state": "passed",
+      "step": null,
+      "site": "s1k2m7q4",
+      "error": null,
+      "started_at": "2026-12-20T14:02:11.000Z",
+      "ended_at": "2026-12-20T14:05:40.000Z",
+      "time": "2 days ago",
+      "version": null
+    }
+  ],
+  "retryable": true,
+  "commits": [],
+  "title": "The first videos",
+  "videos": [
+    {
+      "video": "aula-tour",
+      "title": "A tour of aula",
+      "description": null,
+      "chapters": 5,
+      "link": "https://videos.lucasavila.com/r/test123/@e019e019e019e019e019e019e019e019e019e019/aula-tour/",
+      "main": "https://videos.lucasavila.com/r/test123/aula-tour/"
+    }
+  ],
+  "changes": {
+    "base": "3f1c9a7e52d04b8a9e6f0c2d71b84a5e9c0d3f12",
+    "aula": null,
+    "videos": [
+      {
+        "id": "aula-0-43",
+        "title": "What is new in aula 0.43",
+        "state": "same",
+        "whole": false,
+        "head": {
+          "changed": false,
+          "before": null,
+          "after": null
+        },
+        "link": "https://videos.lucasavila.com/r/test123/@e019e019e019e019e019e019e019e019e019e019/aula-0-43/",
+        "chapters": []
+      }
+    ]
+  },
+  "refused": null,
+  "behind": null,
+  "errors": {}
+}
