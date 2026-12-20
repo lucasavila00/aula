@@ -9,13 +9,15 @@
 // committer email is not the email of the person of its write token. Else it sends the push to
 // Artifacts as it is. When Artifacts accepts a push, the guard writes each new head in the cache of
 // git and asks the Job of the first build job of its commit to accept it, so that `list` shows the
-// draft before the Workflow `Build` starts.
+// draft before the Workflow `Build` starts. The first push of a branch names the draft from the
+// subject of its first new commit (drafts.ts).
 // A request with two Authorization headers (a clone that keeps a token, and a `-c` with another)
 // gets a git ERR answer that says how to keep one.
 
 import type { Capabilities } from "@beff/diy";
 import { type FetchCapability, isoTime, type WallClockCapability } from "./capabilities.ts";
 import { refMoved } from "./cache.ts";
+import { nameDraft } from "./drafts.ts";
 import { type Env, text } from "./env.ts";
 import { archivedRepository, jobIdOf, type JobStart } from "./records.ts";
 import { type PackCommit, packCommits } from "./pack.ts";
@@ -256,9 +258,36 @@ export function acceptedRefs(answer: Uint8Array, features: readonly string[]): s
     .map((line) => line.slice(3));
 }
 
+/** The first new commit of a push: the oldest commit of the first-parent chain of `next` that the
+ * pack has. A commit that the pack does not have is already in the repository. */
+function firstNewCommit(next: string, commits: ReadonlyMap<string, PackCommit>): string {
+  let current = next;
+  for (;;) {
+    const parsed = commits.get(current);
+    const parent = parsed?.parents[0];
+    if (parsed == null || parent == null || !commits.has(parent)) return current;
+    current = parent;
+  }
+}
+
+/** The name of a draft from the subject of its first push: the first new commit of the pack, or
+ * the commit itself when the push has no new commit. Empty when it has no subject. */
+async function pushedDraftName(
+  repo: ArtifactsRepo,
+  next: string,
+  commits: ReadonlyMap<string, PackCommit>,
+): Promise<string> {
+  const first = firstNewCommit(next, commits);
+  const packed = commits.get(first)?.subject.trim();
+  if (packed != null && packed !== "") return packed;
+  const read = await repo.readCommit(first);
+  return read?.message.split("\n")[0]?.trim() ?? "";
+}
+
 /** Writes each draft that a push moved to a new commit, as Artifacts accepted it: its head in the
- * cache of git, and asks the Job of the first `build` job of its commit to accept it (`accepted`,
- * with a deadline of 2 minutes). The Workflow `Build` of the push event then runs that job. */
+ * cache of git, the name of a new draft (from the subject of its first new commit), and asks the
+ * Job of the first `build` job of its commit to accept it (`accepted`, with a deadline of 2
+ * minutes). The Workflow `Build` of the push event then runs that job. */
 async function pushAccepted(
   capabilities: Capabilities<WallClockCapability>,
   env: Env,
@@ -266,15 +295,22 @@ async function pushAccepted(
   commands: readonly Command[],
   accepted: readonly string[],
   email: string,
+  repo: ArtifactsRepo,
+  commits: ReadonlyMap<string, PackCommit>,
 ): Promise<void> {
   const now = isoTime(capabilities.clock.wall());
-  for (const { ref, next } of commands) {
+  for (const { ref, old, next } of commands) {
     if (next === ZERO || !accepted.includes(ref)) continue;
+    const branch = ref.slice(BRANCH.length);
     await refMoved(env, repository, ref, next, now);
+    if (old === ZERO) {
+      const subject = await pushedDraftName(repo, next, commits);
+      await nameDraft(env.DB, repository, branch, subject === "" ? branch : subject);
+    }
     const input: JobStart = {
       kind: "build",
       project: repository,
-      branch: ref.slice(BRANCH.length),
+      branch,
       commit: next,
       pushedBy: email,
     };
@@ -303,6 +339,7 @@ export async function guard(
   const headers = artifactHeaders(request);
   let body: ReadableStream<Uint8Array> | Uint8Array | null | undefined = request.body;
   let push: { readonly start: PushStart; readonly email: string } | null | undefined = null;
+  let commits: ReadonlyMap<string, PackCommit> = new Map();
   if (request.method === "POST" && path === "/git-receive-pack" && body != null) {
     if (headers.get("content-encoding") === "gzip") {
       body = body.pipeThrough(new DecompressionStream("gzip"));
@@ -339,7 +376,7 @@ export async function guard(
       body = replay(start.read, reader);
     } else {
       const whole = await rest(start.read, reader);
-      const commits = await packCommits(whole.subarray(packOffset(whole, start)));
+      commits = await packCommits(whole.subarray(packOffset(whole, start)));
       if (email != null && adds.length > 0) {
         const wrong = await refusedCommits(start.commands, commits, email, async (commit) => {
           return (await repo.readCommit(commit)) != null;
@@ -368,7 +405,7 @@ export async function guard(
   // The report of a push is small: read it whole to see which refs Artifacts accepted.
   const report = new Uint8Array(await answer.arrayBuffer());
   const accepted = acceptedRefs(report, push.start.features);
-  await pushAccepted(capabilities, env, repository, push.start.commands, accepted, push.email);
+  await pushAccepted(capabilities, env, repository, push.start.commands, accepted, push.email, repo, commits);
   // The bytes read are decoded and whole: their old encoding and length no longer hold.
   const sent = new Headers(answer.headers);
   sent.delete("content-encoding");

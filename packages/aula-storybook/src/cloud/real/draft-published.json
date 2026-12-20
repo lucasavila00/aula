@@ -10,7 +10,7 @@
       },
       {
         "kind": "draft",
-        "name": "lucas-aula-0-43-0-1220",
+        "name": "A first video: what aula-cloud is for",
         "href": "/projects/test123/drafts/lucas-aula-0-43-0-1220"
       }
     ],
@@ -62,7 +62,7 @@
   ],
   "retryable": true,
   "commits": [],
-  "title": "aula 0.43.0",
+  "name": "A first video: what aula-cloud is for",
   "videos": [
     {
       "video": "what-is-aula-cloud",

@@ -62,6 +62,7 @@ import { type WallClockCapability, create, isoTime, parseTime } from "./capabili
 import { type CommandResult, retryCommand, runCommand, stopContainer, TIMED_OUT } from "./container.ts";
 import { type Env, settings } from "./env.ts";
 import { archiveRef, gitRefs, refMoved, versionsAt, versionsKept } from "./cache.ts";
+import { displayDraftName } from "./drafts.ts";
 import { buildSteps, errorsText, NO_CLI, parseMetadata, tooOldAula } from "./metadata.ts";
 import { type HoldState, type Lock, locked } from "./hold.ts";
 import { HOSTED_PATH, hostedHost, mirrorHosted, readHosted } from "./hosted.ts";
@@ -1010,25 +1011,13 @@ export class Publisher extends DurableObject<Env> {
   private readonly lock: Lock = { tail: Promise.resolve() };
 
   /** Publishes the head commit of a draft whose build passed: one squash commit on main, and the
-   * archive ref `refs/archive/<draft>/published-<version>` at the commit. `title` is the title of
-   * the version (null: the subject of the commit); `user` publishes it, and so accepts it. */
-  async publish(
-    repository: string,
-    draft: string,
-    commit: string,
-    title: string | null | undefined,
-    user: string,
-  ): Promise<Published> {
-    return locked(this.lock, () => this.publishNow(repository, draft, commit, title, user));
+   * archive ref `refs/archive/<draft>/published-<version>` at the commit. The title of the version
+   * is the name of the draft; `user` publishes it, and so accepts it. */
+  async publish(repository: string, draft: string, commit: string, user: string): Promise<Published> {
+    return locked(this.lock, () => this.publishNow(repository, draft, commit, user));
   }
 
-  private async publishNow(
-    repository: string,
-    draft: string,
-    commit: string,
-    title: string | null | undefined,
-    user: string,
-  ): Promise<Published> {
+  private async publishNow(repository: string, draft: string, commit: string, user: string): Promise<Published> {
     if (draft === "main") return { refused: "main is the published history: publish a draft" };
     if ((await archivedRepository(this.env.DB, repository)) != null) {
       return { refused: `the repository ${repository} is archived` };
@@ -1090,7 +1079,7 @@ export class Publisher extends DurableObject<Env> {
     }
     const number = versions.length + 1;
     const message = versionMessage({
-      title: title?.trim() || (history.get(commit)?.subject ?? draft),
+      title: await displayDraftName(this.env.DB, repository, draft),
       draft,
       source: commit,
       publishedBy: user,

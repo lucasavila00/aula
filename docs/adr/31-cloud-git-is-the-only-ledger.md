@@ -4,23 +4,23 @@
 
 Git is the only record of what people and agents did in a project: each draft, each push, each publish, each close. The app keeps no other history of git work: no table of deployments, of publishes, of closed drafts or of branch moves.
 
-| Activity | Where git records it |
-| --- | --- |
-| Work on a draft | The commits of `refs/heads/<draft>` |
-| A publish | One squash commit on `main`, and `refs/archive/<draft>/published-<version>` |
-| A close | `refs/archive/<draft>/closed-<unix seconds>` |
-| Who did it | The trailers of the squash commit, the committer of each commit |
+| Activity        | Where git records it                                                        |
+| --------------- | --------------------------------------------------------------------------- |
+| Work on a draft | The commits of `refs/heads/<draft>`                                         |
+| A publish       | One squash commit on `main`, and `refs/archive/<draft>/published-<version>` |
+| A close         | `refs/archive/<draft>/closed-<unix seconds>`                                |
+| Who did it      | The trailers of the squash commit, the committer of each commit             |
 
 The history of a project is the first-parent history of `main`.
 
-What is not git work can live elsewhere: the builds of a commit (derived from it, and rebuilt from it), the preferences of a person, comments on a draft. A cache may keep what the app reads of git, so a page does not query git. It is only a cache: a miss reads git, and git wins.
+What is not git work can live elsewhere: the builds of a commit (derived from it, and rebuilt from it), the preferences of a person, comments on a draft, and the name of a draft. A draft is a branch with a name: the branch is its id in git, and the name is what people read. The name lives in the D1 table `drafts` (`repository`, `branch`, `name`), not in git: a rename changes no ref. The first push of a branch names the draft from the subject of its first new commit; a person renames it on the draft page. A draft that has no row shows its branch as its name. Publish takes no title: the title of the version is the name of the draft at publish time. A cache may keep what the app reads of git, so a page does not query git. It is only a cache: a miss reads git, and git wins.
 
 - Only **Publish** writes `main`. A push to `main` is refused.
 - Git is append-only. No ref is ever deleted, and a ref moves only forward. A force push or a push that deletes a ref is refused on every branch.
 - A draft takes `main` by a merge, never a rebase. Publish (which also accepts the draft) and Close each append an archive ref at the draft's head (`refs/archive/<draft>/published-<version>`, `closed-<time>`); Publish also appends the squash commit to `main`. The draft's own ref does not move. A draft is open when no archive ref points at its head.
-- A draft's ref stays forever, so its name stays taken. Draft names start with the person's name and a date (`lucas-video-01-edit-1219`).
+- A draft's ref stays forever, so its branch id stays taken. Branch ids start with the person's name and a date (`lucas-video-01-edit-1219`). A draft's name can change at any time; the branch id cannot.
 - Each publish adds exactly one commit to `main`, with the previous `main` as its only parent. `main` is a straight line: one commit for each published version.
-- The message of that commit has a fixed shape: a title, then git trailers.
+- The message of that commit has a fixed shape: the title (the name of the draft at publish time), then git trailers. The `Draft` trailer is the branch id, not the name.
 
 ```
 Add the doubling example

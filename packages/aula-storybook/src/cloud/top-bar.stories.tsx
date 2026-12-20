@@ -16,7 +16,7 @@ import { realDraftPassed, realVersionFirst } from "./real.ts";
 const project: TopBarLevel = { kind: "project", name: "test123", href: "/projects/test123" };
 const draft: TopBarLevel = {
   kind: "draft",
-  name: "lucas-aula-0-43-0-1220",
+  name: "A first video: what aula-cloud is for",
   href: "/projects/test123/drafts/lucas-aula-0-43-0-1220",
 };
 /** The bar of the live install: the user and the other projects stay; the path is the page's. */
@@ -95,8 +95,8 @@ export const VideoPage: Story = { render: () => videoPage("What is aula-cloud?")
 
 export const VideoLongTitle: Story = { render: () => videoPage("How aula-cloud builds each commit of a draft") };
 
-/** A page that can rename its name: a click on the name gives the field. No page passes
- * `onRename` yet, so the story renders the bar alone. */
+/** A page that can rename its name: a click on the name gives the field. The draft page wires
+ * `onRename`; this story renders the bar alone with the field open. */
 export const Rename: Story = {
   render: () => {
     const props: ComponentProps<typeof TopBar> = { data: bar([project]), onRename: () => undefined };

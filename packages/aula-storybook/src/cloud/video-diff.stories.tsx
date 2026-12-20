@@ -34,7 +34,7 @@ export const OneVideo: Story = {
     video,
     changes: branchChanges.changes,
     check: branchChanges.check,
-    from: { label: "In the draft", name: branchChanges.title, href: "/projects/demo-videos/drafts/feature/add-docs" },
+    from: { label: "In the draft", name: branchChanges.name, href: "/projects/demo-videos/drafts/feature/add-docs" },
     base: "version 3",
   },
 };
