@@ -291,6 +291,7 @@ async function installAula(folder: string, version: string, dryRun: boolean): Pr
 
 /** Runs the command `command` with its arguments `args`: the exit code. */
 async function runCommand(command: CommandName, args: Args): Promise<number> {
+  const engine = await getEngineMemoized(capabilities);
   if (command === "web") {
     const options = webOptions(cwd, args);
     const { serve } = await import("./web/server.ts");
