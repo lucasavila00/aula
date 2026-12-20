@@ -1,4 +1,6 @@
 // The Project page of the aula-cloud web app: its heading line, series and video cards.
+// Look at the project tabs with code mode on and off, at 1280 px and at 375 px. The tabs
+// scroll at 375 px.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import { Repository } from "../../../aula-cloud-client/src/pages.tsx";

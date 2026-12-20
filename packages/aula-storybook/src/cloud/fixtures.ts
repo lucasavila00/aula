@@ -348,6 +348,11 @@ export const videosTypicalWriter: VideosProps = {
   repositories: typicalRepositories,
   errors: {},
 };
+export const videosCodeModeOff: VideosProps = {
+  ...page(homePath, { codeMode: false }),
+  repositories: typicalRepositories,
+  errors: {},
+};
 export const videosFormOpen: VideosProps = {
   ...page(homePath),
   repositories: typicalRepositories,

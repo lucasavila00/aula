@@ -1,10 +1,12 @@
 // The Videos page of the aula-cloud web app: one project, three projects, no project, the
-// create form open, and the form with a refused name. Look at each at 1280 px and at 375 px.
+// create form open, the form with a refused name, and the home tabs with code mode off.
+// Look at each at 1280 px and at 375 px. The tabs scroll at 375 px.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import { Videos } from "../../../aula-cloud-client/src/pages.tsx";
 
 import {
+  videosCodeModeOff,
   videosEmptyWriter,
   videosFormOpen,
   videosOneWriter,
@@ -34,3 +36,4 @@ export const FormOpen: Story = {
   },
 };
 export const RefusedName: Story = { args: videosRefusedName };
+export const CodeModeOff: Story = { args: videosCodeModeOff };

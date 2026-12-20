@@ -74,7 +74,7 @@ import {
 } from "aula-cloud-core";
 import { useState, type FormEvent, type MouseEvent, type ReactNode } from "react";
 import { TopBar, type TopBarAction, type TopBarData } from "aula-ui";
-import { Icon } from "aula-ui/icon";
+import { Icon, type IconName } from "aula-ui/icon";
 import { Playlist, type PlaylistSeries, type PlaylistStrings, type PlaylistVideo } from "aula-ui/playlist";
 
 import { DeleteDialog } from "./kumo/artifacts/artifacts-actions.tsx";
@@ -223,19 +223,20 @@ const changeCodeMode = (codeMode: boolean, back: string): void => {
 const TAB =
   "-mb-px inline-flex min-h-10 shrink-0 items-center gap-1.5 border-b-2 px-3 pt-2 pb-2.5 text-[14px] leading-5 font-medium";
 
-/** The tabs of a page: each is a link of the app (Inertia), the current one marked. */
-function Tabs({
-  label,
-  current,
-  tabs,
-}: {
-  label: string;
-  current: string;
-  tabs: readonly { readonly id: string; readonly href: string; readonly label: ReactNode }[];
-}) {
+/** One tab of a page: its id, its link, its name and its icon. A tab cannot leave out its icon. */
+type TabItem = {
+  readonly id: string;
+  readonly href: string;
+  readonly label: string;
+  readonly icon: IconName;
+};
+
+/** The tabs of a page: each is a link of the app (Inertia), the current one marked. Each tab
+ * draws its icon before its name. The icon of the selected tab has the colour of its name. */
+function Tabs({ label, current, tabs }: { label: string; current: string; tabs: readonly TabItem[] }) {
   return (
     <nav aria-label={label} className="-mx-3 flex items-center gap-1 overflow-x-auto">
-      {tabs.map(({ id, href, label: text }) => (
+      {tabs.map(({ id, href, label: text, icon }) => (
         <Link
           key={id}
           href={href}
@@ -246,6 +247,7 @@ function Tabs({
               : "border-transparent text-kumo-subtle hover:border-kumo-line hover:text-kumo-default"
           }`}
         >
+          <Icon name={icon} className="size-4" />
           {text}
         </Link>
       ))}
@@ -256,13 +258,11 @@ function Tabs({
 /** The tabs of the home pages: Projects, and Builds and Deployments with code mode on. */
 function HomeTabs({ current }: { current: "repositories" | "builds" | "deployments" }) {
   const { bar } = usePage<{ bar: TopBarData }>().props;
-  const tabs: { id: "repositories" | "builds" | "deployments"; href: string; label: string }[] = [
-    { id: "repositories", href: "/", label: "Projects" },
-  ];
+  const tabs: TabItem[] = [{ id: "repositories", href: "/", label: "Projects", icon: "projects" }];
   if (bar.codeMode) {
     tabs.push(
-      { id: "builds", href: "/builds", label: "Builds" },
-      { id: "deployments", href: deploymentsUrl(), label: "Deployments" },
+      { id: "builds", href: "/builds", label: "Builds", icon: "build" },
+      { id: "deployments", href: deploymentsUrl(), label: "Deployments", icon: "deploy" },
     );
   }
   return <Tabs label="Home tabs" current={current} tabs={tabs} />;
@@ -274,29 +274,16 @@ type RepositoryTab = "videos" | "code" | "branches" | "builds" | "deployments" |
  * History (the versions of main). */
 function RepositoryTabs({ repository, current }: { repository: string; current: RepositoryTab }) {
   const { bar } = usePage<{ bar: TopBarData }>().props;
-  const tabs: { id: RepositoryTab; href: string; label: ReactNode }[] = [
-    { id: "videos", href: repositoryUrl(repository), label: "Videos" },
-  ];
-  tabs.push({ id: "branches", href: draftsUrl(repository), label: "Drafts" });
+  const tabs: TabItem[] = [{ id: "videos", href: repositoryUrl(repository), label: "Videos", icon: "video" }];
+  tabs.push({ id: "branches", href: draftsUrl(repository), label: "Drafts", icon: "draft" });
   if (bar.codeMode) {
     tabs.push(
-      {
-        id: "code",
-        href: `${repositoryUrl(repository)}/tree`,
-        label: (
-          <>
-            <span aria-hidden="true" className="font-mono text-[13px] text-kumo-subtle">
-              &lt;&gt;
-            </span>{" "}
-            Code
-          </>
-        ),
-      },
-      { id: "builds", href: `${repositoryUrl(repository)}/builds`, label: "Builds" },
-      { id: "deployments", href: deploymentsUrl(repository), label: "Deployments" },
+      { id: "code", href: `${repositoryUrl(repository)}/tree`, label: "Code", icon: "code" },
+      { id: "builds", href: `${repositoryUrl(repository)}/builds`, label: "Builds", icon: "build" },
+      { id: "deployments", href: deploymentsUrl(repository), label: "Deployments", icon: "deploy" },
     );
   }
-  tabs.push({ id: "history", href: historyUrl(repository), label: "History" });
+  tabs.push({ id: "history", href: historyUrl(repository), label: "History", icon: "version" });
   return <Tabs label="Project tabs" current={current} tabs={tabs} />;
 }
 
