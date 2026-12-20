@@ -1,10 +1,11 @@
-// A site in R2: its tar at sites/<id>.tar and its index at sites/<id>.json. The index lists each
-// file of the site (but the player's files, which its player id names: player-files.ts) with its
-// offset and size in the tar and its content type. The files of a site never change, so readSite keeps the index in memory once it has read
-// it. A file of a site is a ranged get of the tar, and a browser's Range request is a sub-range of
-// that file.
+// A site in R2: its tar at sites/<id>.tar and its record at sites/<id>.json. The record keeps what
+// the metadata file of its build said (contract 1: the aula, the site, the videos, the page of the
+// lite player and the cloud voice), the id of its player (player-files.ts), and each file of the
+// site but the player's with its offset and size in the tar and its content type. The files of a
+// site never change, so readSite keeps the record in memory once it has read it. A file of a site
+// is a ranged get of the tar, and a browser's Range request is a sub-range of that file.
 
-import type { CloudVoiceJson } from "aula-cloud-core";
+import type { BuildNarration, BuildSite, BuildVideo } from "aula-cloud-core";
 
 /** One file of a site in its tar. */
 export interface SiteTarFile {
@@ -13,15 +14,18 @@ export interface SiteTarFile {
   readonly type: string;
 }
 
-/** What sites/<id>.json keeps: the aula version, the id of its player (players/<id>.json), the
- * path that the link opens, its files, and its finished cues of the voice of aula-cloud (null: the build
- * made none). */
+/** What sites/<id>.json keeps: the contract and the aula of its build, what the site lists, its
+ * videos, the id of its player (players/<id>.json) and the path of its lite page, its cloud voice,
+ * and its files. */
 export interface SiteRecord {
+  readonly contract: number;
   readonly aula: string;
+  readonly site: BuildSite;
+  readonly videos: readonly BuildVideo[];
   readonly player: string;
-  readonly open: string;
+  readonly lite: string;
+  readonly narration: BuildNarration;
   readonly files: Readonly<Record<string, SiteTarFile>>;
-  readonly cloud?: CloudVoiceJson | null | undefined;
 }
 
 /** A site record with its id: where its tar is. */
@@ -29,10 +33,8 @@ export interface Site extends SiteRecord {
   readonly id: string;
 }
 
-/** The file of a site where the media origin answers its `CloudVoiceJson`, and the folder of its
- * finished cues (`aula-cue/<hash>`). The site tar does not keep these paths: the media origin
- * answers them from the site record and the cues in R2. */
-export const CLOUD_VOICE_FILE = "aula-cloud-voice.json";
+/** The folder of the finished cues of a site (`aula-cue/<hash>`), which the host data names: the
+ * media origin answers it from the cues in R2. */
 export const CUE_FOLDER = "aula-cue";
 
 /** The indexes read so far: the files of a site never change. */
@@ -141,17 +143,4 @@ export async function fileBody(
     headers.set("Content-Range", `bytes ${String(range.start)}-${String(range.end)}/${String(file.size)}`);
   }
   return new Response(object.body, { status: range.kind === "partial" ? 206 : 200, headers });
-}
-
-/** The JSON file at `path` of `site` (a manifest or the site list), or null when the index or the
- * tar does not have it. */
-export async function fileJson<T>(bucket: R2Bucket, site: Site, path: string): Promise<T | null | undefined> {
-  const file = siteFile(site, path);
-  if (file == null) return null;
-  const object = await bucket.get(`sites/${site.id}.tar`, {
-    range: { offset: file.offset, length: file.size },
-  });
-  if (object == null) return null;
-  const value = await object.json<T>();
-  return value;
 }

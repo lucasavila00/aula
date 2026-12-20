@@ -1,18 +1,19 @@
 // The entry file of the player lite, `lite.html` (#2144, #2184): the player of one video of
 // aula-cloud in the card of the tool show, in a sandboxed frame that a page of any origin makes
-// from a `blob:` document. The host makes each URL of `lite.html` absolute at the folder of the player (`/public/player/<player id>/`), with no
-// `<base>` (the CSP of Claude has `base-uri 'self'`), and adds `<meta name="aula-site" content="…">`,
-// the URL of the page of the video on its site (`/card/<token>/s/<id>/<video>/`, which the tool
-// `watch` gives). The page reads no base URL of its own: the files of the player resolve from the
-// URL of each module, and those of the site from the site root of that page.
+// from a `blob:` document. The card makes each URL of the lite page absolute at the folder of the
+// player (`/public/player/<player id>/`), with no `<base>` (the CSP of Claude has `base-uri
+// 'self'`), and adds the `aula-lite` element: the lite start data of contract 1 (the site root, the
+// video and its page, which the tool `watch` gives; src/host-data.ts). The page reads no base URL
+// of its own: the files of the player resolve from the URL of each module, and those of the site
+// from the `site` of the lite start data.
 //
 // It is the app of src/main.ts with other capabilities. The page has an opaque origin and is not
 // cross-origin isolated: it registers no service worker, reads no `localStorage`, no
 // `sessionStorage` and no Cache Storage, and has no history. So:
 //
 // - The page's data comes from the page of the video on the site: the entry puts it in this page
-//   (the `PAGE_DATA_ID` element), with the voice of the build of aula-cloud (`narrator`) as its one
-//   voice. The player lite plays only the cues of its build: it downloads no voice, and it has
+//   (the `PAGE_DATA_ID` element), with the narrator of the host data (`aula-host.json` at the site
+//   root) as its one voice. The player lite plays only the cues of its build: it downloads no voice, and it has
 //   no Narrator row, no dialog of the voices and no "Use recommended" banner. The code that reads
 //   aula-voice's weight file is not in its chunks (src/narrator/weights.ts, test/vite.test.ts).
 // - The settings are in memory (a card keeps no setting): the player starts with the narrator.
@@ -20,8 +21,8 @@
 //   player with `import()`: an opaque origin starts no worker by a URL of another origin, and
 //   Chromium starts no module worker from a `blob:` URL of an opaque origin. The page shares
 //   copies of its bytes with the workers.
-// - The files of the site are read from the site root of the video's page, and the hosted files
-//   from the origin of that page; the files cache in the HTTP cache only (they are `immutable`).
+// - The files of the site are read from the site root, and the hosted files and the cues from the
+//   URLs of the host data; the files cache in the HTTP cache only (they are `immutable`).
 // - It plays the one video: no router, no list, no article. Its React part is only the settings
 //   menu and its dialogs.
 //
@@ -42,6 +43,7 @@ import type { Place } from "./route.ts";
 import { createApp, type Platform } from "./services.ts";
 import type { SettingStore } from "./settings.ts";
 import { siteFiles } from "./site-bundle.ts";
+import { liteStart, pageHost } from "./host-data.ts";
 import { uiStrings } from "./ui-catalog/index.ts";
 
 /** Shows the error screen of `error` at `place`. */
@@ -80,64 +82,49 @@ const earlyRejection = (event: PromiseRejectionEvent): void => {
 addEventListener("error", early);
 addEventListener("unhandledrejection", earlyRejection);
 
-/** The URL of the page of the video on its site: the host's `<meta name="aula-site">`. */
-const videoPage = new URL(
-  document.querySelector('meta[name="aula-site"]')?.getAttribute("content") ??
-    fault('the card has no <meta name="aula-site">', "add the URL of the video that the tool watch gives"),
-);
-const response = await fetch(videoPage);
-if (!response.ok) {
-  fault(
-    `${videoPage.href}: HTTP ${String(response.status)}: ${(await response.text()).trim()}`,
-    "get a new link of the video with the tool watch",
-  );
-}
+/** The lite start data of the card: the site root, the video and its page. */
+const start = liteStart(document);
+const root = new URL(start.site);
+/** The bytes at `url`: an HTTP error throws (the link of the site expired). */
+const download = async (url: URL): Promise<Response> => {
+  const got = await fetch(url);
+  if (!got.ok) {
+    fault(
+      `${url.href}: HTTP ${String(got.status)}: ${(await got.text()).trim()}`,
+      "get a new link of the video with the tool watch",
+    );
+  }
+  return got;
+};
 // The page is read as the content of a `<template>`, not with DOMParser: a document of DOMParser
 // keeps the CSP of the card (`base-uri 'self'` of Claude), and the `<base href>` of the page then
 // violates that CSP. The content of a template sets no base URL.
 const template = document.createElement("template");
-template.innerHTML = await response.text();
+template.innerHTML = await (await download(new URL(start.page, root))).text();
 const sitePage = template.content;
-// The page of a video has a `<base href>` at the site root; the root page of a site of one video
-// has none: it is at the root.
-const root = new URL(sitePage.querySelector("base")?.getAttribute("href") ?? "./", videoPage);
 const data = pageData({ baseURI: root.href, getElementById: (id) => sitePage.getElementById(id) });
-/** The voice whose cues the build made: the one voice of the card. */
-const narrator = data.narrator ?? fault("the page of the video names no narrator: its build made no cue", "report it");
-/** The video of the card: the path of its page from the site root ("": the first video). */
-const video = decodeURIComponent(
-  videoPage.href.startsWith(root.href) ? videoPage.href.slice(root.href.length) : "",
-).replace(/\/$/, "");
+const host = pageHost(async (url) => (await download(url)).text(), data.host, root);
+/** The voice of the cues of the build: the one voice of the card. */
+const hosted = await host;
+const narrator =
+  hosted?.narration.narrator ??
+  fault("the page of the video names no host data: it is no build of aula-cloud", "report it");
 
 // The page's data of the card: the site's, with the narrator of the build as its one voice.
 document.documentElement.lang = data.language;
 const element =
-  document.getElementById(PAGE_DATA_ID) ?? fault(`lite.html has no element #${PAGE_DATA_ID}`, "report it");
-element.textContent = JSON.stringify({ ...data, voices: [narrator] });
+  document.getElementById(PAGE_DATA_ID) ?? fault(`the lite page has no element #${PAGE_DATA_ID}`, "report it");
+element.textContent = JSON.stringify({ ...data, voices: [narrator], narrator });
 
-const site = siteFiles(
-  async (url) => {
-    const got = await fetch(new URL(url, root));
-    if (!got.ok) throw new Error(`${url}: HTTP ${String(got.status)}`);
-    return new Uint8Array(await got.arrayBuffer());
-  },
+const files = siteFiles(
+  async (url) => new Uint8Array(await (await download(new URL(url, root))).arrayBuffer()),
   // The card has no changes.
   () => undefined,
   data.list,
   typeof import.meta.env.AULA_VERSION === "string" ? import.meta.env.AULA_VERSION : "",
   root,
+  host,
 );
-// The hosted files (music stems, taggers) from the origin of the video page, the media origin of
-// aula-cloud, which serves each of them at the same path as aula's host and the app (ADR 25). The
-// site list can name them on the app (`cloud` of aula.json): Claude's CSP lets the card connect
-// only to the media origin.
-const files: typeof site = {
-  ...site,
-  hostedUrl: async (file) => {
-    const url = new URL(await site.hostedUrl(file));
-    return new URL(url.pathname, videoPage.origin).href;
-  },
-};
 
 /** The settings of the card, in memory: none is kept, so the player starts with the narrator. */
 const kept = new Map<string, string>();
@@ -184,7 +171,7 @@ const app = await createApp(platform, {
 // The app's handler takes each error from now.
 removeEventListener("error", early);
 removeEventListener("unhandledrejection", earlyRejection);
-const place: Place = { video: video === "" ? null : video, view: "video", hash: "" };
+const place: Place = { video: start.video, view: "video", hash: "" };
 app.start({
   current: () => place,
   push: () => undefined,

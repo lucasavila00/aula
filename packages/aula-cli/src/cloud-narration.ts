@@ -1,11 +1,11 @@
-// `aula build --narration <url>` (and `aula narrate <url>`): the narration of the voice of aula-cloud in the build
-// of a commit on aula-cloud. The build gives the narration service of its Worker at <url>: the Container of the build has no
-// Internet, and only the Worker holds the `AI` binding of Cloudflare AI.
+// `aula build --narration <url>`: the narration of the voice of aula-cloud in the build of a commit
+// on aula-cloud. The build gives the narration service of its Worker at <url>: the Container of the
+// build has no Internet, and only the Worker holds the `AI` binding of Cloudflare AI.
 //
-// The narration protocol is contract 1 (reference/build.md of @beff/aula-method):
-// - `GET <url>/voice`: the voice of the cue keys (the voice id, the model and the speaker of the install).
-// - `GET <url>/narrator`: the voice id of the install (the page data of the site names it).
-// - `POST <url>/cues` with `{ build, cues }`: the hashes of the cues that aula-cloud does not have.
+// The narration service is the build API of contract 1 (reference/build.md of @beff/aula-method):
+// - `POST <url>/start` with `NarrationStart` (the contract, the version of aula and the language):
+//   `NarrationVoice` (the voice id and the voice of the cue keys), or 409 and a one-line refusal.
+// - `POST <url>/cues` with `{ cues }`: the hashes of the cues that aula-cloud does not have.
 // - `POST <url>/speech` with the text of one sentence: its speech, a WAV file.
 // - `PUT <url>/cue/<hash>`: the finished cue (`finished-cue` of the engine).
 //
@@ -17,7 +17,13 @@
 import path from "node:path";
 
 import type { Capabilities } from "@beff/diy";
-import { type NarrationCuesAnswer, type NarrationCuesRequest, Parsers } from "aula-cloud-core";
+import {
+  type NarrationCuesAnswer,
+  type NarrationCuesRequest,
+  type NarrationStart,
+  type NarrationVoice,
+  Parsers,
+} from "aula-cloud-core";
 import { resolveChapters } from "@beff/aula";
 import {
   type AssetsCapability,
@@ -54,15 +60,11 @@ interface CloudCue {
 }
 type ScriptLanguage = Parameters<typeof cueKeyOf>[1];
 
-/** What the narration of a cloud build gave: the voice id (`narrator`), the voice of the cue keys,
- * the build of aula that made the cues, the hashes of all cues of the site (in the order of the
- * videos), and the bytes of each finished cue that the build made. */
+/** What the narration of a cloud build gave: the build of aula that made the cues, and the hashes
+ * of all cues of the site, in the order of the videos. */
 export interface CloudNarration {
-  readonly narrator: string;
-  readonly voice: string;
-  readonly build: string;
-  readonly cues: readonly string[];
-  readonly made: ReadonlyMap<string, Uint8Array>;
+  readonly cueBuild: string;
+  readonly cueHashes: readonly string[];
 }
 
 /** The answer of the narration service to `what`, or the error of a failed request. */
@@ -81,15 +83,36 @@ async function answer(
   );
 }
 
-/** `aula narrate`: makes the finished cue of the voice of aula-cloud of each cue of each video of the
+/** `POST /start` of the narration service `url`: the voice of the install, or a failed command with
+ * the one line of its refusal (409). */
+export async function startNarration(
+  capabilities: Capabilities<HttpCapability>,
+  url: string,
+  start: NarrationStart,
+): Promise<NarrationVoice> {
+  const response = await capabilities.http(`${url.replace(/\/$/, "")}/start`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(start),
+  });
+  const body = (await response.text()).trim();
+  if (response.status === 409) return fault(body);
+  if (!response.ok) return fault(`the start of the narration failed: HTTP ${String(response.status)}: ${body}`);
+  const json = parseJson(body);
+  const parsed = json._tag === "Left" ? null : Parsers.NarrationVoice.safeParse(json.right);
+  if (parsed?.success !== true) return fault("aula-cloud gave no voice at the start of the narration", "report it");
+  return parsed.data;
+}
+
+/** Makes the finished cue of the voice of aula-cloud `voice` of each cue of each video of the
  * repository in `folder` that the narration service `url` does not have, and sends it there. It
- * gives the voice id, the voice of the cue keys, the build, all cue hashes and the finished cues
- * that it made. */
+ * gives the build of the cues and all cue hashes. */
 export async function narrateCloudCues(
   capabilities: NarrateCapabilities,
   cwd: string,
   folder: string,
   url: string,
+  voice: string,
 ): Promise<CloudNarration> {
   const service = url.replace(/\/$/, "");
   const found = await withRepository(
@@ -97,11 +120,8 @@ export async function narrateCloudCues(
     cwd,
     folder,
     true,
-    { rules: false, folderLabel: path.relative(cwd, folder) || ".", command: "narrate" },
-    async (built): Promise<Either<Diagnostic[], { voice: string; build: string; cues: Map<string, CloudCue> }>> => {
-      const voice = (
-        await (await answer(capabilities, "the voice of aula-cloud", `${service}/voice`, null)).text()
-      ).trim();
+    { rules: false, folderLabel: path.relative(cwd, folder) || ".", command: "build" },
+    async (built): Promise<Either<Diagnostic[], { build: string; cues: Map<string, CloudCue> }>> => {
       const build = await getCueBuildMemoized(capabilities);
       const { tts } = await getEngineMemoized(capabilities);
       const cues = new Map<string, CloudCue>();
@@ -114,12 +134,12 @@ export async function narrateCloudCues(
           }
         }
       }
-      return { _tag: "Right", right: { voice, build, cues } };
+      return { _tag: "Right", right: { build, cues } };
     },
   );
   if (found._tag === "Left") throw new Problems(found.left);
-  const { voice, build, cues } = found.right;
-  const request: NarrationCuesRequest = { build, cues: [...cues.keys()] };
+  const { build, cues } = found.right;
+  const request: NarrationCuesRequest = { cues: [...cues.keys()] };
   const asked = await answer(capabilities, "the cues of aula-cloud", `${service}/cues`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -130,9 +150,6 @@ export async function narrateCloudCues(
   const parsed = Parsers.NarrationCuesAnswer.safeParse(json.right);
   if (!parsed.success) return fault("aula-cloud gave no missing cues", "report it");
   const given: NarrationCuesAnswer = parsed.data;
-  const narrator = (
-    await (await answer(capabilities, "the narrator of aula-cloud", `${service}/narrator`, null)).text()
-  ).trim();
   const missing = given.missing.map((hash) => cues.get(hash) ?? fault(`aula-cloud asked for no cue ${hash}`));
   const { site, tts } = await getEngineMemoized(capabilities);
   /** The speech of one sentence, from Cloudflare AI through the service. */
@@ -144,7 +161,6 @@ export async function narrateCloudCues(
     });
     return tts.speechWav(new Uint8Array(await spoken.arrayBuffer()));
   };
-  const made = new Map<string, Uint8Array>();
   let next = 0;
   let done = 0;
   const work = async (): Promise<void> => {
@@ -161,7 +177,6 @@ export async function narrateCloudCues(
           sounds: speech.sounds,
         },
       });
-      made.set(hash, new Uint8Array(bytes));
       await answer(capabilities, `the store of the cue ${hash}`, `${service}/cue/${hash}`, {
         method: "PUT",
         headers: { "Content-Type": "application/octet-stream" },
@@ -172,18 +187,6 @@ export async function narrateCloudCues(
     }
   };
   await Promise.all(Array.from({ length: Math.min(AT_ONCE, missing.length) }, work));
-  capabilities.log.out(`aula narrate: ${String(missing.length)} new cues`);
-  return { narrator, voice, build, cues: [...cues.keys()], made };
-}
-
-/** `aula narrate`: makes the finished cue of the voice of aula-cloud of each cue of each video of the
- * repository in `folder` that the narration service `url` does not have, and sends it there. */
-export async function narrateCloud(
-  capabilities: NarrateCapabilities,
-  cwd: string,
-  folder: string,
-  url: string,
-): Promise<boolean> {
-  await narrateCloudCues(capabilities, cwd, folder, url);
-  return true;
+  capabilities.log.out(`aula build: ${String(missing.length)} new cues of ${String(cues.size)}`);
+  return { cueBuild: build, cueHashes: [...cues.keys()] };
 }

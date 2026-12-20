@@ -6,7 +6,7 @@ The web app builds and plays the videos of a repository in the browser. For the 
 | --- | --- |
 | `aula web` | Serves the app for the repository. It bundles the videos in Node, serves the media and the model files, and rebuilds when a file changes. |
 | `aula site <out>` ([A site](#a-site)) | Writes the same app as static files. |
-| `aula build` | Checks, optionally narrates the cloud voice and writes the same site into `dist/`, with the metadata file of [contract 1](./build.md). |
+| `aula build` | Checks, narrates the cloud voice and writes the same site into `dist/`, with the metadata file of [contract 1](./build.md). |
 
 The page narrates in the browser. The page is the same in both builds.
 

@@ -120,7 +120,7 @@ test("the notice of a non-commercial voice shows in the picture and in the side 
   await settled(page);
   await expect.poll(() => bandColours(page), { timeout: 60_000 }).toBeGreaterThan(1);
 
-  await pick(page, "aula/emma");
+  await pick(page, "aula/dora-es");
   await expect(side).toHaveCount(0, { timeout: 60_000 });
   await expect(main).toHaveAttribute("data-build", "done", { timeout: 60_000 });
   await settled(page);

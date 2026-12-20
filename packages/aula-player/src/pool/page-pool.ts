@@ -43,7 +43,7 @@ import type { NarratorWorkers } from "../narrator/port.ts";
 import { voiceLoads, type VoiceLoad } from "../narrator/voice-load.ts";
 import { compileWasm, PHONON_WASM } from "./phonon-wasm.ts";
 import { browserPool } from "./pool-browser.ts";
-import { hostedSha256, packagedName, type SharedFile, SITE_ROOT, wasmName } from "./voice-files.ts";
+import { HOST_DATA, hostedSha256, packagedName, type SharedFile, SITE_ROOT, wasmName } from "./voice-files.ts";
 
 /** What the pool of the page is made from. */
 export type PagePoolCapabilities = Capabilities<
@@ -138,6 +138,11 @@ export function getPoolMemoized(capabilities: PagePoolCapabilities): Pool {
           const files = capabilities.files.files();
           if (files == null) throw new Error("the page has no site files: no site root for a worker");
           return files.root;
+        },
+        [HOST_DATA]: async () => {
+          const files = capabilities.files.files();
+          if (files == null) throw new Error("the page has no site files: no host data for a worker");
+          return files.host();
         },
         // Each compiled core module of the engine (compiled one time) and the sampler module.
         ...Object.fromEntries(

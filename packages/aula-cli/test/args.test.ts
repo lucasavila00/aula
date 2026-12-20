@@ -30,8 +30,16 @@ function expectFails(argv: readonly string[], message: string): void {
 }
 
 /** A value for each required argument of `command`. */
-const required = (command: keyof typeof COMMANDS): string[] =>
-  COMMANDS[command].arguments.filter((argument) => !("kind" in argument)).map((_, i) => `a${String(i)}`);
+const required = (command: keyof typeof COMMANDS): string[] => [
+  ...COMMANDS[command].arguments.filter((argument) => !("kind" in argument)).map((_, i) => `a${String(i)}`),
+  ...requiredOptions(command).flatMap((option) => withValue(option)),
+];
+
+/** The options that `command` requires (`aula build`: --json-metadata and --narration). */
+const requiredOptions = (command: keyof typeof COMMANDS): readonly OptionName[] => {
+  const entry = COMMANDS[command];
+  return "required" in entry ? entry.required : [];
+};
 
 /** An option with its value, when it takes one (`1`, which is also a port, or its first choice). */
 const withValue = (option: OptionName): string[] => {
@@ -70,7 +78,7 @@ describe.each(NAMES)("aula %s", (command) => {
     const base = [command, ...required(command)];
     expectFails([...base, "--nosuch"], "unknown option --nosuch");
     expectFails([...base, "-j"], "unknown option -j");
-    for (const option of COMMANDS[command].options) {
+    for (const option of COMMANDS[command].options.filter((one) => !requiredOptions(command).includes(one))) {
       expect(commandLine([...base, ...withValue(option)])).toMatchObject({ kind: "run" });
       expectFails([...base, ...withValue(option), ...withValue(option)], `${option} is given two times`);
     }
@@ -93,7 +101,10 @@ const BOUNDED = NAMES.filter((name) =>
 );
 
 test.each(BOUNDED)("aula %s: an extra argument is unexpected", (command) => {
-  const full = COMMANDS[command].arguments.map((_, i) => `a${String(i)}`);
+  const full = [
+    ...COMMANDS[command].arguments.map((_, i) => `a${String(i)}`),
+    ...requiredOptions(command).flatMap((option) => withValue(option)),
+  ];
   expect(commandLine([command, ...full])).toMatchObject({ kind: "run", command });
   expectFails([command, ...full, "extra"], "unexpected argument extra");
 });

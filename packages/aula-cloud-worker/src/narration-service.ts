@@ -1,10 +1,11 @@
 // The request handler of the narration service of a build (`Narration` of narration-worker.ts):
-// the protocol of contract 1 between `aula build --narration <url>` and the Worker of
+// the build API of contract 1 between `aula build --narration <url>` and the Worker of
 // aula-cloud. The JSON bodies cross a boundary, so Beff parses them with the types of
-// aula-cloud-core.
+// aula-cloud-core. `POST /start` checks the contract and the language of the build; its refusal is
+// one line, which the Job keeps as the error of the build.
 
 import type { Capabilities } from "@beff/diy";
-import { type NarrationCuesAnswer, Parsers } from "aula-cloud-core";
+import { CONTRACT, contractMismatch, type NarrationCuesAnswer, type NarrationVoice, Parsers } from "aula-cloud-core";
 
 import type { FetchCapability } from "./capabilities.ts";
 import { CUE_HASH, cueKey, cueVoice, type NarrationEnv, narratorId, speak } from "./narration.ts";
@@ -28,15 +29,16 @@ export interface NarrationServiceEnv extends NarrationEnv {
   readonly BUNDLES: NarrationBucket;
 }
 
-/** The Durable Object of the build whose narration the service answers: its progress and the
- * cues that it expects. */
+/** The Durable Object of the build whose narration the service answers: the refusal of its start,
+ * its progress and the cues that it expects. */
 export interface NarrationBuilder {
-  narrationCues(build: string, cues: readonly string[], missing: readonly string[]): Promise<void>;
+  narrationRefused(line: string): Promise<void>;
+  narrationCues(cues: readonly string[], missing: readonly string[]): Promise<void>;
   expectsCue(hash: string): Promise<boolean>;
   narratedCue(hash: string): Promise<void>;
 }
 
-/** The answer of the narration service to `request`: GET /voice, GET /narrator, POST /cues, POST /speech,
+/** The answer of the narration service to `request`: POST /start, POST /cues, POST /speech,
  * PUT /cue/<hash>, or 403 for anything else. The request bodies and the cue hash are parsed here. */
 export async function handleNarration(
   capabilities: Capabilities<FetchCapability>,
@@ -45,18 +47,34 @@ export async function handleNarration(
   request: Request,
 ): Promise<Response> {
   const url = new URL(request.url);
-  if (request.method === "GET" && url.pathname === "/voice") return new Response(cueVoice(env));
-  if (request.method === "GET" && url.pathname === "/narrator") return new Response(narratorId(env));
+  if (request.method === "POST" && url.pathname === "/start") {
+    const parsed = Parsers.NarrationStart.safeParse(await request.json());
+    if (!parsed.success) return new Response("give { contract, aula, language }\n", { status: 400 });
+    const { contract, aula, language } = parsed.data;
+    const own = env.AULA_LANGUAGE;
+    const refused =
+      contract !== CONTRACT
+        ? contractMismatch({ aula, contract })
+        : language === own
+          ? null
+          : `the repository is in ${language}: this install builds repositories in ${String(own)}`;
+    if (refused != null) {
+      await builder.narrationRefused(refused);
+      return new Response(`${refused}\n`, { status: 409 });
+    }
+    const voice: NarrationVoice = { narrator: narratorId(env), cueVoice: cueVoice(env) };
+    return Response.json(voice);
+  }
   if (request.method === "POST" && url.pathname === "/cues") {
     const body: unknown = await request.json();
     const parsed = Parsers.NarrationCuesRequest.safeParse(body);
     if (!parsed.success || !parsed.data.cues.every((hash) => CUE_HASH.test(hash))) {
-      return new Response("give { build, cues } with the hash of each cue\n", { status: 400 });
+      return new Response("give { cues } with the hash of each cue\n", { status: 400 });
     }
-    const { build, cues } = parsed.data;
+    const { cues } = parsed.data;
     const missing: string[] = [];
     for (const hash of cues) if ((await env.BUNDLES.head(cueKey(hash))) == null) missing.push(hash);
-    await builder.narrationCues(build, cues, missing);
+    await builder.narrationCues(cues, missing);
     const answer: NarrationCuesAnswer = { missing };
     return Response.json(answer);
   }

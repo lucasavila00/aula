@@ -352,6 +352,7 @@ test(
       language: "en",
       voices: englishVoices(),
       narrator: null,
+      host: null,
     });
     expect(existsSync(path.join(out, COPIES))).toBe(false);
     expect(existsSync(path.join(out, "assets"))).toBe(true);
@@ -1027,6 +1028,7 @@ test(
         language: "en",
         voices: ["aula/emma"],
         narrator: null,
+        host: null,
       });
     }
     expect(lines.at(-1)).toMatch(new RegExp(`: 3 videos, ${String(new Set(files).size)} files, `));
@@ -1040,6 +1042,7 @@ test(
       language: "en",
       voices: englishVoices(),
       narrator: null,
+      host: null,
     });
   },
 );
@@ -1092,7 +1095,7 @@ test("--copy-assets stops at a voice of a video that bundle.voices does not have
     ),
   });
   await expect(site(capabilities([]), { folder: repository, out, base: null, copyAssets: true })).rejects.toThrow(
-    'video "intro" recommends "phonon/hugh", but --copy-assets bundles only the voices in bundle.voices of aula.json, and "phonon/hugh" is not there',
+    'video "intro" recommends "phonon/hugh", but the site bundles only the voices in bundle.voices of aula.json, and "phonon/hugh" is not there',
   );
   expect(existsSync(path.join(out, "index.html"))).toBe(false);
   // A repository with no bundle field bundles only the aula voice.

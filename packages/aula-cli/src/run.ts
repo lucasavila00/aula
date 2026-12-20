@@ -139,17 +139,12 @@ export async function run(
   }
 }
 
-/** The options of `build`: the metadata file to write (absolute; none when absent) and the
- * narration service URL (none when absent). */
-export function buildOptions(
-  cwd: string,
-  args: Args,
-): { jsonMetadata: string | null | undefined; narration: string | null | undefined } {
-  const jsonMetadata = args.values.get("--json-metadata");
-  const narration = args.values.get("--narration");
+/** The options of `build`: the metadata file to write (absolute) and the URL of the narration
+ * service. `parseArgs` checked that both are there. */
+export function buildOptions(cwd: string, args: Args): { jsonMetadata: string; narration: string } {
   return {
-    jsonMetadata: typeof jsonMetadata === "string" ? path.resolve(cwd, jsonMetadata) : undefined,
-    narration: typeof narration === "string" ? narration : undefined,
+    jsonMetadata: path.resolve(cwd, String(args.values.get("--json-metadata"))),
+    narration: String(args.values.get("--narration")),
   };
 }
 

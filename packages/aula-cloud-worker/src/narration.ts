@@ -9,9 +9,8 @@
 //
 // | Request | Answer |
 // | --- | --- |
-// | `GET /voice` | The voice of the cue keys: the voice id, the model and the speaker of the language of the install. |
-// | `GET /narrator` | The voice id of the language of the install: the page data of the site names it, and the player starts with it. |
-// | `POST /cues` with `{ build, cues }` | `{ missing }`: the hashes whose cue R2 does not have. |
+// | `POST /start` with `{ contract, aula, language }` | `{ narrator, cueVoice }`: the voice id of the language of the install (the page data and the host data name it) and the voice of the cue keys (the voice id, the model and the speaker). 409 with one line for another contract or another language. |
+// | `POST /cues` with `{ cues }` | `{ missing }`: the hashes whose cue R2 does not have. |
 // | `POST /speech` with a sentence | Its speech from Cloudflare AI, a WAV file at the rate of the model. 502 with the error of a failed call. |
 // | `PUT /cue/<hash>` | Stores the finished cue at `cues/<hash>` in R2: only a hash of `missing`. |
 //
@@ -20,7 +19,8 @@
 // voices (`speech-wav` of the engine, ADR 21): the Worker keeps no second copy of that logic.
 //
 // R2 keeps each finished cue at `cues/<hash>` for every commit, video and project of the install:
-// a cue is made one time. The player reads it at `/s/<site>/aula-cue/<hash>` on the media origin.
+// a cue is made one time. The player reads it at `/s/<site>/aula-cue/<hash>` on the media origin
+// (`cueFolder` of the host data).
 // The model and the speaker are in the voice string, so a new pick in the table changes the keys.
 //
 // `aula-cloud wrangler --dev` binds `AI` to `DevAI`, an entrypoint of this Worker

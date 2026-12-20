@@ -335,11 +335,6 @@ async function runCommand(command: CommandName, args: Args): Promise<number> {
       ? 0
       : 1;
   }
-  if (command === "narrate") {
-    const { narrateCloud } = await import("./cloud-narration.ts");
-    const url = args.positional[0] ?? fault("aula narrate needs <url>");
-    return (await narrateCloud(capabilities, cwd, repositoryOf(cwd, args), url)) ? 0 : 1;
-  }
   if (command === "diff") {
     const { diffSnapshots } = await import("./commands.ts");
     const options = diffOptions(cwd, args);

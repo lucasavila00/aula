@@ -28,6 +28,7 @@ test("an old list with no views: the loader is stale, and the screen is the relo
     "site-0123abcd.json",
     "0.34.0",
     new URL("https://example.org/"),
+    Promise.resolve(null),
   );
 
   await expect(files.listing()).rejects.toBeInstanceOf(StaleListError);

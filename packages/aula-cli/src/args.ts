@@ -41,7 +41,7 @@ export const OPTIONS = {
   },
   "--narration": {
     value: "<url>",
-    about: "build: narrate the cloud voice through this narration service",
+    about: "build: the narration service of the aula-cloud install (contract 1)",
   },
   "--snapshot": {
     value: "<file>",
@@ -101,11 +101,13 @@ export type OptionName = keyof typeof OPTIONS;
  * usage line. */
 const EVERY_COMMAND: readonly OptionName[] = ["--repository"];
 
-/** A command: its arguments and options in the order of its usage line, a one-line summary for
- * the list of the commands, and the description of its help. */
+/** A command: its arguments and options in the order of its usage line, the options that it
+ * needs (`required`), a one-line summary for the list of the commands, and the description of its
+ * help. */
 interface Command {
   arguments: readonly Argument[];
   options: readonly OptionName[];
+  required?: readonly OptionName[] | null | undefined;
   summary: string;
   description: string;
 }
@@ -132,9 +134,10 @@ export const COMMANDS = {
   build: {
     arguments: [],
     options: ["--json-metadata", "--narration"],
+    required: ["--json-metadata", "--narration"],
     summary: "The whole build for aula-cloud: checks, narrates and writes the site and its metadata.",
     description:
-      "The whole build of a repository for aula-cloud in one process: the check of each video, the cloud narration and the site, written into dist/ of the current folder. With --json-metadata <file>, it writes the metadata file of contract 1 (the contract number, the errors of the check, the videos, the snapshot and the time of each phase). With --narration <url>, it narrates the cloud voice through that service and adds the cloud voice files to the site; without it, no narration step runs. A check error is not a failed command: the metadata has the errors, no site is written, and the exit code is 0. Only a defect of aula exits non-zero.",
+      "The whole build of a repository for aula-cloud in one process (contract 1). It starts the narration at the service of --narration <url>, which answers the voice of the install or refuses the build. Then it checks each video, narrates each new cue with the cloud voice and sends it to the service, and writes the site into dist/ of the current folder. It writes the metadata file of the build to --json-metadata <file>. A check error is not a failed command: the metadata file has the errors, no site is written, and the exit code is 0. A refusal of the service, a wrong argument or a defect of aula exits non-zero, and the last line says why. aula site makes a site with no cloud voice.",
   },
   check: {
     arguments: [
@@ -181,13 +184,6 @@ export const COMMANDS = {
     summary: "A website of the videos, as plain files for any static host.",
     description:
       "A website of the videos (as aula web): the files that the entry module imports with their packages, and the web app, as plain files in <out> for any static host. The title is the title of the entry module.",
-  },
-  narrate: {
-    arguments: [{ name: "<url>", about: "the narration service of the build of aula-cloud" }],
-    options: [],
-    summary: "The narration of the voice of aula-cloud, for the build of aula-cloud only.",
-    description:
-      "The narration of the voice of aula-cloud: only the build of a commit on aula-cloud runs it. For each cue of each video (drafts too), it asks <url> whether aula-cloud has its finished cue. For each cue that it does not have, Cloudflare AI speaks each sentence through <url>, aula-voice speaks the same cue, and the command sends the finished cue (its audio and the time of each word) to <url>. A failed request stops it with the error.",
   },
   diff: {
     arguments: [
@@ -356,6 +352,11 @@ export function parseArgs(command: CommandName, argv: readonly string[]): Args {
   const required = row.arguments.filter((argument) => argument.kind == null);
   const missing = required[args.positional.length];
   if (missing != null) throw argumentError(command, `missing ${missing.name}`);
+  const absent = (row.required ?? []).find((name) => !args.values.has(name));
+  if (absent != null) {
+    const option: Option = OPTIONS[absent];
+    throw argumentError(command, `aula ${command} needs ${absent}${option.value == null ? "" : ` ${option.value}`}`);
+  }
   const most = row.arguments.some((argument) => argument.kind === "repeated") ? Infinity : row.arguments.length;
   const extra = args.positional[most];
   if (extra != null) throw argumentError(command, `unexpected argument ${extra}`);

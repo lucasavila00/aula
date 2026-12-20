@@ -2,14 +2,14 @@
 
 The web app of aula: the player, the build of a video in the browser, and the narrator in the browser. It is a shell. It has the DOM, the audio and the workers, and it asks the core packages for every decision.
 
-Its one build (`vite build`) has two pages, the player full and the player lite. The player full (`src/main.ts`) is the page of the sites of `aula site`, which `aula web` serves too (ADR 04). The page reads its files from the site root: the site list that its data names, the bundle folder of each video (`aula-bundle.json`, `code/`, `media/`) at the URL that the list gives and, in `aula web`, the change events. The build writes into `packages/aula-cli/web/site/`.
+Its one build (`vite build`) has two pages, the player full and the player lite. The player full (`src/main.ts`) is the page of the sites of `aula site`, which `aula web` serves too (ADR 04). The page reads its files from the site root: the site list that its data names, the bundle folder of each video (`aula-bundle.json`, `code/`, `media/`) at the URL that the list gives and, in `aula web`, the change events. A page of a site of `aula build` reads the host data (`aula-host.json`, contract 1, `src/host-data.ts`) when it opens: it loads the hosted files and the cues of the cloud voice from its URLs. The build writes into `packages/aula-cli/web/site/`.
 
 It is private: the CLI holds the build, and `aula site` copies it into each site. The build is:
 
 | File | What it is |
 | --- | --- |
 | `index.html` | The page template, with no video in it: the slots `{{aula:lang}}`, `{{aula:title}}` and `{{aula:data}}`. It has the text of each language and shows the text of its `lang`. `player-page` of the engine fills it. |
-| `lite.html` | The player lite: the player of one video of aula-cloud in a sandboxed `blob:` frame of any origin (`src/main-lite.ts`). Its host makes each `src` and `href` absolute at the player folder (no `<base>`) and adds `<meta name="aula-site" content="<URL of the video>">`. |
+| `lite.html` | The player lite: the player of one video of aula-cloud in a sandboxed `blob:` frame of any origin (`src/main-lite.ts`). Its host makes each `src` and `href` absolute at the player folder (no `<base>`) and adds the `aula-lite` element: the lite start data of contract 1 (the site, the video and its page, `src/host-data.ts`). |
 | `assets/`, `isolation.js` | The engine wasm, the player JS, the fonts and the data files. |
 | `third-party-licenses/` | The license texts of the code and the data in the files. |
 
@@ -21,7 +21,7 @@ The two pages share one code: the same components and the same `createApp` of `s
 | --- | --- | --- |
 | Where | A site, `aula web`, the web app of aula-cloud | The card of the tool `show` of aula-cloud in Claude |
 | Page | `index.html` (`src/main.ts`) | `lite.html` (`src/main-lite.ts`), at `/public/player/<player id>/` of aula-cloud |
-| Narrator | The voices of the page, the Narrator row and the "Use recommended" banner | The cloud voice of its build only (`narrator` of the page data): no Narrator row, no dialog of the voices, no banner. A cue of another provider is an error that names it |
+| Narrator | The voices of the page, the Narrator row and the "Use recommended" banner | The cloud voice of its build only (`narrator` of the host data): no Narrator row, no dialog of the voices, no banner. A cue of another provider is an error that names it |
 | Voice model (the weight file of the default aula voice) | Downloaded when a video uses the narrator's aula voice | Never: `src/narrator/weights.ts` is a dynamic import of `src/main.ts` only. `test/vite.test.ts` checks the chunks of the build |
 | Isolation, service worker, Cache Storage | Yes | None: an opaque origin, the HTTP cache only, settings in memory |
 | A missing cue | — | An error that names the cue |
