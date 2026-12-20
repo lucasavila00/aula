@@ -75,20 +75,20 @@ export type StoryArtifacts = {
 };
 
 /** The look of every page of the app: the mockup's 14 px/20 px text on Kumo's light tokens. */
-const PAGE = "font-app text-[14px] leading-5 text-app-default";
+const PAGE = "font-app text-[14px] leading-5 text-kumo-default";
 /** The focus ring of every control of a page: 2 px, 2 px out, in the brand colour. */
 const FOCUS =
-  "[:where(&)_:focus-visible]:outline-2 [:where(&)_:focus-visible]:outline-solid [:where(&)_:focus-visible]:outline-offset-2 [:where(&)_:focus-visible]:outline-app-brand";
+  "[:where(&)_:focus-visible]:outline-2 [:where(&)_:focus-visible]:outline-solid [:where(&)_:focus-visible]:outline-offset-2 [:where(&)_:focus-visible]:outline-kumo-brand";
 /** The shell of the pages: one column of 1360 px with the gutter of the mockup. */
 const SHELL = "mx-auto flex max-w-[1360px] flex-col gap-8 px-10 py-6 upto640:gap-5 upto640:p-4";
 /** The shell of the page of a repository, with room under the cards. */
 const SHELL_BODY =
   "mx-auto flex max-w-[1360px] flex-col gap-12 px-10 pt-6 pb-[72px] upto640:gap-8 upto640:px-4 upto640:pt-4 upto640:pb-12";
 /** The edge of a card, the fill of a banner and a card, and the shadow of the mockup. */
-const CARD_SHADOW = "[box-shadow:0_0_0_1px_var(--color-app-line)]!";
-const PICTURE_FILL = "bg-app-fill";
-const BANNER_TEXT = "text-[18px] leading-7 text-app-subtle upto640:text-lg upto640:leading-6";
-const SMALL = "text-app-subtle text-[14px] leading-5";
+const CARD_SHADOW = "[box-shadow:0_0_0_1px_var(--color-kumo-line)]!";
+const PICTURE_FILL = "bg-kumo-fill";
+const BANNER_TEXT = "text-[18px] leading-7 text-kumo-subtle upto640:text-lg upto640:leading-6";
+const SMALL = "text-kumo-subtle text-[14px] leading-5";
 
 /** The strings of the shared playlist in English: the web app has one language. */
 const PLAYLIST_STRINGS: PlaylistStrings = {
@@ -146,7 +146,7 @@ function Tabs({
   tabs: readonly { readonly id: string; readonly href: string; readonly label: ReactNode }[];
 }) {
   return (
-    <nav aria-label={label} className="flex items-center gap-1 overflow-x-auto border-b border-app-line">
+    <nav aria-label={label} className="flex items-center gap-1 overflow-x-auto border-b border-kumo-line">
       {tabs.map(({ id, href, label: text }) => (
         <Link
           key={id}
@@ -154,8 +154,8 @@ function Tabs({
           aria-current={current === id ? "page" : undefined}
           className={`${TAB} ${
             current === id
-              ? "border-kumo-brand text-app-strong"
-              : "border-transparent text-app-subtle hover:border-app-line hover:text-app-default"
+              ? "border-kumo-brand text-kumo-strong"
+              : "border-transparent text-kumo-subtle hover:border-kumo-line hover:text-kumo-default"
           }`}
         >
           {text}
@@ -192,7 +192,7 @@ function RepositoryTabs({ repository, current }: { repository: string; current: 
         href: `${repositoryUrl(repository)}/tree`,
         label: (
           <>
-            <span aria-hidden="true" className="font-mono text-[13px] text-app-subtle">
+            <span aria-hidden="true" className="font-mono text-[13px] text-kumo-subtle">
               &lt;&gt;
             </span>{" "}
             Code
@@ -266,7 +266,7 @@ function RepositoryMenu({ repository }: { repository: string }) {
               variant="ghost"
               shape="square"
               size="sm"
-              className="inline-flex size-9 justify-center rounded-md p-0 whitespace-nowrap text-app-default! hover:bg-app-base"
+              className="inline-flex size-9 justify-center rounded-md p-0 whitespace-nowrap text-kumo-default! hover:bg-kumo-base"
               aria-label={`More about ${repository}`}
             />
           }
@@ -280,7 +280,7 @@ function RepositoryMenu({ repository }: { repository: string }) {
         <DropdownMenu.Content
           align="end"
           sideOffset={4}
-          className="absolute top-[calc(100%_+_4px)] right-0 z-5 flex min-w-[140px] flex-col rounded-lg bg-app-base p-1 text-kumo-default ring-0 [box-shadow:0_0_0_1px_var(--color-app-line),0_8px_24px_oklch(0%_0_0/0.12)]!"
+          className="absolute top-[calc(100%_+_4px)] right-0 z-5 flex min-w-[140px] flex-col rounded-lg bg-kumo-base p-1 text-kumo-default ring-0 [box-shadow:0_0_0_1px_var(--color-kumo-line),0_8px_24px_oklch(0%_0_0/0.12)]!"
         >
           <DropdownMenu.Item variant="danger" className="min-h-0 leading-5" onClick={() => setArchiveOpen(true)}>
             Archive
@@ -314,7 +314,7 @@ export function Videos({ bar, current, repositories, errors }: VideosProps) {
           variant="heading"
           size="lg"
           as="h1"
-          DANGEROUS_className="text-[28px] leading-9 font-semibold text-app-strong"
+          DANGEROUS_className="text-[28px] leading-9 font-semibold text-kumo-strong"
         >
           Projects
         </Text>
@@ -325,7 +325,7 @@ export function Videos({ bar, current, repositories, errors }: VideosProps) {
                 <Button
                   variant="secondary"
                   size="sm"
-                  className={`inline-flex justify-center whitespace-nowrap text-app-default! ring-0 ${CARD_SHADOW}`}
+                  className={`inline-flex justify-center whitespace-nowrap text-kumo-default! ring-0 ${CARD_SHADOW}`}
                 />
               }
             >
@@ -352,14 +352,14 @@ export function Videos({ bar, current, repositories, errors }: VideosProps) {
                 className={`group/banner flex min-h-32 flex-col justify-end gap-1 rounded-xl px-8 py-6 ${PICTURE_FILL} ${CARD_SHADOW} upto640:min-h-24 upto640:px-5 upto640:py-4`}
                 href={repositoryUrl(repository)}
               >
-                <span className="text-[40px] leading-12 font-bold text-app-strong capitalize group-hover/banner:underline group-hover/banner:underline-offset-[0.12em] upto640:text-[28px] upto640:leading-9">
+                <span className="text-[40px] leading-12 font-bold text-kumo-strong capitalize group-hover/banner:underline group-hover/banner:underline-offset-[0.12em] upto640:text-[28px] upto640:leading-9">
                   {repository}
                 </span>
                 <span className={BANNER_TEXT}>{countLine(series, videos.length)}</span>
               </Link>
               <RepositoryMenu repository={repository} />
               {videos.length === 0 ? (
-                <p className="text-lg leading-6 text-app-subtle">No videos yet</p>
+                <p className="text-lg leading-6 text-kumo-subtle">No videos yet</p>
               ) : (
                 <Playlist
                   series={[
@@ -399,7 +399,7 @@ export function Repository({ bar, current, repository, kind, series }: Repositor
           <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-2">
             <h1
               id="repository"
-              className="m-0 text-[80px] leading-[88px] font-bold text-app-strong capitalize upto640:text-[40px] upto640:leading-12"
+              className="m-0 text-[80px] leading-[88px] font-bold text-kumo-strong capitalize upto640:text-[40px] upto640:leading-12"
             >
               {repository}
             </h1>
@@ -407,7 +407,7 @@ export function Repository({ bar, current, repository, kind, series }: Repositor
               <span className={BANNER_TEXT}>{countLine(kind === "library" ? series.length : null, videos.length)}</span>
               <Link
                 href={historyUrl(repository)}
-                className="ml-auto inline-flex min-h-8 items-center rounded-md border border-app-line bg-app-base px-3 text-sm font-medium text-app-strong hover:underline"
+                className="ml-auto inline-flex min-h-8 items-center rounded-md border border-kumo-line bg-kumo-base px-3 text-sm font-medium text-kumo-strong hover:underline"
               >
                 History
               </Link>
@@ -417,7 +417,7 @@ export function Repository({ bar, current, repository, kind, series }: Repositor
         </section>
         <div className={SHELL_BODY}>
           {videos.length === 0 && (
-            <p className="text-lg leading-6 text-app-subtle">
+            <p className="text-lg leading-6 text-kumo-subtle">
               Nothing is published yet. A draft becomes the published version when you publish it.{" "}
               <Link href={`${repositoryUrl(repository)}/drafts`} className="underline">
                 Drafts
@@ -481,11 +481,11 @@ export function Branches({ bar, current, repository, filter, counts, branches }:
             aria-current={filter === id ? "page" : undefined}
             className={`inline-flex min-h-8 items-center gap-1 rounded-md border px-3 text-sm font-medium ${
               filter === id
-                ? "border-kumo-brand text-app-strong"
-                : "border-app-line text-app-subtle hover:text-app-default"
+                ? "border-kumo-brand text-kumo-strong"
+                : "border-kumo-line text-kumo-subtle hover:text-kumo-default"
             }`}
           >
-            {label} <span className="text-app-subtle">{String(counts[id])}</span>
+            {label} <span className="text-kumo-subtle">{String(counts[id])}</span>
           </Link>
         ))}
       </nav>
@@ -605,7 +605,7 @@ export function Branch({
         {bar.developerMode && <CheckBadge check={check} />}
         <Link
           href={commitsUrl(repository, branch)}
-          className="ml-auto inline-flex min-h-8 items-center rounded-md border border-app-line bg-app-base px-3 text-sm font-medium text-app-strong hover:underline"
+          className="ml-auto inline-flex min-h-8 items-center rounded-md border border-kumo-line bg-kumo-base px-3 text-sm font-medium text-kumo-strong hover:underline"
         >
           Commits
         </Link>
@@ -779,16 +779,16 @@ export function Commits({ bar, current, repository, branch, commits, offset, has
             <li key={commit.hash} className="border-b border-kumo-hairline last:border-b-0">
               <Link
                 href={commitUrl(repository, commit.hash)}
-                className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 hover:bg-app-tint"
+                className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 hover:bg-kumo-tint"
               >
                 <span className="flex min-w-0 flex-1 basis-64 flex-col gap-1">
-                  <span className="font-medium text-app-strong">{commitSubject(commit.message)}</span>
-                  <span className="text-sm text-app-subtle">
+                  <span className="font-medium text-kumo-strong">{commitSubject(commit.message)}</span>
+                  <span className="text-sm text-kumo-subtle">
                     {commit.author} · <time dateTime={commit.time}>{shortTime(commit.time)}</time>
                   </span>
                 </span>
                 {bar.developerMode && (
-                  <span className="shrink-0 font-mono text-sm text-app-subtle" title={commit.hash}>
+                  <span className="shrink-0 font-mono text-sm text-kumo-subtle" title={commit.hash}>
                     {commit.hash.slice(0, 7)}
                   </span>
                 )}
@@ -803,7 +803,7 @@ export function Commits({ bar, current, repository, branch, commits, offset, has
           {newer != null && (
             <Link
               href={commitsUrl(repository, branch, newer)}
-              className="inline-flex min-h-8 items-center rounded-md border border-app-line px-3 text-sm font-medium text-app-strong hover:underline"
+              className="inline-flex min-h-8 items-center rounded-md border border-kumo-line px-3 text-sm font-medium text-kumo-strong hover:underline"
             >
               Newer
             </Link>
@@ -811,7 +811,7 @@ export function Commits({ bar, current, repository, branch, commits, offset, has
           {older != null && (
             <Link
               href={commitsUrl(repository, branch, older)}
-              className="inline-flex min-h-8 items-center rounded-md border border-app-line px-3 text-sm font-medium text-app-strong hover:underline"
+              className="inline-flex min-h-8 items-center rounded-md border border-kumo-line px-3 text-sm font-medium text-kumo-strong hover:underline"
             >
               Older
             </Link>
@@ -853,9 +853,9 @@ export function Commit({ bar, current, repository, commit, changes, behind, arti
         {bar.developerMode && <CheckBadge check={commit.check} />}
       </div>
       {body !== "" && (
-        <pre className="m-0 font-app text-[14px] leading-5 break-words whitespace-pre-wrap text-app-subtle">{body}</pre>
+        <pre className="m-0 font-app text-[14px] leading-5 break-words whitespace-pre-wrap text-kumo-subtle">{body}</pre>
       )}
-      <div className="flex flex-wrap items-center gap-2 text-sm text-app-subtle">
+      <div className="flex flex-wrap items-center gap-2 text-sm text-kumo-subtle">
         <span>{commit.author}</span>
         <span aria-hidden="true">·</span>
         <time dateTime={commit.time}>{shortTime(commit.time)}</time>
@@ -934,7 +934,7 @@ function BuildsTable({ builds }: { builds: readonly BuildRow[] }) {
             <Table.Cell>
               <CheckBadge check={{ state: build.state }} />
               {build.state === "failed" && build.step != null && (
-                <span className="ml-2 text-[14px] leading-5 text-app-subtle">{build.step}</span>
+                <span className="ml-2 text-[14px] leading-5 text-kumo-subtle">{build.step}</span>
               )}
             </Table.Cell>
             <Table.Cell>{build.time}</Table.Cell>
@@ -988,35 +988,35 @@ export function Build({ bar, current, build }: BuildProps) {
         <CheckBadge check={{ state: build.state }} />
       </div>
       <dl className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-2 text-[14px] leading-5">
-        <dt className="text-app-subtle">Project</dt>
+        <dt className="text-kumo-subtle">Project</dt>
         <dd>
           <Link href={repositoryUrl(build.repository)}>{build.repository}</Link>
         </dd>
-        <dt className="text-app-subtle">Draft</dt>
+        <dt className="text-kumo-subtle">Draft</dt>
         <dd>
           <Link href={branchUrl(build.repository, build.branch)}>{build.branch}</Link>
         </dd>
-        <dt className="text-app-subtle">Commit</dt>
+        <dt className="text-kumo-subtle">Commit</dt>
         <dd>
           <Text variant="mono-secondary">{build.commit}</Text>
         </dd>
-        <dt className="text-app-subtle">Started</dt>
+        <dt className="text-kumo-subtle">Started</dt>
         <dd>{build.time}</dd>
         {build.endedTime != null && (
           <>
-            <dt className="text-app-subtle">Ended</dt>
+            <dt className="text-kumo-subtle">Ended</dt>
             <dd>{build.endedTime}</dd>
           </>
         )}
         {build.step != null && (
           <>
-            <dt className="text-app-subtle">Failed step</dt>
+            <dt className="text-kumo-subtle">Failed step</dt>
             <dd>{build.step}</dd>
           </>
         )}
         {build.version != null && (
           <>
-            <dt className="text-app-subtle">Version</dt>
+            <dt className="text-kumo-subtle">Version</dt>
             <dd>
               <Link href={versionUrl(build.repository, build.version)}>Version {String(build.version)}</Link>
             </dd>
@@ -1040,7 +1040,7 @@ export function Build({ bar, current, build }: BuildProps) {
           </ul>
         </section>
       )}
-      {build.state === "building" && <p className="text-app-subtle">The build is still running.</p>}
+      {build.state === "building" && <p className="text-kumo-subtle">The build is still running.</p>}
     </Shell>
   );
 }
@@ -1079,20 +1079,20 @@ export function History({ bar, current, repository, versions }: HistoryProps) {
             <li key={version.commit} className="border-b border-kumo-hairline last:border-b-0">
               <Link
                 href={versionUrl(repository, version.number)}
-                className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 hover:bg-app-tint"
+                className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 hover:bg-kumo-tint"
               >
                 <span className="flex min-w-0 flex-1 basis-64 flex-col gap-1">
-                  <span className="font-medium text-app-strong">
+                  <span className="font-medium text-kumo-strong">
                     Version {String(version.number)} · {version.title}
                   </span>
-                  <span className="text-sm text-app-subtle">
+                  <span className="text-sm text-kumo-subtle">
                     {version.publishedBy} published it ·{" "}
                     <time dateTime={version.date}>{versionDate(version.date)}</time>
                   </span>
-                  {version.summary != null && <span className="text-sm text-app-default">{version.summary}</span>}
+                  {version.summary != null && <span className="text-sm text-kumo-default">{version.summary}</span>}
                 </span>
                 {bar.developerMode && (
-                  <span className="shrink-0 font-mono text-sm text-app-subtle" title={version.commit}>
+                  <span className="shrink-0 font-mono text-sm text-kumo-subtle" title={version.commit}>
                     {version.commit.slice(0, 7)}
                   </span>
                 )}
@@ -1126,23 +1126,23 @@ export function Version({
         <CheckBadge check={check} />
       </div>
       <dl className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-2 text-[14px] leading-5">
-        <dt className="text-app-subtle">Published by</dt>
+        <dt className="text-kumo-subtle">Published by</dt>
         <dd>{version.publishedBy}</dd>
-        <dt className="text-app-subtle">Date</dt>
+        <dt className="text-kumo-subtle">Date</dt>
         <dd>
           <time dateTime={version.date}>{shortTime(version.date)}</time>
         </dd>
-        <dt className="text-app-subtle">Draft</dt>
+        <dt className="text-kumo-subtle">Draft</dt>
         <dd>
           <Link href={branchUrl(repository, version.draft)}>{version.draft}</Link>
         </dd>
-        <dt className="text-app-subtle">aula</dt>
+        <dt className="text-kumo-subtle">aula</dt>
         <dd>{version.aula}</dd>
         {bar.developerMode && (
           <>
-            <dt className="text-app-subtle">Commit</dt>
+            <dt className="text-kumo-subtle">Commit</dt>
             <dd className="font-mono">{version.commit}</dd>
-            <dt className="text-app-subtle">Source</dt>
+            <dt className="text-kumo-subtle">Source</dt>
             <dd className="font-mono">
               <Link href={commitUrl(repository, version.source)}>{version.source}</Link>
             </dd>
@@ -1154,7 +1154,7 @@ export function Version({
         <ul className="flex flex-col gap-1">
           {version.squashed.map((one) => (
             <li key={one.commit} className="flex gap-2">
-              {bar.developerMode && <span className="font-mono text-app-subtle">{one.commit.slice(0, 7)}</span>}
+              {bar.developerMode && <span className="font-mono text-kumo-subtle">{one.commit.slice(0, 7)}</span>}
               <span>{one.subject}</span>
             </li>
           ))}

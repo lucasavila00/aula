@@ -91,7 +91,7 @@ function markedWords(before: string, after: string): { before: ReactNode[]; afte
 /** One line of a script: its mark, its second, its label and its text. */
 function Line({ line, text }: { line: ScriptLine; text?: ReactNode | null | undefined }) {
   const tone =
-    line.change === "added" ? "text-kumo-success" : line.change === "removed" ? "text-kumo-danger" : "text-app-default";
+    line.change === "added" ? "text-kumo-success" : line.change === "removed" ? "text-kumo-danger" : "text-kumo-default";
   const label = LABEL[line.kind];
   const timing = (line.kind === "show" || line.kind === "open") && line.timing != null ? ` (${line.timing})` : "";
   return (
@@ -99,8 +99,8 @@ function Line({ line, text }: { line: ScriptLine; text?: ReactNode | null | unde
       className={`grid grid-cols-[1.25rem_3rem_3.5rem_minmax(0,1fr)] gap-x-2 font-mono text-[13px] leading-5 ${tone}`}
     >
       <span aria-hidden="true">{MARK[line.change]}</span>
-      <span className="text-app-subtle">{clock(line.seconds)}</span>
-      <span className="text-app-subtle">{label}</span>
+      <span className="text-kumo-subtle">{clock(line.seconds)}</span>
+      <span className="text-kumo-subtle">{label}</span>
       <span className={line.kind === "paragraph" ? "font-semibold" : ""}>
         <span className="sr-only">{line.change === "same" ? "" : `${line.change}: `}</span>
         {text ?? line.text}
@@ -136,17 +136,17 @@ function Chapter({ chapter, developerMode }: { chapter: ChapterChange; developer
   return (
     <li className="flex flex-col gap-1" aria-label={`Chapter ${chapter.heading}`}>
       <div className="flex flex-wrap items-center gap-2">
-        <span className="font-medium text-app-strong">{chapter.heading}</span>
-        <span className="text-app-subtle">— {STATE[chapter.state]}</span>
-        {developerMode && <code className="text-[12px] text-app-subtle">{chapter.id}</code>}
+        <span className="font-medium text-kumo-strong">{chapter.heading}</span>
+        <span className="text-kumo-subtle">— {STATE[chapter.state]}</span>
+        {developerMode && <code className="text-[12px] text-kumo-subtle">{chapter.id}</code>}
         {developerMode && chapter.state === "changed" && (
-          <code className="text-[12px] text-app-subtle">
+          <code className="text-[12px] text-kumo-subtle">
             {short(chapter.fingerprint.before)} → {short(chapter.fingerprint.after)}
           </code>
         )}
       </div>
       {chapter.state === "changed" && chapter.lines == null && (
-        <p className="pl-4 text-app-subtle">The same words and moves. The picture or the timing changed.</p>
+        <p className="pl-4 text-kumo-subtle">The same words and moves. The picture or the timing changed.</p>
       )}
       {chapter.lines != null && chapter.state !== "same" && <Lines lines={chapter.lines} />}
     </li>
@@ -159,7 +159,7 @@ function Video({ video, developerMode }: { video: VideoChange; developerMode: bo
       <div className="flex flex-wrap items-center gap-2">
         <Text variant="heading">{video.title}</Text>
         <Badge variant={BADGE[video.state]}>{STATE[video.state]}</Badge>
-        {developerMode && <code className="text-[12px] text-app-subtle">{video.id}</code>}
+        {developerMode && <code className="text-[12px] text-kumo-subtle">{video.id}</code>}
         {video.link != null && (
           <a className="ml-auto text-sm underline" href={video.link}>
             {video.state === "removed" ? "Watch the published version" : "Watch this version"}
@@ -167,12 +167,12 @@ function Video({ video, developerMode }: { video: VideoChange; developerMode: bo
         )}
       </div>
       {video.whole && (
-        <p className="text-app-subtle">
+        <p className="text-kumo-subtle">
           Each chapter changed. The usual cause is a change to shared code, to the theme or to the kit.
         </p>
       )}
       {video.head.changed && (
-        <p className="text-app-subtle">
+        <p className="text-kumo-subtle">
           The title, the description, the voice, the music, the title card or the thumbnail changed.
           {developerMode && (
             <code className="ml-2 text-[12px]">
@@ -207,7 +207,7 @@ export function VideoChanges({
     return (
       <section aria-label="Changes" className="flex flex-col gap-2">
         <Text variant="heading">Changes</Text>
-        <p className="text-app-subtle">The changes show when the build passes.</p>
+        <p className="text-kumo-subtle">The changes show when the build passes.</p>
       </section>
     );
   }
@@ -226,7 +226,7 @@ export function VideoChanges({
         <Text variant="heading">Changes from {name}</Text>
         <p>{changesLine(changes)}</p>
         {changes.aula != null && (
-          <p className="text-app-subtle">
+          <p className="text-kumo-subtle">
             Built with aula {changes.aula.to}, was {changes.aula.from}. Each chapter counts as changed.
           </p>
         )}
@@ -234,7 +234,7 @@ export function VideoChanges({
       {moved.map((video) => (
         <Video key={video.id} video={video} developerMode={developerMode} />
       ))}
-      {same.length > 0 && <p className="text-app-subtle">{same.map(({ title }) => title).join(", ")} — unchanged</p>}
+      {same.length > 0 && <p className="text-kumo-subtle">{same.map(({ title }) => title).join(", ")} — unchanged</p>}
     </section>
   );
 }

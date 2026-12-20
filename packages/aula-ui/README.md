@@ -18,6 +18,11 @@ bar of every page of aula-cloud and the playlist of videos of a project (#2155).
   imports no shell (`aula-player`, `aula-cloud-worker`), no other core package and no app stylesheet.
 - Add the `@source` line of a new package with classes to `src/app.css`, and a new token to the one
   `@theme` there.
+- The cloud app and the top bar use Kumo's colour classes (`text-kumo-default`, `bg-kumo-tint`,
+  `border-kumo-line`). Do not add a second palette: a class with no token makes no CSS and no
+  error, and the boundary test of `dev-scripts` fails on an `app-` colour class. The one change to
+  Kumo's colours is the muted text (`text-kumo-subtle`): Kumo's light value is under 4.5:1 on
+  `kumo-tint`, so the `@theme` sets a darker one.
 - `pnpm --filter aula-ui typecheck` checks it; `pnpm build:parsers` makes its parser;
   `pnpm --filter aula-ui build:css` makes the stylesheet.
 - A component is generic: it takes its data as props and names no host.
