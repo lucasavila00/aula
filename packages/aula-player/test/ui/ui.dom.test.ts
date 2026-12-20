@@ -159,7 +159,12 @@ const mountDialogs = (props: Parameters<typeof PlayerDialogs>[0]): void => {
 
 /** A UI on a new page with `fake`, as the app makes it: it reads the kept settings one time. The
  * edge is the browser's on happy-dom, with the fakes. `full` is the element in full screen. */
-const open = (fake: Fake, full: Element | null | undefined, voices?: readonly string[] | null | undefined): Ui => {
+const open = (
+  fake: Fake,
+  full: Element | null | undefined,
+  voices?: readonly string[] | null | undefined,
+  recommended?: string | null | undefined,
+): Ui => {
   unmountDialogs();
   document.body.innerHTML = markup(ENGLISH);
   const dom = uiDom(document.body);
@@ -193,7 +198,12 @@ const open = (fake: Fake, full: Element | null | undefined, voices?: readonly st
       focusPlayer(dom.player, target);
     },
   });
-  const ui = createUi(dom, edge, voices == null ? started("en") : start("en", voices, "full", CATALOG), ENGLISH);
+  const ui = createUi(
+    dom,
+    edge,
+    voices == null ? started("en") : start("en", voices, "full", CATALOG, recommended),
+    ENGLISH,
+  );
   // Each event shows its new state at once, as the hand-written render did: React shows the menu
   // and its dialogs from the same store, in a flush.
   const send = (event: UiEvent): void => {
@@ -817,8 +827,8 @@ test("a site of aula site --copy-assets lists only the voices it bundles in the 
   settingsButton().click();
   menuItem("narrator").click();
   expect(rows()).toEqual(["", "aula/aula", "phonon/hugh"]);
-  // On aula-cloud, cloud/voice is the recommended voice, and it is first.
-  open(fakeEdge(memory()), null, ["aula/aula", "cloud/voice", "phonon/hugh"]);
+  // On aula-cloud, the host recommends cloud/voice, and it is first.
+  open(fakeEdge(memory()), null, ["aula/aula", "cloud/voice", "phonon/hugh"], "cloud/voice");
   settingsButton().click();
   menuItem("narrator").click();
   expect(rows()).toEqual(["", "cloud/voice", "aula/aula", "phonon/hugh"]);

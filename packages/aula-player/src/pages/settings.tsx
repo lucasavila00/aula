@@ -678,12 +678,13 @@ function VoicesDialog({
       (voice) => group.include(voice) && state.voices.includes(voice.id),
     );
     if (shown.length === 0) continue;
-    // `cloud/voice` first on aula-cloud, where it is the recommended voice; then the female voices,
-    // as the demo of Phonon lists them.
+    // The voice that the host recommends first (`cloud/voice` on aula-cloud), then the female
+    // voices, as the demo of Phonon lists them.
+    const others = shown.filter((v) => v.id !== state.recommended);
     const sorted = [
-      ...shown.filter((v) => v.provider === "cloud"),
-      ...shown.filter((v) => v.provider !== "cloud" && v.gender === "female"),
-      ...shown.filter((v) => v.gender !== "female"),
+      ...shown.filter((v) => v.id === state.recommended),
+      ...others.filter((v) => v.gender === "female"),
+      ...others.filter((v) => v.gender !== "female"),
     ];
     sections.push(
       <section key={group.language} aria-labelledby={`voices-group-${String(index)}`}>

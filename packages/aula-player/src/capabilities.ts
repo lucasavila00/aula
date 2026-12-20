@@ -203,6 +203,9 @@ export interface Site {
   /** The voices of the site that speak its language (`PageData.voices`): the dialog of the voices
    * lists only these, and a kept narrator is one of them. */
   voices: readonly string[];
+  /** The voice that the host of the page recommends for every video (`hostRecommended` of
+   * src/page-data.ts), or null: each video's own recommended voice. */
+  recommended: string | null | undefined;
   /** The weight file of aula-voice in the language of the repository (`PageData.weights`): the app
    * reads
    * it when it opens a video. */

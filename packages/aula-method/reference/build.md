@@ -67,6 +67,7 @@ With `--narration`, the site has the cloud voice. Without it, the site is the pl
 | File or place | What it has |
 | --- | --- |
 | `<meta name="aula-voice" content="cloud/voice">` in each HTML page | The player uses the cloud cues. |
+| `<meta name="aula-recommended-voice" content="cloud/voice">` in each HTML page | The player starts with the cloud voice, and "Use recommended" gives it. A voice that the viewer picked stays. |
 | `aula-cloud-voice.json` at the root of the site | The voice and the cues of the site: `voice`, `build` and `cues` (the hash of each cue of the site). |
 | `aula-cue/<hash>` at the root of the site | One finished cue. The build writes each finished cue that it made. |
 

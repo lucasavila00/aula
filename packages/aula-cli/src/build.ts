@@ -79,7 +79,8 @@ async function htmlFiles(capabilities: Capabilities<FsCapability>, folder: strin
   return found;
 }
 
-/** Adds the cloud voice to the site in `siteOut`: the meta tag in each HTML page, the voice and
+/** Adds the cloud voice to the site in `siteOut`: the meta tags in each HTML page (the voice, and
+ * the voice that the page recommends), the voice and
  * cue hashes in `aula-cloud-voice.json`, and each finished cue that the build made at
  * `aula-cue/<hash>`. */
 async function markCloudSite(
@@ -87,7 +88,8 @@ async function markCloudSite(
   siteOut: string,
   narration: CloudNarration,
 ): Promise<void> {
-  const meta = '<meta name="aula-voice" content="cloud/voice">';
+  const meta =
+    '<meta name="aula-voice" content="cloud/voice">\n    <meta name="aula-recommended-voice" content="cloud/voice">';
   for (const file of await htmlFiles(capabilities, siteOut, "")) {
     const at = path.join(siteOut, ...file.split("/"));
     const html = await capabilities.fs.readFile(at, "utf8");

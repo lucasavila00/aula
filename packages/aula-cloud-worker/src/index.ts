@@ -13,7 +13,8 @@
 // media-auth.ts), the player files at `/public/player/<player id>/` and the hosted files, with CORS
 // `*` and no cookie.
 // A site whose build made the cues of `cloud/voice` (narration.ts) gets `<meta name="aula-voice"
-// content="cloud/voice">` in each HTML page, its `CloudVoiceJson` at `/s/<id>/aula-cloud-voice.json` and
+// content="cloud/voice">` and `<meta name="aula-recommended-voice" content="cloud/voice">` in each
+// HTML page, its `CloudVoiceJson` at `/s/<id>/aula-cloud-voice.json` and
 // each finished cue at `/s/<id>/aula-cue/<hash>`, from R2. The page that runs the code of a bundle
 // is on the media origin, so that code cannot act as the app.
 
@@ -240,18 +241,22 @@ function etagMatches(header: string | null | undefined, etag: string): boolean {
   });
 }
 
-/** Adds `<meta name="aula-voice" content="cloud/voice">` to the `<head>` of an HTML page of a site
- * whose build made the cues of `cloud/voice`: the player adds the voice to its menu. */
+/** Adds `<meta name="aula-voice" content="cloud/voice">` and `<meta name="aula-recommended-voice"
+ * content="cloud/voice">` to the `<head>` of an HTML page of a site whose build made the cues of
+ * `cloud/voice`: the player adds the voice to its menu, and "Use recommended" gives it. */
 function markCloudVoice(page: Response): Response {
   const rewritten = new HTMLRewriter()
-    .on('meta[name="aula-voice"]', {
+    .on('meta[name="aula-voice"], meta[name="aula-recommended-voice"]', {
       element(element) {
         element.remove();
       },
     })
     .on("head", {
       element(element) {
-        element.append('<meta name="aula-voice" content="cloud/voice">', { html: true });
+        element.append(
+          '<meta name="aula-voice" content="cloud/voice"><meta name="aula-recommended-voice" content="cloud/voice">',
+          { html: true },
+        );
       },
     })
     .transform(page);

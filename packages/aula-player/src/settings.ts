@@ -390,27 +390,18 @@ const NO_MIX: MusicMix = {
   duckReleaseSeconds: 0,
 };
 
-/** The voice of aula-cloud (ADR 32): its build makes the cues, and its host adds the voice to the
- * page (`hostVoices` of src/page-data.ts). */
-export const CLOUD_VOICE = "cloud/voice";
-
-/** The voice that "Use recommended" gives on a page whose voices are `voices`, for a video that
- * recommends `narrator`: `cloud/voice` on aula-cloud (its build made the cues, so the page
- * downloads no voice model), else `narrator`. */
-export const recommendedVoice = (narrator: string, voices: readonly string[]): string =>
-  voices.includes(CLOUD_VOICE) ? CLOUD_VOICE : narrator;
-
-/** The video's value of each setting on a page whose voices are `voices`: the field of `theme`,
- * the catalog's default (`narrator` and `mix`) or the default of the setting (the captures, and
- * each setting before the build loads the video). The narrator is `recommendedVoice` of it. The
- * mode's is `scheme`, the browser's mode (Auto). */
+/** The video's value of each setting: the field of `theme`, the catalog's default (`narrator` and
+ * `mix`) or the default of the setting (the captures, and each setting before the build loads the
+ * video). The narrator is `recommended`, the voice that the host of the page recommends
+ * (`hostRecommended` of src/page-data.ts), when it has one. The mode's is `scheme`, the browser's
+ * mode (Auto). */
 export const videoValues = (
   theme: VideoTheme | null | undefined,
   scheme: Mode,
   catalog: NarrationCatalog | null | undefined,
-  voices: readonly string[],
+  recommended: string | null | undefined,
 ): SettingValues => ({
-  narrator: recommendedVoice(theme?.narrator ?? catalog?.defaultVoice ?? "", voices),
+  narrator: recommended ?? theme?.narrator ?? catalog?.defaultVoice ?? "",
   captions: theme ? { on: theme.captions.on, size: theme.captions.size } : SETTINGS_DEFAULTS.captions,
   captionColors: theme?.captions.colors ?? SETTINGS_DEFAULTS.captionColors,
   captionWords: SETTINGS_DEFAULTS.captionWords,

@@ -221,9 +221,9 @@ test(
     const cloud: unknown = JSON.parse(await fs.readFile(path.join(site, "aula-cloud-voice.json"), "utf8"));
     expect(cloud).toEqual({ voice: "cloud/voice:test:voice", build: request.data.build, cues: request.data.cues });
     for (const page of ["index.html", "two-columns/index.html", "two-columns/article/index.html"]) {
-      expect(await fs.readFile(path.join(site, page), "utf8")).toContain(
-        '<meta name="aula-voice" content="cloud/voice">',
-      );
+      const html = await fs.readFile(path.join(site, page), "utf8");
+      expect(html).toContain('<meta name="aula-voice" content="cloud/voice">');
+      expect(html).toContain('<meta name="aula-recommended-voice" content="cloud/voice">');
     }
     // Every cue that the service did not have was made and stored, and is next to the site.
     const puts = service.calls.filter((call) => call.method === "PUT" && call.path.startsWith("/cue/"));

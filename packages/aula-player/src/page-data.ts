@@ -45,6 +45,18 @@ export function hostVoices(document: {
     .filter((voice) => voice !== "");
 }
 
+/** The voice that the host of the page recommends for every video: the content of
+ * `<meta name="aula-recommended-voice" content="<voice>">`, or null when the page has none. aula-cloud
+ * recommends `cloud/voice` on the pages whose build made its cues; `aula site` and `aula web`
+ * recommend none, so each video speaks with its own recommended voice. */
+export function hostRecommended(document: {
+  querySelectorAll(selector: string): Iterable<{ getAttribute(name: string): string | null | undefined }>;
+}): string | null | undefined {
+  const [meta] = document.querySelectorAll('meta[name="aula-recommended-voice"]');
+  const voice = meta?.getAttribute("content")?.trim() ?? "";
+  return voice === "" ? null : voice;
+}
+
 /** The language of the repository, from the page's data. */
 export const pageLanguage = (capabilities: Capabilities<DocumentCapability>): NarrationLanguage =>
   pageData(capabilities.document).language;
@@ -59,6 +71,7 @@ export function readSite(capabilities: Capabilities<DocumentCapability | PageCap
   return {
     language: data.language,
     voices: [...data.voices, ...hostVoices(capabilities.document)],
+    recommended: hostRecommended(capabilities.document),
     weights: data.weights,
     isolationFailed:
       !capabilities.page.isolated && capabilities.document.documentElement.hasAttribute(ISOLATION_FAIL_MARK),

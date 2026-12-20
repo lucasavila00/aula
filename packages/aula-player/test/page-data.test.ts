@@ -1,7 +1,7 @@
 import { PAGE_DATA_ID } from "aula-engine";
 import { expect, test } from "vitest";
 
-import { hostVoices, pageData } from "../src/page-data.ts";
+import { hostRecommended, hostVoices, pageData } from "../src/page-data.ts";
 
 /** A page at `baseURI` whose data element has the text `text` (null: the page has no such element). */
 const page = (baseURI: string, text: string | null | undefined) => {
@@ -80,4 +80,16 @@ test("hostVoices reads the aula-voice meta elements, trimming and ignoring empty
     querySelectorAll: (selector: string) => (selector === 'meta[name="aula-voice"]' ? metas : []),
   };
   expect(hostVoices(document)).toEqual(["cloud/voice", "phonon/zoey"]);
+});
+
+/** A page whose `aula-recommended-voice` meta element has the content `content`. */
+const recommending = (content: string | null | undefined) => ({
+  querySelectorAll: (selector: string) =>
+    selector === 'meta[name="aula-recommended-voice"]' ? [{ getAttribute: () => content }] : [],
+});
+
+test("hostRecommended reads the aula-recommended-voice meta element; with none, or an empty one, it is null", () => {
+  expect(hostRecommended(recommending(" cloud/voice "))).toBe("cloud/voice");
+  expect(hostRecommended(recommending(" "))).toBeNull();
+  expect(hostRecommended({ querySelectorAll: () => [] })).toBeNull();
 });

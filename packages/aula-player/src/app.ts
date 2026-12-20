@@ -118,6 +118,7 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
     strings,
     site.language,
     site.voices,
+    site.recommended,
     capabilities.page.player,
   );
   page.showView("video");
