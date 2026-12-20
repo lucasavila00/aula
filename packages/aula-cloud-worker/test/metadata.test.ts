@@ -3,7 +3,9 @@
 
 import { expect, test } from "vitest";
 
-import { errorsText, FIRST_AULA_BUILD, parseMetadata, tooOldAula, unknownContract } from "../src/metadata.ts";
+import { CONTRACT_AULA } from "aula-cloud-core";
+
+import { errorsText, parseMetadata, tooOldAula, unknownContract } from "../src/metadata.ts";
 
 const snapshot = {
   aula: "0.42.0",
@@ -63,9 +65,11 @@ test("a metadata file of a newer contract is refused with one line and the aula 
 });
 
 test("an aula older than the first with aula build is refused with one line", () => {
-  expect(tooOldAula("0.41.0")).toBe(`aula 0.41.0 has no aula build: use aula ${FIRST_AULA_BUILD} or later`);
-  expect(tooOldAula(FIRST_AULA_BUILD)).toBeNull();
-  expect(tooOldAula("0.43.0")).toBeNull();
+  // The first release of contract 1, or, before a release writes it, the aula of the install.
+  const first = CONTRACT_AULA[1]?.first ?? "0.42.0";
+  expect(tooOldAula("0.41.0", "0.42.0")).toBe(`aula 0.41.0 has no aula build: use aula ${first} or later`);
+  expect(tooOldAula(first, "0.42.0")).toBeNull();
+  expect(tooOldAula("99.0.0", "0.42.0")).toBeNull();
 });
 
 test("the errors of the check become one line for each error, with its fix", () => {

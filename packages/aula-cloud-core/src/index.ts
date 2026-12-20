@@ -2,6 +2,8 @@
 // and the link formats that the Worker, the web app and the player share. No I/O, no React and no
 // Worker API.
 export { cardLine } from "./card.ts";
+export { CONTRACT, CONTRACT_AULA } from "./contract.ts";
+export type { ContractAula } from "./contract.ts";
 export { Parsers } from "./parsers.ts";
 export type {
   AulaBuildError,
