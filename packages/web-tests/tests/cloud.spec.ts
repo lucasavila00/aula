@@ -1643,9 +1643,16 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
   /** The banner and the videos of a repository on the front page. */
   const section = (repository: string) => page.getByRole("listitem", { name: `Project ${repository}`, exact: true });
 
+  /** The loads of a document in the tab: a move inside the web app is an Inertia visit, not a load. */
+  let loads = 0;
+  page.on("load", () => {
+    loads += 1;
+  });
+
   await test.step("a project shows its series", async () => {
     await page.goto(`${APP}/`);
     await expect(page.getByText("alice@example.com")).toBeVisible();
+    const loaded = loads;
     const homeTabs = page.getByRole("navigation", { name: "Home tabs" });
     await expect(homeTabs.getByRole("link", { name: "Projects", exact: true })).toHaveAttribute("aria-current", "page");
     await expect(homeTabs.getByRole("link", { name: "Builds", exact: true })).toHaveCount(0);
@@ -1662,6 +1669,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       published("two-columns"),
     );
     await expect(series).toContainText("2 videos");
+    expect(loads).toBe(loaded);
     // The reads of the git views need a session: a request with no session gets 401.
     expect((await fetch(`${APP}/api/artifacts/namespaces/default/repos`)).status).toBe(401);
   });
@@ -1708,20 +1716,27 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await expect(profile).toBeFocused();
     await profile.click();
 
-    // Turning it on saves the preference and loads the page again: the code diff is there.
-    const reloaded = page.waitForEvent("load");
+    // Turning it on saves the preference, and an Inertia visit gives the page its new props with
+    // the menu open: the code diff is there, and the document did not load again.
+    const loaded = loads;
     await developer.getByRole("switch").click();
-    await reloaded;
     await expect(page.getByRole("region", { name: "Code diff" })).toBeVisible();
+    await expect(developer.getByRole("switch")).toHaveAttribute("aria-checked", "true");
+    await page.keyboard.press("Escape");
 
-    // The project page now has the Code tab and the Builds tab too.
-    await page.goto(`${APP}/projects/finance`);
+    // The project page now has the Code tab and the Builds tab too. The breadcrumb and the home
+    // link of the top bar are Inertia visits.
+    const bar = page.locator(".aula-top-bar");
+    await bar.getByRole("link", { name: "finance", exact: true }).click();
+    await page.waitForURL(`${APP}/projects/finance`);
     await expect(tabs.getByRole("link", { name: "Code", exact: true })).toBeVisible();
     await expect(tabs.getByRole("link", { name: "Builds", exact: true })).toBeVisible();
-    await page.goto(`${APP}/`);
+    await bar.getByRole("link", { name: "aula-cloud", exact: true }).click();
+    await page.waitForURL(`${APP}/`);
     await expect(
       page.getByRole("navigation", { name: "Home tabs" }).getByRole("link", { name: "Builds", exact: true }),
     ).toBeVisible();
+    expect(loads).toBe(loaded);
   });
 
   await test.step("a published draft keeps its ref; a new push opens it again, and the next publish squashes only what is new", async () => {

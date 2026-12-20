@@ -2,17 +2,22 @@
 // the page, and the signed-in user's profile menu or the link to sign in. It draws only the data
 // that it gets. `current` is the last breadcrumb, with no link: the page of the web app, or the
 // title of the video. The profile menu is Kumo's `DropdownMenu`: who is signed in, the Developer mode switch and,
-// when the host has it, sign out.
+// when the host has it, sign out. A plain click on the home link or a breadcrumb calls the host's
+// `onNavigate` when it gives one (the web app makes it an Inertia visit); the link to sign in is
+// the browser's.
 
 import { DropdownMenu, Switch } from "@cloudflare/kumo";
 import { Fragment, type ReactNode } from "react";
 
 import type { TopBarData } from "./parsers.ts";
+import { Anchor } from "./playlist.tsx";
 
-/** What the bar shows, and what it does when the viewer signs out or changes developer mode. */
+/** What the bar shows, and what it does when the viewer follows a link of the app, signs out or
+ * changes developer mode. */
 export interface TopBarProps {
   readonly data: TopBarData;
   readonly current?: string | null | undefined;
+  readonly onNavigate?: ((href: string) => void) | null | undefined;
   readonly onSignOut?: (() => void) | null | undefined;
   readonly onDeveloperModeChange?: ((developerMode: boolean) => void) | null | undefined;
 }
@@ -22,7 +27,8 @@ const FOCUS =
 const BUTTON =
   "inline-flex h-8 cursor-pointer items-center justify-center rounded-[6px] border-0 bg-transparent text-kumo-default [font:inherit] no-underline whitespace-nowrap hover:bg-kumo-tint";
 
-export function TopBar({ data, current, onSignOut, onDeveloperModeChange }: TopBarProps): ReactNode {
+export function TopBar({ data, current, onNavigate, onSignOut, onDeveloperModeChange }: TopBarProps): ReactNode {
+  const follow = (href: string) => (onNavigate == null ? null : () => onNavigate(href));
   return (
     <header
       className={`aula-top-bar w-full min-h-12 border-b border-kumo-line bg-kumo-base font-app text-[14px] leading-5 font-medium text-kumo-default ${FOCUS}`}
@@ -32,20 +38,21 @@ export function TopBar({ data, current, onSignOut, onDeveloperModeChange }: TopB
           className="flex min-w-0 flex-1 items-center gap-[6px] overflow-hidden whitespace-nowrap"
           aria-label="Breadcrumbs"
         >
-          <a className="flex-none text-kumo-strong no-underline" href={data.home}>
+          <Anchor className="flex-none text-kumo-strong no-underline" href={data.home} onActivate={follow(data.home)}>
             {data.name}
-          </a>
+          </Anchor>
           {data.trail.map((crumb, index) => (
             <Fragment key={`${crumb.href}-${String(index)}`}>
               <span className="flex-none text-kumo-subtle" aria-hidden="true">
                 /
               </span>
-              <a
+              <Anchor
                 className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-kumo-subtle no-underline hover:text-kumo-default"
                 href={crumb.href}
+                onActivate={follow(crumb.href)}
               >
                 {crumb.label}
-              </a>
+              </Anchor>
             </Fragment>
           ))}
           {current != null && current !== "" && (
@@ -115,9 +122,9 @@ export function TopBar({ data, current, onSignOut, onDeveloperModeChange }: TopB
               </DropdownMenu.Portal>
             </DropdownMenu>
           ) : data.signIn != null ? (
-            <a className={`${BUTTON} px-3`} href={data.signIn}>
+            <Anchor className={`${BUTTON} px-3`} href={data.signIn}>
               Sign in
-            </a>
+            </Anchor>
           ) : null}
         </div>
       </div>

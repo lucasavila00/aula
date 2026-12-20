@@ -4,6 +4,7 @@
 // mode adds the ids and the hashes. The Worker gives the lines (changes.ts of aula-cloud-worker);
 // this file only marks the changed words of a pair of lines.
 import { Badge, Text } from "@cloudflare/kumo";
+import { Link } from "@inertiajs/react";
 import {
   changesLine,
   type ChapterChange,
@@ -165,9 +166,9 @@ function Video({ video, developerMode }: { video: VideoChange; developerMode: bo
         <Badge variant={BADGE[video.state]}>{STATE[video.state]}</Badge>
         {developerMode && <code className="text-[12px] text-kumo-subtle">{video.id}</code>}
         {video.link != null && (
-          <a className="ml-auto text-sm underline" href={video.link}>
+          <Link className="ml-auto text-sm underline" href={video.link}>
             {video.state === "removed" ? "Watch the published version" : "Watch this version"}
-          </a>
+          </Link>
         )}
       </div>
       {video.whole && (

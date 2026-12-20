@@ -8,6 +8,10 @@
 // handler of the Worker at /api/artifacts/. The playlist of videos is `Playlist` of aula-ui
 // (#2155): the same look as the player. The cloud builds no stills yet, so the cards show its
 // empty stage box until the Worker gives a still URL.
+//
+// Each move between pages of the app is an Inertia visit (#2246): a `Link`, the `onNavigate` of the
+// top bar and the `onPlay` of the playlist (`router.visit`), and the actions (`router.post`,
+// `router.delete`). Only a move out of the app (sign in, sign out) loads a document.
 import {
   Badge,
   Banner,
@@ -127,20 +131,15 @@ const signOut = (): void => {
   router.post("/logout");
 };
 
-/** Saves the developer mode of the signed-in person, then loads the page again. */
-async function saveDeveloperMode(developerMode: boolean): Promise<void> {
-  const answer = await window.fetch("/api/preferences", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ developerMode }),
-  });
-  if (!answer.ok) throw new Error(`the preference was not saved: HTTP ${String(answer.status)}`);
-  window.location.reload();
-}
+/** Goes to the page `href` of the app with an Inertia visit. */
+const navigate = (href: string): void => {
+  router.visit(href);
+};
 
-/** Turns developer mode on or off for the signed-in person. */
-const changeDeveloperMode = (developerMode: boolean): void => {
-  void saveDeveloperMode(developerMode);
+/** Turns developer mode on or off for the signed-in person. The Worker saves it and sends the
+ * browser back to the page `back` (303): Inertia loads its new props and keeps the open menu. */
+const changeDeveloperMode = (developerMode: boolean, back: string): void => {
+  router.post("/preferences", { developerMode, back }, { preserveState: true, preserveScroll: true });
 };
 
 /** The look of a tab of the page: the selected tab has the line of the accent. */
@@ -229,9 +228,16 @@ function Shell({
   tabs?: ReactNode | null | undefined;
   children: ReactNode;
 }) {
+  const { url } = usePage();
   return (
     <>
-      <TopBar data={bar} current={current} onSignOut={signOut} onDeveloperModeChange={changeDeveloperMode} />
+      <TopBar
+        data={bar}
+        current={current}
+        onNavigate={navigate}
+        onSignOut={signOut}
+        onDeveloperModeChange={(on) => changeDeveloperMode(on, url)}
+      />
       <main className={`app-page ${PAGE} ${SHELL} ${FOCUS}`}>
         {tabs != null && <div className="-mb-4">{tabs}</div>}
         {children}
@@ -406,6 +412,7 @@ export function Videos({ bar, current, repositories, errors }: VideosProps) {
                   ]}
                   strings={PLAYLIST_STRINGS}
                   showSeriesTitles={false}
+                  onPlay={(video) => navigate(video.href)}
                 />
               )}
             </li>
@@ -453,6 +460,7 @@ export function Repository({ bar, current, repository, kind, series }: Repositor
         }))}
         strings={PLAYLIST_STRINGS}
         showSeriesTitles={kind !== "video"}
+        onPlay={(video) => navigate(video.href)}
         className="pb-12"
       />
     </Shell>
@@ -764,19 +772,19 @@ export function Branch({
             <ul className="flex flex-col gap-2">
               {videos.map((video) => (
                 <li key={video.video} className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                  <a className="font-medium text-kumo-link hover:underline" href={video.link}>
+                  <Link className="font-medium text-kumo-link hover:underline" href={video.link}>
                     {video.title}
-                  </a>
+                  </Link>
                   <span className="text-kumo-subtle">{plural(video.chapters, "chapter", "chapters")}</span>
                   {bar.developerMode && <code className="text-[12px] text-kumo-subtle">{video.video}</code>}
                   {video.main != null && (
-                    <a
+                    <Link
                       className="ml-auto text-kumo-subtle hover:underline"
                       href={video.main}
                       aria-label={`Published version of ${video.title}`}
                     >
                       Published version
-                    </a>
+                    </Link>
                   )}
                 </li>
               ))}
@@ -1107,9 +1115,9 @@ export function Commit({
           <ul className="flex flex-col gap-1">
             {commit.videos.map((video) => (
               <li key={video.video}>
-                <a className="underline" href={video.link}>
+                <Link className="underline" href={video.link}>
                   {video.title}
-                </a>
+                </Link>
               </li>
             ))}
           </ul>
@@ -1287,9 +1295,9 @@ export function Job({ bar, current, job, retryable }: JobProps) {
           <ul className="flex flex-col gap-1">
             {job.videos.map((video) => (
               <li key={video.video}>
-                <a className="underline" href={video.link}>
+                <Link className="underline" href={video.link}>
                   {video.title}
-                </a>
+                </Link>
               </li>
             ))}
           </ul>
@@ -1305,9 +1313,16 @@ export function Job({ bar, current, job, retryable }: JobProps) {
 /** The page of a video link: the app's top bar, then the video in a frame of the media origin.
  * The address bar keeps the app's URL. */
 export function Video({ bar, current, title, frame }: VideoProps) {
+  const { url } = usePage();
   return (
     <div className={`flex h-dvh flex-col ${PAGE}`}>
-      <TopBar data={bar} current={current} onSignOut={signOut} onDeveloperModeChange={changeDeveloperMode} />
+      <TopBar
+        data={bar}
+        current={current}
+        onNavigate={navigate}
+        onSignOut={signOut}
+        onDeveloperModeChange={(on) => changeDeveloperMode(on, url)}
+      />
       <main className="min-h-0 flex-1">
         <VideoFrame title={title} src={frame} full />
       </main>
@@ -1399,9 +1414,9 @@ export function Version({
           <ul className="flex flex-col gap-2">
             {videos.map((video) => (
               <li key={video.video}>
-                <a className="font-medium text-kumo-link hover:underline" href={video.link}>
+                <Link className="font-medium text-kumo-link hover:underline" href={video.link}>
                   {video.title}
-                </a>
+                </Link>
               </li>
             ))}
           </ul>
