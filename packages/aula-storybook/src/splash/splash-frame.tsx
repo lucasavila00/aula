@@ -1,10 +1,9 @@
 // One frozen state of the loading splash: the markup that the build writes into the page
 // (`splashMarkup`), painted by the code that paints it in the page (`paintSplash`, `endSplash`),
 // with no load, no timer and no network.
-import MARK from "aula-engine/mark.svg?raw";
 import { uiStrings } from "../../../aula-player/src/ui-catalog/index.ts";
 
-import { splashMarkup } from "../../../aula-player/src/splash/markup.ts";
+import { splashMarkup } from "../../../aula-player/src/splash/html.ts";
 import { endSplash, paintSplash } from "../../../aula-player/src/splash/splash.ts";
 import { SPLASH_STATES, type SplashStateName } from "./states.ts";
 
@@ -20,7 +19,7 @@ export function SplashFrame({ language, state }: SplashFrameProps) {
   const paint = (element: HTMLDivElement | null | undefined): void => {
     if (!element) return;
     const strings = uiStrings(language);
-    element.innerHTML = splashMarkup(MARK);
+    element.innerHTML = splashMarkup();
     element.removeAttribute("data-state");
     element.removeAttribute("data-failed");
     element.removeAttribute("data-live");

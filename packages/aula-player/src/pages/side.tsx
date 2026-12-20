@@ -19,6 +19,7 @@ import { shallow } from "@tanstack/store";
 import { Fragment, type KeyboardEvent, type ReactNode, type Ref, useRef } from "react";
 
 import type { Video, ViewName } from "aula-engine";
+import { Icon } from "aula-ui/icon";
 import { VIEWS } from "aula-project";
 import { shownAt, titleOf } from "../library.ts";
 import { chapterLabel, chapterNumber, viewLabel, viewOf } from "../views.ts";
@@ -251,13 +252,7 @@ function Playlist({
       >
         <span className="series-name min-w-0 truncate font-bold empty:hidden">{series}</span>
         <span className="video-meta flex-none text-meta text-page-fg-2 empty:hidden">{meta}</span>
-        <svg
-          viewBox="0 0 24 24"
-          aria-hidden="true"
-          className="ml-auto size-[18px] flex-none fill-none stroke-current stroke-2 group-aria-expanded:rotate-180"
-        >
-          <path d="M7 10l5 5 5-5" />
-        </svg>
+        <Icon name="caret-down" className="ml-auto size-[18px] group-aria-expanded:rotate-180" />
       </button>
       <section
         ref={listRef}
