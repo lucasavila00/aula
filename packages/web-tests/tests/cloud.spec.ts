@@ -53,7 +53,7 @@ import { FIXTURES_SITE } from "../sites.ts";
 // (../mcp-host.ts: Open plays the commit, Publish makes the first version), and `publish`: each
 // publish adds one squash commit to main, a version whose message parses (ADR 31), with the draft
 // merged into main when main moved, or a conflict. Git only grows: the guard refuses a force push,
-// a deletion, a push of more than one ref and a push to a taken draft name. A second repository of one video, "onboarding", is
+// a deletion, a push of more than one ref and a push to a taken draft branch. A second repository of one video, "onboarding", is
 // built and published too. The web app signs in at Keycloak, creates a repository, lists the
 // published videos of each repository, plays a video in a frame, shows a draft (a commit's jobs,
 // its build, its code diff, the links of its video and of the video of main), retries a build, publishes a
@@ -727,7 +727,11 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       "call publish with the draft and its commit",
       "update @beff/aula-cli to the version of the app",
       "lucas-video-01-edit-1219",
-      "A draft name stays taken forever",
+      "A draft is a branch with a name",
+      "the branch is its id",
+      "The first push of a branch names the draft from the subject of its first new commit",
+      "the title of the version is the draft's name",
+      "A draft branch stays taken forever",
       "Never rebase or force push",
       "retry a job that stopped or failed because of the install, not one whose video has errors",
       // What a repository must have.
@@ -835,7 +839,9 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     // The lines of the repository: up to the next line that is not indented (the next repository).
     const next = all.slice(start + 1).findIndex((line) => !line.startsWith(" "));
     const lines = all.slice(start + 1, next === -1 ? all.length : start + 1 + next);
-    const at = lines.findIndex((line) => line.startsWith(`  ${name} @`));
+    const at = lines.findIndex((line) =>
+      name === "main" ? line.startsWith("  main @") : line.includes(` (${name}) @`),
+    );
     if (at === -1) return "";
     const rest = lines.slice(at + 1);
     const end = rest.findIndex((line) => !line.startsWith("    "));
@@ -870,7 +876,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     // The guard writes the head and an accepted job when Artifacts accepts the push: list shows
     // the draft before the push event starts the Workflow.
     expect(await listed("finance", "maria/two-columns")).toMatch(
-      /^ {2}maria\/two-columns @[0-9a-f]{40}: building: [a-zA-Z ]+, \d+ s$/,
+      /^ {2}two columns \(maria\/two-columns\) @[0-9a-f]{40}: building: [a-zA-Z ]+, \d+ s$/,
     );
   });
 
@@ -1082,15 +1088,16 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     const changes = /^ {4}changes \d+ videos?, \d+ chapters?$/;
     for (const name of ["maria/two-columns", "bob/columns", "carol/columns"]) {
       const [line, changesLine, steps] = (await listed("finance", name)).split("\n");
+      const draftName = name === "maria/two-columns" ? "two columns" : name;
       expect(line).toBe(
-        `  ${name} @${commits[name] ?? ""}: ${preview(name, "two-columns")} ${preview(name, "two-columns-short")} (finance@${commits[name] ?? ""}/build/1)`,
+        `  ${draftName} (${name}) @${commits[name] ?? ""}: ${preview(name, "two-columns")} ${preview(name, "two-columns-short")} (finance@${commits[name] ?? ""}/build/1)`,
       );
       expect(changesLine).toMatch(changes);
       expect(steps).toMatch(times);
     }
     const [firstWeekLine, firstWeekChanges, firstWeekSteps] = (await listed("onboarding", "first-week")).split("\n");
     expect(firstWeekLine).toBe(
-      `  first-week @${firstWeek}: ${APP}/r/onboarding/@${firstWeek}/two-columns-short/ (onboarding@${firstWeek}/build/1)`,
+      `  your first week (first-week) @${firstWeek}: ${APP}/r/onboarding/@${firstWeek}/two-columns-short/ (onboarding@${firstWeek}/build/1)`,
     );
     expect(firstWeekChanges).toMatch(changes);
     expect(firstWeekSteps).toMatch(times);
@@ -1099,7 +1106,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       const commit = rowCommits[row] ?? "";
       const [rowLine, rowAula] = (await listed("onboarding", rowDraft(row))).split("\n");
       expect(rowLine).toBe(
-        `  ${rowDraft(row)} @${commit}: ${APP}/r/onboarding/@${commit}/two-columns-short/ (onboarding@${commit}/build/1)`,
+        `  aula ${row} (${rowDraft(row)}) @${commit}: ${APP}/r/onboarding/@${commit}/two-columns-short/ (onboarding@${commit}/build/1)`,
       );
       expect(rowAula).toBe(`    aula ${row} (the app is on ${VERSION})`);
     }
@@ -1790,7 +1797,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(second.refused, second.text).toBe(false);
     const secondVersion = mainVersion(work);
     expect(second.text.split("\n")[0]).toBe(
-      `version 2 of finance: "a newer version", main is ${secondVersion.commit} (the squash of 1 commit of maria/two-columns)`,
+      `version 2 of finance: "two columns", main is ${secondVersion.commit} (the squash of 1 commit of maria/two-columns)`,
     );
     expect(secondVersion.parents).toEqual([previous]);
     expect(tree(work, secondVersion.commit)).toBe(tree(work, newer));
@@ -1851,7 +1858,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await bar.getByRole("button", { name: "Options" }).click();
     await page
       .getByRole("dialog", { name: "Options" })
-      .getByRole("link", { name: /^maria\/two-columns/ })
+      .getByRole("link", { name: /^two columns/ })
       .click();
     await page.waitForURL(`${APP}/projects/finance/drafts/maria/two-columns`);
     await bar.getByRole("button", { name: "Options" }).click();
@@ -2098,7 +2105,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(main()).toBe(before);
   });
 
-  await test.step("git only grows: a force push, a deletion, a tag and other history on a taken draft name are refused", async () => {
+  await test.step("git only grows: a force push, a deletion, a tag and other history on a taken draft branch are refused", async () => {
     const egress = commits["egress"] ?? "";
     // A force push: the draft's head is not in the history of the new commit.
     gitOk(work, "switch", "egress");
@@ -2178,8 +2185,24 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
   await test.step("Publish in the web app merges the draft into main, and the version page shows what it changed", async () => {
     const bob = commits["bob/columns"] ?? "";
     const previous = main();
+    // The name of the draft is the subject of its first commit. Rename it in the top bar: a click
+    // on the name gives the field, and Enter saves it.
+    const draftBar = page.locator(".aula-top-bar");
+    await expect(draftBar.locator('[aria-current="page"]')).toHaveText("bob/columns");
+    await draftBar.getByRole("button", { name: "Rename bob/columns" }).click();
+    const nameField = draftBar.getByRole("textbox", { name: "Name" });
+    await nameField.fill("Bob's title");
+    await nameField.press("Enter");
+    await expect(draftBar.locator('[aria-current="page"]')).toHaveText("Bob's title");
+    await expect(page.getByRole("heading", { level: 1, name: "Bob's title" })).toBeVisible();
+    expect((await listed("finance", "bob/columns")).split("\n")[0]).toContain("Bob's title (bob/columns)");
+    await page.goto(`${APP}/projects/finance/drafts`);
+    const renamedRow = page.getByRole("row").filter({ hasText: "bob/columns" });
+    await expect(renamedRow).toContainText("Bob's title");
+    await expect(renamedRow).toContainText("bob/columns");
+    await page.goto(`${APP}/projects/finance/drafts/bob/columns`);
+    await expect(page.getByLabel("Title of the version")).toHaveCount(0);
     // main moved since bob started: the app merges the draft into main, and builds the merge.
-    await page.getByLabel("Title of the version").fill("Bob's title");
     await page.getByRole("button", { name: "Publish" }).click();
     await page.waitForURL(`${APP}/projects/finance/history/3`, { timeout: 240_000 });
     await expect(page.getByRole("heading", { name: /Version 3/ })).toBeVisible();
@@ -2227,7 +2250,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     const versions = page.getByRole("list", { name: "Versions" }).getByRole("listitem");
     await expect(versions).toHaveCount(3);
     await expect(versions.nth(0)).toContainText("Version 3 · Bob's title");
-    await expect(versions.nth(1)).toContainText("Version 2 · a newer version");
+    await expect(versions.nth(1)).toContainText("Version 2 · two columns");
     await expect(versions.nth(2)).toContainText("Version 1 · two columns");
     await versions.nth(1).getByRole("link").click();
     await page.waitForURL(`${APP}/projects/finance/history/2`);
