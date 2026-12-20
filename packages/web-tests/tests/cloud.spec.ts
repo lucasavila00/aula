@@ -1357,8 +1357,10 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(token, "the card URL has a token").not.toBe("");
     // A page of a third origin, with no isolation headers, makes the frame as the card of show
     // does: a `blob:` document of lite.html with each URL absolute (no `<base>`) and the meta of
-    // the video, in a sandbox of scripts only.
-    const host = "http://localhost:8790";
+    // the video, in a sandbox of scripts only. It is on the same loopback address space as the
+    // media origin, as the browser allows a `localhost` page to fetch `127.0.0.1` only when both
+    // are loopback.
+    const host = "http://127.0.0.1:8790";
     const hostPage = (link: string): string => `<!DOCTYPE html>
 <html><body><script type="module">
 const player = ${JSON.stringify(player)};
