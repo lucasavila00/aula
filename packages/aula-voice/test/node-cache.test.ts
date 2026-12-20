@@ -19,7 +19,7 @@ const tested = await nodeEngine();
 
 const BYTES = new TextEncoder().encode("the bytes of a stem");
 const FILE: PinnedFile = {
-  host: "https://assets.example/aula-ost/stems/",
+  host: "https://assets.example/aula-cdn/aula-ost/stems/",
   name: "pulse-0.wav",
   bytes: BYTES.length,
   sha256: createHash("sha256").update(BYTES).digest("hex"),
@@ -54,7 +54,7 @@ test("a stem downloads from the host of the stems one time, and then comes from 
   const bag = bagOf(fetcher(BYTES, urls), nodeFs);
   expect(await hostedBytes(bag, cache, null, FILE)).toEqual({ _tag: "Right", right: BYTES });
   expect(await hostedBytes(bag, cache, null, FILE)).toEqual({ _tag: "Right", right: BYTES });
-  expect(urls).toEqual([`https://assets.example/aula-ost/stems/${FILE.sha256}/pulse-0.wav`]);
+  expect(urls).toEqual([`https://assets.example/aula-cdn/aula-ost/stems/${FILE.sha256}/pulse-0.wav`]);
   expect(await fs.readFile(kept(cache))).toEqual(Buffer.from(BYTES));
 });
 

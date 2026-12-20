@@ -103,7 +103,7 @@ A series that wants one look for its site gives `page` in the repository theme.
 
 `isolation.js` stays at the site root: a service worker controls only the pages below its own folder.
 
-The URL of a CDN file is a base and its key: aula's CDN, `aula-cdn/` of the site, or `aula-cdn/` of the install of `cloud` in `aula.json`.
+The URL of a CDN file is `<origin>/aula-cdn/<key>`. The origin is aula's host, or the `cloud` of `aula.json`. A copy in a site is at `aula-cdn/<key>` of the site.
 
 The bundle of a video has these files:
 
@@ -131,7 +131,7 @@ A Phonon voice needs a cross-origin isolated page. A static host cannot send the
 
 ## The model file
 
-The weight file of the narrator's aula voice (aula-voice, about 17 MB, Apache-2.0) and the music stems are not in the site or in an npm package. aula's host serves each at `<sha256>/<file>` of its folder. The site list (`site-<build>.json`) has the URL of each hosted file of the site.
+The weight file of the narrator's aula voice (aula-voice, about 17 MB, Apache-2.0) and the music stems are not in the site or in an npm package. aula's host serves each at `aula-cdn/<key>`, where `<key>` is the key of its registry row (`<prefix><sha256>/<name>`). The site list (`site-<build>.json`) has the URL of each hosted file of the site.
 
 - The CLI downloads them into the asset cache ([Files](./cli.md#files)). A failed download stops the command.
 - `aula web` serves them from the asset cache at `aula-cdn/<key>`, so it works offline after the first download.

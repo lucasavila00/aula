@@ -7,7 +7,7 @@ import { join } from "node:path";
 import process from "node:process";
 
 import { expect, type Locator } from "@playwright/test";
-import { CONTRACT_AULA } from "aula-cloud-core";
+import { CDN_FOLDER, CONTRACT_AULA } from "aula-cloud-core";
 
 import {
   APP,
@@ -239,6 +239,14 @@ async function hostPacked(local: LocalState, origin: string, packed: { aula: str
   return hosted;
 }
 
+/** The key of a CDN file at its URL `<origin>/aula-cdn/<key>`. */
+function keyOfHostedUrl(url: string): string {
+  const pathname = new URL(url).pathname;
+  const prefix = `/${CDN_FOLDER}`;
+  if (!pathname.startsWith(prefix)) throw new Error(`${url} is not a CDN file`);
+  return pathname.slice(prefix.length);
+}
+
 /** The pin of aula-voice's weight file of the site of the fixtures (its page data). */
 function weightsOfFixtures(): { url: string; sha256: string; name: string } {
   const html = readFileSync(join(FIXTURES_SITE, "index.html"), "utf8");
@@ -395,6 +403,7 @@ async function http(method, url, hash) {
     ["GET", "https://registry.npmjs.org/left-pad"],
     ["PUT", "https://registry.npmjs.org/left-pad"],
     ["GET", "${HOSTED_ORIGIN}/"],
+    ["GET", "${HOSTED_ORIGIN}/aula-cdn/aula-voice/models/aula-voice/${"0".repeat(64)}/aula-voice.avw"],
     ["GET", "${HOSTED_ORIGIN}/aula-voice/models/aula-voice/${"0".repeat(64)}/aula-voice.avw"],
     ["GET", ${JSON.stringify(hosted)}, true],
     ["POST", "http://source/finance.git/git-receive-pack"],
@@ -559,7 +568,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
   const { url: hostedUrl, sha256: hostedSha256, name: hostedName } = weightsOfFixtures();
   const siteHosted = hostedOfFixtures();
   await test.step("the install starts with no hosted file in R2", async () => {
-    expect(await local.r2Has(`cdn${new URL(hostedUrl).pathname}`)).toBe(false);
+    expect(await local.r2Has(`cdn/${keyOfHostedUrl(hostedUrl)}`)).toBe(false);
     expect(cloud.host.requests).toEqual([]);
   });
   // `wrangler dev` starts while the test puts the packed aula and CLI in R2 and makes the
@@ -574,7 +583,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
   // from the local fixture assets, so the browser never needs the external host.
   await page.context().route(`${HOSTED_ORIGIN}/**`, async (route) => {
     const path = new URL(route.request().url()).pathname;
-    const match = /\/([0-9a-f]{64})\/([^/]+)$/.exec(path);
+    const match = path.startsWith(`/${CDN_FOLDER}`) ? /\/([0-9a-f]{64})\/([^/]+)$/.exec(path) : null;
     const file = match == null ? null : findHosted(`${match[1] ?? ""}/${match[2] ?? ""}`);
     if (file == null) {
       await route.fulfill({
@@ -966,7 +975,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(new Set(firstHosted).size, firstHosted.join("\n")).toBe(firstHosted.length);
     expect(firstHosted).toContain(new URL(hostedUrl).pathname);
     for (const key of siteHosted) {
-      expect(firstHosted, key).toContain(`/${key}`);
+      expect(firstHosted, key).toContain(`/${CDN_FOLDER}${key}`);
       expect(await local.r2Has(`cdn/${key}`), key).toBe(true);
     }
     // The player is in R2 by its id (`npm.id`), its files by their SHA-256, not by an aula version.
@@ -1169,9 +1178,11 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     // A hosted file with other bytes fails the build before it passes, and R2 does not keep it.
     const zoey = await listed("finance", "zoey");
     expect(zoey).toContain("hosted files failed");
-    const wrong = new RegExp(`${cloud.host.url}(\\S+/([0-9a-f]{64}/[^/\\s]+)) does not have its SHA-256`).exec(zoey);
+    const wrong = new RegExp(
+      `${cloud.host.url}/${CDN_FOLDER}(\\S+/([0-9a-f]{64}/[^/\\s]+)) does not have its SHA-256`,
+    ).exec(zoey);
     expect(wrong, zoey).not.toBeNull();
-    expect(await local.r2Has(`cdn${wrong?.[1] ?? ""}`)).toBe(false);
+    expect(await local.r2Has(`cdn/${wrong?.[1] ?? ""}`)).toBe(false);
     expect(zoey).not.toContain(APP);
     // A build whose aula-npm/ does not have the id npm.id is refused, and R2 has no player of it.
     const npmId = await listed("finance", "npm-id");
@@ -1238,7 +1249,8 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       "GET https://registry.npmjs.org/left-pad 200",
       "PUT https://registry.npmjs.org/left-pad 403",
       `GET ${HOSTED_ORIGIN}/ 403`,
-      `GET ${HOSTED_ORIGIN}/aula-voice/models/aula-voice/${"0".repeat(64)}/aula-voice.avw 404`,
+      `GET ${HOSTED_ORIGIN}/aula-cdn/aula-voice/models/aula-voice/${"0".repeat(64)}/aula-voice.avw 404`,
+      `GET ${HOSTED_ORIGIN}/aula-voice/models/aula-voice/${"0".repeat(64)}/aula-voice.avw 403`,
       `GET ${hostedUrl} 200 ${hostedSha256}`,
       "POST http://source/finance.git/git-receive-pack 403",
     ]) {

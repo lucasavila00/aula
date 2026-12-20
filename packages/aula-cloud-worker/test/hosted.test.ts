@@ -43,7 +43,7 @@ function cdn(): { readonly asked: string[]; readonly capabilities: Capabilities<
       http: async (input) => {
         const url = input instanceof Request ? input.url : input.toString();
         asked.push(url);
-        if (url !== `https://cdn.example/${KEY}`) return new Response("not found", { status: 404 });
+        if (url !== `https://cdn.example/aula-cdn/${KEY}`) return new Response("not found", { status: 404 });
         return new Response(new Response("pad").body);
       },
     }),
@@ -65,14 +65,14 @@ test("a key of aula's CDN is stored at cdn/<key> and read from R2 after; another
   expect([...bucket.objects.keys()]).toEqual([`cdn/${KEY}`]);
   expect(bucket.sha256).toEqual(["a".repeat(64)]);
   expect(await text(KEY)).toBe("pad");
-  expect(fake.asked).toEqual([`https://cdn.example/${KEY}`]);
+  expect(fake.asked).toEqual([`https://cdn.example/aula-cdn/${KEY}`]);
 
   const refused = async (key: string): Promise<string | null | undefined> => {
     const read = await readCdn(capabilities, key);
     return read != null && "refused" in read ? read.refused.message : null;
   };
   const other = `fake/stems/${"b".repeat(64)}/other.wav`;
-  expect(await refused(other)).toBe(`https://cdn.example/${other} gave 404`);
+  expect(await refused(other)).toBe(`https://cdn.example/aula-cdn/${other} gave 404`);
   expect(await refused("fake/stems/LICENSE")).toBe(
     "fake/stems/LICENSE is not a key <prefix><sha256>/<name> of aula's CDN",
   );

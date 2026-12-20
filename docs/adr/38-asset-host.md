@@ -6,7 +6,8 @@ aula downloads its large files (voice weights, models, music stems) from one ass
 
 This host is not the storage of an aula-cloud install, which has its own rule ([ADR 33](33-cloud-r2-is-immutable.md)).
 
-- **A key names its content.** A file that aula loads is at `<prefix><sha256>/<name>`. A new version of a file (new weights, new stems) is a new file with a new key.
+- **One URL shape.** A CDN file is at `<origin>/aula-cdn/<key>`. The origin is aula's host, or the `cloud` of `aula.json` for an aula-cloud install. The `key` is `<prefix><sha256>/<name>`. A site copies a file to `aula-cdn/<key>` and `aula web` serves it there.
+- **A key names its content.** A new version of a file (new weights, new stems) is a new file with a new key.
 - **A write never replaces.** An upload fails when the key exists.
 - **Nothing deletes.** No script, workflow or person deletes a file of the host. A file that no aula names any more stays.
 - **Served as immutable.** Each file is served with `Cache-Control: public, max-age=31536000, immutable`.
@@ -24,6 +25,7 @@ No delete means no decision about which old aula is still in use, and no broken 
 - The host grows with each new file. Storage is cheap next to a broken release.
 - A mistake in an uploaded file is fixed with a new file and a new key, never by a replacement.
 - A copy of a CDN file in a site keeps the key. `aula site --copy-cdn` writes the copy at `aula-cdn/<key>`. `aula web` serves the same path.
+- The old files of aula's host stay in the bucket at `<key>`, and their rows stay in the manifest. No registry or player reads them.
 
 ## The manifest and the files
 
@@ -41,15 +43,15 @@ No delete means no decision about which old aula is still in use, and no broken 
 | `source` | Where the same bytes come from: a URL, a file of this repository (`repo:<path>`), or a recipe of this page (`recipe:<name>`). |
 | `role` | `engine`: a registry of `crates/aula-site` names the file. `notice`: nothing loads it (a license file, a notice, `voices.jsonl`). |
 
-A file that aula loads has the key `<prefix><sha256>/<name>`, so its URL never changes and a copy kept by its URL is never old. A license file or a notice can also be beside such a file (`<prefix><sha256 of that file>/LICENSE`) or at `<prefix><name>`.
+A file that aula loads has a row at `aula-cdn/<key>`, where `<key>` is `<prefix><sha256>/<name>`. Its URL is the origin and that row key, so it never changes and a copy kept by its URL is never old. The old rows at `<key>` stay in the manifest for the old objects: they are checked, and nothing reads them for a URL or a registry. The manifest is append-only: a row is added, and no row is changed or removed. A license file or a notice can also be beside such a file (`<prefix><sha256 of that file>/LICENSE`) or at `<prefix><name>`.
 
 ### Who reads it
 
 | Reader | How |
 | --- | --- |
-| `crates/aula-cdn` | `build.rs` reads the manifest into the table that `hosted("…")` reads. |
+| `crates/aula-cdn` | `build.rs` checks every row and gives the table that `hosted("…")` reads from the rows in `aula-cdn/`. |
 | `crates/aula-site` | `voices.rs`, `taggers.rs` and `stems.rs` name each file by its SHA-256 with `hosted("…")`. A file that is not in the manifest with the role `engine` does not compile. |
-| The origin | `HOSTED_ORIGIN` of `crates/aula-cdn` is the one copy. The engine gives it (`hosted-origin` of the `site` interface). The URL of a file is the origin and its key, or `<cloud>/aula-cdn/<key>` with the `cloud` of `aula.json`. |
+| The origin | `HOSTED_ORIGIN` of `crates/aula-cdn` is the one copy. The engine gives it (`hosted-origin` of the `site` interface). The URL of a file is `<origin>/aula-cdn/<key>`, where the origin is aula's host or the `cloud` of `aula.json`. |
 | `packages/dev-scripts/phonon-voices.ts` | It writes `voices.rs` from the manifest. |
 | `cargo run -p aula-cdn -- <command>` | The commands below. |
 
@@ -57,19 +59,19 @@ A file that aula loads has the key `<prefix><sha256>/<name>`, so its URL never c
 
 | Check | It fails on |
 | --- | --- |
-| The build of `aula-cdn` | A bad row: its columns, its SHA-256, its size, its role, two rows of one key, rows that are not sorted, a row of the role `engine` that is not at `<prefix><sha256>/<name>`. |
+| The build of `aula-cdn` | A bad row: its columns, its SHA-256, its size, its role, two rows of one key, rows that are not sorted, a row of the role `engine` whose key (without `aula-cdn/`) is not at `<prefix><sha256>/<name>`, or two rows of the same set (`aula-cdn/` or the old rows) at one SHA-256. |
 | The build of `aula-site` | A registry file that names a SHA-256 that is not a row of the role `engine`. |
 | `cargo test -p aula-site` | A row of the role `engine` that no language, voice, tagger or track names. |
 | `cargo test -p aula-cdn` | The host name in a tracked file other than the constant, the engine's snapshot `catalog.json` of the player tests and the website links of `METHOD.md`. A SHA-256 or a key of the manifest in a file other than the manifest and the registry files. |
 | `.github/workflows/hosted.yml` (by hand: `gh workflow run hosted.yml`) | A row that the public host does not serve with its size, its SHA-256 and its type, or a row of the role `engine` without `Cache-Control: public, max-age=31536000, immutable`. It uses no key. |
-| `cargo run -p aula-cdn -- check` | An object of the bucket with no row, a row with no object, or another size. It lists the bucket read-only with the local rclone remote `r2-assets`. |
+| `cargo run -p aula-cdn -- check` | An object of the bucket with no row, a row with no object, or another size. It checks the old rows and the rows in `aula-cdn/`. It lists the bucket read-only with the local rclone remote `r2-assets`. |
 
 ### Add or change a file
 
 1. Make the file from its source (the sections below), and put it in the asset cache at `<sha256>/<name>`. For a row whose source is a URL or a file of this repository, `cargo run -p aula-cdn -- fetch` does it.
-2. Add its row to the manifest. A new version of a file is a new row: a key never gets other bytes.
+2. Add its row to the manifest at `aula-cdn/<key>`. A new version of a file is a new row: a key never gets other bytes. Do not change or remove an old row.
 3. Name it in its registry file with `hosted("<sha256>")`. For a voice, run `node packages/dev-scripts/phonon-voices.ts`.
-4. Run `cargo run -p aula-cdn -- upload`. It is the only way to write to the bucket. It uploads each row that the bucket does not have, with its type and an immutable `Cache-Control`, and never changes an object. It needs the rclone remote `r2-assets` with a key of the bucket. No key is in CI, in the repository or in a doc.
+4. Run `cargo run -p aula-cdn -- upload`. It is the only way to write to the bucket. It uploads each row that the bucket does not have, with its type and an immutable `Cache-Control`, and never changes or deletes an object. It needs the rclone remote `r2-assets` with a key of the bucket. No key is in CI, in the repository or in a doc.
 5. Run `gh workflow run hosted.yml`.
 
 ### The sources
