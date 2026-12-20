@@ -27,11 +27,13 @@ import {
   COMMITS_PER_PAGE,
   commitUrl,
   draftsUrl,
+  draftVideoChangesUrl,
   jobUrl,
   repositoryUrl,
   splitCodePath,
   stillUrl,
   versionUrl,
+  versionVideoChangesUrl,
   videoLinks,
   type BranchRow,
   type Check,
@@ -270,7 +272,8 @@ type Where =
     }
   | { readonly page: "build"; readonly job: JobRecord }
   | { readonly page: "version"; readonly repository: string; readonly version: number }
-  | { readonly page: "video"; readonly job: JobRecord; readonly title: string; readonly href: string };
+  | { readonly page: "video"; readonly job: JobRecord; readonly title: string; readonly href: string }
+  | { readonly page: "video-diff"; readonly repository: string; readonly title: string; readonly href: string };
 
 const projectLevel = (repository: string): TopBarLevel => ({
   kind: "project",
@@ -311,6 +314,9 @@ async function pathOf(env: Env, where: Where): Promise<readonly TopBarLevel[]> {
     ];
   }
   if (where.page === "version") return [projectLevel(where.repository), versionLevel(where.repository, where.version)];
+  if (where.page === "video-diff") {
+    return [projectLevel(where.repository), { kind: "video", name: where.title, href: where.href }];
+  }
   const { job } = where;
   const page: TopBarLevel =
     where.page === "build"
@@ -431,7 +437,12 @@ async function videoLinkPage(
   const known = site?.videos.find((one) => one.id === video);
   if (known == null) return text(404, "no video at this link");
   const user = sessionUser(request);
-  const frame = await mediaUrl(capabilities, env.OAUTH_KV, config, build.site, known.page, user);
+  const granted = await mediaUrl(capabilities, env.OAUTH_KV, config, build.site, known.page, user);
+  const start = new URL(request.url).searchParams.get("t");
+  const frame =
+    start != null && /^[0-9]+$/.test(start)
+      ? `${granted}${granted.includes("?") ? "&" : "?"}t=${start}`
+      : granted;
   const props = { repository, video, title: known.title, frame };
   return page(request, env, "Video", props, {
     page: "video",
@@ -632,7 +643,13 @@ async function branchPage(
     commits: squashedOf(history, publishBase(versions, history)?.commit, versions),
     title: read?.message.split("\n")[0]?.trim() || branch,
     videos,
-    changes: await changesFor(env, config.app, repository, commit),
+    changes: await changesFor(env, config.app, repository, commit, (video) =>
+      draftVideoChangesUrl(repository, branch, video),
+    ),
+    changesFrom: (() => {
+      const published = publishBase(versions, history);
+      return published == null ? "nothing" : `version ${String(published.version.number)}`;
+    })(),
     refused,
     behind: await behindOfBuild(env.BUNDLES, built),
   };
@@ -803,9 +820,99 @@ async function versionPage(
     version,
     check: state.check,
     videos: videos.map(({ video, title, link }): VideoLink => ({ video, title, link })),
-    changes: await changesFor(env, config.app, repository, version.commit),
+    changes: await changesFor(env, config.app, repository, version.commit, (video) =>
+      versionVideoChangesUrl(repository, version.number, video),
+    ),
   };
   return page(request, env, "Version", props, { page: "version", repository, version: version.number });
+}
+
+/** The page of the diff of one video of a draft. */
+async function draftVideoDiffPage(
+  request: Request,
+  env: Env,
+  config: Settings,
+  repository: string,
+  branch: string,
+  videoId: string,
+): Promise<Response> {
+  const refs = await cachedRefs(env, repository);
+  if (refs == null) return text(404, `there is no repository ${repository}`);
+  const head = refs.heads.find(({ name }) => name === branch);
+  if (head == null) return text(404, `${repository} has no draft ${branch}`);
+  using repo = await openRepository(env.ARTIFACTS, repository);
+  if (repo == null) return text(404, `there is no repository ${repository}`);
+  const read = await repo.readCommit(head.commit);
+  const history = await historyOf(repo, head.commit);
+  const versions = await versionsAt(env, repository, refs.heads.find(({ name }) => name === "main")?.commit);
+  const published = publishBase(versions, history);
+  const changes = await changesFor(env, config.app, repository, head.commit, (video) =>
+    draftVideoChangesUrl(repository, branch, video),
+  );
+  if (changes == null) return text(404, "the changes show when the build passes");
+  const video = changes.videos.find(({ id }) => id === videoId);
+  if (video == null) return text(404, `this draft has no video ${videoId}`);
+  const state = await stateOf(env, repository, head.commit);
+  const href = draftVideoChangesUrl(repository, branch, videoId);
+  return page(
+    request,
+    env,
+    "VideoDiff",
+    {
+      repository,
+      video,
+      changes,
+      check: state.check,
+      from: {
+        label: "In the draft",
+        name: read?.message.split("\n")[0]?.trim() || branch,
+        href: branchUrl(repository, branch),
+      },
+      base: published == null ? "nothing" : `version ${String(published.version.number)}`,
+    },
+    { page: "video-diff", repository, title: video.title, href },
+  );
+}
+
+/** The page of the diff of one video of a version. */
+async function versionVideoDiffPage(
+  request: Request,
+  env: Env,
+  config: Settings,
+  repository: string,
+  numberText: string,
+  videoId: string,
+): Promise<Response> {
+  if (!/^[1-9]\d*$/.test(numberText)) return text(404, "not found");
+  const versions = await versionsOfRepository(env, repository);
+  const version: Version | null | undefined = versions.find(({ number }) => number === Number(numberText));
+  if (version == null) return text(404, `${repository} has no version ${numberText}`);
+  const changes = await changesFor(env, config.app, repository, version.commit, (video) =>
+    versionVideoChangesUrl(repository, version.number, video),
+  );
+  if (changes == null) return text(404, "the changes show when the build passes");
+  const video = changes.videos.find(({ id }) => id === videoId);
+  if (video == null) return text(404, `this version has no video ${videoId}`);
+  const state = await stateOf(env, repository, version.commit);
+  const href = versionVideoChangesUrl(repository, version.number, videoId);
+  return page(
+    request,
+    env,
+    "VideoDiff",
+    {
+      repository,
+      video,
+      changes,
+      check: state.check,
+      from: {
+        label: "In version",
+        name: String(version.number),
+        href: versionUrl(repository, version.number),
+      },
+      base: version.number === 1 ? "nothing" : `version ${String(version.number - 1)}`,
+    },
+    { page: "video-diff", repository, title: video.title, href },
+  );
 }
 
 /** Closes a draft: the archive ref `refs/archive/<draft>/closed-<unix seconds>` at its head. Its
@@ -898,7 +1005,7 @@ export async function web(
   const jobRoute =
     /^\/(?:repositories|projects)\/([^/]+)\/jobs\/([0-9a-f]{40})\/([^/]+)\/([1-9]\d*)(?:\/(retry))?$/.exec(pathname);
   const repositoryRoute =
-    /^\/projects(?:\/([^/]+)(?:\/(drafts|tree|blob|builds|deployments|commits|commit|history)(?:\/(.+))?)?)?$/.exec(
+    /^\/projects(?:\/([^/]+)(?:\/(drafts|tree|blob|builds|deployments|commits|commit|history|versions)(?:\/(.+))?)?)?$/.exec(
       pathname,
     );
   const app =
@@ -1028,6 +1135,25 @@ export async function web(
     if (method !== "GET") return text(405, "not an action of the web app");
     if (tail == null) return historyPage(request, env, config, repository);
     return versionPage(request, env, config, repository, tail);
+  }
+  if (section === "versions") {
+    if (method !== "GET") return text(405, "not an action of the web app");
+    const parts = tail == null ? null : /^([1-9]\d*)\/changes\/([^/]+)$/.exec(tail);
+    if (parts?.[1] == null || parts[2] == null) return text(404, "not found");
+    const video = decodePath(parts[2]);
+    if (video == null) return text(404, "not found");
+    return versionVideoDiffPage(request, env, config, repository, parts[1], video);
+  }
+  if (section === "drafts" && tail != null) {
+    const parts = /^(.*)\/changes\/([^/]+)$/.exec(tail);
+    if (parts?.[1] != null && parts[2] != null) {
+      if (method !== "GET") return text(405, "not an action of the web app");
+      const branch = decodePath(parts[1]);
+      const video = decodePath(parts[2]);
+      if (branch == null || video == null) return text(404, "not a branch");
+      if (branch === "main") return redirect(repositoryUrl(repository));
+      return draftVideoDiffPage(request, env, config, repository, branch, video);
+    }
   }
   if (section === "commits") {
     if (tail == null) return text(404, "not found");

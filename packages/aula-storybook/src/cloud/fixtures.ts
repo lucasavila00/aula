@@ -511,6 +511,7 @@ export const branchEmptyWriter: BranchProps = {
   state: "open",
   title: "Add the docs page and its screenshots",
   changes: null,
+  changesFrom: "version 3",
   refused: null,
 };
 const branchTypicalWriter: BranchProps = {
@@ -525,6 +526,7 @@ const branchTypicalWriter: BranchProps = {
   state: "open",
   title: "Add the docs page and its screenshots",
   changes: null,
+  changesFrom: "version 3",
   refused: null,
 };
 export const branchLongNames: BranchProps = {
@@ -544,6 +546,7 @@ export const branchLongNames: BranchProps = {
   state: "open",
   title: "Add the docs page and its screenshots",
   changes: null,
+  changesFrom: "version 3",
   refused: null,
 };
 /** A draft whose build stopped: the cause is the install, and Retry builds it. */
@@ -584,6 +587,7 @@ export const branchPublishRefused: BranchProps = {
   state: "open",
   title: "Add the docs page and its screenshots",
   changes: null,
+  changesFrom: "version 3",
   refused:
     "publish refused: 7c9d46d conflicts with main in intro/index.ts: pull main, merge it into the draft (never rebase), fix these files, push and publish again",
 };
@@ -592,51 +596,80 @@ export const branchPublishRefused: BranchProps = {
 const scriptChanges: Changes = {
   base: DEMO_MAIN,
   aula: null,
+  many: false,
   videos: [
     {
       id: "compound-interest",
       title: "Compound interest",
       state: "changed",
       whole: false,
+      seconds: 42,
       head: { changed: false, before: "h1", after: "h1" },
       link: "about:blank",
+      href: "/projects/demo-videos/drafts/feature/add-docs/changes/compound-interest",
       chapters: [
         {
           id: "what-interest-is",
           heading: "What interest is",
           state: "changed",
+          seconds: 0,
+          narration: true,
+          picture: false,
           fingerprint: { before: "a1b2c3d4e5", after: "f6e5d4c3b2" },
-          lines: [
-            { change: "removed", kind: "say", seconds: 0, text: "Interest is the price of money.", timing: null },
-            { change: "added", kind: "say", seconds: 0, text: "Interest is the price of time.", timing: null },
-            { change: "same", kind: "show", seconds: 3, text: "the bar grows", timing: "25%" },
-            { change: "added", kind: "say", seconds: 6, text: "You pay it each year.", timing: null },
+          link: "about:blank",
+          paragraphs: [
+            {
+              state: "changed",
+              seconds: 0,
+              link: "about:blank",
+              text: [
+                { text: "Interest is the price of " },
+                { text: "money.", change: "removed" },
+                { text: "time.", change: "added" },
+              ],
+            },
+            {
+              state: "new",
+              seconds: 6,
+              link: "about:blank",
+              text: [{ text: "You pay it each year." }],
+            },
           ],
         },
         {
           id: "the-formula",
           heading: "The formula",
           state: "changed",
+          seconds: 12,
+          narration: false,
+          picture: true,
           fingerprint: { before: "1111111aaa", after: "2222222bbb" },
-          lines: null,
+          link: "about:blank",
+          paragraphs: [
+            { state: "same", seconds: 12, link: "about:blank", text: [{ text: "The formula stays the same." }] },
+          ],
         },
         {
           id: "an-example",
           heading: "An example",
           state: "new",
+          seconds: 24,
+          narration: true,
+          picture: true,
           fingerprint: { before: null, after: "3333333ccc" },
-          lines: [
-            { change: "added", kind: "paragraph", seconds: 0, text: "Put 100 in the bank.", timing: null },
-            { change: "added", kind: "show", seconds: 2, text: "the coin drops", timing: null },
-            { change: "added", kind: "embed", seconds: 4, text: "bank.mp4", timing: null },
-          ],
+          link: "about:blank",
+          paragraphs: [{ state: "new", seconds: 24, link: "about:blank", text: [{ text: "Put 100 in the bank." }] }],
         },
         {
           id: "doubling-time",
           heading: "Doubling time",
           state: "same",
+          seconds: 36,
+          narration: false,
+          picture: false,
           fingerprint: { before: "4444444ddd", after: "4444444ddd" },
-          lines: null,
+          link: null,
+          paragraphs: [],
         },
       ],
     },
@@ -645,8 +678,10 @@ const scriptChanges: Changes = {
       title: "Simple interest",
       state: "same",
       whole: false,
+      seconds: 20,
       head: { changed: false, before: "h2", after: "h2" },
       link: "about:blank",
+      href: "/projects/demo-videos/drafts/feature/add-docs/changes/simple-interest",
       chapters: [],
     },
     {
@@ -654,8 +689,10 @@ const scriptChanges: Changes = {
       title: "Inflation",
       state: "same",
       whole: false,
+      seconds: 18,
       head: { changed: false, before: "h3", after: "h3" },
       link: "about:blank",
+      href: "/projects/demo-videos/drafts/feature/add-docs/changes/inflation",
       chapters: [],
     },
   ],
@@ -663,16 +700,29 @@ const scriptChanges: Changes = {
 const otherChanges: Changes = {
   base: DEMO_MAIN,
   aula: { from: "0.40.0", to: "0.41.0" },
+  many: true,
   videos: [
     {
       id: "intro",
       title: "Introducing the video catalog",
       state: "changed",
       whole: true,
+      seconds: 30,
       head: { changed: true, before: "aaaaaaa111", after: "bbbbbbb222" },
       link: "about:blank",
+      href: "/projects/demo-videos/drafts/feature/add-docs/changes/intro",
       chapters: [
-        { id: "start", heading: "Start", state: "changed", fingerprint: { before: "5a", after: "5b" }, lines: null },
+        {
+          id: "start",
+          heading: "Start",
+          state: "changed",
+          seconds: 0,
+          narration: false,
+          picture: true,
+          fingerprint: { before: "5a", after: "5b" },
+          link: "about:blank",
+          paragraphs: [{ state: "same", seconds: 0, link: "about:blank", text: [{ text: "Welcome." }] }],
+        },
       ],
     },
     {
@@ -680,21 +730,34 @@ const otherChanges: Changes = {
       title: "The old tour",
       state: "removed",
       whole: false,
+      seconds: 16,
       head: { changed: false, before: "cccccc", after: null },
       link: "about:blank",
+      href: "/projects/demo-videos/drafts/feature/add-docs/changes/old-tour",
       chapters: [
         {
           id: "tour",
           heading: "The tour",
           state: "removed",
+          seconds: 0,
+          narration: true,
+          picture: true,
           fingerprint: { before: "6a", after: null },
-          lines: [{ change: "removed", kind: "say", seconds: 0, text: "Here is the old tour.", timing: null }],
+          link: "about:blank",
+          paragraphs: [
+            {
+              state: "removed",
+              seconds: 0,
+              link: "about:blank",
+              text: [{ text: "Here is the old tour.", change: "removed" }],
+            },
+          ],
         },
       ],
     },
   ],
 };
-const noChanges: Changes = { base: DEMO_MAIN, aula: null, videos: scriptChanges.videos.slice(1) };
+const noChanges: Changes = { base: DEMO_MAIN, aula: null, many: false, videos: scriptChanges.videos.slice(1) };
 
 export const branchChanges: BranchProps = { ...branchTypicalWriter, changes: scriptChanges };
 export const branchChangesCodeMode: BranchProps = {

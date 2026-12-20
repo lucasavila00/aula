@@ -60,7 +60,7 @@ type PageCapabilities = Capabilities<PageIo>;
 export interface App {
   shell: Shell;
   /** Opens the video and the view of the URL of `router`, and follows its changes. */
-  start(router: Router): void;
+  start(router: Router, startAt?: number | null): void;
 }
 
 /** The list of a page with no files. */
@@ -86,6 +86,8 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
   /** The list of videos and the chosen video: `send` changes it. `start` gives it the place of
    * the URL. */
   let state: Workspace = startWorkspace(null, "video");
+  let startAt: number | null = null;
+  let startedAt = false;
   const current = () => (state.kind === "open" ? capabilities.files.files() : null);
   // The UI (src/ui/) does the effects of the voice setting through the app: the downloads of a
   // pick, the player's wait for the new voice, and the build with the new setting.
@@ -180,6 +182,11 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
         if (capabilities.page.player === "full" && site.narrator == null) void capabilities.assets.hosted(site.weights);
         page.pick(effect.name);
         player.choose(effect.name, effect.play);
+        if (startAt != null && !startedAt) {
+          startedAt = true;
+          player.seek(startAt);
+          player.play();
+        }
         return;
       case "play":
         player.play();
@@ -342,7 +349,9 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
   );
   return {
     shell,
-    start: (router) => {
+    start: (router, at) => {
+      startAt = at ?? null;
+      startedAt = false;
       /** The URL is at `place`: the workspace and the slides follow it. */
       const placed = (place: Place): void => {
         send({ type: "url changed", name: place.video, view: place.view });

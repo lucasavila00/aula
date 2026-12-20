@@ -18,6 +18,7 @@ use crate::bindings::exports::aula::engine::engine::{
     TimelineEntry, UnclearKind, UnclearWord, WordNote,
 };
 use aula_diagnostic as d;
+use aula_scene::SceneView;
 
 // --- the findings ---------------------------------------------------------------------------
 
@@ -1694,6 +1695,18 @@ fn hash_script(hash: &mut Sha256, cues: &[ScriptCue]) {
     }
 }
 
+/// The SHA-256 of each file, sorted and unique, added to `hash`.
+fn hash_files(hash: &mut Sha256, files: &[Vec<u8>]) {
+    let mut digests: Vec<[u8; 32]> =
+        files.iter().map(|bytes| Sha256::digest(bytes).into()).collect();
+    digests.sort_unstable();
+    digests.dedup();
+    hash_u32(hash, digests.len() as u32);
+    for digest in digests {
+        hash.update(digest);
+    }
+}
+
 /// The fingerprint of a chapter: the SHA-256 of its scene, its narration script and the SHA-256 of
 /// each file that it shows (the pictures and the clips).
 fn chapter_fingerprint(scene: &[u8], cues: &[ScriptCue], files: &[Vec<u8>]) -> String {
@@ -1701,14 +1714,66 @@ fn chapter_fingerprint(scene: &[u8], cues: &[ScriptCue], files: &[Vec<u8>]) -> S
     hash_bytes(&mut hash, b"chapter");
     hash_bytes(&mut hash, scene);
     hash_script(&mut hash, cues);
-    let mut digests: Vec<[u8; 32]> =
-        files.iter().map(|bytes| Sha256::digest(bytes).into()).collect();
-    digests.sort_unstable();
-    digests.dedup();
-    hash_u32(&mut hash, digests.len() as u32);
-    for digest in digests {
-        hash.update(digest);
+    hash_files(&mut hash, files);
+    digest_hex(&hash.finalize())
+}
+
+/// Adds the picture of a scene to `hash`, without the times that come from the narration.
+fn hash_picture_scene(hash: &mut Sha256, scene: &[u8]) {
+    let Ok(view) = SceneView::new(scene) else {
+        hash_bytes(hash, scene);
+        return;
+    };
+    hash_u32(hash, view.width());
+    hash_u32(hash, view.height());
+    for channel in view.background() {
+        hash.update(channel.to_bits().to_le_bytes());
     }
+    hash_u32(hash, view.layers() as u32);
+    for index in 0..view.layers() {
+        let layer = view.layer(index);
+        hash_u32(hash, layer.flags);
+        hash_u32(hash, layer.extra);
+        hash_u32(hash, layer.segments);
+        for at in 0..layer.segments {
+            let segment = view.segment(layer.first + at);
+            hash_u32(hash, segment.kind);
+            hash_u32(hash, segment.data);
+            hash_u32(hash, segment.clock);
+            hash_u32(hash, segment.rate);
+        }
+    }
+    hash_u32(hash, view.camera_keys() as u32);
+    for index in 0..view.camera_keys() {
+        let key = view.camera_key(index);
+        for value in key.iter().skip(1) {
+            hash_f64(hash, *value);
+        }
+    }
+    hash_bytes(hash, view.words_bytes());
+    hash_u32(hash, view.pictures() as u32);
+    for index in 0..view.pictures() {
+        let picture = view.picture(index);
+        hash_u32(hash, picture.width);
+        hash_u32(hash, picture.height);
+        hash_bytes(hash, picture.bytes);
+    }
+    hash_u32(hash, view.clocks() as u32);
+    for index in 0..view.clocks() as u32 {
+        let clock = view.clock(index);
+        hash_u32(hash, clock.parent);
+        hash_u32(hash, clock.rate);
+    }
+    hash_u32(hash, view.outlines());
+}
+
+/// The picture hash of a chapter: the SHA-256 of its scene and of each file that it shows,
+/// without the narration and without the times that come from the narration.
+fn chapter_picture(scene: &[u8], files: &[Vec<u8>]) -> String {
+    let mut hash = Sha256::new();
+    hash_bytes(&mut hash, b"picture");
+    hash_picture_scene(&mut hash, scene);
+    hash_files(&mut hash, files);
     digest_hex(&hash.finalize())
 }
 
@@ -1751,17 +1816,23 @@ fn snapshot_item_json(item: &CheckedItem) -> J {
     ])
 }
 
-/// One chapter of a snapshot: its id (`name` of the checked chapter), heading, fingerprint and
-/// items.
+/// One chapter of a snapshot: its id (`name` of the checked chapter), heading, fingerprint,
+/// picture hash, seconds and items.
 fn snapshot_chapter_json(c: &ChapterCheck, extra: Option<&SnapshotChapter>) -> J {
     let fingerprint = extra.map_or_else(
         || chapter_fingerprint(&[], &[], &[]),
         |extra| chapter_fingerprint(&extra.scene, &extra.script, &extra.files),
     );
+    let picture = extra.map_or_else(
+        || chapter_picture(&[], &[]),
+        |extra| chapter_picture(&extra.scene, &extra.files),
+    );
     obj(vec![
         ("id", Some(s(&c.name))),
         ("heading", Some(s(&c.heading))),
         ("fingerprint", Some(s(&fingerprint))),
+        ("picture", Some(s(&picture))),
+        ("seconds", Some(c.seconds.map_or(J::Null, n))),
         ("items", Some(J::Arr(c.items.iter().map(snapshot_item_json).collect()))),
     ])
 }

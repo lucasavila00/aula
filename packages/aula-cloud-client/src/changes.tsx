@@ -1,19 +1,24 @@
-// What a version changes, as plain text: the videos and chapters (new, removed, changed,
-// unchanged), and the script of each changed chapter, before and after. A reviewer who reads no
-// code reads this section; it names videos and chapters by their titles and headings. Code
-// mode adds the ids and the hashes. The Worker gives the lines (changes.ts of aula-cloud-worker);
-// this file only marks the changed words of a pair of lines.
-import { Badge, Text } from "@cloudflare/kumo";
+// What a version changes, as text: the videos and chapters (new, removed, changed, unchanged),
+// and the narration of each changed chapter as prose, with the changed words marked. A reviewer
+// who reads no code reads this section; it names videos and chapters by their titles and
+// headings. Code mode adds the ids and the hashes. The Worker gives the paragraphs (changes.ts
+// of aula-cloud-worker); this file only shows them.
+import { Badge, Collapsible, LinkButton, Text } from "@cloudflare/kumo";
 import { Link } from "@inertiajs/react";
 import {
   changesLine,
+  clockOf,
   type ChapterChange,
   type Changes,
   type Check,
-  type ScriptLine,
+  type ParagraphChange,
+  plural,
+  videoChangesLine,
+  videoRowLine,
   type VideoChange,
 } from "aula-cloud-core";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { Icon } from "aula-ui/icon";
 
 const STATE: { readonly [State in VideoChange["state"]]: string } = {
   new: "new",
@@ -29,148 +34,162 @@ const BADGE: { readonly [State in VideoChange["state"]]: "success" | "error" | "
   same: "neutral",
 };
 
-/** The label of an item: what the viewer hears, sees or plays. */
-const LABEL: { readonly [Kind in ScriptLine["kind"]]: string } = {
-  paragraph: "",
-  say: "Says",
-  show: "Shows",
-  open: "Shows",
-  embed: "Clip",
-};
-
-const MARK = { added: "+", removed: "-", same: " " } as const;
 const short = (hash: string | null | undefined): string => (hash == null ? "—" : hash.slice(0, 7));
 
-/** A second as m:ss. */
-const clock = (seconds: number | null | undefined): string => {
-  if (seconds == null) return "";
-  const whole = Math.max(0, Math.floor(seconds));
-  return `${String(Math.floor(whole / 60))}:${String(whole % 60).padStart(2, "0")}`;
-};
-
-/** The words of two texts, each marked when the other text does not have it (a longest common
- * subsequence of words). */
-function markedWords(before: string, after: string): { before: ReactNode[]; after: ReactNode[] } {
-  const a = before.split(/(\s+)/);
-  const b = after.split(/(\s+)/);
-  const table = Array.from({ length: a.length + 1 }, () => Array.from({ length: b.length + 1 }, () => 0));
-  for (let i = a.length - 1; i >= 0; i -= 1) {
-    for (let j = b.length - 1; j >= 0; j -= 1) {
-      const row = table[i] ?? [];
-      row[j] = a[i] === b[j] ? (table[i + 1]?.[j + 1] ?? 0) + 1 : Math.max(table[i + 1]?.[j] ?? 0, row[j + 1] ?? 0);
-    }
-  }
-  const left: ReactNode[] = [];
-  const right: ReactNode[] = [];
-  let i = 0;
-  let j = 0;
-  while (i < a.length || j < b.length) {
-    if (i < a.length && j < b.length && a[i] === b[j]) {
-      left.push(a[i]);
-      right.push(b[j]);
-      i += 1;
-      j += 1;
-    } else if (j < b.length && (i >= a.length || (table[i]?.[j + 1] ?? 0) >= (table[i + 1]?.[j] ?? 0))) {
-      right.push(
-        <mark key={`a${String(j)}`} className="rounded-sm bg-kumo-success/20 text-inherit">
-          {b[j]}
-        </mark>,
-      );
-      j += 1;
-    } else {
-      left.push(
-        <mark key={`r${String(i)}`} className="rounded-sm bg-kumo-danger/20 text-inherit">
-          {a[i]}
-        </mark>,
-      );
-      i += 1;
-    }
-  }
-  return { before: left, after: right };
-}
-
-/** One line of a script: its mark, its second, its label and its text. */
-function Line({ line, text }: { line: ScriptLine; text?: ReactNode | null | undefined }) {
-  const tone =
-    line.change === "added"
-      ? "text-kumo-success"
-      : line.change === "removed"
-        ? "text-kumo-danger"
-        : "text-kumo-default";
-  const label = LABEL[line.kind];
-  const timing = (line.kind === "show" || line.kind === "open") && line.timing != null ? ` (${line.timing})` : "";
+function Words({ paragraph }: { paragraph: ParagraphChange }) {
+  const struck = paragraph.state === "removed";
   return (
-    <div
-      className={`grid grid-cols-[1.25rem_3rem_3.5rem_minmax(0,1fr)] gap-x-2 font-mono text-[13px] leading-5 ${tone}`}
-    >
-      <span aria-hidden="true">{MARK[line.change]}</span>
-      <span className="text-kumo-subtle">{clock(line.seconds)}</span>
-      <span className="text-kumo-subtle">{label}</span>
-      <span className={line.kind === "paragraph" ? "font-semibold" : ""}>
-        <span className="sr-only">{line.change === "same" ? "" : `${line.change}: `}</span>
-        {text ?? line.text}
-        {timing}
-      </span>
-    </div>
+    <span className={paragraph.state === "same" ? "text-kumo-subtle" : undefined}>
+      {paragraph.text.map((span, at) => {
+        if (span.change === "removed" || struck) {
+          return (
+            <mark key={at} className="rounded-sm bg-kumo-danger/20 text-inherit line-through">
+              {span.text}
+            </mark>
+          );
+        }
+        if (span.change === "added") {
+          return (
+            <mark key={at} className="rounded-sm bg-kumo-success/20 text-inherit">
+              {span.text}
+            </mark>
+          );
+        }
+        return <span key={at}>{span.text}</span>;
+      })}
+    </span>
   );
 }
 
-/** The lines of a chapter: a removed line and an added line of the same kind, one after the other,
- * show their changed words. */
-function Lines({ lines }: { lines: readonly ScriptLine[] }) {
-  const rows: ReactNode[] = [];
-  for (let at = 0; at < lines.length; at += 1) {
-    const line = lines[at];
-    const next = lines[at + 1];
-    if (line == null) continue;
-    if (line.change === "removed" && next?.change === "added" && next.kind === line.kind) {
-      const words = markedWords(line.text, next.text);
-      rows.push(
-        <Line key={at} line={line} text={words.before} />,
-        <Line key={at + 1} line={next} text={words.after} />,
-      );
-      at += 1;
-      continue;
-    }
-    rows.push(<Line key={at} line={line} />);
-  }
-  return <div className="flex flex-col gap-0.5 pl-4">{rows}</div>;
+function Paragraph({ paragraph }: { paragraph: ParagraphChange }) {
+  const time = clockOf(paragraph.seconds);
+  return (
+    <p className="grid grid-cols-[3rem_minmax(0,1fr)] gap-x-3 text-[14px] leading-5">
+      {paragraph.link != null && time !== "" ? (
+        <Link className="text-kumo-subtle hover:underline" href={paragraph.link}>
+          {time}
+        </Link>
+      ) : (
+        <span className="text-kumo-subtle">{time}</span>
+      )}
+      <Words paragraph={paragraph} />
+    </p>
+  );
 }
 
-function Chapter({ chapter, codeMode }: { chapter: ChapterChange; codeMode: boolean }) {
+/** A run of unchanged paragraphs: folded, a click shows them in grey. */
+function SameRun({ paragraphs }: { paragraphs: readonly ParagraphChange[] }) {
+  const [open, setOpen] = useState(false);
+  const label = `${plural(paragraphs.length, "paragraph", "paragraphs")} unchanged`;
   return (
-    <li className="flex flex-col gap-1" aria-label={`Chapter ${chapter.heading}`}>
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="font-medium text-kumo-strong">{chapter.heading}</span>
-        <span className="text-kumo-subtle">— {STATE[chapter.state]}</span>
-        {codeMode && <code className="text-[12px] text-kumo-subtle">{chapter.id}</code>}
-        {codeMode && chapter.state === "changed" && (
-          <code className="text-[12px] text-kumo-subtle">
-            {short(chapter.fingerprint.before)} → {short(chapter.fingerprint.after)}
-          </code>
-        )}
-      </div>
-      {chapter.state === "changed" && chapter.lines == null && (
-        <p className="pl-4 text-kumo-subtle">The same words and moves. The picture or the timing changed.</p>
+    <Collapsible.Root open={open} onOpenChange={setOpen}>
+      <Collapsible.Trigger className="flex items-center gap-1 text-sm text-kumo-subtle">
+        <Icon name={open ? "caret-down" : "caret-right"} className="size-4" />
+        {label}
+      </Collapsible.Trigger>
+      <Collapsible.Panel className="flex flex-col gap-2 pt-2">
+        {paragraphs.map((paragraph, at) => (
+          <Paragraph key={at} paragraph={paragraph} />
+        ))}
+      </Collapsible.Panel>
+    </Collapsible.Root>
+  );
+}
+
+function Paragraphs({ paragraphs }: { paragraphs: readonly ParagraphChange[] }) {
+  const rows: ReactNode[] = [];
+  for (let at = 0; at < paragraphs.length; ) {
+    const paragraph = paragraphs[at];
+    if (paragraph == null) break;
+    if (paragraph.state === "same") {
+      const run: ParagraphChange[] = [];
+      while (paragraphs[at]?.state === "same") {
+        const next = paragraphs[at];
+        if (next == null) break;
+        run.push(next);
+        at += 1;
+      }
+      rows.push(<SameRun key={`same-${String(at)}`} paragraphs={run} />);
+      continue;
+    }
+    rows.push(<Paragraph key={at} paragraph={paragraph} />);
+    at += 1;
+  }
+  return <div className="flex flex-col gap-2">{rows}</div>;
+}
+
+function ChapterMarks({ chapter, many }: { chapter: ChapterChange; many: boolean }) {
+  return (
+    <>
+      {chapter.state !== "changed" && chapter.state !== "same" && (
+        <Badge variant={BADGE[chapter.state]}>{STATE[chapter.state]}</Badge>
       )}
-      {chapter.lines != null && chapter.state !== "same" && <Lines lines={chapter.lines} />}
+      {many && chapter.narration && <Badge variant="neutral">Narration changed</Badge>}
+      {chapter.picture && <Badge variant="neutral">Picture changed</Badge>}
+    </>
+  );
+}
+
+function Chapter({
+  chapter,
+  codeMode,
+  many,
+}: {
+  chapter: ChapterChange;
+  codeMode: boolean;
+  many: boolean;
+}) {
+  const [open, setOpen] = useState(!many && chapter.state !== "removed" && chapter.narration);
+  if (chapter.state === "same") {
+    return (
+      <p className="text-kumo-subtle" aria-label={`Chapter ${chapter.heading}`}>
+        {chapter.heading} — unchanged
+        {codeMode && <code className="ml-2 text-[12px]">{chapter.id}</code>}
+      </p>
+    );
+  }
+  const pictureOnly = chapter.state === "changed" && !chapter.narration;
+  const canOpen = !pictureOnly && (chapter.narration || chapter.state === "new" || chapter.state === "removed");
+  const heading = (
+    <div className="flex flex-wrap items-center gap-2">
+      {canOpen && <Icon name={open ? "caret-down" : "caret-right"} className="size-4 text-kumo-subtle" />}
+      <span className="font-medium text-kumo-strong">{chapter.heading}</span>
+      <ChapterMarks chapter={chapter} many={many} />
+      {codeMode && <code className="text-[12px] text-kumo-subtle">{chapter.id}</code>}
+      {codeMode && chapter.state === "changed" && (
+        <code className="text-[12px] text-kumo-subtle">
+          {short(chapter.fingerprint.before)} → {short(chapter.fingerprint.after)}
+        </code>
+      )}
+      {chapter.picture && chapter.link != null && (
+        <Link className="ml-auto text-sm text-kumo-link hover:underline" href={chapter.link}>
+          Watch the chapter
+        </Link>
+      )}
+    </div>
+  );
+  if (!canOpen) {
+    return (
+      <li className="flex flex-col gap-2" aria-label={`Chapter ${chapter.heading}`}>
+        {heading}
+      </li>
+    );
+  }
+  return (
+    <li aria-label={`Chapter ${chapter.heading}`}>
+      <Collapsible.Root open={open} onOpenChange={setOpen}>
+        <Collapsible.Trigger className="w-full text-left">{heading}</Collapsible.Trigger>
+        <Collapsible.Panel className="flex flex-col gap-2 pt-2">
+          <Paragraphs paragraphs={chapter.paragraphs} />
+        </Collapsible.Panel>
+      </Collapsible.Root>
     </li>
   );
 }
 
-function Video({ video, codeMode }: { video: VideoChange; codeMode: boolean }) {
+function VideoBody({ video, codeMode, many }: { video: VideoChange; codeMode: boolean; many: boolean }) {
   return (
-    <section aria-label={`Changes of ${video.title}`} className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-2">
-        <Text variant="heading">{video.title}</Text>
-        <Badge variant={BADGE[video.state]}>{STATE[video.state]}</Badge>
-        {codeMode && <code className="text-[12px] text-kumo-subtle">{video.id}</code>}
-        {video.link != null && (
-          <Link className="ml-auto text-sm underline" href={video.link}>
-            {video.state === "removed" ? "Watch the published version" : "Watch this version"}
-          </Link>
-        )}
-      </div>
+    <div className="flex flex-col gap-3 px-4 pb-3">
       {video.whole && (
         <p className="text-kumo-subtle">
           Each chapter changed. The usual cause is a change to shared code, to the theme or to the kit.
@@ -188,10 +207,98 @@ function Video({ video, codeMode }: { video: VideoChange; codeMode: boolean }) {
       )}
       <ul className="flex flex-col gap-3">
         {video.chapters.map((chapter) => (
-          <Chapter key={chapter.id} chapter={chapter} codeMode={codeMode} />
+          <Chapter key={chapter.id} chapter={chapter} codeMode={codeMode} many={many} />
         ))}
       </ul>
-    </section>
+    </div>
+  );
+}
+
+function VideoRow({
+  video,
+  codeMode,
+  many,
+}: {
+  video: VideoChange;
+  codeMode: boolean;
+  many: boolean;
+}) {
+  const startOpen = !many && video.state === "changed";
+  const [open, setOpen] = useState(startOpen);
+  if (video.state === "same") {
+    return (
+      <li className="border-b border-kumo-hairline px-4 py-3 text-kumo-subtle last:border-b-0">
+        {video.title} — unchanged
+      </li>
+    );
+  }
+  const title =
+    video.href == null ? (
+      <span className="font-medium text-kumo-strong">{video.title}</span>
+    ) : (
+      <Link className="font-medium text-kumo-link hover:underline" href={video.href}>
+        {video.title}
+      </Link>
+    );
+  return (
+    <li className="border-b border-kumo-hairline last:border-b-0">
+      <Collapsible.Root open={open} onOpenChange={setOpen}>
+        <div className="flex flex-wrap items-center gap-2 px-4 py-3">
+          <Collapsible.Trigger className="flex items-center text-left" aria-label={`${open ? "Close" : "Open"} ${video.title}`}>
+            <Icon name={open ? "caret-down" : "caret-right"} className="size-4 text-kumo-subtle" />
+          </Collapsible.Trigger>
+          {title}
+          <Badge variant={BADGE[video.state]}>{STATE[video.state]}</Badge>
+          {codeMode && <code className="text-[12px] text-kumo-subtle">{video.id}</code>}
+          <span className="min-w-0 flex-1" />
+          <span className="text-sm text-kumo-subtle">{videoRowLine(video, many)}</span>
+          {video.link != null && (
+            <Link className="text-sm text-kumo-link hover:underline" href={video.link}>
+              Watch
+            </Link>
+          )}
+        </div>
+        <Collapsible.Panel>
+          <VideoBody video={video} codeMode={codeMode} many={many} />
+        </Collapsible.Panel>
+      </Collapsible.Root>
+    </li>
+  );
+}
+
+/** The chapters of one video, as the one-video page shows them. */
+export function VideoChapterChanges({
+  video,
+  codeMode,
+  many,
+}: {
+  video: VideoChange;
+  codeMode: boolean;
+  many: boolean;
+}) {
+  return (
+    <ul className="flex flex-col gap-4">
+      {video.chapters.map((chapter) => (
+        <Chapter key={chapter.id} chapter={chapter} codeMode={codeMode} many={many} />
+      ))}
+    </ul>
+  );
+}
+
+/** The head of the page of the diff of one video. */
+export function VideoDiffHead({ video }: { video: VideoChange }) {
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <Text variant="heading" size="lg" as="h1">
+        {video.title}
+      </Text>
+      <Badge variant={BADGE[video.state]}>{STATE[video.state]}</Badge>
+      {video.link != null && (
+        <LinkButton className="ml-auto" href={video.link} variant="secondary">
+          Watch
+        </LinkButton>
+      )}
+    </div>
   );
 }
 
@@ -221,25 +328,31 @@ export function VideoChanges({
     codeMode && changes.base != null ? (
       <code>{short(changes.base)}</code>
     ) : (
-      (base ?? (changes.base == null ? "nothing: every video is new" : "the published version"))
+      (base ?? (changes.base == null ? "nothing" : "the published version"))
     );
-  const moved = changes.videos.filter(({ state }) => state !== "same");
-  const same = changes.videos.filter(({ state }) => state === "same");
   return (
     <section aria-label="Changes" className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
         <Text variant="heading">Changes from {name}</Text>
         <p>{changesLine(changes)}</p>
-        {changes.aula != null && (
+        {changes.many && changes.aula != null && (
           <p className="text-kumo-subtle">
-            Built with aula {changes.aula.to}, was {changes.aula.from}. Each chapter counts as changed.
+            Built with aula {changes.aula.to}, was {changes.aula.from}.
+          </p>
+        )}
+        {changes.many && changes.aula == null && (
+          <p className="text-kumo-subtle">
+            The usual cause is a change to shared code, to the theme or to the kit.
           </p>
         )}
       </div>
-      {moved.map((video) => (
-        <Video key={video.id} video={video} codeMode={codeMode} />
-      ))}
-      {same.length > 0 && <p className="text-kumo-subtle">{same.map(({ title }) => title).join(", ")} — unchanged</p>}
+      <ul className="flex flex-col overflow-hidden rounded-lg border border-kumo-hairline">
+        {changes.videos.map((video) => (
+          <VideoRow key={video.id} video={video} codeMode={codeMode} many={changes.many} />
+        ))}
+      </ul>
     </section>
   );
 }
+
+export { videoChangesLine };

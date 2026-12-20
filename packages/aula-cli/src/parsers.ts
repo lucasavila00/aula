@@ -34,6 +34,8 @@ interface SnapshotChapterEntry {
   id: string;
   heading: string;
   fingerprint: string;
+  picture: string;
+  seconds?: number | null | undefined;
   items: SnapshotItem[];
 }
 

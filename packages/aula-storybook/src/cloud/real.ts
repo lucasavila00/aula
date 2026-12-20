@@ -28,7 +28,9 @@ function branch(props: object): BranchProps {
   if (!has<BranchProps>(props, ["bar", "branch", "author", "builds", "commits", "videos"])) {
     throw new Error("a draft page of real/ has an older shape: run cloud-fixtures.ts again");
   }
-  return props;
+  const changesFrom =
+    "changesFrom" in props && typeof props.changesFrom === "string" ? props.changesFrom : "the published version";
+  return { ...props, changesFrom };
 }
 
 function version(props: object): VersionProps {

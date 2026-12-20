@@ -70,5 +70,7 @@ const app = await createApp(platform, {
   isolated: crossOriginIsolated,
 });
 const router = siteRouter(app.shell, root, createBrowserHistory(), window);
-app.start(appRouter(router));
+const asked = new URL(document.URL).searchParams.get("t");
+const startAt = asked != null && /^[0-9]+(?:\.[0-9]+)?$/.test(asked) ? Number(asked) : null;
+app.start(appRouter(router), startAt);
 mountPages(app.shell, document, router);
