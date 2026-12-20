@@ -11,10 +11,10 @@
 import type { Card } from "aula-cloud-core";
 
 import { behindOfBuild } from "./behind.ts";
-import { type Built, readBuild } from "./build.ts";
+import { type Built, readJob } from "./build.ts";
 import type { Env, Settings } from "./env.ts";
 import { mainOf, refsOf } from "./cache.ts";
-import { archivedRepository } from "./records.ts";
+import { archivedRepository, currentJob, jobsOf } from "./records.ts";
 import { cardUrl } from "./media-auth.ts";
 import { validRepository } from "./repos.ts";
 import { fileJson, readSite } from "./site.ts";
@@ -69,7 +69,16 @@ async function builtLink(env: Env, config: Settings, link: string): Promise<Buil
   const video = built?.[3] ?? "";
   const at = commit ?? (await mainOf(env, named));
   if (at == null) return no(`is no video: ${named} has no published video`);
-  const build = await readBuild(env.BUNDLES, named, at);
+  const current = await currentJob(env.DB, "build", named, at);
+  if (current == null) {
+    const newest = (await jobsOf(env.DB, named, at)).find((row) => row.kind === "build");
+    if (newest != null && (newest.state === "failed" || newest.state === "stopped" || newest.state === "refused")) {
+      const why = newest.state === "refused" ? "was refused" : "failed";
+      return no(`is no video: the build of ${at} ${why} (list gives its errors)`);
+    }
+    return no(`is no video yet: the build of ${at} has not ended`);
+  }
+  const build = await readJob(env.BUNDLES, current.id);
   if (build == null) return no(`is no video yet: the build of ${at} has not ended`);
   if ("errors" in build) {
     const why = build.refused === true ? "was refused" : "failed";

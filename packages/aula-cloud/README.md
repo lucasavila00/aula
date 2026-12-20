@@ -95,7 +95,7 @@ The web app shows each project's videos and drafts. Git words stay in the MCP to
 | --- | --- |
 | The front page | Each project with its published videos. The tab is **Projects**. With Developer mode on, the front page also has **Builds**. A project is one video, one series or a library of series. |
 | A project | Its published videos, by series. The tabs are **Videos**, **Drafts** and **History**. With Developer mode on, the tabs also have **Code** and **Builds**. |
-| The builds | Every build of every project, newest first. This page shows only with Developer mode on. |
+| The builds | Every job of every project, newest first. This page shows only with Developer mode on. A commit has a list of builds; its links are of the newest that passed. |
 | The drafts of a project | Each draft, by state: **Open**, **Published**, **Closed** or **All**. |
 | A draft | Its state, what it changes in each video, the new video beside the published video, **Publish** with the title of the version, **Close** and its **Commits**. With Developer mode on, the page also shows the code diff and the build state. |
 | The history of a project | The **History** tab: each version, newest first, with its title, who published it and what it changed. A version opens its page. |
