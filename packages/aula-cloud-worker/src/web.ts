@@ -65,6 +65,7 @@ import {
   refMoved,
   refsOf as cachedRefs,
   versionsAt,
+  versionsFromGit,
   versionsOfRepository,
 } from "./cache.ts";
 import { type FetchCapability, type WallClockCapability, isoTime, parseTime } from "./capabilities.ts";
@@ -272,7 +273,14 @@ type Where =
     }
   | { readonly page: "build"; readonly job: JobRecord }
   | { readonly page: "version"; readonly repository: string; readonly version: number }
-  | { readonly page: "video"; readonly job: JobRecord; readonly title: string; readonly href: string }
+  | {
+      readonly page: "video";
+      readonly job: JobRecord;
+      readonly title: string;
+      readonly href: string;
+      /** True when the link is `/r/<repository>/@<commit>/<video>/`. */
+      readonly pinned: boolean;
+    }
   | { readonly page: "video-diff"; readonly repository: string; readonly title: string; readonly href: string };
 
 const projectLevel = (repository: string): TopBarLevel => ({
@@ -296,8 +304,9 @@ async function sourceLevel(env: Env, job: JobRecord): Promise<readonly TopBarLev
 }
 
 /** The path of the top bar of a page: the project, then the draft or the version, then the page.
- * The home pages have one level, "Projects". */
-async function pathOf(env: Env, where: Where): Promise<readonly TopBarLevel[]> {
+ * A video names only the project and the video. With Code mode on, a video pinned to a commit
+ * also names the draft or the version. The home pages have one level, "Projects". */
+async function pathOf(env: Env, where: Where, codeMode: boolean): Promise<readonly TopBarLevel[]> {
   if (where.page === "home") return [{ kind: "projects", name: "Projects", href: "/" }];
   if (where.page === "project") return [projectLevel(where.repository)];
   if (where.page === "draft") {
@@ -318,11 +327,16 @@ async function pathOf(env: Env, where: Where): Promise<readonly TopBarLevel[]> {
     return [projectLevel(where.repository), { kind: "video", name: where.title, href: where.href }];
   }
   const { job } = where;
-  const page: TopBarLevel =
-    where.page === "build"
-      ? { kind: "build", name: `Build ${String(job.n)}`, href: jobUrl(job.project, job.commit, job.kind, job.n) }
-      : { kind: "video", name: where.title, href: where.href };
-  return [projectLevel(job.project), ...(await sourceLevel(env, job)), page];
+  if (where.page === "build") {
+    return [
+      projectLevel(job.project),
+      ...(await sourceLevel(env, job)),
+      { kind: "build", name: `Build ${String(job.n)}`, href: jobUrl(job.project, job.commit, job.kind, job.n) },
+    ];
+  }
+  const video: TopBarLevel = { kind: "video", name: where.title, href: where.href };
+  const source = codeMode && where.pinned ? await sourceLevel(env, job) : [];
+  return [projectLevel(job.project), ...source, video];
 }
 
 /** A page, with the top bar: the path of the page, the other projects, the signed-in user, its
@@ -337,7 +351,7 @@ const page = async <Name extends keyof Pages>(
   const user = sessionUser(request);
   const email = sessionEmail(request);
   const codeMode = user !== "" ? await codeModeOf(env.DB, user) : false;
-  const path = await pathOf(env, where);
+  const path = await pathOf(env, where, codeMode);
   const project = path[0]?.kind === "project" ? path[0].name : null;
   const bar: TopBarData = {
     home: "/",
@@ -440,15 +454,14 @@ async function videoLinkPage(
   const granted = await mediaUrl(capabilities, env.OAUTH_KV, config, build.site, known.page, user);
   const start = new URL(request.url).searchParams.get("t");
   const frame =
-    start != null && /^[0-9]+$/.test(start)
-      ? `${granted}${granted.includes("?") ? "&" : "?"}t=${start}`
-      : granted;
+    start != null && /^[0-9]+$/.test(start) ? `${granted}${granted.includes("?") ? "&" : "?"}t=${start}` : granted;
   const props = { repository, video, title: known.title, frame };
   return page(request, env, "Video", props, {
     page: "video",
     job: current,
     title: known.title,
     href: new URL(request.url).pathname,
+    pinned: commit != null,
   });
 }
 
@@ -582,11 +595,18 @@ async function commitPage(
   const props = {
     repository,
     commit: detail,
-    changes: await changesFor(env, config.app, repository, sha),
+    changes: await changesFor(env, config.app, repository, sha, () => null),
     behind: await behindOfBuild(env.BUNDLES, currentBuilt),
     retryable: newest == null || !jobIsActive(newest),
   };
   return page(request, env, "Commit", props, { page: "commit", repository, commit: commit.hash, job: newest });
+}
+
+/** The heading of Changes of a draft: "version 3", or "nothing" when the draft has no published
+ * base. */
+function changesFromOf(versions: readonly Version[], history: Awaited<ReturnType<typeof historyOf>>): string {
+  const base = publishBase(versions, history);
+  return base == null ? "nothing" : `version ${String(base.version.number)}`;
 }
 
 /** The page of a draft: its state, who pushed its head and when, the builds of its head, what it
@@ -646,10 +666,7 @@ async function branchPage(
     changes: await changesFor(env, config.app, repository, commit, (video) =>
       draftVideoChangesUrl(repository, branch, video),
     ),
-    changesFrom: (() => {
-      const published = publishBase(versions, history);
-      return published == null ? "nothing" : `version ${String(published.version.number)}`;
-    })(),
+    changesFrom: changesFromOf(versions, history),
     refused,
     behind: await behindOfBuild(env.BUNDLES, built),
   };
@@ -793,7 +810,7 @@ async function historyPage(request: Request, env: Env, config: Settings, reposit
   const versions = await versionsAt(env, repository, refs.find(({ name }) => name === "main")?.commit);
   const rows: VersionRow[] = await Promise.all(
     versions.map(async (version) => {
-      const changes = await changesFor(env, config.app, repository, version.commit);
+      const changes = await changesFor(env, config.app, repository, version.commit, () => null);
       return { ...version, summary: changes == null ? null : changesLine(changes) };
     }),
   );
@@ -811,7 +828,12 @@ async function versionPage(
 ): Promise<Response> {
   if (!/^[1-9]\d*$/.test(numberText)) return text(404, "not found");
   const versions = await versionsOfRepository(env, repository);
-  const version: Version | null | undefined = versions.find(({ number }) => number === Number(numberText));
+  let version: Version | null | undefined = versions.find(({ number }) => number === Number(numberText));
+  if (version == null) {
+    // The cache can be behind git (KV is eventually consistent), for example right after the
+    // first publish. A miss reads main from git, fills the cache, and looks again.
+    version = (await versionsFromGit(env, repository)).find(({ number }) => number === Number(numberText));
+  }
   if (version == null) return text(404, `${repository} has no version ${numberText}`);
   const state = await stateOf(env, repository, version.commit);
   const videos = await videosOf(env, config, repository, state.built, version.commit, state.job?.id);
@@ -885,7 +907,10 @@ async function versionVideoDiffPage(
 ): Promise<Response> {
   if (!/^[1-9]\d*$/.test(numberText)) return text(404, "not found");
   const versions = await versionsOfRepository(env, repository);
-  const version: Version | null | undefined = versions.find(({ number }) => number === Number(numberText));
+  let version: Version | null | undefined = versions.find(({ number }) => number === Number(numberText));
+  if (version == null) {
+    version = (await versionsFromGit(env, repository)).find(({ number }) => number === Number(numberText));
+  }
   if (version == null) return text(404, `${repository} has no version ${numberText}`);
   const changes = await changesFor(env, config.app, repository, version.commit, (video) =>
     versionVideoChangesUrl(repository, version.number, video),

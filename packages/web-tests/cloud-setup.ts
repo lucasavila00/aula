@@ -149,14 +149,19 @@ export interface LocalState {
   d1Rows(sql: string): Promise<Record<string, unknown>[]>;
   /** Runs `sql` (one statement) on D1. */
   d1Run(sql: string): Promise<void>;
+  /** The value of `key` in the cache of git (the KV namespace `CACHE`), or null when it has none. */
+  cacheGet(key: string): Promise<string | null | undefined>;
+  /** Deletes `key` of the cache of git: simulates a cache that is behind git. */
+  cacheDelete(key: string): Promise<void>;
   [Symbol.asyncDispose](): Promise<void>;
 }
 
 /** The local state of the install `app`, through one Workers runtime of Wrangler's
  * getPlatformProxy for the whole test: a command of Wrangler for each read takes about 1.3 s. Its
- * config has only the bucket and the database of the generated config (the bucket that
- * writeWrangler names, and the database with no ID): getPlatformProxy cannot start the Worker of
- * aula-cloud. Another workerd on the same SQLite files sees the writes of `wrangler dev`. */
+ * config has only the bucket, the database and the cache namespace of the generated config (the
+ * bucket that writeWrangler names, and the database and namespace with no ID): getPlatformProxy
+ * cannot start the Worker of aula-cloud. Another workerd on the same SQLite files sees the writes
+ * of `wrangler dev`. */
 export async function localState(app: string): Promise<LocalState> {
   const config = join(app, "local-state.json");
   await writeFile(
@@ -166,6 +171,7 @@ export async function localState(app: string): Promise<LocalState> {
       compatibility_date: "2026-12-01",
       r2_buckets: [{ binding: "BUNDLES", bucket_name: "aula-cloud-bundles" }],
       d1_databases: [{ binding: "DB" }],
+      kv_namespaces: [{ binding: "CACHE" }],
     }),
   );
   const api: unknown = await import(pathToFileURL(join(app, "node_modules/wrangler/wrangler-dist/cli.js")).href);
@@ -176,6 +182,7 @@ export async function localState(app: string): Promise<LocalState> {
   const env: unknown = Reflect.get(Object(proxy), "env");
   const bucket: unknown = Reflect.get(Object(env), "BUNDLES");
   const db: unknown = Reflect.get(Object(env), "DB");
+  const cache: unknown = Reflect.get(Object(env), "CACHE");
   const statement = (sql: string) => call(db, "prepare", sql);
   return {
     r2Has: async (key) => (await call(bucket, "head", key)) != null,
@@ -197,6 +204,13 @@ export async function localState(app: string): Promise<LocalState> {
     },
     async d1Run(sql) {
       await call(await statement(sql), "run");
+    },
+    async cacheGet(key) {
+      const value = await call(cache, "get", key);
+      return typeof value === "string" ? value : null;
+    },
+    async cacheDelete(key) {
+      await call(cache, "delete", key);
     },
     [Symbol.asyncDispose]: async () => {
       await call(proxy, "dispose");

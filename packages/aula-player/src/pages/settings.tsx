@@ -15,6 +15,7 @@ import { createPortal } from "react-dom";
 
 import { catalogLanguage, type NarrationCatalog, type NarrationLanguage, type Voice } from "@beff/aula";
 import type { MusicMix } from "aula-music";
+import { Icon } from "aula-ui/icon";
 
 import { shortCommit } from "../build-tag.ts";
 import type { KeptCaptions } from "../parsers.ts";
@@ -170,33 +171,13 @@ const videoText = (state: UiState, name: SettingName, strings: UiStrings): strin
   valueText(strings, state, name, state.videoValues[name]);
 
 /** The chevron of a row that opens a panel. */
-const Chevron = () => (
-  <svg
-    className="chevron size-[18px] flex-none fill-none stroke-current stroke-2"
-    viewBox="0 0 24 24"
-    aria-hidden="true"
-  >
-    <path d="M9 6l6 6-6 6" />
-  </svg>
-);
+const Chevron = () => <Icon name="caret-right" className="chevron size-[18px]" />;
 
 /** The chevron of the Back row. */
-const ChevronBack = () => (
-  <svg
-    className="chevron size-[18px] flex-none fill-none stroke-current stroke-2"
-    viewBox="0 0 24 24"
-    aria-hidden="true"
-  >
-    <path d="M15 6l-6 6 6 6" />
-  </svg>
-);
+const ChevronBack = () => <Icon name="caret-left" className="chevron size-[18px]" />;
 
 /** The close cross of a dialog. */
-const Close = () => (
-  <svg className="size-5 fill-none stroke-current stroke-2" viewBox="0 0 24 24" aria-hidden="true">
-    <path d="M6 6l12 12M18 6L6 18" />
-  </svg>
-);
+const Close = () => <Icon name="close" className="size-5" />;
 
 /** Shows the setting `name` in its row of a panel of the menu: "Auto · <value>" for the video's
  * value, else the viewer's value alone, with a mark (`data-choice="viewer"`). The row
