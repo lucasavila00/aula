@@ -90,8 +90,8 @@ More fields when `result` is `"built"`:
 | `times` | `{ "check": number, "narration"?: number, "site": number }` | The time of each phase, in milliseconds. `narration` is present when the command has `--narration`. |
 | `site` | `BuildSite` | What the site lists. The web app shows it. |
 | `videos` | list of `BuildVideo`, 1 or more | Each video of the site, in the order of the site. |
-| `player` | `BuildPlayer` | The files of the player in `dist/`. |
-| `hosted` | list of `BuildHosted` | Each hosted file that a player of this site can load. The install has each of them before the build passes. |
+| `npm` | `BuildNpm` | The player: the files of `aula-npm/` of `dist/`. |
+| `cdn` | list of `BuildCdn` | Each file of aula's CDN that a player of this site can load. The install has each of them before the build passes. |
 | `narration` | `BuildNarration` | The cloud voice of the site. It is present when the command has `--narration`. The Worker refuses a cloud file with no `narration`. |
 | `snapshot` | `Snapshot` | The snapshot of the check: the input of the diff of two builds. Its shape does not change: `aula`, and `videos` with `id`, `title`, `head` and `chapters` (`id`, `heading`, `fingerprint`, `items`). The Worker stores it and gives it to the diff as it is. |
 
@@ -113,18 +113,18 @@ More fields when `result` is `"built"`:
 | `page` | string | The path of the page of its player, from the site root. It is `""` or it ends with `/`. A link of the app opens it. | `"first-week/"` |
 | `thumbnail` | string | The path of the PNG of the video, from `--thumbnails`. It is present when the command has `--thumbnails`. The Worker reads this file and refuses a cloud file that has none. | `"/tmp/aula-thumbnails/first-week.png"` |
 
-`BuildPlayer`:
+`BuildNpm`:
 
 | Field | Type | Meaning | Example |
 | --- | --- | --- | --- |
-| `files` | list of `{ "path": string, "sha256": string, "bytes": integer }` | Each file of the player, by its path from the site root. Every other file of `dist/` is a file of the site. | `[{ "path": "assets/app-1a2b3c.js", "sha256": "9f…", "bytes": 81234 }]` |
-| `lite` | string | The path of the page of the lite player. It is one of `files`. | `"lite.html"` |
+| `id` | string | The SHA-256 of the lines `<sha256>  <path>` of the files of `aula-npm/`, sorted by path (the output of `sha256sum`). `<path>` is the path in `aula-npm/`. | `"5e…"` |
+| `lite` | string | The path of the page of the lite player in `aula-npm/`. | `"lite.html"` |
 
-`BuildHosted`:
+`BuildCdn`:
 
 | Field | Type | Meaning | Example |
 | --- | --- | --- | --- |
-| `key` | string | The key of the file on aula's host (ADR 38): `<prefix><sha256>/<name>`. | `"aula-ost/stems/4c…/pad-1.opus"` |
+| `key` | string | The key of the file on aula's CDN (ADR 38): `<prefix><sha256>/<name>`. | `"aula-ost/stems/4c…/pad-1.opus"` |
 | `sha256` | string | The SHA-256 of its bytes. | `"4c…"` |
 | `bytes` | integer | Its size. | `512000` |
 
@@ -149,15 +149,8 @@ Example of a build that passed (the snapshot is cut):
   "videos": [
     { "id": "first-week", "title": "Your first week", "description": null, "chapters": 4, "page": "first-week/", "thumbnail": "/tmp/aula-thumbnails/first-week.png" }
   ],
-  "player": {
-    "files": [
-      { "path": "assets/app-1a2b3c.js", "sha256": "9f…", "bytes": 81234 },
-      { "path": "isolation.js", "sha256": "27…", "bytes": 1890 },
-      { "path": "lite.html", "sha256": "b3…", "bytes": 2210 }
-    ],
-    "lite": "lite.html"
-  },
-  "hosted": [{ "key": "aula-ost/stems/4c…/pad-1.opus", "sha256": "4c…", "bytes": 512000 }],
+  "npm": { "id": "5e…", "lite": "lite.html" },
+  "cdn": [{ "key": "aula-ost/stems/4c…/pad-1.opus", "sha256": "4c…", "bytes": 512000 }],
   "narration": {
     "narrator": "cloud-aura2/pandora",
     "cueVoice": "cloud-aura2/pandora:@cf/deepgram/aura-2-en:pandora",
@@ -182,7 +175,15 @@ Example of a failed check:
 
 ### The site folder
 
-`dist/` has the files of the site and the files of the player, and nothing else. The build writes no `aula-cloud-voice.json` and no `aula-cue/` folder: each finished cue goes to the install with `PUT /cue/<hash>`, and the host answers the cues (see the player API).
+`dist/` has the files of the site and the player, and nothing else. The first folder of a path gives its kind:
+
+| Path | Kind | What the install does with it |
+| --- | --- | --- |
+| `aula-npm/` | npm | It keeps one copy for each `npm.id`, for anyone. The Container sends the folder only when the install does not have the id. |
+| `aula-cdn/` | CDN | The cloud build has none: `aula site` writes it only with `--copy-cdn`. The install gets each row of `cdn` from aula's CDN. |
+| Every other path | User content | It keeps one tar for each build, behind sign-in. |
+
+The build writes no `aula-cloud-voice.json` and no `aula-cue/` folder: each finished cue goes to the install with `PUT /cue/<hash>`, and the host answers the cues (see the player API).
 
 ## The player API
 
@@ -194,17 +195,18 @@ A built player never changes (ADR 33). So a newer install must give an older pla
 
 | URL | What it answers |
 | --- | --- |
-| `<site><path>` | Each file of `dist/`, at its path: the files of the site and the files of the player. A path that is `""` or ends with `/` answers its `index.html`. |
+| `<site><path>` | Each file of `dist/` but `aula-cdn/`, at its path: the files of the site and the player. A path that is `""` or ends with `/` answers its `index.html`. |
 | `<site>aula-host.json` | The host data (`HostData`). |
 | The `cueFolder` of the host data, then `<hash>` | One finished cue. |
-| The `hosted` of the host data, then `<key>` | One hosted file. |
+| The `cdn` of the host data, then `<key>` | One file of aula's CDN. In aula-cloud it is `/aula-cdn/<key>`. |
+| `/aula-npm/<npm.id>/<path>` | A file of the player in `aula-npm/`, for anyone. The card gets the lite page here. |
 
 Headers:
 
 | Route | Headers |
 | --- | --- |
 | The full player (`<site>` in a frame of the app) | `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp` on each file. `Cross-Origin-Resource-Policy: cross-origin` on each HTML page. |
-| The lite player (the card route) and the hosted files | `Access-Control-Allow-Origin: *` and `Cross-Origin-Resource-Policy: cross-origin`. No cookie. |
+| The lite player (the card route), the player and the CDN files | `Access-Control-Allow-Origin: *` and `Cross-Origin-Resource-Policy: cross-origin`. No cookie. |
 
 ### The host data: `aula-host.json`
 
@@ -213,7 +215,7 @@ The host writes it for each site. The player reads it when its page opens, befor
 | Field | Type | Required | Meaning | Example |
 | --- | --- | --- | --- | --- |
 | `contract` | integer | Yes | The contract that the host follows. | `1` |
-| `hosted` | string (URL) | Yes | The base URL of the hosted files on this host. The URL of a file is `hosted` and then its key. | `"/"` |
+| `cdn` | string (URL) | Yes | The base URL of the files of aula's CDN on this host. The URL of a file is `cdn` and then its key. | `"/aula-cdn/"` |
 | `narration` | object | Yes | The cloud voice of the site. | |
 | `narration.narrator` | string | Yes | The voice id of the cues. The player uses the cues only for this voice. | `"cloud-aura2/pandora"` |
 | `narration.cueVoice` | string | Yes | The `cueVoice` of the build. | `"cloud-aura2/pandora:@cf/deepgram/aura-2-en:pandora"` |
@@ -225,7 +227,7 @@ A URL of the host data is absolute, or relative to the URL of `aula-host.json`. 
 ```json
 {
   "contract": 1,
-  "hosted": "/",
+  "cdn": "/aula-cdn/",
   "narration": {
     "narrator": "cloud-aura2/pandora",
     "cueVoice": "cloud-aura2/pandora:@cf/deepgram/aura-2-en:pandora",
@@ -239,7 +241,7 @@ A URL of the host data is absolute, or relative to the URL of `aula-host.json`. 
 
 The card plays a video in a sandboxed `blob:` frame. That page has no URL of its own, so the card gives it its site and its video.
 
-The card does three things to the lite page (`player.lite` of the build):
+The card does three things to the lite page (`npm.lite` of the build):
 
 1. It gets the page from the folder where the host serves the player files.
 2. It makes each `src` and each `href` of the page absolute at that folder. The page gets no `<base>` (the CSP of Claude has `base-uri 'self'`).
@@ -263,7 +265,7 @@ The lite player then reads `aula-host.json` at `site`, like the full player. It 
 | Reader | Rule |
 | --- | --- |
 | Worker, metadata file | It reads `contract` first. Then it parses the file with the Beff type of `aula-cloud-core`. The output of a Container is user input. |
-| Worker, the site | It stores the bytes of `dist/`. It checks: each `page` of `videos` has an `index.html` in the site; `player.lite` is one of `player.files`; each player file has the SHA-256 of the metadata file; each `key` of `hosted` is a key of aula's host with the SHA-256 of the metadata file; `cueHashes` is the list of `POST /cues` of this build, and R2 has each cue. |
+| Worker, the site | It stores the bytes of `dist/`. It checks: each `page` of `videos` has an `index.html` in the site; the tar of the site has no path in `aula-npm/` or `aula-cdn/`; when the install has no player of `npm.id`, the files of `aula-npm/` have that id; `npm.lite` is a file of `aula-npm/`; aula's CDN gives each `key` of `cdn` with its SHA-256; `cueHashes` is the list of `POST /cues` of this build, and R2 has each cue. |
 | Worker, narration requests | It parses each JSON body with its Beff type. |
 | CLI, narration answers | It parses each JSON answer with its Beff type. |
 | Player, host data and lite start data | It reads `contract` first. Then it parses the record with the Beff type of `aula-cloud-core`. |

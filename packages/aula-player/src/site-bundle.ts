@@ -15,7 +15,7 @@
 // loaded video, as the player does (#1283): it waits for the engine with the player. The list has
 // every path of the site (`paths`): the page finds a hosted file there, by its SHA-256. A page
 // with host data (`aula-host.json` of a site of `aula site`, src/host-data.ts) loads it from the
-// `hosted` of the host data and its key; another page from its URL in the list.
+// `cdn` of the host data and its key; another page from its URL in the list.
 //
 // The list comes from a host, so it is not data this build wrote: it is validated here, at the
 // load boundary. A list that does not decode, or whose shape is not the shape this build reads
@@ -81,7 +81,7 @@ export function siteFiles(
         const hosted = new Map(
           json.right.paths.hosted.map((file) => [
             file.sha256,
-            data == null ? new URL(file.url, siteRoot).href : new URL(file.key, data.hosted).href,
+            data == null ? new URL(file.url, siteRoot).href : new URL(file.key, data.cdn).href,
           ]),
         );
         const bundles = new Map(json.right.paths.videos.map((video) => [video.id, video.bundle]));

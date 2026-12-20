@@ -34,14 +34,8 @@ const built = {
   times: { check: 5120, narration: 20_400, site: 3100 },
   site: { root: "series", series: [{ title: "Onboarding", videos: ["first-week"] }] },
   videos: [{ id: "first-week", title: "Your first week", description: null, chapters: 4, page: "first-week/" }],
-  player: {
-    files: [
-      { path: "assets/app-1a2b3c.js", sha256: "9".repeat(64), bytes: 81_234 },
-      { path: "lite.html", sha256: "b".repeat(64), bytes: 2210 },
-    ],
-    lite: "lite.html",
-  },
-  hosted: [{ key: `aula-ost/stems/${"4".repeat(64)}/pad-1.opus`, sha256: "4".repeat(64), bytes: 512_000 }],
+  npm: { id: "9".repeat(64), lite: "lite.html" },
+  cdn: [{ key: `aula-ost/stems/${"4".repeat(64)}/pad-1.opus`, sha256: "4".repeat(64), bytes: 512_000 }],
   narration: {
     narrator: "cloud-aura2/pandora",
     cueVoice: "cloud-aura2/pandora:@cf/deepgram/aura-2-en:pandora",
@@ -112,7 +106,7 @@ test("the narration bodies parse: the start, the voice, the cues and the missing
 
 const host = {
   contract: 1,
-  hosted: "/",
+  cdn: "/aula-cdn/",
   narration: {
     narrator: "cloud-aura2/pandora",
     cueVoice: "cloud-aura2/pandora:@cf/deepgram/aura-2-en:pandora",

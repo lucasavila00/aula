@@ -2450,7 +2450,7 @@ interface site {
   record music-track { id: string, instruments: list<music-instrument> }
   /// A hosted file where it is loaded from: `path` is `<sha256>/<name>` (its place on its host
   /// and in the asset cache), `url` its host and its path, and `key` its key on aula's host
-  /// (`<prefix><sha256>/<name>`, ADR 38), where a host of the cloud voice serves it.
+  /// (`<prefix><sha256>/<name>`, ADR 38); aula-cloud serves it at `aula-cdn/<key>`.
   record hosted-file { path: string, url: string, key: string, bytes: u32, sha256: string }
   /// A video of a site: its id, the path of each of its views below its folder (`""` for the
   /// player, `"article/"`).
@@ -2475,8 +2475,8 @@ interface site {
 
   /// The paths of the site of `videos`.
   site-paths: func(videos: list<site-video>, options: site-options) -> paths;
-  /// Each of `files` at its place on its host (`<host><sha256>/<name>`), or at the same path on
-  /// the aula-cloud install `cloud` (`<cloud><path of host><sha256>/<name>`), the `cloud` field of
+  /// Each of `files` at its place on its host (`<host><sha256>/<name>`), or at its key in the CDN
+  /// folder of the aula-cloud install `cloud` (`<cloud>/aula-cdn/<key>`), the `cloud` field of
   /// the root's `aula.json`.
   hosted-files: func(files: list<pinned-file>, cloud: option<string>) -> list<hosted-file>;
   /// A view of a video: the player, the article or the slides.

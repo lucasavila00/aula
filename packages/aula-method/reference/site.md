@@ -103,7 +103,7 @@ A series that wants one look for its site gives `page` in the repository theme.
 
 `isolation.js` stays at the site root: a service worker controls only the pages below its own folder.
 
-The URL of a CDN file is a base and its key: aula's CDN, `aula-cdn/` of the site, or the install of `cloud` in `aula.json`.
+The URL of a CDN file is a base and its key: aula's CDN, `aula-cdn/` of the site, or `aula-cdn/` of the install of `cloud` in `aula.json`.
 
 The bundle of a video has these files:
 

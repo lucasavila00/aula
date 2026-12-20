@@ -1,0 +1,81 @@
+// The mirror of aula's CDN (src/hosted.ts): a key that aula's CDN has is stored at cdn/<key> with
+// the SHA-256 of the key and read from R2 after, a key that it does not have or that has no SHA-256
+// is refused (the route answers 404), and a path that is not a key is not looked up.
+
+import { Capabilities } from "@beff/diy";
+import { expect, test } from "vitest";
+
+import type { FetchCapability } from "../src/capabilities.ts";
+import { readCdn } from "../src/hosted.ts";
+import { bindingsOf } from "./capabilities.ts";
+
+/** A plain fake R2 that keeps its objects. */
+class FakeR2 {
+  readonly objects = new Map<string, Uint8Array>();
+
+  async get(key: string): Promise<unknown> {
+    const bytes = this.objects.get(key);
+    return bytes == null ? null : { body: new Response(new Uint8Array(bytes)).body };
+  }
+
+  async head(key: string): Promise<unknown> {
+    return this.objects.has(key) ? { checksums: {} } : null;
+  }
+
+  readonly sha256: string[] = [];
+
+  async put(key: string, value: ReadableStream<Uint8Array>, options: { readonly sha256: string }): Promise<unknown> {
+    if (this.objects.has(key)) return null;
+    this.sha256.push(options.sha256);
+    this.objects.set(key, new Uint8Array(await new Response(value).arrayBuffer()));
+    return {};
+  }
+}
+
+const KEY = `aula-ost/stems/${"a".repeat(64)}/pad.wav`;
+
+/** A fake CDN at https://cdn.example that has only KEY, and the URLs asked. */
+function cdn(): { readonly asked: string[]; readonly capabilities: Capabilities<FetchCapability> } {
+  const asked: string[] = [];
+  return {
+    asked,
+    capabilities: Capabilities.create<FetchCapability>({
+      http: async (input) => {
+        const url = input instanceof Request ? input.url : input.toString();
+        asked.push(url);
+        if (url !== `https://cdn.example/${KEY}`) return new Response("not found", { status: 404 });
+        return new Response(new Response("pad").body);
+      },
+    }),
+  };
+}
+
+test("a key of aula's CDN is stored at cdn/<key> and read from R2 after; another key is refused", async () => {
+  const bucket = new FakeR2();
+  const fake = cdn();
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a fake R2 bucket with the calls that the mirror uses
+  const bindings = bindingsOf({ BUNDLES: bucket as unknown as R2Bucket, HOSTED_ORIGIN: "https://cdn.example" });
+  const capabilities = Capabilities.merge(bindings, fake.capabilities);
+  const text = async (key: string): Promise<string> => {
+    const read = await readCdn(capabilities, key);
+    if (read == null || "refused" in read) throw new Error(`no file ${key}`);
+    return new Response(read.object.body).text();
+  };
+  expect(await text(KEY)).toBe("pad");
+  expect([...bucket.objects.keys()]).toEqual([`cdn/${KEY}`]);
+  expect(bucket.sha256).toEqual(["a".repeat(64)]);
+  expect(await text(KEY)).toBe("pad");
+  expect(fake.asked).toEqual([`https://cdn.example/${KEY}`]);
+
+  const refused = async (key: string): Promise<string | null | undefined> => {
+    const read = await readCdn(capabilities, key);
+    return read != null && "refused" in read ? read.refused.message : null;
+  };
+  const other = `aula-ost/stems/${"b".repeat(64)}/other.wav`;
+  expect(await refused(other)).toBe(`https://cdn.example/${other} gave 404`);
+  expect(await refused("aula-ost/stems/LICENSE")).toBe(
+    "aula-ost/stems/LICENSE is not a key <prefix><sha256>/<name> of aula's CDN",
+  );
+  expect([...bucket.objects.keys()]).toEqual([`cdn/${KEY}`]);
+  for (const key of ["", "../x", "a//b", "a/./b"]) expect(await readCdn(capabilities, key)).toBeNull();
+});

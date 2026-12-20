@@ -201,9 +201,9 @@ test("a hosted file's URL is found by its SHA-256 in the paths of the list, abso
   expect(asked).toEqual([LIST_URL]);
 });
 
-test("with host data, a hosted file's URL is the hosted of the host data and its key", async () => {
+test("with host data, a hosted file's URL is the cdn of the host data and its key", async () => {
   const host: PageHost = {
-    hosted: "https://media.example/",
+    cdn: "https://media.example/aula-cdn/",
     narration: {
       narrator: "cloud-aura2/pandora",
       cueVoice: "v",
@@ -214,10 +214,10 @@ test("with host data, a hosted file's URL is the hosted of the host data and its
   const { files } = site(RIGHT, Promise.resolve(host));
   expect(await files.host()).toBe(host);
   expect(await files.hostedUrl({ name: "voice.bin", sha256: "aaa" })).toBe(
-    "https://media.example/aula-voice/aaa/voice.bin",
+    "https://media.example/aula-cdn/aula-voice/aaa/voice.bin",
   );
   expect(await files.hostedUrl({ name: "stem.wav", sha256: "bbb" })).toBe(
-    "https://media.example/aula-ost/bbb/stem.wav",
+    "https://media.example/aula-cdn/aula-ost/bbb/stem.wav",
   );
 });
 
