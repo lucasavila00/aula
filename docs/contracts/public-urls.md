@@ -14,6 +14,7 @@ People share the links of aula-cloud, and pages embed them. Each URL in this doc
 | `<seconds>` | A whole number of seconds from the start of a video. | `95` |
 | `<site id>` | The id of the site of a build (`docs/contracts/stored-data.md`). | `k3j…` |
 | `<path>` | A path in a site, from its root. | `first-week/` |
+| `<hash>` | The hash of a narration cue: 64 lowercase hexadecimal characters. | `0a7f…` |
 | `<npm id>` | The id of a player (`docs/contracts/build-play.md`). | `5e9a…` |
 | `<key>` | The key of a CDN file (`docs/contracts/cdn.md`). | `aula-ost/stems/4c1e…/pad-0.wav` |
 | `<token>` | A signed token that the MCP tool `watch` makes. It is valid for 1 hour. | |
