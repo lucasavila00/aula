@@ -1,5 +1,32 @@
 # @beff/aula-cloud
 
+## 0.44.0
+
+### Minor Changes
+
+- 5dd933c: Each build job that is not ended has one owner, its Durable Object `Job`, and one deadline. A push whose event never comes ends `stopped` after 2 minutes, a build that waits for a free slot ends `stopped` after 60 minutes, and a build that runs for more than 60 minutes ends `stopped`: Retry builds it again. The states are `accepted`, `queued`, `running`, `passed`, `failed`, `refused` and `stopped`; `waiting` is gone. An ended job never changes. `list` says "not started", "in the queue", "the build stopped: retry the job …" and "not built". The D1 table `jobs` has `created_at` and `queued_at` in place of `started_at`: delete the install and deploy it again (ADR 27).
+- 296de1a: aula-cloud and the aula of a video talk through contract 1, which has a build API and a player API. Refer to `reference/build.md` of `@beff/aula-method`.
+
+  - `aula build` needs both `--json-metadata <file>` and `--narration <url>`. Its first request to the narration service is `POST /start` with the contract, the version of aula and the language. A refusal stops the command with one line.
+  - The metadata file is a union on `result` (`"built"` or `"failed"`). A built site gives each fact as a named field: the videos and their pages, the series, the player files with their SHA-256, the hosted files, and the cloud voice.
+  - `dist/` has no `aula-cloud-voice.json` and no `aula-cue/` folder. The host gives the player its host data at `aula-host.json`, and the card gives the lite player the `aula-lite` element.
+  - The command `aula narrate` is removed. Use `aula build`.
+
+  This is a breaking change: aula-cloud refuses a build of an older aula with one line, and an install must deploy again with its data deleted (ADR 27).
+
+- a5addd5: The voices of aula-cloud have real ids: `cloud-aura2/pandora` (en), `cloud-aura2/aquila` (es) and `cloud-gemini/kore` (pt-BR), in place of `cloud/voice`. The page data of a site has a new field, `narrator`: `aula build --narration` writes the voice of the build there, and `aula site` writes `null`. The player starts with that voice, "Use recommended" gives it, and the dialog of the voices lists it first. A voice that the viewer picked stays. On aula-cloud, a video speaks the cues of its build at once: the player downloads no voice model. The narration service of aula-cloud has a new request, `GET /narrator`, that gives the voice id.
+- 7ac9095: Each aula voice now has a speaker name, and each language has a default voice. The aula voice ids are now `aula/emma` (en), `aula/dora-pt` (pt-BR) and `aula/dora-es` (es); the old shared aula voice id is gone. A video without a recommended narrator, and a viewer without a kept narrator setting, get the default voice of the language. A video that recommends the retired shared aula voice id is `voice-unknown`; a player ignores a kept setting for it and uses the recommended voice. A voice id never changes its weights: a new model is a new voice, and a retired id is ignored in the player.
+
+### Patch Changes
+
+- 0dc4952: The aula-cloud Worker does not load the whole engine of aula. It loads a small cloud component that has only what the Worker needs: the diff of two snapshots and the origin of aula's host. The Worker upload is about 2.7 MB in place of about 21 MB (0.6 MB in place of 5.9 MB with gzip). The JSON of `aula diff` has the same fields; its keys are now in alphabetical order.
+- ae559dd: The aula-cloud web app shows an error that no code handled with the error screen of the player: the message and its causes, the place, the stack, **Reload** and **Copy a bug report**. Before, the page went blank and the error was only in the browser console. The bug report gives the aula-cloud version, the URL of the page and the browser. The player and the web app use the same screen. On a narrow screen, a long URL in the place, the stack or the bug report now goes to the next line.
+- 60da58b: The version of the pages of the aula-cloud web app is now the version of `@beff/aula-cloud` (for example `0.43.2`), not a hash of the files of the web app. A deploy of a new release makes an open tab load the page again on its next move.
+- bd0dd19: Each move between pages of the aula-cloud web app is now an Inertia visit: the playlist cards, the video links and the Developer mode switch do not load the whole page again. The switch now sends `POST /preferences` (`/api/preferences` is gone). After a deploy of a new release, an open tab loads the new web app by itself on its next move: each page carries the version of `@beff/aula-cloud`, and a visit from another version gets `409`.
+- 319e8e3: The git guard of aula-cloud refuses a push that updates more than one branch. Push one draft at a time: `git push origin <draft>`. A push of many branches at once, for example `git push --all` or `git push --mirror`, no longer starts a build for each branch.
+- 90429c6: A draft has one **Open video** button everywhere it appears: greyed **Loading…** while its build runs, greyed **Error** when the build failed, and **Open video** when it passed. A page with a running build reloads its data until the build ends. The **Builds** and **Deployments** pages are plain job tables for Developer mode. The card of the MCP tool `show` shows **Loading…** or **Error** while the video of its link is not ready.
+- 0aaadf0: The Projects home page of the aula-cloud web app shows each project as one card, with its series and the shared playlist. A dashed New project card creates a project. A build stores a thumbnail of each video, and the playlist shows that picture.
+
 ## 0.43.2
 
 ### Patch Changes
