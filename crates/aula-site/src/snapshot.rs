@@ -174,7 +174,8 @@ fn paragraphs_of(items: &[DiffItem]) -> Vec<Paragraph> {
                 current = Some(Paragraph { seconds: item.seconds, text: String::new() });
             }
             "say" => {
-                let paragraph = current.get_or_insert(Paragraph { seconds: item.seconds, text: String::new() });
+                let paragraph =
+                    current.get_or_insert(Paragraph { seconds: item.seconds, text: String::new() });
                 if paragraph.seconds.is_none() {
                     paragraph.seconds = item.seconds;
                 }
@@ -268,7 +269,11 @@ fn plain_spans(text: &str) -> Vec<Span> {
 
 /// The spans of a removed paragraph: every word is removed.
 fn removed_spans(text: &str) -> Vec<Span> {
-    if text.is_empty() { Vec::new() } else { vec![Span { text: text.to_string(), change: Some("removed") }] }
+    if text.is_empty() {
+        Vec::new()
+    } else {
+        vec![Span { text: text.to_string(), change: Some("removed") }]
+    }
 }
 
 /// The paragraphs of a chapter that is new, removed, or whose narration did not change.
@@ -282,7 +287,11 @@ fn whole_paragraphs(paragraphs: &[Paragraph], state: &str) -> Value {
                 } else {
                     plain_spans(&paragraph.text)
                 };
-                paragraph_json(if state == "same" { "same" } else { state }, paragraph.seconds, &spans)
+                paragraph_json(
+                    if state == "same" { "same" } else { state },
+                    paragraph.seconds,
+                    &spans,
+                )
             })
             .collect(),
     )
@@ -323,22 +332,38 @@ fn changed_paragraphs(before: &[Paragraph], after: &[Paragraph]) -> Value {
         {
             let old = &before[old_at];
             let new = &after[rows[at + 1].2];
-            paragraphs.push(paragraph_json("changed", new.seconds.or(old.seconds), &word_spans(&old.text, &new.text)));
+            paragraphs.push(paragraph_json(
+                "changed",
+                new.seconds.or(old.seconds),
+                &word_spans(&old.text, &new.text),
+            ));
             at += 2;
             continue;
         }
         match tag {
             similar::ChangeTag::Equal => {
                 let paragraph = &after[new_at];
-                paragraphs.push(paragraph_json("same", paragraph.seconds, &plain_spans(&paragraph.text)));
+                paragraphs.push(paragraph_json(
+                    "same",
+                    paragraph.seconds,
+                    &plain_spans(&paragraph.text),
+                ));
             }
             similar::ChangeTag::Delete => {
                 let paragraph = &before[old_at];
-                paragraphs.push(paragraph_json("removed", paragraph.seconds, &removed_spans(&paragraph.text)));
+                paragraphs.push(paragraph_json(
+                    "removed",
+                    paragraph.seconds,
+                    &removed_spans(&paragraph.text),
+                ));
             }
             similar::ChangeTag::Insert => {
                 let paragraph = &after[new_at];
-                paragraphs.push(paragraph_json("new", paragraph.seconds, &plain_spans(&paragraph.text)));
+                paragraphs.push(paragraph_json(
+                    "new",
+                    paragraph.seconds,
+                    &plain_spans(&paragraph.text),
+                ));
             }
         }
         at += 1;
@@ -350,7 +375,9 @@ fn changed_paragraphs(before: &[Paragraph], after: &[Paragraph]) -> Value {
 fn narration_changed(before: &[DiffItem], after: &[DiffItem]) -> bool {
     let old = paragraphs_of(before);
     let new = paragraphs_of(after);
-    old.iter().map(|paragraph| paragraph.text.as_str()).ne(new.iter().map(|paragraph| paragraph.text.as_str()))
+    old.iter()
+        .map(|paragraph| paragraph.text.as_str())
+        .ne(new.iter().map(|paragraph| paragraph.text.as_str()))
 }
 
 /// One chapter that is in the head snapshot only, or in the base snapshot only.
@@ -554,7 +581,12 @@ mod tests {
                 "head",
                 vec![
                     snap_chapter("same", "fp-same", "pic-same", vec![say("A square.")]),
-                    snap_chapter("changed", "fp-2", "pic-1", vec![say("Interest is the price of money.")]),
+                    snap_chapter(
+                        "changed",
+                        "fp-2",
+                        "pic-1",
+                        vec![say("Interest is the price of money.")],
+                    ),
                     snap_chapter(
                         "picture",
                         "fp-4",
@@ -723,8 +755,16 @@ mod tests {
         let base = snap_text(
             "0.38.0",
             vec![
-                snap_video("untouched", "h", vec![snap_chapter("a", "fp-a", "pic-a", vec![say("A.")])]),
-                snap_video("head-change", "h", vec![snap_chapter("a", "fp-a", "pic-a", vec![say("A.")])]),
+                snap_video(
+                    "untouched",
+                    "h",
+                    vec![snap_chapter("a", "fp-a", "pic-a", vec![say("A.")])],
+                ),
+                snap_video(
+                    "head-change",
+                    "h",
+                    vec![snap_chapter("a", "fp-a", "pic-a", vec![say("A.")])],
+                ),
                 snap_video(
                     "changed",
                     "h",
@@ -742,14 +782,26 @@ mod tests {
                         snap_chapter("b", "fp-b", "pic-b", vec![say("B.")]),
                     ],
                 ),
-                snap_video("removed", "h", vec![snap_chapter("a", "fp-a", "pic-a", vec![say("A.")])]),
+                snap_video(
+                    "removed",
+                    "h",
+                    vec![snap_chapter("a", "fp-a", "pic-a", vec![say("A.")])],
+                ),
             ],
         );
         let head = snap_text(
             "0.38.0",
             vec![
-                snap_video("untouched", "h", vec![snap_chapter("a", "fp-a", "pic-a", vec![say("A.")])]),
-                snap_video("head-change", "h2", vec![snap_chapter("a", "fp-a", "pic-a", vec![say("A.")])]),
+                snap_video(
+                    "untouched",
+                    "h",
+                    vec![snap_chapter("a", "fp-a", "pic-a", vec![say("A.")])],
+                ),
+                snap_video(
+                    "head-change",
+                    "h2",
+                    vec![snap_chapter("a", "fp-a", "pic-a", vec![say("A.")])],
+                ),
                 snap_video(
                     "changed",
                     "h",
@@ -758,7 +810,11 @@ mod tests {
                         snap_chapter("b", "fp-b2", "pic-b", vec![say("B changed.")]),
                     ],
                 ),
-                snap_video("whole", "h", vec![snap_chapter("a", "fp-a2", "pic-a2", vec![say("A.")])]),
+                snap_video(
+                    "whole",
+                    "h",
+                    vec![snap_chapter("a", "fp-a2", "pic-a2", vec![say("A.")])],
+                ),
                 snap_video(
                     "order",
                     "h",

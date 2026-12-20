@@ -474,7 +474,8 @@ fn a_snapshot_names_the_model_and_hashes_only_what_shows_and_says() {
     // A file byte changes the fingerprint and the picture hash, and no head nor item.
     let mut file = base.clone();
     file.chapters[0].files[0].push(9);
-    let (next_head, next_fingerprint, next_picture, next_items) = hashes(&snapshot_json("0.38.0", &[file]));
+    let (next_head, next_fingerprint, next_picture, next_items) =
+        hashes(&snapshot_json("0.38.0", &[file]));
     assert_eq!((next_head, next_items), (head.clone(), items.clone()));
     assert_ne!(next_fingerprint, fingerprint);
     assert_ne!(next_picture, picture);
@@ -482,8 +483,12 @@ fn a_snapshot_names_the_model_and_hashes_only_what_shows_and_says() {
     // The script changes the fingerprint, and no head, picture hash nor item.
     let mut script = base.clone();
     script.chapters[0].script[0].text = "Interest is a fee.".into();
-    let (next_head, next_fingerprint, next_picture, next_items) = hashes(&snapshot_json("0.38.0", &[script]));
-    assert_eq!((next_head, next_picture, next_items), (head.clone(), picture.clone(), items.clone()));
+    let (next_head, next_fingerprint, next_picture, next_items) =
+        hashes(&snapshot_json("0.38.0", &[script]));
+    assert_eq!(
+        (next_head, next_picture, next_items),
+        (head.clone(), picture.clone(), items.clone())
+    );
     assert_ne!(next_fingerprint, fingerprint);
 
     // The title, description, narrator, music, title card and thumbnail change only the head.
