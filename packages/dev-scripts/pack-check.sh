@@ -40,8 +40,8 @@ cd "$root"
 pnpm --filter @beff/aula build
 pnpm --filter @beff/aula-cli build
 pnpm --filter @beff/aula-method build
-# The build of the Worker of aula-cloud writes the dist/ of @beff/aula-cloud.
-pnpm --filter aula-cloud-worker build
+# The build of @beff/aula-cloud runs the build of its Worker, then bundles its command.
+pnpm --filter @beff/aula-cloud build
 packages="aula aula-cli aula-method aula-cloud"
 for package in $packages; do
   pnpm --dir "packages/$package" pack --out "$out/$package.tgz"

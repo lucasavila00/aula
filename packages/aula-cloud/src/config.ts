@@ -3,9 +3,9 @@
 // the comments of the base config.
 
 import { printErrors } from "@beff/client";
+import { LIMIT_VARS, limitsOf } from "aula-cloud-core";
 import { applyEdits, modify, type ParseError, parse, printParseErrorCode } from "jsonc-parser";
 
-import { LIMIT_VARS, limitsOf } from "../src/limits.ts";
 import { type InstallSettings, Parsers } from "./parsers.ts";
 
 /** The file of the install's settings. */

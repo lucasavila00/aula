@@ -1,13 +1,13 @@
 // The messages of the limits, the MCP rate limit answers (rate.ts), and the FIFO gate of
 // `buildsAtOnce` (slots.ts).
 
+import type { Limits } from "aula-cloud-core";
 import { expect, test } from "vitest";
 
 import {
   buildLimitReachedMessage,
   clockOf,
   HOUR_MS,
-  type Limits,
   tokenLimitReachedMessage,
   toolCallLimitReachedMessage,
 } from "../src/limits.ts";

@@ -1,23 +1,18 @@
-// `pnpm build`: writes dist/ of @beff/aula-cloud, the published package, which has no build of
-// its own. It bundles the Worker (src/index.ts and its dependencies) into one ES module,
-// dist/worker.js, with node:* and cloudflare:* external: the Wrangler of an install bundles it
-// again from node_modules. It writes in the version of @beff/aula as AULA_VERSION (behind.ts), and
-// embeds the view of
+// `pnpm build`: writes dist/ of @beff/aula-cloud, the published package, with the Worker. The build
+// of @beff/aula-cloud runs it first, then adds its command. It bundles the Worker (src/index.ts
+// and its dependencies) into one ES module, dist/worker.js, with node:* and cloudflare:* external:
+// the Wrangler of an install bundles it again from node_modules. It writes in the version of
+// @beff/aula as AULA_VERSION (behind.ts), and embeds the view of
 // the tool show (../aula-cloud-client/dist/card.html) as the constant CARD_HTML (src/show.ts). It copies the web app (../aula-cloud-client/dist/app/) into
 // dist/public/app/: the static assets of an install, served at /app/. The license file of each
 // package that the bundles inline goes into dist/licenses/: the client's licenses are copied, and
 // the license of each package that the Worker inlines is written. A package with no license file
-// gets a note of its license field; a package with neither stops the build. It bundles the command
-// `aula-cloud` (cli/main.ts) into dist/cli.js, for Node, and writes the JSON schema of
-// aula-cloud.jsonc (cli/parsers.ts) to install-schema.json of @beff/aula-cloud. Last, it puts the
-// repository's LICENSE at the root of @beff/aula-cloud: npm packs it there.
+// gets a note of its license field; a package with neither stops the build.
 import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import * as esbuild from "esbuild-wasm";
-
-import { Parsers } from "../cli/parsers.ts";
 
 const PACKAGE = fileURLToPath(new URL("..", import.meta.url));
 const CLIENT = join(PACKAGE, "../aula-cloud-client/dist");
@@ -50,23 +45,7 @@ const worker = await esbuild.build({
   logLevel: "warning",
   metafile: true,
 });
-// The command of an install, for Node: it reads wrangler.base.jsonc of the package.
-const cli = await esbuild.build({
-  absWorkingDir: PACKAGE,
-  entryPoints: ["cli/main.ts"],
-  outfile: join(DIST, "cli.js"),
-  bundle: true,
-  format: "esm",
-  platform: "node",
-  target: "node26",
-  // jsonc-parser's main is UMD, with requires that an ES module cannot make: its module field is ESM.
-  mainFields: ["module", "main"],
-  banner: { js: "#!/usr/bin/env node" },
-  logLevel: "warning",
-  metafile: true,
-});
 await esbuild.stop();
-writeFileSync(join(PUBLISHED, "install-schema.json"), `${JSON.stringify(Parsers.InstallSettings.schema(), null, 2)}\n`);
 // The core wasm files of the engine, imported by the Worker for the diff of two snapshots
 // (aula-engine/src/worker.ts). Wrangler bundles them from dist/generated/ as compiled modules.
 mkdirSync(join(DIST, "generated"), { recursive: true });
@@ -96,9 +75,9 @@ for (const [name, from] of Object.entries(ENGINE_LICENSES)) {
   cpSync(join(PACKAGE, "../../", from), join(DIST, "licenses", name));
 }
 
-// The packages that the Worker and the command inline, from their inputs.
+// The packages that the Worker inlines, from its inputs.
 const inlined = new Map<string, string>();
-for (const input of [...Object.keys(worker.metafile.inputs), ...Object.keys(cli.metafile.inputs)]) {
+for (const input of Object.keys(worker.metafile.inputs)) {
   const match = /^(.*\/node_modules\/)((?:@[^/]+\/)?[^/]+)\//.exec(input);
   if (match?.[1] != null && match[2] != null) inlined.set(match[2], join(PACKAGE, match[1], match[2]));
 }
@@ -117,5 +96,3 @@ for (const [name, folder] of inlined) {
     `${name} ${String(Reflect.get(Object(inlinedManifest), "version"))}: ${license} (the package has no license file)\n`,
   );
 }
-
-cpSync(join(PACKAGE, "../../LICENSE"), join(PUBLISHED, "LICENSE"));

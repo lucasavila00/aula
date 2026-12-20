@@ -54,7 +54,7 @@ import { parseJson } from "aula-engine/errors";
 import { type WallClockCapability, create, isoTime, parseTime } from "./capabilities.ts";
 import { type CommandResult, retryCommand, runCommand, stopContainer, TIMED_OUT } from "./container.ts";
 import { type Env, settings } from "./env.ts";
-import { Parsers, type RepositoryAulaJson } from "../cli/parsers.ts";
+import { Parsers, type RepositoryAulaJson } from "./parsers.ts";
 import { archiveRef, gitRefs, refMoved, versionsAt, versionsKept } from "./cache.ts";
 import { buildSteps, errorsText, parseMetadata, tooOldAula } from "./metadata.ts";
 import { cueVoice } from "./narration.ts";

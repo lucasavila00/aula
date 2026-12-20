@@ -9,8 +9,8 @@ import type { Capabilities } from "@beff/diy";
 import type { CloudVoiceJson } from "aula-cloud-core";
 import { type Either, parseJson } from "aula-engine/errors";
 
-import { type BundleManifest, Parsers } from "../cli/parsers.ts";
 import type { WallClockCapability } from "./capabilities.ts";
+import { type BundleManifest, Parsers } from "./parsers.ts";
 import type { Settings } from "./env.ts";
 import { contentType } from "./mime.ts";
 import { concat } from "./pkt.ts";
