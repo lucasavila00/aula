@@ -9,7 +9,9 @@
     // The engine build asks rustc for its sysroot, to remap the paths of the standard library.
     "rustc",
     // The table of the voices (dev-scripts/phonon-voices.ts) is Rust, formatted by rustfmt.
-    "rustfmt"
+    "rustfmt",
+    // The C compiler builds the network-change preload of the cloud web tests (playwright.config.ts).
+    "cc"
   ],
   // What Git ignores too (.gitignore): Claude Code's checkouts. Knip reads .gitignore by default;
   // listing them keeps them out even without it.
