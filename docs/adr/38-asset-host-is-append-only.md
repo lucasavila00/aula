@@ -2,7 +2,9 @@
 
 ## Decision
 
-Each file of aula's asset host (the host that serves the voice weights, the models and the music stems to every aula) is written one time and never changed or deleted. This is a rule of aula itself. It is not the storage of an aula-cloud install, which has its own rule ([ADR 33](33-cloud-r2-is-immutable.md)), even when the two use the same kind of storage.
+aula downloads its large files (voice weights, models, music stems) from one asset host. For aula, the host is only a CDN at one URL: aula knows nothing of how it stores the files. aula needs one thing from it: each file is written one time and never changed or deleted.
+
+This host is not the storage of an aula-cloud install, which has its own rule ([ADR 33](33-cloud-r2-is-immutable.md)).
 
 - **A key names its content.** A file that aula loads is at `<prefix><sha256>/<name>`. A new version of a file (new weights, new stems) is a new file with a new key.
 - **A write never replaces.** An upload fails when the key exists.
