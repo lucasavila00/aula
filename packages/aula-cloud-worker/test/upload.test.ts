@@ -12,6 +12,9 @@ import { expect, test } from "vitest";
 
 import type { Settings } from "../src/env.ts";
 import { keptSite, siteId, storeSite, type StoreEnv, type StorePartSession } from "../src/upload.ts";
+import { clockAt, NOW } from "./capabilities.ts";
+
+const capabilities = clockAt(() => NOW);
 
 const config: Settings = {
   app: new URL("https://videos.example.com"),
@@ -72,7 +75,7 @@ test("a site over the limit is refused with 413", async () => {
       controller.close();
     },
   });
-  const stored = await storeSite(body, env, config, "abcdefghijkl", null, "0".repeat(64));
+  const stored = await storeSite(capabilities, body, env, config, "abcdefghijkl", null, "0".repeat(64));
   if (stored._tag === "Right") throw new Error("no refusal");
   expect(stored.left.status).toBe(413);
   expect(stored.left.message).toBe("the site is larger than 2 MB");
@@ -89,7 +92,7 @@ test("a site that is not a tar is refused with 400", async () => {
       controller.close();
     },
   });
-  const stored = await storeSite(body, env, config, "abcdefghijkl", null, "0".repeat(64));
+  const stored = await storeSite(capabilities, body, env, config, "abcdefghijkl", null, "0".repeat(64));
   if (stored._tag === "Right") throw new Error("no refusal");
   expect(stored.left.status).toBe(400);
   expect(stored.left.message).toBe("the site is not a tar of the folder of aula site (a header is not ustar)");
@@ -174,7 +177,7 @@ test("the site of a job is stored one time: a second store keeps it and writes n
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a fake R2 bucket with the calls that a site store uses
   const r2 = bucket as unknown as R2Bucket;
   expect(await keptSite(r2, id)).toBeNull();
-  const stored = await storeSite(await siteTar(), { BUNDLES: bucket }, config, id, null, "0".repeat(64));
+  const stored = await storeSite(capabilities, await siteTar(), { BUNDLES: bucket }, config, id, null, "0".repeat(64));
   expect(stored).toEqual({ _tag: "Right", right: { id, videos: ["v"] } });
   expect([...bucket.objects.keys()].toSorted()).toEqual([`sites/${id}.json`, `sites/${id}.tar`]);
   const writes = bucket.writes;
@@ -183,8 +186,8 @@ test("the site of a job is stored one time: a second store keeps it and writes n
   expect(await keptSite(r2, id)).toEqual({ id, videos: ["v"] });
   // A tar with no index is of a store that stopped: R2 never replaces it.
   bucket.objects.delete(`sites/${id}.json`);
-  await expect(storeSite(await siteTar(), { BUNDLES: bucket }, config, id, null, "0".repeat(64))).rejects.toThrow(
-    `R2 has sites/${id}.tar and no index of it`,
-  );
+  await expect(
+    storeSite(capabilities, await siteTar(), { BUNDLES: bucket }, config, id, null, "0".repeat(64)),
+  ).rejects.toThrow(`R2 has sites/${id}.tar and no index of it`);
   expect(bucket.writes).toBe(writes);
 });

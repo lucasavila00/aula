@@ -1,6 +1,8 @@
 // The limits of an install (aula-cloud.jsonc): the fields of its `limits` object, and the
 // messages and times that the Worker gives when a limit is reached.
 
+import { isoTime } from "./capabilities.ts";
+
 /** The limits of an install: the fields of `limits` of aula-cloud.jsonc. The Worker reads each as a
  * `number`; the settings schema (cli/parsers.ts) gives each as a whole number of 1 or more. */
 export interface LimitsOf<Value> {
@@ -46,10 +48,7 @@ export const isLimit = (value: unknown): value is number =>
 export const HOUR_MS = 3_600_000;
 
 /** A time of day in UTC, as `HH:MM`. */
-export function clockOf(ms: number): string {
-  const date = new Date(ms);
-  return `${String(date.getUTCHours()).padStart(2, "0")}:${String(date.getUTCMinutes()).padStart(2, "0")}`;
-}
+export const clockOf = (ms: number): string => isoTime(ms).slice(11, 16);
 
 const plural = (count: number, one: string, many: string): string => (count === 1 ? one : many);
 

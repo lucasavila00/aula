@@ -8,6 +8,8 @@
 // the pack does not have. It also refuses a new commit whose committer email is not the email of
 // the person of its write token. Else it sends the push to Artifacts as it is.
 
+import type { Capabilities } from "@beff/diy";
+import type { FetchCapability } from "./capabilities.ts";
 import { type Env, text } from "./env.ts";
 import { archivedRepository } from "./records.ts";
 import { type PackCommit, packCommits } from "./pack.ts";
@@ -207,7 +209,13 @@ async function keepsHead(
   return false;
 }
 
-export async function guard(request: Request, env: Env, repository: string, path: string): Promise<Response> {
+export async function guard(
+  capabilities: Capabilities<FetchCapability>,
+  request: Request,
+  env: Env,
+  repository: string,
+  path: string,
+): Promise<Response> {
   if (!validRepository(repository) || !SERVICES.has(path)) return text(404, "not a git URL of aula-cloud");
   if ((await archivedRepository(env.DB, repository)) != null) {
     return gitError(request, path, `the repository ${repository} is archived`);
@@ -266,7 +274,7 @@ export async function guard(request: Request, env: Env, repository: string, path
     }
   }
   const url = new URL(request.url);
-  const answer = await fetch(upstream + path + url.search, {
+  const answer = await capabilities.http(upstream + path + url.search, {
     method: request.method,
     headers,
     body,

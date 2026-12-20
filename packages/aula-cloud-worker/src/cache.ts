@@ -14,6 +14,7 @@ import { type MainCommit, type Version, versionsOf } from "aula-cloud-core";
 import { listServerRefs } from "isomorphic-git";
 import http from "isomorphic-git/http/web";
 
+import { isoTime, parseTime } from "./capabilities.ts";
 import type { Env } from "./env.ts";
 import { password, repository as openRepository } from "./repos.ts";
 
@@ -113,7 +114,7 @@ export async function refsOf(env: Env, repository: string): Promise<Refs | null 
   const entries = await Promise.all(
     (await gitRefs(repo)).map(async ({ ref, oid }) => {
       const commit = await repo.readCommit(oid);
-      const pushed = new Date((commit?.committedAt ?? 0) * 1000).toISOString();
+      const pushed = isoTime((commit?.committedAt ?? 0) * 1000);
       const meta: RefMeta = { commit: oid, pushed };
       await env.CACHE.put(refKey(repository, ref), "", { metadata: meta });
       return { ref, meta };
@@ -175,7 +176,7 @@ export async function versionsAt(env: Env, repository: string, main: string | nu
       ...page.map(({ hash, message, committedAt }) => ({
         hash,
         message,
-        date: new Date(committedAt * 1000).toISOString(),
+        date: isoTime(committedAt * 1000),
       })),
     );
     if (page.length < limit) break;
@@ -208,7 +209,7 @@ export function draftState(head: Head, refs: Refs, versions: readonly Version[])
   const seconds = (archive: Archive): number => {
     if (archive.kind === "closed") return archive.at;
     const version = versions.find(({ number }) => number === archive.at);
-    return version == null ? 0 : Date.parse(version.date) / 1000;
+    return version == null ? 0 : parseTime(version.date) / 1000;
   };
   const newest = refs.archives
     .filter(({ draft, commit }) => draft === head.name && commit === head.commit)

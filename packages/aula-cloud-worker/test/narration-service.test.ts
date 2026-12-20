@@ -9,6 +9,7 @@ import { Parsers as CloudParsers } from "aula-cloud-core";
 import type { NarrationBuilder, NarrationBucket, NarrationServiceEnv } from "../src/narration-service.ts";
 import { handleNarration } from "../src/narration-service.ts";
 import { cueKey } from "../src/narration.ts";
+import { NO_NETWORK } from "./capabilities.ts";
 
 /** A fake bucket: `has` are the cue hashes whose key it has, and `puts` records each put. */
 function bucket(has: readonly string[]): NarrationBucket & { puts: { key: string; bytes: Uint8Array }[] } {
@@ -92,11 +93,17 @@ const HASH = "a".repeat(64);
 const OTHER = "b".repeat(64);
 
 test("GET /voice answers the voice of the cue keys of the language of the install", async () => {
-  const response = await handleNarration(env("en", bucket([])), builder([]), new Request("http://narration/voice"));
+  const response = await handleNarration(
+    NO_NETWORK,
+    env("en", bucket([])),
+    builder([]),
+    new Request("http://narration/voice"),
+  );
   expect(response.status).toBe(200);
   expect(await response.text()).toBe("cloud/voice:@cf/deepgram/aura-2-en:pandora");
   expect(
-    (await handleNarration(env("es", bucket([])), builder([]), new Request("http://narration/voice"))).status,
+    (await handleNarration(NO_NETWORK, env("es", bucket([])), builder([]), new Request("http://narration/voice")))
+      .status,
   ).toBe(200);
 });
 
@@ -104,6 +111,7 @@ test("POST /cues parses { build, cues } with the Beff type, gives the missing ha
   const service = env("en", bucket([HASH]));
   const made = builder([]);
   const response = await handleNarration(
+    NO_NETWORK,
     service,
     made,
     new Request("http://narration/cues", {
@@ -131,6 +139,7 @@ test("POST /cues refuses a body that is not a cues request or has a hash that is
   for (const body of bodies) {
     const made = builder([]);
     const response = await handleNarration(
+      NO_NETWORK,
       env("en", bucket([])),
       made,
       new Request("http://narration/cues", { method: "POST", body }),
@@ -143,6 +152,7 @@ test("POST /cues refuses a body that is not a cues request or has a hash that is
 test("POST /speech speaks the sentence through Cloudflare AI and answers the WAV file of the model", async () => {
   const service = env("en", bucket([]));
   const response = await handleNarration(
+    NO_NETWORK,
     service,
     builder([]),
     new Request("http://narration/speech", { method: "POST", body: "Hello." }),
@@ -158,6 +168,7 @@ test("PUT /cue/<hash> stores a cue only when the build asked for it, and records
   const bundles = bucket([]);
   const service = env("en", bundles);
   const refused = await handleNarration(
+    NO_NETWORK,
     service,
     builder([]),
     new Request(`http://narration/cue/${HASH}`, { method: "PUT", body: new Uint8Array([1, 2, 3]) }),
@@ -167,6 +178,7 @@ test("PUT /cue/<hash> stores a cue only when the build asked for it, and records
   const made = builder([HASH]);
   const bytes = new Uint8Array([1, 2, 3]);
   const stored = await handleNarration(
+    NO_NETWORK,
     service,
     made,
     new Request(`http://narration/cue/${HASH}`, { method: "PUT", body: bytes }),
@@ -177,6 +189,7 @@ test("PUT /cue/<hash> stores a cue only when the build asked for it, and records
   expect(
     (
       await handleNarration(
+        NO_NETWORK,
         service,
         made,
         new Request("http://narration/cue/not-a-hash", { method: "PUT", body: bytes }),
