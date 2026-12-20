@@ -2,7 +2,7 @@
 // action, the query (`search`) of a page, and the path parameters (`params`) of a page that has a
 // number or a union in its path. Beff makes their parsers (parsers.ts). No I/O.
 
-import type { JobKind } from "./pages.ts";
+import type { PipelineKind } from "./pages.ts";
 
 /** `/actions/project/create`: makes the repository `name`. */
 export interface CreateProject {
@@ -35,14 +35,15 @@ export interface CloseDraft {
   readonly commit: string;
 }
 
-/** `/actions/job/retry`: starts a new job of the input of a job, then shows the new job or the
+/** `/actions/pipeline/retry`: starts a new pipeline of the input of a pipeline, then shows the new pipeline or the
  * commit. */
-export interface RetryJob {
+export interface RetryPipeline {
+  readonly from?: "site" | "narration" | null | undefined;
   readonly project: string;
   readonly commit: string;
-  readonly kind: JobKind;
+  readonly kind: PipelineKind;
   readonly n: number;
-  readonly redirect: "job" | "commit";
+  readonly redirect: "pipeline" | "commit";
 }
 
 /** `/actions/code-mode`: turns code mode on or off, then shows the page `back` again. */
@@ -67,8 +68,8 @@ export interface CodeSearch {
   readonly commit?: string | null | undefined;
 }
 
-/** The query of a list of jobs: the jobs before this time. */
-export interface JobsSearch {
+/** The query of a list of pipelines: the pipelines before this time. */
+export interface PipelinesSearch {
   readonly before?: string | null | undefined;
 }
 
@@ -90,10 +91,10 @@ export interface VersionVideoParams {
   readonly video: string;
 }
 
-/** The path of the page of a job. */
-export interface JobParams {
+/** The path of the page of a pipeline. */
+export interface PipelineParams {
   readonly project: string;
   readonly commit: string;
-  readonly kind: JobKind;
+  readonly kind: PipelineKind;
   readonly n: number;
 }

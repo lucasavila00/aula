@@ -156,7 +156,7 @@ test("POST /start refuses another contract (higher and lower) and another langua
     const response = await handleNarration(service("en", bucket([])).capabilities, made, start(body));
     expect(response.status).toBe(409);
     expect(await response.text()).toBe(`${line}\n`);
-    // The Job keeps the line: it is the error of the build.
+    // The Pipeline keeps the line: it is the error of the build.
     expect(made.refused).toEqual([line]);
   }
   const bad = await handleNarration(

@@ -8,8 +8,8 @@ An aula-cloud install stores its data in Cloudflare D1, R2, KV and Artifacts. A 
 | --- | --- | --- |
 | `<repository>` | The name of a repository (`docs/contracts/git.md`). | `finance` |
 | `<commit>` | A commit id: 40 lowercase hexadecimal characters. | `3f2a…` |
-| `<job id>` | The id of a job: `<repository>@<commit>/<kind>/<n>`. `<kind>` is `build`. `<n>` is 1 for the first job of that commit, 2 for a retry, and so on. | `finance@3f2a…/build/1` |
-| `<site id>` | The id of the site that a job made: the SHA-256 of `<job id>`, in lowercase base32 (52 characters). | `k3j…` |
+| `<pipeline id>` | The id of a pipeline: `<repository>@<commit>/<kind>/<n>`. `<kind>` is `build`. `<n>` is 1 for the first pipeline of that commit, 2 for a retry, and so on. | `finance@3f2a…/build/1` |
+| `<site id>` | The id of the site that a pipeline made: the SHA-256 of `<pipeline id>`, in lowercase base32 (52 characters). | `k3j…` |
 | `<npm id>` | The id of a player: `npm.id` of the metadata file (`docs/contracts/build-play.md`). | `5e9a…` |
 | `<key>` | The key of a CDN file (`docs/contracts/cdn.md`). | `aula-ost/stems/4c1e…/pad-0.wav` |
 | `<hash>` | The hash of a narration cue: 64 lowercase hexadecimal characters. | `0a7f…` |
@@ -20,42 +20,47 @@ An aula-cloud install stores its data in Cloudflare D1, R2, KV and Artifacts. A 
 
 | Binding | Service | What it keeps | Can it be emptied? |
 | --- | --- | --- | --- |
-| `DB` | D1 | The jobs, the archived repositories, the names of the drafts, the preferences, and the starts of the hourly limits. | No. |
-| `BUNDLES` | R2 | The results of the jobs, the sites, the players, the copies of CDN files, and the narration cues. | No. |
+| `DB` | D1 | The pipelines, the archived repositories, the names of the drafts, the preferences, and the starts of the hourly limits. | No. |
+| `BUNDLES` | R2 | The results of the pipelines, the sites, the players, the copies of CDN files, and the narration cues. | No. |
 | `ARTIFACTS` | Artifacts | One git repository for each repository. | No. |
 | `CACHE` | KV | A cache of the refs and versions of git. aula-cloud fills it again from `ARTIFACTS`. | Yes, at any time. |
 | `OAUTH_KV` | KV | The clients, grants and tokens of the OAuth server of the MCP clients. The library `@cloudflare/workers-oauth-provider` owns the shape. | Yes. Every MCP client must then sign in again. |
 
 ## D1
 
-### `jobs`
+### `pipelines`
 
-One row for each job.
+One row for each pipeline.
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
-| `id` | `TEXT`, primary key | No | `<job id>` |
+| `id` | `TEXT`, primary key | No | `<pipeline id>` |
 | `kind` | `TEXT` | No | `build` |
 | `repository` | `TEXT` | No | `<repository>` |
 | `branch` | `TEXT` | No | The branch of the commit: `main` or a draft. |
 | `"commit"` | `TEXT` | No | `<commit>` |
-| `video` | `TEXT` | Yes | The video of a job of one video. Null for a build. |
-| `n` | `INTEGER` | No | `<n>` of the job id. |
+| `video` | `TEXT` | Yes | The video of a pipeline of one video. Null for a build. |
+| `n` | `INTEGER` | No | `<n>` of the pipeline id. |
 | `state` | `TEXT` | No | One of `accepted`, `queued`, `running`, `passed`, `failed`, `refused`, `stopped`. |
-| `step` | `TEXT` | Yes | The step of a running job. |
-| `site` | `TEXT` | Yes | `<site id>` of a passed job. |
-| `error` | `TEXT` | Yes | The first error line of a job that did not pass. |
-| `pushed_by` | `TEXT` | Yes | The email of the person who pushed. Null when no push started the job (a publish). |
+| `step` | `TEXT` | Yes | The step of a running pipeline. |
+| `site` | `TEXT` | Yes | `<site id>` of a passed pipeline. |
+| `error` | `TEXT` | Yes | The first error line of a pipeline that did not pass. |
+| `pushed_by` | `TEXT` | Yes | The email of the person who pushed. Null when no push started the pipeline (a publish). |
 | `created_at` | `TEXT` | No | The time of the row, ISO 8601. For a push, the push time. |
-| `queued_at` | `TEXT` | Yes | The time when the job got its run, ISO 8601. |
-| `ended_at` | `TEXT` | Yes | The time when the job ended, ISO 8601. |
+| `queued_at` | `TEXT` | Yes | The time when the pipeline got its run, ISO 8601. |
+| `ended_at` | `TEXT` | Yes | The time when the pipeline ended, ISO 8601. |
+| `copied_from` | `TEXT` | Yes | Source of a copied publish. |
 
 | Index | Columns | Unique |
 | --- | --- | --- |
-| `jobs_input_n` | `kind`, `repository`, `"commit"`, `COALESCE(video, '')`, `n` | Yes |
-| `jobs_repository_created_at` | `repository`, `created_at` | No |
-| `jobs_pushed_by_queued_at` | `pushed_by`, `queued_at` | No |
-| `jobs_site` | `site` | No |
+| `pipelines_input_n` | `kind`, `repository`, `"commit"`, `COALESCE(video, '')`, `n` | Yes |
+| `pipelines_repository_created_at` | `repository`, `created_at` | No |
+| `pipelines_pushed_by_queued_at` | `pushed_by`, `queued_at` | No |
+| `pipelines_site` | `site` | No |
+
+### `pipeline_steps`
+
+One row per step, keyed by `pipeline` and `name`. The unique `position` in a pipeline orders site before narration. Each row has an `input` (commit or site result), `state` (waiting, running, passed, failed or stopped), `started_at`, `ended_at`, `error`, `result` (R2 result id) and `copied_from` (source pipeline id). A partial unique index allows one running step per pipeline.
 
 ### `archived_repositories`
 
@@ -104,9 +109,11 @@ aula-cloud writes each key one time. It never changes or deletes a key.
 
 | Key | What it is | Format |
 | --- | --- | --- |
-| `jobs/<job id>.json` | The result of a job. | JSON, `JobResult` |
-| `jobs/<job id>.snapshot.json` | The snapshot of a job that passed. | JSON, `Snapshot` of `aula-cloud-core/src/diff.ts` |
-| `jobs/<job id>/<video>/thumbnail.png` | The thumbnail of a video. | PNG |
+| `pipelines/<pipeline id>/<step>.json` | Immutable result of site or narration. | JSON, `PipelineResult` |
+| `pipelines/<pipeline id>/site.snapshot.json` | Snapshot for reuse on retry. | JSON |
+| `pipelines/<pipeline id>.json` | The result of a pipeline. | JSON, `PipelineResult` |
+| `pipelines/<pipeline id>.snapshot.json` | The snapshot of a pipeline that passed. | JSON, `Snapshot` of `aula-cloud-core/src/diff.ts` |
+| `pipelines/<pipeline id>/<video>/thumbnail.png` | The thumbnail of a video. | PNG |
 | `sites/<site id>.tar` | The user content of a site: each file of `dist/` but `aula-npm/` and `aula-cdn/`. | tar |
 | `sites/<site id>.json` | The index of that tar. | JSON, `SiteRecord` |
 | `npm/<npm id>.json` | The list of the files of a player. | JSON, `Player` |
@@ -115,8 +122,8 @@ aula-cloud writes each key one time. It never changes or deletes a key.
 | `cues/<hash>` | One finished narration cue. | Audio |
 
 ```ts
-/** jobs/<job id>.json: a passed job, or a job that did not pass. */
-type JobResult = (
+/** pipelines/<pipeline id>.json: a passed pipeline, or a pipeline that did not pass. */
+type PipelineResult = (
   | {
       /** <site id> */
       site: string;
@@ -127,7 +134,7 @@ type JobResult = (
       /** The error text. */
       errors: string;
       /** "failed": the video or the repository is wrong. "refused": over the hourly limit.
-       * "stopped": the install stopped the job. */
+       * "stopped": the install stopped the pipeline. */
       state: "failed" | "refused" | "stopped";
     }
 ) & {

@@ -12,11 +12,11 @@ import type {
   CodeSearch,
   CommitsSearch,
   CreateProject,
-  JobParams,
-  JobsSearch,
+  PipelineParams,
+  PipelinesSearch,
   PublishDraft,
   RenameDraft,
-  RetryJob,
+  RetryPipeline,
   SetCodeMode,
   SignOut,
   VersionParams,
@@ -35,7 +35,7 @@ import type {
   DeploymentsProps,
   ErrorProps,
   HistoryProps,
-  JobProps,
+  PipelineProps,
   RepositoryBuildsProps,
   RepositoryDeploymentsProps,
   RepositoryProps,
@@ -200,7 +200,7 @@ export const Parsers = parse.buildParsers<{
   RepositoryBuildsProps: RepositoryBuildsProps;
   DeploymentsProps: DeploymentsProps;
   RepositoryDeploymentsProps: RepositoryDeploymentsProps;
-  JobProps: JobProps;
+  PipelineProps: PipelineProps;
   HistoryProps: HistoryProps;
   VersionProps: VersionProps;
   VideoProps: VideoProps;
@@ -211,14 +211,14 @@ export const Parsers = parse.buildParsers<{
   RenameDraft: RenameDraft;
   PublishDraft: PublishDraft;
   CloseDraft: CloseDraft;
-  RetryJob: RetryJob;
+  RetryPipeline: RetryPipeline;
   SetCodeMode: SetCodeMode;
   SignOut: SignOut;
   CommitsSearch: CommitsSearch;
   CodeSearch: CodeSearch;
-  JobsSearch: JobsSearch;
+  PipelinesSearch: PipelinesSearch;
   VideoSearch: VideoSearch;
   VersionParams: VersionParams;
   VersionVideoParams: VersionVideoParams;
-  JobParams: JobParams;
+  PipelineParams: PipelineParams;
 }>();

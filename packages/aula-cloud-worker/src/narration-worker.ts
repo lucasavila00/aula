@@ -21,14 +21,14 @@ interface DevAIInput {
   readonly voice?: string | null | undefined;
 }
 
-/** The narration service of the Container of a job (http://narration/): see the top of
- * narration.ts. `job` is the id of the Job Durable Object, which keeps its progress. */
-export class Narration extends WorkerEntrypoint<Env, { job: string }> {
+/** The narration service of the Container of a pipeline (http://narration/): see the top of
+ * narration.ts. `pipeline` is the id of the Pipeline Durable Object, which keeps its progress. */
+export class Narration extends WorkerEntrypoint<Env, { pipeline: string }> {
   private readonly capabilities = create(this.env);
 
   override async fetch(request: Request): Promise<Response> {
-    const job = this.capabilities.bindings.JOB.getByName(this.ctx.props.job);
-    return await handleNarration(this.capabilities, job, request);
+    const pipeline = this.capabilities.bindings.PIPELINE.getByName(this.ctx.props.pipeline);
+    return await handleNarration(this.capabilities, pipeline, request);
   }
 }
 

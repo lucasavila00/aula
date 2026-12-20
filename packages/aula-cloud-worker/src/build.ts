@@ -1,8 +1,8 @@
-// The jobs of the app: each commit that a push brings to a branch of a repository gets a `build`
-// Job in a Container, and publish merges in one. Artifacts sends a push event to the Workflow
-// `Build`, which asks the Durable Object `Job` of the first job of the commit to accept it (the git
-// proxy accepted it already when the push came through it) and to run it. The Job owns its job
-// (job.ts, ADR 39): its states, its deadlines and its row. The Job starts a Container (container/Dockerfile of @beff/aula-cloud) that runs the
+// The pipelines of the app: each commit that a push brings to a branch of a repository gets a `build`
+// Pipeline in a Container, and publish merges in one. Artifacts sends a push event to the Workflow
+// `Build`, which asks the Durable Object `Pipeline` of the first pipeline of the commit to accept it (the git
+// proxy accepted it already when the push came through it) and to run it. The Pipeline owns its pipeline
+// (pipeline.ts, ADR 39): its states, its deadlines and its row. The Pipeline starts a Container (container/Dockerfile of @beff/aula-cloud) that runs the
 // normal CLI: `npm ci`, then `aula site dist --narration --narrator-url http://narration --json-metadata
 // aula-build.json --thumbnails /tmp/aula-thumbnails`, the build API of contract 1
 // (docs/contracts/build-play.md). Before `aula site`, the Worker reads the version of
@@ -13,10 +13,10 @@
 // stores the player (`aula-npm/` of `dist/`) one time for each `npm.id` (player-files.ts) and the
 // files of `dist/` but `aula-npm/` and `aula-cdn/` with `storeSite` (upload.ts), with what the
 // metadata file says of the site, and writes
-// the job in R2 at jobs/<job id>.json: the site and its videos, or the errors, its snapshot at
-// jobs/<job id>.snapshot.json, each thumbnail at jobs/<job id>/<video>/thumbnail.png, and records
-// the job in D1 (records.ts). A commit has a list of `build` jobs; the newest one that passed is
-// its current job, and its site is the link of the commit. The changes of a commit are made on
+// the pipeline in R2 at pipelines/<pipeline id>.json: the site and its videos, or the errors, its snapshot at
+// pipelines/<pipeline id>.snapshot.json, each thumbnail at pipelines/<pipeline id>/<video>/thumbnail.png, and records
+// the pipeline in D1 (records.ts). A commit has a list of `build` pipelines; the newest one that passed is
+// its current pipeline, and its site is the link of the commit. The changes of a commit are made on
 // demand from two snapshots (changes.ts, changes-for.ts); no diff is stored.
 //
 // The Container runs code that a chat wrote, so:
@@ -34,9 +34,9 @@
 //   commit of a publish that merges must be the bytes that the Worker wrote (squash.ts).
 //
 // Publish adds one squash commit to main (ADR 31): its message is a `Version`. When the result has
-// the tree of the draft commit, the Worker writes the commit and no Container runs: the build job
-// of the squash is a copy of the draft commit's current job. Else the Container merges the draft
-// into main with the merge base of `publishBase`, and builds the result as a new job.
+// the tree of the draft commit, the Worker writes the commit and no Container runs: the build pipeline
+// of the squash is a copy of the draft commit's current pipeline. Else the Container merges the draft
+// into main with the merge base of `publishBase`, and builds the result as a new pipeline.
 
 import type { Capabilities } from "@beff/diy";
 import {
@@ -70,22 +70,25 @@ import { buildSteps, errorsText, NO_CLI, parseMetadata, tooOldAula } from "./met
 import { type HoldState, type Lock, locked } from "./hold.ts";
 import { hostedHost, mirrorCdn, readCdn } from "./hosted.ts";
 import { readPlayer, storePlayer } from "./player-files.ts";
+import { cueKey } from "./narration.ts";
 import { once } from "./r2.ts";
-import { jobOwner, QUEUED_MS, RUNNING_MS, type Results } from "./job.ts";
+import { pipelineOwner, QUEUED_MS, RUNNING_MS, type Results } from "./pipeline.ts";
 import {
   archivedRepository,
-  currentJob,
-  jobEnded,
-  jobIdOf,
-  jobIsActive,
-  jobOf,
-  jobsOf,
-  newestJob,
-  newPublishJob,
-  setJobStep,
-  type JobKind,
-  type JobRecord,
-  type JobStart,
+  currentPipeline,
+  beginStage,
+  stagesOf,
+  type Stage,
+  pipelineIdOf,
+  pipelineIsActive,
+  pipelineOf,
+  pipelinesOf,
+  newestPipeline,
+  newPublishPipeline,
+  setPipelineStep,
+  type PipelineKind,
+  type PipelineRecord,
+  type PipelineStart,
 } from "./records.ts";
 import { historyOf, MAIN, password, PUBLISH_SECONDS, pushRefs, repository as openRepository } from "./repos.ts";
 import { objectId, onePack, publishBase, squashBytes, squashedOf } from "./squash.ts";
@@ -94,80 +97,90 @@ import { keptSite, siteId, storeSite } from "./upload.ts";
 /** The version of @beff/aula, which the build of the Worker writes in (scripts/build.ts). */
 declare const AULA_VERSION: string;
 
-/** The time of one step of a job, in milliseconds. */
+/** The time of one step of a pipeline, in milliseconds. */
 export interface StepTime {
   readonly step: string;
   readonly ms: number;
 }
 
-/** The result of a build job, in R2 at jobs/<job id>.json: the id of its site and the folder of
+/** The result of a build pipeline, in R2 at pipelines/<pipeline id>.json: the id of its site and the folder of
  * each video, or its errors and its end state (`failed`: the video or the repository is wrong;
  * `refused`: over `buildsPerPersonPerHour`; `stopped`: the cause is the install); and the time of
  * each step. */
 export type Built = (
-  | { readonly site: string; readonly videos: readonly string[] }
+  | {
+      readonly site: string;
+      readonly videos: readonly string[];
+      readonly cueHashes?: readonly string[] | null | undefined;
+    }
   | { readonly errors: string; readonly state: "failed" | "refused" | "stopped" }
 ) & {
   readonly steps?: readonly StepTime[] | null | undefined;
 };
 
-const jobKey = (jobId: string): string => `jobs/${jobId}.json`;
-const snapshotKey = (jobId: string): string => `jobs/${jobId}.snapshot.json`;
-/** The thumbnail of a video of a job, in R2. */
-const thumbnailKey = (jobId: string, video: string): string => `jobs/${jobId}/${video}/thumbnail.png`;
+const pipelineKey = (pipelineId: string): string => `pipelines/${pipelineId}.json`;
+const snapshotKey = (pipelineId: string): string => `pipelines/${pipelineId}.snapshot.json`;
+/** The thumbnail of a video of a pipeline, in R2. */
+const thumbnailKey = (pipelineId: string, video: string): string => `pipelines/${pipelineId}/${video}/thumbnail.png`;
 
-/** The thumbnail PNG of a video of a job, or null when R2 does not have it. */
+/** The thumbnail PNG of a video of a pipeline, or null when R2 does not have it. */
 export async function readThumbnail(
   capabilities: Capabilities<BindingsCapability>,
-  jobId: string,
+  pipelineId: string,
   video: string,
 ): Promise<R2ObjectBody | null | undefined> {
-  return capabilities.bindings.BUNDLES.get(thumbnailKey(jobId, video));
+  return capabilities.bindings.BUNDLES.get(thumbnailKey(pipelineId, video));
 }
 
-/** The result of the job `jobId`, or null while it runs (or before it starts). */
-export async function readJob(
+/** The result of the pipeline `pipelineId`, or null while it runs (or before it starts). */
+export async function readPipeline(
   capabilities: Capabilities<BindingsCapability>,
-  jobId: string,
+  pipelineId: string,
 ): Promise<Built | null | undefined> {
-  const object = await capabilities.bindings.BUNDLES.get(jobKey(jobId));
+  const object = await capabilities.bindings.BUNDLES.get(pipelineKey(pipelineId));
   // The app wrote it.
   return object == null ? null : object.json<Built>();
 }
 
-/** The snapshot of the job `jobId` (`snapshot` of the metadata file of `aula site`), or null
- * when it has none (a failed job or an old one). */
+/** The snapshot of the pipeline `pipelineId` (`snapshot` of the metadata file of `aula site`), or null
+ * when it has none (a failed pipeline or an old one). */
 export async function readSnapshot(
   capabilities: Capabilities<BindingsCapability>,
-  jobId: string,
+  pipelineId: string,
 ): Promise<Snapshot | null | undefined> {
-  const object = await capabilities.bindings.BUNDLES.get(snapshotKey(jobId));
+  const object = await capabilities.bindings.BUNDLES.get(snapshotKey(pipelineId));
   // The app wrote it.
   return object == null ? null : object.json<Snapshot>();
 }
 
-/** What a retry did: the new job, after it ran, or why the retry refused. */
-export type Retried = { readonly job: JobRecord } | { readonly refused: string };
+/** What a retry did: the new pipeline, after it ran, or why the retry refused. */
+export type Retried = { readonly pipeline: PipelineRecord } | { readonly refused: string };
 
-/** Retries the job `id` by hand: asks the Job of the next job of the same kind and input to start
- * it, when the newest job of the input is ended, and runs it. The retrying person `by` counts as the
+/** Retries the pipeline `id` by hand: asks the Pipeline of the next pipeline of the same kind and input to start
+ * it, when the newest pipeline of the input is ended, and runs it. The retrying person `by` counts as the
  * start of its kind for `buildsPerPersonPerHour`. There are no automatic retries. */
-export async function retryJob(
+export async function retryPipeline(
   capabilities: Capabilities<BindingsCapability>,
   id: string,
   by: string,
+  from?: Stage | null | undefined,
 ): Promise<Retried> {
-  const previous = await jobOf(capabilities, id);
-  if (previous == null) return { refused: `there is no job ${id}` };
+  const previous = await pipelineOf(capabilities, id);
+  if (previous == null) return { refused: `there is no pipeline ${id}` };
   if ((await archivedRepository(capabilities, previous.repository)) != null) {
     return { refused: `the repository ${previous.repository} is archived` };
   }
-  const newest = (await newestJob(capabilities, previous)) ?? previous;
+  const newest = (await newestPipeline(capabilities, previous)) ?? previous;
   const busy = (): Retried => ({
-    refused: `the ${previous.kind} of ${previous.repository}@${previous.commit} has a job that is not ended (${newest.kind} ${String(newest.n)} is ${newest.state}): retry it when it ends`,
+    refused: `the ${previous.kind} of ${previous.repository}@${previous.commit} has a pipeline that is not ended (${newest.kind} ${String(newest.n)} is ${newest.state}): retry it when it ends`,
   });
-  if (jobIsActive(newest)) return busy();
-  const input: JobStart = {
+  if (pipelineIsActive(newest)) return busy();
+  const stages = await stagesOf(capabilities, previous.id);
+  const retry = from ?? stages.find((stage) => stage.state !== "passed")?.name ?? "site";
+  if (retry === "narration" && !stages.some((stage) => stage.name === "site" && stage.state === "passed")) {
+    return { refused: "the site step must pass before retrying narration" };
+  }
+  const input: PipelineStart = {
     kind: previous.kind,
     repository: previous.repository,
     branch: previous.branch,
@@ -175,15 +188,21 @@ export async function retryJob(
     video: previous.video,
     pushedBy: by,
   };
-  const next = jobIdOf(input, newest.n + 1);
-  if (!(await capabilities.bindings.JOB.getByName(next).start(input, newest.n + 1))) {
+  const next = pipelineIdOf(input, newest.n + 1);
+  if (
+    !(await capabilities.bindings.PIPELINE.getByName(next).start(
+      input,
+      newest.n + 1,
+      retry === "narration" ? previous.id : null,
+    ))
+  ) {
     return {
-      refused: `the ${previous.kind} of ${previous.repository}@${previous.commit} has a newer job: call list, and retry its newest job`,
+      refused: `the ${previous.kind} of ${previous.repository}@${previous.commit} has a newer pipeline: call list, and retry its newest pipeline`,
     };
   }
-  const made = await jobOf(capabilities, next);
-  if (made == null) throw new Error(`the retry made no job ${next}`);
-  return { job: made };
+  const made = await pipelineOf(capabilities, next);
+  if (made == null) throw new Error(`the retry made no pipeline ${next}`);
+  return { pipeline: made };
 }
 
 /** The folder in the Container where the repository is, and where `aula site` writes its site
@@ -229,19 +248,19 @@ const ENV: Record<string, string> = {
   npm_config_update_notifier: "false",
 };
 
-/** The Container of one job, with a read token of the repository in the Worker. Dispose of it. */
+/** The Container of one pipeline, with a read token of the repository in the Worker. Dispose of it. */
 interface Box extends AsyncDisposable {
   readonly container: Container;
 }
 
-/** What a job logs on each line: the build it is. */
-interface JobLog {
+/** What a pipeline logs on each line: the build it is. */
+interface PipelineLog {
   readonly repository: string;
   readonly commit: string;
   readonly main: string | null | undefined;
 }
 
-/** The steps of a job. `next` ends the step now and starts the next one; `end` ends the last one.
+/** The steps of a pipeline. `next` ends the step now and starts the next one; `end` ends the last one.
  * Each end logs a JSON line (in `wrangler tail`, the Workers logs and the output of `aula-cloud
  * dev`), and each start writes the step where list reads it (`write`). */
 interface Steps {
@@ -253,12 +272,12 @@ interface Steps {
 
 function recordSteps(
   capabilities: Capabilities<WallClockCapability>,
-  log: JobLog,
+  log: PipelineLog,
   started: number,
   write: ((step: string) => Promise<void>) | null | undefined,
 ): Steps {
   const times: StepTime[] = [];
-  // From the push (or the call of publish) to the start of the job.
+  // From the push (or the call of publish) to the start of the pipeline.
   let step = "wait";
   let at = started;
   const close = (): void => {
@@ -332,7 +351,7 @@ interface Merge {
   readonly pack: Uint8Array;
 }
 
-/** What a publish that merges gives the job: main, the merge base (null: git's own), and the
+/** What a publish that merges gives the pipeline: main, the merge base (null: git's own), and the
  * bytes of the squash commit of a tree. */
 interface MergeInto {
   readonly main: string;
@@ -357,9 +376,9 @@ type Attempt =
       readonly snapshot?: string | null | undefined;
     };
 
-/** One kind of job: its run. */
+/** One kind of pipeline: its run. */
 interface Kind {
-  readonly run: (job: Job, row: JobRecord, steps: Steps) => Promise<Attempt>;
+  readonly run: (pipeline: Pipeline, row: PipelineRecord, steps: Steps) => Promise<Attempt>;
 }
 
 /** What publish did: the new version (merged: its tree is a merge with main), or why it refused. */
@@ -387,7 +406,7 @@ function withMetadataTimes(times: readonly StepTime[], metadata: BuildMetadata):
 }
 
 /** Waits for a slot of the build gate for the merge of a publish `key`; closing the slot releases
- * it. Null when the key left the queue with no slot: the alarm of its Job ended its hold. The gate
+ * it. Null when the key left the queue with no slot: the alarm of its Pipeline ended its hold. The gate
  * is a Durable Object: its stub gives no disposable over RPC, so the Worker makes it here. */
 async function gateSlot(
   capabilities: Capabilities<BindingsCapability>,
@@ -398,38 +417,38 @@ async function gateSlot(
   return { [Symbol.asyncDispose]: () => gate.release(key) };
 }
 
-/** The results of the jobs in R2 (`Results` of job.ts): the result JSON, and on a pass its
- * snapshot, each at a key of the job (ADR 33: written once). A write gives the result that R2 has
+/** The results of the pipelines in R2 (`Results` of pipeline.ts): the result JSON, and on a pass its
+ * snapshot, each at a key of the pipeline (ADR 33: written once). A write gives the result that R2 has
  * after it: when R2 had one, the first write wins. */
 const resultsIn = (capabilities: Capabilities<BindingsCapability>): Results => ({
-  read: async (job) => await readJob(capabilities, job),
-  write: async (job, built, snapshot) => {
-    if ((await capabilities.bindings.BUNDLES.put(jobKey(job), JSON.stringify(built), once())) == null) {
-      const stored = await readJob(capabilities, job);
-      if (stored == null) throw new Error(`R2 refused the result of ${job} and has none`);
+  read: async (pipeline) => await readPipeline(capabilities, pipeline),
+  write: async (pipeline, built, snapshot) => {
+    if ((await capabilities.bindings.BUNDLES.put(pipelineKey(pipeline), JSON.stringify(built), once())) == null) {
+      const stored = await readPipeline(capabilities, pipeline);
+      if (stored == null) throw new Error(`R2 refused the result of ${pipeline} and has none`);
       return stored;
     }
     if (!("errors" in built) && snapshot != null) {
-      await capabilities.bindings.BUNDLES.put(snapshotKey(job), snapshot, once());
+      await capabilities.bindings.BUNDLES.put(snapshotKey(pipeline), snapshot, once());
     }
     return built;
   },
 });
 
-/** The key of the hold of a Job in its storage (hold.ts). */
+/** The key of the hold of a Pipeline in its storage (hold.ts). */
 const HOLD_KEY = "hold";
-/** How often the alarm of a Job checks the hold of its job. */
+/** How often the alarm of a Pipeline checks the hold of its pipeline. */
 const HOLD_CHECK_MS = 60_000;
 
-/** One Durable Object per job, named by its job id: it owns its job (job.ts, ADR 39), runs the kind
- * of the job in its Container, and records its state, step, site and error in D1. The narration
+/** One Durable Object per pipeline, named by its pipeline id: it owns its pipeline (pipeline.ts, ADR 39), runs the kind
+ * of the pipeline in its Container, and records its state, step, site and error in D1. The narration
  * service also asks it for the progress of its build. */
-export class Job extends DurableObject<Env> {
+export class Pipeline extends DurableObject<Env> {
   private readonly capabilities = create(this.env);
   private readonly lock: Lock = { tail: Promise.resolve() };
-  /** The owner of the job of this Durable Object, with its hold of 2 or 60 minutes. The slot key of
+  /** The owner of the pipeline of this Durable Object, with its hold of 2 or 60 minutes. The slot key of
    * the gate is the name of this Durable Object. */
-  private readonly owner = jobOwner(this.capabilities, {
+  private readonly owner = pipelineOwner(this.capabilities, {
     name: this.ctx.id.name ?? "",
     results: resultsIn(this.capabilities),
     gate: {
@@ -462,7 +481,7 @@ export class Job extends DurableObject<Env> {
     await this.owner.hold.alarm();
   }
 
-  /** The narration of the job: its steps, the refusal of `POST /start` (one line), the hashes of
+  /** The narration of the pipeline: its steps, the refusal of `POST /start` (one line), the hashes of
    * the cues of `POST /cues`, the cues that R2 did not have and the cues that the Container gave.
    * Null before the step `aula site`. */
   private narration:
@@ -514,73 +533,124 @@ export class Job extends DurableObject<Env> {
     await narration.steps.show(step);
   }
 
-  /** The name of this Durable Object: the job id for a job, or the name that publish gave its
+  /** The name of this Durable Object: the pipeline id for a pipeline, or the name that publish gave its
    * helper. */
   private doName(): string {
     const name = this.ctx.id.name;
-    if (name == null || name === "") throw new Error("a job runs in the Durable Object of its job id");
+    if (name == null || name === "") throw new Error("a pipeline runs in the Durable Object of its pipeline id");
     return name;
   }
 
-  /** Accepts the first job of a commit (`n` = 1), from the push or its push event: `accepted`, with
-   * a deadline of 2 minutes. A commit that has a job does not change. */
-  async accept(input: JobStart, createdAt: string): Promise<void> {
+  /** Accepts the first pipeline of a commit (`n` = 1), from the push or its push event: `accepted`, with
+   * a deadline of 2 minutes. A commit that has a pipeline does not change. */
+  async accept(input: PipelineStart, createdAt: string): Promise<void> {
     await this.owner.accept(input, createdAt);
   }
 
-  /** Starts the job `n` of a Retry and runs it: false when the newest job of the input is not
+  /** Starts the pipeline `n` of a Retry and runs it: false when the newest pipeline of the input is not
    * ended or a row has this `n`. */
-  async start(input: JobStart, n: number): Promise<boolean> {
+  async start(input: PipelineStart, n: number, copy: string | null | undefined): Promise<boolean> {
     if (!(await this.owner.start(input, n))) return false;
-    await this.run();
+    await this.run(copy);
     return true;
   }
 
-  /** Runs the `accepted` job whose id is this object's name. A job in another state does nothing:
-   * a push event that Artifacts sends twice, or late, runs no job. A job over
-   * `buildsPerPersonPerHour` is `refused` and starts no Container. A job waits `queued` in the gate
-   * for a free slot when `buildsAtOnce` jobs run. */
-  async run(): Promise<void> {
+  /** Runs the `accepted` pipeline whose id is this object's name. A pipeline in another state does nothing:
+   * a push event that Artifacts sends twice, or late, runs no pipeline. A pipeline over
+   * `buildsPerPersonPerHour` is `refused` and starts no Container. A pipeline waits `queued` in the gate
+   * for a free slot when `buildsAtOnce` pipelines run. */
+  async run(copy?: string | null | undefined): Promise<void> {
     await locked(this.lock, async () => {
       const id = this.doName();
-      await this.owner.run(async (row) => {
-        const kind = KINDS[row.kind];
-        if (kind == null) throw new Error(`there is no kind ${row.kind} of job ${id}`);
-        const createdAt = parseTime(row.created_at);
-        const started = Number.isNaN(createdAt) ? this.capabilities.clock.wall() : createdAt;
-        const log: JobLog = { repository: row.repository, commit: row.commit, main: null };
-        const steps = recordSteps(this.capabilities, log, started, async (step) => {
-          await setJobStep(this.capabilities, id, step);
-        });
-        let attempt: Attempt;
-        try {
-          attempt = await kind.run(this, row, steps);
-        } catch (error) {
-          // A thrown Container or install error ends the job as stopped, so list never leaves it
-          // running.
-          const message = error instanceof Error ? error.message : String(error);
-          attempt = {
-            built: { errors: `the build stopped:\n${message}`, state: "stopped", steps: steps.end() },
-            merge: null,
-            step: null,
-          };
-        }
-        if ("conflicts" in attempt) throw new Error("a build job of a commit does not merge");
-        ended(log, attempt.built);
-        return { built: attempt.built, step: attempt.step, snapshot: attempt.snapshot };
-      });
+      await this.owner.run(
+        async (row) => {
+          const kind = KINDS[row.kind];
+          if (kind == null) throw new Error(`there is no kind ${row.kind} of pipeline ${id}`);
+          const createdAt = parseTime(row.created_at);
+          const started = Number.isNaN(createdAt) ? this.capabilities.clock.wall() : createdAt;
+          const log: PipelineLog = { repository: row.repository, commit: row.commit, main: null };
+          const steps = recordSteps(this.capabilities, log, started, async (step) => {
+            await setPipelineStep(this.capabilities, id, `site: ${step}`);
+          });
+          let attempt: Attempt;
+          try {
+            if (copy != null) return await this.copySite(copy, id);
+            attempt = await kind.run(this, row, steps);
+          } catch (error) {
+            // A thrown Container or install error ends the pipeline as stopped, so list never leaves it
+            // running.
+            const message = error instanceof Error ? error.message : String(error);
+            attempt = {
+              built: { errors: `the build stopped:\n${message}`, state: "stopped", steps: steps.end() },
+              merge: null,
+              step: null,
+            };
+          }
+          if ("conflicts" in attempt) throw new Error("a build pipeline of a commit does not merge");
+          ended(log, attempt.built);
+          return { built: attempt.built, step: attempt.step, snapshot: attempt.snapshot };
+        },
+        (site) => this.checkNarration(site),
+        copy,
+      );
     });
   }
 
-  /** The build of the commit of the job `row`, in the ones of its kind: a new Container for each
+  /** Contract 1 supplies finished cues from aula site. Verify the complete list before exposing links. */
+  private async checkNarration(site: Extract<Built, { site: string }>): Promise<Built> {
+    const cues = site.cueHashes;
+    if (cues == null) return { state: "failed", errors: "the site result has no cue hashes" };
+    for (let i = 0; i < cues.length; i += 16) {
+      const batch = cues.slice(i, i + 16);
+      const found = await Promise.all(batch.map((hash) => this.capabilities.bindings.BUNDLES.head(cueKey(hash))));
+      const missing = found.findIndex((object) => object == null);
+      if (missing >= 0) return { state: "failed", errors: `missing narration cue ${batch[missing] ?? ""}` };
+    }
+    return site;
+  }
+
+  private async copySite(source: string, id: string) {
+    const built = await readPipeline(this.capabilities, source + "/site");
+    if (built == null || "errors" in built) throw new Error("the site result is missing");
+    const bucket = this.capabilities.bindings.BUNDLES;
+    const snapshot = await bucket.get(snapshotKey(source + "/site"));
+    for (const video of built.videos) {
+      const thumbnail = await bucket.get(thumbnailKey(source, video));
+      if (thumbnail != null)
+        await bucket.put(thumbnailKey(id, video), thumbnail.body, {
+          httpMetadata: { contentType: "image/png" },
+          ...once(),
+        });
+    }
+    return { built, step: "site", snapshot: await snapshot?.text() };
+  }
+
+  async publishCopy(input: PipelineStart, source: string): Promise<void> {
+    const id = this.doName();
+    if (pipelineIdOf(input, 1) !== id) throw new Error("incorrect publish pipeline");
+    const site = await this.copySite(source, id);
+    const narration = await readPipeline(this.capabilities, source + "/narration");
+    if (narration == null || "errors" in narration) throw new Error("the narration result is missing");
+    const results = resultsIn(this.capabilities);
+    await results.write(id + "/site", site.built, site.snapshot);
+    await results.write(id + "/narration", narration, null);
+    await results.write(id, narration, site.snapshot);
+    await newPublishPipeline(this.capabilities, input, isoTime(this.capabilities.clock.wall()), {
+      state: "passed",
+      site: site.built.site,
+      source,
+    });
+  }
+
+  /** The build of the commit of the pipeline `row`, in the ones of its kind: a new Container for each
    * run. */
-  async buildAttempt(row: JobRecord, steps: Steps): Promise<Attempt> {
+  async buildAttempt(row: PipelineRecord, steps: Steps): Promise<Attempt> {
     return await this.pipeline(row.repository, row.commit, null, steps, null, () => row.id);
   }
 
   /** Runs the merge and build of a publish: merges the draft into main in a Container, makes the
-   * squash commit and its pack with the bytes the Worker wrote, and builds it as a new `build` job
-   * of the squash commit. Returns the files in conflict, or the merge and its job. */
+   * squash commit and its pack with the bytes the Worker wrote, and builds it as a new `build` pipeline
+   * of the squash commit. Returns the files in conflict, or the merge and its pipeline. */
   async publishMerge(request: {
     readonly repository: string;
     readonly commit: string;
@@ -591,19 +661,20 @@ export class Job extends DurableObject<Env> {
     readonly seconds: number;
     readonly message: string;
   }): Promise<
-    { readonly conflicts: readonly string[] } | { readonly merge: Merge; readonly jobId: string; readonly built: Built }
+    | { readonly conflicts: readonly string[] }
+    | { readonly merge: Merge; readonly pipelineId: string; readonly built: Built }
   > {
     return await locked(this.lock, async () => {
       const { hold } = this.owner;
       // A hold that a publish of this Durable Object left (it stopped) ends first.
       await hold.endLeft();
       const name = this.doName();
-      await hold.set({ job: "", until: this.capabilities.clock.wall() + QUEUED_MS, taken: true });
+      await hold.set({ pipeline: "", until: this.capabilities.clock.wall() + QUEUED_MS, taken: true });
       return await hold.run(async () => {
-        const log: JobLog = { repository: request.repository, commit: request.commit, main: request.main };
+        const log: PipelineLog = { repository: request.repository, commit: request.commit, main: request.main };
         const created: { id: string | null | undefined } = { id: null };
         const steps = recordSteps(this.capabilities, log, this.capabilities.clock.wall(), async (step) => {
-          if (created.id != null) await setJobStep(this.capabilities, created.id, step);
+          if (created.id != null) await setPipelineStep(this.capabilities, created.id, `site: ${step}`);
         });
         const into: MergeInto = {
           main: request.main,
@@ -618,14 +689,13 @@ export class Job extends DurableObject<Env> {
               message: request.message,
             }),
         };
-        const results = resultsIn(this.capabilities);
         let attempt: Attempt;
         {
           await using slot = await gateSlot(this.capabilities, name);
           if (slot == null)
             throw new Error("the merge of the publish waited 60 minutes for a free slot: publish again");
           const until = this.capabilities.clock.wall() + RUNNING_MS;
-          await hold.set({ job: "", until, taken: true });
+          await hold.set({ pipeline: "", until, taken: true });
           try {
             attempt = await this.pipeline(
               request.repository,
@@ -633,55 +703,55 @@ export class Job extends DurableObject<Env> {
               into,
               steps,
               async (merge) => {
-                // The hold has the job id before its row exists: its run has the slot and the
+                // The hold has the pipeline id before its row exists: its run has the slot and the
                 // Container, so the row starts `running`.
-                const id = jobIdOf({ kind: "build", repository: request.repository, commit: merge.oid }, 1);
-                await hold.set({ job: id, until, taken: true });
+                const id = pipelineIdOf({ kind: "build", repository: request.repository, commit: merge.oid }, 1);
+                await hold.set({ pipeline: id, until, taken: true });
                 created.id = id;
-                await newPublishJob(
+                await newPublishPipeline(
                   this.capabilities,
                   { kind: "build", repository: request.repository, branch: "main", commit: merge.oid, pushedBy: null },
                   isoTime(this.capabilities.clock.wall()),
                   { state: "running" },
                 );
+                await beginStage(this.capabilities, id, "site", null);
               },
               () => {
-                if (created.id == null) throw new Error("the merge of publish has no build job");
+                if (created.id == null) throw new Error("the merge of publish has no build pipeline");
                 return created.id;
               },
             );
           } catch (error) {
             if (created.id != null) {
               const message = error instanceof Error ? error.message : String(error);
-              const built = await results.write(
+              await this.owner.finish(
                 created.id,
-                { errors: `the build stopped:\n${message}`, state: "stopped", steps: steps.end() },
-                null,
+                {
+                  built: { errors: `the build stopped:\n${message}`, state: "stopped", steps: steps.end() },
+                  step: "site",
+                },
+                (site) => this.checkNarration(site),
               );
-              await jobEnded(this.capabilities, created.id, built, null);
             }
             throw error;
           }
-        }
-        if ("conflicts" in attempt) {
+          if ("conflicts" in attempt) {
+            await hold.clear();
+            return attempt;
+          }
+          if (created.id == null || attempt.merge == null) throw new Error("the merge gave no pipeline");
+          const built = await this.owner.finish(created.id, attempt, (site) => this.checkNarration(site));
           await hold.clear();
-          return attempt;
+          ended({ ...log, commit: attempt.merge.oid }, built);
+          return { merge: attempt.merge, pipelineId: created.id, built };
         }
-        if (created.id == null || attempt.merge == null) {
-          throw new Error("the merge of publish gave no build job or squash commit");
-        }
-        const built = await results.write(created.id, attempt.built, attempt.snapshot);
-        await jobEnded(this.capabilities, created.id, built, attempt.step);
-        await hold.clear();
-        ended({ ...log, commit: attempt.merge.oid }, built);
-        return { merge: attempt.merge, jobId: created.id, built };
       });
     });
   }
 
   /** Builds commit, or the squash of its merge into main (`into`), in a new Container. `onMerge`
    * is called with the squash commit as soon as it is made, before its steps run. `siteOf` gives
-   * what makes the site: the id of its job, whose hash is the site id (ADR 33). */
+   * what makes the site: the id of its pipeline, whose hash is the site id (ADR 33). */
   private async pipeline(
     repository: string,
     commit: string,
@@ -834,11 +904,11 @@ export class Job extends DurableObject<Env> {
       step: "aula site",
     });
     if (metadata.narration == null) return refuse("it has no narration");
-    const jobId = siteOf();
+    const pipelineId = siteOf();
     const thumbnails = await readVideoThumbnails(metadata.videos, (file) => containerBytes(container, file));
     if ("refused" in thumbnails) return refuse(thumbnails.refused);
     for (const { id, png } of thumbnails.files) {
-      await this.capabilities.bindings.BUNDLES.put(thumbnailKey(jobId, id), png, {
+      await this.capabilities.bindings.BUNDLES.put(thumbnailKey(pipelineId, id), png, {
         httpMetadata: { contentType: "image/png" },
         ...once(),
       });
@@ -880,12 +950,12 @@ export class Job extends DurableObject<Env> {
     if (npm == null || !Object.hasOwn(npm, metadata.npm.lite)) {
       return refuse(`its lite page ${metadata.npm.lite} is not a file of ${NPM_FOLDER}`);
     }
-    // The site of the job (ADR 33): a key that R2 has is not written again.
+    // The site of the pipeline (ADR 33): a key that R2 has is not written again.
     const id = await siteId(siteOf());
     const kept = await keptSite(this.capabilities, id);
     if (kept != null) {
       return {
-        built: { site: kept.id, videos: kept.videos, steps: timedSteps() },
+        built: { site: kept.id, videos: kept.videos, cueHashes: cues, steps: timedSteps() },
         merge,
         step: null,
         snapshot: `${JSON.stringify(metadata.snapshot)}\n`,
@@ -918,23 +988,25 @@ export class Job extends DurableObject<Env> {
     if (tar.stdout == null) throw new Error("the Container gave no output for the tar of the site");
     // The output of the Container is user input: the checks of storeSite.
     const stored = await storeSite(this.capabilities, tar.stdout, id, metadata, player);
-    // A refusal can stop reading the tar early: its Container then goes with the job.
+    // A refusal can stop reading the tar early: its Container then goes with the pipeline.
     if (stored._tag === "Left") return refuse(stored.left.message);
     if ((await tar.exitCode) !== 0) throw new Error("the tar of the site failed in the Container");
     return {
-      built: { site: stored.right.id, videos: stored.right.videos, steps: timedSteps() },
+      built: { site: stored.right.id, videos: stored.right.videos, cueHashes: cues, steps: timedSteps() },
       merge,
       step: null,
       snapshot: `${JSON.stringify(metadata.snapshot)}\n`,
     };
   }
 
-  /** A new Container for a job on repository: no Internet, the repository's git at http://source/
+  /** A new Container for a pipeline on repository: no Internet, the repository's git at http://source/
    * (with a read token that only the Worker holds), and reads of npm and of aula's hosted files. */
   private async box(repository: string): Promise<Box> {
     const container = this.ctx.container;
     if (container == null)
-      throw new Error("the Job has no Container: the Wrangler config must give it one (run npx aula-cloud wrangler)");
+      throw new Error(
+        "the Pipeline has no Container: the Wrangler config must give it one (run npx aula-cloud wrangler)",
+      );
     await stopContainer(container);
     const repo = await openRepository(this.capabilities, repository);
     if (repo == null) throw new Error(`there is no repository ${repository}`);
@@ -942,7 +1014,7 @@ export class Job extends DurableObject<Env> {
     const { remote } = await repo.info();
     const source = this.ctx.exports.Source({ props: { remote, password: password(token), repository } });
     await container.interceptOutboundHttp(SOURCE_HOST, source);
-    const narration = this.ctx.exports.Narration({ props: { job: this.doName() } });
+    const narration = this.ctx.exports.Narration({ props: { pipeline: this.doName() } });
     await container.interceptOutboundHttp(NARRATION_HOST, narration);
     await container.interceptOutboundHttps(REGISTRY, this.ctx.exports.Registry);
     const hosted = this.ctx.exports.Hosted;
@@ -953,10 +1025,12 @@ export class Job extends DurableObject<Env> {
     if (app.protocol === "https:") await container.interceptOutboundHttps(app.host, hosted);
     const image = container.images["base"];
     if (image == null)
-      throw new Error("the Job has no image base: the Wrangler config must give it one (run npx aula-cloud wrangler)");
-    // The alarm ended the job of this run (its deadline passed) and stopped its Container: start no
+      throw new Error(
+        "the Pipeline has no image base: the Wrangler config must give it one (run npx aula-cloud wrangler)",
+      );
+    // The alarm ended the pipeline of this run (its deadline passed) and stopped its Container: start no
     // new one.
-    if (this.owner.hold.ended()) throw new Error("the job passed its deadline");
+    if (this.owner.hold.ended()) throw new Error("the pipeline passed its deadline");
     container.start({ image, enableInternet: false, instance: "standard-2", env: ENV });
     return {
       container,
@@ -977,15 +1051,15 @@ export class Job extends DurableObject<Env> {
   }
 }
 
-const KINDS: Readonly<Record<JobKind, Kind>> = {
+const KINDS: Readonly<Record<PipelineKind, Kind>> = {
   build: {
-    run: async (job, row, steps) => await job.buildAttempt(row, steps),
+    run: async (pipeline, row, steps) => await pipeline.buildAttempt(row, steps),
   },
 };
 
 /** The Durable Object of the publish lock of a repository (`publish:<repository>`): one publish
  * at a time in the repository. It keeps no Container of its own: the merge and build runs as a
- * Job of the squash commit, and the merge bytes are made by the Job's Container. */
+ * Pipeline of the squash commit, and the merge bytes are made by the Pipeline's Container. */
 export class Publisher extends DurableObject<Env> {
   private readonly capabilities = create(this.env);
   private readonly lock: Lock = { tail: Promise.resolve() };
@@ -1002,23 +1076,25 @@ export class Publisher extends DurableObject<Env> {
     if ((await archivedRepository(this.capabilities, repository)) != null) {
       return { refused: `the repository ${repository} is archived` };
     }
-    const draftJob = await currentJob(this.capabilities, "build", repository, commit);
-    if (draftJob == null) {
-      const newest = (await jobsOf(this.capabilities, repository, commit)).find((row) => row.kind === "build");
-      if (newest == null || jobIsActive(newest)) {
+    const draftPipeline = await currentPipeline(this.capabilities, "build", repository, commit);
+    if (draftPipeline == null) {
+      const newest = (await pipelinesOf(this.capabilities, repository, commit)).find((row) => row.kind === "build");
+      if (newest == null || pipelineIsActive(newest)) {
         return { refused: `the build of ${commit} has not ended: call list, and publish when it has links` };
       }
-      const stored = await readJob(this.capabilities, newest.id);
+      const stored = await readPipeline(this.capabilities, newest.id);
       const errors = stored != null && "errors" in stored ? stored.errors : (newest.error ?? "");
       if (newest.state === "refused") return { refused: `${commit} was refused its build: ${errors}` };
       if (newest.state === "stopped") {
-        return { refused: `the build of ${commit} stopped: retry the job ${newest.id}, and publish when it has links` };
+        return {
+          refused: `the build of ${commit} stopped: retry the pipeline ${newest.id}, and publish when it has links`,
+        };
       }
       return {
         refused: `${commit} failed its build: fix the errors that list gives, push, and publish the new commit`,
       };
     }
-    const built = await readJob(this.capabilities, draftJob.id);
+    const built = await readPipeline(this.capabilities, draftPipeline.id);
     if (built == null)
       return { refused: `the build of ${commit} has not ended: call list, and publish when it has links` };
     if ("errors" in built) {
@@ -1029,7 +1105,7 @@ export class Publisher extends DurableObject<Env> {
             : `${commit} failed its build: fix the errors that list gives, push, and publish the new commit`,
       };
     }
-    const snapshot = await readSnapshot(this.capabilities, draftJob.id);
+    const snapshot = await readSnapshot(this.capabilities, draftPipeline.id);
     if (snapshot == null) return { refused: `the build of ${commit} has no snapshot: push a new commit` };
     using repo = await openRepository(this.capabilities, repository);
     if (repo == null) return { refused: `there is no repository ${repository}: call remote, then push a draft` };
@@ -1092,7 +1168,7 @@ export class Publisher extends DurableObject<Env> {
       pack = await onePack("commit", object);
       result = built;
     } else {
-      const merged = await this.capabilities.bindings.JOB.getByName(
+      const merged = await this.capabilities.bindings.PIPELINE.getByName(
         `publish:${repository}:${commit}:merge`,
       ).publishMerge({
         repository,
@@ -1132,29 +1208,12 @@ export class Publisher extends DurableObject<Env> {
     if (refused.includes(MAIN)) return { refused: "main moved during publish: publish again" };
     if (refused.length > 0) throw new Error(`Artifacts refused ${refused.join(", ")} of the publish of ${commit}`);
     if (sameTree) {
-      // The job of the squash is a copy of the draft commit's current job: the same tree, no
+      // The pipeline of the squash is a copy of the draft commit's current pipeline: the same tree, no
       // Container. It has its own id, so its result and snapshot are new objects. Its row is made
       // `passed` in one statement, after its result is in R2.
-      const input: JobStart = { kind: "build", repository, branch: "main", commit: squash, pushedBy: null };
-      const copy = jobIdOf(input, 1);
-      await this.capabilities.bindings.BUNDLES.put(jobKey(copy), JSON.stringify(built), once());
-      const stored = await this.capabilities.bindings.BUNDLES.get(snapshotKey(draftJob.id));
-      if (stored != null) await this.capabilities.bindings.BUNDLES.put(snapshotKey(copy), await stored.text(), once());
-      if (!("errors" in built)) {
-        for (const video of built.videos) {
-          const thumbnail = await this.capabilities.bindings.BUNDLES.get(thumbnailKey(draftJob.id, video));
-          if (thumbnail != null) {
-            await this.capabilities.bindings.BUNDLES.put(thumbnailKey(copy, video), await thumbnail.arrayBuffer(), {
-              httpMetadata: { contentType: "image/png" },
-              ...once(),
-            });
-          }
-        }
-      }
-      await newPublishJob(this.capabilities, input, isoTime(this.capabilities.clock.wall()), {
-        state: "passed",
-        site: built.site,
-      });
+      const input: PipelineStart = { kind: "build", repository, branch: "main", commit: squash, pushedBy: null };
+      const copy = pipelineIdOf(input, 1);
+      await this.capabilities.bindings.PIPELINE.getByName(copy).publishCopy(input, draftPipeline.id);
     }
     const now = isoTime(at * 1000);
     await refMoved(this.capabilities, repository, MAIN, squash, now);
@@ -1167,7 +1226,7 @@ export class Publisher extends DurableObject<Env> {
 }
 
 /** Logs the end of a build: its result, and the time of each step. */
-function ended(log: JobLog, built: Built): void {
+function ended(log: PipelineLog, built: Built): void {
   const total = (built.steps ?? []).reduce((sum, { ms }) => sum + ms, 0);
   const result = "errors" in built ? "failed" : "passed";
   console.log(JSON.stringify({ message: "aula-cloud build ended", ...log, result, total, steps: built.steps }));
@@ -1242,7 +1301,7 @@ async function squashMerge(container: Container, into: MergeInto, commit: string
 }
 
 /** The repository's git for the Container (http://source/<repository>.git): git's smart HTTP to
- * Artifacts with the read token of the job, for a fetch only. */
+ * Artifacts with the read token of the pipeline, for a fetch only. */
 export class Source extends WorkerEntrypoint<Env, { remote: string; password: string; repository: string }> {
   private readonly capabilities = create(this.env);
 
@@ -1371,19 +1430,19 @@ export class Build extends WorkflowEntrypoint<Env> {
     });
     const commit = push.commit;
     if (commit == null || push.branch === "main") return null;
-    // The step waits for the run of the job: longer than its three deadlines (2 + 60 + 60
-    // minutes). The deadlines end the job, not this step.
-    await step.do("build", { retries: { limit: 0, delay: 0 }, timeout: "125 minutes" }, async () => {
-      const input: JobStart = {
+    // The step waits for the run of the pipeline: longer than its three deadlines (2 + 60 + 60
+    // minutes). The deadlines end the pipeline, not this step.
+    await step.do("build", { retries: { limit: 0, delay: 0 }, timeout: "185 minutes" }, async () => {
+      const input: PipelineStart = {
         kind: "build",
         repository: push.repository,
         branch: push.branch,
         commit,
         pushedBy: pusher,
       };
-      const job = this.capabilities.bindings.JOB.getByName(jobIdOf(input, 1));
-      await job.accept(input, event.timestamp.toISOString());
-      await job.run();
+      const pipeline = this.capabilities.bindings.PIPELINE.getByName(pipelineIdOf(input, 1));
+      await pipeline.accept(input, event.timestamp.toISOString());
+      await pipeline.run();
       return null;
     });
     return null;
