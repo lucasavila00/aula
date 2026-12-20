@@ -3,7 +3,7 @@
 | Binding | Kind | Kept |
 | --- | --- | --- |
 | `DB` | D1 | Records |
-| `BUNDLES` | R2 | Sites, jobs, players, CDN mirror, cues. Immutable (ADR 33). |
+| `BUNDLES` | R2 | Sites, jobs, players, CDN mirror, cues. Immutable. |
 | `ARTIFACTS` | Artifacts | One git repository for each repository |
 | `CACHE` | KV | A cache of git. Rebuilt from `ARTIFACTS`. |
 | `OAUTH_KV` | KV | OAuth clients, grants and tokens (`@cloudflare/workers-oauth-provider`) |
