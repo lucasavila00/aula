@@ -59,7 +59,7 @@ import {
   type Version,
   versionMessage,
 } from "aula-cloud-core";
-import { parseJson } from "aula-engine/errors";
+import { parseJson, settled } from "aula-engine/errors";
 
 import { type BindingsCapability, type WallClockCapability, create, isoTime, parseTime } from "./capabilities.ts";
 import { type CommandResult, retryCommand, runCommand, stopContainer, TIMED_OUT } from "./container.ts";
@@ -569,6 +569,13 @@ export class Pipeline extends DurableObject<Env> {
 
   /** Only the site result has the script. Retries reuse it without running the repository. */
   private async narrate(id: string, site: Extract<Built, { site: string }>): Promise<Built> {
+    const result = await settled(this.finishNarration(id, site));
+    if (result._tag === "Right") return result.right;
+    const message = result.left instanceof Error ? result.left.message : String(result.left);
+    return { state: "stopped", errors: `the narration stopped:\n${message}`, steps: site.steps };
+  }
+
+  private async finishNarration(id: string, site: Extract<Built, { site: string }>): Promise<Built> {
     const started = this.capabilities.clock.wall();
     const steps = () => [...(site.steps ?? []), { step: "narration", ms: this.capabilities.clock.wall() - started }];
     const fail = (errors: string): Built => ({ state: "failed", errors, steps: steps() });

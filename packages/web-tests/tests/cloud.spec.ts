@@ -797,6 +797,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     const tools: unknown = Reflect.get(await rpc(bearer, "tools/list", {}), "tools");
     const names: string[] = Array.isArray(tools) ? tools.map((one) => String(Reflect.get(Object(one), "name"))) : [];
     expect(names).not.toContain("upload");
+    expect(names).toEqual(expect.arrayContaining(["voices", "narrators"]));
     for (const name of names) expect(name).not.toMatch(/approve|verdict/i);
     const description = (name: string): string => {
       const found: unknown = Array.isArray(tools)
@@ -1057,7 +1058,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
         '"private": true,\n  "scripts": { "postinstall": "node npm-id-install.cjs" },',
       );
     });
-    // The dev AI fails a text with the word xyzzy: the build fails at the narration phase of aula site.
+    // The dev AI fails a text with the word xyzzy in the narration step.
     await branch("mute", base, () => edit(CHAPTER, "say`it owes deposits.`", "say`it owes xyzzy deposits.`"));
     // Code of the repository: npm ci runs the preinstall script of the repository's package.json.
     // The branch has no package, so its Container installs nothing.
@@ -1176,7 +1177,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       expect(call.speaker).toBe("pandora");
       expect(call.input).toMatchObject({ encoding: "linear16", container: "wav" });
     }
-    // A repository of another language: POST /start refuses it before the check, in one line.
+    // The host refuses another language before the check.
     const portuguese = await listed("finance", "portuguese");
     expect(portuguese).toContain("the repository is in pt-BR: this install builds repositories in en");
     expect(portuguese).not.toContain("aula site failed");
@@ -1648,7 +1649,10 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await expect(frame.getByRole("alert")).toBeHidden();
     // The card offers the pre-narrators of the video.
     await press(frame.getByRole("button", { name: "Settings" }), frame);
-    await expect(frame.getByRole("menuitem", { name: /^Narrator/ })).toBeVisible();
+    await frame.getByRole("menuitem", { name: /^Narrator/ }).click();
+    await expect(frame.locator(".voices-list [data-voice]")).toHaveCount(2);
+    await expect(frame.locator(".voices-list section button")).toHaveAttribute("data-voice", "cloud-aura2/pandora");
+    await frame.locator(".voices-close").click();
     // The link stays.
     await card.getByRole("link", { name: `Open in the app: ${link}` }).click();
     await expect.poll(() => log.opened, { timeout: 30_000 }).toEqual([link]);
