@@ -109,6 +109,7 @@ aula-cloud writes each key one time. It never changes or deletes a key.
 
 | Key | What it is | Format |
 | --- | --- | --- |
+| `pipelines/<pipeline id>/picks.json` | Optional narrator choices by video. | JSON, `Record<string, NarratorPick>` |
 | `pipelines/<pipeline id>/<step>.json` | Immutable result of site or narration. | JSON, `PipelineResult` |
 | `pipelines/<pipeline id>/site.snapshot.json` | Snapshot for reuse on retry. | JSON |
 | `pipelines/<pipeline id>.json` | The result of a pipeline. | JSON, `PipelineResult` |
@@ -119,7 +120,7 @@ aula-cloud writes each key one time. It never changes or deletes a key.
 | `npm/<npm id>.json` | The list of the files of a player. | JSON, `Player` |
 | `npm/blobs/<sha256>` | One file of a player. | The bytes |
 | `cdn/<key>` | A copy of a CDN file. | The bytes |
-| `cues/<hash>` | One finished narration cue. | Audio |
+| `aula-cue/<hash>` | One finished narration cue for one voice. | Audio |
 
 ```ts
 /** pipelines/<pipeline id>.json: a passed pipeline, or a pipeline that did not pass. */
@@ -129,6 +130,8 @@ type PipelineResult = (
       site: string;
       /** The ids of the videos of the site. */
       videos: string[];
+      script?: Pick<BuildBuilt, "aula" | "videos" | "cues">;
+      narrators?: Record<string, NarratorPick>;
     }
   | {
       /** The error text. */
@@ -156,8 +159,6 @@ interface SiteRecord {
   player: string;
   /** The path of the lite page in aula-npm/. */
   lite: string;
-  /** `narration` of the metadata file. */
-  narration: BuildNarration;
   /** Each path of the site, and where its bytes are in the tar. */
   files: Record<string, { offset: number; size: number; type: string }>;
 }
@@ -166,7 +167,7 @@ interface SiteRecord {
 type Player = Record<string, { sha256: string; size: number; type: string }>;
 ```
 
-`BuildSite`, `BuildVideo` and `BuildNarration` are in `docs/contracts/build-play.md`.
+`BuildSite` and `BuildVideo` are in `docs/contracts/build-play.md`.
 
 ## Artifacts
 

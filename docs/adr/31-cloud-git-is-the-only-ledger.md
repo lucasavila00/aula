@@ -50,3 +50,5 @@ The `Source` trailer also gives the merge base of a later publish of the same dr
 - Every commit that ever existed in a project stays reachable from a ref, so any commit id that the app, a link, a comment or a trailer names keeps working. A reviewed commit never disappears.
 - A clone of the repository has the whole history, with who published each version.
 - A change to the trailers is a change to the parser, its writer and this ADR together.
+
+Narrator choices for a built site are host data. Changing them does not write a commit. A new commit uses its own narrator defaults.

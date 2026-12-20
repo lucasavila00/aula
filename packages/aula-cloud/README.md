@@ -9,7 +9,7 @@ With aula-cloud, your whole team makes videos with Claude and keeps them in one 
 | A reviewer                           | A page for each change: its build, the links of its new videos and of the published videos, what changed in the script, and the code diff. A person publishes the change or closes it there. |
 | The IT admin                         | A small project with one settings file. Each deploy, the first one too, is `npx aula-cloud wrangler`, then `npx wrangler deploy`.                                                            |
 
-Each build narrates its videos with the cloud voice of the install: Cloudflare AI speaks it, with the voice, the model and the speaker of the language of the install, and the player of a video starts with it. An `en` or `es` install needs no AI credits; a `pt-BR` install needs AI Gateway credits. Refer to [The cloud voice](OPERATING.md#the-cloud-voice).
+Each pipeline builds the site and then makes audio for the voices each video requests. Use the MCP tool `voices` to list the voices of the install. Use `narrators` to change the default and the voices to prepare for one video.
 
 An old video continues to play after an upgrade: each build stores the player files that its own aula wrote, and R2 keeps one copy of each file.
 
@@ -85,7 +85,7 @@ Then ask Claude for a video. Claude shows a card for each video with its title, 
 | **Play**                  | Shows **Loading…** while the build of the link runs, **Error** when it failed, and plays the video when it is ready. Then click the play button of the player to start the sound. |
 | `Open in the app: <link>` | Plays the video in a new browser tab.                                                                                                                                             |
 
-The card plays only the voice that the app made in the build. It does not publish. The agent publishes with the MCP tool `publish`, or a person publishes the draft on its page in the web app. To retry a pipeline that stopped or failed because of the install, the agent calls the MCP tool `retry` with its pipeline id, or a person clicks **Retry** on the pipeline page or the commit page. There are no automatic retries.
+The card plays prepared audio. The agent publishes with the MCP tool `publish`.
 
 ### See and publish the videos
 

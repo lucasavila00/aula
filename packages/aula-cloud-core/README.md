@@ -1,6 +1,6 @@
 # aula-cloud-core
 
-The data of aula-cloud's web pages and chat cards, the declaration of its web app, the finished cues of the cloud voice, and the link formats that the Worker, the web app and the player share. It has no I/O, no React and no Worker API. Its layer is `core`: it imports only the core packages `aula-ui` and `aula-inertia`.
+The data of aula-cloud's web pages and chat cards, the declaration of its web app, the finished narration cues, and the link formats that the Worker, the web app and the player share. It has no I/O, no React and no Worker API. Its layer is `core`: it imports only the core packages `aula-ui` and `aula-inertia`.
 
 | File | Contents |
 | --- | --- |
