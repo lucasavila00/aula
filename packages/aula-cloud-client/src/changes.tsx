@@ -91,7 +91,11 @@ function markedWords(before: string, after: string): { before: ReactNode[]; afte
 /** One line of a script: its mark, its second, its label and its text. */
 function Line({ line, text }: { line: ScriptLine; text?: ReactNode | null | undefined }) {
   const tone =
-    line.change === "added" ? "text-kumo-success" : line.change === "removed" ? "text-kumo-danger" : "text-kumo-default";
+    line.change === "added"
+      ? "text-kumo-success"
+      : line.change === "removed"
+        ? "text-kumo-danger"
+        : "text-kumo-default";
   const label = LABEL[line.kind];
   const timing = (line.kind === "show" || line.kind === "open") && line.timing != null ? ` (${line.timing})` : "";
   return (

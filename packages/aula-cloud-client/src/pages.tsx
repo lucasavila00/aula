@@ -875,7 +875,9 @@ export function Commit({ bar, current, repository, commit, changes, behind, arti
         {bar.developerMode && <CheckBadge check={commit.check} />}
       </div>
       {body !== "" && (
-        <pre className="m-0 font-app text-[14px] leading-5 break-words whitespace-pre-wrap text-kumo-subtle">{body}</pre>
+        <pre className="m-0 font-app text-[14px] leading-5 break-words whitespace-pre-wrap text-kumo-subtle">
+          {body}
+        </pre>
       )}
       <div className="flex flex-wrap items-center gap-2 text-sm text-kumo-subtle">
         <span>{commit.author}</span>
