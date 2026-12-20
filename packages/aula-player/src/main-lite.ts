@@ -20,8 +20,8 @@
 //   player with `import()`: an opaque origin starts no worker by a URL of another origin, and
 //   Chromium starts no module worker from a `blob:` URL of an opaque origin. The page shares
 //   copies of its bytes with the workers.
-// - The files of the site are read from the site root of the video's page; the files cache in the
-//   HTTP cache only (they are `immutable`).
+// - The files of the site are read from the site root of the video's page, and the hosted files
+//   from the origin of that page; the files cache in the HTTP cache only (they are `immutable`).
 // - It plays the one video: no router, no list, no article. Its React part is only the settings
 //   menu and its dialogs.
 //
@@ -118,7 +118,7 @@ voice.name = "aula-voice";
 voice.content = CLOUD_VOICE;
 document.head.append(voice);
 
-const files = siteFiles(
+const site = siteFiles(
   async (url) => {
     const got = await fetch(new URL(url, root));
     if (!got.ok) throw new Error(`${url}: HTTP ${String(got.status)}`);
@@ -130,6 +130,17 @@ const files = siteFiles(
   typeof import.meta.env.AULA_VERSION === "string" ? import.meta.env.AULA_VERSION : "",
   root,
 );
+// The hosted files (music stems, taggers) from the origin of the video page, the media origin of
+// aula-cloud, which serves each of them at the same path as aula's host and the app (ADR 25). The
+// site list can name them on the app (`cloud` of aula.json): Claude's CSP lets the card connect
+// only to the media origin.
+const files: typeof site = {
+  ...site,
+  hostedUrl: async (file) => {
+    const url = new URL(await site.hostedUrl(file));
+    return new URL(url.pathname, videoPage.origin).href;
+  },
+};
 
 /** The settings of the card, in memory, with `cloud/voice` picked. */
 const kept = new Map<string, string>();

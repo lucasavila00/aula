@@ -2,7 +2,6 @@ import { spawnSync } from "node:child_process";
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { cp, mkdir, mkdtempDisposable, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
-import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import process from "node:process";
@@ -57,10 +56,12 @@ import { FIXTURES_SITE } from "../sites.ts";
 // merged into main when main moved, or a conflict. Git only grows: the guard refuses a force push,
 // a deletion and a push to a taken draft name. A second repository of one video, "onboarding", is
 // built and published too. The web app signs in at Keycloak, creates a repository, lists the
-// published videos of each repository and plays one, plays a video of main in a frame, shows a
-// draft (its commits with their builds, a commit's diff and videos, its build, its code diff, the
-// links of its video and of the video of main), publishes it (the History tab lists the version), closes a
-// draft and archives a repository. Only in Chromium: the other browsers play the same player in
+// published videos of each repository, plays a video in a frame, shows a draft (a commit's jobs,
+// its build, its code diff, the links of its video and of the video of main), retries a build, publishes a
+// draft (the History tab lists the version), closes a draft and archives a repository. The test
+// keeps to the flow of the app: the Vitest tests of the Worker check the parts (the grant, the
+// diff of two snapshots, the refusal of an old aula, the limit messages), the Storybook the pages,
+// and the player tests the playback. Only in Chromium: the other browsers play the same player in
 // player-package.spec.ts.
 
 /** The version of aula of this checkout: the app is on it. */
@@ -70,10 +71,6 @@ const VERSION = String(
 
 /** Whether version `a` is older than `b` (`x.y.z`). */
 const older = (a: string, b: string): boolean => a.localeCompare(b, "en", { numeric: true }) < 0;
-
-/** The first aula that writes contract 1: the Worker refuses an older one. Before a release
- * writes it (CONTRACT_AULA has no entry), the aula of the install, this checkout's, is the first. */
-const FIRST_AULA = CONTRACT_AULA[1]?.first ?? VERSION;
 
 /** The rows of the build contract (ADR 36): the first and the last released aula of each contract
  * (CONTRACT_AULA of aula-cloud-core), from npm, that are older than this checkout. The aula of
@@ -225,18 +222,6 @@ async function frameUrlOf(link: string, session: string): Promise<string> {
   const frame = Reflect.get(Object(props), "frame");
   if (typeof frame !== "string") throw new Error(`the page ${link} has no frame URL`);
   return frame;
-}
-
-/** The Inertia props of the page at `path`, with the session cookie `session`. */
-async function inertiaProps(session: string, path: string): Promise<Record<string, unknown>> {
-  const answer = await fetch(`${APP}${path}`, {
-    headers: { "X-Inertia": "true", Cookie: `aula-session=${session}` },
-  });
-  expect(answer.status, path).toBe(200);
-  const data: unknown = await answer.json();
-  const props: unknown = Reflect.get(Object(data), "props");
-  if (props == null || typeof props !== "object") throw new Error(`the page ${path} has no props`);
-  return Object.fromEntries(Object.entries(props));
 }
 
 /** The title of a published video, from its bundle, with the signed-in `session`. */
@@ -586,7 +571,9 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
   page,
   cloud,
 }) => {
-  test.setTimeout(600_000);
+  // About 5 minutes in CI. The limit stops a hang with its trace and the name of its step, before
+  // the `globalTimeout` of playwright.config.ts (8.5 minutes, with the fixture `cloud`).
+  test.setTimeout(360_000);
   cloud.host.requests.length = 0;
   await using temp = await mkdtempDisposable(join(tmpdir(), "aula-cloud-e2e-"));
   // The packages at this checkout's version, packed (the fixture `cloud`): aula and its CLI for the
@@ -1047,9 +1034,13 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     gitOk(onboarding, "switch", "first-week");
     await branch("bob/columns", base, () => edit(COLUMNS, "say`Two Columns`", "say`Two Columns by Bob`"));
     // Carol's chapter also has code that asks every window above it to publish: the card of show
-    // plays it, and the host gets no such call.
+    // plays it, and the host gets no such call. Her video has music: the card plays its stems, which
+    // the site list names on the app. The track and the seed of a video of the pages fixtures pick
+    // its stems, which the asset cache has (build-sites.ts).
     await branch("carol/columns", base, async () => {
       await edit(COLUMNS, "say`Two Columns`", "say`Two Columns by Carol`");
+      await edit(COLUMNS, "music: false", 'music: { seed: "a-second-music-video" }');
+      await edit(COLUMNS, "  theme,\n", '  theme: { ...theme, music: { track: "major-125" } },\n');
       await edit(CHAPTER, "export default AulaChapter(", `${INTRUDER}export default AulaChapter(`);
     });
     await branch("alice/short", base, () => edit(SHORT, "say`Two Columns Short`", "say`Two Columns Short by Alice`"));
@@ -1100,16 +1091,6 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       .poll(() => writerHtml(session, "/builds"), { timeout: 180_000, intervals: [1000] })
       .toMatch(/"state":"(?:waiting|running)"/);
   });
-  await test.step("the upload route and the old upload links are gone", async () => {
-    expect((await fetch(`${APP}/v/nosuchlinkxx/`, { redirect: "manual" })).status).toBe(404);
-    const upload = await fetch(`${APP}/upload/anything`, {
-      method: "POST",
-      body: "x",
-      redirect: "manual",
-    });
-    expect([404, 405]).toContain(upload.status);
-  });
-
   await test.step("each push is built: list gives its step while it runs, then its links or its errors", async () => {
     const names = [
       ...Object.keys(commits).map((name) => ["finance", name] as const),
@@ -1326,7 +1307,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     });
   });
 
-  await test.step("Cloud speaks the video from the cues of its build, to its end with captions, and calls no model", async () => {
+  await test.step("Cloud speaks the video from the cues of its build, with captions, and calls no model", async () => {
     const calls = aiCalls().length;
     await page.goto(preview("maria/two-columns", "two-columns"));
     const frame = page.frameLocator("iframe");
@@ -1345,7 +1326,6 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await expect(player).toHaveAttribute("data-build", "done", { timeout: 120_000 });
     await frame.locator("main .play").click();
     await expect(frame.locator("main .caption-text")).toHaveText(/\S/u, { timeout: 60_000 });
-    await expect(player).toHaveAttribute("data-playback", "ended", { timeout: 120_000 });
     await expect(frame.getByRole("alert")).toBeHidden();
     expect(aiCalls().length).toBe(calls);
   });
@@ -1447,106 +1427,6 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     const refused = await tool(bearer, "watch", { link: other });
     expect(refused.refused).toBe(true);
     expect(refused.text).toContain(`${other} is not a link of this app`);
-  });
-
-  await test.step("lite.html (the player lite) builds the video of watch in a blob: frame of a page of another origin, with no isolation; an expired token shows the error screen", async () => {
-    const result = await rpc(bearer, "tools/call", {
-      name: "watch",
-      arguments: { link: preview("maria/two-columns", "two-columns") },
-    });
-    const card = String(Reflect.get(Object(result["structuredContent"]), "site"));
-    const player = String(Reflect.get(Object(result["structuredContent"]), "player"));
-    expect(player).toMatch(new RegExp(`^${MEDIA}/public/player/[0-9a-f]{64}/lite\\.html$`));
-    const token = new RegExp(`^${MEDIA}/card/([\\w-]+\\.[\\w-]+)/s/`).exec(card)?.[1] ?? "";
-    expect(token, "the card URL has a token").not.toBe("");
-    // A page of a third origin, with no isolation headers, makes the frame as the card of show
-    // does: a `blob:` document of lite.html with each URL absolute (no `<base>`) and the meta of
-    // the video, in a sandbox of scripts only. Serve the host from a real loopback HTTP server: a
-    // document whose response Playwright fulfills has no loopback address space, so Chrome's
-    // Local Network Access check refuses its fetch of the media origin, also at loopback.
-    const hostPage = (link: string): string => `<!DOCTYPE html>
-<html><body><script type="module">
-const player = ${JSON.stringify(player)};
-const parsed = new DOMParser().parseFromString(await (await fetch(player)).text(), "text/html");
-for (const node of parsed.querySelectorAll("[src], [href]")) {
-  for (const name of ["src", "href"]) {
-    const value = node.getAttribute(name);
-    if (value != null) node.setAttribute(name, new URL(value, player).href);
-  }
-}
-const meta = parsed.createElement("meta");
-meta.name = "aula-site";
-meta.content = ${JSON.stringify(link)};
-parsed.head.prepend(meta);
-const frame = document.createElement("iframe");
-frame.setAttribute("sandbox", "allow-scripts");
-frame.style.cssText = "width: 960px; height: 600px; border: 0";
-const html = "<!doctype html>\\n" + parsed.documentElement.outerHTML;
-frame.src = URL.createObjectURL(new Blob([html], { type: "text/html" }));
-document.body.append(frame);
-</script></body></html>`;
-    const hostServer = createServer((request, response) => {
-      const url = new URL(request.url ?? "/", "http://127.0.0.1");
-      const expired = signedToken({ kind: "media-card", site, exp: Math.floor(Date.now() / 1000) - 60 });
-      const link = url.pathname === "/expired" ? card.replace(token, expired) : card;
-      response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-      response.end(hostPage(link));
-    });
-    await new Promise<void>((resolve) => {
-      hostServer.listen(0, "127.0.0.1", resolve);
-    });
-    await using closeHost = {
-      [Symbol.asyncDispose]: async () => {
-        hostServer.closeAllConnections();
-        await new Promise<void>((resolve) => {
-          hostServer.close(() => {
-            resolve();
-          });
-        });
-      },
-    };
-    const address = hostServer.address();
-    if (address == null || typeof address === "string") throw new Error("the card host has no port");
-    const host = `http://127.0.0.1:${String(address.port)}`;
-    await using context = await browser.newContext();
-    const requests: string[] = [];
-    context.on("request", (request) => {
-      requests.push(request.url());
-    });
-    const viewer = await context.newPage();
-    await viewer.goto(`${host}/`);
-    const frame = viewer.frameLocator("iframe");
-    const shown = frame.locator("main");
-    await expect(shown).toHaveAttribute("data-build", "done", { timeout: 120_000 });
-    // The player lite has only cloud/voice: no Narrator row in the settings menu (the player full
-    // of the same build has it: the step "Cloud speaks the video").
-    await press(frame.getByRole("button", { name: "Settings" }), frame);
-    await expect(frame.getByRole("menuitem", { name: /^Narrator/ })).toBeHidden();
-    await viewer.keyboard.press("Escape");
-    await expect(frame.getByRole("alert")).toBeHidden();
-    // The page registered no service worker, and made no request outside the media origin. The
-    // card of show plays it to its end (the step "Play of a card plays the video in the card").
-    expect(context.serviceWorkers()).toEqual([]);
-    const outside = requests.filter(
-      (url) =>
-        !url.startsWith(`${MEDIA}/`) &&
-        !url.startsWith(`${host}/`) &&
-        !url.startsWith("blob:") &&
-        !url.startsWith("data:"),
-    );
-    expect(outside).toEqual([]);
-    // The player lite asked for no voice model file and no chunk of the code that reads it.
-    expect(requests.filter((url) => url.includes(hostedSha256) || /\/assets\/weights-[\w-]+\.js$/.test(url))).toEqual(
-      [],
-    );
-    // A card whose token expired shows the error screen, in the frame.
-    await viewer.goto(`${host}/expired`);
-    await expect(viewer.frameLocator("iframe").getByRole("alert")).toContainText(
-      "this card link is not valid or has expired",
-      {
-        timeout: 60_000,
-      },
-    );
   });
 
   await test.step("publish refuses a failed build, and publishes onboarding: one squash commit, a version", async () => {
@@ -1664,9 +1544,6 @@ document.body.append(frame);
     await expect(draft.getByRole("button", { name: "Play" })).toBeVisible();
     await open.click();
     await expect.poll(() => log.opened, { timeout: 30_000 }).toEqual([link]);
-    await using tab = { page: await page.context().newPage(), [Symbol.asyncDispose]: () => tab.page.close() };
-    await tab.page.goto(link);
-    await plays(tab.page);
 
     const publishedCard = cards.nth(1);
     await expect(publishedCard.getByRole("heading")).toHaveText("Two Columns");
@@ -1676,8 +1553,6 @@ document.body.append(frame);
     await expect(publishedCard.getByRole("button", { name: "Play" })).toBeVisible();
     await openPublished.click();
     await expect.poll(() => log.opened, { timeout: 30_000 }).toEqual([link, publishedLink]);
-    await tab.page.goto(publishedLink);
-    await plays(tab.page);
 
     await expect(view.getByRole("button", { name: "Publish" })).toHaveCount(0);
     // With no click on Play, the card calls no tool and loads nothing.
@@ -1704,7 +1579,6 @@ document.body.append(frame);
     // The person starts the sound with the play button of the player.
     await frame.locator("main .play").click();
     await expect(frame.locator("main .caption-text")).toHaveText(/\S/u, { timeout: 60_000 });
-    await expect(player).toHaveAttribute("data-playback", "ended", { timeout: 120_000 });
     await expect(frame.getByRole("alert")).toBeHidden();
     // The card plays the player lite: no Narrator row.
     await press(frame.getByRole("button", { name: "Settings" }), frame);
@@ -1716,9 +1590,11 @@ document.body.append(frame);
     // window above it, and main did not move.
     expect(log.calls.map((call) => Reflect.get(Object(call.params), "name"))).toEqual(["watch"]);
     expect(main()).toBe(mainBefore);
-    // The card and its player made requests to the media origin only, with the cues of the build.
+    // The card and its player made requests to the media origin only, with the cues of the build
+    // and the music stems.
     expect(log.requests.filter((url) => !url.startsWith(`${MEDIA}/`))).toEqual([]);
     expect(log.requests.some((url) => /\/aula-cue\/[0-9a-f]{64}$/.test(url))).toBe(true);
+    expect(log.requests.filter((url) => /\/[0-9a-f]{64}\/[\w-]+\.wav$/.test(url)).length).toBeGreaterThan(0);
     // No voice model file, and no chunk of the code that reads it.
     expect(
       log.requests.filter((url) => url.includes(hostedSha256) || /\/assets\/weights-[\w-]+\.js$/.test(url)),
@@ -2027,66 +1903,27 @@ document.body.append(frame);
     await expect(jobs.getByRole("button", { name: "Retry", exact: true })).toBeEnabled();
   });
 
-  await test.step("a retry of a passed build by the MCP tool adds a third job, and the links follow the newest that passed", async () => {
+  await test.step("a retry by the MCP tool or the web app is refused while a newer job of the same input waits or runs", async () => {
     const carol = commits["carol/columns"] ?? "";
-    const second = d1Rows(
-      app,
-      `SELECT site FROM jobs WHERE project = 'finance' AND "commit" = '${carol}' AND n = 2`,
-    )[0]?.["site"];
-    const requestsBefore = cloud.host.requests.length;
-    const playersBefore = storedPlayers().length;
-    const callsBefore = aiCalls().length;
-    const retried = await tool(bearer, "retry", { job: `finance@${carol}/build/2` });
-    expect(retried.refused, retried.text).toBe(false);
-    expect(retried.text).toContain(`build 3 of finance@${carol} passed (finance@${carol}/build/3)`);
-    expect(retried.text).toContain(preview("carol/columns", "two-columns"));
-    const after = d1Rows(
-      app,
-      `SELECT id, n, state, site FROM jobs WHERE project = 'finance' AND "commit" = '${carol}' ORDER BY n`,
-    );
-    expect(after.map(({ id, n, state }) => ({ id, n, state }))).toEqual([
-      { id: `finance@${carol}/build/1`, n: 1, state: "stopped" },
-      { id: `finance@${carol}/build/2`, n: 2, state: "passed" },
-      { id: `finance@${carol}/build/3`, n: 3, state: "passed" },
-    ]);
-    expect(after[2]?.site).not.toBe(second);
-    expect(r2Has(app, `jobs/finance@${carol}/build/3.json`)).toBe(true);
-    expect(r2Has(app, `jobs/finance@${carol}/build/3.snapshot.json`)).toBe(true);
-    expect(r2Has(app, `jobs/finance@${carol}/build/3.diff.json`)).toBe(false);
-    expect(cloud.host.requests.length).toBe(requestsBefore);
-    expect(storedPlayers().length).toBe(playersBefore);
-    expect(aiCalls().length).toBe(callsBefore);
-    const frameAfter = await frameUrlOf(preview("carol/columns", "two-columns"), session);
-    expect(/\/s\/([a-z2-7]+)\//.exec(frameAfter)?.[1]).toBe(String(after[2]?.site));
-    const listLine = await listed("finance", "carol/columns");
-    expect(listLine).toContain(`@${carol}: ${preview("carol/columns", "two-columns")}`);
-    expect(listLine.split("\n")[0]).toContain(`(finance@${carol}/build/3)`);
-    expect(listLine).toContain("build 1 stopped");
-    expect(listLine).toContain(`build 2 passed (finance@${carol}/build/2)`);
-    const commitHtml = await writerHtml(session, `/projects/finance/commit/${carol}`);
-    expect(commitHtml).toContain(`finance@${carol}/build/1`);
-    expect(commitHtml).toContain(`finance@${carol}/build/2`);
-    expect(commitHtml).toContain(`finance@${carol}/build/3`);
-
     // A retry of an input whose newest job is waiting or running is refused, and the buttons are
     // disabled. A request with no session goes to the sign-in page.
     const at = new Date().toISOString();
     d1Execute(
       app,
-      `INSERT INTO jobs (id, kind, project, branch, "commit", video, n, state, step, site, error, pushed_by, started_at, ended_at) VALUES ('finance@${carol}/build/4', 'build', 'finance', 'carol/columns', '${carol}', NULL, 4, 'waiting', NULL, NULL, NULL, NULL, '${at}', NULL)`,
+      `INSERT INTO jobs (id, kind, project, branch, "commit", video, n, state, step, site, error, pushed_by, started_at, ended_at) VALUES ('finance@${carol}/build/3', 'build', 'finance', 'carol/columns', '${carol}', NULL, 3, 'waiting', NULL, NULL, NULL, NULL, '${at}', NULL)`,
     );
     for (const state of ["waiting", "running"]) {
-      d1Execute(app, `UPDATE jobs SET state = '${state}' WHERE id = 'finance@${carol}/build/4'`);
-      const refused = await tool(bearer, "retry", { job: `finance@${carol}/build/3` });
+      d1Execute(app, `UPDATE jobs SET state = '${state}' WHERE id = 'finance@${carol}/build/3'`);
+      const refused = await tool(bearer, "retry", { job: `finance@${carol}/build/2` });
       expect(refused.refused, refused.text).toBe(true);
       expect(refused.text).toContain("waiting or running");
     }
-    const webRefused = await actionAs(session, `/repositories/finance/jobs/${carol}/build/3/retry`, "POST", {
+    const webRefused = await actionAs(session, `/repositories/finance/jobs/${carol}/build/2/retry`, "POST", {
       redirect: "job",
     });
     expect(webRefused.status).toBe(409);
     expect(await webRefused.text()).toContain("waiting or running");
-    const signedOut = await actionAs(null, `/repositories/finance/jobs/${carol}/build/3/retry`, "POST", {
+    const signedOut = await actionAs(null, `/repositories/finance/jobs/${carol}/build/2/retry`, "POST", {
       redirect: "job",
     });
     expect(signedOut.status).toBe(302);
@@ -2095,9 +1932,9 @@ document.body.append(frame);
     await expect(
       page.getByRole("region", { name: "Jobs" }).getByRole("button", { name: "Retry", exact: true }),
     ).toBeDisabled();
-    await page.goto(`${APP}/repositories/finance/jobs/${carol}/build/3`);
+    await page.goto(`${APP}/repositories/finance/jobs/${carol}/build/2`);
     await expect(page.getByRole("button", { name: "Retry", exact: true })).toBeDisabled();
-    d1Execute(app, `DELETE FROM jobs WHERE id = 'finance@${carol}/build/4'`);
+    d1Execute(app, `DELETE FROM jobs WHERE id = 'finance@${carol}/build/3'`);
   });
 
   await test.step("a signed-in preview link stays on the app, has the top bar, and its grant works once", async () => {
@@ -2134,47 +1971,7 @@ document.body.append(frame);
     await page.waitForURL(`${APP}/projects/finance`);
   });
 
-  await test.step("a repository has Videos, Code and Branches tabs: its video plays, its files open and a branch is listed", async () => {
-    const tabs = page.getByRole("navigation", { name: "Project tabs" });
-    await expect(tabs.getByRole("link", { name: "Videos", exact: true })).toHaveAttribute("aria-current", "page");
-    await expect(tabs.getByRole("link", { name: "Code", exact: true })).toBeVisible();
-    await expect(tabs.getByRole("link", { name: "Drafts", exact: true })).toBeVisible();
-    await expect(tabs.getByRole("link", { name: "Builds", exact: true })).toHaveAttribute(
-      "href",
-      "/projects/finance/builds",
-    );
-    await expect(tabs.getByRole("link", { name: "Deployments", exact: true })).toHaveCount(0);
-
-    // A video of the Videos tab plays at its published link.
-    const series = page.getByRole("region", { name: "Finance", exact: true });
-    const video = series.getByRole("link", { name: /^Two Columns(?! Short)/ });
-    const opened = page.waitForRequest(`${APP}/r/finance/two-columns/`);
-    await video.click();
-    await opened;
-    await page.waitForURL(published("two-columns"));
-    await plays(page);
-
-    // The Code tab shows the files of main, and a file opens at its blob URL.
-    await page.goto(`${APP}/projects/finance`);
-    await tabs.getByRole("link", { name: "Code", exact: true }).click();
-    await page.waitForURL(`${APP}/projects/finance/tree`);
-    await expect(page.getByRole("tab", { name: /Compare/ })).toHaveCount(0);
-    const file = page.getByRole("treeitem", { name: "aula.json", exact: true });
-    await expect(file).toBeVisible();
-    await file.click();
-    await page.waitForURL(`${APP}/projects/finance/blob/main/aula.json`);
-    await expect(page.getByRole("region", { name: "Contents of aula.json" })).toContainText('"entry": "./index.ts"');
-    await page.reload();
-    await expect(page).toHaveURL(`${APP}/projects/finance/blob/main/aula.json`);
-    await expect(page.getByRole("region", { name: "Contents of aula.json" })).toContainText('"entry": "./index.ts"');
-
-    // The Branches tab lists the branches of the test, with their check.
-    await tabs.getByRole("link", { name: "Drafts", exact: true }).click();
-    await page.waitForURL(`${APP}/projects/finance/drafts`);
-    await expect(page.getByRole("row").filter({ hasText: "bob/columns" })).toBeVisible();
-  });
-
-  await test.step("the front page lists the published videos of each repository, and one plays", async () => {
+  await test.step("the front page lists the published videos of each repository", async () => {
     await page.goto(`${APP}/`);
     await page.getByRole("button", { name: "Create", exact: true }).click();
     await page.getByLabel("New project").fill("safety");
@@ -2205,24 +2002,6 @@ document.body.append(frame);
     await expect(section("finance")).toContainText("2 videos");
     await expect(section("onboarding")).toContainText("1 video");
     await expect(section("safety")).toContainText("No videos yet");
-    // The front page as a person sees it, on a desktop and on a phone.
-    for (const [width, height] of [
-      [1280, 800],
-      [390, 844],
-    ] as const) {
-      await page.setViewportSize({ width, height });
-      await test.info().attach(`front page ${String(width)}`, {
-        body: await page.screenshot({ fullPage: true }),
-        contentType: "image/png",
-      });
-    }
-    await page.setViewportSize({ width: 1280, height: 720 });
-    // The click opens the published link, which sends the browser to the site of main.
-    const opened = page.waitForRequest(`${APP}/r/onboarding/two-columns-short/`);
-    await firstWeekLink.click();
-    await opened;
-    await page.waitForURL(`${APP}/r/onboarding/two-columns-short/`);
-    await plays(page);
   });
 
   await test.step("a push that names main is refused as a whole", async () => {
@@ -2277,7 +2056,7 @@ document.body.append(frame);
     expect(refOf(work, "refs/tags/v1")).toBe("");
   });
 
-  await test.step("a branch shows its build, its code diff, and the links of its video and of the video of main", async () => {
+  await test.step("a branch shows its build, its code diff, its commits, and the links of its video and of the video of main (the last step plays it)", async () => {
     const bob = commits["bob/columns"] ?? "";
     await page.goto(`${APP}/projects/finance/drafts`);
     const row = page.getByRole("row").filter({ hasText: "bob/columns" });
@@ -2303,42 +2082,19 @@ document.body.append(frame);
       "href",
       published("two-columns"),
     );
-    await videos.getByRole("link", { name: "Two Columns by Bob", exact: true }).click();
-    await page.waitForURL(preview("bob/columns", "two-columns"));
-    await plays(page);
-  });
-
-  await test.step("a branch history shows two commits with their builds, and a commit shows its diff and videos", async () => {
-    const bob = commits["bob/columns"] ?? "";
-    await page.goto(`${APP}/projects/finance/drafts/bob/columns`);
+    await expect(videos.getByRole("link", { name: "Two Columns by Bob", exact: true })).toHaveAttribute(
+      "href",
+      preview("bob/columns", "two-columns"),
+    );
     const draftCommits = page.getByRole("region", { name: "Commits", exact: true });
     await expect(draftCommits.getByRole("link", { name: "bob/columns", exact: true })).toHaveAttribute(
       "href",
       `/projects/finance/commit/${bob}`,
     );
-    await draftCommits.getByRole("link", { name: "All commits", exact: true }).click();
-    await page.waitForURL(`${APP}/projects/finance/commits/bob/columns`);
-    const rows = page.getByRole("list", { name: "History" }).getByRole("listitem");
-    await expect(rows).toHaveCount(2);
-    const latest = rows.filter({ hasText: "bob/columns" });
-    await expect(latest).toContainText("Alice");
-    await expect(latest).toContainText(bob.slice(0, 7));
-    await expect(latest).toContainText("check passed");
-    const parent = rows.filter({ hasText: "two columns" });
-    await expect(parent).toContainText(base.slice(0, 7));
-    await expect(parent).toContainText("check passed");
-    await latest.getByRole("link").click();
-    await page.waitForURL(`${APP}/projects/finance/commit/${bob}`);
-    await expect(page.getByRole("heading", { name: "bob/columns", exact: true })).toBeVisible();
-    await expect(page.getByText("check passed")).toBeVisible();
-    const diff = page.getByRole("region", { name: "Code diff" });
-    await expect(diff).toContainText(COLUMNS);
-    await expect(diff).toContainText("Two Columns by Bob");
-    await expect(page.getByRole("link", { name: "Two Columns by Bob", exact: true })).toHaveAttribute(
+    await expect(draftCommits.getByRole("link", { name: "All commits", exact: true })).toHaveAttribute(
       "href",
-      preview("bob/columns", "two-columns"),
+      "/projects/finance/commits/bob/columns",
     );
-    await page.goto(`${APP}/projects/finance/drafts/bob/columns`);
   });
 
   await test.step("Publish in the web app merges the draft into main, and the version page shows what it changed", async () => {
@@ -2374,6 +2130,14 @@ document.body.append(frame);
     expect(lines).toContain(`Source: ${bob}`);
     expect(lines.filter((line) => line.startsWith("Squashed: "))).toEqual([`Squashed: ${bob} bob/columns`]);
     expect(await title("two-columns", session)).toBe("Two Columns by Bob");
+    const [mainLine, mainSteps] = (await listed("finance", "main")).split("\n");
+    expect(mainLine).toBe(
+      `  main @${third.commit}: ${published("two-columns")} ${published("two-columns-short")} (finance@${third.commit}/build/1)`,
+    );
+    // The build of the merge has a step more: the merge.
+    expect(mainSteps).toMatch(/^ {4}wait \d+ s · Container start \d+ s · git checkout \d+ s · merge \d+ s · npm ci /);
+    // The site of the merge is named by the job of the merge, not by the job of the draft (ADR 33).
+    expect(mergedJobs[0]?.["site"]).toMatch(/^[a-z2-7]{52}$/);
     await page.goto(`${APP}/`);
     await expect(section("finance").getByRole("link", { name: "Two Columns by Bob", exact: true })).toHaveAttribute(
       "href",
@@ -2408,34 +2172,6 @@ document.body.append(frame);
     await expect(bar.locator('[aria-current="page"]')).toHaveText("Two Columns by Bob");
   });
 
-  await test.step("a draft that changed another video publishes: the app merges it into main, one parent", async () => {
-    const alice = commits["alice/short"] ?? "";
-    const previous = main();
-    const merged = await tool(bearer, "publish", { repository: "finance", draft: "alice/short", commit: alice });
-    expect(merged.refused, merged.text).toBe(false);
-    const fourth = mainVersion(work);
-    expect(merged.text).toBe(
-      [
-        `version 4 of finance: "alice/short", main is ${fourth.commit} (the squash of 1 commit of alice/short, merged with main)`,
-        published("two-columns"),
-        published("two-columns-short"),
-      ].join("\n"),
-    );
-    expect(fourth.parents).toEqual([previous]);
-    expect(await title("two-columns", session)).toBe("Two Columns by Bob");
-    expect(await title("two-columns-short", session)).toBe("Two Columns Short by Alice");
-    const [mainLine, mainSteps] = (await listed("finance", "main")).split("\n");
-    expect(mainLine).toBe(
-      `  main @${fourth.commit}: ${published("two-columns")} ${published("two-columns-short")} (finance@${fourth.commit}/build/1)`,
-    );
-    // The build of the merge has a step more: the merge.
-    expect(mainSteps).toMatch(/^ {4}wait \d+ s · Container start \d+ s · git checkout \d+ s · merge \d+ s · npm ci /);
-    // The site of the merge is named by the job of the merge, not by the job of the draft (ADR 33).
-    const mergeSite = Reflect.get(Object(r2Json(app, `jobs/finance@${fourth.commit}/build/1.json`)), "site");
-    expect(mergeSite).toMatch(/^[a-z2-7]{52}$/);
-    expect(mergeSite).not.toBe(Reflect.get(Object(r2Json(app, `jobs/finance@${alice}/build/1.json`)), "site"));
-  });
-
   await test.step("two branches that changed the same line conflict", async () => {
     const merge = main();
     const carol = await tool(bearer, "publish", {
@@ -2446,97 +2182,6 @@ document.body.append(frame);
     expect(carol.refused).toBe(true);
     expect(carol.text).toContain(`conflicts with main (${merge}) in ${COLUMNS}`);
     expect(main()).toBe(merge);
-  });
-
-  await test.step("a branch build keeps its snapshot; its changes are diffed on demand from two snapshots", async () => {
-    const previousMain = main();
-    // A first branch from main changes one say of one video.
-    gitOk(work, "fetch", "origin", "main");
-    gitOk(work, "switch", "-c", "diff/first", previousMain);
-    await edit(SHORT, "say`Two Columns Short by Alice`", "say`Two Columns Short by Diff One`");
-    gitOk(work, "add", ".");
-    gitOk(work, "commit", "-m", "diff one");
-    gitOk(work, "push", "origin", "diff/first");
-    const first = gitOk(work, "rev-parse", "HEAD");
-    commits["diff/first"] = first;
-    await expect
-      .poll(
-        async () => {
-          const line = (await listed("finance", "diff/first")).split("\n")[0] ?? "";
-          return line.includes(": building") ? "" : line;
-        },
-        { timeout: 180_000, intervals: [2000] },
-      )
-      .toContain(`@${first} `);
-    const snapshot = r2Json(app, `jobs/finance@${first}/build/1.snapshot.json`);
-    expect(Reflect.get(Object(snapshot), "aula")).toEqual(expect.any(String));
-    // The snapshot of the base job is there too; no diff is stored: the app diffs the two snapshots on demand.
-    expect(r2Has(app, `jobs/finance@${previousMain}/build/1.snapshot.json`)).toBe(true);
-    expect(r2Has(app, `jobs/finance@${first}/build/1.diff.json`)).toBe(false);
-    const firstProps = await inertiaProps(session, "/projects/finance/drafts/diff/first");
-    const firstChanges = Object(firstProps["changes"]);
-    expect(firstChanges["base"]).toBe(previousMain);
-    const videos = firstChanges["videos"];
-    expect(Array.isArray(videos)).toBe(true);
-    const list = Array.isArray(videos) ? videos.map((video) => Object(video)) : [];
-    const shortVideo = list.find((video) => Reflect.get(video, "id") === "two-columns-short");
-    const columns = list.find((video) => Reflect.get(video, "id") === "two-columns");
-    expect(Reflect.get(Object(shortVideo), "state")).toBe("changed");
-    expect(Reflect.get(Object(columns), "state")).toBe("same");
-    const chapters = Reflect.get(Object(shortVideo), "chapters");
-    const changed = Array.isArray(chapters)
-      ? chapters.filter((chapter) => Reflect.get(Object(chapter), "state") === "changed")
-      : [];
-    expect(changed).toHaveLength(1);
-    const lines = Reflect.get(Object(changed[0]), "lines");
-    const texts = Array.isArray(lines)
-      ? lines.map(
-          (line) => `${String(Reflect.get(Object(line), "change"))}:${String(Reflect.get(Object(line), "text"))}`,
-        )
-      : [];
-    expect(texts).toEqual(["removed:Two Columns Short by Alice.", "added:Two Columns Short by Diff One."]);
-    const [firstLine, firstChangesLine] = (await listed("finance", "diff/first")).split("\n");
-    expect(firstLine).toContain(`@${first} `);
-    expect(firstChangesLine).toBe("    changes 1 video, 1 chapter");
-
-    // Publish it, then a second branch from the new main changes another say: its diff has only
-    // its own change.
-    const publishedFirst = await tool(bearer, "publish", { repository: "finance", draft: "diff/first", commit: first });
-    expect(publishedFirst.refused, publishedFirst.text).toBe(false);
-    const fifth = mainVersion(work);
-    expect(fifth.parents).toEqual([previousMain]);
-    expect(tree(work, fifth.commit)).toBe(tree(work, first));
-    gitOk(work, "switch", "-c", "diff/second", first);
-    await edit(COLUMNS, "say`Two Columns by Bob`", "say`Two Columns by Diff Two`");
-    gitOk(work, "add", ".");
-    gitOk(work, "commit", "-m", "diff two");
-    gitOk(work, "push", "origin", "diff/second");
-    const second = gitOk(work, "rev-parse", "HEAD");
-    commits["diff/second"] = second;
-    await expect
-      .poll(
-        async () => {
-          const line = (await listed("finance", "diff/second")).split("\n")[0] ?? "";
-          return line.includes(": building") ? "" : line;
-        },
-        { timeout: 180_000, intervals: [2000] },
-      )
-      .toContain(`@${second} `);
-    expect(r2Has(app, `jobs/finance@${second}/build/1.diff.json`)).toBe(false);
-    const secondProps = await inertiaProps(session, "/projects/finance/drafts/diff/second");
-    const secondChanges = Object(secondProps["changes"]);
-    expect(secondChanges["base"]).toBe(first);
-    const secondVideos = secondChanges["videos"];
-    const secondList = Array.isArray(secondVideos) ? secondVideos.map((video) => Object(video)) : [];
-    expect(Reflect.get(Object(secondList.find((video) => Reflect.get(video, "id") === "two-columns")), "state")).toBe(
-      "changed",
-    );
-    expect(
-      Reflect.get(Object(secondList.find((video) => Reflect.get(video, "id") === "two-columns-short")), "state"),
-    ).toBe("same");
-    const [secondLine, secondChangesLine] = (await listed("finance", "diff/second")).split("\n");
-    expect(secondLine).toContain(`@${second} `);
-    expect(secondChangesLine).toBe("    changes 1 video, 1 chapter");
   });
 
   await test.step("the web app closes a draft, a new push opens it again, and the web app archives a repository", async () => {
@@ -2565,33 +2210,14 @@ document.body.append(frame);
     await expect(page.getByRole("row").filter({ hasText: "broken" })).toContainText("Open");
 
     await page.goto(`${APP}/`);
-    // Archive then Cancel keeps the repository.
-    await page.getByRole("button", { name: "More about onboarding" }).click();
-    await page.getByRole("menuitem", { name: "Archive" }).click();
-    const dialog = page.getByRole("alertdialog");
-    await expect(dialog.getByRole("heading", { name: "Archive onboarding?" })).toBeVisible();
-    await expect(dialog).toContainText(
-      "Its videos stop playing, and nobody can push to it. Type the name of the project to confirm.",
-    );
-    const archiveButton = dialog.getByRole("button", { name: "Archive project" });
-    await expect(archiveButton).toBeDisabled();
-    await dialog.getByRole("textbox").fill("onboardin");
-    await expect(archiveButton).toBeDisabled();
-    await dialog.getByRole("textbox").fill("onboarding");
-    await expect(archiveButton).toBeEnabled();
-    // The danger button ends its gradient on aula's error red (#2218).
-    await expectWhiteText(archiveButton, "--aula-error");
-    await dialog.getByRole("button", { name: "Cancel" }).click();
-    await expect(dialog).toBeHidden();
-    await expect(section("onboarding")).toBeVisible();
-    expect((await tool(bearer, "list", {})).text).toContain("onboarding");
-
     // Archive with the name hides the repository from the pages and the MCP tools, refuses its
     // links, pushes and publishes, and refuses a new repository with its name.
     await page.getByRole("button", { name: "More about onboarding" }).click();
     await page.getByRole("menuitem", { name: "Archive" }).click();
     const archiveDialog = page.getByRole("alertdialog");
     await archiveDialog.getByRole("textbox").fill("onboarding");
+    // The danger button ends its gradient on aula's error red (#2218).
+    await expectWhiteText(archiveDialog.getByRole("button", { name: "Archive project" }), "--aula-error");
     await archiveDialog.getByRole("button", { name: "Archive project" }).click();
     await page.waitForURL(`${APP}/`);
     await expect(section("onboarding")).toBeHidden();
@@ -2643,43 +2269,6 @@ document.body.append(frame);
     expect(duplicate.status).toBe(200);
     expect(await duplicate.text()).toContain("the repository onboarding is archived");
     expect((await tool(bearer, "list", {})).text).not.toContain("onboarding");
-  });
-
-  await test.step("a project pinned to 0.41.0 of npm is refused with the one-line aula build error", async () => {
-    // The real 0.41.0, as a row of the build contract gets its aula: it has no aula build.
-    const olderSource = await testRepository(temp.path, "0.41.0", "legacy", ONBOARDING);
-    const remote = await remoteGit(bearer, "legacy");
-    const legacy = join(temp.path, "legacy");
-    gitShellOk(temp.path, remote.command);
-    await cp(olderSource, legacy, { recursive: true });
-    gitOk(legacy, "switch", "-c", "old");
-    gitOk(legacy, "add", ".");
-    gitOk(legacy, "commit", "-m", "older aula");
-    gitOk(legacy, "push", "origin", "old");
-    const olderCommit = gitOk(legacy, "rev-parse", "HEAD");
-    const refused = `aula 0.41.0 has no aula build: use aula ${FIRST_AULA} or later`;
-    await expect
-      .poll(
-        async () => {
-          const line = await listed("legacy", "old");
-          return line.includes(": building") ? "" : line;
-        },
-        { timeout: 180_000, intervals: [2000] },
-      )
-      .toContain(refused);
-    const olderList = await listed("legacy", "old");
-    expect(olderList).toContain("the build failed");
-    expect(olderList).toContain(`    ${refused}`);
-    expect(olderList).not.toContain(`${APP}/r/legacy/@`);
-    expect(r2Has(app, `jobs/legacy@${olderCommit}/build/1.snapshot.json`)).toBe(false);
-    expect(r2Has(app, `jobs/legacy@${olderCommit}/build/1.diff.json`)).toBe(false);
-    const branchHtml = await writerHtml(session, "/projects/legacy/drafts/old");
-    expect(branchHtml).toContain(refused);
-    const commitHtml = await writerHtml(session, `/projects/legacy/commit/${olderCommit}`);
-    expect(commitHtml).toContain(refused);
-    const refusedPublish = await tool(bearer, "publish", { repository: "legacy", draft: "old", commit: olderCommit });
-    expect(refusedPublish.refused).toBe(true);
-    expect(refusedPublish.text).toContain("failed its build");
   });
 
   await test.step("limits: a build over the limit is refused, an empty commit after the hour builds, and a token over the limit gets HTTP 429", async () => {
@@ -2749,21 +2338,14 @@ document.body.append(frame);
       )
       .toContain(`@${afterHour}: ${APP}/r/finance/@${afterHour}/two-columns/`);
 
-    // A retried job counts as a start of its kind for buildsPerPersonPerHour: age the builds again
-    // so the retry is allowed, and the next retry is refused by the limit.
-    d1Execute(app, `UPDATE jobs SET started_at = '${old}' WHERE pushed_by = '${email}' AND state <> 'refused'`);
-    const retried = await tool(bearer, "retry", { job: `finance@${afterHour}/build/1` });
-    expect(retried.refused, retried.text).toBe(false);
-    expect(retried.text).toContain(`build 2 of finance@${afterHour} passed (finance@${afterHour}/build/2)`);
-    expect(retried.text).toContain(`${APP}/r/finance/@${afterHour}/two-columns/`);
-    const retriedJob = d1Rows(app, `SELECT state, pushed_by FROM jobs WHERE id = 'finance@${afterHour}/build/2'`)[0];
-    expect(retriedJob).toEqual({ state: "passed", pushed_by: email });
+    // A retry counts as a build of its person for buildsPerPersonPerHour: with the build of the
+    // empty commit in the hour, a retry of it is refused.
     const refusedRetry = await tool(bearer, "retry", { job: `finance@${afterHour}/build/1` });
     expect(refusedRetry.refused, refusedRetry.text).toBe(true);
     expect(refusedRetry.text).toContain(
       `Build limit reached: 1 build in one hour (buildsPerPersonPerHour) for ${email}.`,
     );
-    expect(d1Rows(app, `SELECT state, pushed_by FROM jobs WHERE id = 'finance@${afterHour}/build/3'`)[0]).toEqual({
+    expect(d1Rows(app, `SELECT state, pushed_by FROM jobs WHERE id = 'finance@${afterHour}/build/2'`)[0]).toEqual({
       state: "refused",
       pushed_by: email,
     });
@@ -2828,8 +2410,8 @@ document.body.append(frame);
     expect(page.url()).toBe(published("two-columns"));
     await expect(page.locator(".aula-top-bar")).toBeVisible();
     await plays(page);
-    await page.goto(preview("maria/two-columns", "two-columns"));
-    expect(page.url()).toBe(preview("maria/two-columns", "two-columns"));
+    await page.goto(preview("bob/columns", "two-columns"));
+    expect(page.url()).toBe(preview("bob/columns", "two-columns"));
     await plays(page);
   });
 });

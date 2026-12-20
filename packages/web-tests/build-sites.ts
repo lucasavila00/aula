@@ -32,7 +32,8 @@ const SITE_OF_GROUP: Readonly<Record<string, readonly Site[]>> = {
   site: ["fixtures"],
   base: ["base"],
   offline: ["offline"],
-  cloud: ["fixtures"],
+  // The pages site puts the music stems in the asset cache: the fake aula host of the cloud tests serves them.
+  cloud: ["fixtures", "pages"],
 };
 
 /** Runs `aula site <args>` in the repository `repository`; resolves to null when it succeeds, else to
