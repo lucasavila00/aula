@@ -6,6 +6,7 @@ import { expect, test } from "vitest";
 import {
   buildLimitReachedMessage,
   clockOf,
+  HOUR_MS,
   type Limits,
   tokenLimitReachedMessage,
   toolCallLimitReachedMessage,
@@ -20,20 +21,44 @@ const LIMITS: Limits = {
   toolCallsPerPersonPerHour: 600,
 };
 
-/** A plain fake Rate Limit binding that counts calls by key. */
-function limiter(max: number): { readonly binding: RateLimit; readonly calls: string[] } {
-  const calls: string[] = [];
-  const counts = new Map<string, number>();
-  const binding: RateLimit = {
-    async limit({ key, delta }): Promise<RateLimitOutcome> {
-      calls.push(key);
-      const count = counts.get(key) ?? 0;
-      if (count >= max) return { success: false };
-      counts.set(key, count + (delta ?? 1));
-      return { success: true };
-    },
+/** One row of the table `starts` of rate.ts. */
+interface Start {
+  readonly kind: unknown;
+  readonly person: unknown;
+  readonly at: number;
+}
+
+/** A plain fake D1 with the table `starts`: it answers the statements of rate.ts on an array. */
+function startsDb(): { readonly db: D1Database; readonly starts: Start[] } {
+  const starts: Start[] = [];
+  const statement = (sql: string, args: readonly unknown[]) => ({
+    sql,
+    args,
+    bind: (...next: unknown[]) => statement(sql, next),
+  });
+  const run = ({ sql, args }: ReturnType<typeof statement>) => {
+    if (sql.startsWith("DELETE"))
+      starts.splice(0, starts.length, ...starts.filter((start) => start.at > Number(args[0])));
+    if (sql.startsWith("INSERT")) {
+      const [kind, person, at, , , limit] = args;
+      const count = starts.filter((start) => start.kind === kind && start.person === person).length;
+      if (count >= Number(limit)) return { meta: { changes: 0 }, results: [] };
+      starts.push({ kind, person, at: Number(at) });
+      return { meta: { changes: 1 }, results: [] };
+    }
+    if (sql.startsWith("SELECT")) {
+      const [kind, person] = args;
+      const times = starts.filter((start) => start.kind === kind && start.person === person).map((start) => start.at);
+      return { meta: { changes: 0 }, results: [{ oldest: times.length === 0 ? null : Math.min(...times) }] };
+    }
+    return { meta: { changes: 0 }, results: [] };
   };
-  return { binding, calls };
+  const fake = {
+    prepare: (sql: string) => statement(sql, []),
+    batch: async (statements: readonly ReturnType<typeof statement>[]) => statements.map(run),
+  };
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a fake D1 with the methods rate.ts uses
+  return { db: fake as unknown as D1Database, starts };
 }
 
 const mcpRequest = (body: unknown): Request =>
@@ -49,6 +74,8 @@ const toolCall = (name: string, args: object) => ({
   method: "tools/call",
   params: { name, arguments: args },
 });
+
+const remote = () => mcpRequest(toolCall("remote", { repository: "finance" }));
 
 const NOW = 1797686400000;
 
@@ -79,50 +106,40 @@ test("the token and tool call messages name their field, person and time", () =>
   );
 });
 
-test("a remote call over tokensPerPersonPerHour gets HTTP 429 with the message", async () => {
-  const tokens = limiter(1);
-  const tools = limiter(10);
-  const env = { TOKEN_LIMIT: tokens.binding, TOOL_CALL_LIMIT: tools.binding };
-  expect(
-    await limitMcpRequest(env, LIMITS, "ana@acme.com", mcpRequest(toolCall("remote", { repository: "finance" })), NOW),
-  ).toBeNull();
-  const refused = await limitMcpRequest(
-    env,
-    LIMITS,
-    "ana@acme.com",
-    mcpRequest(toolCall("remote", { repository: "finance" })),
-    NOW,
-  );
+test("a remote call over tokensPerPersonPerHour gets HTTP 429 with the time one hour after the oldest token", async () => {
+  const { db } = startsDb();
+  const limits = { ...LIMITS, tokensPerPersonPerHour: 1 };
+  expect(await limitMcpRequest(db, limits, "ana@acme.com", remote(), NOW)).toBeNull();
+  const refused = await limitMcpRequest(db, limits, "ana@acme.com", remote(), NOW + 10 * 60_000);
   expect(refused?.status).toBe(429);
   expect(await refused?.text()).toBe(
-    "Token limit reached: 30 write tokens in one hour (tokensPerPersonPerHour) for ana@acme.com.\nTry again after 14:20.\n",
+    "Token limit reached: 1 write token in one hour (tokensPerPersonPerHour) for ana@acme.com.\nTry again after 14:20.\n",
   );
-  expect(tokens.calls).toEqual(["ana@acme.com", "ana@acme.com"]);
+  // Another person has a count of their own, and one hour after the first token the hour is free.
+  expect(await limitMcpRequest(db, limits, "bo@acme.com", remote(), NOW + 10 * 60_000)).toBeNull();
+  expect(await limitMcpRequest(db, limits, "ana@acme.com", remote(), NOW + HOUR_MS)).toBeNull();
 });
 
 test("a tool call over toolCallsPerPersonPerHour gets HTTP 429, and other methods count none", async () => {
-  const tokens = limiter(10);
-  const tools = limiter(1);
-  const env = { TOKEN_LIMIT: tokens.binding, TOOL_CALL_LIMIT: tools.binding };
+  const fake = startsDb();
+  const limits = { ...LIMITS, toolCallsPerPersonPerHour: 1 };
   const initialize = mcpRequest({ jsonrpc: "2.0", id: 1, method: "initialize", params: {} });
-  expect(await limitMcpRequest(env, LIMITS, "ana@acme.com", initialize, NOW)).toBeNull();
-  expect(tools.calls).toEqual([]);
-  expect(await limitMcpRequest(env, LIMITS, "ana@acme.com", mcpRequest(toolCall("list", {})), NOW)).toBeNull();
-  const refused = await limitMcpRequest(env, LIMITS, "ana@acme.com", mcpRequest(toolCall("list", {})), NOW);
+  expect(await limitMcpRequest(fake.db, limits, "ana@acme.com", initialize, NOW)).toBeNull();
+  expect(fake.starts).toEqual([]);
+  expect(await limitMcpRequest(fake.db, limits, "ana@acme.com", mcpRequest(toolCall("list", {})), NOW)).toBeNull();
+  const refused = await limitMcpRequest(fake.db, limits, "ana@acme.com", mcpRequest(toolCall("list", {})), NOW);
   expect(refused?.status).toBe(429);
   expect(await refused?.text()).toBe(
-    "Tool call limit reached: 600 MCP tool calls in one hour (toolCallsPerPersonPerHour) for ana@acme.com.\nTry again after 14:20.\n",
+    "Tool call limit reached: 1 MCP tool call in one hour (toolCallsPerPersonPerHour) for ana@acme.com.\nTry again after 14:20.\n",
   );
-  expect(tokens.calls).toEqual([]);
+  expect(fake.starts.map((start) => start.kind)).toEqual(["tool"]);
 });
 
 test("a malformed request is not a tool call: no limit is spent", async () => {
-  const tokens = limiter(1);
-  const tools = limiter(1);
-  const env = { TOKEN_LIMIT: tokens.binding, TOOL_CALL_LIMIT: tools.binding };
+  const fake = startsDb();
   const bad = new Request("https://videos.example.com/mcp", { method: "POST", body: "{" });
-  expect(await limitMcpRequest(env, LIMITS, "ana@acme.com", bad, NOW)).toBeNull();
-  expect(tools.calls).toEqual([]);
+  expect(await limitMcpRequest(fake.db, LIMITS, "ana@acme.com", bad, NOW)).toBeNull();
+  expect(fake.starts).toEqual([]);
 });
 
 test("the gate runs at most buildsAtOnce builds and gives a free slot in FIFO order", async () => {

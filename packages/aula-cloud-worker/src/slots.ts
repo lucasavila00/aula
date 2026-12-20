@@ -15,7 +15,6 @@ export class Slots {
   private readonly waiting: Waiter[] = [];
 
   constructor(limit: number, active: readonly string[]) {
-    if (!Number.isSafeInteger(limit) || limit < 1) throw new Error("the number of builds at once must be 1 or more");
     this.limit = limit;
     this.active = new Set(active);
   }

@@ -6,7 +6,7 @@ import type { OAuthHelpers } from "@cloudflare/workers-oauth-provider";
 
 import type { Builder } from "./build.ts";
 import type { BuildGate } from "./gate.ts";
-import type { Limits } from "./limits.ts";
+import { isLimit, LIMIT_VARS, type Limits, type LimitVar, limitsOf } from "./limits.ts";
 
 declare global {
   namespace Cloudflare {
@@ -18,23 +18,17 @@ declare global {
   }
 }
 
-export interface Env {
+/** The limits of the install, from `limits` of aula-cloud.jsonc (`npx aula-cloud wrangler` gives
+ * each as a var). */
+type LimitEnv = { readonly [Var in LimitVar]?: string | number | null | undefined };
+
+export interface Env extends LimitEnv {
   readonly APP_URL?: string | null | undefined;
   readonly MEDIA_URL?: string | null | undefined;
   readonly OIDC_ISSUER?: string | null | undefined;
   readonly OIDC_CLIENT_ID?: string | null | undefined;
   readonly OIDC_CLIENT_SECRET?: string | null | undefined;
   readonly AULA_LANGUAGE?: string | null | undefined;
-  /** The limits of the install, from `limits` of aula-cloud.jsonc (`npx aula-cloud wrangler`
-   * gives each as a var). */
-  readonly BUILDS_PER_PERSON_PER_HOUR?: string | number | null | undefined;
-  readonly BUILDS_AT_ONCE?: string | number | null | undefined;
-  readonly TOKENS_PER_PERSON_PER_HOUR?: string | number | null | undefined;
-  readonly TOOL_CALLS_PER_PERSON_PER_HOUR?: string | number | null | undefined;
-  /** The Workers Rate Limiting bindings of `tokensPerPersonPerHour` and
-   * `toolCallsPerPersonPerHour` (rate.ts). */
-  readonly TOKEN_LIMIT: RateLimit;
-  readonly TOOL_CALL_LIMIT: RateLimit;
   /** The gate of `buildsAtOnce` (gate.ts). */
   readonly BUILD_GATE: DurableObjectNamespace<BuildGate>;
   /** Cloudflare AI, which speaks `cloud/voice` (narration.ts): the `AI` binding, or the entrypoint
@@ -49,7 +43,8 @@ export interface Env {
   /** The origin of aula's hosted files: https://aula.lucasavila.com, or the fake host of the cloud
    * tests. */
   readonly HOSTED_ORIGIN?: string | null | undefined;
-  /** The D1 database: the records of the builds (records.ts makes its table) and the preferences. */
+  /** The D1 database: the records of the builds (records.ts makes its table), the starts of the
+   * hourly MCP limits (rate.ts) and the preferences. */
   readonly DB: D1Database;
   /** The web app's files: dist/public/ of @beff/aula-cloud. */
   readonly ASSETS: Fetcher;
@@ -87,28 +82,13 @@ export interface Settings {
   readonly limits: Limits;
 }
 
-/** The var of each field of `limits`. */
-const LIMIT_VARS = {
-  BUILDS_PER_PERSON_PER_HOUR: "buildsPerPersonPerHour",
-  BUILDS_AT_ONCE: "buildsAtOnce",
-  TOKENS_PER_PERSON_PER_HOUR: "tokensPerPersonPerHour",
-  TOOL_CALLS_PER_PERSON_PER_HOUR: "toolCallsPerPersonPerHour",
-} as const;
-
-function limitSetting(env: Env, name: keyof typeof LIMIT_VARS): number {
-  const raw = env[name];
-  const field = `limits.${LIMIT_VARS[name]}`;
-  if (raw == null || raw === "") {
-    throw new Error(
-      `${name} is not set: set ${field} in aula-cloud.jsonc, then run npx aula-cloud wrangler and npx wrangler deploy`,
-    );
-  }
+function limitSetting(env: Env, name: keyof Limits): number {
+  const variable = LIMIT_VARS[name];
+  const raw = env[variable];
+  const fix = `set limits.${name} in aula-cloud.jsonc, then run npx aula-cloud wrangler and npx wrangler deploy`;
+  if (raw == null || raw === "") throw new Error(`${variable} is not set: ${fix}`);
   const value = typeof raw === "number" ? raw : Number(raw);
-  if (!Number.isSafeInteger(value) || value < 1) {
-    throw new Error(
-      `${name} is not a whole number of 1 or more: set ${field} in aula-cloud.jsonc, then run npx aula-cloud wrangler and npx wrangler deploy`,
-    );
-  }
+  if (!isLimit(value)) throw new Error(`${variable} is not a whole number of 1 or more: ${fix}`);
   return value;
 }
 
@@ -148,12 +128,7 @@ export function settings(env: Env): Settings {
     clientSecret: setting(env, "OIDC_CLIENT_SECRET"),
     maxBytes: MAX_SITE_BYTES,
     language: setting(env, "AULA_LANGUAGE"),
-    limits: {
-      buildsPerPersonPerHour: limitSetting(env, "BUILDS_PER_PERSON_PER_HOUR"),
-      buildsAtOnce: limitSetting(env, "BUILDS_AT_ONCE"),
-      tokensPerPersonPerHour: limitSetting(env, "TOKENS_PER_PERSON_PER_HOUR"),
-      toolCallsPerPersonPerHour: limitSetting(env, "TOOL_CALLS_PER_PERSON_PER_HOUR"),
-    },
+    limits: limitsOf((name) => limitSetting(env, name)),
   };
 }
 

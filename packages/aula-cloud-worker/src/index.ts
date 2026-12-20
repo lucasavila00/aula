@@ -53,7 +53,7 @@ const ISOLATION = [
 const mcp: ExportedHandlerFetchHandler<Env> = async (request, env, ctx) => {
   const config = settings(env);
   const user = grantUser(ctx.props);
-  const limited = await limitMcpRequest(env, config.limits, user, request, Date.now());
+  const limited = await limitMcpRequest(env.DB, config.limits, user, request, Date.now());
   if (limited != null) return limited;
   return createMcpHandler(() => mcpServer(env, config, user, grantName(ctx.props)), { route: "/mcp" })(
     request,

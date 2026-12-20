@@ -2,6 +2,8 @@
 // client secret. The `kind` of the payload keeps the uses apart: a media grant and a media
 // cookie (media-auth.ts) never stand for one another.
 
+import { parseJson } from "aula-engine/errors";
+
 const encoder = new TextEncoder();
 
 /** `bytes` in base64url, with no padding. */
@@ -36,6 +38,7 @@ export async function readToken(secret: string, token: string): Promise<object |
   const valid = await crypto.subtle.verify("HMAC", await hmacKey(secret), bytes, encoder.encode(payload));
   if (!valid) return null;
   // The app signed it, so it is the JSON that signToken wrote.
-  const claims: unknown = JSON.parse(new TextDecoder().decode(json));
-  return typeof claims === "object" && claims != null ? claims : null;
+  const claims = parseJson(new TextDecoder().decode(json));
+  if (claims._tag === "Left") return null;
+  return typeof claims.right === "object" && claims.right != null ? claims.right : null;
 }
