@@ -326,30 +326,21 @@ export default defineConfig({
           "packages/aula-player/src/narrator/voice-request.ts#startVoiceRequest",
           "packages/web-tests/pool-harness/tasks.ts",
           "packages/web-tests/pool-harness/page.ts",
-          // The Worker of aula-cloud: Cloudflare's and jose's errors that a caller handles, and the
-          // refusal of a site or of a player, which becomes its answer or the error of a build.
+          // The Worker of aula-cloud: Cloudflare's and jose's errors that a caller handles, and an
+          // error of the upload of a site, which errors the stream of its tar.
           "packages/aula-cloud-worker/src/auth.ts#validToken",
           "packages/aula-cloud-worker/src/env.ts#decodePath",
           "packages/aula-cloud-worker/src/oauth.ts#shown",
           "packages/aula-cloud-worker/src/repos.ts#repository",
           "packages/aula-cloud-worker/src/repos.ts#makeRepository",
-          "packages/aula-cloud-worker/src/upload.ts#storeSite",
           "packages/aula-cloud-worker/src/upload.ts#indexedStream",
-          "packages/aula-cloud-worker/src/upload.ts#parseManifest",
-          "packages/aula-cloud-worker/src/build.ts#parseSnapshot",
-          "packages/aula-cloud-worker/src/build.ts#parseDiff",
           // A failed job records its error instead of leaving the job stuck as waiting or
           // running, and a command timeout becomes a failed step rather than an unhandled error.
           "packages/aula-cloud-worker/src/build.ts#run",
           "packages/aula-cloud-worker/src/build.ts#publishMerge",
           "packages/aula-cloud-worker/src/container.ts#stopContainer",
           "packages/aula-cloud-worker/src/container.ts#runCommand",
-          "packages/aula-cloud-worker/src/upload.ts#isSiteList",
-          "packages/aula-cloud-worker/src/player-files.ts#storePlayer",
           "packages/aula-cloud-worker/src/hosted.ts#putChecked",
-          "packages/aula-cloud-worker/src/build.ts#repositoryLanguage",
-          "packages/aula-cloud-worker/src/build.ts#repositoryBundledVoices",
-          "packages/aula-cloud-worker/src/build.ts#siteHostedUrls",
           // A failed call of Cloudflare AI is the error of the step narration of the build.
           "packages/aula-cloud-worker/src/narration.ts#speak",
           // A body of POST /api/preferences that is not JSON is a 400, not a crash of the Worker.
@@ -671,7 +662,6 @@ export default defineConfig({
         "packages/web-tests/**/*.ts",
         "packages/aula-player/vite.ts",
         "packages/aula-engine/src/errors.ts",
-        "packages/aula-cloud-worker/src/*.ts",
         "packages/aula-cloud-client/vite.config.ts",
         "packages/aula-player/src/splash/markup.ts",
       ],

@@ -6,6 +6,8 @@
 // by path (the output of `sha256sum`): the same player bytes give the same id, so 100 builds with
 // the same aula share one engine. A site keeps its paths: its record names its player id.
 
+import type { Either } from "aula-engine/errors";
+
 import { contentType } from "./mime.ts";
 import { concat } from "./pkt.ts";
 import { once } from "./r2.ts";
@@ -72,60 +74,53 @@ const PLAYER_TAR: TarMessages = {
 /** Stores the player files of the tar `body`: each file at blobs/<sha256>, then
  * players/<id>.json last. `id` is the player id that the Container gave: the Worker refuses the
  * build when its own hashes give another id. `isPlayerFile` tells a player file from another file
- * of the site. Null when it stored the player, else why it refused it. */
+ * of the site. `Left` with why it refused the player. */
 export async function storePlayer(
   bucket: R2Bucket,
   body: ReadableStream<Uint8Array>,
   id: string,
   isPlayerFile: (path: string) => boolean,
-): Promise<{ readonly refused: Refusal } | null | undefined> {
-  try {
-    await store(bucket, body, id, isPlayerFile);
-    return null;
-  } catch (error) {
-    if (!(error instanceof Refusal)) throw error;
-    return { refused: error };
-  }
-}
-
-async function store(
-  bucket: R2Bucket,
-  body: ReadableStream<Uint8Array>,
-  id: string,
-  isPlayerFile: (path: string) => boolean,
-): Promise<void> {
+): Promise<Either<Refusal, null>> {
   const player: Record<string, PlayerFile> = {};
   const hashes = new Map<string, string>();
   let blobs = 0;
   const tooLarge = new Refusal(413, `the player files are larger than ${String(PLAYER_LIMIT / 1_000_000)} MB`);
-  await readTar(
+  const read = await readTar(
     body,
     PLAYER_LIMIT,
     tooLarge,
     async (path, size, _offset, data) => {
-      if (!isPlayerFile(path)) throw new Refusal(400, `${path} is not a player file`);
+      if (!isPlayerFile(path)) return new Refusal(400, `${path} is not a player file`);
       if (size > FILE_LIMIT) {
-        throw new Refusal(413, `the player file ${path} is larger than ${String(FILE_LIMIT / 1_000_000)} MB`);
+        return new Refusal(413, `the player file ${path} is larger than ${String(FILE_LIMIT / 1_000_000)} MB`);
       }
       const parts: Uint8Array[] = [];
       for await (const part of data) parts.push(part);
       const bytes = concat(parts);
+      // A cut file: readTar gives the refusal.
+      if (bytes.length !== size) return null;
       const sha256 = hex(await crypto.subtle.digest("SHA-256", bytes));
       // A blob never changes: its key is the hash of its bytes.
       const put = await bucket.put(blobKey(sha256), bytes, { sha256, ...once() });
       if (put != null) blobs += 1;
       hashes.set(path, sha256);
       player[path] = { sha256, size, type: contentType(path) };
+      return null;
     },
     PLAYER_TAR,
   );
+  if (read._tag === "Left") return read;
   const own = await playerId(hashes);
   if (own !== id) {
-    throw new Refusal(400, `the player files have the id ${own}, not the id ${id} that the build gave`);
+    return {
+      _tag: "Left",
+      left: new Refusal(400, `the player files have the id ${own}, not the id ${id} that the build gave`),
+    };
   }
   // Last: a player with no players/<id>.json is never served. Written one time (ADR 33): a key that
   // R2 has is the same player, as its id is the hash of its files.
   await bucket.put(playerKey(id), JSON.stringify(player), once());
   // A new player, and how many of its files R2 did not have (`wrangler tail`, the Workers logs).
   console.log(JSON.stringify({ message: "aula-cloud store player", player: id, files: hashes.size, blobs }));
+  return { _tag: "Right", right: null };
 }
