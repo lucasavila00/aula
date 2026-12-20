@@ -91,7 +91,7 @@ type Draw =
   | RunStorageCapability
   | ThreadCapability;
 
-/** One error of the check of a repository, as `aula build` writes it to its metadata file: its video,
+/** One error of the check of a repository, as `aula site --json-metadata` writes it to its metadata file: its video,
  * its chapter (null for the video or the repository), the message and the fix. */
 export interface CheckError {
   readonly video: string;
@@ -328,9 +328,10 @@ async function checkProjectLines(
  * In a series a cue that fails fails only its video, and the other videos give their results. A pool that fails stops the check. The
  * results print at the end in the order of the repository, and a progress line on stderr
  * (`checking N/M <id>`, when stderr is a terminal) follows the start of each video. With `site`
- * (the checks of `aula site`), it draws no thumbnail: the page draws them. With `snapshot`, it
- * writes one JSON snapshot of the checked videos to that file after a running check with no
- * error: a draft is not in it, and no file is written when an error stops the check. */
+ * (the checks of a plain `aula site`), it draws no thumbnail: the page draws them. With `snapshot`,
+ * it writes one JSON snapshot of the checked videos to that file after a running check with no
+ * error: a draft is not in it, and no file is written when an error stops the check. With
+ * `thumbnails`, it keeps the thumbnail scene of each checked video in that map. */
 export async function checkRepository(
   capabilities: Capabilities<
     AssetsCapability | ClockCapability | NarratorCapability | FsCapability | RunStorageCapability | LogCapability
@@ -344,6 +345,7 @@ export async function checkRepository(
   site?: boolean | null | undefined,
   snapshot?: string | null | undefined,
   errors?: CheckError[] | null | undefined,
+  thumbnails?: Map<string, Uint8Array> | null | undefined,
 ): Promise<boolean> {
   const found = await withRepository(
     capabilities,
@@ -406,8 +408,8 @@ export async function checkRepository(
               capabilities,
               built,
               projects.map((each) => each.video.id),
-              checks.thumbnails(),
-              snapshot == null ? undefined : thumbnailScenes,
+              checks.thumbnails() || snapshot != null || thumbnails != null,
+              snapshot == null && thumbnails == null ? undefined : thumbnailScenes,
             );
       const failedVideo = async (index: number, id: string, error: Error): Promise<void> => {
         const diagnostics = diagnosticsOf(capabilities, error, built.host);
@@ -422,6 +424,7 @@ export async function checkRepository(
         }
         try {
           const wantSnapshot = snapshot != null && video.draft !== true;
+          const wantThumbnails = thumbnails != null && video.draft !== true;
           const made = wantSnapshot
             ? await checkModelSnapshot(
                 capabilities,
@@ -446,7 +449,7 @@ export async function checkRepository(
               };
           if (errors != null) collectModelErrors(video.id, made.model, errors);
           showProgress(capabilities, checks.checked(index, made.model));
-          if (wantSnapshot && made.snapshot != null) {
+          if ((wantSnapshot || wantThumbnails) && (made.snapshot != null || wantThumbnails)) {
             let thumbnail = thumbnailScenes.get(video.id);
             if (thumbnail == null) {
               const module = await thumbnailModule(capabilities, chapterLoad.right, built.host);
@@ -458,7 +461,7 @@ export async function checkRepository(
                 }
               }
             }
-            if (thumbnail != null) {
+            if (thumbnail != null && wantSnapshot && made.snapshot != null) {
               snapshots.set(video.id, {
                 checked: made.model,
                 snapshot: made.snapshot,
@@ -532,6 +535,9 @@ export async function checkRepository(
           });
         const text = engine.engine.checkSnapshot(await cliVersion(capabilities, PACKAGE), videos);
         await capabilities.fs.writeFile(snapshot, text);
+      }
+      if (thumbnails != null && end.ok) {
+        for (const [id, scene] of thumbnailScenes) thumbnails.set(id, scene);
       }
       return { _tag: "Right", right: end.ok };
     },

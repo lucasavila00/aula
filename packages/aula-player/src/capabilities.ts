@@ -46,7 +46,7 @@ export interface FilesLike {
    * list shows before the engine loads; null when the bundle has diagnostics, and the build
    * worker lists them. */
   listing(): Promise<Either<Diagnostic[], Listing>>;
-  /** The host data of the page (`aula-host.json` of a site of `aula build`), read one time when the
+  /** The host data of the page (`aula-host.json` of a site of `aula site`), read one time when the
    * page opens; null on a page that has none. Another contract rejects with its one line. */
   host(): Promise<PageHost | null | undefined>;
   /** The absolute URL of the hosted file `file`, found by its SHA-256 in the hosted files of the

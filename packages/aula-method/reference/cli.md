@@ -62,12 +62,6 @@ finance/
 - A repository of one video with no folders (`aula.json` beside the chapters) gets no warning for this layout. The rules start when the entry is a series or a library.
 - `aula check` checks only the modules of the bundle: a file that no module imports is not checked (ADR 16). A module of a package is not a module of the repository.
 
-## build
-
-- `aula build --json-metadata <file> --narration <url>` is the whole build of a repository for aula-cloud in one process: the check, the cloud narration through the narration service at `<url>` and the site, written into `dist/` of the current folder. Refer to [Contract 1 of aula-cloud](./build.md).
-- Both flags are required. A refusal of the narration service (`POST /start`) stops the command with its line.
-- A check error writes the metadata with the errors, writes no site and exits with 0.
-
 ## check
 
 - It checks each video of the repository, or the one that `--video` names.
@@ -121,9 +115,12 @@ Open each contact sheet with your image tool. Refer to the picture review of [RE
 ## site
 
 - It runs `check` first. An error writes no file and exits with 1.
-- The output folder must be outside the repository.
+- The output folder must be outside the repository. With `--json-metadata`, the site may be inside the repository.
 - A draft has no row and no page, but its code stays in the files. To keep a video out, remove its import from the entry module ([Draft videos](./site.md#draft-videos)).
 - With `--copy-assets`, the site holds the aula voice, the music stems that the videos use, and the voices in `bundle.voices` of `aula.json` (a list of ids, or `"all"`). A voice that a theme names must be in `bundle.voices`.
+- With `--narration <url>`, it narrates with the voice of that aula-cloud install. The player reads `aula-host.json`. A refusal of `POST /start` stops the command with its line.
+- With `--json-metadata <file>`, it writes the metadata file of [contract 1](./build.md), with the snapshot. A check error writes the errors in the file, writes no site and exits with 0.
+- With `--thumbnails <folder>`, it draws a PNG of each video into `<folder>/<id>.png`. With `--json-metadata`, each video of the metadata file has that path in `thumbnail`. A thumbnail that cannot be drawn gives `result: "failed"`.
 - It writes one bundle folder for each video: its manifest `aula-bundle.json`, its code and its media files.
 - Refer to [A site](./site.md#a-site) for the pages and the files.
 

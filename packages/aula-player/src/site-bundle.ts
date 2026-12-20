@@ -14,7 +14,7 @@
 // static host has no `changes`, so the page gets no event there. The article of a video reads the
 // loaded video, as the player does (#1283): it waits for the engine with the player. The list has
 // every path of the site (`paths`): the page finds a hosted file there, by its SHA-256. A page
-// with host data (`aula-host.json` of a site of `aula build`, src/host-data.ts) loads it from the
+// with host data (`aula-host.json` of a site of `aula site`, src/host-data.ts) loads it from the
 // `hosted` of the host data and its key; another page from its URL in the list.
 //
 // The list comes from a host, so it is not data this build wrote: it is validated here, at the

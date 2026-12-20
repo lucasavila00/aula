@@ -70,7 +70,7 @@ The job of the merge of a publish is made `running` after its hold has the job i
 | --- | --- |
 | `accepted`: 2 minutes | A push event comes in seconds. Two minutes is long for a person who waits, and short enough to see a lost event. |
 | `queued`: 60 minutes | A queue of `buildsAtOnce` builds of a few minutes each ends in this time. A longer wait is an install that is stuck. |
-| `running`: 60 minutes | `aula build` can take 2 × 15 minutes, with `npm ci` and the store of the site. |
+| `running`: 60 minutes | `aula site` can take 2 × 15 minutes, with `npm ci` and the store of the site. |
 
 The Workflow step `build` waits for the run of the job, so its timeout (125 minutes) is longer than the three deadlines. The deadlines end a job, not the Workflow.
 

@@ -1,5 +1,5 @@
 // The release step of CONTRACT_AULA of aula-cloud-core (its contract-aula.json): the first and the
-// last released aula of each contract of `aula build` (ADR 36). `pnpm version-packages` runs
+// last released aula of each contract of `aula site` (ADR 36). `pnpm version-packages` runs
 // contract-aula-version.ts after `changeset version`. The new version is not on npm yet, so the
 // "last" of a contract is the version before it (it lags by one release), and a new contract gets
 // the new version as its first and last: the cloud test builds only versions older than the

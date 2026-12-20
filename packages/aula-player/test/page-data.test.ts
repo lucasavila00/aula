@@ -83,7 +83,7 @@ test("the narrator of the host is page data: aula-cloud names the voice of its b
   );
 });
 
-test("the page data names the host data of a site of aula build, and none in another site", () => {
+test("the page data names the host data of a site of aula site, and none in another site", () => {
   const at = "https://example.org/site/";
   const built = { list: "site-ab.json", weights: WEIGHTS, language: "en", voices: [], narrator: "cloud-aura2/pandora" };
   expect(pageData(page(at, JSON.stringify({ ...built, host: "aula-host.json" }))).host).toBe("aula-host.json");

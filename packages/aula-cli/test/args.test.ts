@@ -35,7 +35,7 @@ const required = (command: keyof typeof COMMANDS): string[] => [
   ...requiredOptions(command).flatMap((option) => withValue(option)),
 ];
 
-/** The options that `command` requires (`aula build`: --json-metadata and --narration). */
+/** The options that `command` requires. */
 const requiredOptions = (command: keyof typeof COMMANDS): readonly OptionName[] => {
   const entry = COMMANDS[command];
   return "required" in entry ? entry.required : [];
@@ -134,6 +134,7 @@ describe("aula", () => {
     expectFails(["script"], "unknown command script");
     // `aula script` is gone: `aula timeline` is the text view.
     expect(() => commandLine(["script", "."])).toThrow("unknown command script");
+    expectFails(["build"], "unknown command build");
     expectFails(["help", "script"], "unknown command script");
     expectFails(["help", "check", "x"], "unexpected argument x");
     expectFails(["--version", "x"], "unexpected argument x");
@@ -155,7 +156,7 @@ describe("aula", () => {
 
   test("no command takes a folder: --repository <folder> names the repository", () => {
     for (const command of NAMES) {
-      expect(usageLine(command)).not.toContain("<folder>");
+      expect(usageLine(command).replace("[--thumbnails <folder>]", "")).not.toContain("<folder>");
       expect(commandHelp(command)).toContain("  --repository <folder>");
       expect(parseArgs(command, [...required(command), "--repository", "fixtures"]).values.get("--repository")).toBe(
         "fixtures",

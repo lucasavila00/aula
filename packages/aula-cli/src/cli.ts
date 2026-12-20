@@ -207,8 +207,7 @@ const capabilities = Capabilities.create<CliCapability>({
 const { host } = await import("./video.ts");
 const { selectVideo, withRepository } = await import("./workspace-load.ts");
 const { commandLine } = await import("./args.ts");
-const { buildOptions, checkOptions, diffOptions, repositoryOf, run, siteOptions, webOptions } =
-  await import("./run.ts");
+const { checkOptions, diffOptions, repositoryOf, run, siteOptions, webOptions } = await import("./run.ts");
 
 /** The working directory: the CLI names files from it. */
 const cwd = process.cwd();
@@ -292,8 +291,6 @@ async function installAula(folder: string, version: string, dryRun: boolean): Pr
 
 /** Runs the command `command` with its arguments `args`: the exit code. */
 async function runCommand(command: CommandName, args: Args): Promise<number> {
-  const engine = await getEngineMemoized(capabilities);
-  const plan = engine.engine.planCommand(command);
   if (command === "web") {
     const options = webOptions(cwd, args);
     const { serve } = await import("./web/server.ts");
@@ -303,20 +300,9 @@ async function runCommand(command: CommandName, args: Args): Promise<number> {
     return 0;
   }
   if (command === "site") {
-    const { site } = await import("./site.ts");
+    const { runSite } = await import("./site.ts");
     const options = siteOptions(cwd, args);
-    // The checks of `aula check` on the videos of the site first: an error means no site (ADR 10).
-    if (plan.checksVideos) {
-      const { checkRepository } = await import("./commands.ts");
-      const includeDrafts = options.includeDrafts ?? false;
-      if (!(await checkRepository(capabilities, cwd, options.folder, [], false, includeDrafts, null, true))) return 1;
-    }
-    return (await site(capabilities, options)) ? 0 : 1;
-  }
-  if (command === "build") {
-    const { build } = await import("./build.ts");
-    const options = buildOptions(cwd, args);
-    return (await build(capabilities, cwd, repositoryOf(cwd, args), options)) ? 0 : 1;
+    return (await runSite(capabilities, cwd, options)) ? 0 : 1;
   }
   if (command === "check") {
     const { checkRepository } = await import("./commands.ts");

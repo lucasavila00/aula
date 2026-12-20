@@ -39,7 +39,7 @@ const files = siteFiles(
   // The version of aula of this page (vite.ts): it plays a video bundle of this version only.
   typeof import.meta.env.AULA_VERSION === "string" ? import.meta.env.AULA_VERSION : "",
   root,
-  // The host data of a site of `aula build`, read one time now (src/host-data.ts).
+  // The host data of a site of `aula site`, read one time now (src/host-data.ts).
   pageHost(async (url) => (await download(url)).text(), data.host, root),
 );
 

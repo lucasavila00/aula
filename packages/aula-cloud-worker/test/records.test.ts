@@ -30,7 +30,7 @@ const input = (commit: string, pushedBy: string): JobStart => ({
 });
 const ANA = "ana@example.com";
 const PASSED: Built = { site: "site", videos: ["intro"] };
-const FAILED: Built = { errors: "aula build failed", state: "failed" };
+const FAILED: Built = { errors: "aula site failed", state: "failed" };
 
 test("a commit gets one first job, and a retry gets the next n only when the newest job is ended", async () => {
   const db = memoryD1(async () => {});
@@ -39,7 +39,7 @@ test("a commit gets one first job, and a retry gets the next n only when the new
   expect(await acceptJob(db, input("a", ANA), 1, at(0))).toBe(false);
   // A retry while the job is not ended.
   expect(await acceptJob(db, input("a", ANA), 2, at(0))).toBe(false);
-  expect(await jobEnded(clock, db, "finance@a/build/1", FAILED, "aula build")).toBe(true);
+  expect(await jobEnded(clock, db, "finance@a/build/1", FAILED, "aula site")).toBe(true);
   // A number that is not the next one.
   expect(await acceptJob(db, input("a", ANA), 3, at(0))).toBe(false);
   expect(await acceptJob(db, input("a", ANA), 2, at(0))).toBe(true);
@@ -66,7 +66,7 @@ test("each state moves only from its own state, and an ended job never changes",
   const passed = await jobOf(db, id);
   expect(passed).toMatchObject({ state: "passed", site: "site", step: null, ended_at: at(0) });
   // A late end, step, queue or run of the same job.
-  expect(await jobEnded(clock, db, id, FAILED, "aula build")).toBe(false);
+  expect(await jobEnded(clock, db, id, FAILED, "aula site")).toBe(false);
   expect(await jobEnded(clock, db, id, { errors: "late", state: "stopped" }, null)).toBe(false);
   await setJobStep(db, id, "late");
   expect(await queueJob(db, id, at(5000), null)).toBe(false);

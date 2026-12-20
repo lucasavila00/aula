@@ -1,5 +1,5 @@
 // The cloud voice in the player of aula-cloud (ADR 03, a voice of the provider `cloud`): Cloudflare AI spoke each cue in the build of
-// the commit (`aula build --narration`), and aula-cloud keeps the finished cue (its samples and its word
+// the commit (`aula site --narration`), and aula-cloud keeps the finished cue (its samples and its word
 // times) by the hash of its key (`cueHash` of the engine). The player reads the finished cue of
 // each cue: no voice runs in the page. Its predicted clock is aula-voice's, as for each voice.
 // Only the page that aula-cloud serves has the cues (`CloudCuesCapability`, from the host data of
