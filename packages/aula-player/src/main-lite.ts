@@ -92,7 +92,12 @@ if (!response.ok) {
     "get a new link of the video with the tool watch",
   );
 }
-const sitePage = new DOMParser().parseFromString(await response.text(), "text/html");
+// The page is read as the content of a `<template>`, not with DOMParser: a document of DOMParser
+// keeps the CSP of the card (`base-uri 'self'` of Claude), and the `<base href>` of the page then
+// violates that CSP. The content of a template sets no base URL.
+const template = document.createElement("template");
+template.innerHTML = await response.text();
+const sitePage = template.content;
 // The page of a video has a `<base href>` at the site root; the root page of a site of one video
 // has none: it is at the root.
 const root = new URL(sitePage.querySelector("base")?.getAttribute("href") ?? "./", videoPage);
