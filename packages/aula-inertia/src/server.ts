@@ -2,7 +2,7 @@
 // action answers a reply. Each function takes the capability bag of the entry as its first
 // parameter. The request is a parameter.
 
-import { printErrors, type BeffParser, type TypeOf } from "@beff/client";
+import { printErrors, type TypeOf } from "@beff/client";
 import type { Capabilities, Capability } from "@beff/diy";
 import { parseJson } from "aula-engine/errors";
 
@@ -110,7 +110,7 @@ export interface ServerOptions<Allowed extends Capability<string, unknown>, D ex
     request: Request,
     status: number,
     message: string,
-  ) => ErrorPage<D>;
+  ) => Awaitable<ErrorPage<D>>;
   readonly pages: { readonly [Path in keyof D["pages"] & string]: PageHandler<Allowed, D, Path> };
   readonly actions: { readonly [Path in keyof D["actions"] & string]: ActionHandler<Allowed, D, Path> };
 }
@@ -119,7 +119,13 @@ export interface ServerOptions<Allowed extends Capability<string, unknown>, D ex
 export interface Server<Allowed extends Capability<string, unknown>, D extends Decl> {
   fetch(capabilities: Capabilities<Allowed>, request: Request): Promise<Response | null | undefined>;
   error(capabilities: Capabilities<Allowed>, request: Request, status: number, message: string): Promise<Response>;
-  page(request: Request, component: keyof D["components"] & string, props: unknown): Response;
+  /** The answer of `reply` (of `guard`, for example) to a request outside the table. */
+  reply(capabilities: Capabilities<Allowed>, request: Request, reply: Reply): Promise<Response>;
+  page<Name extends keyof D["components"] & string>(
+    request: Request,
+    component: Name,
+    props: PropsOf<D, Name>,
+  ): Response;
 }
 
 interface PageJson {
@@ -182,9 +188,8 @@ async function readJson(
   return { ok: true, value: parsed.right };
 }
 
-function parseError(parser: BeffParser<unknown>, value: unknown): string | null | undefined {
-  const parsed = parser.safeParse(value);
-  return parsed.success ? null : printErrors(parsed.errors);
+function badRequest(message: string): Response {
+  return new Response(message, { status: 400, headers: { "Content-Type": "text/plain; charset=utf-8" } });
 }
 
 function isActionPath<D extends Decl>(app: App<D>, pathname: string): pathname is keyof D["actions"] & string {
@@ -193,41 +198,6 @@ function isActionPath<D extends Decl>(app: App<D>, pathname: string): pathname i
 
 function isPagePath<D extends Decl>(app: App<D>, path: string): path is keyof D["pages"] & string {
   return path in app.decl.pages;
-}
-
-function actionOf<D extends Decl>(
-  app: App<D>,
-  pathname: string,
-):
-  | {
-      readonly path: keyof D["actions"] & string;
-      readonly parser: BeffParser<unknown>;
-    }
-  | null
-  | undefined {
-  if (!isActionPath(app, pathname)) return null;
-  const parser = app.decl.actions[pathname];
-  if (parser == null) return null;
-  return { path: pathname, parser };
-}
-
-function isBody<D extends Decl, Path extends keyof D["actions"] & string>(
-  value: unknown,
-  parser: D["actions"][Path] | BeffParser<unknown>,
-): value is TypeOf<D["actions"][Path]> {
-  return parser.validate(value);
-}
-
-function isParamsOf<D extends Decl, Path extends keyof D["pages"] & string>(
-  value: unknown,
-): value is ParamsOf<D["pages"][Path], Path> {
-  return typeof value === "object" && value != null;
-}
-
-function isSearchOf<D extends Decl, Path extends keyof D["pages"] & string>(
-  _value: unknown,
-): _value is PageInput<D, Path>["search"] {
-  return true;
 }
 
 /** The server of `app`. `Allowed` is the union of the capabilities of the handlers. */
@@ -266,7 +236,7 @@ export function createServer<Allowed extends Capability<string, unknown>>() {
             headers: { "Content-Type": "text/plain; charset=utf-8" },
           });
         }
-        const error = options.error(capabilities, request, reply.status, reply.message);
+        const error = await options.error(capabilities, request, reply.status, reply.message);
         const url = new URL(request.url);
         return showPage(
           request,
@@ -288,7 +258,11 @@ export function createServer<Allowed extends Capability<string, unknown>>() {
       message: string,
     ): Promise<Response> => answer(capabilities, request, failure(status, message));
 
-    const page = (request: Request, component: keyof D["components"] & string, props: unknown): Response => {
+    const page = <Name extends keyof D["components"] & string>(
+      request: Request,
+      component: Name,
+      props: PropsOf<D, Name>,
+    ): Response => {
       const url = new URL(request.url);
       return showPage(request, options.version, options.document, component, props, url.pathname + url.search, 200);
     };
@@ -298,7 +272,7 @@ export function createServer<Allowed extends Capability<string, unknown>>() {
       request: Request,
     ): Promise<Response | null | undefined> => {
       const url = new URL(request.url);
-      const action = actionOf(app, url.pathname);
+      const action = isActionPath(app, url.pathname) ? url.pathname : null;
       const matched = action == null ? pageOf(url.pathname) : null;
       if (action == null && matched == null) return null;
 
@@ -311,34 +285,16 @@ export function createServer<Allowed extends Capability<string, unknown>>() {
           return new Response(null, { status: 403 });
         }
         const body = await readJson(request);
-        if (!body.ok) {
-          return new Response(body.message, {
-            status: 400,
-            headers: { "Content-Type": "text/plain; charset=utf-8" },
-          });
-        }
-        const parser = app.decl.actions[action.path];
-        if (parser == null) throw new Error(`the app has no action ${action.path}`);
-        const refused = parseError(parser, body.value);
-        if (refused != null) {
-          return new Response(refused, { status: 400, headers: { "Content-Type": "text/plain; charset=utf-8" } });
-        }
+        if (!body.ok) return badRequest(body.message);
+        const parser = app.decl.actions[action];
+        const handler = options.actions[action];
+        if (parser == null || handler == null) throw new Error(`the server has no handler of ${action}`);
         const parsed = parser.safeParse(body.value);
-        if (!parsed.success) {
-          return new Response(printErrors(parsed.errors), {
-            status: 400,
-            headers: { "Content-Type": "text/plain; charset=utf-8" },
-          });
-        }
-        const handler = options.actions[action.path];
-        if (handler == null) throw new Error(`the server has no handler of ${action.path}`);
-        if (!isBody<D, typeof action.path>(parsed.data, parser)) {
-          return new Response("the body is not of the type of the action", {
-            status: 400,
-            headers: { "Content-Type": "text/plain; charset=utf-8" },
-          });
-        }
-        const reply = await handler(capabilities, request, parsed.data);
+        if (!parsed.success) return badRequest(printErrors(parsed.errors));
+        // The parser of this action accepted the body. TypeScript reads `safeParse` from the
+        // constraint `BeffParser<unknown>`, not from the parser of `action`.
+        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the parser of this action checked the body
+        const reply = await handler(capabilities, request, parsed.data as TypeOf<D["actions"][typeof action]>);
         return answer(capabilities, request, reply);
       }
 
@@ -347,36 +303,22 @@ export function createServer<Allowed extends Capability<string, unknown>>() {
       if (isVisit(request) && request.headers.get("X-Inertia-Version") !== options.version) {
         return staleVisit(request);
       }
+      const searchParser = matched.page.search;
       let search: unknown = undefined;
-      if (matched.page.search != null) {
-        const query = readSearch(url, matched.page.search);
-        const refused = parseError(matched.page.search, query);
-        if (refused != null) {
-          return new Response(refused, { status: 400, headers: { "Content-Type": "text/plain; charset=utf-8" } });
-        }
-        const parsed = matched.page.search.safeParse(query);
-        if (!parsed.success) {
-          return new Response(printErrors(parsed.errors), {
-            status: 400,
-            headers: { "Content-Type": "text/plain; charset=utf-8" },
-          });
-        }
+      if (searchParser != null) {
+        const parsed = searchParser.safeParse(readSearch(url, searchParser));
+        if (!parsed.success) return badRequest(printErrors(parsed.errors));
         search = parsed.data;
       }
       const pagePath: string = matched.path;
-      if (!isPagePath(app, matched.path)) throw new Error(`the server has no handler of ${pagePath}`);
+      if (!isPagePath(app, matched.path)) throw new Error(`the app has no page ${pagePath}`);
       const handler = options.pages[matched.path];
-      if (handler == null) throw new Error(`the server has no handler of ${pagePath}`);
-      if (!isParamsOf<D, typeof matched.path>(matched.params)) {
-        throw new Error(`the page ${pagePath} has values that are not of its type`);
-      }
-      if (!isSearchOf<D, typeof matched.path>(search)) {
-        throw new Error(`the page ${pagePath} has a query that is not of its type`);
-      }
-      const result = await handler(capabilities, request, {
-        params: matched.params,
-        search,
-      });
+      if (handler == null) throw new Error(`the server has no handler of ${matched.path}`);
+      // `readParams` and the `search` parser of this page gave its values. TypeScript cannot tie
+      // the path of a run-time match to its member of the handler map.
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the parsers of this page checked its values
+      const input = { params: matched.params, search } as Parameters<typeof handler>[2];
+      const result = await handler(capabilities, request, input);
       if (isReply(result)) return answer(capabilities, request, result);
       return showPage(
         request,
@@ -389,6 +331,6 @@ export function createServer<Allowed extends Capability<string, unknown>>() {
       );
     };
 
-    return { fetch, error, page };
+    return { fetch, error, page, reply: answer };
   };
 }

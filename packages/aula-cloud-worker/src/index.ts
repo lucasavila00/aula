@@ -27,7 +27,8 @@ import { guard } from "./guard.ts";
 import { readCdn } from "./hosted.ts";
 import { authorizeMedia, mediaRedirect, validCardToken } from "./media-auth.ts";
 import { mcpServer } from "./mcp.ts";
-import { authorize, grantName, grantUser, oauthServer } from "./oauth.ts";
+import { authorize, clientCallback, grantName, grantUser, oauthServer } from "./oauth.ts";
+import { callback, webSignIn } from "./session.ts";
 import { limitMcpRequest } from "./rate.ts";
 import { CUE_FOLDER, fileBody, readSite, siteFile } from "./site.ts";
 import { CUE_HASH, cueKey } from "./narration.ts";
@@ -71,6 +72,12 @@ const app: ExportedHandlerFetchHandler<Env> = async (request, env) => {
   const url = new URL(request.url);
   if (url.host === config.media.host) return media(capabilities, request, url);
   if (url.pathname === "/authorize") return authorize(capabilities, request);
+  if (url.pathname === "/callback") {
+    const signedIn = webSignIn(request, url)
+      ? await callback(capabilities, request, url)
+      : await clientCallback(capabilities, request, url);
+    return isolated(signedIn);
+  }
   const repository = /^\/git\/([^/]+)\.git(\/.*)$/.exec(url.pathname);
   if (repository?.[1] != null && repository[2] != null)
     return guard(capabilities, request, repository[1], repository[2]);

@@ -4,56 +4,65 @@
 // the code and the builds. The agent writes every change; the web app writes no video. Only
 // levelOf (session.ts) tells a signed-in person from no session.
 //
-// Each page is a route here that reads its data and answers an Inertia page (inertia.ts): the
-// React component of aula-cloud-client's pages.tsx and its props. Each action (create, archive,
-// rename, Publish, Close) is a route that does the work and redirects. The git views are Cloudflare's: the handler of
-// @cloudflare/artifacts at /api/artifacts/ serves the reads of the Kumo block and of its hooks,
-// and only to a signed-in person (session.ts). Nothing writes through it.
+// `cloudApp` of aula-cloud-core declares each page and action; `server` (aula-inertia) has one
+// handler for each of them. A page handler reads its data and gives the props of its React
+// component (aula-cloud-client's pages.tsx). An action handler (create, archive, rename, Publish,
+// Close, Retry, code mode, sign out) does the work and gives a reply. The git views are
+// Cloudflare's: the handler of @cloudflare/artifacts at /api/artifacts/ serves the reads of the
+// Kumo block and of its hooks, and only to a signed-in person (session.ts). Nothing writes
+// through it.
 //
 // The pages of the domains: Projects (the front page and each project, with its Drafts and its
 // History), Builds (code mode) and Video (the page of a video link: the app's top bar, then
 // the video in a frame of the media origin). The History of a project is main in git (ADR 31):
 // its versions, and what each changed. A build link goes to its project, its draft and, if it is
-// a version, the version. Every page has the top bar (aula-ui): the path of the page (pathOf),
-// the other projects and the signed-in user.
+// a version, the version. Every page has the top bar (bar.ts).
 
 import type { Capabilities } from "@beff/diy";
 import { type AuthorizeRule, createArtifactsHandler } from "@cloudflare/artifacts/server";
-import type { TopBarData, TopBarLevel } from "aula-ui/data";
 import {
-  branchUrl,
   changesLine,
+  cloudApp,
   COMMITS_PER_PAGE,
-  commitUrl,
-  draftsUrl,
-  draftVideoChangesUrl,
-  jobUrl,
-  repositoryUrl,
   siteUrl,
   splitCodePath,
   stillUrl,
-  versionUrl,
-  versionVideoChangesUrl,
   videoLinks,
+  type BranchesProps,
+  type BranchProps,
   type BranchRow,
+  type BuildsProps,
   type Check,
   type CodeLocation,
+  type CodeProps,
   type CommitDetail,
+  type CommitProps,
   type CommitRow,
+  type CommitsProps,
   type DeploymentRow,
+  type DeploymentsProps,
+  type HistoryProps,
   type JobDetail,
+  type JobKind,
+  type JobProps,
   type JobRow,
-  type PageProps,
-  type Pages,
   type Published,
+  type RepositoryBuildsProps,
+  type RepositoryDeploymentsProps,
+  type RepositoryProps,
   type RepositoryRow,
   type Version,
+  type VersionProps,
   type VersionRow,
   type Video,
+  type VideoDiffProps,
   type VideoLink,
+  type VideoProps,
   type VideosProps,
 } from "aula-cloud-core";
+import { away, createServer, failure, pageAt, redirect, type Reply } from "aula-inertia/server";
 
+import { barOf, shownRepositories, versionOfBuild } from "./bar.ts";
 import { behindOfBuild } from "./behind.ts";
 import { type Built, readJob, readThumbnail, retryJob } from "./build.ts";
 import {
@@ -77,7 +86,7 @@ import {
 import { changesFor } from "./changes-for.ts";
 import { cleanDraftName, displayDraftName, displayDraftNameOf, draftNamesOf, renameDraft } from "./drafts.ts";
 import { decodePath, settings, text } from "./env.ts";
-import { actionFields, away, cloudVersion, isVisit, page as inertiaPage, redirect } from "./inertia.ts";
+import { cloudVersion, document } from "./inertia.ts";
 import { mediaUrl } from "./media-auth.ts";
 import {
   archiveRepository,
@@ -98,14 +107,15 @@ import {
   pushRefs,
   REPOSITORY_RULE,
   repository as openRepository,
-  repositoryNames,
   validRepository,
 } from "./repos.ts";
-import { clientCallback } from "./oauth.ts";
-import { codeModeOf, updatePreferences } from "./preferences.ts";
-import { callback, levelOf, login, logout, sessionEmail, sessionUser, signedOut, webSignIn } from "./session.ts";
+import { setCodeMode } from "./preferences.ts";
+import { levelOf, login, logout, sessionUser, signedOut } from "./session.ts";
 import { readSite } from "./site.ts";
 import { publishBase, squashedOf } from "./squash.ts";
+
+/** The capabilities of the web app. */
+type Allowed = FetchCapability | WallClockCapability | BindingsCapability;
 
 /** The namespace of the binding ARTIFACTS, as the handler and the block name it. */
 const NAMESPACE = "default";
@@ -248,8 +258,6 @@ async function publishedOf(
   };
 }
 
-const shortCommit = (commit: string): string => commit.slice(0, 7);
-
 /** A time, relative to `now` (ms): "just now", "3 min ago", "2 h ago", "4 d ago". */
 const relativeTime = (time: string, now: number): string => {
   const at = parseTime(time);
@@ -262,496 +270,6 @@ const relativeTime = (time: string, now: number): string => {
   if (hours < 24) return `${String(hours)} h ago`;
   return `${String(Math.floor(hours / 24))} d ago`;
 };
-
-/** Where a page is: what the path of its top bar is made of. */
-type Where =
-  | { readonly page: "home" }
-  | { readonly page: "project"; readonly repository: string }
-  | { readonly page: "draft"; readonly repository: string; readonly branch: string; readonly name: string }
-  | {
-      readonly page: "commit";
-      readonly repository: string;
-      readonly commit: string;
-      readonly job: JobRecord | null | undefined;
-    }
-  | { readonly page: "build"; readonly job: JobRecord }
-  | { readonly page: "version"; readonly repository: string; readonly version: number }
-  | {
-      readonly page: "video";
-      readonly job: JobRecord;
-      readonly title: string;
-      readonly href: string;
-      /** True when the link is `/r/<repository>/@<commit>/` or `/r/<repository>/@<commit>/<video>/`. */
-      readonly pinned: boolean;
-    }
-  | { readonly page: "video-diff"; readonly repository: string; readonly title: string; readonly href: string }
-  | { readonly page: "error" };
-
-const projectLevel = (repository: string): TopBarLevel => ({
-  kind: "project",
-  name: repository,
-  href: repositoryUrl(repository),
-});
-
-const versionLevel = (repository: string, version: number): TopBarLevel => ({
-  kind: "version",
-  name: `v${String(version)}`,
-  href: versionUrl(repository, version),
-});
-
-/** The level of the source of a job under its project: its version when the job is a version of
- * main, its draft when it is not, and none for a commit of main that is no version. */
-async function sourceLevel(
-  capabilities: Capabilities<BindingsCapability>,
-  job: JobRecord,
-): Promise<readonly TopBarLevel[]> {
-  if (job.branch !== "main") {
-    const name = await displayDraftName(capabilities, job.project, job.branch);
-    return [{ kind: "draft", name, href: branchUrl(job.project, job.branch) }];
-  }
-  const version = await versionOfBuild(capabilities, job.project, job.branch, job.commit);
-  return version == null ? [] : [versionLevel(job.project, version)];
-}
-
-/** The path of the top bar of a page: the project, then the draft or the version, then the page.
- * A video names only the project and the video. With Code mode on, a video pinned to a commit
- * also names the draft or the version. The home pages have one level, "Projects". */
-async function pathOf(
-  capabilities: Capabilities<BindingsCapability>,
-  where: Where,
-  codeMode: boolean,
-): Promise<readonly TopBarLevel[]> {
-  if (where.page === "home") return [{ kind: "projects", name: "Projects", href: "/" }];
-  if (where.page === "project") return [projectLevel(where.repository)];
-  if (where.page === "draft") {
-    return [
-      projectLevel(where.repository),
-      { kind: "draft", name: where.name, href: branchUrl(where.repository, where.branch) },
-    ];
-  }
-  if (where.page === "commit") {
-    return [
-      projectLevel(where.repository),
-      ...(where.job == null ? [] : await sourceLevel(capabilities, where.job)),
-      { kind: "commit", name: shortCommit(where.commit), href: commitUrl(where.repository, where.commit) },
-    ];
-  }
-  if (where.page === "version") return [projectLevel(where.repository), versionLevel(where.repository, where.version)];
-  if (where.page === "video-diff") {
-    return [projectLevel(where.repository), { kind: "video", name: where.title, href: where.href }];
-  }
-  if (where.page === "error") return [{ kind: "projects", name: "Error", href: "/" }];
-  const { job } = where;
-  if (where.page === "build") {
-    return [
-      projectLevel(job.project),
-      ...(await sourceLevel(capabilities, job)),
-      { kind: "build", name: `Build ${String(job.n)}`, href: jobUrl(job.project, job.commit, job.kind, job.n) },
-    ];
-  }
-  const video: TopBarLevel = { kind: "video", name: where.title, href: where.href };
-  const source = codeMode && where.pinned ? await sourceLevel(capabilities, job) : [];
-  return [projectLevel(job.project), ...source, video];
-}
-
-/** A page, with the top bar: the path of the page, the other projects, the signed-in user, its
- * email and code mode. */
-const page = async <Name extends keyof Pages>(
-  capabilities: Capabilities<BindingsCapability>,
-  request: Request,
-  component: Name,
-  props: Omit<Pages[Name], keyof PageProps>,
-  where: Where,
-  status?: number | null | undefined,
-): Promise<Response> => {
-  const user = sessionUser(request);
-  const email = sessionEmail(request);
-  const codeMode = user !== "" ? await codeModeOf(capabilities, user) : false;
-  const path = await pathOf(capabilities, where, codeMode);
-  const project = path[0]?.kind === "project" ? path[0].name : null;
-  const bar: TopBarData = {
-    home: "/",
-    path,
-    projects: (await shownRepositories(capabilities))
-      .filter((name) => name !== project)
-      .map((name) => ({ name, href: repositoryUrl(name) })),
-    user: user === "" ? null : user,
-    email,
-    codeMode,
-    signIn: null,
-  };
-  // TypeScript cannot prove that the shared fields plus the route props are Pages[Name].
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the wrapper adds PageProps, and the route already typed the rest as Omit<Pages[Name], keyof PageProps>
-  return inertiaPage(request, cloudVersion(), component, { bar, ...props } as Pages[Name], status);
-};
-
-/** The answer of an error of the web app: an Inertia visit gets the Error page, with the message
- * and the same status; any other request gets plain text. */
-const errorPage = async (
-  capabilities: Capabilities<BindingsCapability>,
-  request: Request,
-  status: number,
-  message: string,
-): Promise<Response> => {
-  if (!isVisit(request)) return text(status, message);
-  return page(capabilities, request, "Error", { status, message }, { page: "error" }, status);
-};
-
-/** The head of each branch of a repository (main too), from the cache of git, or null when there
- * is no repository. */
-async function refsOf(
-  capabilities: Capabilities<BindingsCapability>,
-  repository: string,
-): Promise<{ name: string; commit: string }[] | null | undefined> {
-  return (await cachedRefs(capabilities, repository))?.heads.map(({ name, commit }) => ({ name, commit }));
-}
-
-/** The repositories, with no archived repository. */
-async function shownRepositories(capabilities: Capabilities<BindingsCapability>): Promise<string[]> {
-  const archived = new Set(await archivedRepositories(capabilities));
-  return (await repositoryNames(capabilities)).filter((name) => !archived.has(name));
-}
-
-/** The page of the published videos of each repository: the videos of the build of its main. */
-async function videosPage(
-  capabilities: Capabilities<BindingsCapability>,
-  request: Request,
-  errors: VideosProps["errors"],
-): Promise<Response> {
-  const rows: RepositoryRow[] = await Promise.all(
-    (await shownRepositories(capabilities)).map(async (repository) => {
-      const { kind, series } = await publishedOf(
-        capabilities,
-        repository,
-        (await refsOf(capabilities, repository)) ?? [],
-      );
-      return { repository, kind, series };
-    }),
-  );
-  const props = { repositories: rows, errors };
-  return page(capabilities, request, "Videos", props, { page: "home" });
-}
-
-/** The thumbnail PNG of a video of a job, for a signed-in person. */
-async function stillPage(
-  capabilities: Capabilities<BindingsCapability>,
-  request: Request,
-  jobPart: string,
-  videoPart: string,
-): Promise<Response> {
-  const jobId = decodePath(jobPart);
-  const video = decodePath(videoPart);
-  if (jobId == null || video == null || jobId === "" || video === "") {
-    return errorPage(capabilities, request, 404, "not found");
-  }
-  const object = await readThumbnail(capabilities, jobId, video);
-  if (object == null) return errorPage(capabilities, request, 404, "not found");
-  return new Response(object.body, {
-    headers: { "Content-Type": "image/png", "Cache-Control": "private, max-age=3600" },
-  });
-}
-
-/** The page of a repository: the published videos of its main, by series. */
-async function mainPage(
-  capabilities: Capabilities<BindingsCapability>,
-  request: Request,
-  repository: string,
-): Promise<Response> {
-  const refs = await refsOf(capabilities, repository);
-  if (refs == null) return errorPage(capabilities, request, 404, `there is no repository ${repository}`);
-  const { kind, series } = await publishedOf(capabilities, repository, refs);
-  const props = { repository, kind, series };
-  return page(capabilities, request, "Repository", props, { page: "project", repository });
-}
-
-/** The page of the published videos of a repository, when a link has no video at its root. */
-const repositoryPage = (repository: string): Response =>
-  new Response(null, { status: 302, headers: { Location: repositoryUrl(repository) } });
-
-/** The page of a video link: /r/<repository>/@<commit>/<video>/ plays the build of a commit,
- * /r/<repository>/<video>/ the build of main, and /r/<repository>/@<commit>/ the site root of that
- * build. The page is the app's: the top bar, then the site in a frame of the media origin with a
- * single-use grant for the signed-in user. */
-async function videoLinkPage(
-  capabilities: Capabilities<WallClockCapability | BindingsCapability>,
-  request: Request,
-  repository: string,
-  commit: string | null | undefined,
-  path: string,
-): Promise<Response> {
-  const video = path.replace(/\/$/, "");
-  if (path !== "" && !path.endsWith("/")) return errorPage(capabilities, request, 404, "no video at this link");
-  if (!validRepository(repository)) return errorPage(capabilities, request, 404, REPOSITORY_RULE);
-  const at = commit ?? (await mainOf(capabilities, repository));
-  if (at == null) return errorPage(capabilities, request, 404, `${repository} has no published video`);
-  const current = await currentJob(capabilities, "build", repository, at);
-  const build = current == null ? null : await readJob(capabilities, current.id);
-  if (current == null || build == null) return errorPage(capabilities, request, 404, `${at} has no build yet`);
-  if (path === "" && commit != null && commit !== "") {
-    if ("errors" in build) return errorPage(capabilities, request, 404, "no video at this link");
-    const site = await readSite(capabilities, build.site);
-    if (site == null) return errorPage(capabilities, request, 404, "no video at this link");
-    const user = sessionUser(request);
-    const href = new URL(request.url).pathname;
-    if (site.site.root === "video") {
-      const known = site.videos[0];
-      if (known == null) return errorPage(capabilities, request, 404, "no video at this link");
-      const frame = await mediaUrl(capabilities, build.site, known.page, user);
-      const props = { repository, video: known.id, title: known.title, frame };
-      return page(capabilities, request, "Video", props, {
-        page: "video",
-        job: current,
-        title: known.title,
-        href,
-        pinned: true,
-      });
-    }
-    const frame = await mediaUrl(capabilities, build.site, "", user);
-    const props = { repository, video: "", title: repository, frame };
-    return page(capabilities, request, "Video", props, {
-      page: "video",
-      job: current,
-      title: repository,
-      href,
-      pinned: true,
-    });
-  }
-  if ("errors" in build || !build.videos.includes(video)) {
-    if (commit == null && path === "") return repositoryPage(repository);
-    return errorPage(capabilities, request, 404, "no video at this link");
-  }
-  const site = await readSite(capabilities, build.site);
-  const known = site?.videos.find((one) => one.id === video);
-  if (known == null) return errorPage(capabilities, request, 404, "no video at this link");
-  const user = sessionUser(request);
-  const granted = await mediaUrl(capabilities, build.site, known.page, user);
-  const start = new URL(request.url).searchParams.get("t");
-  const frame =
-    start != null && /^[0-9]+$/.test(start) ? `${granted}${granted.includes("?") ? "&" : "?"}t=${start}` : granted;
-  const props = { repository, video, title: known.title, frame };
-  return page(capabilities, request, "Video", props, {
-    page: "video",
-    job: current,
-    title: known.title,
-    href: new URL(request.url).pathname,
-    pinned: commit != null,
-  });
-}
-
-/** The Drafts tab of a repository: every draft (not main), newest first, with its name, its id,
- * its state, its check, and when it was updated. */
-async function branchesPage(
-  capabilities: Capabilities<WallClockCapability | BindingsCapability>,
-  request: Request,
-  repository: string,
-): Promise<Response> {
-  const refs = await cachedRefs(capabilities, repository);
-  if (refs == null) return errorPage(capabilities, request, 404, `there is no repository ${repository}`);
-  const versions = await versionsAt(capabilities, repository, refs.heads.find(({ name }) => name === "main")?.commit);
-  const drafts = refs.heads
-    .filter(({ name }) => name !== "main")
-    .map((head) => ({ head, state: draftState(head, refs, versions) }));
-  using repo = await openRepository(capabilities, repository);
-  if (repo == null) return errorPage(capabilities, request, 404, `there is no repository ${repository}`);
-  const now = capabilities.clock.wall();
-  const names = await draftNamesOf(capabilities, repository);
-  const rows: BranchRow[] = [];
-  for (const { head, state } of drafts) {
-    const read = await repo.readCommit(head.commit);
-    const time = read == null ? "" : isoTime(read.authoredAt * 1000);
-    const stateOfHead = await stateOf(capabilities, repository, head.commit);
-    rows.push({
-      name: displayDraftNameOf(names, head.name),
-      branch: head.name,
-      state,
-      check: stateOfHead.check,
-      time,
-      updated: relativeTime(time, now),
-    });
-  }
-  const props = {
-    repository,
-    branches: rows.toSorted((a, b) => b.time.localeCompare(a.time) || a.branch.localeCompare(b.branch)),
-  };
-  return page(capabilities, request, "Branches", props, { page: "project", repository });
-}
-
-/** The history of a branch, newest first, a page of 30 commits: the commit, its author and time,
- * and the state of its build (its build JSON in R2, or its running step). The icon of each video
- * and the links are those of the build of the commit. */
-async function commitsPage(
-  capabilities: Capabilities<BindingsCapability>,
-  request: Request,
-  url: URL,
-  repository: string,
-  branch: string,
-): Promise<Response> {
-  const refs = await refsOf(capabilities, repository);
-  if (refs == null) return errorPage(capabilities, request, 404, `there is no repository ${repository}`);
-  if (!refs.some(({ name }) => name === branch)) {
-    return errorPage(capabilities, request, 404, `${repository} has no branch ${branch}`);
-  }
-  const offsetText = url.searchParams.get("offset");
-  const parsed = Number(offsetText ?? "0");
-  const offset = Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : 0;
-  using repo = await openRepository(capabilities, repository);
-  if (repo == null) return errorPage(capabilities, request, 404, `there is no repository ${repository}`);
-  const log = await repo.log({ ref: branch, limit: COMMITS_PER_PAGE + 1, offset });
-  const hasMore = log.length > COMMITS_PER_PAGE;
-  const commits: CommitRow[] = await Promise.all(
-    log.slice(0, COMMITS_PER_PAGE).map(async ({ hash, message, author, authoredAt }) => {
-      return {
-        hash,
-        message,
-        author: author.name,
-        time: isoTime(authoredAt * 1000),
-        check: (await stateOf(capabilities, repository, hash)).check,
-      };
-    }),
-  );
-  const name = branch === "main" ? branch : await displayDraftName(capabilities, repository, branch);
-  const props = { repository, name, branch, commits, offset, hasMore };
-  return page(
-    capabilities,
-    request,
-    "Commits",
-    props,
-    branch === "main" ? { page: "project", repository } : { page: "draft", repository, branch, name },
-  );
-}
-
-/** The page of one commit: its message, author and time, the state of its build, and its videos
- * when the build passed. The code diff against its parent is loaded by the web app (Kumo's
- * Artifacts diff view) only with code mode on, as on the Code tab. */
-async function commitPage(
-  capabilities: Capabilities<WallClockCapability | BindingsCapability>,
-  request: Request,
-  repository: string,
-  sha: string,
-): Promise<Response> {
-  if (!/^[0-9a-f]{40}$/.test(sha)) return errorPage(capabilities, request, 404, "not found");
-  using repo = await openRepository(capabilities, repository);
-  if (repo == null) return errorPage(capabilities, request, 404, `there is no repository ${repository}`);
-  const commit = await repo.readCommit(sha);
-  if (commit == null) return errorPage(capabilities, request, 404, `there is no commit ${sha} in ${repository}`);
-  const state = await stateOf(capabilities, repository, sha);
-  const current = await currentJob(capabilities, "build", repository, sha);
-  const currentBuilt = current == null ? null : await readJob(capabilities, current.id);
-  const videos: Video[] =
-    currentBuilt != null && !("errors" in currentBuilt)
-      ? await videosOf(capabilities, repository, currentBuilt, sha, current?.id)
-      : [];
-  const rows = await jobsOf(capabilities, repository, sha);
-  const newest = rows.reduce<JobRecord | null | undefined>(
-    (latest, row) => (latest == null || row.n > latest.n ? row : latest),
-    null,
-  );
-  const detail: CommitDetail = {
-    hash: commit.hash,
-    message: commit.message,
-    author: commit.author.name,
-    time: isoTime(commit.authoredAt * 1000),
-    check: state.check,
-    videos: videos.map(({ video, title, link }): VideoLink => ({ video, title, link })),
-    jobs: await Promise.all(rows.map((row) => jobRowOf(capabilities, row, capabilities.clock.wall()))),
-  };
-  const branch = newest?.branch;
-  const name =
-    branch == null ? null : branch === "main" ? branch : await displayDraftName(capabilities, repository, branch);
-  const props = {
-    repository,
-    name,
-    branch,
-    commit: detail,
-    changes: await changesFor(capabilities, repository, sha, () => null),
-    behind: await behindOfBuild(capabilities, currentBuilt),
-    retryable: newest == null || !jobIsActive(newest),
-  };
-  return page(capabilities, request, "Commit", props, { page: "commit", repository, commit: commit.hash, job: newest });
-}
-
-/** The heading of Changes of a draft: "version 3", or "nothing" when the draft has no published
- * base. */
-function changesFromOf(versions: readonly Version[], history: Awaited<ReturnType<typeof historyOf>>): string {
-  const base = publishBase(versions, history);
-  return base == null ? "nothing" : `version ${String(base.version.number)}`;
-}
-
-/** The page of a draft: its state, who pushed its head and when, the builds of its head, what it
- * changes from the newest version that it has, its videos and the links of the same videos on
- * main, the commits that Publish squashes, and its code diff against main (the hooks of the
- * Artifacts SDK). `refused` is why Publish refused. */
-async function branchPage(
-  capabilities: Capabilities<WallClockCapability | BindingsCapability>,
-  request: Request,
-  repository: string,
-  branch: string,
-  refused: string | null | undefined,
-): Promise<Response> {
-  const config = settings(capabilities.bindings);
-  const refs = await cachedRefs(capabilities, repository);
-  if (refs == null) return errorPage(capabilities, request, 404, `there is no repository ${repository}`);
-  const head = refs.heads.find(({ name }) => name === branch);
-  if (head == null) return errorPage(capabilities, request, 404, `${repository} has no draft ${branch}`);
-  const { commit } = head;
-  const main = refs.heads.find(({ name }) => name === "main")?.commit;
-  const versions = await versionsAt(capabilities, repository, main);
-  const state = await stateOf(capabilities, repository, commit);
-  const built = state.built;
-  const mainBuilt = main == null ? null : (await stateOf(capabilities, repository, main)).built;
-  const published = foldersOf(mainBuilt);
-  const mains = videoLinks(config.app, repository, published, null);
-  const videos = (await videosOf(capabilities, repository, built, commit, state.job?.id)).map((video) => {
-    const at = published.indexOf(video.video);
-    return { ...video, main: at < 0 ? undefined : mains[at] };
-  });
-  using repo = await openRepository(capabilities, repository);
-  if (repo == null) return errorPage(capabilities, request, 404, `there is no repository ${repository}`);
-  const read = await repo.readCommit(commit);
-  const history = await historyOf(repo, commit);
-  const rows = await jobsOf(capabilities, repository, commit);
-  const newest = rows.reduce<JobRecord | null | undefined>(
-    (latest, row) => (latest == null || row.n > latest.n ? row : latest),
-    null,
-  );
-  const now = capabilities.clock.wall();
-  const name = await displayDraftName(capabilities, repository, branch);
-  const props = {
-    repository,
-    name,
-    branch,
-    commit,
-    author: read?.author.name ?? "",
-    time: read == null ? "" : isoTime(read.authoredAt * 1000),
-    main,
-    state: draftState(head, refs, versions),
-    version: versions.find((version) => version.draft === branch && version.source === commit)?.number,
-    check: state.check,
-    builds: await Promise.all(rows.map((row) => jobRowOf(capabilities, row, now))),
-    retryable: newest == null || !jobIsActive(newest),
-    commits: squashedOf(history, publishBase(versions, history)?.commit, versions),
-    videos,
-    changes: await changesFor(capabilities, repository, commit, (video) =>
-      draftVideoChangesUrl(repository, branch, video),
-    ),
-    changesFrom: changesFromOf(versions, history),
-    refused,
-    behind: await behindOfBuild(capabilities, built),
-    site: siteUrl(config.app, repository, commit),
-  };
-  return page(capabilities, request, "Branch", props, { page: "draft", repository, branch, name });
-}
-
-/** The version of main that the build of `commit` is, or null. */
-async function versionOfBuild(
-  capabilities: Capabilities<BindingsCapability>,
-  repository: string,
-  branch: string,
-  commit: string,
-): Promise<number | null | undefined> {
-  if (branch !== "main") return null;
-  return (await versionsOfRepository(capabilities, repository)).find((version) => version.commit === commit)?.number;
-}
 
 const valueOrNull = <T>(value: T | null | undefined): T | null | undefined => (value == null ? null : value);
 
@@ -788,229 +306,11 @@ async function deploymentRowOf(
   return { ...job, draft: version?.draft ?? row.branch };
 }
 
-/** The page of the builds: every job newest first, or the jobs of a repository when
- * `repository` is given. */
-async function buildsPage(
-  capabilities: Capabilities<WallClockCapability | BindingsCapability>,
-  request: Request,
-  url: URL,
-  repository: string | null | undefined,
-): Promise<Response> {
-  if (repository != null && (await refsOf(capabilities, repository)) == null) {
-    return errorPage(capabilities, request, 404, `there is no repository ${repository}`);
-  }
-  const before = url.searchParams.get("before");
-  const archived = repository == null ? new Set(await archivedRepositories(capabilities)) : new Set<string>();
-  const rows = (
-    await jobs(capabilities, {
-      project: repository,
-      before: before == null || before === "" ? null : before,
-    })
-  ).filter((row) => !archived.has(row.project));
-  const now = capabilities.clock.wall();
-  const listed: JobRow[] = await Promise.all(rows.map((row) => jobRowOf(capabilities, row, now)));
-  const props = { builds: listed };
-  if (repository == null) return page(capabilities, request, "Builds", { ...props, repository }, { page: "home" });
-  return page(capabilities, request, "RepositoryBuilds", { ...props, repository }, { page: "project", repository });
-}
-
-/** The page of the deployments: the build jobs of main (one for each publish), newest first, or
- * those of a repository when `repository` is given. */
-async function deploymentsPage(
-  capabilities: Capabilities<WallClockCapability | BindingsCapability>,
-  request: Request,
-  url: URL,
-  repository: string | null | undefined,
-): Promise<Response> {
-  if (repository != null && (await refsOf(capabilities, repository)) == null) {
-    return errorPage(capabilities, request, 404, `there is no repository ${repository}`);
-  }
-  const before = url.searchParams.get("before");
-  const archived = repository == null ? new Set(await archivedRepositories(capabilities)) : new Set<string>();
-  const rows = (
-    await jobs(capabilities, {
-      project: repository,
-      branch: "main",
-      before: before == null || before === "" ? null : before,
-    })
-  ).filter((row) => !archived.has(row.project));
-  const now = capabilities.clock.wall();
-  const listed: DeploymentRow[] = await Promise.all(rows.map((row) => deploymentRowOf(capabilities, row, now)));
-  const props = { deployments: listed };
-  if (repository == null) return page(capabilities, request, "Deployments", { ...props, repository }, { page: "home" });
-  return page(
-    capabilities,
-    request,
-    "RepositoryDeployments",
-    { ...props, repository },
-    { page: "project", repository },
-  );
-}
-
-/** The page of one job: its state, its steps and times, the step that failed and the errors (R2),
- * its video links, and its version if it is one. */
-async function jobPage(
-  capabilities: Capabilities<WallClockCapability | BindingsCapability>,
-  request: Request,
-  project: string,
-  commit: string,
-  kind: string,
-  n: string,
-): Promise<Response> {
-  if (!validRepository(project) || kind !== "build") return errorPage(capabilities, request, 404, "not found");
-  const row = await jobOf(capabilities, `${project}@${commit}/${kind}/${n}`);
-  if (row == null) return errorPage(capabilities, request, 404, "not found");
-  if ((await archivedRepository(capabilities, row.project)) != null)
-    return errorPage(capabilities, request, 404, "not found");
-  const built = await readJob(capabilities, row.id);
-  const errors = built != null && "errors" in built ? built.errors : valueOrNull(row.error);
-  const videos = await videosOf(capabilities, row.project, built, row.commit, row.id);
-  const now = capabilities.clock.wall();
-  const detail: JobDetail = {
-    ...(await jobRowOf(capabilities, row, now)),
-    endedTime: row.ended_at == null ? null : relativeTime(row.ended_at, now),
-    errors,
-    videos: videos.map(({ video, title, link }): VideoLink => ({ video, title, link })),
-    steps: built != null && built.steps != null ? built.steps : null,
-  };
-  const newest = await newestJob(capabilities, row);
-  const props = { job: detail, retryable: newest == null || !jobIsActive(newest) };
-  return page(capabilities, request, "Job", props, { page: "build", job: row });
-}
-
-/** The History tab of a repository: its versions, newest first, each with what it changed in one
- * line. */
-async function historyPage(capabilities: Capabilities<BindingsCapability>, request: Request, repository: string) {
-  const refs = await refsOf(capabilities, repository);
-  if (refs == null) return errorPage(capabilities, request, 404, `there is no repository ${repository}`);
-  const versions = await versionsAt(capabilities, repository, refs.find(({ name }) => name === "main")?.commit);
-  const rows: VersionRow[] = await Promise.all(
-    versions.map(async (version) => {
-      const changes = await changesFor(capabilities, repository, version.commit, () => null);
-      return { ...version, summary: changes == null ? null : changesLine(changes) };
-    }),
-  );
-  return page(capabilities, request, "History", { repository, versions: rows }, { page: "project", repository });
-}
-
-/** The page of one version: who published it, from which draft, what it squashed, its videos, and
- * what it changed from the version before it. */
-async function versionPage(
-  capabilities: Capabilities<BindingsCapability>,
-  request: Request,
-  repository: string,
-  numberText: string,
-): Promise<Response> {
-  if (!/^[1-9]\d*$/.test(numberText)) return errorPage(capabilities, request, 404, "not found");
-  const versions = await versionsOfRepository(capabilities, repository);
-  let version: Version | null | undefined = versions.find(({ number }) => number === Number(numberText));
-  if (version == null) {
-    // The cache can be behind git (KV is eventually consistent), for example right after the
-    // first publish. A miss reads main from git, fills the cache, and looks again.
-    version = (await versionsFromGit(capabilities, repository)).find(({ number }) => number === Number(numberText));
-  }
-  if (version == null) return errorPage(capabilities, request, 404, `${repository} has no version ${numberText}`);
-  const state = await stateOf(capabilities, repository, version.commit);
-  const videos = await videosOf(capabilities, repository, state.built, version.commit, state.job?.id);
-  const props = {
-    repository,
-    version,
-    check: state.check,
-    videos: videos.map(({ video, title, link }): VideoLink => ({ video, title, link })),
-    changes: await changesFor(capabilities, repository, version.commit, (video) =>
-      versionVideoChangesUrl(repository, version.number, video),
-    ),
-  };
-  return page(capabilities, request, "Version", props, { page: "version", repository, version: version.number });
-}
-
-/** The page of the diff of one video of a draft. */
-async function draftVideoDiffPage(
-  capabilities: Capabilities<BindingsCapability>,
-  request: Request,
-  repository: string,
-  branch: string,
-  videoId: string,
-): Promise<Response> {
-  const refs = await cachedRefs(capabilities, repository);
-  if (refs == null) return errorPage(capabilities, request, 404, `there is no repository ${repository}`);
-  const head = refs.heads.find(({ name }) => name === branch);
-  if (head == null) return errorPage(capabilities, request, 404, `${repository} has no draft ${branch}`);
-  using repo = await openRepository(capabilities, repository);
-  if (repo == null) return errorPage(capabilities, request, 404, `there is no repository ${repository}`);
-  const history = await historyOf(repo, head.commit);
-  const versions = await versionsAt(capabilities, repository, refs.heads.find(({ name }) => name === "main")?.commit);
-  const published = publishBase(versions, history);
-  const changes = await changesFor(capabilities, repository, head.commit, (video) =>
-    draftVideoChangesUrl(repository, branch, video),
-  );
-  if (changes == null) return errorPage(capabilities, request, 404, "the changes show when the build passes");
-  const video = changes.videos.find(({ id }) => id === videoId);
-  if (video == null) return errorPage(capabilities, request, 404, `this draft has no video ${videoId}`);
-  const state = await stateOf(capabilities, repository, head.commit);
-  const href = draftVideoChangesUrl(repository, branch, videoId);
-  const draftName = await displayDraftName(capabilities, repository, branch);
-  return page(
-    capabilities,
-    request,
-    "VideoDiff",
-    {
-      repository,
-      video,
-      changes,
-      check: state.check,
-      from: {
-        label: "In the draft",
-        name: draftName,
-        href: branchUrl(repository, branch),
-      },
-      base: published == null ? "nothing" : `version ${String(published.version.number)}`,
-    },
-    { page: "video-diff", repository, title: video.title, href },
-  );
-}
-
-/** The page of the diff of one video of a version. */
-async function versionVideoDiffPage(
-  capabilities: Capabilities<BindingsCapability>,
-  request: Request,
-  repository: string,
-  numberText: string,
-  videoId: string,
-): Promise<Response> {
-  if (!/^[1-9]\d*$/.test(numberText)) return errorPage(capabilities, request, 404, "not found");
-  const versions = await versionsOfRepository(capabilities, repository);
-  let version: Version | null | undefined = versions.find(({ number }) => number === Number(numberText));
-  if (version == null) {
-    version = (await versionsFromGit(capabilities, repository)).find(({ number }) => number === Number(numberText));
-  }
-  if (version == null) return errorPage(capabilities, request, 404, `${repository} has no version ${numberText}`);
-  const changes = await changesFor(capabilities, repository, version.commit, (video) =>
-    versionVideoChangesUrl(repository, version.number, video),
-  );
-  if (changes == null) return errorPage(capabilities, request, 404, "the changes show when the build passes");
-  const video = changes.videos.find(({ id }) => id === videoId);
-  if (video == null) return errorPage(capabilities, request, 404, `this version has no video ${videoId}`);
-  const state = await stateOf(capabilities, repository, version.commit);
-  const href = versionVideoChangesUrl(repository, version.number, videoId);
-  return page(
-    capabilities,
-    request,
-    "VideoDiff",
-    {
-      repository,
-      video,
-      changes,
-      check: state.check,
-      from: {
-        label: "In version",
-        name: String(version.number),
-        href: versionUrl(repository, version.number),
-      },
-      base: version.number === 1 ? "nothing" : `version ${String(version.number - 1)}`,
-    },
-    { page: "video-diff", repository, title: video.title, href },
-  );
+/** The heading of Changes of a draft: "version 3", or "nothing" when the draft has no published
+ * base. */
+function changesFromOf(versions: readonly Version[], history: Awaited<ReturnType<typeof historyOf>>): string {
+  const base = publishBase(versions, history);
+  return base == null ? "nothing" : `version ${String(base.version.number)}`;
 }
 
 /** Closes a draft: the archive ref `refs/archive/<draft>/closed-<unix seconds>` at its head. Its
@@ -1045,49 +345,808 @@ async function closeDraft(
   return null;
 }
 
-/** The page of the code browser: the Kumo Artifacts block at a ref and a path of the repository. */
+/** The head of each branch of a repository (main too), from the cache of git, or null when there
+ * is no repository. */
+async function refsOf(
+  capabilities: Capabilities<BindingsCapability>,
+  repository: string,
+): Promise<{ name: string; commit: string }[] | null | undefined> {
+  return (await cachedRefs(capabilities, repository))?.heads.map(({ name, commit }) => ({ name, commit }));
+}
+
+/** The refusal of a repository of a page path: not a valid name, or archived. */
+async function refusedRepository(
+  capabilities: Capabilities<BindingsCapability>,
+  repository: string,
+): Promise<Reply | null | undefined> {
+  if (!validRepository(repository)) return failure(404, REPOSITORY_RULE);
+  if ((await archivedRepository(capabilities, repository)) != null) {
+    return failure(404, `there is no repository ${repository}`);
+  }
+  return null;
+}
+
+/** The refusal of an action on a draft of a repository: not a valid name, or archived. */
+async function refusedDraftAction(
+  capabilities: Capabilities<BindingsCapability>,
+  repository: string,
+  branch: string,
+): Promise<Reply | null | undefined> {
+  if (!validRepository(repository)) return failure(404, REPOSITORY_RULE);
+  if ((await archivedRepository(capabilities, repository)) != null) {
+    return failure(403, `the repository ${repository} is archived`);
+  }
+  if (branch === "main") return failure(400, "main is not a draft: publish a draft");
+  return null;
+}
+
+const projectHref = (repository: string): string =>
+  cloudApp.href({ to: "/projects/{repository}", params: { repository } });
+
+const draftHref = (repository: string, branch: string): string =>
+  cloudApp.href({ to: "/projects/{repository}/drafts/{...branch}", params: { repository, branch } });
+
+const versionHref = (repository: string, version: number): string =>
+  cloudApp.href({ to: "/projects/{repository}/history/{version}", params: { repository, version } });
+
+const draftChangesHref = (repository: string, branch: string, video: string): string =>
+  cloudApp.href({ to: "/projects/{repository}/changes/{video}/{...branch}", params: { repository, video, branch } });
+
+const versionChangesHref = (repository: string, version: number, video: string): string =>
+  cloudApp.href({
+    to: "/projects/{repository}/history/{version}/changes/{video}",
+    params: { repository, version, video },
+  });
+
+/** The page of the published videos of each repository: the videos of the build of its main. */
+async function videosPage(
+  capabilities: Capabilities<BindingsCapability>,
+  request: Request,
+  errors: VideosProps["errors"],
+): Promise<VideosProps> {
+  const repositories: RepositoryRow[] = await Promise.all(
+    (await shownRepositories(capabilities)).map(async (repository) => {
+      const { kind, series } = await publishedOf(
+        capabilities,
+        repository,
+        (await refsOf(capabilities, repository)) ?? [],
+      );
+      return { repository, kind, series };
+    }),
+  );
+  return { bar: await barOf(capabilities, request, { page: "home" }), repositories, errors };
+}
+
+/** The page of a repository: the published videos of its main, by series. */
+async function mainPage(
+  capabilities: Capabilities<BindingsCapability>,
+  request: Request,
+  repository: string,
+): Promise<RepositoryProps | Reply> {
+  const refused = await refusedRepository(capabilities, repository);
+  if (refused != null) return refused;
+  const refs = await refsOf(capabilities, repository);
+  if (refs == null) return failure(404, `there is no repository ${repository}`);
+  const { kind, series } = await publishedOf(capabilities, repository, refs);
+  const bar = await barOf(capabilities, request, { page: "project", repository });
+  return { bar, repository, kind, series };
+}
+
+/** The page of a video link: /r/<repository>/@<commit>/<video>/ plays the build of a commit,
+ * /r/<repository>/<video>/ the build of main, and /r/<repository>/@<commit>/ the site root of that
+ * build. The page is the app's: the top bar, then the site in a frame of the media origin with a
+ * single-use grant for the signed-in user. `start` is the second where the video starts. */
+async function videoLinkPage(
+  capabilities: Capabilities<WallClockCapability | BindingsCapability>,
+  request: Request,
+  link: string,
+  start: number | null | undefined,
+): Promise<VideoProps | Reply> {
+  const parts = /^([^/]+)\/(?:@([0-9a-f]{40})\/)?(.*)$/.exec(link);
+  const repository = parts?.[1];
+  if (repository == null) return failure(404, "no video at this link");
+  const commit = parts?.[2];
+  const path = parts?.[3] ?? "";
+  if ((await archivedRepository(capabilities, repository)) != null) {
+    return failure(404, `the repository ${repository} is archived`);
+  }
+  const video = path.replace(/\/$/, "");
+  if (path !== "" && !path.endsWith("/")) return failure(404, "no video at this link");
+  if (!validRepository(repository)) return failure(404, REPOSITORY_RULE);
+  const at = commit ?? (await mainOf(capabilities, repository));
+  if (at == null) return failure(404, `${repository} has no published video`);
+  const current = await currentJob(capabilities, "build", repository, at);
+  const build = current == null ? null : await readJob(capabilities, current.id);
+  if (current == null || build == null) return failure(404, `${at} has no build yet`);
+  const user = sessionUser(request);
+  const href = new URL(request.url).pathname;
+  if (path === "" && commit != null && commit !== "") {
+    if ("errors" in build) return failure(404, "no video at this link");
+    const site = await readSite(capabilities, build.site);
+    if (site == null) return failure(404, "no video at this link");
+    if (site.site.root === "video") {
+      const known = site.videos[0];
+      if (known == null) return failure(404, "no video at this link");
+      const frame = await mediaUrl(capabilities, build.site, known.page, user);
+      const where = { page: "video", job: current, title: known.title, href, pinned: true } as const;
+      const bar = await barOf(capabilities, request, where);
+      return { bar, repository, video: known.id, title: known.title, frame };
+    }
+    const frame = await mediaUrl(capabilities, build.site, "", user);
+    const bar = await barOf(capabilities, request, {
+      page: "video",
+      job: current,
+      title: repository,
+      href,
+      pinned: true,
+    });
+    return { bar, repository, video: "", title: repository, frame };
+  }
+  if ("errors" in build || !build.videos.includes(video)) {
+    if (commit == null && path === "") return redirect(projectHref(repository));
+    return failure(404, "no video at this link");
+  }
+  const site = await readSite(capabilities, build.site);
+  const known = site?.videos.find((one) => one.id === video);
+  if (known == null) return failure(404, "no video at this link");
+  const granted = await mediaUrl(capabilities, build.site, known.page, user);
+  const frame =
+    start != null && Number.isSafeInteger(start) && start >= 0
+      ? `${granted}${granted.includes("?") ? "&" : "?"}t=${String(start)}`
+      : granted;
+  const where = { page: "video", job: current, title: known.title, href, pinned: commit != null } as const;
+  const bar = await barOf(capabilities, request, where);
+  return { bar, repository, video, title: known.title, frame };
+}
+
+/** The Drafts tab of a repository: every draft (not main), newest first, with its name, its id,
+ * its state, its check, and when it was updated. */
+async function branchesPage(
+  capabilities: Capabilities<WallClockCapability | BindingsCapability>,
+  request: Request,
+  repository: string,
+): Promise<BranchesProps | Reply> {
+  const refused = await refusedRepository(capabilities, repository);
+  if (refused != null) return refused;
+  const refs = await cachedRefs(capabilities, repository);
+  if (refs == null) return failure(404, `there is no repository ${repository}`);
+  const versions = await versionsAt(capabilities, repository, refs.heads.find(({ name }) => name === "main")?.commit);
+  const drafts = refs.heads
+    .filter(({ name }) => name !== "main")
+    .map((head) => ({ head, state: draftState(head, refs, versions) }));
+  using repo = await openRepository(capabilities, repository);
+  if (repo == null) return failure(404, `there is no repository ${repository}`);
+  const now = capabilities.clock.wall();
+  const names = await draftNamesOf(capabilities, repository);
+  const rows: BranchRow[] = [];
+  for (const { head, state } of drafts) {
+    const read = await repo.readCommit(head.commit);
+    const time = read == null ? "" : isoTime(read.authoredAt * 1000);
+    const stateOfHead = await stateOf(capabilities, repository, head.commit);
+    rows.push({
+      name: displayDraftNameOf(names, head.name),
+      branch: head.name,
+      state,
+      check: stateOfHead.check,
+      time,
+      updated: relativeTime(time, now),
+    });
+  }
+  return {
+    bar: await barOf(capabilities, request, { page: "project", repository }),
+    repository,
+    branches: rows.toSorted((a, b) => b.time.localeCompare(a.time) || a.branch.localeCompare(b.branch)),
+  };
+}
+
+/** The history of a branch, newest first, a page of 30 commits after `offset` commits: the
+ * commit, its author and time, and the state of its build (its build JSON in R2, or its running
+ * step). The icon of each video and the links are those of the build of the commit. */
+async function commitsPage(
+  capabilities: Capabilities<BindingsCapability>,
+  request: Request,
+  repository: string,
+  branch: string,
+  start: number | null | undefined,
+): Promise<CommitsProps | Reply> {
+  const refused = await refusedRepository(capabilities, repository);
+  if (refused != null) return refused;
+  const refs = await refsOf(capabilities, repository);
+  if (refs == null) return failure(404, `there is no repository ${repository}`);
+  if (!refs.some(({ name }) => name === branch)) return failure(404, `${repository} has no branch ${branch}`);
+  const offset = start != null && Number.isSafeInteger(start) && start >= 0 ? start : 0;
+  using repo = await openRepository(capabilities, repository);
+  if (repo == null) return failure(404, `there is no repository ${repository}`);
+  const log = await repo.log({ ref: branch, limit: COMMITS_PER_PAGE + 1, offset });
+  const hasMore = log.length > COMMITS_PER_PAGE;
+  const commits: CommitRow[] = await Promise.all(
+    log.slice(0, COMMITS_PER_PAGE).map(async ({ hash, message, author, authoredAt }) => ({
+      hash,
+      message,
+      author: author.name,
+      time: isoTime(authoredAt * 1000),
+      check: (await stateOf(capabilities, repository, hash)).check,
+    })),
+  );
+  const name = branch === "main" ? branch : await displayDraftName(capabilities, repository, branch);
+  const where =
+    branch === "main"
+      ? ({ page: "project", repository } as const)
+      : ({ page: "draft", repository, branch, name } as const);
+  const bar = await barOf(capabilities, request, where);
+  return { bar, repository, name, branch, commits, offset, hasMore };
+}
+
+/** The page of one commit: its message, author and time, the state of its build, and its videos
+ * when the build passed. The code diff against its parent is loaded by the web app (Kumo's
+ * Artifacts diff view) only with code mode on, as on the Code tab. */
+async function commitPage(
+  capabilities: Capabilities<WallClockCapability | BindingsCapability>,
+  request: Request,
+  repository: string,
+  sha: string,
+): Promise<CommitProps | Reply> {
+  const refused = await refusedRepository(capabilities, repository);
+  if (refused != null) return refused;
+  if (!/^[0-9a-f]{40}$/.test(sha)) return failure(404, "not found");
+  using repo = await openRepository(capabilities, repository);
+  if (repo == null) return failure(404, `there is no repository ${repository}`);
+  const commit = await repo.readCommit(sha);
+  if (commit == null) return failure(404, `there is no commit ${sha} in ${repository}`);
+  const state = await stateOf(capabilities, repository, sha);
+  const current = await currentJob(capabilities, "build", repository, sha);
+  const currentBuilt = current == null ? null : await readJob(capabilities, current.id);
+  const videos: Video[] =
+    currentBuilt != null && !("errors" in currentBuilt)
+      ? await videosOf(capabilities, repository, currentBuilt, sha, current?.id)
+      : [];
+  const rows = await jobsOf(capabilities, repository, sha);
+  const newest = rows.reduce<JobRecord | null | undefined>(
+    (latest, row) => (latest == null || row.n > latest.n ? row : latest),
+    null,
+  );
+  const detail: CommitDetail = {
+    hash: commit.hash,
+    message: commit.message,
+    author: commit.author.name,
+    time: isoTime(commit.authoredAt * 1000),
+    check: state.check,
+    videos: videos.map(({ video, title, link }): VideoLink => ({ video, title, link })),
+    jobs: await Promise.all(rows.map((row) => jobRowOf(capabilities, row, capabilities.clock.wall()))),
+  };
+  const branch = newest?.branch;
+  const name =
+    branch == null ? null : branch === "main" ? branch : await displayDraftName(capabilities, repository, branch);
+  return {
+    bar: await barOf(capabilities, request, { page: "commit", repository, commit: commit.hash, job: newest }),
+    repository,
+    name,
+    branch,
+    commit: detail,
+    changes: await changesFor(capabilities, repository, sha, () => null),
+    behind: await behindOfBuild(capabilities, currentBuilt),
+    retryable: newest == null || !jobIsActive(newest),
+  };
+}
+
+/** The page of a draft: its state, who pushed its head and when, the builds of its head, what it
+ * changes from the newest version that it has, its videos and the links of the same videos on
+ * main, the commits that Publish squashes, and its code diff against main (the hooks of the
+ * Artifacts SDK). `refused` is why Publish or Close refused. */
+async function branchPage(
+  capabilities: Capabilities<WallClockCapability | BindingsCapability>,
+  request: Request,
+  repository: string,
+  branch: string,
+  refused: string | null | undefined,
+): Promise<BranchProps | Reply> {
+  const config = settings(capabilities.bindings);
+  const refs = await cachedRefs(capabilities, repository);
+  if (refs == null) return failure(404, `there is no repository ${repository}`);
+  const head = refs.heads.find(({ name }) => name === branch);
+  if (head == null) return failure(404, `${repository} has no draft ${branch}`);
+  const { commit } = head;
+  const main = refs.heads.find(({ name }) => name === "main")?.commit;
+  const versions = await versionsAt(capabilities, repository, main);
+  const state = await stateOf(capabilities, repository, commit);
+  const built = state.built;
+  const mainBuilt = main == null ? null : (await stateOf(capabilities, repository, main)).built;
+  const published = foldersOf(mainBuilt);
+  const mains = videoLinks(config.app, repository, published, null);
+  const videos = (await videosOf(capabilities, repository, built, commit, state.job?.id)).map((video) => {
+    const at = published.indexOf(video.video);
+    return { ...video, main: at < 0 ? undefined : mains[at] };
+  });
+  using repo = await openRepository(capabilities, repository);
+  if (repo == null) return failure(404, `there is no repository ${repository}`);
+  const read = await repo.readCommit(commit);
+  const history = await historyOf(repo, commit);
+  const rows = await jobsOf(capabilities, repository, commit);
+  const newest = rows.reduce<JobRecord | null | undefined>(
+    (latest, row) => (latest == null || row.n > latest.n ? row : latest),
+    null,
+  );
+  const now = capabilities.clock.wall();
+  const name = await displayDraftName(capabilities, repository, branch);
+  return {
+    bar: await barOf(capabilities, request, { page: "draft", repository, branch, name }),
+    repository,
+    name,
+    branch,
+    commit,
+    author: read?.author.name ?? "",
+    time: read == null ? "" : isoTime(read.authoredAt * 1000),
+    main,
+    state: draftState(head, refs, versions),
+    version: versions.find((version) => version.draft === branch && version.source === commit)?.number,
+    check: state.check,
+    builds: await Promise.all(rows.map((row) => jobRowOf(capabilities, row, now))),
+    retryable: newest == null || !jobIsActive(newest),
+    commits: squashedOf(history, publishBase(versions, history)?.commit, versions),
+    videos,
+    changes: await changesFor(capabilities, repository, commit, (video) => draftChangesHref(repository, branch, video)),
+    changesFrom: changesFromOf(versions, history),
+    refused,
+    behind: await behindOfBuild(capabilities, built),
+    site: siteUrl(config.app, repository, commit),
+  };
+}
+
+/** The jobs of a list: every job newest first, or the jobs of `repository`, of main only for the
+ * deployments, before the time `before`. An archived repository has none. */
+async function jobRecords(
+  capabilities: Capabilities<BindingsCapability>,
+  repository: string | null | undefined,
+  branch: "main" | null | undefined,
+  before: string | null | undefined,
+): Promise<JobRecord[]> {
+  const archived = repository == null ? new Set(await archivedRepositories(capabilities)) : new Set<string>();
+  const rows = await jobs(capabilities, {
+    project: repository,
+    ...(branch == null ? {} : { branch }),
+    before: before == null || before === "" ? null : before,
+  });
+  return rows.filter((row) => !archived.has(row.project));
+}
+
+/** The page of the builds of every repository: every job, newest first. */
+async function buildsPage(
+  capabilities: Capabilities<WallClockCapability | BindingsCapability>,
+  request: Request,
+  before: string | null | undefined,
+): Promise<BuildsProps> {
+  const now = capabilities.clock.wall();
+  const rows = await jobRecords(capabilities, null, null, before);
+  const builds: JobRow[] = await Promise.all(rows.map((row) => jobRowOf(capabilities, row, now)));
+  return { bar: await barOf(capabilities, request, { page: "home" }), repository: null, builds };
+}
+
+/** The page of the builds of one repository. */
+async function repositoryBuildsPage(
+  capabilities: Capabilities<WallClockCapability | BindingsCapability>,
+  request: Request,
+  repository: string,
+  before: string | null | undefined,
+): Promise<RepositoryBuildsProps | Reply> {
+  const refused = await refusedRepository(capabilities, repository);
+  if (refused != null) return refused;
+  if ((await refsOf(capabilities, repository)) == null) return failure(404, `there is no repository ${repository}`);
+  const now = capabilities.clock.wall();
+  const rows = await jobRecords(capabilities, repository, null, before);
+  const builds: JobRow[] = await Promise.all(rows.map((row) => jobRowOf(capabilities, row, now)));
+  return { bar: await barOf(capabilities, request, { page: "project", repository }), repository, builds };
+}
+
+/** The page of the deployments of every repository: the build jobs of main (one for each
+ * publish), newest first. */
+async function deploymentsPage(
+  capabilities: Capabilities<WallClockCapability | BindingsCapability>,
+  request: Request,
+  before: string | null | undefined,
+): Promise<DeploymentsProps> {
+  const now = capabilities.clock.wall();
+  const rows = await jobRecords(capabilities, null, "main", before);
+  const deployments = await Promise.all(rows.map((row) => deploymentRowOf(capabilities, row, now)));
+  return { bar: await barOf(capabilities, request, { page: "home" }), repository: null, deployments };
+}
+
+/** The page of the deployments of one repository. */
+async function repositoryDeploymentsPage(
+  capabilities: Capabilities<WallClockCapability | BindingsCapability>,
+  request: Request,
+  repository: string,
+  before: string | null | undefined,
+): Promise<RepositoryDeploymentsProps | Reply> {
+  const refused = await refusedRepository(capabilities, repository);
+  if (refused != null) return refused;
+  if ((await refsOf(capabilities, repository)) == null) return failure(404, `there is no repository ${repository}`);
+  const now = capabilities.clock.wall();
+  const rows = await jobRecords(capabilities, repository, "main", before);
+  const deployments = await Promise.all(rows.map((row) => deploymentRowOf(capabilities, row, now)));
+  return { bar: await barOf(capabilities, request, { page: "project", repository }), repository, deployments };
+}
+
+/** The page of one job: its state, its steps and times, the step that failed and the errors (R2),
+ * its video links, and its version if it is one. */
+async function jobPage(
+  capabilities: Capabilities<WallClockCapability | BindingsCapability>,
+  request: Request,
+  input: { readonly project: string; readonly commit: string; readonly kind: JobKind; readonly n: number },
+): Promise<JobProps | Reply> {
+  if (!validRepository(input.project)) return failure(404, "not found");
+  const row = await jobOf(capabilities, `${input.project}@${input.commit}/${input.kind}/${String(input.n)}`);
+  if (row == null) return failure(404, "not found");
+  if ((await archivedRepository(capabilities, row.project)) != null) return failure(404, "not found");
+  const built = await readJob(capabilities, row.id);
+  const errors = built != null && "errors" in built ? built.errors : valueOrNull(row.error);
+  const videos = await videosOf(capabilities, row.project, built, row.commit, row.id);
+  const now = capabilities.clock.wall();
+  const job: JobDetail = {
+    ...(await jobRowOf(capabilities, row, now)),
+    endedTime: row.ended_at == null ? null : relativeTime(row.ended_at, now),
+    errors,
+    videos: videos.map(({ video, title, link }): VideoLink => ({ video, title, link })),
+    steps: built != null && built.steps != null ? built.steps : null,
+  };
+  const newest = await newestJob(capabilities, row);
+  const bar = await barOf(capabilities, request, { page: "build", job: row });
+  return { bar, job, retryable: newest == null || !jobIsActive(newest) };
+}
+
+/** The History tab of a repository: its versions, newest first, each with what it changed in one
+ * line. */
+async function historyPage(
+  capabilities: Capabilities<BindingsCapability>,
+  request: Request,
+  repository: string,
+): Promise<HistoryProps | Reply> {
+  const refused = await refusedRepository(capabilities, repository);
+  if (refused != null) return refused;
+  const refs = await refsOf(capabilities, repository);
+  if (refs == null) return failure(404, `there is no repository ${repository}`);
+  const versions = await versionsAt(capabilities, repository, refs.find(({ name }) => name === "main")?.commit);
+  const rows: VersionRow[] = await Promise.all(
+    versions.map(async (version) => {
+      const changes = await changesFor(capabilities, repository, version.commit, () => null);
+      return { ...version, summary: changes == null ? null : changesLine(changes) };
+    }),
+  );
+  return { bar: await barOf(capabilities, request, { page: "project", repository }), repository, versions: rows };
+}
+
+/** The version `number` of a repository. The cache can be behind git (KV is eventually
+ * consistent), for example right after the first publish: a miss reads main from git, fills the
+ * cache, and looks again. */
+async function versionOf(
+  capabilities: Capabilities<BindingsCapability>,
+  repository: string,
+  number: number,
+): Promise<Version | null | undefined> {
+  const cached = (await versionsOfRepository(capabilities, repository)).find((one) => one.number === number);
+  return cached ?? (await versionsFromGit(capabilities, repository)).find((one) => one.number === number);
+}
+
+/** The page of one version: who published it, from which draft, what it squashed, its videos, and
+ * what it changed from the version before it. */
+async function versionPage(
+  capabilities: Capabilities<BindingsCapability>,
+  request: Request,
+  repository: string,
+  number: number,
+): Promise<VersionProps | Reply> {
+  const refused = await refusedRepository(capabilities, repository);
+  if (refused != null) return refused;
+  const version = await versionOf(capabilities, repository, number);
+  if (version == null) return failure(404, `${repository} has no version ${String(number)}`);
+  const state = await stateOf(capabilities, repository, version.commit);
+  const videos = await videosOf(capabilities, repository, state.built, version.commit, state.job?.id);
+  return {
+    bar: await barOf(capabilities, request, { page: "version", repository, version: version.number }),
+    repository,
+    version,
+    check: state.check,
+    videos: videos.map(({ video, title, link }): VideoLink => ({ video, title, link })),
+    changes: await changesFor(capabilities, repository, version.commit, (video) =>
+      versionChangesHref(repository, version.number, video),
+    ),
+  };
+}
+
+/** The page of the diff of one video of a draft. */
+async function draftVideoDiffPage(
+  capabilities: Capabilities<BindingsCapability>,
+  request: Request,
+  repository: string,
+  branch: string,
+  videoId: string,
+): Promise<VideoDiffProps | Reply> {
+  const refused = await refusedRepository(capabilities, repository);
+  if (refused != null) return refused;
+  if (branch === "main") return redirect(projectHref(repository));
+  const refs = await cachedRefs(capabilities, repository);
+  if (refs == null) return failure(404, `there is no repository ${repository}`);
+  const head = refs.heads.find(({ name }) => name === branch);
+  if (head == null) return failure(404, `${repository} has no draft ${branch}`);
+  using repo = await openRepository(capabilities, repository);
+  if (repo == null) return failure(404, `there is no repository ${repository}`);
+  const history = await historyOf(repo, head.commit);
+  const versions = await versionsAt(capabilities, repository, refs.heads.find(({ name }) => name === "main")?.commit);
+  const published = publishBase(versions, history);
+  const changes = await changesFor(capabilities, repository, head.commit, (video) =>
+    draftChangesHref(repository, branch, video),
+  );
+  if (changes == null) return failure(404, "the changes show when the build passes");
+  const video = changes.videos.find(({ id }) => id === videoId);
+  if (video == null) return failure(404, `this draft has no video ${videoId}`);
+  const state = await stateOf(capabilities, repository, head.commit);
+  const href = draftChangesHref(repository, branch, videoId);
+  const name = await displayDraftName(capabilities, repository, branch);
+  return {
+    bar: await barOf(capabilities, request, { page: "video-diff", repository, title: video.title, href }),
+    repository,
+    video,
+    changes,
+    check: state.check,
+    from: { label: "In the draft", name, href: draftHref(repository, branch) },
+    base: published == null ? "nothing" : `version ${String(published.version.number)}`,
+  };
+}
+
+/** The page of the diff of one video of a version. */
+async function versionVideoDiffPage(
+  capabilities: Capabilities<BindingsCapability>,
+  request: Request,
+  repository: string,
+  number: number,
+  videoId: string,
+): Promise<VideoDiffProps | Reply> {
+  const refused = await refusedRepository(capabilities, repository);
+  if (refused != null) return refused;
+  const version = await versionOf(capabilities, repository, number);
+  if (version == null) return failure(404, `${repository} has no version ${String(number)}`);
+  const changes = await changesFor(capabilities, repository, version.commit, (video) =>
+    versionChangesHref(repository, version.number, video),
+  );
+  if (changes == null) return failure(404, "the changes show when the build passes");
+  const video = changes.videos.find(({ id }) => id === videoId);
+  if (video == null) return failure(404, `this version has no video ${videoId}`);
+  const state = await stateOf(capabilities, repository, version.commit);
+  const href = versionChangesHref(repository, version.number, videoId);
+  return {
+    bar: await barOf(capabilities, request, { page: "video-diff", repository, title: video.title, href }),
+    repository,
+    video,
+    changes,
+    check: state.check,
+    from: { label: "In version", name: String(version.number), href: versionHref(repository, version.number) },
+    base: version.number === 1 ? "nothing" : `version ${String(version.number - 1)}`,
+  };
+}
+
+/** The page of the code browser: the Kumo Artifacts block at a ref and a path of the repository.
+ * `tail` is the ref and the path; `search` is the tab of a folder. */
 async function codePage(
   capabilities: Capabilities<BindingsCapability>,
   request: Request,
-  url: URL,
   repository: string,
   kind: "tree" | "blob",
-  tail: string | null | undefined,
-): Promise<Response> {
+  tail: string,
+  search: { readonly tab?: "files" | "commits" | null | undefined; readonly commit?: string | null | undefined },
+): Promise<CodeProps | Reply> {
+  const refused = await refusedRepository(capabilities, repository);
+  if (refused != null) return refused;
   const refs = await refsOf(capabilities, repository);
-  if (refs == null) return errorPage(capabilities, request, 404, `there is no repository ${repository}`);
-  const decoded = tail == null ? "" : decodePath(tail);
-  if (decoded == null) return errorPage(capabilities, request, 404, "not a path");
+  if (refs == null) return failure(404, `there is no repository ${repository}`);
   const { ref, path } = splitCodePath(
-    decoded,
+    tail,
     refs.map(({ name }) => name),
   );
-  if (kind === "blob" && path === "")
-    return errorPage(capabilities, request, 404, `${repository} has no file at ${ref}`);
-  const commits = kind === "tree" && url.searchParams.get("tab") === "commits";
-  const commit = commits ? url.searchParams.get("commit") : null;
+  if (kind === "blob" && path === "") return failure(404, `${repository} has no file at ${ref}`);
+  const commits = kind === "tree" && search.tab === "commits";
+  const commit = commits ? search.commit : null;
   const slash = path.lastIndexOf("/");
   const location: CodeLocation = commits
     ? { repo: repository, ref, tab: "commits", ...(commit == null || commit === "" ? {} : { commit }) }
     : kind === "blob"
       ? { repo: repository, ref, tab: "files", path: slash < 0 ? "" : path.slice(0, slash), file: path }
       : { repo: repository, ref, tab: "files", path, file: null };
-  const props = { repository, location };
-  return page(capabilities, request, "Code", props, { page: "project", repository });
+  return { bar: await barOf(capabilities, request, { page: "project", repository }), repository, location };
 }
 
-/** The routes of the web app, or null when the path is none of them. */
-export async function web(
-  capabilities: Capabilities<FetchCapability | WallClockCapability | BindingsCapability>,
+/** The page of a draft. */
+const DRAFT = "/projects/{repository}/drafts/{...branch}";
+
+/** The answer of a refused Publish or Close: the page of the draft, with why. */
+async function refusedDraft(
+  capabilities: Capabilities<WallClockCapability | BindingsCapability>,
   request: Request,
-): Promise<Response | null | undefined> {
-  const config = settings(capabilities.bindings);
+  repository: string,
+  branch: string,
+  refused: string,
+): Promise<Reply> {
+  const props = await branchPage(capabilities, request, repository, branch, refused);
+  if ("bar" in props) return pageAt(cloudApp, { to: DRAFT, params: { repository, branch } }, props);
+  return props;
+}
+
+/** The server of the web app: one handler for each page and each action of `cloudApp`. Its
+ * `page` shows a page outside the table (the consent page of the OAuth server). */
+export const server = createServer<Allowed>()(cloudApp, {
+  version: cloudVersion(),
+  document,
+  origin: (capabilities) => settings(capabilities.bindings).app.origin,
+  guard: async (capabilities, request) =>
+    (await levelOf(capabilities, request)) == null
+      ? away(`/login?next=${encodeURIComponent(new URL(request.url).pathname)}`)
+      : null,
+  error: async (capabilities, request, status, message) => ({
+    component: "Error",
+    props: { bar: await barOf(capabilities, request, { page: "error" }), status, message },
+  }),
+  pages: {
+    "/": (capabilities, request) => videosPage(capabilities, request, {}),
+    "/projects/{repository}": (capabilities, request, { params }) => mainPage(capabilities, request, params.repository),
+    "/projects/{repository}/drafts": (capabilities, request, { params }) =>
+      branchesPage(capabilities, request, params.repository),
+    [DRAFT]: async (capabilities, request, { params }) => {
+      const refused = await refusedRepository(capabilities, params.repository);
+      if (refused != null) return refused;
+      if (params.branch === "main") return redirect(projectHref(params.repository));
+      return branchPage(capabilities, request, params.repository, params.branch, null);
+    },
+    "/projects/{repository}/changes/{video}/{...branch}": (capabilities, request, { params }) =>
+      draftVideoDiffPage(capabilities, request, params.repository, params.branch, params.video),
+    "/projects/{repository}/commits/{...branch}": (capabilities, request, { params, search }) =>
+      commitsPage(capabilities, request, params.repository, params.branch, search.offset),
+    "/projects/{repository}/commit/{commit}": (capabilities, request, { params }) =>
+      commitPage(capabilities, request, params.repository, params.commit),
+    "/projects/{repository}/history": (capabilities, request, { params }) =>
+      historyPage(capabilities, request, params.repository),
+    "/projects/{repository}/history/{version}": (capabilities, request, { params }) =>
+      versionPage(capabilities, request, params.repository, params.version),
+    "/projects/{repository}/history/{version}/changes/{video}": (capabilities, request, { params }) =>
+      versionVideoDiffPage(capabilities, request, params.repository, params.version, params.video),
+    "/projects/{repository}/tree": (capabilities, request, { params, search }) =>
+      codePage(capabilities, request, params.repository, "tree", "", search),
+    "/projects/{repository}/tree/{...path}": (capabilities, request, { params, search }) =>
+      codePage(capabilities, request, params.repository, "tree", params.path, search),
+    "/projects/{repository}/blob/{...path}": (capabilities, request, { params }) =>
+      codePage(capabilities, request, params.repository, "blob", params.path, {}),
+    "/projects/{repository}/builds": (capabilities, request, { params, search }) =>
+      repositoryBuildsPage(capabilities, request, params.repository, search.before),
+    "/projects/{repository}/deployments": (capabilities, request, { params, search }) =>
+      repositoryDeploymentsPage(capabilities, request, params.repository, search.before),
+    "/builds": (capabilities, request, { search }) => buildsPage(capabilities, request, search.before),
+    "/deployments": (capabilities, request, { search }) => deploymentsPage(capabilities, request, search.before),
+    "/repositories/{project}/jobs/{commit}/{kind}/{n}": (capabilities, request, { params }) =>
+      jobPage(capabilities, request, params),
+    "/r/{...link}": (capabilities, request, { params, search }) =>
+      videoLinkPage(capabilities, request, params.link, search.t),
+  },
+  actions: {
+    "/actions/project/create": async (capabilities, request, { name }) => {
+      if (!validRepository(name)) {
+        return pageAt(cloudApp, { to: "/" }, await videosPage(capabilities, request, { name: REPOSITORY_RULE }));
+      }
+      if ((await archivedRepository(capabilities, name)) != null) {
+        const props = await videosPage(capabilities, request, { name: `the repository ${name} is archived` });
+        return pageAt(cloudApp, { to: "/" }, props);
+      }
+      using existing = await openRepository(capabilities, name);
+      if (existing == null) {
+        using repo = await makeRepository(capabilities, name);
+        await forgetRepository(capabilities, name);
+      }
+      return redirect(projectHref(name));
+    },
+    "/actions/project/archive": async (capabilities, request, { repository }) => {
+      const refused = await refusedRepository(capabilities, repository);
+      if (refused != null) return refused;
+      await archiveRepository(capabilities, repository, sessionUser(request));
+      return redirect("/");
+    },
+    "/actions/draft/rename": async (capabilities, _request, { repository, branch, name }) => {
+      const refused = await refusedDraftAction(capabilities, repository, branch);
+      if (refused != null) return refused;
+      const next = cleanDraftName(name);
+      if (next === "") return failure(400, "a draft needs a name");
+      const refs = await cachedRefs(capabilities, repository);
+      if (refs == null || !refs.heads.some((head) => head.name === branch)) {
+        return failure(404, `${repository} has no draft ${branch}`);
+      }
+      await renameDraft(capabilities, repository, branch, next);
+      return redirect(draftHref(repository, branch));
+    },
+    // Publish accepts the draft, and gives the version the name of the draft. Only Publish moves
+    // main (the MCP tool publish too).
+    "/actions/draft/publish": async (capabilities, request, { repository, branch, commit }) => {
+      const refused = await refusedDraftAction(capabilities, repository, branch);
+      if (refused != null) return refused;
+      if (!/^[0-9a-f]{40}$/.test(commit)) return failure(400, "Publish needs the whole commit id");
+      const publisher = capabilities.bindings.PUBLISHER.getByName(`publish:${repository}`);
+      const result = await publisher.publish(repository, branch, commit, sessionUser(request));
+      if ("refused" in result) {
+        return refusedDraft(capabilities, request, repository, branch, `publish refused: ${result.refused}`);
+      }
+      return redirect(versionHref(repository, result.version.number));
+    },
+    "/actions/draft/close": async (capabilities, request, { repository, branch, commit }) => {
+      const refused = await refusedDraftAction(capabilities, repository, branch);
+      if (refused != null) return refused;
+      if (!/^[0-9a-f]{40}$/.test(commit)) return failure(400, "Close needs the whole commit id");
+      const closed = await closeDraft(capabilities, repository, branch, commit);
+      if (closed != null) return refusedDraft(capabilities, request, repository, branch, closed);
+      return redirect(cloudApp.href({ to: "/projects/{repository}/drafts", params: { repository } }));
+    },
+    "/actions/job/retry": async (capabilities, request, body) => {
+      const existing = await jobOf(capabilities, `${body.project}@${body.commit}/${body.kind}/${String(body.n)}`);
+      if (existing == null || (await archivedRepository(capabilities, existing.project)) != null) {
+        return failure(404, "not found");
+      }
+      const result = await retryJob(capabilities, existing.id, sessionUser(request));
+      if ("refused" in result) return failure(409, result.refused);
+      const { project, commit, kind, n } = result.job;
+      if (body.redirect === "commit") {
+        return redirect(
+          cloudApp.href({ to: "/projects/{repository}/commit/{commit}", params: { repository: project, commit } }),
+        );
+      }
+      return redirect(
+        cloudApp.href({ to: "/repositories/{project}/jobs/{commit}/{kind}/{n}", params: { project, commit, kind, n } }),
+      );
+    },
+    // Saves the code mode of the signed-in person, then sends the browser back to the page `back`
+    // of the app: Inertia loads its new props.
+    "/actions/code-mode": async (capabilities, request, { codeMode, back }) => {
+      const user = sessionUser(request);
+      if (user === "") return failure(401, "sign in to change your preferences");
+      const { origin } = settings(capabilities.bindings).app;
+      const page = new URL(back, origin);
+      if (page.origin !== origin) return failure(400, "back is a path of the web app");
+      await setCodeMode(capabilities, user, codeMode);
+      return redirect(page.pathname + page.search);
+    },
+    "/actions/sign-out": async (capabilities) => {
+      const { url, cookie } = await logout(capabilities);
+      return away(url, { "Set-Cookie": cookie });
+    },
+  },
+});
+
+/** The thumbnail PNG of a video of a job, for a signed-in person. */
+async function stillPage(
+  capabilities: Capabilities<Allowed>,
+  request: Request,
+  jobPart: string,
+  videoPart: string,
+): Promise<Response> {
+  const jobId = decodePath(jobPart);
+  const video = decodePath(videoPart);
+  if (jobId == null || video == null || jobId === "" || video === "") {
+    return server.error(capabilities, request, 404, "not found");
+  }
+  const object = await readThumbnail(capabilities, jobId, video);
+  if (object == null) return server.error(capabilities, request, 404, "not found");
+  return new Response(object.body, {
+    headers: { "Content-Type": "image/png", "Cache-Control": "private, max-age=3600" },
+  });
+}
+
+/** Whether `pathname` is in the web app: a page, an action or a thumbnail, also one that the
+ * table does not have. */
+const inApp = (pathname: string): boolean =>
+  pathname === "/" ||
+  pathname === "/projects" ||
+  ["/projects/", "/builds", "/deployments", "/repositories/", "/r/", "/actions/", "/stills/"].some((prefix) =>
+    pathname.startsWith(prefix),
+  );
+
+/** The routes of the web app, or null when the path is none of them: the sign-in, the git views,
+ * the thumbnails, then the pages and the actions of `cloudApp`. */
+export async function web(capabilities: Capabilities<Allowed>, request: Request): Promise<Response | null | undefined> {
   const url = new URL(request.url);
   const { pathname } = url;
   if (pathname === "/login") return login(capabilities, url);
-  if (pathname === "/callback") {
-    return webSignIn(request, url) ? callback(capabilities, request, url) : clientCallback(capabilities, request, url);
-  }
   if (pathname === "/signed-out") return signedOut(capabilities);
   if (pathname.startsWith(`${API}/`)) {
     const named = /^\/api\/artifacts\/namespaces\/[^/]+\/repos\/([^/]+)/.exec(pathname)?.[1];
@@ -1095,226 +1154,15 @@ export async function web(
     if (name != null && (await archivedRepository(capabilities, name)) != null) return text(404, "not found");
     return artifactsHandler(capabilities)(request);
   }
-  const buildRoute = /^\/builds(?:\/([^/]+))?$/.exec(pathname);
-  const deploymentRoute = /^\/deployments(?:\/([^/]+))?$/.exec(pathname);
-  const jobRoute =
-    /^\/(?:repositories|projects)\/([^/]+)\/jobs\/([0-9a-f]{40})\/([^/]+)\/([1-9]\d*)(?:\/(retry))?$/.exec(pathname);
-  const repositoryRoute =
-    /^\/projects(?:\/([^/]+)(?:\/(drafts|tree|blob|builds|deployments|commits|commit|history|versions)(?:\/(.+))?)?)?$/.exec(
-      pathname,
-    );
-  const app =
-    pathname === "/" ||
-    pathname === "/logout" ||
-    pathname === "/preferences" ||
-    pathname === "/projects" ||
-    pathname.startsWith("/projects/") ||
-    pathname.startsWith("/builds") ||
-    pathname.startsWith("/deployments") ||
-    pathname.startsWith("/repositories/") ||
-    pathname.startsWith("/stills/") ||
-    pathname.startsWith("/r/");
-  if (!app) return null;
-  const method = request.method;
-  const builtRoute = /^\/r\/([^/]+)\/(?:@([0-9a-f]{40})\/)?(.*)$/.exec(pathname);
-  if (builtRoute?.[1] != null && (await archivedRepository(capabilities, builtRoute[1])) != null) {
-    return errorPage(capabilities, request, 404, `the repository ${builtRoute[1]} is archived`);
-  }
+  const answer = await server.fetch(capabilities, request);
+  if (answer != null || !inApp(pathname)) return answer;
   if ((await levelOf(capabilities, request)) == null) {
-    return away(request, `/login?next=${encodeURIComponent(pathname)}`);
+    return server.reply(capabilities, request, away(`/login?next=${encodeURIComponent(pathname)}`));
   }
-  if (builtRoute?.[1] != null) {
-    if (method !== "GET" && method !== "HEAD") return errorPage(capabilities, request, 405, "get a video with GET");
-    return videoLinkPage(capabilities, request, builtRoute[1], builtRoute[2], builtRoute[3] ?? "");
+  const still = /^\/stills\/([^/]+)\/([^/]+)$/.exec(pathname);
+  if (still?.[1] != null && still[2] != null) {
+    if (request.method !== "GET" && request.method !== "HEAD") return new Response(null, { status: 405 });
+    return stillPage(capabilities, request, still[1], still[2]);
   }
-  const stillRoute = /^\/stills\/([^/]+)\/([^/]+)$/.exec(pathname);
-  if (stillRoute?.[1] != null && stillRoute[2] != null) {
-    if (method !== "GET" && method !== "HEAD") return errorPage(capabilities, request, 405, "get a thumbnail with GET");
-    return stillPage(capabilities, request, stillRoute[1], stillRoute[2]);
-  }
-  // An action comes from a page of the app: a cookie of another site's request does nothing.
-  if (method !== "GET" && method !== "HEAD" && request.headers.get("Origin") !== config.app.origin) {
-    return errorPage(capabilities, request, 403, "an action of the web app comes from its own pages");
-  }
-  if (pathname === "/preferences") {
-    return updatePreferences(capabilities, request, sessionUser(request), (status, message) =>
-      errorPage(capabilities, request, status, message),
-    );
-  }
-  if (jobRoute != null) {
-    const project = decodePath(jobRoute[1] ?? "");
-    if (project == null) return errorPage(capabilities, request, 404, "not found");
-    const commit = jobRoute[2] ?? "";
-    const kind = jobRoute[3] ?? "";
-    const n = jobRoute[4] ?? "";
-    if (jobRoute[5] != null) {
-      if (method !== "POST") return errorPage(capabilities, request, 405, "retry a job with POST");
-      const bodyType = request.headers.get("content-type") ?? "";
-      const fields = bodyType.includes("application/json")
-        ? await actionFields(request, ["redirect"])
-        : new Map<string, string>();
-      const existing = await jobOf(capabilities, `${project}@${commit}/${kind}/${n}`);
-      if (existing == null || (await archivedRepository(capabilities, existing.project)) != null) {
-        return errorPage(capabilities, request, 404, "not found");
-      }
-      const result = await retryJob(capabilities, existing.id, sessionUser(request));
-      if ("refused" in result) return errorPage(capabilities, request, 409, result.refused);
-      if (fields.get("redirect") === "commit") return redirect(commitUrl(result.job.project, result.job.commit));
-      return redirect(jobUrl(result.job.project, result.job.commit, result.job.kind, result.job.n));
-    }
-    if (method !== "GET" && method !== "HEAD") return errorPage(capabilities, request, 405, "get a job with GET");
-    return jobPage(capabilities, request, project, commit, kind, n);
-  }
-  if (pathname === "/logout")
-    return method === "POST"
-      ? logout(capabilities, request)
-      : errorPage(capabilities, request, 405, "sign out with POST");
-  if (pathname === "/") {
-    return method === "GET"
-      ? videosPage(capabilities, request, {})
-      : errorPage(capabilities, request, 405, "not an action of the web app");
-  }
-  if (pathname === "/projects") {
-    if (method === "POST") {
-      const fields = await actionFields(request, ["name"]);
-      const name = fields.get("name") ?? "";
-      if (!validRepository(name)) return videosPage(capabilities, request, { name: REPOSITORY_RULE });
-      if ((await archivedRepository(capabilities, name)) != null) {
-        return videosPage(capabilities, request, { name: `the repository ${name} is archived` });
-      }
-      using existing = await openRepository(capabilities, name);
-      if (existing == null) {
-        using repo = await makeRepository(capabilities, name);
-        await forgetRepository(capabilities, name);
-      }
-      return redirect(repositoryUrl(name));
-    }
-    return errorPage(capabilities, request, 405, "not an action of the web app");
-  }
-  if (buildRoute != null) {
-    if (method !== "GET") return errorPage(capabilities, request, 405, "not an action of the web app");
-    if (buildRoute[1] != null) return errorPage(capabilities, request, 404, "not found");
-    return buildsPage(capabilities, request, url, null);
-  }
-  if (deploymentRoute != null) {
-    if (method !== "GET") return errorPage(capabilities, request, 405, "not an action of the web app");
-    if (deploymentRoute[1] != null) return errorPage(capabilities, request, 404, "not found");
-    return deploymentsPage(capabilities, request, url, null);
-  }
-  const repository = repositoryRoute?.[1];
-  if (repository == null) return errorPage(capabilities, request, 404, "not found");
-  if (!validRepository(repository)) return errorPage(capabilities, request, 404, REPOSITORY_RULE);
-  const section = repositoryRoute?.[2];
-  const tail = repositoryRoute?.[3];
-  if ((await archivedRepository(capabilities, repository)) != null) {
-    if (method === "POST" && section === "drafts" && tail != null) {
-      return errorPage(capabilities, request, 403, `the repository ${repository} is archived`);
-    }
-    return errorPage(capabilities, request, 404, `there is no repository ${repository}`);
-  }
-  if (section == null) {
-    if (method === "GET") return mainPage(capabilities, request, repository);
-    if (method === "DELETE") {
-      await archiveRepository(capabilities, repository, sessionUser(request));
-      return redirect("/");
-    }
-    return errorPage(capabilities, request, 405, "not an action of the web app");
-  }
-  if (section === "tree" || section === "blob") {
-    if (method !== "GET") return errorPage(capabilities, request, 405, "not an action of the web app");
-    return codePage(capabilities, request, url, repository, section, tail);
-  }
-  if (section === "builds") {
-    if (tail != null) return errorPage(capabilities, request, 404, "not found");
-    if (method !== "GET") return errorPage(capabilities, request, 405, "not an action of the web app");
-    return buildsPage(capabilities, request, url, repository);
-  }
-  if (section === "deployments") {
-    if (tail != null) return errorPage(capabilities, request, 404, "not found");
-    if (method !== "GET") return errorPage(capabilities, request, 405, "not an action of the web app");
-    return deploymentsPage(capabilities, request, url, repository);
-  }
-  if (section === "history") {
-    if (method !== "GET") return errorPage(capabilities, request, 405, "not an action of the web app");
-    if (tail == null) return historyPage(capabilities, request, repository);
-    return versionPage(capabilities, request, repository, tail);
-  }
-  if (section === "versions") {
-    if (method !== "GET") return errorPage(capabilities, request, 405, "not an action of the web app");
-    const parts = tail == null ? null : /^([1-9]\d*)\/changes\/([^/]+)$/.exec(tail);
-    if (parts?.[1] == null || parts[2] == null) return errorPage(capabilities, request, 404, "not found");
-    const video = decodePath(parts[2]);
-    if (video == null) return errorPage(capabilities, request, 404, "not found");
-    return versionVideoDiffPage(capabilities, request, repository, parts[1], video);
-  }
-  if (section === "drafts" && tail != null) {
-    const parts = /^(.*)\/changes\/([^/]+)$/.exec(tail);
-    if (parts?.[1] != null && parts[2] != null) {
-      if (method !== "GET") return errorPage(capabilities, request, 405, "not an action of the web app");
-      const branch = decodePath(parts[1]);
-      const video = decodePath(parts[2]);
-      if (branch == null || video == null) return errorPage(capabilities, request, 404, "not a branch");
-      if (branch === "main") return redirect(repositoryUrl(repository));
-      return draftVideoDiffPage(capabilities, request, repository, branch, video);
-    }
-  }
-  if (section === "commits") {
-    if (tail == null) return errorPage(capabilities, request, 404, "not found");
-    if (method !== "GET") return errorPage(capabilities, request, 405, "not an action of the web app");
-    const branch = decodePath(tail);
-    if (branch == null) return errorPage(capabilities, request, 404, "not a branch");
-    return commitsPage(capabilities, request, url, repository, branch);
-  }
-  if (section === "commit") {
-    if (tail == null) return errorPage(capabilities, request, 404, "not found");
-    if (method !== "GET") return errorPage(capabilities, request, 405, "not an action of the web app");
-    const sha = decodePath(tail);
-    if (sha == null) return errorPage(capabilities, request, 404, "not found");
-    return commitPage(capabilities, request, repository, sha);
-  }
-  if (tail == null) {
-    return method === "GET"
-      ? branchesPage(capabilities, request, repository)
-      : errorPage(capabilities, request, 405, "not an action of the web app");
-  }
-  const branch = decodePath(tail);
-  if (branch == null) return errorPage(capabilities, request, 404, "not a branch");
-  if (branch === "main") return redirect(repositoryUrl(repository));
-  if (method === "GET") return branchPage(capabilities, request, repository, branch, null);
-  if (method === "POST") {
-    // Rename, Publish (it accepts the draft) or Close. Only Publish moves main (the MCP tool
-    // publish too). Publish gives the version the name of the draft.
-    const fields = await actionFields(request, ["action", "commit", "name"]);
-    const action = fields.get("action") ?? "";
-    if (action === "rename") {
-      const next = cleanDraftName(fields.get("name") ?? "");
-      if (next === "") return errorPage(capabilities, request, 400, "a draft needs a name");
-      const refs = await cachedRefs(capabilities, repository);
-      if (refs == null || !refs.heads.some((head) => head.name === branch)) {
-        return errorPage(capabilities, request, 404, `${repository} has no draft ${branch}`);
-      }
-      await renameDraft(capabilities, repository, branch, next);
-      return redirect(branchUrl(repository, branch));
-    }
-    const commit = fields.get("commit") ?? "";
-    if (!/^[0-9a-f]{40}$/.test(commit))
-      return errorPage(capabilities, request, 400, "Publish and Close need the whole commit id");
-    if (action === "close") {
-      const refused = await closeDraft(capabilities, repository, branch, commit);
-      if (refused != null) return branchPage(capabilities, request, repository, branch, refused);
-      return redirect(draftsUrl(repository));
-    }
-    if (action !== "publish")
-      return errorPage(capabilities, request, 400, "an action of a draft is publish, close or rename");
-    const result = await capabilities.bindings.PUBLISHER.getByName(`publish:${repository}`).publish(
-      repository,
-      branch,
-      commit,
-      sessionUser(request),
-    );
-    if ("refused" in result)
-      return branchPage(capabilities, request, repository, branch, `publish refused: ${result.refused}`);
-    return redirect(versionUrl(repository, result.version.number));
-  }
-  return errorPage(capabilities, request, 405, "not an action of the web app");
+  return server.error(capabilities, request, 404, "not found");
 }

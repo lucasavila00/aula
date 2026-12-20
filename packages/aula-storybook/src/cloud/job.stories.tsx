@@ -14,12 +14,13 @@ import {
   jobStopped,
   jobTypicalWriter,
 } from "./fixtures.ts";
-import { PageStory } from "./inertia.tsx";
+import { PageStory, storyCapabilities } from "./inertia.tsx";
 
 const meta = {
   title: "Cloud/Job",
   component: Job,
   parameters: { layout: "fullscreen" },
+  args: { capabilities: storyCapabilities },
   render: (args) => <PageStory component={Job} name="Job" props={args} />,
 } satisfies Meta<typeof Job>;
 

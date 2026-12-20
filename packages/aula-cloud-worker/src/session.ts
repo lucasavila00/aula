@@ -9,7 +9,6 @@ import { decodeJwt } from "jose";
 import { discovery, validToken } from "./auth.ts";
 import type { BindingsCapability, FetchCapability } from "./capabilities.ts";
 import { settings, text } from "./env.ts";
-import { away } from "./inertia.ts";
 import { base64url } from "./token.ts";
 
 const SESSION = "aula-session";
@@ -74,25 +73,22 @@ export function sessionEmail(request: Request): string | null | undefined {
   return typeof email === "string" && email !== "" ? email : null;
 }
 
-/** Sign out: ends the session, and sends the browser to the sign-out of the issuer, which comes
- * back to the app. With an issuer that has no sign-out, the browser goes to /signed-out: the app
- * would sign it in again at once. */
+/** Sign out: the cookie that ends the session, and the URL of the sign-out of the issuer, which
+ * comes back to the app. With an issuer that has no sign-out, the URL is /signed-out: the app
+ * would sign the browser in again at once. */
 export async function logout(
   capabilities: Capabilities<FetchCapability | BindingsCapability>,
-  request: Request,
-): Promise<Response> {
+): Promise<{ readonly url: string; readonly cookie: string }> {
   const config = settings(capabilities.bindings);
   const { logout: end } = await discovery(capabilities);
-  let target = "/signed-out";
+  let url = "/signed-out";
   if (end != null) {
-    const url = new URL(end);
-    url.searchParams.set("client_id", config.clientId);
-    url.searchParams.set("post_logout_redirect_uri", `${config.app.origin}/`);
-    target = url.href;
+    const target = new URL(end);
+    target.searchParams.set("client_id", config.clientId);
+    target.searchParams.set("post_logout_redirect_uri", `${config.app.origin}/`);
+    url = target.href;
   }
-  const response = away(request, target);
-  response.headers.append("Set-Cookie", setCookie(capabilities, SESSION, "", "/", 0));
-  return response;
+  return { url, cookie: setCookie(capabilities, SESSION, "", "/", 0) };
 }
 
 /** The path of the app that a sign-in goes back to, or "/": a path of the app's pages, which

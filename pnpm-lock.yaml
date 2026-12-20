@@ -167,6 +167,9 @@ importers:
 
   packages/aula-cloud-client:
     dependencies:
+      '@beff/diy':
+        specifier: ^0.0.38
+        version: 0.0.38
       '@cloudflare/artifacts':
         specifier: 0.1.0
         version: 0.1.0(react@19.3.1)
@@ -182,6 +185,9 @@ importers:
       aula-cloud-core:
         specifier: workspace:*
         version: link:../aula-cloud-core
+      aula-inertia:
+        specifier: workspace:*
+        version: link:../aula-inertia
       aula-ui:
         specifier: workspace:*
         version: link:../aula-ui
@@ -213,6 +219,9 @@ importers:
       '@beff/client':
         specifier: ^1.0.1
         version: 1.0.1
+      aula-inertia:
+        specifier: workspace:*
+        version: link:../aula-inertia
       aula-ui:
         specifier: workspace:*
         version: link:../aula-ui
@@ -240,6 +249,9 @@ importers:
       aula-engine:
         specifier: workspace:*
         version: link:../aula-engine
+      aula-inertia:
+        specifier: workspace:*
+        version: link:../aula-inertia
       aula-ui:
         specifier: workspace:*
         version: link:../aula-ui
@@ -306,6 +318,9 @@ importers:
       '@beff/diy':
         specifier: ^0.0.38
         version: 0.0.38
+      '@inertiajs/core':
+        specifier: 3.12.0
+        version: 3.12.0
       aula-engine:
         specifier: workspace:*
         version: link:../aula-engine
@@ -449,6 +464,9 @@ importers:
 
   packages/aula-storybook:
     dependencies:
+      '@beff/diy':
+        specifier: ^0.0.38
+        version: 0.0.38
       '@cloudflare/artifacts':
         specifier: 0.1.0
         version: 0.1.0(react@19.3.1)
