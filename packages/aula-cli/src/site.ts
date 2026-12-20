@@ -93,12 +93,12 @@ export interface SiteArguments {
   /** True when `aula site --json-metadata` writes its site into the current folder, which may be
    * the repository. */
   insideRepository?: boolean | null | undefined;
-  /** The voice whose cues `aula site --narration` made: the page data names it, and the player
-   * starts with it. None: each video's recommended voice. */
+  /** The voice whose cues `aula site --narration --narrator-url` made: the page data names it,
+   * and the player starts with it. None: each video's recommended voice. */
   narrator?: string | null | undefined;
-  /** The URL of the host data of the host of the site, from the site root (`aula site --narration`:
-   * `aula-host.json`): the page data names it. The site then bundles only the voices of
-   * `bundle.voices`, as the host has only those. None: no host data. */
+  /** The URL of the host data of the host of the site, from the site root
+   * (`aula site --narration --narrator-url`: `aula-host.json`): the page data names it. The site
+   * then bundles only the voices of `bundle.voices`, as the host has only those. None: no host data. */
   host?: string | null | undefined;
   /** True when `runSite` needs the SHA-256 of each player file (`--json-metadata`). */
   hashPlayer?: boolean | null | undefined;

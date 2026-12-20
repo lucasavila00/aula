@@ -10,10 +10,10 @@ player share.
 
 ### The command
 
-The cloud runs `aula site` with `--narration`, `--json-metadata` and `--thumbnails`. Refer to [`site`](./cli.md#site) and [A site](./site.md#a-site).
+The cloud runs `aula site` with `--narration`, `--narrator-url`, `--json-metadata` and `--thumbnails`. Refer to [`site`](./cli.md#site) and [A site](./site.md#a-site).
 
 ```sh
-aula site dist --narration http://narration --json-metadata aula-build.json --thumbnails /tmp/aula-thumbnails
+aula site dist --narration --narrator-url http://narration --json-metadata aula-build.json --thumbnails /tmp/aula-thumbnails
 ```
 
 | Rule | Detail |
@@ -27,7 +27,7 @@ aula site dist --narration http://narration --json-metadata aula-build.json --th
 
 ### The narration service
 
-The base URL is the value of `--narration`. Each JSON body has a Beff type in `aula-cloud-core`. An error answer is a status of 400 or more and one line of text.
+The base URL is the value of `--narrator-url`. `--narration` turns the narration of this build on. `--narrator-url` needs `--narration`. Each JSON body has a Beff type in `aula-cloud-core`. An error answer is a status of 400 or more and one line of text.
 
 | Request | Body | Answer |
 | --- | --- | --- |

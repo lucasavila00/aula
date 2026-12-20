@@ -22,6 +22,7 @@ export const STEPS: readonly (readonly [string, readonly string[]])[] = [
       "site",
       "dist",
       "--narration",
+      "--narrator-url",
       `http://${NARRATION_HOST}`,
       "--json-metadata",
       METADATA,

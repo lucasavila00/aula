@@ -3,7 +3,7 @@
 // through the `AI` binding of the install, and the build of a commit makes each finished cue that
 // R2 does not have.
 //
-// The phase `narration` of `aula site --narration http://narration` runs in the Container. The
+// The phase `narration` of `aula site --narration --narrator-url http://narration` runs in the Container. The
 // Container has no Internet: the Worker answers http://narration/ (`Narration` of
 // narration-worker.ts):
 //

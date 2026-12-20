@@ -88,7 +88,7 @@ A series that wants one look for its site gives `page` in the repository theme.
 - Anchors are `#c<n>` (chapter) and `#c<n>p<m>` (paragraph).
 - A path that is not a file gets the host's 404. There is no fallback page.
 - `--base <path>` sets the `<base>` of the page. URLs are relative, so no base is needed on most hosts.
-- `--narration <url>` narrates with the voice of that aula-cloud install. The player reads `aula-host.json`.
+- `--narration` narrates the site in this build. `--narrator-url <url>` is the base URL of the narration service of the host. It needs `--narration`. `--narrator-url` without `--narration` is a wrong argument. The player reads `aula-host.json`.
 - `--json-metadata <file>` writes the metadata file of [contract 1](./build.md), with the snapshot. A check error is then not a failed command: the file has the errors, and the exit code is 0.
 - `--thumbnails <folder>` draws a PNG of each video into `<folder>/<id>.png`. The PNG is outside the site. With `--json-metadata`, each video of the metadata file has that path in `thumbnail`. Without `--thumbnails`, `thumbnail` is `null`.
 - A plain `aula site` draws no picture. The site draws its thumbnails in the browser.

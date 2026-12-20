@@ -2,7 +2,7 @@
 
 The `aula` command of [aula](https://github.com/lucasavila00/aula): it runs chapter modules on the [`@beff/aula`](https://www.npmjs.com/package/@beff/aula) engine, checks and lints them, writes PNG pictures for review, exports MP4 videos, makes websites, and serves the web player, which narrates in the browser: aula-voice on WebAssembly.
 
-`aula site` writes a website of the videos. With `--narration`, `--json-metadata` and `--thumbnails`, it also writes the cloud build of contract 1 that `reference/build.md` of `@beff/aula-method` gives.
+`aula site` writes a website of the videos. With `--narration`, `--narrator-url`, `--json-metadata` and `--thumbnails`, it also writes the cloud build of contract 1 that `reference/build.md` of `@beff/aula-method` gives.
 
 It needs Node 26. Narration (aula-voice, the aula voices `aula/emma`, `aula/dora-pt` and `aula/dora-es`) needs only Node. A voice id is `<provider>/<voice>`: `aula/<name>` or `phonon/<name>`. `aula export` needs ffmpeg. `aula --help` lists the commands. `reference/cli.md` of `@beff/aula-method` has the rest, and its `METHOD.md` has the setup.
 

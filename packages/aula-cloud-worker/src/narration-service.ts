@@ -1,5 +1,5 @@
 // The request handler of the narration service of a build (`Narration` of narration-worker.ts):
-// the build API of contract 1 between `aula site --narration <url>` and the Worker of
+// the build API of contract 1 between `aula site --narration --narrator-url <url>` and the Worker of
 // aula-cloud. The JSON bodies cross a boundary, so Beff parses them with the types of
 // aula-cloud-core. `POST /start` checks the contract and the language of the build; its refusal is
 // one line, which the Job keeps as the error of the build.
