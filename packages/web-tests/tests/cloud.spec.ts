@@ -1640,7 +1640,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect((await fetch(`${APP}/api/artifacts/namespaces/default/repos`)).status).toBe(401);
   });
 
-  await test.step("a new person sees no Code tab, Builds tab or code diff until they turn on developer mode", async () => {
+  await test.step("a new person sees no Code tab, Builds tab or code diff until they turn on code mode", async () => {
     const tabs = page.getByRole("navigation", { name: "Project tabs" });
     await expect(tabs.getByRole("link", { name: "Code", exact: true })).toHaveCount(0);
     await expect(tabs.getByRole("link", { name: "Builds", exact: true })).toHaveCount(0);
@@ -1663,7 +1663,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await expectWhiteText(publish, "--aula-accent");
     await expect(page.getByRole("button", { name: "Close" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Approve" })).toHaveCount(0);
-    // A failed draft has a greyed Error button, with no job or error details outside developer
+    // A failed draft has a greyed Error button, with no job or error details outside code
     // mode.
     await page.goto(`${APP}/projects/finance/drafts/broken`);
     await expect(page.getByRole("button", { name: "Error", exact: true })).toBeDisabled();
@@ -1685,22 +1685,22 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       preview("bob/columns", "two-columns"),
     );
 
-    // The profile menu shows who is signed in, with developer mode off. The arrow keys move between
+    // The profile menu shows who is signed in, with code mode off. The arrow keys move between
     // its items, and Escape closes it and gives the focus back to its button.
     const profile = page.getByRole("button", { name: "alice@example.com" });
     await profile.focus();
     await page.keyboard.press("Enter");
     const menu = page.getByRole("menu", { name: "Profile" });
     await expect(menu).toContainText("alice@example.com");
-    // Developer mode is a menu item that holds a switch.
-    const developer = menu.getByRole("menuitem", { name: "Developer mode" });
-    await expect(developer.getByRole("switch", { name: "Developer mode" })).toHaveAttribute("aria-checked", "false");
+    // Code mode is a menu item that holds a switch.
+    const codeMode = menu.getByRole("menuitem", { name: "Code mode" });
+    await expect(codeMode.getByRole("switch", { name: "Code mode" })).toHaveAttribute("aria-checked", "false");
     const signOut = menu.getByRole("menuitem", { name: "Sign out" });
-    await expect(developer).toBeFocused();
+    await expect(codeMode).toBeFocused();
     await page.keyboard.press("ArrowDown");
     await expect(signOut).toBeFocused();
     await page.keyboard.press("ArrowUp");
-    await expect(developer).toBeFocused();
+    await expect(codeMode).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(menu).toBeHidden();
     await expect(profile).toBeFocused();
@@ -1709,9 +1709,9 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     // Turning it on saves the preference, and an Inertia visit gives the page its new props with
     // the menu open: the code diff is there, and the document did not load again.
     const loaded = loads;
-    await developer.getByRole("switch").click();
+    await codeMode.getByRole("switch").click();
     await expect(page.getByRole("region", { name: "Code diff" })).toBeVisible();
-    await expect(developer.getByRole("switch")).toHaveAttribute("aria-checked", "true");
+    await expect(codeMode.getByRole("switch")).toHaveAttribute("aria-checked", "true");
     await page.keyboard.press("Escape");
     await expect(page.getByRole("region", { name: "Jobs", exact: true })).toBeVisible();
 

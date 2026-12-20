@@ -1,5 +1,5 @@
 // The Commit page of the aula-cloud web app: one commit's message, author, time, build state,
-// jobs with their Retry button, videos and, with developer mode on, its code diff against its
+// jobs with their Retry button, videos and, with code mode on, its code diff against its
 // parent.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
@@ -8,7 +8,7 @@ import { Commit } from "../../../aula-cloud-client/src/pages.tsx";
 import {
   commitBuildingWriter,
   commitChanges,
-  commitDeveloperModeOff,
+  commitCodeModeOff,
   commitFailedWriter,
   commitLongNames,
   commitOlderAula,
@@ -33,6 +33,6 @@ export const Writer: Story = { args: commitTypicalWriter };
 export const FailedBuild: Story = { args: commitFailedWriter };
 export const Building: Story = { args: commitBuildingWriter };
 export const LongNames: Story = { args: commitLongNames };
-export const DeveloperModeOff: Story = { args: commitDeveloperModeOff };
+export const CodeModeOff: Story = { args: commitCodeModeOff };
 export const Changes: Story = { args: commitChanges };
 export const OlderAula: Story = { args: commitOlderAula };

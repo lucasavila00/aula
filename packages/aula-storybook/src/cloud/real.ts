@@ -1,7 +1,7 @@
 // The props of pages of the live aula-cloud install (project test123), in real/: the draft and
 // version pages show the data of real work. The app trusts the props of the Worker (main.tsx of
 // aula-cloud-client), and so do the stories. The Storybook has no copy of their repositories, so
-// the stories of the code diff (developer mode) use fixtures.ts.
+// the stories of the code diff (code mode) use fixtures.ts.
 //
 // The install has one draft (published) and one version. draft-published and version-first are
 // its pages, mapped to the props of this page shape: the author is the person who pushed, the time
