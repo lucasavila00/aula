@@ -533,7 +533,7 @@ test("kept values that do not parse here: each setting is its default, with no t
   const values = [
     '{"_tag":"mixed","voices":["hugh"]}',
     '{"_tag":"picked","narrator":"phonon/nobody"}',
-    '{"_tag":"picked","narrator":"aula/aula"}',
+    '{"_tag":"picked","narrator":"aula/retired"}',
   ];
   for (const value of values) {
     store.setItem(SETTINGS.narrator.key, value);

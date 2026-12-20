@@ -80,7 +80,7 @@ test("the catalog has the facts of each voice", async () => {
   expect(catalogVoice(catalog, "aula/emma")).toMatchObject({ provider: "aula", locale: "en-GB", name: "Emma" });
   expect(catalogVoice(catalog, "aula/dora-pt")).toMatchObject({ provider: "aula", locale: "pt-BR", name: "Dora" });
   expect(catalogVoice(catalog, "aula/dora-es")).toMatchObject({ provider: "aula", locale: "es-419", name: "Dora" });
-  expect(catalog.voices.map((voice) => voice.id)).not.toContain("aula/aula");
+  expect(catalog.voices.map((voice) => voice.id)).not.toContain("aula/retired");
 });
 
 test("every id is <provider>/<voice>, with the provider of its row (a cloud voice: cloud-<model>)", async () => {

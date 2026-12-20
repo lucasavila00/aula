@@ -82,7 +82,7 @@ test("a narrator value that does not parse here, or an id that is not a voice of
     '{"_tag":"picked","narrator":1}',
     // An id that this player does not know: a voice of a newer version, or a retired id.
     '{"_tag":"picked","narrator":"phonon/nobody"}',
-    '{"_tag":"picked","narrator":"aula/aula"}',
+    '{"_tag":"picked","narrator":"aula/retired"}',
     '{"_tag":"picked","narrator":"kokoro/af"}',
     // The shape of #1024 before #1040.
     '{"_tag":"picked","engine":"phonon","language":"en-gb","voice":"hugh"}',

@@ -316,7 +316,7 @@ mod tests {
             assert!(voice.id.starts_with(provider));
         }
         assert_eq!(voices()[0].id, "aula/emma");
-        assert!(voice("aula/aula").is_none());
+        assert!(voice("aula/legacy").is_none());
     }
 
     #[test]

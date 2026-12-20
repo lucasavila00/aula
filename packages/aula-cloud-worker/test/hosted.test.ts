@@ -52,11 +52,18 @@ test("a bundle of no voice keeps the default voice and the stems, and no bundle 
 const siteList = (catalog: unknown, hostedFiles: readonly unknown[]) =>
   JSON.stringify({ _tag: "Right", right: { paths: { hosted: hostedFiles }, catalog } });
 
-test("a site list with no per-language default voice (old aula) mirrors its paths.hosted unfiltered", () => {
-  // An aula 0.43.0 site list: the catalog languages have `aulaVoice` and no `defaultVoice`.
+test("an old aula site list uses its top-level defaultVoice and filters the other voices out", () => {
+  // An aula 0.43.0 site list: the catalog has a top-level defaultVoice and languages[].aulaVoice,
+  // and its paths.hosted lists the files of every voice of the catalogue.
   const old = siteList(
     {
-      voices: [voice("aula/aula", "weight"), voice("phonon/maeve", "shared", "maeve")],
+      voices: [
+        voice("aula/legacy", "weight"),
+        voice("phonon/maeve", "shared", "maeve"),
+        voice("phonon/zoey", "shared", "zoey"),
+        voice("phonon/debora", "pt", "debora"),
+      ],
+      defaultVoice: "aula/legacy",
       languages: [
         {
           language: "en",
@@ -66,7 +73,7 @@ test("a site list with no per-language default voice (old aula) mirrors its path
         },
       ],
     },
-    [hosted[0], hosted[1], hosted[2], hosted[6]],
+    hosted,
   );
   expect(siteHostedUrls(old, ["phonon/maeve"], "en")).toEqual([
     "https://assets.example/aula-voice/models/aula-voice/weight/aula-voice.avw",
@@ -90,4 +97,11 @@ test("a site list with per-language default voices filters to the default voice 
     "https://assets.example/aula-models/phonon/maeve/voice.safetensors",
     "https://assets.example/aula-ost/stems/stem/take.wav",
   ]);
+});
+
+test("a site list with no default voice anywhere is an error", () => {
+  const missing = siteList({ voices, languages: [] }, hosted);
+  expect(siteHostedUrls(missing, ["phonon/maeve"], "en")).toBe(
+    "the site list (site-<build>.json) has no default voice",
+  );
 });

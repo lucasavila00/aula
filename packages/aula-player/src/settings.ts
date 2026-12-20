@@ -141,8 +141,9 @@ const times =
  *
  * - `aula.narrator`: `{ "_tag": "picked", "narrator": "phonon/hugh" }` (#1040). The id of a voice
  *   that is not a voice of the page (`PageData.voices`: a voice of another repository that `aula web`
- *   served at the same origin and path, of another language), or a retired id such as `aula/aula`,
- *   is not valid here: the video uses its recommended voice. `{ "_tag": "recommended" }` is the video's value.
+ *   served at the same origin and path, of another language), or a retired id such as the old
+ *   shared aula voice, is not valid here: the video uses its recommended voice.
+ *   `{ "_tag": "recommended" }` is the video's value.
  * - `aula.captions`: `{ "on": false, "size": "large" }`.
  * - `aula.captions.colors`: `{ "colors": "yellow-on-dark" }` (#1159).
  * - `aula.captions.position` is no longer read (#1356): a stored value is ignored, and the
