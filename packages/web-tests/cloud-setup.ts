@@ -132,9 +132,9 @@ export async function wranglerDev(app: string, log: string, host: string) {
 
 /** Calls `method` of `target`, an object of Wrangler's API, with `args`. */
 async function call(target: unknown, method: string, ...args: unknown[]): Promise<unknown> {
-  const run: unknown = Reflect.get(Object(target), method);
-  if (typeof run !== "function") throw new Error(`Wrangler's API has no ${method}`);
-  return await Reflect.apply(run, target, args);
+  const found: unknown = Reflect.get(Object(target), method);
+  if (typeof found !== "function") throw new Error(`Wrangler's API has no ${method}`);
+  return await Reflect.apply(found, target, args);
 }
 
 /** The local R2 bucket and D1 database of an install, which `wrangler dev` keeps in
@@ -354,7 +354,7 @@ export const test = base.extend<
 });
 
 /** The Wrangler config that `npx aula-cloud wrangler` writes in an install. */
-export const GENERATED_CONFIG = ".aula-cloud/wrangler.jsonc";
+const GENERATED_CONFIG = ".aula-cloud/wrangler.jsonc";
 
 /** The secret of the test client of the Keycloak of the tests: it also signs the media tokens of
  * the app. */
