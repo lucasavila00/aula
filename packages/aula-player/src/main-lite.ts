@@ -34,13 +34,12 @@ import "virtual:polyfills";
 import { fault, PAGE_DATA_ID } from "aula-engine";
 
 import { crashOf, placeText, showCrash } from "./crash.ts";
-import { CLOUD_VOICE } from "./narrator/page-narrator.ts";
 import { pageData } from "./page-data.ts";
 import { mountDialogs } from "./pages/mount.tsx";
 import { bugReport } from "./report.ts";
 import type { Place } from "./route.ts";
 import { createApp, type Platform } from "./services.ts";
-import { SETTINGS, type SettingStore, viewer, writeSetting } from "./settings.ts";
+import { CLOUD_VOICE, SETTINGS, type SettingStore, viewer, writeSetting } from "./settings.ts";
 import { siteFiles } from "./site-bundle.ts";
 import { uiStrings } from "./ui-catalog/index.ts";
 

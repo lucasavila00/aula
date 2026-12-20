@@ -15,6 +15,7 @@ import type { KeptCaptions } from "../parsers.ts";
 import {
   type Choice,
   type Choices,
+  CLOUD_VOICE,
   MENU_OPTIONS,
   MENU_ROWS,
   type MenuRowId,
@@ -23,6 +24,7 @@ import {
   type SettingValues,
   type Speed,
   SPEED_OPTIONS,
+  recommendedVoice,
   VIDEO,
   type VideoTheme,
   valueOf,
@@ -518,7 +520,7 @@ export function start(
       mix: VIDEO,
       mode: VIDEO,
     },
-    videoValues: videoValues(null, SETTINGS_DEFAULTS.mode, catalog),
+    videoValues: videoValues(null, SETTINGS_DEFAULTS.mode, catalog, voices),
     language,
     voices,
     page,
@@ -589,14 +591,15 @@ export const pageMode = (state: UiState): Mode => forcedMode(state) ?? setting(s
 export const pageColors = (state: UiState): { accent: string; stage: string } | null | undefined =>
   state.look == null ? null : { accent: state.look.page.accent[pageMode(state)], stage: state.look.background };
 
-/** The player's setting of the voice for the build, with the narrator `narrator`: the video's
- * value is "Use recommended" (null). */
-export const choiceOf = (narrator: Choice<string>): VoiceChoice => ({
-  picked: narrator._tag === "video" ? null : narrator.value,
+/** The player's setting of the voice for the build, with the narrator `narrator` on a page whose
+ * voices are `voices`: the video's value is "Use recommended", null, but `cloud/voice` on
+ * aula-cloud (`recommendedVoice`). */
+export const choiceOf = (narrator: Choice<string>, voices: readonly string[]): VoiceChoice => ({
+  picked: narrator._tag === "video" ? (voices.includes(CLOUD_VOICE) ? CLOUD_VOICE : null) : narrator.value,
 });
 
 /** The player's setting of the voice in `state`, as the build takes it. */
-export const voiceChoice = (state: UiState): VoiceChoice => choiceOf(state.settings.narrator);
+export const voiceChoice = (state: UiState): VoiceChoice => choiceOf(state.settings.narrator, state.voices);
 
 /** The player's pauses and mix in `state`, as the build takes them (#1115): the video's pauses
  * are null, so the build uses the pauses of the theme of each video. */
@@ -605,8 +608,8 @@ export const tuning = (state: UiState): Tuning => {
   return { pauses: pauses._tag === "video" ? null : pauses.value, mix: setting(state, "mix") };
 };
 
-/** The banner of a picked voice that is not the voice that the video recommends (#1038): the two
- * voices, or null when it hides. It shows on the player full only, until the viewer chooses a
+/** The banner of a picked voice that is not the recommended voice (#1038, `recommendedVoice`): the
+ * two voices, or null when it hides. It shows on the player full only, until the viewer chooses a
  * voice for the video, and only when the recommended voice is a voice of the page. */
 export function banner({
   video,
@@ -614,9 +617,10 @@ export function banner({
   settings,
   voices,
   page,
+  videoValues: values,
 }: UiState): { recommended: string; picked: string } | null | undefined {
   if (page === "lite" || video == null || video.theme == null || answered.includes(video.name)) return null;
-  const recommended = video.theme.narrator;
+  const recommended = values.narrator;
   const { narrator } = settings;
   if (narrator._tag === "video" || narrator.value === recommended || !voices.includes(recommended)) return null;
   return { recommended, picked: narrator.value };
@@ -1075,7 +1079,7 @@ const choose = (state: UiState, picked: Choice<string>): Step => {
  * the download of the one before. */
 function pick(state: UiState, picked: Choice<string>): Step {
   const before: UiEffect[] = state.picking ? [{ kind: "cancel load" }] : [];
-  const voice = effectiveVoice(state.videoValues.narrator, choiceOf(picked));
+  const voice = effectiveVoice(state.videoValues.narrator, choiceOf(picked, state.voices));
   before.push({ kind: "expect", voice });
   if (voiceOf(state, voice).provider !== "phonon") {
     const chosen = choose(state, picked);
@@ -1203,7 +1207,10 @@ export function reduce(state: UiState, event: UiEvent): Step {
         catalog: event.catalog,
         videoValues: {
           ...state.videoValues,
-          narrator: state.video?.theme == null ? event.catalog.defaultVoice : state.videoValues.narrator,
+          narrator:
+            state.video?.theme == null
+              ? recommendedVoice(event.catalog.defaultVoice, state.voices)
+              : state.videoValues.narrator,
           mix: event.catalog.mix,
         },
       });
@@ -1215,7 +1222,9 @@ export function reduce(state: UiState, event: UiEvent): Step {
         ...state,
         language: event.theme?.language ?? state.language,
         videoValues:
-          event.theme == null ? state.videoValues : videoValues(event.theme, state.videoValues.mode, state.catalog),
+          event.theme == null
+            ? state.videoValues
+            : videoValues(event.theme, state.videoValues.mode, state.catalog, state.voices),
         video: { name: event.name, theme: event.theme },
         look: event.theme ?? state.look,
       });

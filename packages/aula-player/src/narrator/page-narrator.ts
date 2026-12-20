@@ -13,6 +13,7 @@ import type { RunOptions } from "aula-project";
 import { browserTask } from "../pool/tasks.ts";
 import { getPoolMemoized, getVoiceLoadsMemoized, narratorWorkers, pageCatalog, voiceFile } from "../pool/page-pool.ts";
 import type { PageVoice } from "./serve.ts";
+import { CLOUD_VOICE } from "../settings.ts";
 import type { FilesCapability, PageAssetsCapability, PageCapability, ThreadCapability } from "../capabilities.ts";
 
 /** What the narrator of the page uses: the worker pool of the page. */
@@ -26,10 +27,6 @@ type PoolCapabilities = Capabilities<
   | RunStorageCapability
   | ThreadCapability
 >;
-
-/** The voice of the cues that aula-cloud made in the build of a video: the one voice of the player
- * lite. */
-export const CLOUD_VOICE = "cloud/voice";
 
 const SPEAK = browserTask("cue", "speak");
 const SPEAK_THREADS = browserTask("cue-threads", "speak");

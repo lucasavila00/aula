@@ -1267,6 +1267,8 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       headers: { Cookie: `aula-session=${session}` },
     });
     expect(target.status).toBe(200);
+    // No kept setting: the player full of aula-cloud speaks the cues of the build at once.
+    const cueRequest = page.waitForRequest(/\/aula-cue\/[0-9a-f]{64}$/, { timeout: 120_000 });
     const answer = await page.goto(link);
     expect(page.url()).toBe(link);
     expect(answer?.headers()["cross-origin-opener-policy"]).toBe("same-origin");
@@ -1280,6 +1282,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(frame).toMatch(new RegExp(`^${MEDIA}/s/[a-z2-7]+/two-columns/\\?grant=`));
     const hostRequests = cloud.host.requests.length;
     await plays(page);
+    cue = (await cueRequest).url().split("/").pop() ?? "";
     // The video plays with no request to aula's host.
     expect(cloud.host.requests.length).toBe(hostRequests);
     // The built site serves a Range request of a file of its tar and a 404 for a missing path.
@@ -1307,23 +1310,23 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     });
   });
 
-  await test.step("Cloud speaks the video from the cues of its build, with captions, and calls no model", async () => {
+  await test.step("Cloud speaks the video from the cues of its build at once, with captions, and calls no model", async () => {
     const calls = aiCalls().length;
+    // Still no kept setting: "Use recommended" is cloud/voice.
     await page.goto(preview("maria/two-columns", "two-columns"));
     const frame = page.frameLocator("iframe");
     const player = frame.locator("main");
     await expect(player).toHaveAttribute("data-build", "done", { timeout: 120_000 });
-    // The page of the site is the player full: it has the Narrator row.
+    await expect(frame.locator(".build-tag .playing-voice")).toHaveText("voice cloud/voice", { timeout: 120_000 });
+    // The page of the site is the player full: its Narrator row lists cloud/voice first, as the
+    // recommended voice.
     await press(frame.getByRole("button", { name: "Settings" }), frame);
-    await expect(frame.getByRole("menuitem", { name: /^Narrator/ })).toBeVisible();
     await frame.getByRole("menuitem", { name: /^Narrator/ }).click();
     const dialog = frame.getByRole("dialog", { name: "Narrator" });
-    const cueRequest = page.waitForRequest(/\/aula-cue\/[0-9a-f]{64}$/, { timeout: 120_000 });
-    await dialog.getByRole("button", { name: /^Cloud/ }).click();
+    await expect(dialog.locator(".voices-list button").first()).toHaveAccessibleName(/^Use recommended \(Cloud\)/);
+    await expect(dialog.locator(".voices-list section button").first()).toHaveAttribute("data-voice", "cloud/voice");
+    await dialog.getByRole("button", { name: "Close" }).click();
     await expect(dialog).toBeHidden();
-    await expect(frame.locator(".build-tag .playing-voice")).toHaveText("voice cloud/voice", { timeout: 120_000 });
-    cue = (await cueRequest).url().split("/").pop() ?? "";
-    await expect(player).toHaveAttribute("data-build", "done", { timeout: 120_000 });
     await frame.locator("main .play").click();
     await expect(frame.locator("main .caption-text")).toHaveText(/\S/u, { timeout: 60_000 });
     await expect(frame.getByRole("alert")).toBeHidden();

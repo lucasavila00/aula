@@ -98,7 +98,7 @@ export function getBuildClientMemoized(
       splash.voice(report.kind === "ready" ? "done" : "start", 0, null);
     });
     const offered = [...pageData(capabilities.document).voices, ...hostVoices(capabilities.document)];
-    const voices = choiceOf(readSettings(capabilities.settings, offered).narrator);
+    const voices = choiceOf(readSettings(capabilities.settings, offered).narrator, offered);
     return buildClient(
       openBuild(capabilities, narrator, voices),
       () => capabilities.files.files(),
