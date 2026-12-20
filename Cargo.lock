@@ -58,6 +58,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "aula-cloud"
+version = "0.1.0"
+dependencies = [
+ "aula-diagnostic",
+ "aula-site",
+ "wit-bindgen",
+]
+
+[[package]]
 name = "aula-compose"
 version = "0.1.0"
 dependencies = [
@@ -85,7 +94,6 @@ dependencies = [
  "aula-voice-tts",
  "serde_json",
  "sha2",
- "similar",
  "wit-bindgen",
 ]
 
@@ -171,6 +179,7 @@ dependencies = [
  "aula-voice-tts",
  "serde_json",
  "sha2",
+ "similar",
 ]
 
 [[package]]

@@ -3,7 +3,9 @@
   "compilerOptions": {
     // The Worker runs in workerd: its globals, not Node's. scripts/ runs in Node.
     "lib": ["es2024", "esnext.disposable"],
-    "types": ["@cloudflare/workers-types"]
+    "types": ["@cloudflare/workers-types"],
+    // `aula-engine/cloud` gives its workerd entry, as Wrangler bundles it.
+    "customConditions": ["workerd"]
   },
   "include": ["src/**/*.ts", "test/**/*.ts", "../aula-engine/src/wasm.d.ts"],
   // The pack test (it runs git) runs in Node: tsconfig.scripts.json checks it.
