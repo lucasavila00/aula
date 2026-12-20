@@ -3,10 +3,10 @@
 // of the Worker. `wrangler dev` reads it from .dev.vars too.
 
 import type { OAuthHelpers } from "@cloudflare/workers-oauth-provider";
+import { isLimit, LIMIT_VARS, type Limits, type LimitVar, limitsOf } from "aula-cloud-core";
 
 import type { Job, Publisher } from "./build.ts";
 import type { BuildGate } from "./gate.ts";
-import { isLimit, LIMIT_VARS, type Limits, type LimitVar, limitsOf } from "./limits.ts";
 
 declare global {
   namespace Cloudflare {

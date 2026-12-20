@@ -54,7 +54,7 @@ import { parseJson } from "aula-engine/errors";
 import { type WallClockCapability, create, isoTime, parseTime } from "./capabilities.ts";
 import { type CommandResult, retryCommand, runCommand, stopContainer, TIMED_OUT } from "./container.ts";
 import { type Env, settings } from "./env.ts";
-import { Parsers, type RepositoryAulaJson } from "../cli/parsers.ts";
+import { Parsers, type RepositoryAulaJson } from "./parsers.ts";
 import { archiveRef, gitRefs, refMoved, versionsAt, versionsKept } from "./cache.ts";
 import { buildSteps, errorsText, parseMetadata, tooOldAula } from "./metadata.ts";
 import { cueVoice } from "./narration.ts";
@@ -80,6 +80,9 @@ import { buildLimitReachedMessage, clockOf, HOUR_MS } from "./limits.ts";
 import { historyOf, MAIN, password, PUBLISH_SECONDS, pushRefs, repository as openRepository } from "./repos.ts";
 import { objectId, onePack, publishBase, squashBytes, squashedOf } from "./squash.ts";
 import { keptSite, PLAYER_FILES, siteId, storeSite } from "./upload.ts";
+
+/** The version of @beff/aula, which the build of the Worker writes in (scripts/build.ts). */
+declare const AULA_VERSION: string;
 
 /** The time of one step of a job, in milliseconds. */
 export interface StepTime {
@@ -733,7 +736,7 @@ export class Job extends DurableObject<Env> {
           };
         }
         aulaVersion = await containerAulaVersion(container);
-        const older = aulaVersion == null ? null : tooOldAula(aulaVersion);
+        const older = aulaVersion == null ? null : tooOldAula(aulaVersion, AULA_VERSION);
         if (older != null) {
           return { built: { errors: older, steps: steps.end() }, merge, step: name };
         }

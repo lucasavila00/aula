@@ -6,7 +6,6 @@
     "types": ["@cloudflare/workers-types"]
   },
   "include": ["src/**/*.ts", "test/**/*.ts", "../aula-engine/src/wasm.d.ts"],
-  // The test of the command (cli/) and the pack test (it runs git) run in Node:
-  // tsconfig.scripts.json checks them.
-  "exclude": ["node_modules", "dist", "test/cli", "test/pack.test.ts"]
+  // The pack test (it runs git) runs in Node: tsconfig.scripts.json checks it.
+  "exclude": ["node_modules", "dist", "test/pack.test.ts"]
 }

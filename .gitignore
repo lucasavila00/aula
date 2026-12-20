@@ -32,5 +32,5 @@ packages/aula/LICENSE
 packages/aula-cli/LICENSE
 packages/aula-method/LICENSE
 packages/aula-cloud/LICENSE
-# The JSON schema of aula-cloud.jsonc that the build of aula-cloud-worker writes.
+# The JSON schema of aula-cloud.jsonc that the build of @beff/aula-cloud writes.
 packages/aula-cloud/install-schema.json

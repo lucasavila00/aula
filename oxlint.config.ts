@@ -278,7 +278,7 @@ export default defineConfig({
           "packages/aula-player/src/isolation/register.ts",
           "packages/aula-cli/src/cli.ts",
           // The command of aula-cloud: its one top-level handler.
-          "packages/aula-cloud-worker/cli/main.ts",
+          "packages/aula-cloud/src/main.ts",
           "packages/aula-cli/src/commands.ts",
           "packages/aula-cli/src/pool-node.ts",
           "packages/aula-cli/src/problems.ts",
@@ -597,7 +597,7 @@ export default defineConfig({
         // workerd calls) is the only file that touches the globals.
         "packages/aula-cloud-worker/src/capabilities.ts",
         // The command of aula-cloud: its entry.
-        "packages/aula-cloud-worker/cli/main.ts",
+        "packages/aula-cloud/src/main.ts",
         // The script of the MCP card of aula-cloud: its entry.
         "packages/aula-cloud-client/src/card.ts",
         "packages/aula-homepage/build.ts",
