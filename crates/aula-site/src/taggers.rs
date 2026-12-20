@@ -1,12 +1,12 @@
 //! The files of the part-of-speech taggers: the weights and the labels of spaCy's
 //! `pt_core_news_sm` 3.8.0 (CC BY-SA 4.0) and `es_core_news_sm` 3.8.0 (GPL-3.0), written by
 //! `crates/aula-voice-g2p/tools/export_tagger.py`, and their license files, each on aula's host
-//! ([`crate::hosted`]). The engine loads the files of a language on its first tags of it
+//! (`aula-cdn`). The engine loads the files of a language on its first tags of it
 //! (`getTaggerMemoized`); no package has them.
 
 use crate::PinnedFile;
 use crate::catalog::{NarrationLanguage, Pin};
-use crate::hosted::hosted;
+use aula_cdn::hosted;
 
 /// The pinned files of the tagger of a language: the weights and the labels that the engine reads,
 /// and the license files that a site copies with them.
@@ -29,7 +29,7 @@ impl Tagger {
     pub fn files(&self) -> Vec<PinnedFile> {
         [self.weights, self.labels, self.license, self.sources, self.notice]
             .into_iter()
-            .map(|file| file.file())
+            .map(|pin| crate::catalog::pinned_file(&pin))
             .collect()
     }
 }
