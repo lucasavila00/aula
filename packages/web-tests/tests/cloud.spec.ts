@@ -1723,12 +1723,25 @@ document.body.append(frame);
     await page.goto(`${APP}/projects/finance/commit/${bob}`);
     await expect(page.getByRole("region", { name: "Code diff" })).toHaveCount(0);
 
-    // The profile menu shows who is signed in, with developer mode off.
-    await page.getByRole("button", { name: "alice@example.com" }).click();
+    // The profile menu shows who is signed in, with developer mode off. The arrow keys move between
+    // its items, and Escape closes it and gives the focus back to its button.
+    const profile = page.getByRole("button", { name: "alice@example.com" });
+    await profile.focus();
+    await page.keyboard.press("Enter");
     const menu = page.getByRole("menu", { name: "Profile" });
     await expect(menu).toContainText("alice@example.com");
-    const developer = menu.getByRole("switch", { name: "Developer mode" });
+    const developer = menu.getByRole("menuitemcheckbox", { name: "Developer mode" });
     await expect(developer).toHaveAttribute("aria-checked", "false");
+    const signOut = menu.getByRole("menuitem", { name: "Sign out" });
+    await expect(developer).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(signOut).toBeFocused();
+    await page.keyboard.press("ArrowUp");
+    await expect(developer).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(menu).toBeHidden();
+    await expect(profile).toBeFocused();
+    await profile.click();
 
     // Turning it on saves the preference and loads the page again: the code diff is there.
     const reloaded = page.waitForEvent("load");

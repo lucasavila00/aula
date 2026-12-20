@@ -15,7 +15,9 @@
 // - an import of a core package does no async work: no top-level await in its module graph;
 // - packages/ has one stylesheet, the one Tailwind entry of aula-ui (#2156): no second
 //   `@import "tailwindcss"`, and the entry holds only `@import`, `@source`, `@theme` and
-//   `@custom-variant`, with no selector rules.
+//   `@custom-variant`, with no selector rules;
+// - the cloud app has one palette, Kumo's: no `app-` colour class or colour token;
+// - the player and the playlist of aula-ui import no `@cloudflare/kumo` (ADR 37).
 import { execFileSync, spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -216,6 +218,31 @@ test('packages/ has one @import "tailwindcss"', () => {
   expect(lines).toHaveLength(1);
   expect(lines[0]).toMatch(new RegExp(`^${TAILWIND_ENTRY}:\\d+:@import "tailwindcss";$`));
   expect(run.status).toBe(0);
+});
+
+test("the cloud app has one palette: no app- colour class or token in packages/", () => {
+  // A class with no token makes no CSS and no error: Kumo's tokens are the colours of the cloud app.
+  const pattern =
+    "(^|[^-[:alnum:]_])(text|bg|border|outline|ring|fill|stroke|shadow|divide|decoration|accent|caret|from|via|to|placeholder)(-[a-z]+)?-app-|--color-app[-]";
+  const run = spawnSync("git", ["grep", "-n", "-E", "-e", pattern, "--", "packages/"], {
+    cwd: ROOT,
+    encoding: "utf8",
+  });
+  expect(run.error).toBeUndefined();
+  expect(run.stdout.split("\n").filter((line) => line !== "")).toEqual([]);
+  // git grep exits with 1 when nothing matches, and with 2 or more on an error.
+  expect(run.status).toBe(1);
+});
+
+test("the player and the playlist import no Kumo (ADR 37)", () => {
+  const run = spawnSync(
+    "git",
+    ["grep", "-n", "-F", "@cloudflare/kumo", "--", "packages/aula-player/src", "packages/aula-ui/src/playlist.tsx"],
+    { cwd: ROOT, encoding: "utf8" },
+  );
+  expect(run.error).toBeUndefined();
+  expect(run.stdout.split("\n").filter((line) => line !== "")).toEqual([]);
+  expect(run.status).toBe(1);
 });
 
 test("only @beff/aula holds the global of a run: no other source imports engine, tts or music", () => {
