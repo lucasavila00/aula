@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { cp, mkdir, mkdtempDisposable, readdir, readFile, rename, rm, symlink, writeFile } from "node:fs/promises";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import process from "node:process";
@@ -1343,10 +1344,9 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(token, "the card URL has a token").not.toBe("");
     // A page of a third origin, with no isolation headers, makes the frame as the card of show
     // does: a `blob:` document of lite.html with each URL absolute (no `<base>`) and the meta of
-    // the video, in a sandbox of scripts only. It is on the same loopback address space as the
-    // media origin, as the browser allows a `localhost` page to fetch `127.0.0.1` only when both
-    // are loopback.
-    const host = "http://127.0.0.1:8790";
+    // the video, in a sandbox of scripts only. Serve the host from a real loopback HTTP server: a
+    // document whose response Playwright fulfills has no loopback address space, so Chrome's
+    // Local Network Access check refuses its fetch of the media origin, also at loopback.
     const hostPage = (link: string): string => `<!DOCTYPE html>
 <html><body><script type="module">
 const player = ${JSON.stringify(player)};
@@ -1368,13 +1368,30 @@ const html = "<!doctype html>\\n" + parsed.documentElement.outerHTML;
 frame.src = URL.createObjectURL(new Blob([html], { type: "text/html" }));
 document.body.append(frame);
 </script></body></html>`;
-    await using context = await browser.newContext();
-    await context.route(`${host}/**`, async (route) => {
-      const url = new URL(route.request().url());
+    const hostServer = createServer((request, response) => {
+      const url = new URL(request.url ?? "/", "http://127.0.0.1");
       const expired = signedToken({ kind: "media-card", site, exp: Math.floor(Date.now() / 1000) - 60 });
       const link = url.pathname === "/expired" ? card.replace(token, expired) : card;
-      await route.fulfill({ status: 200, contentType: "text/html", body: hostPage(link) });
+      response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+      response.end(hostPage(link));
     });
+    await new Promise<void>((resolve) => {
+      hostServer.listen(0, "127.0.0.1", resolve);
+    });
+    await using closeHost = {
+      [Symbol.asyncDispose]: async () => {
+        hostServer.closeAllConnections();
+        await new Promise<void>((resolve) => {
+          hostServer.close(() => {
+            resolve();
+          });
+        });
+      },
+    };
+    const address = hostServer.address();
+    if (address == null || typeof address === "string") throw new Error("the card host has no port");
+    const host = `http://127.0.0.1:${String(address.port)}`;
+    await using context = await browser.newContext();
     const requests: string[] = [];
     context.on("request", (request) => {
       requests.push(request.url());
