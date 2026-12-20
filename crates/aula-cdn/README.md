@@ -3,16 +3,18 @@
 <!-- cargo-rdme start -->
 
 aula's host of files ([ADR 38](../../docs/adr/38-asset-host.md)): its origin, and the files of
-its manifest `hosted.tsv` that are at `<prefix><sha256>/<name>`. A registry of `aula-site` (the
-voices, the taggers, the stems) names a file by its SHA-256 with `hosted`: a file that is not
-in the manifest with the role `engine` does not compile.
+its manifest `hosted.tsv` that are at `aula-cdn/<prefix><sha256>/<name>`. A file has one URL
+shape on its origin: `<origin>/aula-cdn/<key>`. A registry of `aula-site` (the voices, the
+taggers, the stems) names a file by its SHA-256 with `hosted`: a file that is not in the
+manifest with the role `engine` does not compile. The older rows of the manifest stay for the
+old objects and their checks; `hosted` reads only the rows whose key starts with `aula-cdn/`.
 
 The binary of the crate is the tool of the host: `cargo run -p aula-cdn -- <command>`.
 
 | Command  | What it does |
 | -------- | ------------ |
 | `fetch`  | Gets each row whose source is a URL or a file of this repository into the asset cache (`<sha256>/<name>`), and checks its size and SHA-256. |
-| `public` | Gets each row from the public host, and checks its status, its size, its SHA-256, its `Content-Type`, and the `Cache-Control` of a row of the role `engine`. It uses no key. `hosted.yml` runs it. |
+| `public` | Gets each row from the public host at its key, and checks its status, its size, its SHA-256, its `Content-Type`, and the `Cache-Control` of a row of the role `engine`. It uses no key. `hosted.yml` runs it. |
 | `check`  | Lists the bucket read-only with the rclone remote `r2-assets:aula-assets`, and fails on an object with no row, a row with no object, or another size. |
 | `upload` | Uploads each row that the bucket does not have, from the asset cache, after a check of its size and SHA-256, with its `type` and an immutable `Cache-Control`. rclone's `--immutable` refuses to change an object. Then it checks the bucket again. |
 

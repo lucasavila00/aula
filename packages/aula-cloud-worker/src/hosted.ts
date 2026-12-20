@@ -1,7 +1,7 @@
 // aula's CDN files (the voice weights, the taggers, the music stems) in R2, at cdn/<key>, where the
 // key is the key of the file on aula's CDN (`crates/aula-cdn/hosted.tsv`, ADR 38). The Worker is
-// a mirror of aula's CDN: the first request of a key that R2 does not have gets the key from aula's
-// CDN, stores it, and answers it. R2 stores each file with its SHA-256, and keeps nothing when the
+// a mirror of aula's CDN: the first request of a key that R2 does not have gets the key from
+// `<origin>/aula-cdn/<key>` on aula's CDN, stores it, and answers it. R2 stores each file with its SHA-256, and keeps nothing when the
 // bytes have another: the SHA-256 of a row of `cdn` of a metadata file (contract 1), or the SHA-256
 // in a key `<prefix><sha256>/<name>` (ADR 38) for a request. The CDN is append-only, so a key that
 // R2 has with its SHA-256 holds for all time. The Container (`Hosted` of build.ts) and the
@@ -9,6 +9,7 @@
 // the same time write the same bytes to the same key: there is no lock.
 
 import type { Capabilities } from "@beff/diy";
+import { CDN_FOLDER } from "aula-cloud-core";
 import { cloud } from "aula-engine/cloud";
 
 import type { BindingsCapability, FetchCapability } from "./capabilities.ts";
@@ -74,7 +75,7 @@ export async function mirrorCdn(
     if (stored != null && hex(stored) === sha256) return { key };
     return { refused: new Refusal(502, `R2 has ${key} with another SHA-256 than ${sha256}`) };
   }
-  const url = `${(await hostedOrigin(capabilities)).replace(/\/+$/, "")}/${key}`;
+  const url = `${(await hostedOrigin(capabilities)).replace(/\/+$/, "")}/${CDN_FOLDER}${key}`;
   const answer = await capabilities.http(url);
   if (!answer.ok || answer.body == null) {
     await answer.body?.cancel();

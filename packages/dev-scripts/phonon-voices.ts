@@ -29,12 +29,14 @@ interface Row {
   source: string;
 }
 
+const CDN = "aula-cdn/";
 const rows: Row[] = readFileSync(`${ROOT}/crates/aula-cdn/hosted.tsv`, "utf8")
   .split("\n")
   .slice(1)
-  .filter((line) => line.trim() !== "")
+  .filter((line) => line.startsWith(CDN))
   .map((line) => {
-    const [key = "", sha256 = "", , , , source = ""] = line.split("\t");
+    const [full = "", sha256 = "", , , , source = ""] = line.split("\t");
+    const key = full.slice(CDN.length);
     return { key, sha256, file: key.slice(key.lastIndexOf("/") + 1), source };
   })
   .filter((r) => r.key.endsWith(`/${r.sha256}/${r.file}`));

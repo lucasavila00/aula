@@ -22,8 +22,9 @@
 // The Container runs code that a chat wrote, so:
 // - it starts with no Internet. Its requests go through the Worker, which lets through only reads
 //   of registry.npmjs.org (for `npm ci`) and GET requests of aula's CDN files (`aula site`
-//   narrates with the voice weights of aula's CDN at `/<key>`, or of the app at `/aula-cdn/<key>`
-//   when the root's aula.json names it as its `cloud`), which the Worker answers from R2, which
+//   narrates with the voice weights of aula's CDN at `/aula-cdn/<key>`, or of the app at
+//   `/aula-cdn/<key>` when the root's aula.json names it as its `cloud`), which the Worker answers
+//   from R2, which
 //   gets a missing file from aula's CDN (`readCdn`);
 // - it asks the Worker for the speech of Cloudflare AI at http://narration/ (narration-worker.ts), and
 //   gives it each finished cue there;
@@ -1285,19 +1286,15 @@ export class Registry extends WorkerEntrypoint<Env> {
   }
 }
 
-/** aula's CDN files for the Container: a GET of /<key> of aula's CDN or of /aula-cdn/<key> of the
- * app, from R2, which gets a missing file from aula's CDN (`readCdn`). Nothing else. */
+/** aula's CDN files for the Container: a GET of `/aula-cdn/<key>` of aula's CDN or of the app,
+ * from R2, which gets a missing file from aula's CDN (`readCdn`). Nothing else. */
 export class Hosted extends WorkerEntrypoint<Env> {
   private readonly capabilities = create(this.env);
 
   override async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
-    const key =
-      url.hostname === (await hostedHost())
-        ? url.pathname.slice(1)
-        : url.host === settings(this.capabilities.bindings).app.host && url.pathname.startsWith(`/${CDN_FOLDER}`)
-          ? url.pathname.slice(CDN_FOLDER.length + 1)
-          : null;
+    const host = url.hostname === (await hostedHost()) || url.host === settings(this.capabilities.bindings).app.host;
+    const key = host && url.pathname.startsWith(`/${CDN_FOLDER}`) ? url.pathname.slice(CDN_FOLDER.length + 1) : null;
     const hosted = key != null && request.method === "GET" ? await readCdn(this.capabilities, key) : null;
     if (hosted == null) return new Response("the Container may only get aula's hosted files\n", { status: 403 });
     if ("refused" in hosted) return new Response(`${hosted.refused.message}\n`, { status: 404 });
