@@ -1,7 +1,9 @@
 // Stores a site of `aula site` from a build: one multipart upload of its tar into R2 at
 // sites/<id>.tar, checks each aula-bundle.json and the site list, and writes the index of its
-// files at sites/<id>.json last, with the id of its player (player-files.ts). The app runs none
-// of the code of the site.
+// files at sites/<id>.json last, with the id of its player (player-files.ts). The id of a site
+// comes from its repository and commit (`siteId`): R2 is immutable (ADR 33), so a commit has one
+// site, written one time.
+// The app runs none of the code of the site.
 
 import type { CloudVoiceJson } from "aula-cloud-core";
 import { type Either, parseJson } from "aula-engine/errors";
@@ -10,7 +12,8 @@ import { type BundleManifest, Parsers } from "../cli/parsers.ts";
 import type { Settings } from "./env.ts";
 import { contentType } from "./mime.ts";
 import { concat } from "./pkt.ts";
-import { CLOUD_VOICE_FILE, CUE_FOLDER, type SiteRecord, type SiteTarFile } from "./site.ts";
+import { once } from "./r2.ts";
+import { CLOUD_VOICE_FILE, CUE_FOLDER, readSite, type SiteRecord, type SiteTarFile } from "./site.ts";
 import { readTar, Refusal } from "./tar.ts";
 
 /** The parts of one multipart upload: the subset of R2MultipartUpload that a site tar uses. */
@@ -29,10 +32,7 @@ interface StoreBucket {
   put(
     key: string,
     value: ReadableStream<Uint8Array> | ArrayBuffer | ArrayBufferView | string | Blob | null | undefined,
-    options?:
-      | { httpMetadata?: { readonly contentType?: string | null | undefined } | Headers | null | undefined }
-      | null
-      | undefined,
+    options: { readonly onlyIf: Headers },
   ): Promise<unknown>;
   delete(keys: string | string[]): Promise<unknown>;
   createMultipartUpload(
@@ -58,10 +58,26 @@ export const SITE_LIST = /^site-[0-9a-f]+\.json$/;
 /** The size of one part of the multipart upload of a tar (R2 needs parts of at least 5 MB). */
 const PART = 10 * 1024 * 1024;
 
-/** 12 random letters and digits of base32: the id of a site. */
-export function randomId(): string {
+/** The id of the site of `commit` of `repository`: the SHA-256 of `<repository>\n<commit>` in
+ * lowercase base32 (52 letters and digits, the form that the media origin reads in a URL). */
+export async function siteId(repository: string, commit: string): Promise<string> {
   const alphabet = "abcdefghijklmnopqrstuvwxyz234567";
-  return Array.from(crypto.getRandomValues(new Uint8Array(12)), (byte) => alphabet[byte & 31]).join("");
+  const hash = new Uint8Array(
+    await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${repository}\n${commit}`)),
+  );
+  let id = "";
+  let bits = 0;
+  let value = 0;
+  for (const byte of hash) {
+    value = (value << 8) | byte;
+    bits += 8;
+    while (bits >= 5) {
+      id += alphabet[(value >>> (bits - 5)) & 31];
+      bits -= 5;
+    }
+    value &= (1 << bits) - 1;
+  }
+  return bits > 0 ? id + alphabet[(value << (5 - bits)) & 31] : id;
 }
 
 const tooLargeRefusal = (bytes: number): Refusal => new Refusal(413, `the site is larger than ${megabytes(bytes)} MB`);
@@ -72,9 +88,28 @@ export interface StoredSite {
   readonly videos: readonly string[];
 }
 
+/** The folder of each video of a site whose files have the paths `paths`: the folder of each
+ * aula-bundle.json, sorted. */
+const videoFolders = (paths: Iterable<string>): string[] =>
+  [...paths]
+    .filter(isManifest)
+    .map((path) => path.slice(0, -MANIFEST.length).replace(/\/$/, ""))
+    .toSorted();
+
+const isManifest = (path: string): boolean => path === MANIFEST || path.endsWith(`/${MANIFEST}`);
+
+/** The site `id` when R2 has its index: a build of a commit that R2 has the site of stores no new
+ * site (ADR 33). */
+export async function keptSite(bucket: R2Bucket, id: string): Promise<StoredSite | null | undefined> {
+  const site = await readSite(bucket, id);
+  return site == null ? null : { id, videos: videoFolders(Object.keys(site.files)) };
+}
+
 /** Stores a tar of the folder of aula site at sites/<id>.tar and checks the site, or gives why it
  * is refused as a `Left` (then nothing of it stays in R2). Each build of the app goes through it:
- * the output of a Container is user input. The index of the files goes to sites/<id>.json last. */
+ * the output of a Container is user input. The index of the files goes to sites/<id>.json last.
+ * R2 has no condition for a multipart upload, so the store fails when R2 has the tar already: a
+ * tar with no index is of a store that stopped, and R2 never replaces an object. */
 export async function storeSite(
   body: ReadableStream<Uint8Array>,
   env: StoreEnv,
@@ -88,6 +123,11 @@ export async function storeSite(
   const lists: string[] = [];
   const time: StoreTime = { read: 0, upload: 0, bytes: 0 };
   const started = Date.now();
+  if ((await env.BUNDLES.head(`sites/${id}.tar`)) != null) {
+    throw new Error(
+      `R2 has sites/${id}.tar and no index of it: a store of the site stopped, and R2 never replaces an object`,
+    );
+  }
   const multipart = await env.BUNDLES.createMultipartUpload(`sites/${id}.tar`, {
     httpMetadata: { contentType: "application/x-tar" },
   });
@@ -106,17 +146,17 @@ export async function storeSite(
     if (path === CLOUD_VOICE_FILE || path.startsWith(`${CUE_FOLDER}/`)) {
       return new Refusal(400, `the site has ${path}: the media origin answers that path itself`);
     }
-    const isManifest = path === MANIFEST || path.endsWith(`/${MANIFEST}`);
+    const manifest = isManifest(path);
     const isList = SITE_LIST.test(path);
     let source: string | null | undefined = null;
-    if (isManifest || isList) {
+    if (manifest || isList) {
       const chunks: Uint8Array[] = [];
       for await (const chunk of raw) chunks.push(chunk);
       source = new TextDecoder().decode(concat(chunks));
     }
     time.bytes += size;
     files.set(path, { offset, size, type: contentType(path) });
-    if (isManifest && source != null) manifests.set(path, source);
+    if (manifest && source != null) manifests.set(path, source);
     if (isList && source != null) lists.push(source);
     return null;
   });
@@ -139,7 +179,8 @@ export async function storeSite(
     }),
   );
   const recordStart = Date.now();
-  await env.BUNDLES.put(`sites/${id}.json`, JSON.stringify({ ...site.right, cloud }));
+  // Written one time (ADR 33): a key that R2 has is the site of the same commit.
+  await env.BUNDLES.put(`sites/${id}.json`, JSON.stringify({ ...site.right, cloud }), once());
   console.log(
     JSON.stringify({
       message: "aula-cloud store",
@@ -153,8 +194,7 @@ export async function storeSite(
       siteJsonMs: Date.now() - recordStart,
     }),
   );
-  const videos = [...manifests.keys()].map((path) => path.slice(0, -MANIFEST.length).replace(/\/$/, ""));
-  return { _tag: "Right", right: { id, videos: videos.toSorted() } };
+  return { _tag: "Right", right: { id, videos: videoFolders(manifests.keys()) } };
 }
 
 const megabytes = (bytes: number): string => String(Math.round(bytes / 1e6));

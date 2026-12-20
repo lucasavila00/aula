@@ -8,6 +8,7 @@
 // the same time write the same bytes to the same key: there is no lock.
 
 import { type Env } from "./env.ts";
+import { once } from "./r2.ts";
 import { Refusal } from "./tar.ts";
 
 /** The origin of aula's hosted files; `HOSTED_ORIGIN` names another one (the tests' fake host). */
@@ -79,10 +80,9 @@ async function putChecked(
   length: number | null | undefined,
   sha256: string,
 ): Promise<boolean> {
-  const options = { sha256, onlyIf: new Headers({ "If-None-Match": "*" }) };
   try {
     if (length == null) {
-      await bucket.put(key, body, options);
+      await bucket.put(key, body, { sha256, ...once() });
       return true;
     }
     const fixed = new FixedLengthStream(length);
@@ -91,7 +91,7 @@ async function putChecked(
       () => null,
       (error: unknown) => error,
     );
-    await bucket.put(key, fixed.readable, options);
+    await bucket.put(key, fixed.readable, { sha256, ...once() });
     const pumped = await pumping;
     if (pumped != null) throw pumped;
     return true;

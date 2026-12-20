@@ -10,6 +10,7 @@ import type { Either } from "aula-engine/errors";
 
 import { contentType } from "./mime.ts";
 import { concat } from "./pkt.ts";
+import { once } from "./r2.ts";
 import { hex } from "./hosted.ts";
 import { readTar, Refusal, type TarMessages } from "./tar.ts";
 
@@ -100,7 +101,7 @@ export async function storePlayer(
       if (bytes.length !== size) return null;
       const sha256 = hex(await crypto.subtle.digest("SHA-256", bytes));
       // A blob never changes: its key is the hash of its bytes.
-      const put = await bucket.put(blobKey(sha256), bytes, { sha256, onlyIf: new Headers({ "If-None-Match": "*" }) });
+      const put = await bucket.put(blobKey(sha256), bytes, { sha256, ...once() });
       if (put != null) blobs += 1;
       hashes.set(path, sha256);
       player[path] = { sha256, size, type: contentType(path) };
@@ -116,8 +117,9 @@ export async function storePlayer(
       left: new Refusal(400, `the player files have the id ${own}, not the id ${id} that the build gave`),
     };
   }
-  // Last: a player with no players/<id>.json is never served.
-  await bucket.put(playerKey(id), JSON.stringify(player));
+  // Last: a player with no players/<id>.json is never served. Written one time (ADR 33): a key that
+  // R2 has is the same player, as its id is the hash of its files.
+  await bucket.put(playerKey(id), JSON.stringify(player), once());
   // A new player, and how many of its files R2 did not have (`wrangler tail`, the Workers logs).
   console.log(JSON.stringify({ message: "aula-cloud store player", player: id, files: hashes.size, blobs }));
   return { _tag: "Right", right: null };

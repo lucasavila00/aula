@@ -38,8 +38,7 @@ interface Command {
 }
 
 /** The headers of a request that go to Artifacts. The Authorization header carries the repo token
- * of git: `Bearer <the full token>` from the `http.extraHeader` config of `remote`, or Basic from
- * a git URL with a token in it. */
+ * of git: `Bearer <the full token>` from the `http.extraHeader` config of `remote`. */
 export function artifactHeaders(request: Request): Headers {
   const headers = new Headers();
   for (const name of FORWARD) {

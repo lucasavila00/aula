@@ -52,7 +52,7 @@ import {
 } from "aula-cloud-core";
 
 import { behindOfBuild } from "./behind.ts";
-import { type Built, readBuild, readDiff, readRunning, readSnapshot, type Running } from "./build.ts";
+import { type Built, readBuild, readDiff, readSnapshot } from "./build.ts";
 import {
   archiveRef,
   draftState,
@@ -74,6 +74,8 @@ import {
   buildOf,
   buildOfSite,
   builds,
+  readRunning,
+  type Running,
 } from "./records.ts";
 import {
   makeRepository,
@@ -435,7 +437,7 @@ async function commitsPage(
   const commits: CommitRow[] = await Promise.all(
     log.slice(0, COMMITS_PER_PAGE).map(async ({ hash, message, author, authoredAt }) => {
       const built = await readBuild(env.BUNDLES, repository, hash);
-      const running = built == null ? await readRunning(env.BUNDLES, repository, hash) : null;
+      const running = built == null ? await readRunning(env.DB, repository, hash) : null;
       return {
         hash,
         message,
@@ -475,7 +477,7 @@ async function commitPage(
   const commit = await repo.readCommit(sha);
   if (commit == null) return text(404, `there is no commit ${sha} in ${repository}`);
   const built = await readBuild(env.BUNDLES, repository, sha);
-  const running = built == null ? await readRunning(env.BUNDLES, repository, sha) : null;
+  const running = built == null ? await readRunning(env.DB, repository, sha) : null;
   const videos: Video[] =
     built != null && !("errors" in built) ? await videosOf(env, config, repository, built, sha) : [];
   const detail: CommitDetail = {
@@ -687,7 +689,7 @@ async function versionPage(
   const version: Version | null | undefined = versions.find(({ number }) => number === Number(numberText));
   if (version == null) return text(404, `${repository} has no version ${numberText}`);
   const built = await readBuild(env.BUNDLES, repository, version.commit);
-  const running = built == null ? await readRunning(env.BUNDLES, repository, version.commit) : null;
+  const running = built == null ? await readRunning(env.DB, repository, version.commit) : null;
   const videos = await videosOf(env, config, repository, built, version.commit);
   const props = {
     repository,

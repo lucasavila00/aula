@@ -54,11 +54,20 @@ import { archiveRef, gitRefs, refMoved, versionsAt, versionsKept, versionsOfRepo
 import { cueVoice } from "./narration.ts";
 import { hostedUrls, mirrorHosted, readHosted } from "./hosted.ts";
 import { hasPlayer, PLAYER_ID, storePlayer } from "./player-files.ts";
-import { archivedRepository, buildEnded, buildRefused, buildStarted, buildsSince, claimBuildStart } from "./records.ts";
+import { once } from "./r2.ts";
+import {
+  archivedRepository,
+  buildEnded,
+  buildRefused,
+  buildStarted,
+  buildStep,
+  buildsSince,
+  claimBuildStart,
+} from "./records.ts";
 import { buildLimitReachedMessage, clockOf, HOUR_MS } from "./limits.ts";
 import { historyOf, MAIN, password, PUBLISH_SECONDS, pushRefs, repository as openRepository } from "./repos.ts";
 import { objectId, onePack, publishBase, squashBytes, squashedOf } from "./squash.ts";
-import { PLAYER_FILES, randomId, storeSite } from "./upload.ts";
+import { keptSite, PLAYER_FILES, siteId, storeSite } from "./upload.ts";
 
 /** The time of one step of a build, in milliseconds. */
 export interface StepTime {
@@ -76,17 +85,9 @@ export type Built = (
   readonly steps?: readonly StepTime[] | null | undefined;
 };
 
-/** A build that runs, in R2 at running/<repository>/<commit>.json: its step now, and the time of
- * the push (milliseconds since the epoch). */
-export interface Running {
-  readonly step: string;
-  readonly started: number;
-}
-
 const buildKey = (repository: string, commit: string): string => `builds/${repository}/${commit}.json`;
 const snapshotKey = (repository: string, commit: string): string => `builds/${repository}/${commit}.snapshot.json`;
 const diffKey = (repository: string, commit: string): string => `builds/${repository}/${commit}.diff.json`;
-const runningKey = (repository: string, commit: string): string => `running/${repository}/${commit}.json`;
 
 /** The build of a commit, or null while it runs (or before it starts). */
 export async function readBuild(
@@ -122,17 +123,6 @@ export async function readDiff(
   const object = await bucket.get(diffKey(repository, commit));
   // The app wrote it.
   return object == null ? null : object.json<StoredDiff>();
-}
-
-/** The step of a build that runs, or null when it has not started or has ended. */
-export async function readRunning(
-  bucket: R2Bucket,
-  repository: string,
-  commit: string,
-): Promise<Running | null | undefined> {
-  const object = await bucket.get(runningKey(repository, commit));
-  // The app wrote it.
-  return object == null ? null : object.json<Running>();
 }
 
 /** The folder in the Container where the repository is, and where aula site writes. */
@@ -226,11 +216,7 @@ interface Steps {
   end(): readonly StepTime[];
 }
 
-function recordSteps(
-  log: JobLog,
-  started: number,
-  write: ((running: Running) => Promise<void>) | null | undefined,
-): Steps {
+function recordSteps(log: JobLog, started: number, write: ((step: string) => Promise<void>) | null | undefined): Steps {
   const times: StepTime[] = [];
   // From the push (or the call of publish) to the start of the job.
   let step = "wait";
@@ -246,10 +232,10 @@ function recordSteps(
     async next(name) {
       close();
       step = name;
-      await write?.({ step, started });
+      await write?.(step);
     },
     async show(name) {
-      await write?.({ step: name, started });
+      await write?.(name);
     },
     end() {
       if (!finished) {
@@ -485,7 +471,11 @@ export class Builder extends DurableObject<Env> {
             commit,
             after,
           });
-          await this.env.BUNDLES.put(buildKey(repository, commit), JSON.stringify({ errors: message, refused: true }));
+          await this.env.BUNDLES.put(
+            buildKey(repository, commit),
+            JSON.stringify({ errors: message, refused: true }),
+            once(),
+          );
           await buildRefused(this.env.DB, {
             repository,
             branch,
@@ -498,15 +488,9 @@ export class Builder extends DurableObject<Env> {
         return;
       }
       await using slot = holdsSlot === true ? null : await gateSlot(this.env, `build:${repository}:${commit}`);
-      const running = runningKey(repository, commit);
-      await using clearRunning = {
-        [Symbol.asyncDispose]: async () => {
-          await this.env.BUNDLES.delete(running);
-        },
-      };
       const log = { repository, commit, main: null };
-      const steps = recordSteps(log, pushedAt, async (next) => {
-        await this.env.BUNDLES.put(running, JSON.stringify(next));
+      const steps = recordSteps(log, pushedAt, async (step) => {
+        await buildStep(this.env.DB, repository, commit, step);
       });
       let job: Job;
       try {
@@ -518,13 +502,13 @@ export class Builder extends DurableObject<Env> {
         job = { built: { errors: `the build failed:\n${message}`, steps: steps.end() }, merge: null, step: null };
       }
       if ("built" in job) {
-        await this.env.BUNDLES.put(buildKey(repository, commit), JSON.stringify(job.built));
+        await this.env.BUNDLES.put(buildKey(repository, commit), JSON.stringify(job.built), once());
         if (!("errors" in job.built)) {
           if (job.snapshot != null) {
-            await this.env.BUNDLES.put(snapshotKey(repository, commit), job.snapshot);
+            await this.env.BUNDLES.put(snapshotKey(repository, commit), job.snapshot, once());
           }
           if (job.diff != null) {
-            await this.env.BUNDLES.put(diffKey(repository, commit), JSON.stringify(job.diff));
+            await this.env.BUNDLES.put(diffKey(repository, commit), JSON.stringify(job.diff), once());
           }
         }
         await buildEnded(this.env.DB, repository, commit, job.built, job.step);
@@ -652,9 +636,13 @@ export class Builder extends DurableObject<Env> {
         };
       }
       if (job.merge == null) throw new Error("a job with main gave no squash commit");
-      await this.env.BUNDLES.put(buildKey(repository, job.merge.oid), JSON.stringify(job.built));
-      if (job.snapshot != null) await this.env.BUNDLES.put(snapshotKey(repository, job.merge.oid), job.snapshot);
-      if (job.diff != null) await this.env.BUNDLES.put(diffKey(repository, job.merge.oid), JSON.stringify(job.diff));
+      await this.env.BUNDLES.put(buildKey(repository, job.merge.oid), JSON.stringify(job.built), once());
+      if (job.snapshot != null) {
+        await this.env.BUNDLES.put(snapshotKey(repository, job.merge.oid), job.snapshot, once());
+      }
+      if (job.diff != null) {
+        await this.env.BUNDLES.put(diffKey(repository, job.merge.oid), JSON.stringify(job.diff), once());
+      }
       await buildEnded(this.env.DB, repository, job.merge.oid, job.built, job.step);
       ended({ ...log, commit: job.merge.oid }, job.built);
       if ("errors" in job.built) {
@@ -681,9 +669,9 @@ export class Builder extends DurableObject<Env> {
     if (sameTree) {
       // The build of the squash is the build of the draft commit: the same tree.
       await buildStarted(this.env.DB, { repository, branch: "main", commit: squash });
-      await this.env.BUNDLES.put(buildKey(repository, squash), JSON.stringify(built));
+      await this.env.BUNDLES.put(buildKey(repository, squash), JSON.stringify(built), once());
       const stored = await this.env.BUNDLES.get(snapshotKey(repository, commit));
-      if (stored != null) await this.env.BUNDLES.put(snapshotKey(repository, squash), await stored.text());
+      if (stored != null) await this.env.BUNDLES.put(snapshotKey(repository, squash), await stored.text(), once());
       await buildEnded(this.env.DB, repository, squash, built, null);
       // What the version changes from the version before it: the diff of the draft commit when its
       // base has the tree of main, else a build of the squash that diffs.
@@ -694,7 +682,7 @@ export class Builder extends DurableObject<Env> {
           ? main == null
           : main != null && (own.base === main || (await treeOf(own.base)) === (await treeOf(main))));
       if (own != null && fits) {
-        await this.env.BUNDLES.put(diffKey(repository, squash), JSON.stringify({ ...own, base: main }));
+        await this.env.BUNDLES.put(diffKey(repository, squash), JSON.stringify({ ...own, base: main }), once());
       } else {
         let job: Job;
         {
@@ -710,7 +698,7 @@ export class Builder extends DurableObject<Env> {
           );
         }
         if ("built" in job && job.diff != null) {
-          await this.env.BUNDLES.put(diffKey(repository, squash), JSON.stringify(job.diff));
+          await this.env.BUNDLES.put(diffKey(repository, squash), JSON.stringify(job.diff), once());
         }
       }
     }
@@ -1046,6 +1034,19 @@ export class Builder extends DurableObject<Env> {
         return failed("aula site", `the site of aula site is refused: ${stored.left.message}`);
       if ((await files.exitCode) !== 0) throw new Error("the tar of the player files failed in the Container");
     }
+    // The site of the built commit: the merge of a publish, else the commit.
+    const id = await siteId(repository, merge?.oid ?? commit);
+    // R2 is immutable (ADR 33): a second build of a commit keeps the site of the first.
+    const kept = await keptSite(this.env.BUNDLES, id);
+    if (kept != null) {
+      return {
+        built: { site: kept.id, videos: kept.videos, steps: steps.end() },
+        merge,
+        step: null,
+        snapshot: snapshotFile.output,
+        diff,
+      };
+    }
     const execStart = Date.now();
     const tar = await container.exec(
       ["tar", "-C", OUT, "-c", "--exclude=./assets", "--exclude=./isolation.js", "--exclude=./lite.html", "."],
@@ -1060,7 +1061,7 @@ export class Builder extends DurableObject<Env> {
     const build = narration?.build;
     const cloud: CloudVoiceJson | null | undefined =
       build == null ? null : { voice: cueVoice(this.env), build, cues: narration?.cues ?? [] };
-    const stored = await storeSite(tar.stdout, this.env, settings(this.env), randomId(), cloud, player);
+    const stored = await storeSite(tar.stdout, this.env, settings(this.env), id, cloud, player);
     // A refusal can stop reading the tar early: its Container then goes with the job.
     if (stored._tag === "Left") {
       return {

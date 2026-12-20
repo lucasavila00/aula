@@ -1,3 +1,8 @@
+import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { existsSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { defineConfig, devices } from "@playwright/test";
@@ -91,6 +96,67 @@ const SELECTED = selectedGroups([
 const usesServerOf = (...groups: readonly string[]): boolean =>
   SELECTED == null || groups.some((group) => SELECTED.has(group));
 
+/** A C preload for Chromium's Linux address tracker: its multicast NETLINK subscription sees the
+ * Docker interfaces that the containers of the cloud test create and remove, and Chromium aborts
+ * requests in flight (over loopback too) with `net::ERR_NETWORK_CHANGED`. Refusing the
+ * subscription leaves the address tracker in its forced-online fallback, so the cloud tests do
+ * not lose a page or module fetch while `wrangler dev` starts or stops a Container. Other
+ * sockets and a NETLINK bind without groups keep their behavior. */
+const NETWORK_CHANGE_PRELOAD = String.raw`
+#define _GNU_SOURCE
+#include <dlfcn.h>
+#include <errno.h>
+#include <linux/netlink.h>
+#include <stddef.h>
+#include <sys/socket.h>
+
+typedef int (*bind_fn)(int, const struct sockaddr *, socklen_t);
+
+int bind(int fd, const struct sockaddr *addr, socklen_t len) {
+  static bind_fn real = NULL;
+  if (real == NULL) {
+    real = (bind_fn)dlsym(RTLD_NEXT, "bind");
+  }
+  if (addr != NULL && addr->sa_family == AF_NETLINK && len >= sizeof(struct sockaddr_nl)) {
+    const struct sockaddr_nl *nl = (const struct sockaddr_nl *)addr;
+    if (nl->nl_groups != 0) {
+      errno = EACCES;
+      return -1;
+    }
+  }
+  return real(fd, addr, len);
+}
+`;
+
+/** The compiled preload of the cloud project on Linux, or null when cc cannot build it
+ * (the tests then run as before, without protection from Docker network changes). */
+function networkChangePreload(): string | null | undefined {
+  if (process.platform !== "linux") return null;
+  const hash = createHash("sha256").update(`${process.arch}\n${NETWORK_CHANGE_PRELOAD}`).digest("hex").slice(0, 16);
+  const library = join(tmpdir(), `aula-chromium-network-change-${hash}.so`);
+  if (existsSync(library)) return library;
+  const source = join(tmpdir(), `aula-chromium-network-change-${hash}-${String(process.pid)}.c`);
+  const pending = `${library}.${String(process.pid)}.tmp`;
+  writeFileSync(source, NETWORK_CHANGE_PRELOAD);
+  const compiled = spawnSync("cc", ["-shared", "-fPIC", "-O2", "-o", pending, source, "-ldl"], {
+    encoding: "utf8",
+  });
+  rmSync(source, { force: true });
+  if (compiled.status !== 0) {
+    rmSync(pending, { force: true });
+    console.warn(
+      `playwright.config.ts: no Chromium network-change preload (${compiled.error?.message ?? compiled.stderr.trim()})`,
+    );
+    return null;
+  }
+  renameSync(pending, library);
+  return library;
+}
+
+/** The cloud group starts Docker Containers during its test: Chromium must ignore the machine's
+ * interface changes (groups.ts runs the cloud group in a shard of its own for the same reason). */
+const CLOUD_PRELOAD = usesServerOf("cloud") ? networkChangePreload() : undefined;
+
 export default defineConfig({
   testDir: "tests",
   // A stuck test fails after 1 minute. The slowest test with no limit of its own takes about 40 s
@@ -121,7 +187,21 @@ export default defineConfig({
           ...(after != null ? { dependencies: [`${after}-${browser}`] } : {}),
           ...(workers != null ? { workers } : {}),
           testMatch: files,
-          use: { ...device, baseURL: `http://127.0.0.1:${String(port)}${path ?? "/"}` },
+          use: {
+            ...device,
+            baseURL: `http://127.0.0.1:${String(port)}${path ?? "/"}`,
+            ...(name === "cloud" && browser === "chromium" && CLOUD_PRELOAD != null
+              ? {
+                  launchOptions: {
+                    env: {
+                      ...process.env,
+                      LD_PRELOAD:
+                        process.env.LD_PRELOAD == null ? CLOUD_PRELOAD : `${CLOUD_PRELOAD}:${process.env.LD_PRELOAD}`,
+                    },
+                  },
+                }
+              : {}),
+          },
         },
       ];
     }),

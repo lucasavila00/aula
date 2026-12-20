@@ -1168,7 +1168,9 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
   });
 
   // After the builds: the first Container start makes Docker change the machine's network, and
-  // Chromium fails requests in flight with ERR_NETWORK_CHANGED, which stops the page load.
+  // Chromium fails requests in flight with ERR_NETWORK_CHANGED, which stops the page load. The
+  // cloud project preloads a filter of Chromium's network-change detector (playwright.config.ts);
+  // signing in after the builds also keeps the browser idle while the Containers stop.
   await test.step("the web app signs in at Keycloak", async () => {
     await page.goto(`${APP}/`);
     await page.waitForURL((url) => url.href.startsWith(`${ISSUER}/protocol/openid-connect/auth`));
@@ -1341,8 +1343,10 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(token, "the card URL has a token").not.toBe("");
     // A page of a third origin, with no isolation headers, makes the frame as the card of show
     // does: a `blob:` document of lite.html with each URL absolute (no `<base>`) and the meta of
-    // the video, in a sandbox of scripts only.
-    const host = "http://localhost:8790";
+    // the video, in a sandbox of scripts only. It is on the same loopback address space as the
+    // media origin, as the browser allows a `localhost` page to fetch `127.0.0.1` only when both
+    // are loopback.
+    const host = "http://127.0.0.1:8790";
     const hostPage = (link: string): string => `<!DOCTYPE html>
 <html><body><script type="module">
 const player = ${JSON.stringify(player)};
@@ -2083,6 +2087,10 @@ document.body.append(frame);
     expect(mainLine).toBe(`  main @${fourth.commit}: ${published("two-columns")} ${published("two-columns-short")}`);
     // The build of the merge has a step more: the merge.
     expect(mainSteps).toMatch(/^ {4}wait \d+ s · Container start \d+ s · git checkout \d+ s · merge \d+ s · npm ci /);
+    // The site of the merge is named by the merge commit, not by the draft commit (ADR 33).
+    const mergeSite = Reflect.get(Object(r2Json(app, `builds/finance/${fourth.commit}.json`)), "site");
+    expect(mergeSite).toMatch(/^[a-z2-7]{52}$/);
+    expect(mergeSite).not.toBe(Reflect.get(Object(r2Json(app, `builds/finance/${alice}.json`)), "site"));
   });
 
   await test.step("two branches that changed the same line conflict", async () => {
@@ -2405,7 +2413,6 @@ document.body.append(frame);
     expect(refused).toContain('git commit --allow-empty -m "Build again" && git push');
     expect(refused).not.toContain("/r/finance/@");
     expect(r2Has(app, `builds/finance/${refusedCommit}.json`)).toBe(true);
-    expect(r2Has(app, `running/finance/${refusedCommit}.json`)).toBe(false);
     expect(
       d1Rows(app, `SELECT state FROM builds WHERE repository = 'finance' AND "commit" = '${refusedCommit}'`)[0]?.[
         "state"
@@ -2446,13 +2453,14 @@ document.body.append(frame);
       )
       .toContain(`@${afterHour}: ${APP}/r/finance/@${afterHour}/two-columns/`);
 
-    // A write token of remote over tokensPerPersonPerHour (1) gets HTTP 429 with the time.
-    let tokenRefused = "";
-    for (let at = 0; at < 4 && tokenRefused === ""; at += 1) {
-      const answer = await mcp(bearer, "tools/call", { name: "remote", arguments: { repository: "finance" } });
-      if (answer.status === 429) tokenRefused = await answer.text();
-      else expect(answer.status).toBe(200);
-    }
+    // A write token of remote over tokensPerPersonPerHour (1) gets HTTP 429 with the time. The
+    // tokens of the steps before are in the hour: age them, as the builds above.
+    d1Execute(app, `UPDATE starts SET at = at - ${String(2 * 60 * 60 * 1000)} WHERE person = '${email}'`);
+    const remote = { name: "remote", arguments: { repository: "finance" } };
+    expect((await mcp(bearer, "tools/call", remote)).status).toBe(200);
+    const refusedToken = await mcp(bearer, "tools/call", remote);
+    expect(refusedToken.status).toBe(429);
+    const tokenRefused = await refusedToken.text();
     expect(tokenRefused).toContain(
       `Token limit reached: 1 write token in one hour (tokensPerPersonPerHour) for ${email}.`,
     );

@@ -344,8 +344,6 @@ export default defineConfig({
           "packages/aula-cloud-worker/src/narration.ts#speak",
           // A body of POST /api/preferences that is not JSON is a 400, not a crash of the Worker.
           "packages/aula-cloud-worker/src/preferences.ts#preferenceBody",
-          // An MCP request body that is not JSON is not a tool call: the MCP server gives its error.
-          "packages/aula-cloud-worker/src/rate.ts#toolCallsOf",
         ],
       },
     ],
@@ -663,7 +661,6 @@ export default defineConfig({
         "packages/web-tests/**/*.ts",
         "packages/aula-player/vite.ts",
         "packages/aula-engine/src/errors.ts",
-        "packages/aula-cloud-worker/src/*.ts",
         "packages/aula-cloud-client/vite.config.ts",
         "packages/aula-player/src/splash/markup.ts",
       ],
