@@ -13,7 +13,7 @@
 // player at `/aula-npm/<player id>/` and the CDN files at `/aula-cdn/<key>`, with CORS `*` and no
 // cookie. The first folder of a path gives its kind: `aula-npm/`, then `aula-cdn/`, then the tar.
 // On both routes the site has its host data (`aula-host.json`, contract 1: the player API of
-// reference/build.md of @beff/aula-method), from its record: the voice of its cues, the folder of
+// docs/contracts/build-play.md), from its record: the voice of its cues, the folder of
 // its cues (`aula-cue/<hash>`, from R2) and the base URL of the CDN files. The page that runs the
 // code of a bundle is on the media origin, so that code cannot act as the app.
 
