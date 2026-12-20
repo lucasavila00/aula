@@ -406,7 +406,7 @@ const HOLD_CHECK_MS = 60_000;
  * of the job in its Container, and records its state, step, site and error in D1. The narration
  * service also asks it for the progress of its build. */
 export class Job extends DurableObject<Env> {
-  private readonly capabilities = create();
+  private readonly capabilities = create(this.env);
   private readonly lock: Lock = { tail: Promise.resolve() };
   /** The owner of the job of this Durable Object, with its hold of 2 or 60 minutes. The slot key of
    * the gate is the name of this Durable Object. */
@@ -974,7 +974,7 @@ const KINDS: Readonly<Record<JobKind, Kind>> = {
  * at a time in the repository. It keeps no Container of its own: the merge and build runs as a
  * Job of the squash commit, and the merge bytes are made by the Job's Container. */
 export class Publisher extends DurableObject<Env> {
-  private readonly capabilities = create();
+  private readonly capabilities = create(this.env);
   private readonly lock: Lock = { tail: Promise.resolve() };
 
   /** Publishes the head commit of a draft whose build passed: one squash commit on main, and the
@@ -1229,7 +1229,7 @@ async function squashMerge(container: Container, into: MergeInto, commit: string
 /** The repository's git for the Container (http://source/<repository>.git): git's smart HTTP to
  * Artifacts with the read token of the job, for a fetch only. */
 export class Source extends WorkerEntrypoint<Env, { remote: string; password: string; repository: string }> {
-  private readonly capabilities = create();
+  private readonly capabilities = create(this.env);
 
   override async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
@@ -1256,7 +1256,7 @@ export class Source extends WorkerEntrypoint<Env, { remote: string; password: st
 
 /** npm's registry for `npm ci` in the Container: GET and HEAD only, so that nothing is published. */
 export class Registry extends WorkerEntrypoint<Env> {
-  private readonly capabilities = create();
+  private readonly capabilities = create(this.env);
 
   override async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
@@ -1274,7 +1274,7 @@ export class Registry extends WorkerEntrypoint<Env> {
 /** aula's hosted files for the Container: a GET of <path>/<sha256>/<name> of aula's host or of the
  * app, from R2, which gets a missing file from aula's host (`readHosted`). Nothing else. */
 export class Hosted extends WorkerEntrypoint<Env> {
-  private readonly capabilities = create();
+  private readonly capabilities = create(this.env);
 
   override async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);

@@ -67,10 +67,16 @@ import {
   versionsFromGit,
   versionsOfRepository,
 } from "./cache.ts";
-import { type FetchCapability, type WallClockCapability, isoTime, parseTime } from "./capabilities.ts";
+import {
+  type BindingsCapability,
+  type FetchCapability,
+  type WallClockCapability,
+  isoTime,
+  parseTime,
+} from "./capabilities.ts";
 import { changesFor } from "./changes-for.ts";
 import { cleanDraftName, displayDraftName, displayDraftNameOf, draftNamesOf, renameDraft } from "./drafts.ts";
-import { decodePath, type Env, type Settings, text } from "./env.ts";
+import { decodePath, type Env, type Settings, settings, text } from "./env.ts";
 import { actionFields, away, cloudVersion, isVisit, page as inertiaPage, redirect } from "./inertia.ts";
 import { mediaUrl } from "./media-auth.ts";
 import {
@@ -1049,12 +1055,12 @@ async function codePage(
 
 /** The routes of the web app, or null when the path is none of them. */
 export async function web(
-  capabilities: Capabilities<FetchCapability | WallClockCapability>,
+  capabilities: Capabilities<FetchCapability | WallClockCapability | BindingsCapability>,
   request: Request,
-  url: URL,
-  env: Env,
-  config: Settings,
 ): Promise<Response | null | undefined> {
+  const env = capabilities.bindings;
+  const config = settings(capabilities.bindings);
+  const url = new URL(request.url);
   const { pathname } = url;
   if (pathname === "/login") return login(capabilities, url, config);
   if (pathname === "/callback") {

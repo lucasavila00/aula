@@ -17,10 +17,11 @@
 // its cues (`aula-cue/<hash>`, from R2) and the base URL of the hosted files. The page that runs the code of a bundle
 // is on the media origin, so that code cannot act as the app.
 
+import type { Capabilities } from "@beff/diy";
 import { createMcpHandler } from "agents/mcp/server";
 import { CONTRACT, HOST_FILE, type HostData } from "aula-cloud-core";
 
-import { create } from "./capabilities.ts";
+import { create, type FetchCapability, type WallClockCapability } from "./capabilities.ts";
 import { decodePath, type Env, type Settings, settings, text } from "./env.ts";
 import { guard } from "./guard.ts";
 import { HOSTED_PATH, readHosted } from "./hosted.ts";
@@ -41,9 +42,6 @@ export { BuildGate } from "./gate.ts";
 // --dev` (narration-worker.ts, narration.ts).
 export { DevAI, Narration } from "./narration-worker.ts";
 
-/** The bag of the `fetch` handler (ADR 19): made one time, and passed down. */
-const capabilities = create();
-
 // The headers of a cross-origin isolated page (isolation-headers of aula's engine).
 const ISOLATION = [
   ["Cross-Origin-Opener-Policy", "same-origin"],
@@ -55,6 +53,7 @@ const ISOLATION = [
  * gives the props of its grant, with the user, in ctx.props. A tool call over a limit of the
  * install gets HTTP 429 before the MCP server handles it (rate.ts). */
 const mcp: ExportedHandlerFetchHandler<Env> = async (request, env, ctx) => {
+  const capabilities = create(env);
   const config = settings(env);
   const user = grantUser(ctx.props);
   const limited = await limitMcpRequest(env.DB, config.limits, user, request, capabilities.clock.wall());
@@ -68,22 +67,23 @@ const mcp: ExportedHandlerFetchHandler<Env> = async (request, env, ctx) => {
 
 /** Each request but the OAuth server's own and /mcp. */
 const app: ExportedHandlerFetchHandler<Env> = async (request, env) => {
+  const capabilities = create(env);
   const config = settings(env);
   const url = new URL(request.url);
-  if (url.host === config.media.host) return media(request, url, env, config);
+  if (url.host === config.media.host) return media(capabilities, request, url, env, config);
   if (url.pathname === "/authorize") return authorize(capabilities, request, env, config);
   const repository = /^\/git\/([^/]+)\.git(\/.*)$/.exec(url.pathname);
   if (repository?.[1] != null && repository[2] != null)
     return guard(capabilities, request, env, repository[1], repository[2]);
   // The web app: its pages are isolated too, so that the players in their frames are.
-  const page = await web(capabilities, request, url, env, config);
+  const page = await web(capabilities, request);
   if (page != null) return isolated(page);
-  if (HOSTED_PATH.test(url.pathname)) return hostedFile(request, env, url.pathname);
+  if (HOSTED_PATH.test(url.pathname)) return hostedFile(capabilities, request, env, url.pathname);
   return isolated(await env.ASSETS.fetch(request));
 };
 
 export default {
-  fetch: (request, env, ctx) => oauthServer(capabilities, settings(env), { mcp, app }).fetch(request, env, ctx),
+  fetch: (request, env, ctx) => oauthServer(create(env), settings(env), { mcp, app }).fetch(request, env, ctx),
 } satisfies ExportedHandler<Env>;
 
 /** The headers of a file of the card URL (`/card/<token>/s/<id>/`) and of the player
@@ -104,7 +104,13 @@ function opened(response: Response): Response {
 /** The media origin: /s/<id>/<path> with the grant or cookie of a site, /card/<token>/s/<id>/<path>
  * with the token of a card URL, /public/player/<player id>/<path>, the files of a player, and the
  * hosted files (`/…/<sha256>/<name>`). */
-async function media(request: Request, url: URL, env: Env, config: Settings): Promise<Response> {
+async function media(
+  capabilities: Capabilities<FetchCapability | WallClockCapability>,
+  request: Request,
+  url: URL,
+  env: Env,
+  config: Settings,
+): Promise<Response> {
   const player = /^\/public\/player\/([0-9a-f]{64})\/(.*)$/.exec(url.pathname);
   if (player?.[1] != null) return playerFile(request, env, player[1], player[2] ?? "");
   const card = /^\/card\/([^/]+)\/s\/([a-z2-7]+)\/(.*)$/.exec(url.pathname);
@@ -118,7 +124,9 @@ async function media(request: Request, url: URL, env: Env, config: Settings): Pr
   const id = match?.[1];
   // The hosted files, as on the app: the card in Claude may connect only to this origin.
   if (id == null)
-    return HOSTED_PATH.test(url.pathname) ? hostedFile(request, env, url.pathname) : text(404, "not found");
+    return HOSTED_PATH.test(url.pathname)
+      ? hostedFile(capabilities, request, env, url.pathname)
+      : text(404, "not found");
   const access = await authorizeMedia(capabilities, env.OAUTH_KV, request, url, config, id);
   if ("denied" in access) return access.denied;
   const { setCookie, redirect } = access;
@@ -246,7 +254,12 @@ function etagMatches(header: string | null | undefined, etag: string): boolean {
 /** A hosted file (`readHosted`), for anyone, on both origins: the CLI of a root whose `cloud` is the
  * app, and the players of its pages on other origins (CORS). 404 when aula's host does not have it
  * either. */
-async function hostedFile(request: Request, env: Env, path: string): Promise<Response> {
+async function hostedFile(
+  capabilities: Capabilities<FetchCapability>,
+  request: Request,
+  env: Env,
+  path: string,
+): Promise<Response> {
   if (request.method !== "GET" && request.method !== "HEAD") return text(405, "get a hosted file with GET");
   const hosted = await readHosted(capabilities, env, path);
   if (hosted == null) return text(404, "not found");
