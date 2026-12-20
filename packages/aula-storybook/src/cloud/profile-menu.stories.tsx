@@ -1,5 +1,5 @@
 // The profile menu of the top bar (Kumo's DropdownMenu), in both states of developer mode: who is
-// signed in, the Developer mode checkbox and Sign out.
+// signed in, the Developer mode switch and Sign out.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import { TopBar, type TopBarProps } from "../../../aula-ui/src/top-bar.tsx";

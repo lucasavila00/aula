@@ -1808,8 +1808,9 @@ document.body.append(frame);
     await page.keyboard.press("Enter");
     const menu = page.getByRole("menu", { name: "Profile" });
     await expect(menu).toContainText("alice@example.com");
-    const developer = menu.getByRole("menuitemcheckbox", { name: "Developer mode" });
-    await expect(developer).toHaveAttribute("aria-checked", "false");
+    // Developer mode is a menu item that holds a switch.
+    const developer = menu.getByRole("menuitem", { name: "Developer mode" });
+    await expect(developer.getByRole("switch", { name: "Developer mode" })).toHaveAttribute("aria-checked", "false");
     const signOut = menu.getByRole("menuitem", { name: "Sign out" });
     await expect(developer).toBeFocused();
     await page.keyboard.press("ArrowDown");
@@ -1823,7 +1824,7 @@ document.body.append(frame);
 
     // Turning it on saves the preference and loads the page again: the code diff is there.
     const reloaded = page.waitForEvent("load");
-    await developer.click();
+    await developer.getByRole("switch").click();
     await reloaded;
     await expect(page.getByRole("region", { name: "Code diff" })).toBeVisible();
 
