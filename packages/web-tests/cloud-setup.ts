@@ -204,7 +204,7 @@ export async function localState(app: string): Promise<LocalState> {
   };
 }
 
-/** A fake aula host of the cloud tests (aula.lucasavila.com): it serves each hosted file
+/** A fake aula host of the cloud tests (in place of aula's host): it serves each hosted file
  * (`…/<sha256>/<name>`) of the asset cache, and other bytes for a file that the cache does not
  * have. It records each path that the Worker asks for. */
 export interface FakeHost {
