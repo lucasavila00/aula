@@ -56,6 +56,7 @@ import {
   type CommitsProps,
   type DeploymentsProps,
   type DraftState,
+  type ErrorProps,
   type HistoryProps,
   type JobProps,
   type JobRow,
@@ -1627,6 +1628,18 @@ export function Version({
   );
 }
 
+/** An error answer of the web app: the shell, the top bar, the HTTP status and the message. */
+export function Error({ bar, status, message }: ErrorProps) {
+  return (
+    <Shell bar={bar}>
+      <Text variant="heading" size="lg" as="h1">
+        Error {String(status)}
+      </Text>
+      <p className="text-lg leading-6 text-kumo-subtle">{message}</p>
+    </Shell>
+  );
+}
+
 /** The consent page of a sign-in of an MCP client: Allow sends the browser to sign in at the
  * issuer, then back to the client. The form is a plain post, not an Inertia visit: the answer is
  * a redirect out of the app. */
@@ -1678,4 +1691,5 @@ export const pages: { readonly [Name in keyof Pages]: (props: Pages[Name]) => Re
   History,
   Version,
   Video,
+  Error,
 };

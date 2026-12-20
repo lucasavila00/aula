@@ -2094,6 +2094,32 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(report).toContain(`\`\`\`text\n${message}\n`);
   });
 
+  await test.step("an error answer to an Inertia visit is a page of the app, not plain text", async () => {
+    // A page of the app that answers 404 to an Inertia visit gives the Error page, in the shell
+    // with the top bar and the same status, not plain text that Inertia shows in a modal.
+    await page.goto(`${APP}/projects/safety`);
+    const archived = await actionAs(session, "/projects/safety", "DELETE");
+    expect(archived.status).toBe(303);
+    const loaded = loads;
+    const answer = page.waitForResponse((response) => response.url() === `${APP}/projects/safety/drafts`);
+    await page.getByRole("navigation", { name: "Project tabs" }).getByRole("link", { name: "Drafts" }).click();
+    expect((await answer).status()).toBe(404);
+    await page.waitForURL(`${APP}/projects/safety/drafts`);
+    const bar = page.locator(".aula-top-bar");
+    await expect(bar).toBeVisible();
+    await expect(bar).toContainText("Error");
+    await expect(bar.getByRole("button", { name: "alice@example.com" })).toBeVisible();
+    await expect(page.getByRole("main").getByRole("heading", { name: "Error 404" })).toBeVisible();
+    await expect(page.getByRole("main")).toContainText("there is no repository safety");
+    await expect(page.locator("dialog#inertia-error-dialog")).toHaveCount(0);
+    expect(loads).toBe(loaded);
+    // A request that is not an Inertia visit keeps the plain text answer.
+    const plain = await fetch(`${APP}/projects/safety`, { headers: { Cookie: `aula-session=${session}` } });
+    expect(plain.status).toBe(404);
+    expect(plain.headers.get("content-type")).toBe("text/plain; charset=utf-8");
+    expect(await plain.text()).toBe("there is no repository safety\n");
+  });
+
   await test.step("a push that names main is refused as a whole", async () => {
     const protectedMain = "(main is protected: push a draft, then publish)";
     const before = main();
