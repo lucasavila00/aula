@@ -1,6 +1,11 @@
 # Contract: build and play
 
-A host builds a repository with the aula version that the repository pins, and serves the built site to viewers. The video code can change from one aula version to the next. This contract does not change: a newer host builds and plays a video of an older aula.
+A host builds a repository with the aula version that the repository pins, and serves the built site to viewers. The video code can change from one aula version to the next. This contract does not change, in both directions:
+
+| Host | aula of the repository | Works |
+| --- | --- | --- |
+| Newer | Older | Yes. A host update does not break the videos that people made before it. |
+| Older | Newer | Yes. A person gets each new aula release (fixes of aula, of `@beff/aula-method`, of the player) without an update of the host. |
 
 The contract has a number: `CONTRACT` of `aula-cloud-core/src/contract.ts`. It is `1`. The Beff types of each record are in `aula-cloud-core/src/parsers.ts`.
 
@@ -45,12 +50,12 @@ The command checks the repository, narrates it, writes the site and draws the th
 
 The host serves it at the URL of `--narration`. Each JSON body has a Beff type. An error is a status of 400 or more, with one line of text.
 
-| Request | Body | Answer |
-| --- | --- | --- |
-| `POST /start` | `NarrationStart` | `200` with `NarrationVoice`, or `409` with one line that tells why the host refuses the build. |
-| `POST /cues` | `NarrationCuesRequest` | `200` with `NarrationCuesAnswer`. |
-| `POST /speech` | One sentence, as plain text. | `200` with its speech, a WAV file at 24 kHz. |
-| `PUT /cue/<hash>` | The bytes of one finished cue. | `204`. The host accepts only a hash of the `missing` list of this build. |
+| Request | Body | Answer | Why it is needed |
+| --- | --- | --- | --- |
+| `POST /start` | `NarrationStart` | `200` with `NarrationVoice`, or `409` with one line that tells why the host refuses the build. | The host refuses a contract or a language that it cannot build, before the check costs time. It also names the voice of the host. |
+| `POST /cues` | `NarrationCuesRequest` | `200` with `NarrationCuesAnswer`. | The host keeps each finished cue for all builds. aula makes only the cues that the host does not have, so an edit pays only for what changed. |
+| `POST /speech` | One sentence, as plain text. | `200` with its speech, a WAV file at 24 kHz. | Only the host can run its voice: the voice model is in the account of the host. aula cannot call it. |
+| `PUT /cue/<hash>` | The bytes of one finished cue. | `204`. The host accepts only a hash of the `missing` list of this build. | aula turns the speech into a cue: the word times and the encoding come from the cue code of aula. The host stores the cue, and the player reads it from the host. |
 
 `POST /start` is the first request. It comes before the check, so a refusal costs no time.
 
