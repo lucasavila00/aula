@@ -22,7 +22,7 @@ const metadata: BuildBuilt = {
   aula: "1.2.3",
   result: "built",
   site: { root: "video", series: [{ title: "S", videos: ["v"] }] },
-  videos: [{ id: "v", title: "V", description: null, chapters: 1, page: "v/" }],
+  videos: [{ id: "v", title: "V", description: null, chapters: 1, page: "v/", thumbnail: null }],
   npm: { id: "0".repeat(64), lite: "lite.html" },
   cdn: [],
   narration: { narrator: "cloud-aura2/pandora", cueVoice: "voice", cueBuild: "build", cueHashes: [] },

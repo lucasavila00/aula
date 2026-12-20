@@ -640,7 +640,7 @@ export async function runSite(
       result: "built",
       times: {
         check,
-        ...(narrationUrl == null ? {} : { narration: narrated }),
+        narration: narrationUrl == null ? null : narrated,
         site: elapsed(start),
       },
       site: {
@@ -653,11 +653,11 @@ export async function runSite(
         description: description == null ? null : description,
         chapters,
         page,
-        ...(thumbnailPaths.has(id) ? { thumbnail: thumbnailPaths.get(id) } : {}),
+        thumbnail: thumbnailPaths.get(id) == null ? null : thumbnailPaths.get(id),
       })),
       npm: { id: await npmId(npm), lite: LITE },
       cdn: built.hosted.map(({ key, sha256, bytes }) => ({ key, sha256, bytes })),
-      ...(narration == null ? {} : { narration }),
+      narration,
       snapshot,
     };
     await writeMetadata(capabilities, jsonMetadata, metadata);

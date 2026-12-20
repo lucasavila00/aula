@@ -90,7 +90,7 @@ A series that wants one look for its site gives `page` in the repository theme.
 - `--base <path>` sets the `<base>` of the page. URLs are relative, so no base is needed on most hosts.
 - `--narration <url>` narrates with the voice of that aula-cloud install. The player reads `aula-host.json`.
 - `--json-metadata <file>` writes the metadata file of [contract 1](./build.md), with the snapshot. A check error is then not a failed command: the file has the errors, and the exit code is 0.
-- `--thumbnails <folder>` draws a PNG of each video into `<folder>/<id>.png`. The PNG is outside the site. With `--json-metadata`, each video of the metadata file has that path in `thumbnail`.
+- `--thumbnails <folder>` draws a PNG of each video into `<folder>/<id>.png`. The PNG is outside the site. With `--json-metadata`, each video of the metadata file has that path in `thumbnail`. Without `--thumbnails`, `thumbnail` is `null`.
 - A plain `aula site` draws no picture. The site draws its thumbnails in the browser.
 
 ### The files of a site

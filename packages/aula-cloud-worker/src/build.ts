@@ -159,17 +159,17 @@ export async function retryJob(
 ): Promise<Retried> {
   const previous = await jobOf(capabilities, id);
   if (previous == null) return { refused: `there is no job ${id}` };
-  if ((await archivedRepository(capabilities, previous.project)) != null) {
-    return { refused: `the repository ${previous.project} is archived` };
+  if ((await archivedRepository(capabilities, previous.repository)) != null) {
+    return { refused: `the repository ${previous.repository} is archived` };
   }
   const newest = (await newestJob(capabilities, previous)) ?? previous;
   const busy = (): Retried => ({
-    refused: `the ${previous.kind} of ${previous.project}@${previous.commit} has a job that is not ended (${newest.kind} ${String(newest.n)} is ${newest.state}): retry it when it ends`,
+    refused: `the ${previous.kind} of ${previous.repository}@${previous.commit} has a job that is not ended (${newest.kind} ${String(newest.n)} is ${newest.state}): retry it when it ends`,
   });
   if (jobIsActive(newest)) return busy();
   const input: JobStart = {
     kind: previous.kind,
-    project: previous.project,
+    repository: previous.repository,
     branch: previous.branch,
     commit: previous.commit,
     video: previous.video,
@@ -178,7 +178,7 @@ export async function retryJob(
   const next = jobIdOf(input, newest.n + 1);
   if (!(await capabilities.bindings.JOB.getByName(next).start(input, newest.n + 1))) {
     return {
-      refused: `the ${previous.kind} of ${previous.project}@${previous.commit} has a newer job: call list, and retry its newest job`,
+      refused: `the ${previous.kind} of ${previous.repository}@${previous.commit} has a newer job: call list, and retry its newest job`,
     };
   }
   const made = await jobOf(capabilities, next);
@@ -548,7 +548,7 @@ export class Job extends DurableObject<Env> {
         if (kind == null) throw new Error(`there is no kind ${row.kind} of job ${id}`);
         const createdAt = parseTime(row.created_at);
         const started = Number.isNaN(createdAt) ? this.capabilities.clock.wall() : createdAt;
-        const log: JobLog = { repository: row.project, commit: row.commit, main: null };
+        const log: JobLog = { repository: row.repository, commit: row.commit, main: null };
         const steps = recordSteps(this.capabilities, log, started, async (step) => {
           await setJobStep(this.capabilities, id, step);
         });
@@ -575,7 +575,7 @@ export class Job extends DurableObject<Env> {
   /** The build of the commit of the job `row`, in the ones of its kind: a new Container for each
    * run. */
   async buildAttempt(row: JobRecord, steps: Steps): Promise<Attempt> {
-    return await this.pipeline(row.project, row.commit, null, steps, null, () => row.id);
+    return await this.pipeline(row.repository, row.commit, null, steps, null, () => row.id);
   }
 
   /** Runs the merge and build of a publish: merges the draft into main in a Container, makes the
@@ -635,12 +635,12 @@ export class Job extends DurableObject<Env> {
               async (merge) => {
                 // The hold has the job id before its row exists: its run has the slot and the
                 // Container, so the row starts `running`.
-                const id = jobIdOf({ kind: "build", project: request.repository, commit: merge.oid }, 1);
+                const id = jobIdOf({ kind: "build", repository: request.repository, commit: merge.oid }, 1);
                 await hold.set({ job: id, until, taken: true });
                 created.id = id;
                 await newPublishJob(
                   this.capabilities,
-                  { kind: "build", project: request.repository, branch: "main", commit: merge.oid, pushedBy: null },
+                  { kind: "build", repository: request.repository, branch: "main", commit: merge.oid, pushedBy: null },
                   isoTime(this.capabilities.clock.wall()),
                   { state: "running" },
                 );
@@ -1135,7 +1135,7 @@ export class Publisher extends DurableObject<Env> {
       // The job of the squash is a copy of the draft commit's current job: the same tree, no
       // Container. It has its own id, so its result and snapshot are new objects. Its row is made
       // `passed` in one statement, after its result is in R2.
-      const input: JobStart = { kind: "build", project: repository, branch: "main", commit: squash, pushedBy: null };
+      const input: JobStart = { kind: "build", repository, branch: "main", commit: squash, pushedBy: null };
       const copy = jobIdOf(input, 1);
       await this.capabilities.bindings.BUNDLES.put(jobKey(copy), JSON.stringify(built), once());
       const stored = await this.capabilities.bindings.BUNDLES.get(snapshotKey(draftJob.id));
@@ -1376,7 +1376,7 @@ export class Build extends WorkflowEntrypoint<Env> {
     await step.do("build", { retries: { limit: 0, delay: 0 }, timeout: "125 minutes" }, async () => {
       const input: JobStart = {
         kind: "build",
-        project: push.repository,
+        repository: push.repository,
         branch: push.branch,
         commit,
         pushedBy: pusher,

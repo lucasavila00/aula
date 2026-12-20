@@ -6,7 +6,7 @@
 // the table in place.
 //
 // A job row has the id `<project>@<commit>/<kind>/<n>`, where `n` counts from 1 for each input of
-// the kind (kind, project, commit and video). The newest job that passed is the current job of its
+// the kind (kind, repository, commit and video). The newest job that passed is the current job of its
 // input: its site is the link of the commit.
 //
 // The states of a job (ADR 39): `accepted` → `queued` → `running` → `passed`, `failed`, `refused`
@@ -35,7 +35,7 @@ const ACTIVE = "('accepted', 'queued', 'running')";
 /** The input of a job: its kind, its input and who started it. */
 export interface JobStart {
   readonly kind: JobKind;
-  readonly project: string;
+  readonly repository: string;
   readonly branch: string;
   readonly commit: string;
   /** The video of the input for a kind that is of one video; null for a build. */
@@ -49,7 +49,7 @@ export interface JobStart {
 export interface JobRecord {
   readonly id: string;
   readonly kind: JobKind;
-  readonly project: string;
+  readonly repository: string;
   readonly branch: string;
   readonly commit: string;
   readonly video: string | null | undefined;
@@ -71,13 +71,13 @@ export interface JobRecord {
 export interface ArchivedRepository {
   readonly repository: string;
   readonly archived_by: string;
-  readonly archived: string;
+  readonly archived_at: string;
 }
 
 /** The lists return this many rows: the newest first. */
 const PAGE = 50;
 
-const JOB_COLUMNS = `id, kind, project, branch, "commit", video, n, state, step, site, error, pushed_by, created_at, queued_at, ended_at`;
+const JOB_COLUMNS = `id, kind, repository, branch, "commit", video, n, state, step, site, error, pushed_by, created_at, queued_at, ended_at`;
 
 /** The first line of an error, as the list line of an older job keeps it. */
 const firstLine = (text: string): string => text.split("\n")[0] ?? "";
@@ -90,7 +90,7 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS jobs (
     id TEXT PRIMARY KEY,
     kind TEXT NOT NULL,
-    project TEXT NOT NULL,
+    repository TEXT NOT NULL,
     branch TEXT NOT NULL,
     "commit" TEXT NOT NULL,
     video TEXT,
@@ -106,14 +106,14 @@ const SCHEMA = [
   )`,
   // SQLite treats NULLs as different values in a unique index: the coalesce makes the unique
   // constraint hold for the build kind, whose video is null.
-  `CREATE UNIQUE INDEX IF NOT EXISTS jobs_input_n ON jobs (kind, project, "commit", COALESCE(video, ''), n)`,
-  "CREATE INDEX IF NOT EXISTS jobs_project_created_at ON jobs (project, created_at)",
+  `CREATE UNIQUE INDEX IF NOT EXISTS jobs_input_n ON jobs (kind, repository, "commit", COALESCE(video, ''), n)`,
+  "CREATE INDEX IF NOT EXISTS jobs_repository_created_at ON jobs (repository, created_at)",
   "CREATE INDEX IF NOT EXISTS jobs_pushed_by_queued_at ON jobs (pushed_by, queued_at)",
   "CREATE INDEX IF NOT EXISTS jobs_site ON jobs (site)",
   `CREATE TABLE IF NOT EXISTS archived_repositories (
     repository TEXT PRIMARY KEY,
     archived_by TEXT NOT NULL,
-    archived TEXT NOT NULL
+    archived_at TEXT NOT NULL
   )`,
 ];
 
@@ -154,8 +154,8 @@ export const jobIsActive = (row: Pick<JobRecord, "state">): boolean =>
   row.state === "accepted" || row.state === "queued" || row.state === "running";
 
 /** The id of the job `n` of an input. */
-export const jobIdOf = (input: Pick<JobStart, "kind" | "project" | "commit">, n: number): string =>
-  `${input.project}@${input.commit}/${input.kind}/${String(n)}`;
+export const jobIdOf = (input: Pick<JobStart, "kind" | "repository" | "commit">, n: number): string =>
+  `${input.repository}@${input.commit}/${input.kind}/${String(n)}`;
 
 /** Inserts the job `n` of an input as `accepted`, only when `n` is the next number of the input
  * and no job of the input is not ended: `n` = 1 for a commit with no job (a push), or one more than
@@ -171,18 +171,18 @@ export async function acceptJob(
     await tables(capabilities)
   )
     .prepare(
-      `INSERT INTO jobs (id, kind, project, branch, "commit", video, n, state, pushed_by, created_at)
+      `INSERT INTO jobs (id, kind, repository, branch, "commit", video, n, state, pushed_by, created_at)
        SELECT ?, ?, ?, ?, ?, ?, ?, 'accepted', ?, ?
        WHERE (SELECT COALESCE(MAX(n), 0) FROM jobs
-              WHERE kind = ? AND project = ? AND "commit" = ? AND video IS ?) = ?
+              WHERE kind = ? AND repository = ? AND "commit" = ? AND video IS ?) = ?
          AND NOT EXISTS (SELECT 1 FROM jobs
-              WHERE kind = ? AND project = ? AND "commit" = ? AND video IS ? AND state IN ${ACTIVE})
+              WHERE kind = ? AND repository = ? AND "commit" = ? AND video IS ? AND state IN ${ACTIVE})
        ON CONFLICT DO NOTHING`,
     )
     .bind(
       jobIdOf(input, n),
       input.kind,
-      input.project,
+      input.repository,
       input.branch,
       input.commit,
       video,
@@ -190,12 +190,12 @@ export async function acceptJob(
       valueOrNull(input.pushedBy),
       createdAt,
       input.kind,
-      input.project,
+      input.repository,
       input.commit,
       video,
       n - 1,
       input.kind,
-      input.project,
+      input.repository,
       input.commit,
       video,
     )
@@ -217,14 +217,14 @@ export async function newPublishJob(
     await tables(capabilities)
   )
     .prepare(
-      `INSERT INTO jobs (id, kind, project, branch, "commit", video, n, state, site, pushed_by, created_at, queued_at, ended_at)
+      `INSERT INTO jobs (id, kind, repository, branch, "commit", video, n, state, site, pushed_by, created_at, queued_at, ended_at)
        VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?)
        RETURNING ${JOB_COLUMNS}`,
     )
     .bind(
       jobIdOf(input, 1),
       input.kind,
-      input.project,
+      input.repository,
       input.branch,
       input.commit,
       valueOrNull(input.video),
@@ -236,7 +236,7 @@ export async function newPublishJob(
       passed ? at : null,
     )
     .first<JobRecord>();
-  if (row == null) throw new Error(`could not make the job of ${input.project}@${input.commit}`);
+  if (row == null) throw new Error(`could not make the job of ${input.repository}@${input.commit}`);
   return row;
 }
 
@@ -327,17 +327,17 @@ export async function jobEnded(
 /** The newest job of an input, whatever its state, or null. */
 export async function newestJob(
   capabilities: Capabilities<BindingsCapability>,
-  input: Pick<JobStart, "kind" | "project" | "commit" | "video">,
+  input: Pick<JobStart, "kind" | "repository" | "commit" | "video">,
 ): Promise<JobRecord | null | undefined> {
   const row = await (
     await tables(capabilities)
   )
     .prepare(
       `SELECT ${JOB_COLUMNS} FROM jobs
-       WHERE kind = ? AND project = ? AND "commit" = ? AND video IS ?
+       WHERE kind = ? AND repository = ? AND "commit" = ? AND video IS ?
        ORDER BY n DESC LIMIT 1`,
     )
-    .bind(input.kind, input.project, input.commit, valueOrNull(input.video))
+    .bind(input.kind, input.repository, input.commit, valueOrNull(input.video))
     .first<JobRecord>();
   return row;
 }
@@ -346,7 +346,7 @@ export async function newestJob(
 export async function currentJob(
   capabilities: Capabilities<BindingsCapability>,
   kind: JobKind,
-  project: string,
+  repository: string,
   commit: string,
   video?: string | null | undefined,
 ): Promise<JobRecord | null | undefined> {
@@ -355,10 +355,10 @@ export async function currentJob(
   )
     .prepare(
       `SELECT ${JOB_COLUMNS} FROM jobs
-       WHERE kind = ? AND project = ? AND "commit" = ? AND video IS ? AND state = 'passed'
+       WHERE kind = ? AND repository = ? AND "commit" = ? AND video IS ? AND state = 'passed'
        ORDER BY n DESC LIMIT 1`,
     )
-    .bind(kind, project, commit, valueOrNull(video))
+    .bind(kind, repository, commit, valueOrNull(video))
     .first<JobRecord>();
   return row;
 }
@@ -366,33 +366,33 @@ export async function currentJob(
 /** Every job of the commit, newest first. */
 export async function jobsOf(
   capabilities: Capabilities<BindingsCapability>,
-  project: string,
+  repository: string,
   commit: string,
 ): Promise<JobRecord[]> {
   const result = await (
     await tables(capabilities)
   )
-    .prepare(`SELECT ${JOB_COLUMNS} FROM jobs WHERE project = ? AND "commit" = ? ORDER BY created_at DESC, id DESC`)
-    .bind(project, commit)
+    .prepare(`SELECT ${JOB_COLUMNS} FROM jobs WHERE repository = ? AND "commit" = ? ORDER BY created_at DESC, id DESC`)
+    .bind(repository, commit)
     .all<JobRecord>();
   return result.results;
 }
 
-/** The jobs, newest first: of one project when `project` is given, of one branch when `branch` is
+/** The jobs, newest first: of one repository when `repository` is given, of one branch when `branch` is
  * given, before `before` (the created_at of the last row of the page before) for the next page. */
 export async function jobs(
   capabilities: Capabilities<BindingsCapability>,
   options: {
-    readonly project?: string | null | undefined;
+    readonly repository?: string | null | undefined;
     readonly branch?: string | null | undefined;
     readonly before?: string | null | undefined;
   },
 ): Promise<JobRecord[]> {
   const where: string[] = [];
   const values: unknown[] = [];
-  if (options.project != null) {
-    where.push("project = ?");
-    values.push(options.project);
+  if (options.repository != null) {
+    where.push("repository = ?");
+    values.push(options.repository);
   }
   if (options.branch != null) {
     where.push("branch = ?");
@@ -437,8 +437,8 @@ export async function archiveRepository(
     await tables(capabilities)
   )
     .prepare(
-      `INSERT INTO archived_repositories (repository, archived_by, archived) VALUES (?, ?, ?)
-       ON CONFLICT(repository) DO UPDATE SET archived_by = excluded.archived_by, archived = excluded.archived`,
+      `INSERT INTO archived_repositories (repository, archived_by, archived_at) VALUES (?, ?, ?)
+       ON CONFLICT(repository) DO UPDATE SET archived_by = excluded.archived_by, archived_at = excluded.archived_at`,
     )
     .bind(repository, archivedBy, isoTime(capabilities.clock.wall()))
     .run();
@@ -450,7 +450,7 @@ export async function archivedRepository(
   repository: string,
 ): Promise<ArchivedRepository | null | undefined> {
   return (await tables(capabilities))
-    .prepare("SELECT repository, archived_by, archived FROM archived_repositories WHERE repository = ?")
+    .prepare("SELECT repository, archived_by, archived_at FROM archived_repositories WHERE repository = ?")
     .bind(repository)
     .first<ArchivedRepository>();
 }

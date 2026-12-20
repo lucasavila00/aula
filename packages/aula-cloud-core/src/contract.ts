@@ -94,8 +94,9 @@ export const noMetadata = (why: string): string =>
 
 /** The metadata file `value` of the aula `version` (the version that the Worker read before the
  * build, for a file with no `aula`): its contract, then its type and the rules that Beff cannot
- * say (a `built` file has a video, and each page is `""` or ends with `/`; a `failed` file has an
- * error). */
+ * say (a `built` file has a video, and each page is `""` or ends with `/`; `narration`,
+ * `times.narration` and each `thumbnail` are present; a `failed` file has an error). Beff treats
+ * a field whose type includes `null` as optional, so a missing key is not a parser error. */
 export function readMetadata(value: unknown, version: string): Read<BuildMetadata> {
   const contract = contractOf(value);
   if (contract != null && contract !== CONTRACT) {
@@ -115,6 +116,22 @@ export function readMetadata(value: unknown, version: string): Read<BuildMetadat
   if (read.value.videos.length === 0) return { refused: noMetadata("the site has no video") };
   const page = read.value.videos.find((video) => video.page !== "" && !video.page.endsWith("/"));
   if (page != null) return { refused: noMetadata(`the page ${page.page} of ${page.id} does not end with /`) };
+  const raw = Object(value);
+  if (!("narration" in raw)) return { refused: noMetadata("narration is absent") };
+  const times: unknown = Reflect.get(raw, "times");
+  if (times == null || typeof times !== "object" || !("narration" in times))
+    return { refused: noMetadata("times.narration is absent") };
+  const videos: unknown = Reflect.get(raw, "videos");
+  if (Array.isArray(videos)) {
+    for (const video of videos) {
+      if (video == null || typeof video !== "object" || !("thumbnail" in video)) {
+        const id: unknown = video != null && typeof video === "object" ? Reflect.get(video, "id") : undefined;
+        return {
+          refused: noMetadata(`the thumbnail of ${typeof id === "string" ? id : "a video"} is absent`),
+        };
+      }
+    }
+  }
   return read;
 }
 

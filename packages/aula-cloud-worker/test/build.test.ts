@@ -25,7 +25,7 @@ test("a video with no thumbnail, or a missing thumbnail file, fails the build", 
   const png = new Uint8Array([137, 80, 78, 71]);
   expect(
     await readVideoThumbnails(
-      [{ id: "one", title: "One", description: null, chapters: 1, page: "one/" }],
+      [{ id: "one", title: "One", description: null, chapters: 1, page: "one/", thumbnail: null }],
       async () => png,
     ),
   ).toEqual({ refused: "the video one has no thumbnail" });

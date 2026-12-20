@@ -33,7 +33,16 @@ const built = {
   result: "built",
   times: { check: 5120, narration: 20_400, site: 3100 },
   site: { root: "series", series: [{ title: "Onboarding", videos: ["first-week"] }] },
-  videos: [{ id: "first-week", title: "Your first week", description: null, chapters: 4, page: "first-week/" }],
+  videos: [
+    {
+      id: "first-week",
+      title: "Your first week",
+      description: null,
+      chapters: 4,
+      page: "first-week/",
+      thumbnail: null,
+    },
+  ],
   npm: { id: "9".repeat(64), lite: "lite.html" },
   cdn: [{ key: `aula-ost/stems/${"4".repeat(64)}/pad-1.opus`, sha256: "4".repeat(64), bytes: 512_000 }],
   narration: {
@@ -90,6 +99,28 @@ test("a metadata file that is not of its type is refused with the first error of
     refused:
       "aula site wrote no metadata file of contract 1 (aula-build.json): the page first-week of first-week does not end with /",
   });
+});
+
+test("a built metadata file with no thumbnail, times.narration or narration is refused", () => {
+  const { thumbnail: _thumbnail, ...noThumbnail } = built.videos[0] ?? {};
+  const { narration: _narration, ...noNarration } = built;
+  const refusals = [
+    readMetadata({ ...built, videos: [noThumbnail] }, "0.44.0"),
+    readMetadata({ ...built, times: { check: 5120, site: 3100 } }, "0.44.0"),
+    readMetadata(noNarration, "0.44.0"),
+  ];
+  for (const refusal of refusals) {
+    expect(refusal).toEqual({
+      refused: expect.stringMatching(/^aula site wrote no metadata file of contract 1 \(aula-build\.json\): \S/),
+    });
+    expect("refused" in refusal && refusal.refused.includes("\n")).toBe(false);
+  }
+  const local = {
+    ...built,
+    times: { check: 5120, narration: null, site: 3100 },
+    narration: null,
+  };
+  expect(readMetadata(local, "0.44.0")).toEqual({ value: local });
 });
 
 test("the narration bodies parse: the start, the voice, the cues and the missing answer", () => {
