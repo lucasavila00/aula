@@ -162,7 +162,7 @@ export function jobOwner(
     console.log(
       JSON.stringify({
         message: "aula-cloud build refused",
-        repository: row.project,
+        repository: row.repository,
         commit: row.commit,
         pushedBy: person,
       }),

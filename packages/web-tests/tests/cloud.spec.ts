@@ -988,7 +988,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       .poll(() => listed("finance", "same-commit-base"), { timeout: 60_000, intervals: [500] })
       .toContain(`@${base}: `);
     expect(
-      await local.d1Rows(`SELECT id, kind, n FROM jobs WHERE project = 'finance' AND "commit" = '${base}'`),
+      await local.d1Rows(`SELECT id, kind, n FROM jobs WHERE repository = 'finance' AND "commit" = '${base}'`),
     ).toEqual([{ id: `finance@${base}/build/1`, kind: "build", n: 1 }]);
   });
 
@@ -1538,11 +1538,11 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(refOf(onboarding, "refs/archive/first-week/published-1")).toBe(firstWeek);
     // The squash commit has a build job copied from the draft's current job: same site, no Container.
     const sourceJob = (
-      await local.d1Rows(`SELECT id, site FROM jobs WHERE project = 'onboarding' AND "commit" = '${firstWeek}'`)
+      await local.d1Rows(`SELECT id, site FROM jobs WHERE repository = 'onboarding' AND "commit" = '${firstWeek}'`)
     )[0];
     expect(sourceJob?.["id"]).toBe(`onboarding@${firstWeek}/build/1`);
     const copied = await local.d1Rows(
-      `SELECT id, state, site, branch FROM jobs WHERE project = 'onboarding' AND "commit" = '${onboardingMain.commit}'`,
+      `SELECT id, state, site, branch FROM jobs WHERE repository = 'onboarding' AND "commit" = '${onboardingMain.commit}'`,
     );
     expect(copied).toEqual([
       {
@@ -1662,7 +1662,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     const commit = "e".repeat(40);
     const at = new Date().toISOString();
     await local.d1Run(
-      `INSERT INTO jobs (id, kind, project, branch, "commit", video, n, state, step, site, error, pushed_by, created_at, queued_at, ended_at) VALUES ('finance@${commit}/build/1', 'build', 'finance', 'waiting-draft', '${commit}', NULL, 1, 'accepted', NULL, NULL, NULL, NULL, '${at}', NULL, NULL)`,
+      `INSERT INTO jobs (id, kind, repository, branch, "commit", video, n, state, step, site, error, pushed_by, created_at, queued_at, ended_at) VALUES ('finance@${commit}/build/1', 'build', 'finance', 'waiting-draft', '${commit}', NULL, 1, 'accepted', NULL, NULL, NULL, NULL, '${at}', NULL, NULL)`,
     );
     const link = `${APP}/r/finance/@${commit}/two-columns/`;
     await using chat = { page: await page.context().newPage(), [Symbol.asyncDispose]: () => chat.page.close() };
@@ -1964,7 +1964,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
   await test.step("a build stopped in the middle is retried in the web app, passes, and the commit page lists both jobs", async () => {
     const carol = commits["carol/columns"] ?? "";
     const before = await local.d1Rows(
-      `SELECT id, state, site FROM jobs WHERE project = 'finance' AND "commit" = '${carol}' ORDER BY n`,
+      `SELECT id, state, site FROM jobs WHERE repository = 'finance' AND "commit" = '${carol}' ORDER BY n`,
     );
     expect(before).toEqual([{ id: `finance@${carol}/build/1`, state: "passed", site: expect.any(String) }]);
     const frameBefore = await frameUrlOf(preview("carol/columns", "two-columns"), session);
@@ -1990,7 +1990,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await page.waitForURL(`${APP}/repositories/finance/jobs/${carol}/build/2`, { timeout: 180_000 });
     await expect(page.getByText("passed", { exact: true }).first()).toBeVisible();
     const after = await local.d1Rows(
-      `SELECT id, n, state, site FROM jobs WHERE project = 'finance' AND "commit" = '${carol}' ORDER BY n`,
+      `SELECT id, n, state, site FROM jobs WHERE repository = 'finance' AND "commit" = '${carol}' ORDER BY n`,
     );
     expect(after.map(({ id, n, state }) => ({ id, n, state }))).toEqual([
       { id: `finance@${carol}/build/1`, n: 1, state: "stopped" },
@@ -2026,7 +2026,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     // disabled. A request with no session goes to the sign-in page.
     const at = new Date().toISOString();
     await local.d1Run(
-      `INSERT INTO jobs (id, kind, project, branch, "commit", video, n, state, step, site, error, pushed_by, created_at, queued_at, ended_at) VALUES ('finance@${carol}/build/3', 'build', 'finance', 'carol/columns', '${carol}', NULL, 3, 'accepted', NULL, NULL, NULL, NULL, '${at}', NULL, NULL)`,
+      `INSERT INTO jobs (id, kind, repository, branch, "commit", video, n, state, step, site, error, pushed_by, created_at, queued_at, ended_at) VALUES ('finance@${carol}/build/3', 'build', 'finance', 'carol/columns', '${carol}', NULL, 3, 'accepted', NULL, NULL, NULL, NULL, '${at}', NULL, NULL)`,
     );
     for (const jobState of ["accepted", "running"]) {
       await local.d1Run(`UPDATE jobs SET state = '${jobState}' WHERE id = 'finance@${carol}/build/3'`);
@@ -2300,7 +2300,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await expect(page.getByRole("region", { name: "Changes", exact: true })).toBeVisible();
     const third = mainVersion(work);
     const mergedJobs = await local.d1Rows(
-      `SELECT id, state, site, branch FROM jobs WHERE project = 'finance' AND "commit" = '${third.commit}'`,
+      `SELECT id, state, site, branch FROM jobs WHERE repository = 'finance' AND "commit" = '${third.commit}'`,
     );
     expect(mergedJobs).toHaveLength(1);
     expect(mergedJobs[0]).toMatchObject({
@@ -2310,7 +2310,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     });
     const bobJob = (
       await local.d1Rows(
-        `SELECT site FROM jobs WHERE project = 'finance' AND "commit" = '${bob}' AND state = 'passed' ORDER BY n DESC LIMIT 1`,
+        `SELECT site FROM jobs WHERE repository = 'finance' AND "commit" = '${bob}' AND state = 'passed' ORDER BY n DESC LIMIT 1`,
       )
     )[0];
     expect(mergedJobs[0]?.["site"]).not.toBe(bobJob?.["site"]);
@@ -2395,11 +2395,11 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await expect(section("finance")).toBeVisible();
     expect((await tool(bearer, "list", {})).text).not.toContain("onboarding");
     const archived = await local.d1Rows(
-      "SELECT repository, archived_by, archived FROM archived_repositories WHERE repository = 'onboarding'",
+      "SELECT repository, archived_by, archived_at FROM archived_repositories WHERE repository = 'onboarding'",
     );
     expect(archived).toHaveLength(1);
     expect(archived[0]?.["archived_by"]).toBe("alice@example.com");
-    expect(String(archived[0]?.["archived"])).not.toBe("");
+    expect(String(archived[0]?.["archived_at"])).not.toBe("");
 
     // Its pages and links give 404, and the MCP tools show, remote and publish refuse it.
     const archivedPage = await fetch(`${APP}/projects/onboarding`, {
@@ -2448,7 +2448,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     // that git does not have: a restart of `wrangler dev` with low limits takes too long for the
     // test, and a restart during a build keeps the build's slot of the gate.
     const now = new Date().toISOString();
-    await local.d1Run(`INSERT INTO jobs (id, kind, project, branch, "commit", n, state, pushed_by, created_at, queued_at)
+    await local.d1Run(`INSERT INTO jobs (id, kind, repository, branch, "commit", n, state, pushed_by, created_at, queued_at)
        WITH RECURSIVE k(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM k WHERE i < ${String(limit)})
        SELECT 'limits-fill@' || i || '/build/1', 'build', 'limits-fill', 'main', 'fill' || i, 1, 'passed', '${email}', '${now}', '${now}' FROM k`);
     const reached = `Build limit reached: ${String(limit)} builds in one hour (buildsPerPersonPerHour) for ${email}.`;
@@ -2475,7 +2475,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(
       (
         await local.d1Rows(
-          `SELECT state FROM jobs WHERE project = 'finance' AND "commit" = '${refusedCommit}' AND id = 'finance@${refusedCommit}/build/1'`,
+          `SELECT state FROM jobs WHERE repository = 'finance' AND "commit" = '${refusedCommit}' AND id = 'finance@${refusedCommit}/build/1'`,
         )
       )[0]?.["state"],
     ).toBe("refused");
@@ -2503,7 +2503,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
 
     // Under the limit again (as after the hour), an empty commit builds: its build runs (and fails
     // at the language of portuguese), and is not refused.
-    await local.d1Run("DELETE FROM jobs WHERE project = 'limits-fill'");
+    await local.d1Run("DELETE FROM jobs WHERE repository = 'limits-fill'");
     gitOk(work, "commit", "--allow-empty", "-m", "Build again");
     gitOk(work, "push", "origin", "limits/refused");
     const afterHour = gitOk(work, "rev-parse", "HEAD");
