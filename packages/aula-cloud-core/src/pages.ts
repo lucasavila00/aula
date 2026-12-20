@@ -113,50 +113,60 @@ export type JobDetail = JobRow & {
  * again. */
 export type DraftState = "open" | "published" | "closed";
 
-/** The kind of an item of a script: what the viewer hears (`say`, and the text of a `paragraph`),
- * sees (`show`, `open`) or plays (`embed`). */
-export type ScriptKind = "paragraph" | "say" | "show" | "open" | "embed";
-
-/** One line of the script of a chapter in a change: the same, added or removed. */
-export type ScriptLine = {
-  readonly change: "same" | "added" | "removed";
-  readonly kind: ScriptKind;
-  readonly seconds: number | null | undefined;
+/** One span of a paragraph: the same words, or the words that one side has. */
+export type ChangeSpan = {
   readonly text: string;
-  readonly timing: string | null | undefined;
+  readonly change?: "added" | "removed" | null | undefined;
 };
 
-/** What a version changes in a chapter. `lines` is null for a chapter that is the same, or that
- * changed with the same words and moves. */
+/** One paragraph of narration in a change. */
+export type ParagraphChange = {
+  readonly state: "same" | "changed" | "new" | "removed";
+  readonly seconds: number | null | undefined;
+  readonly text: readonly ChangeSpan[];
+  /** The link that plays the video of this version from `seconds`. */
+  readonly link: string | null | undefined;
+};
+
+/** What a version changes in a chapter. */
 export type ChapterChange = {
   readonly id: string;
   readonly heading: string;
   readonly state: "new" | "removed" | "changed" | "same";
-  readonly lines: readonly ScriptLine[] | null | undefined;
+  readonly seconds: number | null | undefined;
+  readonly narration: boolean;
+  readonly picture: boolean;
+  readonly paragraphs: readonly ParagraphChange[];
   readonly fingerprint: { readonly before: string | null | undefined; readonly after: string | null | undefined };
+  /** The link that plays the video of this version from the start of the chapter. */
+  readonly link: string | null | undefined;
 };
 
 /** What a version changes in a video. `link` plays this version (the published one for a removed
- * video). */
+ * video). `href` is the page of the diff of this video. */
 export type VideoChange = {
   readonly id: string;
   readonly title: string;
   readonly state: "new" | "removed" | "changed" | "same";
   readonly whole: boolean;
+  readonly seconds: number | null | undefined;
   readonly head: {
     readonly changed: boolean;
     readonly before: string | null | undefined;
     readonly after: string | null | undefined;
   };
   readonly link: string | null | undefined;
+  readonly href: string | null | undefined;
   readonly chapters: readonly ChapterChange[];
 };
 
 /** What a version changes from its base: the base commit (null: no base, each video is new), the
- * aula versions when they differ, and each video. */
+ * aula versions when they differ, and each video. `many` is true when the section stays closed:
+ * more than 10 changed chapters, or a new aula. */
 export type Changes = {
   readonly base: string | null | undefined;
   readonly aula: { readonly from: string; readonly to: string } | null | undefined;
+  readonly many: boolean;
   readonly videos: readonly VideoChange[];
 };
 
@@ -190,7 +200,7 @@ export type CommitDetail = CommitRow & {
 };
 
 /** A version in the History tab: its changes in one line ("1 of 3 videos changed: 1 chapter
- * changed, 1 new."), null while the changes are not known. */
+ * changed, 1 new." as `changesLine` writes it), null while the changes are not known. */
 export type VersionRow = Version & {
   readonly summary: string | null | undefined;
 };
@@ -273,6 +283,8 @@ export type BranchProps = PageProps & {
   readonly commits: readonly Squashed[];
   readonly videos: readonly BranchVideo[];
   readonly changes: Changes | null | undefined;
+  /** The heading of Changes: "version 3", or "nothing". */
+  readonly changesFrom: string;
   readonly refused: string | null | undefined;
   /** The warning when the build used an older aula than the app. Publish stays enabled. */
   readonly behind?: string | null | undefined;
@@ -322,6 +334,22 @@ export type VersionProps = PageProps & {
   readonly check: Check;
   readonly videos: readonly VideoLink[];
   readonly changes: Changes | null | undefined;
+};
+
+/** The props of the page of the diff of one video of a draft or of a version. */
+export type VideoDiffProps = PageProps & {
+  readonly repository: string;
+  readonly video: VideoChange;
+  readonly changes: Changes;
+  readonly check: Check;
+  /** The draft or the version that this page belongs to. */
+  readonly from: {
+    readonly label: string;
+    readonly name: string;
+    readonly href: string;
+  };
+  /** The heading of the Changes section: "version 3", or "nothing". */
+  readonly base: string;
 };
 
 /** The props of the page of the code browser of a repository. */
@@ -397,6 +425,7 @@ export type Pages = {
   History: HistoryProps;
   Version: VersionProps;
   Video: VideoProps;
+  VideoDiff: VideoDiffProps;
   Error: ErrorProps;
 };
 
@@ -419,6 +448,14 @@ export const historyUrl = (repository: string): string => `/projects/${repositor
 /** The page of a version of a repository. */
 export const versionUrl = (repository: string, version: number): string =>
   `/projects/${repository}/history/${String(version)}`;
+
+/** The page of the diff of one video of a draft. */
+export const draftVideoChangesUrl = (repository: string, branch: string, video: string): string =>
+  `${branchUrl(repository, branch)}/changes/${encodeURIComponent(video)}`;
+
+/** The page of the diff of one video of a version. */
+export const versionVideoChangesUrl = (repository: string, version: number, video: string): string =>
+  `/projects/${repository}/versions/${String(version)}/changes/${encodeURIComponent(video)}`;
 
 /** The number of commits on one page of the history of a branch. */
 export const COMMITS_PER_PAGE = 30;
@@ -501,6 +538,10 @@ export const videoLinks = (
   commit: string | null | undefined,
 ): string[] => videos.map((video) => `${app.origin}/r/${repository}/${commit == null ? "" : `@${commit}/`}${video}/`);
 
+/** A video link that starts at `seconds`. */
+export const videoAt = (link: string, seconds: number | null | undefined): string =>
+  seconds == null ? link : `${link}?t=${String(Math.max(0, Math.floor(seconds)))}`;
+
 /** The site of a commit: `/r/<repository>/@<commit>/`. A site with more than one video shows its
  * list of videos at this path. */
 export const siteUrl = (app: URL, repository: string, commit: string): string =>
@@ -517,19 +558,74 @@ export const countLine = (series: number | null | undefined, videos: number): st
 /** A time of git (ISO 8601, UTC) as `2026-12-18 14:05 UTC`. */
 export const shortTime = (time: string): string => `${time.slice(0, 16).replace("T", " ")} UTC`;
 
-/** What a version changes, in one line: "1 of 3 videos changed: 1 chapter changed, 1 new.", or
- * "This version changes no video." */
+/** True when the Changes section stays a short list of closed rows. */
+export const manyChanges = (changes: Pick<Changes, "aula" | "videos">): boolean => {
+  if (changes.aula != null) return true;
+  const changed = changes.videos.flatMap((video) => video.chapters).filter((chapter) => chapter.state !== "same");
+  return changed.length > 10;
+};
+
+/** What a version changes, in one line: "3 videos: 1 new, 1 changed, 1 unchanged.", or the
+ * summary of many changes. */
 export function changesLine(changes: Changes): string {
-  const moved = changes.videos.filter(({ state }) => state !== "same");
-  if (moved.length === 0) return "This version changes no video.";
-  const chapters = moved.flatMap((video) => video.chapters);
-  const count = (state: ChapterChange["state"]): number => chapters.filter((one) => one.state === state).length;
-  const changed = count("changed");
+  if (changes.videos.length === 0) return "This version changes no video.";
+  if (changes.many) {
+    const chapters = changes.videos.flatMap((video) => video.chapters);
+    const picture = chapters.filter((chapter) => chapter.picture).length;
+    const narration = chapters.filter((chapter) => chapter.narration).length;
+    const videos = plural(changes.videos.length, "video", "videos");
+    const chapterCount = plural(chapters.length, "chapter", "chapters");
+    const head = changes.videos.every(({ state }) => state !== "same")
+      ? `Every video changed: ${videos}, ${chapterCount}.`
+      : `${videos}: ${chapterCount} changed.`;
+    return `${head} The picture changed in ${plural(picture, "chapter", "chapters")}, the narration in ${String(narration)}.`;
+  }
+  const count = (state: VideoChange["state"]): number => changes.videos.filter((video) => video.state === state).length;
   const parts = [
-    changed > 0 ? `${plural(changed, "chapter", "chapters")} changed` : null,
+    count("new") > 0 ? `${String(count("new"))} new` : null,
+    count("changed") > 0 ? `${String(count("changed"))} changed` : null,
+    count("removed") > 0 ? `${String(count("removed"))} removed` : null,
+    count("same") > 0 ? `${String(count("same"))} unchanged` : null,
+  ].filter((part) => part != null);
+  if (parts.length === 1 && count("same") === changes.videos.length) return "This version changes no video.";
+  return `${plural(changes.videos.length, "video", "videos")}: ${parts.join(", ")}.`;
+}
+
+/** The chapters of one video, in one line: "5 chapters: 3 changed, 1 new, 1 unchanged." */
+export function videoChangesLine(video: VideoChange): string {
+  const count = (state: ChapterChange["state"]): number =>
+    video.chapters.filter((chapter) => chapter.state === state).length;
+  const parts = [
+    count("changed") > 0 ? `${String(count("changed"))} changed` : null,
+    count("new") > 0 ? `${String(count("new"))} new` : null,
+    count("removed") > 0 ? `${String(count("removed"))} removed` : null,
+    count("same") > 0 ? `${String(count("same"))} unchanged` : null,
+  ].filter((part) => part != null);
+  return `${plural(video.chapters.length, "chapter", "chapters")}: ${parts.join(", ")}.`;
+}
+
+/** The line of a video row: "3 chapters changed, 1 new", or "1 chapter · 0:21". */
+export function videoRowLine(video: VideoChange, many: boolean): string {
+  if (many || video.state === "new" || video.state === "removed") {
+    const chapters = plural(video.chapters.length, "chapter", "chapters");
+    const time = clockOf(video.seconds);
+    const narration = video.chapters.filter((chapter) => chapter.narration).length;
+    if (many && narration > 0) return `${chapters} · narration changed in ${String(narration)}`;
+    return time === "" ? chapters : `${chapters} · ${time}`;
+  }
+  const count = (state: ChapterChange["state"]): number =>
+    video.chapters.filter((chapter) => chapter.state === state).length;
+  const parts = [
+    count("changed") > 0 ? `${plural(count("changed"), "chapter", "chapters")} changed` : null,
     count("new") > 0 ? `${String(count("new"))} new` : null,
     count("removed") > 0 ? `${String(count("removed"))} removed` : null,
   ].filter((part) => part != null);
-  const videos = `${String(moved.length)} of ${plural(changes.videos.length, "video", "videos")} changed`;
-  return parts.length === 0 ? `${videos}.` : `${videos}: ${parts.join(", ")}.`;
+  return parts.join(", ");
 }
+
+/** A second as m:ss. */
+export const clockOf = (seconds: number | null | undefined): string => {
+  if (seconds == null) return "";
+  const whole = Math.max(0, Math.floor(seconds));
+  return `${String(Math.floor(whole / 60))}:${String(whole % 60).padStart(2, "0")}`;
+};

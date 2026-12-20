@@ -16,6 +16,8 @@ export type SnapshotChapterEntry = {
   readonly id: string;
   readonly heading: string;
   readonly fingerprint: string;
+  readonly picture: string;
+  readonly seconds?: number | null | undefined;
   readonly items: readonly SnapshotItem[];
 };
 
@@ -36,12 +38,27 @@ export type Snapshot = {
 /** The state of a chapter in a diff. */
 export type DiffChapterState = "same" | "changed" | "new" | "removed";
 
-/** One chapter of a diff. A changed chapter has a timeline line diff, or null when its items are
- * equal. */
+/** One span of a paragraph: the same words, or the words that one side has. */
+export type DiffSpan = {
+  readonly text: string;
+  readonly change?: "added" | "removed" | null | undefined;
+};
+
+/** One paragraph of narration in a diff. */
+export type DiffParagraph = {
+  readonly state: "same" | "changed" | "new" | "removed";
+  readonly seconds?: number | null | undefined;
+  readonly text: readonly DiffSpan[];
+};
+
+/** One chapter of a diff. A same chapter has only its id and its state. */
 export type DiffChapter = {
   readonly id: string;
   readonly state: DiffChapterState;
-  readonly timeline?: string | null | undefined;
+  readonly seconds?: number | null | undefined;
+  readonly narration?: boolean | null | undefined;
+  readonly picture?: boolean | null | undefined;
+  readonly paragraphs?: readonly DiffParagraph[] | null | undefined;
 };
 
 /** The state of a video in a diff. */

@@ -48,6 +48,7 @@ export async function changesFor(
   app: URL,
   repository: string,
   commit: string,
+  href: (video: string) => string | null | undefined,
 ): Promise<Changes | null | undefined> {
   const head = await snapshotOf(env, repository, commit);
   if (head == null) return null;
@@ -66,5 +67,6 @@ export async function changesFor(
     base,
     head,
     (video, removed) => videoLinks(app, repository, [video], removed ? null : commit)[0],
+    href,
   );
 }

@@ -120,6 +120,8 @@ interface SnapshotChapterJSON {
   id: string;
   heading: string;
   fingerprint: string;
+  picture: string;
+  seconds?: number | null | undefined;
   items: SnapshotItem[];
 }
 
@@ -155,6 +157,7 @@ function isSnapshotChapterJSON(value: unknown): value is SnapshotChapterJSON {
     typeof value["id"] === "string" &&
     typeof value["heading"] === "string" &&
     typeof value["fingerprint"] === "string" &&
+    typeof value["picture"] === "string" &&
     Array.isArray(value["items"]) &&
     value["items"].every(isSnapshotItem)
   );
@@ -210,6 +213,7 @@ test("check --snapshot writes the same JSON bytes for two runs of the same fixtu
   expect(video?.chapters.map((chapter) => chapter.id)).toEqual(["pictures-in-a-scene", "a-picture-that-zooms"]);
   for (const chapter of video?.chapters ?? []) {
     expect(chapter.fingerprint).toMatch(/^[0-9a-f]{64}$/u);
+    expect(chapter.picture).toMatch(/^[0-9a-f]{64}$/u);
     for (const item of chapter.items) {
       expect(Object.keys(item).toSorted()).toEqual(
         item.timing == null ? ["kind", "seconds", "text"] : ["kind", "seconds", "text", "timing"],
@@ -241,6 +245,7 @@ test(
     expect(newVideo?.head).toBe(oldVideo?.head);
     expect(newVideo?.chapters[0]).toEqual(oldVideo?.chapters[0]);
     expect(newVideo?.chapters[1]?.fingerprint).not.toBe(oldVideo?.chapters[1]?.fingerprint);
+    expect(newVideo?.chapters[1]?.picture).toBe(oldVideo?.chapters[1]?.picture);
     expect(newVideo?.chapters[1]?.items).not.toEqual(oldVideo?.chapters[1]?.items);
     expect(
       newVideo?.chapters[1]?.items.find((item) => item.kind === "say" && item.text.includes("logo"))?.text,
@@ -335,7 +340,7 @@ test("a draft video is not in the snapshot, even with --include-drafts", { timeo
   expect(parsed.videos.map((video) => video.id)).toEqual(["start-here", "next-steps"]);
 });
 
-test("aula diff shows the changed chapter and its timeline, with no aula.json", { timeout: 120_000 }, async () => {
+test("aula diff shows the changed chapter and its narration, with no aula.json", { timeout: 120_000 }, async () => {
   await using run = await videoRun(await nodeEngine());
   await using temp = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-diff-"));
   const repository = await fixtureRepository(temp.path, "image-scene", false);
@@ -364,7 +369,12 @@ test("aula diff shows the changed chapter and its timeline, with no aula.json", 
         head: "same",
         chapters: [
           { id: "pictures-in-a-scene", state: "same" },
-          { id: "a-picture-that-zooms", state: "changed" },
+          {
+            id: "a-picture-that-zooms",
+            state: "changed",
+            narration: true,
+            picture: false,
+          },
         ],
       },
     ],
@@ -378,16 +388,20 @@ test("aula diff shows the changed chapter and its timeline, with no aula.json", 
   if (!Array.isArray(chapters)) throw new Error("the video has no chapters");
   const chapter: unknown = chapters[1];
   if (!isRecord(chapter)) throw new Error("the chapter is not an object");
-  const timeline: unknown = chapter["timeline"];
-  expect(typeof timeline).toBe("string");
-  if (typeof timeline !== "string") throw new Error("the changed chapter has no timeline");
-  expect(timeline).toContain("-say   Two copies of one logo appear.");
-  expect(timeline).toContain("+say   Two copies of one logo fade in.");
+  const paragraphs: unknown = chapter["paragraphs"];
+  expect(Array.isArray(paragraphs)).toBe(true);
+  if (!Array.isArray(paragraphs)) throw new Error("the changed chapter has no paragraphs");
+  const textOf = JSON.stringify(paragraphs);
+  expect(textOf).toContain("appear.");
+  expect(textOf).toContain("fade in.");
+  expect(textOf).toContain("removed");
+  expect(textOf).toContain("added");
 
   // Without a base snapshot, every video is new.
   const onlyHead = spawnSync("node", [cli, "diff", after], { cwd: temp.path, encoding: "utf8" });
   expect(onlyHead.status).toBe(0);
-  expect(JSON.parse(onlyHead.stdout)).toEqual({
+  const fresh: unknown = JSON.parse(onlyHead.stdout);
+  expect(fresh).toMatchObject({
     aula: null,
     videos: [{ id: "image-scene", state: "new" }],
   });

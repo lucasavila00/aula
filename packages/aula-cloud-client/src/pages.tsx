@@ -46,6 +46,7 @@ import {
   retryJobUrl,
   shortTime,
   versionUrl,
+  videoChangesLine,
   type BranchProps,
   type BranchesProps,
   type BuildsProps,
@@ -69,6 +70,7 @@ import {
   type Squashed,
   type VersionProps,
   type Video as CloudVideo,
+  type VideoDiffProps,
   type VideoProps,
   type VideosProps,
 } from "aula-cloud-core";
@@ -86,7 +88,7 @@ import {
 } from "./kumo/artifacts/artifacts.tsx";
 import { ArtifactsProvider as ArtifactsBlockProvider } from "./kumo/artifacts/artifacts-context.tsx";
 import { ArtifactsRepoBrowser } from "./kumo/artifacts/artifacts-repo-browser.tsx";
-import { VideoChanges } from "./changes.tsx";
+import { VideoChapterChanges, VideoChanges, VideoDiffHead } from "./changes.tsx";
 
 /** The namespace of the binding ARTIFACTS, as the handler of the Worker names it. */
 const NAMESPACE = "default";
@@ -859,6 +861,7 @@ export function Branch({
   builds,
   commits,
   changes,
+  changesFrom,
   refused,
   behind,
   site,
@@ -910,7 +913,7 @@ export function Branch({
           <pre className="m-0 overflow-x-auto text-xs whitespace-pre-wrap">{check.errors}</pre>
         </Part>
       )}
-      <VideoChanges changes={changes} check={check} codeMode={bar.codeMode} />
+      <VideoChanges changes={changes} check={check} codeMode={bar.codeMode} base={changesFrom} />
       <Part label="Publish" title="Publish">
         {state === "published" ? (
           <p>
@@ -1589,7 +1592,7 @@ export function Version({
         changes={changes}
         check={check}
         codeMode={bar.codeMode}
-        base={version.number === 1 ? "nothing: it is the first version" : `version ${String(version.number - 1)}`}
+        base={version.number === 1 ? "nothing" : `version ${String(version.number - 1)}`}
       />
       {bar.codeMode && (
         <dl className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-2 text-[14px] leading-5">
@@ -1660,6 +1663,39 @@ function Authorize({ client, redirectHost, local, handle }: AuthorizeProps) {
   );
 }
 
+/** The page of the diff of one video of a draft or of a version. */
+export function VideoDiff({ bar, video, changes, check, from, base }: VideoDiffProps) {
+  return (
+    <Shell bar={bar}>
+      <div className="flex flex-col gap-2">
+        <VideoDiffHead video={video} />
+        <p className={SMALL}>
+          {from.label}{" "}
+          <Link className="font-medium text-kumo-link hover:underline" href={from.href}>
+            {from.name}
+          </Link>
+        </p>
+      </div>
+      {check.state !== "passed" ? (
+        <p className="text-kumo-subtle">The changes show when the build passes.</p>
+      ) : (
+        <section aria-label="Changes" className="flex flex-col gap-4">
+          <div className="flex flex-col gap-1">
+            <Text variant="heading">Changes from {base}</Text>
+            <p>{videoChangesLine(video)}</p>
+            {changes.many && changes.aula != null && (
+              <p className="text-kumo-subtle">
+                Built with aula {changes.aula.to}, was {changes.aula.from}.
+              </p>
+            )}
+          </div>
+          <VideoChapterChanges video={video} codeMode={bar.codeMode} many={changes.many} />
+        </section>
+      )}
+    </Shell>
+  );
+}
+
 /** The component of each page, by the name that the Worker gives. */
 export const pages: { readonly [Name in keyof Pages]: (props: Pages[Name]) => ReactNode } = {
   Authorize,
@@ -1678,5 +1714,6 @@ export const pages: { readonly [Name in keyof Pages]: (props: Pages[Name]) => Re
   History,
   Version,
   Video,
+  VideoDiff,
   Error,
 };

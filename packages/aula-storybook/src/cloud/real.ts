@@ -25,18 +25,32 @@ const has = <Props extends object>(props: object, fields: readonly (keyof Props)
   fields.every((field) => field in props);
 
 function branch(props: object): BranchProps {
-  if (!has<BranchProps>(props, ["bar", "branch", "name", "author", "builds", "commits", "videos"])) {
+  if (!has<BranchProps>(props, ["bar", "branch", "name", "author", "builds", "commits", "videos", "changes"])) {
     throw new Error("a draft page of real/ has an older shape: run cloud-fixtures.ts again");
   }
-  if ("site" in props && typeof props.site === "string") return props;
+  if (
+    props.changes != null &&
+    props.changes.videos.some((video) => video.chapters.some((chapter) => !("paragraphs" in chapter)))
+  ) {
+    throw new Error("a draft page of real/ has an older Changes shape: run cloud-fixtures.ts again");
+  }
+  const changesFrom =
+    "changesFrom" in props && typeof props.changesFrom === "string" ? props.changesFrom : "the published version";
+  if ("site" in props && typeof props.site === "string") return { ...props, changesFrom };
   const repository = "repository" in props && typeof props.repository === "string" ? props.repository : "";
   const commit = "commit" in props && typeof props.commit === "string" ? props.commit : "";
-  return { ...props, site: `/r/${repository}/@${commit}/` };
+  return { ...props, changesFrom, site: `/r/${repository}/@${commit}/` };
 }
 
 function version(props: object): VersionProps {
-  if (!has<VersionProps>(props, ["bar", "version", "check", "videos"])) {
+  if (!has<VersionProps>(props, ["bar", "version", "check", "videos", "changes"])) {
     throw new Error("a version page of real/ has an older shape: run cloud-fixtures.ts again");
+  }
+  if (
+    props.changes != null &&
+    props.changes.videos.some((video) => video.chapters.some((chapter) => !("paragraphs" in chapter)))
+  ) {
+    throw new Error("a version page of real/ has an older Changes shape: run cloud-fixtures.ts again");
   }
   return props;
 }

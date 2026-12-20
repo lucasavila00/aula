@@ -216,7 +216,7 @@ export function mcpServer(
           const changes =
             name === "main" || current == null || built == null || "errors" in built
               ? null
-              : await changesFor(env, config.app, repository, commit);
+              : await changesFor(env, config.app, repository, commit, () => null);
           const older = current == null ? null : await behindListOfBuild(env.BUNDLES, built);
           const draftName = name === "main" ? name : displayDraftNameOf(draftNames, name);
           lines.push(

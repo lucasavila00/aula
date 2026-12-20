@@ -19,6 +19,7 @@ const snapshot = {
           id: "one",
           heading: "One",
           fingerprint: "b".repeat(64),
+          picture: "c".repeat(64),
           items: [{ kind: "say", seconds: 1.5, text: "Hello.", timing: null }],
         },
       ],
