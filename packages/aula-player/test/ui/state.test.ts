@@ -123,6 +123,7 @@ test("the start state: the menu closed, each setting at the video's value (the c
     },
     language: "en",
     voices: pageVoices("en"),
+    page: "full",
     catalog: CATALOG,
     videoValues: {
       narrator: "aula/aula",
@@ -452,16 +453,24 @@ test("the Narrator row shows on a page with a voice to pick: at the start, and a
   expect(items(reduce(twoVoices(), { type: "settings click" }).state)).toContain("narrator");
 });
 
-test("a page whose one voice is not the video's (the card: cloud/voice) has no Narrator row and no banner", () => {
-  const card = after(startOn("en", ["cloud/voice"], CATALOG), kept(viewer("cloud/voice"), VIDEO), {
+/** The video two-columns of aula/aula on the player `page`, with the voices aula/aula and
+ * cloud/voice, and cloud/voice picked. */
+const onCloudVoice = (page: "full" | "lite"): UiState =>
+  after(startOn("en", ["aula/aula", "cloud/voice"], page, CATALOG), kept(viewer("cloud/voice"), VIDEO), {
     type: "video",
     name: "two-columns",
     theme: themeOf("aula/aula"),
   }).state;
-  expect(voiceChoice(card)).toEqual({ picked: "cloud/voice" });
-  expect(rowShown(card, "narrator")).toBe(false);
-  expect(items(reduce(card, { type: "settings click" }).state)).not.toContain("narrator");
-  expect(banner(card)).toBeNull();
+
+test("the player lite has no Narrator row and no banner, even with the video's voice on the page", () => {
+  const full = onCloudVoice("full");
+  expect(rowShown(full, "narrator")).toBe(true);
+  expect(banner(full)).toEqual({ recommended: "aula/aula", picked: "cloud/voice" });
+  const lite = onCloudVoice("lite");
+  expect(voiceChoice(lite)).toEqual({ picked: "cloud/voice" });
+  expect(rowShown(lite, "narrator")).toBe(false);
+  expect(items(reduce(lite, { type: "settings click" }).state)).not.toContain("narrator");
+  expect(banner(lite)).toBeNull();
 });
 
 test("'Use recommended' of a Phonon recommended voice downloads it, then keeps the default setting", () => {

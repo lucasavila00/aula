@@ -47,9 +47,9 @@ export interface StoreEnv {
   readonly BUNDLES: StoreBucket;
 }
 /** The files of the player in a folder of aula site: the app keeps one copy of each in R2
- * (player-files.ts), not in the tar of the site. `card.html` is the page of the card of show
- * (src/main-card.ts of aula-player). */
-export const PLAYER_FILES = /^(assets\/|isolation\.js$|card\.html$)/;
+ * (player-files.ts), not in the tar of the site. `lite.html` is the player lite, the page of the card of show
+ * (src/main-lite.ts of aula-player). */
+export const PLAYER_FILES = /^(assets\/|isolation\.js$|lite\.html$)/;
 export const MANIFEST = "aula-bundle.json";
 /** The site list of aula site: what the root is, and its series. */
 export const SITE_LIST = /^site-[0-9a-f]+\.json$/;

@@ -164,11 +164,14 @@ export interface FakeHost {
   readonly url: string;
   /** The paths requested, in order. */
   readonly requests: string[];
+  /** The paths that get other bytes than the asset cache has. */
+  readonly corrupt: Set<string>;
 }
 
 /** Starts the fake aula host at a free local port. */
 async function fakeHost(): Promise<{ host: FakeHost; [Symbol.asyncDispose]: () => Promise<void> }> {
   const requests: string[] = [];
+  const corrupt = new Set<string>();
   const server = createServer((request, response) => {
     const path = request.url ?? "";
     requests.push(path);
@@ -178,7 +181,7 @@ async function fakeHost(): Promise<{ host: FakeHost; [Symbol.asyncDispose]: () =
       response.end("not found\n");
       return;
     }
-    const file = findHosted(`${match[1] ?? ""}/${match[2] ?? ""}`);
+    const file = corrupt.has(path) ? null : findHosted(`${match[1] ?? ""}/${match[2] ?? ""}`);
     const bytes = file == null ? new TextEncoder().encode("not the bytes of this file\n") : readFileSync(file);
     response.writeHead(200, { "Content-Type": "application/octet-stream", "Content-Length": String(bytes.length) });
     response.end(bytes);
@@ -187,7 +190,7 @@ async function fakeHost(): Promise<{ host: FakeHost; [Symbol.asyncDispose]: () =
   const address = server.address();
   if (address == null || typeof address === "string") throw new Error("the fake aula host has no port");
   return {
-    host: { url: `http://127.0.0.1:${String(address.port)}`, requests },
+    host: { url: `http://127.0.0.1:${String(address.port)}`, requests, corrupt },
     [Symbol.asyncDispose]: async () => {
       server.closeAllConnections();
       await new Promise<void>((resolve) => server.close(() => resolve()));

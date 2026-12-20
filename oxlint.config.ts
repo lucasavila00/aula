@@ -1,7 +1,7 @@
 // The lint of the repository (`pnpm lint`): oxlint, with type-aware rules, the local rules of
 // packages/dev-scripts/lint-plugin.ts and the rule sets of the React plugins.
 //
-// The React profile of the repository (ADR 28): every aula React file (the player's src/pages/,
+// The React profile of the repository (ADR 35): every aula React file (the player's src/pages/,
 // the aula-cloud web app and its MCP card, shared React packages, and the Storybook source) has
 // the recommended rule sets of eslint-plugin-react (with its `jsx-runtime` set: the JSX needs no
 // React in scope), eslint-plugin-react-hooks (`recommended-latest`: the rules of hooks and of the
@@ -101,9 +101,9 @@ const NO_MOCK_PROPERTIES = [
   message: "Mocks are forbidden: pass a plain fake DIY capability (AGENTS.md).",
 }));
 
-/** No manual memoization in React code: the React Compiler compiles it (ADR 28) and memoizes it.
+/** No manual memoization in React code: the React Compiler compiles it (ADR 35) and memoizes it.
  * `useRef` stays: it holds DOM elements. */
-const NO_MANUAL_MEMO_MESSAGE = "No manual memoization in React code: the React Compiler memoizes it (ADR 28).";
+const NO_MANUAL_MEMO_MESSAGE = "No manual memoization in React code: the React Compiler memoizes it (ADR 35).";
 const NO_MANUAL_MEMO = {
   name: "react",
   importNames: ["useCallback", "useMemo", "memo"],
@@ -123,7 +123,7 @@ const NO_AULA_METHOD_PATTERNS = [
   { group: ["**/aula-method/**", "@beff/aula-method/*"], message: NO_AULA_METHOD_MESSAGE },
 ];
 
-/** The one React profile of the repository (ADR 28): every aula React file, with its rules and
+/** The one React profile of the repository (ADR 35): every aula React file, with its rules and
  * restrictions. The Storybook stories, their fixtures and frames, and the cloud client's React
  * code are included with the player's pages. `aula-ui` is the shared React package. A future
  * React package adds its files here (and its Vite build calls the shared React Compiler plugin). */
@@ -345,7 +345,8 @@ export default defineConfig({
           "packages/aula-cloud-worker/src/player-files.ts#storePlayer",
           "packages/aula-cloud-worker/src/hosted.ts#putChecked",
           "packages/aula-cloud-worker/src/build.ts#repositoryLanguage",
-          "packages/aula-cloud-worker/src/build.ts#hostedUrls",
+          "packages/aula-cloud-worker/src/build.ts#repositoryBundledVoices",
+          "packages/aula-cloud-worker/src/build.ts#siteHostedUrls",
           // A failed call of Cloudflare AI is the error of the step narration of the build.
           "packages/aula-cloud-worker/src/narration.ts#speak",
           // A body of POST /api/preferences that is not JSON is a 400, not a crash of the Worker.
@@ -593,7 +594,6 @@ export default defineConfig({
         "packages/aula-cli/test/fixtures/pool-tasks/*.ts",
         "packages/aula-cli/test/export.test.ts",
         "packages/aula-cli/test/fixtures/large-morph/preview.ts",
-        "packages/aula-cli/test/reproducibility.test.ts",
         "packages/aula-cli/test/check-pool.test.ts",
         "packages/aula-cli/test/web/web.test.ts",
         "packages/tts-tests/test/release.test.ts",
@@ -616,7 +616,7 @@ export default defineConfig({
         "packages/web-tests/cloud-setup.ts",
         "packages/web-tests/pool-harness/page.ts",
         "packages/aula-player/src/main.ts",
-        "packages/aula-player/src/main-card.ts",
+        "packages/aula-player/src/main-lite.ts",
         // The Worker of aula-cloud runs in workerd, which gives each request the globals: every
         // file of it is its entry.
         "packages/aula-cloud-worker/src/*.ts",
@@ -683,7 +683,7 @@ export default defineConfig({
         ],
       },
     },
-    // The one React profile (ADR 28): the React rule sets and restrictions apply to every aula
+    // The one React profile (ADR 35): the React rule sets and restrictions apply to every aula
     // React file. It comes after the core/app restrictions so those do not replace its settings.
     REACT,
     // The one file with React effects (#1554): the DOM hooks of the pages. It keeps the other

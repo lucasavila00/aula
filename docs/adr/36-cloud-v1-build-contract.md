@@ -1,4 +1,4 @@
-# ADR 34: From aula v1, aula-cloud talks to a video's aula through one versioned contract
+# ADR 36: From aula v1, aula-cloud talks to a video's aula through one versioned contract
 
 ## Decision
 

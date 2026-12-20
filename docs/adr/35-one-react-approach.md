@@ -1,4 +1,4 @@
-# ADR 28: One React approach for all of aula's own React code
+# ADR 35: One React approach for all of aula's own React code
 
 ## Decision
 

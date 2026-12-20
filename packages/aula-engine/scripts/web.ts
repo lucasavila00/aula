@@ -1,4 +1,4 @@
-// The shared React Compiler plugin of the Vite builds of aula's React code (ADR 28): the player
+// The shared React Compiler plugin of the Vite builds of aula's React code (ADR 35): the player
 // (aula-player/vite.ts), the aula-cloud web app (aula-cloud-client/vite.config.ts) and the
 // Storybook (aula-storybook/vite.config.ts). The one Tailwind entry of the repository is
 // packages/aula-ui/src/app.css (#2156).

@@ -10,6 +10,7 @@ import type { Pauses, Tuning } from "aula-project";
 import { fill, uiStrings } from "../ui-catalog/index.ts";
 
 import type { CaptionColors, CaptionSize } from "aula-engine";
+import type { PlayerPage } from "../capabilities.ts";
 import type { KeptCaptions } from "../parsers.ts";
 import {
   type Choice,
@@ -113,6 +114,9 @@ export interface UiState {
   /** The voices of the page (`PageData.voices`): the voices of the site that speak its language.
    * The dialog of the voices lists only these. */
   voices: readonly string[];
+  /** The player of the page: the player lite has no Narrator row, no dialog of the voices and no
+   * "Use recommended" banner. */
+  page: PlayerPage;
   /** The engine's catalog, from the site list: the names, the groups and the files of the voices.
    * Null before the app reads the site list. */
   catalog: NarrationCatalog | null | undefined;
@@ -499,6 +503,7 @@ export interface Step {
 export function start(
   language: NarrationLanguage,
   voices: readonly string[],
+  page: PlayerPage,
   catalog?: NarrationCatalog | null | undefined,
 ): UiState {
   return {
@@ -516,6 +521,7 @@ export function start(
     videoValues: videoValues(null, SETTINGS_DEFAULTS.mode, catalog),
     language,
     voices,
+    page,
     catalog,
     muted: false,
     volume: 1,
@@ -600,26 +606,28 @@ export const tuning = (state: UiState): Tuning => {
 };
 
 /** The banner of a picked voice that is not the voice that the video recommends (#1038): the two
- * voices, or null when it hides. It shows until the viewer chooses a voice for the video, and only
- * when the recommended voice is a voice of the page (the card has only `cloud/voice`). */
+ * voices, or null when it hides. It shows on the player full only, until the viewer chooses a
+ * voice for the video, and only when the recommended voice is a voice of the page. */
 export function banner({
   video,
   answered,
   settings,
   voices,
+  page,
 }: UiState): { recommended: string; picked: string } | null | undefined {
-  if (video == null || video.theme == null || answered.includes(video.name)) return null;
+  if (page === "lite" || video == null || video.theme == null || answered.includes(video.name)) return null;
   const recommended = video.theme.narrator;
   const { narrator } = settings;
   if (narrator._tag === "video" || narrator.value === recommended || !voices.includes(recommended)) return null;
   return { recommended, picked: narrator.value };
 }
 
-/** True when the row `item` of the menu shows: the Narrator row when the dialog of the voices has
- * a choice (two voices of the page, or the video's voice is one: the card has only `cloud/voice`),
- * the Appearance row when the video does not force a mode. */
+/** True when the row `item` of the menu shows: the Narrator row on the player full when the dialog
+ * of the voices has a choice (two voices of the page, or the video's voice is one), the Appearance
+ * row when the video does not force a mode. */
 export function rowShown(state: UiState, item: ItemId): boolean {
-  if (item === "narrator") return state.voices.length > 1 || state.voices.includes(state.videoValues.narrator);
+  if (item === "narrator")
+    return state.page === "full" && (state.voices.length > 1 || state.voices.includes(state.videoValues.narrator));
   return item !== "mode" || forcedMode(state) == null;
 }
 

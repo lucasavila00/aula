@@ -120,6 +120,7 @@ function host(answers: Map<string, () => Response>) {
       channel: unused,
       userAgent: "test",
       isolated: false,
+      player: "full",
     },
   });
   const files = (file: PinnedFile, url: string) =>
