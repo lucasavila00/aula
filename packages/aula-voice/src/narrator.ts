@@ -64,7 +64,7 @@ export interface TextCue extends SentencePace {
 }
 
 /** The key of the cue `words` (`text`) of `voice` in `language` (none: the predicted clock): the
- * key of a kept cue time in Node, and of a finished cue of `cloud/voice` on aula-cloud (its
+ * key of a kept cue time in Node, and of a finished cue of the cloud voice on aula-cloud (its
  * `voice` is then the voice of the install). The engine hashes it (`cueHash`). */
 export function cueKeyOf(
   voice: string | null | undefined,
@@ -125,7 +125,7 @@ export interface Narrators {
 }
 
 /** The narrator of `voice` speaking `language` in this thread, kept in `runStorage`: aula-voice,
- * or a Phonon voice. `cloud/voice` is an error: only the player of aula-cloud speaks it
+ * or a Phonon voice. A cloud voice is an error: only the player of aula-cloud speaks it
  * (`cloudNarrator` of cloud.ts). The Phonon voices share one runtime, and the voices of one model share that
  * model: the runtime loads one time in a thread, and the weights of each model are in its memory
  * one time. A Phonon voice speaks the language of its model only: the engine's `voice-files`

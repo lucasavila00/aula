@@ -48,10 +48,15 @@ const tested = await nodeEngine();
 /** The engine's catalog, aula-voice's English weight file, and the voices of an English site. */
 const catalogNow = () => getEngine(tested).site.catalog();
 const aulaVoiceWeights = () => catalogLanguage(catalogNow(), "en").aulaVoice;
+/** The voices of a site of `aula site` in English: aula-voice and the Phonon voices, but no voice of aula-cloud. */
 const englishVoices = () => {
   const catalog = catalogNow();
   return catalog.voices
-    .filter((voice) => voice.provider === "aula" || catalogLanguage(catalog, "en").locales.includes(voice.locale))
+    .filter(
+      (voice) =>
+        voice.provider === "aula" ||
+        (voice.provider !== "cloud" && catalogLanguage(catalog, "en").locales.includes(voice.locale)),
+    )
     .map((voice) => voice.id);
 };
 /** The `weights` of the page data, with the weight file at `url`. */
@@ -344,6 +349,7 @@ test(
       weights: weightsAt(placeOf(aulaVoiceWeights())?.url),
       language: "en",
       voices: englishVoices(),
+      narrator: null,
     });
     expect(existsSync(path.join(out, COPIES))).toBe(false);
     expect(existsSync(path.join(out, "assets"))).toBe(true);
@@ -1018,6 +1024,7 @@ test(
         weights: weightsAt(copyOf(aulaVoiceWeights())),
         language: "en",
         voices: ["aula/aula"],
+        narrator: null,
       });
     }
     expect(lines.at(-1)).toMatch(new RegExp(`: 3 videos, ${String(new Set(files).size)} files, `));
@@ -1030,6 +1037,7 @@ test(
       weights: weightsAt(placeOf(aulaVoiceWeights())?.url),
       language: "en",
       voices: englishVoices(),
+      narrator: null,
     });
   },
 );

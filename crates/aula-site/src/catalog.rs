@@ -9,6 +9,7 @@
 use aula_diagnostic::Diagnostic;
 
 use crate::PinnedFile;
+use crate::hosted::HOSTED_ORIGIN;
 pub use crate::voices::NarrationLanguage;
 use crate::voices::{LANGUAGES, VOICES};
 
@@ -47,11 +48,12 @@ pub enum Gender {
     Male,
 }
 
-/// A pinned file of the registry: [`PinnedFile`] as a constant.
+/// A pinned file of the registry, a row of the manifest of aula's host ([`crate::hosted`]): its
+/// key on the host is `<prefix><sha256>/<name>`.
 #[derive(Clone, Copy, Debug)]
 pub struct Pin {
-    /// The base URL of its host.
-    pub host: &'static str,
+    /// The prefix of its key (`aula-ost/stems/`).
+    pub prefix: &'static str,
     /// Its name on the host.
     pub name: &'static str,
     /// Its size in bytes.
@@ -61,10 +63,10 @@ pub struct Pin {
 }
 
 impl Pin {
-    /// The file as a [`PinnedFile`].
+    /// The file as a [`PinnedFile`]: its host is the origin of aula's host and the prefix.
     pub fn file(&self) -> PinnedFile {
         PinnedFile {
-            host: self.host.to_string(),
+            host: format!("{HOSTED_ORIGIN}/{}", self.prefix),
             name: self.name.to_string(),
             bytes: self.bytes,
             sha256: self.sha256.to_string(),
@@ -150,11 +152,11 @@ pub fn voice(id: &str) -> Option<&'static Voice> {
 }
 
 impl Voice {
-    /// True when the voice speaks `language`: `aula/aula` and `cloud/voice` speak every language
-    /// (the language gives the model of aula-voice); a Phonon voice speaks the language whose
-    /// locales have its locale.
+    /// True when the voice speaks `language`: `aula/aula` speaks every language (the language
+    /// gives the model of aula-voice); another voice speaks the language whose locales have its
+    /// locale.
     pub fn speaks(&self, language: NarrationLanguage) -> bool {
-        self.provider != Provider::Phonon || language.info().locales.contains(&self.locale)
+        self.provider == Provider::Aula || language.info().locales.contains(&self.locale)
     }
 
     /// The files of the voice speaking `language`: the aula-voice weight file of the language for
@@ -224,7 +226,8 @@ fn wrong_language(voice: &Voice, language: NarrationLanguage) -> Diagnostic {
         .hint(format!("give a voice of {tag}: {}", ids(run_voices(language))))
 }
 
-/// The voices that a run in `language` can give: each voice that speaks it, but `cloud/voice`.
+/// The voices that a run in `language` can give: each voice that speaks it, but the voices of
+/// aula-cloud.
 fn run_voices(language: NarrationLanguage) -> impl Iterator<Item = &'static Voice> {
     VOICES.iter().filter(move |each| each.provider != Provider::Cloud && each.speaks(language))
 }
@@ -253,8 +256,8 @@ pub fn voice_files(id: &str, language: NarrationLanguage) -> Result<VoiceFiles, 
 }
 
 /// The voice of a run in `language`: `given` (`--voice`), else `recommended` (the narrator of the
-/// theme). `voice-unknown` when it is not a voice, `voice-cloud` for `cloud/voice` (only the
-/// player of aula-cloud speaks it), `voice-language` when it does not speak `language`.
+/// theme). `voice-unknown` when it is not a voice, `voice-cloud` for a voice of aula-cloud (only
+/// the build of aula-cloud makes its cues), `voice-language` when it does not speak `language`.
 pub fn run_voice(
     given: Option<&str>,
     recommended: &str,
@@ -306,7 +309,7 @@ mod tests {
             let provider = match voice.provider {
                 Provider::Aula => "aula/",
                 Provider::Phonon => "phonon/",
-                Provider::Cloud => "cloud/",
+                Provider::Cloud => "cloud-",
             };
             assert!(voice.id.starts_with(provider));
         }
@@ -328,7 +331,10 @@ mod tests {
         assert!(hugh.speaks(NarrationLanguage::En));
         assert!(!hugh.speaks(NarrationLanguage::PtBr));
         assert!(hugh.files_in(NarrationLanguage::PtBr).is_empty());
-        let spanish = voices().iter().filter(|voice| voice.locale.starts_with("es-")).count();
+        let spanish = voices()
+            .iter()
+            .filter(|voice| voice.provider == Provider::Phonon && voice.locale.starts_with("es-"))
+            .count();
         assert_eq!(spanish, 25);
         let files = voice_files("phonon/hugh", NarrationLanguage::En).unwrap();
         assert_eq!(files.files.len(), 5);
@@ -349,9 +355,11 @@ mod tests {
         let theme = run_voice(None, "phonon/hugh", NarrationLanguage::En).unwrap();
         assert_eq!(theme.id, "phonon/hugh");
         let cloud =
-            run_voice(Some("cloud/voice"), "aula/aula", NarrationLanguage::PtBr).unwrap_err();
+            run_voice(Some("cloud-gemini/kore"), "aula/aula", NarrationLanguage::PtBr).unwrap_err();
         assert_eq!(cloud.code.as_deref(), Some("voice-cloud"));
-        assert_eq!(cloud.message, "only aula-cloud speaks cloud/voice");
+        assert_eq!(cloud.message, "only aula-cloud speaks cloud-gemini/kore");
+        assert!(voice("cloud-gemini/kore").unwrap().speaks(NarrationLanguage::PtBr));
+        assert!(!voice("cloud-aura2/pandora").unwrap().speaks(NarrationLanguage::Es));
     }
 
     #[test]

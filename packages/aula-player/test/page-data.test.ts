@@ -1,7 +1,7 @@
 import { PAGE_DATA_ID } from "aula-engine";
 import { expect, test } from "vitest";
 
-import { hostVoices, pageData } from "../src/page-data.ts";
+import { pageData } from "../src/page-data.ts";
 
 /** A page at `baseURI` whose data element has the text `text` (null: the page has no such element). */
 const page = (baseURI: string, text: string | null | undefined) => {
@@ -25,7 +25,7 @@ const WEIGHTS = weightsAt("aula-assets/0123/aula-voice.avw");
 
 /** The data of a page in `language`, with the weight file `weights`. */
 const data = (weights: unknown, language: unknown) =>
-  JSON.stringify({ list: "site-ab.json", weights, language, voices: ["aula/aula"] });
+  JSON.stringify({ list: "site-ab.json", weights, language, voices: ["aula/aula"], narrator: null });
 
 test("a relative weights URL resolves against the site root of the page, and an absolute one stays", () => {
   expect(pageData(page("https://example.org/site/", data(WEIGHTS, "en")))).toEqual({
@@ -33,6 +33,7 @@ test("a relative weights URL resolves against the site root of the page, and an 
     weights: weightsAt("https://example.org/site/aula-assets/0123/aula-voice.avw"),
     language: "en",
     voices: ["aula/aula"],
+    narrator: null,
   });
   const absolute = "https://voice.example.com/0123/aula-voice.avw";
   expect(pageData(page("https://example.org/site/", data(weightsAt(absolute), "es"))).weights.url).toBe(absolute);
@@ -69,15 +70,14 @@ test("the data is parsed with `Parsers.PageData`: a missing or wrong-typed field
   );
 });
 
-test("hostVoices reads the aula-voice meta elements, trimming and ignoring empty ones", () => {
-  const metas = [
-    { getAttribute: (name: string) => (name === "content" ? " cloud/voice " : null) },
-    { getAttribute: () => null },
-    { getAttribute: (name: string) => (name === "content" ? "  " : null) },
-    { getAttribute: (name: string) => (name === "content" ? "phonon/zoey" : null) },
-  ];
-  const document = {
-    querySelectorAll: (selector: string) => (selector === 'meta[name="aula-voice"]' ? metas : []),
-  };
-  expect(hostVoices(document)).toEqual(["cloud/voice", "phonon/zoey"]);
+test("the narrator of the host is page data: aula-cloud names the voice of its build, another host none", () => {
+  const at = "https://example.org/site/";
+  const narrated = { list: "site-ab.json", weights: WEIGHTS, language: "en", voices: ["cloud-aura2/pandora"] };
+  expect(pageData(page(at, JSON.stringify({ ...narrated, narrator: "cloud-aura2/pandora" }))).narrator).toBe(
+    "cloud-aura2/pandora",
+  );
+  expect(pageData(page(at, data(WEIGHTS, "en"))).narrator).toBeNull();
+  expect(() => pageData(page(at, JSON.stringify({ ...narrated, narrator: 3 })))).toThrow(
+    `the page's data (#${PAGE_DATA_ID}): (narrator) Failed to decode`,
+  );
 });

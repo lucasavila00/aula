@@ -1,5 +1,5 @@
 //! The kept cue times (#1755): the SHA-256 of a build, the hash, the file name and JSON record of
-//! a cue, and the checks of a kept file. The finished cues of `cloud/voice` on aula-cloud: their
+//! a cue, and the checks of a kept file. The finished cues of the cloud voice on aula-cloud: their
 //! bytes, and the samples of the speech that Cloudflare AI gives. The voice runs on a worker, so the TypeScript side keeps only
 //! the `once` wrapper and the `make` of a cue; these rules live in the engine.
 
@@ -79,7 +79,7 @@ fn cue_file(cues: &str, build: &str, key: &CueKey) -> PathBuf {
 /// The first bytes of a finished cue.
 const FINISHED: &[u8; 8] = b"aulacue1";
 
-/// The bytes of a finished cue of `cloud/voice`: `aulacue1`, the length of the JSON of its clock
+/// The bytes of a finished cue of the cloud voice: `aulacue1`, the length of the JSON of its clock
 /// (4 bytes, little-endian), that JSON, and its samples as 16-bit PCM, little-endian.
 pub(crate) fn finished(speech: &CueSpeech) -> Vec<u8> {
     let clock = &speech.clock;

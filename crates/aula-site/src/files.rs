@@ -286,6 +286,9 @@ pub struct SiteFilesOptions {
     /// The aula-cloud install of the root (the `cloud` field of `aula.json`): the page loads the
     /// hosted files from it, and the copies come from it. None: their hosts.
     pub cloud: Option<String>,
+    /// The voice whose cues the host made (aula-cloud: the voice of its build): the player starts
+    /// with it, and offers it. None: each video speaks with its own recommended voice.
+    pub narrator: Option<String>,
     /// The diagnostics of a site that has them: the site list carries them.
     pub diagnostics: Vec<Diagnostic>,
 }
@@ -475,7 +478,8 @@ fn video_head(title: &str, description: Option<&str>) -> String {
 /// The voices of a site, in the order of the registry ([`catalog::voices`]): the first
 /// (`aula/aula`, the voice of every site, whose file in the language of the repository is the weight
 /// file of the page), and each voice of `bundled` (every voice with no `bundled`). A site never
-/// has `cloud/voice`: only the player of aula-cloud adds it.
+/// has a voice of aula-cloud: only the narrator of the host (`SiteFilesOptions.narrator`) adds it to
+/// the voices of a page.
 fn site_voices(options: &SiteFilesOptions) -> Vec<&'static Voice> {
     catalog::voices()
         .iter()
@@ -544,6 +548,9 @@ pub struct PageData {
     pub language: NarrationLanguage,
     /// The voices that the page offers.
     pub voices: Vec<String>,
+    /// The voice that the player starts with, which "Use recommended" gives: the voice whose cues
+    /// the host made. None: each video's recommended voice.
+    pub narrator: Option<String>,
 }
 
 /// The JSON of `data`, for the page's data element.
@@ -560,7 +567,9 @@ fn page_data(data: &PageData) -> String {
         json_string(data.language.info().id)
     );
     let list: Vec<String> = data.voices.iter().map(|voice| json_string(voice)).collect();
-    out.push_str(&format!(",\"voices\":[{}]}}", list.join(",")));
+    out.push_str(&format!(",\"voices\":[{}]", list.join(",")));
+    let narrator = data.narrator.as_deref().map_or_else(|| "null".to_owned(), json_string);
+    out.push_str(&format!(",\"narrator\":{narrator}}}"));
     out
 }
 
@@ -709,8 +718,9 @@ fn page_video(project: &SiteSourceVideo) -> Result<PageVideo, Diagnostic> {
 /// manifest, its code and its media files), `llms.txt` and, with
 /// `local_assets`, the copies of the hosted files. `source` is what the repository gives the site:
 /// none for a site of diagnostics. An error when the page is not a template of this version, when
-/// `--base` does not start and end with `/`, or when a video needs a voice that the site does
-/// not bundle. With no videos and no diagnostics, the site has no files.
+/// `--base` does not start and end with `/`, when a video needs a voice that the site does not
+/// bundle, or when `narrator` is not a voice of aula of the language of the site. With no videos
+/// and no diagnostics, the site has no files.
 pub fn site_files(
     projects: &[SiteSourceVideo],
     source: Option<&SiteSource>,
@@ -770,10 +780,25 @@ pub fn site_files(
         .zip(&paths.hosted)
         .find(|(file, _)| file.sha256 == weights.sha256)
         .map_or("", |(_, at)| at.url.as_str());
-    // The voices of the dialog of the voices: the voices of the site that speak its language.
+    // The voices of the dialog of the voices: the voices of the site that speak its language,
+    // then the narrator of the host.
+    let narrator = match options.narrator.as_deref() {
+        None => None,
+        Some(id) => match catalog::voice(id) {
+            Some(voice) if voice.speaks(language) => Some(voice),
+            _ => {
+                return Err(Diagnostic::error(format!(
+                    "the narrator {id} is not a voice of aula that speaks {}",
+                    language.tag()
+                ))
+                .code("wrong-argument"));
+            }
+        },
+    };
     let voices = site_voices(options)
         .into_iter()
         .filter(|voice| voice.speaks(language))
+        .chain(narrator)
         .map(|voice| voice.id.to_owned())
         .collect();
     let data = PageData {
@@ -782,6 +807,7 @@ pub fn site_files(
         weights,
         language,
         voices,
+        narrator: narrator.map(|voice| voice.id.to_owned()),
     };
     let base = options.base.as_deref();
     let html = |title: &str, video: bool, base: Option<&str>, head: &str| {
@@ -1654,6 +1680,7 @@ mod tests {
             bundled: Some(vec!["phonon/maeve".into()]),
             local_assets: true,
             cloud: None,
+            narrator: None,
             diagnostics: vec![],
         }
     }
@@ -1667,6 +1694,23 @@ mod tests {
             Some(SiteContent::Text(text)) => text,
             other => panic!("no page at {path}: {other:?}"),
         }
+    }
+
+    /// `text` with `<origin>` for the origin of aula's host and `<sha256>` for each SHA-256: the
+    /// manifest of the host (`hosted.tsv`) is the one place of its SHA-256 values.
+    fn masked(text: &str) -> String {
+        let text = text.replace(crate::hosted::HOSTED_ORIGIN, "<origin>");
+        let mut out = String::new();
+        let mut rest = text.as_str();
+        while let Some(at) = rest.find(|c: char| c.is_ascii_hexdigit()) {
+            out.push_str(&rest[..at]);
+            rest = &rest[at..];
+            let end = rest.find(|c: char| !c.is_ascii_hexdigit()).unwrap_or(rest.len());
+            out.push_str(if end == 64 { "<sha256>" } else { &rest[..end] });
+            rest = &rest[end..];
+        }
+        out.push_str(rest);
+        out
     }
 
     /// One line for each file: its path, its media type and the kind of its content.
@@ -1696,11 +1740,13 @@ mod tests {
     }
 
     #[test]
-    fn a_site_has_every_voice_but_cloud_voice() {
+    fn a_site_has_every_voice_but_the_voices_of_aula_cloud() {
         let every = SiteFilesOptions { bundled: None, ..options() };
         let ids: Vec<&str> = site_voices(&every).iter().map(|voice| voice.id).collect();
-        assert_eq!(ids.len(), catalog::voices().len() - 1);
-        assert!(!ids.contains(&"cloud/voice"));
+        let cloud =
+            catalog::voices().iter().filter(|voice| voice.provider == catalog::Provider::Cloud);
+        assert_eq!(ids.len(), catalog::voices().len() - cloud.count());
+        assert!(!ids.contains(&"cloud-aura2/pandora"));
         assert_eq!(ids.first(), Some(&"aula/aula"));
     }
 
@@ -1733,12 +1779,35 @@ mod tests {
     }
 
     #[test]
+    fn the_narrator_of_the_host_is_in_the_page_data_and_the_voices_of_the_page() {
+        let videos = [video("start-here", true)];
+        let files =
+            site_files(&videos, Some(&source()), PAGE, &page_files(), &options()).unwrap().files;
+        assert!(text(&files, "index.html").contains("\"narrator\":null"));
+        let narrated =
+            SiteFilesOptions { narrator: Some("cloud-aura2/pandora".into()), ..options() };
+        let files =
+            site_files(&videos, Some(&source()), PAGE, &page_files(), &narrated).unwrap().files;
+        let html = text(&files, "start-here/index.html");
+        assert!(
+            html.contains("\"cloud-aura2/pandora\"],\"narrator\":\"cloud-aura2/pandora\""),
+            "{html}"
+        );
+        let wrong = SiteFilesOptions { narrator: Some("cloud-gemini/kore".into()), ..options() };
+        let error = site_files(&videos, Some(&source()), PAGE, &page_files(), &wrong).unwrap_err();
+        assert_eq!(
+            error.message,
+            "the narrator cloud-gemini/kore is not a voice of aula that speaks en"
+        );
+    }
+
+    #[test]
     fn the_files_of_a_site_of_two_videos_with_copies_of_the_hosted_files() {
         let videos = [video("start-here", true), video("next", false)];
         let files =
             site_files(&videos, Some(&source()), PAGE, &page_files(), &options()).unwrap().files;
         assert_eq!(
-            listing(&files),
+            masked(&listing(&files)),
             concat!(
                 "assets/0a1b2c3d/index.js | text/javascript | copy Page assets/0a1b2c3d/index.js\n",
                 "isolation.js | text/javascript | copy Page isolation.js\n",
@@ -1765,23 +1834,23 @@ mod tests {
                 "next/code/next/one-4.js | text/javascript | code next/one-4.js @beff/aula=../aula-provide-beff-aula.js\n",
                 "next/code/next/one-4.js.map | application/json | source map next/one-4.js\n",
                 "llms.txt | text/plain; charset=utf-8 | text\n",
-                "aula-assets/0d4477013dfba137f512d82888a66e4841f7306cecf8f2c02d6a5118335d1caf/major-125-pulse-0.wav | audio/wav | hosted https://aula.lucasavila.com/aula-ost/stems/0d4477013dfba137f512d82888a66e4841f7306cecf8f2c02d6a5118335d1caf/major-125-pulse-0.wav\n",
-                "aula-assets/1c1077cbeb8b63c356eb7eded3829e568d9b3408d724fa96cb43b54c4fce2e89/aula-voice.avw | application/octet-stream | hosted https://aula.lucasavila.com/aula-voice/models/aula-voice/1c1077cbeb8b63c356eb7eded3829e568d9b3408d724fa96cb43b54c4fce2e89/aula-voice.avw\n",
-                "aula-assets/56494ee67d533ad227ff0dfd0b1c13ff5aa91f1ad6e596e66c2986ba3005e844/6PWnV0Nq4wu7RVBT.safetensors | application/octet-stream | hosted https://aula.lucasavila.com/aula-models/phonon/56494ee67d533ad227ff0dfd0b1c13ff5aa91f1ad6e596e66c2986ba3005e844/6PWnV0Nq4wu7RVBT.safetensors\n",
-                "aula-assets/5cc65cda2c3ff6ee4f3494b2489c0fd66cf0482ce0fd8625811c0c34314d6b51/major-125-pad-0.wav | audio/wav | hosted https://aula.lucasavila.com/aula-ost/stems/5cc65cda2c3ff6ee4f3494b2489c0fd66cf0482ce0fd8625811c0c34314d6b51/major-125-pad-0.wav\n",
-                "aula-assets/691a00068fa7b989f2f3e5ae5daa2d1a5bb319f2d5360deafcfb19a8bb6e7936/tokenizer.json | application/json | hosted https://aula.lucasavila.com/aula-models/phonon/691a00068fa7b989f2f3e5ae5daa2d1a5bb319f2d5360deafcfb19a8bb6e7936/tokenizer.json\n",
-                "aula-assets/99468b7c0f98c26ab8b9a3705f6e4b86ab0a0f4f2b63a97d10c8424b505892c1/major-125-piano-1.wav | audio/wav | hosted https://aula.lucasavila.com/aula-ost/stems/99468b7c0f98c26ab8b9a3705f6e4b86ab0a0f4f2b63a97d10c8424b505892c1/major-125-piano-1.wav\n",
-                "aula-assets/a7d9aad2cd6dc66473f24a08bc6d2939030ef4d751ef82349361fbef3272dbae/model.q8.gguf | application/octet-stream | hosted https://aula.lucasavila.com/aula-models/phonon/a7d9aad2cd6dc66473f24a08bc6d2939030ef4d751ef82349361fbef3272dbae/model.q8.gguf\n",
-                "aula-assets/b5d0f88353638370d94035b7d73d7d6577c0554d78f8d7ecfd40490aae39ae85/config.json | application/json | hosted https://aula.lucasavila.com/aula-models/phonon/b5d0f88353638370d94035b7d73d7d6577c0554d78f8d7ecfd40490aae39ae85/config.json\n",
-                "aula-assets/bdf535452b431f29c1ba53785bf731840c13faf4b7d197036a400e5c45f970b7/major-125-bass-3.wav | audio/wav | hosted https://aula.lucasavila.com/aula-ost/stems/bdf535452b431f29c1ba53785bf731840c13faf4b7d197036a400e5c45f970b7/major-125-bass-3.wav\n",
+                "aula-assets/<sha256>/major-125-pulse-0.wav | audio/wav | hosted <origin>/aula-ost/stems/<sha256>/major-125-pulse-0.wav\n",
+                "aula-assets/<sha256>/aula-voice.avw | application/octet-stream | hosted <origin>/aula-voice/models/aula-voice/<sha256>/aula-voice.avw\n",
+                "aula-assets/<sha256>/6PWnV0Nq4wu7RVBT.safetensors | application/octet-stream | hosted <origin>/aula-models/phonon/<sha256>/6PWnV0Nq4wu7RVBT.safetensors\n",
+                "aula-assets/<sha256>/major-125-pad-0.wav | audio/wav | hosted <origin>/aula-ost/stems/<sha256>/major-125-pad-0.wav\n",
+                "aula-assets/<sha256>/tokenizer.json | application/json | hosted <origin>/aula-models/phonon/<sha256>/tokenizer.json\n",
+                "aula-assets/<sha256>/major-125-piano-1.wav | audio/wav | hosted <origin>/aula-ost/stems/<sha256>/major-125-piano-1.wav\n",
+                "aula-assets/<sha256>/model.q8.gguf | application/octet-stream | hosted <origin>/aula-models/phonon/<sha256>/model.q8.gguf\n",
+                "aula-assets/<sha256>/config.json | application/json | hosted <origin>/aula-models/phonon/<sha256>/config.json\n",
+                "aula-assets/<sha256>/major-125-bass-3.wav | audio/wav | hosted <origin>/aula-ost/stems/<sha256>/major-125-bass-3.wav\n",
             )
         );
         assert_eq!(
-            text(&files, "start-here/article/index.html"),
+            masked(text(&files, "start-here/article/index.html")),
             concat!(
                 "<!DOCTYPE html>\n<html data-aula-video lang=\"en\">\n  <head>\n    <base href=\"../../\" />\n",
                 "    <script id=\"aula-page\" type=\"application/json\">{\"list\":\"site-0a1b2c3d.json\",",
-                "\"weights\":{\"url\":\"aula-assets/1c1077cbeb8b63c356eb7eded3829e568d9b3408d724fa96cb43b54c4fce2e89/aula-voice.avw\",\"host\":\"https://aula.lucasavila.com/aula-voice/models/aula-voice/\",\"name\":\"aula-voice.avw\",\"bytes\":17204864,\"sha256\":\"1c1077cbeb8b63c356eb7eded3829e568d9b3408d724fa96cb43b54c4fce2e89\"},\"language\":\"en\",\"voices\":[\"aula/aula\",\"phonon/maeve\"]}</script>\n",
+                "\"weights\":{\"url\":\"aula-assets/<sha256>/aula-voice.avw\",\"host\":\"<origin>/aula-voice/models/aula-voice/\",\"name\":\"aula-voice.avw\",\"bytes\":17204864,\"sha256\":\"<sha256>\"},\"language\":\"en\",\"voices\":[\"aula/aula\",\"phonon/maeve\"],\"narrator\":null}</script>\n",
                 "    <title>The start-here</title>\n",
                 "    <meta property=\"og:title\" content=\"The start-here\" />\n",
                 "    <meta property=\"og:description\" content=\"A dot &amp; a &quot;line&quot;.\" />\n  </head>\n",
@@ -1880,6 +1949,7 @@ mod tests {
                 weights: pinned("w", "ab"),
                 language: NarrationLanguage::En,
                 voices: vec!["aula/aula".into()],
+                narrator: None,
             },
         };
         let html = player_page(PAGE, &page).unwrap();

@@ -573,8 +573,7 @@ const GROUP_HEADINGS: Readonly<Record<string, (strings: UiStrings) => string>> =
 
 /** The groups of the voices in the dialog of the voices, in order, for a video in `language`:
  * one group for each locale of the language in the engine's catalog, with its heading above.
- * aula-voice speaks every language (#1429) and is listed once, in the first group, and so is
- * `cloud/voice` on aula-cloud. No branch on a
+ * aula-voice speaks every language (#1429) and is listed once, in the first group. No branch on a
  * language tag: a new group is a catalog row and a heading row. */
 interface VoiceGroup {
   language: string;
@@ -589,7 +588,7 @@ function voiceGroups(catalog: NarrationCatalog, language: NarrationLanguage, str
     return {
       language: locale,
       heading: headingOf(strings),
-      include: (voice: Voice) => voice.locale === locale || (index === 0 && voice.provider !== "phonon"),
+      include: (voice: Voice) => voice.locale === locale || (index === 0 && voice.provider === "aula"),
     };
   });
 }
@@ -678,8 +677,14 @@ function VoicesDialog({
       (voice) => group.include(voice) && state.voices.includes(voice.id),
     );
     if (shown.length === 0) continue;
-    // Female voices first, as the demo of Phonon lists them.
-    const sorted = [...shown.filter((v) => v.gender === "female"), ...shown.filter((v) => v.gender !== "female")];
+    // The voice of the host first (the voice of the build on aula-cloud), then the female voices,
+    // as the demo of Phonon lists them.
+    const others = shown.filter((v) => v.id !== state.hostNarrator);
+    const sorted = [
+      ...shown.filter((v) => v.id === state.hostNarrator),
+      ...others.filter((v) => v.gender === "female"),
+      ...others.filter((v) => v.gender !== "female"),
+    ];
     sections.push(
       <section key={group.language} aria-labelledby={`voices-group-${String(index)}`}>
         <h3

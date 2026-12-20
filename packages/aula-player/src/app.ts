@@ -118,6 +118,7 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
     strings,
     site.language,
     site.voices,
+    site.narrator,
     capabilities.page.player,
   );
   page.showView("video");
@@ -172,9 +173,10 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
         show(effect.list);
         return;
       case "choose":
-        // The player full reads aula-voice's weight file now; a failed download goes up to the
-        // page's handler. The player lite downloads no voice.
-        if (capabilities.page.player === "full") void capabilities.assets.hosted(site.weights);
+        // The player full reads aula-voice's weight file now, but not on a page whose host
+        // narrated (aula-cloud: the cues of its build speak): a voice reads it when it needs it. A
+        // failed download goes up to the page's handler. The player lite downloads no voice.
+        if (capabilities.page.player === "full" && site.narrator == null) void capabilities.assets.hosted(site.weights);
         page.pick(effect.name);
         player.choose(effect.name, effect.play);
         return;

@@ -1,5 +1,7 @@
-// The voice `cloud/voice` (ADR 03, ADR 32): Cloudflare AI speaks it through the `AI` binding of
-// the install, and the build of a commit makes each finished cue that R2 does not have.
+// The voice of aula-cloud (ADR 03, ADR 32): one voice for each language, in the voice registry of
+// aula (`cloud-aura2/pandora`, `cloud-aura2/aquila`, `cloud-gemini/kore`). Cloudflare AI speaks it
+// through the `AI` binding of the install, and the build of a commit makes each finished cue that
+// R2 does not have.
 //
 // The phase `narration` of `aula build --narration http://narration` runs in the Container. The
 // Container has no Internet: the Worker answers http://narration/ (`Narration` of
@@ -7,7 +9,8 @@
 //
 // | Request | Answer |
 // | --- | --- |
-// | `GET /voice` | The voice of the cue keys: `cloud/voice`, the model and the speaker of the language of the install. |
+// | `GET /voice` | The voice of the cue keys: the voice id, the model and the speaker of the language of the install. |
+// | `GET /narrator` | The voice id of the language of the install: the page data of the site names it, and the player starts with it. |
 // | `POST /cues` with `{ build, cues }` | `{ missing }`: the hashes whose cue R2 does not have. |
 // | `POST /speech` with a sentence | Its speech from Cloudflare AI, a WAV file at the rate of the model. 502 with the error of a failed call. |
 // | `PUT /cue/<hash>` | Stores the finished cue at `cues/<hash>` in R2: only a hash of `missing`. |
@@ -27,8 +30,10 @@
 import type { Capabilities } from "@beff/diy";
 import type { FetchCapability } from "./capabilities.ts";
 
-/** One pick of the voice `cloud/voice`: a model of Cloudflare AI and a speaker of that model. */
+/** The voice of one language: its id in the voice registry of aula, a model of Cloudflare AI and
+ * a speaker of that model. */
 export interface CloudVoice {
+  readonly id: string;
   readonly model: string;
   readonly speaker: string;
 }
@@ -36,13 +41,14 @@ export interface CloudVoice {
 /** The language of an install, as `language` of `aula-cloud.jsonc` gives it. */
 export type CloudLanguage = "en" | "es" | "pt-BR";
 
-/** The hard-wired table `language → { model, speaker }`: the same for every install. A new pick
- * (a better model or another speaker) is a one-row change; the model and the speaker are in the
- * cue key, so a new pick makes new cues at the next build of each commit. */
+/** The hard-wired table `language → { id, model, speaker }`: the same for every install. A new
+ * pick (a better model or another speaker) is a one-row change, and a new speaker is a new voice
+ * of the registry of aula (crates/aula-site/src/voices.rs). The id, the model and the speaker are
+ * in the cue key, so a new pick makes new cues at the next build of each commit. */
 export const VOICE_TABLE: Readonly<Record<CloudLanguage, CloudVoice>> = {
-  en: { model: "@cf/deepgram/aura-2-en", speaker: "pandora" },
-  es: { model: "@cf/deepgram/aura-2-es", speaker: "aquila" },
-  "pt-BR": { model: "google/gemini-3.8-flash-tts", speaker: "Kore" },
+  en: { id: "cloud-aura2/pandora", model: "@cf/deepgram/aura-2-en", speaker: "pandora" },
+  es: { id: "cloud-aura2/aquila", model: "@cf/deepgram/aura-2-es", speaker: "aquila" },
+  "pt-BR": { id: "cloud-gemini/kore", model: "google/gemini-3.8-flash-tts", speaker: "Kore" },
 };
 
 /** The narration environment: the language of the install and the `AI` binding. */
@@ -71,7 +77,7 @@ function isCloudLanguage(language: string): language is CloudLanguage {
 function voiceForLanguage(language: string | null | undefined): CloudVoice {
   if (language == null || !isCloudLanguage(language)) {
     throw new Error(
-      `the language ${JSON.stringify(language)} has no voice of cloud/voice: give en, es or pt-BR in aula-cloud.jsonc`,
+      `the language ${JSON.stringify(language)} has no voice of aula-cloud: give en, es or pt-BR in aula-cloud.jsonc`,
     );
   }
   return VOICE_TABLE[language];
@@ -82,11 +88,15 @@ function voiceOf(env: Pick<NarrationEnv, "AULA_LANGUAGE">): CloudVoice {
   return voiceForLanguage(env.AULA_LANGUAGE);
 }
 
-/** The voice of the cue keys of the install: the voice, the model and the speaker of its language. */
+/** The voice of the cue keys of the install: the voice id, the model and the speaker of its
+ * language. */
 export const cueVoice = (env: Pick<NarrationEnv, "AULA_LANGUAGE">): string => {
-  const { model, speaker } = voiceOf(env);
-  return `cloud/voice:${model}:${speaker}`;
+  const { id, model, speaker } = voiceOf(env);
+  return `${id}:${model}:${speaker}`;
 };
+
+/** The voice id of the install: the voice of its language in the registry of aula. */
+export const narratorId = (env: Pick<NarrationEnv, "AULA_LANGUAGE">): string => voiceOf(env).id;
 
 /** The key of a finished cue in R2. */
 export const cueKey = (hash: string): string => `cues/${hash}`;

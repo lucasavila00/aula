@@ -35,6 +35,9 @@ await using run = await videoRun(bag);
 /** The engine's catalog: the narration languages and the voices. */
 export const CATALOG = getEngine(bag).site.catalog();
 
+/** The origin of aula's host, from the engine. */
+export const HOSTED_ORIGIN = getEngine(bag).site.hostedOrigin();
+
 /** aula-voice's English weight file: the sites of the tests are English. */
 export const ENGLISH_WEIGHTS = catalogLanguage(CATALOG, "en").aulaVoice;
 

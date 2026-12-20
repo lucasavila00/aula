@@ -20,9 +20,8 @@ label is a list of features (`Gender=Masc|Number=Sing|POS=NOUN`). symbols.txt ha
 table: line i is the string whose id is i (the string store gives these strings their symbol id,
 not their hash). It is the same for each model.
 
-`packages/aula-voice/src/tagger-files.ts` pins the files of the pt-BR and es taggers. Upload each
-to `aula-models/spacy/<model>-3.8.0/<sha256>/<file>` with
-`Cache-Control: public, max-age=31536000, immutable`.
+`crates/aula-site/src/taggers.rs` pins the files of the pt-BR and es taggers, and
+`docs/adr/38-asset-host.md` says how to put them on aula's host.
 """
 
 import sys

@@ -11,7 +11,8 @@ bundle, the name of the site list), the
 hosted files that a site has and the place of each, and the headers of cross-origin isolation. It also has the one registry of the narration languages and
 of the voices (`catalog`), the tagger files (`taggers`) and the music stem library (`stems`):
 a site lists them, and each hosted file is pinned there. It reads and checks `aula.json`
-(`aula_json`) with that catalog, and writes its diagnostics.
+(`aula_json`) with that catalog, and writes its diagnostics. It diffs two snapshots
+of `aula check --snapshot` (`snapshot`), for `aula diff` and the aula-cloud Worker.
 
 It is a separate crate because every file and every path of a site is made here and only here.
 The CLI reads the built page, gives it here with what its repository says (`site_files`), and writes
@@ -25,6 +26,8 @@ and writes the summary line of `aula site`. The id of a video or of a series is 
 in a URL as `encodeURIComponent` does, and stays as written in the name of a file. A hosted
 file (a weight file of a voice, a stem of the music, a file of a tagger) is at
 `<sha256>/<file>` of its host, so its URL never changes and a copy kept by its URL cannot be
-old. No drawing code.
+old. Each file of aula's host is a row of the manifest `hosted.tsv`, and the origin of the host
+is one constant (`hosted`): [docs/adr/38-asset-host.md](../../docs/adr/38-asset-host.md) says how to make
+and upload each file. No drawing code.
 
 <!-- cargo-rdme end -->

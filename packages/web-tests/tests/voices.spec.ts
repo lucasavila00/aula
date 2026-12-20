@@ -56,10 +56,13 @@ test("the recommended Phonon voice downloads, plays and seeks; a pick of a secon
     await row.click();
     const dialog = page.getByRole("dialog", { name: "Narrator" });
     await expect(dialog).toBeVisible();
-    // "Use recommended", then each voice of the table that speaks English (#1438).
+    // "Use recommended", then each voice of the table that speaks English (#1438), but not the
+    // voice of aula-cloud: this page is not of aula-cloud.
     const english = catalogLanguage(CATALOG, "en").locales;
     await expect(dialog.locator(".voices-list button")).toHaveCount(
-      CATALOG.voices.filter((voice) => voice.provider === "aula" || english.includes(voice.locale)).length + 1,
+      CATALOG.voices.filter(
+        (voice) => voice.provider === "aula" || (voice.provider !== "cloud" && english.includes(voice.locale)),
+      ).length + 1,
     );
     await dialog.getByRole("button", { name: "Close" }).click();
     await expect(dialog).toBeHidden();

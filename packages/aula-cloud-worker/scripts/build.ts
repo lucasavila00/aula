@@ -35,8 +35,8 @@ const worker = await esbuild.build({
   // The conditions of workerd, as Wrangler bundles a Worker.
   conditions: ["workerd", "worker", "browser"],
   // The modules of workerd: nodejs_compat (wrangler.jsonc of the project) gives node:*. The
-  // engine wasm files stay as imports next to dist/worker.js: Wrangler compiles each to a
-  // WebAssembly.Module with its CompiledWasm rule (aula-engine/worker).
+  // wasm file of the cloud component stays an import next to dist/worker.js: Wrangler compiles it
+  // to a WebAssembly.Module with its CompiledWasm rule (aula-engine/cloud).
   external: ["node:*", "cloudflare:*", "*.wasm"],
   define: {
     CARD_HTML: JSON.stringify(card),
@@ -46,34 +46,22 @@ const worker = await esbuild.build({
   metafile: true,
 });
 await esbuild.stop();
-// The core wasm files of the engine, imported by the Worker for the diff of two snapshots
-// (aula-engine/src/worker.ts). Wrangler bundles them from dist/generated/ as compiled modules.
+// The core wasm file of the cloud component, imported by the Worker (aula-engine/src/cloud/worker.ts).
+// Wrangler bundles it from dist/generated/ as a compiled module.
 mkdirSync(join(DIST, "generated"), { recursive: true });
-const engineGenerated = join(PACKAGE, "../aula-engine/src/generated");
-for (const name of readdirSync(engineGenerated)) {
-  if (/^aula\.core\d*\.wasm$/.test(name)) cpSync(join(engineGenerated, name), join(DIST, "generated", name));
-}
+const CLOUD_WASM = "aula-cloud.core.wasm";
+cpSync(join(PACKAGE, "../aula-engine/src/cloud/generated", CLOUD_WASM), join(DIST, "generated", CLOUD_WASM));
 
 // The web app and the licenses of the packages that it inlines, from aula-cloud-client.
 cpSync(join(CLIENT, "app"), join(DIST, "public/app"), { recursive: true });
 cpSync(join(CLIENT, "licenses"), join(DIST, "licenses"), { recursive: true });
 mkdirSync(join(DIST, "licenses"), { recursive: true });
-// The notices of the third-party code and data in the engine wasm that the Worker ships.
-const ENGINE_LICENSES: Record<string, string> = {
-  "aula-voice-g2p-NOTICE.txt": "crates/aula-voice-g2p/NOTICE",
-  "espeak-ng-COPYING.txt": "crates/aula-voice-g2p/espeak/COPYING",
-  "misaki-LICENSE.txt": "crates/aula-voice-g2p/LICENSE-misaki",
-  "spacy-LICENSE.txt": "crates/aula-voice-g2p/LICENSE-spacy",
-  "spacy-en_core_web_sm-LICENSE.txt": "crates/aula-voice-g2p/LICENSE-en_core_web_sm",
-  "skia-pathops-NOTICE.txt": "crates/aula-mobject/NOTICE-skia",
-  "fonts-OFL-NunitoSans.txt": "crates/aula-mobject/fonts/OFL.txt",
-  "fonts-OFL-JetBrainsMono.txt": "crates/aula-mobject/fonts/OFL-JetBrainsMono.txt",
-  "fonts-OFL-NotoSans.txt": "crates/aula-mobject/fonts/OFL-NotoSans.txt",
-  "rust-crates-LICENSES.txt": "packages/aula-engine/src/generated/rust-crates-LICENSES.txt",
-};
-for (const [name, from] of Object.entries(ENGINE_LICENSES)) {
-  cpSync(join(PACKAGE, "../../", from), join(DIST, "licenses", name));
-}
+// The licenses of the Rust crates in the wasm of the cloud component that the Worker ships: it
+// has no third-party data (no eSpeak NG, no tagger, no font).
+cpSync(
+  join(PACKAGE, "../aula-engine/src/generated/rust-crates-LICENSES.txt"),
+  join(DIST, "licenses", "rust-crates-LICENSES.txt"),
+);
 
 // The packages that the Worker inlines, from its inputs.
 const inlined = new Map<string, string>();

@@ -29,12 +29,12 @@ const tested = await nodeEngine();
 
 const BYTES = new TextEncoder().encode("the bytes of a stem");
 const FILE: PinnedFile = {
-  host: "https://aula.lucasavila.com/aula-ost/stems/",
+  host: "https://assets.example/aula-ost/stems/",
   name: "pulse-0.wav",
   bytes: BYTES.length,
   sha256: createHash("sha256").update(BYTES).digest("hex"),
 };
-const URL_OF_FILE = `https://aula.lucasavila.com/aula-ost/stems/${FILE.sha256}/pulse-0.wav`;
+const URL_OF_FILE = `https://assets.example/aula-ost/stems/${FILE.sha256}/pulse-0.wav`;
 
 /** A `fetch` rejection as undici gives it: `fetch failed`, with the code in its cause. */
 const fetchFailed = (code: string): TypeError =>

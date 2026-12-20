@@ -361,17 +361,25 @@ export async function jobsOf(db: D1Database, project: string, commit: string): P
   return result.results;
 }
 
-/** The jobs, newest first: of one project when `project` is given, before `before` (the
- * created_at of the last row of the page before) for the next page. */
+/** The jobs, newest first: of one project when `project` is given, of one branch when `branch` is
+ * given, before `before` (the created_at of the last row of the page before) for the next page. */
 export async function jobs(
   db: D1Database,
-  options: { readonly project?: string | null | undefined; readonly before?: string | null | undefined },
+  options: {
+    readonly project?: string | null | undefined;
+    readonly branch?: string | null | undefined;
+    readonly before?: string | null | undefined;
+  },
 ): Promise<JobRecord[]> {
   const where: string[] = [];
   const values: unknown[] = [];
   if (options.project != null) {
     where.push("project = ?");
     values.push(options.project);
+  }
+  if (options.branch != null) {
+    where.push("branch = ?");
+    values.push(options.branch);
   }
   if (options.before != null) {
     where.push("created_at < ?");

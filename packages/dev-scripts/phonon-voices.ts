@@ -1,46 +1,51 @@
 // `node packages/dev-scripts/phonon-voices.ts`: writes the one registry of the narration languages
-// and the voices, crates/aula-site/src/voices.rs, from the pinned catalogue. It reads the size, the SHA-256 and the source URL of each file from
-// `phonon/files.tsv` beside this script (the files that the asset host serves, #1523), downloads the pinned `voices.jsonl` and checks it, and keeps the English voices of
+// and the voices, crates/aula-site/src/voices.rs, from the pinned catalogue. It reads each file
+// from `crates/aula-site/hosted.tsv`, the manifest of aula's host (docs/adr/38-asset-host.md), downloads
+// the pinned `voices.jsonl` from its source and checks it, and keeps the English voices of
 // the catalogue (locale en-us or en-gb; no character voices), on Phonon 31M (Apache-2.0), and the
 // Brazilian Portuguese voices (locale pt-br), on Phonon 40M pt (CC BY-NC 4.0, #1438), and the
 // Spanish voices (locales es-mx and es-es), on Phonon 40M es (CC BY-NC 4.0, #1440). The Rust file
 // has the narration languages (their tags, the locales of their voices and the weight file of
 // aula-voice of each), the files of the Phonon models, and each voice: `aula/aula`, then the Phonon
 // voices, `phonon/<name in lower case, with no accent>`, with their provider, their locale, their
-// name, their gender, their description, the license of their model and their files. The engine
-// gives it through WIT (`catalog` of the `site` interface); TypeScript has no copy.
-// Do not edit the Rust file. To add a file: add its row to `phonon/files.tsv`, upload it to
-// `aula-models/phonon/<sha256>/<file>` with `Cache-Control: public, max-age=31536000, immutable`,
-// and run this script.
+// name, their gender, their description, the license of their model and their files. It names each
+// file by its SHA-256 (`hosted("…")`); the manifest has the rest. The engine gives it through WIT
+// (`catalog` of the `site` interface); TypeScript has no copy.
+// Do not edit the Rust file. To add a file: add its row to the manifest, upload it
+// (docs/adr/38-asset-host.md), and run this script.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-/** The base URL of the files: the asset host (`aula.lucasavila.com`). */
-const BASE = "https://aula.lucasavila.com/aula-models/phonon";
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 
+/** A row of the manifest at `<prefix><sha256>/<file>`. */
 interface Row {
+  key: string;
   sha256: string;
-  bytes: number;
   file: string;
   source: string;
-  license: string;
 }
 
-const tsv = fileURLToPath(new URL("phonon/files.tsv", import.meta.url));
-const rows: Row[] = readFileSync(tsv, "utf8")
+const rows: Row[] = readFileSync(`${ROOT}/crates/aula-site/hosted.tsv`, "utf8")
   .split("\n")
-  .filter((line) => line.trim() !== "" && !line.startsWith("#"))
+  .slice(1)
+  .filter((line) => line.trim() !== "")
   .map((line) => {
-    const [sha256 = "", bytes = "", file = "", source = "", license = ""] = line.split("\t");
-    return { sha256, bytes: Number(bytes), file, source, license };
-  });
-/** The row of `file`: of the Hugging Face repository `repo` when one is given. */
+    const [key = "", sha256 = "", , , , source = ""] = line.split("\t");
+    return { key, sha256, file: key.slice(key.lastIndexOf("/") + 1), source };
+  })
+  .filter((r) => r.key.endsWith(`/${r.sha256}/${r.file}`));
+/** The row of the Phonon file `file`: of the Hugging Face repository `repo` when one is given. */
 const row = (file: string, repo?: string | null | undefined): Row => {
-  const found = rows.find((r) => r.file === file && (repo == null || r.source.includes(`/gradium/${repo}/`)));
-  if (found == null) throw new Error(`files.tsv has no ${file}${repo == null ? "" : ` of ${repo}`}`);
+  const found = rows.find(
+    (r) =>
+      r.key.startsWith("aula-models/phonon/") &&
+      r.file === file &&
+      (repo == null || r.source.includes(`/gradium/${repo}/`)),
+  );
+  if (found == null) throw new Error(`hosted.tsv has no ${file}${repo == null ? "" : ` of ${repo}`}`);
   return found;
 };
 
@@ -101,9 +106,8 @@ for (const v of catalogueVoices) {
   if (v.gender !== "female" && v.gender !== "male") throw new Error(`${v.name} has the gender ${v.gender}`);
 }
 
-/** A pinned file on the host of the Phonon files, as Rust. */
-const pinned = (r: Row): string =>
-  `Pin { host: PHONON_HOST, name: ${JSON.stringify(r.file)}, bytes: ${r.bytes}, sha256: ${JSON.stringify(r.sha256)} }`;
+/** A file of the manifest, as Rust. */
+const pinned = (r: Row): string => `hosted(${JSON.stringify(r.sha256)})`;
 
 const id = (v: Entry): string =>
   `phonon/${v.name.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/\s+/g, "-")}`;
@@ -114,10 +118,9 @@ if (new Set(ids).size !== ids.length) throw new Error("two voices have the same 
 
 /** The narration languages, in the order of the WIT enum `narration-language`: the variant of the
  * Rust enum, the case of the WIT enum, the tag of `aula.json` (BCP 47), the locales of the
- * Phonon voices that speak it (in the order of the dialog of the voices), and the release of
- * aula-voice of the language: the host and the SHA-256 of its weight file, and the ISO 639-2 code
- * of its subtitle track in an MP4 (the bibliographic code that ffmpeg writes). Every aula-voice
- * weight file is `aula-voice.avw` of 17,204,864 bytes. */
+ * Phonon voices that speak it (in the order of the dialog of the voices), the prefix of the
+ * weight file of aula-voice of the language in the manifest, and the ISO 639-2 code of its
+ * subtitle track in an MP4 (the bibliographic code that ffmpeg writes). */
 const LANGUAGES = [
   {
     variant: "En",
@@ -125,8 +128,7 @@ const LANGUAGES = [
     tag: "en",
     subtitle: "eng",
     locales: ["en-GB", "en-US"],
-    host: "https://aula.lucasavila.com/aula-voice/models/aula-voice/",
-    sha256: "1c1077cbeb8b63c356eb7eded3829e568d9b3408d724fa96cb43b54c4fce2e89",
+    prefix: "aula-voice/models/aula-voice/",
   },
   {
     variant: "PtBr",
@@ -134,8 +136,7 @@ const LANGUAGES = [
     tag: "pt-BR",
     subtitle: "por",
     locales: ["pt-BR"],
-    host: "https://aula.lucasavila.com/aula-voice/models/aula-voice-pt-br/",
-    sha256: "b9ce01b0f64ce783b2b36bdcef521df4c48e45e4d7e47aa7b21ed6c264a4f86e",
+    prefix: "aula-voice/models/aula-voice-pt-br/",
   },
   {
     variant: "Es",
@@ -143,10 +144,16 @@ const LANGUAGES = [
     tag: "es",
     subtitle: "spa",
     locales: ["es-MX", "es-ES"],
-    host: "https://aula.lucasavila.com/aula-voice/models/aula-voice-es-419/",
-    sha256: "5b7fc1a583981923788a02a1e5f8ba47376510d6cca2b0699f55673fcc8452ff",
+    prefix: "aula-voice/models/aula-voice-es-419/",
   },
 ] as const;
+
+/** The weight file of aula-voice at `prefix` of the manifest. */
+const aulaVoice = (prefix: string): Row => {
+  const found = rows.find((r) => r.key.startsWith(prefix) && r.key.split("/").length === prefix.split("/").length + 1);
+  if (found == null) throw new Error(`hosted.tsv has no weight file at ${prefix}`);
+  return found;
+};
 
 /** The model files of a Phonon model (weights, tokenizer, config), as a Rust constant. */
 const model = (name: string, repo: string, doc: string): string =>
@@ -186,6 +193,7 @@ writeFileSync(
 //! [\`crate::catalog\`].
 
 use crate::catalog::{Gender, Language, Pin, Provider, Voice};
+use crate::hosted::hosted;
 
 /// A narration language: the required \`language\` of a repository's \`aula.json\`. \`En\` narrates in
 /// English (its voices are British and American English), \`PtBr\` in Brazilian Portuguese and
@@ -204,18 +212,10 @@ ${LANGUAGES.map(
         tag: ${JSON.stringify(l.tag)},
         subtitle: ${JSON.stringify(l.subtitle)},
         locales: &[${l.locales.map((locale) => JSON.stringify(locale)).join(", ")}],
-        aula_voice: Pin {
-            host: ${JSON.stringify(l.host)},
-            name: "aula-voice.avw",
-            bytes: 17_204_864,
-            sha256: ${JSON.stringify(l.sha256)},
-        },
+        aula_voice: ${pinned(aulaVoice(l.prefix))},
     },`,
 ).join("\n")}
 ];
-
-/// The host of the Phonon files: the asset host.
-const PHONON_HOST: &str = "${BASE}/";
 
 ${model("PHONON_31M_EN", "phonon-31m-en", "Phonon 31M, English (Apache-2.0).")}
 
@@ -225,12 +225,13 @@ ${model("PHONON_40M_ES", "phonon-40m-es", "Phonon 40M, Spanish (CC BY-NC 4.0: no
 
 /// The voices, by id \`<provider>/<voice>\`: \`aula/aula\` (aula's own voice, which learns from
 /// Kokoro's British voice bf_emma; its files are the aula-voice weight file of each language),
-/// \`cloud/voice\` (Cloudflare AI on aula-cloud: it speaks every language, and has no files), then
+/// the voices of Cloudflare AI on aula-cloud (\`cloud-aura2/pandora\`, \`cloud-aura2/aquila\` and
+/// \`cloud-gemini/kore\`: each speaks one language, and has no files), then
 /// the English voices of Phonon, its Brazilian Portuguese voices and its Spanish voices. The
 /// license of each is the license of its model: a \`CC-BY-NC-4.0\` voice (Phonon 40M) is
 /// non-commercial. A Phonon voice's files are the weights, the tokenizer and the config of its
 /// model, then its own file.
-pub(crate) const VOICES: [Voice; ${catalogueVoices.length + 2}] = [
+pub(crate) const VOICES: [Voice; ${catalogueVoices.length + 4}] = [
 ${[
   voice({
     id: "aula/aula",
@@ -243,12 +244,32 @@ ${[
     files: "&[]",
   }),
   voice({
-    id: "cloud/voice",
+    id: "cloud-aura2/pandora",
     provider: "Cloud",
-    locale: "mul",
-    name: "Cloud",
+    locale: "en-GB",
+    name: "Pandora",
     gender: "female",
-    description: "Cloudflare AI speaks it. Only aula-cloud has it.",
+    description: "Deepgram Aura-2 on Cloudflare AI. Only aula-cloud has it.",
+    license: "Cloudflare AI",
+    files: "&[]",
+  }),
+  voice({
+    id: "cloud-aura2/aquila",
+    provider: "Cloud",
+    locale: "es-MX",
+    name: "Aquila",
+    gender: "male",
+    description: "Deepgram Aura-2 on Cloudflare AI. Only aula-cloud has it.",
+    license: "Cloudflare AI",
+    files: "&[]",
+  }),
+  voice({
+    id: "cloud-gemini/kore",
+    provider: "Cloud",
+    locale: "pt-BR",
+    name: "Kore",
+    gender: "female",
+    description: "Gemini TTS on Cloudflare AI. Only aula-cloud has it.",
     license: "Cloudflare AI",
     files: "&[]",
   }),

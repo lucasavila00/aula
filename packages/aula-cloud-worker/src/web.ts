@@ -37,6 +37,7 @@ import {
   type CodeLocation,
   type CommitDetail,
   type CommitRow,
+  type DeploymentRow,
   type DraftFilter,
   type JobDetail,
   type JobRow,
@@ -444,7 +445,13 @@ async function videoLinkPage(
 
 /** The Drafts tab of a repository: the drafts (not main) of the filter (`?state=`: open, published,
  * closed or all; open when absent), with the last commit of each, its state and its check. */
-async function branchesPage(request: Request, url: URL, env: Env, repository: string): Promise<Response> {
+async function branchesPage(
+  request: Request,
+  url: URL,
+  env: Env,
+  config: Settings,
+  repository: string,
+): Promise<Response> {
   const refs = await cachedRefs(env, repository);
   if (refs == null) return text(404, `there is no repository ${repository}`);
   const asked = url.searchParams.get("state");
@@ -460,6 +467,9 @@ async function branchesPage(request: Request, url: URL, env: Env, repository: st
   for (const { head, state } of drafts) {
     if (filter !== "all" && state !== filter) continue;
     const { author, authoredAt, message } = await client.getCommit(NAMESPACE, repository, head.commit);
+    const stateOfHead = await stateOf(env, repository, head.commit);
+    const videos = foldersOf(stateOfHead.built);
+    const first = videos[0];
     rows.push({
       name: head.name,
       state,
@@ -467,7 +477,8 @@ async function branchesPage(request: Request, url: URL, env: Env, repository: st
       message: message.split("\n")[0] ?? "",
       author: author.name,
       time: authoredAt,
-      check: (await stateOf(env, repository, head.commit)).check,
+      check: stateOfHead.check,
+      link: first == null ? null : videoLinks(config.app, repository, [first], head.commit)[0],
     });
   }
   const count = (state: DraftFilter): number =>
@@ -665,6 +676,13 @@ async function jobRowOf(env: Env, row: JobRecord, now: number): Promise<JobRow> 
   };
 }
 
+/** A deployment row: the main build job of a publish, with the draft of its version. */
+async function deploymentRowOf(env: Env, row: JobRecord, now: number): Promise<DeploymentRow> {
+  const job = await jobRowOf(env, row, now);
+  const version = (await versionsOfRepository(env, row.project)).find((one) => one.commit === row.commit);
+  return { ...job, draft: version?.draft ?? row.branch };
+}
+
 /** The page of the builds: every job newest first, or the jobs of a repository when
  * `repository` is given. */
 async function buildsPage(
@@ -690,6 +708,34 @@ async function buildsPage(
   const props = { builds: listed };
   if (repository == null) return page(request, env, "Builds", { ...props, repository }, { page: "home" });
   return page(request, env, "RepositoryBuilds", { ...props, repository }, { page: "project", repository });
+}
+
+/** The page of the deployments: the build jobs of main (one for each publish), newest first, or
+ * those of a repository when `repository` is given. */
+async function deploymentsPage(
+  capabilities: Capabilities<WallClockCapability>,
+  request: Request,
+  url: URL,
+  env: Env,
+  repository: string | null | undefined,
+): Promise<Response> {
+  if (repository != null && (await refsOf(env, repository)) == null) {
+    return text(404, `there is no repository ${repository}`);
+  }
+  const before = url.searchParams.get("before");
+  const archived = repository == null ? new Set(await archivedRepositories(env.DB)) : new Set<string>();
+  const rows = (
+    await jobs(env.DB, {
+      project: repository,
+      branch: "main",
+      before: before == null || before === "" ? null : before,
+    })
+  ).filter((row) => !archived.has(row.project));
+  const now = capabilities.clock.wall();
+  const listed: DeploymentRow[] = await Promise.all(rows.map((row) => deploymentRowOf(env, row, now)));
+  const props = { deployments: listed };
+  if (repository == null) return page(request, env, "Deployments", { ...props, repository }, { page: "home" });
+  return page(request, env, "RepositoryDeployments", { ...props, repository }, { page: "project", repository });
 }
 
 /** The page of one job: its state, its steps and times, the step that failed and the errors (R2),
@@ -854,16 +900,20 @@ export async function web(
     return artifactsHandler(capabilities, env, config)(request);
   }
   const buildRoute = /^\/builds(?:\/([^/]+))?$/.exec(pathname);
+  const deploymentRoute = /^\/deployments(?:\/([^/]+))?$/.exec(pathname);
   const jobRoute =
     /^\/(?:repositories|projects)\/([^/]+)\/jobs\/([0-9a-f]{40})\/([^/]+)\/([1-9]\d*)(?:\/(retry))?$/.exec(pathname);
   const repositoryRoute =
-    /^\/projects(?:\/([^/]+)(?:\/(drafts|tree|blob|builds|commits|commit|history)(?:\/(.+))?)?)?$/.exec(pathname);
+    /^\/projects(?:\/([^/]+)(?:\/(drafts|tree|blob|builds|deployments|commits|commit|history)(?:\/(.+))?)?)?$/.exec(
+      pathname,
+    );
   const app =
     pathname === "/" ||
     pathname === "/logout" ||
     pathname === "/projects" ||
     pathname.startsWith("/projects/") ||
     pathname.startsWith("/builds") ||
+    pathname.startsWith("/deployments") ||
     pathname.startsWith("/repositories/") ||
     pathname.startsWith("/r/");
   if (!app) return null;
@@ -934,6 +984,11 @@ export async function web(
     if (buildRoute[1] != null) return text(404, "not found");
     return buildsPage(capabilities, request, url, env, null);
   }
+  if (deploymentRoute != null) {
+    if (method !== "GET") return text(405, "not an action of the web app");
+    if (deploymentRoute[1] != null) return text(404, "not found");
+    return deploymentsPage(capabilities, request, url, env, null);
+  }
   const repository = repositoryRoute?.[1];
   if (repository == null) return text(404, "not found");
   if (!validRepository(repository)) return text(404, REPOSITORY_RULE);
@@ -962,6 +1017,11 @@ export async function web(
     if (method !== "GET") return text(405, "not an action of the web app");
     return buildsPage(capabilities, request, url, env, repository);
   }
+  if (section === "deployments") {
+    if (tail != null) return text(404, "not found");
+    if (method !== "GET") return text(405, "not an action of the web app");
+    return deploymentsPage(capabilities, request, url, env, repository);
+  }
   if (section === "history") {
     if (method !== "GET") return text(405, "not an action of the web app");
     if (tail == null) return historyPage(request, env, config, repository);
@@ -982,7 +1042,9 @@ export async function web(
     return commitPage(capabilities, request, env, config, repository, sha);
   }
   if (tail == null) {
-    return method === "GET" ? branchesPage(request, url, env, repository) : text(405, "not an action of the web app");
+    return method === "GET"
+      ? branchesPage(request, url, env, config, repository)
+      : text(405, "not an action of the web app");
   }
   const name = decodePath(tail);
   if (name == null) return text(404, "not a branch");

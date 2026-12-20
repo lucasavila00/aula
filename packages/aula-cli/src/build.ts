@@ -64,38 +64,14 @@ async function readSnapshot(capabilities: Capabilities<FsCapability>, file: stri
   return parsed.data;
 }
 
-/** The HTML files under `folder`, as paths from it with `/`. */
-async function htmlFiles(capabilities: Capabilities<FsCapability>, folder: string, from: string): Promise<string[]> {
-  const found: string[] = [];
-  const entries = await capabilities.fs.readdir(from === "" ? folder : path.join(folder, from), {
-    withFileTypes: true,
-  });
-  for (const entry of entries) {
-    if (entry.name.startsWith(".") || entry.name === "node_modules") continue;
-    const at = from === "" ? entry.name : `${from}/${entry.name}`;
-    if (entry.isDirectory()) found.push(...(await htmlFiles(capabilities, folder, at)));
-    else if (entry.isFile() && entry.name.endsWith(".html")) found.push(at);
-  }
-  return found;
-}
-
-/** Adds the cloud voice to the site in `siteOut`: the meta tag in each HTML page, the voice and
- * cue hashes in `aula-cloud-voice.json`, and each finished cue that the build made at
- * `aula-cue/<hash>`. */
+/** Adds the cues of the cloud voice to the site in `siteOut`: the voice and cue hashes in
+ * `aula-cloud-voice.json`, and each finished cue that the build made at `aula-cue/<hash>`. The
+ * page data of the site names the voice (`narrator` of `site`). */
 async function markCloudSite(
   capabilities: Capabilities<FsCapability>,
   siteOut: string,
   narration: CloudNarration,
 ): Promise<void> {
-  const meta = '<meta name="aula-voice" content="cloud/voice">';
-  for (const file of await htmlFiles(capabilities, siteOut, "")) {
-    const at = path.join(siteOut, ...file.split("/"));
-    const html = await capabilities.fs.readFile(at, "utf8");
-    if (html.includes('name="aula-voice"')) continue;
-    const marked = html.replace(/<head[^>]*>/i, (tag) => `${tag}\n    ${meta}`);
-    if (marked === html) fault(`the page ${file} has no <head>`, "report it");
-    await capabilities.fs.writeFile(at, marked);
-  }
   const cloud: CloudVoiceJson = {
     voice: narration.voice,
     build: narration.build,
@@ -172,6 +148,7 @@ export async function build(
       includeDrafts: false,
       copyAssets: false,
       insideRepository: true,
+      narrator: narration?.narrator,
     });
     if (!wrote) fault("the site of a passing check failed", "report it");
     if (narration != null) await markCloudSite(capabilities, siteOut, narration);

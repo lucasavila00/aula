@@ -123,12 +123,7 @@ A Phonon voice needs a cross-origin isolated page. A static host cannot send the
 
 ## The model file
 
-The narrator's weight file and the music stems are not in the site or in an npm package. Each has one host, which serves `<host><sha256>/<file>`:
-
-| File | Host |
-| --- | --- |
-| aula-voice ([release v0.2.13](https://github.com/lucasavila00/aula-voice/releases/tag/v0.2.13), about 17 MB, Apache-2.0) | `https://aula.lucasavila.com/aula-voice/models/aula-voice/` |
-| The music stems | `https://aula.lucasavila.com/aula-ost/stems/` |
+The narrator's weight file (aula-voice, about 17 MB, Apache-2.0) and the music stems are not in the site or in an npm package. aula's host serves each at `<sha256>/<file>` of its folder. The site list (`site-<build>.json`) has the URL of each hosted file of the site.
 
 - The CLI downloads them into the asset cache ([Files](./cli.md#files)). A failed download stops the command.
 - `aula web` serves them from the asset cache, so it works offline after the first download.

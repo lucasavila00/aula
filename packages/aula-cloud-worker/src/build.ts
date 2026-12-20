@@ -13,7 +13,7 @@
 // the site and its videos, or the errors, its snapshot at jobs/<job id>.snapshot.json, and records
 // the job in D1 (records.ts). A commit has a list of `build` jobs; the newest one that passed is
 // its current job, and its site is the link of the commit. The changes of a commit are made on
-// demand from two snapshots (changes.ts, changes-for.ts, diff-engine.ts); no diff is stored.
+// demand from two snapshots (changes.ts, changes-for.ts); no diff is stored.
 //
 // The Container runs code that a chat wrote, so:
 // - it starts with no Internet. Its requests go through the Worker, which lets through only reads
@@ -60,7 +60,7 @@ import { archiveRef, gitRefs, refMoved, versionsAt, versionsKept } from "./cache
 import { buildSteps, errorsText, parseMetadata, tooOldAula } from "./metadata.ts";
 import { cueVoice } from "./narration.ts";
 import { type HoldState, type Lock, locked } from "./hold.ts";
-import { hostedUrls, mirrorHosted, readHosted } from "./hosted.ts";
+import { hostedHost, hostedUrls, mirrorHosted, readHosted } from "./hosted.ts";
 import { hasPlayer, PLAYER_ID, storePlayer } from "./player-files.ts";
 import { once } from "./r2.ts";
 import { jobOwner, QUEUED_MS, RUNNING_MS, type Results } from "./job.ts";
@@ -166,11 +166,9 @@ const METADATA = "aula-build.json";
 const METADATA_FILE = `${SOURCE}/${METADATA}`;
 const CA = "/etc/cloudflare/certs/cloudflare-containers-ca.crt";
 const REGISTRY = "registry.npmjs.org";
-/** The host of aula's hosted files (the voice weights that `aula build` narrates with). */
-const HOSTED_HOST = "aula.lucasavila.com";
 /** The host name of the repository's git in the Container. */
 const SOURCE_HOST = "source";
-/** The host name of the narration of `cloud/voice` in the Container (narration-worker.ts). */
+/** The host name of the narration of the voice of aula-cloud in the Container (narration-worker.ts). */
 const NARRATION_HOST = "narration";
 /** The longest errors that a build keeps: the end of the output. */
 export const ERRORS_LENGTH = 20_000;
@@ -987,7 +985,7 @@ export class Job extends DurableObject<Env> {
     await container.interceptOutboundHttp(NARRATION_HOST, narration);
     await container.interceptOutboundHttps(REGISTRY, this.ctx.exports.Registry);
     const hosted = this.ctx.exports.Hosted;
-    await container.interceptOutboundHttps(HOSTED_HOST, hosted);
+    await container.interceptOutboundHttps(await hostedHost(), hosted);
     // A root whose `cloud` is this app gets its hosted files from the app. An app of `aula-cloud
     // dev` is on localhost, which the Container cannot reach.
     const { app } = settings(this.env);
@@ -1333,7 +1331,7 @@ export class Hosted extends WorkerEntrypoint<Env> {
 
   override async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
-    const host = url.hostname === HOSTED_HOST || url.host === settings(this.env).app.host;
+    const host = url.hostname === (await hostedHost()) || url.host === settings(this.env).app.host;
     const hosted =
       host && request.method === "GET" ? await readHosted(this.capabilities, this.env, url.pathname) : null;
     if (hosted == null) return new Response("the Container may only get aula's hosted files\n", { status: 403 });

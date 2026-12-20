@@ -88,7 +88,7 @@ Each install sets its limits in the required field `limits` of `aula-cloud.jsonc
 | `tokensPerPersonPerHour`    | The write tokens that `remote` gives one person in one hour                  |
 | `toolCallsPerPersonPerHour` | The MCP tool calls of one person in one hour                                 |
 
-- A push or a manual retry over `buildsPerPersonPerHour` starts no Container. The retry counts for the signed-in person who starts it. Its build job has the state `refused` in `list` and on its draft, commit and job pages, with this message:
+- A push or a manual retry over `buildsPerPersonPerHour` starts no Container. The retry counts for the signed-in person who starts it. Its build job has the state `refused` in `list` and on its job page; the draft and commit pages show **Error**. With developer mode on, the draft and commit pages also show this message:
 
   ```
   Build limit reached: 20 builds in one hour (buildsPerPersonPerHour) for ana@acme.com.
@@ -161,7 +161,7 @@ Make one Access for SaaS application with OIDC: `POST /accounts/<account>/access
 
 ## The web app
 
-The web app says project and draft. The page of a project is `/projects/<repository>`. The page of a draft is `/projects/<repository>/drafts/<branch>`. The history of a draft is `/projects/<repository>/commits/<branch>`. One change is `/projects/<repository>/commit/<sha>`. The history is the first-parent log, newest first, 30 commits a page (`?offset=`). Each row shows the message, author and time. With developer mode on, a row also shows the short hash and the state of the build. A commit page shows its message, the jobs of the commit newest first, the links of its videos when the newest build that passed passed, **Retry**, and, with developer mode on, its code diff against its parent. A job page is `/repositories/<project>/jobs/<commit>/<kind>/<n>`: its state, steps, times, errors and **Retry**. `POST /repositories/<project>/jobs/<commit>/<kind>/<n>/retry` starts a new job of the same kind and input. A commit has a list of builds; its links are of the newest that passed. The retry is disabled while the newest job of that input is not ended (`accepted`, `queued` or `running`). There are no automatic retries: a failed, stopped, refused or passed job can be retried by hand, and a new job writes only the R2 objects that are missing.
+The web app says project and draft. The page of a project is `/projects/<repository>`. The page of a draft is `/projects/<repository>/drafts/<branch>`. The drafts list, every draft page and every change page have the **Open video** button: greyed **Loading…** while the build runs, greyed **Error** when it failed, and **Open video** when it passed. A page with a running build reloads its data until the build ends. The history of a draft is `/projects/<repository>/commits/<branch>`. One change is `/projects/<repository>/commit/<sha>`. The history is the first-parent log, newest first, 30 commits a page (`?offset=`). Each row shows the message, author and time. With developer mode on, a row also shows the short hash and the state of the build. A commit page shows its message, the **Open video** button and, with developer mode on, the jobs of the commit newest first with **Retry** and its code diff against its parent. `/builds` lists the build jobs and `/deployments` lists the publish jobs (the build jobs of main), newest first, in the same table (state, project, draft, commit and time); each row opens its job page. Both tabs show only with developer mode on. A job page is `/repositories/<project>/jobs/<commit>/<kind>/<n>`: its state, steps, times, errors and **Retry**. `POST /repositories/<project>/jobs/<commit>/<kind>/<n>/retry` starts a new job of the same kind and input. A commit has a list of builds; its links are of the newest that passed. The retry is disabled while the newest job of that input is not ended (`accepted`, `queued` or `running`). There are no automatic retries: a failed, stopped, refused or passed job can be retried by hand, and a new job writes only the R2 objects that are missing.
 
 The history of a project is `main` in git ([ADR 31](../../docs/adr/31-cloud-git-is-the-only-ledger.md)). Each **Publish** adds one commit to `main`: a version, with its title, its draft, its source commit, who published it and the commits that it squashed. The **History** tab (`/projects/<repository>/history`) lists the versions; each has a page (`/projects/<repository>/history/<n>`) with what it changed.
 
@@ -222,15 +222,15 @@ The API token is an account token with these permissions:
 
 On the Free and Pro plans of Cloudflare, a Worker takes a request body of at most 100 MB. That limits a git push.
 
-## The voice Cloud
+## The cloud voice
 
-The voice **Cloud** (`cloud/voice`) is the voice of the install. Cloudflare AI speaks it, through the `AI` binding of the Worker. The table picks the model and the speaker of each language, the same for every install. There is no setting. Only aula-cloud has it: `aula site`, `aula web` and `aula export` do not.
+The cloud voice is the voice of the install. Cloudflare AI speaks it, through the `AI` binding of the Worker. The table picks the voice, the model and the speaker of each language, the same for every install. There is no setting. The player of a video starts with this voice; a viewer can pick another voice. Only aula-cloud has it: `aula site`, `aula web` and `aula export` do not.
 
-| Language | Model                         | Speaker   | Billing                                                    |
-| -------- | ----------------------------- | --------- | ---------------------------------------------------------- |
-| `en`     | `@cf/deepgram/aura-2-en`      | `pandora` | Workers AI (10,000 free Neurons each day)                  |
-| `es`     | `@cf/deepgram/aura-2-es`      | `aquila`  | Workers AI (10,000 free Neurons each day)                  |
-| `pt-BR`  | `google/gemini-3.8-flash-tts` | `Kore`    | AI Gateway credits (no Workers AI model speaks Portuguese) |
+| Language | Voice                 | Model                         | Speaker   | Billing                                                    |
+| -------- | --------------------- | ----------------------------- | --------- | ---------------------------------------------------------- |
+| `en`     | `cloud-aura2/pandora` | `@cf/deepgram/aura-2-en`      | `pandora` | Workers AI (10,000 free Neurons each day)                  |
+| `es`     | `cloud-aura2/aquila`  | `@cf/deepgram/aura-2-es`      | `aquila`  | Workers AI (10,000 free Neurons each day)                  |
+| `pt-BR`  | `cloud-gemini/kore`   | `google/gemini-3.8-flash-tts` | `Kore`    | AI Gateway credits (no Workers AI model speaks Portuguese) |
 
 | Item          | What                                                                                                                                                                                                                                   |
 | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -241,7 +241,7 @@ The voice **Cloud** (`cloud/voice`) is the voice of the install. Cloudflare AI s
 
 ## The hosted files
 
-The Worker is a mirror of aula's host (`aula.lucasavila.com`) for the hosted files: aula-voice, the taggers, the Phonon voices and the music stems. The first time the Worker needs a file, it gets the same path from aula's host and stores it in R2 at `hosted/<sha256>/<name>`. R2 checks the SHA-256 and keeps nothing when the bytes are wrong.
+The Worker is a mirror of aula's host (aula's host) for the hosted files: aula-voice, the taggers, the Phonon voices and the music stems. The first time the Worker needs a file, it gets the same path from aula's host and stores it in R2 at `hosted/<sha256>/<name>`. R2 checks the SHA-256 and keeps nothing when the bytes are wrong.
 
 | Reader of the hosted files                                                         | How                                                                                                                                                                              |
 | ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -261,7 +261,7 @@ Each repository of videos has the URL of the app in its `aula.json`:
 { "entry": "./index.ts", "theme": "./theme.ts", "language": "en", "cloud": "https://videos.acme.com" }
 ```
 
-You do not set it: the MCP tool `remote` tells the agent that makes the video to set it. With it, aula downloads the hosted files from the app, not from `aula.lucasavila.com`, with the same SHA-256 check. Thus behind a firewall, only the domain of the app must be open.
+You do not set it: the MCP tool `remote` tells the agent that makes the video to set it. With it, aula downloads the hosted files from the app, not from aula's host, with the same SHA-256 check. Thus behind a firewall, only the domain of the app must be open.
 
 ## Run it on this machine
 
@@ -298,8 +298,9 @@ curl -s -i https://videos.acme.com/mcp
 curl -s -i https://videos.acme.com/
 # a redirect to /login
 
-curl -s -o /dev/null -w '%{http_code}\n' https://videos.acme.com/aula-voice/models/aula-voice/1c1077cbeb8b63c356eb7eded3829e568d9b3408d724fa96cb43b54c4fce2e89/aula-voice.avw
-# 200: the weights of aula-voice in English, from aula's host the first time
+curl -s -o /dev/null -w '%{http_code}\n' https://videos.acme.com/<path of a hosted file>
+# 200: the file, from aula's host the first time. The site list of a build (`site-<build>.json`)
+# has the URL of each hosted file of the site: use its path.
 ```
 
 | Result                                                                                                         | Cause                                                                                                              |
@@ -348,7 +349,7 @@ A trace gives the time of each binding call and subrequest of one request: D1, R
 
 | You want                   | Read                                                                                                                                                                                       |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| The errors of one build    | The page of the branch in the web app, or the history of the branch, which shows the state of each commit's build. The branch page shows the end of the output of the command that failed. |
+| The errors of one build    | The job page of the build in the web app (from **Builds** with developer mode on, or the **Builds** section of a draft or commit page with developer mode on). The job page shows the end of the output of the command that failed, and the draft and commit pages show it with developer mode on. |
 | The logs of the Worker     | `npx wrangler tail aula-cloud`, with the two Cloudflare settings in the environment.                                                                                                       |
 | The logs of `wrangler dev` | Its output.                                                                                                                                                                                |
 
@@ -370,13 +371,13 @@ The build of a publish that merges has `with main` after the commit, and a step 
 | A build fails with                                                                                                      | Cause                                                                                                | Fix                                                                                            |
 | ----------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
 | `the repository is in <language>: this app builds repositories in <language> (language <language> of aula-cloud.jsonc)` | A repository of another language.                                                                    | None in the install: an install has one language.                                              |
-| `hosted files failed: <url> gave <status>` or `… does not have its SHA-256`                                             | aula's host does not have a hosted file of the site, or gave other bytes.                            | Check that the Worker can reach `aula.lucasavila.com`, then run the build again.               |
+| `hosted files failed: <url> gave <status>` or `… does not have its SHA-256`                                             | aula's host does not have a hosted file of the site, or gave other bytes.                            | Check that the Worker can reach aula's host, then run the build again.                         |
 | `npm ci failed` or `aula build failed`                                                                                  | The repository or the build.                                                                         | None in the install: the agent that makes the video fixes it.                                  |
 | `aula build failed: … Cloudflare AI …`                                                                                  | A call of Cloudflare AI failed.                                                                      | Load AI credits for `pt-BR`, or check the language of the install, then run the build again.   |
 | `aula <version> has no aula build: use aula <first> or later`                                                           | The repository pins an aula older than `<first>`, the first release that writes contract 1 (0.43.0). | Update `@beff/aula-cli` (and `@beff/aula`) in the repository to `<first>` or later, then push. |
 | `aula <version> writes contract <n>: this install reads up to <m>: update aula-cloud`                                   | The repository pins an aula with a newer contract.                                                   | Update `@beff/aula-cloud` to a release that reads that contract, then deploy.                  |
 
-A build has the deadlines of [Limits](#limits), and the app does not start it again by itself. A person or an agent retries a job by hand with **Retry** on its page or the commit page, or with the MCP tool `retry(job)`. The Worker logs a JSON line at the end of each step of a build (`"message": "aula-cloud build step"`, with the repository, the commit, the step and its milliseconds), and one at the end of the build (`"aula-cloud build ended"`). `wrangler tail` and the Workers logs show them. The Container has no Internet and no token: it reads only the commit, npm's registry and the hosted files through the Worker, and asks the Worker for the speech of the voice Cloud.
+A build has the deadlines of [Limits](#limits), and the app does not start it again by itself. A person or an agent retries a job by hand with **Retry** on its page or the commit page, or with the MCP tool `retry(job)`. The Worker logs a JSON line at the end of each step of a build (`"message": "aula-cloud build step"`, with the repository, the commit, the step and its milliseconds), and one at the end of the build (`"aula-cloud build ended"`). `wrangler tail` and the Workers logs show them. The Container has no Internet and no token: it reads only the commit, npm's registry and the hosted files through the Worker, and asks the Worker for the speech of the cloud voice.
 
 ## What R2 holds
 
@@ -388,7 +389,7 @@ A build has the deadlines of [Limits](#limits), and the app does not start it ag
 | `hosted/<sha256>/<name>`            | A hosted file, from aula's host.                                                                                                                                                         | The Worker gets it from aula's host again the next time it needs it.                                   |
 | `blobs/<sha256>`                    | One player file, by the SHA-256 of its bytes. Each site with the same file uses it.                                                                                                      | Each video whose player has the file stops.                                                            |
 | `players/<player id>.json`          | The paths of the files of one player, each with its SHA-256. Each site with the same player bytes uses it.                                                                               | Each video of that player stops.                                                                       |
-| `cues/<sha256>`                     | A finished cue of the voice Cloud: its sound and its word times. A cue never changes.                                                                                                    | The voice Cloud stops at that cue, until the next build of the commit makes it again.                  |
+| `cues/<sha256>`                     | A finished cue of the cloud voice: its sound and its word times. A cue never changes.                                                                                                    | The cloud voice stops at that cue, until the next build of the commit makes it again.                  |
 
 ## Never do this
 

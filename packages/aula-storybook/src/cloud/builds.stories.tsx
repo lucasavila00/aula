@@ -1,5 +1,5 @@
-// The Builds page of the aula-cloud web app: empty, typical, long names, a failed build with its
-// failed step, a running build, with a signed-in user.
+// The Builds page of the aula-cloud web app: empty, typical, long names, a failed build and a
+// running build, with a signed-in user.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import { Builds } from "../../../aula-cloud-client/src/pages.tsx";

@@ -130,6 +130,7 @@ fn files_options(options: SiteFilesOptions) -> aula_site::SiteFilesOptions {
         bundled,
         local_assets: options.local_assets,
         cloud: options.cloud,
+        narrator: options.narrator,
         diagnostics: options
             .diagnostics
             .unwrap_or_default()
@@ -253,7 +254,8 @@ impl Guest for Component {
     }
 
     fn player_page(template: String, options: PlayerPageOptions) -> Result<String, Diagnostic> {
-        let PlayerPageData { list, weights_url, weights, language, voices } = options.data;
+        let PlayerPageData { list, weights_url, weights, language, voices, narrator } =
+            options.data;
         let page = aula_site::PlayerPage {
             title: options.title,
             video: options.video,
@@ -265,6 +267,7 @@ impl Guest for Component {
                 weights: pinned(weights),
                 language: language.into(),
                 voices,
+                narrator,
             },
         };
         aula_site::player_page(&template, &page).map_err(|error| crate::convert::diagnostic(&error))
@@ -333,6 +336,10 @@ impl Guest for Component {
 
     fn default_host() -> String {
         aula_site::DEFAULT_HOST.to_owned()
+    }
+
+    fn hosted_origin() -> String {
+        aula_site::hosted::HOSTED_ORIGIN.to_owned()
     }
 
     fn open_host(host: String) -> String {

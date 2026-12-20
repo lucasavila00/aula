@@ -11,11 +11,11 @@
 // `sessionStorage` and no Cache Storage, and has no history. So:
 //
 // - The page's data comes from the page of the video on the site: the entry puts it in this page
-//   (the `PAGE_DATA_ID` element), with no voice of the site, and `cloud/voice` as the one voice of
-//   the host. The player lite plays only the cues of its build: it downloads no voice, and it has
+//   (the `PAGE_DATA_ID` element), with the voice of the build of aula-cloud (`narrator`) as its one
+//   voice. The player lite plays only the cues of its build: it downloads no voice, and it has
 //   no Narrator row, no dialog of the voices and no "Use recommended" banner. The code that reads
 //   aula-voice's weight file is not in its chunks (src/narrator/weights.ts, test/vite.test.ts).
-// - The settings are in memory (a card keeps no setting), with `cloud/voice` picked.
+// - The settings are in memory (a card keeps no setting): the player starts with the narrator.
 // - Each worker of the pool starts from a classic `blob:` script that imports the worker of the
 //   player with `import()`: an opaque origin starts no worker by a URL of another origin, and
 //   Chromium starts no module worker from a `blob:` URL of an opaque origin. The page shares
@@ -34,13 +34,12 @@ import "virtual:polyfills";
 import { fault, PAGE_DATA_ID } from "aula-engine";
 
 import { crashOf, placeText, showCrash } from "./crash.ts";
-import { CLOUD_VOICE } from "./narrator/page-narrator.ts";
 import { pageData } from "./page-data.ts";
 import { mountDialogs } from "./pages/mount.tsx";
 import { bugReport } from "./report.ts";
 import type { Place } from "./route.ts";
 import { createApp, type Platform } from "./services.ts";
-import { SETTINGS, type SettingStore, viewer, writeSetting } from "./settings.ts";
+import type { SettingStore } from "./settings.ts";
 import { siteFiles } from "./site-bundle.ts";
 import { uiStrings } from "./ui-catalog/index.ts";
 
@@ -59,7 +58,7 @@ const crashed = (error: unknown, place: string | null | undefined): void => {
           tag: "",
           commit: "",
           url: document.URL,
-          voice: CLOUD_VOICE,
+          voice: "the voice of the build of aula-cloud",
           browser: navigator.userAgent,
           crash,
           later: [],
@@ -102,21 +101,18 @@ const sitePage = template.content;
 // has none: it is at the root.
 const root = new URL(sitePage.querySelector("base")?.getAttribute("href") ?? "./", videoPage);
 const data = pageData({ baseURI: root.href, getElementById: (id) => sitePage.getElementById(id) });
+/** The voice whose cues the build made: the one voice of the card. */
+const narrator = data.narrator ?? fault("the page of the video names no narrator: its build made no cue", "report it");
 /** The video of the card: the path of its page from the site root ("": the first video). */
 const video = decodeURIComponent(
   videoPage.href.startsWith(root.href) ? videoPage.href.slice(root.href.length) : "",
 ).replace(/\/$/, "");
 
-// The page's data of the card: the site's, with no voice of the site, and `cloud/voice` as the one
-// voice of the host.
+// The page's data of the card: the site's, with the narrator of the build as its one voice.
 document.documentElement.lang = data.language;
 const element =
   document.getElementById(PAGE_DATA_ID) ?? fault(`lite.html has no element #${PAGE_DATA_ID}`, "report it");
-element.textContent = JSON.stringify({ ...data, voices: [] });
-const voice = document.createElement("meta");
-voice.name = "aula-voice";
-voice.content = CLOUD_VOICE;
-document.head.append(voice);
+element.textContent = JSON.stringify({ ...data, voices: [narrator] });
 
 const site = siteFiles(
   async (url) => {
@@ -142,7 +138,7 @@ const files: typeof site = {
   },
 };
 
-/** The settings of the card, in memory, with `cloud/voice` picked. */
+/** The settings of the card, in memory: none is kept, so the player starts with the narrator. */
 const kept = new Map<string, string>();
 const settings: SettingStore = {
   getItem: (key) => {
@@ -156,7 +152,6 @@ const settings: SettingStore = {
     kept.delete(key);
   },
 };
-writeSetting(settings, SETTINGS.narrator, viewer(CLOUD_VOICE));
 
 /** The classic `blob:` script that imports the worker of the pool, made on the first start. */
 let workerBlob: string | null | undefined = null;

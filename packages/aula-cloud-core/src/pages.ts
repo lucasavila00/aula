@@ -94,6 +94,12 @@ export type JobRow = {
   readonly version: number | null | undefined;
 };
 
+/** A deployment row of the lists: the build job of a publish of main, and its draft. */
+export type DeploymentRow = JobRow & {
+  /** The draft of the version, from the message of its commit. */
+  readonly draft: string;
+};
+
 /** One job: its record and what its job JSON in R2 gives. */
 export type JobDetail = JobRow & {
   readonly endedTime: string | null | undefined;
@@ -165,6 +171,8 @@ export type BranchRow = {
   readonly author: string;
   readonly time: string;
   readonly check: Check;
+  /** The link of the first video of its newest build that passed, or null while no build passed. */
+  readonly link: string | null | undefined;
 };
 
 /** One commit of a branch's history, with the state of its build. */
@@ -328,6 +336,18 @@ export type RepositoryBuildsProps = PageProps & {
   readonly builds: readonly JobRow[];
 };
 
+/** The props of the page of all the deployments. */
+export type DeploymentsProps = PageProps & {
+  readonly repository: string | null | undefined;
+  readonly deployments: readonly DeploymentRow[];
+};
+
+/** The props of the page of the deployments of one repository. */
+export type RepositoryDeploymentsProps = PageProps & {
+  readonly repository: string;
+  readonly deployments: readonly DeploymentRow[];
+};
+
 /** The props of the page of one job. */
 export type JobProps = PageProps & {
   readonly job: JobDetail;
@@ -359,6 +379,8 @@ export type Pages = {
   Commit: CommitProps;
   Builds: BuildsProps;
   RepositoryBuilds: RepositoryBuildsProps;
+  Deployments: DeploymentsProps;
+  RepositoryDeployments: RepositoryDeploymentsProps;
   Job: JobProps;
   History: HistoryProps;
   Version: VersionProps;
@@ -397,6 +419,10 @@ export const commitsUrl = (repository: string, branch: string, offset?: number |
 
 /** The page of one commit of a repository. */
 export const commitUrl = (repository: string, commit: string): string => `/projects/${repository}/commit/${commit}`;
+
+/** The Deployments tab of a project, or the page of all the deployments when repository is absent. */
+export const deploymentsUrl = (repository?: string | null | undefined): string =>
+  repository == null ? "/deployments" : `${repositoryUrl(repository)}/deployments`;
 
 /** The page of one job: its project, commit, kind and number. */
 export const jobUrl = (project: string, commit: string, kind: JobKind, n: number): string =>
