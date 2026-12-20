@@ -84,7 +84,7 @@ The primary key is (`repository`, `branch`).
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
 | `"user"` | `TEXT`, primary key | No | The email of the person. |
-| `code_mode` | `INTEGER` | No | The code view that the person picked. |
+| `code_mode` | `INTEGER` | No | `1`: the person turned on code mode in the web app. `0`: off. |
 
 ### `starts`
 
@@ -92,7 +92,7 @@ The starts of the hourly limits. aula-cloud deletes a row when it is older than 
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
-| `kind` | `TEXT` | No | The kind of start that is counted. |
+| `kind` | `TEXT` | No | `token` (a new git token) or `tool` (an MCP tool call). |
 | `person` | `TEXT` | No | The email of the person. |
 | `at` | `INTEGER` | No | The time, in milliseconds since 1970-01-01 UTC. |
 
