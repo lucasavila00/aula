@@ -2293,9 +2293,7 @@ interface tts {
   kept-cue: func(cues: string, build: string, key: cue-key) -> result<option<kept-timing>, diagnostic>;
   /// Writes the kept cue time of `key` in the folder `cues`, for the build `build`, atomically.
   keep-cue: func(cues: string, build: string, key: cue-key, timing: kept-timing) -> result<_, diagnostic>;
-  /// The hash of the cue `key` for the build `build`: the SHA-256 of `<build>\n<key>`, in hex. It
-  /// names the file of a kept cue time (`kept-cue`) and the finished cue of the cloud voice on
-  /// aula-cloud (`cues/<hash>` in R2, `/cue/<hash>` on the media origin).
+  /// The SHA-256 of canonical JSON {key, voice} (contract 1). The key includes the build.
   cue-hash: func(build: string, key: cue-key) -> string;
   /// The bytes of a finished cue of the cloud voice: its samples (16-bit) and its clock.
   finished-cue: func(speech: cue-speech) -> list<u8>;

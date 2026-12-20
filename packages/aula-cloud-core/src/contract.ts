@@ -12,6 +12,7 @@ import { printErrors } from "@beff/client";
 import table from "./contract-aula.json" with { type: "json" };
 import {
   type BuildBuilt,
+  type BuildCueKey,
   type BuildFailed,
   type BuildMetadata,
   type HostData,
@@ -93,8 +94,7 @@ export const noMetadata = (why: string): string =>
 
 /** The metadata file `value` of the aula `version` (the version that the Worker read before the
  * build, for a file with no `aula`): its contract, then its type and the rules that Beff cannot
- * say (a `built` file has a video, and each page is `""` or ends with `/`; `narration`,
- * `times.narration` and each `thumbnail` are present; a `failed` file has an error). Beff treats
+ * say (a `built` file has a video, and each page is `""` or ends with `/`; each `thumbnail` is present; a `failed` file has an error). Beff treats
  * a field whose type includes `null` as optional, so a missing key is not a parser error. */
 export function readMetadata(value: unknown, version: string): Read<BuildMetadata> {
   const contract = contractOf(value);
@@ -116,10 +116,6 @@ export function readMetadata(value: unknown, version: string): Read<BuildMetadat
   const page = read.value.videos.find((video) => video.page !== "" && !video.page.endsWith("/"));
   if (page != null) return { refused: noMetadata(`the page ${page.page} of ${page.id} does not end with /`) };
   const raw = Object(value);
-  if (!("narration" in raw)) return { refused: noMetadata("narration is absent") };
-  const times: unknown = Reflect.get(raw, "times");
-  if (times == null || typeof times !== "object" || !("narration" in times))
-    return { refused: noMetadata("times.narration is absent") };
   const videos: unknown = Reflect.get(raw, "videos");
   if (Array.isArray(videos)) {
     for (const video of videos) {
@@ -155,4 +151,11 @@ export function readLiteStart(value: unknown): Read<LiteStart> {
     Parsers.LiteStart,
     (error) => `the lite start data (aula-lite) is not of contract ${String(CONTRACT)}: ${error}`,
   );
+}
+
+/** Canonical JSON in lexicographic property order, with the same hash as the engine. */
+export async function cueHash(voice:string,{build,language,plain,sentencePause,sentences,words}: BuildCueKey):Promise<string>{
+const json=JSON.stringify({key:{build,language,plain,sentencePause,sentences,words},voice});
+const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(json));
+return Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,"0")).join("");
 }

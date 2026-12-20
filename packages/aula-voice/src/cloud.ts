@@ -21,6 +21,20 @@ import { cueKeyOf, type Narrator, voiceNarrator } from "./narrator.ts";
 import type { PhononCapability } from "./phonon.ts";
 import { getAulaVoiceNarratorMemoized, speechNarrator } from "./speech-narrator.ts";
 
+import { CORE } from "aula-engine/capability";
+/** The build of aula that times the cues, kept in `runStorage`: the SHA-256 of the core modules of
+ * the engine (aula-voice runs in it) and of the pinned weight files of aula-voice. An update of aula,
+ * or a new build of the engine in a checkout, times each cue again. */
+export function getCueBuildMemoized(
+  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
+): Promise<string> {
+  return once(capabilities, "cueBuild", async () => {
+    const { tts } = await getEngineMemoized(capabilities);
+    const core = await Promise.all(Object.values(CORE).map((url) => capabilities.assets.packaged(url)));
+    return tts.cueBuild(core);
+  });
+}
+
 /** The finished cues of the build of a page of aula-cloud. */
 export interface CloudCues {
   /** The voice of the cue keys: the model and the voice of the install. */

@@ -50,30 +50,16 @@ pub(crate) fn build(core: &[Vec<u8>]) -> String {
     hex(&digest)
 }
 
-/// The JSON form of the key of a cue: Rust makes the key from its fields.
-fn key_json(key: &CueKey) -> String {
-    let language = aula_site::catalog::NarrationLanguage::from(key.language);
-    let value = json!({
-        "voice": &key.voice,
-        "language": language.info().id,
-        "words": &key.words,
-        "plain": &key.plain,
-        "sentences": &key.sentences,
-        "sentencePause": key.sentence_pause,
-    });
-    serde_json::to_string(&value).unwrap_or_default()
-}
-
-/// The hash of the cue `key` for the build `build`: the SHA-256 of `<build>\n<key>`, in hex. The
-/// one hash of a cue: the kept cue times of Node and the finished cues of aula-cloud.
+/// Contract 1. Sort object properties and print the pause as JSON.stringify does.
 pub(crate) fn hash(build: &str, key: &CueKey) -> String {
-    let key = key_json(key);
-    let mut hash = Sha256::new();
-    hash.update(build.as_bytes());
-    hash.update(b"\n");
-    hash.update(key.as_bytes());
-    let digest = hash.finalize();
-    hex(&digest)
+    let language = aula_site::catalog::NarrationLanguage::from(key.language);
+    let canonical = format!(
+        r#"{{"key":{{"build":{},"language":{},"plain":{},"sentencePause":{},"sentences":{},"words":{}}},"voice":{}}}"#,
+        json!(build), json!(language.info().id), json!(&key.plain),
+        ryu_js::Buffer::new().format(key.sentence_pause),
+        json!(&key.sentences), json!(&key.words), json!(&key.voice)
+    );
+    hex(&Sha256::digest(canonical.as_bytes()))
 }
 
 /// The file of the cue `key` for the build `build` in the folder `cues`: its hash and `.json`.

@@ -48,29 +48,25 @@ import type {
 /** A language that aula-cloud narrates: the `language` of an `aula.json`. */
 export type CloudLanguage = "en" | "es" | "pt-BR";
 
-/** `POST /start` of the narration service: the contract that the aula writes, its version, and the
- * language of the repository. */
-export interface NarrationStart {
-  readonly contract: number;
-  readonly aula: string;
-  readonly language: CloudLanguage;
+/** A cue before the host picks a voice. */
+export interface BuildCueKey {
+ readonly build: string;
+ readonly language: "en" | "es" | "pt-br";
+ readonly words: readonly string[];
+ readonly plain: readonly string[];
+ readonly sentences: readonly number[];
+ readonly sentencePause: number;
 }
 
-/** The answer of `POST /start`: the voice id of the install, and the text that names the voice in
- * each cue key. */
-export interface NarrationVoice {
-  readonly narrator: string;
-  readonly cueVoice: string;
+export interface MissingCue {
+ readonly hash: string;
+ readonly voice: string;
+ readonly key: BuildCueKey;
 }
 
-/** `POST /cues`: the hash of each cue of the site. */
-export interface NarrationCuesRequest {
-  readonly cues: readonly string[];
-}
-
-/** The answer of `POST /cues`: the hashes whose finished cue the install does not have. */
-export interface NarrationCuesAnswer {
-  readonly missing: readonly string[];
+export interface NarratorPick {
+ readonly narrator: string;
+ readonly preNarrators: readonly string[];
 }
 
 /** One error of the check: its video (null: of the repository), its chapter (the title card is 0;
@@ -91,7 +87,7 @@ export interface BuildSite {
 /** A video of the site: its id, title, first paragraph, chapter count, and the path of the page of
  * its player from the site root (`""` or a path that ends with `/`). `thumbnail` is the path of
  * its PNG, or null when the command has no `--thumbnails`. */
-export interface BuildVideo {
+export interface BuildVideo extends NarratorPick {
   readonly id: string;
   readonly title: string;
   readonly description: string | null | undefined;
@@ -116,15 +112,6 @@ export interface BuildCdn {
   readonly bytes: number;
 }
 
-/** The cloud voice of the site: the voice id, the voice of the cue keys, the build of aula that made
- * the cues, and the hash of each cue of the site. */
-export interface BuildNarration {
-  readonly narrator: string;
-  readonly cueVoice: string;
-  readonly cueBuild: string;
-  readonly cueHashes: readonly string[];
-}
-
 /** The metadata file of a build whose check failed: no site. */
 export interface BuildFailed {
   readonly contract: number;
@@ -141,14 +128,13 @@ export interface BuildBuilt {
   readonly result: "built";
   readonly times: {
     readonly check: number;
-    readonly narration: number | null | undefined;
     readonly site: number;
   };
   readonly site: BuildSite;
   readonly videos: readonly BuildVideo[];
   readonly npm: BuildNpm;
   readonly cdn: readonly BuildCdn[];
-  readonly narration: BuildNarration | null | undefined;
+  readonly cues: readonly { readonly video: string; readonly key: BuildCueKey }[];
   readonly snapshot: Snapshot;
 }
 
@@ -161,9 +147,8 @@ export interface HostData {
   readonly contract: number;
   readonly cdn: string;
   readonly narration: {
-    readonly narrator: string;
-    readonly cueVoice: string;
-    readonly cueBuild: string;
+    readonly narrators: readonly {readonly id:string;readonly name:string;readonly description:string}[];
+    readonly videos: Record<string, NarratorPick>;
     readonly cueFolder: string;
   };
 }
@@ -180,10 +165,7 @@ export interface LiteStart {
 export const Parsers = parse.buildParsers<{
   BuildBuilt: BuildBuilt;
   BuildFailed: BuildFailed;
-  NarrationStart: NarrationStart;
-  NarrationVoice: NarrationVoice;
-  NarrationCuesRequest: NarrationCuesRequest;
-  NarrationCuesAnswer: NarrationCuesAnswer;
+  MissingCues: readonly MissingCue[];
   HostData: HostData;
   LiteStart: LiteStart;
   Snapshot: Snapshot;

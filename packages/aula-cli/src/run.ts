@@ -158,7 +158,7 @@ export function webOptions(
 
 /** The options of `site`: the repository and the output folder (absolute), the base path (null: the
  * site works at any path), `--include-drafts`, `--copy-cdn`, and the optional cloud options
- * `--narration`, `--narrator-url`, `--json-metadata` and `--thumbnails`. */
+ * `--json-metadata` and `--thumbnails`. */
 export function siteOptions(
   cwd: string,
   args: Args,
@@ -168,26 +168,18 @@ export function siteOptions(
   base: string | null | undefined;
   includeDrafts: boolean;
   copyCdn: boolean;
-  narration: string | null | undefined;
   jsonMetadata: string | null | undefined;
   thumbnails: string | null | undefined;
 } {
   const base = args.values.get("--base");
-  const narratorUrl = args.values.get("--narrator-url");
   const jsonMetadata = args.values.get("--json-metadata");
   const thumbnails = args.values.get("--thumbnails");
-  const narration = args.flags.has("--narration");
-  if (typeof narratorUrl === "string" && !narration)
-    throw wrongArgument("--narrator-url needs --narration", "run `aula site --help`");
-  if (narration && typeof narratorUrl !== "string")
-    throw wrongArgument("--narration needs --narrator-url", "run `aula site --help`");
   return {
     folder: repositoryOf(cwd, args),
     out: path.resolve(cwd, argumentAt(args, 0)),
     base: typeof base === "string" ? base : null,
     includeDrafts: args.flags.has("--include-drafts"),
     copyCdn: args.flags.has("--copy-cdn"),
-    narration: typeof narratorUrl === "string" ? narratorUrl : null,
     jsonMetadata: typeof jsonMetadata === "string" ? path.resolve(cwd, jsonMetadata) : null,
     thumbnails: typeof thumbnails === "string" ? path.resolve(cwd, thumbnails) : null,
   };
