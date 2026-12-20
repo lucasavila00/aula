@@ -62,6 +62,11 @@ test("--voice with a name that is not a voice is voice-unknown, and lists the vo
 
 test("--voice cloud-aura2/pandora is voice-cloud: only aula-cloud speaks it", async () => {
   await using run = await videoRun(await nodeEngine());
+  expect(() => planned(tested, () => getEngine(tested).site.runVoice(undefined, "cloud-custom/name", "en"))).toThrow(
+    expect.objectContaining({
+      diagnostics: [expect.objectContaining({ code: "voice-cloud", hint: expect.stringContaining("--voice") })],
+    }),
+  );
   expect(cloudVoice).toThrow("only aula-cloud speaks cloud-aura2/pandora");
   expect(cloudVoice).toThrow(
     expect.objectContaining({

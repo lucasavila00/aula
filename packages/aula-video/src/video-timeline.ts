@@ -59,7 +59,7 @@ export interface SnapshotChapterData {
 export interface SnapshotVideoData {
   /** The text of its first paragraph, or none. */
   description: string | null | undefined;
-  /** The narrator that its theme recommends. */
+  /** The initial narrator. */
   narrator: string;
   /** The track of its music bed and its seed, or none. */
   music: { track: string; seed: string } | null | undefined;

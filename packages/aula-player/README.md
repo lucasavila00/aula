@@ -22,7 +22,7 @@ The two pages share one code: the same components and the same `createApp` of `s
 | --- | --- | --- |
 | Where | A site, `aula web`, the web app of aula-cloud | The card of the tool `show` of aula-cloud in Claude |
 | Page | `index.html` (`src/main.ts`) | `lite.html` (`src/main-lite.ts`), at `/aula-npm/<player id>/` of aula-cloud |
-| Narrator | The voices of the page, the Narrator row and the "Use recommended" banner | The cloud voice of its build only (`narrator` of the host data): no Narrator row, no dialog of the voices, no banner. A cue of another provider is an error that names it |
+| Narrator | The voices of the page, the Narrator row and the "Use initial" banner | The cloud voice of its build only (`narrator` of the host data): no Narrator row, no dialog of the voices, no banner. A cue of another provider is an error that names it |
 | Voice model (the weight file of the default aula voice) | Downloaded when a video uses the narrator's aula voice | Never: `src/narrator/weights.ts` is a dynamic import of `src/main.ts` only. `test/vite.test.ts` checks the chunks of the build |
 | Isolation, service worker, Cache Storage | Yes | None: an opaque origin, the HTTP cache only, settings in memory |
 | A missing cue | — | An error that names the cue |

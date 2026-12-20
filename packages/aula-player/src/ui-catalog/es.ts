@@ -45,7 +45,7 @@ export const SPANISH_CATALOG: UiCatalog = {
     seek: "{now} de {duration}, {state}",
   },
   banner: {
-    before: "Este video recomienda ",
+    before: "Este video empieza con ",
     middle: ". Escuchas ",
     end: ".",
     use: "Usar {name}",
@@ -142,7 +142,7 @@ export const SPANISH_CATALOG: UiCatalog = {
     info: "Información",
     close: "Cerrar",
     narrator: "Narrador",
-    useRecommended: "Usar el recomendado ({name})",
+    useInitial: "Usar el inicial ({name})",
     british: "Inglés británico",
     american: "Inglés estadounidense",
     brazilian: "Portugués brasileño",

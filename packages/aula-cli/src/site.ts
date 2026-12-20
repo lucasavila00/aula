@@ -94,7 +94,7 @@ export interface SiteArguments {
    * the repository. */
   insideRepository?: boolean | null | undefined;
   /** The voice whose cues `aula site --narration --narrator-url` made: the page data names it,
-   * and the player starts with it. None: each video's recommended voice. */
+   * and the player starts with it. None: each video's initial voice. */
   narrator?: string | null | undefined;
   /** The URL of the host data of the host of the site, from the site root
    * (`aula site --narration --narrator-url`: `aula-host.json`): the page data names it. The site
@@ -274,6 +274,7 @@ export async function siteFiles(
       ...(project.notice == null ? {} : { notice: project.notice }),
       language: project.language,
       narrator: project.narrator,
+      preNarrators: [...project.preNarrators],
       ...(project.music === false ? {} : { music: { track: project.music.track, seed: project.music.seed } }),
       file: project.file,
     };

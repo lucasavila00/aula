@@ -1097,6 +1097,15 @@ export function videoBuild(
     if (voice !== build.voice || tuned !== build.tuned) build.hold(build.drawings.map((_, index) => index));
     if (voice !== build.voice) build.totals = { spent: 0, spoken: 0 };
     build.voice = voice;
+    // A host supplies its narrator through the page choice. A cloud id in the theme alone
+    // has no cues here. Keep the theme so the viewer can pick a live voice and resume.
+    if (choice.picked == null && voice.startsWith("cloud-")) {
+      send(build, {
+        type: "failed",
+        errors: [error(`Only a host can speak ${voice}. Choose another narrator.`, { code: "voice-cloud" })],
+      });
+      return;
+    }
     build.voiceKey = engine.site.voiceFiles(voice, project.language).key;
     build.tuned = tuned;
     build.mix = mix;

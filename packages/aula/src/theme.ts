@@ -131,9 +131,10 @@ export interface Theme {
   };
   /** What the narrator speaks. The same in the player and in the export. */
   narration: {
-    /** The voice that this video recommends: one of `voices`. A run chooses the voice (`aula export
-     * --voice`, the player's settings). */
+    /** The initial narrator. The player and export can select another voice. */
     narrator: string;
+    /** A host makes cues for these voices before playback. Defaults to the initial narrator. */
+    preNarrators?: readonly string[] | null | undefined;
     /** Seconds from the last sound of a paragraph to the first sound of the next paragraph of
      * the chapter: 0 or more. The pause is longer only when the narration waits for a move. */
     paragraphPauseSeconds: number;
@@ -371,7 +372,7 @@ const notice: FieldCheck = (at, value) => {
 };
 
 /** A narrator is a voice id: a theme is checked where it is written, with no run. The
- * recommendation is data of the video; `aula check` checks it against the catalog and the
+ * initial narrator is data of the video; `aula check` checks it against the catalog and the
  * language of the video (`checkNarrator`). */
 const narrator: FieldCheck = (at, value) => {
   if (typeof value !== "string") fault(`${at} must be a voice id`, 'narration: { narrator: "phonon/maeve" }');
@@ -446,7 +447,17 @@ const checks = (mode: unknown): { readonly [G in ThemeGroup]: { readonly [F in k
     card: component,
     notice,
   },
-  narration: { narrator, paragraphPauseSeconds: pause, sentencePauseSeconds: pause, lexicon },
+  narration: {
+    narrator,
+    preNarrators: (at, value, call) => {
+      if (!Array.isArray(value))
+        fault(`${at} must be a list of voice ids`, 'narration: { preNarrators: ["aula/emma"] }');
+      for (const [index, id] of value.entries()) narrator(`${at}[${index}]`, id, call);
+    },
+    paragraphPauseSeconds: pause,
+    sentencePauseSeconds: pause,
+    lexicon,
+  },
   captions: {
     on: oneOf([true, false]),
     size: oneOf(["small", "medium", "large"]),

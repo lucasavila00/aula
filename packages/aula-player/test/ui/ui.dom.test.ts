@@ -439,7 +439,7 @@ test("a pick keeps the voice; a new page on the same store builds with it, and s
   expect(document.body.querySelector("[data-open=narrator] .value")?.textContent).toBe("Emma");
   expect(rowValue()).toBe("On · Small");
   // Back to the video's values: each key goes.
-  voiceRow("Use recommended (Emma)").click();
+  voiceRow("Use initial (Emma)").click();
   menuItem("reset:captions").click();
   expect(store.entries.size).toBe(0);
   expect(document.body.querySelector("[data-open=narrator] .value")?.textContent).toBe("Auto · Emma");
@@ -543,14 +543,14 @@ test("kept values that do not parse here: each setting is its default, with no t
     expect(voiceChoice(ui.state).picked).toBeNull();
     expect(setting(ui.state, "captions")).toEqual({ on: true, size: "medium" });
     expect(toast()).toBe("");
-    expect(currentVoice()).toBe("Use recommended (Maeve)");
+    expect(currentVoice()).toBe("Use initial (Maeve)");
     expect(document.body.querySelector<HTMLElement>(".recommend")?.hidden).toBe(true);
     expect(store.entries.get(SETTINGS.narrator.key)).toBe(value);
     expect(store.entries.get(SETTINGS.captions.key)).toBe('{"on":false,"size":"huge"}');
   }
 });
 
-test("the banner: 'Keep' hides it and keeps the setting; a new page shows it again; 'Use' sets 'Use recommended'", async () => {
+test("the banner: 'Keep' hides it and keeps the setting; a new page shows it again; 'Use' sets 'Use initial'", async () => {
   const store = memory();
   store.setItem(SETTINGS.narrator.key, '{"_tag":"picked","narrator":"aula/emma"}');
   const ui = open(fakeEdge(store), null);
@@ -605,7 +605,7 @@ test("the keys: Down from the Captions row is the Narrator row; it opens the dia
   const dialog = document.body.querySelector("dialog");
   expect(dialog?.open).toBe(true);
   expect(page.settings.getAttribute("aria-expanded")).toBe("false");
-  expect(document.activeElement?.getAttribute("aria-label")).toBe("Use recommended (Maeve)");
+  expect(document.activeElement?.getAttribute("aria-label")).toBe("Use initial (Maeve)");
   // Escape: the browser closes the dialog.
   dialog?.close();
   expect(page.ui.state.dialog).toBe(false);
@@ -822,9 +822,19 @@ test("the Narrator row closes the menu and opens the dialog of the voices, with 
   expect(document.activeElement?.getAttribute("aria-label")).toBe("Hugh (male)");
 });
 
-/** The voice of each row of the dialog of the voices ("" is "Use recommended"). */
+/** The voice of each row of the dialog of the voices ("" is "Use initial"). */
 const rows = (): (string | null | undefined)[] =>
   [...document.body.querySelectorAll(".voices-list [data-voice]")].map((row) => row.getAttribute("data-voice"));
+
+test("without a host the Narrator dialog opens for a live voice", () => {
+  const ui = open(fakeEdge(memory()), null, ["aula/emma"]);
+  ui.send({ type: "video", name: "host", theme: themeOf("cloud-custom/name") });
+  expect(document.body.querySelector<HTMLDialogElement>("dialog.voices")?.open).toBe(true);
+  expect(rows()).toEqual(["aula/emma"]);
+  voiceRow("Emma (female)").click();
+  expect(ui.state.dialog).toBe(false);
+  expect(ui.state.settings.narrator).toEqual({ _tag: "viewer", value: "aula/emma" });
+});
 
 test("a site of aula site --copy-cdn lists only the voices it bundles in the dialog (#1560); another site lists every voice", () => {
   open(fakeEdge(memory()), null, ["aula/emma", "phonon/hugh"]);
@@ -836,7 +846,7 @@ test("a site of aula site --copy-cdn lists only the voices it bundles in the dia
   settingsButton().click();
   menuItem("narrator").click();
   expect(rows()).toEqual(["", "cloud-aura2/pandora", "aula/emma", "phonon/hugh"]);
-  expect(voiceRow("Use recommended (Pandora)").getAttribute("data-voice")).toBe("");
+  expect(voiceRow("Use initial (Pandora)").getAttribute("data-voice")).toBe("");
   open(fakeEdge(memory()), null);
   settingsButton().click();
   menuItem("narrator").click();

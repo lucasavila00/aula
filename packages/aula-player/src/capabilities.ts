@@ -209,7 +209,7 @@ export interface Site {
    * lists only these, and a kept narrator is one of them. */
   voices: readonly string[];
   /** The voice whose cues the host made (`PageData.narrator`, aula-cloud): the player starts with
-   * it. Null: each video's recommended voice. */
+   * it. Null: each video's initial voice. */
   narrator: string | null | undefined;
   /** The weight file of aula-voice in the language of the repository (`PageData.weights`): the app
    * reads

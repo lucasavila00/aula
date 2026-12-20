@@ -14,7 +14,7 @@
 // - The page's data comes from the page of the video on the site: the entry puts it in this page
 //   (the `PAGE_DATA_ID` element), with the narrator of the host data (`aula-host.json` at the site
 //   root) as its one voice. The player lite plays only the cues of its build: it downloads no voice, and it has
-//   no Narrator row, no dialog of the voices and no "Use recommended" banner. The code that reads
+//   no Narrator row, no dialog of the voices and no "Use initial" banner. The code that reads
 //   aula-voice's weight file is not in its chunks (src/narrator/weights.ts, test/vite.test.ts).
 // - The settings are in memory (a card keeps no setting): the player starts with the narrator.
 // - Each worker of the pool starts from a classic `blob:` script that imports the worker of the

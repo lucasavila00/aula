@@ -73,8 +73,9 @@ export interface LocalVideo {
   /** The music of `AulaVideo({ music })`: false, or the seed of its bed and the track of its
    * theme (`theme.music.track`, #1379), fixed for the build. */
   music: Engine.ResolvedMusic;
-  /** The voice that the theme of the video recommends: the voice of "Use recommended". */
+  /** The initial narrator. */
   narrator: string;
+  preNarrators: readonly string[];
   /** The language of the narration of the video: the `language` of its repository's `aula.json`. */
   language: Engine.NarrationLanguage;
   /** The captions of the theme of the video: the video's value of the player's captions setting. */
@@ -404,10 +405,11 @@ export function firstParagraph(project: Pick<LocalVideo, "script">): string | nu
 export const playerTheme = (
   project: Pick<
     LocalVideo,
-    "narrator" | "language" | "captions" | "pauses" | "mode" | "page" | "background" | "notice"
+    "narrator" | "preNarrators" | "language" | "captions" | "pauses" | "mode" | "page" | "background" | "notice"
   >,
 ): PlayerTheme => ({
   narrator: project.narrator,
+  preNarrators: project.preNarrators,
   language: project.language,
   captions: project.captions,
   pauses: project.pauses,
@@ -475,6 +477,7 @@ export function localProject(
     draft: definition.draft ?? false,
     music: definition.music,
     narrator: definition.theme.narration.narrator,
+    preNarrators: definition.theme.narration.preNarrators ?? [definition.theme.narration.narrator],
     language: definition.language,
     captions: definition.theme.captions,
     pauses: {

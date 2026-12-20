@@ -5,7 +5,7 @@
 // of settings.ts. The classes of the markup are Tailwind's, from the tokens of the one stylesheet
 // (#2156).
 //
-// The player is the banner of a picked voice that is not the voice that the video recommends
+// The player is the banner of a picked voice that is not the initial narrator
 // (#1038), then the picture with the controls over it: the stage (with the loading indicator,
 // which is empty when nothing loads, with the "Cancel" of the load of a voice, the "Use aula-voice"
 // of a slow voice and the toast), the

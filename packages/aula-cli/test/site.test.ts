@@ -312,7 +312,13 @@ test(
       ["next-steps", "next-steps/"],
     ]);
     const manifest = await manifestOf(out, "start-here");
-    expect(manifest).toMatchObject({ format: 1, id: "start-here", title: "Start Here", chapters: 1 });
+    expect(manifest).toMatchObject({
+      format: 1,
+      id: "start-here",
+      title: "Start Here",
+      chapters: 1,
+      preNarrators: ["aula/emma"],
+    });
     expect(manifest.aula).toMatch(/^\d+\.\d+\.\d+/);
     // The manifest names each other file of the folder, with its size and its SHA-256.
     const inFolder = (await fs.readdir(path.join(out, "start-here"), { recursive: true }))
@@ -1073,7 +1079,12 @@ test("--copy-cdn copies the Phonon files of the voices of bundle.voices, and the
   const out = outFolder.path;
   await write(repository, {
     ...aulaJson({ voices: ["phonon/maeve", "phonon/hugh"] }),
-    "index.ts": seriesModule("s", "T", ["a", "b"], ' theme: { narration: { narrator: "phonon/hugh" } },'),
+    "index.ts": seriesModule(
+      "s",
+      "T",
+      ["a", "b"],
+      ' theme: { narration: { narrator: "phonon/hugh", preNarrators: ["phonon/hugh", "phonon/maeve", "cloud-custom/name"] } },',
+    ),
     "a/index.ts": emptyProject("a", "A", false).replace(
       "title:",
       'theme: { narration: { narrator: "phonon/maeve" } }, title:',
@@ -1081,6 +1092,10 @@ test("--copy-cdn copies the Phonon files of the voices of bundle.voices, and the
     "b/index.ts": emptyProject("b", "B", false),
   });
   await site(capabilities([]), { folder: repository, out, base: null, copyCdn: true });
+  expect(await manifestOf(out, "a")).toMatchObject({
+    narrator: "phonon/maeve",
+    preNarrators: ["phonon/hugh", "phonon/maeve", "cloud-custom/name"],
+  });
   const files = [
     aulaVoiceWeights(),
     ...catalogVoice(catalogNow(), "phonon/maeve").files,
@@ -1113,7 +1128,7 @@ test("--copy-cdn stops at a voice of a video that bundle.voices does not have; w
     ),
   });
   await expect(site(capabilities([]), { folder: repository, out, base: null, copyCdn: true })).rejects.toThrow(
-    'video "intro" recommends "phonon/hugh", but the site bundles only the voices in bundle.voices of aula.json, and "phonon/hugh" is not there',
+    'video "intro" starts with "phonon/hugh", but the site bundles only the voices in bundle.voices of aula.json, and "phonon/hugh" is not there',
   );
   expect(existsSync(path.join(out, "index.html"))).toBe(false);
   // A repository with no bundle field bundles only the aula voice.
@@ -1121,7 +1136,7 @@ test("--copy-cdn stops at a voice of a video that bundle.voices does not have; w
     "aula.json": JSON.stringify({ entry: "./index.ts", theme: "./theme.ts", language: "en" }),
   });
   await expect(site(capabilities([]), { folder: repository, out, base: null, copyCdn: true })).rejects.toThrow(
-    /video "intro" recommends "phonon\/hugh"/,
+    /video "intro" starts with "phonon\/hugh"/,
   );
   await site(capabilities([]), { folder: repository, out, base: null });
   expect(existsSync(path.join(out, COPIES))).toBe(false);
@@ -1402,6 +1417,7 @@ test("each file of the built page, and each kind of media file, has a content ty
     slides: false,
     language: "en" as const,
     narrator: "aula/emma",
+    preNarrators: ["aula/emma"],
     file: "a.ts",
     chapters: [],
   };

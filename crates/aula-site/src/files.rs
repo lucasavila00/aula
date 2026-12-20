@@ -173,8 +173,10 @@ struct PageVideo {
     pub description: Option<String>,
     /// The language of its narration.
     pub language: NarrationLanguage,
-    /// The voice that its theme recommends.
+    /// The initial narrator.
     pub narrator: String,
+    /// The voices that a host prepares before playback.
+    pub pre_narrators: Vec<String>,
     /// The track and the seed of its music, when it has music.
     pub music: Option<(String, String)>,
     /// The hosted files of its music: the stems of its bed.
@@ -207,8 +209,10 @@ pub struct SiteSourceVideo {
     pub notice: Option<String>,
     /// The language of its narration.
     pub language: NarrationLanguage,
-    /// The voice that its theme recommends.
+    /// The initial narrator.
     pub narrator: String,
+    /// The voices that a host prepares before playback.
+    pub pre_narrators: Vec<String>,
     /// The track and the seed of its music, when it has music.
     pub music: Option<(String, String)>,
     /// The module of its `AulaVideo` call, from the repository.
@@ -290,7 +294,7 @@ pub struct SiteFilesOptions {
     /// hosted files from it, and the copies come from it. None: their hosts.
     pub cloud: Option<String>,
     /// The voice whose cues the host made (aula-cloud: the voice of its build): the player starts
-    /// with it, and offers it. None: each video speaks with its own recommended voice.
+    /// with it, and offers it. None: each video speaks with its own initial voice.
     pub narrator: Option<String>,
     /// The URL of the host data of the host of the site, from the site root (`aula site --narration`:
     /// `aula-host.json`): the page data has it. None: the site has no host data.
@@ -538,7 +542,7 @@ fn site_voices(options: &SiteFilesOptions, language: NarrationLanguage) -> Vec<&
 /// The hosted files of a site with `videos`, sorted by SHA-256, each one time: the weight file of
 /// the default voice of the language of the repository, the files of each voice of the site in the
 /// language of each video, the files of the tagger of the language of each video, and the stems
-/// of each video. A voice that a video recommends and that the site does not bundle is an error.
+/// of each video. A voice that a video starts with and that the site does not bundle is an error.
 fn hosted_files(
     videos: &[PageVideo],
     options: &SiteFilesOptions,
@@ -546,11 +550,13 @@ fn hosted_files(
 ) -> Result<(Vec<PinnedFile>, PinnedFile), Diagnostic> {
     let in_site = site_voices(options, language);
     for video in videos {
-        if in_site.iter().any(|one| one.id == video.narrator) {
+        if video.narrator.starts_with("cloud-")
+            || in_site.iter().any(|one| one.id == video.narrator)
+        {
             continue;
         }
         return Err(Diagnostic::error(format!(
-            "video \"{}\" recommends \"{}\", but the site bundles only the voices in bundle.voices of aula.json, and \"{}\" is not there",
+            "video \"{}\" starts with \"{}\", but the site bundles only the voices in bundle.voices of aula.json, and \"{}\" is not there",
             video.video.id, video.narrator, video.narrator
         ))
         .code("wrong-argument")
@@ -592,8 +598,8 @@ pub struct PageData {
     pub language: NarrationLanguage,
     /// The voices that the page offers.
     pub voices: Vec<String>,
-    /// The voice that the player starts with, which "Use recommended" gives: the voice whose cues
-    /// the host made. None: each video's recommended voice.
+    /// The voice that the player starts with, which "Use initial" gives: the voice whose cues
+    /// the host made. None: each video's initial voice.
     pub narrator: Option<String>,
     /// The URL of the host data, from the site root. None: the site has no host data.
     pub host: Option<String>,
@@ -752,6 +758,7 @@ fn page_video(project: &SiteSourceVideo) -> Result<PageVideo, Diagnostic> {
         description: project.description.clone(),
         language: project.language,
         narrator: project.narrator.clone(),
+        pre_narrators: project.pre_narrators.clone(),
         music: project.music.clone(),
         stems,
         file: project.file.clone(),
@@ -1094,6 +1101,8 @@ fn manifest_head(
     push_string(&mut out, video.language.info().id);
     out.push_str(",\"narrator\":");
     push_string(&mut out, &video.narrator);
+    out.push_str(",\"preNarrators\":");
+    push_strings(&mut out, &video.pre_narrators);
     out.push_str(",\"music\":");
     match &video.music {
         Some((track, seed)) => {
@@ -1702,6 +1711,7 @@ mod tests {
             notice: None,
             language: NarrationLanguage::En,
             narrator: "aula/emma".into(),
+            pre_narrators: vec!["aula/emma".into()],
             music: article.then(|| ("major-125".into(), "seed".into())),
             file: format!("{id}/index.ts"),
         }
@@ -2008,7 +2018,7 @@ mod tests {
             text,
             concat!(
                 "{\"format\":1,\"aula\":\"0.34.0\",\"id\":\"start-here\",\"title\":\"The start-here\",",
-                "\"description\":\"A dot & a \\\"line\\\".\",\"language\":\"en\",\"narrator\":\"aula/emma\",",
+                "\"description\":\"A dot & a \\\"line\\\".\",\"language\":\"en\",\"narrator\":\"aula/emma\",\"preNarrators\":[\"aula/emma\"],",
                 "\"music\":{\"track\":\"major-125\",\"seed\":\"seed\"},\"views\":[\"video\",\"article\"],",
                 "\"chapters\":1,\"entry\":\"code/index-1.js\",\"files\":[{\"path\":\"code/index-1.js\",",
                 "\"sha256\":\"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad\",\"bytes\":3}]}",

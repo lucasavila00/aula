@@ -423,7 +423,7 @@ test("a pick in a submenu checks it, keeps it, and the reset removes its key", a
   expect(item("speed").getAttribute("aria-label")).toBe("Speed: 1.5×");
 });
 
-test("the Narrator row shows the setting: 'Auto · <recommended>', or the name of the picked voice", async () => {
+test("the Narrator row shows the setting: 'Auto · <initial>', or the name of the picked voice", async () => {
   const { page } = await settingsPage(memory(), pageVoices("en"));
   onMaeve(page);
   expect(item("narrator").hidden).toBe(false);
@@ -456,12 +456,12 @@ test("the Narrator row shows the setting: 'Auto · <recommended>', or the name o
   expect(item("narrator").getAttribute("aria-label")).toBe("Narrator: Auto · Emma");
 });
 
-test("the dialog lists 'Use recommended', then British English with Emma first, then American English", async () => {
+test("the dialog lists 'Use initial', then British English with Emma first, then American English", async () => {
   const { page } = await settingsPage(memory(), pageVoices("en"));
   onMaeve(page);
   const list = dialog("voices").querySelector(".voices-list");
   if (list == null) throw new Error("the dialog has no list");
-  expect(voiceRows()[0]?.getAttribute("aria-label")).toBe("Use recommended (Maeve)");
+  expect(voiceRows()[0]?.getAttribute("aria-label")).toBe("Use initial (Maeve)");
   const sections = [...list.querySelectorAll("section")];
   expect(sections.map(heading)).toEqual(["British English", "American English"]);
   const first = sections[0]?.querySelector("button");
@@ -472,11 +472,11 @@ test("the dialog lists 'Use recommended', then British English with Emma first, 
   expect(description?.textContent).toMatch(/^A sparky, attentive British English/);
   expect(maeve.dataset["voice"]).toBe("phonon/maeve");
   expect(voiceRow("Hugh (male)").dataset["voice"]).toBe("phonon/hugh");
-  // Each voice shows its id after its name; "Use recommended" has no id.
+  // Each voice shows its id after its name; "Use initial" has no id.
   expect(maeve.querySelector(".voice-name")?.textContent).toBe("Maeve (female) phonon/maeve");
   expect(voiceRow("Emma (female)").querySelector(".voice-id")?.textContent).toBe(" aula/emma");
   expect(voiceRows()[0]?.querySelector(".voice-id")).toBeNull();
-  // Each voice of English has its row, after "Use recommended" (#1438: the pt-BR voices are not).
+  // Each voice of English has its row, after "Use initial" (#1438: the pt-BR voices are not).
   const english = pageVoices("en");
   expect(
     voiceRows()
@@ -520,7 +520,7 @@ test("an es video lists Dora and the Phonon 40M es voices, Latin America first, 
 test("the row of the setting is the current one", async () => {
   const { page } = await settingsPage(memory(), pageVoices("en"));
   onMaeve(page);
-  expect(currentVoices()).toEqual(["Use recommended (Maeve)"]);
+  expect(currentVoices()).toEqual(["Use initial (Maeve)"]);
   shown(() => {
     page.send({
       type: "kept",
