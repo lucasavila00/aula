@@ -63,7 +63,7 @@ import {
   type VideosProps,
 } from "aula-cloud-core";
 import { useState, type FormEvent, type ReactNode } from "react";
-import { TopBar, type TopBarData } from "aula-ui";
+import { TopBar, type TopBarAction, type TopBarData } from "aula-ui";
 import { Playlist, type PlaylistSeries, type PlaylistStrings, type PlaylistVideo } from "aula-ui/playlist";
 
 import { DeleteDialog } from "./kumo/artifacts/artifacts-actions.tsx";
@@ -158,7 +158,7 @@ function Tabs({
   tabs: readonly { readonly id: string; readonly href: string; readonly label: ReactNode }[];
 }) {
   return (
-    <nav aria-label={label} className="flex items-center gap-1 overflow-x-auto border-b border-kumo-line">
+    <nav aria-label={label} className="-mx-3 flex items-center gap-1 overflow-x-auto">
       {tabs.map(({ id, href, label: text }) => (
         <Link
           key={id}
@@ -218,25 +218,66 @@ function RepositoryTabs({ repository, current }: { repository: string; current: 
   return <Tabs label="Project tabs" current={current} tabs={tabs} />;
 }
 
+/** Follows a link of the top bar with an Inertia visit. */
+const visit = (href: string): void => {
+  router.visit(href);
+};
+
+/** A page of the app: the top bar with the actions of the page, the row of tabs of a home or
+ * project page under it, then the page. */
 function Shell({
   bar,
-  current,
+  actions,
   tabs,
   children,
 }: {
   bar: TopBarData;
-  current: string;
+  actions?: readonly TopBarAction[] | null | undefined;
   tabs?: ReactNode | null | undefined;
   children: ReactNode;
 }) {
   return (
     <>
-      <TopBar data={bar} current={current} onSignOut={signOut} onDeveloperModeChange={changeDeveloperMode} />
-      <main className={`app-page ${PAGE} ${SHELL} ${FOCUS}`}>
-        {tabs != null && <div className="-mb-4">{tabs}</div>}
-        {children}
-      </main>
+      <TopBar
+        data={bar}
+        actions={actions}
+        onNavigate={visit}
+        onSignOut={signOut}
+        onDeveloperModeChange={changeDeveloperMode}
+      />
+      {tabs != null && (
+        <div className={`border-b border-kumo-line bg-kumo-base ${PAGE} ${FOCUS}`}>
+          <div className="mx-auto max-w-[1360px] px-10 upto640:px-4">{tabs}</div>
+        </div>
+      )}
+      <main className={`app-page ${PAGE} ${SHELL} ${FOCUS}`}>{children}</main>
     </>
+  );
+}
+
+/** A page of a project (Videos, Drafts, Code, Builds, History): the tabs of the project, and
+ * Archive project in the menu of the top bar. */
+function ProjectShell({
+  bar,
+  repository,
+  tab,
+  children,
+}: {
+  bar: TopBarData;
+  repository: string;
+  tab: RepositoryTab;
+  children: ReactNode;
+}) {
+  const [archiveOpen, setArchiveOpen] = useState(false);
+  return (
+    <Shell
+      bar={bar}
+      actions={[{ label: "Archive project", danger: true, onSelect: () => setArchiveOpen(true) }]}
+      tabs={<RepositoryTabs repository={repository} current={tab} />}
+    >
+      {children}
+      <ArchiveDialog repository={repository} open={archiveOpen} onOpenChange={setArchiveOpen} />
+    </Shell>
   );
 }
 
@@ -287,6 +328,28 @@ function VideoFrame({ title, src, full }: { title: string; src: string; full?: b
   );
 }
 
+/** The dialog that archives a project. */
+function ArchiveDialog({
+  repository,
+  open,
+  onOpenChange,
+}: {
+  repository: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  return (
+    <DeleteDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      repo={repository}
+      onDelete={async () => {
+        router.delete(repositoryUrl(repository));
+      }}
+    />
+  );
+}
+
 /** The menu of a project: Archive. */
 function RepositoryMenu({ repository }: { repository: string }) {
   const [archiveOpen, setArchiveOpen] = useState(false);
@@ -320,14 +383,7 @@ function RepositoryMenu({ repository }: { repository: string }) {
           </DropdownMenu.Item>
         </DropdownMenu.Content>
       </DropdownMenu>
-      <DeleteDialog
-        open={archiveOpen}
-        onOpenChange={setArchiveOpen}
-        repo={repository}
-        onDelete={async () => {
-          router.delete(repositoryUrl(repository));
-        }}
-      />
+      <ArchiveDialog repository={repository} open={archiveOpen} onOpenChange={setArchiveOpen} />
     </div>
   );
 }
@@ -339,9 +395,9 @@ function create(event: FormEvent<HTMLFormElement>) {
   router.post("/projects", { name: typeof name === "string" ? name : "" });
 }
 
-export function Videos({ bar, current, repositories, errors }: VideosProps) {
+export function Videos({ bar, repositories, errors }: VideosProps) {
   return (
-    <Shell bar={bar} current={current} tabs={<HomeTabs current="repositories" />}>
+    <Shell bar={bar} tabs={<HomeTabs current="repositories" />}>
       <div className="flex items-center gap-3">
         <Text
           variant="heading"
@@ -418,10 +474,10 @@ export function Videos({ bar, current, repositories, errors }: VideosProps) {
 
 /** The page of a project: its heading line, then its series, each with the cards of its videos.
  * A project of one video has no series heading. */
-export function Repository({ bar, current, repository, kind, series }: RepositoryProps) {
+export function Repository({ bar, repository, kind, series }: RepositoryProps) {
   const videos = series.flatMap((one) => one.videos);
   return (
-    <Shell bar={bar} current={current} tabs={<RepositoryTabs repository={repository} current="videos" />}>
+    <ProjectShell bar={bar} repository={repository} tab="videos">
       <div className="flex flex-wrap items-center gap-3">
         <Text variant="heading" size="lg" as="h1" DANGEROUS_className="capitalize">
           {repository}
@@ -455,7 +511,7 @@ export function Repository({ bar, current, repository, kind, series }: Repositor
         showSeriesTitles={kind !== "video"}
         className="pb-12"
       />
-    </Shell>
+    </ProjectShell>
   );
 }
 
@@ -481,7 +537,7 @@ const closeDraft = (repository: string, branch: string, commit: string): void =>
 
 /** The Drafts tab: the drafts of a filter (Open, Published, Closed, All), as the pull requests of
  * GitHub. */
-export function Branches({ bar, current, repository, filter, counts, branches }: BranchesProps) {
+export function Branches({ bar, repository, filter, counts, branches }: BranchesProps) {
   const filters: { id: DraftFilter; label: string }[] = [
     { id: "open", label: "Open" },
     { id: "published", label: "Published" },
@@ -489,7 +545,7 @@ export function Branches({ bar, current, repository, filter, counts, branches }:
     { id: "all", label: "All" },
   ];
   return (
-    <Shell bar={bar} current={current} tabs={<RepositoryTabs repository={repository} current="branches" />}>
+    <ProjectShell bar={bar} repository={repository} tab="branches">
       <Text variant="heading" size="lg">
         Drafts of {repository}
       </Text>
@@ -564,7 +620,7 @@ export function Branches({ bar, current, repository, filter, counts, branches }:
           </Table.Body>
         </Table>
       )}
-    </Shell>
+    </ProjectShell>
   );
 }
 
@@ -596,6 +652,31 @@ function publishDraft(event: FormEvent<HTMLFormElement>, repository: string, bra
     commit,
     title: typeof title === "string" ? title : "",
   });
+}
+
+/** The actions of a draft in the menu of the top bar: Publish (with the title of the draft) when
+ * it is not published, and Close draft when it is open. The page keeps its own Publish form, which
+ * can change the title, and its Close button. */
+function draftActions(
+  repository: string,
+  branch: string,
+  commit: string,
+  state: DraftState,
+  check: Check,
+  title: string,
+): TopBarAction[] {
+  const actions: TopBarAction[] = [];
+  if (state !== "published") {
+    actions.push({
+      label: "Publish",
+      disabled: check.state !== "passed",
+      onSelect: () => router.post(branchUrl(repository, branch), { action: "publish", commit, title }),
+    });
+  }
+  if (state === "open") {
+    actions.push({ label: "Close draft", danger: true, onSelect: () => closeDraft(repository, branch, commit) });
+  }
+  return actions;
 }
 
 /** Retries a job by hand: starts a new job of the same kind and input, then shows the new job or the
@@ -696,7 +777,6 @@ function CommitList({
  * every build of the head commit and the code diff against main. */
 export function Branch({
   bar,
-  current,
   repository,
   branch,
   commit,
@@ -717,7 +797,7 @@ export function Branch({
   artifacts,
 }: BranchProps & StoryArtifacts) {
   return (
-    <Shell bar={bar} current={current} tabs={<RepositoryTabs repository={repository} current="branches" />}>
+    <Shell bar={bar} actions={draftActions(repository, branch, commit, state, check, title)}>
       <div className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-3">
           <Text variant="heading" size="lg" as="h1">
@@ -920,11 +1000,11 @@ function CodeBlock({ repository, location }: { repository: string; location: Art
 }
 
 /** The page of the code of a project: its files, a file, its README, and its commits. */
-export function Code({ bar, current, repository, location, artifacts }: CodeProps & StoryArtifacts) {
+export function Code({ bar, repository, location, artifacts }: CodeProps & StoryArtifacts) {
   return (
-    <Shell bar={bar} current={current} tabs={<RepositoryTabs repository={repository} current="code" />}>
+    <ProjectShell bar={bar} repository={repository} tab="code">
       <CodeBrowser repository={repository} location={artifactsLocation(location)} artifacts={artifacts} />
-    </Shell>
+    </ProjectShell>
   );
 }
 
@@ -940,12 +1020,12 @@ const commitBody = (message: string): string => {
 /** The history of a draft, newest first: each change with its author and time. Developer mode
  * also shows the short hash and the state of the build. The author of a commit of main is who
  * published it. A page has 30 commits. */
-export function Commits({ bar, current, repository, branch, commits, offset, hasMore }: CommitsProps) {
+export function Commits({ bar, repository, branch, commits, offset, hasMore }: CommitsProps) {
   const newer = offset > 0 ? Math.max(0, offset - COMMITS_PER_PAGE) : null;
   const older = hasMore ? offset + COMMITS_PER_PAGE : null;
   const published = branch === "main";
   return (
-    <Shell bar={bar} current={current} tabs={<RepositoryTabs repository={repository} current="branches" />}>
+    <Shell bar={bar}>
       <Text variant="heading" size="lg" as="h1">
         {published ? `Published versions of ${repository}` : `History of ${branch}`}
       </Text>
@@ -1030,7 +1110,6 @@ function CommitDiff({ repository, hash }: { repository: string; hash: string }) 
  * passed, and, with developer mode on, the code diff against its parent. */
 export function Commit({
   bar,
-  current,
   repository,
   commit,
   changes,
@@ -1041,7 +1120,7 @@ export function Commit({
   const body = commitBody(commit.message);
   const latest = newestJob(commit.jobs);
   return (
-    <Shell bar={bar} current={current} tabs={<RepositoryTabs repository={repository} current="branches" />}>
+    <Shell bar={bar}>
       <div className="flex flex-wrap items-center gap-3">
         <Text variant="heading" size="lg" as="h1">
           {commitSubject(commit.message)}
@@ -1181,9 +1260,9 @@ function BuildsTable({ builds }: { builds: readonly JobRow[] }) {
 }
 
 /** The global page of the builds: every build, newest first. */
-export function Builds({ bar, current, builds }: BuildsProps) {
+export function Builds({ bar, builds }: BuildsProps) {
   return (
-    <Shell bar={bar} current={current} tabs={<HomeTabs current="builds" />}>
+    <Shell bar={bar} tabs={<HomeTabs current="builds" />}>
       <Text variant="heading" size="lg">
         Builds
       </Text>
@@ -1193,22 +1272,22 @@ export function Builds({ bar, current, builds }: BuildsProps) {
 }
 
 /** The page of the builds of one repository. */
-export function RepositoryBuilds({ bar, current, repository, builds }: RepositoryBuildsProps) {
+export function RepositoryBuilds({ bar, repository, builds }: RepositoryBuildsProps) {
   return (
-    <Shell bar={bar} current={current} tabs={<RepositoryTabs repository={repository} current="builds" />}>
+    <ProjectShell bar={bar} repository={repository} tab="builds">
       <Text variant="heading" size="lg">
         Builds of {repository}
       </Text>
       <BuildsTable builds={builds} />
-    </Shell>
+    </ProjectShell>
   );
 }
 
 /** The page of one job: its kind, state, steps and times, the failed step and its errors, its
  * video links and its version. */
-export function Job({ bar, current, job, retryable }: JobProps) {
+export function Job({ bar, job, retryable }: JobProps) {
   return (
-    <Shell bar={bar} current={current} tabs={<HomeTabs current="builds" />}>
+    <Shell bar={bar} actions={retryable ? [{ label: "Retry build", onSelect: () => retryJob(job, "job") }] : []}>
       <div className="flex flex-wrap items-center gap-3">
         <Text variant="heading" size="lg">
           {job.kind} <span className="font-mono text-[16px]">{job.commit.slice(0, 7)}</span>{" "}
@@ -1304,10 +1383,10 @@ export function Job({ bar, current, job, retryable }: JobProps) {
 
 /** The page of a video link: the app's top bar, then the video in a frame of the media origin.
  * The address bar keeps the app's URL. */
-export function Video({ bar, current, title, frame }: VideoProps) {
+export function Video({ bar, title, frame }: VideoProps) {
   return (
     <div className={`flex h-dvh flex-col ${PAGE}`}>
-      <TopBar data={bar} current={current} onSignOut={signOut} onDeveloperModeChange={changeDeveloperMode} />
+      <TopBar data={bar} onNavigate={visit} onSignOut={signOut} onDeveloperModeChange={changeDeveloperMode} />
       <main className="min-h-0 flex-1">
         <VideoFrame title={title} src={frame} full />
       </main>
@@ -1322,9 +1401,9 @@ const versionDate = (date: string): string =>
   `${String(Number(date.slice(8, 10)))} ${MONTHS[Number(date.slice(5, 7)) - 1] ?? ""} ${date.slice(0, 4)}`;
 
 /** The History tab: the versions of main, newest first. Each opens what it changed. */
-export function History({ bar, current, repository, versions }: HistoryProps) {
+export function History({ bar, repository, versions }: HistoryProps) {
   return (
-    <Shell bar={bar} current={current} tabs={<RepositoryTabs repository={repository} current="history" />}>
+    <ProjectShell bar={bar} repository={repository} tab="history">
       <Text variant="heading" size="lg" as="h1">
         History of {repository}
       </Text>
@@ -1358,7 +1437,7 @@ export function History({ bar, current, repository, versions }: HistoryProps) {
           ))}
         </ol>
       )}
-    </Shell>
+    </ProjectShell>
   );
 }
 
@@ -1367,7 +1446,6 @@ export function History({ bar, current, repository, versions }: HistoryProps) {
  * mode on, its commits and the code diff against the version before it. */
 export function Version({
   bar,
-  current,
   repository,
   version,
   check,
@@ -1376,7 +1454,7 @@ export function Version({
   artifacts,
 }: VersionProps & StoryArtifacts) {
   return (
-    <Shell bar={bar} current={current} tabs={<RepositoryTabs repository={repository} current="history" />}>
+    <Shell bar={bar}>
       <div className="flex flex-col gap-2">
         <Text variant="heading" size="lg" as="h1">
           Version {String(version.number)} · {version.title}

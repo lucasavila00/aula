@@ -2,12 +2,12 @@
 
 With aula-cloud, your whole team makes videos with Claude and keeps them in one place: each video has a link to share, and the team sees each change before it is published. It is free, open source and self-hosted.
 
-| Who | Gets |
-| --- | --- |
-| A person who asks Claude for a video | A card for the video in the chat, which opens it. |
-| A viewer | A link that plays the video in the browser. The person signs in first. |
-| A reviewer | A page for each change: its build, the links of its new videos and of the published videos, what changed in the script, and the code diff. A person publishes the change or closes it there. |
-| The IT admin | A small project with one settings file. Each deploy, the first one too, is `npx aula-cloud wrangler`, then `npx wrangler deploy`. |
+| Who                                  | Gets                                                                                                                                                                                         |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A person who asks Claude for a video | A card for the video in the chat, which opens it.                                                                                                                                            |
+| A viewer                             | A link that plays the video in the browser. The person signs in first.                                                                                                                       |
+| A reviewer                           | A page for each change: its build, the links of its new videos and of the published videos, what changed in the script, and the code diff. A person publishes the change or closes it there. |
+| The IT admin                         | A small project with one settings file. Each deploy, the first one too, is `npx aula-cloud wrangler`, then `npx wrangler deploy`.                                                            |
 
 Each build narrates its videos with the cloud voice of the install: Cloudflare AI speaks it, with the voice, the model and the speaker of the language of the install, and the player of a video starts with it. An `en` or `es` install needs no AI credits; a `pt-BR` install needs AI Gateway credits. Refer to [The cloud voice](OPERATING.md#the-cloud-voice).
 
@@ -25,12 +25,12 @@ Install aula-cloud for us on our Cloudflare account. Follow OPERATING.md.
 
 An install has five files. [`example/`](example/) has them, and [aula-cloud-consumer-example](https://github.com/lucasavila00/aula-cloud-consumer-example) is a copy of it:
 
-| File | Has |
-| --- | --- |
-| `package.json` | `@beff/aula-cloud` and `wrangler`. |
-| `aula-cloud.jsonc` | The settings of the company, below. |
-| `.env.example` | The secret of the first deploy. |
-| `.gitignore` | Keeps the secrets and the generated files out of git. |
+| File                           | Has                                                              |
+| ------------------------------ | ---------------------------------------------------------------- |
+| `package.json`                 | `@beff/aula-cloud` and `wrangler`.                               |
+| `aula-cloud.jsonc`             | The settings of the company, below.                              |
+| `.env.example`                 | The secret of the first deploy.                                  |
+| `.gitignore`                   | Keeps the secrets and the generated files out of git.            |
 | `.github/workflows/deploy.yml` | `npm ci`, `npx aula-cloud wrangler`, then `npx wrangler deploy`. |
 
 ```jsonc
@@ -45,8 +45,8 @@ An install has five files. [`example/`](example/) has them, and [aula-cloud-cons
     "buildsPerPersonPerHour": 20,
     "buildsAtOnce": 4,
     "tokensPerPersonPerHour": 30,
-    "toolCallsPerPersonPerHour": 600
-  }
+    "toolCallsPerPersonPerHour": 600,
+  },
 }
 ```
 
@@ -80,10 +80,10 @@ The first time, the app asks you to allow Claude, then sends you to the sign-in 
 
 Then ask Claude for a video. Claude shows a card for each video with its title, its project and draft (or `published`), the video and its link:
 
-| Part | Does |
-| --- | --- |
-| **Play** | Plays the video in the card. Then click the play button of the player to start the sound. |
-| `Open in the app: <link>` | Plays the video in a new browser tab. |
+| Part                      | Does                                                                                      |
+| ------------------------- | ----------------------------------------------------------------------------------------- |
+| **Play**                  | Plays the video in the card. Then click the play button of the player to start the sound. |
+| `Open in the app: <link>` | Plays the video in a new browser tab.                                                     |
 
 The card plays only the voice that the app made in the build. It does not publish. The agent publishes with the MCP tool `publish`, or a person publishes the draft on its page in the web app. To retry a job that stopped or failed because of the install, the agent calls the MCP tool `retry` with its job id, or a person clicks **Retry** on the job page or the commit page. There are no automatic retries.
 
@@ -91,20 +91,20 @@ The card plays only the voice that the app made in the build. It does not publis
 
 The web app shows each project's videos and drafts. Git words stay in the MCP tools. The web app says **Project** and **Draft**.
 
-| Page | Shows |
-| --- | --- |
-| The front page | Each project with its published videos. The tab is **Projects**. With Developer mode on, the front page also has **Builds**. A project is one video, one series or a library of series. |
-| A project | Its published videos, by series. The tabs are **Videos**, **Drafts** and **History**. With Developer mode on, the tabs also have **Code** and **Builds**. |
-| The builds | Every job of every project, newest first. This page shows only with Developer mode on. A commit has a list of builds; its links are of the newest that passed. **Retry** on the job page or the commit page starts a new job of the same kind and input. It is disabled while a job of that input is waiting or running. |
-| The drafts of a project | Each draft, by state: **Open**, **Published**, **Closed** or **All**. |
-| A draft | In this order: its title, state, author and time; its newest build with **View build** (and **Retry** when it failed); the links of its videos and of the published videos, or the errors of the build; what it changes in each video; **Publish** with the title of the version; the commits that Publish squashes. **Close** ends the draft. With Developer mode on, the page also shows every build of the head commit and the code diff against main. |
-| The history of a project | The **History** tab: each version, newest first, with its title, who published it and what it changed. A version opens its page. |
-| A version | In this order: its number, title, who published it and when; the links of its videos; its draft and the commits that it squashed; what it changed in each video. With Developer mode on, the page also shows its aula version, its commits and the code diff against the version before it. |
-| The history of a draft | Each change, newest first: its message, author and time. A row opens the page of that change. |
-| A change | Its message, the jobs of the commit newest first with **Retry**, and the links of its videos when the newest build that passed passed. With Developer mode on, the page also shows the code diff against its parent. |
-| A job | Its state, steps, times, errors and video links, and **Retry**. A new job writes only the objects that R2 is missing; the links of the commit change only when it passes. |
+| Page                     | Shows                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The front page           | Each project with its published videos. The tab is **Projects**. With Developer mode on, the front page also has **Builds**. A project is one video, one series or a library of series.                                                                                                                                                                                                                                                                   |
+| A project                | Its published videos, by series. The tabs are **Videos**, **Drafts** and **History**. With Developer mode on, the tabs also have **Code** and **Builds**.                                                                                                                                                                                                                                                                                                 |
+| The builds               | Every job of every project, newest first. This page shows only with Developer mode on. A commit has a list of builds; its links are of the newest that passed. **Retry** on the job page or the commit page starts a new job of the same kind and input. It is disabled while a job of that input is waiting or running.                                                                                                                                  |
+| The drafts of a project  | Each draft, by state: **Open**, **Published**, **Closed** or **All**.                                                                                                                                                                                                                                                                                                                                                                                     |
+| A draft                  | In this order: its title, state, author and time; its newest build with **View build** (and **Retry** when it failed); the links of its videos and of the published videos, or the errors of the build; what it changes in each video; **Publish** with the title of the version; the commits that Publish squashes. **Close** ends the draft. With Developer mode on, the page also shows every build of the head commit and the code diff against main. |
+| The history of a project | The **History** tab: each version, newest first, with its title, who published it and what it changed. A version opens its page.                                                                                                                                                                                                                                                                                                                          |
+| A version                | In this order: its number, title, who published it and when; the links of its videos; its draft and the commits that it squashed; what it changed in each video. With Developer mode on, the page also shows its aula version, its commits and the code diff against the version before it.                                                                                                                                                               |
+| The history of a draft   | Each change, newest first: its message, author and time. A row opens the page of that change.                                                                                                                                                                                                                                                                                                                                                             |
+| A change                 | Its message, the jobs of the commit newest first with **Retry**, and the links of its videos when the newest build that passed passed. With Developer mode on, the page also shows the code diff against its parent.                                                                                                                                                                                                                                      |
+| A job                    | Its state, steps, times, errors and video links, and **Retry**. A new job writes only the objects that R2 is missing; the links of the commit change only when it passes.                                                                                                                                                                                                                                                                                 |
 
-Every page has the same top bar: the name of the app, the breadcrumbs of the page and the signed-in user's profile menu. The menu shows the name and the email, **Developer mode** and **Sign out**. A video link is a page of the app with the same top bar, and the video in a frame of the media origin. The address bar keeps the link of the app, and the breadcrumbs go back to the project, the version or draft, and the build with developer mode on.
+Every page has the same top bar, in one line on each width: a home icon (the list of the projects), the icon of the type of the page, the name of the page, one options button and the avatar. The options button opens the path of the page (the project, then the draft or the version, then the page), the actions of the page and the other projects. Below 640 px it opens a bottom sheet. The avatar opens the profile menu: the name and the email, **Developer mode** and **Sign out**. The tabs of a project show only on its five pages (Videos, Drafts, Code, Builds and History). A video link is a page of the app with the same top bar, and the video in a frame of the media origin. The address bar keeps the link of the app.
 
 **Developer mode** is off by default. With it off, a person sees the projects, the videos and the drafts. The **Code** tab, the **Builds** tab, the build state of a draft and the code diffs stay hidden. With it on, those parts show. The setting belongs to the person and stays on each device and after a sign-out. Developer mode hides the code; it does not protect it: a person who opens the URL of the Code tab directly still sees it (ADR 25).
 

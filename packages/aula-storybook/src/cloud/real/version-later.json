@@ -1,16 +1,27 @@
 {
   "errors": {},
   "bar": {
-    "name": "aula-cloud",
     "home": "/",
-    "trail": [
+    "path": [
       {
-        "label": "test123",
+        "kind": "project",
+        "name": "test123",
         "href": "/projects/test123"
       },
       {
-        "label": "History",
-        "href": "/projects/test123/history"
+        "kind": "version",
+        "name": "v2",
+        "href": "/projects/test123/history/2"
+      }
+    ],
+    "projects": [
+      {
+        "name": "bank-funding",
+        "href": "/projects/bank-funding"
+      },
+      {
+        "name": "first-video",
+        "href": "/projects/first-video"
       }
     ],
     "user": "lucas@example.com",
@@ -18,7 +29,6 @@
     "developerMode": false,
     "signIn": null
   },
-  "current": "Version 2",
   "repository": "test123",
   "version": {
     "number": 2,
