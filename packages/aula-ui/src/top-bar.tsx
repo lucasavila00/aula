@@ -1,10 +1,10 @@
 // The top bar of the aula-cloud web app: the name of the host with its link, the breadcrumbs of
 // the page, and the signed-in user's profile menu or the link to sign in. It draws only the data
 // that it gets. `current` is the last breadcrumb, with no link: the page of the web app, or the
-// title of the video. The profile menu is Kumo's `DropdownMenu`: who is signed in, the Developer mode checkbox and,
+// title of the video. The profile menu is Kumo's `DropdownMenu`: who is signed in, the Developer mode switch and,
 // when the host has it, sign out.
 
-import { DropdownMenu } from "@cloudflare/kumo";
+import { DropdownMenu, Switch } from "@cloudflare/kumo";
 import { Fragment, type ReactNode } from "react";
 
 import type { TopBarData } from "./parsers.ts";
@@ -86,12 +86,24 @@ export function TopBar({ data, current, onSignOut, onDeveloperModeChange }: TopB
                       </DropdownMenu.Label>
                     </DropdownMenu.Group>
                     <DropdownMenu.Separator />
-                    <DropdownMenu.CheckboxItem
-                      checked={data.developerMode}
-                      onCheckedChange={(checked) => onDeveloperModeChange?.(checked)}
+                    {/* A menu item that holds Kumo's Switch. The switch has no handler and no tab stop: a
+                        click on it goes up to the item, and the item (click, Space or Enter) changes the
+                        mode once. On, the switch has aula's accent, not Kumo's blue. */}
+                    <DropdownMenu.Item
+                      aria-label="Developer mode"
+                      closeOnClick={false}
+                      className="justify-between gap-4"
+                      onClick={() => onDeveloperModeChange?.(!data.developerMode)}
                     >
                       Developer mode
-                    </DropdownMenu.CheckboxItem>
+                      <Switch
+                        size="sm"
+                        checked={data.developerMode}
+                        tabIndex={-1}
+                        aria-label="Developer mode"
+                        className="aria-checked:bg-kumo-brand aria-checked:ring-kumo-brand"
+                      />
+                    </DropdownMenu.Item>
                     {onSignOut == null ? null : (
                       <>
                         <DropdownMenu.Separator />
