@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 
 import { defineConfig, devices } from "@playwright/test";
 
-import { type Browser, CLOUD_GROUPS, GROUPS, runsIn, selectedGroups } from "./groups.ts";
+import { type Browser, GROUPS, runsIn, selectedGroups } from "./groups.ts";
 import { BASE_PATH, BASE_SITE, FIXTURES_SITE, ISOLATION_SITE, OFFLINE_SITE, PAGES_SITE } from "./sites.ts";
 
 const node = 8765;
@@ -47,15 +47,12 @@ const previewConfig = fileURLToPath(new URL("vite-preview.config.ts", import.met
 //   another folder, or with a manifest that the player refuses; player-package.spec.ts plays two
 //   bundles from the built page under another path, as a host of players serves it;
 //   library.spec.ts the page of a series and the link "All videos" (#1642).
-// - "cloud", "cloud-app" and "cloud-drafts": aula-cloud, with the site of the fixtures, one test
-//   at a time (it uses the ports of `wrangler dev` and Keycloak) in one worker, which packs the
-//   packages and starts Keycloak one time (cloud-setup.ts). Each test makes an install of the
-//   packed @beff/aula-cloud from its example/ and `aula-cloud wrangler`, runs `wrangler dev` with a
-//   Keycloak in Docker, and pushes repositories in git, which the app builds in Containers
-//   (cloud-flow.ts). cloud.spec.ts checks the tokens, the pushes and the builds; cloud-app.spec.ts
-//   plays the builds in the web app and in the cards of `show` and publishes them;
-//   cloud-drafts.spec.ts shows the drafts, merges them into main and signs out. They are the first
-//   groups: the slowest.
+// - "cloud": aula-cloud, with the site of the fixtures, one test at a time (it uses the ports of
+//   `wrangler dev` and Keycloak) in one worker, which packs the packages and starts Keycloak one
+//   time (cloud-setup.ts). cloud.spec.ts makes an install of the packed @beff/aula-cloud from its
+//   example/ and `aula-cloud wrangler`, runs `wrangler dev` with a Keycloak in Docker, pushes a repository in git, which the
+//   app builds in Containers, plays the links and publishes it. It is one of the first groups: the
+//   slowest.
 // - "base": the site of fixtures/series, served under a base path (`--base`). routes.spec.ts
 //   opens the URL of each video, and moves back and forward between the list and the videos;
 //   deep-links.spec.ts opens the links to a chapter and a time.
@@ -83,8 +80,6 @@ const BROWSERS: readonly [Browser, (typeof devices)[string]][] = [
 /** The server of each group (groups.ts has its files, its browsers and the packages it tests). */
 const SERVERS: Readonly<Record<string, { port: number | string; path?: string | null | undefined }>> = {
   cloud: { port: site },
-  "cloud-app": { port: site },
-  "cloud-drafts": { port: site },
   node: { port: node },
   edit: { port: node },
   pages: { port: pages },
@@ -158,9 +153,9 @@ function networkChangePreload(): string | null | undefined {
   return library;
 }
 
-/** The cloud groups start Docker Containers during their tests: Chromium must ignore the machine's
- * interface changes (groups.ts runs each cloud group in a shard of its own for the same reason). */
-const CLOUD_PRELOAD = usesServerOf(...CLOUD_GROUPS) ? networkChangePreload() : undefined;
+/** The cloud group starts Docker Containers during its test: Chromium must ignore the machine's
+ * interface changes (groups.ts runs the cloud group in a shard of its own for the same reason). */
+const CLOUD_PRELOAD = usesServerOf("cloud") ? networkChangePreload() : undefined;
 
 export default defineConfig({
   testDir: "tests",
@@ -195,7 +190,7 @@ export default defineConfig({
           use: {
             ...device,
             baseURL: `http://127.0.0.1:${String(port)}${path ?? "/"}`,
-            ...(CLOUD_GROUPS.includes(name) && browser === "chromium" && CLOUD_PRELOAD != null
+            ...(name === "cloud" && browser === "chromium" && CLOUD_PRELOAD != null
               ? {
                   launchOptions: {
                     env: {

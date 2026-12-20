@@ -19,7 +19,7 @@ concurrency:
 # (#966). On a pull request, a failed shard of the web matrix stops the other web shards
 # (`fail-fast`); they show as "cancelled". On main, all the jobs run to the end.
 # Jobs in parallel: the Rust tests, the Vitest tests (the narration tests too), the lint and
-# `aula check` with the npm packages from their tarballs, and the web player in Chromium in 5
+# `aula check` with the npm packages from their tarballs, and the web player in Chromium in 3
 # shards and in Firefox and WebKit in 1 job each. Each job pays a fixed cost before its work
 # (the runner, the setup, the browser), and the account runs at most 20 jobs at once, so a short
 # suite is a step of a job, not a job of its own (#1177). The Rust tests and Vitest are 2 jobs:
@@ -41,9 +41,9 @@ concurrency:
 # - only the docs (docs/, .changeset/, a *.md at the root): no job;
 # - a workspace package: `lint`, Vitest of the package and of each package that uses it, to any
 #   depth, the `aula check` of each root among them, and the groups of the web tests that test
-#   one of them (packages/web-tests/groups.ts). A change of aula-cloud alone runs only the 3 cloud
-#   groups, in one Chromium job each. A change that reaches the fixtures or the example kit runs
-#   all of Vitest;
+#   one of them (packages/web-tests/groups.ts). A change of aula-cloud alone runs only the `cloud`
+#   group, in one Chromium job. A change that reaches the fixtures or the example kit runs all of
+#   Vitest;
 # - the engine (the inputs of the components), .github/, .githooks/, packages/dev-scripts/, a
 #   root file that is not *.md, or a path with no rule: all the jobs. Only these run `rust`.
 # On main, all the jobs run. `checks` is the one result of the run.
@@ -257,10 +257,10 @@ jobs:
   # spec file; Firefox and WebKit run only the files where the browser engine changes the result
   # (packages/web-tests/groups.ts). Each job has its own runner and servers.
   # The matrix is the `webJobs` output of the job `changes` (packages/dev-scripts/ci-jobs.ts): the
-  # Playwright projects of the selected groups (`--project`), in Chromium in 5 shards of groups
-  # (`CHROMIUM_SHARDS` of groups.ts: each of the 3 cloud groups alone, about 5 minutes each, and the
-  # player groups in 2 shards of about the same time) and in Firefox and WebKit in 1 job each. A
-  # shard or a browser with no selected group has no job. On main, all 7 jobs run.
+  # Playwright projects of the selected groups (`--project`), in Chromium in 3 shards of groups
+  # (`CHROMIUM_SHARDS` of groups.ts: `cloud` alone, and the player groups in 2 shards of about the
+  # same time) and in Firefox and WebKit in 1 job each. A shard or a browser with no selected
+  # group has no job. On main, all 5 jobs run.
   # Chromium and Firefox run two tests at a time (`--workers=2` in their select): most of a test's
   # time is waiting on builds and playback, so the runner's other cores are idle then (measured on
   # 4 cores: a shard's wall time falls by about a third, its CPU time unchanged). WebKit keeps one

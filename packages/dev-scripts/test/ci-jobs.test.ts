@@ -3,7 +3,7 @@ import { readdirSync } from "node:fs";
 
 import { expect, test } from "vitest";
 
-import { CHROMIUM_SHARDS, CLOUD_GROUPS, GROUPS, selectedGroups } from "../../web-tests/groups.ts";
+import { CHROMIUM_SHARDS, GROUPS, selectedGroups } from "../../web-tests/groups.ts";
 import { ALL_JOBS, ciJobs, type CiJobs } from "../ci-jobs.ts";
 import { edges, FOLDERS, testFolders } from "../workspace-graph.ts";
 
@@ -39,13 +39,10 @@ const PLAYER_JOBS = [
     select: "--project=node-webkit --project=pages-webkit --project=site-webkit --project=offline-webkit --workers=1",
   },
 ] as const;
-/** The cloud groups: one Chromium job each. */
+/** The cloud group: one Chromium job. */
 const CLOUD_JOBS = [
-  { browser: "chromium", shard: 1, shards: 3, select: "--project=cloud-chromium --workers=1" },
-  { browser: "chromium", shard: 2, shards: 3, select: "--project=cloud-app-chromium --workers=1" },
-  { browser: "chromium", shard: 3, shards: 3, select: "--project=cloud-drafts-chromium --workers=1" },
+  { browser: "chromium", shard: 1, shards: 1, select: "--project=cloud-chromium --workers=1" },
 ] as const;
-const CLOUD_GROUP_NAMES = "cloud cloud-app cloud-drafts";
 const WEB_TEST_JOBS = { ...NONE, lint: true, pack: true, vitest: "packages/dev-scripts/ packages/tts-tests/" } as const;
 
 test.each<[string, string[], CiJobs]>([
@@ -82,14 +79,7 @@ test.each<[string, string[], CiJobs]>([
   [
     "aula-cloud",
     ["packages/aula-cloud/example/wrangler.jsonc"],
-    {
-      ...NONE,
-      lint: true,
-      pack: true,
-      vitest: "packages/aula-cloud/",
-      web: CLOUD_GROUP_NAMES,
-      webJobs: [...CLOUD_JOBS],
-    },
+    { ...NONE, lint: true, pack: true, vitest: "packages/aula-cloud/", web: "cloud", webJobs: [...CLOUD_JOBS] },
   ],
   [
     "the Worker of aula-cloud",
@@ -99,7 +89,7 @@ test.each<[string, string[], CiJobs]>([
       lint: true,
       pack: true,
       vitest: "packages/aula-cloud/ packages/aula-cloud-worker/",
-      web: CLOUD_GROUP_NAMES,
+      web: "cloud",
       webJobs: [...CLOUD_JOBS],
     },
   ],
@@ -111,7 +101,7 @@ test.each<[string, string[], CiJobs]>([
       lint: true,
       pack: true,
       vitest: "packages/aula-cloud/ packages/aula-cloud-worker/ packages/aula-storybook/",
-      web: CLOUD_GROUP_NAMES,
+      web: "cloud",
       webJobs: [...CLOUD_JOBS],
     },
   ],
@@ -123,27 +113,18 @@ test.each<[string, string[], CiJobs]>([
   ],
   [
     "a test of aula-cloud",
-    ["packages/web-tests/tests/cloud-app.spec.ts"],
-    {
-      ...WEB_TEST_JOBS,
-      web: "cloud-app",
-      webJobs: [{ browser: "chromium", shard: 1, shards: 1, select: "--project=cloud-app-chromium --workers=1" }],
-    },
-  ],
-  [
-    "the shared flow of the cloud tests",
-    ["packages/web-tests/cloud-flow.ts"],
-    { ...WEB_TEST_JOBS, web: CLOUD_GROUP_NAMES, webJobs: [...CLOUD_JOBS] },
+    ["packages/web-tests/tests/cloud.spec.ts"],
+    { ...WEB_TEST_JOBS, web: "cloud", webJobs: [...CLOUD_JOBS] },
   ],
   [
     "the shared setup of the cloud tests",
     ["packages/web-tests/cloud-setup.ts"],
-    { ...WEB_TEST_JOBS, web: CLOUD_GROUP_NAMES, webJobs: [...CLOUD_JOBS] },
+    { ...WEB_TEST_JOBS, web: "cloud", webJobs: [...CLOUD_JOBS] },
   ],
   [
     "the Keycloak realms of the cloud tests",
     ["packages/web-tests/keycloak/aula-realm.json"],
-    { ...WEB_TEST_JOBS, web: CLOUD_GROUP_NAMES, webJobs: [...CLOUD_JOBS] },
+    { ...WEB_TEST_JOBS, web: "cloud", webJobs: [...CLOUD_JOBS] },
   ],
   [
     "the player",
@@ -155,23 +136,18 @@ test.each<[string, string[], CiJobs]>([
   expect(ciJobs(paths, FOLDERS, EDGES, WITH_TESTS)).toEqual(jobs);
 });
 
-test("on main, the web matrix has 5 Chromium shards, Firefox and WebKit", () => {
+test("on main, the web matrix has 3 Chromium shards, Firefox and WebKit", () => {
   expect(ALL_JOBS.webJobs.map((j) => `${j.browser} ${String(j.shard)}/${String(j.shards)}`)).toEqual([
-    "chromium 1/5",
-    "chromium 2/5",
-    "chromium 3/5",
-    "chromium 4/5",
-    "chromium 5/5",
+    "chromium 1/3",
+    "chromium 2/3",
+    "chromium 3/3",
     "firefox 1/1",
     "webkit 1/1",
   ]);
 });
 
-test("each cloud group runs one test at a time, in a Chromium shard of its own", () => {
-  for (const name of CLOUD_GROUPS) {
-    expect(GROUPS.find((g) => g.name === name)?.workers).toBe(1);
-    expect(CHROMIUM_SHARDS.filter((shard) => shard.includes(name))).toEqual([[name]]);
-  }
+test("the cloud group runs one test at a time", () => {
+  expect(GROUPS.find((g) => g.name === "cloud")?.workers).toBe(1);
 });
 
 test("each spec file of web-tests is in one group, and each group in one Chromium shard", () => {
@@ -186,7 +162,6 @@ test("selectedGroups reads the groups of --project, or null for all groups", () 
     new Set(["node", "edit"]),
   );
   expect(selectedGroups(["--project", "cloud-chromium"])).toEqual(new Set(["cloud"]));
-  expect(selectedGroups(["--project=cloud-app-chromium"])).toEqual(new Set(["cloud-app"]));
   expect(selectedGroups(["--project=*-firefox"])).toBeNull();
   expect(selectedGroups(["--project=no-group-chromium"])).toBeNull();
 });

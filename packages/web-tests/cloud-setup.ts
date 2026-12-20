@@ -1,13 +1,13 @@
-// What the tests of aula-cloud (tests/cloud*.spec.ts) use: a real Keycloak in Docker (the realm of
+// What the test of aula-cloud (tests/cloud.spec.ts) uses: a real Keycloak in Docker (the realm of
 // keycloak/), an install of the packed @beff/aula-cloud as a company has it (a copy of example/
 // of the package, `npm install`, `npx aula-cloud wrangler`), `wrangler dev` with the local URLs in .dev.vars (Wrangler, with
 // its Containers in Docker), the sign-in of an MCP client at the OAuth server of the app, and the
 // calls of the MCP server.
 //
 // The ports are fixed: the realm puts the app's URL in the audience of its tokens, and
-// `wrangler dev` serves the app at http://localhost:8787. So each cloud project of
-// playwright.config.ts runs one test at a time, in one worker, in a CI job of its own: the
-// fixture `cloud` packs the packages and starts Keycloak one time.
+// `wrangler dev` serves the app at http://localhost:8787. So the cloud project of
+// playwright.config.ts runs one test at a time, in one worker: the fixture `cloud` packs the
+// packages and starts Keycloak one time.
 import { execFileSync, spawn, spawnSync, type SpawnOptions } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { once } from "node:events";
@@ -286,16 +286,12 @@ async function pack(folder: string): Promise<Packed> {
   };
 }
 
-/** The fixture `cloud` of the worker of a cloud test. */
-export interface CloudFixture {
-  packed: Packed;
-  issuer: Promise<{ output: string }>;
-  host: FakeHost;
-}
-
 /** The test of aula-cloud, with the fixture `cloud` of its worker: the packed packages, the fake
  * aula host, and Keycloak, which starts while they are packed. Both stop when the worker stops. */
-export const test = base.extend<object, { cloud: CloudFixture }>({
+export const test = base.extend<
+  object,
+  { cloud: { packed: Packed; issuer: Promise<{ output: string }>; host: FakeHost } }
+>({
   cloud: [
     // oxlint-disable-next-line no-empty-pattern -- Playwright reads the fixtures that a fixture uses from this pattern
     async ({}, use) => {
