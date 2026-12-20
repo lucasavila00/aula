@@ -94,6 +94,13 @@ const OPEN = [
   ["Cross-Origin-Resource-Policy", "cross-origin"],
 ] as const;
 
+/** `response` with the `OPEN` headers. */
+function opened(response: Response): Response {
+  const open = new Response(response.body, response);
+  for (const [name, value] of OPEN) open.headers.set(name, value);
+  return open;
+}
+
 /** The media origin: /s/<id>/<path> with the grant or cookie of a site, /card/<token>/s/<id>/<path>
  * with the token of a card URL, and /public/player/<player id>/<path>, the files of a player. */
 async function media(request: Request, url: URL, env: Env, config: Settings): Promise<Response> {
@@ -101,9 +108,10 @@ async function media(request: Request, url: URL, env: Env, config: Settings): Pr
   if (player?.[1] != null) return playerFile(request, env, player[1], player[2] ?? "");
   const card = /^\/card\/([^/]+)\/s\/([a-z2-7]+)\/(.*)$/.exec(url.pathname);
   if (card?.[1] != null && card[2] != null) {
+    // A refusal is open too: the frame reads its message (an expired link) and shows it.
     if (!(await validCardToken(capabilities, card[1], config, card[2])))
-      return text(403, "this card link is not valid or has expired");
-    return siteResponse(request, env, card[2], card[3] ?? "", null, OPEN);
+      return opened(text(403, "this card link is not valid or has expired"));
+    return opened(await siteResponse(request, env, card[2], card[3] ?? "", null, OPEN));
   }
   const match = /^\/s\/([a-z2-7]+)\/(.*)$/.exec(url.pathname);
   const id = match?.[1];
