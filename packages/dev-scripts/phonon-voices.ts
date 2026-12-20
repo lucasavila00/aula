@@ -1,6 +1,6 @@
 // `node packages/dev-scripts/phonon-voices.ts`: writes the one registry of the narration languages
 // and the voices, crates/aula-site/src/voices.rs, from the pinned catalogue. It reads each file
-// from `crates/aula-site/hosted.tsv`, the manifest of aula's host (docs/asset-host.md), downloads
+// from `crates/aula-site/hosted.tsv`, the manifest of aula's host (docs/adr/38-asset-host.md), downloads
 // the pinned `voices.jsonl` from its source and checks it, and keeps the English voices of
 // the catalogue (locale en-us or en-gb; no character voices), on Phonon 31M (Apache-2.0), and the
 // Brazilian Portuguese voices (locale pt-br), on Phonon 40M pt (CC BY-NC 4.0, #1438), and the
@@ -12,7 +12,7 @@
 // file by its SHA-256 (`hosted("…")`); the manifest has the rest. The engine gives it through WIT
 // (`catalog` of the `site` interface); TypeScript has no copy.
 // Do not edit the Rust file. To add a file: add its row to the manifest, upload it
-// (docs/asset-host.md), and run this script.
+// (docs/adr/38-asset-host.md), and run this script.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";

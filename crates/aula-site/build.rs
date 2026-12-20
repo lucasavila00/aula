@@ -1,6 +1,6 @@
 //! Reads `hosted.tsv`, the manifest of aula's host, into a table of the files that are at
 //! `<prefix><sha256>/<name>` (`hosted::HOSTED`). It fails on a bad manifest: a header that is not
-//! the one of `docs/asset-host.md`, a row with another number of columns, a bad SHA-256, size or
+//! the one of `docs/adr/38-asset-host.md`, a row with another number of columns, a bad SHA-256, size or
 //! role, two rows with one key, rows that are not sorted by key, a row with the role `engine`
 //! whose key is not `<prefix><sha256>/<name>`, and two such rows with one SHA-256.
 

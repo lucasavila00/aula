@@ -2,7 +2,7 @@ name: Hosted
 
 # By hand only: `gh workflow run hosted.yml`. It gets each row of crates/aula-site/hosted.tsv from
 # aula's public host, and checks its size, its SHA-256, its type and its Cache-Control
-# (docs/asset-host.md). It uses no key.
+# (docs/adr/38-asset-host.md). It uses no key.
 on:
   workflow_dispatch:
 

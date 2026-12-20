@@ -1,5 +1,5 @@
 // `node packages/dev-scripts/hosted.ts <command>`: the tools of aula's host and of its manifest,
-// crates/aula-site/hosted.tsv (docs/asset-host.md). The origin of the host comes from the engine
+// crates/aula-site/hosted.tsv (docs/adr/38-asset-host.md). The origin of the host comes from the engine
 // (`hosted-origin`). No command prints a key or a token, and none deletes or overwrites an object.
 //
 // | Command  | What it does |
