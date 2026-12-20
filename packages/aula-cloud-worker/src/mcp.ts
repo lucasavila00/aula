@@ -128,9 +128,9 @@ function branchLine(
     const aula = older == null || older === "" ? "" : `\n    ${older}`;
     if ("errors" in built) {
       const state = built.refused === true ? "the build was refused" : "the build failed";
-      return `${head}: ${state}${moved}${times}\n${built.errors.replace(/^/gm, "    ")}${otherJobs}`;
+      return `${head}: ${state} (${display.id})${moved}${times}\n${built.errors.replace(/^/gm, "    ")}${otherJobs}`;
     }
-    return `${head}: ${videoLinks(app, repository, built.videos, name === "main" ? null : commit).join(" ")}${aula}${moved}${times}${otherJobs}`;
+    return `${head}: ${videoLinks(app, repository, built.videos, name === "main" ? null : commit).join(" ")} (${display.id})${aula}${moved}${times}${otherJobs}`;
   }
   if (display.state === "waiting" || display.state === "running") {
     if (display.step == null || display.step === "") return `${head}: building${otherJobs}`;

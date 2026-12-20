@@ -1091,20 +1091,24 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     for (const name of ["maria/two-columns", "bob/columns", "carol/columns", "alice/short"]) {
       const [line, changesLine, steps] = (await listed("finance", name)).split("\n");
       expect(line).toBe(
-        `  ${name} @${commits[name] ?? ""}: ${preview(name, "two-columns")} ${preview(name, "two-columns-short")}`,
+        `  ${name} @${commits[name] ?? ""}: ${preview(name, "two-columns")} ${preview(name, "two-columns-short")} (finance@${commits[name] ?? ""}/build/1)`,
       );
       expect(changesLine).toMatch(changes);
       expect(steps).toMatch(times);
     }
     const [firstWeekLine, firstWeekChanges, firstWeekSteps] = (await listed("onboarding", "first-week")).split("\n");
-    expect(firstWeekLine).toBe(`  first-week @${firstWeek}: ${APP}/r/onboarding/@${firstWeek}/two-columns-short/`);
+    expect(firstWeekLine).toBe(
+      `  first-week @${firstWeek}: ${APP}/r/onboarding/@${firstWeek}/two-columns-short/ (onboarding@${firstWeek}/build/1)`,
+    );
     expect(firstWeekChanges).toMatch(changes);
     expect(firstWeekSteps).toMatch(times);
     // Each row of the build contract passes, with the links of its video and its older aula.
     for (const row of CONTRACT_ROWS) {
       const commit = rowCommits[row] ?? "";
       const [rowLine, rowAula] = (await listed("onboarding", rowDraft(row))).split("\n");
-      expect(rowLine).toBe(`  ${rowDraft(row)} @${commit}: ${APP}/r/onboarding/@${commit}/two-columns-short/`);
+      expect(rowLine).toBe(
+        `  ${rowDraft(row)} @${commit}: ${APP}/r/onboarding/@${commit}/two-columns-short/ (onboarding@${commit}/build/1)`,
+      );
       expect(rowAula).toBe(`    aula ${row} (the app is on ${VERSION})`);
     }
     const broken = await listed("finance", "broken");
@@ -2032,8 +2036,9 @@ document.body.append(frame);
     expect(/\/s\/([a-z2-7]+)\//.exec(frameAfter)?.[1]).toBe(String(after[2]?.site));
     const listLine = await listed("finance", "carol/columns");
     expect(listLine).toContain(`@${carol}: ${preview("carol/columns", "two-columns")}`);
+    expect(listLine.split("\n")[0]).toContain(`(finance@${carol}/build/3)`);
     expect(listLine).toContain("build 1 stopped");
-    expect(listLine).toContain("build 2 passed");
+    expect(listLine).toContain(`build 2 passed (finance@${carol}/build/2)`);
     const commitHtml = await writerHtml(session, `/projects/finance/commit/${carol}`);
     expect(commitHtml).toContain(`finance@${carol}/build/1`);
     expect(commitHtml).toContain(`finance@${carol}/build/2`);
@@ -2384,7 +2389,9 @@ document.body.append(frame);
     expect(await title("two-columns", session)).toBe("Two Columns by Bob");
     expect(await title("two-columns-short", session)).toBe("Two Columns Short by Alice");
     const [mainLine, mainSteps] = (await listed("finance", "main")).split("\n");
-    expect(mainLine).toBe(`  main @${fourth.commit}: ${published("two-columns")} ${published("two-columns-short")}`);
+    expect(mainLine).toBe(
+      `  main @${fourth.commit}: ${published("two-columns")} ${published("two-columns-short")} (finance@${fourth.commit}/build/1)`,
+    );
     // The build of the merge has a step more: the merge.
     expect(mainSteps).toMatch(/^ {4}wait \d+ s · Container start \d+ s · git checkout \d+ s · merge \d+ s · npm ci /);
     // The site of the merge is named by the job of the merge, not by the job of the draft (ADR 33).
