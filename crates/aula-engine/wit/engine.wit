@@ -2449,8 +2449,9 @@ interface site {
   /// One track of the stem library: its id and its instruments, in the order of a bed.
   record music-track { id: string, instruments: list<music-instrument> }
   /// A hosted file where it is loaded from: `path` is `<sha256>/<name>` (its place on its host
-  /// and in the asset cache), `url` its host and its path.
-  record hosted-file { path: string, url: string, bytes: u32, sha256: string }
+  /// and in the asset cache), `url` its host and its path, and `key` its key on aula's host
+  /// (`<prefix><sha256>/<name>`, ADR 38), where a host of the cloud voice serves it.
+  record hosted-file { path: string, url: string, key: string, bytes: u32, sha256: string }
   /// A video of a site: its id, the path of each of its views below its folder (`""` for the
   /// player, `"article/"`).
   record site-video { id: string, views: list<string> }
@@ -2574,7 +2575,9 @@ interface site {
   /// them. `cloud` is the aula-cloud install of the root (`cloud` of `aula.json`): the page loads
   /// the hosted files that are not in the site from it, and the copies come from it. `narrator` is
   /// the voice whose cues the host made (aula-cloud: the voice of its build): the page data has
-  /// it, the player starts with it, and offers it (none: each video's recommended voice).
+  /// it, the player starts with it, and offers it (none: each video's recommended voice). `host`
+  /// is the URL of the host data of the host, from the site root (`aula build`: `aula-host.json`):
+  /// the page data has it (none: the site has no host data).
   record site-files-options {
     base: option<string>,
     code: option<site-code>,
@@ -2582,6 +2585,7 @@ interface site {
     local-assets: bool,
     cloud: option<string>,
     narrator: option<string>,
+    host: option<string>,
     aula: string,
     diagnostics: option<list<diagnostic>>,
   }
@@ -2612,12 +2616,23 @@ interface site {
   /// and no diagnostics, the site has no files. An error when the page is not the template of
   /// this version, when `--base` does not start and end with `/`, when a video needs a voice
   /// that the site does not bundle, or when `narrator` is not a voice of the language of the site.
-  record site-files-result { files: list<site-file>, copied: u32 }
+  /// `built` is what the site is: `aula build` writes it in its metadata file.
+  record site-files-result { files: list<site-file>, copied: u32, built: site-built }
+  /// A video of a built site: its id, title, first paragraph, chapter count, and the path of the
+  /// page of its player from the site root (it ends with `/`).
+  record built-video { id: string, title: string, description: option<string>, chapters: u32, page: string }
+  /// A series of a built site: its title and the ids of its videos, in order.
+  record built-series { title: string, videos: list<string> }
+  /// What a site is: what its root is, each series that has a video, each video in the order of
+  /// the site, and each hosted file that a player of the site can load (the voices of the site in
+  /// the language of each video, the taggers and the stems).
+  record site-built { root: site-root, series: list<built-series>, videos: list<built-video>, hosted: list<hosted-file> }
   site-files: func(videos: list<site-source-video>, source: option<site-source>, page: string, page-files: list<string>, options: site-files-options) -> result<site-files-result, diagnostic>;
   /// The data of a page (`PageData` of aula-project): the URL of its site list and of its weight
   /// file (from the site root, or absolute), the pin of the weight file (aula-voice's file in the
-  /// language of the page), its language, the voices that it offers, and the voice that the
-  /// player starts with (none: each video's recommended voice).
+  /// language of the page), its language, the voices that it offers, the voice that the
+  /// player starts with (none: each video's recommended voice), and the URL of the host data from
+  /// the site root (none: the site has no host data).
   record player-page-data {
     %list: string,
     weights-url: string,
@@ -2625,6 +2640,7 @@ interface site {
     language: narration-language,
     voices: list<string>,
     narrator: option<string>,
+    host: option<string>,
   }
   /// A page of a player: its title, whether it plays a video, its `<base href>` (the site root;
   /// none: no base), the tags of its head after the title and its data.

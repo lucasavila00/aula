@@ -65,13 +65,16 @@ pub struct PinnedFile {
 }
 
 /// A hosted file where it is loaded from: `path` is `<sha256>/<name>` (its place on its host and
-/// in the asset cache), and `url` is its host and its path.
+/// in the asset cache), `url` is its host and its path, and `key` is its key on aula's host.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct HostedFile {
     /// `<sha256>/<name>`.
     pub path: String,
     /// The host and the path.
     pub url: String,
+    /// Its key on aula's host (ADR 38): `<prefix><sha256>/<name>`, where the prefix is the path of
+    /// its host. A host of the cloud voice (aula-cloud) serves the file at its key.
+    pub key: String,
     /// Its size in bytes.
     pub bytes: u32,
     /// Its SHA-256, in hex.
@@ -88,6 +91,7 @@ pub fn hosted_file(file: &PinnedFile, cloud: Option<&str>) -> HostedFile {
             Some(cloud) => format!("{cloud}{}{path}", host_path(&file.host)),
             None => format!("{}{path}", file.host),
         },
+        key: format!("{}{path}", &host_path(&file.host)[1..]),
         path,
         bytes: file.bytes,
         sha256: file.sha256.clone(),
@@ -307,7 +311,7 @@ pub fn site_paths(videos: &[SiteVideo], options: &SiteOptions) -> SitePaths {
             .iter()
             .map(|file| {
                 let cloud = if options.local_assets { None } else { options.cloud.as_deref() };
-                hosted_file(&host(file), cloud)
+                HostedFile { key: hosted_file(file, None).key, ..hosted_file(&host(file), cloud) }
             })
             .collect(),
     }

@@ -78,6 +78,18 @@ const CONTRACT_ROWS = [
   ...new Set(Object.values(CONTRACT_AULA).flatMap((aula) => (aula == null ? [] : [aula.first, aula.last]))),
 ].filter((version) => older(version, VERSION));
 
+/** The host data (`aula-host.json`, contract 1) of each site of the install, on both routes. */
+const HOST_DATA = {
+  contract: 1,
+  hosted: "/",
+  narration: {
+    narrator: "cloud-aura2/pandora",
+    cueVoice: "cloud-aura2/pandora:@cf/deepgram/aura-2-en:pandora",
+    cueBuild: expect.any(String),
+    cueFolder: "aula-cue/",
+  },
+};
+
 /** The draft of the repository "onboarding" that builds with the released aula `version`. */
 const rowDraft = (version: string): string => `aula-${version}`;
 
@@ -1108,11 +1120,9 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       expect(call.speaker).toBe("pandora");
       expect(call.input).toMatchObject({ encoding: "linear16", container: "wav" });
     }
-    // A repository of another language fails before aula build.
+    // A repository of another language: POST /start refuses it before the check, in one line.
     const portuguese = await listed("finance", "portuguese");
-    expect(portuguese).toContain(
-      "the repository is in pt-BR: this app builds repositories in en (language en of aula-cloud.jsonc)",
-    );
+    expect(portuguese).toContain("the repository is in pt-BR: this install builds repositories in en");
     expect(portuguese).not.toContain("aula build failed");
     // A hosted file with other bytes fails the build before it passes, and R2 does not keep it.
     const zoey = await listed("finance", "zoey");
@@ -1252,13 +1262,10 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect((await fetch(`${MEDIA}/s/${id}/not-in-the-site`, { headers })).status).toBe(404);
     // The build made every cue that its player asks for: a cue of no build is a 404.
     expect((await fetch(`${MEDIA}/s/${id}/aula-cue/${"0".repeat(64)}`, { headers })).status).toBe(404);
-    const voice = await fetch(`${MEDIA}/s/${id}/aula-cloud-voice.json`, { headers });
-    expect(voice.status).toBe(200);
-    expect(await voice.json()).toEqual({
-      voice: "cloud-aura2/pandora:@cf/deepgram/aura-2-en:pandora",
-      build: expect.any(String),
-      cues: expect.arrayContaining([expect.stringMatching(/^[0-9a-f]{64}$/)]),
-    });
+    // The host data of contract 1: the hosted files at the root, the cues in the site.
+    const host = await fetch(`${MEDIA}/s/${id}/aula-host.json`, { headers });
+    expect(host.status).toBe(200);
+    expect(await host.json()).toEqual(HOST_DATA);
   });
 
   await test.step("Cloud speaks the video from the cues of its build at once, with captions, and calls no model", async () => {
@@ -1318,7 +1325,10 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     });
     expect(result["isError"], JSON.stringify(result)).not.toBe(true);
     const urls: unknown = result["structuredContent"];
-    const card = String(Reflect.get(Object(urls), "site"));
+    // The lite start data of contract 1: the site root of the card, the video and its page.
+    const start: unknown = Reflect.get(Object(urls), "start");
+    expect(start).toMatchObject({ contract: 1, video: "two-columns", page: "two-columns/" });
+    const card = `${String(Reflect.get(Object(start), "site"))}${String(Reflect.get(Object(start), "page"))}`;
     const player = String(Reflect.get(Object(urls), "player"));
     const token = new RegExp(`^${MEDIA}/card/([\\w-]+\\.[\\w-]+)/s/${site}/two-columns/$`).exec(card)?.[1] ?? "";
     expect(token, "the card URL has a token").not.toBe("");
@@ -1343,11 +1353,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     const assetBytes = Buffer.from(await (await openFile(assetUrl)).arrayBuffer());
     const bundle: unknown = await (await openFile(`${card}aula-bundle.json`)).json();
     expect(Reflect.get(Object(bundle), "title")).toBe("Two Columns");
-    expect(await (await openFile(`${MEDIA}/card/${token}/s/${site}/aula-cloud-voice.json`)).json()).toEqual({
-      voice: "cloud-aura2/pandora:@cf/deepgram/aura-2-en:pandora",
-      build: expect.any(String),
-      cues: expect.arrayContaining([expect.stringMatching(/^[0-9a-f]{64}$/)]),
-    });
+    expect(await (await openFile(`${MEDIA}/card/${token}/s/${site}/aula-host.json`)).json()).toEqual(HOST_DATA);
     expect(cue).toMatch(/^[0-9a-f]{64}$/);
     expect(
       (await (await openFile(`${MEDIA}/card/${token}/s/${site}/aula-cue/${cue}`)).arrayBuffer()).byteLength,
@@ -1558,35 +1564,6 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       log.requests.filter((url) => url.includes(hostedSha256) || /\/assets\/weights-[\w-]+\.js$/.test(url)),
     ).toEqual([]);
     expect(log.blocked).toEqual([]);
-  });
-
-  await test.step("Play of a card whose build made no cue of the cloud voice shows the refusal of watch, and the link stays", async () => {
-    // A copy of the build of Carol's commit at another commit, whose site has no cue of the cloud
-    // voice: every build of the app narrates, so the test writes it in R2.
-    const carol = commits["carol/columns"] ?? "";
-    const built = Object(await local.r2Json(`jobs/finance@${carol}/build/1.json`));
-    const carolSite = String(Reflect.get(built, "site"));
-    const quiet = "nocuesxxxxxx";
-    const record = Object(await local.r2Json(`sites/${carolSite}.json`));
-    Reflect.deleteProperty(record, "cloud");
-    const commit = "c".repeat(40);
-    await local.r2Put(`sites/${quiet}.json`, JSON.stringify(record));
-    await local.r2Put(`jobs/finance@${commit}/build/1.json`, JSON.stringify({ ...built, site: quiet }));
-    const at = new Date().toISOString();
-    await local.d1Run(
-      `INSERT INTO jobs (id, kind, project, branch, "commit", video, n, state, step, site, error, pushed_by, started_at, ended_at) VALUES ('finance@${commit}/build/1', 'build', 'finance', 'carol/columns', '${commit}', NULL, 1, 'passed', NULL, '${quiet}', NULL, NULL, '${at}', '${at}')`,
-    );
-    const link = `${APP}/r/finance/@${commit}/two-columns/`;
-    await using chat = { page: await page.context().newPage(), [Symbol.asyncDispose]: () => chat.page.close() };
-    const { view, log } = await showInHost(chat.page, bearer, [link]);
-    const card = view.getByRole("article");
-    await card.getByRole("button", { name: "Play" }).click();
-    await expect(card.locator(".refused")).toHaveText(
-      `watch refused:\n${link} does not play in the chat: its build made no cue of the voice of aula-cloud. Open it in the app.`,
-    );
-    await expect(card.locator("iframe")).toHaveCount(0);
-    await card.getByRole("link", { name: `Open in the app: ${link}` }).click();
-    await expect.poll(() => log.opened, { timeout: 30_000 }).toEqual([link]);
   });
 
   await test.step("show refuses a link that is not a video of the app", async () => {

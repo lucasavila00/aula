@@ -1,6 +1,6 @@
-// The request parsing of the narration service (src/narration-service.ts) and the protocol of
-// contract 1: GET /voice, GET /narrator, POST /cues with the Beff type of aula-cloud-core, POST /speech and
-// PUT /cue/<hash>.
+// The request parsing of the narration service (src/narration-service.ts), the build API of
+// contract 1: POST /start (the voice, or 409 and one line), POST /cues with the Beff type of
+// aula-cloud-core, POST /speech and PUT /cue/<hash>.
 
 import { expect, test } from "vitest";
 
@@ -26,16 +26,22 @@ function bucket(has: readonly string[]): NarrationBucket & { puts: { key: string
 
 /** A fake builder: records the cues it was asked for and whether it expects each cue. */
 function builder(expected: readonly string[]): NarrationBuilder & {
-  asked: { build: string; cues: readonly string[]; missing: readonly string[] }[];
+  asked: { cues: readonly string[]; missing: readonly string[] }[];
   narrated: string[];
+  refused: string[];
 } {
-  const asked: { build: string; cues: readonly string[]; missing: readonly string[] }[] = [];
+  const asked: { cues: readonly string[]; missing: readonly string[] }[] = [];
   const narrated: string[] = [];
+  const refused: string[] = [];
   return {
     asked,
     narrated,
-    narrationCues: async (build, cues, missing) => {
-      asked.push({ build, cues, missing });
+    refused,
+    narrationRefused: async (line) => {
+      refused.push(line);
+    },
+    narrationCues: async (cues, missing) => {
+      asked.push({ cues, missing });
     },
     expectsCue: async (hash) => expected.includes(hash),
     narratedCue: async (hash) => {
@@ -92,32 +98,74 @@ function env(
 const HASH = "a".repeat(64);
 const OTHER = "b".repeat(64);
 
-test("GET /voice answers the voice of the cue keys of the language of the install", async () => {
+/** `POST /start` with `body`. */
+const start = (body: unknown): Request =>
+  new Request("http://narration/start", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+
+test("POST /start answers the voice id and the cue voice of the language of the install", async () => {
+  const made = builder([]);
   const response = await handleNarration(
     NO_NETWORK,
     env("en", bucket([])),
-    builder([]),
-    new Request("http://narration/voice"),
+    made,
+    start({ contract: 1, aula: "0.44.0", language: "en" }),
   );
   expect(response.status).toBe(200);
-  expect(await response.text()).toBe("cloud-aura2/pandora:@cf/deepgram/aura-2-en:pandora");
-  expect(
-    (await handleNarration(NO_NETWORK, env("es", bucket([])), builder([]), new Request("http://narration/voice")))
-      .status,
-  ).toBe(200);
-});
-
-test("GET /narrator answers the voice id of the language of the install", async () => {
-  const response = await handleNarration(
+  const voice = CloudParsers.NarrationVoice.safeParse(await response.json());
+  expect(voice).toEqual({
+    success: true,
+    data: { narrator: "cloud-aura2/pandora", cueVoice: "cloud-aura2/pandora:@cf/deepgram/aura-2-en:pandora" },
+  });
+  const es = await handleNarration(
     NO_NETWORK,
     env("es", bucket([])),
-    builder([]),
-    new Request("http://narration/narrator"),
+    made,
+    start({ contract: 1, aula: "0.44.0", language: "es" }),
   );
-  expect(await response.text()).toBe("cloud-aura2/aquila");
+  expect(await es.json()).toEqual({
+    narrator: "cloud-aura2/aquila",
+    cueVoice: "cloud-aura2/aquila:@cf/deepgram/aura-2-es:aquila",
+  });
+  expect(made.refused).toEqual([]);
 });
 
-test("POST /cues parses { build, cues } with the Beff type, gives the missing hashes and records the build", async () => {
+test("POST /start refuses another contract (higher and lower) and another language with 409 and one line", async () => {
+  const cases = [
+    [
+      { contract: 2, aula: "0.50.0", language: "en" },
+      "aula 0.50.0 writes contract 2: this install reads contract 1: update aula-cloud",
+    ],
+    [
+      { contract: 0, aula: "0.40.0", language: "en" },
+      "aula 0.40.0 writes contract 0: this install reads contract 1: update aula-cloud",
+    ],
+    [
+      { contract: 1, aula: "0.44.0", language: "pt-BR" },
+      "the repository is in pt-BR: this install builds repositories in en",
+    ],
+  ] as const;
+  for (const [body, line] of cases) {
+    const made = builder([]);
+    const response = await handleNarration(NO_NETWORK, env("en", bucket([])), made, start(body));
+    expect(response.status).toBe(409);
+    expect(await response.text()).toBe(`${line}\n`);
+    // The Job keeps the line: it is the error of the build.
+    expect(made.refused).toEqual([line]);
+  }
+  const bad = await handleNarration(
+    NO_NETWORK,
+    env("en", bucket([])),
+    builder([]),
+    start({ contract: 1, language: "en" }),
+  );
+  expect(bad.status).toBe(400);
+});
+
+test("POST /cues parses { cues } with the Beff type, and gives and records the missing hashes", async () => {
   const service = env("en", bucket([HASH]));
   const made = builder([]);
   const response = await handleNarration(
@@ -127,7 +175,7 @@ test("POST /cues parses { build, cues } with the Beff type, gives the missing ha
     new Request("http://narration/cues", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ build: "the build", cues: [HASH, OTHER] }),
+      body: JSON.stringify({ cues: [HASH, OTHER] }),
     }),
   );
   expect(response.status).toBe(200);
@@ -136,15 +184,15 @@ test("POST /cues parses { build, cues } with the Beff type, gives the missing ha
   expect(parsed.success).toBe(true);
   if (!parsed.success) throw new Error("the answer is not a NarrationCuesAnswer");
   expect(parsed.data).toEqual({ missing: [OTHER] });
-  expect(made.asked).toEqual([{ build: "the build", cues: [HASH, OTHER], missing: [OTHER] }]);
+  expect(made.asked).toEqual([{ cues: [HASH, OTHER], missing: [OTHER] }]);
 });
 
 test("POST /cues refuses a body that is not a cues request or has a hash that is not a cue hash", async () => {
   const bodies = [
     JSON.stringify({}),
-    JSON.stringify({ build: 1, cues: [] }),
-    JSON.stringify({ build: "x", cues: "no" }),
-    JSON.stringify({ build: "x", cues: ["not-a-hash"] }),
+    JSON.stringify({ cues: "no" }),
+    JSON.stringify({ cues: [1] }),
+    JSON.stringify({ cues: ["not-a-hash"] }),
   ];
   for (const body of bodies) {
     const made = builder([]);

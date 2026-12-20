@@ -68,10 +68,6 @@
       // build.ts reads the stylesheet that the prepare script of aula-ui builds.
       "ignoreDependencies": ["aula-ui"]
     },
-    "packages/aula-cloud-core": {
-      // The Beff parser in generated/ imports @beff/client/runtime; knip ignores generated/.
-      "ignoreDependencies": ["@beff/client"]
-    },
     "packages/tts-tests": {
       // Scripts that a person runs by their paths, on the model files.
       "entry": ["scripts/*.ts"]

@@ -2,8 +2,8 @@
 // hosted/<sha256>/<name>. The Worker is a mirror of aula's host: the path of a hosted file ends in
 // /<sha256>/<name>, and the first request of a file that R2 does not have gets the same path from
 // aula's host, stores it with its SHA-256 (R2 keeps nothing when the bytes have another), and
-// answers it. A build mirrors the files that its site list names for the bundled voices
-// (`hostedUrls`). The Container (`Hosted` of
+// answers it. A build mirrors each file of `hosted` of its metadata file (contract 1), by its key.
+// The Container (`Hosted` of
 // build.ts) and the app (`/…/<sha256>/<name>`, index.ts) read the same files. Two first readers at
 // the same time write the same bytes to the same key: there is no lock.
 
@@ -111,43 +111,6 @@ async function putChecked(
     if (error instanceof Error && /checksum|digest/i.test(error.message)) return false;
     throw error;
   }
-}
-
-/** The URLs of the hosted files that the voices `bundled` need: `aula/aula` and each voice in the
- * list, with the shared files of those voices. `bundled` null means every voice. A hosted file
- * that is a catalogue voice file of another voice than those is left out, then R2 gets no file
- * of a voice that the site does not use. */
-export function hostedUrls(
-  hosted: readonly unknown[],
-  catalogVoices: readonly unknown[],
-  bundled: readonly string[] | null | undefined,
-): string[] {
-  let otherFiles: ReadonlySet<string> | null | undefined = null;
-  if (bundled != null) {
-    const allowed = new Set(["aula/aula", ...bundled]);
-    const allowedFiles = new Set<string>();
-    const everyOther = new Set<string>();
-    for (const voice of catalogVoices) {
-      const id: unknown = Reflect.get(Object(voice), "id");
-      const files: unknown = Reflect.get(Object(voice), "files");
-      if (typeof id !== "string" || !Array.isArray(files)) continue;
-      const target = allowed.has(id) ? allowedFiles : everyOther;
-      for (const file of files) {
-        const sha256: unknown = Reflect.get(Object(file), "sha256");
-        if (typeof sha256 === "string") target.add(sha256);
-      }
-    }
-    otherFiles = new Set([...everyOther].filter((sha256) => !allowedFiles.has(sha256)));
-  }
-  return hosted.flatMap((file) => {
-    const url: unknown = Reflect.get(Object(file), "url");
-    if (typeof url !== "string" || !/^https?:\/\//.test(url)) return [];
-    if (otherFiles != null) {
-      const sha256: unknown = Reflect.get(Object(file), "sha256");
-      if (typeof sha256 === "string" && otherFiles.has(sha256)) return [];
-    }
-    return [url];
-  });
 }
 
 /** The bytes of `buffer` in hex. */

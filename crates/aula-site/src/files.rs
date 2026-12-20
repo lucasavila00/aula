@@ -289,17 +289,55 @@ pub struct SiteFilesOptions {
     /// The voice whose cues the host made (aula-cloud: the voice of its build): the player starts
     /// with it, and offers it. None: each video speaks with its own recommended voice.
     pub narrator: Option<String>,
+    /// The URL of the host data of the host of the site, from the site root (`aula build`:
+    /// `aula-host.json`): the page data has it. None: the site has no host data.
+    pub host: Option<String>,
     /// The diagnostics of a site that has them: the site list carries them.
     pub diagnostics: Vec<Diagnostic>,
 }
 
-/// The files of a site, and how many of them are copies: its media files and its hosted files.
+/// The files of a site, how many of them are copies (its media files and its hosted files), and
+/// what the site is.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SiteFiles {
     /// Every file of the site, in order.
     pub files: Vec<SiteFile>,
     /// The number of files that are copies of a file of the repository or of a host.
     pub copied: u32,
+    /// What the site is: `aula build` writes it in its metadata file.
+    pub built: SiteBuilt,
+}
+
+/// A video of a site, as the metadata file of `aula build` gives it: its id, title, first
+/// paragraph, chapter count, and the path of the page of its player from the site root (it ends
+/// with `/`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BuiltVideo {
+    /// Its id.
+    pub id: String,
+    /// Its title.
+    pub title: String,
+    /// Its first paragraph.
+    pub description: Option<String>,
+    /// How many chapters it has.
+    pub chapters: u32,
+    /// The path of the page of its player, from the site root.
+    pub page: String,
+}
+
+/// What a site is: what its root is, each series with the ids of its videos, each video in the
+/// order of the site, and each hosted file that a player of the site can load.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SiteBuilt {
+    /// What the site root is.
+    pub root: SiteRoot,
+    /// Each series that has a video, with the ids of its videos, in order.
+    pub series: Vec<(String, Vec<String>)>,
+    /// Each video.
+    pub videos: Vec<BuiltVideo>,
+    /// Each hosted file that a player of the site can load: the voices of the site in the
+    /// language of each video, the taggers and the stems.
+    pub hosted: Vec<HostedFile>,
 }
 
 /// The folder of the code in a video bundle.
@@ -511,7 +549,7 @@ fn hosted_files(
             continue;
         }
         return Err(Diagnostic::error(format!(
-            "video \"{}\" recommends \"{}\", but --copy-assets bundles only the voices in bundle.voices of aula.json, and \"{}\" is not there",
+            "video \"{}\" recommends \"{}\", but the site bundles only the voices in bundle.voices of aula.json, and \"{}\" is not there",
             video.video.id, video.narrator, video.narrator
         ))
         .code("wrong-argument")
@@ -551,6 +589,8 @@ pub struct PageData {
     /// The voice that the player starts with, which "Use recommended" gives: the voice whose cues
     /// the host made. None: each video's recommended voice.
     pub narrator: Option<String>,
+    /// The URL of the host data, from the site root. None: the site has no host data.
+    pub host: Option<String>,
 }
 
 /// The JSON of `data`, for the page's data element.
@@ -569,7 +609,8 @@ fn page_data(data: &PageData) -> String {
     let list: Vec<String> = data.voices.iter().map(|voice| json_string(voice)).collect();
     out.push_str(&format!(",\"voices\":[{}]", list.join(",")));
     let narrator = data.narrator.as_deref().map_or_else(|| "null".to_owned(), json_string);
-    out.push_str(&format!(",\"narrator\":{narrator}}}"));
+    let host = data.host.as_deref().map_or_else(|| "null".to_owned(), json_string);
+    out.push_str(&format!(",\"narrator\":{narrator},\"host\":{host}}}"));
     out
 }
 
@@ -738,7 +779,13 @@ pub fn site_files(
     let build = build_id(page_files)?;
     let diagnostics = !options.diagnostics.is_empty();
     if !diagnostics && projects.is_empty() && source.is_some() {
-        return Ok(SiteFiles { files: Vec::new(), copied: 0 });
+        let built = SiteBuilt {
+            root: SiteRoot::Series,
+            series: Vec::new(),
+            videos: Vec::new(),
+            hosted: Vec::new(),
+        };
+        return Ok(SiteFiles { files: Vec::new(), copied: 0, built });
     }
     let empty = SiteSource {
         root: SiteRoot::Series,
@@ -808,6 +855,7 @@ pub fn site_files(
         language,
         voices,
         narrator: narrator.map(|voice| voice.id.to_owned()),
+        host: options.host.clone(),
     };
     let base = options.base.as_deref();
     let html = |title: &str, video: bool, base: Option<&str>, head: &str| {
@@ -886,7 +934,30 @@ pub fn site_files(
                 || matches!(&file.content, SiteContent::Copy(copy) if copy.source == FileRepository::Repository)
         })
         .count() as u32;
-    Ok(SiteFiles { files, copied })
+    let built = SiteBuilt {
+        root: listing.root,
+        series: listing
+            .series
+            .iter()
+            .map(|series| {
+                (series.title.clone(), series.videos.iter().map(|video| video.id.clone()).collect())
+            })
+            .collect(),
+        videos: videos
+            .iter()
+            .zip(&paths.videos)
+            .map(|(video, video_paths)| BuiltVideo {
+                id: video.video.id.clone(),
+                title: video.title.clone(),
+                description: video.description.clone(),
+                chapters: video.chapters.len() as u32,
+                // The first view is the player: `<id>/index.html`.
+                page: video_paths.views[0].file.trim_end_matches("index.html").to_owned(),
+            })
+            .collect(),
+        hosted: paths.hosted.clone(),
+    };
+    Ok(SiteFiles { files, copied, built })
 }
 
 /// The files of the code of the repository's bundle that `video` loads: the entry file, the entry file
@@ -1681,6 +1752,7 @@ mod tests {
             local_assets: true,
             cloud: None,
             narrator: None,
+            host: None,
             diagnostics: vec![],
         }
     }
@@ -1802,6 +1874,44 @@ mod tests {
     }
 
     #[test]
+    fn the_built_site_gives_each_video_with_its_page_the_series_and_the_hosted_keys() {
+        let videos = [video("start-here", true), video("next", false)];
+        let options = SiteFilesOptions {
+            local_assets: false,
+            host: Some("aula-host.json".into()),
+            ..options()
+        };
+        let site = site_files(&videos, Some(&source()), PAGE, &page_files(), &options).unwrap();
+        assert!(
+            text(&site.files, "index.html")
+                .contains("\"narrator\":null,\"host\":\"aula-host.json\"")
+        );
+        let built = site.built;
+        assert_eq!(built.root, SiteRoot::Series);
+        assert_eq!(
+            built.series,
+            vec![("Course".to_owned(), vec!["start-here".to_owned(), "next".to_owned()])]
+        );
+        let pages: Vec<(&str, &str, u32)> = built
+            .videos
+            .iter()
+            .map(|one| (one.id.as_str(), one.page.as_str(), one.chapters))
+            .collect();
+        assert_eq!(pages, vec![("start-here", "start-here/", 1), ("next", "next/", 1)]);
+        // Each hosted file by its key on aula's host: the path of its host, its SHA-256 and its
+        // name. The site bundles only phonon/maeve of the voices.
+        let keys: Vec<String> = built.hosted.iter().map(|file| masked(&file.key)).collect();
+        assert!(
+            keys.contains(&"aula-ost/stems/<sha256>/major-125-pad-0.wav".to_owned()),
+            "{keys:?}"
+        );
+        assert!(keys.iter().all(|key| !key.starts_with('/') && !key.contains("://")), "{keys:?}");
+        for file in &built.hosted {
+            assert!(file.key.ends_with(&file.path), "{file:?}");
+        }
+    }
+
+    #[test]
     fn the_files_of_a_site_of_two_videos_with_copies_of_the_hosted_files() {
         let videos = [video("start-here", true), video("next", false)];
         let files =
@@ -1850,7 +1960,7 @@ mod tests {
             concat!(
                 "<!DOCTYPE html>\n<html data-aula-video lang=\"en\">\n  <head>\n    <base href=\"../../\" />\n",
                 "    <script id=\"aula-page\" type=\"application/json\">{\"list\":\"site-0a1b2c3d.json\",",
-                "\"weights\":{\"url\":\"aula-assets/<sha256>/aula-voice.avw\",\"host\":\"<origin>/aula-voice/models/aula-voice/\",\"name\":\"aula-voice.avw\",\"bytes\":17204864,\"sha256\":\"<sha256>\"},\"language\":\"en\",\"voices\":[\"aula/aula\",\"phonon/maeve\"],\"narrator\":null}</script>\n",
+                "\"weights\":{\"url\":\"aula-assets/<sha256>/aula-voice.avw\",\"host\":\"<origin>/aula-voice/models/aula-voice/\",\"name\":\"aula-voice.avw\",\"bytes\":17204864,\"sha256\":\"<sha256>\"},\"language\":\"en\",\"voices\":[\"aula/aula\",\"phonon/maeve\"],\"narrator\":null,\"host\":null}</script>\n",
                 "    <title>The start-here</title>\n",
                 "    <meta property=\"og:title\" content=\"The start-here\" />\n",
                 "    <meta property=\"og:description\" content=\"A dot &amp; a &quot;line&quot;.\" />\n  </head>\n",
@@ -1950,6 +2060,7 @@ mod tests {
                 language: NarrationLanguage::En,
                 voices: vec!["aula/aula".into()],
                 narrator: None,
+                host: None,
             },
         };
         let html = player_page(PAGE, &page).unwrap();
