@@ -48,7 +48,7 @@ class SlowestFirstSequencer extends BaseSequencer {
 // the workers with the other files; `--project narration` runs only them. The list is here, not
 // in a CLI `--exclude`: a project keeps its own `exclude`, so the CLI flag does not remove a file
 // from a project.
-const DOM_TESTS = "packages/*/**/*.dom.test.ts";
+const DOM_TESTS = ["packages/*/**/*.dom.test.ts", "packages/*/**/*.dom.test.tsx"];
 const NARRATION_TESTS = [
   "packages/aula-cli/test/check-pool.test.ts",
   "packages/dev-scripts/test/same-times.test.ts",
@@ -90,7 +90,7 @@ export function testsIn(folder?: string): ViteUserConfig {
           only == null
             ? ["packages/*/**/*.test.ts", "projects/**/*.test.ts", "fixtures/**/*.test.ts"]
             : [`${only}/**/*.test.ts`],
-        exclude: [...EXCLUDE, DOM_TESTS, ...NARRATION_TESTS],
+        exclude: [...EXCLUDE, ...DOM_TESTS, ...NARRATION_TESTS],
       },
     },
     {
@@ -98,7 +98,7 @@ export function testsIn(folder?: string): ViteUserConfig {
       test: {
         ...CI_WORKERS,
         name: "dom",
-        include: [only == null ? DOM_TESTS : `${only}/**/*.dom.test.ts`],
+        include: only == null ? [...DOM_TESTS] : [`${only}/**/*.dom.test.ts`, `${only}/**/*.dom.test.tsx`],
         environment: "happy-dom",
       },
     },

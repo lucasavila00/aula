@@ -1,0 +1,27 @@
+{
+  "name": "aula-inertia",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Type-safe Inertia pages and actions: one declaration, the server protocol, and DIY React helpers.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./server": "./src/server.ts",
+    "./react": "./src/react.tsx"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo"
+  },
+  "dependencies": {
+    "@beff/client": "^1.0.1",
+    "@beff/diy": "^0.0.38",
+    "aula-engine": "workspace:*",
+    "react": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "react-dom": "^19.3.1"
+  }
+}

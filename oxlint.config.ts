@@ -325,6 +325,7 @@ export default defineConfig({
           "packages/aula-cloud-worker/src/narration.ts#speak",
           // A body of POST /preferences that is not JSON is a 400, not a crash of the Worker.
           "packages/aula-cloud-worker/src/preferences.ts#preferenceBody",
+          "packages/aula-inertia/src/index.ts#decode",
         ],
       },
     ],
