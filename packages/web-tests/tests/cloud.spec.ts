@@ -908,7 +908,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     // The guard writes the head and an accepted pipeline when Artifacts accepts the push: list shows
     // the draft before the push event starts the Workflow.
     expect(await listed("finance", "maria/two-columns")).toMatch(
-      /^ {2}two columns \(maria\/two-columns\) @[0-9a-f]{40}: building: [a-zA-Z ]+, \d+ s$/,
+      /^ {2}two columns \(maria\/two-columns\) @[0-9a-f]{40}: building: [a-zA-Z: ]+, \d+ s$/,
     );
   });
 
@@ -1920,7 +1920,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await failedRow.getByRole("link", { name: broken.slice(0, 7) }).click();
     await page.waitForURL(`${APP}/repositories/finance/pipelines/${broken}/build/1`);
     await expect(page.getByText("failed", { exact: true }).first()).toBeVisible();
-    await expect(page.locator("dl").getByText("aula site", { exact: true })).toBeVisible();
+    await expect(page.locator("dl").getByText("site", { exact: true })).toBeVisible();
     await expect(page.locator("pre")).toContainText("a broken chapter");
     await expect(page.locator("dl").getByRole("link", { name: "finance", exact: true })).toHaveAttribute(
       "href",
