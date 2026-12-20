@@ -1454,6 +1454,15 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     );
     expect(onboardingMain.parents).toEqual([]);
     expect(tree(onboarding, onboardingMain.commit)).toBe(tree(onboarding, firstWeek));
+    // The cache of git is eventually consistent: right after the first publish it can still have
+    // no main. The version page reads git on that miss and fills the cache.
+    expect(await local.cacheGet("filled:onboarding")).not.toBeNull();
+    await local.cacheDelete("ref:onboarding:refs/heads/main");
+    await local.cacheDelete(`versions:onboarding:${onboardingMain.commit}`);
+    await page.goto(`${APP}/projects/onboarding/history/1`);
+    await expect(page.getByRole("heading", { name: /Version 1/ })).toBeVisible();
+    expect(await local.cacheGet("ref:onboarding:refs/heads/main")).not.toBeNull();
+    expect(await local.cacheGet(`versions:onboarding:${onboardingMain.commit}`)).not.toBeNull();
     expect(onboardingMain.message.split("\n")).toEqual([
       "your first week",
       "",

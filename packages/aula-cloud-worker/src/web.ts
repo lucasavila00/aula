@@ -63,6 +63,7 @@ import {
   refMoved,
   refsOf as cachedRefs,
   versionsAt,
+  versionsFromGit,
   versionsOfRepository,
 } from "./cache.ts";
 import { type FetchCapability, type WallClockCapability, isoTime, parseTime } from "./capabilities.ts";
@@ -808,7 +809,12 @@ async function versionPage(
 ): Promise<Response> {
   if (!/^[1-9]\d*$/.test(numberText)) return text(404, "not found");
   const versions = await versionsOfRepository(env, repository);
-  const version: Version | null | undefined = versions.find(({ number }) => number === Number(numberText));
+  let version: Version | null | undefined = versions.find(({ number }) => number === Number(numberText));
+  if (version == null) {
+    // The cache can be behind git (KV is eventually consistent), for example right after the
+    // first publish. A miss reads main from git, fills the cache, and looks again.
+    version = (await versionsFromGit(env, repository)).find(({ number }) => number === Number(numberText));
+  }
   if (version == null) return text(404, `${repository} has no version ${numberText}`);
   const state = await stateOf(env, repository, version.commit);
   const videos = await videosOf(env, config, repository, state.built, version.commit, state.job?.id);
