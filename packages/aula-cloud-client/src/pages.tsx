@@ -83,9 +83,6 @@ const FOCUS =
   "[:where(&)_:focus-visible]:outline-2 [:where(&)_:focus-visible]:outline-solid [:where(&)_:focus-visible]:outline-offset-2 [:where(&)_:focus-visible]:outline-kumo-brand";
 /** The shell of the pages: one column of 1360 px with the gutter of the mockup. */
 const SHELL = "mx-auto flex max-w-[1360px] flex-col gap-8 px-10 py-6 upto640:gap-5 upto640:p-4";
-/** The shell of the page of a repository, with room under the cards. */
-const SHELL_BODY =
-  "mx-auto flex max-w-[1360px] flex-col gap-12 px-10 pt-6 pb-[72px] upto640:gap-8 upto640:px-4 upto640:pt-4 upto640:pb-12";
 /** The edge of a card, the fill of a banner and a card, and the shadow of the mockup. */
 const CARD_SHADOW = "[box-shadow:0_0_0_1px_var(--color-page-line)]!";
 const PICTURE_FILL = "bg-kumo-fill";
@@ -281,7 +278,7 @@ function VideoFrame({ title, src, full }: { title: string; src: string; full?: b
 function RepositoryMenu({ repository }: { repository: string }) {
   const [archiveOpen, setArchiveOpen] = useState(false);
   return (
-    <div className="absolute top-4 right-4 flex-none">
+    <div className="flex-none">
       <DropdownMenu>
         <DropdownMenu.Trigger
           render={
@@ -380,7 +377,9 @@ export function Videos({ bar, current, repositories, errors }: VideosProps) {
                 </span>
                 <span className={BANNER_TEXT}>{countLine(series, videos.length)}</span>
               </Link>
-              <RepositoryMenu repository={repository} />
+              <div className="absolute top-4 right-4">
+                <RepositoryMenu repository={repository} />
+              </div>
               {videos.length === 0 ? (
                 <p className="text-lg leading-6 text-kumo-subtle">No videos yet</p>
               ) : (
@@ -404,61 +403,46 @@ export function Videos({ bar, current, repositories, errors }: VideosProps) {
   );
 }
 
-/** The page of a project: its banner, then its series, each with the cards of its videos. A
- * project of one video has no series heading. */
+/** The page of a project: its heading line, then its series, each with the cards of its videos.
+ * A project of one video has no series heading. */
 export function Repository({ bar, current, repository, kind, series }: RepositoryProps) {
   const videos = series.flatMap((one) => one.videos);
   return (
-    <>
-      <TopBar data={bar} current={current} onSignOut={signOut} onDeveloperModeChange={changeDeveloperMode} />
-      <main className={`app-page ${PAGE} ${FOCUS}`}>
-        <div className={SHELL}>
-          <RepositoryTabs repository={repository} current="videos" />
-        </div>
-        <section
-          className={`relative flex min-h-[380px] flex-col justify-end gap-2 rounded-none p-10 ${PICTURE_FILL} upto640:min-h-60 upto640:p-5`}
-          aria-labelledby="repository"
-        >
-          <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-2">
-            <h1
-              id="repository"
-              className="m-0 text-[80px] leading-[88px] font-bold text-kumo-strong capitalize upto640:text-[40px] upto640:leading-12"
-            >
-              {repository}
-            </h1>
-            <div className="flex flex-wrap items-center gap-3">
-              <span className={BANNER_TEXT}>{countLine(kind === "library" ? series.length : null, videos.length)}</span>
-              <Link
-                href={historyUrl(repository)}
-                className="ml-auto inline-flex min-h-8 items-center rounded-md border border-kumo-line bg-kumo-base px-3 text-sm font-medium text-kumo-strong hover:underline"
-              >
-                History
-              </Link>
-            </div>
-          </div>
+    <Shell bar={bar} current={current} tabs={<RepositoryTabs repository={repository} current="videos" />}>
+      <div className="flex flex-wrap items-center gap-3">
+        <Text variant="heading" size="lg" as="h1" DANGEROUS_className="capitalize">
+          {repository}
+        </Text>
+        <span className={SMALL}>{countLine(kind === "library" ? series.length : null, videos.length)}</span>
+        <div className="ml-auto flex items-center gap-2">
+          <Link
+            href={historyUrl(repository)}
+            className="inline-flex min-h-8 items-center rounded-md border border-kumo-line bg-kumo-base px-3 text-sm font-medium text-kumo-strong hover:underline"
+          >
+            History
+          </Link>
           <RepositoryMenu repository={repository} />
-        </section>
-        <div className={SHELL_BODY}>
-          {videos.length === 0 && (
-            <p className="text-lg leading-6 text-kumo-subtle">
-              Nothing is published yet. A draft becomes the published version when you publish it.{" "}
-              <Link href={`${repositoryUrl(repository)}/drafts`} className="underline">
-                Drafts
-              </Link>
-            </p>
-          )}
-          <Playlist
-            series={series.map((one, at): PlaylistSeries => ({
-              id: String(at),
-              title: kind === "video" ? repository : one.title,
-              videos: one.videos.map(playlistVideo),
-            }))}
-            strings={PLAYLIST_STRINGS}
-            showSeriesTitles={kind !== "video"}
-          />
         </div>
-      </main>
-    </>
+      </div>
+      {videos.length === 0 && (
+        <p className="text-lg leading-6 text-kumo-subtle">
+          Nothing is published yet. A draft becomes the published version when you publish it.{" "}
+          <Link href={`${repositoryUrl(repository)}/drafts`} className="underline">
+            Drafts
+          </Link>
+        </p>
+      )}
+      <Playlist
+        series={series.map((one, at): PlaylistSeries => ({
+          id: String(at),
+          title: kind === "video" ? repository : one.title,
+          videos: one.videos.map(playlistVideo),
+        }))}
+        strings={PLAYLIST_STRINGS}
+        showSeriesTitles={kind !== "video"}
+        className="pb-12"
+      />
+    </Shell>
   );
 }
 
