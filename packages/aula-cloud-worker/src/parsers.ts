@@ -37,7 +37,6 @@ interface SiteListHosted {
     catalog?:
       | {
           voices: unknown[];
-          defaultVoice?: string | null | undefined;
           languages?:
             | {
                 tag?: string | null | undefined;

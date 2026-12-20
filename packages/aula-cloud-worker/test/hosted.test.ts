@@ -52,37 +52,6 @@ test("a bundle of no voice keeps the default voice and the stems, and no bundle 
 const siteList = (catalog: unknown, hostedFiles: readonly unknown[]) =>
   JSON.stringify({ _tag: "Right", right: { paths: { hosted: hostedFiles }, catalog } });
 
-test("an old aula site list uses its top-level defaultVoice and filters the other voices out", () => {
-  // An aula 0.43.0 site list: the catalog has a top-level defaultVoice and languages[].aulaVoice,
-  // and its paths.hosted lists the files of every voice of the catalogue.
-  const old = siteList(
-    {
-      voices: [
-        voice("aula/legacy", "weight"),
-        voice("phonon/maeve", "shared", "maeve"),
-        voice("phonon/zoey", "shared", "zoey"),
-        voice("phonon/debora", "pt", "debora"),
-      ],
-      defaultVoice: "aula/legacy",
-      languages: [
-        {
-          language: "en",
-          tag: "en",
-          locales: ["en-GB", "en-US"],
-          aulaVoice: { host: "https://assets.example/", name: "aula-voice.avw", bytes: 1, sha256: "weight" },
-        },
-      ],
-    },
-    hosted,
-  );
-  expect(siteHostedUrls(old, ["phonon/maeve"], "en")).toEqual([
-    "https://assets.example/aula-voice/models/aula-voice/weight/aula-voice.avw",
-    "https://assets.example/aula-models/phonon/shared/voice.safetensors",
-    "https://assets.example/aula-models/phonon/maeve/voice.safetensors",
-    "https://assets.example/aula-ost/stems/stem/take.wav",
-  ]);
-});
-
 test("a site list with per-language default voices filters to the default voice and the bundled voices", () => {
   const current = siteList(
     {
@@ -99,9 +68,9 @@ test("a site list with per-language default voices filters to the default voice 
   ]);
 });
 
-test("a site list with no default voice anywhere is an error", () => {
+test("a site list with no default voice for the language is an error", () => {
   const missing = siteList({ voices, languages: [] }, hosted);
   expect(siteHostedUrls(missing, ["phonon/maeve"], "en")).toBe(
-    "the site list (site-<build>.json) has no default voice",
+    "the site list (site-<build>.json) has no default voice for en",
   );
 });

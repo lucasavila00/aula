@@ -155,8 +155,7 @@ export function hostedUrls(
 
 /** The URL of each hosted file that the site list `text` (`site-<build>.json` of `aula build`)
  * names for the default voice of `language` and the bundled `voices`, or why it is not a site
- * list. An earlier aula names its default voice once for the whole catalog
- * (`catalog.defaultVoice`); a current site list names it for each language. */
+ * list. */
 export function siteHostedUrls(
   text: string,
   bundled: readonly string[] | null | undefined,
@@ -169,8 +168,9 @@ export function siteHostedUrls(
   const { paths, catalog } = list.data.right;
   if (bundled == null) return hostedUrls(paths.hosted, [], bundled, null);
   if (catalog == null) return "the site list (site-<build>.json) has no voices";
-  const defaultVoice = catalog.languages?.find((row) => row.tag === language)?.defaultVoice ?? catalog.defaultVoice;
-  if (typeof defaultVoice !== "string") return "the site list (site-<build>.json) has no default voice";
+  const defaultVoice = catalog.languages?.find((row) => row.tag === language)?.defaultVoice;
+  if (typeof defaultVoice !== "string")
+    return `the site list (site-<build>.json) has no default voice for ${String(language)}`;
   return hostedUrls(paths.hosted, catalog.voices, bundled, defaultVoice);
 }
 
