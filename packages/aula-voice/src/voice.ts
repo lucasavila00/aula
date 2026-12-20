@@ -38,14 +38,14 @@ export async function projectNarrator(
 
 /** The player's setting of the voice. */
 export interface VoiceChoice {
-  /** "Use recommended" (null, the default) or the id of the picked voice. */
+  /** "Use initial" (null, the default) or the id of the picked voice. */
   picked: string | null | undefined;
 }
 
-/** The voice that speaks a video whose project recommends `recommended`, with the setting
- * `choice`: the picked voice, else the recommended one. No other voice ever speaks in its place:
+/** The voice that speaks a video with initial narrator `initial`, with the setting
+ * `choice`: the picked voice, else the initial one. No other voice ever speaks in its place:
  * a page that cannot run a voice, or a voice that fails to load, is an error (#1315). The player
  * keeps a pick for each language and reads only a voice that speaks it (#1528). */
-export function effectiveVoice(recommended: string, choice: VoiceChoice): string {
-  return choice.picked ?? recommended;
+export function effectiveVoice(initial: string, choice: VoiceChoice): string {
+  return choice.picked ?? initial;
 }

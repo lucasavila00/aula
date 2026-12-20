@@ -52,7 +52,7 @@ test("a build with no commit says so, and a report with one error has no list of
     tag: "aula v0.15.2 · aula-voice v1.0.0",
     commit: "",
     url: "http://localhost:8765/",
-    voice: "aula-voice (setting: recommended)",
+    voice: "aula-voice (setting: initial)",
     browser: "a browser",
     crash: { message: "boom", place: null, stack: [] },
     later: [],

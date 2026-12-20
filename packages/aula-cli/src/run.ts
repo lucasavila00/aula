@@ -30,8 +30,8 @@ export function repositoryOf(cwd: string, args: Args): string {
 }
 
 /** The voice of the run (`--voice <voice>`), when the command line gives one. The engine checks
- * it (`run-voice`). With none, the run uses the voice that the project's theme recommends;
- * `aula check` checks that recommendation, not this option. */
+ * it (`run-voice`). With none, the run uses the initial narrator;
+ * `aula check` checks the theme, not this option. */
 export function voiceOption(values: ReadonlyMap<string, number | string>): string | undefined | null {
   const value = values.get("--voice");
   return value == null ? undefined : String(value);

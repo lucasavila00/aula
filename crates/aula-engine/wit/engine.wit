@@ -2518,6 +2518,7 @@ interface site {
     notice: option<string>,
     language: narration-language,
     narrator: string,
+    pre-narrators: list<string>,
     music: option<page-music>,
     file: string,
   }
@@ -2574,7 +2575,7 @@ interface site {
   /// them. `cloud` is the aula-cloud install of the root (`cloud` of `aula.json`): the page loads
   /// the hosted files that are not in the site from it, and the copies come from it. `narrator` is
   /// the voice whose cues the host made (aula-cloud: the voice of its build): the page data has
-  /// it, the player starts with it, and offers it (none: each video's recommended voice). `host`
+  /// it, the player starts with it, and offers it (none: each video's initial voice). `host`
   /// is the URL of the host data of the host, from the site root (`aula build`: `aula-host.json`):
   /// the page data has it (none: the site has no host data).
   record site-files-options {
@@ -2630,7 +2631,7 @@ interface site {
   /// The data of a page (`PageData` of aula-project): the URL of its site list and of its weight
   /// file (from the site root, or absolute), the pin of the weight file (the file of the
   /// language's default voice), its language, the voices that it offers, the voice that the
-  /// player starts with (none: each video's recommended voice), and the URL of the host data from
+  /// player starts with (none: each video's initial voice), and the URL of the host data from
   /// the site root (none: the site has no host data).
   record player-page-data {
     %list: string,

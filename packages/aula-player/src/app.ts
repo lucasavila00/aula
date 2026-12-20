@@ -231,7 +231,7 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
                 tag,
                 commit,
                 url: capabilities.document.URL,
-                voice: `${page.voiceInUse.state ?? "none yet"} (setting: ${voiceChoice(page.ui.state).picked ?? "recommended"})`,
+                voice: `${page.voiceInUse.state ?? "none yet"} (setting: ${voiceChoice(page.ui.state).picked ?? "initial"})`,
                 browser: site.browser,
                 crash: first,
                 later,

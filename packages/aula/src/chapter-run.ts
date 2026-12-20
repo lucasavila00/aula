@@ -366,10 +366,7 @@ export function checkTitle(
   return engine().checkTitle(project.language, location, [...project.titleParts]);
 }
 
-/** The problems of the recommended narrator of `project`: a voice that is not in the catalog
- * (`voice-unknown`) or one that does not speak `project.language` (`voice-language`), at the
- * `AulaVideo` call. `aula check` gives it once for the project, with no voice loaded: the
- * recommendation is data of the video (ADR 22). */
+/** Check the resolved narrator settings once per video, without loading a voice. */
 export function checkNarrator(
   project: Pick<ResolvedVideo, "theme" | "language" | "call">,
   options: ReadOptions,
@@ -380,35 +377,50 @@ export function checkNarrator(
   const { voices } = catalog;
   const language = catalogLanguage(catalog, project.language);
   const { defaultVoice } = language;
-  const value = project.theme.narration.narrator;
-  const voice = voices.find((each) => each.id === value);
-  if (voice == null) {
-    return [
-      error(`AulaVideo: theme.narration.narrator: ${JSON.stringify(value)} is not a voice of aula`, {
-        code: "voice-unknown",
+  const { narrator, preNarrators } = project.theme.narration;
+  const problems: Diagnostic[] = [];
+  if (preNarrators != null && !preNarrators.includes(narrator)) {
+    problems.push(
+      error(`AulaVideo: theme.narration.preNarrators must include ${JSON.stringify(narrator)}`, {
+        code: "narrator-not-pre-narrated",
         location,
-        hint: `give one of the voices: ${voices.map((each) => JSON.stringify(each.id)).join(", ")}; or leave it out for ${JSON.stringify(defaultVoice)}`,
+        hint: "include the initial narrator or omit preNarrators",
       }),
-    ];
+    );
   }
-  if (voice.provider !== "cloud" && !language.locales.includes(voice.locale)) {
-    const tag = language.tag;
-    const spoken = voices.filter((each) => each.provider !== "cloud" && language.locales.includes(each.locale));
-    const fitting = [
-      ...spoken.filter((each) => each.id === defaultVoice),
-      ...spoken.filter((each) => each.id !== defaultVoice),
-    ]
-      .map((each) => JSON.stringify(each.id))
-      .join(", ");
-    return [
-      error(`AulaVideo: theme.narration.narrator: ${JSON.stringify(value)} cannot speak a ${tag} video`, {
-        code: "voice-language",
-        location,
-        hint: `give a voice of ${tag}: ${fitting}`,
-      }),
-    ];
+  for (const value of new Set([narrator, ...(preNarrators ?? [])])) {
+    if (/^cloud-[^/\s]+\/[^/\s]+$/.test(value)) continue;
+    const field = value === narrator ? "narrator" : "preNarrators";
+    const voice = voices.find((each) => each.id === value);
+    if (voice == null) {
+      problems.push(
+        error(`AulaVideo: theme.narration.${field}: ${JSON.stringify(value)} is not a voice of aula`, {
+          code: "voice-unknown",
+          location,
+          hint: `give one of the voices: ${voices.map((each) => JSON.stringify(each.id)).join(", ")}; or leave it out for ${JSON.stringify(defaultVoice)}`,
+        }),
+      );
+      continue;
+    }
+    if (voice.provider !== "cloud" && !language.locales.includes(voice.locale)) {
+      const tag = language.tag;
+      const spoken = voices.filter((each) => each.provider !== "cloud" && language.locales.includes(each.locale));
+      const fitting = [
+        ...spoken.filter((each) => each.id === defaultVoice),
+        ...spoken.filter((each) => each.id !== defaultVoice),
+      ]
+        .map((each) => JSON.stringify(each.id))
+        .join(", ");
+      problems.push(
+        error(`AulaVideo: theme.narration.${field}: ${JSON.stringify(value)} cannot speak a ${tag} video`, {
+          code: "voice-language",
+          location,
+          hint: `give a voice of ${tag}: ${fitting}`,
+        }),
+      );
+    }
   }
-  return [];
+  return problems;
 }
 
 /** Draws the thumbnail of a video: `module` is the module that its `thumbnail` imports (its

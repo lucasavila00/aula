@@ -557,7 +557,7 @@ test("a chapter that an import statement brings in is chapter-static-import, at 
   });
 });
 
-test("a recommended narrator that does not speak the language of the video is voice-language at the AulaVideo call", async () => {
+test("an initial narrator that does not speak the language of the video is voice-language at the AulaVideo call", async () => {
   await using run = await videoRun(await nodeEngine());
   const { ok, out } = await withCaps(
     (capabilities) => checkRepository(capabilities, ROOT, VOICE_LANGUAGE, [], true, false, undefined),

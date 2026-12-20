@@ -56,7 +56,7 @@ test("the recommended Phonon voice downloads, plays and seeks; a pick of a secon
     await row.click();
     const dialog = page.getByRole("dialog", { name: "Narrator" });
     await expect(dialog).toBeVisible();
-    // "Use recommended", then each voice of the table that speaks English (#1438): the English
+    // "Use initial", then each voice of the table that speaks English (#1438): the English
     // aula voice and the English Phonon voices, but not the voices of other languages nor the
     // voice of aula-cloud: this page is not of aula-cloud.
     const english = catalogLanguage(CATALOG, "en").locales;

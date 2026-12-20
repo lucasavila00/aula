@@ -15,10 +15,13 @@ A voice id is `<provider>/<voice>`.
 | `phonon/<name>` (12 voices, e.g. `phonon/debora`) | [Phonon 40M pt](https://huggingface.co/gradium/phonon-40m-pt) | pt-BR | CC BY-NC 4.0 |
 | `phonon/<name>` (25 voices, e.g. `phonon/rebeca`) | [Phonon 40M es](https://huggingface.co/gradium/phonon-40m-es) | es | CC BY-NC 4.0 |
 
-- The voice is a setting of the run, not of the video. `export --voice` or the player's voice setting gives it. Else the run uses the voice that `theme.narration.narrator` recommends; a video that recommends none gets the default voice of its language.
-- A voice id never changes its weights: a new model is a new voice. A release can retire a voice: new videos cannot recommend it (`voice-unknown`), and a kept player setting with that id is ignored. Old files stay on aula's host.
+- `theme.narration.narrator` is the initial narrator. It defaults to the voice of the language. A viewer can select another voice. `aula export --voice <id>` overrides the initial narrator.
+- `theme.narration.preNarrators` lists the voices for which a host makes cues before playback. It defaults to the initial narrator alone. A list without that narrator gives `narrator-not-pre-narrated`.
+- Each field comes from the video, then its series, then the theme of `aula.json`. A host can override both for a built site.
+- A host id has the form `cloud-<provider>/<voice>`, for example `cloud-aura2/pandora`. Only the host checks availability. Without a host, pick a local narrator in the player or give `--voice` to export.
+- A voice id never changes its weights: a new model is a new voice. A release can retire a voice: new videos cannot select it (`voice-unknown`), and a kept player setting with that id is ignored. Old files stay on aula's host.
 - `check`, `timeline` and `preview` take no `--voice`. They make no audio. They use the predicted clock ([Arguments](./cli.md#arguments)).
-- A voice of another language than the repository is the error `voice-language`. `aula check` finds it for the recommended narrator; `aula export --voice` finds it for the voice of the run.
+- A voice of another language than the repository is the error `voice-language`. `aula check` finds it for each local voice in both fields; `aula export --voice` finds it for the voice of the run.
 - A Phonon 40M voice is non-commercial: its notice (`voice.notice` of the catalog) shows on every frame, in the pages and in the MP4 metadata. The notice comes before the notice of the video (`theme.picture.notice`); `false` removes only the notice of the video. There is no option that removes the voice notice.
 - Phonon reads text, not phonemes. It gets the `say` of each reading, else the written word.
 

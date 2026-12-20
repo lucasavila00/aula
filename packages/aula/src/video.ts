@@ -4,7 +4,7 @@
 // Everything else is derived in one place, `resolveVideos`, from them and the inputs of the run
 // (`VideoInputs`: the repository's theme, language and warnings-are-errors mode). The theme of each
 // video (#1157, #1433) is `m.theme`, then the repository's theme, then the part of its library and of
-// its series, then its own part. Its narrator is only the recommendation of a voice (ADR 22), and
+// its series, then its own part. Its narrator is the initial voice (ADR 22), and
 // its notice is only the one its author wrote: the voice that speaks and its notice are chosen at
 // the narration step (`renderChapter`, the build, `aula export`). The warnings-are-errors mode
 // (#1409) resolves the same way: the video's value, else its series'. A change of any input
@@ -376,7 +376,7 @@ export interface LazyVideo extends Omit<AulaVideo, "_tag" | "theme" | "music"> {
   /** The kind of the value: a video that `resolveVideos` derived. */
   readonly _tag: "LazyVideo";
   /** The complete theme: `m.theme`, then the repository's theme, then the part of its library and of
-   * its series, then its own part. Its narrator is only the recommended voice and its notice
+   * its series, then its own part. Its narrator is the initial voice and its notice
    * only the notice of the video. */
   readonly theme: Theme;
   /** The music of the video: `false`, or its seed and the track of its theme. */

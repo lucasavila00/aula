@@ -109,12 +109,12 @@ test.afterAll(async () => {
   await page.close();
 });
 
-// One page for each value of the Narrator row: "Use recommended", then a kept voice with the
+// One page for each value of the Narrator row: "Use initial", then a kept voice with the
 // longest name, Elodie-Rose. The style of a narrow menu stays on the page: the ellipsis is last on
 // the first page, and the reload takes the style away.
 test("each row of the settings menu is one line at each width, and a value too long for its row ends with an ellipsis", async () => {
   await ready(page);
-  // "Use recommended": "Auto · <name>".
+  // "Use initial": "Auto · <name>".
   await eachWidth(page, "Auto · Emma");
   await test.step("the name of each voice in the dialog of the voices is one line; its description can wrap", async () => {
     const menu = await openMenu(page);

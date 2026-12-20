@@ -101,7 +101,7 @@ export interface BuildState {
    * of `chapters` is at it. */
   speed: number;
   /** The fields of the project's theme that give the video's value of a setting of the player
-   * (#1158): its narrator (the voice of "Use recommended"), its captions and its pauses. Null before the build
+   * (#1158): its narrator (the voice of "Use initial"), its captions and its pauses. Null before the build
    * loads the project. */
   theme: PlayerTheme | null | undefined;
   /** The warnings of the built chapters: a warning at each move that the narration waits for
@@ -137,6 +137,7 @@ export type Pauses = Pick<Theme["narration"], "paragraphPauseSeconds" | "sentenc
  * above its band. */
 export interface PlayerTheme {
   narrator: string;
+  preNarrators: readonly string[];
   /** The language of the narration of the video (#1429): the repository's `aula.json` language. */
   language: NarrationLanguage;
   captions: Theme["captions"];

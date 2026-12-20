@@ -140,6 +140,7 @@ function setup(options: {
   rate?: number | null | undefined;
   /** The workers of the voice: 1 by default, so the requests come one at a time. */
   workers?: number | null | undefined;
+  initial?: string | null | undefined;
   /** The rate of the player's sound: 24 kHz by default; null: the player gives none. */
   soundRate?: number | null | undefined;
   /** The chapters of "demo", and the clock of each cue in samples at 10 a second. */
@@ -159,7 +160,8 @@ function setup(options: {
     title: name,
     draft: false,
     music: name === "demo" && options.music ? { seed: options.music.seed, track: "major-125" } : false,
-    narrator: "aula/emma",
+    narrator: options.initial ?? "aula/emma",
+    preNarrators: [options.initial ?? "aula/emma"],
     language: "en",
     captions: { on: true, size: "medium", colors: "white-on-dark" },
     pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
@@ -236,7 +238,7 @@ function setup(options: {
   const loads = { count: 0 };
   /** The calls of the narrator, with their voice. */
   const voices: string[] = [];
-  /** The player's setting: the voice that it forces, or null to use the recommended voice. */
+  /** The player's setting: the voice that it forces, or null to use the initial voice. */
   const setting: { picked: string | null | undefined } = { picked: null };
   /** The fake clock of the build, in milliseconds: a test moves it. */
   const time = { ms: 0 };
@@ -410,6 +412,7 @@ describe("the app's build", () => {
     // the mode that the video forces, and the colours of the page.
     expect(state("demo").theme).toEqual({
       narrator: "aula/emma",
+      preNarrators: ["aula/emma"],
       language: "en",
       captions: { on: true, size: "medium", colors: "white-on-dark" },
       pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
@@ -420,6 +423,18 @@ describe("the app's build", () => {
     });
     expect(voices.filter((call) => call.startsWith("speak ")).length).toBeGreaterThan(0);
     expect(new Set(voices)).toEqual(new Set(["speak aula/emma"]));
+  });
+
+  test("a host voice without a host fails until the viewer picks a live voice", async () => {
+    await using run = await videoRun(await nodeEngine());
+    const { watch, voices, built, state } = setup({ initial: "cloud-custom/name" });
+    watch("demo");
+    await settle();
+    expect(state("demo").errors).toMatchObject([{ code: "voice-cloud" }]);
+    expect(voices).toEqual([]);
+    built.voices({ picked: "aula/emma" }, { chapter: 0, seconds: 0 });
+    await settle();
+    expect(voices).toContain("speak aula/emma");
   });
 
   test("after a change of the voice, each cue of the window is spoken again with the new voice, without resolving the entry again", async () => {

@@ -1335,7 +1335,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
 
   await test.step("Cloud speaks the video from the cues of its build at once, with captions, and calls no model", async () => {
     const calls = aiCalls().length;
-    // Still no kept setting: "Use recommended" is the voice of the build.
+    // Still no kept setting: "Use initial" is the voice of the build.
     await page.goto(preview("maria/two-columns", "two-columns"));
     const frame = page.frameLocator("iframe");
     const player = frame.locator("main");
@@ -1344,11 +1344,11 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       timeout: 120_000,
     });
     // The page of the site is the player full: its Narrator row lists the voice of the build
-    // first, as the recommended voice.
+    // first, as the initial voice.
     await press(frame.getByRole("button", { name: "Settings" }), frame);
     await frame.getByRole("menuitem", { name: /^Narrator/ }).click();
     const dialog = frame.getByRole("dialog", { name: "Narrator" });
-    await expect(dialog.locator(".voices-list button").first()).toHaveAccessibleName(/^Use recommended \(Pandora\)/);
+    await expect(dialog.locator(".voices-list button").first()).toHaveAccessibleName(/^Use initial \(Pandora\)/);
     await expect(dialog.locator(".voices-list section button").first()).toHaveAttribute(
       "data-voice",
       "cloud-aura2/pandora",

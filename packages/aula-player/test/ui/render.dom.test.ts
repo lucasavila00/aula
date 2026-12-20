@@ -31,7 +31,7 @@ const choosing = (choices: Partial<Choices>, change: Partial<UiState>): UiState 
   state({ settings: { ...start("en").settings, ...choices }, ...change });
 
 /** An isolated page on a video that recommends Maeve, with the voice `picked` (null: "Use
- * recommended"). */
+ * initial"). */
 const onMaeve = (picked: string | null | undefined, change: Partial<UiState>): UiState => {
   const theme = {
     narrator: "phonon/maeve",

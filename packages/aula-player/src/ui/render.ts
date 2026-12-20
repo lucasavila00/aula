@@ -47,7 +47,7 @@ export interface UiDom {
   /** The player's own context menu, and its one item: "Info". */
   context: HTMLElement;
   contextInfo: HTMLButtonElement;
-  /** The banner of a picked voice that is not the voice that the video recommends (#1038). */
+  /** The banner of a picked voice that is not the initial narrator (#1038). */
   banner: { box: HTMLElement; text: HTMLElement; use: HTMLButtonElement; keep: HTMLButtonElement };
   /** The toast of a voice that did not load, the "Cancel" of the load of a voice, and the "Use
    * aula-voice" of a slow voice. */
@@ -98,7 +98,7 @@ export function uiDom(root: ParentNode): UiDom {
   };
 }
 
-/** The banner that shows, as "<recommended> <picked>": the text changes only when the banner does,
+/** The banner that shows, as "<initial> <picked>": the text changes only when the banner does,
  * so that a screen reader reads it one time. */
 const bannered = new WeakMap<HTMLElement, string>();
 
@@ -112,10 +112,10 @@ function paintBanner(
 ): void {
   writes.hidden(dom.box, shown == null);
   if (shown == null) return;
-  const key = `${shown.recommended} ${shown.picked}`;
+  const key = `${shown.initial} ${shown.picked}`;
   if (bannered.get(dom.box) === key) return;
   bannered.set(dom.box, key);
-  const recommended = voiceName(state, shown.recommended);
+  const initial = voiceName(state, shown.initial);
   const picked = voiceName(state, shown.picked);
   const name = (word: string): HTMLElement => {
     const strong = dom.box.ownerDocument.createElement("strong");
@@ -124,12 +124,12 @@ function paintBanner(
   };
   dom.text.replaceChildren(
     strings.banner.before,
-    name(recommended),
+    name(initial),
     strings.banner.middle,
     name(picked),
     strings.banner.end,
   );
-  writes.text(dom.use, fill(strings.banner.use, { name: recommended }));
+  writes.text(dom.use, fill(strings.banner.use, { name: initial }));
   writes.text(dom.keep, fill(strings.banner.keep, { name: picked }));
 }
 

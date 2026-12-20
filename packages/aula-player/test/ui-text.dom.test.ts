@@ -91,7 +91,7 @@ test("a pt-BR page: Portuguese controls, settings, side column and view labels",
   document.querySelector<HTMLElement>("[data-open=narrator]")?.click();
   const dialog = document.querySelector("dialog.voices");
   expect(dialog?.querySelector("#voices-title")?.textContent).toBe("Narrador");
-  expect(dialog?.querySelector('[data-voice=""]')?.getAttribute("aria-label")).toBe("Usar o recomendado (Dora)");
+  expect(dialog?.querySelector('[data-voice=""]')?.getAttribute("aria-label")).toBe("Usar o inicial (Dora)");
   expect(dialog?.textContent).toContain("Português brasileiro");
 });
 

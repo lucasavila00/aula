@@ -49,7 +49,7 @@ export const ENGLISH_CATALOG = {
     seek: "{now} of {duration}, {state}",
   },
   banner: {
-    before: "This video recommends ",
+    before: "This video starts with ",
     middle: ". You hear ",
     end: ".",
     use: "Use {name}",
@@ -145,7 +145,7 @@ export const ENGLISH_CATALOG = {
     info: "Info",
     close: "Close",
     narrator: "Narrator",
-    useRecommended: "Use recommended ({name})",
+    useInitial: "Use initial ({name})",
     british: "British English",
     american: "American English",
     brazilian: "Brazilian Portuguese",

@@ -122,11 +122,11 @@ export interface UiState {
    * The dialog of the voices lists only these. */
   voices: readonly string[];
   /** The voice whose cues the host of the page made (`PageData.narrator`, aula-cloud): the player
-   * starts with it, and "Use recommended" gives it for every video. Null: each video's
-   * recommended voice. */
+   * starts with it, and "Use initial" gives it for every video. Null: each video's
+   * initial voice. */
   hostNarrator: string | null | undefined;
   /** The player of the page: the player lite has no Narrator row, no dialog of the voices and no
-   * "Use recommended" banner. */
+   * "Use initial" banner. */
   page: PlayerPage;
   /** The engine's catalog, from the site list: the names, the groups and the files of the voices.
    * Null before the app reads the site list. */
@@ -383,7 +383,7 @@ export type UiEvent =
   | { type: "mute click" }
   | { type: "volume"; value: number }
   | { type: "fullscreen click" }
-  /** A voice of the dialog: null is "Use recommended", the video's value. */
+  /** A voice of the dialog: null is "Use initial", the video's value. */
   | { type: "voice click"; picked: string | null | undefined }
   /** Escape, "Close" or the backdrop closed the dialog of the voices. */
   | { type: "dialog closed" }
@@ -397,7 +397,7 @@ export type UiEvent =
   | { type: "info closed" }
   /** "Cancel" of the load of a voice. */
   | { type: "cancel click" }
-  /** The two buttons of the banner: "Use <recommended>" and "Keep <picked>" (#1038). */
+  /** The two buttons of the banner: "Use <initial>" and "Keep <picked>" (#1038). */
   | { type: "banner use click" }
   | { type: "banner keep click" }
   /** "Use aula-voice" under the loading indicator, while the player waits for a voice that is too
@@ -603,8 +603,8 @@ export const pageColors = (state: UiState): { accent: string; stage: string } | 
   state.look == null ? null : { accent: state.look.page.accent[pageMode(state)], stage: state.look.background };
 
 /** The player's setting of the voice for the build, with the narrator `narrator` on a page whose
- * host narrated with `hostNarrator`: the video's value is "Use recommended", which is
- * `hostNarrator`, or null (the voice that the video recommends) when the host narrated none. */
+ * host narrated with `hostNarrator`: the video's value is "Use initial", which is
+ * `hostNarrator`, or null (the initial narrator) when the host narrated none. */
 export const choiceOf = (narrator: Choice<string>, hostNarrator: string | null | undefined): VoiceChoice => ({
   picked: narrator._tag === "video" ? hostNarrator : narrator.value,
 });
@@ -619,9 +619,9 @@ export const tuning = (state: UiState): Tuning => {
   return { pauses: pauses._tag === "video" ? null : pauses.value, mix: setting(state, "mix") };
 };
 
-/** The banner of a picked voice that is not the recommended voice (#1038, `videoValues`): the
+/** The banner of a picked voice that is not the initial voice (#1038, `videoValues`): the
  * two voices, or null when it hides. It shows on the player full only, until the viewer chooses a
- * voice for the video, and only when the recommended voice is a voice of the page. */
+ * voice for the video, and only when the initial voice is a voice of the page. */
 export function banner({
   video,
   answered,
@@ -629,20 +629,19 @@ export function banner({
   voices,
   page,
   videoValues: values,
-}: UiState): { recommended: string; picked: string } | null | undefined {
+}: UiState): { initial: string; picked: string } | null | undefined {
   if (page === "lite" || video == null || video.theme == null || answered.includes(video.name)) return null;
-  const recommended = values.narrator;
+  const initial = values.narrator;
   const { narrator } = settings;
-  if (narrator._tag === "video" || narrator.value === recommended || !voices.includes(recommended)) return null;
-  return { recommended, picked: narrator.value };
+  if (narrator._tag === "video" || narrator.value === initial || !voices.includes(initial)) return null;
+  return { initial, picked: narrator.value };
 }
 
 /** True when the row `item` of the menu shows: the Narrator row on the player full when the dialog
  * of the voices has a choice (two voices of the page, or the video's voice is one), the Appearance
  * row when the video does not force a mode. */
 export function rowShown(state: UiState, item: ItemId): boolean {
-  if (item === "narrator")
-    return state.page === "full" && (state.voices.length > 1 || state.voices.includes(state.videoValues.narrator));
+  if (item === "narrator") return state.page === "full" && state.voices.length > 0;
   return item !== "mode" || forcedMode(state) == null;
 }
 
@@ -1070,7 +1069,8 @@ export function defaultVoice(state: UiState): string {
 }
 
 /** The name of the voice `id` (`voiceOf`). */
-export const voiceName = (state: UiState, id: string): string => voiceOf(state, id).name;
+export const voiceName = (state: UiState, id: string): string =>
+  id.startsWith("cloud-") && !state.voices.includes(id) ? id : voiceOf(state, id).name;
 
 /** The setting is `picked` now: the browser keeps it, and the build uses it. */
 const choose = (state: UiState, picked: Choice<string>): Step => {
@@ -1105,7 +1105,7 @@ function pick(state: UiState, picked: Choice<string>): Step {
 
 /** The viewer's "Cancel" of the load of a voice. A pick stops, and the voice that played stays. The
  * load of the voice of the video (its first cue) makes the choice aula-voice: the browser keeps no
- * setting, so a reload is back on "Use recommended". */
+ * setting, so a reload is back on "Use initial". */
 function cancel(state: UiState): Step {
   const answered = answer(state);
   if (state.picking)
@@ -1230,8 +1230,15 @@ export function reduce(state: UiState, event: UiEvent): Step {
     case "video": {
       // A video that the build has not loaded keeps the video's values of the last one.
       const language = event.theme?.language ?? state.language;
+      const initial = event.theme?.narrator;
+      const unavailable =
+        state.page === "full" &&
+        state.settings.narrator._tag === "video" &&
+        state.hostNarrator == null &&
+        initial?.startsWith("cloud-") === true;
       return same({
         ...state,
+        dialog: state.dialog || unavailable,
         language,
         videoValues:
           event.theme == null

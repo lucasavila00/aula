@@ -121,14 +121,14 @@ test("a voice that is not in the list stays the recommendation of the video, for
   expect(resolved.theme.narration.narrator).toBe("nope");
 });
 
-const makeNarratorVideo = (narrator: string): AulaVideo =>
+const makeNarratorVideo = (narrator: string, preNarrators?: string[] | null | undefined): AulaVideo =>
   AulaVideo({
     thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
     id: "narrator",
     title: say`Narrator`,
     music: false,
     chapters: [],
-    theme: { narration: { narrator } },
+    theme: { narration: preNarrators == null ? { narrator } : { narrator, preNarrators } },
   });
 
 test("checkNarrator reports voice-unknown and voice-language at the AulaVideo call", async () => {
@@ -138,6 +138,15 @@ test("checkNarrator reports voice-unknown and voice-language at the AulaVideo ca
     name: (file: string) => path.basename(file),
     exists: () => true,
   };
+  const hostVoice = "cloud-custom/name";
+  const check = async (ids: string[]) =>
+    checkNarrator(await resolvedVideo(makeNarratorVideo(hostVoice, ids)), { host });
+  expect(await check([hostVoice, "aula/emma"])).toEqual([]);
+  expect(await check(["aula/emma"])).toMatchObject([{ code: "narrator-not-pre-narrated" }]);
+  expect(await check([hostVoice, "cloud-x/", "phonon/debora"])).toMatchObject([
+    { code: "voice-unknown" },
+    { code: "voice-language" },
+  ]);
   const unknown = checkNarrator(await resolvedVideo(makeNarratorVideo("nope")), { host });
   expect(unknown).toEqual([
     expect.objectContaining({

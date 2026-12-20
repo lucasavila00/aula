@@ -9,7 +9,7 @@ import type { SiteListJson } from "aula-engine";
 
 import parse from "../generated/parser.js";
 
-/** The narrator setting: "Use recommended", or a picked voice by its id (`{ _tag: "picked",
+/** The narrator setting: "Use initial", or a picked voice by its id (`{ _tag: "picked",
  * narrator: "phonon/hugh" }`, #1040). An id that is not a voice of the site in its language
  * (`PageData.voices`) is not valid here (src/settings.ts). */
 export type NarratorSetting = { _tag: "recommended" } | { _tag: "picked"; narrator: string };

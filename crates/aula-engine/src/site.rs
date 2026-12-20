@@ -187,6 +187,7 @@ fn source_video(video: SiteSourceVideo) -> aula_site::SiteSourceVideo {
         notice: video.notice,
         language: video.language.into(),
         narrator: video.narrator,
+        pre_narrators: video.pre_narrators,
         music: video.music.map(|music| (music.track, music.seed)),
         file: video.file,
     }

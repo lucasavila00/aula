@@ -252,12 +252,16 @@ pub fn run_voice(
     language: NarrationLanguage,
 ) -> Result<&'static Voice, Diagnostic> {
     let id = given.unwrap_or(recommended);
-    let voice = voice(id).ok_or_else(|| unknown(id, given.is_some()))?;
-    if voice.provider == Provider::Cloud {
-        return Err(Diagnostic::error(format!("only aula-cloud speaks {}", voice.id))
+    if id.starts_with("cloud-") {
+        return Err(Diagnostic::error(format!("only aula-cloud speaks {id}"))
             .code("voice-cloud")
-            .hint(format!("give a voice of {}: {}", language.tag(), ids(run_voices(language)))));
+            .hint(format!(
+                "give --voice with a voice of {}: {}",
+                language.tag(),
+                ids(run_voices(language))
+            )));
     }
+    let voice = voice(id).ok_or_else(|| unknown(id, given.is_some()))?;
     if !voice.speaks(language) {
         return Err(wrong_language(voice, language));
     }

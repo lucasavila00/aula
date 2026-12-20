@@ -204,7 +204,7 @@ test("check gives the same notes whatever narrator the theme recommends (#1385, 
   );
 });
 
-test("check gives the same lines when the recommended narrator changes from the default aula voice to a non-commercial voice", async () => {
+test("check gives the same lines when the initial narrator changes from the default aula voice to a non-commercial voice", async () => {
   await using run = await videoRun(await nodeEngine());
   const chapter = AulaChapter({
     id: "casa",

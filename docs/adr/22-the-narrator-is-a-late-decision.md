@@ -10,16 +10,18 @@ A video is written one time, and any voice of aula can speak it. Voices differ: 
 
 The narrator is chosen last, at the narration step. Nothing before that step depends on the voice: the script, the text rules and their limits, and the findings of `aula check` are the same for every voice.
 
+Only the configuration check validates the ids and requires the initial narrator in the list. Neither field affects script checks, text rules, limits or predicted times.
+
 A run can change its voice with no change to the video and no change to a check result.
 
 ### Where the voice is chosen
 
 | Place | The voice |
 | --- | --- |
-| The video | None. `theme.narration.narrator` only recommends a voice. With none, the recommended voice is the default voice of the language, from the registry. |
+| The video | `theme.narration.narrator` sets the initial voice, by default the voice of the language. `theme.narration.preNarrators` lists the voices a host prepares, by default only the initial voice. |
 | `aula check`, `aula timeline`, `aula preview` | None. They have no `--voice`. |
-| `aula export` | `--voice <id>`, else the recommended voice. |
-| The player (`aula web`, `aula site`) | The Narrator row of the settings menu: "Use recommended", or one voice of the catalog. |
+| `aula export` | `--voice <id>`, else the initial voice. |
+| The player (`aula web`, `aula site`) | The Narrator row of the settings menu: "Use initial", or one voice of the catalog. |
 
 [ADR 03](03-voices.md) has the voices: their ids, their word times and what a new voice must do.
 
@@ -39,7 +41,7 @@ A threshold of such a check is one value that holds for all the voices of aula. 
 
 ```sh
 aula check                                 # No voice: the findings are the same for every voice.
-aula export out.mp4                        # The recommended voice speaks.
+aula export out.mp4                        # The initial voice speaks.
 aula export out.mp4 --voice phonon/maeve   # Another voice speaks the same video. No check result changes.
 ```
 

@@ -785,7 +785,7 @@ async function previewThumbnail(
  * and a `mov_text` subtitle track in the language of the video (`project.language`); `"srt"` a
  * clean picture and an SRT file next to `file`
  * (its name with `.srt` in place of `.mp4`); `"off"` none. It keeps no narration. The voice is
- * `--voice` (`givenVoice`) when given, else the voice that the resolved theme recommends, checked by
+ * `--voice` (`givenVoice`) when given, else the initial narrator, checked by
  * `run-voice`. Its notice, and the notice of the video, are `run-notice`: the log prints the
  * notice of the voice when its licence needs one. The engine's `exportPlan` gives the files and
  * the ffmpeg arguments; the file has the notice in its `comment` and `copyright` tags. */

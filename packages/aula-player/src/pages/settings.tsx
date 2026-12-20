@@ -580,7 +580,7 @@ function voiceGroups(catalog: NarrationCatalog, language: NarrationLanguage, str
   }));
 }
 
-/** One row of the dialog of the voices: "" is "Use recommended". A voice shows its id after its
+/** One row of the dialog of the voices: "" is "Use initial". A voice shows its id after its
  * name, the value that `theme.narration.narrator` and `--voice` take. */
 function VoiceRow({
   picked,
@@ -633,7 +633,7 @@ const closing = (closed: () => void) => ({
   },
 });
 
-/** The dialog of the voices that the Narrator row opens: "Use recommended (<name>)", then a
+/** The dialog of the voices that the Narrator row opens: "Use initial (<name>)", then a
  * section for each group (British English with aula-voice first, then American English), with
  * each voice of the table: its name, its gender ("non-commercial" too for a Phonon 40M voice,
  * #1438), its id and its description. The row of the
@@ -650,7 +650,7 @@ function VoicesDialog({
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   useDialog(ref, state.dialog);
-  const recommended = state.videoValues.narrator;
+  const initial = state.videoValues.narrator;
   const current = state.settings.narrator._tag === "video" ? "" : state.settings.narrator.value;
   const sections: ReactNode[] = [];
   // A video shows the voices of its language (#1429, #1438): the aula voices and the Phonon
@@ -726,15 +726,17 @@ function VoicesDialog({
         </button>
       </div>
       <div className="voices-list overflow-y-auto pb-aula-2">
-        <VoiceRow
-          picked={null}
-          label={fill(strings.menu.useRecommended, { name: shownName(state, recommended) })}
-          description=""
-          current={current === ""}
-          onPick={(picked) => {
-            send({ type: "voice click", picked });
-          }}
-        />
+        {(!initial.startsWith("cloud-") || state.voices.includes(initial)) && (
+          <VoiceRow
+            picked={null}
+            label={fill(strings.menu.useInitial, { name: shownName(state, initial) })}
+            description=""
+            current={current === ""}
+            onPick={(picked) => {
+              send({ type: "voice click", picked });
+            }}
+          />
+        )}
         {sections}
       </div>
     </dialog>

@@ -9,7 +9,7 @@ aula-cloud has one voice of its own for each language: `cloud-aura2/pandora` (`e
 - **Kept forever.** A cue in R2 is never changed or deleted, and its file is `immutable`. A changed voice, text or cue code is a new key, so a new file.
 - **Only a build spends.** Only a push starts a build, so only people who can push make AI calls. A play of a cue that R2 does not have is a 404, and that is a defect of the build.
 - **No fallback.** A failed AI call fails the build at the step `narration`. No other voice speaks in its place.
-- **The build names it.** The page data of the site has the voice id (`narrator`). The player offers it and starts with it, and "Use recommended" gives it. A voice that the viewer picked stays. The player does not guess the voice from other data.
+- **The build names it.** The page data of the site has the voice id (`narrator`). The player offers it and starts with it, and "Use initial" gives it. A voice that the viewer picked stays. The player does not guess the voice from other data.
 - **Only on aula-cloud.** A plain `aula site`, `aula web` and `aula export` do not have the cloud voices. `aula site --narration` narrates with the voice of that install.
 
 ## Why
