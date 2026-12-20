@@ -19,7 +19,7 @@ const PASSED: Built = { site: "site", videos: ["intro"] };
 
 const inputOf = (commit: string): JobStart => ({
   kind: "build",
-  project: "finance",
+  repository: "finance",
   branch: "ana/intro",
   commit,
   pushedBy: "ana@example.com",

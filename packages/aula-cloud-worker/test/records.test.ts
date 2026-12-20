@@ -23,7 +23,7 @@ const bag = (db: D1Database) => ({ ...clockAt(() => NOW), ...bindingsOf({ DB: db
 const at = (ms: number): string => isoTime(NOW + ms);
 const input = (commit: string, pushedBy: string): JobStart => ({
   kind: "build",
-  project: "finance",
+  repository: "finance",
   branch: "ana/intro",
   commit,
   pushedBy,

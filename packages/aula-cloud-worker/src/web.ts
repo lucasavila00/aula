@@ -306,11 +306,11 @@ async function sourceLevel(
   job: JobRecord,
 ): Promise<readonly TopBarLevel[]> {
   if (job.branch !== "main") {
-    const name = await displayDraftName(capabilities, job.project, job.branch);
-    return [{ kind: "draft", name, href: branchUrl(job.project, job.branch) }];
+    const name = await displayDraftName(capabilities, job.repository, job.branch);
+    return [{ kind: "draft", name, href: branchUrl(job.repository, job.branch) }];
   }
-  const version = await versionOfBuild(capabilities, job.project, job.branch, job.commit);
-  return version == null ? [] : [versionLevel(job.project, version)];
+  const version = await versionOfBuild(capabilities, job.repository, job.branch, job.commit);
+  return version == null ? [] : [versionLevel(job.repository, version)];
 }
 
 /** The path of the top bar of a page: the project, then the draft or the version, then the page.
@@ -344,14 +344,14 @@ async function pathOf(
   const { job } = where;
   if (where.page === "build") {
     return [
-      projectLevel(job.project),
+      projectLevel(job.repository),
       ...(await sourceLevel(capabilities, job)),
-      { kind: "build", name: `Build ${String(job.n)}`, href: jobUrl(job.project, job.commit, job.kind, job.n) },
+      { kind: "build", name: `Build ${String(job.n)}`, href: jobUrl(job.repository, job.commit, job.kind, job.n) },
     ];
   }
   const video: TopBarLevel = { kind: "video", name: where.title, href: where.href };
   const source = codeMode && where.pinned ? await sourceLevel(capabilities, job) : [];
-  return [projectLevel(job.project), ...source, video];
+  return [projectLevel(job.repository), ...source, video];
 }
 
 /** A page, with the top bar: the path of the page, the other projects, the signed-in user, its
@@ -760,7 +760,7 @@ async function jobRowOf(capabilities: Capabilities<BindingsCapability>, row: Job
   return {
     id: row.id,
     kind: row.kind,
-    project: row.project,
+    project: row.repository,
     branch: row.branch,
     commit: row.commit,
     video: valueOrNull(row.video),
@@ -773,7 +773,7 @@ async function jobRowOf(capabilities: Capabilities<BindingsCapability>, row: Job
     queued_at: valueOrNull(row.queued_at),
     ended_at: valueOrNull(row.ended_at),
     time: relativeTime(row.created_at, now),
-    version: await versionOfBuild(capabilities, row.project, row.branch, row.commit),
+    version: await versionOfBuild(capabilities, row.repository, row.branch, row.commit),
   };
 }
 
@@ -784,7 +784,7 @@ async function deploymentRowOf(
   now: number,
 ): Promise<DeploymentRow> {
   const job = await jobRowOf(capabilities, row, now);
-  const version = (await versionsOfRepository(capabilities, row.project)).find((one) => one.commit === row.commit);
+  const version = (await versionsOfRepository(capabilities, row.repository)).find((one) => one.commit === row.commit);
   return { ...job, draft: version?.draft ?? row.branch };
 }
 
@@ -803,10 +803,10 @@ async function buildsPage(
   const archived = repository == null ? new Set(await archivedRepositories(capabilities)) : new Set<string>();
   const rows = (
     await jobs(capabilities, {
-      project: repository,
+      repository,
       before: before == null || before === "" ? null : before,
     })
-  ).filter((row) => !archived.has(row.project));
+  ).filter((row) => !archived.has(row.repository));
   const now = capabilities.clock.wall();
   const listed: JobRow[] = await Promise.all(rows.map((row) => jobRowOf(capabilities, row, now)));
   const props = { builds: listed };
@@ -829,11 +829,11 @@ async function deploymentsPage(
   const archived = repository == null ? new Set(await archivedRepositories(capabilities)) : new Set<string>();
   const rows = (
     await jobs(capabilities, {
-      project: repository,
+      repository,
       branch: "main",
       before: before == null || before === "" ? null : before,
     })
-  ).filter((row) => !archived.has(row.project));
+  ).filter((row) => !archived.has(row.repository));
   const now = capabilities.clock.wall();
   const listed: DeploymentRow[] = await Promise.all(rows.map((row) => deploymentRowOf(capabilities, row, now)));
   const props = { deployments: listed };
@@ -860,11 +860,11 @@ async function jobPage(
   if (!validRepository(project) || kind !== "build") return errorPage(capabilities, request, 404, "not found");
   const row = await jobOf(capabilities, `${project}@${commit}/${kind}/${n}`);
   if (row == null) return errorPage(capabilities, request, 404, "not found");
-  if ((await archivedRepository(capabilities, row.project)) != null)
+  if ((await archivedRepository(capabilities, row.repository)) != null)
     return errorPage(capabilities, request, 404, "not found");
   const built = await readJob(capabilities, row.id);
   const errors = built != null && "errors" in built ? built.errors : valueOrNull(row.error);
-  const videos = await videosOf(capabilities, row.project, built, row.commit, row.id);
+  const videos = await videosOf(capabilities, row.repository, built, row.commit, row.id);
   const now = capabilities.clock.wall();
   const detail: JobDetail = {
     ...(await jobRowOf(capabilities, row, now)),
@@ -1154,13 +1154,13 @@ export async function web(
         ? await actionFields(request, ["redirect"])
         : new Map<string, string>();
       const existing = await jobOf(capabilities, `${project}@${commit}/${kind}/${n}`);
-      if (existing == null || (await archivedRepository(capabilities, existing.project)) != null) {
+      if (existing == null || (await archivedRepository(capabilities, existing.repository)) != null) {
         return errorPage(capabilities, request, 404, "not found");
       }
       const result = await retryJob(capabilities, existing.id, sessionUser(request));
       if ("refused" in result) return errorPage(capabilities, request, 409, result.refused);
-      if (fields.get("redirect") === "commit") return redirect(commitUrl(result.job.project, result.job.commit));
-      return redirect(jobUrl(result.job.project, result.job.commit, result.job.kind, result.job.n));
+      if (fields.get("redirect") === "commit") return redirect(commitUrl(result.job.repository, result.job.commit));
+      return redirect(jobUrl(result.job.repository, result.job.commit, result.job.kind, result.job.n));
     }
     if (method !== "GET" && method !== "HEAD") return errorPage(capabilities, request, 405, "get a job with GET");
     return jobPage(capabilities, request, project, commit, kind, n);

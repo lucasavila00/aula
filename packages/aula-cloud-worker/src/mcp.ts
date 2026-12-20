@@ -338,8 +338,8 @@ export function mcpServer(
         const videos = built != null && !("errors" in built) ? built.videos : [];
         return answer(
           [
-            `${row.kind} ${String(row.n)} of ${row.project}@${row.commit} passed (${row.id})`,
-            ...videoLinks(config.app, row.project, videos, row.commit),
+            `${row.kind} ${String(row.n)} of ${row.repository}@${row.commit} passed (${row.id})`,
+            ...videoLinks(config.app, row.repository, videos, row.commit),
           ].join("\n"),
           false,
         );
@@ -347,7 +347,7 @@ export function mcpServer(
       const errors = built != null && "errors" in built ? built.errors : (row.error ?? "");
       const why = row.state === "refused" ? "was refused" : row.state === "stopped" ? "stopped" : "failed";
       return answer(
-        `retry failed: ${row.kind} ${String(row.n)} of ${row.project}@${row.commit} ${why} (${row.id})${errors === "" ? "" : `\n${errors}`}`,
+        `retry failed: ${row.kind} ${String(row.n)} of ${row.repository}@${row.commit} ${why} (${row.id})${errors === "" ? "" : `\n${errors}`}`,
         true,
       );
     },

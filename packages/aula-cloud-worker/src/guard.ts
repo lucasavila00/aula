@@ -308,7 +308,7 @@ async function pushAccepted(
     }
     const input: JobStart = {
       kind: "build",
-      project: repository,
+      repository,
       branch,
       commit: next,
       pushedBy: email,
