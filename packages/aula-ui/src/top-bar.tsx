@@ -11,6 +11,7 @@
 import { DropdownMenu, LayerDialog, Switch } from "@cloudflare/kumo";
 import { type KeyboardEvent, type MouseEvent, type ReactNode, useState } from "react";
 
+import { Icon } from "./icon.tsx";
 import type { TopBarData, TopBarKind, TopBarLevel } from "./parsers.ts";
 
 /** An action of the page in the menu: its label, what it does, and whether it is destructive or
@@ -47,58 +48,6 @@ const KIND_LABEL: { readonly [Kind in TopBarKind]: string } = {
   version: "Version",
   video: "Video",
 };
-
-/** The lines of each icon, on a 24 px box. */
-const ICON_PATHS: { readonly [Name in TopBarKind | "home"]: readonly string[] } = {
-  home: ["M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z"],
-  projects: ["M4 4h7v7H4z", "M13 4h7v7h-7z", "M4 13h7v7H4z", "M13 13h7v7h-7z"],
-  project: ["M3.5 6.5a1 1 0 0 1 1-1h5l2 2.5h8a1 1 0 0 1 1 1V18a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1z"],
-  draft: ["M15.5 4.5l4 4L9 19H5v-4z", "M13 7l4 4"],
-  commit: ["M12 3v5.25", "M12 15.75V21", "M15.75 12a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0"],
-  build: ["M12 3 20 7.5v9L12 21l-8-4.5v-9z", "M4 7.5 12 12l8-4.5", "M12 12v9"],
-  version: [
-    "M3.5 4.5a1 1 0 0 1 1-1h7.1a1 1 0 0 1 .7.3l8.4 8.4a1 1 0 0 1 0 1.4l-7.1 7.1a1 1 0 0 1-1.4 0L3.8 12.3a1 1 0 0 1-.3-.7z",
-    "M8.5 8.5h.01",
-  ],
-  video: ["M4.5 4.5h15a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1v-13a1 1 0 0 1 1-1z", "M10 9v6l5-3z"],
-};
-
-export function Icon({ name, className }: { name: TopBarKind | "home"; className: string }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      aria-hidden="true"
-      className={`flex-none ${className}`}
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.75"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      {ICON_PATHS[name].map((path) => (
-        <path key={path} d={path} />
-      ))}
-    </svg>
-  );
-}
-
-function Dots() {
-  return (
-    <svg viewBox="0 0 16 16" aria-hidden="true" className="size-4 flex-none fill-current">
-      <circle cx="3.5" cy="8" r="1.25" />
-      <circle cx="8" cy="8" r="1.25" />
-      <circle cx="12.5" cy="8" r="1.25" />
-    </svg>
-  );
-}
-
-function Chevron() {
-  return (
-    <svg viewBox="0 0 16 16" aria-hidden="true" className="ml-auto size-4 flex-none text-kumo-subtle">
-      <path d="m6 3.5 4.5 4.5L6 12.5" fill="none" stroke="currentColor" strokeWidth="1.5" />
-    </svg>
-  );
-}
 
 const FOCUS =
   "[:where(&)_:focus-visible]:outline-2 [:where(&)_:focus-visible]:outline-solid [:where(&)_:focus-visible]:outline-offset-2 [:where(&)_:focus-visible]:outline-kumo-brand";
@@ -187,7 +136,7 @@ function OptionsMenu({ path, actions, data, onNavigate }: MenuContent) {
       <DropdownMenu.Trigger
         render={<button type="button" className={`${ICON_BUTTON} max-[640px]:hidden`} aria-label="Options" />}
       >
-        <Dots />
+        <Icon name="dots" className="size-4" />
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Positioner align="start" sideOffset={6}>
@@ -250,7 +199,7 @@ function OptionsMenu({ path, actions, data, onNavigate }: MenuContent) {
                 className={`${MENU_ROW} text-kumo-subtle!`}
               >
                 All projects
-                <Chevron />
+                <Icon name="caret-right" className="ml-auto size-4 text-kumo-subtle" />
               </DropdownMenu.LinkItem>
             </DropdownMenu.Group>
           </DropdownMenu.Popup>
@@ -280,7 +229,7 @@ function OptionsSheet({
   return (
     <LayerDialog open={open} onOpenChange={setOpen}>
       <LayerDialog.Trigger className={`${ICON_BUTTON} min-[640px]:hidden`} aria-label="Options">
-        <Dots />
+        <Icon name="dots" className="size-4" />
       </LayerDialog.Trigger>
       <LayerDialog.Content {...(portal == null ? {} : { container: portal })}>
         <LayerDialog.Title>Options</LayerDialog.Title>
@@ -334,7 +283,7 @@ function OptionsSheet({
             ))}
             <a href={data.home} onClick={(event) => go(event, data.home)} className={`${SHEET_ROW} text-kumo-subtle`}>
               All projects
-              <Chevron />
+              <Icon name="caret-right" className="ml-auto size-4 text-kumo-subtle" />
             </a>
           </nav>
         </LayerDialog.Body>

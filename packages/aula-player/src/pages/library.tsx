@@ -18,10 +18,9 @@ import { useSelector } from "@tanstack/react-store";
 import { useRef, useState } from "react";
 
 import type { Listing, Series, Video } from "aula-engine";
+import { Icon } from "aula-ui/icon";
 import {
-  Chevron,
   PLAY_BUTTON,
-  PlayIcon,
   PlayLink,
   Playlist,
   Thumbnail,
@@ -207,7 +206,7 @@ function Landing({ shell, listing }: { shell: Pick<Shell, ListPageShell>; listin
               }}
               className={PLAY_BUTTON}
             >
-              <PlayIcon />
+              <Icon name="play" className="size-5" />
               {shell.strings.library.playFirst}
             </PlayLink>
           )}
@@ -306,7 +305,7 @@ function SeriesPage({
           <Link to="/" className="font-semibold text-accent no-underline hover:underline">
             {listing.title}
           </Link>
-          <Chevron right className="size-3.5" />
+          <Icon name="caret-right" className="size-3.5" />
           <span aria-current="page">{series.title}</span>
         </nav>
       ) : null}
@@ -333,7 +332,7 @@ function SeriesPage({
               }}
               className={`${PLAY_BUTTON} w-full`}
             >
-              <PlayIcon />
+              <Icon name="play" className="size-5" />
               {shell.strings.library.play}
             </PlayLink>
           )}
@@ -361,7 +360,7 @@ function SeriesPage({
                   </span>
                 </span>
               </span>
-              <Chevron right className="ml-auto size-5 text-page-fg-2" />
+              <Icon name="caret-right" className="ml-auto size-5 text-page-fg-2" />
             </Link>
           )}
         </div>
@@ -401,7 +400,7 @@ export function AllVideos({ shell }: { shell: Pick<Shell, "side" | "strings"> })
         to="/"
         className="all-videos inline-flex min-h-10 items-center gap-1.5 rounded-m pr-aula-3 pl-aula-2 text-switch font-semibold text-accent no-underline hover:bg-page-hover"
       >
-        <Chevron right={false} className="size-[18px] stroke-[2.5]" />
+        <Icon name="caret-left" className="size-[18px]" />
         {shell.strings.library.allVideos}
       </Link>
     </div>

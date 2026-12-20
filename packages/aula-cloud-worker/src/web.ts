@@ -269,7 +269,14 @@ type Where =
     }
   | { readonly page: "build"; readonly job: JobRecord }
   | { readonly page: "version"; readonly repository: string; readonly version: number }
-  | { readonly page: "video"; readonly job: JobRecord; readonly title: string; readonly href: string };
+  | {
+      readonly page: "video";
+      readonly job: JobRecord;
+      readonly title: string;
+      readonly href: string;
+      /** True when the link is `/r/<repository>/@<commit>/<video>/`. */
+      readonly pinned: boolean;
+    };
 
 const projectLevel = (repository: string): TopBarLevel => ({
   kind: "project",
@@ -292,8 +299,9 @@ async function sourceLevel(env: Env, job: JobRecord): Promise<readonly TopBarLev
 }
 
 /** The path of the top bar of a page: the project, then the draft or the version, then the page.
- * The home pages have one level, "Projects". */
-async function pathOf(env: Env, where: Where): Promise<readonly TopBarLevel[]> {
+ * A video names only the project and the video. With Code mode on, a video pinned to a commit
+ * also names the draft or the version. The home pages have one level, "Projects". */
+async function pathOf(env: Env, where: Where, codeMode: boolean): Promise<readonly TopBarLevel[]> {
   if (where.page === "home") return [{ kind: "projects", name: "Projects", href: "/" }];
   if (where.page === "project") return [projectLevel(where.repository)];
   if (where.page === "draft") {
@@ -311,11 +319,16 @@ async function pathOf(env: Env, where: Where): Promise<readonly TopBarLevel[]> {
   }
   if (where.page === "version") return [projectLevel(where.repository), versionLevel(where.repository, where.version)];
   const { job } = where;
-  const page: TopBarLevel =
-    where.page === "build"
-      ? { kind: "build", name: `Build ${String(job.n)}`, href: jobUrl(job.project, job.commit, job.kind, job.n) }
-      : { kind: "video", name: where.title, href: where.href };
-  return [projectLevel(job.project), ...(await sourceLevel(env, job)), page];
+  if (where.page === "build") {
+    return [
+      projectLevel(job.project),
+      ...(await sourceLevel(env, job)),
+      { kind: "build", name: `Build ${String(job.n)}`, href: jobUrl(job.project, job.commit, job.kind, job.n) },
+    ];
+  }
+  const video: TopBarLevel = { kind: "video", name: where.title, href: where.href };
+  const source = codeMode && where.pinned ? await sourceLevel(env, job) : [];
+  return [projectLevel(job.project), ...source, video];
 }
 
 /** A page, with the top bar: the path of the page, the other projects, the signed-in user, its
@@ -330,7 +343,7 @@ const page = async <Name extends keyof Pages>(
   const user = sessionUser(request);
   const email = sessionEmail(request);
   const codeMode = user !== "" ? await codeModeOf(env.DB, user) : false;
-  const path = await pathOf(env, where);
+  const path = await pathOf(env, where, codeMode);
   const project = path[0]?.kind === "project" ? path[0].name : null;
   const bar: TopBarData = {
     home: "/",
@@ -455,6 +468,7 @@ async function videoLinkPage(
     job: current,
     title: known.title,
     href: new URL(request.url).pathname,
+    pinned: commit != null,
   });
 }
 
