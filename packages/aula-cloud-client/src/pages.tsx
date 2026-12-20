@@ -8,6 +8,10 @@
 // handler of the Worker at /api/artifacts/. The playlist of videos is `Playlist` of aula-ui
 // (#2155): the same look as the player. The cloud builds no stills yet, so the cards show its
 // empty stage box until the Worker gives a still URL.
+//
+// Each move between pages of the app is an Inertia visit (#2246): a `Link`, the `onNavigate` of the
+// top bar and the `onPlay` of the playlist (`router.visit`), and the actions (`router.post`,
+// `router.delete`). Only a move out of the app (sign in, sign out) loads a document.
 import {
   Badge,
   Banner,
@@ -66,7 +70,7 @@ import {
   type VideoProps,
   type VideosProps,
 } from "aula-cloud-core";
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useState, type FormEvent, type MouseEvent, type ReactNode } from "react";
 import { TopBar, type TopBarAction, type TopBarData } from "aula-ui";
 import { Playlist, type PlaylistSeries, type PlaylistStrings, type PlaylistVideo } from "aula-ui/playlist";
 
@@ -106,6 +110,14 @@ const PICTURE_FILL = "bg-kumo-fill";
 const BANNER_TEXT = "text-[18px] leading-7 text-kumo-subtle upto640:text-lg upto640:leading-6";
 const SMALL = "text-kumo-subtle text-[14px] leading-5";
 
+/** Follows a link with an Inertia visit, unless a key or another button asks the browser for a
+ * new tab or window: for a Kumo `LinkButton`, which renders its own anchor. */
+function follow(event: MouseEvent<HTMLAnchorElement>, href: string): void {
+  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  router.visit(href);
+}
+
 /** The state of the one Open video button: the build runs, it failed, or the video is ready. */
 export type OpenVideoProps =
   | { readonly state: "loading" }
@@ -117,7 +129,7 @@ export type OpenVideoProps =
 export function OpenVideo(props: OpenVideoProps) {
   if (props.state === "ready") {
     return (
-      <LinkButton variant="primary" size="sm" href={props.href}>
+      <LinkButton variant="primary" size="sm" href={props.href} onClick={(event) => follow(event, props.href)}>
         Open video
       </LinkButton>
     );
@@ -171,20 +183,10 @@ const signOut = (): void => {
   router.post("/logout");
 };
 
-/** Saves the developer mode of the signed-in person, then loads the page again. */
-async function saveDeveloperMode(developerMode: boolean): Promise<void> {
-  const answer = await window.fetch("/api/preferences", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ developerMode }),
-  });
-  if (!answer.ok) throw new Error(`the preference was not saved: HTTP ${String(answer.status)}`);
-  window.location.reload();
-}
-
-/** Turns developer mode on or off for the signed-in person. */
-const changeDeveloperMode = (developerMode: boolean): void => {
-  void saveDeveloperMode(developerMode);
+/** Turns developer mode on or off for the signed-in person. The Worker saves it and sends the
+ * browser back to the page `back` (303): Inertia loads its new props and keeps the open menu. */
+const changeDeveloperMode = (developerMode: boolean, back: string): void => {
+  router.post("/preferences", { developerMode, back }, { preserveState: true, preserveScroll: true });
 };
 
 /** The look of a tab of the page: the selected tab has the line of the accent. */
@@ -286,6 +288,7 @@ function Shell({
   tabs?: ReactNode | null | undefined;
   children: ReactNode;
 }) {
+  const { url } = usePage();
   return (
     <>
       <TopBar
@@ -293,7 +296,7 @@ function Shell({
         actions={actions}
         onNavigate={visit}
         onSignOut={signOut}
-        onDeveloperModeChange={changeDeveloperMode}
+        onDeveloperModeChange={(on) => changeDeveloperMode(on, url)}
       />
       {tabs != null && (
         <div className={`border-b border-kumo-line bg-kumo-base ${PAGE} ${FOCUS}`}>
@@ -502,6 +505,7 @@ export function Videos({ bar, repositories, errors }: VideosProps) {
                   ]}
                   strings={PLAYLIST_STRINGS}
                   showSeriesTitles={false}
+                  onPlay={(video) => visit(video.href)}
                 />
               )}
             </li>
@@ -549,6 +553,7 @@ export function Repository({ bar, repository, kind, series }: RepositoryProps) {
         }))}
         strings={PLAYLIST_STRINGS}
         showSeriesTitles={kind !== "video"}
+        onPlay={(video) => visit(video.href)}
         className="pb-12"
       />
     </ProjectShell>
@@ -1371,9 +1376,9 @@ export function Job({ bar, job, retryable }: JobProps) {
           <ul className="flex flex-col gap-1">
             {job.videos.map((video) => (
               <li key={video.video}>
-                <a className="underline" href={video.link}>
+                <Link className="underline" href={video.link}>
                   {video.title}
-                </a>
+                </Link>
               </li>
             ))}
           </ul>
@@ -1389,9 +1394,15 @@ export function Job({ bar, job, retryable }: JobProps) {
 /** The page of a video link: the app's top bar, then the video in a frame of the media origin.
  * The address bar keeps the app's URL. */
 export function Video({ bar, title, frame }: VideoProps) {
+  const { url } = usePage();
   return (
     <div className={`flex h-dvh flex-col ${PAGE}`}>
-      <TopBar data={bar} onNavigate={visit} onSignOut={signOut} onDeveloperModeChange={changeDeveloperMode} />
+      <TopBar
+        data={bar}
+        onNavigate={visit}
+        onSignOut={signOut}
+        onDeveloperModeChange={(on) => changeDeveloperMode(on, url)}
+      />
       <main className="min-h-0 flex-1">
         <VideoFrame title={title} src={frame} full />
       </main>
@@ -1482,9 +1493,9 @@ export function Version({
           <ul className="flex flex-col gap-2">
             {videos.map((video) => (
               <li key={video.video}>
-                <a className="font-medium text-kumo-link hover:underline" href={video.link}>
+                <Link className="font-medium text-kumo-link hover:underline" href={video.link}>
                   {video.title}
-                </a>
+                </Link>
               </li>
             ))}
           </ul>

@@ -33,8 +33,9 @@
 import "virtual:polyfills";
 
 import { fault, PAGE_DATA_ID } from "aula-engine";
+import { crashOf, placeText } from "aula-ui/crash";
 
-import { crashOf, placeText, showCrash } from "./crash.ts";
+import { showCrash } from "./crash.ts";
 import { pageData } from "./page-data.ts";
 import { mountDialogs } from "./pages/mount.tsx";
 import { bugReport } from "./report.ts";

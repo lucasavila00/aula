@@ -1,13 +1,57 @@
 // The web app in the browser: Inertia shows the component of each page that the Worker sends,
-// with its props (src/inertia.ts). It has no routes and no data of its own.
-import { createInertiaApp, type ResolvedComponent } from "@inertiajs/react";
+// with its props (src/inertia.ts). It has no routes and no data of its own. After a deploy, the
+// next visit of an open tab gets 409 from the Worker (the version of its web app is old) and
+// loads the page again; a chunk of the old build that is gone loads the page again once.
+import { createInertiaApp, type ResolvedComponent, router } from "@inertiajs/react";
 
 import { pages } from "./pages.tsx";
+import { appRoot } from "./root.tsx";
+
+/** The version of `@beff/aula-cloud`: vite.config.ts defines it. */
+declare const AULA_CLOUD_VERSION: string;
+
+// The one handler of the page (AGENTS.md, "Errors"): an error that no code handled, in a page
+// component or outside React, puts the error screen of the root in place of the page (#2266).
+const root = appRoot(document, {
+  version: AULA_CLOUD_VERSION,
+  url: () => document.URL,
+  browser: navigator.userAgent,
+  reload: () => {
+    window.location.reload();
+  },
+  copy: (text) => navigator.clipboard.writeText(text),
+});
+window.addEventListener("error", (event) => {
+  root.error(event);
+});
+window.addEventListener("unhandledrejection", (event) => {
+  root.rejection(event.reason);
+});
+
+/** A failed chunk loads the page again only once in this time: a second failure shows its error. */
+const RELOAD_MS = 10_000;
+
+window.addEventListener("vite:preloadError", (event) => {
+  const key = `aula-cloud-reloaded:${window.location.pathname}${window.location.search}`;
+  if (Date.now() - Number(window.sessionStorage.getItem(key) ?? 0) < RELOAD_MS) return;
+  window.sessionStorage.setItem(key, String(Date.now()));
+  event.preventDefault();
+  window.location.reload();
+});
+
+// The frame URL of a Video page holds a single-use grant: back or forward to one asks the Worker
+// for the page again, with a new grant.
+router.on("navigate", (event) => {
+  if (event.detail.type === "history" && event.detail.page.component === "Video") router.reload();
+});
 
 void createInertiaApp({
   resolve: (name) => {
     const component = (pages as Readonly<Record<string, ResolvedComponent | null | undefined>>)[name];
     if (component == null) throw new Error(`the web app has no page ${name}`);
     return component;
+  },
+  setup: ({ App, props }) => {
+    root.show(<App {...props} />);
   },
 });

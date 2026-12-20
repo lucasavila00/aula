@@ -28,7 +28,7 @@ import { decodeJwt } from "jose";
 import { validToken } from "./auth.ts";
 import type { FetchCapability } from "./capabilities.ts";
 import { type Env, type Settings, settings, text } from "./env.ts";
-import { page } from "./inertia.ts";
+import { cloudVersion, page } from "./inertia.ts";
 import { codeTokens, issuerSignIn, issuerToken } from "./session.ts";
 import { base64url } from "./token.ts";
 
@@ -183,7 +183,7 @@ export function authorize(
       local: details.redirectIsLoopback,
       handle: consent.handle,
     };
-    const answer = page(request, "Authorize", props);
+    const answer = page(request, cloudVersion(), "Authorize", props);
     return withHeaders(answer, consent.headers);
   });
 }

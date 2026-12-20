@@ -3,6 +3,10 @@
 // gets the HTML of the app with the page in it; a visit of the client (the header X-Inertia) gets
 // the page as JSON. An action answers with a redirect (303) to a page, and a page outside the app
 // (the sign-in) with 409 and X-Inertia-Location.
+//
+// The version of a page is the version of @beff/aula-cloud that the Worker is (cloudVersion). The
+// client sends the version of its page in X-Inertia-Version. A visit from a tab of another version
+// gets 409 and X-Inertia-Location: the tab then loads the URL again, with the new web app.
 
 import type { Pages } from "aula-cloud-core";
 import { PAGE_STYLE } from "aula-engine/page-tokens";
@@ -12,16 +16,31 @@ import { KUMO_BODY } from "aula-ui/kumo";
  * assets of an install. */
 const APP = "/app";
 
+/** The version of @beff/aula-cloud, from its package.json: scripts/build.ts defines it. */
+declare const AULA_CLOUD_VERSION: string;
+
+/** The version of @beff/aula-cloud that this Worker is: the version of its Inertia pages. */
+export const cloudVersion = (): string => AULA_CLOUD_VERSION;
+
 const isVisit = (request: Request): boolean => request.headers.get("X-Inertia") === "true";
 
-/** The answer of a page: its component and props, at the URL of the request. */
-export function page<Name extends keyof Pages>(request: Request, component: Name, props: Pages[Name]): Response {
+/** The answer of a page: its component and props, at the URL of the request, for the web app of
+ * `version`. A visit from a tab of another version gets 409: the tab loads the URL again. */
+export function page<Name extends keyof Pages>(
+  request: Request,
+  version: string,
+  component: Name,
+  props: Pages[Name],
+): Response {
+  if (isVisit(request) && request.headers.get("X-Inertia-Version") !== version) {
+    return new Response(null, { status: 409, headers: { "X-Inertia-Location": request.url } });
+  }
   const url = new URL(request.url);
   const data = {
     component,
     props: { errors: {}, ...props },
     url: url.pathname + url.search,
-    version: null,
+    version,
     flash: {},
     rescuedProps: [],
   };

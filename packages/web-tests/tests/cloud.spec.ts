@@ -164,15 +164,23 @@ function signedToken(claims: object): string {
 /** The published link of a video of the repository of the test. */
 const published = (video: string) => `${APP}/r/finance/${video}/`;
 
-/** The frame URL of the video page at `link`, from its Inertia props, with `session`. */
-async function frameUrlOf(link: string, session: string): Promise<string> {
-  const answer = await fetch(link, {
-    headers: { "X-Inertia": "true", Cookie: `aula-session=${session}` },
-  });
+/** The constant of the Inertia version `semver` in the bundled worker.js of @beff/aula-cloud
+ * (cloudVersion of aula-cloud-worker's inertia.ts). */
+const versionInWorker = (semver: string): string => `var cloudVersion = () => ${JSON.stringify(semver)};`;
+
+/** The Inertia page data in the HTML of `link` (the first load of a browser), with `session`. */
+async function pageDataOf(link: string, session: string): Promise<{ version: string; props: unknown }> {
+  const answer = await fetch(link, { headers: { Cookie: `aula-session=${session}` } });
   expect(answer.status, link).toBe(200);
-  const data: unknown = await answer.json();
-  const props = Reflect.get(Object(data), "props");
-  const frame = Reflect.get(Object(props), "frame");
+  const json = /<script data-page="app" type="application\/json">(.*?)<\/script>/s.exec(await answer.text())?.[1];
+  if (json == null) throw new Error(`the page ${link} has no page data`);
+  const data: unknown = JSON.parse(json);
+  return { version: String(Reflect.get(Object(data), "version")), props: Reflect.get(Object(data), "props") };
+}
+
+/** The frame URL of the video page at `link`, from its page data, with `session`. */
+async function frameUrlOf(link: string, session: string): Promise<string> {
+  const frame = Reflect.get(Object((await pageDataOf(link, session)).props), "frame");
   if (typeof frame !== "string") throw new Error(`the page ${link} has no frame URL`);
   return frame;
 }
@@ -1599,9 +1607,16 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
   /** The banner and the videos of a repository on the front page. */
   const section = (repository: string) => page.getByRole("listitem", { name: `Project ${repository}`, exact: true });
 
+  /** The loads of a document in the tab: a move inside the web app is an Inertia visit, not a load. */
+  let loads = 0;
+  page.on("load", () => {
+    loads += 1;
+  });
+
   await test.step("a project shows its series", async () => {
     await page.goto(`${APP}/`);
     await expect(page.getByRole("button", { name: "alice@example.com" })).toBeVisible();
+    const loaded = loads;
     const homeTabs = page.getByRole("navigation", { name: "Home tabs" });
     await expect(homeTabs.getByRole("link", { name: "Projects", exact: true })).toHaveAttribute("aria-current", "page");
     await expect(homeTabs.getByRole("link", { name: "Builds", exact: true })).toHaveCount(0);
@@ -1618,6 +1633,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       published("two-columns"),
     );
     await expect(series).toContainText("2 videos");
+    expect(loads).toBe(loaded);
     // The reads of the git views need a session: a request with no session gets 401.
     expect((await fetch(`${APP}/api/artifacts/namespaces/default/repos`)).status).toBe(401);
   });
@@ -1688,22 +1704,30 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await expect(profile).toBeFocused();
     await profile.click();
 
-    // Turning it on saves the preference and loads the page again: the code diff is there.
-    const reloaded = page.waitForEvent("load");
+    // Turning it on saves the preference, and an Inertia visit gives the page its new props with
+    // the menu open: the code diff is there, and the document did not load again.
+    const loaded = loads;
     await developer.getByRole("switch").click();
-    await reloaded;
     await expect(page.getByRole("region", { name: "Code diff" })).toBeVisible();
+    await expect(developer.getByRole("switch")).toHaveAttribute("aria-checked", "true");
+    await page.keyboard.press("Escape");
     await expect(page.getByRole("region", { name: "Jobs", exact: true })).toBeVisible();
 
-    // The project page now has the Code, Builds and Deployments tabs too.
-    await page.goto(`${APP}/projects/finance`);
+    // The project page now has the Code, Builds and Deployments tabs too. The project in the
+    // options menu and the home link of the top bar are Inertia visits.
+    const bar = page.locator(".aula-top-bar");
+    await bar.getByRole("button", { name: "Options" }).click();
+    await page.getByRole("menu", { name: "Options" }).getByRole("menuitem").first().click();
+    await page.waitForURL(`${APP}/projects/finance`);
     await expect(tabs.getByRole("link", { name: "Code", exact: true })).toBeVisible();
     await expect(tabs.getByRole("link", { name: "Builds", exact: true })).toBeVisible();
     await expect(tabs.getByRole("link", { name: "Deployments", exact: true })).toBeVisible();
-    await page.goto(`${APP}/`);
+    await bar.getByRole("link", { name: "Projects", exact: true }).click();
+    await page.waitForURL(`${APP}/`);
     const homeTabs = page.getByRole("navigation", { name: "Home tabs" });
     await expect(homeTabs.getByRole("link", { name: "Builds", exact: true })).toBeVisible();
     await expect(homeTabs.getByRole("link", { name: "Deployments", exact: true })).toBeVisible();
+    expect(loads).toBe(loaded);
   });
 
   await test.step("a published draft keeps its ref; a new push opens it again, and the next publish squashes only what is new", async () => {
@@ -2008,6 +2032,27 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await expect(section("finance")).toContainText("2 videos");
     await expect(section("onboarding")).toContainText("1 video");
     await expect(section("safety")).toContainText("No videos yet");
+
+    // A page component that throws in its render stops the web app with the error screen of the
+    // player and its bug report (#2266). Here the front page gets the component of another page.
+    await page.route(`${APP}/`, async (route) => {
+      const answer = await route.fetch();
+      const body = (await answer.text()).replace('"component":"Videos"', '"component":"Job"');
+      await route.fulfill({ response: answer, body });
+    });
+    await page.goto(`${APP}/`);
+    await page.unroute(`${APP}/`);
+    const crash = page.getByRole("alert");
+    await expect(crash).toContainText("The app stopped because of an error.");
+    const message = (await crash.locator(".message").textContent()) ?? "";
+    expect(message).toMatch(/^TypeError: /);
+    await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: APP });
+    await crash.getByRole("button", { name: "Copy a bug report" }).click();
+    await expect(crash.getByRole("button", { name: "Copied" })).toBeVisible();
+    const report = await page.evaluate(() => navigator.clipboard.readText());
+    expect(report).toMatch(/^## aula bug report\n\n- aula-cloud: \d+\.\d+\.\d+\n/);
+    expect(report).toContain(`- page: ${APP}/\n`);
+    expect(report).toContain(`\`\`\`text\n${message}\n`);
   });
 
   await test.step("a push that names main is refused as a whole", async () => {
@@ -2341,6 +2386,29 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
   });
 
   await test.step("Sign out ends the session at Keycloak too", async () => {
+    // A deploy of a new version of @beff/aula-cloud changes the web app (#2244): a tab of the old
+    // one does not render the props of the new Worker with its old code. Its next visit gets 409
+    // and loads the page in full. The version of the pages is the semver of the package.
+    await page.goto(`${APP}/projects/finance`);
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    const old = (await pageDataOf(`${APP}/`, session)).version;
+    const manifest: unknown = JSON.parse(await readFile(join(ROOT, "packages/aula-cloud/package.json"), "utf8"));
+    expect(old).toBe(Reflect.get(Object(manifest), "version"));
+    const workerFile = join(app, "node_modules/@beff/aula-cloud/dist/worker.js");
+    const code = await readFile(workerFile, "utf8");
+    expect(code.split(versionInWorker(old)).length - 1).toBe(1);
+    const deployed = old.replace(/\d+$/, (patch) => String(Number(patch) + 1));
+    await writeFile(workerFile, code.replace(versionInWorker(old), versionInWorker(deployed)));
+    await expect.poll(async () => (await pageDataOf(`${APP}/`, session)).version, { timeout: 30_000 }).toBe(deployed);
+    const loaded = loads;
+    await page.locator(".aula-top-bar").getByRole("link", { name: "Projects", exact: true }).click();
+    await page.waitForURL(`${APP}/`);
+    await expect.poll(() => loads).toBe(loaded + 1);
+    const data: unknown = JSON.parse((await page.locator('script[data-page="app"]').textContent()) ?? "null");
+    expect(Reflect.get(Object(data), "version")).toBe(deployed);
+    expect(errors).toEqual([]);
+
     await page.getByRole("button", { name: "alice@example.com" }).click();
     await page.getByRole("menuitem", { name: "Sign out" }).click();
     // Keycloak ends its session with no page to confirm (the app sends client_id and

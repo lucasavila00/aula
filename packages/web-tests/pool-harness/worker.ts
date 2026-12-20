@@ -4,7 +4,7 @@
 import { Capabilities } from "@beff/diy";
 import { type RunStorageCapability, memoryStorage } from "aula-engine";
 
-import { crashOf } from "../../aula-player/src/crash.ts";
+import { crashOf } from "../../aula-ui/src/crash.ts";
 import { serveWorker } from "../../aula-player/src/pool/serve.ts";
 import * as tasks from "./tasks.ts";
 
