@@ -71,12 +71,13 @@ const PHONON_40M_ES: [Pin; 3] = [
 
 /// The voices, by id `<provider>/<voice>`: the aula voices (aula's own voice of each
 /// language, named after the Kokoro speaker it learns from: `aula/emma`, `aula/dora-pt` and
-/// `aula/dora-es`; each has its language's aula-voice weight file), `cloud/voice`
-/// (Cloudflare AI on aula-cloud: it speaks every language, and has no files), then the English
-/// voices of Phonon, its Brazilian Portuguese voices and its Spanish voices. The license of each
-/// is the license of its model: a `CC-BY-NC-4.0` voice (Phonon 40M) is non-commercial. A Phonon
-/// voice's files are the weights, the tokenizer and the config of its model, then its own file.
-pub(crate) const VOICES: [Voice; 66] = [
+/// `aula/dora-es`; each has its language's aula-voice weight file), the voices of Cloudflare AI
+/// on aula-cloud (`cloud-aura2/pandora`, `cloud-aura2/aquila` and `cloud-gemini/kore`: each
+/// speaks one language, and has no files), then the English voices of Phonon, its Brazilian
+/// Portuguese voices and its Spanish voices. The license of each is the license of its model: a
+/// `CC-BY-NC-4.0` voice (Phonon 40M) is non-commercial. A Phonon voice's files are the weights,
+/// the tokenizer and the config of its model, then its own file.
+pub(crate) const VOICES: [Voice; 68] = [
     Voice {
         id: "aula/emma",
         provider: Provider::Aula,
@@ -108,12 +109,32 @@ pub(crate) const VOICES: [Voice; 66] = [
         files: &[hosted("5b7fc1a583981923788a02a1e5f8ba47376510d6cca2b0699f55673fcc8452ff")],
     },
     Voice {
-        id: "cloud/voice",
+        id: "cloud-aura2/pandora",
         provider: Provider::Cloud,
-        locale: "mul",
-        name: "Cloud",
+        locale: "en-GB",
+        name: "Pandora",
         gender: Gender::Female,
-        description: "Cloudflare AI speaks it. Only aula-cloud has it.",
+        description: "Deepgram Aura-2 on Cloudflare AI. Only aula-cloud has it.",
+        license: "Cloudflare AI",
+        files: &[],
+    },
+    Voice {
+        id: "cloud-aura2/aquila",
+        provider: Provider::Cloud,
+        locale: "es-MX",
+        name: "Aquila",
+        gender: Gender::Male,
+        description: "Deepgram Aura-2 on Cloudflare AI. Only aula-cloud has it.",
+        license: "Cloudflare AI",
+        files: &[],
+    },
+    Voice {
+        id: "cloud-gemini/kore",
+        provider: Provider::Cloud,
+        locale: "pt-BR",
+        name: "Kore",
+        gender: Gender::Female,
+        description: "Gemini TTS on Cloudflare AI. Only aula-cloud has it.",
         license: "Cloudflare AI",
         files: &[],
     },

@@ -14,7 +14,7 @@ aula-cloud is a server of its own. It builds each commit (the build of each comm
 | A site of `aula site` | The same. The page makes each view in the browser ([ADR 04](04-web-and-site.md)). |
 | aula-cloud | Anything that a page or a tool needs: for example the Markdown of each video, the diff of a branch and the result of `aula check`. It makes them in the build of a commit and stores them beside that build. |
 
-A build of aula-cloud is complete or it fails. It narrates, renders and exports everything that a page, a tool or a download needs (the cues of `cloud/voice`, the MP4 of each video) before it passes. A commit that has links has all of its results. No page, card or tool has a "loading", "rendering" or partial state for a built commit, and no code branches on one.
+A build of aula-cloud is complete or it fails. It narrates, renders and exports everything that a page, a tool or a download needs (the cues of the cloud voice, the MP4 of each video) before it passes. A commit that has links has all of its results. No page, card or tool has a "loading", "rendering" or partial state for a built commit, and no code branches on one.
 
 A result that aula-cloud stores belongs to one commit. A new commit gets a new build and new results. aula-cloud does not put a stored result into a bundle.
 

@@ -38,7 +38,8 @@ const tested = await nodeEngine();
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const FIXTURE = "packages/aula-cli/test/fixtures/notes/index.ts";
 
-const cloudVoice = () => planned(tested, () => getEngine(tested).site.runVoice("cloud/voice", "aula/emma", "en"));
+const cloudVoice = () =>
+  planned(tested, () => getEngine(tested).site.runVoice("cloud-aura2/pandora", "aula/emma", "en"));
 
 const unknownVoice = () => planned(tested, () => getEngine(tested).site.runVoice("nope", "aula/emma", "en"));
 
@@ -59,12 +60,12 @@ test("--voice with a name that is not a voice is voice-unknown, and lists the vo
   );
 });
 
-test("--voice cloud/voice is voice-cloud: only aula-cloud speaks it", async () => {
+test("--voice cloud-aura2/pandora is voice-cloud: only aula-cloud speaks it", async () => {
   await using run = await videoRun(await nodeEngine());
-  expect(cloudVoice).toThrow("only aula-cloud speaks cloud/voice");
+  expect(cloudVoice).toThrow("only aula-cloud speaks cloud-aura2/pandora");
   expect(cloudVoice).toThrow(
     expect.objectContaining({
-      diagnostics: [expect.objectContaining({ code: "voice-cloud", hint: expect.not.stringContaining("cloud/voice") })],
+      diagnostics: [expect.objectContaining({ code: "voice-cloud", hint: expect.not.stringContaining("cloud-") })],
     }),
   );
 });

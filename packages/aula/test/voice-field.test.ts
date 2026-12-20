@@ -83,14 +83,16 @@ test("the catalog has the facts of each voice", async () => {
   expect(catalog.voices.map((voice) => voice.id)).not.toContain("aula/aula");
 });
 
-test("every id is <provider>/<voice>, with the provider of its row", async () => {
+test("every id is <provider>/<voice>, with the provider of its row (a cloud voice: cloud-<model>)", async () => {
   await using run = await videoRun(await nodeEngine());
   const catalog = await getCatalogMemoized(await nodeEngine());
   for (const voice of catalog.voices) {
     const [provider, name, ...rest] = voice.id.split("/");
     expect(rest).toEqual([]);
     expect(name).toMatch(/^[a-z0-9-]+$/);
-    expect(provider).toBe(voice.provider);
+    expect(voice.provider === "cloud" ? provider?.replace(/^cloud-[a-z0-9]+$/, "cloud") : provider).toBe(
+      voice.provider,
+    );
   }
 });
 

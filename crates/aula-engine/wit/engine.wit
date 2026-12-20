@@ -2294,10 +2294,10 @@ interface tts {
   /// Writes the kept cue time of `key` in the folder `cues`, for the build `build`, atomically.
   keep-cue: func(cues: string, build: string, key: cue-key, timing: kept-timing) -> result<_, diagnostic>;
   /// The hash of the cue `key` for the build `build`: the SHA-256 of `<build>\n<key>`, in hex. It
-  /// names the file of a kept cue time (`kept-cue`) and the finished cue of `cloud/voice` on
+  /// names the file of a kept cue time (`kept-cue`) and the finished cue of the cloud voice on
   /// aula-cloud (`cues/<hash>` in R2, `/cue/<hash>` on the media origin).
   cue-hash: func(build: string, key: cue-key) -> string;
-  /// The bytes of a finished cue of `cloud/voice`: its samples (16-bit) and its clock.
+  /// The bytes of a finished cue of the cloud voice: its samples (16-bit) and its clock.
   finished-cue: func(speech: cue-speech) -> list<u8>;
   /// The finished cue of `bytes` (`finished-cue`). Other bytes are an error.
   read-finished-cue: func(bytes: list<u8>) -> result<cue-speech, diagnostic>;
@@ -2572,13 +2572,16 @@ interface site {
   /// catalog (`catalog`). `aula` is the version of aula that makes the site: each video bundle
   /// names it. `diagnostics` are the diagnostics of a site that has them: the site list carries
   /// them. `cloud` is the aula-cloud install of the root (`cloud` of `aula.json`): the page loads
-  /// the hosted files that are not in the site from it, and the copies come from it.
+  /// the hosted files that are not in the site from it, and the copies come from it. `narrator` is
+  /// the voice whose cues the host made (aula-cloud: the voice of its build): the page data has
+  /// it, the player starts with it, and offers it (none: each video's recommended voice).
   record site-files-options {
     base: option<string>,
     code: option<site-code>,
     bundled: option<bundled-voices>,
     local-assets: bool,
     cloud: option<string>,
+    narrator: option<string>,
     aula: string,
     diagnostics: option<list<diagnostic>>,
   }
@@ -2607,19 +2610,21 @@ interface site {
   /// `{{aula:lang}}`, `{{aula:title}}` and `{{aula:data}}`), whose files are `page-files`. Each
   /// page is a `player-page`. The site list and `llms.txt` are text of this call. With no videos
   /// and no diagnostics, the site has no files. An error when the page is not the template of
-  /// this version, when `--base` does not start and end with `/`, or when a video needs a voice
-  /// that the site does not bundle.
+  /// this version, when `--base` does not start and end with `/`, when a video needs a voice
+  /// that the site does not bundle, or when `narrator` is not a voice of the language of the site.
   record site-files-result { files: list<site-file>, copied: u32 }
   site-files: func(videos: list<site-source-video>, source: option<site-source>, page: string, page-files: list<string>, options: site-files-options) -> result<site-files-result, diagnostic>;
   /// The data of a page (`PageData` of aula-project): the URL of its site list and of its weight
   /// file (from the site root, or absolute), the pin of the weight file (the file of the
-  /// language's default voice), its language, and the voices that it offers.
+  /// language's default voice), its language, the voices that it offers, and the voice that the
+  /// player starts with (none: each video's recommended voice).
   record player-page-data {
     %list: string,
     weights-url: string,
     weights: pinned-file,
     language: narration-language,
     voices: list<string>,
+    narrator: option<string>,
   }
   /// A page of a player: its title, whether it plays a video, its `<base href>` (the site root;
   /// none: no base), the tags of its head after the title and its data.
@@ -2847,4 +2852,15 @@ world aula {
   export music;
   export site;
   export install;
+}
+
+/// The cloud component (crates/aula-cloud): everything that the aula-cloud Worker needs of the
+/// engine, and nothing else. It calls the same Rust as the engine. A new need of the Worker is a
+/// new function here.
+world cloud {
+  use types.{diagnostic};
+  /// The `diff-snapshots` of `engine` (`aula diff`).
+  export diff-snapshots: func(base: option<string>, head: string) -> result<string, diagnostic>;
+  /// The `hosted-origin` of `site`: the origin of aula's host.
+  export hosted-origin: func() -> string;
 }

@@ -1,9 +1,9 @@
-// `cloud/voice` in the player of aula-cloud (ADR 03): Cloudflare AI spoke each cue in the build of
+// The cloud voice in the player of aula-cloud (ADR 03, a voice of the provider `cloud`): Cloudflare AI spoke each cue in the build of
 // the commit (`aula narrate`), and aula-cloud keeps the finished cue (its samples and its word
 // times) by the hash of its key (`cueHash` of the engine). The player reads the finished cue of
 // each cue: no voice runs in the page. Its predicted clock is aula-voice's, as for each voice.
 // Only the page that aula-cloud serves has the cues (`CloudCuesCapability`): another page has no
-// `cloud/voice` in its menu.
+// cloud voice in its menu.
 
 import type { NarrationLanguage } from "@beff/aula";
 import type { Capabilities, Capability } from "@beff/diy";
@@ -34,7 +34,7 @@ export interface CloudCues {
 /** The finished cues of the page: a page that aula-cloud does not serve has none (an error). */
 export type CloudCuesCapability = Capability<"cloudCues", () => Promise<CloudCues>>;
 
-/** The default aula voice of `language`: the reference of the predicted clock of `cloud/voice`. */
+/** The default aula voice of `language`: the reference of the predicted clock of the cloud voice. */
 function getCloudReferenceMemoized(
   capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
   language: NarrationLanguage,
@@ -45,7 +45,7 @@ function getCloudReferenceMemoized(
   });
 }
 
-/** The narrator of `cloud/voice` speaking `language`, kept in `runStorage`: each speech is the
+/** The narrator of the cloud voice speaking `language`, kept in `runStorage`: each speech is the
  * finished cue of its key. Its predicted clock is aula-voice's. */
 function getCloudNarratorMemoized(
   capabilities: Capabilities<AssetsCapability | CloudCuesCapability | RunStorageCapability>,
@@ -76,7 +76,7 @@ function getCloudNarratorMemoized(
   });
 }
 
-/** The narrator of `voice` speaking `language` in a worker of the player: `cloud/voice` reads the
+/** The narrator of `voice` speaking `language` in a worker of the player: a cloud voice reads the
  * finished cues of the page, another voice is `voiceNarrator`. */
 export function playerNarrator(
   capabilities: Capabilities<AssetsCapability | CloudCuesCapability | PhononCapability | RunStorageCapability>,

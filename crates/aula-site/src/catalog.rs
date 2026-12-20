@@ -135,8 +135,8 @@ pub fn languages() -> &'static [Language] {
     &LANGUAGES
 }
 
-/// The voices, in the order of the dialog of the voices: the aula voices, `cloud/voice`, then
-/// the Phonon voices.
+/// The voices, in the order of the dialog of the voices: the aula voices, the voices of
+/// aula-cloud, then the Phonon voices.
 pub fn voices() -> &'static [Voice] {
     &VOICES
 }
@@ -152,17 +152,13 @@ pub fn voice(id: &str) -> Option<&'static Voice> {
 }
 
 impl Voice {
-    /// True when the voice speaks `language`: `cloud/voice` speaks every language; an aula or
-    /// Phonon voice speaks the language whose locales have its locale.
+    /// True when the voice speaks `language`: the language whose locales have its locale.
     pub fn speaks(&self, language: NarrationLanguage) -> bool {
-        match self.provider {
-            Provider::Cloud => true,
-            Provider::Aula | Provider::Phonon => language.info().locales.contains(&self.locale),
-        }
+        language.info().locales.contains(&self.locale)
     }
 
     /// The files of the voice speaking `language`: the files of the voice when it speaks
-    /// `language`, and none otherwise. `cloud/voice` has no files.
+    /// `language`, and none otherwise. The voices of aula-cloud have no files.
     pub fn files_in(&self, language: NarrationLanguage) -> Vec<PinnedFile> {
         match self.provider {
             Provider::Cloud => Vec::new(),
@@ -173,7 +169,7 @@ impl Voice {
         }
     }
 
-    /// Every file of the voice: its files, or none for `cloud/voice`.
+    /// Every file of the voice: its files, or none for the voices of aula-cloud.
     pub fn all_files(&self) -> Vec<PinnedFile> {
         match self.provider {
             Provider::Cloud => Vec::new(),
@@ -228,7 +224,7 @@ fn wrong_language(voice: &Voice, language: NarrationLanguage) -> Diagnostic {
 }
 
 /// The voices that a run in `language` can give, the default voice of the language first: each
-/// voice that speaks it, but `cloud/voice`.
+/// voice that speaks it, but the voices of aula-cloud.
 fn run_voices(language: NarrationLanguage) -> impl Iterator<Item = &'static Voice> {
     let default = default_voice(language);
     let first = VOICES.iter().find(move |voice| voice.id == default);
@@ -262,8 +258,8 @@ pub fn voice_files(id: &str, language: NarrationLanguage) -> Result<VoiceFiles, 
 }
 
 /// The voice of a run in `language`: `given` (`--voice`), else `recommended` (the narrator of the
-/// theme). `voice-unknown` when it is not a voice, `voice-cloud` for `cloud/voice` (only the
-/// player of aula-cloud speaks it), `voice-language` when it does not speak `language`.
+/// theme). `voice-unknown` when it is not a voice, `voice-cloud` for a voice of aula-cloud (only
+/// the build of aula-cloud makes its cues), `voice-language` when it does not speak `language`.
 pub fn run_voice(
     given: Option<&str>,
     recommended: &str,
@@ -315,7 +311,7 @@ mod tests {
             let provider = match voice.provider {
                 Provider::Aula => "aula/",
                 Provider::Phonon => "phonon/",
-                Provider::Cloud => "cloud/",
+                Provider::Cloud => "cloud-",
             };
             assert!(voice.id.starts_with(provider));
         }
@@ -397,9 +393,11 @@ mod tests {
             run_voice(Some("aula/emma"), "aula/dora-pt", NarrationLanguage::PtBr).unwrap_err();
         assert_eq!(aula_wrong.code.as_deref(), Some("voice-language"));
         let cloud =
-            run_voice(Some("cloud/voice"), "aula/emma", NarrationLanguage::PtBr).unwrap_err();
+            run_voice(Some("cloud-gemini/kore"), "aula/emma", NarrationLanguage::PtBr).unwrap_err();
         assert_eq!(cloud.code.as_deref(), Some("voice-cloud"));
-        assert_eq!(cloud.message, "only aula-cloud speaks cloud/voice");
+        assert_eq!(cloud.message, "only aula-cloud speaks cloud-gemini/kore");
+        assert!(voice("cloud-gemini/kore").unwrap().speaks(NarrationLanguage::PtBr));
+        assert!(!voice("cloud-aura2/pandora").unwrap().speaks(NarrationLanguage::Es));
     }
 
     #[test]

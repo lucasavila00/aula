@@ -1,5 +1,12 @@
 # @beff/aula-cli
 
+## 0.43.2
+
+### Patch Changes
+
+- 4ce37ee: Every file of aula's host is a row of one manifest, and the origin of the host is in one place, in the engine. The CLI and aula-cloud get the same files from the same URLs as before.
+- cd39a01: A video with music plays in the card of Claude. The media origin of aula-cloud now serves the hosted files (the music stems, the taggers), and the player in the card gets them from the media origin. Claude lets the card connect only to that origin.
+
 ## 0.43.1
 
 ### Patch Changes

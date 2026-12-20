@@ -53,6 +53,8 @@ const aulaVoiceWeights = () => {
   if (file == null) throw new Error("the English default voice has no file");
   return file;
 };
+/** The voices of a site of `aula site` in English: the aula voice of the language and the Phonon
+ * voices, but no voice of aula-cloud. */
 const englishVoices = () => {
   const catalog = catalogNow();
   return catalog.voices
@@ -349,6 +351,7 @@ test(
       weights: weightsAt(placeOf(aulaVoiceWeights())?.url),
       language: "en",
       voices: englishVoices(),
+      narrator: null,
     });
     expect(existsSync(path.join(out, COPIES))).toBe(false);
     expect(existsSync(path.join(out, "assets"))).toBe(true);
@@ -1023,6 +1026,7 @@ test(
         weights: weightsAt(copyOf(aulaVoiceWeights())),
         language: "en",
         voices: ["aula/emma"],
+        narrator: null,
       });
     }
     expect(lines.at(-1)).toMatch(new RegExp(`: 3 videos, ${String(new Set(files).size)} files, `));
@@ -1035,6 +1039,7 @@ test(
       weights: weightsAt(placeOf(aulaVoiceWeights())?.url),
       language: "en",
       voices: englishVoices(),
+      narrator: null,
     });
   },
 );

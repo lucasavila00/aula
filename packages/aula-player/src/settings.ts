@@ -393,16 +393,20 @@ const NO_MIX: MusicMix = {
 
 /** The video's value of each setting: the field of `theme`, the default voice of the language
  * (`narrator`) and the catalog's `mix`, or the default of the setting (the captions, and each
- * setting before the build loads the video). The mode's is `scheme`, the browser's mode (Auto). */
+ * setting before the build loads the video). The narrator is `hostNarrator`, the voice whose cues
+ * the host made (`PageData.narrator`), when it has one. The mode's is `scheme`, the browser's mode
+ * (Auto). */
 export const videoValues = (
   theme: VideoTheme | null | undefined,
   scheme: Mode,
   catalog: NarrationCatalog | null | undefined,
+  hostNarrator: string | null | undefined,
   language?: NarrationLanguage | null | undefined,
 ): SettingValues => {
   const selected = language ?? theme?.language ?? "en";
   return {
-    narrator: theme?.narrator ?? (catalog == null ? "" : catalogLanguage(catalog, selected).defaultVoice),
+    narrator:
+      hostNarrator ?? theme?.narrator ?? (catalog == null ? "" : catalogLanguage(catalog, selected).defaultVoice),
     captions: theme ? { on: theme.captions.on, size: theme.captions.size } : SETTINGS_DEFAULTS.captions,
     captionColors: theme?.captions.colors ?? SETTINGS_DEFAULTS.captionColors,
     captionWords: SETTINGS_DEFAULTS.captionWords,

@@ -199,7 +199,7 @@ test("the pauses and the mix parsers take their shapes, and ignore the fields th
   const loud = { ...MIX, levelDb: -6, ducksDb: { ...MIX.ducksDb, bass: 0 } };
   expect(read(SETTINGS.mix, JSON.stringify({ ...loud, reverb: 1 })).value).toEqual(viewer(loud));
   // The video's value of the mix is the catalog's mix.
-  expect(videoValues(null, "light", CATALOG).mix).toEqual(MIX);
+  expect(videoValues(null, "light", CATALOG, null).mix).toEqual(MIX);
 });
 
 test("the mode parser takes light and dark; a value that does not parse is Auto, and its key stays", () => {
@@ -291,7 +291,7 @@ test("a setting with no key is the video's value; a pick keeps the viewer's valu
 
 test("the video's value comes from the theme of the video: its narrator, its captions (with their colours) and its pauses; the speed, the mark of the spoken word and the mix, with no field in the theme, are their defaults; the mode's is the browser's mode", () => {
   const pauses = { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 };
-  expect(videoValues(null, "light", CATALOG)).toEqual({
+  expect(videoValues(null, "light", CATALOG, null)).toEqual({
     narrator: "aula/emma",
     captions: { on: true, size: "medium" },
     captionColors: "white-on-dark",
@@ -301,8 +301,8 @@ test("the video's value comes from the theme of the video: its narrator, its cap
     mix: MIX,
     mode: "light",
   });
-  expect(videoValues(null, "light", CATALOG, "pt-br").narrator).toBe("aula/dora-pt");
-  expect(videoValues(null, "light", CATALOG, "es").narrator).toBe("aula/dora-es");
+  expect(videoValues(null, "light", CATALOG, null, "pt-br").narrator).toBe("aula/dora-pt");
+  expect(videoValues(null, "light", CATALOG, null, "es").narrator).toBe("aula/dora-es");
   const slow = { paragraphPauseSeconds: 3, sentencePauseSeconds: 0.5 };
   const theme = {
     narrator: "phonon/maeve",
@@ -312,7 +312,7 @@ test("the video's value comes from the theme of the video: its narrator, its cap
     page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true, slides: true },
     background: "#0F1318",
   } as const;
-  expect(videoValues(theme, "dark", CATALOG)).toEqual({
+  expect(videoValues(theme, "dark", CATALOG, null)).toEqual({
     narrator: "phonon/maeve",
     captions: { on: false, size: "large" },
     captionColors: "yellow-on-dark",
@@ -323,8 +323,8 @@ test("the video's value comes from the theme of the video: its narrator, its cap
     mode: "dark",
   });
   // The value of a setting: the viewer's value, else the video's value.
-  expect(valueOf(VIDEO, videoValues(theme, "dark", CATALOG).captions)).toEqual({ on: false, size: "large" });
-  expect(valueOf(viewer({ on: true, size: "small" }), videoValues(theme, "dark", CATALOG).captions)).toEqual({
+  expect(valueOf(VIDEO, videoValues(theme, "dark", CATALOG, null).captions)).toEqual({ on: false, size: "large" });
+  expect(valueOf(viewer({ on: true, size: "small" }), videoValues(theme, "dark", CATALOG, null).captions)).toEqual({
     on: true,
     size: "small",
   });

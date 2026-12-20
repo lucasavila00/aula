@@ -81,12 +81,32 @@
       ]
     },
     {
-      "id": "cloud/voice",
+      "id": "cloud-aura2/pandora",
       "provider": "cloud",
-      "locale": "mul",
-      "name": "Cloud",
+      "locale": "en-GB",
+      "name": "Pandora",
       "gender": "female",
-      "description": "Cloudflare AI speaks it. Only aula-cloud has it.",
+      "description": "Deepgram Aura-2 on Cloudflare AI. Only aula-cloud has it.",
+      "license": "Cloudflare AI",
+      "files": []
+    },
+    {
+      "id": "cloud-aura2/aquila",
+      "provider": "cloud",
+      "locale": "es-MX",
+      "name": "Aquila",
+      "gender": "male",
+      "description": "Deepgram Aura-2 on Cloudflare AI. Only aula-cloud has it.",
+      "license": "Cloudflare AI",
+      "files": []
+    },
+    {
+      "id": "cloud-gemini/kore",
+      "provider": "cloud",
+      "locale": "pt-BR",
+      "name": "Kore",
+      "gender": "female",
+      "description": "Gemini TTS on Cloudflare AI. Only aula-cloud has it.",
       "license": "Cloudflare AI",
       "files": []
     },

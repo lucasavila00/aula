@@ -573,10 +573,9 @@ const GROUP_HEADINGS: Readonly<Record<string, (strings: UiStrings) => string>> =
 };
 
 /** The groups of the voices in the dialog of the voices, in order, for a video in `language`:
- * one group for each heading of the locales of the language in the engine's catalog. The aula
- * voices and the Phonon voices of a locale are listed in its group; `cloud/voice` on aula-cloud
- * is listed once, in the first group. No branch on a language tag: a new group is a catalog row
- * and a heading row. */
+ * one group for each heading of the locales of the language in the engine's catalog. The aula,
+ * Phonon and cloud voices of a locale are listed in its group. No branch on a language tag: a new
+ * group is a catalog row and a heading row. */
 interface VoiceGroup {
   language: string;
   heading: string;
@@ -593,10 +592,10 @@ function voiceGroups(catalog: NarrationCatalog, language: NarrationLanguage, str
     if (found != null) found.locales.add(locale);
     else groups.set(heading, { id: locale, heading, locales: new Set([locale]) });
   }
-  return [...groups.values()].map((group, index) => ({
+  return [...groups.values()].map((group) => ({
     language: group.id,
     heading: group.heading,
-    include: (voice: Voice) => group.locales.has(voice.locale) || (index === 0 && voice.provider === "cloud"),
+    include: (voice: Voice) => group.locales.has(voice.locale),
   }));
 }
 
@@ -684,8 +683,14 @@ function VoicesDialog({
       (voice) => group.include(voice) && state.voices.includes(voice.id),
     );
     if (shown.length === 0) continue;
-    // Female voices first, as the demo of Phonon lists them.
-    const sorted = [...shown.filter((v) => v.gender === "female"), ...shown.filter((v) => v.gender !== "female")];
+    // The voice of the host first (the voice of the build on aula-cloud), then the female voices,
+    // as the demo of Phonon lists them.
+    const others = shown.filter((v) => v.id !== state.hostNarrator);
+    const sorted = [
+      ...shown.filter((v) => v.id === state.hostNarrator),
+      ...others.filter((v) => v.gender === "female"),
+      ...others.filter((v) => v.gender !== "female"),
+    ];
     sections.push(
       <section key={group.language} aria-labelledby={`voices-group-${String(index)}`}>
         <h3

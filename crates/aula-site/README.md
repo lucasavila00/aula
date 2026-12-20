@@ -11,7 +11,8 @@ bundle, the name of the site list), the
 hosted files that a site has and the place of each, and the headers of cross-origin isolation. It also has the one registry of the narration languages and
 of the voices (`catalog`), the tagger files (`taggers`) and the music stem library (`stems`):
 a site lists them, and each hosted file is pinned there. It reads and checks `aula.json`
-(`aula_json`) with that catalog, and writes its diagnostics.
+(`aula_json`) with that catalog, and writes its diagnostics. It diffs two snapshots
+of `aula check --snapshot` (`snapshot`), for `aula diff` and the aula-cloud Worker.
 
 It is a separate crate because every file and every path of a site is made here and only here.
 The CLI reads the built page, gives it here with what its repository says (`site_files`), and writes

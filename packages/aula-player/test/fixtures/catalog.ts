@@ -11,8 +11,8 @@ import { start, type UiState } from "../../src/ui/state.ts";
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- catalog.json is the engine's catalog (test/catalog.test.ts)
 export const CATALOG = catalog as NarrationCatalog;
 
-/** The voices of a site in `language` (`PageData.voices`): the aula and Phonon voices of the
- * locales of the language. */
+/** The voices of a site of `aula site` in `language` (`PageData.voices`): the aula and Phonon
+ * voices of the locales of the language, but the voices of aula-cloud. */
 export const pageVoices = (language: NarrationLanguage): string[] =>
   CATALOG.voices
     .filter((voice) => voice.provider !== "cloud" && catalogLanguage(CATALOG, language).locales.includes(voice.locale))
@@ -20,4 +20,5 @@ export const pageVoices = (language: NarrationLanguage): string[] =>
 
 /** The start state of the UI of a page in `language` (`start` of ui/state.ts) that has read the
  * catalog of its site bundle. */
-export const started = (language: NarrationLanguage): UiState => start(language, pageVoices(language), "full", CATALOG);
+export const started = (language: NarrationLanguage): UiState =>
+  start(language, pageVoices(language), "full", CATALOG, null);

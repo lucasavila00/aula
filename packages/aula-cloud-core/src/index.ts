@@ -1,4 +1,4 @@
-// aula-cloud-core: the data of aula-cloud's pages and cards, the finished cues of `cloud/voice`,
+// aula-cloud-core: the data of aula-cloud's pages and cards, the finished cues of the cloud voice,
 // and the link formats that the Worker, the web app and the player share. No I/O, no React and no
 // Worker API.
 export { cardLine } from "./card.ts";
@@ -39,6 +39,7 @@ export {
   commitsUrl,
   COMMITS_PER_PAGE,
   countLine,
+  deploymentsUrl,
   draftsUrl,
   historyUrl,
   jobUrl,
@@ -66,6 +67,8 @@ export type {
   CommitProps,
   CommitRow,
   CommitsProps,
+  DeploymentRow,
+  DeploymentsProps,
   DraftFilter,
   DraftState,
   HistoryProps,
@@ -79,6 +82,7 @@ export type {
   Pages,
   Published,
   RepositoryBuildsProps,
+  RepositoryDeploymentsProps,
   RepositoryProps,
   RepositoryRow,
   ScriptKind,

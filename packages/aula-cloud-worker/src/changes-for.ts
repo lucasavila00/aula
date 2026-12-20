@@ -1,17 +1,17 @@
 // What a commit changes, for the pages and list: the snapshot of the current job of the commit
-// and the snapshot of the current job of its base, diffed on demand with the engine of aula (the
-// Rust `diff-snapshots` that the Worker bundles, diff-engine.ts); no diff is stored in R2. The
+// and the snapshot of the current job of its base, diffed on demand with the cloud component of
+// aula (the Rust `diff-snapshots` that the Worker bundles, `aula-engine/cloud`); no diff is stored in R2. The
 // base is the version before it for a commit of main, and for a draft commit the newest version
 // whose commit of main or whose source is in its history (the same base that publish uses,
 // `publishBase`); null when it has none.
 
 import { type Changes, Parsers, videoLinks } from "aula-cloud-core";
+import { cloud } from "aula-engine/cloud";
 import { parseJson } from "aula-engine/errors";
 
 import { readSnapshot } from "./build.ts";
 import { versionsOfRepository } from "./cache.ts";
 import { changesOf } from "./changes.ts";
-import { diffSnapshots } from "./diff-engine.ts";
 import type { Env } from "./env.ts";
 import { currentJob } from "./records.ts";
 import { historyOf, repository as openRepository } from "./repos.ts";
@@ -55,7 +55,7 @@ export async function changesFor(
   const base = baseCommit == null ? null : await snapshotOf(env, repository, baseCommit);
   if (baseCommit != null && base == null) return null;
   const baseText = base == null ? null : JSON.stringify(base);
-  const json = await diffSnapshots(baseText, JSON.stringify(head));
+  const json = (await cloud()).diffSnapshots(baseText, JSON.stringify(head));
   const value = parseJson(json);
   if (value._tag === "Left") throw new Error("the diff of the snapshots of aula is not JSON");
   const parsed = Parsers.Diff.safeParse(value.right);

@@ -177,6 +177,7 @@ export function pageShell(
     uiStrings(language),
     language,
     voices ?? pageVoices(language),
+    null,
     "full",
   );
   page.catalog(CATALOG);

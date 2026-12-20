@@ -5,7 +5,7 @@
 // player (the player lite). The link Open in the app is `ui/open-link`. The card does not publish.
 // The tool watch, that only the card calls on Play, gives the card URL of the site of a link
 // (media-auth.ts) and the URL of its player (`/public/player/<player id>/lite.html`): the result of
-// show holds no token. The card plays only the cues of `cloud/voice` of the build: watch refuses a
+// show holds no token. The card plays only the cues of the voice of aula-cloud of the build: watch refuses a
 // site whose build made none.
 
 import type { Capabilities } from "@beff/diy";
@@ -43,19 +43,29 @@ async function titleOf(env: Env, site: string, video: string, fallback: string):
   return typeof manifest?.title === "string" && manifest.title !== "" ? manifest.title : fallback;
 }
 
-/** A link of a built video of this app. */
-interface BuiltLink {
-  readonly repository: string;
-  /** The commit of a preview link; null for a link of main. */
-  readonly commit: string | null | undefined;
-  /** The video in the site; "" for the video at the top. */
-  readonly video: string;
-  /** The passed build of the commit. */
-  readonly build: Extract<Built, { readonly site: string }>;
-}
+/** A valid link of this app, and the state of the build that makes its video. */
+type Inspected =
+  | {
+      readonly status: "ready";
+      readonly repository: string;
+      /** The commit of a preview link; null for a link of main. */
+      readonly commit: string | null | undefined;
+      /** The video in the site; "" for the video at the top. */
+      readonly video: string;
+      /** The passed build of the commit. */
+      readonly build: Extract<Built, { readonly site: string }>;
+    }
+  | {
+      readonly status: "loading" | "error";
+      readonly repository: string;
+      readonly commit: string | null | undefined;
+      readonly video: string;
+    }
+  | { readonly refused: string };
 
-/** The build of a link of this app, or why it is not a link of a built video. */
-async function builtLink(env: Env, config: Settings, link: string): Promise<BuiltLink | { readonly refused: string }> {
+/** The state of the build of a link of this app, or why it is not a link of a video. A link whose
+ * build runs or failed is still a link of this app: its card says Loading… or Error. */
+async function inspectLink(env: Env, config: Settings, link: string): Promise<Inspected> {
   const url = URL.canParse(link) ? new URL(link) : null;
   const no = (why: string) => ({ refused: `${link} ${why}` });
   if (url?.origin !== config.app.origin || url.search !== "" || url.hash !== "") {
@@ -72,30 +82,27 @@ async function builtLink(env: Env, config: Settings, link: string): Promise<Buil
   const at = commit ?? (await mainOf(env, named));
   if (at == null) return no(`is no video: ${named} has no published video`);
   const current = await currentJob(env.DB, "build", named, at);
-  if (current == null) {
-    const newest = (await jobsOf(env.DB, named, at)).find((row) => row.kind === "build");
-    if (newest != null && (newest.state === "failed" || newest.state === "stopped" || newest.state === "refused")) {
-      const why = newest.state === "refused" ? "was refused" : "failed";
-      return no(`is no video: the build of ${at} ${why} (list gives its errors)`);
-    }
-    return no(`is no video yet: the build of ${at} has not ended`);
+  if (current != null) {
+    const result = await readJob(env.BUNDLES, current.id);
+    if (result == null) return { status: "loading", repository: named, commit, video };
+    if ("errors" in result) return { status: "error", repository: named, commit, video };
+    if (!result.videos.includes(video)) return no(`is no video: the build of ${at} has no video ${video}`);
+    return { status: "ready", repository: named, commit, video, build: result };
   }
-  const build = await readJob(env.BUNDLES, current.id);
-  if (build == null) return no(`is no video yet: the build of ${at} has not ended`);
-  if ("errors" in build) {
-    const why = build.refused === true ? "was refused" : "failed";
-    return no(`is no video: the build of ${at} ${why} (list gives its errors)`);
+  const newest = (await jobsOf(env.DB, named, at)).find((row) => row.kind === "build");
+  if (newest != null && (newest.state === "failed" || newest.state === "stopped" || newest.state === "refused")) {
+    return { status: "error", repository: named, commit, video };
   }
-  if (!build.videos.includes(video)) return no(`is no video: the build of ${at} has no video ${video}`);
-  return { repository: named, commit, video, build };
+  return { status: "loading", repository: named, commit, video };
 }
 
 /** The card of a link of this app, or why it is not one. */
 async function card(env: Env, config: Settings, link: string): Promise<Card | { readonly refused: string }> {
-  const built = await builtLink(env, config, link);
-  if ("refused" in built) return built;
-  const { repository: named, commit, video, build } = built;
-  const title = await titleOf(env, build.site, video, video || named);
+  const inspected = await inspectLink(env, config, link);
+  if ("refused" in inspected) return inspected;
+  const { repository: named, commit, video } = inspected;
+  const build = inspected.status === "ready" ? inspected.build : null;
+  const title = build == null ? video || named : await titleOf(env, build.site, video, video || named);
   if (commit == null) return { kind: "main", link, title, repository: named };
   const heads = ((await refsOf(env, named))?.heads ?? [])
     .filter(({ commit: oid, name: branch }) => oid === commit && branch !== "main")
@@ -106,7 +113,7 @@ async function card(env: Env, config: Settings, link: string): Promise<Card | { 
     title,
     repository: named,
     branches: heads.toSorted(),
-    behind: await behindOfBuild(env.BUNDLES, build),
+    behind: build == null ? undefined : await behindOfBuild(env.BUNDLES, build),
   };
 }
 
@@ -125,25 +132,34 @@ export async function show(
   return { cards: answers.flatMap((answer) => ("refused" in answer ? [] : [answer])) };
 }
 
-/** The answer of watch to a link: the card URL of its video (one hour) and the URL of the card
- * page of its player (the same for each video with the same player bytes), or why it is not a
- * link of a built video. */
+/** The answer of watch to a link: the state of its build, and when it is ready, the card URL of
+ * its video (one hour) and the URL of the card page of its player (the same for each video with the
+ * same player bytes). A refusal is why the link is not a video of this app. */
+export type Watched =
+  | { readonly state: "ready"; readonly site: string; readonly player: string }
+  | { readonly state: "loading" }
+  | { readonly state: "error" };
+
 export async function watch(
   capabilities: Capabilities<WallClockCapability>,
   env: Env,
   config: Settings,
   link: string,
-): Promise<{ readonly site: string; readonly player: string } | { readonly refused: string }> {
-  const built = await builtLink(env, config, link);
-  if ("refused" in built) return built;
-  const { site } = built.build;
+): Promise<Watched | { readonly refused: string }> {
+  const inspected = await inspectLink(env, config, link);
+  if ("refused" in inspected) return inspected;
+  if (inspected.status !== "ready") return { state: inspected.status };
+  const { site } = inspected.build;
   const stored = await readSite(env.BUNDLES, site);
   if (stored == null) return { refused: `${link} is no video: its site is missing` };
   if (stored.cloud == null) {
-    return { refused: `${link} does not play in the chat: its build made no cue of cloud/voice. Open it in the app.` };
+    return {
+      refused: `${link} does not play in the chat: its build made no cue of the voice of aula-cloud. Open it in the app.`,
+    };
   }
   return {
-    site: await cardUrl(capabilities, config, site, built.video === "" ? "" : `${built.video}/`),
+    state: "ready",
+    site: await cardUrl(capabilities, config, site, inspected.video === "" ? "" : `${inspected.video}/`),
     player: `${config.media.origin}/public/player/${stored.player}/lite.html`,
   };
 }

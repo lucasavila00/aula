@@ -14,7 +14,7 @@ export interface SiteTarFile {
 }
 
 /** What sites/<id>.json keeps: the aula version, the id of its player (players/<id>.json), the
- * path that the link opens, its files, and its finished cues of `cloud/voice` (null: the build
+ * path that the link opens, its files, and its finished cues of the voice of aula-cloud (null: the build
  * made none). */
 export interface SiteRecord {
   readonly aula: string;

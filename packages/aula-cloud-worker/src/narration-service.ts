@@ -7,7 +7,7 @@ import type { Capabilities } from "@beff/diy";
 import { type NarrationCuesAnswer, Parsers } from "aula-cloud-core";
 
 import type { FetchCapability } from "./capabilities.ts";
-import { CUE_HASH, cueKey, cueVoice, type NarrationEnv, speak } from "./narration.ts";
+import { CUE_HASH, cueKey, cueVoice, type NarrationEnv, narratorId, speak } from "./narration.ts";
 import { once } from "./r2.ts";
 
 /** The largest finished cue that the Worker stores: 50 MB. */
@@ -36,7 +36,7 @@ export interface NarrationBuilder {
   narratedCue(hash: string): Promise<void>;
 }
 
-/** The answer of the narration service to `request`: GET /voice, POST /cues, POST /speech,
+/** The answer of the narration service to `request`: GET /voice, GET /narrator, POST /cues, POST /speech,
  * PUT /cue/<hash>, or 403 for anything else. The request bodies and the cue hash are parsed here. */
 export async function handleNarration(
   capabilities: Capabilities<FetchCapability>,
@@ -46,6 +46,7 @@ export async function handleNarration(
 ): Promise<Response> {
   const url = new URL(request.url);
   if (request.method === "GET" && url.pathname === "/voice") return new Response(cueVoice(env));
+  if (request.method === "GET" && url.pathname === "/narrator") return new Response(narratorId(env));
   if (request.method === "POST" && url.pathname === "/cues") {
     const body: unknown = await request.json();
     const parsed = Parsers.NarrationCuesRequest.safeParse(body);
@@ -82,5 +83,5 @@ export async function handleNarration(
     await builder.narratedCue(hash);
     return new Response(null, { status: 204 });
   }
-  return new Response("the Container may only ask for the narration of cloud/voice\n", { status: 403 });
+  return new Response("the Container may only ask for the narration of the voice of aula-cloud\n", { status: 403 });
 }

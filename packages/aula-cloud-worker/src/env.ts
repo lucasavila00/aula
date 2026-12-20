@@ -31,7 +31,7 @@ export interface Env extends LimitEnv {
   readonly AULA_LANGUAGE?: string | null | undefined;
   /** The gate of `buildsAtOnce` (gate.ts). */
   readonly BUILD_GATE: DurableObjectNamespace<BuildGate>;
-  /** Cloudflare AI, which speaks `cloud/voice` (narration.ts): the `AI` binding, or the entrypoint
+  /** Cloudflare AI, which speaks the voice of aula-cloud (narration.ts): the `AI` binding, or the entrypoint
    * `DevAI` with `aula-cloud wrangler --dev`. */
   readonly AI: {
     run(
@@ -41,7 +41,7 @@ export interface Env extends LimitEnv {
     ): unknown;
   };
   /** The origin that the Worker gets a hosted file from when R2 does not have it: the fake host
-   * of the cloud tests. Unset: aula's host (`HOSTED_ORIGIN` of hosted.ts). */
+   * of the cloud tests. Unset: aula's host (`hosted-origin` of the cloud component, hosted.ts). */
   readonly HOSTED_ORIGIN?: string | null | undefined;
   /** The D1 database: the records of the jobs (records.ts makes its table), the starts of the
    * hourly MCP limits (rate.ts) and the preferences. */

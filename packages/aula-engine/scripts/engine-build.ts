@@ -1,16 +1,19 @@
-// Builds the two WebAssembly components of a checkout: a Rust crate (wasm32-unknown-unknown)
+// Builds the three WebAssembly components of a checkout: a Rust crate (wasm32-unknown-unknown)
 // -> a component (`jco new`) -> the components it imports plugged in (crates/aula-compose, as
 // `wac plug`) -> JS + core wasm in a `generated` folder (`jco transpile`).
 // - the engine: crates/aula-engine -> packages/aula-engine/src/generated, as an `instantiate` function
 //   that does nothing at import time: src/load.ts compiles its core wasm files and passes the
 //   host (src/host.ts) in `engineClient()`. eSpeak NG (crates/aula-voice-g2p/espeak/espeak.wasm,
 //   built by its own build.sh and committed) is plugged in;
+// - the cloud component: crates/aula-cloud (the world `cloud` of engine.wit) ->
+//   packages/aula-engine/src/cloud/generated, as an `instantiate` function too: the aula-cloud
+//   Worker loads only it (src/cloud/);
 // - the renderer: crates/aula-render -> packages/aula-cli/src/generated.
 // It also builds the sampler of the scene (crates/aula-sampler) as a plain core module, with no
 // component: packages/aula-engine/src/generated/sampler.wasm. The render worker of the web app
 // loads it (src/sampler.ts). The native `constants` binary of the engine
 // (crates/aula-engine/src/bin/constants.rs) gives generated/constants.ts. Last, the license
-// texts of the Rust crates in the three wasm files: generated/rust-crates-LICENSES.txt
+// texts of the Rust crates in the four wasm files: generated/rust-crates-LICENSES.txt
 // (rust-licenses.ts).
 // `pnpm build:engine` and the package's `prepare` run it. A published package ships the built
 // components.
@@ -46,6 +49,12 @@ const COMPONENTS: Component[] = [
     name: "aula",
     lazy: true,
     plugs: [join(ROOT, "crates/aula-voice-g2p/espeak/espeak.wasm")],
+  },
+  {
+    crate: "aula-cloud",
+    out: join(ROOT, COMPONENT_OUTPUTS.cloud),
+    name: "aula-cloud",
+    lazy: true,
   },
   {
     crate: "aula-render",
@@ -425,7 +434,7 @@ async function build(component: Component): Promise<void> {
         .toString("utf8")
         .replace(/^"use components";\r?\n/, "");
       writeFileSync(path, text);
-    } else if (name.startsWith("interfaces/") && name.endsWith(".d.ts")) {
+    } else if (name.endsWith(".d.ts")) {
       writeFileSync(path, widenOptions(Buffer.from(bytes).toString("utf8")));
     } else {
       writeFileSync(path, name.endsWith(".wasm") ? stripNames(bytes) : bytes);
@@ -484,5 +493,5 @@ function writeConstants(): void {
 for (const component of COMPONENTS) await build(component);
 writeConstants();
 buildSampler();
-// The licenses of the Rust crates in the three wasm files (rust-licenses.ts).
+// The licenses of the Rust crates in the four wasm files (rust-licenses.ts).
 writeRustLicenses(ROOT, join(ROOT, COMPONENT_OUTPUTS.engine, RUST_LICENSES_FILE));
