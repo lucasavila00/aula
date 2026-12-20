@@ -39,9 +39,12 @@ export class Slots {
     return promise;
   }
 
-  /** Releases the slot of `key`, and gives it to the first waiting build. Releasing a key that
-   * holds no slot does nothing. */
+  /** Releases the slot of `key`, and gives it to the first waiting build. A key that still waits
+   * leaves the queue: its job stopped, and it never gets a slot. Releasing a key that holds no
+   * slot and does not wait does nothing. */
   release(key: string): void {
+    const waiting = this.waiting.findIndex((one) => one.key === key);
+    if (waiting !== -1) this.waiting.splice(waiting, 1);
     if (!this.active.delete(key)) return;
     while (this.active.size < this.limit) {
       const next = this.waiting.shift();
