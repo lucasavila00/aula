@@ -3,7 +3,7 @@
 // Worker makes the table on first use, with no migration. Code mode hides the code of the
 // videos; it does not protect it (ADR 25).
 
-import { type Env, text } from "./env.ts";
+import type { Env } from "./env.ts";
 import { redirect } from "./inertia.ts";
 
 /** The D1 databases whose `preferences` table this isolate has made. */
@@ -62,14 +62,20 @@ async function preferenceBody(
 
 /** POST /preferences, an action of the web app (web.ts checks its session and origin): saves the
  * code mode of the signed-in person `user`, then sends the browser back to the page `back` of
- * the app at `origin` (303). Inertia loads that page as a visit. */
-export async function updatePreferences(request: Request, env: Env, origin: string, user: string): Promise<Response> {
-  if (request.method !== "POST") return text(405, "save preferences with POST");
-  if (user === "") return text(401, "sign in to change your preferences");
+ * the app at `origin` (303). Inertia loads that page as a visit. An error is the answer of `onError`. */
+export async function updatePreferences(
+  request: Request,
+  env: Env,
+  origin: string,
+  user: string,
+  onError: (status: number, message: string) => Response | Promise<Response>,
+): Promise<Response> {
+  if (request.method !== "POST") return onError(405, "save preferences with POST");
+  if (user === "") return onError(401, "sign in to change your preferences");
   const body = await preferenceBody(request);
-  if (body == null) return text(400, "the body needs codeMode (true or false) and back (the path of the page)");
+  if (body == null) return onError(400, "the body needs codeMode (true or false) and back (the path of the page)");
   const back = new URL(body.back, origin);
-  if (back.origin !== origin) return text(400, "back is a path of the web app");
+  if (back.origin !== origin) return onError(400, "back is a path of the web app");
   await setCodeMode(env.DB, user, body.codeMode);
   return redirect(back.pathname + back.search);
 }
