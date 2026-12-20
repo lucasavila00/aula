@@ -9,9 +9,11 @@
 
 import type { Capabilities } from "@beff/diy";
 import { cloud } from "aula-engine/cloud";
+import { parseJson } from "aula-engine/errors";
 
 import type { FetchCapability } from "./capabilities.ts";
 import { type Env } from "./env.ts";
+import { Parsers } from "./parsers.ts";
 import { once } from "./r2.ts";
 import { Refusal } from "./tar.ts";
 
@@ -149,6 +151,27 @@ export function hostedUrls(
     }
     return [url];
   });
+}
+
+/** The URL of each hosted file that the site list `text` (`site-<build>.json` of `aula build`)
+ * names for the default voice of `language` and the bundled `voices`, or why it is not a site
+ * list. A site list from an earlier aula has no per-language default voice: its `paths.hosted`
+ * already names the files of its voices, so all of them are mirrored. */
+export function siteHostedUrls(
+  text: string,
+  bundled: readonly string[] | null | undefined,
+  language: string | null | undefined,
+): readonly string[] | string {
+  const json = parseJson(text);
+  if (json._tag === "Left") return "the site has no site list (site-<build>.json) that the app reads";
+  const list = Parsers.SiteListHosted.safeParse(json.right);
+  if (!list.success) return "the site list (site-<build>.json) has no hosted files";
+  const { paths, catalog } = list.data.right;
+  if (bundled == null) return hostedUrls(paths.hosted, [], bundled, null);
+  if (catalog == null) return "the site list (site-<build>.json) has no voices";
+  const defaultVoice = catalog.languages?.find((row) => row.tag === language)?.defaultVoice;
+  if (typeof defaultVoice !== "string") return hostedUrls(paths.hosted, [], null, null);
+  return hostedUrls(paths.hosted, catalog.voices, bundled, defaultVoice);
 }
 
 /** The bytes of `buffer` in hex. */

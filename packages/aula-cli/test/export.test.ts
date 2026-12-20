@@ -815,7 +815,7 @@ test.skipIf(!media && process.env["CI"] == null)(
 );
 
 test.skipIf(!media && process.env["CI"] == null)(
-  "export with a non-commercial voice: the voice notice is in the frames, the log, the comment and copyright tags; with aula/emma it is gone, also with picture.notice: false",
+  "export with a non-commercial voice: the voice notice is in the frames, the log, the comment and copyright tags; with aula/dora-es it is gone, also with picture.notice: false",
   { timeout: 240_000 },
   async () => {
     await using opened = await videoRun(await nodeEngine());
@@ -865,7 +865,7 @@ test.skipIf(!media && process.env["CI"] == null)(
     const beforePlain = out.length;
     const plain = path.join(temp, "plain.mp4");
     expect(
-      await exportVideo(capabilities, ROOT, ROOT, shortSpanish, plain, VIDEO, "track", undefined, "aula/emma"),
+      await exportVideo(capabilities, ROOT, ROOT, shortSpanish, plain, VIDEO, "track", undefined, "aula/dora-es"),
     ).toBe(true);
     expect(out.slice(beforePlain)).not.toContain(notice);
     const tagsOf = async (file: string): Promise<string> =>
@@ -883,7 +883,7 @@ test.skipIf(!media && process.env["CI"] == null)(
     expect(JSON.parse(await tagsOf(plain))).not.toHaveProperty("format.tags.comment");
     expect(JSON.parse(await tagsOf(plain))).not.toHaveProperty("format.tags.copyright");
     // The title card at 0 s: the notice text is in the bottom band with the non-commercial voice,
-    // and the band is the empty background with aula/emma.
+    // and the band is the empty background with aula/dora-es.
     const [withNotice, without] = await Promise.all([
       greyFrame(capabilities, noticed, 0),
       greyFrame(capabilities, plain, 0),
