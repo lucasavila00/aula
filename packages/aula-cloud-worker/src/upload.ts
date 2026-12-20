@@ -1,8 +1,8 @@
 // Stores a site of `aula site` from a build: one multipart upload of its tar into R2 at
 // sites/<id>.tar, checks each aula-bundle.json and the site list, and writes the index of its
 // files at sites/<id>.json last, with the id of its player (player-files.ts). The id of a site
-// comes from its repository and commit (`siteId`): R2 is immutable (ADR 33), so a commit has one
-// site, written one time.
+// comes from the job that made it (`siteId`): R2 is immutable (ADR 33), so a job has one site,
+// written one time.
 // The app runs none of the code of the site.
 
 import type { CloudVoiceJson } from "aula-cloud-core";
@@ -56,13 +56,11 @@ export const SITE_LIST = /^site-[0-9a-f]+\.json$/;
 /** The size of one part of the multipart upload of a tar (R2 needs parts of at least 5 MB). */
 const PART = 10 * 1024 * 1024;
 
-/** The id of the site of `commit` of `repository`: the SHA-256 of `<repository>\n<commit>` in
+/** The id of the site that `job` made (a job id, `<project>@<commit>/<kind>/<n>`): its SHA-256 in
  * lowercase base32 (52 letters and digits, the form that the media origin reads in a URL). */
-export async function siteId(repository: string, commit: string): Promise<string> {
+export async function siteId(job: string): Promise<string> {
   const alphabet = "abcdefghijklmnopqrstuvwxyz234567";
-  const hash = new Uint8Array(
-    await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${repository}\n${commit}`)),
-  );
+  const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(job)));
   let id = "";
   let bits = 0;
   let value = 0;
@@ -96,8 +94,7 @@ const videoFolders = (paths: Iterable<string>): string[] =>
 
 const isManifest = (path: string): boolean => path === MANIFEST || path.endsWith(`/${MANIFEST}`);
 
-/** The site `id` when R2 has its index: a build of a commit that R2 has the site of stores no new
- * site (ADR 33). */
+/** The site `id` when R2 has its index: a job whose site R2 has stores no new site (ADR 33). */
 export async function keptSite(bucket: R2Bucket, id: string): Promise<StoredSite | null | undefined> {
   const site = await readSite(bucket, id);
   return site == null ? null : { id, videos: videoFolders(Object.keys(site.files)) };
@@ -169,7 +166,7 @@ export async function storeSite(
       }),
     );
     const recordStart = Date.now();
-    // Written one time (ADR 33): a key that R2 has is the site of the same commit.
+    // Written one time (ADR 33): a key that R2 has is the site of the same job.
     await env.BUNDLES.put(`sites/${id}.json`, JSON.stringify({ ...site, cloud }), once());
     console.log(
       JSON.stringify({

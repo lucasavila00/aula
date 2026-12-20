@@ -20,12 +20,12 @@ interface DevAIInput {
   readonly voice?: string | null | undefined;
 }
 
-/** The narration service of the Container of a build (http://narration/): see the top of
- * narration.ts. `builder` is the Durable Object of the build, which keeps its progress. */
-export class Narration extends WorkerEntrypoint<Env, { builder: string }> {
+/** The narration service of the Container of a job (http://narration/): see the top of
+ * narration.ts. `job` is the id of the Job Durable Object, which keeps its progress. */
+export class Narration extends WorkerEntrypoint<Env, { job: string }> {
   override async fetch(request: Request): Promise<Response> {
-    const builder = this.env.BUILDER.get(this.env.BUILDER.idFromString(this.ctx.props.builder));
-    return await handleNarration(this.env, builder, request);
+    const job = this.env.JOB.getByName(this.ctx.props.job);
+    return await handleNarration(this.env, job, request);
   }
 }
 

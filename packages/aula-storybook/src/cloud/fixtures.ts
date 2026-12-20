@@ -7,9 +7,6 @@ import type {
   BranchProps,
   BranchesProps,
   BranchRow,
-  BuildDetail,
-  BuildProps,
-  BuildRow,
   BuildsProps,
   Card,
   Changes,
@@ -20,6 +17,9 @@ import type {
   CommitsProps,
   DraftState,
   HistoryProps,
+  JobDetail,
+  JobProps,
+  JobRow,
   PageProps,
   RepositoryBuildsProps,
   RepositoryProps,
@@ -733,6 +733,36 @@ const commitVideos = [
   videoLink("publishing", "Upload and publish a video"),
 ];
 
+const jobRow = (
+  project: string,
+  branch: string,
+  commit: string,
+  n: number,
+  state: JobRow["state"],
+  time: string,
+  step?: string | null | undefined,
+  version?: number | null | undefined,
+  error?: string | null | undefined,
+): JobRow => ({
+  id: `${project}@${commit}/build/${String(n)}`,
+  kind: "build",
+  project,
+  branch,
+  commit,
+  video: null,
+  n,
+  state,
+  step,
+  site: null,
+  error,
+  started_at: "2026-12-18T14:05:00Z",
+  ended_at: state === "waiting" || state === "running" ? null : "2026-12-18T14:07:00Z",
+  time,
+  version,
+});
+
+const typicalCommitJob = jobRow("demo-videos", "feature/add-docs", DEMO_FEATURE, 1, "passed", "2 min ago", null, 4);
+
 export const commitTypicalWriter: CommitProps = {
   ...page(DEMO_FEATURE.slice(0, 7), { trail: repoTrail("demo-videos") }),
   repository: "demo-videos",
@@ -744,6 +774,7 @@ export const commitTypicalWriter: CommitProps = {
     time: "2026-12-18T14:05:00Z",
     check: passed,
     videos: commitVideos,
+    jobs: [typicalCommitJob],
   },
 };
 export const commitFailedWriter: CommitProps = {
@@ -757,6 +788,19 @@ export const commitFailedWriter: CommitProps = {
     time: "2026-12-18T14:05:00Z",
     check: failed,
     videos: [],
+    jobs: [
+      jobRow(
+        "demo-videos",
+        "feature/add-docs",
+        DEMO_FEATURE,
+        1,
+        "failed",
+        "2 min ago",
+        "aula check",
+        null,
+        "aula check failed in chapter intro:",
+      ),
+    ],
   },
 };
 export const commitBuildingWriter: CommitProps = {
@@ -770,6 +814,7 @@ export const commitBuildingWriter: CommitProps = {
     time: "2026-12-18T14:05:00Z",
     check: { state: "building", step: "npm ci" },
     videos: [],
+    jobs: [jobRow("demo-videos", "feature/add-docs", DEMO_FEATURE, 1, "running", "1 min ago", "npm ci")],
   },
 };
 export const commitOlderAula: CommitProps = {
@@ -790,6 +835,7 @@ export const commitDeveloperModeOff: CommitProps = {
     time: "2026-12-18T14:05:00Z",
     check: passed,
     videos: commitVideos,
+    jobs: [typicalCommitJob],
   },
 };
 export const commitChanges: CommitProps = { ...commitTypicalWriter, changes: scriptChanges };
@@ -804,6 +850,7 @@ export const commitLongNames: CommitProps = {
     time: "2026-12-18T14:05:00Z",
     check: passed,
     videos: [videoLink("long-video", longTitle)],
+    jobs: [jobRow(longRepository, longBranchName, LONG_FEATURE, 1, "passed", "2 min ago")],
   },
 };
 
@@ -835,76 +882,73 @@ export const codeLongNames: CodeProps = {
   },
 };
 
-// The builds pages.
-const buildRow = (
-  id: string,
-  repository: string,
-  branch: string,
-  commit: string,
-  state: BuildRow["state"],
-  time: string,
-  step?: string | null | undefined,
-  version?: number | null | undefined,
-): BuildRow => ({
-  id,
-  repository,
-  branch,
-  commit,
-  site: id,
-  state,
-  step,
-  started_at: "2026-12-18T14:05:00Z",
-  ended_at: state === "building" ? null : "2026-12-18T14:07:00Z",
-  time,
-  version,
-});
-
-const typicalBuilds: BuildRow[] = [
-  buildRow(
-    "demo-videos@7c9d46d",
+// The builds and job pages.
+const typicalBuilds: JobRow[] = [
+  jobRow(
     "demo-videos",
     "feature/add-docs",
     "7c9d46d5a9f0e5d0c3b2a1f0e9d8c7b6a5f4e3d2",
+    1,
     "passed",
     "2 min ago",
     null,
     4,
   ),
-  buildRow(
-    "demo-videos@a1b2c3d",
+  jobRow(
     "demo-videos",
     "feature/retitle",
     "a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0",
-    "building",
+    1,
+    "running",
     "1 min ago",
+    "npm ci",
   ),
-  buildRow(
-    "product-launch@f0e1d2c",
+  jobRow(
     "product-launch",
     "feature/old-cut",
     "f0e1d2c3b4a5968778695a4b3c2d1e0f9a8b7c6d",
+    1,
     "failed",
     "1 h ago",
     "aula site",
+    null,
+    "aula site failed:",
   ),
 ];
 
-const typicalBuildDetail = (state: "passed" | "failed" | "building", repository: string): BuildDetail => {
-  const row = buildRow(
-    `${repository}@7c9d46d`,
-    repository,
+const typicalJobDetail = (state: "passed" | "failed" | "running", project: string): JobDetail => {
+  const row = jobRow(
+    project,
     "feature/add-docs",
     DEMO_FEATURE,
+    1,
     state,
     "2 min ago",
-    state === "failed" ? "aula site" : null,
+    state === "failed" ? "aula site" : state === "running" ? "npm ci" : null,
     state === "passed" ? 4 : null,
+    state === "failed" ? "aula site failed:" : null,
   );
   return {
     ...row,
-    endedTime: state === "building" ? null : "2 min ago",
+    endedTime: state === "running" ? null : "2 min ago",
     errors: state === "failed" ? failed.errors : null,
     videos: state === "passed" ? [videoLink("intro", "Introducing the video catalog")] : [],
+    steps:
+      state === "running"
+        ? null
+        : state === "failed"
+          ? [
+              { step: "wait", ms: 2000 },
+              { step: "npm ci", ms: 31_000 },
+              { step: "aula site", ms: 4000 },
+            ]
+          : [
+              { step: "wait", ms: 2000 },
+              { step: "npm ci", ms: 31_000 },
+              { step: "aula check", ms: 6000 },
+              { step: "narration", ms: 5000 },
+              { step: "aula site", ms: 4000 },
+            ],
   };
 };
 
@@ -921,25 +965,27 @@ export const buildsTypicalWriter: BuildsProps = {
 export const buildsFailedBuild: BuildsProps = {
   ...page("Builds"),
   repository: null,
-  builds: [typicalBuilds[2] ?? typicalBuilds[0]].filter((row): row is BuildRow => row != null),
+  builds: [typicalBuilds[2] ?? typicalBuilds[0]].filter((row): row is JobRow => row != null),
 };
 export const buildsBuilding: BuildsProps = {
   ...page("Builds"),
   repository: null,
-  builds: [typicalBuilds[1] ?? typicalBuilds[0]].filter((row): row is BuildRow => row != null),
+  builds: [typicalBuilds[1] ?? typicalBuilds[0]].filter((row): row is JobRow => row != null),
 };
 export const buildsLongNames: BuildsProps = {
   ...page("Builds", { user: LONG_AUTHOR }),
   repository: longRepository,
   builds: [
-    buildRow(
-      `${longRepository}@${LONG_FEATURE}`,
+    jobRow(
       longRepository,
       longBranchName,
       LONG_FEATURE,
+      1,
       "failed",
       "1 h ago",
       "aula check in chapter a-very-long-chapter-name",
+      null,
+      "aula check failed in chapter a-very-long-chapter-name:",
     ),
   ],
 };
@@ -962,45 +1008,47 @@ export const repositoryBuildsFailedBuild: RepositoryBuildsProps = {
 export const repositoryBuildsBuilding: RepositoryBuildsProps = {
   ...page("Builds", { trail: repoTrail("demo-videos") }),
   repository: "demo-videos",
-  builds: typicalBuilds.filter((one) => one.state === "building"),
+  builds: typicalBuilds.filter((one) => one.state === "running"),
 };
 export const repositoryBuildsLongNames: RepositoryBuildsProps = {
   ...page("Builds", { trail: repoTrail(longRepository), user: LONG_AUTHOR }),
   repository: longRepository,
   builds: [
-    buildRow(
-      `${longRepository}@${LONG_FEATURE}`,
+    jobRow(
       longRepository,
       longBranchName,
       LONG_FEATURE,
+      1,
       "failed",
       "1 h ago",
       "aula check in chapter a-very-long-chapter-name",
+      null,
+      "aula check failed in chapter a-very-long-chapter-name:",
     ),
   ],
 };
 
-const buildTrail = (repository: string, branch: string): Crumb[] => [
+const jobTrail = (repository: string, branch: string): Crumb[] => [
   ...repoTrail(repository),
   { label: branch, href: branchUrl(repository, branch) },
 ];
 
-export const buildTypicalWriter: BuildProps = {
-  ...page(DEMO_FEATURE.slice(0, 7), { trail: buildTrail("demo-videos", "feature/add-docs") }),
-  build: typicalBuildDetail("passed", "demo-videos"),
+export const jobTypicalWriter: JobProps = {
+  ...page(DEMO_FEATURE.slice(0, 7), { trail: jobTrail("demo-videos", "feature/add-docs") }),
+  job: typicalJobDetail("passed", "demo-videos"),
 };
-export const buildFailedBuild: BuildProps = {
-  ...page(DEMO_FEATURE.slice(0, 7), { trail: buildTrail("demo-videos", "feature/add-docs") }),
-  build: typicalBuildDetail("failed", "demo-videos"),
+export const jobFailedBuild: JobProps = {
+  ...page(DEMO_FEATURE.slice(0, 7), { trail: jobTrail("demo-videos", "feature/add-docs") }),
+  job: typicalJobDetail("failed", "demo-videos"),
 };
-export const buildBuilding: BuildProps = {
-  ...page(DEMO_FEATURE.slice(0, 7), { trail: buildTrail("demo-videos", "feature/add-docs") }),
-  build: typicalBuildDetail("building", "demo-videos"),
+export const jobBuilding: JobProps = {
+  ...page(DEMO_FEATURE.slice(0, 7), { trail: jobTrail("demo-videos", "feature/add-docs") }),
+  job: typicalJobDetail("running", "demo-videos"),
 };
-export const buildLongNames: BuildProps = {
-  ...page(LONG_FEATURE.slice(0, 7), { trail: buildTrail(longRepository, longBranchName), user: LONG_AUTHOR }),
-  build: {
-    ...typicalBuildDetail("failed", longRepository),
+export const jobLongNames: JobProps = {
+  ...page(LONG_FEATURE.slice(0, 7), { trail: jobTrail(longRepository, longBranchName), user: LONG_AUTHOR }),
+  job: {
+    ...typicalJobDetail("failed", longRepository),
     branch: longBranchName,
     commit: LONG_FEATURE,
     step: "aula check in chapter a-very-long-chapter-name",
