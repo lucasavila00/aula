@@ -5,10 +5,21 @@
 import babel from "@rolldown/plugin-babel";
 import reactCompilerPlugin from "babel-plugin-react-compiler";
 
-/** The React Compiler plugin of a Vite build, for the React source whose file path matches
- * `include` (Babel's pattern). A Vite config passes a pattern for its own React source and aula-ui's,
- * so vendored code such as Kumo is not compiled. Babel runs before Vite's Oxc transform strips the
- * TypeScript types. */
-export function reactCompiler(include: RegExp | string): ReturnType<typeof babel> {
-  return babel({ include, plugins: [reactCompilerPlugin] });
+/** The React Compiler plugin of a Vite build: it compiles every `.ts` and `.tsx` file under
+ * `packages/`, so a new React file or package needs no change here. It skips `node_modules` and
+ * the vendored Kumo block (aula-cloud-client/src/kumo/), which the React lint does not check.
+ * The compiler changes only components (they return JSX) and hooks (`use` and a capital letter),
+ * so a file with no JSX tag end (`</`, `/>`) and no hook name skips Babel: a cheap check of its
+ * text. Babel runs before Vite's Oxc transform strips the TypeScript types. */
+export function reactCompiler(): ReturnType<typeof babel> {
+  return babel({
+    include: /\/packages\/[^?]*\.tsx?$/,
+    exclude: [/\/node_modules\//, /\/packages\/aula-cloud-client\/src\/kumo\//],
+    presets: [
+      {
+        preset: () => ({ plugins: [reactCompilerPlugin] }),
+        rolldown: { filter: { code: /\buse[A-Z]|<\/|\/>/ } },
+      },
+    ],
+  });
 }

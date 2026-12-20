@@ -28,8 +28,5 @@ function stylesheet(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [
-    reactCompiler(/\/packages\/(?:aula-cloud-client|aula-storybook|aula-ui)\/src\/(?!kumo\/)[^?]*\.tsx?$/),
-    stylesheet(),
-  ],
+  plugins: [reactCompiler(), stylesheet()],
 });
