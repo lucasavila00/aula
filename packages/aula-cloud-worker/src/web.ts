@@ -82,6 +82,7 @@ import {
   type JobRecord,
 } from "./records.ts";
 import {
+  historyOf,
   makeRepository,
   password,
   pushRefs,
@@ -94,6 +95,7 @@ import { clientCallback } from "./oauth.ts";
 import { developerModeOf, updatePreferences } from "./preferences.ts";
 import { callback, levelOf, login, logout, sessionEmail, sessionUser, signedOut, webSignIn } from "./session.ts";
 import { fileJson, readSite } from "./site.ts";
+import { publishBase, squashedOf } from "./squash.ts";
 import { MANIFEST, SITE_LIST } from "./upload.ts";
 
 /** The namespace of the binding ARTIFACTS, as the handler and the block name it. */
@@ -529,9 +531,10 @@ async function commitPage(
   );
 }
 
-/** The page of a draft: its state, its check, what it changes from the newest version that it has,
- * its videos beside those of main, and its code diff against main (the hooks of the Artifacts SDK).
- * `refused` is why Publish refused. */
+/** The page of a draft: its state, who pushed its head and when, the builds of its head, what it
+ * changes from the newest version that it has, its videos and the links of the same videos on
+ * main, the commits that Publish squashes, and its code diff against main (the hooks of the
+ * Artifacts SDK). `refused` is why Publish refused. */
 async function branchPage(
   capabilities: Capabilities<WallClockCapability>,
   request: Request,
@@ -550,45 +553,37 @@ async function branchPage(
   const versions = await versionsAt(env, repository, main);
   const state = await stateOf(env, repository, commit);
   const built = state.built;
-  const mainState = main == null ? null : await stateOf(env, repository, main);
-  const mainBuilt = mainState?.built;
+  const mainBuilt = main == null ? null : (await stateOf(env, repository, main)).built;
   const published = foldersOf(mainBuilt);
   const mains = videoLinks(config.app, repository, published, null);
-  const branchSite = built != null && !("errors" in built) && state.job?.state === "passed" ? built.site : null;
-  const mainSite =
-    mainBuilt != null && !("errors" in mainBuilt) && mainState?.job?.state === "passed" ? mainBuilt.site : null;
-  const user = sessionUser(request);
-  const videos = await Promise.all(
-    (await videosOf(env, config, repository, built, commit)).map(async (video) => {
-      const at = published.indexOf(video.video);
-      return {
-        ...video,
-        main: at < 0 ? undefined : mains[at],
-        frame:
-          branchSite == null
-            ? ""
-            : await mediaUrl(capabilities, env.OAUTH_KV, config, branchSite, `${video.video}/`, user),
-        mainFrame:
-          at < 0 || mainSite == null
-            ? null
-            : await mediaUrl(capabilities, env.OAUTH_KV, config, mainSite, `${video.video}/`, user),
-      };
-    }),
+  const videos = (await videosOf(env, config, repository, built, commit)).map((video) => {
+    const at = published.indexOf(video.video);
+    return { ...video, main: at < 0 ? undefined : mains[at] };
+  });
+  using repo = await openRepository(env.ARTIFACTS, repository);
+  if (repo == null) return text(404, `there is no repository ${repository}`);
+  const read = await repo.readCommit(commit);
+  const history = await historyOf(repo, commit);
+  const rows = await jobsOf(env.DB, repository, commit);
+  const newest = rows.reduce<JobRecord | null | undefined>(
+    (latest, row) => (latest == null || row.n > latest.n ? row : latest),
+    null,
   );
-  let title = branch;
-  {
-    using repo = await openRepository(env.ARTIFACTS, repository);
-    const read = await repo?.readCommit(commit);
-    if (read != null) title = read.message.split("\n")[0]?.trim() || branch;
-  }
+  const now = capabilities.clock.wall();
   const props = {
     repository,
     branch,
     commit,
+    author: read?.author.name ?? "",
+    time: read == null ? "" : isoTime(read.authoredAt * 1000),
     main,
     state: draftState(head, refs, versions),
+    version: versions.find((version) => version.draft === branch && version.source === commit)?.number,
     check: state.check,
-    title,
+    builds: await Promise.all(rows.map((row) => jobRowOf(env, row, now))),
+    retryable: newest == null || !jobIsActive(newest),
+    commits: squashedOf(history, publishBase(versions, history)?.commit, versions),
+    title: read?.message.split("\n")[0]?.trim() || branch,
     videos,
     changes: await changesFor(env, config.app, repository, commit),
     refused,

@@ -4,7 +4,7 @@
 
 import type { TopBarData } from "aula-ui/data";
 
-import type { Version } from "./version.ts";
+import type { Squashed, Version } from "./version.ts";
 
 /** What every page gets: the top bar and the current breadcrumb. */
 export type PageProps = {
@@ -187,10 +187,6 @@ export type VersionRow = Version & {
 /** A video of a branch, and the link of the same video on main when main has it. */
 export type BranchVideo = Video & {
   readonly main: string | null | undefined;
-  /** The frame URL of this branch's video, with a grant when the install needs one. */
-  readonly frame: string;
-  /** The frame URL of the same video on main, or null when main does not have it. */
-  readonly mainFrame: string | null | undefined;
 };
 
 /** A place in the code browser of a repository: a folder, a file, or the commits of a ref. */
@@ -242,15 +238,28 @@ export const behindWarning = (made: string, app: string): string =>
 /** The line of `list` of a commit that was made with an older aula than the app. */
 export const behindListLine = (made: string, app: string): string => `aula ${made} (the app is on ${app})`;
 
-/** The props of the page of a draft: its state, its check, its videos beside those of main, what
- * it changes from its base, the title that Publish gives the version, and why Publish refused. */
+/** The props of the page of a draft: its state, who pushed its head and when, the builds of its
+ * head, its videos and the links of the same videos on main, what it changes from its base, the
+ * title that Publish gives the version, the commits that Publish squashes, and why Publish
+ * refused. */
 export type BranchProps = PageProps & {
   readonly repository: string;
   readonly branch: string;
   readonly commit: string;
+  /** The author of the head commit, and its time (ISO 8601). */
+  readonly author: string;
+  readonly time: string;
   readonly main: string | null | undefined;
   readonly state: DraftState;
+  /** The version that published the head, or null. */
+  readonly version: number | null | undefined;
   readonly check: Check;
+  /** The build jobs of the head commit, newest first. */
+  readonly builds: readonly JobRow[];
+  /** Whether no job of the head commit is waiting or running: Retry is enabled then. */
+  readonly retryable: boolean;
+  /** The commits that Publish squashes, oldest first. */
+  readonly commits: readonly Squashed[];
   readonly title: string;
   readonly videos: readonly BranchVideo[];
   readonly changes: Changes | null | undefined;

@@ -30,6 +30,10 @@ Each allocation check is its own Cargo test target with `harness = false`, in th
 
 `packages/aula-cli/test/manim-parity.test.ts` compares `m` with Manim CE. It runs only with `AULA_MANIM_PARITY=1` and `AULA_MANIM_PYTHON` set to the Python of `packages/aula-cli/manim/` (`uv sync --frozen`). CI runs it only by hand: `gh workflow run manim.yml`. These variables are for development only: do not name them in other docs.
 
+## The fixtures of the cloud pages
+
+`node packages/dev-scripts/cloud-fixtures.ts <name>=<path>...` (`cloud-fixtures.ts`) saves the props of pages of a live aula-cloud install as the Storybook fixtures of the draft and version pages. It reads the origin and the cookie of a signed-in tab from `AULA_CLOUD_URL` and `AULA_CLOUD_COOKIE`, and writes no cookie or token. Only a person runs it: an agent gets no cookie.
+
 ## The pre-push hook
 
 `pnpm install` sets `core.hooksPath` to `.githooks`. The hook runs `pnpm check:static` (`check-static.ts`). It skips the types, the lint and knip when the engine components are missing.

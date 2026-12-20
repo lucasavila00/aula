@@ -57,7 +57,7 @@ import { FIXTURES_SITE } from "../sites.ts";
 // a deletion and a push to a taken draft name. A second repository of one video, "onboarding", is
 // built and published too. The web app signs in at Keycloak, creates a repository, lists the
 // published videos of each repository, plays a video in a frame, shows a draft (a commit's jobs,
-// its check, its code diff, its video beside the video of main), retries a build, publishes a
+// its build, its code diff, the links of its video and of the video of main), retries a build, publishes a
 // draft (the History tab lists the version), closes a draft and archives a repository. The test
 // keeps to the flow of the app: the Vitest tests of the Worker check the parts (the grant, the
 // diff of two snapshots, the refusal of an old aula, the limit messages), the Storybook the pages,
@@ -2056,7 +2056,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(refOf(work, "refs/tags/v1")).toBe("");
   });
 
-  await test.step("a branch shows its check, its code diff, and its video beside the video of main (the last step plays it)", async () => {
+  await test.step("a branch shows its build, its code diff, its commits, and the links of its video and of the video of main (the last step plays it)", async () => {
     const bob = commits["bob/columns"] ?? "";
     await page.goto(`${APP}/projects/finance/drafts`);
     const row = page.getByRole("row").filter({ hasText: "bob/columns" });
@@ -2066,17 +2066,35 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await expect(page.getByRole("row").filter({ hasText: "broken" })).toContainText("check failed");
     await row.getByRole("link", { name: "bob/columns" }).click();
     await page.waitForURL(`${APP}/projects/finance/drafts/bob/columns`);
-    await expect(page.getByText(bob.slice(0, 7))).toBeVisible();
-    await expect(page.getByText("check passed")).toBeVisible();
+    await expect(page.getByRole("main").locator("p").getByText(bob.slice(0, 7))).toBeVisible();
+    const build = page.getByRole("region", { name: "Build", exact: true });
+    await expect(build.getByText("passed", { exact: true })).toBeVisible();
+    await expect(build.getByRole("link", { name: "View build" })).toHaveAttribute(
+      "href",
+      new RegExp(`^/repositories/finance/jobs/${bob}/build/\\d+$`),
+    );
+    await expect(page.getByRole("region", { name: "Builds", exact: true })).toContainText("check passed");
     const diff = page.getByRole("region", { name: "Code diff" });
     await expect(diff).toContainText(COLUMNS);
     await expect(diff).toContainText("Two Columns by Bob");
-    const mainFrame = await page.locator('iframe[title="two-columns on main"]').getAttribute("src");
-    const branchFrame = await page.locator('iframe[title="two-columns on bob/columns"]').getAttribute("src");
-    expect(mainFrame).toMatch(new RegExp(`^${MEDIA}/s/[a-z2-7]+/two-columns/\\?grant=`));
-    expect(branchFrame).toMatch(new RegExp(`^${MEDIA}/s/[a-z2-7]+/two-columns/\\?grant=`));
-    const framed = page.frameLocator('iframe[title="two-columns on bob/columns"]');
-    await expect(framed.locator(".aula-top-bar")).toHaveCount(0);
+    const videos = page.getByRole("region", { name: "Videos", exact: true });
+    await expect(videos.getByRole("link", { name: "Published version of Two Columns by Bob" })).toHaveAttribute(
+      "href",
+      published("two-columns"),
+    );
+    await expect(videos.getByRole("link", { name: "Two Columns by Bob", exact: true })).toHaveAttribute(
+      "href",
+      preview("bob/columns", "two-columns"),
+    );
+    const draftCommits = page.getByRole("region", { name: "Commits", exact: true });
+    await expect(draftCommits.getByRole("link", { name: "bob/columns", exact: true })).toHaveAttribute(
+      "href",
+      `/projects/finance/commit/${bob}`,
+    );
+    await expect(draftCommits.getByRole("link", { name: "All commits", exact: true })).toHaveAttribute(
+      "href",
+      "/projects/finance/commits/bob/columns",
+    );
   });
 
   await test.step("Publish in the web app merges the draft into main, and the version page shows what it changed", async () => {
@@ -2392,9 +2410,8 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(page.url()).toBe(published("two-columns"));
     await expect(page.locator(".aula-top-bar")).toBeVisible();
     await plays(page);
-    // The branch page frames the media origin from the app origin: the grant's cookie works in
-    // that cross-site iframe too.
-    await page.goto(`${APP}/projects/finance/drafts/bob/columns`);
-    await plays(page.frameLocator('iframe[title="two-columns on bob/columns"]'));
+    await page.goto(preview("bob/columns", "two-columns"));
+    expect(page.url()).toBe(preview("bob/columns", "two-columns"));
+    await plays(page);
   });
 });

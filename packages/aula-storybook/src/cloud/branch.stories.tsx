@@ -1,27 +1,25 @@
-// The page of a draft in the aula-cloud web app: its state, Publish and Close, what it changes
-// (each case of the changes section), the new video beside the published video, the code diff
-// against main, failed and building checks, with a signed-in user.
+// The page of a draft in the aula-cloud web app. RealPublished is the page of a draft of the live
+// install (real.ts); the Derived stories are the same draft before Publish (8 commits), building and
+// failed. The other stories (fixtures.ts, with developer mode on) are the states that the
+// live install does not have: no video, long names, a refused Publish, an older aula, and each case
+// of the changes section.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import { Branch } from "../../../aula-cloud-client/src/pages.tsx";
 
 import {
   storyArtifacts,
-  branchBuilding,
   branchEmptyWriter,
-  branchFailedBuild,
   branchLongNames,
   branchChanges,
   branchChangesDeveloperMode,
   branchChangesWholeAndRemoved,
   branchNoChange,
-  branchPublished,
   branchOlderAula,
   branchPublishRefused,
-  branchTypicalWriter,
-  branchDeveloperModeOff,
 } from "./fixtures.ts";
 import { PageStory } from "./inertia.tsx";
+import { realDraftBuilding, realDraftFailed, realDraftPassed, realDraftPublished } from "./real.ts";
 
 const meta = {
   title: "Cloud/Branch",
@@ -34,17 +32,15 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
+export const RealPublished: Story = { args: realDraftPublished };
+export const DerivedPassed: Story = { args: realDraftPassed };
+export const DerivedBuilding: Story = { args: realDraftBuilding };
+export const DerivedFailed: Story = { args: realDraftFailed };
 export const Empty: Story = { args: branchEmptyWriter };
-export const Typical: Story = { args: branchTypicalWriter };
-export const Writer: Story = { args: branchTypicalWriter };
 export const LongNames: Story = { args: branchLongNames };
-export const FailedBuild: Story = { args: branchFailedBuild };
-export const Building: Story = { args: branchBuilding };
 export const PublishRefused: Story = { args: branchPublishRefused };
-export const DeveloperModeOff: Story = { args: branchDeveloperModeOff };
+export const OlderAula: Story = { args: branchOlderAula };
 export const Changes: Story = { args: branchChanges };
 export const ChangesDeveloperMode: Story = { args: branchChangesDeveloperMode };
 export const ChangesWholeAndRemoved: Story = { args: branchChangesWholeAndRemoved };
 export const NoChange: Story = { args: branchNoChange };
-export const Published: Story = { args: branchPublished };
-export const OlderAula: Story = { args: branchOlderAula };

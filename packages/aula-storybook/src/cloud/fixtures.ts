@@ -412,15 +412,54 @@ export const branchesLongNames: BranchesProps = {
   ],
 };
 
+const jobRow = (
+  project: string,
+  branch: string,
+  commit: string,
+  n: number,
+  state: JobRow["state"],
+  time: string,
+  step?: string | null | undefined,
+  version?: number | null | undefined,
+  error?: string | null | undefined,
+): JobRow => ({
+  id: `${project}@${commit}/build/${String(n)}`,
+  kind: "build",
+  project,
+  branch,
+  commit,
+  video: null,
+  n,
+  state,
+  step,
+  site: null,
+  error,
+  started_at: "2026-12-18T14:05:00Z",
+  ended_at: state === "waiting" || state === "running" ? null : "2026-12-18T14:07:00Z",
+  time,
+  version,
+});
+
 // The Branch page.
 const branchVideos = [
   {
     ...makeVideo("intro", "Introducing the video catalog", 8, "A short tour of the published videos."),
     main: "about:blank",
-    frame: "about:blank",
-    mainFrame: "about:blank",
   },
 ];
+/** Who pushed the head of a draft and when, its build that passed, and the commits that Publish
+ * squashes. */
+const draftHead = (repository: string, branch: string, commit: string) => ({
+  author: "Maya Chen",
+  time: "2026-12-18T14:05:00Z",
+  version: null,
+  builds: [jobRow(repository, branch, commit, 1, "passed", "2 min ago")],
+  retryable: true,
+  commits: [
+    { commit: "7c9d46d5a9f0e5d0c3b2a1f0e9d8c7b6a5f4e3d2", subject: "Retitle the first video" },
+    { commit, subject: "Add the docs page and its screenshots" },
+  ],
+});
 const branchTrail = (repository: string): Crumb[] => [
   ...repoTrail(repository),
   { label: "Drafts", href: draftsUrl(repository) },
@@ -428,6 +467,7 @@ const branchTrail = (repository: string): Crumb[] => [
 
 export const branchEmptyWriter: BranchProps = {
   ...page("feature/add-docs", { trail: branchTrail("demo-videos") }),
+  ...draftHead("demo-videos", "feature/add-docs", DEMO_FEATURE),
   repository: "demo-videos",
   branch: "feature/add-docs",
   commit: DEMO_FEATURE,
@@ -439,8 +479,9 @@ export const branchEmptyWriter: BranchProps = {
   changes: null,
   refused: null,
 };
-export const branchTypicalWriter: BranchProps = {
+const branchTypicalWriter: BranchProps = {
   ...page("feature/add-docs", { trail: branchTrail("demo-videos") }),
+  ...draftHead("demo-videos", "feature/add-docs", DEMO_FEATURE),
   repository: "demo-videos",
   branch: "feature/add-docs",
   commit: DEMO_FEATURE,
@@ -452,34 +493,9 @@ export const branchTypicalWriter: BranchProps = {
   changes: null,
   refused: null,
 };
-export const branchFailedBuild: BranchProps = {
-  ...page("feature/old-cut", { trail: branchTrail("demo-videos") }),
-  repository: "demo-videos",
-  branch: "feature/old-cut",
-  commit: DEMO_FEATURE,
-  main: DEMO_MAIN,
-  check: failed,
-  videos: branchVideos,
-  state: "open",
-  title: "Add the docs page and its screenshots",
-  changes: null,
-  refused: null,
-};
-export const branchBuilding: BranchProps = {
-  ...page("feature/retitle", { trail: branchTrail("demo-videos") }),
-  repository: "demo-videos",
-  branch: "feature/retitle",
-  commit: DEMO_FEATURE,
-  main: DEMO_MAIN,
-  check: building,
-  videos: branchVideos,
-  state: "open",
-  title: "Add the docs page and its screenshots",
-  changes: null,
-  refused: null,
-};
 export const branchLongNames: BranchProps = {
   ...page(longBranchName, { trail: branchTrail(longRepository), user: LONG_AUTHOR }),
+  ...draftHead(longRepository, longBranchName, LONG_FEATURE),
   repository: longRepository,
   branch: longBranchName,
   commit: LONG_FEATURE,
@@ -489,8 +505,6 @@ export const branchLongNames: BranchProps = {
     {
       ...makeVideo("long-video", longTitle, 24, longTitle),
       main: "about:blank",
-      frame: "about:blank",
-      mainFrame: "about:blank",
     },
   ],
   state: "open",
@@ -500,6 +514,7 @@ export const branchLongNames: BranchProps = {
 };
 export const branchPublishRefused: BranchProps = {
   ...page("feature/add-docs", { trail: branchTrail("demo-videos") }),
+  ...draftHead("demo-videos", "feature/add-docs", DEMO_FEATURE),
   repository: "demo-videos",
   branch: "feature/add-docs",
   commit: DEMO_FEATURE,
@@ -629,7 +644,6 @@ export const branchChangesDeveloperMode: BranchProps = {
 };
 export const branchChangesWholeAndRemoved: BranchProps = { ...branchTypicalWriter, changes: otherChanges };
 export const branchNoChange: BranchProps = { ...branchTypicalWriter, changes: noChanges };
-export const branchPublished: BranchProps = { ...branchTypicalWriter, state: "published", changes: scriptChanges };
 export const branchOlderAula: BranchProps = {
   ...branchTypicalWriter,
   behind: behindWarning("0.38.0", "0.41.0"),
@@ -732,34 +746,6 @@ const commitVideos = [
   videoLink("intro", "Introducing the video catalog"),
   videoLink("publishing", "Upload and publish a video"),
 ];
-
-const jobRow = (
-  project: string,
-  branch: string,
-  commit: string,
-  n: number,
-  state: JobRow["state"],
-  time: string,
-  step?: string | null | undefined,
-  version?: number | null | undefined,
-  error?: string | null | undefined,
-): JobRow => ({
-  id: `${project}@${commit}/build/${String(n)}`,
-  kind: "build",
-  project,
-  branch,
-  commit,
-  video: null,
-  n,
-  state,
-  step,
-  site: null,
-  error,
-  started_at: "2026-12-18T14:05:00Z",
-  ended_at: state === "waiting" || state === "running" ? null : "2026-12-18T14:07:00Z",
-  time,
-  version,
-});
 
 const typicalCommitJob = jobRow("demo-videos", "feature/add-docs", DEMO_FEATURE, 1, "passed", "2 min ago", null, 4);
 
@@ -1124,17 +1110,13 @@ export const historyDeveloperMode: HistoryProps = {
   versions: typicalVersions,
 };
 
-export const versionTypicalWriter: VersionProps = {
+const versionTypicalWriter: VersionProps = {
   ...page("Version 4", { trail: historyTrail("demo-videos") }),
   repository: "demo-videos",
   version: version(4, "Add the doubling example", "ana@acme.test", "2026-12-19T10:00:00Z", 2),
   check: passed,
   videos: [videoLink("compound-interest", "Compound interest")],
   changes: scriptChanges,
-};
-export const versionDeveloperMode: VersionProps = {
-  ...versionTypicalWriter,
-  ...page("Version 4", { trail: historyTrail("demo-videos"), developerMode: true }),
 };
 export const versionWholeAndRemoved: VersionProps = {
   ...versionTypicalWriter,
@@ -1143,14 +1125,8 @@ export const versionWholeAndRemoved: VersionProps = {
 };
 export const versionNoChange: VersionProps = { ...versionTypicalWriter, changes: noChanges };
 export const versionBuilding: VersionProps = { ...versionTypicalWriter, check: building, changes: null };
-export const versionFirst: VersionProps = {
-  ...versionTypicalWriter,
-  version: version(1, "The first videos", AUTHOR, "2026-12-10T10:00:00Z", 5),
-  changes: { base: null, aula: null, videos: scriptChanges.videos.map((one) => ({ ...one, state: "new" as const })) },
-};
 
-// The profile menu's developer mode off: the repository tabs leave out Code and the branch page
-// leaves out the code diff.
+// The profile menu's developer mode off: the repository tabs leave out Code.
 export const repositoryDeveloperModeOff: RepositoryProps = {
   ...page("demo-videos", { developerMode: false }),
   repository: "demo-videos",
@@ -1159,19 +1135,6 @@ export const repositoryDeveloperModeOff: RepositoryProps = {
     { title: "Getting started", videos: typicalVideos.slice(0, 2) },
     { title: "Publishing", videos: typicalVideos.slice(2) },
   ],
-};
-export const branchDeveloperModeOff: BranchProps = {
-  ...page("feature/add-docs", { trail: branchTrail("demo-videos"), developerMode: false }),
-  repository: "demo-videos",
-  branch: "feature/add-docs",
-  commit: DEMO_FEATURE,
-  main: DEMO_MAIN,
-  check: passed,
-  state: "open",
-  title: "Add the docs page and its screenshots",
-  videos: branchVideos,
-  changes: scriptChanges,
-  refused: null,
 };
 
 // The Video page: a video link stays on the app, with the video in a frame.

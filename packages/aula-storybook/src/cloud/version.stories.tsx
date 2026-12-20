@@ -1,20 +1,14 @@
-// The page of one version in the aula-cloud web app: who published it, from which draft, the
-// commits that it squashed, and what it changed from the version before it (each case of the
-// changes section).
+// The page of one version in the aula-cloud web app. RealFirst is the page of the first version of the
+// live install (real.ts); DerivedLater is a version 2 derived from it. The other stories (fixtures.ts, with
+// developer mode on) are the states that the live install does not have: a version that builds, and
+// each case of the changes section.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import { Version } from "../../../aula-cloud-client/src/pages.tsx";
 
-import {
-  storyArtifacts,
-  versionBuilding,
-  versionDeveloperMode,
-  versionFirst,
-  versionNoChange,
-  versionTypicalWriter,
-  versionWholeAndRemoved,
-} from "./fixtures.ts";
+import { storyArtifacts, versionBuilding, versionNoChange, versionWholeAndRemoved } from "./fixtures.ts";
 import { PageStory } from "./inertia.tsx";
+import { realVersionFirst, realVersionLater } from "./real.ts";
 
 const meta = {
   title: "Cloud/Version",
@@ -27,9 +21,8 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-export const Typical: Story = { args: versionTypicalWriter };
-export const DeveloperMode: Story = { args: versionDeveloperMode };
+export const RealFirst: Story = { args: realVersionFirst };
+export const DerivedLater: Story = { args: realVersionLater };
 export const WholeAndRemoved: Story = { args: versionWholeAndRemoved };
 export const NoChange: Story = { args: versionNoChange };
 export const Building: Story = { args: versionBuilding };
-export const First: Story = { args: versionFirst };
