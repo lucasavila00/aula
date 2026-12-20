@@ -116,6 +116,7 @@ test("the check sees the imports of the packages", () => {
   expect(all).toContain("packages/aula-player -> packages/aula-project");
   expect(all).toContain("packages/aula-cloud-client -> packages/aula-cloud-core");
   expect(all).toContain("packages/aula-cloud-worker -> packages/aula-cloud-core");
+  expect(all).toContain("packages/aula-cloud -> packages/aula-cloud-core");
   expect(all).toContain("fixtures -> examples/example-kit");
 });
 
@@ -123,6 +124,11 @@ test("aula-cloud-client imports no file of aula-cloud-worker", () => {
   const bad = EDGES.filter(
     ({ from, to }) => from === "packages/aula-cloud-client" && to === "packages/aula-cloud-worker",
   );
+  expect(bad.map(({ where }) => where)).toEqual([]);
+});
+
+test("aula-cloud imports no file of aula-cloud-worker", () => {
+  const bad = EDGES.filter(({ from, to }) => from === "packages/aula-cloud" && to === "packages/aula-cloud-worker");
   expect(bad.map(({ where }) => where)).toEqual([]);
 });
 

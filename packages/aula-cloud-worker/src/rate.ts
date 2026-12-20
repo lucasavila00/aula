@@ -3,11 +3,12 @@
 // time, as `buildsPerPersonPerHour` counts the builds of D1 (records.ts). A call over a limit gets
 // HTTP 429 with the message and the time to try again: one hour after the oldest counted call.
 
+import type { Limits } from "aula-cloud-core";
 import { parseJson } from "aula-engine/errors";
 
-import { Parsers } from "../cli/parsers.ts";
 import { text } from "./env.ts";
-import { clockOf, HOUR_MS, type Limits, tokenLimitReachedMessage, toolCallLimitReachedMessage } from "./limits.ts";
+import { clockOf, HOUR_MS, tokenLimitReachedMessage, toolCallLimitReachedMessage } from "./limits.ts";
+import { Parsers } from "./parsers.ts";
 
 /** What a limit counts: a write token of `remote`, or an MCP tool call. */
 type Kind = "token" | "tool";

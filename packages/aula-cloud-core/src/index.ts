@@ -11,6 +11,8 @@ export type {
   NarrationCuesAnswer,
   NarrationCuesRequest,
 } from "./parsers.ts";
+export { isLimit, LIMIT_VARS, limitsOf } from "./limits.ts";
+export type { Limits, LimitsOf, LimitVar } from "./limits.ts";
 export { parseVersion, versionMessage, versionsOf } from "./version.ts";
 export type { MainCommit, Squashed, Version, VersionMessage } from "./version.ts";
 export type { Card } from "./card.ts";

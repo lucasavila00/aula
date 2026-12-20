@@ -6,7 +6,7 @@
   "exports": {
     ".": "./src/index.ts"
   },
-  "description": "The Cloudflare Worker of aula-cloud. Its build writes the dist/ of @beff/aula-cloud: the Worker bundled into worker.js, and the web app and cards that aula-cloud-client builds.",
+  "description": "The Cloudflare Worker of aula-cloud. Its build writes the Worker into the dist/ of @beff/aula-cloud: worker.js, and the web app and cards that aula-cloud-client builds.",
   "license": "MIT",
   "scripts": {
     "prepare": "beff -p beff.json",
@@ -25,7 +25,6 @@
     "aula-ui": "workspace:*",
     "isomorphic-git": "1.45.14",
     "jose": "6.3.1",
-    "jsonc-parser": "3.3.1",
     "pako": "1.0.11"
   },
   "devDependencies": {

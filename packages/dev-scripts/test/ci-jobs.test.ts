@@ -80,7 +80,7 @@ test.each<[string, string[], CiJobs]>([
   [
     "aula-cloud",
     ["packages/aula-cloud/example/wrangler.jsonc"],
-    { ...NONE, lint: true, pack: true, web: "cloud", webJobs: [...CLOUD_JOBS] },
+    { ...NONE, lint: true, pack: true, vitest: "packages/aula-cloud/", web: "cloud", webJobs: [...CLOUD_JOBS] },
   ],
   [
     "the Worker of aula-cloud",
@@ -89,7 +89,7 @@ test.each<[string, string[], CiJobs]>([
       ...NONE,
       lint: true,
       pack: true,
-      vitest: "packages/aula-cloud-worker/",
+      vitest: "packages/aula-cloud/ packages/aula-cloud-worker/",
       web: "cloud",
       webJobs: [...CLOUD_JOBS],
     },
@@ -101,7 +101,7 @@ test.each<[string, string[], CiJobs]>([
       ...NONE,
       lint: true,
       pack: true,
-      vitest: "packages/aula-cloud-worker/ packages/aula-storybook/",
+      vitest: "packages/aula-cloud/ packages/aula-cloud-worker/ packages/aula-storybook/",
       web: "cloud",
       webJobs: [...CLOUD_JOBS],
     },

@@ -260,7 +260,7 @@ async function packPublished(name: string, folder: string, out: string): Promise
 
 /** Builds and packs aula-cloud into `out`. */
 async function packCloud(folder: string, out: string): Promise<void> {
-  await runAsync("pnpm", ["--filter", "aula-cloud-worker", "build"], ROOT);
+  await runAsync("pnpm", ["--filter", "@beff/aula-cloud", "build"], ROOT);
   await packPublished("aula-cloud", folder, out);
 }
 
