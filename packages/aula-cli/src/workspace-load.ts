@@ -256,7 +256,7 @@ async function getPreparedRepository(
   return { key, result: await promise };
 }
 
-/** Runs `use` on the repository `folder` (absolute), with its files named from `repository` (the working
+/** Runs `task` on the repository `folder` (absolute), with its files named from `repository` (the working
  * directory), its listed videos and their host. Gives Left with `no-aula-json` when the repository has
  * no `aula.json`, `bad-entry` naming its `aula.json` when a declared entry or theme module does
  * not exist, and the errors of the bundle. The bundle is built one time in the run. */
@@ -266,7 +266,7 @@ export async function withRepository<T>(
   folder: string,
   includeDrafts: boolean,
   options: RepositoryLoadOptions,
-  use: (built: BuiltRepository) => Promise<Either<Diagnostic[], T>>,
+  task: (built: BuiltRepository) => Promise<Either<Diagnostic[], T>>,
 ): Promise<Either<Diagnostic[], T>> {
   const declared = await declaredRepository(capabilities, repository, folder);
   if (declared == null) {
@@ -357,7 +357,7 @@ export async function withRepository<T>(
       host,
     );
   });
-  return await use({
+  return await task({
     repository,
     treeRoot,
     declared,

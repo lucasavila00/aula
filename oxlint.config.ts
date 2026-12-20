@@ -1,10 +1,9 @@
 // The lint of the repository (`pnpm lint`): oxlint, with type-aware rules, the local rules of
 // packages/dev-scripts/lint-plugin.ts and the rule sets of the React plugins.
 //
-// The React profile of the repository (ADR 35): every aula React file (the player's src/pages/,
-// the aula-cloud web app and its MCP card, shared React packages, and the Storybook source) has
-// the recommended rule sets of eslint-plugin-react (with its `jsx-runtime` set: the JSX needs no
-// React in scope), eslint-plugin-react-hooks (`recommended-latest`: the rules of hooks and of the
+// The React profile of the repository (ADR 35): every file of packages/ has the recommended rule
+// sets of eslint-plugin-react (with its `jsx-runtime` set: the JSX needs no React in scope),
+// eslint-plugin-react-hooks (`recommended-latest`: the rules of hooks and of the
 // React Compiler) and eslint-plugin-jsx-a11y, loaded from the plugins as oxlint JS plugins, each
 // rule an error. A TypeScript config can import them; oxlint reads a JSON config with no import.
 // Vendored Kumo (`packages/aula-cloud-client/src/kumo/`) stays in `ignorePatterns`.
@@ -123,37 +122,18 @@ const NO_AULA_METHOD_PATTERNS = [
   { group: ["**/aula-method/**", "@beff/aula-method/*"], message: NO_AULA_METHOD_MESSAGE },
 ];
 
-/** The one React profile of the repository (ADR 35): every aula React file, with its rules and
- * restrictions. The Storybook stories, their fixtures and frames, and the cloud client's React
- * code are included with the player's pages. `aula-ui` is the shared React package. A future
- * React package adds its files here (and its Vite build calls the shared React Compiler plugin). */
+/** The one React profile of the repository (ADR 35): its rules and restrictions, for every file of
+ * `packages/`, with no list: a new React file or package needs no change here. Its rules check
+ * React code, so a file with no React passes them; only do not name a plain function `use…`, as the
+ * hooks rules take it as a hook. The vendored Kumo block stays in `ignorePatterns`. */
 const REACT = {
-  files: [
-    "packages/aula-player/src/pages/**/*.ts",
-    "packages/aula-player/src/pages/**/*.tsx",
-    "packages/aula-player/test/pages/**/*.ts",
-    "packages/aula-player/test/pages/**/*.tsx",
-    "packages/aula-cloud-client/src/**/*.ts",
-    "packages/aula-cloud-client/src/**/*.tsx",
-    "packages/aula-storybook/src/**/*.ts",
-    "packages/aula-storybook/src/**/*.tsx",
-    "packages/aula-ui/src/**/*.ts",
-    "packages/aula-ui/src/**/*.tsx",
-    "packages/aula-ui/test/**/*.ts",
-    "packages/aula-ui/test/**/*.tsx",
-  ],
+  files: ["packages/**/*.ts", "packages/**/*.tsx"],
   rules: {
     ...errors(react.configs.flat.recommended.rules, "react", "react-js"),
     ...errors(react.configs.flat["jsx-runtime"].rules, "react", "react-js"),
     ...errors(reactHooks.configs["recommended-latest"].rules, "react-hooks", "react-hooks-js"),
     ...errors(jsxA11y.flatConfigs.recommended.rules, "jsx-a11y", "jsx-a11y-js"),
-    "no-restricted-imports": [
-      "error",
-      {
-        paths: [NO_REACT_EFFECTS, NO_REACT_CONTEXT, NO_MANUAL_MEMO, NO_AULA_METHOD],
-        patterns: NO_AULA_METHOD_PATTERNS,
-      },
-    ],
+    "no-restricted-imports": ["error", { paths: [NO_REACT_EFFECTS, NO_REACT_CONTEXT, NO_MANUAL_MEMO] }],
     "no-restricted-properties": [
       "error",
       ...NO_MOCK_PROPERTIES,
@@ -373,6 +353,10 @@ export default defineConfig({
   // The Kumo block of aula-cloud's web app is Cloudflare's code, as `kumo add` copies it.
   ignorePatterns: ["**/generated/**", "crates/**", "**/.claude/**", "packages/aula-cloud-client/src/kumo/**"],
   overrides: [
+    // The one React profile (ADR 35), for all of packages/. It comes first: a later override that
+    // sets `no-restricted-imports` or `no-restricted-properties` replaces its setting, and carries
+    // the manual memoization restriction too.
+    REACT,
     {
       // The one Beff parser type whose field is `unknown`: #1466 requires the explicit
       // `unknown | null | undefined`, which this rule calls redundant (parsers.ts only).
@@ -644,7 +628,7 @@ export default defineConfig({
         "no-restricted-imports": [
           "error",
           {
-            paths: [NO_REACT_EFFECTS, NO_REACT_CONTEXT, NO_AULA_METHOD],
+            paths: [NO_REACT_EFFECTS, NO_REACT_CONTEXT, NO_MANUAL_MEMO, NO_AULA_METHOD],
             patterns: NO_AULA_METHOD_PATTERNS,
           },
         ],
@@ -671,12 +655,10 @@ export default defineConfig({
           ...NO_MOCK_PROPERTIES,
           ...NO_REACT_EFFECT_PROPERTIES,
           ...NO_REACT_CONTEXT_PROPERTIES,
+          ...NO_MANUAL_MEMO_PROPERTIES,
         ],
       },
     },
-    // The one React profile (ADR 35): the React rule sets and restrictions apply to every aula
-    // React file. It comes after the core/app restrictions so those do not replace its settings.
-    REACT,
     // The one file with React effects (#1554): the DOM hooks of the pages. It keeps the other
     // restricted imports of the page code.
     {
@@ -702,6 +684,7 @@ export default defineConfig({
             paths: [
               NO_REACT_EFFECTS,
               NO_REACT_CONTEXT,
+              NO_MANUAL_MEMO,
               {
                 name: "node:child_process",
                 message:
