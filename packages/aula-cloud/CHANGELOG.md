@@ -1,5 +1,74 @@
 # @beff/aula-cloud
 
+## 0.43.0
+
+### Minor Changes
+
+- 3d8e97c: Add `aula build`: it checks, narrates the cloud voice with `--narration` and makes the site in one process, and with `--json-metadata` writes the metadata file of contract 1. A check error writes the errors in the metadata file, writes no site and exits with 0. The narration protocol types and Beff parsers are shared in `aula-cloud-core`, the Worker parses each narration request with them, and the player reads `aula-cloud-voice.json` with its voice, build and cue hashes. The site carries the cloud voice meta, `aula-cloud-voice.json` and the finished cues at `aula-cue/<hash>`.
+- b63e984: The web player has a second page, `lite.html` (the player lite): the player of one video of aula-cloud in a sandboxed `blob:` frame that a page of any origin makes. The page is not cross-origin isolated and registers no service worker. It plays only the cues that the build made (`cloud/voice`), keeps its settings in memory and has no list, article or history. Its host makes each `src` and `href` of the page absolute at the folder of the player, with no `<base>`, and adds `<meta name="aula-site">` with the URL of the video that the tool `watch` gives.
+
+  `aula site` copies `lite.html` into each site. aula-cloud keeps it with the other player files, at `/public/player/<player id>/lite.html`.
+
+- 8104919: The build of a commit runs only `npm ci` and `aula build --json-metadata aula-build.json --narration http://narration` in its Container, and the Worker reads only the metadata file of contract 1 with its Beff parser: the links, the errors of the check and the times of the phases come from it. Each passed build stores its snapshot at `builds/<repository>/<commit>.snapshot.json`. No diff is stored: the changes of a draft, its page, a commit, a version and the line of `list` are made on demand by diffing the snapshots of the commit and its base with the Rust diff code of aula bundled in the Worker.
+
+  A project pinned to an aula older than the first release that writes contract 1 (0.43.0) fails with one line: `aula <version> has no aula build: use aula 0.43.0 or later`. A metadata file with a contract number this install does not know fails with `aula <version> writes contract N: this install reads up to M: update aula-cloud`.
+
+- a8a11de: The card of the MCP tool `show` plays the video in the chat. A click on **Play** gets the URLs of the tool `watch`, and the card plays the player in a nested sandboxed frame (`sandbox="allow-scripts"`, a `blob:` document). The person starts the sound with the play button of the player. The code of the video cannot call a tool: the card handles only the messages of the host. The link is now `Open in the app: <link>`. `watch` refuses a build that made no cue of `cloud/voice`, and the card shows the refusal in place of the player.
+- b929a65: The media origin serves a site at a signed path, `/card/<token>/s/<id>/…`, and the player files of an aula version at `/public/player/<aula>/…`, both with `Access-Control-Allow-Origin: *` and no cookie. The new MCP tool `watch(link)`, that only the card of `show` can call, gives the card URL of a video (a token of one hour for its site) and the URL of its player. The view of `show` declares the media origin in its CSP. `/s/<id>/` does not change.
+- 2a5d41f: `tokensPerPersonPerHour` and `toolCallsPerPersonPerHour` now count one hour, not one minute. The Worker counts the write tokens of `remote` and the MCP tool calls of each person in the D1 table `starts`, and the time to try again is one hour after the oldest call of the hour. The Wrangler config has no `ratelimits` now: run `npx aula-cloud wrangler`, then `npx wrangler deploy`.
+
+  The git routes of aula-cloud read only the `Bearer` header that `remote` gives. Do not put a token in a git URL (`Basic`): use the command of `remote`.
+
+- 18f348c: aula-cloud now retries a job by hand. On the job page and the commit page of the web app, **Retry** starts a new job with the same kind and input as a failed, stopped, refused or passed job. The MCP tool `retry(job)` does the same for an agent, with the job id `<project>@<commit>/<kind>/<n>`. There are no automatic retries. A retry is refused while the newest job of its input is waiting or running, writes only the R2 objects that R2 does not have, and counts as a start of its kind for the hourly limits of the signed-in person. The links of the commit change only when the new job passes.
+- 0650fbd: aula-cloud now runs each build as a job and keeps a list of builds for each commit. A job has an id `<project>@<commit>/build/<n>`, where `n` counts from 1 for each commit. The newest build that passed is the current job of the commit: its site is the link of the commit, and `list` shows its links and step times, then one line for each other job (`build 1 failed: <first error line>`). The commit page lists the jobs of the commit, newest first; the page of a job is `/repositories/<project>/jobs/<commit>/<kind>/<n>` and shows its state, steps, times and errors. A new job of the same commit writes its own job objects at `jobs/<job id>.json`, `.snapshot.json` and `.diff.json` and its own site id, while R2 keeps one copy of the player files, hosted files and cues. There is no `running/` object: the step of a running job is its row in D1.
+
+  The `Builder` Durable Object is now `Job`, one instance per job id; `Publisher` holds the publish lock. A push event that Artifacts sends twice makes one job. A publish whose squash commit has the tree of the draft copies the draft's current build job to the squash commit without a Container; a merge builds the squash commit as a new job.
+
+  The D1 table `jobs` replaces `builds`, and the R2 keys of a build are under `jobs/`. Until aula v1 an install is disposable: delete the install and deploy it again for this release.
+
+- 3924e4d: aula-cloud keeps no list of players by aula version. Each build stores the player files that its own `aula site` wrote, and R2 keeps one copy of each file (`blobs/<sha256>`, `players/<player id>.json`). So 100 builds with the same aula share one engine, and an aula version that npm does not have builds too. The card loads the player at `/public/player/<player id>/`.
+
+  The Worker is a mirror of aula's host for the hosted files: it gets a file the first time that it needs it, and checks its SHA-256. A build gets each hosted file that its site names before it passes, so a video plays when aula's host is down. A repository of another language fails before `aula check`.
+
+  With `"cloud"` in `aula.json`, aula loads a hosted file from the same path on the app as on aula's host.
+
+  `@beff/aula-player` is not published to npm any more: the CLI holds the web player.
+
+  An install must be deleted and deployed again: the R2 layout changed.
+
+- af36e67: The R2 of aula-cloud is immutable (ADR 33). Each write to R2 has the condition `If-None-Match: *`: a key that R2 has is not written again, and nothing deletes an R2 object. The site of a job has an id from the job id (the SHA-256 of it in base32), not a random id: a store of a site that R2 has writes no new site, and a tar with no index (a store that stopped) fails the job.
+- 00ecad5: aula-cloud now limits what a person and an agent can start. Each install sets its limits in the required field `limits` of `aula-cloud.jsonc`: `buildsPerPersonPerHour`, `buildsAtOnce`, `tokensPerPersonPerHour` and `toolCallsPerPersonPerHour`, each a whole number of 1 or more. `npx aula-cloud wrangler` refuses a config without `limits`, or with a missing or wrong field, and names the field. To upgrade an install, add `limits` to `aula-cloud.jsonc`, run `npx aula-cloud wrangler`, then `npx wrangler deploy`.
+
+  A build over `buildsPerPersonPerHour` is refused: its commit has the state `refused` in `list`, on its draft and commit pages and on its build page, with the message that gives the time to push a new commit. The build starts no Container and is not built later by itself. A build waits for a free slot when `buildsAtOnce` builds run. A write token of `remote` over `tokensPerPersonPerHour` or an MCP tool call over `toolCallsPerPersonPerHour` gets HTTP 429 with the time to try again.
+
+  The authoring API does not return an object of an ended run in place of a node of a later run that reuses its id.
+
+- adcd43d: The web player has two pages from one code: the player full (`index.html`, the page of a site) and the player lite (`lite.html`, the page of the card of the tool `show`). The player lite has no Narrator row, no dialog of the voices and no "Use recommended" banner, and a cue of a voice other than `cloud/voice` is an error that names the voice. The code that reads the weight file of `aula/aula` is only in the player full.
+
+### Patch Changes
+
+- 8145167: The source of the command `aula-cloud` is now in `@beff/aula-cloud`. The command and `install-schema.json` do not change for an install.
+- 5ad4340: The React Compiler now compiles the shared React components of `aula-ui` (the playlist and the top bar of aula-cloud) in the player, the aula-cloud web app and the Storybook, as ADR 35 says.
+- 6163d50: A card link that is not valid or has expired shows its message in the card: the refusal of the card route has the CORS headers of the card's files, so the opaque-origin frame of the player lite can read it.
+- a76763e: The web app takes aula's colours: Kumo's brand, base, tint, line and text colours are the page colours of the player, with the accent `#0b57d0` as the brand colour.
+- 46b9083: The Code diff of a draft against main compares the two commit trees directly, so a draft whose history shares no commit with main (after a squash publish) shows its changed files.
+- 348167d: The card of the MCP tool `show` plays its video in Claude. Claude's CSP has `base-uri 'self'`, which blocked the `<base href>` that the card added to `lite.html`, so the player did not load. The card now makes each `src` and `href` of `lite.html` absolute at the folder of the player and adds only `<meta name="aula-site">`.
+- 9378e69: aula-cloud refuses an aula that is older than the first release that writes contract 1 (0.43.0), and the one-line refusal names that release: `aula <version> has no aula build: use aula 0.43.0 or later`. CI builds a video with the first and the last release of each contract from npm.
+- 3ff852d: The danger button of the web app (Archive project) takes aula's error red: its white text is 4.5:1 or more at rest and on hover, under WCAG AA before.
+- 8e511d6: The cloud app's primary buttons, table rows, sidebar and charts take aula's colours: Kumo code that reads its tokens with `var()` no longer gets Kumo's own colours. The hover of a primary button is darker, so its white text keeps 4.5:1 or more.
+- a00bef8: The narration service of aula-cloud gives the speech of Cloudflare AI as the model gives it. The engine of aula in the build reads it and changes it to the rate of the voices, as before. The sound of a cue does not change.
+- a76763e: The web app and its top bar use one palette, Kumo's. The muted text keeps its 6:1 contrast on the tinted rows.
+- a76763e: The profile menu of the top bar is Kumo's dropdown menu. The arrow keys move between its items, Escape and a click outside close it, and the focus goes back to its button. Developer mode is a checkbox item of the menu.
+- a3e3b8d: Publishing a draft whose merge into main needs a new squash commit works again. The Container packs the squash commit with one git revision per line, so `git pack-objects` reads the list.
+- 76328cb: The player validates `aula-cloud-voice.json` with a Beff parser and gives one clear error when the file is not valid. The Worker writes the file from the same shared type.
+- 13422a8: The Worker of aula-cloud reads the clock and the network only through one capability bag. Each entry that workerd calls makes the bag one time and passes it down. The behaviour of the Worker does not change.
+- d65eb4a: The Worker checks the JSON of a build (the snapshot, the diff, `aula.json`, the site list and each `aula-bundle.json`) with one parser for each. A refused site or player is a value, not an error. A build releases its slot of the gate, and a refused site aborts its upload, also when an error stops the build.
+- 0dd68b7: The player, the aula-cloud web app, its MCP card, the homepage and the Storybook now use one Tailwind stylesheet, built once and copied as the same file. All styles are Tailwind classes; the hand-written CSS files are gone. The pages look the same.
+- 6ced2cf: The site list of `aula site` no longer includes the files of a Phonon voice in a language that it does not speak. aula-cloud mirrors the hosted files of `aula/aula`, the voices in `bundle.voices` of `aula.json` when it lists them, and the stems, so a build does not get every voice file of the catalogue.
+- 62deb6a: The player lite (the card of aula-cloud) starts its workers in Chromium: each worker is a classic `blob:` script that imports the worker of the player with `import()`, because Chromium does not start a module worker from a `blob:` URL of an opaque origin. Its splash script no longer throws on the `blob:` URL of its document.
+- e84dcca: The player and the aula-cloud web app now draw the playlist of the videos of a project with one shared component of `aula-ui`. The look, the stills and the strings of the player win. The home page and the project page of the web app use the same series rows and video cards.
+- cde7178: The page resolves a relative hosted-file URL of the voice weights against the site root when the page opens, so a move to a video's URL on a site with no `<base>` keeps the file at the site root.
+
 ## 0.42.0
 
 ### Minor Changes
