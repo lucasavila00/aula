@@ -152,15 +152,19 @@ function signedToken(claims: object): string {
 /** The published link of a video of the repository of the test. */
 const published = (video: string) => `${APP}/r/finance/${video}/`;
 
-/** The frame URL of the video page at `link`, from its Inertia props, with `session`. */
-async function frameUrlOf(link: string, session: string): Promise<string> {
-  const answer = await fetch(link, {
-    headers: { "X-Inertia": "true", Cookie: `aula-session=${session}` },
-  });
+/** The Inertia page data in the HTML of `link` (the first load of a browser), with `session`. */
+async function pageDataOf(link: string, session: string): Promise<{ version: string; props: unknown }> {
+  const answer = await fetch(link, { headers: { Cookie: `aula-session=${session}` } });
   expect(answer.status, link).toBe(200);
-  const data: unknown = await answer.json();
-  const props = Reflect.get(Object(data), "props");
-  const frame = Reflect.get(Object(props), "frame");
+  const json = /<script data-page="app" type="application\/json">(.*?)<\/script>/s.exec(await answer.text())?.[1];
+  if (json == null) throw new Error(`the page ${link} has no page data`);
+  const data: unknown = JSON.parse(json);
+  return { version: String(Reflect.get(Object(data), "version")), props: Reflect.get(Object(data), "props") };
+}
+
+/** The frame URL of the video page at `link`, from its page data, with `session`. */
+async function frameUrlOf(link: string, session: string): Promise<string> {
+  const frame = Reflect.get(Object((await pageDataOf(link, session)).props), "frame");
   if (typeof frame !== "string") throw new Error(`the page ${link} has no frame URL`);
   return frame;
 }
@@ -2380,6 +2384,26 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
   });
 
   await test.step("Sign out ends the session at Keycloak too", async () => {
+    // A deploy changes the web app (#2244): a tab of the old one does not render the props of the
+    // new Worker with its old code. Its next visit gets 409 and loads the page in full.
+    await page.goto(`${APP}/projects/finance`);
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    const old = (await pageDataOf(`${APP}/`, session)).version;
+    const workerFile = join(app, "node_modules/@beff/aula-cloud/dist/worker.js");
+    const code = await readFile(workerFile, "utf8");
+    expect(code.split(old).length - 1).toBe(1);
+    const deployed = "0".repeat(64);
+    await writeFile(workerFile, code.replace(old, deployed));
+    await expect.poll(async () => (await pageDataOf(`${APP}/`, session)).version, { timeout: 30_000 }).toBe(deployed);
+    const loaded = loads;
+    await page.locator(".aula-top-bar").getByRole("link", { name: "Projects", exact: true }).click();
+    await page.waitForURL(`${APP}/`);
+    await expect.poll(() => loads).toBe(loaded + 1);
+    const data: unknown = JSON.parse((await page.locator('script[data-page="app"]').textContent()) ?? "null");
+    expect(Reflect.get(Object(data), "version")).toBe(deployed);
+    expect(errors).toEqual([]);
+
     await page.getByRole("button", { name: "alice@example.com" }).click();
     await page.getByRole("menuitem", { name: "Sign out" }).click();
     // Keycloak ends its session with no page to confirm (the app sends client_id and
