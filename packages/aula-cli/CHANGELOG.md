@@ -1,5 +1,11 @@
 # @beff/aula-cli
 
+## 0.43.1
+
+### Patch Changes
+
+- 3ac68f1: The player lite reads the page of the video as the content of a `<template>`, so the `<base href>` of that page no longer breaks the `base-uri 'self'` CSP of the card in Claude.
+
 ## 0.43.0
 
 ### Minor Changes
