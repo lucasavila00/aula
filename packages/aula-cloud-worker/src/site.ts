@@ -30,7 +30,8 @@ export interface Site extends SiteRecord {
 }
 
 /** The file of a site where the media origin answers its `CloudVoiceJson`, and the folder of its
- * finished cues (`aula-cue/<hash>`). No file of a site has these paths. */
+ * finished cues (`aula-cue/<hash>`). The site tar does not keep these paths: the media origin
+ * answers them from the site record and the cues in R2. */
 export const CLOUD_VOICE_FILE = "aula-cloud-voice.json";
 export const CUE_FOLDER = "aula-cue";
 

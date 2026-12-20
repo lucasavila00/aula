@@ -903,7 +903,18 @@ export class Builder extends DurableObject<Env> {
     }
     const execStart = Date.now();
     const tar = await container.exec(
-      ["tar", "-C", OUT, "-c", "--exclude=./assets", "--exclude=./isolation.js", "--exclude=./lite.html", "."],
+      [
+        "tar",
+        "-C",
+        OUT,
+        "-c",
+        "--exclude=./assets",
+        "--exclude=./isolation.js",
+        "--exclude=./lite.html",
+        "--exclude=./aula-cloud-voice.json",
+        "--exclude=./aula-cue",
+        ".",
+      ],
       { stderr: "ignore" },
     );
     // The time to start tar in the Container; storeSite logs the rest of the store.

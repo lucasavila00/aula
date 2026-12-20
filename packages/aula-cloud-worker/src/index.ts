@@ -228,6 +228,11 @@ function etagMatches(header: string | null | undefined, etag: string): boolean {
  * whose build made the cues of `cloud/voice`: the player adds the voice to its menu. */
 function markCloudVoice(page: Response): Response {
   const rewritten = new HTMLRewriter()
+    .on('meta[name="aula-voice"]', {
+      element(element) {
+        element.remove();
+      },
+    })
     .on("head", {
       element(element) {
         element.append('<meta name="aula-voice" content="cloud/voice">', { html: true });
