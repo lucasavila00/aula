@@ -3,21 +3,26 @@
 
 import { printErrors } from "@beff/client";
 import type { Capabilities, Capability } from "@beff/diy";
+import type { RequestPayload, Router as InertiaRouter, VisitHelperOptions, VisitOptions } from "@inertiajs/core";
 import { type MouseEvent, type ReactNode, useState } from "react";
 
 import { type App, type BodyOf, type Decl, href, type Link as LinkOf, type PropsOf } from "./index.ts";
 
-/** The options of a visit or a post, as Inertia's router takes them. */
-export type RouterOptions = Readonly<Record<string, unknown>>;
+/** The options of a visit, as Inertia's router takes them. */
+export type RouterOptions = VisitOptions;
+
+/** The options of a post, as Inertia's router takes them. */
+export type PostOptions = VisitHelperOptions;
 
 /** The visits and the actions of the app `D`. */
 export interface Inertia<D extends Decl> {
   href(link: LinkOf<D>): string;
   visit(link: LinkOf<D>, options?: RouterOptions | null | undefined): void;
+  /** Posts the body of an action. The promise ends when the visit ends (Inertia's `onFinish`). */
   post<Path extends keyof D["actions"] & string>(
     action: Path,
     body: BodyOf<D, Path>,
-    options?: RouterOptions | null | undefined,
+    options?: PostOptions | null | undefined,
   ): Promise<void>;
 }
 
@@ -25,31 +30,40 @@ export interface Inertia<D extends Decl> {
 export type InertiaCapability<D extends Decl> = Capability<"inertia", Inertia<D>>;
 
 /** The part of Inertia's router that the capability uses. */
-export interface Router {
-  visit(url: string, options?: RouterOptions | null | undefined): void;
-  post(url: string, data?: object | null | undefined, options?: RouterOptions | null | undefined): unknown;
+export type Router = Pick<InertiaRouter, "visit" | "post">;
+
+/** The fields of a body, as the payload of Inertia's router. */
+function payloadOf(body: unknown): RequestPayload {
+  return typeof body === "object" && body != null ? Object.fromEntries(Object.entries(body)) : {};
 }
 
-/** The capability, over Inertia's router. Only the entry calls it. */
+/** The capability, over Inertia's router. Only the entry calls it. `router.post` returns nothing:
+ * the promise of `post` ends in its `onFinish`, after the caller's own `onFinish`. */
 export function inertia<D extends Decl>(app: App<D>, router: Router): Inertia<D> {
   return {
     href: (link) => href(app, link),
     visit: (link, options) => {
-      router.visit(href(app, link), options);
+      router.visit(href(app, link), options ?? {});
     },
-    post: async (action, body, options) => {
-      await router.post(action, typeof body === "object" && body != null ? body : {}, options);
-    },
+    post: (action, body, options) =>
+      new Promise<void>((finished) => {
+        router.post(action, payloadOf(body), {
+          ...options,
+          onFinish: (visit) => {
+            options?.onFinish?.(visit);
+            finished();
+          },
+        });
+      }),
   };
 }
 
 type LinkProps<D extends Decl> = {
   readonly capabilities: Capabilities<InertiaCapability<D>>;
   readonly children?: ReactNode | null | undefined;
-  readonly className?: string | null | undefined;
   readonly onClick?: ((event: MouseEvent<HTMLAnchorElement>) => void) | null | undefined;
 } & LinkOf<D> &
-  Omit<React.AnchorHTMLAttributes<HTMLAnchorElement>, "href" | "onClick">;
+  Omit<React.AnchorHTMLAttributes<HTMLAnchorElement>, "href" | "onClick" | "children">;
 
 function plainClick(event: MouseEvent<HTMLAnchorElement>): boolean {
   return (
@@ -62,60 +76,32 @@ function plainClick(event: MouseEvent<HTMLAnchorElement>): boolean {
   );
 }
 
-function isLink<D extends Decl>(value: object): value is LinkOf<D> {
-  return "to" in value && typeof value.to === "string";
-}
-
-function linkOf<D extends Decl>(props: LinkProps<D>): LinkOf<D> {
-  const params = "params" in props ? props.params : undefined;
-  const search = "search" in props ? props.search : undefined;
-  const link = {
-    to: props.to,
-    ...(params == null ? {} : { params }),
-    ...(search == null ? {} : { search }),
-  };
-  if (!isLink<D>(link)) throw new Error(`the link of ${props.to} is not a link of the app`);
-  return link;
-}
-
-const LINK_OWN = new Set(["capabilities", "children", "onClick", "params", "search", "to"]);
-
-function anchorOf(props: object): Record<string, unknown> {
-  const anchor: Record<string, unknown> = {};
-  for (const [name, value] of Object.entries(props)) {
-    if (!LINK_OWN.has(name)) anchor[name] = value;
-  }
-  return anchor;
-}
-
-/** An `<a>` with the `href` of the link. A plain click visits the page. */
+/** An `<a>` with the `href` of the link. A plain click visits the page. The props are the link:
+ * `href` reads only `to`, `params` and `search`. */
 export function Link<D extends Decl>(props: LinkProps<D>) {
-  const link = linkOf(props);
-  const path = props.capabilities.inertia.href(link);
-  const anchor = anchorOf(props);
-  const target = typeof anchor["target"] === "string" ? anchor["target"] : undefined;
+  const { capabilities, children, onClick, to: _to, params: _params, search: _search, ...anchor } = props;
   return (
     <a
       {...anchor}
-      href={path}
+      href={capabilities.inertia.href(props)}
       onClick={(event) => {
-        props.onClick?.(event);
-        if (!plainClick(event) || target === "_blank") return;
+        onClick?.(event);
+        if (!plainClick(event) || anchor.target === "_blank") return;
         event.preventDefault();
-        props.capabilities.inertia.visit(link);
+        capabilities.inertia.visit(props);
       }}
     >
-      {props.children}
+      {children}
     </a>
   );
 }
 
-/** Posts the body of an action. `pending` is true until the answer came. */
+/** Posts the body of an action. `pending` is true until the visit ends. */
 export function useAction<D extends Decl, Path extends keyof D["actions"] & string>(
   capabilities: Capabilities<InertiaCapability<D>>,
   path: Path,
 ): {
-  readonly submit: (body: BodyOf<D, Path>, options?: RouterOptions | null | undefined) => Promise<void>;
+  readonly submit: (body: BodyOf<D, Path>, options?: PostOptions | null | undefined) => Promise<void>;
   readonly pending: boolean;
 } {
   const [pending, setPending] = useState(false);
@@ -142,42 +128,41 @@ type PageComponent<D extends Decl, Name extends keyof D["components"] & string> 
   props: PropsOf<D, Name> & { readonly capabilities: Capabilities<InertiaCapability<D>> },
 ) => ReactNode;
 
-function isPropsOf<D extends Decl, Name extends keyof D["components"] & string>(
-  value: unknown,
-): value is PropsOf<D, Name> & Record<string, unknown> {
-  return typeof value === "object" && value != null;
-}
+type Components<D extends Decl> = { readonly [Name in keyof D["components"] & string]: PageComponent<D, Name> };
 
-function isComponentName<D extends Decl>(
-  components: { readonly [Name in keyof D["components"] & string]: PageComponent<D, Name> },
-  name: string,
-): name is keyof D["components"] & string {
-  return name in components;
+/** The page `name` of `components`, behind the check of its props. */
+function checked<D extends Decl>(
+  capabilities: Capabilities<InertiaCapability<D>>,
+  app: App<D>,
+  components: Components<D>,
+  name: keyof D["components"] & string,
+): (props: Record<string, unknown>) => ReactNode {
+  const parser = app.decl.components[name];
+  if (parser == null) throw new Error(`the app has no page component ${name}`);
+  const Page: PageComponent<D, typeof name> | null | undefined = components[name];
+  if (Page == null) throw new Error(`the web app has no page ${name}`);
+  return function CheckedPage(props: Record<string, unknown>): ReactNode {
+    const parsed = parser.safeParse(props);
+    if (!parsed.success) {
+      throw new Error(`the page ${name} got props that are not of its type: ${printErrors(parsed.errors)}`);
+    }
+    // The parser of the component `name` accepted the props. TypeScript reads `safeParse` from
+    // the constraint `BeffParser<unknown>`, not from the parser of `name`.
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the parser of this component checked the data
+    const data = parsed.data as PropsOf<D, typeof name> & object;
+    return <Page {...data} capabilities={capabilities} />;
+  };
 }
 
 /** The `resolve` of `createInertiaApp`. It checks the props of each page. */
 export function resolve<D extends Decl>(
   capabilities: Capabilities<InertiaCapability<D>>,
   app: App<D>,
-  components: { readonly [Name in keyof D["components"] & string]: PageComponent<D, Name> },
+  components: Components<D>,
 ): (name: string) => (props: Record<string, unknown>) => ReactNode {
   const wrapped = new Map<string, (props: Record<string, unknown>) => ReactNode>();
   for (const name of Object.keys(app.decl.components)) {
-    const parser = app.decl.components[name];
-    const Page = isComponentName(components, name) ? components[name] : undefined;
-    if (parser == null || Page == null) throw new Error(`the web app has no page ${name}`);
-    wrapped.set(name, (props) => {
-      const parsed = parser.safeParse(props);
-      if (!parsed.success) {
-        throw new Error(`the page ${name} got props that are not of its type: ${printErrors(parsed.errors)}`);
-      }
-      const data = parsed.data;
-      if (!isPropsOf<D, typeof name>(data)) {
-        throw new Error(`the page ${name} got props that are not of its type: expected an object`);
-      }
-      // diy-ignore-next-line -- ADR 35 and #2306: the page gets the bag as its capabilities prop
-      return Page({ ...data, capabilities });
-    });
+    wrapped.set(name, checked(capabilities, app, components, name));
   }
   return (name) => {
     const Page = wrapped.get(name);

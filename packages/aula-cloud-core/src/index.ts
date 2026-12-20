@@ -1,6 +1,25 @@
-// aula-cloud-core: the data of aula-cloud's pages and cards, contract 1 with the aula of a video,
-// and the link formats that the Worker, the web app and the player share. No I/O, no React and no
-// Worker API.
+// aula-cloud-core: the data of aula-cloud's pages and cards, the declaration of its web app
+// (`cloudApp`), contract 1 with the aula of a video, and the link formats that the Worker, the web
+// app and the player share. No I/O, no React and no Worker API.
+export { cloudApp } from "./app.ts";
+export type { CloudDecl } from "./app.ts";
+export type {
+  ArchiveProject,
+  CloseDraft,
+  CodeSearch,
+  CommitsSearch,
+  CreateProject,
+  JobParams,
+  JobsSearch,
+  PublishDraft,
+  RenameDraft,
+  RetryJob,
+  SetCodeMode,
+  SignOut,
+  VersionParams,
+  VersionVideoParams,
+  VideoSearch,
+} from "./actions.ts";
 export { cardLine } from "./card.ts";
 export {
   CONTRACT,
@@ -57,29 +76,17 @@ export type {
 export {
   behindListLine,
   behindWarning,
-  branchUrl,
   changesLine,
   clockOf,
   codeUrl,
-  draftVideoChangesUrl,
-  commitUrl,
-  commitsUrl,
   COMMITS_PER_PAGE,
   countLine,
-  deploymentsUrl,
-  draftsUrl,
-  historyUrl,
-  jobUrl,
   plural,
-  repositoryUrl,
-  retryJobUrl,
   manyChanges,
   shortTime,
   siteUrl,
   splitCodePath,
   stillUrl,
-  versionUrl,
-  versionVideoChangesUrl,
   videoAt,
   videoChangesLine,
   videoLinks,
@@ -113,7 +120,6 @@ export type {
   JobState,
   JobStep,
   PageProps,
-  Pages,
   Published,
   RepositoryBuildsProps,
   RepositoryDeploymentsProps,

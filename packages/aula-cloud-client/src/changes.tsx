@@ -3,8 +3,8 @@
 // who reads no code reads this section; it names videos and chapters by their titles and
 // headings. Code mode adds the ids and the hashes. The Worker gives the paragraphs (changes.ts
 // of aula-cloud-worker); this file only shows them.
+import type { Capabilities } from "@beff/diy";
 import { Badge, Collapsible, LinkButton, Text } from "@cloudflare/kumo";
-import { Link } from "@inertiajs/react";
 import {
   changesLine,
   clockOf,
@@ -18,6 +18,10 @@ import {
 } from "aula-cloud-core";
 import { useState, type ReactNode } from "react";
 import { Icon } from "aula-ui/icon";
+import { Link } from "aula-inertia/react";
+
+import type { CloudInertiaCapability } from "./capabilities.ts";
+import { pageLink } from "./links.ts";
 
 const STATE: { readonly [State in VideoChange["state"]]: string } = {
   new: "new",
@@ -60,12 +64,18 @@ function Words({ paragraph }: { paragraph: ParagraphChange }) {
   );
 }
 
-function Paragraph({ paragraph }: { paragraph: ParagraphChange }) {
+function Paragraph({
+  capabilities,
+  paragraph,
+}: {
+  capabilities: Capabilities<CloudInertiaCapability>;
+  paragraph: ParagraphChange;
+}) {
   const time = clockOf(paragraph.seconds);
   return (
     <p className="grid grid-cols-[3rem_minmax(0,1fr)] gap-x-3 text-[14px] leading-5">
       {paragraph.link != null && time !== "" ? (
-        <Link className="text-kumo-subtle hover:underline" href={paragraph.link}>
+        <Link capabilities={capabilities} {...pageLink(paragraph.link)} className="text-kumo-subtle hover:underline">
           {time}
         </Link>
       ) : (
@@ -79,7 +89,13 @@ function Paragraph({ paragraph }: { paragraph: ParagraphChange }) {
 }
 
 /** A run of unchanged paragraphs: folded, a click shows them in grey. */
-function SameRun({ paragraphs }: { paragraphs: readonly ParagraphChange[] }) {
+function SameRun({
+  capabilities,
+  paragraphs,
+}: {
+  capabilities: Capabilities<CloudInertiaCapability>;
+  paragraphs: readonly ParagraphChange[];
+}) {
   const [open, setOpen] = useState(false);
   const label = `${plural(paragraphs.length, "paragraph", "paragraphs")} unchanged`;
   return (
@@ -90,14 +106,20 @@ function SameRun({ paragraphs }: { paragraphs: readonly ParagraphChange[] }) {
       </Collapsible.Trigger>
       <Collapsible.Panel className="flex flex-col gap-2 pt-2">
         {paragraphs.map((paragraph, at) => (
-          <Paragraph key={at} paragraph={paragraph} />
+          <Paragraph key={at} capabilities={capabilities} paragraph={paragraph} />
         ))}
       </Collapsible.Panel>
     </Collapsible.Root>
   );
 }
 
-function Paragraphs({ paragraphs }: { paragraphs: readonly ParagraphChange[] }) {
+function Paragraphs({
+  capabilities,
+  paragraphs,
+}: {
+  capabilities: Capabilities<CloudInertiaCapability>;
+  paragraphs: readonly ParagraphChange[];
+}) {
   const rows: ReactNode[] = [];
   for (let at = 0; at < paragraphs.length;) {
     const paragraph = paragraphs[at];
@@ -110,10 +132,10 @@ function Paragraphs({ paragraphs }: { paragraphs: readonly ParagraphChange[] }) 
         run.push(next);
         at += 1;
       }
-      rows.push(<SameRun key={`same-${String(at)}`} paragraphs={run} />);
+      rows.push(<SameRun key={`same-${String(at)}`} capabilities={capabilities} paragraphs={run} />);
       continue;
     }
-    rows.push(<Paragraph key={at} paragraph={paragraph} />);
+    rows.push(<Paragraph key={at} capabilities={capabilities} paragraph={paragraph} />);
     at += 1;
   }
   return <div className="flex flex-col gap-2">{rows}</div>;
@@ -131,7 +153,17 @@ function ChapterMarks({ chapter, many }: { chapter: ChapterChange; many: boolean
   );
 }
 
-function Chapter({ chapter, codeMode, many }: { chapter: ChapterChange; codeMode: boolean; many: boolean }) {
+function Chapter({
+  capabilities,
+  chapter,
+  codeMode,
+  many,
+}: {
+  capabilities: Capabilities<CloudInertiaCapability>;
+  chapter: ChapterChange;
+  codeMode: boolean;
+  many: boolean;
+}) {
   const [open, setOpen] = useState(!many && chapter.state !== "removed" && chapter.narration);
   if (chapter.state === "same") {
     return (
@@ -158,7 +190,11 @@ function Chapter({ chapter, codeMode, many }: { chapter: ChapterChange; codeMode
         </code>
       )}
       {chapter.link != null && ((chapter.picture && chapter.state === "changed") || many) && (
-        <Link className="ml-auto text-sm text-kumo-link hover:underline" href={chapter.link}>
+        <Link
+          capabilities={capabilities}
+          {...pageLink(chapter.link)}
+          className="ml-auto text-sm text-kumo-link hover:underline"
+        >
           Watch the chapter
         </Link>
       )}
@@ -181,7 +217,7 @@ function Chapter({ chapter, codeMode, many }: { chapter: ChapterChange; codeMode
         aria-label={`Chapter ${chapter.heading}`}
       >
         {heading}
-        <Paragraphs paragraphs={chapter.paragraphs} />
+        <Paragraphs capabilities={capabilities} paragraphs={chapter.paragraphs} />
       </li>
     );
   }
@@ -193,14 +229,24 @@ function Chapter({ chapter, codeMode, many }: { chapter: ChapterChange; codeMode
       <Collapsible.Root open={open} onOpenChange={setOpen}>
         <Collapsible.Trigger className="w-full text-left">{heading}</Collapsible.Trigger>
         <Collapsible.Panel className="flex flex-col gap-2 pt-2">
-          <Paragraphs paragraphs={chapter.paragraphs} />
+          <Paragraphs capabilities={capabilities} paragraphs={chapter.paragraphs} />
         </Collapsible.Panel>
       </Collapsible.Root>
     </li>
   );
 }
 
-function VideoBody({ video, codeMode, many }: { video: VideoChange; codeMode: boolean; many: boolean }) {
+function VideoBody({
+  capabilities,
+  video,
+  codeMode,
+  many,
+}: {
+  capabilities: Capabilities<CloudInertiaCapability>;
+  video: VideoChange;
+  codeMode: boolean;
+  many: boolean;
+}) {
   return (
     <div className="flex flex-col gap-3 px-4 pb-3">
       {video.whole && (
@@ -220,14 +266,24 @@ function VideoBody({ video, codeMode, many }: { video: VideoChange; codeMode: bo
       )}
       <ul className="flex flex-col">
         {video.chapters.map((chapter) => (
-          <Chapter key={chapter.id} chapter={chapter} codeMode={codeMode} many={many} />
+          <Chapter key={chapter.id} capabilities={capabilities} chapter={chapter} codeMode={codeMode} many={many} />
         ))}
       </ul>
     </div>
   );
 }
 
-function VideoRow({ video, codeMode, many }: { video: VideoChange; codeMode: boolean; many: boolean }) {
+function VideoRow({
+  capabilities,
+  video,
+  codeMode,
+  many,
+}: {
+  capabilities: Capabilities<CloudInertiaCapability>;
+  video: VideoChange;
+  codeMode: boolean;
+  many: boolean;
+}) {
   const startOpen = !many && video.state === "changed";
   const [open, setOpen] = useState(startOpen);
   if (video.state === "same") {
@@ -241,7 +297,11 @@ function VideoRow({ video, codeMode, many }: { video: VideoChange; codeMode: boo
     video.href == null ? (
       <span className="font-medium text-kumo-strong">{video.title}</span>
     ) : (
-      <Link className="font-medium text-kumo-link hover:underline" href={video.href}>
+      <Link
+        capabilities={capabilities}
+        {...pageLink(video.href)}
+        className="font-medium text-kumo-link hover:underline"
+      >
         {video.title}
       </Link>
     );
@@ -261,13 +321,17 @@ function VideoRow({ video, codeMode, many }: { video: VideoChange; codeMode: boo
           <span className="min-w-0 flex-1" />
           <span className="text-sm text-kumo-subtle">{videoRowLine(video, many)}</span>
           {video.link != null && (
-            <Link className="text-sm text-kumo-link hover:underline" href={video.link}>
+            <Link
+              capabilities={capabilities}
+              {...pageLink(video.link)}
+              className="text-sm text-kumo-link hover:underline"
+            >
               Watch
             </Link>
           )}
         </div>
         <Collapsible.Panel>
-          <VideoBody video={video} codeMode={codeMode} many={many} />
+          <VideoBody capabilities={capabilities} video={video} codeMode={codeMode} many={many} />
         </Collapsible.Panel>
       </Collapsible.Root>
     </li>
@@ -276,10 +340,12 @@ function VideoRow({ video, codeMode, many }: { video: VideoChange; codeMode: boo
 
 /** The chapters of one video, as the one-video page shows them. */
 export function VideoChapterChanges({
+  capabilities,
   video,
   codeMode,
   many,
 }: {
+  capabilities: Capabilities<CloudInertiaCapability>;
   video: VideoChange;
   codeMode: boolean;
   many: boolean;
@@ -287,7 +353,7 @@ export function VideoChapterChanges({
   return (
     <ul className="flex flex-col">
       {video.chapters.map((chapter) => (
-        <Chapter key={chapter.id} chapter={chapter} codeMode={codeMode} many={many} />
+        <Chapter key={chapter.id} capabilities={capabilities} chapter={chapter} codeMode={codeMode} many={many} />
       ))}
     </ul>
   );
@@ -313,11 +379,13 @@ export function VideoDiffHead({ video }: { video: VideoChange }) {
 /** What a version changes from its base: `base` names the base (the published version when it is
  * absent; with code mode on, its commit). A build that runs or failed has one line. */
 export function VideoChanges({
+  capabilities,
   changes,
   check,
   codeMode,
   base,
 }: {
+  capabilities: Capabilities<CloudInertiaCapability>;
   changes: Changes | null | undefined;
   check: Check;
   codeMode: boolean;
@@ -354,7 +422,7 @@ export function VideoChanges({
       </div>
       <ul className="flex flex-col overflow-hidden rounded-lg border border-kumo-hairline">
         {changes.videos.map((video) => (
-          <VideoRow key={video.id} video={video} codeMode={codeMode} many={changes.many} />
+          <VideoRow key={video.id} capabilities={capabilities} video={video} codeMode={codeMode} many={changes.many} />
         ))}
       </ul>
     </section>

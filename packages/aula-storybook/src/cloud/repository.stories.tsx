@@ -13,12 +13,13 @@ import {
   repositoryLongNames,
   repositoryTypicalWriter,
 } from "./fixtures.ts";
-import { PageStory } from "./inertia.tsx";
+import { PageStory, storyCapabilities } from "./inertia.tsx";
 
 const meta = {
   title: "Cloud/Repository",
   component: Repository,
   parameters: { layout: "fullscreen" },
+  args: { capabilities: storyCapabilities },
   render: (args) => <PageStory component={Repository} name="Repository" props={args} />,
 } satisfies Meta<typeof Repository>;
 

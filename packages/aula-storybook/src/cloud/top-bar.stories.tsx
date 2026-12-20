@@ -10,7 +10,7 @@ import { Job, Repository, Video, Version, Branch } from "../../../aula-cloud-cli
 import { TopBar } from "../../../aula-ui/src/top-bar.tsx";
 
 import { jobTypicalWriter, repositoryTypicalWriter, storyArtifacts, videoTypical } from "./fixtures.ts";
-import { PageStory } from "./inertia.tsx";
+import { PageStory, storyCapabilities } from "./inertia.tsx";
 import { realDraftPassed, realVersionFirst } from "./real.ts";
 
 const project: TopBarLevel = { kind: "project", name: "test123", href: "/projects/test123" };
@@ -45,13 +45,25 @@ export const ProjectPage: Story = {
     <PageStory
       component={Repository}
       name="Repository"
-      props={{ ...repositoryTypicalWriter, repository: "test123", bar: bar([project]) }}
+      props={{
+        ...repositoryTypicalWriter,
+        repository: "test123",
+        bar: bar([project]),
+        capabilities: storyCapabilities,
+      }}
     />
   ),
 };
 
 export const DraftPage: Story = {
-  render: () => <PageStory component={Branch} name="Branch" props={realDraftPassed} artifacts={storyArtifacts} />,
+  render: () => (
+    <PageStory
+      component={Branch}
+      name="Branch"
+      props={{ ...realDraftPassed, capabilities: storyCapabilities }}
+      artifacts={storyArtifacts}
+    />
+  ),
 };
 
 export const DraftMenuOpen: Story = { ...DraftPage, play: openOptions };
@@ -63,10 +75,15 @@ export const BuildPage: Story = {
       name="Job"
       props={{
         ...jobTypicalWriter,
+        capabilities: storyCapabilities,
         bar: bar([
           project,
           draft,
-          { kind: "build", name: "Build 2", href: "/repositories/test123/jobs/0c5dd18/build/2" },
+          {
+            kind: "build",
+            name: "Build 2",
+            href: "/repositories/test123/jobs/0c5dd18e557c8532c23e8022ab497068cb1a7b55/build/2",
+          },
         ]),
       }}
     />
@@ -76,7 +93,14 @@ export const BuildPage: Story = {
 export const BuildMenuOpen: Story = { ...BuildPage, play: openOptions };
 
 export const VersionPage: Story = {
-  render: () => <PageStory component={Version} name="Version" props={realVersionFirst} artifacts={storyArtifacts} />,
+  render: () => (
+    <PageStory
+      component={Version}
+      name="Version"
+      props={{ ...realVersionFirst, capabilities: storyCapabilities }}
+      artifacts={storyArtifacts}
+    />
+  ),
 };
 
 const videoPage = (title: string) => (
@@ -85,6 +109,7 @@ const videoPage = (title: string) => (
     name="Video"
     props={{
       ...videoTypical,
+      capabilities: storyCapabilities,
       title,
       bar: bar([project, { kind: "video", name: title, href: "/r/test123/what-is-aula-cloud/" }]),
     }}

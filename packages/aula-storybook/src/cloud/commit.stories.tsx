@@ -15,12 +15,13 @@ import {
   commitTypicalWriter,
   storyArtifacts,
 } from "./fixtures.ts";
-import { PageStory } from "./inertia.tsx";
+import { PageStory, storyCapabilities } from "./inertia.tsx";
 
 const meta = {
   title: "Cloud/Commit",
   component: Commit,
   parameters: { layout: "fullscreen" },
+  args: { capabilities: storyCapabilities },
   render: (args) => <PageStory component={Commit} name="Commit" props={args} artifacts={storyArtifacts} />,
 } satisfies Meta<typeof Commit>;
 

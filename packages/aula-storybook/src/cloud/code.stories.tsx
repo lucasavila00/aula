@@ -5,12 +5,13 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Code } from "../../../aula-cloud-client/src/pages.tsx";
 
 import { storyArtifacts, codeEmptyWriter, codeFileWriter, codeLongNames, codeTreeWriter } from "./fixtures.ts";
-import { PageStory } from "./inertia.tsx";
+import { PageStory, storyCapabilities } from "./inertia.tsx";
 
 const meta = {
   title: "Cloud/Code",
   component: Code,
   parameters: { layout: "fullscreen" },
+  args: { capabilities: storyCapabilities },
   render: (args) => <PageStory component={Code} name="Code" props={args} artifacts={storyArtifacts} />,
 } satisfies Meta<typeof Code>;
 

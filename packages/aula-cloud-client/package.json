@@ -13,11 +13,13 @@
     "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo && tsc --noEmit -p tsconfig.scripts.json"
   },
   "dependencies": {
+    "@beff/diy": "^0.0.38",
     "@cloudflare/artifacts": "0.1.0",
     "@cloudflare/kumo": "2.22.0",
     "@inertiajs/react": "3.12.0",
     "@phosphor-icons/react": "2.1.10",
     "aula-cloud-core": "workspace:*",
+    "aula-inertia": "workspace:*",
     "aula-ui": "workspace:*",
     "react": "19.3.1",
     "react-dom": "19.3.1"

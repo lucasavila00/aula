@@ -1,9 +1,10 @@
-// The data of each page of aula-cloud's web app, and the links of its pages and videos. The Worker
+// The data of each page of aula-cloud's web app, and the links of its videos. The Worker
 // (aula-cloud-worker) builds these props and sends them with Inertia, and the web app
 // (aula-cloud-client) renders them. No I/O, no React and no Worker API.
 
 import type { TopBarData } from "aula-ui/data";
 
+import { cloudApp } from "./app.ts";
 import type { Squashed, Version } from "./version.ts";
 
 /** What every page gets: the top bar. */
@@ -405,81 +406,8 @@ export type VideoProps = PageProps & {
   readonly frame: string;
 };
 
-/** The name of each Inertia page, and the type of its props. The Worker sends a page by this
- * name, and the web app renders it. A name that is not here, or props of another page, is a
- * type error. */
-export type Pages = {
-  Authorize: AuthorizeProps;
-  Videos: VideosProps;
-  Repository: RepositoryProps;
-  Code: CodeProps;
-  Branches: BranchesProps;
-  Branch: BranchProps;
-  Commits: CommitsProps;
-  Commit: CommitProps;
-  Builds: BuildsProps;
-  RepositoryBuilds: RepositoryBuildsProps;
-  Deployments: DeploymentsProps;
-  RepositoryDeployments: RepositoryDeploymentsProps;
-  Job: JobProps;
-  History: HistoryProps;
-  Version: VersionProps;
-  Video: VideoProps;
-  VideoDiff: VideoDiffProps;
-  Error: ErrorProps;
-};
-
-/** The page of a repository. The web app says project. */
-export const repositoryUrl = (repository: string): string => `/projects/${repository}`;
-
-/** A path in a URL: each segment, encoded. */
-const encodedPath = (path: string): string => path.split("/").map(encodeURIComponent).join("/");
-
-/** The page of a branch of a repository. The web app says draft. */
-export const branchUrl = (repository: string, branch: string): string =>
-  `/projects/${repository}/drafts/${encodedPath(branch)}`;
-
-/** The Drafts tab of a repository. */
-export const draftsUrl = (repository: string): string => `/projects/${repository}/drafts`;
-
-/** The History tab of a repository: its versions. */
-export const historyUrl = (repository: string): string => `/projects/${repository}/history`;
-
-/** The page of a version of a repository. */
-export const versionUrl = (repository: string, version: number): string =>
-  `/projects/${repository}/history/${String(version)}`;
-
-/** The page of the diff of one video of a draft. */
-export const draftVideoChangesUrl = (repository: string, branch: string, video: string): string =>
-  `${branchUrl(repository, branch)}/changes/${encodeURIComponent(video)}`;
-
-/** The page of the diff of one video of a version. */
-export const versionVideoChangesUrl = (repository: string, version: number, video: string): string =>
-  `/projects/${repository}/versions/${String(version)}/changes/${encodeURIComponent(video)}`;
-
 /** The number of commits on one page of the history of a branch. */
 export const COMMITS_PER_PAGE = 30;
-
-/** The history of a branch of a repository, at a page that starts after `offset` commits. */
-export const commitsUrl = (repository: string, branch: string, offset?: number | null | undefined): string => {
-  const path = `/projects/${repository}/commits/${encodedPath(branch)}`;
-  return offset != null && offset > 0 ? `${path}?offset=${String(offset)}` : path;
-};
-
-/** The page of one commit of a repository. */
-export const commitUrl = (repository: string, commit: string): string => `/projects/${repository}/commit/${commit}`;
-
-/** The Deployments tab of a project, or the page of all the deployments when repository is absent. */
-export const deploymentsUrl = (repository?: string | null | undefined): string =>
-  repository == null ? "/deployments" : `${repositoryUrl(repository)}/deployments`;
-
-/** The page of one job: its project, commit, kind and number. */
-export const jobUrl = (project: string, commit: string, kind: JobKind, n: number): string =>
-  `/repositories/${project}/jobs/${commit}/${kind}/${String(n)}`;
-
-/** The action of Retry: POST starts a new job of the same kind and input. */
-export const retryJobUrl = (project: string, commit: string, kind: JobKind, n: number): string =>
-  `${jobUrl(project, commit, kind, n)}/retry`;
 
 /** What the code URL reads of a place in the code browser. */
 type LinkLocation = {
@@ -494,21 +422,27 @@ type LinkLocation = {
 /** The URL of the code browser at a place: the tree and blob paths of GitHub, with the ref before
  * the path. The commits tab of the block is the tree of the ref with `?tab=commits`. */
 export const codeUrl = (repository: string, location: LinkLocation): string => {
-  if (location.view === "create") return repositoryUrl(repository);
+  if (location.view === "create") return cloudApp.href({ to: "/projects/{repository}", params: { repository } });
   const ref = location.ref == null || location.ref === "" ? "main" : location.ref;
-  const tree = `${repositoryUrl(repository)}/tree/${encodedPath(ref)}`;
+  const tree = { to: "/projects/{repository}/tree/{...path}", params: { repository, path: ref } } as const;
   const tab = location.tab ?? "files";
   if (tab === "commits") {
-    const query = new URLSearchParams({ tab: "commits" });
-    if (location.commit != null && location.commit !== "") query.set("commit", location.commit);
-    return `${tree}?${query.toString()}`;
+    const commit = location.commit == null || location.commit === "" ? null : location.commit;
+    return cloudApp.href({
+      to: "/projects/{repository}/tree/{...path}",
+      params: { repository, path: ref },
+      search: { tab: "commits", commit },
+    });
   }
-  if (tab !== "files") return tree;
+  if (tab !== "files") return cloudApp.href(tree);
   if (location.file != null && location.file !== "") {
-    return `${repositoryUrl(repository)}/blob/${encodedPath(ref)}/${encodedPath(location.file)}`;
+    return cloudApp.href({
+      to: "/projects/{repository}/blob/{...path}",
+      params: { repository, path: `${ref}/${location.file}` },
+    });
   }
   const path = location.path ?? "";
-  return path === "" ? tree : `${tree}/${encodedPath(path)}`;
+  return cloudApp.href(path === "" ? tree : { ...tree, params: { repository, path: `${ref}/${path}` } });
 };
 
 /** Splits the path after tree or blob into a ref and a path of the repository. A branch name can

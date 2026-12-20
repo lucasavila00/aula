@@ -7,7 +7,7 @@ import { createRoot } from "react-dom/client";
 import { expect, test } from "vitest";
 
 import type { BodyOf, Link as LinkOf } from "../src/index.ts";
-import { type Inertia, type InertiaCapability, Link, resolve, useAction } from "../src/react.tsx";
+import { type Inertia, type InertiaCapability, inertia, Link, resolve, type Router, useAction } from "../src/react.tsx";
 
 import { app } from "./app.ts";
 
@@ -23,7 +23,7 @@ function fakeBag(): {
   const visits: LinkOf<AppDecl>[] = [];
   const posts: { action: string; body: unknown }[] = [];
   let release: (() => void) | null | undefined;
-  const inertia: Inertia<AppDecl> = {
+  const capability: Inertia<AppDecl> = {
     href: (link) => app.href(link),
     visit: (link) => {
       visits.push(link);
@@ -36,7 +36,7 @@ function fakeBag(): {
     },
   };
   return {
-    capabilities: { inertia },
+    capabilities: { inertia: capability },
     visits,
     posts,
     finish: () => {
@@ -70,9 +70,7 @@ test("Link has the href of the link, and a plain click is one visit", () => {
     anchor?.dispatchEvent(click);
   });
   expect(click.defaultPrevented).toBe(true);
-  expect(fake.visits).toEqual([
-    { to: "/projects/{repository}/drafts/{...branch}", params: { repository: "repo", branch: "feat/x" } },
-  ]);
+  expect(fake.visits.map((link) => fake.capabilities.inertia.href(link))).toEqual(["/projects/repo/drafts/feat/x"]);
   root.unmount();
   box.remove();
 });
@@ -120,6 +118,74 @@ test("useAction posts the body, and pending goes true then false", async () => {
   expect(fake.posts).toEqual([
     { action: "/actions/draft/publish", body: { repository: "r", branch: "b", commit: "c" } },
   ]);
+  root.unmount();
+  box.remove();
+});
+
+test("useAction over Inertia's router stays pending until the visit finishes", async () => {
+  // Inertia's `router.post` returns at once: the visit ends later, in `onFinish`.
+  const posts: { url: string | null | undefined; data: unknown; preserveScroll: unknown; finish: () => void }[] = [];
+  const router: Router = {
+    visit: () => {},
+    post: (url, data, options) => {
+      posts.push({
+        url: typeof url === "string" ? url : null,
+        data,
+        preserveScroll: options?.preserveScroll,
+        // The visit of the test: Inertia gives the visit to `onFinish`; this test reads none of it.
+        finish: () => options?.onFinish?.(Object.create(null)),
+      });
+    },
+  };
+  let callerFinished = 0;
+  const capabilities: Bag = { inertia: inertia(app, router) };
+  const box = document.createElement("div");
+  document.body.append(box);
+  const root = createRoot(box);
+  function Button() {
+    const publish = useAction(capabilities, "/actions/draft/publish");
+    return createElement(
+      "button",
+      {
+        type: "button",
+        onClick: () => {
+          void publish.submit(
+            { repository: "r", branch: "b", commit: "c" },
+            {
+              preserveScroll: true,
+              onFinish: () => {
+                callerFinished += 1;
+              },
+            },
+          );
+        },
+      },
+      publish.pending ? "Wait" : "Publish",
+    );
+  }
+  flushSync(() => {
+    root.render(createElement(Button));
+  });
+  flushSync(() => {
+    box.querySelector("button")?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+  });
+  for (let turn = 0; turn < 5; turn += 1) await Promise.resolve();
+  flushSync(() => {
+    root.render(createElement(Button));
+  });
+  expect(box.querySelector("button")?.textContent).toBe("Wait");
+  expect(posts.map(({ url, data, preserveScroll }) => [url, data, preserveScroll])).toEqual([
+    ["/actions/draft/publish", { repository: "r", branch: "b", commit: "c" }, true],
+  ]);
+  flushSync(() => {
+    posts[0]?.finish();
+  });
+  for (let turn = 0; turn < 5; turn += 1) await Promise.resolve();
+  flushSync(() => {
+    root.render(createElement(Button));
+  });
+  expect(callerFinished).toBe(1);
+  expect(box.querySelector("button")?.textContent).toBe("Publish");
   root.unmount();
   box.remove();
 });

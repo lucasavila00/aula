@@ -9,9 +9,12 @@
 // handler of the Worker at /api/artifacts/. The playlist of videos is `Playlist` of aula-ui
 // (#2155): the same look as the player. Each card shows the thumbnail that the build stored.
 //
-// Each move between pages of the app is an Inertia visit (#2246): a `Link`, the `onNavigate` of the
-// top bar and the `onPlay` of the playlist (`router.visit`), and the actions (`router.post`,
-// `router.delete`). Only a move out of the app (sign in, sign out) loads a document.
+// Each move between pages of the app is an Inertia visit (#2246), through the `inertia` capability
+// of the bag (capabilities.ts) that each page gets as its `capabilities` prop and passes down: a
+// `Link` of aula-inertia, `navigate` (the `onNavigate` of the top bar, the `onPlay` of the
+// playlist, a click on a table row), and the actions of `cloudApp` (`useAction`, or
+// `capabilities.inertia.post`). Only a move out of the app (sign in, sign out) loads a document.
+import type { Capabilities } from "@beff/diy";
 import {
   Badge,
   Banner,
@@ -28,24 +31,16 @@ import {
   TooltipProvider,
 } from "@cloudflare/kumo";
 import { ArtifactsProvider, useArtifactsLoaders, useCommitDiff, useCompareCommits } from "@cloudflare/artifacts/react";
-import { Link, router, usePage, usePoll } from "@inertiajs/react";
+import { usePage, usePoll } from "@inertiajs/react";
 import {
   type AuthorizeProps,
-  branchUrl,
+  cloudApp,
+  type CloudDecl,
   codeUrl,
   COMMITS_PER_PAGE,
-  commitUrl,
-  commitsUrl,
   countLine,
-  deploymentsUrl,
-  draftsUrl,
-  historyUrl,
-  jobUrl,
   plural,
-  repositoryUrl,
-  retryJobUrl,
   shortTime,
-  versionUrl,
   videoChangesLine,
   type BranchProps,
   type BranchesProps,
@@ -62,7 +57,6 @@ import {
   type JobProps,
   type JobRow,
   type JobState,
-  type Pages,
   type RepositoryBuildsProps,
   type RepositoryDeploymentsProps,
   type RepositoryProps,
@@ -74,6 +68,8 @@ import {
   type VideoProps,
   type VideosProps,
 } from "aula-cloud-core";
+import type { Link as LinkOf } from "aula-inertia";
+import { Link, navigate, useAction } from "aula-inertia/react";
 import { useState, type FormEvent, type MouseEvent, type ReactNode } from "react";
 import { TopBar, type TopBarAction, type TopBarData } from "aula-ui";
 import { Icon, type IconName } from "aula-ui/icon";
@@ -88,7 +84,9 @@ import {
 } from "./kumo/artifacts/artifacts.tsx";
 import { ArtifactsProvider as ArtifactsBlockProvider } from "./kumo/artifacts/artifacts-context.tsx";
 import { ArtifactsRepoBrowser } from "./kumo/artifacts/artifacts-repo-browser.tsx";
+import type { CloudInertiaCapability } from "./capabilities.ts";
 import { VideoChapterChanges, VideoChanges, VideoDiffHead } from "./changes.tsx";
+import { pageLink, visitHref } from "./links.ts";
 
 /** The namespace of the binding ARTIFACTS, as the handler of the Worker names it. */
 const NAMESPACE = "default";
@@ -114,10 +112,14 @@ const SMALL = "text-kumo-subtle text-[14px] leading-5";
 
 /** Follows a link with an Inertia visit, unless a key or another button asks the browser for a
  * new tab or window: for a Kumo `LinkButton`, which renders its own anchor. */
-function follow(event: MouseEvent<HTMLAnchorElement>, href: string): void {
+function follow(
+  capabilities: Capabilities<CloudInertiaCapability>,
+  event: MouseEvent<HTMLAnchorElement>,
+  href: string,
+): void {
   if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
   event.preventDefault();
-  router.visit(href);
+  visitHref(capabilities, href);
 }
 
 /** The state of the open button of a build: the build runs, it failed, the commit has no build, or
@@ -131,10 +133,16 @@ export type OpenVideoProps =
 /** The one Open video button of a commit: greyed Loading… while its build runs, greyed Error when
  * the build failed or stopped, greyed Not built when the commit has no build, and Open video when
  * it passed. Nothing else. */
-export function OpenVideo(props: OpenVideoProps) {
+export function OpenVideo(props: OpenVideoProps & { readonly capabilities: Capabilities<CloudInertiaCapability> }) {
+  const { capabilities } = props;
   if (props.state === "ready") {
     return (
-      <LinkButton variant="primary" size="sm" href={props.href} onClick={(event) => follow(event, props.href)}>
+      <LinkButton
+        variant="primary"
+        size="sm"
+        href={props.href}
+        onClick={(event) => follow(capabilities, event, props.href)}
+      >
         Open video
       </LinkButton>
     );
@@ -148,10 +156,16 @@ export function OpenVideo(props: OpenVideoProps) {
 
 /** The one Open player button of a draft: the same states as Open video, and Open player when the
  * build passed. */
-export function OpenPlayer(props: OpenVideoProps) {
+export function OpenPlayer(props: OpenVideoProps & { readonly capabilities: Capabilities<CloudInertiaCapability> }) {
+  const { capabilities } = props;
   if (props.state === "ready") {
     return (
-      <LinkButton variant="primary" size="sm" href={props.href} onClick={(event) => follow(event, props.href)}>
+      <LinkButton
+        variant="primary"
+        size="sm"
+        href={props.href}
+        onClick={(event) => follow(capabilities, event, props.href)}
+      >
         Open player
       </LinkButton>
     );
@@ -211,14 +225,18 @@ const playlistVideo = (video: CloudVideo): PlaylistVideo => ({
 });
 
 /** Signs the viewer out: ends the session in the app and at the issuer. */
-const signOut = (): void => {
-  router.post("/logout");
+const signOut = (capabilities: Capabilities<CloudInertiaCapability>): void => {
+  void capabilities.inertia.post("/actions/sign-out", {});
 };
 
 /** Turns code mode on or off for the signed-in person. The Worker saves it and sends the
  * browser back to the page `back` (303): Inertia loads its new props and keeps the open menu. */
-const changeCodeMode = (codeMode: boolean, back: string): void => {
-  router.post("/preferences", { codeMode, back }, { preserveState: true, preserveScroll: true });
+const changeCodeMode = (capabilities: Capabilities<CloudInertiaCapability>, codeMode: boolean, back: string): void => {
+  void capabilities.inertia.post(
+    "/actions/code-mode",
+    { codeMode, back },
+    { preserveState: true, preserveScroll: true },
+  );
 };
 
 /** The look of a tab of the page: the selected tab has the line of the accent. */
@@ -228,20 +246,31 @@ const TAB =
 /** One tab of a page: its id, its link, its name and its icon. A tab cannot leave out its icon. */
 type TabItem = {
   readonly id: string;
-  readonly href: string;
+  readonly link: LinkOf<CloudDecl>;
   readonly label: string;
   readonly icon: IconName;
 };
 
 /** The tabs of a page: each is a link of the app (Inertia), the current one marked. Each tab
  * draws its icon before its name. The icon of the selected tab has the colour of its name. */
-function Tabs({ label, current, tabs }: { label: string; current: string; tabs: readonly TabItem[] }) {
+function Tabs({
+  capabilities,
+  label,
+  current,
+  tabs,
+}: {
+  capabilities: Capabilities<CloudInertiaCapability>;
+  label: string;
+  current: string;
+  tabs: readonly TabItem[];
+}) {
   return (
     <nav aria-label={label} className="-mx-3 flex items-center gap-1 overflow-x-auto">
-      {tabs.map(({ id, href, label: text, icon }) => (
+      {tabs.map(({ id, link, label: text, icon }) => (
         <Link
           key={id}
-          href={href}
+          capabilities={capabilities}
+          {...link}
           aria-current={current === id ? "page" : undefined}
           className={`${TAB} ${
             current === id
@@ -258,51 +287,75 @@ function Tabs({ label, current, tabs }: { label: string; current: string; tabs: 
 }
 
 /** The tabs of the home pages: Projects, and Builds and Deployments with code mode on. */
-function HomeTabs({ current }: { current: "repositories" | "builds" | "deployments" }) {
+function HomeTabs({
+  capabilities,
+  current,
+}: {
+  capabilities: Capabilities<CloudInertiaCapability>;
+  current: "repositories" | "builds" | "deployments";
+}) {
   const { bar } = usePage<{ bar: TopBarData }>().props;
-  const tabs: TabItem[] = [{ id: "repositories", href: "/", label: "Projects", icon: "projects" }];
+  const tabs: TabItem[] = [{ id: "repositories", link: { to: "/" }, label: "Projects", icon: "projects" }];
   if (bar.codeMode) {
     tabs.push(
-      { id: "builds", href: "/builds", label: "Builds", icon: "build" },
-      { id: "deployments", href: deploymentsUrl(), label: "Deployments", icon: "deploy" },
+      { id: "builds", link: { to: "/builds" }, label: "Builds", icon: "build" },
+      { id: "deployments", link: { to: "/deployments" }, label: "Deployments", icon: "deploy" },
     );
   }
-  return <Tabs label="Home tabs" current={current} tabs={tabs} />;
+  return <Tabs capabilities={capabilities} label="Home tabs" current={current} tabs={tabs} />;
 }
 
 type RepositoryTab = "videos" | "code" | "branches" | "builds" | "deployments" | "history";
 
 /** The tabs of a project: Videos, Drafts, Code, Builds and Deployments with code mode on, and
  * History (the versions of main). */
-function RepositoryTabs({ repository, current }: { repository: string; current: RepositoryTab }) {
+function RepositoryTabs({
+  capabilities,
+  repository,
+  current,
+}: {
+  capabilities: Capabilities<CloudInertiaCapability>;
+  repository: string;
+  current: RepositoryTab;
+}) {
   const { bar } = usePage<{ bar: TopBarData }>().props;
-  const tabs: TabItem[] = [{ id: "videos", href: repositoryUrl(repository), label: "Videos", icon: "video" }];
-  tabs.push({ id: "branches", href: draftsUrl(repository), label: "Drafts", icon: "draft" });
+  const params = { repository };
+  const tabs: TabItem[] = [
+    { id: "videos", link: { to: "/projects/{repository}", params }, label: "Videos", icon: "video" },
+    { id: "branches", link: { to: "/projects/{repository}/drafts", params }, label: "Drafts", icon: "draft" },
+  ];
   if (bar.codeMode) {
     tabs.push(
-      { id: "code", href: `${repositoryUrl(repository)}/tree`, label: "Code", icon: "code" },
-      { id: "builds", href: `${repositoryUrl(repository)}/builds`, label: "Builds", icon: "build" },
-      { id: "deployments", href: deploymentsUrl(repository), label: "Deployments", icon: "deploy" },
+      { id: "code", link: { to: "/projects/{repository}/tree", params }, label: "Code", icon: "code" },
+      { id: "builds", link: { to: "/projects/{repository}/builds", params }, label: "Builds", icon: "build" },
+      {
+        id: "deployments",
+        link: { to: "/projects/{repository}/deployments", params },
+        label: "Deployments",
+        icon: "deploy",
+      },
     );
   }
-  tabs.push({ id: "history", href: historyUrl(repository), label: "History", icon: "version" });
-  return <Tabs label="Project tabs" current={current} tabs={tabs} />;
+  tabs.push({
+    id: "history",
+    link: { to: "/projects/{repository}/history", params },
+    label: "History",
+    icon: "version",
+  });
+  return <Tabs capabilities={capabilities} label="Project tabs" current={current} tabs={tabs} />;
 }
-
-/** Follows a link of the top bar with an Inertia visit. */
-const visit = (href: string): void => {
-  router.visit(href);
-};
 
 /** A page of the app: the top bar with the actions of the page, the row of tabs of a home or
  * project page under it, then the page. */
 function Shell({
+  capabilities,
   bar,
   actions,
   tabs,
   onRename,
   children,
 }: {
+  capabilities: Capabilities<CloudInertiaCapability>;
   bar: TopBarData;
   actions?: readonly TopBarAction[] | null | undefined;
   tabs?: ReactNode | null | undefined;
@@ -316,9 +369,9 @@ function Shell({
         data={bar}
         actions={actions}
         onRename={onRename}
-        onNavigate={visit}
-        onSignOut={signOut}
-        onCodeModeChange={(on) => changeCodeMode(on, url)}
+        onNavigate={(href) => visitHref(capabilities, href)}
+        onSignOut={() => signOut(capabilities)}
+        onCodeModeChange={(on) => changeCodeMode(capabilities, on, url)}
       />
       {tabs != null && (
         <div className={`border-b border-kumo-line bg-kumo-base ${PAGE} ${FOCUS}`}>
@@ -333,11 +386,13 @@ function Shell({
 /** A page of a project (Videos, Drafts, Code, Builds, History): the tabs of the project, and
  * Archive project in the menu of the top bar. */
 function ProjectShell({
+  capabilities,
   bar,
   repository,
   tab,
   children,
 }: {
+  capabilities: Capabilities<CloudInertiaCapability>;
   bar: TopBarData;
   repository: string;
   tab: RepositoryTab;
@@ -346,12 +401,18 @@ function ProjectShell({
   const [archiveOpen, setArchiveOpen] = useState(false);
   return (
     <Shell
+      capabilities={capabilities}
       bar={bar}
       actions={[{ label: "Archive project", danger: true, onSelect: () => setArchiveOpen(true) }]}
-      tabs={<RepositoryTabs repository={repository} current={tab} />}
+      tabs={<RepositoryTabs capabilities={capabilities} repository={repository} current={tab} />}
     >
       {children}
-      <ArchiveDialog repository={repository} open={archiveOpen} onOpenChange={setArchiveOpen} />
+      <ArchiveDialog
+        capabilities={capabilities}
+        repository={repository}
+        open={archiveOpen}
+        onOpenChange={setArchiveOpen}
+      />
     </Shell>
   );
 }
@@ -397,10 +458,12 @@ function VideoFrame({ title, src, full }: { title: string; src: string; full?: b
 
 /** The dialog that archives a project. */
 function ArchiveDialog({
+  capabilities,
   repository,
   open,
   onOpenChange,
 }: {
+  capabilities: Capabilities<CloudInertiaCapability>;
   repository: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -410,15 +473,19 @@ function ArchiveDialog({
       open={open}
       onOpenChange={onOpenChange}
       repo={repository}
-      onDelete={async () => {
-        router.delete(repositoryUrl(repository));
-      }}
+      onDelete={() => capabilities.inertia.post("/actions/project/archive", { repository })}
     />
   );
 }
 
 /** The menu of a project: Archive. */
-function RepositoryMenu({ repository }: { repository: string }) {
+function RepositoryMenu({
+  capabilities,
+  repository,
+}: {
+  capabilities: Capabilities<CloudInertiaCapability>;
+  repository: string;
+}) {
   const [archiveOpen, setArchiveOpen] = useState(false);
   return (
     <div className="flex-none">
@@ -446,31 +513,39 @@ function RepositoryMenu({ repository }: { repository: string }) {
           </DropdownMenu.Item>
         </DropdownMenu.Content>
       </DropdownMenu>
-      <ArchiveDialog repository={repository} open={archiveOpen} onOpenChange={setArchiveOpen} />
+      <ArchiveDialog
+        capabilities={capabilities}
+        repository={repository}
+        open={archiveOpen}
+        onOpenChange={setArchiveOpen}
+      />
     </div>
   );
 }
 
-/** Creates the project of the name in the form. */
-function create(event: FormEvent<HTMLFormElement>) {
+/** The name in the form of a new project. */
+function nameOf(event: FormEvent<HTMLFormElement>): string {
   event.preventDefault();
   const name = new FormData(event.currentTarget).get("name");
-  router.post("/projects", { name: typeof name === "string" ? name : "" });
+  return typeof name === "string" ? name : "";
 }
 
 /** The form that creates a project: its name, Create project, and Cancel when the host gives it. */
 function CreateProject({
+  capabilities,
   error,
   onCancel,
 }: {
+  readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly error?: string | null | undefined;
   readonly onCancel?: (() => void) | null | undefined;
 }) {
+  const create = useAction(capabilities, "/actions/project/create");
   return (
-    <form onSubmit={create} className="flex flex-col gap-3">
+    <form onSubmit={(event) => void create.submit({ name: nameOf(event) })} className="flex flex-col gap-3">
       <Input name="name" label="Project name" {...(error == null ? {} : { error })} />
       <div className="flex flex-wrap items-center gap-2">
-        <Button type="submit" variant="primary">
+        <Button type="submit" variant="primary" loading={create.pending}>
           Create project
         </Button>
         {onCancel == null ? null : (
@@ -485,7 +560,12 @@ function CreateProject({
 
 /** The published videos of a project as the playlist of the home page: a library shows each
  * series title; a project of one video or one series does not. */
-function projectPlaylist(repository: string, kind: RepositoryRow["kind"], series: RepositoryRow["series"]) {
+function projectPlaylist(
+  capabilities: Capabilities<CloudInertiaCapability>,
+  repository: string,
+  kind: RepositoryRow["kind"],
+  series: RepositoryRow["series"],
+) {
   return (
     <Playlist
       series={series.map((one, at): PlaylistSeries => ({
@@ -496,20 +576,21 @@ function projectPlaylist(repository: string, kind: RepositoryRow["kind"], series
       strings={PLAYLIST_STRINGS}
       showSeriesTitles={kind === "library"}
       headingLevel={3}
-      onPlay={(video) => visit(video.href)}
+      onPlay={(video) => visitHref(capabilities, video.href)}
     />
   );
 }
 
-export function Videos({ bar, repositories, errors }: VideosProps) {
+export function Videos(props: VideosProps & { readonly capabilities: Capabilities<CloudInertiaCapability> }) {
+  const { capabilities, bar, repositories, errors } = props;
   const [creating, setCreating] = useState(errors.name != null);
   return (
-    <Shell bar={bar} tabs={<HomeTabs current="repositories" />}>
+    <Shell capabilities={capabilities} bar={bar} tabs={<HomeTabs capabilities={capabilities} current="repositories" />}>
       {repositories.length === 0 ? (
         <Empty
           title="No project yet"
           description="An agent makes one with the MCP tool remote, or create one here."
-          contents={<CreateProject error={errors.name} />}
+          contents={<CreateProject capabilities={capabilities} error={errors.name} />}
         />
       ) : (
         <ul className="flex flex-col gap-8 pb-12 upto640:gap-6">
@@ -526,25 +607,35 @@ export function Videos({ bar, repositories, errors }: VideosProps) {
                       as="h2"
                       DANGEROUS_className="text-[18px] leading-6 font-semibold text-kumo-strong"
                     >
-                      <Link href={repositoryUrl(repository)} className="capitalize hover:underline">
+                      <Link
+                        capabilities={capabilities}
+                        to="/projects/{repository}"
+                        params={{ repository }}
+                        className="capitalize hover:underline"
+                      >
                         {repository}
                       </Link>
                     </Text>
                     <span className={SMALL}>{countLine(kind === "library" ? series.length : null, videos.length)}</span>
                     <span className="ml-auto">
-                      <RepositoryMenu repository={repository} />
+                      <RepositoryMenu capabilities={capabilities} repository={repository} />
                     </span>
                   </LayerCard.Secondary>
                   <LayerCard.Primary>
                     {videos.length === 0 ? (
                       <p className="text-lg leading-6 text-kumo-subtle">
                         Nothing is published yet. A draft becomes the published version when you publish it.{" "}
-                        <Link href={`${repositoryUrl(repository)}/drafts`} className="underline">
+                        <Link
+                          capabilities={capabilities}
+                          to="/projects/{repository}/drafts"
+                          params={{ repository }}
+                          className="underline"
+                        >
                           Drafts
                         </Link>
                       </p>
                     ) : (
-                      projectPlaylist(repository, kind, series)
+                      projectPlaylist(capabilities, repository, kind, series)
                     )}
                   </LayerCard.Primary>
                 </LayerCard>
@@ -555,7 +646,7 @@ export function Videos({ bar, repositories, errors }: VideosProps) {
             {creating ? (
               <LayerCard>
                 <LayerCard.Primary>
-                  <CreateProject error={errors.name} onCancel={() => setCreating(false)} />
+                  <CreateProject capabilities={capabilities} error={errors.name} onCancel={() => setCreating(false)} />
                 </LayerCard.Primary>
               </LayerCard>
             ) : (
@@ -577,10 +668,11 @@ export function Videos({ bar, repositories, errors }: VideosProps) {
 
 /** The page of a project: its heading line, then its series, each with the cards of its videos.
  * A project of one video has no series heading. */
-export function Repository({ bar, repository, kind, series }: RepositoryProps) {
+export function Repository(props: RepositoryProps & { readonly capabilities: Capabilities<CloudInertiaCapability> }) {
+  const { capabilities, bar, repository, kind, series } = props;
   const videos = series.flatMap((one) => one.videos);
   return (
-    <ProjectShell bar={bar} repository={repository} tab="videos">
+    <ProjectShell capabilities={capabilities} bar={bar} repository={repository} tab="videos">
       <div className="flex flex-wrap items-center gap-3">
         <Text variant="heading" size="lg" as="h1" DANGEROUS_className="capitalize">
           {repository}
@@ -588,18 +680,25 @@ export function Repository({ bar, repository, kind, series }: RepositoryProps) {
         <span className={SMALL}>{countLine(kind === "library" ? series.length : null, videos.length)}</span>
         <div className="ml-auto flex items-center gap-2">
           <Link
-            href={historyUrl(repository)}
+            capabilities={capabilities}
+            to="/projects/{repository}/history"
+            params={{ repository }}
             className="inline-flex min-h-8 items-center rounded-md border border-kumo-line bg-kumo-base px-3 text-sm font-medium text-kumo-strong hover:underline"
           >
             History
           </Link>
-          <RepositoryMenu repository={repository} />
+          <RepositoryMenu capabilities={capabilities} repository={repository} />
         </div>
       </div>
       {videos.length === 0 && (
         <p className="text-lg leading-6 text-kumo-subtle">
           Nothing is published yet. A draft becomes the published version when you publish it.{" "}
-          <Link href={`${repositoryUrl(repository)}/drafts`} className="underline">
+          <Link
+            capabilities={capabilities}
+            to="/projects/{repository}/drafts"
+            params={{ repository }}
+            className="underline"
+          >
             Drafts
           </Link>
         </p>
@@ -612,7 +711,7 @@ export function Repository({ bar, repository, kind, series }: RepositoryProps) {
         }))}
         strings={PLAYLIST_STRINGS}
         showSeriesTitles={kind !== "video"}
-        onPlay={(video) => visit(video.href)}
+        onPlay={(video) => visitHref(capabilities, video.href)}
         className="pb-12"
       />
     </ProjectShell>
@@ -635,13 +734,23 @@ function StateBadge({ state }: { state: DraftState }) {
 }
 
 /** Closes a draft: its archive keeps it, and a push of new commits opens it again. */
-const closeDraft = (repository: string, branch: string, commit: string): void => {
-  router.post(branchUrl(repository, branch), { action: "close", commit });
+const closeDraft = (
+  capabilities: Capabilities<CloudInertiaCapability>,
+  repository: string,
+  branch: string,
+  commit: string,
+): void => {
+  void capabilities.inertia.post("/actions/draft/close", { repository, branch, commit });
 };
 
 /** Renames a draft: its branch stays its id in git (ADR 31). */
-const renameDraft = (repository: string, branch: string, name: string): void => {
-  router.post(branchUrl(repository, branch), { action: "rename", name });
+const renameDraft = (
+  capabilities: Capabilities<CloudInertiaCapability>,
+  repository: string,
+  branch: string,
+  name: string,
+): void => {
+  void capabilities.inertia.post("/actions/draft/rename", { repository, branch, name });
 };
 
 /** The look and the label of the state dot of a draft. */
@@ -676,9 +785,10 @@ function StateDot({ state, check }: { readonly state: DraftState; readonly check
 }
 
 /** The Drafts tab: every draft of the project, newest first. A row opens the draft page. */
-export function Branches({ bar, repository, branches }: BranchesProps) {
+export function Branches(props: BranchesProps & { readonly capabilities: Capabilities<CloudInertiaCapability> }) {
+  const { capabilities, bar, repository, branches } = props;
   return (
-    <ProjectShell bar={bar} repository={repository} tab="branches">
+    <ProjectShell capabilities={capabilities} bar={bar} repository={repository} tab="branches">
       {branches.length === 0 ? (
         <Empty title="No draft yet" description="An agent pushes its work to a draft." />
       ) : (
@@ -693,19 +803,23 @@ export function Branches({ bar, repository, branches }: BranchesProps) {
             </Table.Header>
             <Table.Body>
               {branches.map((draft) => {
-                const href = branchUrl(repository, draft.branch);
+                const link = {
+                  to: "/projects/{repository}/drafts/{...branch}",
+                  params: { repository, branch: draft.branch },
+                } as const;
                 return (
                   <Table.Row
                     key={draft.branch}
                     className="cursor-pointer hover:bg-kumo-tint"
-                    onClick={() => router.visit(href)}
+                    onClick={() => navigate(capabilities, link)}
                   >
                     <Table.Cell>
                       <span className="flex min-w-0 items-center gap-2 upto640:items-start">
                         <StateDot state={draft.state} check={draft.check} />
                         <span className="flex min-w-0 flex-col">
                           <Link
-                            href={href}
+                            capabilities={capabilities}
+                            {...link}
                             className="font-medium text-kumo-strong"
                             onClick={(event) => event.stopPropagation()}
                           >
@@ -754,14 +868,11 @@ function BranchDiff({ repository, base, head }: { repository: string; base: stri
   );
 }
 
-/** Publishes a draft with its name as the title of the new version of main. */
-function publishDraft(repository: string, branch: string, commit: string) {
-  router.post(branchUrl(repository, branch), { action: "publish", commit });
-}
-
 /** The actions of a draft in the menu of the top bar: Publish when it is not published, and Close
- * draft when it is open. The page keeps its own Publish button and its Close button. */
+ * draft when it is open. The page keeps its own Publish button and its Close button. Publish gives
+ * the new version of main the name of the draft as its title. */
 function draftActions(
+  capabilities: Capabilities<CloudInertiaCapability>,
   repository: string,
   branch: string,
   commit: string,
@@ -773,20 +884,25 @@ function draftActions(
     actions.push({
       label: "Publish",
       disabled: check.state !== "passed",
-      onSelect: () => router.post(branchUrl(repository, branch), { action: "publish", commit }),
+      onSelect: () => void capabilities.inertia.post("/actions/draft/publish", { repository, branch, commit }),
     });
   }
   if (state === "open") {
-    actions.push({ label: "Close draft", danger: true, onSelect: () => closeDraft(repository, branch, commit) });
+    actions.push({
+      label: "Close draft",
+      danger: true,
+      onSelect: () => closeDraft(capabilities, repository, branch, commit),
+    });
   }
   return actions;
 }
 
-/** Retries a job by hand: starts a new job of the same kind and input, then shows the new job or the
- * commit's list. */
-function retryJob(job: Pick<JobRow, "project" | "commit" | "kind" | "n">, redirect: "job" | "commit"): void {
-  router.post(retryJobUrl(job.project, job.commit, job.kind, job.n), { redirect });
-}
+/** The body of a Retry of a job by hand: a new job of the same kind and input, then the page of the
+ * new job or of the commit. */
+const retryOf = (
+  { project, commit, kind, n }: Pick<JobRow, "project" | "commit" | "kind" | "n">,
+  redirect: "job" | "commit",
+) => ({ project, commit, kind, n, redirect });
 
 /** The newest job of a list: the one with the greatest number. */
 const newestJob = (jobs: readonly JobRow[]): JobRow | null | undefined =>
@@ -820,10 +936,12 @@ function Part({
 
 /** The commits of a draft or of a version: each subject links to its commit page. */
 function CommitList({
+  capabilities,
   repository,
   commits,
   codeMode,
 }: {
+  capabilities: Capabilities<CloudInertiaCapability>;
   repository: string;
   commits: readonly Squashed[];
   codeMode: boolean;
@@ -833,7 +951,12 @@ function CommitList({
       {commits.map((one) => (
         <li key={one.commit} className="flex min-w-0 gap-2">
           {codeMode && <span className="font-mono text-kumo-subtle">{one.commit.slice(0, 7)}</span>}
-          <Link className="truncate text-kumo-link hover:underline" href={commitUrl(repository, one.commit)}>
+          <Link
+            capabilities={capabilities}
+            to="/projects/{repository}/commit/{commit}"
+            params={{ repository, commit: one.commit }}
+            className="truncate text-kumo-link hover:underline"
+          >
             {one.subject || "(no message)"}
           </Link>
         </li>
@@ -846,32 +969,39 @@ function CommitList({
  * its errors, what it changes, Publish, and the commits that Publish squashes. A click on the name
  * in the top bar renames the draft. Code mode adds every build of the head commit and the code
  * diff against main. */
-export function Branch({
-  bar,
-  repository,
-  name,
-  branch,
-  commit,
-  author,
-  time,
-  main,
-  state,
-  version,
-  check,
-  builds,
-  commits,
-  changes,
-  changesFrom,
-  refused,
-  behind,
-  site,
-  artifacts,
-}: BranchProps & StoryArtifacts) {
+export function Branch(
+  props: BranchProps & StoryArtifacts & { readonly capabilities: Capabilities<CloudInertiaCapability> },
+) {
+  const {
+    capabilities,
+    bar,
+    repository,
+    name,
+    branch,
+    commit,
+    author,
+    time,
+    main,
+    state,
+    version,
+    check,
+    builds,
+    commits,
+    changes,
+    changesFrom,
+    refused,
+    behind,
+    site,
+    artifacts,
+  } = props;
+  const publish = useAction(capabilities, "/actions/draft/publish");
+  const close = useAction(capabilities, "/actions/draft/close");
   return (
     <Shell
+      capabilities={capabilities}
       bar={bar}
-      actions={draftActions(repository, branch, commit, state, check)}
-      onRename={(next) => renameDraft(repository, branch, next)}
+      actions={draftActions(capabilities, repository, branch, commit, state, check)}
+      onRename={(next) => renameDraft(capabilities, repository, branch, next)}
     >
       <div className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-3">
@@ -880,9 +1010,13 @@ export function Branch({
           </Text>
           <StateBadge state={state} />
           <span className="ml-auto flex items-center gap-2">
-            <OpenPlayer {...openPlayerOf(check, site)} />
+            <OpenPlayer capabilities={capabilities} {...openPlayerOf(check, site)} />
             {state === "open" && (
-              <Button variant="secondary" onClick={() => closeDraft(repository, branch, commit)}>
+              <Button
+                variant="secondary"
+                loading={close.pending}
+                onClick={() => void close.submit({ repository, branch, commit })}
+              >
                 Close
               </Button>
             )}
@@ -913,7 +1047,13 @@ export function Branch({
           <pre className="m-0 overflow-x-auto text-xs whitespace-pre-wrap">{check.errors}</pre>
         </Part>
       )}
-      <VideoChanges changes={changes} check={check} codeMode={bar.codeMode} base={changesFrom} />
+      <VideoChanges
+        capabilities={capabilities}
+        changes={changes}
+        check={check}
+        codeMode={bar.codeMode}
+        base={changesFrom}
+      />
       <Part label="Publish" title="Publish">
         {state === "published" ? (
           <p>
@@ -922,7 +1062,12 @@ export function Branch({
             ) : (
               <>
                 Published as{" "}
-                <Link className="font-medium text-kumo-link hover:underline" href={versionUrl(repository, version)}>
+                <Link
+                  capabilities={capabilities}
+                  to="/projects/{repository}/history/{version}"
+                  params={{ repository, version }}
+                  className="font-medium text-kumo-link hover:underline"
+                >
                   version {String(version)}
                 </Link>
                 .
@@ -934,7 +1079,8 @@ export function Branch({
             <Button
               variant="primary"
               disabled={check.state !== "passed"}
-              onClick={() => publishDraft(repository, branch, commit)}
+              loading={publish.pending}
+              onClick={() => void publish.submit({ repository, branch, commit })}
             >
               Publish
             </Button>
@@ -953,7 +1099,12 @@ export function Branch({
         label="Commits"
         title={commits.length === 0 ? "Commits" : `${plural(commits.length, "commit", "commits")} to publish`}
         actions={
-          <Link className="text-kumo-link hover:underline" href={commitsUrl(repository, branch)}>
+          <Link
+            capabilities={capabilities}
+            to="/projects/{repository}/commits/{...branch}"
+            params={{ repository, branch }}
+            className="text-kumo-link hover:underline"
+          >
             All commits
           </Link>
         }
@@ -961,13 +1112,14 @@ export function Branch({
         {commits.length === 0 ? (
           <p className="text-kumo-subtle">Nothing new to publish.</p>
         ) : (
-          <CommitList repository={repository} commits={commits} codeMode={bar.codeMode} />
+          <CommitList capabilities={capabilities} repository={repository} commits={commits} codeMode={bar.codeMode} />
         )}
       </Part>
       {bar.codeMode && (
         <section aria-label="Builds" className="flex flex-col gap-2">
           <Text variant="heading">Builds of {commit.slice(0, 7)}</Text>
           <JobsTable
+            capabilities={capabilities}
             jobs={builds}
             empty={{ title: "No build yet", description: "A push to a draft starts a build." }}
           />
@@ -1018,18 +1170,32 @@ function ArtifactsScope({ artifacts, children }: StoryArtifacts & { readonly chi
 /** The code browser of a project: the Kumo Artifacts block, at a ref and a path, controlled by
  * the URL of the page. */
 function CodeBrowser({
+  capabilities,
   repository,
   location,
   artifacts,
-}: { repository: string; location: ArtifactsRepoLocation } & StoryArtifacts) {
+}: {
+  capabilities: Capabilities<CloudInertiaCapability>;
+  repository: string;
+  location: ArtifactsRepoLocation;
+  artifacts?: StoryArtifacts["artifacts"] | null | undefined;
+}) {
   return (
     <ArtifactsScope artifacts={artifacts}>
-      <CodeBlock repository={repository} location={location} />
+      <CodeBlock capabilities={capabilities} repository={repository} location={location} />
     </ArtifactsScope>
   );
 }
 
-function CodeBlock({ repository, location }: { repository: string; location: ArtifactsRepoLocation }) {
+function CodeBlock({
+  capabilities,
+  repository,
+  location,
+}: {
+  capabilities: Capabilities<CloudInertiaCapability>;
+  repository: string;
+  location: ArtifactsRepoLocation;
+}) {
   const loaders = useArtifactsLoaders();
   // Compare stays out of this page: a branch page shows the diff of a branch against main. Without
   // the loader the block hides its Compare tab.
@@ -1039,9 +1205,12 @@ function CodeBlock({ repository, location }: { repository: string; location: Art
     location,
     onLocationChange: (next, details) => {
       if (next == null || next.view === "create") return;
-      router.visit(codeUrl(repository, next), { preserveState: true, replace: details.replace });
+      navigate(capabilities, pageLink(codeUrl(repository, next)), { preserveState: true, replace: details.replace });
     },
-    getHref: (next) => (next == null ? repositoryUrl(repository) : codeUrl(repository, next)),
+    getHref: (next) =>
+      next == null
+        ? cloudApp.href({ to: "/projects/{repository}", params: { repository } })
+        : codeUrl(repository, next),
   };
   // The block has no prop for the layout of one repository: the provider takes the props and
   // `ArtifactsLayout` takes the repository view, without the repository picker.
@@ -1053,10 +1222,18 @@ function CodeBlock({ repository, location }: { repository: string; location: Art
 }
 
 /** The page of the code of a project: its files, a file, its README, and its commits. */
-export function Code({ bar, repository, location, artifacts }: CodeProps & StoryArtifacts) {
+export function Code(
+  props: CodeProps & StoryArtifacts & { readonly capabilities: Capabilities<CloudInertiaCapability> },
+) {
+  const { capabilities, bar, repository, location, artifacts } = props;
   return (
-    <ProjectShell bar={bar} repository={repository} tab="code">
-      <CodeBrowser repository={repository} location={artifactsLocation(location)} artifacts={artifacts} />
+    <ProjectShell capabilities={capabilities} bar={bar} repository={repository} tab="code">
+      <CodeBrowser
+        capabilities={capabilities}
+        repository={repository}
+        location={artifactsLocation(location)}
+        artifacts={artifacts}
+      />
     </ProjectShell>
   );
 }
@@ -1073,12 +1250,14 @@ const commitBody = (message: string): string => {
 /** The history of a draft, newest first: each change with its author and time. Code mode
  * also shows the short hash and the state of the build. The author of a commit of main is who
  * published it. A page has 30 commits. */
-export function Commits({ bar, repository, name, branch, commits, offset, hasMore }: CommitsProps) {
+export function Commits(props: CommitsProps & { readonly capabilities: Capabilities<CloudInertiaCapability> }) {
+  const { capabilities, bar, repository, name, branch, commits, offset, hasMore } = props;
   const newer = offset > 0 ? Math.max(0, offset - COMMITS_PER_PAGE) : null;
   const older = hasMore ? offset + COMMITS_PER_PAGE : null;
   const published = branch === "main";
+  const page = { to: "/projects/{repository}/commits/{...branch}", params: { repository, branch } } as const;
   return (
-    <Shell bar={bar}>
+    <Shell capabilities={capabilities} bar={bar}>
       <div className="flex flex-col gap-1">
         <Text variant="heading" size="lg" as="h1">
           {published ? `Published versions of ${repository}` : `History of ${name}`}
@@ -1100,7 +1279,9 @@ export function Commits({ bar, repository, name, branch, commits, offset, hasMor
           {commits.map((commit) => (
             <li key={commit.hash} className="border-b border-kumo-hairline last:border-b-0">
               <Link
-                href={commitUrl(repository, commit.hash)}
+                capabilities={capabilities}
+                to="/projects/{repository}/commit/{commit}"
+                params={{ repository, commit: commit.hash }}
                 className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 hover:bg-kumo-tint"
               >
                 <span className="flex min-w-0 flex-1 basis-64 flex-col gap-1">
@@ -1124,7 +1305,9 @@ export function Commits({ bar, repository, name, branch, commits, offset, hasMor
         <nav aria-label="Commit pages" className="flex items-center gap-2">
           {newer != null && (
             <Link
-              href={commitsUrl(repository, branch, newer)}
+              capabilities={capabilities}
+              {...page}
+              search={newer > 0 ? { offset: newer } : null}
               className="inline-flex min-h-8 items-center rounded-md border border-kumo-line px-3 text-sm font-medium text-kumo-strong hover:underline"
             >
               Newer
@@ -1132,7 +1315,9 @@ export function Commits({ bar, repository, name, branch, commits, offset, hasMor
           )}
           {older != null && (
             <Link
-              href={commitsUrl(repository, branch, older)}
+              capabilities={capabilities}
+              {...page}
+              search={{ offset: older }}
               className="inline-flex min-h-8 items-center rounded-md border border-kumo-line px-3 text-sm font-medium text-kumo-strong hover:underline"
             >
               Older
@@ -1164,28 +1349,22 @@ function CommitDiff({ repository, hash }: { repository: string; hash: string }) 
 
 /** One commit: its message, author and time, the state of its build, its videos when the build
  * passed, and, with code mode on, the code diff against its parent. */
-export function Commit({
-  bar,
-  repository,
-  name,
-  branch,
-  commit,
-  changes,
-  behind,
-  retryable,
-  artifacts,
-}: CommitProps & StoryArtifacts) {
+export function Commit(
+  props: CommitProps & StoryArtifacts & { readonly capabilities: Capabilities<CloudInertiaCapability> },
+) {
+  const { capabilities, bar, repository, name, branch, commit, changes, behind, retryable, artifacts } = props;
   const body = commitBody(commit.message);
   const latest = newestJob(commit.jobs);
+  const retry = useAction(capabilities, "/actions/job/retry");
   return (
-    <Shell bar={bar}>
+    <Shell capabilities={capabilities} bar={bar}>
       <div className="flex flex-wrap items-center gap-3">
         <Text variant="heading" size="lg" as="h1">
           {commitSubject(commit.message)}
         </Text>
         {bar.codeMode && <CheckBadge check={commit.check} />}
         <span className="ml-auto">
-          <OpenVideo {...openVideoOf(commit.check, commit.videos[0]?.link)} />
+          <OpenVideo capabilities={capabilities} {...openVideoOf(commit.check, commit.videos[0]?.link)} />
         </span>
       </div>
       {commit.check.state === "building" && <ReloadWhileBuilding only={["commit", "changes", "behind", "retryable"]} />}
@@ -1221,7 +1400,7 @@ export function Commit({
             {commit.check.errors}
           </pre>
         )}
-      <VideoChanges changes={changes} check={commit.check} codeMode={bar.codeMode} />
+      <VideoChanges capabilities={capabilities} changes={changes} check={commit.check} codeMode={bar.codeMode} />
       {bar.codeMode && commit.jobs.length > 0 && (
         <section aria-label="Jobs" className="flex flex-col gap-2">
           <div className="flex flex-wrap items-center gap-3">
@@ -1230,7 +1409,8 @@ export function Commit({
               <Button
                 variant="secondary"
                 size="sm"
-                onClick={() => retryJob(latest, "commit")}
+                onClick={() => void retry.submit(retryOf(latest, "commit"))}
+                loading={retry.pending}
                 disabled={!retryable}
                 title={retryable ? undefined : "A job of this commit is not ended."}
               >
@@ -1241,7 +1421,12 @@ export function Commit({
           <ul className="flex flex-col gap-1">
             {commit.jobs.map((job) => (
               <li key={job.id} className="flex flex-wrap items-center gap-2">
-                <Link className="underline" href={jobUrl(job.project, job.commit, job.kind, job.n)}>
+                <Link
+                  capabilities={capabilities}
+                  to="/repositories/{project}/jobs/{commit}/{kind}/{n}"
+                  params={{ project: job.project, commit: job.commit, kind: job.kind, n: job.n }}
+                  className="underline"
+                >
                   {job.kind} {String(job.n)}
                 </Link>
                 <JobStateBadge state={job.state} />
@@ -1270,9 +1455,11 @@ type ListedJob = JobRow & { readonly draft?: string | null | undefined };
 /** The plain table of jobs, newest first: state, project, draft, commit and time. A row opens the
  * page of its job. */
 function JobsTable({
+  capabilities,
   jobs,
   empty,
 }: {
+  readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly jobs: readonly ListedJob[];
   readonly empty: { readonly title: string; readonly description: string };
 }) {
@@ -1290,16 +1477,23 @@ function JobsTable({
       </Table.Header>
       <Table.Body>
         {jobs.map((job) => {
-          const href = jobUrl(job.project, job.commit, job.kind, job.n);
+          const link = {
+            to: "/repositories/{project}/jobs/{commit}/{kind}/{n}",
+            params: { project: job.project, commit: job.commit, kind: job.kind, n: job.n },
+          } as const;
           return (
-            <Table.Row key={job.id} className="cursor-pointer hover:bg-kumo-tint" onClick={() => router.visit(href)}>
+            <Table.Row
+              key={job.id}
+              className="cursor-pointer hover:bg-kumo-tint"
+              onClick={() => navigate(capabilities, link)}
+            >
               <Table.Cell>
                 <JobStateBadge state={job.state} />
               </Table.Cell>
               <Table.Cell>{job.project}</Table.Cell>
               <Table.Cell>{job.draft ?? job.branch}</Table.Cell>
               <Table.Cell>
-                <Link href={href} onClick={(event) => event.stopPropagation()}>
+                <Link capabilities={capabilities} {...link} onClick={(event) => event.stopPropagation()}>
                   <Text variant="mono-secondary">{job.commit.slice(0, 7)}</Text>
                 </Link>
               </Table.Cell>
@@ -1313,38 +1507,54 @@ function JobsTable({
 }
 
 /** The global page of the builds: every build job, newest first. */
-export function Builds({ bar, builds }: BuildsProps) {
+export function Builds(props: BuildsProps & { readonly capabilities: Capabilities<CloudInertiaCapability> }) {
+  const { capabilities, bar, builds } = props;
   return (
-    <Shell bar={bar} tabs={<HomeTabs current="builds" />}>
+    <Shell capabilities={capabilities} bar={bar} tabs={<HomeTabs capabilities={capabilities} current="builds" />}>
       <Text variant="heading" size="lg">
         Builds
       </Text>
-      <JobsTable jobs={builds} empty={{ title: "No build yet", description: "A push to a draft starts a build." }} />
+      <JobsTable
+        capabilities={capabilities}
+        jobs={builds}
+        empty={{ title: "No build yet", description: "A push to a draft starts a build." }}
+      />
     </Shell>
   );
 }
 
 /** The page of the builds of one repository. */
-export function RepositoryBuilds({ bar, repository, builds }: RepositoryBuildsProps) {
+export function RepositoryBuilds(
+  props: RepositoryBuildsProps & { readonly capabilities: Capabilities<CloudInertiaCapability> },
+) {
+  const { capabilities, bar, repository, builds } = props;
   return (
-    <ProjectShell bar={bar} repository={repository} tab="builds">
+    <ProjectShell capabilities={capabilities} bar={bar} repository={repository} tab="builds">
       <Text variant="heading" size="lg">
         Builds of {repository}
       </Text>
-      <JobsTable jobs={builds} empty={{ title: "No build yet", description: "A push to a draft starts a build." }} />
+      <JobsTable
+        capabilities={capabilities}
+        jobs={builds}
+        empty={{ title: "No build yet", description: "A push to a draft starts a build." }}
+      />
     </ProjectShell>
   );
 }
 
 /** The global page of the deployments: the build jobs of main (one for each publish), newest
  * first. */
-export function Deployments({ bar, deployments }: DeploymentsProps): ReactNode {
+export function Deployments(
+  props: DeploymentsProps & { readonly capabilities: Capabilities<CloudInertiaCapability> },
+): ReactNode {
+  const { capabilities, bar, deployments } = props;
   return (
-    <Shell bar={bar} tabs={<HomeTabs current="deployments" />}>
+    <Shell capabilities={capabilities} bar={bar} tabs={<HomeTabs capabilities={capabilities} current="deployments" />}>
       <Text variant="heading" size="lg">
         Deployments
       </Text>
       <JobsTable
+        capabilities={capabilities}
         jobs={deployments}
         empty={{ title: "No deployment yet", description: "Publish a draft to make a deployment." }}
       />
@@ -1353,13 +1563,17 @@ export function Deployments({ bar, deployments }: DeploymentsProps): ReactNode {
 }
 
 /** The page of the deployments of one repository. */
-export function RepositoryDeployments({ bar, repository, deployments }: RepositoryDeploymentsProps) {
+export function RepositoryDeployments(
+  props: RepositoryDeploymentsProps & { readonly capabilities: Capabilities<CloudInertiaCapability> },
+) {
+  const { capabilities, bar, repository, deployments } = props;
   return (
-    <ProjectShell bar={bar} repository={repository} tab="deployments">
+    <ProjectShell capabilities={capabilities} bar={bar} repository={repository} tab="deployments">
       <Text variant="heading" size="lg">
         Deployments of {repository}
       </Text>
       <JobsTable
+        capabilities={capabilities}
         jobs={deployments}
         empty={{ title: "No deployment yet", description: "Publish a draft to make a deployment." }}
       />
@@ -1369,9 +1583,15 @@ export function RepositoryDeployments({ bar, repository, deployments }: Reposito
 
 /** The page of one job: its kind, state, steps and times, the failed step and its errors, its
  * video links and its version. */
-export function Job({ bar, job, retryable }: JobProps) {
+export function Job(props: JobProps & { readonly capabilities: Capabilities<CloudInertiaCapability> }) {
+  const { capabilities, bar, job, retryable } = props;
+  const retry = useAction(capabilities, "/actions/job/retry");
   return (
-    <Shell bar={bar} actions={retryable ? [{ label: "Retry build", onSelect: () => retryJob(job, "job") }] : []}>
+    <Shell
+      capabilities={capabilities}
+      bar={bar}
+      actions={retryable ? [{ label: "Retry build", onSelect: () => void retry.submit(retryOf(job, "job")) }] : []}
+    >
       <div className="flex flex-wrap items-center gap-3">
         <Text variant="heading" size="lg">
           {job.kind} <span className="font-mono text-[16px]">{job.commit.slice(0, 7)}</span>{" "}
@@ -1381,7 +1601,8 @@ export function Job({ bar, job, retryable }: JobProps) {
         <Button
           variant="secondary"
           className="ml-auto"
-          onClick={() => retryJob(job, "job")}
+          onClick={() => void retry.submit(retryOf(job, "job"))}
+          loading={retry.pending}
           disabled={!retryable}
           title={retryable ? undefined : "A job of this commit is not ended."}
         >
@@ -1391,11 +1612,19 @@ export function Job({ bar, job, retryable }: JobProps) {
       <dl className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-2 text-[14px] leading-5">
         <dt className="text-kumo-subtle">Project</dt>
         <dd>
-          <Link href={repositoryUrl(job.project)}>{job.project}</Link>
+          <Link capabilities={capabilities} to="/projects/{repository}" params={{ repository: job.project }}>
+            {job.project}
+          </Link>
         </dd>
         <dt className="text-kumo-subtle">Draft</dt>
         <dd>
-          <Link href={branchUrl(job.project, job.branch)}>{job.branch}</Link>
+          <Link
+            capabilities={capabilities}
+            to="/projects/{repository}/drafts/{...branch}"
+            params={{ repository: job.project, branch: job.branch }}
+          >
+            {job.branch}
+          </Link>
         </dd>
         <dt className="text-kumo-subtle">Commit</dt>
         <dd>
@@ -1425,7 +1654,13 @@ export function Job({ bar, job, retryable }: JobProps) {
           <>
             <dt className="text-kumo-subtle">Version</dt>
             <dd>
-              <Link href={versionUrl(job.project, job.version)}>Version {String(job.version)}</Link>
+              <Link
+                capabilities={capabilities}
+                to="/projects/{repository}/history/{version}"
+                params={{ repository: job.project, version: job.version }}
+              >
+                Version {String(job.version)}
+              </Link>
             </dd>
           </>
         )}
@@ -1452,7 +1687,7 @@ export function Job({ bar, job, retryable }: JobProps) {
           <ul className="flex flex-col gap-1">
             {job.videos.map((video) => (
               <li key={video.video}>
-                <Link className="underline" href={video.link}>
+                <Link capabilities={capabilities} {...pageLink(video.link)} className="underline">
                   {video.title}
                 </Link>
               </li>
@@ -1469,16 +1704,17 @@ export function Job({ bar, job, retryable }: JobProps) {
 
 /** The page of a video link: the app's top bar, then the video in a frame of the media origin.
  * The address bar keeps the app's URL. */
-export function Video({ bar, title, frame }: VideoProps) {
+export function Video(props: VideoProps & { readonly capabilities: Capabilities<CloudInertiaCapability> }) {
+  const { capabilities, bar, title, frame } = props;
   const { url } = usePage();
   return (
     <div className={`flex h-dvh flex-col ${PAGE}`}>
       <TopBar
         full
         data={bar}
-        onNavigate={visit}
-        onSignOut={signOut}
-        onCodeModeChange={(on) => changeCodeMode(on, url)}
+        onNavigate={(href) => visitHref(capabilities, href)}
+        onSignOut={() => signOut(capabilities)}
+        onCodeModeChange={(on) => changeCodeMode(capabilities, on, url)}
       />
       <main className="min-h-0 flex-1">
         <VideoFrame title={title} src={frame} full />
@@ -1494,9 +1730,10 @@ const versionDate = (date: string): string =>
   `${String(Number(date.slice(8, 10)))} ${MONTHS[Number(date.slice(5, 7)) - 1] ?? ""} ${date.slice(0, 4)}`;
 
 /** The History tab: the versions of main, newest first. Each opens what it changed. */
-export function History({ bar, repository, versions }: HistoryProps) {
+export function History(props: HistoryProps & { readonly capabilities: Capabilities<CloudInertiaCapability> }) {
+  const { capabilities, bar, repository, versions } = props;
   return (
-    <ProjectShell bar={bar} repository={repository} tab="history">
+    <ProjectShell capabilities={capabilities} bar={bar} repository={repository} tab="history">
       <Text variant="heading" size="lg" as="h1">
         History of {repository}
       </Text>
@@ -1507,7 +1744,9 @@ export function History({ bar, repository, versions }: HistoryProps) {
           {versions.map((version) => (
             <li key={version.commit} className="border-b border-kumo-hairline last:border-b-0">
               <Link
-                href={versionUrl(repository, version.number)}
+                capabilities={capabilities}
+                to="/projects/{repository}/history/{version}"
+                params={{ repository, version: version.number }}
                 className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 hover:bg-kumo-tint"
               >
                 <span className="flex min-w-0 flex-1 basis-64 flex-col gap-1">
@@ -1537,17 +1776,12 @@ export function History({ bar, repository, versions }: HistoryProps) {
 /** The page of one version, in the order of a review: the version, its videos, what it changed
  * (its draft, the commits that it squashed, and the changes of its videos), then, with code
  * mode on, its commits and the code diff against the version before it. */
-export function Version({
-  bar,
-  repository,
-  version,
-  check,
-  videos,
-  changes,
-  artifacts,
-}: VersionProps & StoryArtifacts) {
+export function Version(
+  props: VersionProps & StoryArtifacts & { readonly capabilities: Capabilities<CloudInertiaCapability> },
+) {
+  const { capabilities, bar, repository, version, check, videos, changes, artifacts } = props;
   return (
-    <Shell bar={bar}>
+    <Shell capabilities={capabilities} bar={bar}>
       <div className="flex flex-col gap-2">
         <Text variant="heading" size="lg" as="h1">
           Version {String(version.number)} · {version.title}
@@ -1570,7 +1804,11 @@ export function Version({
           <ul className="flex flex-col gap-2">
             {videos.map((video) => (
               <li key={video.video}>
-                <Link className="font-medium text-kumo-link hover:underline" href={video.link}>
+                <Link
+                  capabilities={capabilities}
+                  {...pageLink(video.link)}
+                  className="font-medium text-kumo-link hover:underline"
+                >
                   {video.title}
                 </Link>
               </li>
@@ -1581,14 +1819,25 @@ export function Version({
       <Part label="What changed" title="What changed">
         <p>
           From the draft{" "}
-          <Link className="font-medium text-kumo-link hover:underline" href={branchUrl(repository, version.draft)}>
+          <Link
+            capabilities={capabilities}
+            to="/projects/{repository}/drafts/{...branch}"
+            params={{ repository, branch: version.draft }}
+            className="font-medium text-kumo-link hover:underline"
+          >
             {version.draft}
           </Link>
           , {plural(version.squashed.length, "commit", "commits")}:
         </p>
-        <CommitList repository={repository} commits={version.squashed} codeMode={bar.codeMode} />
+        <CommitList
+          capabilities={capabilities}
+          repository={repository}
+          commits={version.squashed}
+          codeMode={bar.codeMode}
+        />
       </Part>
       <VideoChanges
+        capabilities={capabilities}
         changes={changes}
         check={check}
         codeMode={bar.codeMode}
@@ -1602,7 +1851,13 @@ export function Version({
           <dd className="font-mono">{version.commit}</dd>
           <dt className="text-kumo-subtle">Source</dt>
           <dd className="font-mono">
-            <Link href={commitUrl(repository, version.source)}>{version.source}</Link>
+            <Link
+              capabilities={capabilities}
+              to="/projects/{repository}/commit/{commit}"
+              params={{ repository, commit: version.source }}
+            >
+              {version.source}
+            </Link>
           </dd>
         </dl>
       )}
@@ -1619,9 +1874,10 @@ export function Version({
 }
 
 /** An error answer of the web app: the shell, the top bar, the HTTP status and the message. */
-export function Error({ bar, status, message }: ErrorProps) {
+export function Error(props: ErrorProps & { readonly capabilities: Capabilities<CloudInertiaCapability> }) {
+  const { capabilities, bar, status, message } = props;
   return (
-    <Shell bar={bar}>
+    <Shell capabilities={capabilities} bar={bar}>
       <Text variant="heading" size="lg" as="h1">
         Error {String(status)}
       </Text>
@@ -1664,14 +1920,19 @@ function Authorize({ client, redirectHost, local, handle }: AuthorizeProps) {
 }
 
 /** The page of the diff of one video of a draft or of a version. */
-export function VideoDiff({ bar, video, changes, check, from, base }: VideoDiffProps) {
+export function VideoDiff(props: VideoDiffProps & { readonly capabilities: Capabilities<CloudInertiaCapability> }) {
+  const { capabilities, bar, video, changes, check, from, base } = props;
   return (
-    <Shell bar={bar}>
+    <Shell capabilities={capabilities} bar={bar}>
       <div className="flex flex-col gap-2">
         <VideoDiffHead video={video} />
         <p className={SMALL}>
           {from.label}{" "}
-          <Link className="font-medium text-kumo-link hover:underline" href={from.href}>
+          <Link
+            capabilities={capabilities}
+            {...pageLink(from.href)}
+            className="font-medium text-kumo-link hover:underline"
+          >
             {from.name}
           </Link>
         </p>
@@ -1689,7 +1950,7 @@ export function VideoDiff({ bar, video, changes, check, from, base }: VideoDiffP
               </p>
             )}
           </div>
-          <VideoChapterChanges video={video} codeMode={bar.codeMode} many={changes.many} />
+          <VideoChapterChanges capabilities={capabilities} video={video} codeMode={bar.codeMode} many={changes.many} />
         </section>
       )}
     </Shell>
@@ -1697,7 +1958,7 @@ export function VideoDiff({ bar, video, changes, check, from, base }: VideoDiffP
 }
 
 /** The component of each page, by the name that the Worker gives. */
-export const pages: { readonly [Name in keyof Pages]: (props: Pages[Name]) => ReactNode } = {
+export const pages = {
   Authorize,
   Videos,
   Repository,
