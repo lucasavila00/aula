@@ -1,4 +1,4 @@
-// The Deployments page of the aula-cloud web app: the build jobs of main, one for each publish,
+// The Deployments page of the aula-cloud web app: the build pipelines of main, one for each publish,
 // newest first.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 

@@ -1,5 +1,5 @@
 // The Commit page of the aula-cloud web app: one commit's message, author, time, build state,
-// jobs with their Retry button, videos and, with code mode on, its code diff against its
+// pipelines with their Retry button, videos and, with code mode on, its code diff against its
 // parent.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 

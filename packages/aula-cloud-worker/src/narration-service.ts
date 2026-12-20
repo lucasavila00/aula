@@ -2,7 +2,7 @@
 // the build API of contract 1 between `aula site --narration --narrator-url <url>` and the Worker of
 // aula-cloud. The JSON bodies cross a boundary, so Beff parses them with the types of
 // aula-cloud-core. `POST /start` checks the contract and the language of the build; its refusal is
-// one line, which the Job keeps as the error of the build.
+// one line, which the Pipeline keeps as the error of the build.
 
 import type { Capabilities } from "@beff/diy";
 import { CONTRACT, contractMismatch, type NarrationCuesAnswer, type NarrationVoice, Parsers } from "aula-cloud-core";

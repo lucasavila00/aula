@@ -1,6 +1,6 @@
-// The state machine of a job (job.ts, ADR 39): each job that is not ended has one owner, its Job,
+// The state machine of a pipeline (pipeline.ts, ADR 39): each pipeline that is not ended has one owner, its Pipeline,
 // and one deadline. The tests run the owners of a whole install on fakes: D1 (SQLite), R2, the
-// gate, the storage and the alarm of each Job, and its Container. An instance that stops (a deploy,
+// gate, the storage and the alarm of each Pipeline, and its Container. An instance that stops (a deploy,
 // a crash) is an owner whose calls never return; its storage stays for the next instance.
 
 import { expect, test } from "vitest";
@@ -8,16 +8,17 @@ import { expect, test } from "vitest";
 import type { Built } from "../src/build.ts";
 import { isoTime } from "../src/capabilities.ts";
 import type { HoldState } from "../src/hold.ts";
-import { ACCEPTED_MS, type JobOwner, jobOwner, type Ran, QUEUED_MS, RUNNING_MS } from "../src/job.ts";
-import { jobOf, type JobRecord, type JobStart } from "../src/records.ts";
+import { ACCEPTED_MS, type PipelineOwner, pipelineOwner, type Ran, QUEUED_MS, RUNNING_MS } from "../src/pipeline.ts";
+import { stagesOf, pipelineOf, type PipelineRecord, type PipelineStart } from "../src/records.ts";
 import { Slots } from "../src/slots.ts";
 import { bindingsOf, NOW } from "./capabilities.ts";
 import { memoryD1 } from "./d1.ts";
 
 const MINUTE = 60_000;
+const passNarration = async (site: Built): Promise<Built> => site;
 const PASSED: Built = { site: "site", videos: ["intro"] };
 
-const inputOf = (commit: string): JobStart => ({
+const inputOf = (commit: string): PipelineStart => ({
   kind: "build",
   repository: "finance",
   branch: "ana/intro",
@@ -26,7 +27,7 @@ const inputOf = (commit: string): JobStart => ({
 });
 const idOf = (commit: string, n: number): string => `finance@${commit}/build/${String(n)}`;
 
-/** The storage of one Job Durable Object: its hold and its alarm. */
+/** The storage of one Pipeline Durable Object: its hold and its alarm. */
 interface Storage {
   hold: HoldState | null | undefined;
   alarm: number | null | undefined;
@@ -55,29 +56,29 @@ function install(options: {
   const slots = new Slots(options.buildsAtOnce, []);
   const storage = new Map<string, Storage>();
   const containers = new Set<string>();
-  const owners = new Map<string, JobOwner>();
+  const owners = new Map<string, PipelineOwner>();
   let mostContainers = 0;
 
-  /** A new instance of the Job `name`: the alarm goes to it from now on, and no call stops. */
+  /** A new instance of the Pipeline `name`: the alarm goes to it from now on, and no call stops. */
   const restart = (name: string): void => {
     stopping = false;
     instance(name);
   };
-  const instance = (name: string): JobOwner => {
+  const instance = (name: string): PipelineOwner => {
     const kept = storage.get(name) ?? { hold: null, alarm: null };
     storage.set(name, kept);
-    const owner = jobOwner(capabilities, {
+    const owner = pipelineOwner(capabilities, {
       name,
       results: {
-        read: async (job) => {
+        read: async (pipeline) => {
           await step();
-          return r2.get(job);
+          return r2.get(pipeline);
         },
-        write: async (job, built) => {
+        write: async (pipeline, built) => {
           await step();
-          const stored = r2.get(job);
+          const stored = r2.get(pipeline);
           if (stored != null) return stored;
-          r2.set(job, built);
+          r2.set(pipeline, built);
           return built;
         },
       },
@@ -119,12 +120,12 @@ function install(options: {
     owners.set(name, owner);
     return owner;
   };
-  const owner = (name: string): JobOwner => owners.get(name) ?? instance(name);
+  const owner = (name: string): PipelineOwner => owners.get(name) ?? instance(name);
 
-  /** A build that starts the Container of its Job and waits for `done`. */
+  /** A build that starts the Container of its Pipeline and waits for `done`. */
   const build =
     (name: string, done: Promise<Built>) =>
-    async (_row: JobRecord): Promise<Ran> => {
+    async (_row: PipelineRecord): Promise<Ran> => {
       await step();
       containers.add(name);
       mostContainers = Math.max(mostContainers, containers.size);
@@ -144,7 +145,8 @@ function install(options: {
     build,
     mostContainers: () => mostContainers,
     calls: () => calls,
-    row: async (id: string) => await jobOf(capabilities, id),
+    stages: async (id: string) => await stagesOf(capabilities, id),
+    row: async (id: string) => await pipelineOf(capabilities, id),
     /** Moves the clock by `ms`, one minute at a time, and runs each alarm that is due. */
     wait: async (ms: number): Promise<void> => {
       const end = now + ms;
@@ -182,35 +184,39 @@ test("a push whose event never comes ends stopped after 2 minutes, and Retry bui
   await app.wait(MINUTE);
   expect(await app.row(first)).toMatchObject({
     state: "stopped",
-    error: "the build did not start: no push event came in 2 minutes. Retry the job.",
+    error: "the build did not start: no push event came in 2 minutes. Retry the pipeline.",
   });
   expect(app.storage.get(first)).toEqual({ hold: null, alarm: null });
 
-  // Retry: the next job of the commit, started and run in the same call.
+  // Retry: the next pipeline of the commit, started and run in the same call.
   const second = idOf("a", 2);
   const retry = app.owner(second);
   expect(await retry.start(inputOf("a"), 2)).toBe(true);
-  await retry.run(app.build(second, passed()));
+  await retry.run(app.build(second, passed()), passNarration);
   expect(await app.row(second)).toMatchObject({ state: "passed", site: "site" });
   expect(app.storage.get(second)).toEqual({ hold: null, alarm: null });
 
   // The push event comes late: it does nothing.
   await app.owner(first).accept(inputOf("a"), isoTime(NOW));
-  await app.owner(first).run(app.build(first, passed()));
+  await app.owner(first).run(app.build(first, passed()), passNarration);
   expect(await app.row(first)).toMatchObject({ state: "stopped" });
   expect(app.r2.get(first)).toMatchObject({ state: "stopped" });
 });
 
-test("two push events build one time, and two Retries at once make one job", async () => {
+test("two push events build one time, and two Retries at once make one pipeline", async () => {
   const app = install(BASE);
   const id = idOf("a", 1);
   let builds = 0;
-  const work = async (row: JobRecord): Promise<Ran> => {
+  const work = async (row: PipelineRecord): Promise<Ran> => {
     builds += 1;
     return await app.build(id, passed())(row);
   };
   await app.owner(id).accept(inputOf("a"), isoTime(NOW));
-  await Promise.all([app.owner(id).run(work), app.owner(id).accept(inputOf("a"), "late"), app.owner(id).run(work)]);
+  await Promise.all([
+    app.owner(id).run(work, passNarration),
+    app.owner(id).accept(inputOf("a"), "late"),
+    app.owner(id).run(work, passNarration),
+  ]);
   expect(builds).toBe(1);
   expect(await app.row(id)).toMatchObject({ state: "passed" });
 
@@ -219,7 +225,7 @@ test("two push events build one time, and two Retries at once make one job", asy
   expect(answers.filter(Boolean)).toEqual([true]);
 });
 
-test("a job waits queued for a slot, and never more than buildsAtOnce run", async () => {
+test("a pipeline waits queued for a slot, and never more than buildsAtOnce run", async () => {
   const app = install({ ...BASE, buildsAtOnce: 2 });
   const commits = ["a", "b", "c", "d", "e"];
   const done = new Map(commits.map((commit) => [commit, Promise.withResolvers<Built>()]));
@@ -228,7 +234,7 @@ test("a job waits queued for a slot, and never more than buildsAtOnce run", asyn
     await app.owner(id).accept(inputOf(commit), isoTime(NOW));
     const end = done.get(commit);
     if (end == null) throw new Error("no end");
-    await app.owner(id).run(app.build(id, end.promise));
+    await app.owner(id).run(app.build(id, end.promise), passNarration);
   });
   await settle();
   const states = async (): Promise<string[]> =>
@@ -245,13 +251,13 @@ test("a job waits queued for a slot, and never more than buildsAtOnce run", asyn
   expect(app.slots.activeKeys()).toEqual([]);
 });
 
-test("a queued job stops after 60 minutes and leaves the queue of the gate", async () => {
+test("a queued pipeline stops after 60 minutes and leaves the queue of the gate", async () => {
   const app = install(BASE);
   // Another build has the one slot.
   await app.slots.acquire("other");
   const id = idOf("a", 1);
   await app.owner(id).accept(inputOf("a"), isoTime(NOW));
-  const run = app.owner(id).run(app.build(id, passed()));
+  const run = app.owner(id).run(app.build(id, passed()), passNarration);
   await settle();
   expect((await app.row(id))?.state).toBe("queued");
   // The live run keeps its hold until the deadline.
@@ -261,18 +267,18 @@ test("a queued job stops after 60 minutes and leaves the queue of the gate", asy
   await run;
   expect(await app.row(id)).toMatchObject({
     state: "stopped",
-    error: "the build did not start: it waited 60 minutes for a free slot (buildsAtOnce). Retry the job.",
+    error: "the build did not start: it waited 60 minutes for a free slot (buildsAtOnce). Retry the pipeline.",
   });
   expect(app.slots.activeKeys()).toEqual(["other"]);
   expect(app.containers.size).toBe(0);
 });
 
-test("a running job stops after 60 minutes, and its run that ends late changes nothing", async () => {
+test("a running pipeline stops after 60 minutes, and its run that ends late changes nothing", async () => {
   const app = install(BASE);
   const id = idOf("a", 1);
   const late = Promise.withResolvers<Built>();
   await app.owner(id).accept(inputOf("a"), isoTime(NOW));
-  const run = app.owner(id).run(app.build(id, late.promise));
+  const run = app.owner(id).run(app.build(id, late.promise), passNarration);
   await settle();
   expect((await app.row(id))?.state).toBe("running");
   await app.wait(RUNNING_MS - MINUTE);
@@ -280,7 +286,7 @@ test("a running job stops after 60 minutes, and its run that ends late changes n
   await app.wait(2 * MINUTE);
   expect(await app.row(id)).toMatchObject({
     state: "stopped",
-    error: "the build stopped: it ran for more than 60 minutes. Retry the job.",
+    error: "the build stopped: it ran for more than 60 minutes. Retry the pipeline.",
   });
   expect(app.containers.size).toBe(0);
   expect(app.slots.activeKeys()).toEqual([]);
@@ -301,11 +307,11 @@ test("a result in R2 ends the row with that result, not stopped", async () => {
   expect(await app.row(id)).toMatchObject({ state: "passed", site: "site" });
 });
 
-test("buildsPerPersonPerHour refuses the job with its message, and the hold ends", async () => {
+test("buildsPerPersonPerHour refuses the pipeline with its message, and the hold ends", async () => {
   const app = install({ ...BASE, perHour: 1 });
   for (const commit of ["a", "b"]) {
     await app.owner(idOf(commit, 1)).accept(inputOf(commit), isoTime(NOW));
-    await app.owner(idOf(commit, 1)).run(app.build(idOf(commit, 1), passed()));
+    await app.owner(idOf(commit, 1)).run(app.build(idOf(commit, 1), passed()), passNarration);
   }
   expect((await app.row(idOf("a", 1)))?.state).toBe("passed");
   expect(await app.row(idOf("b", 1))).toMatchObject({ state: "refused", queued_at: null });
@@ -313,7 +319,7 @@ test("buildsPerPersonPerHour refuses the job with its message, and the hold ends
   expect(app.storage.get(idOf("b", 1))).toEqual({ hold: null, alarm: null });
 });
 
-test("an alarm that throws leaves the next alarm, and the next alarm ends the job", async () => {
+test("an alarm that throws leaves the next alarm, and the next alarm ends the pipeline", async () => {
   const app = install(BASE);
   const id = idOf("a", 1);
   await app.owner(id).accept(inputOf("a"), isoTime(NOW));
@@ -338,15 +344,15 @@ test("an alarm that throws leaves the next alarm, and the next alarm ends the jo
 /** The push of the commit a, and its build. */
 async function pushAndBuild(app: ReturnType<typeof install>, id: string): Promise<void> {
   await app.owner(id).accept(inputOf("a"), isoTime(NOW));
-  await app.owner(id).run(app.build(id, passed()));
+  await app.owner(id).run(app.build(id, passed()), passNarration);
 }
 
-test("an instance that stops at any step leaves no job that is not ended, and no slot or Container", async () => {
+test("an instance that stops at any step leaves no pipeline that is not ended, and no slot or Container", async () => {
   // Count the I/O calls of one whole build, then stop the instance at each of them.
   const whole = install(BASE);
   const id = idOf("a", 1);
   await whole.owner(id).accept(inputOf("a"), isoTime(NOW));
-  await whole.owner(id).run(whole.build(id, passed()));
+  await whole.owner(id).run(whole.build(id, passed()), passNarration);
   expect((await whole.row(id))?.state).toBe("passed");
   const total = whole.calls();
 
@@ -354,7 +360,7 @@ test("an instance that stops at any step leaves no job that is not ended, and no
     const app = install({ ...BASE, stopAt });
     void pushAndBuild(app, id);
     await settle();
-    // A deploy: a new instance of the Job gets the alarms.
+    // A deploy: a new instance of the Pipeline gets the alarms.
     app.restart(id);
     await app.wait(ACCEPTED_MS + MINUTE);
     const where = `stopped at call ${String(stopAt)} of ${String(total)}`;
@@ -370,4 +376,59 @@ test("an instance that stops at any step leaves no job that is not ended, and no
       containers: app.containers.size,
     }).toEqual({ where, ended: true, result: PASSED, storage: { hold: null, alarm: null }, slots: [], containers: 0 });
   }
+});
+
+test("site and narration have separate deadlines and keep one slot until both pass", async () => {
+  const app = install(BASE);
+  const id = idOf("a", 1);
+  const site = Promise.withResolvers<Built>();
+  const speech = Promise.withResolvers<Built>();
+  await app.owner(id).accept(inputOf("a"), isoTime(NOW));
+  const run = app.owner(id).run(app.build(id, site.promise), async (input) => {
+    expect(input).toEqual(PASSED);
+    return await speech.promise;
+  });
+  await settle();
+  await app.wait(RUNNING_MS - MINUTE);
+  site.resolve(PASSED);
+  await settle();
+  expect(await app.stages(id)).toMatchObject([
+    { name: "site", state: "passed" },
+    { name: "narration", state: "running" },
+  ]);
+  expect(app.r2.get(id + "/site")).toEqual(PASSED);
+  expect(app.r2.has(id)).toBe(false);
+  await app.wait(RUNNING_MS - MINUTE);
+  expect(app.slots.activeKeys()).toEqual([id]);
+  expect(await app.row(id)).toMatchObject({ state: "running", site: null });
+  speech.resolve(PASSED);
+  await run;
+  expect(await app.row(id)).toMatchObject({ state: "passed", site: "site" });
+  expect(app.slots.activeKeys()).toEqual([]);
+});
+
+test("a failed narration leaves a reusable site and no links until the retry passes", async () => {
+  const app = install(BASE);
+  const id = idOf("a", 1);
+  await app.owner(id).accept(inputOf("a"), isoTime(NOW));
+  await app.owner(id).run(app.build(id, passed()), async () => ({ state: "failed", errors: "provider failed" }));
+  expect(await app.row(id)).toMatchObject({ state: "failed", site: null, step: "narration", error: "provider failed" });
+  expect(await app.stages(id)).toMatchObject([{ state: "passed" }, { state: "failed", error: "provider failed" }]);
+  const next = idOf("a", 2);
+  await app.owner(next).start(inputOf("a"), 2);
+  await app.owner(next).run(
+    async () => {
+      const built = app.r2.get(id + "/site");
+      if (built == null) throw new Error("no site");
+      return { built, step: "site" };
+    },
+    passNarration,
+    id,
+  );
+  expect(await app.stages(next)).toMatchObject([
+    { state: "passed", copied_from: id },
+    { state: "passed", copied_from: null },
+  ]);
+  expect(await app.row(next)).toMatchObject({ state: "passed", site: "site" });
+  expect(app.r2.get(id)).toMatchObject({ state: "failed" });
 });

@@ -2,7 +2,7 @@
 // `aula-cdn/`) into R2 at sites/<id>.tar, and its record at sites/<id>.json last: what the metadata
 // file of the build said (contract 1), the id of its player (player-files.ts) and the index of its
 // files. The Worker reads no file of the site: it checks that each video has its page. The id of a
-// site comes from the job that made it (`siteId`): R2 is immutable (ADR 33), so a job has one
+// site comes from the pipeline that made it (`siteId`): R2 is immutable (ADR 33), so a pipeline has one
 // site, written one time. The app runs none of the code of the site.
 
 import type { Capabilities } from "@beff/diy";
@@ -30,11 +30,11 @@ export interface StorePartSession {
 /** The size of one part of the multipart upload of a tar (R2 needs parts of at least 5 MB). */
 const PART = 10 * 1024 * 1024;
 
-/** The id of the site that `job` made (a job id, `<project>@<commit>/<kind>/<n>`): its SHA-256 in
+/** The id of the site that `pipeline` made (a pipeline id, `<project>@<commit>/<kind>/<n>`): its SHA-256 in
  * lowercase base32 (52 letters and digits, the form that the media origin reads in a URL). */
-export async function siteId(job: string): Promise<string> {
+export async function siteId(pipeline: string): Promise<string> {
   const alphabet = "abcdefghijklmnopqrstuvwxyz234567";
-  const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(job)));
+  const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(pipeline)));
   let id = "";
   let bits = 0;
   let value = 0;
@@ -58,7 +58,7 @@ export interface StoredSite {
   readonly videos: readonly string[];
 }
 
-/** The site `id` when R2 has its record: a job whose site R2 has stores no new site (ADR 33). */
+/** The site `id` when R2 has its record: a pipeline whose site R2 has stores no new site (ADR 33). */
 export async function keptSite(
   capabilities: Capabilities<BindingsCapability>,
   id: string,
@@ -130,7 +130,7 @@ export async function storeSite(
     }),
   );
   const recordStart = capabilities.clock.wall();
-  // Written one time (ADR 33): a key that R2 has is the site of the same job.
+  // Written one time (ADR 33): a key that R2 has is the site of the same pipeline.
   await capabilities.bindings.BUNDLES.put(`sites/${id}.json`, JSON.stringify(site.right), once());
   console.log(
     JSON.stringify({

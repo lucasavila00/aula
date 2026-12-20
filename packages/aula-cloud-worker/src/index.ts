@@ -35,9 +35,9 @@ import { CUE_HASH, cueKey } from "./narration.ts";
 import { web } from "./web.ts";
 import { blobKey, readPlayer } from "./player-files.ts";
 
-// The Durable Objects of the jobs and the publish lock, the Workflow, and the entrypoints of the
+// The Durable Objects of the pipelines and the publish lock, the Workflow, and the entrypoints of the
 // Container's requests (build.ts). The gate of `buildsAtOnce` (gate.ts).
-export { Build, Hosted, Job, Publisher, Registry, Source } from "./build.ts";
+export { Build, Hosted, Pipeline, Publisher, Registry, Source } from "./build.ts";
 export { BuildGate } from "./gate.ts";
 // The narration of the voice of aula-cloud in the Container, and the `AI` binding of `aula-cloud wrangler
 // --dev` (narration-worker.ts, narration.ts).
