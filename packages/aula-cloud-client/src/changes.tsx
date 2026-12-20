@@ -157,7 +157,7 @@ function Chapter({ chapter, codeMode, many }: { chapter: ChapterChange; codeMode
           {short(chapter.fingerprint.before)} → {short(chapter.fingerprint.after)}
         </code>
       )}
-      {chapter.link != null && (chapter.picture || many) && (
+      {chapter.link != null && ((chapter.picture && chapter.state === "changed") || many) && (
         <Link className="ml-auto text-sm text-kumo-link hover:underline" href={chapter.link}>
           Watch the chapter
         </Link>

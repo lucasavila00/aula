@@ -623,8 +623,14 @@ const scriptChanges: Changes = {
           link: "about:blank",
           paragraphs: [
             {
-              state: "changed",
+              state: "same",
               seconds: 0,
+              link: "about:blank",
+              text: [{ text: "A lender gives money now and asks for more later." }],
+            },
+            {
+              state: "changed",
+              seconds: 4,
               link: "about:blank",
               text: [
                 { text: "Interest is the price of " },
@@ -634,9 +640,15 @@ const scriptChanges: Changes = {
             },
             {
               state: "new",
-              seconds: 6,
+              seconds: 8,
               link: "about:blank",
               text: [{ text: "You pay it each year." }],
+            },
+            {
+              state: "same",
+              seconds: 12,
+              link: "about:blank",
+              text: [{ text: "The rest of the chapter stays the same." }],
             },
           ],
         },
