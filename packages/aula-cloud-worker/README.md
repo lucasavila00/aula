@@ -17,7 +17,8 @@ The Cloudflare Worker of aula-cloud, as TypeScript with the Workers types, and t
 | `src/mcp.ts` | The MCP server and its tools `list` (the latest version, the open drafts, the diff line of a draft, and the older-aula line), `remote`, `publish` and `show`. |
 | `src/behind.ts` | Whether a site was made with an older aula than this app, and the warning and the list line of that build. |
 | `src/show.ts` | The tool `show`: the cards of the links that it reads, with the title, project, draft or published, and link, from `aula-cloud-core`. The card view itself is in `aula-cloud-client`. |
-| `src/upload.ts` | The store of a site of `aula site` from a build: one multipart upload of its tar into R2 and the checks of the site. |
+| `src/upload.ts` | The store of a site of `aula site` from a build: one multipart upload of its tar into R2 and the checks of the site. The id of a site comes from the id of its job (`siteId`). |
+| `src/r2.ts` | The put options of every R2 write (`once`, `If-None-Match: *`): R2 is immutable (ADR 33). |
 | `src/tar.ts` | Reads a tar stream one file at a time, with the offset of each file's data in the archive. |
 | `src/site.ts` | The index of a site in R2 (`sites/<id>.json`): `readSite`, `fileBody` (a ranged get of `sites/<id>.tar`), `byteRange` and `fileJson`. |
 | `src/player-files.ts`, `src/mime.ts` | The player files of the sites, one copy of each in R2 (`blobs/<sha256>`, `players/<player id>.json`), and the content type of each stored file. |

@@ -55,6 +55,7 @@ import { archiveRef, gitRefs, refMoved, versionsAt, versionsKept, versionsOfRepo
 import { cueVoice } from "./narration.ts";
 import { hostedUrls, mirrorHosted, readHosted } from "./hosted.ts";
 import { hasPlayer, PLAYER_ID, storePlayer } from "./player-files.ts";
+import { once } from "./r2.ts";
 import {
   archivedRepository,
   buildsSince,
@@ -73,7 +74,7 @@ import {
 import { buildLimitReachedMessage, clockOf, HOUR_MS } from "./limits.ts";
 import { historyOf, MAIN, password, PUBLISH_SECONDS, pushRefs, repository as openRepository } from "./repos.ts";
 import { objectId, onePack, publishBase, squashBytes, squashedOf } from "./squash.ts";
-import { PLAYER_FILES, randomId, storeSite } from "./upload.ts";
+import { keptSite, PLAYER_FILES, siteId, storeSite } from "./upload.ts";
 
 /** The time of one step of a job, in milliseconds. */
 export interface StepTime {
@@ -405,10 +406,10 @@ async function putJobResult(
   snapshot: string | null | undefined,
   diff: StoredDiff | null | undefined,
 ): Promise<void> {
-  await bucket.put(jobKey(jobId), JSON.stringify(built));
+  await bucket.put(jobKey(jobId), JSON.stringify(built), once());
   if (!("errors" in built)) {
-    if (snapshot != null) await bucket.put(snapshotKey(jobId), snapshot);
-    if (diff != null) await bucket.put(diffKey(jobId), JSON.stringify(diff));
+    if (snapshot != null) await bucket.put(snapshotKey(jobId), snapshot, once());
+    if (diff != null) await bucket.put(diffKey(jobId), JSON.stringify(diff), once());
   }
 }
 
@@ -507,7 +508,7 @@ export class Job extends DurableObject<Env> {
             commit: row.commit,
             after,
           });
-          await this.env.BUNDLES.put(jobKey(id), JSON.stringify({ errors: message, refused: true }));
+          await this.env.BUNDLES.put(jobKey(id), JSON.stringify({ errors: message, refused: true }), once());
           await jobEnded(this.env.DB, id, { errors: message, refused: true }, null);
           console.log(
             JSON.stringify({
@@ -564,7 +565,7 @@ export class Job extends DurableObject<Env> {
   /** The build of the commit of the job `row`, in the ones of its kind: a new Container for each
    * run. */
   async buildAttempt(row: JobRecord, steps: Steps, _options: RunOptions): Promise<Attempt> {
-    return await this.pipeline(row.project, row.commit, null, row.branch, steps, null, null);
+    return await this.pipeline(row.project, row.commit, null, row.branch, steps, null, null, () => row.id);
   }
 
   /** Runs the merge and build of a publish: merges the draft into main in a Container, makes the
@@ -625,6 +626,10 @@ export class Job extends DurableObject<Env> {
             await claimJobStart(this.env.DB, row.id, null);
           },
           null,
+          () => {
+            if (created.id == null) throw new Error("the merge of publish has no build job");
+            return created.id;
+          },
         );
       } catch (error) {
         if (created.id != null) {
@@ -669,6 +674,7 @@ export class Job extends DurableObject<Env> {
           recordSteps(log, Date.now(), null),
           null,
           { base: request.main },
+          () => slotKey,
         );
         if ("conflicts" in attempt) return null;
         return attempt.diff;
@@ -681,7 +687,8 @@ export class Job extends DurableObject<Env> {
   /** Builds commit, or the squash of its merge into main (`into`), in a new Container. `branch` is
    * the branch of a branch build (null for a merge of publish, or "main" for the build of a base
    * commit). `onMerge` is called with the squash commit as soon as it is made, before its steps
-   * run. */
+   * run. `siteOf` gives what makes the site: the id of its job (or the diff of a publish), whose
+   * hash is the site id (ADR 33). */
   private async pipeline(
     repository: string,
     commit: string,
@@ -689,7 +696,8 @@ export class Job extends DurableObject<Env> {
     branch: string | null | undefined,
     steps: Steps,
     onMerge: ((merge: Merge) => Promise<void>) | null | undefined,
-    against?: { readonly base: string | null | undefined } | null | undefined,
+    against: { readonly base: string | null | undefined } | null | undefined,
+    siteOf: () => string,
   ): Promise<Attempt> {
     await steps.next("Container start");
     await using box = await this.box(repository);
@@ -1003,6 +1011,18 @@ export class Job extends DurableObject<Env> {
       if (refused != null) return failed("aula site", `the site of aula site is refused: ${refused.refused.message}`);
       if ((await files.exitCode) !== 0) throw new Error("the tar of the player files failed in the Container");
     }
+    // The site of the job (ADR 33): a key that R2 has is not written again.
+    const id = await siteId(siteOf());
+    const kept = await keptSite(this.env.BUNDLES, id);
+    if (kept != null) {
+      return {
+        built: { site: kept.id, videos: kept.videos, steps: steps.end() },
+        merge,
+        step: null,
+        snapshot: snapshotFile.output,
+        diff,
+      };
+    }
     const execStart = Date.now();
     const tar = await container.exec(
       ["tar", "-C", OUT, "-c", "--exclude=./assets", "--exclude=./isolation.js", "--exclude=./lite.html", "."],
@@ -1017,7 +1037,7 @@ export class Job extends DurableObject<Env> {
     const build = narration?.build;
     const cloud: CloudVoiceJson | null | undefined =
       build == null ? null : { voice: cueVoice(this.env), build, cues: narration?.cues ?? [] };
-    const stored = await storeSite(tar.stdout, this.env, settings(this.env), randomId(), cloud, player);
+    const stored = await storeSite(tar.stdout, this.env, settings(this.env), id, cloud, player);
     // A refusal can stop reading the tar early: its Container then goes with the job.
     if ("refused" in stored) {
       return {
@@ -1252,9 +1272,9 @@ export class Publisher extends DurableObject<Env> {
         pushedBy: null,
         startedAt: new Date().toISOString(),
       });
-      await this.env.BUNDLES.put(jobKey(copy.id), JSON.stringify(built));
+      await this.env.BUNDLES.put(jobKey(copy.id), JSON.stringify(built), once());
       const stored = await this.env.BUNDLES.get(snapshotKey(draftJob.id));
-      if (stored != null) await this.env.BUNDLES.put(snapshotKey(copy.id), await stored.text());
+      if (stored != null) await this.env.BUNDLES.put(snapshotKey(copy.id), await stored.text(), once());
       await jobEnded(this.env.DB, copy.id, built, null);
       // What the version changes from the version before it: the diff of the draft job when its
       // base has the tree of main, else a build of the squash that diffs.
@@ -1265,14 +1285,14 @@ export class Publisher extends DurableObject<Env> {
           ? main == null
           : main != null && (own.base === main || (await treeOf(own.base)) === (await treeOf(main))));
       if (own != null && fits) {
-        await this.env.BUNDLES.put(diffKey(copy.id), JSON.stringify({ ...own, base: main }));
+        await this.env.BUNDLES.put(diffKey(copy.id), JSON.stringify({ ...own, base: main }), once());
       } else {
         const diff = await this.env.JOB.getByName(`publish:${repository}:${squash}:diff`).diffOf({
           repository,
           commit: squash,
           main,
         });
-        if (diff != null) await this.env.BUNDLES.put(diffKey(copy.id), JSON.stringify(diff));
+        if (diff != null) await this.env.BUNDLES.put(diffKey(copy.id), JSON.stringify(diff), once());
       }
     }
     const now = new Date(at * 1000).toISOString();
