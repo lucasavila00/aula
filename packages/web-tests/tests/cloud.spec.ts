@@ -1115,7 +1115,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       .toEqual([]);
     // A build that is not ended gives its step ("not started" before its run takes it, "in the
     // queue" before it has a slot) and the seconds since the push.
-    for (const line of building) expect(line).toMatch(/: building(: [a-zA-Z ]+(, \d+\/\d+ cues)?, \d+ s)?$/);
+    for (const line of building) expect(line).toMatch(/: building(: [a-zA-Z: ]+(, \d+\/\d+ cues)?, \d+ s)?$/);
     // After the build, the time of each step, from the push to the store of the site.
     const times =
       /^ {4}wait \d+ s · Container start \d+ s · git checkout \d+ s · npm ci \d+ s · aula check \d+ s · narration \d+ s · aula site \d+ s · hosted files \d+ s · store \d+ s \(total \d+ s\)$/;

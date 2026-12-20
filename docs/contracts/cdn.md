@@ -48,7 +48,7 @@ interface HostedRow {
 
 | Where the file is | URL |
 | --- | --- |
-| aula's CDN | `https://aula.lucasavila.com/<key>` |
+| aula's CDN | `<origin>/<key>`, where `<origin>` is `HOSTED_ORIGIN` in `crates/aula-cdn/src/lib.rs` |
 | An aula-cloud install | `<cloud>/aula-cdn/<key>` |
 | A site made with `aula site --copy-cdn` | `<site>aula-cdn/<key>` |
 
