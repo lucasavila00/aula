@@ -1,6 +1,6 @@
 // `node packages/dev-scripts/phonon-voices.ts`: writes the one registry of the narration languages
 // and the voices, crates/aula-site/src/voices.rs, from the pinned catalogue. It reads each file
-// from `crates/aula-site/hosted.tsv`, the manifest of aula's host (docs/adr/38-asset-host.md), downloads
+// from `crates/aula-cdn/hosted.tsv`, the manifest of aula's host (docs/adr/38-asset-host.md), downloads
 // the pinned `voices.jsonl` from its source and checks it, and keeps the English voices of
 // the catalogue (locale en-us or en-gb; no character voices), on Phonon 31M (Apache-2.0), and the
 // Brazilian Portuguese voices (locale pt-br), on Phonon 40M pt (CC BY-NC 4.0, #1438), and the
@@ -29,7 +29,7 @@ interface Row {
   source: string;
 }
 
-const rows: Row[] = readFileSync(`${ROOT}/crates/aula-site/hosted.tsv`, "utf8")
+const rows: Row[] = readFileSync(`${ROOT}/crates/aula-cdn/hosted.tsv`, "utf8")
   .split("\n")
   .slice(1)
   .filter((line) => line.trim() !== "")
@@ -228,8 +228,9 @@ writeFileSync(
 //! and the facts and the files of each voice. The rules that read it are in
 //! [\`crate::catalog\`].
 
-use crate::catalog::{Gender, Language, Pin, Provider, Voice};
-use crate::hosted::hosted;
+use aula_cdn::{Pin, hosted};
+
+use crate::catalog::{Gender, Language, Provider, Voice};
 
 /// A narration language: the required \`language\` of a repository's \`aula.json\`. \`En\` narrates in
 /// English (its voices are British and American English), \`PtBr\` in Brazilian Portuguese and

@@ -29,7 +29,7 @@ impl bindings::Guest for Component {
     }
 
     fn hosted_origin() -> String {
-        aula_site::hosted::HOSTED_ORIGIN.to_owned()
+        aula_cdn::HOSTED_ORIGIN.to_owned()
     }
 }
 

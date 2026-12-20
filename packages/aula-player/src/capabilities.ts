@@ -22,8 +22,8 @@ import type {
 import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
 import type { SiteBundles } from "aula-project";
 import type { Speech as NarrationSpeech } from "aula-voice";
+import type { Crash } from "aula-ui/crash";
 import type { AssetStore } from "./asset-cache.ts";
-import type { Crash } from "./crash.ts";
 import type { PageVoice } from "./narrator/serve.ts";
 import type { SettingStore } from "./settings.ts";
 import type { FromProcessor, ToProcessor } from "./worklet.ts";

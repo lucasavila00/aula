@@ -32,12 +32,12 @@ import {
   SAMPLER,
 } from "aula-engine/capability";
 import { browserSize, phononWorkers, type Pool } from "aula-project";
+import { CrashError } from "aula-ui/crash";
 // The SIMD file of each build of Phonon (no Relaxed SIMD: it can give other bits on another CPU).
 import phononOneThread from "phonon-tts/wasm/phonon_tts_simd_bg.wasm?url";
 import phononThreads from "phonon-tts/wasm-threads/phonon_tts_simd_bg.wasm?url";
 
 import type { FilesCapability, PageAssetsCapability, PageCapability, ThreadCapability } from "../capabilities.ts";
-import { CrashError } from "../crash.ts";
 import { hostedFile, share } from "../narrator/download.ts";
 import type { NarratorWorkers } from "../narrator/port.ts";
 import { voiceLoads, type VoiceLoad } from "../narrator/voice-load.ts";

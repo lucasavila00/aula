@@ -3,7 +3,7 @@ import { uiStrings } from "../src/ui-catalog/index.ts";
 import { describe, expect, test } from "vitest";
 
 import type { ShownDiagnostic } from "../src/build/protocol.ts";
-import type { Crash } from "../src/crash.ts";
+import type { Crash } from "aula-ui/crash";
 import {
   type WorkspaceEffect,
   next,

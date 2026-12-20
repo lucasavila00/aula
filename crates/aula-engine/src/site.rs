@@ -339,7 +339,7 @@ impl Guest for Component {
     }
 
     fn hosted_origin() -> String {
-        aula_site::hosted::HOSTED_ORIGIN.to_owned()
+        aula_cdn::HOSTED_ORIGIN.to_owned()
     }
 
     fn open_host(host: String) -> String {
@@ -519,7 +519,7 @@ impl Guest for Component {
                             takes: instrument
                                 .takes
                                 .iter()
-                                .map(|file| wit_pinned(file.file()))
+                                .map(|file| wit_pinned(catalog::pinned_file(file)))
                                 .collect(),
                         })
                         .collect(),

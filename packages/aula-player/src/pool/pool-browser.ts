@@ -25,11 +25,11 @@ import type { Capabilities, Capability } from "@beff/diy";
 import type { Narrators } from "aula-voice";
 import { Lazy } from "aula-engine";
 import { createPool, type Pool, type WorkerMessage } from "aula-project";
+import { type Crash, placeText } from "aula-ui/crash";
 
 import type { BuildTaskIo } from "../build/build-task.ts";
 import type { FromWorker, ToWorker } from "./messages.ts";
 import { transferables } from "./transfer.ts";
-import { type Crash, placeText } from "../crash.ts";
 
 /** The narrators of the worker of a task: one for each voice, loaded on its first cue. */
 export type NarratorCapability = Capability<"narrator", Pick<Narrators, "of">>;

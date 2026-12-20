@@ -11,7 +11,7 @@ This host is not the storage of an aula-cloud install, which has its own rule ([
 - **Nothing deletes.** No script, workflow or person deletes a file of the host. A file that no aula names any more stays.
 - **Served as immutable.** Each file is served with `Cache-Control: public, max-age=31536000, immutable`.
 
-- **One manifest.** `crates/aula-site/hosted.tsv` lists every file of the host, with its source and the way to make it again. The sections below say how it is read, checked and changed.
+- **One manifest.** `crates/aula-cdn/hosted.tsv` lists every file of the host, with its source and the way to make it again. The sections below say how it is read, checked and changed.
 
 ## Why
 
@@ -29,7 +29,7 @@ No delete means no decision about which old aula is still in use, and no broken 
 
 ### The manifest
 
-`crates/aula-site/hosted.tsv` has one row for each object of the bucket, sorted by key. It is the one list of the files of the host.
+`crates/aula-cdn/hosted.tsv` has one row for each object of the bucket, sorted by key. It is the one list of the files of the host.
 
 | Column | What it holds |
 | --- | --- |
@@ -46,27 +46,29 @@ A file that aula loads has the key `<prefix><sha256>/<name>`, so its URL never c
 
 | Reader | How |
 | --- | --- |
-| `crates/aula-site` | `build.rs` reads the manifest. `voices.rs`, `taggers.rs` and `stems.rs` name each file by its SHA-256 with `hosted("…")`. A file that is not in the manifest with the role `engine` does not compile. |
-| The origin | `HOSTED_ORIGIN` of `crates/aula-site/src/hosted.rs` is the one copy. The engine gives it (`hosted-origin` of the `site` interface). The URL of a file is the origin, or the `cloud` of `aula.json`, and its key. |
+| `crates/aula-cdn` | `build.rs` reads the manifest into the table that `hosted("…")` reads. |
+| `crates/aula-site` | `voices.rs`, `taggers.rs` and `stems.rs` name each file by its SHA-256 with `hosted("…")`. A file that is not in the manifest with the role `engine` does not compile. |
+| The origin | `HOSTED_ORIGIN` of `crates/aula-cdn` is the one copy. The engine gives it (`hosted-origin` of the `site` interface). The URL of a file is the origin, or the `cloud` of `aula.json`, and its key. |
 | `packages/dev-scripts/phonon-voices.ts` | It writes `voices.rs` from the manifest. |
-| `packages/dev-scripts/hosted.ts` | The commands below. |
+| `cargo run -p aula-cdn -- <command>` | The commands below. |
 
 ### The checks
 
 | Check | It fails on |
 | --- | --- |
-| The build of `aula-site` | A bad row: its columns, its SHA-256, its size, its role, two rows of one key, rows that are not sorted, a row of the role `engine` that is not at `<prefix><sha256>/<name>`. A registry file that names a SHA-256 that is not a row of the role `engine`. |
+| The build of `aula-cdn` | A bad row: its columns, its SHA-256, its size, its role, two rows of one key, rows that are not sorted, a row of the role `engine` that is not at `<prefix><sha256>/<name>`. |
+| The build of `aula-site` | A registry file that names a SHA-256 that is not a row of the role `engine`. |
 | `cargo test -p aula-site` | A row of the role `engine` that no language, voice, tagger or track names. |
-| `packages/dev-scripts/test/hosted.test.ts` | The host name in a tracked file other than the constant, the engine's snapshot `catalog.json` of the player tests and the website links of `METHOD.md`. A SHA-256 or a key of the manifest in a file other than the manifest and the registry files. |
+| `cargo test -p aula-cdn` | The host name in a tracked file other than the constant, the engine's snapshot `catalog.json` of the player tests and the website links of `METHOD.md`. A SHA-256 or a key of the manifest in a file other than the manifest and the registry files. |
 | `.github/workflows/hosted.yml` (by hand: `gh workflow run hosted.yml`) | A row that the public host does not serve with its size, its SHA-256 and its type, or a row of the role `engine` without `Cache-Control: public, max-age=31536000, immutable`. It uses no key. |
-| `node packages/dev-scripts/hosted.ts check` | An object of the bucket with no row, a row with no object, or another size. It lists the bucket read-only with the local rclone remote `r2-assets`. |
+| `cargo run -p aula-cdn -- check` | An object of the bucket with no row, a row with no object, or another size. It lists the bucket read-only with the local rclone remote `r2-assets`. |
 
 ### Add or change a file
 
-1. Make the file from its source (the sections below), and put it in the asset cache at `<sha256>/<name>`. For a row whose source is a URL or a file of this repository, `node packages/dev-scripts/hosted.ts fetch` does it.
+1. Make the file from its source (the sections below), and put it in the asset cache at `<sha256>/<name>`. For a row whose source is a URL or a file of this repository, `cargo run -p aula-cdn -- fetch` does it.
 2. Add its row to the manifest. A new version of a file is a new row: a key never gets other bytes.
 3. Name it in its registry file with `hosted("<sha256>")`. For a voice, run `node packages/dev-scripts/phonon-voices.ts`.
-4. Run `node packages/dev-scripts/hosted.ts upload`. It is the only way to write to the bucket. It uploads each row that the bucket does not have, with its type and an immutable `Cache-Control`, and never changes an object. It needs the rclone remote `r2-assets` with a key of the bucket. No key is in CI, in the repository or in a doc.
+4. Run `cargo run -p aula-cdn -- upload`. It is the only way to write to the bucket. It uploads each row that the bucket does not have, with its type and an immutable `Cache-Control`, and never changes an object. It needs the rclone remote `r2-assets` with a key of the bucket. No key is in CI, in the repository or in a doc.
 5. Run `gh workflow run hosted.yml`.
 
 ### The sources

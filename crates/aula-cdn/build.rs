@@ -73,6 +73,6 @@ fn main() {
         }
     }
     let out = Path::new(&env::var("OUT_DIR").expect("OUT_DIR")).join("hosted.rs");
-    fs::write(out, format!("pub(crate) const HOSTED: [Row; {count}] = [\n{table}];\n"))
+    fs::write(out, format!("/// The files of the manifest at `<prefix><sha256>/<name>`.\npub const HOSTED: [Row; {count}] = [\n{table}];\n"))
         .expect("write hosted.rs");
 }

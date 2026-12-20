@@ -1,9 +1,10 @@
-// The bug report of the error screen (#991): plain Markdown that the viewer copies and sends. It
-// says which aula made the page (the build tag and the commit), the page (its URL and the voice),
-// the browser, the error with its causes and its stack, and each error after the first one. The
-// app (app.ts) gives it the values of the page and of the browser.
+// The player's facts in the bug report of the error screen (#991): which aula made the page (the
+// build tag and the commit), the page (its URL and the voice) and the browser. The report is the
+// one of aula-ui, as in the aula-cloud web app. The app (app.ts) gives it the values of the page
+// and of the browser.
 
-import type { Crash } from "./crash.ts";
+import type { Crash } from "aula-ui/crash";
+import { bugReport as report } from "aula-ui/report";
 
 /** What the report says. */
 export interface ReportFacts {
@@ -23,32 +24,19 @@ export interface ReportFacts {
   later: readonly Crash[];
 }
 
-/** The text of `crash`: its message with its causes, its place and its stack. */
-const errorText = (crash: Crash): string =>
-  [crash.message, ...(crash.place == null ? [] : [`at ${crash.place}`]), ...crash.stack].join("\n");
-
 /** The bug report of `facts`, in Markdown. */
 export function bugReport(facts: ReportFacts): string {
-  const lines = [
-    "## aula bug report",
-    "",
-    `- aula: ${facts.tag === "" ? "no build tag" : facts.tag}, commit ${facts.commit === "" ? "none (an npm or a local build)" : facts.commit}`,
-    `- page: ${facts.url}`,
-    `- voice: ${facts.voice}`,
-    `- browser: ${facts.browser}`,
-    "",
-    "### Error",
-    "",
-    "```text",
-    errorText(facts.crash),
-    "```",
-  ];
-  if (facts.later.length > 0)
-    lines.push(
-      "",
-      "### Errors after the first one",
-      "",
-      ...facts.later.map((crash) => `- ${crash.message.split("\n").join(" / ")}`),
-    );
-  return `${lines.join("\n")}\n`;
+  return report({
+    facts: [
+      [
+        "aula",
+        `${facts.tag === "" ? "no build tag" : facts.tag}, commit ${facts.commit === "" ? "none (an npm or a local build)" : facts.commit}`,
+      ],
+      ["page", facts.url],
+      ["voice", facts.voice],
+      ["browser", facts.browser],
+    ],
+    crash: facts.crash,
+    later: facts.later,
+  });
 }
