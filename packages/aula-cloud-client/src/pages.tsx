@@ -1335,7 +1335,9 @@ export function Job({ bar, job, retryable }: JobProps) {
         )}
         {job.step != null && (
           <>
-            <dt className="text-kumo-subtle">Failed step</dt>
+            <dt className="text-kumo-subtle">
+              {job.state === "accepted" || job.state === "queued" || job.state === "running" ? "Step" : "Failed step"}
+            </dt>
             <dd>{job.step}</dd>
           </>
         )}
