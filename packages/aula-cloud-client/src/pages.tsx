@@ -681,8 +681,7 @@ export function Branches({ bar, repository, filter, counts, branches }: Branches
                   <StateBadge state={branch.state} />
                 </Table.Cell>
                 <Table.Cell>
-                  {bar.codeMode && <Text variant="mono-secondary">{branch.commit.slice(0, 7)}</Text>}{" "}
-                  {branch.message}
+                  {bar.codeMode && <Text variant="mono-secondary">{branch.commit.slice(0, 7)}</Text>} {branch.message}
                 </Table.Cell>
                 <Table.Cell>{branch.author}</Table.Cell>
                 <Table.Cell>{shortTime(branch.time)}</Table.Cell>
@@ -1445,12 +1444,7 @@ export function Video({ bar, title, frame }: VideoProps) {
   const { url } = usePage();
   return (
     <div className={`flex h-dvh flex-col ${PAGE}`}>
-      <TopBar
-        data={bar}
-        onNavigate={visit}
-        onSignOut={signOut}
-        onCodeModeChange={(on) => changeCodeMode(on, url)}
-      />
+      <TopBar data={bar} onNavigate={visit} onSignOut={signOut} onCodeModeChange={(on) => changeCodeMode(on, url)} />
       <main className="min-h-0 flex-1">
         <VideoFrame title={title} src={frame} full />
       </main>
