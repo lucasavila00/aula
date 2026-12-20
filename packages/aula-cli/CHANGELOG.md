@@ -1,5 +1,39 @@
 # @beff/aula-cli
 
+## 0.43.0
+
+### Minor Changes
+
+- 3d8e97c: Add `aula build`: it checks, narrates the cloud voice with `--narration` and makes the site in one process, and with `--json-metadata` writes the metadata file of contract 1. A check error writes the errors in the metadata file, writes no site and exits with 0. The narration protocol types and Beff parsers are shared in `aula-cloud-core`, the Worker parses each narration request with them, and the player reads `aula-cloud-voice.json` with its voice, build and cue hashes. The site carries the cloud voice meta, `aula-cloud-voice.json` and the finished cues at `aula-cue/<hash>`.
+- b63e984: The web player has a second page, `lite.html` (the player lite): the player of one video of aula-cloud in a sandboxed `blob:` frame that a page of any origin makes. The page is not cross-origin isolated and registers no service worker. It plays only the cues that the build made (`cloud/voice`), keeps its settings in memory and has no list, article or history. Its host makes each `src` and `href` of the page absolute at the folder of the player, with no `<base>`, and adds `<meta name="aula-site">` with the URL of the video that the tool `watch` gives.
+
+  `aula site` copies `lite.html` into each site. aula-cloud keeps it with the other player files, at `/public/player/<player id>/lite.html`.
+
+- 3924e4d: aula-cloud keeps no list of players by aula version. Each build stores the player files that its own `aula site` wrote, and R2 keeps one copy of each file (`blobs/<sha256>`, `players/<player id>.json`). So 100 builds with the same aula share one engine, and an aula version that npm does not have builds too. The card loads the player at `/public/player/<player id>/`.
+
+  The Worker is a mirror of aula's host for the hosted files: it gets a file the first time that it needs it, and checks its SHA-256. A build gets each hosted file that its site names before it passes, so a video plays when aula's host is down. A repository of another language fails before `aula check`.
+
+  With `"cloud"` in `aula.json`, aula loads a hosted file from the same path on the app as on aula's host.
+
+  `@beff/aula-player` is not published to npm any more: the CLI holds the web player.
+
+  An install must be deleted and deployed again: the R2 layout changed.
+
+- adcd43d: The web player has two pages from one code: the player full (`index.html`, the page of a site) and the player lite (`lite.html`, the page of the card of the tool `show`). The player lite has no Narrator row, no dialog of the voices and no "Use recommended" banner, and a cue of a voice other than `cloud/voice` is an error that names the voice. The code that reads the weight file of `aula/aula` is only in the player full.
+
+### Patch Changes
+
+- 5ad4340: The React Compiler now compiles the shared React components of `aula-ui` (the playlist and the top bar of aula-cloud) in the player, the aula-cloud web app and the Storybook, as ADR 35 says.
+- 348167d: The card of the MCP tool `show` plays its video in Claude. Claude's CSP has `base-uri 'self'`, which blocked the `<base href>` that the card added to `lite.html`, so the player did not load. The card now makes each `src` and `href` of `lite.html` absolute at the folder of the player and adds only `<meta name="aula-site">`.
+- 76328cb: The player validates `aula-cloud-voice.json` with a Beff parser and gives one clear error when the file is not valid. The Worker writes the file from the same shared type.
+- ef4aef0: `aula export` now encodes with the x264 `superfast` preset tuned for animation, one thread for each chapter, and the fast AAC coder. The encode uses less CPU, with no visible change to the picture.
+- 0dd68b7: The player, the aula-cloud web app, its MCP card, the homepage and the Storybook now use one Tailwind stylesheet, built once and copied as the same file. All styles are Tailwind classes; the hand-written CSS files are gone. The pages look the same.
+- 6ced2cf: The site list of `aula site` no longer includes the files of a Phonon voice in a language that it does not speak. aula-cloud mirrors the hosted files of `aula/aula`, the voices in `bundle.voices` of `aula.json` when it lists them, and the stems, so a build does not get every voice file of the catalogue.
+- 62deb6a: The player lite (the card of aula-cloud) starts its workers in Chromium: each worker is a classic `blob:` script that imports the worker of the player with `import()`, because Chromium does not start a module worker from a `blob:` URL of an opaque origin. Its splash script no longer throws on the `blob:` URL of its document.
+- 832bdc2: The React Compiler and the React lint rules apply to every file of `packages/`, with no list. The web player that the CLI serves is the same.
+- e84dcca: The player and the aula-cloud web app now draw the playlist of the videos of a project with one shared component of `aula-ui`. The look, the stills and the strings of the player win. The home page and the project page of the web app use the same series rows and video cards.
+- cde7178: The page resolves a relative hosted-file URL of the voice weights against the site root when the page opens, so a move to a video's URL on a site with no `<base>` keeps the file at the site root.
+
 ## 0.42.0
 
 ### Minor Changes
