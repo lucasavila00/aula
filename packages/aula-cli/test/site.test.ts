@@ -1873,14 +1873,13 @@ test("the aula-npm/ of two repositories has the same bytes", async () => {
   });
   await site(capabilities([]), { folder: firstFolder.path, out: firstOut.path, base: null });
   await site(capabilities([]), { folder: secondFolder.path, out: secondOut.path, base: null });
-  const npm = async (out: string) => (await filesIn(out)).files.filter((file) => file.startsWith("aula-npm/"));
-  const first = await npm(firstOut.path);
-  const second = await npm(secondOut.path);
+  const first = (await filesIn(firstOut.path)).files.filter((file) => file.startsWith("aula-npm/"));
+  const second = (await filesIn(secondOut.path)).files.filter((file) => file.startsWith("aula-npm/"));
   expect(first).toEqual(second);
   expect(first.length).toBeGreaterThan(0);
   for (const file of first) {
     const a = await fs.readFile(path.join(firstOut.path, file));
     const b = await fs.readFile(path.join(secondOut.path, file));
-    expect(a.equals(b), file).toBe(true);
+    expect(a.equals(b)).toBe(true);
   }
 });
