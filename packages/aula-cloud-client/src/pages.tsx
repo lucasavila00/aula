@@ -24,6 +24,8 @@ import {
   Loader,
   Table,
   Text,
+  Tooltip,
+  TooltipProvider,
 } from "@cloudflare/kumo";
 import { ArtifactsProvider, useArtifactsLoaders, useCommitDiff, useCompareCommits } from "@cloudflare/artifacts/react";
 import { Link, router, usePage, usePoll } from "@inertiajs/react";
@@ -54,7 +56,6 @@ import {
   type CommitProps,
   type CommitsProps,
   type DeploymentsProps,
-  type DraftFilter,
   type DraftState,
   type HistoryProps,
   type JobProps,
@@ -118,15 +119,15 @@ function follow(event: MouseEvent<HTMLAnchorElement>, href: string): void {
   router.visit(href);
 }
 
-/** The state of the one Open video button: the build runs, it failed, the commit has no build, or
- * the video is ready. */
+/** The state of the open button of a build: the build runs, it failed, the commit has no build, or
+ * the build is ready. */
 export type OpenVideoProps =
   | { readonly state: "loading" }
   | { readonly state: "error" }
   | { readonly state: "none" }
   | { readonly state: "ready"; readonly href: string };
 
-/** The one Open video button of a draft: greyed Loading… while its build runs, greyed Error when
+/** The one Open video button of a commit: greyed Loading… while its build runs, greyed Error when
  * the build failed or stopped, greyed Not built when the commit has no build, and Open video when
  * it passed. Nothing else. */
 export function OpenVideo(props: OpenVideoProps) {
@@ -144,11 +145,36 @@ export function OpenVideo(props: OpenVideoProps) {
   );
 }
 
-/** The state of the Open video button of a draft, from its check and the link of its first video. */
+/** The one Open player button of a draft: the same states as Open video, and Open player when the
+ * build passed. */
+export function OpenPlayer(props: OpenVideoProps) {
+  if (props.state === "ready") {
+    return (
+      <LinkButton variant="primary" size="sm" href={props.href} onClick={(event) => follow(event, props.href)}>
+        Open player
+      </LinkButton>
+    );
+  }
+  return (
+    <Button variant="secondary" size="sm" disabled>
+      {props.state === "loading" ? "Loading…" : props.state === "none" ? "Not built" : "Error"}
+    </Button>
+  );
+}
+
+/** The state of the Open video button of a commit, from its check and the link of its first video. */
 export function openVideoOf(check: Check, link: string | null | undefined): OpenVideoProps {
   if (check.state === "building") return { state: "loading" };
   if (check.state === "none") return { state: "none" };
   if (check.state === "passed" && link != null && link !== "") return { state: "ready", href: link };
+  return { state: "error" };
+}
+
+/** The state of the Open player button of a draft, from its check and the site of its commit. */
+export function openPlayerOf(check: Check, site: string): OpenVideoProps {
+  if (check.state === "building") return { state: "loading" };
+  if (check.state === "none") return { state: "none" };
+  if (check.state === "passed" && site !== "") return { state: "ready", href: site };
   return { state: "error" };
 }
 
@@ -630,99 +656,93 @@ const renameDraft = (repository: string, branch: string, name: string): void => 
   router.post(branchUrl(repository, branch), { action: "rename", name });
 };
 
-/** The Drafts tab: the drafts of a filter (Open, Published, Closed, All), as the pull requests of
- * GitHub. */
-export function Branches({ bar, repository, filter, counts, branches }: BranchesProps) {
-  const filters: { id: DraftFilter; label: string }[] = [
-    { id: "open", label: "Open" },
-    { id: "published", label: "Published" },
-    { id: "closed", label: "Closed" },
-    { id: "all", label: "All" },
-  ];
+/** The look and the label of the state dot of a draft. */
+const draftDot = (state: DraftState, check: Check): { readonly label: string; readonly className: string } => {
+  if (state === "published") return { label: "Published", className: "bg-kumo-info" };
+  if (state === "closed") {
+    return { label: "Closed", className: "border-2 border-current bg-transparent text-kumo-subtle" };
+  }
+  if (check.state === "passed") return { label: "Open, ready", className: "bg-kumo-success" };
+  if (check.state === "building" || check.state === "none") {
+    return { label: "Open, building", className: "bg-kumo-warning" };
+  }
+  return { label: "Open, build failed", className: "bg-kumo-danger" };
+};
+
+/** The state of a draft as one dot of 10 px. Its accessible name and its tooltip say the state. */
+function StateDot({ state, check }: { readonly state: DraftState; readonly check: Check }) {
+  const { label, className } = draftDot(state, check);
+  return (
+    <Tooltip
+      content={label}
+      render={
+        <span
+          role="img"
+          aria-label={label}
+          title={label}
+          className={`inline-block size-2.5 shrink-0 rounded-full upto640:mt-1 ${className}`}
+        />
+      }
+    />
+  );
+}
+
+/** The Drafts tab: every draft of the project, newest first. A row opens the draft page. */
+export function Branches({ bar, repository, branches }: BranchesProps) {
   return (
     <ProjectShell bar={bar} repository={repository} tab="branches">
-      <Text variant="heading" size="lg">
-        Drafts of {repository}
-      </Text>
-      <nav aria-label="Draft states" className="flex flex-wrap items-center gap-2">
-        {filters.map(({ id, label }) => (
-          <Link
-            key={id}
-            href={draftsUrl(repository, id)}
-            aria-current={filter === id ? "page" : undefined}
-            className={`inline-flex min-h-8 items-center gap-1 rounded-md border px-3 text-sm font-medium ${
-              filter === id
-                ? "border-kumo-brand text-kumo-strong"
-                : "border-kumo-line text-kumo-subtle hover:text-kumo-default"
-            }`}
-          >
-            {label} <span className="text-kumo-subtle">{String(counts[id])}</span>
-          </Link>
-        ))}
-      </nav>
       {branches.length === 0 ? (
-        <Empty
-          title={filter === "open" ? "No open draft" : "No draft here"}
-          description="An agent pushes its work to a draft: a branch with a name from its first commit. Rename the draft on its page."
-        />
+        <Empty title="No draft yet" description="An agent pushes its work to a draft." />
       ) : (
-        <Table>
-          <Table.Header>
-            <Table.Row>
-              <Table.Head>Draft</Table.Head>
-              <Table.Head>State</Table.Head>
-              <Table.Head>{bar.codeMode ? "Last commit" : "Last change"}</Table.Head>
-              <Table.Head>Author</Table.Head>
-              <Table.Head>Time</Table.Head>
-              {bar.codeMode && <Table.Head>Check</Table.Head>}
-              <Table.Head />
-            </Table.Row>
-          </Table.Header>
-          <Table.Body>
-            {branches.map((branch) => (
-              <Table.Row key={branch.branch}>
-                <Table.Cell>
-                  <span className="flex min-w-0 flex-col">
-                    <Link href={branchUrl(repository, branch.branch)}>{branch.name}</Link>
-                    <span className="font-mono text-xs text-kumo-subtle">{branch.branch}</span>
-                  </span>
-                </Table.Cell>
-                <Table.Cell>
-                  <StateBadge state={branch.state} />
-                </Table.Cell>
-                <Table.Cell>
-                  {bar.codeMode && <Text variant="mono-secondary">{branch.commit.slice(0, 7)}</Text>} {branch.message}
-                </Table.Cell>
-                <Table.Cell>{branch.author}</Table.Cell>
-                <Table.Cell>{shortTime(branch.time)}</Table.Cell>
-                {bar.codeMode && (
-                  <Table.Cell>
-                    <CheckBadge check={branch.check} />
-                  </Table.Cell>
-                )}
-                <Table.Cell>
-                  <span className="flex items-center justify-end gap-2">
-                    <OpenVideo {...openVideoOf(branch.check, branch.link)} />
-                    {branch.state === "open" && (
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        aria-label={`Close ${branch.name}`}
-                        onClick={() => closeDraft(repository, branch.branch, branch.commit)}
-                      >
-                        Close
-                      </Button>
-                    )}
-                  </span>
-                </Table.Cell>
+        <TooltipProvider>
+          <Table>
+            <Table.Header>
+              <Table.Row>
+                <Table.Head>Draft</Table.Head>
+                <Table.Head className="upto640:hidden">Id</Table.Head>
+                <Table.Head>Updated</Table.Head>
               </Table.Row>
-            ))}
-          </Table.Body>
-        </Table>
+            </Table.Header>
+            <Table.Body>
+              {branches.map((draft) => {
+                const href = branchUrl(repository, draft.branch);
+                return (
+                  <Table.Row
+                    key={draft.branch}
+                    className="cursor-pointer hover:bg-kumo-tint"
+                    onClick={() => router.visit(href)}
+                  >
+                    <Table.Cell>
+                      <span className="flex min-w-0 items-center gap-2 upto640:items-start">
+                        <StateDot state={draft.state} check={draft.check} />
+                        <span className="flex min-w-0 flex-col">
+                          <Link
+                            href={href}
+                            className="font-medium text-kumo-strong"
+                            onClick={(event) => event.stopPropagation()}
+                          >
+                            {draft.name}
+                          </Link>
+                          <span className="hidden font-mono text-kumo-subtle upto640:inline">{draft.branch}</span>
+                        </span>
+                      </span>
+                    </Table.Cell>
+                    <Table.Cell className="upto640:hidden">
+                      <span className="font-mono text-kumo-subtle">{draft.branch}</span>
+                    </Table.Cell>
+                    <Table.Cell>
+                      <time className="whitespace-nowrap" dateTime={draft.time} title={shortTime(draft.time)}>
+                        {draft.updated}
+                      </time>
+                    </Table.Cell>
+                  </Table.Row>
+                );
+              })}
+            </Table.Body>
+          </Table>
+        </TooltipProvider>
       )}
-      {branches.some((branch) => branch.check.state === "building") && (
-        <ReloadWhileBuilding only={["branches", "counts"]} />
-      )}
+      {branches.some((branch) => branch.check.state === "building") && <ReloadWhileBuilding only={["branches"]} />}
     </ProjectShell>
   );
 }
@@ -852,11 +872,11 @@ export function Branch({
   check,
   builds,
   commits,
-  videos,
   changes,
   changesFrom,
   refused,
   behind,
+  site,
   artifacts,
 }: BranchProps & StoryArtifacts) {
   return (
@@ -872,7 +892,7 @@ export function Branch({
           </Text>
           <StateBadge state={state} />
           <span className="ml-auto flex items-center gap-2">
-            <OpenVideo {...openVideoOf(check, videos[0]?.link)} />
+            <OpenPlayer {...openPlayerOf(check, site)} />
             {state === "open" && (
               <Button variant="secondary" onClick={() => closeDraft(repository, branch, commit)}>
                 Close

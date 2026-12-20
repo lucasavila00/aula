@@ -18,8 +18,7 @@
 // the other projects and the signed-in user.
 
 import type { Capabilities } from "@beff/diy";
-import { createArtifactsClient } from "@cloudflare/artifacts";
-import { type AuthorizeRule, createArtifactsHandler, createBindingTransport } from "@cloudflare/artifacts/server";
+import { type AuthorizeRule, createArtifactsHandler } from "@cloudflare/artifacts/server";
 import type { TopBarData, TopBarLevel } from "aula-ui/data";
 import {
   branchUrl,
@@ -30,6 +29,7 @@ import {
   draftVideoChangesUrl,
   jobUrl,
   repositoryUrl,
+  siteUrl,
   splitCodePath,
   stillUrl,
   versionUrl,
@@ -41,7 +41,6 @@ import {
   type CommitDetail,
   type CommitRow,
   type DeploymentRow,
-  type DraftFilter,
   type JobDetail,
   type JobRow,
   type PageProps,
@@ -279,7 +278,7 @@ type Where =
       readonly job: JobRecord;
       readonly title: string;
       readonly href: string;
-      /** True when the link is `/r/<repository>/@<commit>/<video>/`. */
+      /** True when the link is `/r/<repository>/@<commit>/` or `/r/<repository>/@<commit>/<video>/`. */
       readonly pinned: boolean;
     }
   | { readonly page: "video-diff"; readonly repository: string; readonly title: string; readonly href: string };
@@ -428,8 +427,9 @@ const repositoryPage = (repository: string): Response =>
   new Response(null, { status: 302, headers: { Location: repositoryUrl(repository) } });
 
 /** The page of a video link: /r/<repository>/@<commit>/<video>/ plays the build of a commit,
- * /r/<repository>/<video>/ the build of main. The page is the app's: the top bar, then the video
- * in a frame of the media origin with a single-use grant for the signed-in user. */
+ * /r/<repository>/<video>/ the build of main, and /r/<repository>/@<commit>/ the site root of that
+ * build. The page is the app's: the top bar, then the site in a frame of the media origin with a
+ * single-use grant for the signed-in user. */
 async function videoLinkPage(
   capabilities: Capabilities<WallClockCapability>,
   request: Request,
@@ -447,6 +447,35 @@ async function videoLinkPage(
   const current = await currentJob(env.DB, "build", repository, at);
   const build = current == null ? null : await readJob(env.BUNDLES, current.id);
   if (current == null || build == null) return text(404, `${at} has no build yet`);
+  if (path === "" && commit != null && commit !== "") {
+    if ("errors" in build) return text(404, "no video at this link");
+    const site = await readSite(env.BUNDLES, build.site);
+    if (site == null) return text(404, "no video at this link");
+    const user = sessionUser(request);
+    const href = new URL(request.url).pathname;
+    if (site.site.root === "video") {
+      const known = site.videos[0];
+      if (known == null) return text(404, "no video at this link");
+      const frame = await mediaUrl(capabilities, env.OAUTH_KV, config, build.site, known.page, user);
+      const props = { repository, video: known.id, title: known.title, frame };
+      return page(request, env, "Video", props, {
+        page: "video",
+        job: current,
+        title: known.title,
+        href,
+        pinned: true,
+      });
+    }
+    const frame = await mediaUrl(capabilities, env.OAUTH_KV, config, build.site, "", user);
+    const props = { repository, video: "", title: repository, frame };
+    return page(request, env, "Video", props, {
+      page: "video",
+      job: current,
+      title: repository,
+      href,
+      pinned: true,
+    });
+  }
   if ("errors" in build || !build.videos.includes(video)) {
     if (commit == null && path === "") return repositoryPage(repository);
     return text(404, "no video at this link");
@@ -469,52 +498,40 @@ async function videoLinkPage(
   });
 }
 
-/** The Drafts tab of a repository: the drafts (not main) of the filter (`?state=`: open, published,
- * closed or all; open when absent), with the last commit of each, its state and its check. */
+/** The Drafts tab of a repository: every draft (not main), newest first, with its name, its id,
+ * its state, its check, and when it was updated. */
 async function branchesPage(
+  capabilities: Capabilities<WallClockCapability>,
   request: Request,
-  url: URL,
   env: Env,
-  config: Settings,
   repository: string,
 ): Promise<Response> {
   const refs = await cachedRefs(env, repository);
   if (refs == null) return text(404, `there is no repository ${repository}`);
-  const asked = url.searchParams.get("state");
-  const filter: DraftFilter = asked === "published" || asked === "closed" || asked === "all" ? asked : "open";
   const versions = await versionsAt(env, repository, refs.heads.find(({ name }) => name === "main")?.commit);
   const drafts = refs.heads
     .filter(({ name }) => name !== "main")
     .map((head) => ({ head, state: draftState(head, refs, versions) }));
+  using repo = await openRepository(env.ARTIFACTS, repository);
+  if (repo == null) return text(404, `there is no repository ${repository}`);
+  const now = capabilities.clock.wall();
   const names = await draftNamesOf(env.DB, repository);
-  const client = createArtifactsClient({
-    transport: createBindingTransport({ namespaces: { [NAMESPACE]: env.ARTIFACTS } }),
-  });
   const rows: BranchRow[] = [];
   for (const { head, state } of drafts) {
-    if (filter !== "all" && state !== filter) continue;
-    const { author, authoredAt, message } = await client.getCommit(NAMESPACE, repository, head.commit);
+    const read = await repo.readCommit(head.commit);
+    const time = read == null ? "" : isoTime(read.authoredAt * 1000);
     const stateOfHead = await stateOf(env, repository, head.commit);
-    const videos = foldersOf(stateOfHead.built);
-    const first = videos[0];
     rows.push({
       name: displayDraftNameOf(names, head.name),
       branch: head.name,
       state,
-      commit: head.commit,
-      message: message.split("\n")[0] ?? "",
-      author: author.name,
-      time: authoredAt,
       check: stateOfHead.check,
-      link: first == null ? null : videoLinks(config.app, repository, [first], head.commit)[0],
+      time,
+      updated: relativeTime(time, now),
     });
   }
-  const count = (state: DraftFilter): number =>
-    state === "all" ? drafts.length : drafts.filter((draft) => draft.state === state).length;
   const props = {
     repository,
-    filter,
-    counts: { open: count("open"), published: count("published"), closed: count("closed"), all: count("all") },
     branches: rows.toSorted((a, b) => b.time.localeCompare(a.time) || a.branch.localeCompare(b.branch)),
   };
   return page(request, env, "Branches", props, { page: "project", repository });
@@ -681,6 +698,7 @@ async function branchPage(
     changesFrom: changesFromOf(versions, history),
     refused,
     behind: await behindOfBuild(env.BUNDLES, built),
+    site: siteUrl(config.app, repository, commit),
   };
   return page(request, env, "Branch", props, { page: "draft", repository, branch, name });
 }
@@ -1208,7 +1226,7 @@ export async function web(
   }
   if (tail == null) {
     return method === "GET"
-      ? branchesPage(request, url, env, config, repository)
+      ? branchesPage(capabilities, request, env, repository)
       : text(405, "not an action of the web app");
   }
   const branch = decodePath(tail);

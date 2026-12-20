@@ -36,7 +36,10 @@ function branch(props: object): BranchProps {
   }
   const changesFrom =
     "changesFrom" in props && typeof props.changesFrom === "string" ? props.changesFrom : "the published version";
-  return { ...props, changesFrom };
+  if ("site" in props && typeof props.site === "string") return { ...props, changesFrom };
+  const repository = "repository" in props && typeof props.repository === "string" ? props.repository : "";
+  const commit = "commit" in props && typeof props.commit === "string" ? props.commit : "";
+  return { ...props, changesFrom, site: `/r/${repository}/@${commit}/` };
 }
 
 function version(props: object): VersionProps {
