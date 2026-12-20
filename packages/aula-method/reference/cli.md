@@ -120,7 +120,7 @@ Open each contact sheet with your image tool. Refer to the picture review of [RE
 - With `--copy-cdn`, the site holds the aula voice, the music stems that the videos use, and the voices in `bundle.voices` of `aula.json` (a list of ids, or `"all"`), each at `aula-cdn/<key>`. A voice that a theme names must be in `bundle.voices`.
 - With `--narration <url>`, it narrates with the voice of that aula-cloud install. The player reads `aula-host.json`. A refusal of `POST /start` stops the command with its line.
 - With `--json-metadata <file>`, it writes the metadata file of [contract 1](./build.md), with the snapshot. A check error writes the errors in the file, writes no site and exits with 0.
-- With `--thumbnails <folder>`, it draws a PNG of each video into `<folder>/<id>.png`. With `--json-metadata`, each video of the metadata file has that path in `thumbnail`. A thumbnail that cannot be drawn gives `result: "failed"`.
+- With `--thumbnails <folder>`, it draws a PNG of each video into `<folder>/<id>.png`. With `--json-metadata`, each video of the metadata file has that path in `thumbnail`. Without `--thumbnails`, `thumbnail` is `null`. A thumbnail that cannot be drawn gives `result: "failed"`.
 - It writes one bundle folder for each video: its manifest `aula-bundle.json`, its code and its media files.
 - Refer to [A site](./site.md#a-site) for the pages and the files.
 
