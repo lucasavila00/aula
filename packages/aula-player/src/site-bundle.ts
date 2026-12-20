@@ -13,7 +13,9 @@
 // that the list names. `aula web` sends an event on `changes` after each change of the files; a
 // static host has no `changes`, so the page gets no event there. The article of a video reads the
 // loaded video, as the player does (#1283): it waits for the engine with the player. The list has
-// every path of the site (`paths`): the page finds the URL of a hosted file there, by its SHA-256.
+// every path of the site (`paths`): the page finds a hosted file there, by its SHA-256. A page
+// with host data (`aula-host.json` of a site of `aula build`, src/host-data.ts) loads it from the
+// `hosted` of the host data and its key; another page from its URL in the list.
 //
 // The list comes from a host, so it is not data this build wrote: it is validated here, at the
 // load boundary. A list that does not decode, or whose shape is not the shape this build reads
@@ -25,6 +27,7 @@ import { Lazy, parseJson, settled } from "aula-engine";
 import type { PinnedFile, SiteListJson } from "aula-engine";
 
 import type { FilesLike } from "./capabilities.ts";
+import type { PageHost } from "./host-data.ts";
 import { Parsers } from "./parsers.ts";
 
 /** The site list is not decodable as the shape this build reads: it comes from another build
@@ -53,8 +56,8 @@ function decode(bytes: Uint8Array): SiteListJson {
 /** The files of the site at `siteRoot`. `download` gets the bytes at a URL from the site root (an
  * HTTP error throws); `events` calls `message` at each server-sent event of a URL from the site
  * root; `list` is the URL of the site list from the site root (`PageData.list`); `aula` is the
- * version of aula of this page. A hosted file's URL in the list is from the site root, or
- * absolute. Each file is downloaded at most one time until the next change. A change closes the
+ * version of aula of this page; `host` is the host data of the page (null: none). A hosted file's
+ * URL in the list is from the site root, or absolute. Each file is downloaded at most one time until the next change. A change closes the
  * downloads of the files before it; `await using` closes the last. */
 export function siteFiles(
   download: (url: string) => Promise<Uint8Array>,
@@ -62,6 +65,7 @@ export function siteFiles(
   list: string,
   aula: string,
   siteRoot: URL,
+  host: Promise<PageHost | null | undefined>,
 ): FilesLike & AsyncDisposable {
   /** The downloads of the files as they are now: a change makes new ones (a lazy does not
    * forget). */
@@ -73,7 +77,13 @@ export function siteFiles(
         const json = decode(await download(list));
         if (json._tag === "Left")
           return { json, bundles: new Map<string, string>(), hosted: new Map<string, string>() };
-        const hosted = new Map(json.right.paths.hosted.map((file) => [file.sha256, new URL(file.url, siteRoot).href]));
+        const data = await host;
+        const hosted = new Map(
+          json.right.paths.hosted.map((file) => [
+            file.sha256,
+            data == null ? new URL(file.url, siteRoot).href : new URL(file.key, data.hosted).href,
+          ]),
+        );
         const bundles = new Map(json.right.paths.videos.map((video) => [video.id, video.bundle]));
         return { json, bundles, hosted };
       }),
@@ -106,6 +116,7 @@ export function siteFiles(
       if (json._tag === "Left") throw new Error("the site list has diagnostics: it has no catalog");
       return json.right.catalog;
     },
+    host: () => host,
     hostedUrl: async (file: Pick<PinnedFile, "name" | "sha256">) => {
       const url = (await now.site()).hosted.get(file.sha256);
       if (url == null) throw new Error(`the site has no hosted file ${file.name} (${file.sha256})`);

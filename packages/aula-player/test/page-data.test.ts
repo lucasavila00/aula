@@ -25,7 +25,7 @@ const WEIGHTS = weightsAt("aula-assets/0123/aula-voice.avw");
 
 /** The data of a page in `language`, with the weight file `weights`. */
 const data = (weights: unknown, language: unknown) =>
-  JSON.stringify({ list: "site-ab.json", weights, language, voices: ["aula/aula"], narrator: null });
+  JSON.stringify({ list: "site-ab.json", weights, language, voices: ["aula/aula"], narrator: null, host: null });
 
 test("a relative weights URL resolves against the site root of the page, and an absolute one stays", () => {
   expect(pageData(page("https://example.org/site/", data(WEIGHTS, "en")))).toEqual({
@@ -34,6 +34,7 @@ test("a relative weights URL resolves against the site root of the page, and an 
     language: "en",
     voices: ["aula/aula"],
     narrator: null,
+    host: null,
   });
   const absolute = "https://voice.example.com/0123/aula-voice.avw";
   expect(pageData(page("https://example.org/site/", data(weightsAt(absolute), "es"))).weights.url).toBe(absolute);
@@ -80,4 +81,11 @@ test("the narrator of the host is page data: aula-cloud names the voice of its b
   expect(() => pageData(page(at, JSON.stringify({ ...narrated, narrator: 3 })))).toThrow(
     `the page's data (#${PAGE_DATA_ID}): (narrator) Failed to decode`,
   );
+});
+
+test("the page data names the host data of a site of aula build, and none in another site", () => {
+  const at = "https://example.org/site/";
+  const built = { list: "site-ab.json", weights: WEIGHTS, language: "en", voices: [], narrator: "cloud-aura2/pandora" };
+  expect(pageData(page(at, JSON.stringify({ ...built, host: "aula-host.json" }))).host).toBe("aula-host.json");
+  expect(pageData(page(at, data(WEIGHTS, "en"))).host).toBeNull();
 });
