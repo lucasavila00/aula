@@ -1,5 +1,5 @@
 // The voice `cloud/voice` (src/narration.ts): the table of the model and the speaker of each
-// language, the input shape that each model gets, and its speech as a 24 kHz WAV file. The
+// language, the input shape that each model gets, and its speech as the WAV file of the model. The
 // end-to-end call of the Worker is packages/web-tests/tests/cloud.spec.ts.
 /// <reference types="node" />
 
@@ -57,15 +57,11 @@ function wav(samples: readonly number[], rate: number): Uint8Array<ArrayBuffer> 
   return out;
 }
 
-/** The rate of a WAV file. */
-const rateOf = (bytes: Uint8Array): number =>
-  new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(24, true);
-
-/** A WAV file as the audio of an answer of a model that returns a data URL. */
-function dataUrl(bytes: Uint8Array): string {
+/** Bytes of `type` as the audio of an answer of a model that returns a data URL. */
+function dataUrl(bytes: Uint8Array, type: string): string {
   let binary = "";
   for (const byte of bytes) binary += String.fromCharCode(byte);
-  return `data:audio/wav;base64,${btoa(binary)}`;
+  return `data:${type};base64,${btoa(binary)}`;
 }
 
 test("one table picks the model and the speaker of each language, and both are in the cue key", () => {
@@ -80,7 +76,7 @@ test("one table picks the model and the speaker of each language, and both are i
   expect(() => cueVoice({ AULA_LANGUAGE: "fr" })).toThrow('the language "fr" has no voice of cloud/voice');
 });
 
-test("an en speech calls aura-2-en with pandora, and a 48 kHz WAV comes back at 24 kHz", async () => {
+test("an en speech calls aura-2-en with pandora, and its WAV comes back as the model gives it", async () => {
   const samples = Array.from({ length: 1000 }, (_, i) => Math.round(8000 * Math.sin(i / 10)));
   const source = wav(samples, 48_000);
   const { env, calls } = fakeEnv("en", () => new Response(source, { headers: { "Content-Type": "audio/wav" } }));
@@ -93,13 +89,12 @@ test("an en speech calls aura-2-en with pandora, and a 48 kHz WAV comes back at 
       options: { returnRawResponse: true },
     },
   ]);
-  expect(rateOf(spoken.wav)).toBe(24_000);
-  expect((spoken.wav.length - 44) / 2).toBe(500);
+  expect(spoken.wav).toEqual(source);
 });
 
 test("an es speech calls aura-2-es with aquila and reads a data URL answer", async () => {
   const source = wav([0, 1000, -1000, 0], 24_000);
-  const { env, calls } = fakeEnv("es", () => ({ audio: dataUrl(source) }));
+  const { env, calls } = fakeEnv("es", () => ({ audio: dataUrl(source, "audio/wav") }));
   const spoken = await speak(env, "Hola.");
   if (!("wav" in spoken)) throw new Error(spoken.failed);
   expect(calls).toEqual([
@@ -109,18 +104,18 @@ test("an es speech calls aura-2-es with aquila and reads a data URL answer", asy
       options: { returnRawResponse: true },
     },
   ]);
-  expect(rateOf(spoken.wav)).toBe(24_000);
-  expect(spoken.wav.length).toBe(44 + 4 * 2);
+  expect(spoken.wav).toEqual(source);
 });
 
-test("the fixture language-pt-br calls the pt-BR model with Kore as its voice", async () => {
+test("the fixture language-pt-br calls the pt-BR model with Kore, and its raw 16-bit PCM becomes a WAV", async () => {
   const fixture: unknown = JSON.parse(
     readFileSync(new URL("../../../fixtures/language-pt-br/aula.json", import.meta.url).pathname, "utf8"),
   );
   const language = String(Reflect.get(Object(fixture), "language"));
   expect(language).toBe("pt-BR");
   const source = wav([0, 500, -500, 0], 24_000);
-  const { env, calls } = fakeEnv(language, () => ({ audio: dataUrl(source) }));
+  const pcm = source.slice(44);
+  const { env, calls } = fakeEnv(language, () => ({ audio: dataUrl(pcm, "audio/L16;codec=pcm;rate=24000") }));
   const spoken = await speak(env, "Um vídeo em português brasileiro.");
   if (!("wav" in spoken)) throw new Error(spoken.failed);
   expect(calls).toEqual([
@@ -130,7 +125,7 @@ test("the fixture language-pt-br calls the pt-BR model with Kore as its voice", 
       options: undefined,
     },
   ]);
-  expect(rateOf(spoken.wav)).toBe(24_000);
+  expect(spoken.wav).toEqual(source);
 });
 
 test("a failed call names the model of the language", async () => {

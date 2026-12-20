@@ -6,8 +6,8 @@ import babel from "@rolldown/plugin-babel";
 import reactCompilerPlugin from "babel-plugin-react-compiler";
 
 /** The React Compiler plugin of a Vite build, for the React source whose file path matches
- * `include` (Babel's pattern). A Vite config passes a pattern for its own React source only, so
- * vendored code such as Kumo is not compiled. Babel runs before Vite's Oxc transform strips the
+ * `include` (Babel's pattern). A Vite config passes a pattern for its own React source and aula-ui's,
+ * so vendored code such as Kumo is not compiled. Babel runs before Vite's Oxc transform strips the
  * TypeScript types. */
 export function reactCompiler(include: RegExp | string): ReturnType<typeof babel> {
   return babel({ include, plugins: [reactCompilerPlugin] });

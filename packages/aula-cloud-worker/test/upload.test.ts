@@ -1,7 +1,7 @@
 // The site store of a build (src/upload.ts): a site over the limit of bytes is refused with 413,
 // also when its tar is streamed in chunks with no Content-Length, and a stream that is not a tar
-// with 400. Each refusal aborts the upload. R2 is immutable (ADR 33): a second build of a commit
-// keeps its site and writes no object.
+// with 400. Each refusal aborts the upload. R2 is immutable (ADR 33): a second store of the site
+// of a job keeps it and writes no object.
 
 import { spawnSync } from "node:child_process";
 import { mkdir, mkdtempDisposable, writeFile } from "node:fs/promises";
@@ -162,11 +162,14 @@ async function siteTar(): Promise<ReadableStream<Uint8Array>> {
   return new Response(new Uint8Array(tar.stdout)).body ?? new ReadableStream();
 }
 
-test("the site of a commit is stored one time: a second build keeps it and writes no object", async () => {
-  const id = await siteId("finance", "a".repeat(40));
+test("the site of a job is stored one time: a second store keeps it and writes no object", async () => {
+  const job = `finance@${"a".repeat(40)}/build/1`;
+  const id = await siteId(job);
   expect(id).toMatch(/^[a-z2-7]{52}$/);
-  expect(await siteId("finance", "a".repeat(40))).toBe(id);
-  expect(await siteId("finance", "b".repeat(40))).not.toBe(id);
+  expect(await siteId(job)).toBe(id);
+  // A second job of the same commit has its own site.
+  expect(await siteId(`finance@${"a".repeat(40)}/build/2`)).not.toBe(id);
+  expect(await siteId(`finance@${"b".repeat(40)}/build/1`)).not.toBe(id);
   const bucket = new FakeR2();
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a fake R2 bucket with the calls that a site store uses
   const r2 = bucket as unknown as R2Bucket;
@@ -176,7 +179,7 @@ test("the site of a commit is stored one time: a second build keeps it and write
   expect([...bucket.objects.keys()].toSorted()).toEqual([`sites/${id}.json`, `sites/${id}.tar`]);
   const writes = bucket.writes;
 
-  // The second build of the commit finds the site, and stores none.
+  // A second store of the job finds the site, and stores none.
   expect(await keptSite(r2, id)).toEqual({ id, videos: ["v"] });
   // A tar with no index is of a store that stopped: R2 never replaces it.
   bucket.objects.delete(`sites/${id}.json`);
