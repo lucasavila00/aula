@@ -1,6 +1,7 @@
 // The site store of a build (src/upload.ts): a site over the limit of bytes is refused with 413,
-// also when its tar is streamed in chunks with no Content-Length. R2 is immutable (ADR 33): a
-// second store of the site of a job keeps it and writes no object.
+// also when its tar is streamed in chunks with no Content-Length, and a stream that is not a tar
+// with 400. Each refusal aborts the upload. R2 is immutable (ADR 33): a second store of the site
+// of a job keeps it and writes no object.
 
 import { spawnSync } from "node:child_process";
 import { mkdir, mkdtempDisposable, writeFile } from "node:fs/promises";
@@ -72,9 +73,26 @@ test("a site over the limit is refused with 413", async () => {
     },
   });
   const stored = await storeSite(body, env, config, "abcdefghijkl", null, "0".repeat(64));
-  expect("refused" in stored && stored.refused.status).toBe(413);
-  if (!("refused" in stored)) throw new Error("no refusal");
-  expect(stored.refused.message).toBe("the site is larger than 2 MB");
+  if (stored._tag === "Right") throw new Error("no refusal");
+  expect(stored.left.status).toBe(413);
+  expect(stored.left.message).toBe("the site is larger than 2 MB");
+  expect(bucket.aborted).toBe(true);
+  expect(bucket.keys).toEqual([]);
+});
+
+test("a site that is not a tar is refused with 400", async () => {
+  const bucket = new FakeBucket();
+  const env: StoreEnv = { BUNDLES: bucket };
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(new Uint8Array(512).fill(1));
+      controller.close();
+    },
+  });
+  const stored = await storeSite(body, env, config, "abcdefghijkl", null, "0".repeat(64));
+  if (stored._tag === "Right") throw new Error("no refusal");
+  expect(stored.left.status).toBe(400);
+  expect(stored.left.message).toBe("the site is not a tar of the folder of aula site (a header is not ustar)");
   expect(bucket.aborted).toBe(true);
   expect(bucket.keys).toEqual([]);
 });
@@ -157,12 +175,12 @@ test("the site of a job is stored one time: a second store keeps it and writes n
   const r2 = bucket as unknown as R2Bucket;
   expect(await keptSite(r2, id)).toBeNull();
   const stored = await storeSite(await siteTar(), { BUNDLES: bucket }, config, id, null, "0".repeat(64));
-  expect(stored).toEqual({ id, videos: ["v"] });
+  expect(stored).toEqual({ _tag: "Right", right: { id, videos: ["v"] } });
   expect([...bucket.objects.keys()].toSorted()).toEqual([`sites/${id}.json`, `sites/${id}.tar`]);
   const writes = bucket.writes;
 
   // A second store of the job finds the site, and stores none.
-  expect(await keptSite(r2, id)).toEqual(stored);
+  expect(await keptSite(r2, id)).toEqual({ id, videos: ["v"] });
   // A tar with no index is of a store that stopped: R2 never replaces it.
   bucket.objects.delete(`sites/${id}.json`);
   await expect(storeSite(await siteTar(), { BUNDLES: bucket }, config, id, null, "0".repeat(64))).rejects.toThrow(

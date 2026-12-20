@@ -6,6 +6,7 @@
 // `publishBase`); null when it has none.
 
 import { type Changes, Parsers, videoLinks } from "aula-cloud-core";
+import { parseJson } from "aula-engine/errors";
 
 import { readSnapshot } from "./build.ts";
 import { versionsOfRepository } from "./cache.ts";
@@ -55,7 +56,9 @@ export async function changesFor(
   if (baseCommit != null && base == null) return null;
   const baseText = base == null ? null : JSON.stringify(base);
   const json = await diffSnapshots(baseText, JSON.stringify(head));
-  const parsed = Parsers.Diff.safeParse(JSON.parse(json));
+  const value = parseJson(json);
+  if (value._tag === "Left") throw new Error("the diff of the snapshots of aula is not JSON");
+  const parsed = Parsers.Diff.safeParse(value.right);
   if (!parsed.success) throw new Error("the diff of the snapshots of aula has a bad shape");
   return changesOf(
     baseCommit,

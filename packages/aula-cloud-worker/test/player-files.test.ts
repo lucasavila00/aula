@@ -62,11 +62,11 @@ test("a player is stored one time: a second store of it writes no object", async
   const r2 = bucket as unknown as R2Bucket;
   const isPlayerFile = (path: string): boolean => Object.hasOwn(FILES, path);
   const first = await playerTar();
-  expect(await storePlayer(r2, first.body, first.id, isPlayerFile)).toBeNull();
+  expect(await storePlayer(r2, first.body, first.id, isPlayerFile)).toEqual({ _tag: "Right", right: null });
   expect(bucket.writes).toBe(4);
   expect(Object.keys((await readPlayer(r2, first.id)) ?? {}).toSorted()).toEqual(Object.keys(FILES).toSorted());
 
   const second = await playerTar();
-  expect(await storePlayer(r2, second.body, second.id, isPlayerFile)).toBeNull();
+  expect(await storePlayer(r2, second.body, second.id, isPlayerFile)).toEqual({ _tag: "Right", right: null });
   expect(bucket.writes).toBe(4);
 });

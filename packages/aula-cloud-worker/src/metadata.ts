@@ -4,7 +4,7 @@
 // parses the rest with the Beff type of aula-cloud-core.
 
 import { type AulaBuildError, type AulaBuildJson, type AulaBuildTimes, Parsers } from "aula-cloud-core";
-import { parseJson } from "aula-engine";
+import { parseJson } from "aula-engine/errors";
 
 import { olderVersion } from "./behind.ts";
 
