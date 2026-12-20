@@ -323,7 +323,7 @@ export default defineConfig({
           "packages/aula-cloud-worker/src/hosted.ts#putChecked",
           // A failed call of Cloudflare AI is the error of the step narration of the build.
           "packages/aula-cloud-worker/src/narration.ts#speak",
-          // A body of POST /api/preferences that is not JSON is a 400, not a crash of the Worker.
+          // A body of POST /preferences that is not JSON is a 400, not a crash of the Worker.
           "packages/aula-cloud-worker/src/preferences.ts#preferenceBody",
         ],
       },
@@ -600,6 +600,8 @@ export default defineConfig({
         "packages/aula-cloud/src/main.ts",
         // The script of the MCP card of aula-cloud: its entry.
         "packages/aula-cloud-client/src/card.ts",
+        // The web app of aula-cloud: its entry.
+        "packages/aula-cloud-client/src/main.tsx",
         "packages/aula-homepage/build.ts",
         "packages/aula-player/vite.ts",
         "packages/aula-player/src/pool/pool-worker-main.ts",
@@ -656,6 +658,45 @@ export default defineConfig({
           ...NO_REACT_EFFECT_PROPERTIES,
           ...NO_REACT_CONTEXT_PROPERTIES,
           ...NO_MANUAL_MEMO_PROPERTIES,
+        ],
+      },
+    },
+    // Each move inside the aula-cloud web app is an Inertia visit (#2246): no `<a>` (a `Link` of
+    // @inertiajs/react), no `window.location` and no `window.fetch` (`router`). The top bar of
+    // aula-ui takes `onNavigate` from the app. The entry main.tsx is the one exception: it loads
+    // the page again when a chunk of an old build is gone.
+    {
+      files: ["packages/aula-cloud-client/src/*.tsx"],
+      rules: {
+        "react-js/forbid-elements": [
+          "error",
+          { forbid: [{ element: "a", message: "a move inside the web app is an Inertia visit: use Link (#2246)" }] },
+        ],
+        "no-restricted-properties": [
+          "error",
+          ...NO_MOCK_PROPERTIES,
+          ...NO_REACT_EFFECT_PROPERTIES,
+          ...NO_REACT_CONTEXT_PROPERTIES,
+          ...NO_MANUAL_MEMO_PROPERTIES,
+          NO_JSON_PARSE,
+          ...["location", "fetch"].map((property) => ({
+            object: "window",
+            property,
+            message: "A move inside the web app is an Inertia visit: use router of @inertiajs/react (#2246).",
+          })),
+        ],
+      },
+    },
+    {
+      files: ["packages/aula-cloud-client/src/main.tsx"],
+      rules: {
+        "no-restricted-properties": [
+          "error",
+          ...NO_MOCK_PROPERTIES,
+          ...NO_REACT_EFFECT_PROPERTIES,
+          ...NO_REACT_CONTEXT_PROPERTIES,
+          ...NO_MANUAL_MEMO_PROPERTIES,
+          NO_JSON_PARSE,
         ],
       },
     },
