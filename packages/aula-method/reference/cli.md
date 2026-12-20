@@ -71,16 +71,7 @@ finance/
 - An open move (a `show` with no function) is a hold. It is not a finding.
 - The core has only error rules. The style warnings come from the rules of the theme (`method` of `@beff/aula-method`, [Kits](./kits.md#editorial-rules)).
 - `--json` gives one JSON object with `findings` and `notes`, also when an error stops the check. Assert on `code`, never on `message`.
-- `--snapshot <file>` writes one JSON file with each checked video's `id`, `title`, `head` hash and `chapters`, and each chapter's `id`, `heading`, `fingerprint`, `picture` hash, `seconds` and timeline `items`; an error writes no snapshot, and a draft video is not in it. The `picture` hash is the scene and the files of the chapter, without the narration and without the times that come from the narration.
 - The cue clocks are kept in the `cues/` folder of the asset cache. If an entry does not parse, delete that folder.
-
-## diff
-
-- `aula diff <base.json> <head.json>` compares two snapshots made by `aula check --snapshot`, matches videos by `id` and chapters by `id`, and prints one JSON object. It reads only the snapshots: it needs no `aula.json`, no source file and no git.
-- With no base snapshot (`aula diff <head.json>`), every video is `new`.
-- Each chapter is `same`, `changed`, `new` or `removed`. A `changed` chapter has `narration` and `picture`, and `paragraphs` of the narration: the `say` items between two `paragraph` items are one paragraph. A paragraph is a list of spans; a span without `change` is the same in both. The `show`, `open` and `embed` items stay in the snapshot and are not in the diff.
-- Each video has a `head` (`same` or `changed`). A changed video has `whole` true when none of its chapters is `same`.
-- When the two snapshots are of different aula versions, `aula` is `{ "from": "<base>", "to": "<head>" }`; every chapter is `changed` and every video is `whole`.
 
 ## timeline
 
@@ -115,12 +106,9 @@ Open each contact sheet with your image tool. Refer to the picture review of [RE
 ## site
 
 - It runs `check` first. An error writes no file and exits with 1.
-- The output folder must be outside the repository. With `--json-metadata`, the site may be inside the repository.
+- The output folder must be outside the repository.
 - A draft has no row and no page, but its code stays in the files. To keep a video out, remove its import from the entry module ([Draft videos](./site.md#draft-videos)).
 - With `--copy-cdn`, the site holds the aula voice, the music stems that the videos use, and the voices in `bundle.voices` of `aula.json` (a list of ids, or `"all"`), each at `aula-cdn/<key>`. A voice that a theme names must be in `bundle.voices`.
-- With `--narration`, it narrates the site in this build. `--narrator-url <url>` is the base URL of the narration service of the host. It needs `--narration`. `--narrator-url` without `--narration` is a wrong argument. The player reads `aula-host.json`. A refusal of `POST /start` stops the command with its line.
-- With `--json-metadata <file>`, it writes the metadata file of [contract 1](./build.md), with the snapshot. A check error writes the errors in the file, writes no site and exits with 0.
-- With `--thumbnails <folder>`, it draws a PNG of each video into `<folder>/<id>.png`. With `--json-metadata`, each video of the metadata file has that path in `thumbnail`. Without `--thumbnails`, `thumbnail` is `null`. A thumbnail that cannot be drawn gives `result: "failed"`.
 - It writes one bundle folder for each video: its manifest `aula-bundle.json`, its code and its media files.
 - Refer to [A site](./site.md#a-site) for the pages and the files.
 

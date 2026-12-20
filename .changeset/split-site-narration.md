@@ -1,7 +1,6 @@
 ---
 "@beff/aula-cli": minor
 "@beff/aula-cloud": minor
-"@beff/aula-method": minor
 ---
 
 `aula site --narration` now only turns narration on. It takes no URL.

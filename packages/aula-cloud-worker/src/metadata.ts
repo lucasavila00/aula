@@ -1,5 +1,4 @@
-// What the Worker reads of a build of the Container (contract 1, reference/build.md of
-// @beff/aula-method): the version of the installed aula CLI before `aula site`, which says
+// What the Worker reads of a build of the Container (contract 1, docs/contracts/build-play.md): the version of the installed aula CLI before `aula site`, which says
 // whether it writes contract 1 at all, and then only the metadata file. Each refusal is one line:
 // what is wrong, then the fix.
 

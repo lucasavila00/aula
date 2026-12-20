@@ -1,9 +1,14 @@
 // The web app in the browser: Inertia shows the component of each page that the Worker sends,
-// with its props (src/inertia.ts). It has no routes and no data of its own. After a deploy, the
-// next visit of an open tab gets 409 from the Worker (the version of its web app is old) and
+// with its props. `resolve` of aula-inertia checks the props with the parser of the page in
+// `cloudApp`, and gives the page the bag. It has no routes and no data of its own. After a deploy,
+// the next visit of an open tab gets 409 from the Worker (the version of its web app is old) and
 // loads the page again; a chunk of the old build that is gone loads the page again once.
-import { createInertiaApp, type ResolvedComponent, router } from "@inertiajs/react";
+import type { Capabilities } from "@beff/diy";
+import { createInertiaApp, router } from "@inertiajs/react";
+import { cloudApp } from "aula-cloud-core";
+import { inertia, resolve } from "aula-inertia/react";
 
+import type { CloudInertiaCapability } from "./capabilities.ts";
 import { pages } from "./pages.tsx";
 import { appRoot } from "./root.tsx";
 
@@ -45,12 +50,11 @@ router.on("navigate", (event) => {
   if (event.detail.type === "history" && event.detail.page.component === "Video") router.reload();
 });
 
+// The bag of the web app: the entry makes it one time, as `create` does in the Worker.
+const capabilities: Capabilities<CloudInertiaCapability> = { inertia: inertia(cloudApp, router) };
+
 void createInertiaApp({
-  resolve: (name) => {
-    const component = (pages as Readonly<Record<string, ResolvedComponent | null | undefined>>)[name];
-    if (component == null) throw new Error(`the web app has no page ${name}`);
-    return component;
-  },
+  resolve: resolve(capabilities, cloudApp, pages),
   setup: ({ App, props }) => {
     root.show(<App {...props} />);
   },

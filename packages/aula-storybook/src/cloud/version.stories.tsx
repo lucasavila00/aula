@@ -13,13 +13,14 @@ import {
   versionTypicalWriter,
   versionWholeAndRemoved,
 } from "./fixtures.ts";
-import { PageStory } from "./inertia.tsx";
+import { PageStory, storyCapabilities } from "./inertia.tsx";
 import { realVersionFirst, realVersionLater } from "./real.ts";
 
 const meta = {
   title: "Cloud/Version",
   component: Version,
   parameters: { layout: "fullscreen" },
+  args: { capabilities: storyCapabilities },
   render: (args) => <PageStory component={Version} name="Version" props={args} artifacts={storyArtifacts} />,
 } satisfies Meta<typeof Version>;
 

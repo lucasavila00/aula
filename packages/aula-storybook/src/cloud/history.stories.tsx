@@ -5,12 +5,13 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { History } from "../../../aula-cloud-client/src/pages.tsx";
 
 import { historyCodeMode, historyEmpty, historyTypicalWriter } from "./fixtures.ts";
-import { PageStory } from "./inertia.tsx";
+import { PageStory, storyCapabilities } from "./inertia.tsx";
 
 const meta = {
   title: "Cloud/History",
   component: History,
   parameters: { layout: "fullscreen" },
+  args: { capabilities: storyCapabilities },
   render: (args) => <PageStory component={History} name="History" props={args} />,
 } satisfies Meta<typeof History>;
 

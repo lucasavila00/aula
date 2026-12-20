@@ -8,12 +8,13 @@ import {
   repositoryDeploymentsLongNames,
   repositoryDeploymentsTypicalWriter,
 } from "./fixtures.ts";
-import { PageStory } from "./inertia.tsx";
+import { PageStory, storyCapabilities } from "./inertia.tsx";
 
 const meta = {
   title: "Cloud/Repository deployments",
   component: RepositoryDeployments,
   parameters: { layout: "fullscreen" },
+  args: { capabilities: storyCapabilities },
   render: (args) => <PageStory component={RepositoryDeployments} name="RepositoryDeployments" props={args} />,
 } satisfies Meta<typeof RepositoryDeployments>;
 
