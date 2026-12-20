@@ -92,7 +92,7 @@ The starts of the hourly limits. aula-cloud deletes a row when it is older than 
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
-| `kind` | `TEXT` | No | `token` (a new git token) or `tool` (an MCP tool call). |
+| `kind` | `TEXT` | No | `tool`: an MCP tool call. `token`: a call of the tool `remote`, which makes a git token. |
 | `person` | `TEXT` | No | The email of the person. |
 | `at` | `INTEGER` | No | The time, in milliseconds since 1970-01-01 UTC. |
 
