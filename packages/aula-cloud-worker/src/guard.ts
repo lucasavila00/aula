@@ -6,12 +6,17 @@
 // in its history (a force push, or a new draft on a name that is taken). To see the history of an
 // update, it reads the commits of the pack (pack.ts), and the repository only for a commit that
 // the pack does not have. It also refuses a new commit whose committer email is not the email of
-// the person of its write token. Else it sends the push to Artifacts as it is.
+// the person of its write token. Else it sends the push to Artifacts as it is. When Artifacts
+// accepts a push, the guard writes each new head in the cache of git and a `waiting` build job
+// for its commit, so that `list` shows the draft before the Workflow `Build` starts.
+// A request with two Authorization headers (a clone that keeps a token, and a `-c` with another)
+// gets a git ERR answer that says how to keep one.
 
 import type { Capabilities } from "@beff/diy";
-import type { FetchCapability } from "./capabilities.ts";
+import { type FetchCapability, isoTime, type WallClockCapability } from "./capabilities.ts";
+import { refMoved } from "./cache.ts";
 import { type Env, text } from "./env.ts";
-import { archivedRepository } from "./records.ts";
+import { archivedRepository, newJobOnce } from "./records.ts";
 import { type PackCommit, packCommits } from "./pack.ts";
 import { descends, MAIN, repository as openRepository, tokenEmail, validRepository } from "./repos.ts";
 import { concat, FLUSH, pkt } from "./pkt.ts";
@@ -53,6 +58,11 @@ export function artifactHeaders(request: Request): Headers {
 /** The message of a git reply when Artifacts refuses the token of git. */
 function expiredMessage(repository: string, app: URL): string {
   return `the aula-cloud token of this clone expired. Call the tool remote of aula-cloud with the repository "${repository}", then run: git config http.${app.origin}/git/.extraHeader "Authorization: Bearer <the new token>"`;
+}
+
+/** The message of a git reply to a request with two Authorization headers. */
+function twoTokensMessage(repository: string, app: URL): string {
+  return `this request has two Authorization headers. A clone keeps one token: call the tool remote of aula-cloud with the repository "${repository}", then run: git config http.${app.origin}/git/.extraHeader "Authorization: Bearer <the new token>" (it replaces the old one), and do not also pass -c`;
 }
 
 /** A git service answer with an ERR pkt-line: git prints it as "fatal: remote error: <message>"
@@ -209,14 +219,78 @@ async function keepsHead(
   return false;
 }
 
+/** The pkt-lines of `bytes`, with no flush: the payload of each. */
+function pktLines(bytes: Uint8Array): Uint8Array[] {
+  const lines: Uint8Array[] = [];
+  let at = 0;
+  while (at + 4 <= bytes.length) {
+    const length = parseInt(decoder.decode(bytes.subarray(at, at + 4)), 16);
+    if (length === 0) {
+      at += 4;
+      continue;
+    }
+    if (Number.isNaN(length) || length < 4 || at + length > bytes.length) break;
+    lines.push(bytes.subarray(at + 4, at + length));
+    at += length;
+  }
+  return lines;
+}
+
+/** The refs that the report of a receive-pack answer accepts ("ok <ref>"). With a side band, the
+ * report is in band 1. */
+export function acceptedRefs(answer: Uint8Array, features: readonly string[]): string[] {
+  const sideBand = features.some((one) => one === "side-band-64k" || one === "side-band");
+  const report = sideBand
+    ? concat(
+        pktLines(answer)
+          .filter((line) => line[0] === 1)
+          .map((line) => line.subarray(1)),
+      )
+    : answer;
+  return pktLines(report)
+    .map((line) => decoder.decode(line).replace(/\n$/, ""))
+    .filter((line) => line.startsWith("ok "))
+    .map((line) => line.slice(3));
+}
+
+/** Writes each draft that a push moved to a new commit, as Artifacts accepted it: its head in the
+ * cache of git, and the first `build` job of its commit, `waiting`. The Workflow `Build` of the
+ * push event then runs that job (`newJobOnce` gives the same row). */
+async function pushAccepted(
+  capabilities: Capabilities<WallClockCapability>,
+  env: Env,
+  repository: string,
+  commands: readonly Command[],
+  accepted: readonly string[],
+  email: string,
+): Promise<void> {
+  const now = isoTime(capabilities.clock.wall());
+  for (const { ref, next } of commands) {
+    if (next === ZERO || !accepted.includes(ref)) continue;
+    await refMoved(env, repository, ref, next, now);
+    await newJobOnce(env.DB, {
+      kind: "build",
+      project: repository,
+      branch: ref.slice(BRANCH.length),
+      commit: next,
+      pushedBy: email,
+      startedAt: now,
+    });
+  }
+}
+
 export async function guard(
-  capabilities: Capabilities<FetchCapability>,
+  capabilities: Capabilities<FetchCapability | WallClockCapability>,
   request: Request,
   env: Env,
   repository: string,
   path: string,
 ): Promise<Response> {
   if (!validRepository(repository) || !SERVICES.has(path)) return text(404, "not a git URL of aula-cloud");
+  // Two headers come joined with ", "; a token has no comma.
+  if (request.headers.get("authorization")?.includes(",") === true) {
+    return gitError(request, path, twoTokensMessage(repository, new URL(request.url)));
+  }
   if ((await archivedRepository(env.DB, repository)) != null) {
     return gitError(request, path, `the repository ${repository} is archived`);
   }
@@ -225,6 +299,7 @@ export async function guard(
   const upstream = (await repo.info()).remote;
   const headers = artifactHeaders(request);
   let body: ReadableStream<Uint8Array> | Uint8Array | null | undefined = request.body;
+  let push: { readonly start: PushStart; readonly email: string } | null | undefined = null;
   if (request.method === "POST" && path === "/git-receive-pack" && body != null) {
     if (headers.get("content-encoding") === "gzip") {
       body = body.pipeThrough(new DecompressionStream("gzip"));
@@ -249,6 +324,7 @@ export async function guard(
     const moves = start.commands.filter(({ old, next }) => old !== ZERO && old !== next);
     const adds = start.commands.filter(({ old, next }) => next !== ZERO && old !== next);
     const email = await tokenEmail(env.OAUTH_KV, headers.get("authorization"));
+    if (email != null) push = { start, email };
     headers.delete("content-length");
     if (start.commands.length === 0 || (moves.length === 0 && (email == null || adds.length === 0))) {
       // The body goes on in chunks, as git sends a large push.
@@ -280,7 +356,16 @@ export async function guard(
     body,
     redirect: "manual",
   });
-  return gitResponse(answer, request, path, repository);
+  if (push == null || answer.status !== 200) return gitResponse(answer, request, path, repository);
+  // The report of a push is small: read it whole to see which refs Artifacts accepted.
+  const report = new Uint8Array(await answer.arrayBuffer());
+  const accepted = acceptedRefs(report, push.start.features);
+  await pushAccepted(capabilities, env, repository, push.start.commands, accepted, push.email);
+  // The bytes read are decoded and whole: their old encoding and length no longer hold.
+  const sent = new Headers(answer.headers);
+  sent.delete("content-encoding");
+  sent.delete("content-length");
+  return new Response(report, { status: answer.status, headers: sent });
 }
 
 /** The bytes that the guard read, then the rest as it comes. */

@@ -50,6 +50,7 @@ A video in a repository:
    Name a new draft with the person's name, what it changes and the date (month and day): lucas-video-01-edit-1219. A draft name stays taken forever: git here is append-only, and no ref is deleted.
    Never rebase or force push: a force push is refused. To take new commits of main, merge main into the draft (git pull origin main, or git merge origin/main) and push.
    If git says that the token expired, call remote again and run the git config command that it gives.
+   One token per clone: in a clone that already has a token, set a new token with git config (it replaces the old one), not with git -c (a request with two tokens is refused).
 4. Call list again until the commit shows links (the build passed) or errors (the build failed). While it shows "building", the build has not ended: list gives its step and the seconds since the push ("building: npm ci, 20 s"). A build usually takes about a minute: call list again after about 15 seconds. Each other job of the commit is one line, for example "build 1 failed: <first error line> (<job id>)".
    To retry a job that stopped or failed because of the install, not one whose video has errors, call retry with its job id. There are no automatic retries.
 5. If the build failed, fix the errors, commit, push, and go to step 4.
@@ -71,6 +72,16 @@ The links. Give the person only links that list or publish gave:
 - ${app.origin}/r/<repository>/@<commit>/<video>/ plays the build of one commit. It is not published.
 - ${app.origin}/r/<repository>/<video>/ plays the build of main: the published video.`;
 
+/** The state of a job that is waiting or running: "building: <step>, <seconds since the push> s".
+ * Before its first step, the step is its state (waiting or running). `now` is the time of the call
+ * (ms). */
+function buildingText(row: JobRecord, now: number): string {
+  const step = row.step == null || row.step === "" ? row.state : row.step;
+  const started = parseTime(row.started_at);
+  const seconds = Number.isNaN(started) ? 0 : Math.round((now - started) / 1000);
+  return `building: ${step}, ${String(seconds)} s`;
+}
+
 /** One line of a job of a commit that is not the one shown on the line of the commit: its kind,
  * number and state, the first line of its error, and its job id. `now` is the time of the call
  * (ms). */
@@ -80,10 +91,7 @@ function jobLine(row: JobRecord, now: number): string {
     return `\n    ${row.kind} ${String(row.n)} ${row.state}${error} (${row.id})`;
   }
   if (row.state === "waiting" || row.state === "running") {
-    if (row.step == null || row.step === "") return `\n    ${row.kind} ${String(row.n)} building (${row.id})`;
-    const started = parseTime(row.started_at);
-    const seconds = Number.isNaN(started) ? 0 : Math.round((now - started) / 1000);
-    return `\n    ${row.kind} ${String(row.n)} building: ${row.step}, ${String(seconds)} s (${row.id})`;
+    return `\n    ${row.kind} ${String(row.n)} ${buildingText(row, now)} (${row.id})`;
   }
   return `\n    ${row.kind} ${String(row.n)} ${row.state} (${row.id})`;
 }
@@ -132,12 +140,8 @@ function branchLine(
     }
     return `${head}: ${videoLinks(app, repository, built.videos, name === "main" ? null : commit).join(" ")} (${display.id})${aula}${moved}${times}${otherJobs}`;
   }
-  if (display.state === "waiting" || display.state === "running") {
-    if (display.step == null || display.step === "") return `${head}: building${otherJobs}`;
-    const started = parseTime(display.started_at);
-    const seconds = Number.isNaN(started) ? 0 : Math.round((now - started) / 1000);
-    return `${head}: building: ${display.step}, ${String(seconds)} s${otherJobs}`;
-  }
+  if (display.state === "waiting" || display.state === "running")
+    return `${head}: ${buildingText(display, now)}${otherJobs}`;
   const times = built != null && built.steps != null ? `\n    ${stepLine(built.steps)}` : "";
   if (built != null && "errors" in built) {
     const state = built.refused === true || display.state === "refused" ? "the build was refused" : "the build failed";
@@ -158,7 +162,7 @@ export function mcpServer(
   server.registerTool(
     "list",
     {
-      description: `Lists the repositories (the folders with aula.json) that the app keeps in git: the latest version of each (its number and title), main, and the last commit of each open draft: the links of its videos when its newest build that passed (npm ci, aula build) passed, its errors when it failed, then the time of each step of the build; or, while it runs, "building: <step>, <seconds since the push> s". A commit has a list of builds; its links are of the newest that passed. The line of the commit gives the job id of the job that it shows, in parentheses: <project>@<commit>/<kind>/<n>. Each other job of the commit is one line with its job id, for example "build 1 failed: <first error line> (finance@<commit>/build/1)". A failed build shows the step that failed ("npm ci failed:" or "aula build failed:") and the last ${ERRORS} characters of the output of that step. A build with a check error shows the errors from the metadata file of aula build. A project pinned to an aula older than the first release with aula build fails with one line that names that release. A build refused by a limit shows "the build was refused" and the message with the time to push a new commit. When a passed build used an older aula than this app, the line of the commit says aula <version> (the app is on <version>). The links of main are the published links (/r/<repository>/<video>/); the links of each draft are of its commit (/r/<repository>/@<commit>/<video>/). A published or closed draft is not listed; a push of new commits opens it again.`,
+      description: `Lists the repositories (the folders with aula.json) that the app keeps in git: the latest version of each (its number and title), main, and the last commit of each open draft: the links of its videos when its newest build that passed (npm ci, aula build) passed, its errors when it failed, then the time of each step of the build; or, while it runs, "building: <step>, <seconds since the push> s" (the step is "waiting" until the build starts). A commit has a list of builds; its links are of the newest that passed. The line of the commit gives the job id of the job that it shows, in parentheses: <project>@<commit>/<kind>/<n>. Each other job of the commit is one line with its job id, for example "build 1 failed: <first error line> (finance@<commit>/build/1)". A failed build shows the step that failed ("npm ci failed:" or "aula build failed:") and the last ${ERRORS} characters of the output of that step. A build with a check error shows the errors from the metadata file of aula build. A project pinned to an aula older than the first release with aula build fails with one line that names that release. A build refused by a limit shows "the build was refused" and the message with the time to push a new commit. When a passed build used an older aula than this app, the line of the commit says aula <version> (the app is on <version>). The links of main are the published links (/r/<repository>/<video>/); the links of each draft are of its commit (/r/<repository>/@<commit>/<video>/). A published or closed draft is not listed; a push of new commits opens it again.`,
     },
     async () => {
       const archived = new Set(await archivedRepositories(env.DB));
@@ -204,7 +208,7 @@ export function mcpServer(
     "remote",
     {
       description:
-        'Gives the plain git URL of a repository and a command that clones it with a write token of one hour in an Authorization header for the app\'s /git/ paths only. The clone command also sets git user.name and user.email to the signed-in person. The first call makes the repository. Push drafts (branches): main is the published history, and only publish moves it. Each pushed commit must have the email of the signed-in person as its committer: a push with another committer email is refused before it changes the repository, with the command to amend it. The author is not checked. A push that names main is refused as a whole: if it names main and other branches, no branch moves; push each branch alone. Git is append-only: a force push, a push that deletes a ref, and a push of other history to a taken draft name are refused. When the token expires in a clone, call remote again, then run git config http.<APP_URL>/git/.extraHeader "Authorization: Bearer <the new token>". The token is not in the URL: do not give it to the person, and do not write it into a commit or a file of the repository.',
+        'Gives the plain git URL of a repository and a command that clones it with a write token of one hour in an Authorization header for the app\'s /git/ paths only. The clone command also sets git user.name and user.email to the signed-in person. The first call makes the repository. Push drafts (branches): main is the published history, and only publish moves it. Each pushed commit must have the email of the signed-in person as its committer: a push with another committer email is refused before it changes the repository, with the command to amend it. The author is not checked. A push that names main is refused as a whole: if it names main and other branches, no branch moves; push each branch alone. Git is append-only: a force push, a push that deletes a ref, and a push of other history to a taken draft name are refused. When the token expires in a clone, call remote again, then run git config http.<APP_URL>/git/.extraHeader "Authorization: Bearer <the new token>". One token per clone: in a clone that already has a token, use git config, not git -c (a request with two tokens is refused). The token is not in the URL: do not give it to the person, and do not write it into a commit or a file of the repository.',
       inputSchema: strings({ repository: REPOSITORY }),
     },
     async ({ repository }) => {
@@ -224,6 +228,7 @@ export function mcpServer(
           "The clone command sets git user.name and user.email to the signed-in person. Each commit must have this email as its committer: a push with another committer email is refused before it changes the repository, and the refusal gives the command to amend it. The author may be another person or the agent.",
           "Work on a draft (git switch -c <person>-<what>-<MMDD>, for example lucas-video-01-edit-1219) and push it. A push to main is refused: call publish with the draft and its commit. Merge main into a draft, never rebase: a force push is refused.",
           `When the token expires: call remote again, then run git config ${headerKey(config.app)} "Authorization: Bearer <the new token>".`,
+          "One token per clone: in a clone that already has a token, use git config (it replaces the token), not git -c (git then sends two tokens, and the app refuses the request).",
           `In aula.json of the repository, set "cloud": "${config.app.origin}": aula then downloads its files from this app.`,
         ].join("\n"),
         false,
