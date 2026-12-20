@@ -6,10 +6,10 @@ import { type CallToolResult, fromJsonSchema, McpServer } from "@modelcontextpro
 import { cardLine, plural, type StoredDiff, videoLinks } from "aula-cloud-core";
 
 import { behindListOfBuild } from "./behind.ts";
-import { type Built, ERRORS_LENGTH, readBuild, readDiff, readRunning, type Running, stepLine } from "./build.ts";
+import { type Built, ERRORS_LENGTH, readDiff, readJob, stepLine } from "./build.ts";
 import { draftState, refsOf, versionsAt } from "./cache.ts";
 import type { Env, Settings } from "./env.ts";
-import { archivedRepositories, archivedRepository } from "./records.ts";
+import { archivedRepositories, archivedRepository, currentJob, jobsOf, type JobRecord } from "./records.ts";
 import { cloneCommand, headerKey, remote, repositoryNames, REPOSITORY_RULE, validRepository } from "./repos.ts";
 import { CARD_TYPE, CARD_URI, cardHtml, MOST_CARDS, show, watch } from "./show.ts";
 
@@ -37,7 +37,7 @@ const ERRORS = ERRORS_LENGTH.toLocaleString("en-US");
 
 /** How an agent uses the app: the `instructions` of the `initialize` result. */
 const instructions = ({ app, language }: Settings): string =>
-  `aula-cloud keeps the videos of aula: the source of each repository in git, the build of each pushed commit, and the links that play the videos.
+  `aula-cloud keeps the videos of aula: the source of each repository in git, the builds of each pushed commit, and the links that play the videos. A commit has a list of builds; its links are of the newest that passed.
 
 A video in a repository:
 1. Call remote with the name of the repository. The answer has its plain git URL and a clone command that puts a write token of one hour in the Authorization header for the app's /git/ paths only.
@@ -46,7 +46,7 @@ A video in a repository:
    Name a new draft with the person's name, what it changes and the date (month and day): lucas-video-01-edit-1219. A draft name stays taken forever: git here is append-only, and no ref is deleted.
    Never rebase or force push: a force push is refused. To take new commits of main, merge main into the draft (git pull origin main, or git merge origin/main) and push.
    If git says that the token expired, call remote again and run the git config command that it gives.
-4. Call list again until the commit shows links (the build passed) or errors (the build failed). While it shows "building", the build has not ended: list gives its step and the seconds since the push ("building: npm ci, 20 s"). A build usually takes about a minute: call list again after about 15 seconds.
+4. Call list again until the commit shows links (the build passed) or errors (the build failed). While it shows "building", the build has not ended: list gives its step and the seconds since the push ("building: npm ci, 20 s"). A build usually takes about a minute: call list again after about 15 seconds. Each other job of the commit is one line, for example "build 1 failed: <first error line>".
 5. If the build failed, fix the errors, commit, push, and go to step 4.
    When list says that a commit was made with an older aula, update @beff/aula-cli to the version of the app.
 6. Call show with the links, so that the person watches the videos in the chat. The card does not publish.
@@ -66,43 +66,78 @@ The links. Give the person only links that list or publish gave:
 - ${app.origin}/r/<repository>/@<commit>/<video>/ plays the build of one commit. It is not published.
 - ${app.origin}/r/<repository>/<video>/ plays the build of main: the published video.`;
 
-/** The lines of a draft (or of main) in list: its commit, and its links or the errors of its
- * build, then the time of each step; or the step of the build that runs, and the seconds since the
- * push. */
+/** One line of a job of a commit that is not the one shown on the line of the commit: its kind,
+ * number and state, and the first line of its error. */
+function jobLine(row: JobRecord): string {
+  if (row.state === "failed" || row.state === "stopped" || row.state === "refused") {
+    const error = row.error == null || row.error === "" ? "" : `: ${row.error}`;
+    return `\n    ${row.kind} ${String(row.n)} ${row.state}${error}`;
+  }
+  if (row.state === "waiting" || row.state === "running") {
+    if (row.step == null || row.step === "") return `\n    ${row.kind} ${String(row.n)} building`;
+    const started = Date.parse(row.started_at);
+    const seconds = Number.isNaN(started) ? 0 : Math.round((Date.now() - started) / 1000);
+    return `\n    ${row.kind} ${String(row.n)} building: ${row.step}, ${String(seconds)} s`;
+  }
+  return `\n    ${row.kind} ${String(row.n)} ${row.state}`;
+}
+
+/** The lines of a draft (or of main) in list: its commit, the links of its newest passed build
+ * (or its errors, or the step of the job that runs and the seconds since the push), the time of
+ * each step, and one line for each other job of the commit. */
 function branchLine(
   app: URL,
   repository: string,
   name: string,
   commit: string,
+  rows: readonly JobRecord[],
+  current: JobRecord | null | undefined,
+  display: JobRecord | null | undefined,
   built: Built | null | undefined,
-  running: Running | null | undefined,
   diff: StoredDiff | null | undefined,
   older: string | null | undefined,
 ): string {
   const head = `  ${name} @${commit}`;
-  if (built == null) {
-    if (running == null) return `${head}: building`;
-    return `${head}: building: ${running.step}, ${String(Math.round((Date.now() - running.started) / 1000))} s`;
+  if (display == null) return `${head}: building`;
+  const otherJobs = rows
+    .filter((row) => row.id !== display.id)
+    .map(jobLine)
+    .join("");
+  if (current != null) {
+    if (built == null) return `${head}: building${otherJobs}`;
+    const changes =
+      diff == null || name === "main"
+        ? ""
+        : `\n    changes ${plural(
+            diff.videos.filter(({ state }) => state !== "same").length,
+            "video",
+            "videos",
+          )}, ${plural(
+            diff.videos.flatMap((video) => (video.chapters ?? []).filter(({ state }) => state !== "same")).length,
+            "chapter",
+            "chapters",
+          )}`;
+    const times = built.steps == null ? "" : `\n    ${stepLine(built.steps)}`;
+    const aula = older == null || older === "" ? "" : `\n    ${older}`;
+    if ("errors" in built) {
+      const state = built.refused === true ? "the build was refused" : "the build failed";
+      return `${head}: ${state}${changes}${times}\n${built.errors.replace(/^/gm, "    ")}${otherJobs}`;
+    }
+    return `${head}: ${videoLinks(app, repository, built.videos, name === "main" ? null : commit).join(" ")}${aula}${changes}${times}${otherJobs}`;
   }
-  const changes =
-    diff == null || name === "main"
-      ? ""
-      : `\n    changes ${plural(
-          diff.videos.filter(({ state }) => state !== "same").length,
-          "video",
-          "videos",
-        )}, ${plural(
-          diff.videos.flatMap((video) => (video.chapters ?? []).filter(({ state }) => state !== "same")).length,
-          "chapter",
-          "chapters",
-        )}`;
-  const times = built.steps == null ? "" : `\n    ${stepLine(built.steps)}`;
-  const aula = older == null || older === "" ? "" : `\n    ${older}`;
-  if ("errors" in built) {
-    const state = built.refused === true ? "the build was refused" : "the build failed";
-    return `${head}: ${state}${changes}${times}\n${built.errors.replace(/^/gm, "    ")}`;
+  if (display.state === "waiting" || display.state === "running") {
+    if (display.step == null || display.step === "") return `${head}: building${otherJobs}`;
+    const started = Date.parse(display.started_at);
+    const seconds = Number.isNaN(started) ? 0 : Math.round((Date.now() - started) / 1000);
+    return `${head}: building: ${display.step}, ${String(seconds)} s${otherJobs}`;
   }
-  return `${head}: ${videoLinks(app, repository, built.videos, name === "main" ? null : commit).join(" ")}${aula}${changes}${times}`;
+  const times = built != null && built.steps != null ? `\n    ${stepLine(built.steps)}` : "";
+  if (built != null && "errors" in built) {
+    const state = built.refused === true || display.state === "refused" ? "the build was refused" : "the build failed";
+    return `${head}: ${state}${times}\n${built.errors.replace(/^/gm, "    ")}${otherJobs}`;
+  }
+  const state = display.state === "refused" ? "the build was refused" : "the build failed";
+  return `${head}: ${state}${times}\n${(display.error ?? "").replace(/^/gm, "    ")}${otherJobs}`;
 }
 
 export function mcpServer(env: Env, config: Settings, user: string, personName: string): McpServer {
@@ -110,7 +145,7 @@ export function mcpServer(env: Env, config: Settings, user: string, personName: 
   server.registerTool(
     "list",
     {
-      description: `Lists the repositories (the folders with aula.json) that the app keeps in git: the latest version of each (its number and title), main, and the last commit of each open draft: the links of its videos when its build (npm ci, aula check, aula site) passed, its errors when it failed, then the time of each step of the build; or, while it runs, "building: <step>, <seconds since the push> s". A failed build shows the step that failed ("npm ci failed:", "aula check failed:" or "aula site failed:") and the last ${ERRORS} characters of the output of that step. A build refused by a limit shows "the build was refused" and the message with the time to push a new commit. When a passed build used an older aula than this app, the line of the commit says aula <version> (the app is on <version>). The links of main are the published links (/r/<repository>/<video>/); the links of each draft are of its commit (/r/<repository>/@<commit>/<video>/). A published or closed draft is not listed; a push of new commits opens it again.`,
+      description: `Lists the repositories (the folders with aula.json) that the app keeps in git: the latest version of each (its number and title), main, and the last commit of each open draft: the links of its videos when its newest build that passed (npm ci, aula check, aula site) passed, its errors when it failed, then the time of each step of the build; or, while it runs, "building: <step>, <seconds since the push> s". A commit has a list of builds; its links are of the newest that passed. Each other job of the commit is one line, for example "build 1 failed: <first error line>". A failed build shows the step that failed ("npm ci failed:", "aula check failed:" or "aula site failed:") and the last ${ERRORS} characters of the output of that step. A build refused by a limit shows "the build was refused" and the message with the time to push a new commit. When a passed build used an older aula than this app, the line of the commit says aula <version> (the app is on <version>). The links of main are the published links (/r/<repository>/<video>/); the links of each draft are of its commit (/r/<repository>/@<commit>/<video>/). A published or closed draft is not listed; a push of new commits opens it again.`,
     },
     async () => {
       const archived = new Set(await archivedRepositories(env.DB));
@@ -133,11 +168,13 @@ export function mcpServer(env: Env, config: Settings, user: string, personName: 
             : heads.filter((head) => head.name !== "main" && draftState(head, refs, versions) !== "open");
         for (const { name, commit } of heads) {
           if (ended.some((head) => head.name === name)) continue;
-          const built = await readBuild(env.BUNDLES, repository, commit);
-          const running = built == null ? await readRunning(env.BUNDLES, repository, commit) : null;
-          const diff = name === "main" ? null : await readDiff(env.BUNDLES, repository, commit);
-          const older = await behindListOfBuild(env.BUNDLES, built);
-          lines.push(branchLine(config.app, repository, name, commit, built, running, diff, older));
+          const rows = await jobsOf(env.DB, repository, commit);
+          const current = await currentJob(env.DB, "build", repository, commit);
+          const display = current ?? rows.find((row) => row.kind === "build") ?? rows[0];
+          const built = display == null ? null : await readJob(env.BUNDLES, display.id);
+          const diff = current == null || name === "main" ? null : await readDiff(env.BUNDLES, current.id);
+          const older = current == null ? null : await behindListOfBuild(env.BUNDLES, built);
+          lines.push(branchLine(config.app, repository, name, commit, rows, current, display, built, diff, older));
         }
         if (ended.length > 0) lines.push(`  ${plural(ended.length, "draft", "drafts")} published or closed`);
       }
@@ -213,7 +250,7 @@ export function mcpServer(env: Env, config: Settings, user: string, personName: 
           true,
         );
       }
-      const result = await env.BUILDER.getByName(`publish:${repository}`).publish(
+      const result = await env.PUBLISHER.getByName(`publish:${repository}`).publish(
         repository,
         draft,
         commit,
