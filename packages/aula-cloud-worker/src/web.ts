@@ -30,6 +30,7 @@ import {
   jobUrl,
   repositoryUrl,
   splitCodePath,
+  stillUrl,
   versionUrl,
   videoLinks,
   type BranchRow,
@@ -53,7 +54,7 @@ import {
 } from "aula-cloud-core";
 
 import { behindOfBuild } from "./behind.ts";
-import { type Built, readJob, retryJob } from "./build.ts";
+import { type Built, readJob, readThumbnail, retryJob } from "./build.ts";
 import {
   archiveRef,
   draftState,
@@ -188,6 +189,7 @@ async function videosOf(
   repository: string,
   built: Built | null | undefined,
   commit: string | null | undefined,
+  jobId: string | null | undefined,
 ): Promise<Video[]> {
   if (built == null || "errors" in built) return [];
   const links = videoLinks(config.app, repository, built.videos, commit);
@@ -197,7 +199,14 @@ async function videosOf(
       const known = site?.videos.find((one) => one.id === video);
       if (known == null) throw new Error(`the site ${built.site} has no video ${video}`);
       const { title, description, chapters } = known;
-      return { video, title, description, chapters, link: links[at] ?? "" };
+      return {
+        video,
+        title,
+        description,
+        chapters,
+        link: links[at] ?? "",
+        still: jobId == null || jobId === "" ? "" : stillUrl(jobId, video),
+      };
     }),
   );
 }
@@ -213,7 +222,7 @@ async function publishedOf(
   const mainJob = main == null ? null : await currentJob(env.DB, "build", repository, main);
   const built = mainJob == null ? null : await readJob(env.BUNDLES, mainJob.id);
   if (built == null || "errors" in built) return { kind: "series", series: [] };
-  const videos = await videosOf(env, config, repository, built, null);
+  const videos = await videosOf(env, config, repository, built, null, mainJob?.id);
   const site = await readSite(env.BUNDLES, built.site);
   if (site == null) throw new Error(`the site ${built.site} is missing`);
   return {
@@ -356,15 +365,23 @@ async function videosPage(
   const rows: RepositoryRow[] = await Promise.all(
     (await shownRepositories(env)).map(async (repository) => {
       const { kind, series } = await publishedOf(env, config, repository, (await refsOf(env, repository)) ?? []);
-      return {
-        repository,
-        series: kind === "library" ? series.length : null,
-        videos: series.flatMap((one) => one.videos),
-      };
+      return { repository, kind, series };
     }),
   );
   const props = { repositories: rows, errors };
   return page(request, env, "Videos", props, { page: "home" });
+}
+
+/** The thumbnail PNG of a video of a job, for a signed-in person. */
+async function stillPage(env: Env, jobPart: string, videoPart: string): Promise<Response> {
+  const jobId = decodePath(jobPart);
+  const video = decodePath(videoPart);
+  if (jobId == null || video == null || jobId === "" || video === "") return text(404, "not found");
+  const object = await readThumbnail(env.BUNDLES, jobId, video);
+  if (object == null) return text(404, "not found");
+  return new Response(object.body, {
+    headers: { "Content-Type": "image/png", "Cache-Control": "private, max-age=3600" },
+  });
 }
 
 /** The page of a repository: the published videos of its main, by series. */
@@ -529,7 +546,7 @@ async function commitPage(
   const currentBuilt = current == null ? null : await readJob(env.BUNDLES, current.id);
   const videos: Video[] =
     currentBuilt != null && !("errors" in currentBuilt)
-      ? await videosOf(env, config, repository, currentBuilt, sha)
+      ? await videosOf(env, config, repository, currentBuilt, sha, current?.id)
       : [];
   const rows = await jobsOf(env.DB, repository, sha);
   const newest = rows.reduce<JobRecord | null | undefined>(
@@ -580,7 +597,7 @@ async function branchPage(
   const mainBuilt = main == null ? null : (await stateOf(env, repository, main)).built;
   const published = foldersOf(mainBuilt);
   const mains = videoLinks(config.app, repository, published, null);
-  const videos = (await videosOf(env, config, repository, built, commit)).map((video) => {
+  const videos = (await videosOf(env, config, repository, built, commit, state.job?.id)).map((video) => {
     const at = published.indexOf(video.video);
     return { ...video, main: at < 0 ? undefined : mains[at] };
   });
@@ -730,7 +747,7 @@ async function jobPage(
   if ((await archivedRepository(env.DB, row.project)) != null) return text(404, "not found");
   const built = await readJob(env.BUNDLES, row.id);
   const errors = built != null && "errors" in built ? built.errors : valueOrNull(row.error);
-  const videos = await videosOf(env, config, row.project, built, row.commit);
+  const videos = await videosOf(env, config, row.project, built, row.commit, row.id);
   const now = capabilities.clock.wall();
   const detail: JobDetail = {
     ...(await jobRowOf(env, row, now)),
@@ -773,7 +790,7 @@ async function versionPage(
   const version: Version | null | undefined = versions.find(({ number }) => number === Number(numberText));
   if (version == null) return text(404, `${repository} has no version ${numberText}`);
   const state = await stateOf(env, repository, version.commit);
-  const videos = await videosOf(env, config, repository, state.built, version.commit);
+  const videos = await videosOf(env, config, repository, state.built, version.commit, state.job?.id);
   const props = {
     repository,
     version,
@@ -886,6 +903,7 @@ export async function web(
     pathname.startsWith("/builds") ||
     pathname.startsWith("/deployments") ||
     pathname.startsWith("/repositories/") ||
+    pathname.startsWith("/stills/") ||
     pathname.startsWith("/r/");
   if (!app) return null;
   const method = request.method;
@@ -899,6 +917,11 @@ export async function web(
   if (builtRoute?.[1] != null) {
     if (method !== "GET" && method !== "HEAD") return text(405, "get a video with GET");
     return videoLinkPage(capabilities, request, env, config, builtRoute[1], builtRoute[2], builtRoute[3] ?? "");
+  }
+  const stillRoute = /^\/stills\/([^/]+)\/([^/]+)$/.exec(pathname);
+  if (stillRoute?.[1] != null && stillRoute[2] != null) {
+    if (method !== "GET" && method !== "HEAD") return text(405, "get a thumbnail with GET");
+    return stillPage(env, stillRoute[1], stillRoute[2]);
   }
   // An action comes from a page of the app: a cookie of another site's request does nothing.
   if (method !== "GET" && method !== "HEAD" && request.headers.get("Origin") !== config.app.origin) {

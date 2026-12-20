@@ -1,14 +1,14 @@
-// The Videos page of the aula-cloud web app: empty, typical, long names, failed and building
-// builds, with a signed-in user.
+// The Videos page of the aula-cloud web app: one project, three projects, no project, the
+// create form open, and the form with a refused name. Look at each at 1280 px and at 375 px.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import { Videos } from "../../../aula-cloud-client/src/pages.tsx";
 
 import {
-  videosBuilding,
   videosEmptyWriter,
-  videosFailedBuild,
-  videosLongNames,
+  videosFormOpen,
+  videosOneWriter,
+  videosRefusedName,
   videosTypicalWriter,
 } from "./fixtures.ts";
 import { PageStory } from "./inertia.tsx";
@@ -24,9 +24,13 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-export const Empty: Story = { args: videosEmptyWriter };
+export const One: Story = { args: videosOneWriter };
 export const Typical: Story = { args: videosTypicalWriter };
-export const Writer: Story = { args: videosTypicalWriter };
-export const LongNames: Story = { args: videosLongNames };
-export const FailedBuild: Story = { args: videosFailedBuild };
-export const Building: Story = { args: videosBuilding };
+export const Empty: Story = { args: videosEmptyWriter };
+export const FormOpen: Story = {
+  args: videosFormOpen,
+  play: ({ canvasElement }) => {
+    [...canvasElement.querySelectorAll("button")].find((one) => one.textContent === "New project")?.click();
+  },
+};
+export const RefusedName: Story = { args: videosRefusedName };

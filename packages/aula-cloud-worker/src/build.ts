@@ -3,7 +3,9 @@
 // `Build`, which makes one job for the commit (`newJobOnce`) and asks its Durable Object `Job` to
 // run it. The Job starts a Container (container/Dockerfile of @beff/aula-cloud) that runs the
 // normal CLI: `npm ci`, then `aula build --json-metadata aula-build.json --narration
-// http://narration`, the build API of contract 1 (reference/build.md of @beff/aula-method). Before
+// http://narration`, the build API of contract 1 (reference/build.md of @beff/aula-method). After
+// `aula build` the job draws the thumbnail of each video (`aula preview <out> thumbnail --video
+// <id>`) and stores each PNG in R2 with the job. Before
 // `aula build`, the Worker reads the version of the installed @beff/aula-cli: an aula older than the
 // first of contract 1 cannot write a metadata file. Then it reads only the metadata file
 // (metadata.ts). `POST /start` of the narration service refuses another contract or language in one
@@ -11,10 +13,11 @@
 // `hosted` of the metadata file (hosted.ts). The Worker stores the files of `player.files` one time
 // each (player-files.ts) and the other files of `dist/` with `storeSite` (upload.ts), with what the
 // metadata file says of the site, and writes the job in R2 at jobs/<job id>.json:
-// the site and its videos, or the errors, its snapshot at jobs/<job id>.snapshot.json, and records
-// the job in D1 (records.ts). A commit has a list of `build` jobs; the newest one that passed is
-// its current job, and its site is the link of the commit. The changes of a commit are made on
-// demand from two snapshots (changes.ts, changes-for.ts); no diff is stored.
+// the site and its videos, or the errors, its snapshot at jobs/<job id>.snapshot.json, each
+// thumbnail at jobs/<job id>/<video>/thumbnail.png, and records the job in D1 (records.ts). A
+// commit has a list of `build` jobs; the newest one that passed is its current job, and its site
+// is the link of the commit. The changes of a commit are made on demand from two snapshots
+// (changes.ts, changes-for.ts); no diff is stored.
 //
 // The Container runs code that a chat wrote, so:
 // - it starts with no Internet. Its requests go through the Worker, which lets through only reads
@@ -107,6 +110,17 @@ export type Built = (
 
 const jobKey = (jobId: string): string => `jobs/${jobId}.json`;
 const snapshotKey = (jobId: string): string => `jobs/${jobId}.snapshot.json`;
+/** The thumbnail of a video of a job, in R2. */
+const thumbnailKey = (jobId: string, video: string): string => `jobs/${jobId}/${video}/thumbnail.png`;
+
+/** The thumbnail PNG of a video of a job, or null when R2 does not have it. */
+export async function readThumbnail(
+  bucket: R2Bucket,
+  jobId: string,
+  video: string,
+): Promise<R2ObjectBody | null | undefined> {
+  return bucket.get(thumbnailKey(jobId, video));
+}
 
 /** The result of the job `jobId`, or null while it runs (or before it starts). */
 export async function readJob(bucket: R2Bucket, jobId: string): Promise<Built | null | undefined> {
@@ -298,6 +312,14 @@ async function containerCat(container: Container, path: string): Promise<Command
   if (result.code === TIMED_OUT) return result;
   if (result.code !== 0) return { code: result.code, output: `the Container has no ${path}` };
   return { code: 0, output: result.output };
+}
+
+/** The bytes of `path` in the Container, or null when the Container does not have the file. */
+async function containerBytes(container: Container, path: string): Promise<Uint8Array | null | undefined> {
+  const process = await container.exec(["cat", path], { stderr: "ignore" });
+  const { stdout, exitCode } = await process.output();
+  if ((await exitCode) !== 0 || stdout == null) return null;
+  return stdout instanceof Uint8Array ? stdout : new Uint8Array(stdout);
 }
 
 /** The squash commit of a publish that merges and the pack of its new objects. */
@@ -812,6 +834,36 @@ export class Job extends DurableObject<Env> {
       merge,
       step: "aula build",
     });
+    await steps.next("thumbnails");
+    const jobId = siteOf();
+    for (const video of metadata.videos) {
+      const out = `/tmp/aula-thumbnail-${video.id}`;
+      const drawn = await run(
+        container,
+        ["./node_modules/.bin/aula", "preview", out, "thumbnail", "--video", video.id],
+        SOURCE,
+        COMMAND_TIMEOUT_MS,
+      );
+      if (drawn.code !== 0) {
+        return {
+          built: { errors: `thumbnails failed:\n${tail(drawn.output)}`, steps: timedSteps() },
+          merge,
+          step: "thumbnails",
+        };
+      }
+      const png = await containerBytes(container, `${out}/thumbnail.png`);
+      if (png == null) {
+        return {
+          built: { errors: `thumbnails failed: the Container has no thumbnail of ${video.id}`, steps: timedSteps() },
+          merge,
+          step: "thumbnails",
+        };
+      }
+      await this.env.BUNDLES.put(thumbnailKey(jobId, video.id), png, {
+        httpMetadata: { contentType: "image/png" },
+        ...once(),
+      });
+    }
     // The cloud voice: the cues of `POST /cues` of this build, each in R2 (R2 had the others then).
     const narration = this.narration;
     const cues = metadata.narration.cueHashes;
@@ -1122,6 +1174,17 @@ export class Publisher extends DurableObject<Env> {
       await this.env.BUNDLES.put(jobKey(copy.id), JSON.stringify(built), once());
       const stored = await this.env.BUNDLES.get(snapshotKey(draftJob.id));
       if (stored != null) await this.env.BUNDLES.put(snapshotKey(copy.id), await stored.text(), once());
+      if (!("errors" in built)) {
+        for (const video of built.videos) {
+          const thumbnail = await this.env.BUNDLES.get(thumbnailKey(draftJob.id, video));
+          if (thumbnail != null) {
+            await this.env.BUNDLES.put(thumbnailKey(copy.id, video), await thumbnail.arrayBuffer(), {
+              httpMetadata: { contentType: "image/png" },
+              ...once(),
+            });
+          }
+        }
+      }
       await jobEnded(this.capabilities, this.env.DB, copy.id, built, null);
     }
     const now = isoTime(at * 1000);

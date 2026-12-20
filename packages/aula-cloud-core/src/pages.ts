@@ -20,13 +20,14 @@ export type Check =
   | { readonly state: "refused"; readonly errors: string };
 
 /** A video of a build: its folder, the title, the description and the chapter count of its
- * bundle, and its link. */
+ * bundle, its link, and the URL of its thumbnail. */
 export type Video = {
   readonly video: string;
   readonly title: string;
   readonly description: string | null | undefined;
   readonly chapters: number;
   readonly link: string;
+  readonly still: string;
 };
 
 /** A series of a repository, and its published videos. */
@@ -35,11 +36,11 @@ export type Series = {
   readonly videos: readonly Video[];
 };
 
-/** A repository on the front page: its series count (of a library), and its published videos. */
+/** A repository on the front page: its kind, and its published series with their videos. */
 export type RepositoryRow = {
   readonly repository: string;
-  readonly series: number | null | undefined;
-  readonly videos: readonly Video[];
+  readonly kind: Published["kind"];
+  readonly series: readonly Series[];
 };
 
 /** What the site root of a build is (one video, one series or a library), and its series with their
@@ -470,6 +471,10 @@ export const splitCodePath = (decoded: string, branchNames: readonly string[]): 
     ? { ref: decoded === "" ? "main" : decoded, path: "" }
     : { ref: decoded.slice(0, slash), path: decoded.slice(slash + 1) };
 };
+
+/** The thumbnail of a video of a job: the Worker serves the PNG that the build stored. */
+export const stillUrl = (jobId: string, video: string): string =>
+  `/stills/${encodeURIComponent(jobId)}/${encodeURIComponent(video)}`;
 
 /** The link of each video of a build: of the commit (`@<commit>`), or of main (published). */
 export const videoLinks = (

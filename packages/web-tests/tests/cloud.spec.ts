@@ -2003,8 +2003,13 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
 
   await test.step("the front page lists the published videos of each repository", async () => {
     await page.goto(`${APP}/`);
-    await page.getByRole("button", { name: "Create", exact: true }).click();
-    await page.getByLabel("New project").fill("safety");
+    await page.getByRole("button", { name: "New project", exact: true }).click();
+    await page.getByLabel("Project name").fill("bad name");
+    await page.getByRole("button", { name: "Create project" }).click();
+    await expect(
+      page.getByText("a repository name has 1 to 63 letters, digits, - and _, and starts with a letter or a digit"),
+    ).toBeVisible();
+    await page.getByLabel("Project name").fill("safety");
     await page.getByRole("button", { name: "Create project" }).click();
     await page.waitForURL(`${APP}/projects/safety`);
     const empty = page.getByText(
@@ -2031,7 +2036,10 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await expect(firstWeekLink).toHaveAttribute("href", `${APP}/r/onboarding/two-columns-short/`);
     await expect(section("finance")).toContainText("2 videos");
     await expect(section("onboarding")).toContainText("1 video");
-    await expect(section("safety")).toContainText("No videos yet");
+    await expect(section("safety")).toContainText("Nothing is published yet");
+    const thumb = finance.getByRole("link", { name: videoCard("Two Columns") }).locator("img");
+    await expect(thumb).toBeVisible();
+    expect(await thumb.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
 
     // A page component that throws in its render stops the web app with the error screen of the
     // player and its bug report (#2266). Here the front page gets the component of another page.

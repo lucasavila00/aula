@@ -1,13 +1,13 @@
 // The pages of the web app: each shows the props that its route of the Worker gives
-// (src/web.ts). The front page shows the published videos of each project under its banner;
-// the page of a project has tabs for its published videos, its drafts and its history (the
-// versions of main), and its code, builds and deployments with developer mode on. A video
+// (src/web.ts). The front page shows each project as one card: its name, then its videos in
+// the shared playlist, by series. A dashed New project card at the end of the list creates a
+// project. The page of a project has tabs for its published videos, its drafts and its history
+// (the versions of main), and its code, builds and deployments with developer mode on. A video
 // opens at its published link, in the player of its aula version. The git views of a draft and
 // of the code page are Cloudflare's Kumo block (kumo/artifacts/, copied in by
 // `npx @cloudflare/kumo add Artifacts`) and the hooks of @cloudflare/artifacts, which read the
 // handler of the Worker at /api/artifacts/. The playlist of videos is `Playlist` of aula-ui
-// (#2155): the same look as the player. The cloud builds no stills yet, so the cards show its
-// empty stage box until the Worker gives a still URL.
+// (#2155): the same look as the player. Each card shows the thumbnail that the build stored.
 //
 // Each move between pages of the app is an Inertia visit (#2246): a `Link`, the `onNavigate` of the
 // top bar and the `onPlay` of the playlist (`router.visit`), and the actions (`router.post`,
@@ -22,7 +22,6 @@ import {
   LayerCard,
   LinkButton,
   Loader,
-  Popover,
   Table,
   Text,
 } from "@cloudflare/kumo";
@@ -64,6 +63,7 @@ import {
   type RepositoryBuildsProps,
   type RepositoryDeploymentsProps,
   type RepositoryProps,
+  type RepositoryRow,
   type Squashed,
   type VersionProps,
   type Video as CloudVideo,
@@ -71,7 +71,7 @@ import {
   type VideosProps,
 } from "aula-cloud-core";
 import { useState, type FormEvent, type MouseEvent, type ReactNode } from "react";
-import { TopBar, type TopBarAction, type TopBarData } from "aula-ui";
+import { Icon, TopBar, type TopBarAction, type TopBarData } from "aula-ui";
 import { Playlist, type PlaylistSeries, type PlaylistStrings, type PlaylistVideo } from "aula-ui/playlist";
 
 import { DeleteDialog } from "./kumo/artifacts/artifacts-actions.tsx";
@@ -105,9 +105,6 @@ const FOCUS =
 /** The shell of the pages: one column of 1360 px with the gutter of the mockup. */
 const SHELL = "mx-auto flex max-w-[1360px] flex-col gap-8 px-10 py-6 upto640:gap-5 upto640:p-4";
 /** The edge of a card, the fill of a banner and a card, and the shadow of the mockup. */
-const CARD_SHADOW = "[box-shadow:0_0_0_1px_var(--color-page-line)]!";
-const PICTURE_FILL = "bg-kumo-fill";
-const BANNER_TEXT = "text-[18px] leading-7 text-kumo-subtle upto640:text-lg upto640:leading-6";
 const SMALL = "text-kumo-subtle text-[14px] leading-5";
 
 /** Follows a link with an Inertia visit, unless a key or another button asks the browser for a
@@ -176,6 +173,7 @@ const playlistVideo = (video: CloudVideo): PlaylistVideo => ({
   title: video.title,
   chapters: video.chapters,
   href: video.link,
+  still: video.still,
 });
 
 /** Signs the viewer out: ends the session in the app and at the issuer. */
@@ -438,78 +436,117 @@ function create(event: FormEvent<HTMLFormElement>) {
   router.post("/projects", { name: typeof name === "string" ? name : "" });
 }
 
+/** The form that creates a project: its name, Create project, and Cancel when the host gives it. */
+function CreateProject({
+  error,
+  onCancel,
+}: {
+  readonly error?: string | null | undefined;
+  readonly onCancel?: (() => void) | null | undefined;
+}) {
+  return (
+    <form onSubmit={create} className="flex flex-col gap-3">
+      <Input name="name" label="Project name" {...(error == null ? {} : { error })} />
+      <div className="flex flex-wrap items-center gap-2">
+        <Button type="submit" variant="primary">
+          Create project
+        </Button>
+        {onCancel == null ? null : (
+          <Button type="button" variant="ghost" onClick={onCancel}>
+            Cancel
+          </Button>
+        )}
+      </div>
+    </form>
+  );
+}
+
+/** The published videos of a project as the playlist of the home page: a library shows each
+ * series title; a project of one video or one series does not. */
+function projectPlaylist(repository: string, kind: RepositoryRow["kind"], series: RepositoryRow["series"]) {
+  return (
+    <Playlist
+      series={series.map((one, at): PlaylistSeries => ({
+        id: `${repository}-${String(at)}`,
+        title: kind === "video" ? repository : one.title,
+        videos: one.videos.map(playlistVideo),
+      }))}
+      strings={PLAYLIST_STRINGS}
+      showSeriesTitles={kind === "library"}
+      headingLevel={3}
+      onPlay={(video) => visit(video.href)}
+    />
+  );
+}
+
 export function Videos({ bar, repositories, errors }: VideosProps) {
+  const [creating, setCreating] = useState(errors.name != null);
   return (
     <Shell bar={bar} tabs={<HomeTabs current="repositories" />}>
-      <div className="flex items-center gap-3">
-        <Text
-          variant="heading"
-          size="lg"
-          as="h1"
-          DANGEROUS_className="text-[28px] leading-9 font-semibold text-kumo-strong"
-        >
-          Projects
-        </Text>
-        <div className="ml-auto flex items-center gap-2">
-          <Popover defaultOpen={errors.name != null}>
-            <Popover.Trigger
-              render={
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  className={`inline-flex justify-center whitespace-nowrap text-kumo-default! ring-0 ${CARD_SHADOW}`}
-                />
-              }
-            >
-              Create
-            </Popover.Trigger>
-            <Popover.Content align="end">
-              <form onSubmit={create}>
-                <Input name="name" label="New project" {...(errors.name == null ? {} : { error: errors.name })} />
-                <Button type="submit" variant="primary">
-                  Create project
-                </Button>
-              </form>
-            </Popover.Content>
-          </Popover>
-        </div>
-      </div>
       {repositories.length === 0 ? (
-        <Empty title="No project yet" description="An agent makes one with the MCP tool remote, or create one here." />
+        <Empty
+          title="No project yet"
+          description="An agent makes one with the MCP tool remote, or create one here."
+          contents={<CreateProject error={errors.name} />}
+        />
       ) : (
-        <ul className="flex flex-col gap-12 pb-12 upto640:gap-8">
-          {repositories.map(({ repository, series, videos }) => (
-            <li key={repository} className="relative flex flex-col gap-4" aria-label={`Project ${repository}`}>
-              <Link
-                className={`group/banner flex min-h-32 flex-col justify-end gap-1 rounded-xl px-8 py-6 ${PICTURE_FILL} ${CARD_SHADOW} upto640:min-h-24 upto640:px-5 upto640:py-4`}
-                href={repositoryUrl(repository)}
+        <ul className="flex flex-col gap-8 pb-12 upto640:gap-6">
+          {repositories.map(({ repository, kind, series }) => {
+            const videos = series.flatMap((one) => one.videos);
+            return (
+              <li key={repository} aria-label={`Project ${repository}`}>
+                <LayerCard>
+                  <LayerCard.Secondary className="flex flex-wrap items-center gap-3">
+                    <Icon name="project" className="size-5 text-kumo-default" />
+                    <Text
+                      variant="heading"
+                      size="lg"
+                      as="h2"
+                      DANGEROUS_className="text-[18px] leading-6 font-semibold text-kumo-strong"
+                    >
+                      <Link href={repositoryUrl(repository)} className="capitalize hover:underline">
+                        {repository}
+                      </Link>
+                    </Text>
+                    <span className={SMALL}>{countLine(kind === "library" ? series.length : null, videos.length)}</span>
+                    <span className="ml-auto">
+                      <RepositoryMenu repository={repository} />
+                    </span>
+                  </LayerCard.Secondary>
+                  <LayerCard.Primary>
+                    {videos.length === 0 ? (
+                      <p className="text-lg leading-6 text-kumo-subtle">
+                        Nothing is published yet. A draft becomes the published version when you publish it.{" "}
+                        <Link href={`${repositoryUrl(repository)}/drafts`} className="underline">
+                          Drafts
+                        </Link>
+                      </p>
+                    ) : (
+                      projectPlaylist(repository, kind, series)
+                    )}
+                  </LayerCard.Primary>
+                </LayerCard>
+              </li>
+            );
+          })}
+          <li aria-label="New project">
+            {creating ? (
+              <LayerCard>
+                <LayerCard.Primary>
+                  <CreateProject error={errors.name} onCancel={() => setCreating(false)} />
+                </LayerCard.Primary>
+              </LayerCard>
+            ) : (
+              <Button
+                type="button"
+                variant="ghost"
+                className="flex min-h-24 w-full items-center justify-center rounded-xl border border-dashed border-kumo-line text-[15px] font-medium"
+                onClick={() => setCreating(true)}
               >
-                <span className="text-[40px] leading-12 font-bold text-kumo-strong capitalize group-hover/banner:underline group-hover/banner:underline-offset-[0.12em] upto640:text-[28px] upto640:leading-9">
-                  {repository}
-                </span>
-                <span className={BANNER_TEXT}>{countLine(series, videos.length)}</span>
-              </Link>
-              <div className="absolute top-4 right-4">
-                <RepositoryMenu repository={repository} />
-              </div>
-              {videos.length === 0 ? (
-                <p className="text-lg leading-6 text-kumo-subtle">No videos yet</p>
-              ) : (
-                <Playlist
-                  series={[
-                    {
-                      id: repository,
-                      title: repository,
-                      videos: videos.map(playlistVideo),
-                    },
-                  ]}
-                  strings={PLAYLIST_STRINGS}
-                  showSeriesTitles={false}
-                  onPlay={(video) => visit(video.href)}
-                />
-              )}
-            </li>
-          ))}
+                New project
+              </Button>
+            )}
+          </li>
         </ul>
       )}
     </Shell>

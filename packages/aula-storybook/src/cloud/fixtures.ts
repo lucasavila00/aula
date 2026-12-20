@@ -44,12 +44,18 @@ const AUTHOR = "alice@acme.test";
 const LONG_AUTHOR = "alexandra.long-name@acme-corporation.example";
 const OTHER_AUTHOR = "maya.chen@acme.test";
 
+const still = (label: string): string =>
+  `data:image/svg+xml,${encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360"><rect width="640" height="360" fill="#0f1318"/><circle cx="320" cy="180" r="72" fill="#e9b04a"/><text x="320" y="320" fill="#ece7dc" font-family="sans-serif" font-size="24" text-anchor="middle">${label}</text></svg>`,
+  )}`;
+
 const makeVideo = (name: string, title: string, chapters: number, description?: string | null | undefined): Video => ({
   video: name,
   title,
   description,
   chapters,
   link: "about:blank",
+  still: still(title),
 });
 
 const videoLink = (name: string, title: string): VideoLink => ({ video: name, title, link: "about:blank" });
@@ -290,9 +296,21 @@ const videoPath = (repository: string, branch: string, title: string): TopBarLev
 ];
 
 // The Videos page.
-const typicalRepositories = [
-  { repository: "demo-videos", series: 2, videos: typicalVideos.slice(0, 2) },
-  { repository: "product-launch", series: null, videos: typicalVideos.slice(2) },
+const typicalRepositories: VideosProps["repositories"] = [
+  {
+    repository: "demo-videos",
+    kind: "library",
+    series: [
+      { title: "Getting started", videos: typicalVideos.slice(0, 2) },
+      { title: "Publishing", videos: typicalVideos.slice(2) },
+    ],
+  },
+  {
+    repository: "product-launch",
+    kind: "series",
+    series: [{ title: "Launch", videos: typicalVideos.slice(2) }],
+  },
+  { repository: "safety", kind: "series", series: [] },
 ];
 
 export const videosEmptyWriter: VideosProps = {
@@ -300,30 +318,50 @@ export const videosEmptyWriter: VideosProps = {
   repositories: [],
   errors: {},
 };
+export const videosOneWriter: VideosProps = {
+  ...page(homePath),
+  repositories: typicalRepositories.slice(0, 1),
+  errors: {},
+};
 export const videosTypicalWriter: VideosProps = {
   ...page(homePath),
   repositories: typicalRepositories,
   errors: {},
+};
+export const videosFormOpen: VideosProps = {
+  ...page(homePath),
+  repositories: typicalRepositories,
+  errors: {},
+};
+export const videosRefusedName: VideosProps = {
+  ...page(homePath),
+  repositories: typicalRepositories,
+  errors: { name: "a repository name has 1 to 63 letters, digits, - and _, and starts with a letter or a digit" },
 };
 export const videosLongNames: VideosProps = {
   ...page(homePath, { user: LONG_AUTHOR }),
   repositories: [
     {
       repository: longRepository,
-      series: 3,
-      videos: [makeVideo("long-video", longTitle, 24, longTitle)],
+      kind: "library",
+      series: [
+        {
+          title: "A very long series title for the company's video catalog and its many chapters",
+          videos: [makeVideo("long-video", longTitle, 24, longTitle)],
+        },
+      ],
     },
   ],
   errors: {},
 };
 export const videosFailedBuild: VideosProps = {
   ...page(homePath),
-  repositories: [{ repository: longRepository, series: 0, videos: [] }],
+  repositories: [{ repository: longRepository, kind: "series", series: [] }],
   errors: {},
 };
 export const videosBuilding: VideosProps = {
   ...page(homePath),
-  repositories: [{ repository: "demo-videos", series: 0, videos: [] }],
+  repositories: [{ repository: "demo-videos", kind: "series", series: [] }],
   errors: {},
 };
 
