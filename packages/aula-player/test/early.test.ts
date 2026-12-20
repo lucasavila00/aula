@@ -91,7 +91,7 @@ const BASE = {
   list: "site-ab.json",
   weights: weightsAt("https://en.example/voice/ensha/aula-voice.avw"),
   language: "en",
-  voices: ["aula/aula"],
+  voices: ["aula/emma"],
 };
 
 test("a relative weights URL resolves against the page's base", async () => {
@@ -114,7 +114,7 @@ test("a relative weights URL keeps the root when a move to a video changes the b
 
 test("a page with no weights URL rejects the request and fetches nothing", async () => {
   const { aulaVoice, fetched } = run(SCRIPT, { list: "site-ab.json", language: "en" }, [], null);
-  await expect(aulaVoice()).rejects.toThrow("the page's data has no aula-voice weights URL");
+  await expect(aulaVoice()).rejects.toThrow("the page's data has no voice weights URL");
   expect(fetched).toEqual([]);
 });
 

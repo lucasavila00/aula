@@ -16,6 +16,7 @@ import type { NarrationLanguage } from "@beff/aula";
 import type { Capabilities, Capability } from "@beff/diy";
 import {
   type AssetsCapability,
+  catalogLanguage,
   catalogVoice,
   getCatalogMemoized,
   fault,
@@ -147,6 +148,44 @@ export function getPhononModelMemoized(
   });
 }
 
+/** The files of the Phonon voice `voice` from the catalog: its model and its own file. */
+function getPhononVoiceFilesMemoized(
+  capabilities: PhononCapabilities,
+  voice: string,
+): Promise<{ model: PhononModel; voiceFile: PinnedFile }> {
+  return once(capabilities, `phonon-voice-files:${voice}`, async () => {
+    const entry = catalogVoice(await getCatalogMemoized(capabilities), voice);
+    const voiceFile = entry.files[3] ?? fault(`the voice ${voice} has no voice file`, "report it");
+    const model = getPhononModelMemoized(capabilities, entry.files.slice(0, 3), phononLanguage(entry.locale));
+    return { model, voiceFile };
+  });
+}
+
+/** The default aula voice of `language`: the reference of the word times of the Phonon voices. */
+function getPhononReferenceMemoized(
+  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
+  language: NarrationLanguage,
+): Promise<Narrator> {
+  return once(capabilities, `phonon-reference:${language}`, async () => {
+    const catalog = await getCatalogMemoized(capabilities);
+    return getAulaVoiceNarratorMemoized(capabilities, catalogLanguage(catalog, language).defaultVoice, language);
+  });
+}
+
+/** The index of the voice `voice` in its Phonon model: the voice is added one time. */
+function getPhononVoiceIndexMemoized(capabilities: PhononCapabilities, voice: string): Promise<number> {
+  return once(capabilities, `phonon-voice:${voice}`, async () => {
+    const { model, voiceFile } = await getPhononVoiceFilesMemoized(capabilities, voice);
+    return model.voice(voiceFile, voice);
+  });
+}
+
+/** The sound of `text` with the Phonon voice `voice`. */
+async function phononSound(capabilities: PhononCapabilities, voice: string, text: string): Promise<Float32Array> {
+  const { model } = await getPhononVoiceFilesMemoized(capabilities, voice);
+  return model.sound(await getPhononVoiceIndexMemoized(capabilities, voice), text, voice);
+}
+
 /** The narrator of the Phonon voice `voice` speaking `language`, kept in `runStorage`, with
  * aula-voice of `language` as its reference (the reference of the word times). Its `tryTime` (the
  * clock of the sound) runs the reference first: that call makes and keeps the aula-voice speech of
@@ -160,34 +199,24 @@ export function getPhononNarratorMemoized(
   language: NarrationLanguage,
 ): Narrator {
   return once(capabilities, `phonon-narrator:${voice}:${language}`, (): Narrator => {
-    /** The model of the voice and the file of the voice, from the catalog. */
-    const phonon = (): Promise<{ model: PhononModel; voiceFile: PinnedFile }> =>
-      once(capabilities, `phonon-voice-files:${voice}`, async () => {
-        const entry = catalogVoice(await getCatalogMemoized(capabilities), voice);
-        const voiceFile = entry.files[3] ?? fault(`the voice ${voice} has no voice file`, "report it");
-        const model = getPhononModelMemoized(capabilities, entry.files.slice(0, 3), phononLanguage(entry.locale));
-        return { model, voiceFile };
-      });
-    const reference = getAulaVoiceNarratorMemoized(capabilities, language);
-    /** The index of the voice in the model: the voice is added one time. */
-    const index = async (): Promise<number> => {
-      const { model, voiceFile } = await phonon();
-      return once(capabilities, `phonon-voice:${voiceFile.sha256}`, () => model.voice(voiceFile, voice));
-    };
-    const sound = async (text: string): Promise<Float32Array> =>
-      (await phonon()).model.sound(await index(), text, voice);
     const base = speechNarrator(
       async (words, text) => ({
         _tag: "Right" as const,
-        right: await warpedSpeech(capabilities, words, text, sound, reference),
+        right: await warpedSpeech(
+          capabilities,
+          words,
+          text,
+          (sentence) => phononSound(capabilities, voice, sentence),
+          await getPhononReferenceMemoized(capabilities, language),
+        ),
       }),
       // The predicted clock is aula-voice's, whatever the voice: Phonon does not run.
-      (words, text) => reference.predict(words, text),
+      async (words, text) => (await getPhononReferenceMemoized(capabilities, language)).predict(words, text),
     );
     return {
       ...base,
       tryTime: async (words, text) => {
-        const checked = await reference.tryTime(words, text);
+        const checked = await (await getPhononReferenceMemoized(capabilities, language)).tryTime(words, text);
         if (checked.tag === "no-speech") return checked;
         const timed = await base.tryTime(words, text);
         if (timed.tag === "no-speech") return timed;

@@ -69,7 +69,6 @@ const CATALOG: NarrationCatalog = {
   sampleRate: 24_000,
   fps: 60,
   sentenceWords: 22,
-  defaultVoice: "",
   taggers: [],
   tracks: [],
   mix: {

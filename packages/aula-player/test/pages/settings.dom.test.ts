@@ -451,12 +451,12 @@ test("the Narrator row shows the setting: 'Auto · <recommended>', or the name o
       type: "kept",
       settings: { ...page.ui.state.settings, narrator: VIDEO },
     });
-    page.send({ type: "video", name: "start-here", theme: { ...maeveTheme, narrator: "aula/aula" } });
+    page.send({ type: "video", name: "start-here", theme: { ...maeveTheme, narrator: "aula/emma" } });
   });
-  expect(item("narrator").getAttribute("aria-label")).toBe("Narrator: Auto · aula-voice");
+  expect(item("narrator").getAttribute("aria-label")).toBe("Narrator: Auto · Emma");
 });
 
-test("the dialog lists 'Use recommended', then British English with aula-voice first, then American English", async () => {
+test("the dialog lists 'Use recommended', then British English with Emma first, then American English", async () => {
   const { page } = await settingsPage(memory(), pageVoices("en"));
   onMaeve(page);
   const list = dialog("voices").querySelector(".voices-list");
@@ -465,7 +465,7 @@ test("the dialog lists 'Use recommended', then British English with aula-voice f
   const sections = [...list.querySelectorAll("section")];
   expect(sections.map(heading)).toEqual(["British English", "American English"]);
   const first = sections[0]?.querySelector("button");
-  expect(first?.getAttribute("aria-label")).toBe("aula-voice (female)");
+  expect(first?.getAttribute("aria-label")).toBe("Emma (female)");
   // Each voice has its name, its gender and its description.
   const maeve = voiceRow("Maeve (female)");
   const description = document.getElementById(maeve.getAttribute("aria-describedby") ?? "");
@@ -474,7 +474,7 @@ test("the dialog lists 'Use recommended', then British English with aula-voice f
   expect(voiceRow("Hugh (male)").dataset["voice"]).toBe("phonon/hugh");
   // Each voice shows its id after its name; "Use recommended" has no id.
   expect(maeve.querySelector(".voice-name")?.textContent).toBe("Maeve (female) phonon/maeve");
-  expect(voiceRow("aula-voice (female)").querySelector(".voice-id")?.textContent).toBe(" aula/aula");
+  expect(voiceRow("Emma (female)").querySelector(".voice-id")?.textContent).toBe(" aula/emma");
   expect(voiceRows()[0]?.querySelector(".voice-id")).toBeNull();
   // Each voice of English has its row, after "Use recommended" (#1438: the pt-BR voices are not).
   const english = pageVoices("en");
@@ -486,32 +486,32 @@ test("the dialog lists 'Use recommended', then British English with aula-voice f
   expect(voiceRows()).toHaveLength(english.length + 1);
 });
 
-test("a pt-BR video lists aula-voice and the Phonon 40M voices, each marked non-commercial (#1438)", async () => {
+test("a pt-BR video lists Dora and the Phonon 40M voices, each marked non-commercial (#1438)", async () => {
   // The voices of a pt-BR site, with the strings of the English page.
   const { page } = await settingsPage(memory(), pageVoices("pt-br"));
   shown(() => {
-    page.send({ type: "video", name: "pt", theme: { ...maeveTheme, narrator: "aula/aula", language: "pt-br" } });
+    page.send({ type: "video", name: "pt", theme: { ...maeveTheme, narrator: "aula/dora-pt", language: "pt-br" } });
   });
   const list = dialog("voices").querySelector(".voices-list");
   if (list == null) throw new Error("the dialog has no list");
   expect([...list.querySelectorAll("section")].map(heading)).toEqual(["Brazilian Portuguese"]);
   expect(voiceRows()).toHaveLength(14);
-  expect(voiceRow("aula-voice (female)").dataset["voice"]).toBe("aula/aula");
+  expect(voiceRow("Dora (female)").dataset["voice"]).toBe("aula/dora-pt");
   expect(voiceRow("Débora (female, non-commercial)").dataset["voice"]).toBe("phonon/debora");
   expect(voiceRow("Davi (male, non-commercial)").dataset["voice"]).toBe("phonon/davi");
 });
 
-test("an es video lists aula-voice and the Phonon 40M es voices, Latin America first, each marked non-commercial (#1440)", async () => {
+test("an es video lists Dora and the Phonon 40M es voices, Latin America first, each marked non-commercial (#1440)", async () => {
   // The voices of an es site, with the strings of the English page.
   const { page } = await settingsPage(memory(), pageVoices("es"));
   shown(() => {
-    page.send({ type: "video", name: "es", theme: { ...maeveTheme, narrator: "aula/aula", language: "es" } });
+    page.send({ type: "video", name: "es", theme: { ...maeveTheme, narrator: "aula/dora-es", language: "es" } });
   });
   const list = dialog("voices").querySelector(".voices-list");
   if (list == null) throw new Error("the dialog has no list");
   expect([...list.querySelectorAll("section")].map(heading)).toEqual(["Spanish (Latin America)", "Spanish (Spain)"]);
   expect(voiceRows()).toHaveLength(27);
-  expect(voiceRow("aula-voice (female)").dataset["voice"]).toBe("aula/aula");
+  expect(voiceRow("Dora (female)").dataset["voice"]).toBe("aula/dora-es");
   expect(voiceRow("Rebeca (female, non-commercial)").dataset["voice"]).toBe("phonon/rebeca");
   expect(voiceRow("Borja (male, non-commercial)").dataset["voice"]).toBe("phonon/borja");
   expect(voiceRows().some((row) => row.dataset["voice"] === "phonon/maeve")).toBe(false);
@@ -524,10 +524,10 @@ test("the row of the setting is the current one", async () => {
   shown(() => {
     page.send({
       type: "kept",
-      settings: { ...page.ui.state.settings, narrator: viewer("aula/aula") },
+      settings: { ...page.ui.state.settings, narrator: viewer("aula/emma") },
     });
   });
-  expect(currentVoices()).toEqual(["aula-voice (female)"]);
+  expect(currentVoices()).toEqual(["Emma (female)"]);
   shown(() => {
     page.send({
       type: "kept",

@@ -61,8 +61,8 @@ pub fn pinned_file(pin: &Pin) -> PinnedFile {
 
 /// A narration language: its enum value, its id (the case of the WIT enum), its tag (BCP 47, as
 /// `aula.json` gives it), the ISO 639-2 code of its subtitle track in an MP4, the locales of the
-/// Phonon voices that speak it (in the order of the dialog of the voices), and the weight file of
-/// its aula-voice.
+/// voices that speak it (in the order of the dialog of the voices), and the id of its default
+/// voice.
 #[derive(Clone, Copy, Debug)]
 pub struct Language {
     /// The language.
@@ -73,16 +73,15 @@ pub struct Language {
     pub tag: &'static str,
     /// The ISO 639-2 code of the subtitle track: `eng`, `por` or `spa`.
     pub subtitle: &'static str,
-    /// The locales of the Phonon voices that speak it.
+    /// The locales of the voices that speak it.
     pub locales: &'static [&'static str],
-    /// The weight file of aula-voice of the language.
-    pub aula_voice: Pin,
+    /// The id of the default voice of the language.
+    pub default_voice: &'static str,
 }
 
 /// A voice: its id (`<provider>/<voice>`), its provider, the locale of its speech (BCP 47), its
 /// name, its gender, a description of one line, the license of its model (a `CC-BY-NC-4.0` voice
-/// is non-commercial), and its files. `aula/aula` has no files of its own: the language gives
-/// them ([`Voice::files_in`]).
+/// is non-commercial), and its files.
 #[derive(Clone, Copy, Debug)]
 pub struct Voice {
     /// `<provider>/<voice>`.
@@ -99,8 +98,8 @@ pub struct Voice {
     pub description: &'static str,
     /// The license of its model.
     pub license: &'static str,
-    /// The files of a Phonon voice: the weights, the tokenizer and the config of its model, then
-    /// its own file.
+    /// The files of an aula voice (its weight file) or a Phonon voice (the weights, the tokenizer
+    /// and the config of its model, then its own file).
     pub files: &'static [Pin],
 }
 
@@ -121,14 +120,15 @@ pub fn languages() -> &'static [Language] {
     &LANGUAGES
 }
 
-/// The voices, in the order of the dialog of the voices: `aula/aula`, then the Phonon voices.
+/// The voices, in the order of the dialog of the voices: the aula voices, the voices of
+/// aula-cloud, then the Phonon voices.
 pub fn voices() -> &'static [Voice] {
     &VOICES
 }
 
-/// The default voice of a run: the first voice of the registry (`aula/aula`).
-pub fn default_voice() -> &'static str {
-    VOICES[0].id
+/// The default voice of `language`, from its row in the registry.
+pub fn default_voice(language: NarrationLanguage) -> &'static str {
+    language.info().default_voice
 }
 
 /// The voice `id`, if aula has it.
@@ -137,35 +137,28 @@ pub fn voice(id: &str) -> Option<&'static Voice> {
 }
 
 impl Voice {
-    /// True when the voice speaks `language`: `aula/aula` speaks every language (the language
-    /// gives the model of aula-voice); another voice speaks the language whose locales have its
-    /// locale.
+    /// True when the voice speaks `language`: the language whose locales have its locale.
     pub fn speaks(&self, language: NarrationLanguage) -> bool {
-        self.provider == Provider::Aula || language.info().locales.contains(&self.locale)
+        language.info().locales.contains(&self.locale)
     }
 
-    /// The files of the voice speaking `language`: the aula-voice weight file of the language for
-    /// `aula/aula`, the files of the voice for a Phonon voice, and none for a Phonon voice that
-    /// does not speak `language`.
+    /// The files of the voice speaking `language`: the files of the voice when it speaks
+    /// `language`, and none otherwise. The voices of aula-cloud have no files.
     pub fn files_in(&self, language: NarrationLanguage) -> Vec<PinnedFile> {
         match self.provider {
-            Provider::Aula => vec![pinned_file(&language.info().aula_voice)],
-            Provider::Phonon if self.speaks(language) => {
+            Provider::Cloud => Vec::new(),
+            Provider::Aula | Provider::Phonon if self.speaks(language) => {
                 self.files.iter().map(pinned_file).collect()
             }
-            Provider::Phonon => Vec::new(),
-            Provider::Cloud => Vec::new(),
+            Provider::Aula | Provider::Phonon => Vec::new(),
         }
     }
 
-    /// Every file of the voice: of `aula/aula`, the weight file of each language.
+    /// Every file of the voice: its files, or none for the voices of aula-cloud.
     pub fn all_files(&self) -> Vec<PinnedFile> {
         match self.provider {
-            Provider::Aula => {
-                LANGUAGES.iter().map(|language| pinned_file(&language.aula_voice)).collect()
-            }
-            Provider::Phonon => self.files.iter().map(pinned_file).collect(),
             Provider::Cloud => Vec::new(),
+            Provider::Aula | Provider::Phonon => self.files.iter().map(pinned_file).collect(),
         }
     }
 
@@ -215,10 +208,14 @@ fn wrong_language(voice: &Voice, language: NarrationLanguage) -> Diagnostic {
         .hint(format!("give a voice of {tag}: {}", ids(run_voices(language))))
 }
 
-/// The voices that a run in `language` can give: each voice that speaks it, but the voices of
-/// aula-cloud.
+/// The voices that a run in `language` can give, the default voice of the language first: each
+/// voice that speaks it, but the voices of aula-cloud.
 fn run_voices(language: NarrationLanguage) -> impl Iterator<Item = &'static Voice> {
-    VOICES.iter().filter(move |each| each.provider != Provider::Cloud && each.speaks(language))
+    let default = default_voice(language);
+    let first = VOICES.iter().find(move |voice| voice.id == default);
+    first.into_iter().chain(VOICES.iter().filter(move |voice| {
+        voice.id != default && voice.provider != Provider::Cloud && voice.speaks(language)
+    }))
 }
 
 /// The files of the voice `id` speaking `language` and of the default voice in that language,
@@ -229,7 +226,8 @@ pub fn voice_files(id: &str, language: NarrationLanguage) -> Result<VoiceFiles, 
     if !chosen.speaks(language) {
         return Err(wrong_language(chosen, language));
     }
-    let default = voice(default_voice()).ok_or_else(|| unknown(default_voice(), false))?;
+    let default =
+        voice(default_voice(language)).ok_or_else(|| unknown(default_voice(language), false))?;
     let mut seen = std::collections::HashSet::new();
     let files: Vec<PinnedFile> = default
         .files_in(language)
@@ -331,16 +329,45 @@ mod tests {
             };
             assert!(voice.id.starts_with(provider));
         }
-        assert_eq!(voices()[0].id, "aula/aula");
+        assert_eq!(voices()[0].id, "aula/emma");
+        assert!(voice("aula/legacy").is_none());
     }
 
     #[test]
-    fn aula_voice_speaks_every_language_with_the_file_of_the_language() {
-        let en = voice_files("aula/aula", NarrationLanguage::En).unwrap();
-        let pt = voice_files("aula/aula", NarrationLanguage::PtBr).unwrap();
-        assert_ne!(en.key, pt.key);
-        assert!(pt.key.contains("b9ce01b0f64c"));
-        assert_eq!(pt.files.len(), 1);
+    fn each_language_default_voice_speaks_it_and_is_the_first_of_its_run_voices() {
+        for language in languages() {
+            let default = default_voice(language.language);
+            let spoken = voice(default).expect("the default voice is in the registry");
+            assert!(spoken.speaks(language.language), "{default} must speak {}", language.tag);
+            assert_eq!(spoken.provider, Provider::Aula);
+            let ids: Vec<&str> = run_voices(language.language).map(|voice| voice.id).collect();
+            assert_eq!(ids.first(), Some(&default));
+            assert!(ids[1].starts_with("phonon/"));
+        }
+        assert_eq!(default_voice(NarrationLanguage::En), "aula/emma");
+        assert_eq!(default_voice(NarrationLanguage::PtBr), "aula/dora-pt");
+        assert_eq!(default_voice(NarrationLanguage::Es), "aula/dora-es");
+    }
+
+    #[test]
+    fn an_aula_voice_speaks_only_its_language_with_its_own_file() {
+        let emma = voice_files("aula/emma", NarrationLanguage::En).unwrap();
+        assert_eq!(emma.files.len(), 1);
+        assert_eq!(emma.files[0], pinned_file(&voice("aula/emma").unwrap().files[0]));
+        assert!(emma.key.starts_with("aula/emma:"));
+        let dora_pt = voice_files("aula/dora-pt", NarrationLanguage::PtBr).unwrap();
+        let dora_es = voice_files("aula/dora-es", NarrationLanguage::Es).unwrap();
+        assert_eq!(dora_pt.files.len(), 1);
+        assert_eq!(dora_es.files.len(), 1);
+        assert_ne!(emma.key, dora_pt.key);
+        assert_ne!(dora_pt.key, dora_es.key);
+        let wrong = voice_files("aula/emma", NarrationLanguage::PtBr).unwrap_err();
+        assert_eq!(wrong.code.as_deref(), Some("voice-language"));
+        assert_eq!(wrong.message, "--voice aula/emma cannot speak a pt-BR video");
+        assert!(wrong.hint.unwrap().starts_with("give a voice of pt-BR: aula/dora-pt, phonon/"));
+        let wrong_es = voice_files("aula/emma", NarrationLanguage::Es).unwrap_err();
+        assert_eq!(wrong_es.code.as_deref(), Some("voice-language"));
+        assert!(wrong_es.hint.unwrap().starts_with("give a voice of es: aula/dora-es, phonon/"));
     }
 
     #[test]
@@ -357,23 +384,30 @@ mod tests {
         let files = voice_files("phonon/hugh", NarrationLanguage::En).unwrap();
         assert_eq!(files.files.len(), 5);
         assert_eq!(files.files[0].name, "aula-voice.avw");
+        assert_eq!(
+            files.files[0],
+            voice_files("aula/emma", NarrationLanguage::En).unwrap().files[0]
+        );
         assert!(files.key.starts_with("phonon/hugh:"));
     }
 
     #[test]
     fn the_voice_of_a_run_names_the_wrong_value() {
-        let given = run_voice(Some("nope"), "aula/aula", NarrationLanguage::En).unwrap_err();
+        let given = run_voice(Some("nope"), "aula/emma", NarrationLanguage::En).unwrap_err();
         assert_eq!(given.code.as_deref(), Some("voice-unknown"));
         assert_eq!(given.message, "--voice nope is not a voice of aula");
         let wrong =
-            run_voice(Some("phonon/hugh"), "aula/aula", NarrationLanguage::PtBr).unwrap_err();
+            run_voice(Some("phonon/hugh"), "aula/emma", NarrationLanguage::PtBr).unwrap_err();
         assert_eq!(wrong.code.as_deref(), Some("voice-language"));
         assert_eq!(wrong.message, "--voice phonon/hugh cannot speak a pt-BR video");
-        assert!(wrong.hint.unwrap().starts_with("give a voice of pt-BR: aula/aula, phonon/"));
+        assert!(wrong.hint.unwrap().starts_with("give a voice of pt-BR: aula/dora-pt, phonon/"));
         let theme = run_voice(None, "phonon/hugh", NarrationLanguage::En).unwrap();
         assert_eq!(theme.id, "phonon/hugh");
+        let aula_wrong =
+            run_voice(Some("aula/emma"), "aula/dora-pt", NarrationLanguage::PtBr).unwrap_err();
+        assert_eq!(aula_wrong.code.as_deref(), Some("voice-language"));
         let cloud =
-            run_voice(Some("cloud-gemini/kore"), "aula/aula", NarrationLanguage::PtBr).unwrap_err();
+            run_voice(Some("cloud-gemini/kore"), "aula/emma", NarrationLanguage::PtBr).unwrap_err();
         assert_eq!(cloud.code.as_deref(), Some("voice-cloud"));
         assert_eq!(cloud.message, "only aula-cloud speaks cloud-gemini/kore");
         assert!(voice("cloud-gemini/kore").unwrap().speaks(NarrationLanguage::PtBr));
@@ -382,11 +416,11 @@ mod tests {
 
     #[test]
     fn a_voice_has_notice_from_its_licence_and_run_notice_joins_the_notices() {
-        assert_eq!(voice("aula/aula").unwrap().notice(), None);
+        assert_eq!(voice("aula/emma").unwrap().notice(), None);
         assert_eq!(voice("phonon/hugh").unwrap().notice(), None);
         assert_eq!(voice("phonon/debora").unwrap().notice(), Some(VOICE_NOTICE));
-        assert_eq!(run_notice("aula/aula", None), None);
-        assert_eq!(run_notice("aula/aula", Some("Draft")), Some("Draft".to_string()));
+        assert_eq!(run_notice("aula/emma", None), None);
+        assert_eq!(run_notice("aula/emma", Some("Draft")), Some("Draft".to_string()));
         assert_eq!(run_notice("phonon/debora", None), Some(VOICE_NOTICE.to_string()));
         assert_eq!(
             run_notice("phonon/debora", Some("Draft")),

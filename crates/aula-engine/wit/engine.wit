@@ -2567,8 +2567,8 @@ interface site {
   record site-code { entry: string, files: list<code-output>, lazy: list<lazy-imports>, provided: list<provided-package> }
   /// What a site is made with besides its videos and its page: its base path (none: each page
   /// has its own), the code of its repository (none: a site of diagnostics), the voices of
-  /// `bundle.voices` of `aula.json` (none: every voice of the catalog; `aula/aula` is in every
-  /// site, and its file in the language of the repository is the page's weight file), and whether the
+  /// `bundle.voices` of `aula.json` (none: every voice of the catalog; the default voice of the
+  /// language is in every site, and its file is the page's weight file), and whether the
   /// page loads the hosted files from the site's copies. The taggers and the stems are in the
   /// catalog (`catalog`). `aula` is the version of aula that makes the site: each video bundle
   /// names it. `diagnostics` are the diagnostics of a site that has them: the site list carries
@@ -2629,8 +2629,8 @@ interface site {
   record site-built { root: site-root, series: list<built-series>, videos: list<built-video>, hosted: list<hosted-file> }
   site-files: func(videos: list<site-source-video>, source: option<site-source>, page: string, page-files: list<string>, options: site-files-options) -> result<site-files-result, diagnostic>;
   /// The data of a page (`PageData` of aula-project): the URL of its site list and of its weight
-  /// file (from the site root, or absolute), the pin of the weight file (aula-voice's file in the
-  /// language of the page), its language, the voices that it offers, the voice that the
+  /// file (from the site root, or absolute), the pin of the weight file (the file of the
+  /// language's default voice), its language, the voices that it offers, the voice that the
   /// player starts with (none: each video's recommended voice), and the URL of the host data from
   /// the site root (none: the site has no host data).
   record player-page-data {
@@ -2802,14 +2802,14 @@ interface site {
   /// The gender of a voice, for the dialog of the voices.
   enum gender { female, male }
   /// A narration language: its tag (BCP 47, as the `language` of `aula.json` gives it), the
-  /// locales of the Phonon voices that speak it (in the order of the dialog of the voices), and
-  /// the weight file of its aula-voice.
-  record language-info { language: narration-language, tag: string, locales: list<string>, aula-voice: pinned-file }
+  /// locales of the voices that speak it (in the order of the dialog of the voices), and the id
+  /// of its default voice.
+  record language-info { language: narration-language, tag: string, locales: list<string>, default-voice: string }
   /// A voice: its id (`<provider>/<voice>`, the value of `--voice` and of
   /// `theme.narration.narrator`), its provider, the locale of its speech (BCP 47), its name, its
   /// gender, a description of one line, the license of its model (a `CC-BY-NC-4.0` voice is
-  /// non-commercial), its files (of `aula/aula`, the weight file of each language), and its notice
-  /// when its licence needs one (none for a free voice).
+  /// non-commercial), its files, and its notice when its licence needs one (none for a free
+  /// voice).
   record voice {
     id: string,
     provider: provider,
@@ -2832,7 +2832,6 @@ interface site {
     sample-rate: u32,
     fps: u32,
     sentence-words: u32,
-    default-voice: string,
     taggers: list<language-files>,
     tracks: list<music-track>,
     mix: bed-mix,
@@ -2844,6 +2843,8 @@ interface site {
 
   /// The catalog.
   catalog: func() -> narration-catalog;
+  /// The default voice of `language`.
+  default-voice: func(language: narration-language) -> string;
   /// The files of the voice `voice` that speaks a language and of the default voice in that
   /// language, each file one time, and its key for a kept speech. `voice-unknown` when `voice`
   /// is not a voice, `voice-language` when it does not speak `language`.

@@ -13,7 +13,15 @@ import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 
 import { speakCue, timingOf, aulaVoiceModel, voiceNarrator } from "aula-voice";
-import { getEngine, catalogLanguage, fault, getCatalogMemoized, type PinnedFile, Lazy } from "aula-engine";
+import {
+  getEngine,
+  catalogLanguage,
+  catalogVoice,
+  fault,
+  getCatalogMemoized,
+  type PinnedFile,
+  Lazy,
+} from "aula-engine";
 import { cachedAsset } from "aula-voice/node";
 import { videoRun } from "@beff/aula";
 import { ASSETS, sharedStorage, voiceBag } from "../assets.ts";
@@ -46,9 +54,14 @@ test("aula-voice gives the same word times in the CLI and in the browser", { tim
   await using run = await videoRun(await nodeEngine());
   const catalog = await getCatalogMemoized(await nodeEngine());
   const { sampleRate } = catalog;
-  const weights = kept(catalogLanguage(catalog, "en").aulaVoice);
+  const defaultFile = (language: "en" | "pt-br" | "es"): PinnedFile => {
+    const file = catalogVoice(catalog, catalogLanguage(catalog, language).defaultVoice).files[0];
+    if (file == null) throw new Error(`the default voice of ${language} has no weight file`);
+    return file;
+  };
+  const weights = kept(defaultFile("en"));
   await using lazies = Lazy.scope();
-  const cli = voiceNarrator(voiceBag(sharedStorage), "aula/aula", "en");
+  const cli = voiceNarrator(voiceBag(sharedStorage), "aula/emma", "en");
   // The CLI's narrator makes the weight file from the kept raw files; the browser's call reads it.
   await cli.time(["Warm", "up."], { plain: ["Warm", "up."], sentences: [0], sentencePause: 1 });
   const model = aulaVoiceModel(tested, new Uint8Array(readFileSync(weights)));
@@ -82,18 +95,18 @@ test("aula-voice gives the same word times in the CLI and in the browser", { tim
   for (const { language, weightFile, warm, text } of [
     {
       language: "pt-br" as const,
-      weightFile: catalogLanguage(catalog, "pt-br").aulaVoice,
+      weightFile: defaultFile("pt-br"),
       warm: ["Aquecer", "a", "voz."],
       text: "Por que o backend demora 50 ms para responder?",
     },
     {
       language: "es" as const,
-      weightFile: catalogLanguage(catalog, "es").aulaVoice,
+      weightFile: defaultFile("es"),
       warm: ["Calentar", "la", "voz."],
       text: "¿Por qué el backend tarda 50 ms en responder?",
     },
   ]) {
-    const localCli = voiceNarrator(voiceBag(sharedStorage), "aula/aula", language);
+    const localCli = voiceNarrator(voiceBag(sharedStorage), catalogLanguage(catalog, language).defaultVoice, language);
     await localCli.time(warm, { plain: warm, sentences: [0], sentencePause: 1 });
     const localModel = aulaVoiceModel(tested, new Uint8Array(readFileSync(kept(weightFile))));
     const words = getEngine(tested).engine.words(text);

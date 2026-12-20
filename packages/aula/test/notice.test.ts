@@ -192,7 +192,7 @@ function chapterCues(project: ResolvedVideo, index: number) {
 /** The scene of chapter `index` of `project` drawn (0 is the title card). */
 function drawnScene(project: ResolvedVideo, index: number): Uint8Array {
   const cues = index === 0 ? (narrationScript(tested, project, [])[0] ?? []) : chapterCues(project, index);
-  const drawn = renderChapter(project, index, { voice: "aula/aula", narration: estimateNarration(tested, cues, "en") });
+  const drawn = renderChapter(project, index, { voice: "aula/emma", narration: estimateNarration(tested, cues, "en") });
   if (!drawn.ok || drawn.value?.scene == null) {
     throw new Error(drawn.diagnostics.map((d) => d.message).join("\n"));
   }

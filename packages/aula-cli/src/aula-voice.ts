@@ -9,7 +9,6 @@ import {
   type AssetsCapability,
   type Either,
   fault,
-  getCatalogMemoized,
   getEngineMemoized,
   once,
   type RunStorageCapability,
@@ -54,10 +53,10 @@ function getVoiceStartMemoized(
   language: NarrationLanguage,
 ): Promise<Either<unknown, void>> {
   return once(capabilities, `voice:${language}`, async () => {
-    const { defaultVoice } = await getCatalogMemoized(capabilities);
+    const { site } = await getEngineMemoized(capabilities);
     return getPoolMemoized(capabilities).tryRun(
       PREPARE,
-      { voice: defaultVoice, language },
+      { voice: site.defaultVoice(language), language },
       { affinity: predictWorker(language) },
     );
   });
@@ -117,9 +116,9 @@ export function pooledNarrators(capabilities: PooledCapabilities, cache: string,
       // aula-voice's weight file, of the language of the video.
       predict: (words, text) =>
         keptPredict(capabilities, cues, language, words, text, async () => {
-          const { defaultVoice } = await getCatalogMemoized(capabilities);
+          const { site } = await getEngineMemoized(capabilities);
           void getVoiceStartMemoized(capabilities, language);
-          return run(PREDICT, defaultVoice, language, words, text, predictWorker(language));
+          return run(PREDICT, site.defaultVoice(language), language, words, text, predictWorker(language));
         }),
     }),
     files: async (voice, language) => {

@@ -71,7 +71,7 @@ test(
       estimateNarration(tested, cues, project.language),
     );
     const scenes = narrations.map((narration, index) => {
-      const drawn = renderChapter(project, index, { host: disk, narration, voice: "aula/aula" });
+      const drawn = renderChapter(project, index, { host: disk, narration, voice: "aula/emma" });
       if (drawn.value == null) throw new Error(drawn.diagnostics.map((d) => d.message).join("\n"));
       return new Uint8Array(drawn.value.scene);
     });
@@ -93,7 +93,7 @@ test(
     const plain = renderChapter(
       { ...project, theme: { ...project.theme, picture: { ...project.theme.picture, card: m.card } } },
       0,
-      { host: disk, narration: title, voice: "aula/aula" },
+      { host: disk, narration: title, voice: "aula/emma" },
     );
     const end = (infos[0]?.frames ?? 0) - 1;
     using withLogo = render.Player.load(scenes[0] ?? new Uint8Array()).still(end, true);

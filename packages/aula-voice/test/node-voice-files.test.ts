@@ -51,7 +51,7 @@ test("two voices at the same time fetch aula-voice.avw once, with no downloading
   const bag = { ...bagOf(urls, downloading), runStorage };
   const [phonon, aula] = await Promise.all([
     checkVoiceFiles(bag, cacheFolder.path, null, "phonon/hugh", "en"),
-    checkVoiceFiles(bag, cacheFolder.path, null, "aula/aula", "en"),
+    checkVoiceFiles(bag, cacheFolder.path, null, "aula/emma", "en"),
   ]);
   expect([phonon._tag, aula._tag]).toEqual(["Left", "Left"]);
   expect(fetched(urls, "aula-voice.avw")).toBe(1);

@@ -38,15 +38,15 @@ With [aula-cloud](./packages/aula-cloud/README.md), your whole team makes videos
 
 ## Languages and licenses
 
-**English is free for any use, commercial too.** aula is MIT, and every English voice (`aula/aula` and the 25 Phonon 31M voices) is Apache-2.0. A video in English has no limit.
+**English is free for any use, commercial too.** aula is MIT, and every English voice (`aula/emma` and the 25 Phonon 31M voices) is Apache-2.0. A video in English has no limit.
 
-**Brazilian Portuguese and Spanish:** `aula/aula` is Apache-2.0, with no limit. The Phonon 40M voices (12 for Portuguese, 25 for Spanish) are CC BY-NC 4.0: a video narrated with one of them may not be used commercially, and aula shows this notice on every frame of it: "Voice: Phonon 40M by Gradium (CC BY-NC 4.0). Not for commercial use."
+**Brazilian Portuguese and Spanish:** the aula voices (`aula/dora-pt` and `aula/dora-es`) are Apache-2.0, with no limit. The Phonon 40M voices (12 for Portuguese, 25 for Spanish) are CC BY-NC 4.0: a video narrated with one of them may not be used commercially, and aula shows this notice on every frame of it: "Voice: Phonon 40M by Gradium (CC BY-NC 4.0). Not for commercial use."
 
-| Language             | `aula/aula`                  | Phonon voices                               |
-| -------------------- | ---------------------------- | ------------------------------------------- |
-| English              | Apache-2.0, free for any use | Phonon 31M, Apache-2.0, free for any use    |
-| Brazilian Portuguese | Apache-2.0, free for any use | Phonon 40M, CC BY-NC 4.0, non-commercial    |
-| Spanish | Apache-2.0, free for any use | Phonon 40M, CC BY-NC 4.0, non-commercial  |
+| Language             | aula voice (`aula/<name>`)    | Phonon voices                               |
+| -------------------- | ----------------------------- | ------------------------------------------- |
+| English              | `aula/emma`, Apache-2.0, free for any use | Phonon 31M, Apache-2.0, free for any use |
+| Brazilian Portuguese | `aula/dora-pt`, Apache-2.0, free for any use | Phonon 40M, CC BY-NC 4.0, non-commercial |
+| Spanish | `aula/dora-es`, Apache-2.0, free for any use | Phonon 40M, CC BY-NC 4.0, non-commercial |
 
 ## For agents
 

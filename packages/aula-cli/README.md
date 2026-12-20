@@ -4,7 +4,7 @@ The `aula` command of [aula](https://github.com/lucasavila00/aula): it runs chap
 
 `aula build` writes the whole build of a repository for aula-cloud: the check, the cloud narration and the site, with the metadata file of contract 1 that `reference/build.md` of `@beff/aula-method` gives.
 
-It needs Node 26. Narration (aula-voice, the voice `aula/aula`) needs only Node. A voice id is `<provider>/<voice>`: `aula/aula` or `phonon/<name>`. `aula export` needs ffmpeg. `aula --help` lists the commands. `reference/cli.md` of `@beff/aula-method` has the rest, and its `METHOD.md` has the setup.
+It needs Node 26. Narration (aula-voice, the aula voices `aula/emma`, `aula/dora-pt` and `aula/dora-es`) needs only Node. A voice id is `<provider>/<voice>`: `aula/<name>` or `phonon/<name>`. `aula export` needs ffmpeg. `aula --help` lists the commands. `reference/cli.md` of `@beff/aula-method` has the rest, and its `METHOD.md` has the setup.
 
 The package has no model file and no music file: the first command that narrates or times a video downloads the narrator's weight file into the asset cache (`~/.cache/aula/assets/`, which `AULA_CACHE` moves), and a video's music bed downloads its stems there too. `reference/site.md` ("The model file") and `reference/narration.md` ("The music bed") of `@beff/aula-method` have the aula-voice release, the download and the music.
 

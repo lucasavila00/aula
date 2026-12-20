@@ -377,7 +377,9 @@ export function checkNarrator(
   const host = options.host ?? nodeHost(currentRun().capabilities);
   const location = placeOf(project, host);
   const catalog = currentEngine().site.catalog();
-  const { voices, defaultVoice } = catalog;
+  const { voices } = catalog;
+  const language = catalogLanguage(catalog, project.language);
+  const { defaultVoice } = language;
   const value = project.theme.narration.narrator;
   const voice = voices.find((each) => each.id === value);
   if (voice == null) {
@@ -389,11 +391,13 @@ export function checkNarrator(
       }),
     ];
   }
-  const language = catalogLanguage(catalog, project.language);
-  if (voice.provider !== "aula" && !language.locales.includes(voice.locale)) {
+  if (voice.provider !== "cloud" && !language.locales.includes(voice.locale)) {
     const tag = language.tag;
-    const fitting = voices
-      .filter((each) => each.provider === "aula" || language.locales.includes(each.locale))
+    const spoken = voices.filter((each) => each.provider !== "cloud" && language.locales.includes(each.locale));
+    const fitting = [
+      ...spoken.filter((each) => each.id === defaultVoice),
+      ...spoken.filter((each) => each.id !== defaultVoice),
+    ]
       .map((each) => JSON.stringify(each.id))
       .join(", ");
     return [

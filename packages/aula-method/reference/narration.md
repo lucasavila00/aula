@@ -8,12 +8,15 @@ A voice id is `<provider>/<voice>`.
 
 | Voice | Model | Language | License |
 | --- | --- | --- | --- |
-| `aula/aula` (the default) | [aula-voice](https://github.com/lucasavila00/aula-voice) | every language | Apache-2.0 |
+| `aula/emma` (the default for en) | [aula-voice](https://github.com/lucasavila00/aula-voice) | en | Apache-2.0 |
+| `aula/dora-pt` (the default for pt-BR) | [aula-voice](https://github.com/lucasavila00/aula-voice) | pt-BR | Apache-2.0 |
+| `aula/dora-es` (the default for es) | [aula-voice](https://github.com/lucasavila00/aula-voice) | es | Apache-2.0 |
 | `phonon/<name>` (25 voices, e.g. `phonon/maeve`) | [Phonon 31M](https://huggingface.co/gradium/phonon-31m-en) | en | Apache-2.0 |
 | `phonon/<name>` (12 voices, e.g. `phonon/debora`) | [Phonon 40M pt](https://huggingface.co/gradium/phonon-40m-pt) | pt-BR | CC BY-NC 4.0 |
 | `phonon/<name>` (25 voices, e.g. `phonon/rebeca`) | [Phonon 40M es](https://huggingface.co/gradium/phonon-40m-es) | es | CC BY-NC 4.0 |
 
-- The voice is a setting of the run, not of the video. `export --voice` or the player's voice setting gives it. Else the run uses the voice that `theme.narration.narrator` recommends.
+- The voice is a setting of the run, not of the video. `export --voice` or the player's voice setting gives it. Else the run uses the voice that `theme.narration.narrator` recommends; a video that recommends none gets the default voice of its language.
+- A voice id never changes its weights: a new model is a new voice. A release can retire a voice: new videos cannot recommend it (`voice-unknown`), and a kept player setting with that id is ignored. Old files stay on aula's host.
 - `check`, `timeline` and `preview` take no `--voice`. They make no audio. They use the predicted clock ([Arguments](./cli.md#arguments)).
 - A voice of another language than the repository is the error `voice-language`. `aula check` finds it for the recommended narrator; `aula export --voice` finds it for the voice of the run.
 - A Phonon 40M voice is non-commercial: its notice (`voice.notice` of the catalog) shows on every frame, in the pages and in the MP4 metadata. The notice comes before the notice of the video (`theme.picture.notice`); `false` removes only the notice of the video. There is no option that removes the voice notice.
@@ -21,7 +24,7 @@ A voice id is `<provider>/<voice>`.
 
 ## Languages
 
-The required `language` of the repository's `aula.json` sets the language of every video: `"en"`, `"pt-BR"` or `"es"`. It picks the aula-voice weight file, the G2P and the text of the web app.
+The required `language` of the repository's `aula.json` sets the language of every video: `"en"`, `"pt-BR"` or `"es"`. It picks the default voice of the language and its weight file, the G2P and the text of the web app.
 
 | Language | G2P |
 | --- | --- |

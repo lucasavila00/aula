@@ -12,7 +12,7 @@
 // of the page: a voice of the site that speaks the language of the repository) is ignored: the setting is the video's value, and the key stays, so a newer player
 // still finds its value. An error of the storage goes up: nothing here catches it.
 
-import type { Mode, NarrationCatalog, NarrationLanguage, Theme } from "@beff/aula";
+import { catalogLanguage, type Mode, type NarrationCatalog, type NarrationLanguage, type Theme } from "@beff/aula";
 import type { MusicMix } from "aula-music";
 import type { Pauses } from "aula-project";
 import { uiStrings } from "./ui-catalog/index.ts";
@@ -141,7 +141,9 @@ const times =
  *
  * - `aula.narrator`: `{ "_tag": "picked", "narrator": "phonon/hugh" }` (#1040). The id of a voice
  *   that is not a voice of the page (`PageData.voices`: a voice of another repository that `aula web`
- *   served at the same origin and path, of another language), is not valid here. `{ "_tag": "recommended" }` is the video's value.
+ *   served at the same origin and path, of another language), or a retired id such as the old
+ *   shared aula voice, is not valid here: the video uses its recommended voice.
+ *   `{ "_tag": "recommended" }` is the video's value.
  * - `aula.captions`: `{ "on": false, "size": "large" }`.
  * - `aula.captions.colors`: `{ "colors": "yellow-on-dark" }` (#1159).
  * - `aula.captions.position` is no longer read (#1356): a stored value is ignored, and the
@@ -390,25 +392,31 @@ const NO_MIX: MusicMix = {
   duckReleaseSeconds: 0,
 };
 
-/** The video's value of each setting: the field of `theme`, the catalog's default (`narrator` and
- * `mix`) or the default of the setting (the captures, and each setting before the build loads the
- * video). The narrator is `hostNarrator`, the voice whose cues the host made (`PageData.narrator`),
- * when it has one. The mode's is `scheme`, the browser's mode (Auto). */
+/** The video's value of each setting: the field of `theme`, the default voice of the language
+ * (`narrator`) and the catalog's `mix`, or the default of the setting (the captions, and each
+ * setting before the build loads the video). The narrator is `hostNarrator`, the voice whose cues
+ * the host made (`PageData.narrator`), when it has one. The mode's is `scheme`, the browser's mode
+ * (Auto). */
 export const videoValues = (
   theme: VideoTheme | null | undefined,
   scheme: Mode,
   catalog: NarrationCatalog | null | undefined,
   hostNarrator: string | null | undefined,
-): SettingValues => ({
-  narrator: hostNarrator ?? theme?.narrator ?? catalog?.defaultVoice ?? "",
-  captions: theme ? { on: theme.captions.on, size: theme.captions.size } : SETTINGS_DEFAULTS.captions,
-  captionColors: theme?.captions.colors ?? SETTINGS_DEFAULTS.captionColors,
-  captionWords: SETTINGS_DEFAULTS.captionWords,
-  speed: SETTINGS_DEFAULTS.speed,
-  pauses: theme?.pauses ?? SETTINGS_DEFAULTS.pauses,
-  mix: catalog?.mix ?? NO_MIX,
-  mode: scheme,
-});
+  language?: NarrationLanguage | null | undefined,
+): SettingValues => {
+  const selected = language ?? theme?.language ?? "en";
+  return {
+    narrator:
+      hostNarrator ?? theme?.narrator ?? (catalog == null ? "" : catalogLanguage(catalog, selected).defaultVoice),
+    captions: theme ? { on: theme.captions.on, size: theme.captions.size } : SETTINGS_DEFAULTS.captions,
+    captionColors: theme?.captions.colors ?? SETTINGS_DEFAULTS.captionColors,
+    captionWords: SETTINGS_DEFAULTS.captionWords,
+    speed: SETTINGS_DEFAULTS.speed,
+    pauses: theme?.pauses ?? SETTINGS_DEFAULTS.pauses,
+    mix: catalog?.mix ?? NO_MIX,
+    mode: scheme,
+  };
+};
 
 /** The value of a setting with the choice `choice`, where the video's value is `video`. */
 export const valueOf = <T>(choice: Choice<T>, video: T): T => (choice._tag === "video" ? video : choice.value);

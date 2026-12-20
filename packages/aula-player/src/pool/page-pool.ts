@@ -15,6 +15,7 @@
 
 import type { Capabilities } from "@beff/diy";
 import {
+  catalogVoice,
   type Either,
   getEngineModulesMemoized,
   type NarrationCatalog,
@@ -162,26 +163,25 @@ export function getPoolMemoized(capabilities: PagePoolCapabilities): Pool {
         [PHONON_WASM.one]: () => compileWasm(phononOneThread, (url) => capabilities.http(url)),
         [PHONON_WASM.threads]: () => compileWasm(phononThreads, (url) => capabilities.http(url)),
       },
-      // The hosted files whose pins are in the catalog: aula-voice's weight file of each language,
-      // the files of each voice that is not aula-voice (with the progress of the load of its
-      // voice), the tagger files and the stems of the music library. A stem that does not download
-      // is shared as its message, and the build shows it as an error of the music.
+      // The hosted files whose pins are in the catalog: the weight file of each aula voice (the
+      // page preloads the default voice of the language, the others download from the site list),
+      // the files of each voice (with the progress of the load of its voice), the tagger files and
+      // the stems of the music library. A stem that does not download is shared as its message,
+      // and the build shows it as an error of the music.
       unlisted: (name) => {
         const sha256 = hostedSha256(name);
         if (sha256 == null) return undefined;
         return async () => {
           const catalog = await pageCatalog(capabilities);
-          const weights = catalog.languages.map((row) => row.aulaVoice).find((file) => file.sha256 === sha256);
-          if (weights != null) {
-            const got = await capabilities.assets.hosted(weights);
-            if (got._tag === "Left") throw new Error(got.left);
-            return share(capabilities, got.right);
-          }
-          const file = catalog.voices
-            .filter((voice) => voice.provider !== "aula")
-            .flatMap((voice) => voice.files)
-            .find((one) => one.sha256 === sha256);
+          const file = catalog.voices.flatMap((voice) => voice.files).find((one) => one.sha256 === sha256);
           if (file != null) {
+            // The default voice of each language has its file in the page's preload when it is the
+            // language of the repository: the page reads it from the early request.
+            const defaultFiles = catalog.languages.flatMap((row) => catalogVoice(catalog, row.defaultVoice).files);
+            if (defaultFiles.some((one) => one.sha256 === sha256)) {
+              const got = await capabilities.assets.hosted(file);
+              if (got._tag === "Right") return share(capabilities, got.right);
+            }
             const got = await voiceFile(capabilities, file);
             if (got._tag === "Left") throw new Error(got.left);
             return got.right;

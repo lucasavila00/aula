@@ -31,6 +31,7 @@ import {
   spokenField,
   type Weight,
 } from "./engine.ts";
+import { runDefaultVoice } from "./run-engine.ts";
 import type { AulaThumbnail, Lazy } from "./thumbnail.ts";
 import type { Rule } from "./rules.ts";
 import {
@@ -553,7 +554,14 @@ function checkRules(theme: Theme, call: Error): void {
 /** `video`, in the series `series`, under the theme parts `parts` from the repository down, for
  * `inputs`. */
 function resolved(video: AulaVideo, series: string, parts: readonly ThemePart[], inputs: VideoInputs): LazyVideo {
-  const theme = mergeTheme(defaultTheme, inputs.repositoryTheme, ...parts, video.theme);
+  const languageDefault = runDefaultVoice(inputs.language);
+  const theme = mergeTheme(
+    defaultTheme,
+    languageDefault == null ? {} : { narration: { narrator: languageDefault } },
+    inputs.repositoryTheme,
+    ...parts,
+    video.theme,
+  );
   checkRules(theme, video.call);
   checkAccent("AulaVideo", theme, video.call);
   return {

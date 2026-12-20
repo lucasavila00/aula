@@ -36,9 +36,15 @@ import { nodeEngine } from "@beff/aula/node";
 /** The root bag of a test. */
 const tested = await nodeEngine();
 
-/** The engine of the tests, its catalog and aula-voice's English weight file. */
+/** The engine of the tests, its catalog and the English aula voice's weight file. */
 const catalogNow = () => getEngine(tested).site.catalog();
-const aulaVoiceWeights = () => catalogLanguage(catalogNow(), "en").aulaVoice;
+const defaultVoiceFile = (language: "en" | "pt-br" | "es") => {
+  const catalog = catalogNow();
+  const file = catalogVoice(catalog, catalogLanguage(catalog, language).defaultVoice).files[0];
+  if (file == null) throw new Error(`the default voice of ${language} has no file`);
+  return file;
+};
+const aulaVoiceWeights = () => defaultVoiceFile("en");
 
 /** The URL path of the copy of `file` on `aula web` (`site-paths` of the engine). */
 function servedAt(file: PinnedFile): string {
@@ -236,7 +242,7 @@ describe("aula web", () => {
       expect((await fetch(`${url}/aula-assets/${"0".repeat(64)}/${aulaVoiceWeights().name}`)).status).toBe(404);
       // An en repository: the weight files of the other languages are not in the site.
       for (const language of ["pt-br", "es"] as const) {
-        expect((await fetch(`${url}${servedAt(catalogLanguage(catalogNow(), language).aulaVoice)}`)).status).toBe(404);
+        expect((await fetch(`${url}${servedAt(defaultVoiceFile(language))}`)).status).toBe(404);
       }
       // A file of another voice (#934): each voice of the table.
       const [maeve] = catalogVoice(catalogNow(), "phonon/maeve").files;

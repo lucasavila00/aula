@@ -567,14 +567,15 @@ const GROUP_HEADINGS: Readonly<Record<string, (strings: UiStrings) => string>> =
   "en-GB": (strings) => strings.menu.british,
   "en-US": (strings) => strings.menu.american,
   "pt-BR": (strings) => strings.menu.brazilian,
+  "es-419": (strings) => strings.menu.spanishLatinAmerica,
   "es-MX": (strings) => strings.menu.spanishLatinAmerica,
   "es-ES": (strings) => strings.menu.spanishSpain,
 };
 
 /** The groups of the voices in the dialog of the voices, in order, for a video in `language`:
- * one group for each locale of the language in the engine's catalog, with its heading above.
- * aula-voice speaks every language (#1429) and is listed once, in the first group. No branch on a
- * language tag: a new group is a catalog row and a heading row. */
+ * one group for each heading of the locales of the language in the engine's catalog. The aula,
+ * Phonon and cloud voices of a locale are listed in its group. No branch on a language tag: a new
+ * group is a catalog row and a heading row. */
 interface VoiceGroup {
   language: string;
   heading: string;
@@ -582,15 +583,20 @@ interface VoiceGroup {
 }
 
 function voiceGroups(catalog: NarrationCatalog, language: NarrationLanguage, strings: UiStrings): VoiceGroup[] {
-  return catalogLanguage(catalog, language).locales.map((locale, index) => {
+  const groups = new Map<string, { id: string; heading: string; locales: Set<string> }>();
+  for (const locale of catalogLanguage(catalog, language).locales) {
     const headingOf = GROUP_HEADINGS[locale];
     if (headingOf == null) throw new Error(`the voices of ${locale} have no heading`);
-    return {
-      language: locale,
-      heading: headingOf(strings),
-      include: (voice: Voice) => voice.locale === locale || (index === 0 && voice.provider === "aula"),
-    };
-  });
+    const heading = headingOf(strings);
+    const found = groups.get(heading);
+    if (found != null) found.locales.add(locale);
+    else groups.set(heading, { id: locale, heading, locales: new Set([locale]) });
+  }
+  return [...groups.values()].map((group) => ({
+    language: group.id,
+    heading: group.heading,
+    include: (voice: Voice) => group.locales.has(voice.locale),
+  }));
 }
 
 /** One row of the dialog of the voices: "" is "Use recommended". A voice shows its id after its
@@ -666,8 +672,8 @@ function VoicesDialog({
   const recommended = state.videoValues.narrator;
   const current = state.settings.narrator._tag === "video" ? "" : state.settings.narrator.value;
   const sections: ReactNode[] = [];
-  // A video shows the voices of its language (#1429, #1438): `aula/aula`, the aula-voice of the
-  // language, and the Phonon voices of that language.
+  // A video shows the voices of its language (#1429, #1438): the aula voices and the Phonon
+  // voices of that language.
   // The catalog comes with the list of the videos: before it, the dialog lists no voice.
   const groups = state.catalog == null ? [] : voiceGroups(state.catalog, state.language, strings);
   for (const [index, group] of groups.entries()) {

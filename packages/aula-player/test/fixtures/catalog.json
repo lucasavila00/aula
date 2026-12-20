@@ -7,12 +7,7 @@
         "en-GB",
         "en-US"
       ],
-      "aulaVoice": {
-        "host": "https://aula.lucasavila.com/aula-voice/models/aula-voice/",
-        "name": "aula-voice.avw",
-        "bytes": 17204864,
-        "sha256": "1c1077cbeb8b63c356eb7eded3829e568d9b3408d724fa96cb43b54c4fce2e89"
-      }
+      "defaultVoice": "aula/emma"
     },
     {
       "language": "pt-br",
@@ -20,34 +15,25 @@
       "locales": [
         "pt-BR"
       ],
-      "aulaVoice": {
-        "host": "https://aula.lucasavila.com/aula-voice/models/aula-voice-pt-br/",
-        "name": "aula-voice.avw",
-        "bytes": 17204864,
-        "sha256": "b9ce01b0f64ce783b2b36bdcef521df4c48e45e4d7e47aa7b21ed6c264a4f86e"
-      }
+      "defaultVoice": "aula/dora-pt"
     },
     {
       "language": "es",
       "tag": "es",
       "locales": [
+        "es-419",
         "es-MX",
         "es-ES"
       ],
-      "aulaVoice": {
-        "host": "https://aula.lucasavila.com/aula-voice/models/aula-voice-es-419/",
-        "name": "aula-voice.avw",
-        "bytes": 17204864,
-        "sha256": "5b7fc1a583981923788a02a1e5f8ba47376510d6cca2b0699f55673fcc8452ff"
-      }
+      "defaultVoice": "aula/dora-es"
     }
   ],
   "voices": [
     {
-      "id": "aula/aula",
+      "id": "aula/emma",
       "provider": "aula",
       "locale": "en-GB",
-      "name": "aula-voice",
+      "name": "Emma",
       "gender": "female",
       "description": "Fast, and loaded by default. aula's own voice.",
       "license": "Apache-2.0",
@@ -57,13 +43,35 @@
           "name": "aula-voice.avw",
           "bytes": 17204864,
           "sha256": "1c1077cbeb8b63c356eb7eded3829e568d9b3408d724fa96cb43b54c4fce2e89"
-        },
+        }
+      ]
+    },
+    {
+      "id": "aula/dora-pt",
+      "provider": "aula",
+      "locale": "pt-BR",
+      "name": "Dora",
+      "gender": "female",
+      "description": "Fast, and loaded by default. aula's own voice.",
+      "license": "Apache-2.0",
+      "files": [
         {
           "host": "https://aula.lucasavila.com/aula-voice/models/aula-voice-pt-br/",
           "name": "aula-voice.avw",
           "bytes": 17204864,
           "sha256": "b9ce01b0f64ce783b2b36bdcef521df4c48e45e4d7e47aa7b21ed6c264a4f86e"
-        },
+        }
+      ]
+    },
+    {
+      "id": "aula/dora-es",
+      "provider": "aula",
+      "locale": "es-419",
+      "name": "Dora",
+      "gender": "female",
+      "description": "Fast, and loaded by default. aula's own voice.",
+      "license": "Apache-2.0",
+      "files": [
         {
           "host": "https://aula.lucasavila.com/aula-voice/models/aula-voice-es-419/",
           "name": "aula-voice.avw",
@@ -2313,7 +2321,6 @@
   "sampleRate": 24000,
   "fps": 60,
   "sentenceWords": 22,
-  "defaultVoice": "aula/aula",
   "taggers": [
     {
       "language": "pt-br",

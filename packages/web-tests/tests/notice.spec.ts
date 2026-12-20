@@ -9,7 +9,7 @@ import { CATALOG } from "../hosts.ts";
 
 // The notice of a non-commercial voice in the player, on the Spanish fixture of `aula web`:
 // picking a Phonon 40M voice shows its notice on the picture (the reserved band at the bottom)
-// and in the side column; picking aula/aula removes both. The video has no notice of its own.
+// and in the side column; picking the default aula voice removes both. The video has no notice of its own.
 // A fake narrator answers each speech at once, so the model never runs. A pick still prepares
 // the voice's files through `aula web`'s server and rebuilds the video, so a cold asset cache
 // needs time: the waits allow a minute.
@@ -99,7 +99,7 @@ async function pick(page: Page, id: string): Promise<void> {
   await expect(dialog).toBeHidden();
 }
 
-test("the notice of a non-commercial voice shows in the picture and in the side column, and a pick of aula/aula removes both", async ({
+test("the notice of a non-commercial voice shows in the picture and in the side column, and a pick of the default aula voice removes both", async ({
   page,
 }) => {
   test.setTimeout(2 * 60_000);
@@ -120,7 +120,7 @@ test("the notice of a non-commercial voice shows in the picture and in the side 
   await settled(page);
   await expect.poll(() => bandColours(page), { timeout: 60_000 }).toBeGreaterThan(1);
 
-  await pick(page, "aula/aula");
+  await pick(page, "aula/dora-es");
   await expect(side).toHaveCount(0, { timeout: 60_000 });
   await expect(main).toHaveAttribute("data-build", "done", { timeout: 60_000 });
   await settled(page);

@@ -1,6 +1,6 @@
-// The head script's request for aula-voice's weight file. `voiceScript` (early.ts) bundles this
-// module into the classic script of the page's head, which calls `startVoiceRequest` with
-// `window`. It imports only leaf modules (the lazies of aula-engine, its errors, and
+// The head script's request for the weight file of the language's default voice. `voiceScript`
+// (early.ts) bundles this module into the classic script of the page's head, which calls
+// `startVoiceRequest` with `window`. It imports only leaf modules (the lazies of aula-engine, its errors, and
 // src/isolation/register.ts), so the script stays small: the build gives it the names it needs of
 // other packages.
 
@@ -68,7 +68,7 @@ export function startVoiceRequest(page: VoicePage, config: VoiceRequestConfig): 
     const data = read();
     const weights: unknown = typeof data === "object" && data != null ? Reflect.get(data, "weights") : null;
     const at = typeof weights === "object" && weights != null && "url" in weights ? weights.url : null;
-    if (typeof at !== "string" || at === "") throw new Error("the page's data has no aula-voice weights URL");
+    if (typeof at !== "string" || at === "") throw new Error("the page's data has no voice weights URL");
     const url = new URL(at, base).href;
     const net = (): Promise<Response> => page.fetch(url);
     if (page.caches == null) return net();

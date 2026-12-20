@@ -626,7 +626,7 @@ export async function preview(
   const only = targets.chapters == null ? null : [...targets.chapters];
   const files = hostFiles ?? repositoryHost(capabilities, repository, folder);
   // The cues go to the narrator during the order pass.
-  const { defaultVoice } = await getCatalogMemoized(capabilities);
+  const defaultVoice = engine.site.defaultVoice(project.language);
   const {
     checked,
     cues,

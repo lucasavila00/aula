@@ -5,11 +5,12 @@
 // the catalogue (locale en-us or en-gb; no character voices), on Phonon 31M (Apache-2.0), and the
 // Brazilian Portuguese voices (locale pt-br), on Phonon 40M pt (CC BY-NC 4.0, #1438), and the
 // Spanish voices (locales es-mx and es-es), on Phonon 40M es (CC BY-NC 4.0, #1440). The Rust file
-// has the narration languages (their tags, the locales of their voices and the weight file of
-// aula-voice of each), the files of the Phonon models, and each voice: `aula/aula`, then the Phonon
-// voices, `phonon/<name in lower case, with no accent>`, with their provider, their locale, their
-// name, their gender, their description, the license of their model and their files. It names each
-// file by its SHA-256 (`hosted("…")`); the manifest has the rest. The engine gives it through WIT
+// has the narration languages (their tags, the locales of their voices and the default voice of
+// each), the files of the Phonon models, and each voice: the speaker-named aula voices
+// (`aula/emma`, `aula/dora-pt`, `aula/dora-es`), the voices of aula-cloud, then the Phonon voices,
+// `phonon/<name in lower case, with no accent>`, with their provider, their locale, their name,
+// their gender, their description, the license of their model and their files. It names each file
+// by its SHA-256 (`hosted("…")`); the manifest has the rest. The engine gives it through WIT
 // (`catalog` of the `site` interface); TypeScript has no copy.
 // Do not edit the Rust file. To add a file: add its row to the manifest, upload it
 // (docs/adr/38-asset-host.md), and run this script.
@@ -116,11 +117,46 @@ const ids = catalogueVoices.map(id);
 const modelOf = (v: Entry): string => localeOf(v).model;
 if (new Set(ids).size !== ids.length) throw new Error("two voices have the same id");
 
+/** The aula voices: aula's own voice of each language, named after the Kokoro speaker it learns
+ * from. Each is the default voice of its language. A speaker keeps its weights under its own id. */
+const AULA_VOICES = [
+  {
+    id: "aula/emma",
+    language: "En",
+    locale: "en-GB",
+    name: "Emma",
+    gender: "female",
+    description: "Fast, and loaded by default. aula's own voice.",
+    license: "Apache-2.0",
+    prefix: "aula-voice/models/aula-voice/",
+  },
+  {
+    id: "aula/dora-pt",
+    language: "PtBr",
+    locale: "pt-BR",
+    name: "Dora",
+    gender: "female",
+    description: "Fast, and loaded by default. aula's own voice.",
+    license: "Apache-2.0",
+    prefix: "aula-voice/models/aula-voice-pt-br/",
+  },
+  {
+    id: "aula/dora-es",
+    language: "Es",
+    locale: "es-419",
+    name: "Dora",
+    gender: "female",
+    description: "Fast, and loaded by default. aula's own voice.",
+    license: "Apache-2.0",
+    prefix: "aula-voice/models/aula-voice-es-419/",
+  },
+] as const;
+
 /** The narration languages, in the order of the WIT enum `narration-language`: the variant of the
  * Rust enum, the case of the WIT enum, the tag of `aula.json` (BCP 47), the locales of the
- * Phonon voices that speak it (in the order of the dialog of the voices), the prefix of the
- * weight file of aula-voice of the language in the manifest, and the ISO 639-2 code of its
- * subtitle track in an MP4 (the bibliographic code that ffmpeg writes). */
+ * voices that speak it (in the order of the dialog of the voices), the id of its default voice,
+ * and the ISO 639-2 code of its subtitle track in an MP4 (the bibliographic code that ffmpeg
+ * writes). */
 const LANGUAGES = [
   {
     variant: "En",
@@ -128,7 +164,7 @@ const LANGUAGES = [
     tag: "en",
     subtitle: "eng",
     locales: ["en-GB", "en-US"],
-    prefix: "aula-voice/models/aula-voice/",
+    defaultVoice: "aula/emma",
   },
   {
     variant: "PtBr",
@@ -136,15 +172,15 @@ const LANGUAGES = [
     tag: "pt-BR",
     subtitle: "por",
     locales: ["pt-BR"],
-    prefix: "aula-voice/models/aula-voice-pt-br/",
+    defaultVoice: "aula/dora-pt",
   },
   {
     variant: "Es",
     id: "es",
     tag: "es",
     subtitle: "spa",
-    locales: ["es-MX", "es-ES"],
-    prefix: "aula-voice/models/aula-voice-es-419/",
+    locales: ["es-419", "es-MX", "es-ES"],
+    defaultVoice: "aula/dora-es",
   },
 ] as const;
 
@@ -188,8 +224,8 @@ writeFileSync(
   out,
   `// Written by packages/dev-scripts/phonon-voices.ts from the pinned catalogue. Do not edit.
 //! The one registry of the narration languages and of the voices: the ids, the tags and the
-//! locales of the languages, the weight file of aula-voice of each language, the files of the
-//! Phonon models, and the facts and the files of each voice. The rules that read it are in
+//! locales of the languages, the default voice of each language, the files of the Phonon models,
+//! and the facts and the files of each voice. The rules that read it are in
 //! [\`crate::catalog\`].
 
 use aula_cdn::{Pin, hosted};
@@ -213,7 +249,7 @@ ${LANGUAGES.map(
         tag: ${JSON.stringify(l.tag)},
         subtitle: ${JSON.stringify(l.subtitle)},
         locales: &[${l.locales.map((locale) => JSON.stringify(locale)).join(", ")}],
-        aula_voice: ${pinned(aulaVoice(l.prefix))},
+        default_voice: ${JSON.stringify(l.defaultVoice)},
     },`,
 ).join("\n")}
 ];
@@ -224,26 +260,28 @@ ${model("PHONON_40M_PT", "phonon-40m-pt", "Phonon 40M, Portuguese (CC BY-NC 4.0:
 
 ${model("PHONON_40M_ES", "phonon-40m-es", "Phonon 40M, Spanish (CC BY-NC 4.0: no commercial use).")}
 
-/// The voices, by id \`<provider>/<voice>\`: \`aula/aula\` (aula's own voice, which learns from
-/// Kokoro's British voice bf_emma; its files are the aula-voice weight file of each language),
-/// the voices of Cloudflare AI on aula-cloud (\`cloud-aura2/pandora\`, \`cloud-aura2/aquila\` and
-/// \`cloud-gemini/kore\`: each speaks one language, and has no files), then
-/// the English voices of Phonon, its Brazilian Portuguese voices and its Spanish voices. The
-/// license of each is the license of its model: a \`CC-BY-NC-4.0\` voice (Phonon 40M) is
-/// non-commercial. A Phonon voice's files are the weights, the tokenizer and the config of its
-/// model, then its own file.
-pub(crate) const VOICES: [Voice; ${catalogueVoices.length + 4}] = [
+/// The voices, by id \`<provider>/<voice>\`: the aula voices (aula's own voice of each
+/// language, named after the Kokoro speaker it learns from: \`aula/emma\`, \`aula/dora-pt\` and
+/// \`aula/dora-es\`; each has its language's aula-voice weight file), the voices of Cloudflare AI
+/// on aula-cloud (\`cloud-aura2/pandora\`, \`cloud-aura2/aquila\` and \`cloud-gemini/kore\`: each
+/// speaks one language, and has no files), then the English voices of Phonon, its Brazilian
+/// Portuguese voices and its Spanish voices. The license of each is the license of its model: a
+/// \`CC-BY-NC-4.0\` voice (Phonon 40M) is non-commercial. A Phonon voice's files are the weights,
+/// the tokenizer and the config of its model, then its own file.
+pub(crate) const VOICES: [Voice; ${catalogueVoices.length + AULA_VOICES.length + 3}] = [
 ${[
-  voice({
-    id: "aula/aula",
-    provider: "Aula",
-    locale: "en-GB",
-    name: "aula-voice",
-    gender: "female",
-    description: "Fast, and loaded by default. aula's own voice.",
-    license: "Apache-2.0",
-    files: "&[]",
-  }),
+  ...AULA_VOICES.map((v) =>
+    voice({
+      id: v.id,
+      provider: "Aula",
+      locale: v.locale,
+      name: v.name,
+      gender: v.gender,
+      description: v.description,
+      license: v.license,
+      files: `&[${pinned(aulaVoice(v.prefix))}]`,
+    }),
+  ),
   voice({
     id: "cloud-aura2/pandora",
     provider: "Cloud",

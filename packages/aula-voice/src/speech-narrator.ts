@@ -11,8 +11,9 @@ import type { NarrationLanguage } from "@beff/aula";
 import type { Capabilities } from "@beff/diy";
 import {
   type AssetsCapability,
-  catalogLanguage,
+  catalogVoice,
   type Either,
+  fault,
   getCatalogMemoized,
   once,
   type RunStorageCapability,
@@ -103,25 +104,26 @@ interface Loaded {
   timeCue: typeof AulaVoiceTts.timeCue;
 }
 
-/** aula-voice of `language` on aula's engine (aula-voice-tts), kept in `runStorage`. The model loads
- * on the first text from its weight file (`assets.hosted` of the language's `aulaVoice` in the
- * catalog); its import
- * loads only then. The engine speaks each cue (`speakCue`) and times it with the duration predictor
- * alone (`timeCue`). */
+/** The aula voice `voice` speaking `language` on aula's engine (aula-voice-tts), kept in
+ * `runStorage`. The model loads on the first text from the weight file of the voice
+ * (`assets.hosted` of its file in the catalog); its import loads only then. The engine speaks
+ * each cue (`speakCue`) and times it with the duration predictor alone (`timeCue`). */
 export function getAulaVoiceNarratorMemoized(
   capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
+  voice: string,
   language: NarrationLanguage,
 ): Narrator {
   const loaded = (): Promise<Loaded> =>
-    once(capabilities, `aula-voice:${language}`, async (): Promise<Loaded> => {
+    once(capabilities, `aula-voice:${voice}:${language}`, async (): Promise<Loaded> => {
       const { aulaVoiceModel, speakCue, timeCue } = await import("./aula-voice-tts.ts");
       await textEngine(capabilities, language);
       const catalog = await getCatalogMemoized(capabilities);
-      const weights = await capabilities.assets.hosted(catalogLanguage(catalog, language).aulaVoice);
+      const file = catalogVoice(catalog, voice).files[0] ?? fault(`the voice ${voice} has no weight file`, "report it");
+      const weights = await capabilities.assets.hosted(file);
       if (weights._tag === "Left") throw new Error(weights.left);
       return { model: aulaVoiceModel(capabilities, weights.right), sampleRate: catalog.sampleRate, speakCue, timeCue };
     });
-  return once(capabilities, `aula-voice-narrator:${language}`, () =>
+  return once(capabilities, `aula-voice-narrator:${voice}:${language}`, () =>
     speechNarrator(
       async (words, text) => {
         const { model, sampleRate, speakCue } = await loaded();

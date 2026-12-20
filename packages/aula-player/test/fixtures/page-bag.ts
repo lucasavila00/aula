@@ -133,7 +133,7 @@ export function dataDocument(language: NarrationLanguage): Document {
   const document = {
     baseURI: "https://host.example/site/",
     getElementById: (id: string) =>
-      id === PAGE_DATA_ID ? { textContent: pageDataJson(language, ["aula/aula"]) } : null,
+      id === PAGE_DATA_ID ? { textContent: pageDataJson(language, ["aula/emma"]) } : null,
     querySelectorAll: () => [],
   };
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the views read only the page's data and the splash, which it has not

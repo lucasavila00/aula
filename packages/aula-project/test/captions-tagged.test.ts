@@ -128,7 +128,7 @@ test(
       for (let i = 0; i < 200; i++) await Promise.resolve();
     };
     await settle();
-    expect(last.state?.voice).toBe("aula/aula");
+    expect(last.state?.voice).toBe("aula/dora-es");
     expect(last.state?.theme?.notice).toBeUndefined();
     const expected = getEngine(capabilities).site.runNotice("phonon/noa", undefined);
     if (expected == null) throw new Error("phonon/noa has no notice");
@@ -137,9 +137,9 @@ test(
     expect(last.state?.voice).toBe("phonon/noa");
     expect(last.state?.theme?.notice).toBe(expected);
     expect(loads).toBe(1);
-    built.voices({ picked: "aula/aula" }, { chapter: 0, seconds: 0 });
+    built.voices({ picked: "aula/dora-es" }, { chapter: 0, seconds: 0 });
     await settle();
-    expect(last.state?.voice).toBe("aula/aula");
+    expect(last.state?.voice).toBe("aula/dora-es");
     expect(last.state?.theme?.notice).toBeUndefined();
     expect(loads).toBe(1);
   },

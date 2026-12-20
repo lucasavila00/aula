@@ -16,7 +16,7 @@ A run can change its voice with no change to the video and no change to a check 
 
 | Place | The voice |
 | --- | --- |
-| The video | None. `theme.narration.narrator` only recommends a voice. With none, the recommended voice is the default voice of the catalog, `aula/aula`. |
+| The video | None. `theme.narration.narrator` only recommends a voice. With none, the recommended voice is the default voice of the language, from the registry. |
 | `aula check`, `aula timeline`, `aula preview` | None. They have no `--voice`. |
 | `aula export` | `--voice <id>`, else the recommended voice. |
 | The player (`aula web`, `aula site`) | The Narrator row of the settings menu: "Use recommended", or one voice of the catalog. |
@@ -31,7 +31,7 @@ A limit that differs between voices is one fixed value: the smallest that all th
 
 ### A check that needs a time
 
-Some checks need the time of a cue: the pace of a chapter, the seconds of `aula timeline`, the stills of `aula preview`. Such a check always uses `aula/aula`, because it is fast: its duration predictor gives the time of each word and makes no sound. It never uses the narrator of the run.
+Some checks need the time of a cue: the pace of a chapter, the seconds of `aula timeline`, the stills of `aula preview`. Such a check always uses the default voice of the language, because it is fast: its duration predictor gives the time of each word and makes no sound. It never uses the narrator of the run.
 
 A threshold of such a check is one value that holds for all the voices of aula. The result is then valid for any narrator that is chosen later.
 
@@ -51,11 +51,11 @@ aula export out.mp4 --voice phonon/maeve   # Another voice speaks the same video
 ## How to apply
 
 - **A check or a text rule takes the language, never the voice.**
-- **A check that needs a time uses `aula/aula`.** Choose its threshold so that it holds for every voice.
+- **A check that needs a time uses the default voice of the language.** Choose its threshold so that it holds for every voice.
 - **A command that runs before the narration step has no `--voice`.**
 - **A new voice with a smaller limit lowers the one constant.** The limit then applies to every voice.
 
 ## Consequences
 
 - A fixed limit is stricter than some voices need.
-- The seconds of `aula check` and `aula timeline` are those of `aula/aula`. Another voice has its own clocks, so the length of a video can differ between two runs.
+- The seconds of `aula check` and `aula timeline` are those of the default voice of the language. Another voice has its own clocks, so the length of a video can differ between two runs.

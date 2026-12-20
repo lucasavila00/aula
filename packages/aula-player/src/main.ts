@@ -60,8 +60,9 @@ const app = await createApp(platform, {
   settings: siteStore(localStorage, root.href),
   // undefined when the page is not a secure context.
   caches: window.isSecureContext ? caches : null,
-  // aula-voice's weight file, from the request of the page's head (`voiceScript` of early.ts). Only
-  // this page has the code that reads it: a dynamic import, which the player lite never loads.
+  // The weight file of the default voice of the language, from the request of the page's head
+  // (`voiceScript` of early.ts). Only this page has the code that reads it: a dynamic import,
+  // which the player lite never loads.
   weights: async (capabilities, file) => {
     const { readWeights } = await import("./narrator/weights.ts");
     return readWeights(capabilities, file, window.aulaVoice);

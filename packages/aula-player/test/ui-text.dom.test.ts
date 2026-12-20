@@ -34,7 +34,7 @@ test("the language of the page's data picks the text: pt-BR gets Portuguese, en 
     host: "https://voice.example/",
     name: "aula-voice.avw",
   };
-  const base = { list: "site-ab.json", weights: { ...weights, bytes: 3, sha256: "sha" }, voices: ["aula/aula"] };
+  const base = { list: "site-ab.json", weights: { ...weights, bytes: 3, sha256: "sha" }, voices: ["aula/emma"] };
   expect(pageData(documentOf(JSON.stringify({ ...base, language: "pt-br" })))).toMatchObject({ language: "pt-br" });
   expect(uiStrings(pageData(documentOf(JSON.stringify({ ...base, language: "pt-br" }))).language)).toEqual(PORTUGUESE);
   expect(uiStrings(pageData(documentOf(JSON.stringify({ ...base, language: "en" }))).language)).toEqual(ENGLISH);
@@ -51,7 +51,7 @@ test("a pt-BR page: Portuguese controls, settings, side column and view labels",
   open = await openPage("intro/", {}, undefined, [], "pt-br");
   const page = open.page;
   const theme: VideoTheme = {
-    narrator: "aula/aula",
+    narrator: "aula/dora-pt",
     language: "pt-br",
     captions: { on: true, size: "medium", colors: "white-on-dark" },
     pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
@@ -91,7 +91,7 @@ test("a pt-BR page: Portuguese controls, settings, side column and view labels",
   document.querySelector<HTMLElement>("[data-open=narrator]")?.click();
   const dialog = document.querySelector("dialog.voices");
   expect(dialog?.querySelector("#voices-title")?.textContent).toBe("Narrador");
-  expect(dialog?.querySelector('[data-voice=""]')?.getAttribute("aria-label")).toBe("Usar o recomendado (aula-voice)");
+  expect(dialog?.querySelector('[data-voice=""]')?.getAttribute("aria-label")).toBe("Usar o recomendado (Dora)");
   expect(dialog?.textContent).toContain("Português brasileiro");
 });
 

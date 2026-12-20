@@ -3,7 +3,14 @@
 // render (render.ts) shows a state, and the loop (ui.ts) runs the effects through the edge
 // (edge.ts). No field of the state is read back from the DOM.
 
-import { catalogVoice, type Mode, type NarrationCatalog, type NarrationLanguage, type Voice } from "@beff/aula";
+import {
+  catalogLanguage,
+  catalogVoice,
+  type Mode,
+  type NarrationCatalog,
+  type NarrationLanguage,
+  type Voice,
+} from "@beff/aula";
 import type { InstrumentName, MusicMix } from "aula-music";
 import { effectiveVoice, type VoiceChoice } from "aula-voice";
 import type { Pauses, Tuning } from "aula-project";
@@ -523,7 +530,7 @@ export function start(
       mix: VIDEO,
       mode: VIDEO,
     },
-    videoValues: videoValues(null, SETTINGS_DEFAULTS.mode, catalog, hostNarrator),
+    videoValues: videoValues(null, SETTINGS_DEFAULTS.mode, catalog, hostNarrator, language),
     language,
     voices,
     hostNarrator,
@@ -1055,11 +1062,11 @@ function voiceOf(state: UiState, id: string): Voice {
   return catalogVoice(state.catalog, id);
 }
 
-/** The default voice of the catalog of `state`: the voice that a cancel or the slow-voice button
- * picks. The catalog comes with the list of the videos. */
+/** The default voice of the language of `state`: the voice that a cancel or the slow-voice
+ * button picks. The catalog comes with the list of the videos. */
 export function defaultVoice(state: UiState): string {
   if (state.catalog == null) throw new Error("the page has no catalog of the voices");
-  return state.catalog.defaultVoice;
+  return catalogLanguage(state.catalog, state.language).defaultVoice;
 }
 
 /** The name of the voice `id` (`voiceOf`). */
@@ -1213,25 +1220,27 @@ export function reduce(state: UiState, event: UiEvent): Step {
           ...state.videoValues,
           narrator:
             state.video?.theme == null
-              ? (state.hostNarrator ?? event.catalog.defaultVoice)
+              ? (state.hostNarrator ?? catalogLanguage(event.catalog, state.language).defaultVoice)
               : state.videoValues.narrator,
           mix: event.catalog.mix,
         },
       });
     case "scheme":
       return same({ ...state, videoValues: { ...state.videoValues, mode: event.mode } });
-    case "video":
+    case "video": {
       // A video that the build has not loaded keeps the video's values of the last one.
+      const language = event.theme?.language ?? state.language;
       return same({
         ...state,
-        language: event.theme?.language ?? state.language,
+        language,
         videoValues:
           event.theme == null
             ? state.videoValues
-            : videoValues(event.theme, state.videoValues.mode, state.catalog, state.hostNarrator),
+            : videoValues(event.theme, state.videoValues.mode, state.catalog, state.hostNarrator, language),
         video: { name: event.name, theme: event.theme },
         look: event.theme ?? state.look,
       });
+    }
     case "prepared":
       return state.picking?.id === event.id ? choose(state, state.picking.picked) : same(state);
     case "prepare failed":

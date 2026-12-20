@@ -898,7 +898,7 @@ export class Page implements View {
 
   /** The default voice of the catalog, or null before the page reads it. */
   defaultVoice(): string | null | undefined {
-    return this.ui.state.catalog?.defaultVoice;
+    return this.ui.state.catalog == null ? null : defaultVoice(this.ui.state);
   }
 
   /** The share of the seek bar under `x` (a client coordinate), from 0 to 1, or null. */

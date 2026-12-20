@@ -6,6 +6,8 @@ import type { Capabilities } from "@beff/diy";
 import {
   type AssetsCapability,
   type EngineClient,
+  type NarrationCatalog,
+  type NarrationLanguage,
   fault,
   getEngine,
   getEngineMemoized,
@@ -34,8 +36,8 @@ interface OpenRun {
 
 let run: OpenRun | undefined | null;
 
-/** The default voice of the catalog of the last run opened, or undefined before one. */
-let defaultVoice: string | null | undefined;
+/** The catalog of the last run opened, or undefined before one. */
+let catalog: NarrationCatalog | null | undefined;
 
 const OUTSIDE_HINT =
   "open a run first: await using run = await videoRun(capabilities); a test takes await nodeEngine() of @beff/aula/node";
@@ -71,7 +73,7 @@ export async function videoRun(capabilities: RunCapabilities): Promise<AsyncDisp
     open: 0,
     random: seededRandom(0),
   };
-  defaultVoice = given.site.catalog().defaultVoice;
+  catalog = given.site.catalog();
   const opened = run;
   opened.open += 1;
   let closed = false;
@@ -107,8 +109,13 @@ export const currentEngine = (): EngineClient => currentRun().engine;
 /** The functions of the engine of the open run. */
 export const engine = (): EngineClient["engine"] => currentEngine().engine;
 
-/** The default voice of the catalog of the last run opened, or undefined before one. */
-export const runDefaultVoice = (): string | null | undefined => defaultVoice;
+/** The default voice of `language` in the catalog of the last run opened (English before a
+ * language is given), or undefined before a run and for a language that the catalog does not have. */
+export const runDefaultVoice = (language?: NarrationLanguage | null | undefined): string | null | undefined => {
+  const rows = catalog?.languages ?? [];
+  if (language == null) return rows[0]?.defaultVoice;
+  return rows.find((row) => row.language === language)?.defaultVoice;
+};
 
 /** The project lexicon of `video` in the open run (`getLexiconMemoized`). */
 export const runLexicon = (video: LexiconOf): ProjectLexicon => currentRun().lexicon(video);

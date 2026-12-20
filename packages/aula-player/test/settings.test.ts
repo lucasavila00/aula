@@ -80,8 +80,9 @@ test("a narrator value that does not parse here, or an id that is not a voice of
     '{"narrator":"phonon/hugh"}',
     '{"_tag":"picked"}',
     '{"_tag":"picked","narrator":1}',
-    // An id that this player does not know: a voice of a newer version.
+    // An id that this player does not know: a voice of a newer version, or a retired id.
     '{"_tag":"picked","narrator":"phonon/nobody"}',
+    '{"_tag":"picked","narrator":"aula/retired"}',
     '{"_tag":"picked","narrator":"kokoro/af"}',
     // The shape of #1024 before #1040.
     '{"_tag":"picked","engine":"phonon","language":"en-gb","voice":"hugh"}',
@@ -110,7 +111,7 @@ test("each setting kept on one site is not seen on another site of the same orig
   const ptBr = siteStore(origin, "https://example.com/aula/pt-br/");
   const top = siteStore(origin, "https://example.com/");
   const picked: Choices = {
-    narrator: viewer("aula/aula"),
+    narrator: viewer("aula/emma"),
     captions: viewer({ on: false, size: "large" }),
     captionColors: viewer("yellow-on-dark"),
     captionWords: viewer(true),
@@ -132,7 +133,7 @@ test("each setting kept on one site is not seen on another site of the same orig
   expect(readSettings(ptBr, pageVoices("pt-br"))).toEqual(none);
   expect(readSettings(top, pageVoices("en"))).toEqual(none);
   // The old keys, with no path before them, are not read.
-  const old = memory({ "aula.mode": '{"mode":"dark"}', "aula.narrator": '{"_tag":"picked","narrator":"aula/aula"}' });
+  const old = memory({ "aula.mode": '{"mode":"dark"}', "aula.narrator": '{"_tag":"picked","narrator":"aula/emma"}' });
   expect(readSettings(siteStore(old, "https://example.com/aula/en/"), pageVoices("en"))).toEqual(none);
   // Each key of the origin is the key of the setting after the path of its site.
   expect([...origin.entries.keys()].toSorted()).toEqual(
@@ -291,7 +292,7 @@ test("a setting with no key is the video's value; a pick keeps the viewer's valu
 test("the video's value comes from the theme of the video: its narrator, its captions (with their colours) and its pauses; the speed, the mark of the spoken word and the mix, with no field in the theme, are their defaults; the mode's is the browser's mode", () => {
   const pauses = { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 };
   expect(videoValues(null, "light", CATALOG, null)).toEqual({
-    narrator: "aula/aula",
+    narrator: "aula/emma",
     captions: { on: true, size: "medium" },
     captionColors: "white-on-dark",
     captionWords: false,
@@ -300,6 +301,8 @@ test("the video's value comes from the theme of the video: its narrator, its cap
     mix: MIX,
     mode: "light",
   });
+  expect(videoValues(null, "light", CATALOG, null, "pt-br").narrator).toBe("aula/dora-pt");
+  expect(videoValues(null, "light", CATALOG, null, "es").narrator).toBe("aula/dora-es");
   const slow = { paragraphPauseSeconds: 3, sentencePauseSeconds: 0.5 };
   const theme = {
     narrator: "phonon/maeve",

@@ -90,13 +90,13 @@ uv run --frozen --project tools python -I tools/export_tagger.py es_core_news_sm
 
 #### aula-voice (`aula-voice/models/<release>/`)
 
-The weight file `aula-voice.avw` (AVW2, 17,204,864 bytes) of each language, with its `LICENSE` and `NOTICE` (Apache-2.0). Each is an asset of a release of [aula-voice](https://github.com/lucasavila00/aula-voice) with the same bytes:
+The weight file `aula-voice.avw` (AVW2, 17,204,864 bytes) of each aula voice, with its `LICENSE` and `NOTICE` (Apache-2.0). Each is an asset of a release of [aula-voice](https://github.com/lucasavila00/aula-voice) with the same bytes:
 
-| Language | Release | Made from |
-| --- | --- | --- |
-| en | `models-avw2-1c1077cb` | `v0.2.13` |
-| pt-BR | `models-avw2-b9ce01b0` | `v0.0.1-pt-br` |
-| es | `models-avw2-5b7fc1a5` | `v0.0.2-es-419` |
+| Voice | Language | Release | Made from |
+| --- | --- | --- | --- |
+| `aula/emma` | en | `models-avw2-1c1077cb` | `v0.2.13` |
+| `aula/dora-pt` | pt-BR | `models-avw2-b9ce01b0` | `v0.0.1-pt-br` |
+| `aula/dora-es` | es | `models-avw2-5b7fc1a5` | `v0.0.2-es-419` |
 
 To make it again: give `model.safetensors` and `config.json` of the source release to `weight-file` of the engine (the float32 AVW2 file), then in aula-voice run `uv run --frozen python -m aula_voice.avw2 IN OUT` (`src/aula_voice/avw2.py`). The `models-avw-*` releases hold the older AVW1 files, which are not the input of `avw2.py`.
 

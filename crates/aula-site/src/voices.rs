@@ -1,7 +1,7 @@
 // Written by packages/dev-scripts/phonon-voices.ts from the pinned catalogue. Do not edit.
 //! The one registry of the narration languages and of the voices: the ids, the tags and the
-//! locales of the languages, the weight file of aula-voice of each language, the files of the
-//! Phonon models, and the facts and the files of each voice. The rules that read it are in
+//! locales of the languages, the default voice of each language, the files of the Phonon models,
+//! and the facts and the files of each voice. The rules that read it are in
 //! [`crate::catalog`].
 
 use aula_cdn::{Pin, hosted};
@@ -29,7 +29,7 @@ pub(crate) const LANGUAGES: [Language; 3] = [
         tag: "en",
         subtitle: "eng",
         locales: &["en-GB", "en-US"],
-        aula_voice: hosted("1c1077cbeb8b63c356eb7eded3829e568d9b3408d724fa96cb43b54c4fce2e89"),
+        default_voice: "aula/emma",
     },
     Language {
         language: NarrationLanguage::PtBr,
@@ -37,15 +37,15 @@ pub(crate) const LANGUAGES: [Language; 3] = [
         tag: "pt-BR",
         subtitle: "por",
         locales: &["pt-BR"],
-        aula_voice: hosted("b9ce01b0f64ce783b2b36bdcef521df4c48e45e4d7e47aa7b21ed6c264a4f86e"),
+        default_voice: "aula/dora-pt",
     },
     Language {
         language: NarrationLanguage::Es,
         id: "es",
         tag: "es",
         subtitle: "spa",
-        locales: &["es-MX", "es-ES"],
-        aula_voice: hosted("5b7fc1a583981923788a02a1e5f8ba47376510d6cca2b0699f55673fcc8452ff"),
+        locales: &["es-419", "es-MX", "es-ES"],
+        default_voice: "aula/dora-es",
     },
 ];
 
@@ -70,24 +70,44 @@ const PHONON_40M_ES: [Pin; 3] = [
     hosted("353a6153d9bfacdfe9bd2426e4ae1d1c055c86a17cdb172ca3eacd1dfb454a22"),
 ];
 
-/// The voices, by id `<provider>/<voice>`: `aula/aula` (aula's own voice, which learns from
-/// Kokoro's British voice bf_emma; its files are the aula-voice weight file of each language),
-/// the voices of Cloudflare AI on aula-cloud (`cloud-aura2/pandora`, `cloud-aura2/aquila` and
-/// `cloud-gemini/kore`: each speaks one language, and has no files), then
-/// the English voices of Phonon, its Brazilian Portuguese voices and its Spanish voices. The
-/// license of each is the license of its model: a `CC-BY-NC-4.0` voice (Phonon 40M) is
-/// non-commercial. A Phonon voice's files are the weights, the tokenizer and the config of its
-/// model, then its own file.
-pub(crate) const VOICES: [Voice; 66] = [
+/// The voices, by id `<provider>/<voice>`: the aula voices (aula's own voice of each
+/// language, named after the Kokoro speaker it learns from: `aula/emma`, `aula/dora-pt` and
+/// `aula/dora-es`; each has its language's aula-voice weight file), the voices of Cloudflare AI
+/// on aula-cloud (`cloud-aura2/pandora`, `cloud-aura2/aquila` and `cloud-gemini/kore`: each
+/// speaks one language, and has no files), then the English voices of Phonon, its Brazilian
+/// Portuguese voices and its Spanish voices. The license of each is the license of its model: a
+/// `CC-BY-NC-4.0` voice (Phonon 40M) is non-commercial. A Phonon voice's files are the weights,
+/// the tokenizer and the config of its model, then its own file.
+pub(crate) const VOICES: [Voice; 68] = [
     Voice {
-        id: "aula/aula",
+        id: "aula/emma",
         provider: Provider::Aula,
         locale: "en-GB",
-        name: "aula-voice",
+        name: "Emma",
         gender: Gender::Female,
         description: "Fast, and loaded by default. aula's own voice.",
         license: "Apache-2.0",
-        files: &[],
+        files: &[hosted("1c1077cbeb8b63c356eb7eded3829e568d9b3408d724fa96cb43b54c4fce2e89")],
+    },
+    Voice {
+        id: "aula/dora-pt",
+        provider: Provider::Aula,
+        locale: "pt-BR",
+        name: "Dora",
+        gender: Gender::Female,
+        description: "Fast, and loaded by default. aula's own voice.",
+        license: "Apache-2.0",
+        files: &[hosted("b9ce01b0f64ce783b2b36bdcef521df4c48e45e4d7e47aa7b21ed6c264a4f86e")],
+    },
+    Voice {
+        id: "aula/dora-es",
+        provider: Provider::Aula,
+        locale: "es-419",
+        name: "Dora",
+        gender: Gender::Female,
+        description: "Fast, and loaded by default. aula's own voice.",
+        license: "Apache-2.0",
+        files: &[hosted("5b7fc1a583981923788a02a1e5f8ba47376510d6cca2b0699f55673fcc8452ff")],
     },
     Voice {
         id: "cloud-aura2/pandora",

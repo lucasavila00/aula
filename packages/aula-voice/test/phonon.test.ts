@@ -7,6 +7,7 @@ import { videoRun } from "@beff/aula";
 import {
   catalogVoice,
   getCatalogMemoized,
+  getEngine,
   narrationScript,
   memoryStorage,
   type PinnedFile,
@@ -55,7 +56,7 @@ function hugh(
   model: PhononModel,
   weights: PinnedFile,
 ): Narrator {
-  runStorage.set(`aula-voice-narrator:${language}`, reference);
+  runStorage.set(`aula-voice-narrator:${getEngine(bag).site.defaultVoice(language)}:${language}`, reference);
   runStorage.set(`phonon-model:${weights.sha256}`, model);
   return getPhononNarratorMemoized(
     { ...bag, phonon: () => Promise.reject(new Error("the test loads no runtime")), runStorage },

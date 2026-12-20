@@ -55,7 +55,7 @@ async function timings(
     }),
   );
   const narration = estimateNarration(tested, narrationScript(tested, project, [])[0] ?? [], "en");
-  const drawn = renderChapter(project, 0, { voice: "aula/aula", narration });
+  const drawn = renderChapter(project, 0, { voice: "aula/emma", narration });
   expect(drawn.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
   return [...rows].map(([name, row]) => `${name.padEnd(6)} ${row.join(" ")}`);
 }

@@ -9,6 +9,7 @@ import type { NarrationLanguage } from "@beff/aula";
 import type { Capabilities, Capability } from "@beff/diy";
 import {
   type AssetsCapability,
+  catalogLanguage,
   catalogVoice,
   getCatalogMemoized,
   getEngineMemoized,
@@ -33,6 +34,17 @@ export interface CloudCues {
 /** The finished cues of the page: a page that aula-cloud does not serve has none (an error). */
 export type CloudCuesCapability = Capability<"cloudCues", () => Promise<CloudCues>>;
 
+/** The default aula voice of `language`: the reference of the predicted clock of the cloud voice. */
+function getCloudReferenceMemoized(
+  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
+  language: NarrationLanguage,
+): Promise<Narrator> {
+  return once(capabilities, `cloud-reference:${language}`, async () => {
+    const catalog = await getCatalogMemoized(capabilities);
+    return getAulaVoiceNarratorMemoized(capabilities, catalogLanguage(catalog, language).defaultVoice, language);
+  });
+}
+
 /** The narrator of the cloud voice speaking `language`, kept in `runStorage`: each speech is the
  * finished cue of its key. Its predicted clock is aula-voice's. */
 function getCloudNarratorMemoized(
@@ -40,7 +52,6 @@ function getCloudNarratorMemoized(
   language: NarrationLanguage,
 ): Narrator {
   return once(capabilities, `cloud-narrator:${language}`, () => {
-    const reference = getAulaVoiceNarratorMemoized(capabilities, language);
     return speechNarrator(
       async (words, text) => {
         const cues = await capabilities.cloudCues();
@@ -60,7 +71,7 @@ function getCloudNarratorMemoized(
           },
         };
       },
-      (words, text) => reference.predict(words, text),
+      async (words, text) => (await getCloudReferenceMemoized(capabilities, language)).predict(words, text),
     );
   });
 }

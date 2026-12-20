@@ -30,7 +30,6 @@ import {
   type Diagnostic,
   type Either,
   fault,
-  getCatalogMemoized,
   getEngineMemoized,
   narrationScript,
   parseJson,
@@ -152,8 +151,7 @@ export async function narrateCloudCues(
   if (!parsed.success) return fault("aula-cloud gave no missing cues", "report it");
   const given: NarrationCuesAnswer = parsed.data;
   const missing = given.missing.map((hash) => cues.get(hash) ?? fault(`aula-cloud asked for no cue ${hash}`));
-  const { defaultVoice } = await getCatalogMemoized(capabilities);
-  const { tts } = await getEngineMemoized(capabilities);
+  const { site, tts } = await getEngineMemoized(capabilities);
   /** The speech of one sentence, from Cloudflare AI through the service. */
   const sound = async (text: string): Promise<Float32Array> => {
     const spoken = await answer(capabilities, `the speech of "${text}"`, `${service}/speech`, {
@@ -168,7 +166,7 @@ export async function narrateCloudCues(
   const work = async (): Promise<void> => {
     for (let at = next++; at < missing.length; at = next++) {
       const { cue, language, hash } = missing[at] ?? fault("no cue");
-      const reference = capabilities.narrator.of(defaultVoice, language);
+      const reference = capabilities.narrator.of(site.defaultVoice(language), language);
       const speech = await warpedSpeech(capabilities, cue.words, cue, sound, reference);
       const bytes = tts.finishedCue({
         samples: speech.samples,

@@ -38,8 +38,13 @@ pub(crate) fn build(core: &[Vec<u8>]) -> String {
     for bytes in core {
         hash.update(bytes);
     }
-    for language in aula_site::catalog::languages() {
-        hash.update(language.aula_voice.sha256.as_bytes());
+    for voice in aula_site::catalog::voices() {
+        if voice.provider != aula_site::catalog::Provider::Aula {
+            continue;
+        }
+        for file in voice.all_files() {
+            hash.update(file.sha256.as_bytes());
+        }
     }
     let digest = hash.finalize();
     hex(&digest)
