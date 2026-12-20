@@ -1656,8 +1656,9 @@ test(
     if (!("value" in read) || read.value.result !== "built")
       throw new Error(`not a built metadata file: ${JSON.stringify(read)}`);
     expect(read.value.snapshot.videos[0]?.id).toBe("two-columns");
-    expect(read.value.videos[0]?.thumbnail).toBeUndefined();
-    expect(read.value.narration).toBeUndefined();
+    expect(read.value.videos[0]?.thumbnail).toBeNull();
+    expect(read.value.times.narration).toBeNull();
+    expect(read.value.narration).toBeNull();
   },
 );
 

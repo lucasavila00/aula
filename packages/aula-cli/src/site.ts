@@ -570,15 +570,12 @@ export async function runSite(
   };
   if (!ok) return fail(asBuildErrors(errors));
 
-  let narration:
-    | {
-        narrator: string;
-        cueVoice: string;
-        cueBuild: string;
-        cueHashes: readonly string[];
-      }
-    | null
-    | undefined = null;
+  let narration: {
+    narrator: string;
+    cueVoice: string;
+    cueBuild: string;
+    cueHashes: readonly string[];
+  } | null | undefined = null;
   let narrated = 0;
   if (narrationUrl != null) {
     if (voice == null) return fault("the check passed, and the narration did not start", "report it");
@@ -639,7 +636,7 @@ export async function runSite(
       result: "built",
       times: {
         check,
-        ...(narrationUrl == null ? {} : { narration: narrated }),
+        narration: narrationUrl == null ? null : narrated,
         site: elapsed(start),
       },
       site: {
@@ -652,11 +649,11 @@ export async function runSite(
         description: description == null ? null : description,
         chapters,
         page,
-        ...(thumbnailPaths.has(id) ? { thumbnail: thumbnailPaths.get(id) } : {}),
+        thumbnail: thumbnailPaths.get(id) == null ? null : thumbnailPaths.get(id),
       })),
       player: { files: player, lite: LITE },
       hosted: built.hosted.map(({ key, sha256, bytes }) => ({ key, sha256, bytes })),
-      ...(narration == null ? {} : { narration }),
+      narration,
       snapshot,
     };
     await writeMetadata(capabilities, jsonMetadata, metadata);
