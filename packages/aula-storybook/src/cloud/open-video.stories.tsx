@@ -1,4 +1,4 @@
-// The Open video button of a draft in its four states: Loading… while its build runs, Error when
+// The Open video button of a commit in its four states: Loading… while its build runs, Error when
 // the build failed or stopped, Not built when the commit has no build, and Open video when it passed.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 

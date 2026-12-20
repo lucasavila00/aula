@@ -28,7 +28,10 @@ function branch(props: object): BranchProps {
   if (!has<BranchProps>(props, ["bar", "branch", "author", "builds", "commits", "videos"])) {
     throw new Error("a draft page of real/ has an older shape: run cloud-fixtures.ts again");
   }
-  return props;
+  if ("site" in props && typeof props.site === "string") return props;
+  const repository = "repository" in props && typeof props.repository === "string" ? props.repository : "";
+  const commit = "commit" in props && typeof props.commit === "string" ? props.commit : "";
+  return { ...props, site: `/r/${repository}/@${commit}/` };
 }
 
 function version(props: object): VersionProps {

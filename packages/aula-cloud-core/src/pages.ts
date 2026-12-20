@@ -113,9 +113,6 @@ export type JobDetail = JobRow & {
  * again. */
 export type DraftState = "open" | "published" | "closed";
 
-/** The filter of the Drafts tab. */
-export type DraftFilter = DraftState | "all";
-
 /** The kind of an item of a script: what the viewer hears (`say`, and the text of a `paragraph`),
  * sees (`show`, `open`) or plays (`embed`). */
 export type ScriptKind = "paragraph" | "say" | "show" | "open" | "embed";
@@ -163,17 +160,15 @@ export type Changes = {
   readonly videos: readonly VideoChange[];
 };
 
-/** A branch of a repository, with its last commit and its check. */
+/** A draft of a repository: its name, its id (the branch), its state, its check, and the time of
+ * its newest commit. `updated` is that time as relative text ("12 min ago"). */
 export type BranchRow = {
   readonly name: string;
+  readonly branch: string;
   readonly state: DraftState;
-  readonly commit: string;
-  readonly message: string;
-  readonly author: string;
-  readonly time: string;
   readonly check: Check;
-  /** The link of the first video of its newest build that passed, or null while no build passed. */
-  readonly link: string | null | undefined;
+  readonly time: string;
+  readonly updated: string;
 };
 
 /** One commit of a branch's history, with the state of its build. */
@@ -236,12 +231,9 @@ export type RepositoryProps = PageProps & {
   readonly series: readonly Series[];
 };
 
-/** The props of the Drafts tab of a repository: the drafts of the filter, and how many each filter
- * has. */
+/** The props of the Drafts tab of a repository: every draft, newest first. */
 export type BranchesProps = PageProps & {
   readonly repository: string;
-  readonly filter: DraftFilter;
-  readonly counts: { readonly [Filter in DraftFilter]: number };
   readonly branches: readonly BranchRow[];
 };
 
@@ -280,6 +272,8 @@ export type BranchProps = PageProps & {
   readonly refused: string | null | undefined;
   /** The warning when the build used an older aula than the app. Publish stays enabled. */
   readonly behind?: string | null | undefined;
+  /** The site of the head commit: `/r/<repository>/@<commit>/`. */
+  readonly site: string;
 };
 
 /** The props of the history of a branch of a repository. */
@@ -398,9 +392,8 @@ const encodedPath = (path: string): string => path.split("/").map(encodeURICompo
 export const branchUrl = (repository: string, branch: string): string =>
   `/projects/${repository}/drafts/${encodedPath(branch)}`;
 
-/** The Drafts tab of a repository, with a filter (open when absent). */
-export const draftsUrl = (repository: string, filter?: DraftFilter | null | undefined): string =>
-  `/projects/${repository}/drafts${filter == null || filter === "open" ? "" : `?state=${filter}`}`;
+/** The Drafts tab of a repository. */
+export const draftsUrl = (repository: string): string => `/projects/${repository}/drafts`;
 
 /** The History tab of a repository: its versions. */
 export const historyUrl = (repository: string): string => `/projects/${repository}/history`;
@@ -489,6 +482,11 @@ export const videoLinks = (
   videos: readonly string[],
   commit: string | null | undefined,
 ): string[] => videos.map((video) => `${app.origin}/r/${repository}/${commit == null ? "" : `@${commit}/`}${video}/`);
+
+/** The site of a commit: `/r/<repository>/@<commit>/`. A site with more than one video shows its
+ * list of videos at this path. */
+export const siteUrl = (app: URL, repository: string, commit: string): string =>
+  `${app.origin}/r/${repository}/@${commit}/`;
 
 /** A count with its singular or plural noun. */
 export const plural = (count: number, one: string, many: string): string =>
