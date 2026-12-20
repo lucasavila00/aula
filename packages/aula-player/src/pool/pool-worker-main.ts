@@ -15,10 +15,8 @@
 
 // oxlint-disable-next-line import/no-unassigned-import -- the polyfills of the supported browsers (vite.ts), first
 import "virtual:polyfills";
-import { printErrors } from "@beff/client";
 import { Capabilities } from "@beff/diy";
 import { videoRun } from "@beff/aula";
-import { type CloudVoiceJson, Parsers } from "aula-cloud-core";
 import { fault, importTex, memoryStorage, parseJson } from "aula-engine";
 import { PROVIDED_IMPORTS, type LoadFile, type VoiceLike, type WorkspaceFiles } from "aula-project";
 import { type CloudCues, type CloudCuesCapability, playerNarrator, type PhononCapability } from "aula-voice";
@@ -30,7 +28,8 @@ import { workerCrash } from "./worker-crash.ts";
 import type { NarratorCapability } from "./pool-browser.ts";
 import type { TaskModules } from "./tasks.ts";
 import { PAINT_TIMES } from "../render/protocol.ts";
-import { hostedFileName, packagedName, SITE_ROOT, wasmName } from "./voice-files.ts";
+import { HOST_DATA, hostedFileName, packagedName, SITE_ROOT, wasmName } from "./voice-files.ts";
+import type { PageHost } from "../host-data.ts";
 import { serveWorker } from "./serve.ts";
 import { oneThreadRuntime, THREADS, threadRuntime } from "./phonon-runtime.ts";
 import { PHONON_WASM, sharedModule } from "./phonon-wasm.ts";
@@ -152,33 +151,18 @@ const modules: LoadFile = async (path) => {
   return { url, exports: (await import(/* @vite-ignore */ url)) as unknown };
 };
 
-/** The file of the site root where aula-cloud describes the finished cues of the voice of aula-cloud
- * (`{ "voice", "build", "cues" }`), and the folder of each cue (`aula-cue/<hash>`). Another host has
- * neither. */
-const CLOUD_VOICE_FILE = "aula-cloud-voice.json";
-
-/** The finished cues of the voice of aula-cloud of the page (cloud.ts of aula-voice): an error on a page that
- * aula-cloud does not serve. */
+/** The finished cues of the voice of aula-cloud of the page (cloud.ts of aula-voice), from the host
+ * data that the page shares (`HOST_DATA`): an error on a page that has none. */
 async function readCloudCues(): Promise<CloudCues> {
-  const root = await siteRoot();
-  const response = await fetch(new URL(CLOUD_VOICE_FILE, root));
-  if (!response.ok) {
-    throw new Error(
-      `only aula-cloud has the cues of its voice: the page has no ${CLOUD_VOICE_FILE} (HTTP ${String(response.status)})`,
-    );
-  }
-  const json = parseJson(await response.text());
-  if (json._tag === "Left") throw json.left;
-  const parsed = Parsers.CloudVoiceJson.safeParse(json.right);
-  if (!parsed.success) {
-    throw new Error(`${CLOUD_VOICE_FILE} of aula-cloud: ${printErrors(parsed.errors)}`);
-  }
-  const data: CloudVoiceJson = parsed.data;
+  // The page shares its `PageHost` (src/host-data.ts), or null.
+  const narration: unknown = Reflect.get(Object(await shared(HOST_DATA)), "narration");
+  if (narration == null) throw new Error("only aula-cloud has the cues of its voice: the page has no host data");
+  const field = (name: keyof PageHost["narration"]): string => String(Reflect.get(Object(narration), name));
   return {
-    voice: data.voice,
-    build: data.build,
+    voice: field("cueVoice"),
+    build: field("cueBuild"),
     read: async (hash) => {
-      const cue = await fetch(new URL(`aula-cue/${hash}`, root));
+      const cue = await fetch(new URL(hash, field("cueFolder")));
       if (!cue.ok) throw new Error(`aula-cloud has no cue ${hash} (HTTP ${String(cue.status)})`);
       return new Uint8Array(await cue.arrayBuffer());
     },

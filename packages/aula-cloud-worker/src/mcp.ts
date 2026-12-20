@@ -365,7 +365,13 @@ export function mcpServer(
       if ("refused" in watched) return answer(`watch refused:\n${watched.refused}`, true);
       return {
         content: [
-          { type: "text", text: watched.state === "ready" ? `${watched.site}\n${watched.player}` : watched.state },
+          {
+            type: "text",
+            text:
+              watched.state === "ready"
+                ? `${watched.start.site}${watched.start.page}\n${watched.player}`
+                : watched.state,
+          },
         ],
         structuredContent: watched,
       };

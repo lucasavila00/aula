@@ -1,21 +1,20 @@
-// Stores a site of `aula site` from a build: one multipart upload of its tar into R2 at
-// sites/<id>.tar, checks each aula-bundle.json and the site list, and writes the index of its
-// files at sites/<id>.json last, with the id of its player (player-files.ts). The id of a site
-// comes from the job that made it (`siteId`): R2 is immutable (ADR 33), so a job has one site,
-// written one time.
-// The app runs none of the code of the site.
+// Stores the site of a build: one multipart upload of the tar of its `dist/` (but the files of its
+// player) into R2 at sites/<id>.tar, and its record at sites/<id>.json last: what the metadata file
+// of the build said (contract 1), the id of its player (player-files.ts) and the index of its
+// files. The Worker reads no file of the site: it checks that each video has its page. The id of a
+// site comes from the job that made it (`siteId`): R2 is immutable (ADR 33), so a job has one
+// site, written one time. The app runs none of the code of the site.
 
 import type { Capabilities } from "@beff/diy";
-import type { CloudVoiceJson } from "aula-cloud-core";
-import { type Either, parseJson } from "aula-engine/errors";
+import type { BuildBuilt } from "aula-cloud-core";
+import type { Either } from "aula-engine/errors";
 
 import type { WallClockCapability } from "./capabilities.ts";
-import { type BundleManifest, Parsers } from "./parsers.ts";
 import type { Settings } from "./env.ts";
 import { contentType } from "./mime.ts";
 import { concat } from "./pkt.ts";
 import { once } from "./r2.ts";
-import { CLOUD_VOICE_FILE, CUE_FOLDER, readSite, type SiteRecord, type SiteTarFile } from "./site.ts";
+import { readSite, type SiteRecord, type SiteTarFile } from "./site.ts";
 import { readTar, Refusal } from "./tar.ts";
 
 /** The parts of one multipart upload: the subset of R2MultipartUpload that a site tar uses. */
@@ -50,13 +49,6 @@ interface StoreBucket {
 export interface StoreEnv {
   readonly BUNDLES: StoreBucket;
 }
-/** The files of the player in a folder of aula site: the app keeps one copy of each in R2
- * (player-files.ts), not in the tar of the site. `lite.html` is the player lite, the page of the card of show
- * (src/main-lite.ts of aula-player). */
-export const PLAYER_FILES = /^(assets\/|isolation\.js$|lite\.html$)/;
-export const MANIFEST = "aula-bundle.json";
-/** The site list of aula site: what the root is, and its series. */
-export const SITE_LIST = /^site-[0-9a-f]+\.json$/;
 /** The size of one part of the multipart upload of a tar (R2 needs parts of at least 5 MB). */
 const PART = 10 * 1024 * 1024;
 
@@ -82,45 +74,36 @@ export async function siteId(job: string): Promise<string> {
 
 const tooLargeRefusal = (bytes: number): Refusal => new Refusal(413, `the site is larger than ${megabytes(bytes)} MB`);
 
-/** A site in R2: its id, and the folder of each video in it. */
+/** A site in R2: its id, and the id of each video in it. */
 export interface StoredSite {
   readonly id: string;
   readonly videos: readonly string[];
 }
 
-/** The folder of each video of a site whose files have the paths `paths`: the folder of each
- * aula-bundle.json, sorted. */
-const videoFolders = (paths: Iterable<string>): string[] =>
-  [...paths]
-    .filter(isManifest)
-    .map((path) => path.slice(0, -MANIFEST.length).replace(/\/$/, ""))
-    .toSorted();
-
-const isManifest = (path: string): boolean => path === MANIFEST || path.endsWith(`/${MANIFEST}`);
-
-/** The site `id` when R2 has its index: a job whose site R2 has stores no new site (ADR 33). */
+/** The site `id` when R2 has its record: a job whose site R2 has stores no new site (ADR 33). */
 export async function keptSite(bucket: R2Bucket, id: string): Promise<StoredSite | null | undefined> {
   const site = await readSite(bucket, id);
-  return site == null ? null : { id, videos: videoFolders(Object.keys(site.files)) };
+  return site == null ? null : { id, videos: site.videos.map((video) => video.id) };
 }
 
-/** Stores a tar of the folder of aula site at sites/<id>.tar and checks the site, or gives why it
- * is refused as a `Left` (then nothing of it stays in R2). Each build of the app goes through it:
- * the output of a Container is user input. The index of the files goes to sites/<id>.json last.
- * R2 has no condition for a multipart upload, so the store fails when R2 has the tar already: a
- * tar with no index is of a store that stopped, and R2 never replaces an object. */
+/** Stores the tar of `dist/` of the build `metadata` at sites/<id>.tar and checks the site, or
+ * gives why it is refused as a `Left` (then nothing of it stays in R2). Each build of the app goes
+ * through it: the output of a Container is user input. A file of the player (`player.files` of the
+ * metadata file, which the player `player` stores) is not kept in the tar. The record goes to
+ * sites/<id>.json last. R2 has no condition for a multipart upload, so the store fails when R2 has
+ * the tar already: a tar with no record is of a store that stopped, and R2 never replaces an
+ * object. */
 export async function storeSite(
   capabilities: Capabilities<WallClockCapability>,
   body: ReadableStream<Uint8Array>,
   env: StoreEnv,
   config: Settings,
   id: string,
-  cloud: CloudVoiceJson | null | undefined,
+  metadata: BuildBuilt,
   player: string,
 ): Promise<Either<Refusal, StoredSite>> {
   const files = new Map<string, SiteTarFile>();
-  const manifests = new Map<string, string>();
-  const lists: string[] = [];
+  const playerFiles = new Set(metadata.player.files.map((file) => file.path));
   const time: StoreTime = { read: 0, upload: 0, bytes: 0 };
   const started = capabilities.clock.wall();
   if ((await env.BUNDLES.head(`sites/${id}.tar`)) != null) {
@@ -141,28 +124,15 @@ export async function storeSite(
   const parts = new Parts(multipart, time);
   const tooLarge = tooLargeRefusal(config.maxBytes);
   const stream = indexedStream(capabilities, body, parts, config.maxBytes, time);
-  const read = await readTar(stream, config.maxBytes, tooLarge, async (path, size, offset, raw) => {
-    if (PLAYER_FILES.test(path)) return null;
-    // Contract 1 aula build writes its cloud voice files into the site too; the media origin
-    // answers these paths from sites/<id>.json and cues/<hash>, never from the tar.
-    if (path === CLOUD_VOICE_FILE || path.startsWith(`${CUE_FOLDER}/`)) return null;
-    const manifest = isManifest(path);
-    const isList = SITE_LIST.test(path);
-    let source: string | null | undefined = null;
-    if (manifest || isList) {
-      const chunks: Uint8Array[] = [];
-      for await (const chunk of raw) chunks.push(chunk);
-      source = new TextDecoder().decode(concat(chunks));
-    }
+  const read = await readTar(stream, config.maxBytes, tooLarge, async (path, size, offset) => {
+    if (playerFiles.has(path)) return null;
     time.bytes += size;
     files.set(path, { offset, size, type: contentType(path) });
-    if (manifest && source != null) manifests.set(path, source);
-    if (isList && source != null) lists.push(source);
     return null;
   });
   if (read._tag === "Left") return read;
   const tarEnd = capabilities.clock.wall();
-  const site = check({ files, manifests, lists }, player);
+  const site = check(files, metadata, player);
   if (site._tag === "Left") return site;
   const checked = capabilities.clock.wall();
   const completeStart = capabilities.clock.wall();
@@ -180,7 +150,7 @@ export async function storeSite(
   );
   const recordStart = capabilities.clock.wall();
   // Written one time (ADR 33): a key that R2 has is the site of the same job.
-  await env.BUNDLES.put(`sites/${id}.json`, JSON.stringify({ ...site.right, cloud }), once());
+  await env.BUNDLES.put(`sites/${id}.json`, JSON.stringify(site.right), once());
   console.log(
     JSON.stringify({
       message: "aula-cloud store",
@@ -194,7 +164,7 @@ export async function storeSite(
       siteJsonMs: capabilities.clock.wall() - recordStart,
     }),
   );
-  return { _tag: "Right", right: { id, videos: videoFolders(manifests.keys()) } };
+  return { _tag: "Right", right: { id, videos: metadata.videos.map((video) => video.id) } };
 }
 
 const megabytes = (bytes: number): string => String(Math.round(bytes / 1e6));
@@ -315,72 +285,31 @@ function indexedStream(
   });
 }
 
-interface SiteInput {
-  /** The index of each file but the player's: its offset and size in the tar, and its type. */
-  readonly files: Map<string, SiteTarFile>;
-  /** The text of each aula-bundle.json. */
-  readonly manifests: Map<string, string>;
-  /** The text of each site list. */
-  readonly lists: string[];
-}
-
-/** The manifest in text, or null when it is not one of a video bundle of aula. */
-function parseManifest(source: string): BundleManifest | null | undefined {
-  const json = parseJson(source);
-  if (json._tag === "Left") return null;
-  const parsed = Parsers.BundleManifest.safeParse(json.right);
-  if (!parsed.success) return null;
-  const manifest = parsed.data;
-  if (!/^[0-9A-Za-z.+-]+$/.test(manifest.aula)) return null;
-  if (!manifest.files.some((file) => file.path === manifest.entry)) return null;
-  return manifest;
-}
-
-/** Whether the text is a site list of aula site: what the web app reads of it (web.ts), the
- * kind of the root and the title and the videos of each series. */
-function isSiteList(source: string): boolean {
-  const json = parseJson(source);
-  return json._tag === "Right" && Parsers.SiteList.safeParse(json.right).success;
-}
-
 /** A site refused with 400 and `message`. */
 const refused = (message: string): Either<Refusal, SiteRecord> => ({ _tag: "Left", left: new Refusal(400, message) });
 
-/** The checks of a site: the site record of sites/<id>.json, with the id of its player, or a
- * refusal. */
-function check({ files, manifests, lists }: SiteInput, player: string): Either<Refusal, SiteRecord> {
-  if (manifests.size === 0) {
-    return refused(`the site has no ${MANIFEST}: run aula site in the folder of the repository`);
-  }
-  if (![...files.keys()].some((path) => SITE_LIST.test(path))) {
-    return refused("the site has no site list (site-<build>.json): aula site writes it beside the videos");
-  }
-  if (lists.length !== 1 || !lists.every(isSiteList)) {
-    return refused("the site list (site-<build>.json) is not the one of aula site");
-  }
-  let aula: string | null | undefined = null;
-  for (const [path, source] of manifests) {
-    const folder = path.slice(0, -MANIFEST.length);
-    const manifest = parseManifest(source);
-    if (manifest == null) return refused(`${path} is not the manifest of a video bundle of aula`);
-    for (const file of manifest.files) {
-      if (files.get(folder + file.path)?.size !== file.bytes) {
-        return refused(`${path} lists ${file.path} (${String(file.bytes)} bytes), and the site does not have it`);
-      }
+/** The checks of a site with the files `files` of the build `metadata`: the record of
+ * sites/<id>.json, with the id of its player, or a refusal. */
+function check(
+  files: ReadonlyMap<string, SiteTarFile>,
+  metadata: BuildBuilt,
+  player: string,
+): Either<Refusal, SiteRecord> {
+  for (const video of metadata.videos) {
+    if (!files.has(`${video.page}index.html`)) {
+      return refused(`the site has no page ${video.page}index.html of the video ${video.id}`);
     }
-    if (aula != null && aula !== manifest.aula) {
-      return refused(`the site has bundles of aula ${aula} and ${manifest.aula}: make the site again with one version`);
-    }
-    aula = manifest.aula;
   }
-  if (aula == null) return refused(`the site has no ${MANIFEST}`);
-  const only = manifests.size === 1 ? [...manifests.keys()][0] : undefined;
   return {
     _tag: "Right",
     right: {
-      aula,
+      contract: metadata.contract,
+      aula: metadata.aula,
+      site: metadata.site,
+      videos: metadata.videos,
       player,
-      open: only == null ? "" : only.slice(0, -MANIFEST.length),
+      lite: metadata.player.lite,
+      narration: metadata.narration,
       files: Object.fromEntries(files),
     },
   };

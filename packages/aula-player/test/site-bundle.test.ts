@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 
 import type { Listing, NarrationCatalog, SiteList, SiteListJson, SitePaths, Video } from "aula-engine";
 
+import type { PageHost } from "../src/host-data.ts";
 import { siteFiles, StaleListError } from "../src/site-bundle.ts";
 
 /** The version of aula of the page. */
@@ -29,8 +30,20 @@ const PATHS: SitePaths = {
   series: [],
   videos: BUNDLES.videos.map(({ id, bundle }) => ({ id, views: [], bundle })),
   hosted: [
-    { path: "aaa/voice.bin", url: "aula-assets/aaa/voice.bin", bytes: 3, sha256: "aaa" },
-    { path: "bbb/stem.wav", url: "https://stems.example/bbb/stem.wav", bytes: 4, sha256: "bbb" },
+    {
+      path: "aaa/voice.bin",
+      url: "aula-assets/aaa/voice.bin",
+      key: "aula-voice/aaa/voice.bin",
+      bytes: 3,
+      sha256: "aaa",
+    },
+    {
+      path: "bbb/stem.wav",
+      url: "https://stems.example/bbb/stem.wav",
+      key: "aula-ost/bbb/stem.wav",
+      bytes: 4,
+      sha256: "bbb",
+    },
   ],
 };
 
@@ -96,7 +109,7 @@ const withVideo = (video: Record<string, unknown>): Record<string, unknown> => (
 
 /** A site that serves the list `list` and a file of the bundle of each video, by URL: the files,
  * the URLs asked, and a function that sends the event of `changes`. */
-function site(list: SiteListJson | string) {
+function site(list: SiteListJson | string, host: Promise<PageHost | null | undefined>) {
   const text = new TextEncoder();
   const served: Record<string, string> = {
     [LIST_URL]: typeof list === "string" ? list : JSON.stringify(list),
@@ -118,6 +131,7 @@ function site(list: SiteListJson | string) {
     LIST_URL,
     AULA,
     ROOT,
+    host,
   );
   const change = async (): Promise<void> => {
     await Promise.all(listeners.map((listener) => listener()));
@@ -128,7 +142,7 @@ function site(list: SiteListJson | string) {
 const bytes = (text: string): Uint8Array => new TextEncoder().encode(text);
 
 test("the videos and the folder of each bundle come from the site list, and a file of a bundle from its folder", async () => {
-  const { files, asked } = site(RIGHT);
+  const { files, asked } = site(RIGHT, Promise.resolve(null));
   expect(await files.videos()).toEqual({ _tag: "Right", right: BUNDLES });
   expect(await files.file("a", "media/clips/demo.mp4")).toEqual({ _tag: "Right", right: bytes("mp4-bytes") });
   expect(await files.file("b c", "media/my photo.png")).toEqual({ _tag: "Right", right: bytes("png-bytes") });
@@ -137,7 +151,7 @@ test("the videos and the folder of each bundle come from the site list, and a fi
 });
 
 test("repeated and concurrent reads download each file one time", async () => {
-  const { files, asked } = site(RIGHT);
+  const { files, asked } = site(RIGHT, Promise.resolve(null));
   const [b1, b2, m1, m2] = await Promise.all([
     files.videos(),
     files.videos(),
@@ -151,7 +165,7 @@ test("repeated and concurrent reads download each file one time", async () => {
 });
 
 test("a file of a video that the site does not have, or that its folder does not have, is a Left", async () => {
-  const { files } = site(RIGHT);
+  const { files } = site(RIGHT, Promise.resolve(null));
   const other = await files.file("z", "aula-bundle.json");
   expect(other._tag === "Left" ? String(other.left) : other).toBe("Error: the site has no video z");
   const missing = await files.file("a", "media/missing.mp4");
@@ -159,14 +173,14 @@ test("a file of a video that the site does not have, or that its folder does not
 });
 
 test("the listing is the site's root, title, description and series, with no code and no media request", async () => {
-  const { files, asked } = site(RIGHT);
+  const { files, asked } = site(RIGHT, Promise.resolve(null));
   expect(await files.listing()).toEqual({ _tag: "Right", right: LISTING });
   expect(asked).toEqual([LIST_URL]);
 });
 
 test("diagnostics: the videos and the listing are the Left, with no bundle and no hosted file", async () => {
   const left: SiteListJson = { _tag: "Left", left: [{ severity: "error", message: "bad", stack: [], related: [] }] };
-  const { files } = site(left);
+  const { files } = site(left, Promise.resolve(null));
   expect(await files.videos()).toEqual(left);
   expect(await files.listing()).toEqual(left);
   expect((await files.file("a", "media/clips/demo.mp4"))._tag).toBe("Left");
@@ -176,7 +190,7 @@ test("diagnostics: the videos and the listing are the Left, with no bundle and n
 });
 
 test("a hosted file's URL is found by its SHA-256 in the paths of the list, absolute from the site root", async () => {
-  const { files, asked } = site(RIGHT);
+  const { files, asked } = site(RIGHT, Promise.resolve(null));
   expect(await files.hostedUrl({ name: "voice.bin", sha256: "aaa" })).toBe(
     "https://example.org/site/aula-assets/aaa/voice.bin",
   );
@@ -188,8 +202,28 @@ test("a hosted file's URL is found by its SHA-256 in the paths of the list, abso
   expect(asked).toEqual([LIST_URL]);
 });
 
+test("with host data, a hosted file's URL is the hosted of the host data and its key", async () => {
+  const host: PageHost = {
+    hosted: "https://media.example/",
+    narration: {
+      narrator: "cloud-aura2/pandora",
+      cueVoice: "v",
+      cueBuild: "b",
+      cueFolder: "https://media.example/s/x/aula-cue/",
+    },
+  };
+  const { files } = site(RIGHT, Promise.resolve(host));
+  expect(await files.host()).toBe(host);
+  expect(await files.hostedUrl({ name: "voice.bin", sha256: "aaa" })).toBe(
+    "https://media.example/aula-voice/aaa/voice.bin",
+  );
+  expect(await files.hostedUrl({ name: "stem.wav", sha256: "bbb" })).toBe(
+    "https://media.example/aula-ost/bbb/stem.wav",
+  );
+});
+
 test("after a change event, the files download again", async () => {
-  const { files, asked, served, change } = site(RIGHT);
+  const { files, asked, served, change } = site(RIGHT, Promise.resolve(null));
   let changes = 0;
   files.watch(() => {
     changes += 1;
@@ -203,7 +237,7 @@ test("after a change event, the files download again", async () => {
 });
 
 test("closing the files closes their downloads", async () => {
-  const { files } = site(RIGHT);
+  const { files } = site(RIGHT, Promise.resolve(null));
   expect(await files.listing()).toEqual({ _tag: "Right", right: LISTING });
   await files[Symbol.asyncDispose]();
   await expect(files.listing()).rejects.toThrow("Lazy value used after its scope closed");
@@ -220,7 +254,7 @@ test("an old list with videos and no series is stale, for the videos, the listin
       media: ["01-a/clips/demo.mp4"],
     },
   });
-  const { files } = site(old);
+  const { files } = site(old, Promise.resolve(null));
   await expect(files.listing()).rejects.toBeInstanceOf(StaleListError);
   await expect(files.videos()).rejects.toBeInstanceOf(StaleListError);
   const read = await files.file("a", "media/clips/demo.mp4");
@@ -236,6 +270,7 @@ test("a list that is not JSON, or not the shape of a site list, is stale", async
       LIST_URL,
       AULA,
       ROOT,
+      Promise.resolve(null),
     );
     await expect(files.listing()).rejects.toBeInstanceOf(StaleListError);
   }
@@ -243,7 +278,7 @@ test("a list that is not JSON, or not the shape of a site list, is stale", async
 
 test("a list whose views name no view of this build is stale", async () => {
   const future = shaped(withVideo({ id: "a", title: "A", description: null, chapters: 1, views: ["hologram"] }));
-  const { files } = site(future);
+  const { files } = site(future, Promise.resolve(null));
   await expect(files.listing()).rejects.toBeInstanceOf(StaleListError);
 });
 
@@ -288,6 +323,7 @@ test("a malformed list is stale, naming the parser's failure path", async () => 
       LIST_URL,
       AULA,
       ROOT,
+      Promise.resolve(null),
     );
     await expect(files.listing()).rejects.toThrow(new StaleListError(place));
   }
@@ -312,6 +348,7 @@ test("null diagnostic fields parse like absent ones", async () => {
         },
       ],
     }),
+    Promise.resolve(null),
   );
   const videos = await left.files.videos();
   expect(videos._tag).toBe("Left");
@@ -340,7 +377,7 @@ test("a Left with full diagnostics passes; fields the parser does not know are d
       },
     ],
   };
-  const { files } = site(JSON.stringify(left));
+  const { files } = site(JSON.stringify(left), Promise.resolve(null));
   const expected = {
     _tag: "Left",
     left: [

@@ -24,6 +24,7 @@ import type { SiteBundles } from "aula-project";
 import type { Speech as NarrationSpeech } from "aula-voice";
 import type { Crash } from "aula-ui/crash";
 import type { AssetStore } from "./asset-cache.ts";
+import type { PageHost } from "./host-data.ts";
 import type { PageVoice } from "./narrator/serve.ts";
 import type { SettingStore } from "./settings.ts";
 import type { FromProcessor, ToProcessor } from "./worklet.ts";
@@ -45,8 +46,12 @@ export interface FilesLike {
    * list shows before the engine loads; null when the bundle has diagnostics, and the build
    * worker lists them. */
   listing(): Promise<Either<Diagnostic[], Listing>>;
+  /** The host data of the page (`aula-host.json` of a site of `aula build`), read one time when the
+   * page opens; null on a page that has none. Another contract rejects with its one line. */
+  host(): Promise<PageHost | null | undefined>;
   /** The absolute URL of the hosted file `file`, found by its SHA-256 in the hosted files of the
-   * paths. A file that the site does not list rejects with an error that names it. */
+   * paths (at the `hosted` of the host data when the page has it). A file that the site does not
+   * list rejects with an error that names it. */
   hostedUrl(file: Pick<PinnedFile, "name" | "sha256">): Promise<string>;
   /** The engine's catalog (`SiteList.catalog` of aula-engine): the voices and the narration
    * languages, for the page, which has no engine on its main thread. It rejects when the bundle

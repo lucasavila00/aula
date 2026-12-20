@@ -1,5 +1,6 @@
-// The player store of a build (src/player-files.ts): R2 is immutable (ADR 33), so a second store
-// of the same player writes no object, and each player file is kept one time.
+// The player store of a build (src/player-files.ts): the player id comes from `player.files` of
+// the metadata file, each file of the tar is checked against that list, R2 is immutable (ADR 33),
+// so a second store of the same player writes no object, and each player file is kept one time.
 
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
@@ -9,7 +10,7 @@ import { join } from "node:path";
 
 import { expect, test } from "vitest";
 
-import { readPlayer, storePlayer } from "../src/player-files.ts";
+import { playerId, readPlayer, storePlayer } from "../src/player-files.ts";
 
 /** A plain fake R2 that keeps its objects and honours `If-None-Match: *`: a put of a key that it
  * has gives null and changes nothing. */
@@ -36,37 +37,67 @@ const FILES: Readonly<Record<string, string>> = {
   "lite.html": "<!doctype html>",
 };
 
-/** The tar of the player files and their player id: the SHA-256 of the `sha256sum` lines. */
-async function playerTar(): Promise<{ readonly body: ReadableStream<Uint8Array>; readonly id: string }> {
+/** `player.files` of the metadata file of these files. */
+const LISTED = Object.entries(FILES).map(([path, text]) => ({
+  path,
+  sha256: createHash("sha256").update(text).digest("hex"),
+  bytes: new TextEncoder().encode(text).length,
+}));
+
+/** A new fake R2 bucket. */
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a fake R2 bucket with the calls that a player store uses
+const emptyR2 = (): R2Bucket => new FakeR2() as unknown as R2Bucket;
+
+/** A stream of the bytes `tar`. */
+const streamOf = (tar: Uint8Array): ReadableStream<Uint8Array> =>
+  new Response(new Uint8Array(tar)).body ?? new ReadableStream();
+
+/** The tar of the player files. */
+async function makeTar(): Promise<Uint8Array> {
   await using folder = await mkdtempDisposable(join(tmpdir(), "aula-player-"));
   await mkdir(join(folder.path, "assets"));
   for (const [path, text] of Object.entries(FILES)) await writeFile(join(folder.path, path), text);
-  const tar = spawnSync("tar", ["-C", folder.path, "-c", "./assets", "./isolation.js", "./lite.html"]);
+  const tar = spawnSync("tar", ["-C", folder.path, "-c", "./assets/app.js", "./isolation.js", "./lite.html"]);
   if (tar.status !== 0) throw new Error(`tar failed: ${String(tar.stderr)}`);
-  const lines = Object.keys(FILES)
-    .toSorted()
-    .map(
-      (path) =>
-        `${createHash("sha256")
-          .update(FILES[path] ?? "")
-          .digest("hex")}  ${path}\n`,
-    )
-    .join("");
-  const id = createHash("sha256").update(lines).digest("hex");
-  return { body: new Response(new Uint8Array(tar.stdout)).body ?? new ReadableStream(), id };
+  return tar.stdout;
 }
 
+test("the player id is the SHA-256 of the sha256sum lines of player.files, sorted by path", async () => {
+  const lines = LISTED.map((file) => `${file.sha256}  ${file.path}\n`)
+    .toSorted()
+    .join("");
+  const id = createHash("sha256").update(lines).digest("hex");
+  expect(await playerId(LISTED)).toBe(id);
+  expect(await playerId(LISTED.toReversed())).toBe(id);
+});
+
 test("a player is stored one time: a second store of it writes no object", async () => {
+  const tar = await makeTar();
   const bucket = new FakeR2();
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a fake R2 bucket with the calls that a player store uses
   const r2 = bucket as unknown as R2Bucket;
-  const isPlayerFile = (path: string): boolean => Object.hasOwn(FILES, path);
-  const first = await playerTar();
-  expect(await storePlayer(r2, first.body, first.id, isPlayerFile)).toEqual({ _tag: "Right", right: null });
+  const id = await playerId(LISTED);
+  expect(await storePlayer(r2, streamOf(tar), LISTED, id)).toEqual({ _tag: "Right", right: null });
   expect(bucket.writes).toBe(4);
-  expect(Object.keys((await readPlayer(r2, first.id)) ?? {}).toSorted()).toEqual(Object.keys(FILES).toSorted());
+  expect(Object.keys((await readPlayer(r2, id)) ?? {}).toSorted()).toEqual(Object.keys(FILES).toSorted());
+  expect(await storePlayer(r2, streamOf(tar), LISTED, id)).toEqual({ _tag: "Right", right: null });
+  expect(bucket.writes).toBe(4);
+});
 
-  const second = await playerTar();
-  expect(await storePlayer(r2, second.body, second.id, isPlayerFile)).toEqual({ _tag: "Right", right: null });
-  expect(bucket.writes).toBe(4);
+test("a player file that is not in player.files, or has other bytes, or is absent is refused", async () => {
+  const tar = await makeTar();
+  const refusal = async (files: typeof LISTED): Promise<string> => {
+    const stored = await storePlayer(emptyR2(), streamOf(tar), files, await playerId(files));
+    if (stored._tag === "Right") throw new Error("no refusal");
+    return stored.left.message;
+  };
+  expect(await refusal(LISTED.filter((file) => file.path !== "isolation.js"))).toBe(
+    "isolation.js is not a player file of the metadata file",
+  );
+  expect(
+    await refusal(LISTED.map((file) => (file.path === "lite.html" ? { ...file, sha256: "0".repeat(64) } : file))),
+  ).toBe("the player file lite.html does not have the SHA-256 and the size of the metadata file");
+  expect(await refusal([...LISTED, { path: "more.js", sha256: "0".repeat(64), bytes: 1 }])).toBe(
+    "the site has no player file more.js",
+  );
 });

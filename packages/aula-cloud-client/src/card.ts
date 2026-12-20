@@ -2,16 +2,17 @@
 // JSON-RPC with the host over postMessage. The link Open in the app asks the host to open the link
 // (`ui/open-link`). The card does not publish.
 //
-// A click on Play calls the tool watch through the host, gets `lite.html` of the player (the
+// A click on Play calls the tool watch through the host, gets the lite page of the player (the
 // player lite) from the media origin with `fetch`, makes each URL of it absolute (no `<base>`:
-// Claude's CSP has `base-uri 'self'`), adds `<meta name="aula-site">` (the URL of the video), and plays it in a
+// Claude's CSP has `base-uri 'self'`), adds the `aula-lite` element (the lite start data of
+// contract 1: the site, the video and its page) as the first element of its head, and plays it in a
 // nested frame of a `blob:` document with `sandbox="allow-scripts"`. The code of the video runs
 // there, in an opaque origin:
 // the card handles only the messages of the host (`window.parent`), so that frame cannot call a
 // tool. The card itself loads no script of the media origin and puts none of its HTML in its own
 // document.
 
-import type { Card } from "aula-cloud-core";
+import type { Card, LiteStart } from "aula-cloud-core";
 
 import { CARD_REFUSED, CARD_RESULT, cardView, element, type CardActions } from "./card-view.ts";
 
@@ -22,12 +23,12 @@ interface ToolResult<T = { readonly cards?: readonly Card[] | null | undefined }
   readonly isError?: boolean | null | undefined;
 }
 
-/** What watch gives: the state of the build, and when it is ready, the URL of the video on its
- * site and the URL of `lite.html` of its player. */
+/** What watch gives: the state of the build, and when it is ready, the URL of the lite page of its
+ * player and the lite start data of the video. */
 interface Watched {
   readonly state?: "ready" | "loading" | "error" | null | undefined;
-  readonly site?: string | null | undefined;
   readonly player?: string | null | undefined;
+  readonly start?: LiteStart | null | undefined;
 }
 
 /** A JSON-RPC answer of the host. */
@@ -78,9 +79,9 @@ async function playerFrame(
   if (result.isError === true) return { refused: text(result) };
   const state = result.structuredContent?.state;
   if (state === "loading" || state === "error") return { state };
-  const site = result.structuredContent?.site;
+  const start = result.structuredContent?.start;
   const player = result.structuredContent?.player;
-  if (site == null || player == null) return { refused: "watch gave no URL of the video" };
+  if (start == null || player == null) return { refused: "watch gave no URL of the video" };
   const page = await fetch(player);
   if (!page.ok) return { refused: `${player}: HTTP ${String(page.status)}` };
   // An inert copy of the page: no script of it runs here, and it loads nothing. Claude's CSP has
@@ -92,10 +93,12 @@ async function playerFrame(
       if (value != null) node.setAttribute(name, new URL(value, player).href);
     }
   }
-  const meta = parsed.createElement("meta");
-  meta.name = "aula-site";
-  meta.content = site;
-  parsed.head.prepend(meta);
+  const lite = parsed.createElement("script");
+  lite.id = "aula-lite";
+  lite.type = "application/json";
+  // JSON in a script element: `<` as an escape, so that no `</script>` ends it.
+  lite.textContent = JSON.stringify(start).replaceAll("<", "\\u003c");
+  parsed.head.prepend(lite);
   const html = `<!doctype html>\n${parsed.documentElement.outerHTML}`;
   return { frame: URL.createObjectURL(new Blob([html], { type: "text/html" })) };
 }
