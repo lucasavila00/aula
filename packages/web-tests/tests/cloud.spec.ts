@@ -564,6 +564,9 @@ const expectWhiteText = async (button: Locator, token: string) => {
   }
 };
 
+/** The name of the link of a video card on the front page: its place, its title and its chapters. */
+const videoCard = (video: string) => new RegExp(`^\\d+\\. ${video} \\d+ chapters?$`);
+
 const shellQuote = (value: string): string => `'${value.replaceAll("'", `'\\''`)}'`;
 
 test("aula-cloud: builds give links that play, and git keeps a repository, with the tokens of the app", async ({
@@ -1989,15 +1992,15 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
 
     await page.goto(`${APP}/`);
     const finance = section("finance");
-    await expect(finance.getByRole("link", { name: "Two Columns", exact: true })).toHaveAttribute(
+    await expect(finance.getByRole("link", { name: videoCard("Two Columns") })).toHaveAttribute(
       "href",
       published("two-columns"),
     );
-    await expect(finance.getByRole("link", { name: "Two Columns Short", exact: true })).toHaveAttribute(
+    await expect(finance.getByRole("link", { name: videoCard("Two Columns Short") })).toHaveAttribute(
       "href",
       published("two-columns-short"),
     );
-    const firstWeekLink = section("onboarding").getByRole("link", { name: "Your First Week", exact: true });
+    const firstWeekLink = section("onboarding").getByRole("link", { name: videoCard("Your First Week") });
     await expect(firstWeekLink).toHaveAttribute("href", `${APP}/r/onboarding/two-columns-short/`);
     await expect(section("finance")).toContainText("2 videos");
     await expect(section("onboarding")).toContainText("1 video");
@@ -2139,7 +2142,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     // The site of the merge is named by the job of the merge, not by the job of the draft (ADR 33).
     expect(mergedJobs[0]?.["site"]).toMatch(/^[a-z2-7]{52}$/);
     await page.goto(`${APP}/`);
-    await expect(section("finance").getByRole("link", { name: "Two Columns by Bob", exact: true })).toHaveAttribute(
+    await expect(section("finance").getByRole("link", { name: videoCard("Two Columns by Bob") })).toHaveAttribute(
       "href",
       published("two-columns"),
     );
