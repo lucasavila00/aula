@@ -6,7 +6,6 @@
 | Auth | `Authorization: Bearer <token>` on `/git/` paths only; one header per request |
 | Token | From the MCP tool `remote`; write; 1 hour |
 | Storage | One Artifacts repository for each repository (`docs/contracts/stored-data.md`) |
-| Decision | ADR 31 |
 
 ## Names
 
