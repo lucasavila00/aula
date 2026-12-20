@@ -7,7 +7,7 @@
     "jsx": "react-jsx",
     "module": "preserve",
     "moduleResolution": "bundler",
-    // Cloudflare's Kumo block (src/kumo/, copied as `kumo add` writes it) has no `override`.
+    // Cloudflare's Kumo block (src/kumo/, a `kumo add` copy with aula's patches) has no `override`.
     "noImplicitOverride": false
   },
   "include": ["src/**/*.ts", "src/**/*.tsx"],

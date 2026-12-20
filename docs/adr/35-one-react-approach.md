@@ -12,7 +12,7 @@ All of aula's own React code follows one set of rules and one build. This covers
 | Manual memoization | No manual `useMemo`, `useCallback` or `memo`. The React Compiler memoizes the code.                                                                                                                                                                                      |
 | Build              | Vite with the React Compiler, through the shared plugin setup of `aula-engine/web`. The plugin compiles every `.ts` and `.tsx` file of `packages/`; a Vite build passes it no list. All React builds copy the one Tailwind stylesheet of `aula-ui`.                      |
 
-Vendored code is the only exception: Cloudflare's Kumo blocks in `packages/aula-cloud-client/src/kumo/` stay as `kumo add` copies them. Lint and format ignore them, and the React Compiler does not compile them.
+Vendored code is the only exception: Cloudflare's Kumo blocks in `packages/aula-cloud-client/src/kumo/` are `kumo add` copies with aula's patches on top. Lint and format ignore them, and the React Compiler does not compile them.
 
 The React lint profile of `oxlint.config.ts` checks every file of `packages/`. A new React file or package needs no change to `oxlint.config.ts`; a new Vite build calls the shared React Compiler plugin.
 
@@ -20,7 +20,7 @@ The React lint profile of `oxlint.config.ts` checks every file of `packages/`. A
 
 The player and the aula-cloud web app are one codebase in one language with one React version. Two profiles would let them drift: a rule added to one would not check the other, and a component moved between them would change its behavior. The React Compiler needs the whole source of a component to memoize it well, and the hooks rules check what the compiler expects. One rule set and one compiler configuration make a React component work the same way wherever it lives.
 
-Vendored Kumo code is not aula's code. Editing it to satisfy a rule would make the next `kumo add` copy harder to keep.
+Vendored Kumo code is not aula's code. aula patches it only for what the app needs, such as the Archive dialog and the labels. Rewriting it to satisfy the React rules would make it aula's code to keep.
 
 ## Consequences
 
