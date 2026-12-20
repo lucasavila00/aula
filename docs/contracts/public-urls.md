@@ -26,7 +26,7 @@ type Video = string; // BuildVideo.id
 
 | URL | Answer | Access |
 | --- | --- | --- |
-| `/s/<SiteId>/<path>` | User content of the site | Sign-in (ADR 25) |
+| `/s/<SiteId>/<path>` | User content of the site | Sign-in |
 | `/s/<SiteId>/aula-host.json` | `HostData` (`docs/contracts/build-play.md`) | Sign-in |
 | `/s/<SiteId>/aula-cue/<hash>` | One finished cue | Sign-in |
 | `/s/<SiteId>/aula-npm/<path>` | Player file | Public |
