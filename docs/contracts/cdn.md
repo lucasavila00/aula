@@ -5,7 +5,6 @@
 | Origin | `https://aula.lucasavila.com` (`HOSTED_ORIGIN`, `crates/aula-cdn/src/lib.rs`) |
 | Manifest | `crates/aula-cdn/hosted.tsv` |
 | Tool | `cargo run -p aula-cdn -- fetch \| public \| check \| upload` |
-| Decision | ADR 38 |
 
 ## Manifest row
 
