@@ -1,15 +1,15 @@
 // The guard of /git/<repository>.git: git's smart HTTP to the git repository of an aula repository
 // in Artifacts, with the token of the user. A push starts with its reference update requests, one
 // pkt-line for each ref that it changes ("<old> <new> <ref>"), then the pack. The git of a project
-// only grows (ADR 31): the guard refuses the whole push when it names main or a ref that is not a
-// draft (refs/heads/), deletes a draft, or moves a draft to a commit that does not have its head
-// in its history (a force push, or a new draft on a name that is taken). To see the history of an
-// update, it reads the commits of the pack (pack.ts), and the repository only for a commit that
-// the pack does not have. It also refuses a new commit whose committer email is not the email of
-// the person of its write token. Else it sends the push to Artifacts as it is. When Artifacts
-// accepts a push, the guard writes each new head in the cache of git and asks the Job of the first
-// build job of its commit to accept it, so that `list` shows the draft before the Workflow `Build`
-// starts.
+// only grows (ADR 31): the guard refuses the whole push when it updates more than one ref, names
+// main or a ref that is not a draft (refs/heads/), deletes a draft, or moves a draft to a commit
+// that does not have its head in its history (a force push, or a new draft on a name that is
+// taken). To see the history of an update, it reads the commits of the pack (pack.ts), and the
+// repository only for a commit that the pack does not have. It also refuses a new commit whose
+// committer email is not the email of the person of its write token. Else it sends the push to
+// Artifacts as it is. When Artifacts accepts a push, the guard writes each new head in the cache of
+// git and asks the Job of the first build job of its commit to accept it, so that `list` shows the
+// draft before the Workflow `Build` starts.
 // A request with two Authorization headers (a clone that keeps a token, and a `-c` with another)
 // gets a git ERR answer that says how to keep one.
 
@@ -23,6 +23,8 @@ import { descends, MAIN, repository as openRepository, tokenEmail, validReposito
 import { concat, FLUSH, pkt } from "./pkt.ts";
 
 const PROTECTED = "main is protected: push a draft, then publish";
+/** Why the guard refuses a push of more than one ref. */
+const ONE_DRAFT = "push one draft at a time: git push origin <draft>";
 /** The id of no commit: the old side of a new ref, the new side of a deletion. */
 const ZERO = "0".repeat(40);
 const BRANCH = "refs/heads/";
@@ -314,6 +316,11 @@ export async function guard(
       return text(400, "this is not a git push");
     }
     const refused = new Map<string, string>();
+    if (start.commands.length > 1) {
+      for (const command of start.commands) refused.set(command.ref, ONE_DRAFT);
+      await reader.cancel();
+      return refuse(start, refused);
+    }
     for (const command of start.commands) {
       const reason = refusedRef(command);
       if (reason != null) refused.set(command.ref, reason);

@@ -2,14 +2,45 @@
 // header carries the token of remote (`Bearer <token>` from http.extraHeader). When Artifacts
 // refuses the token (401), the guard answers with a git ERR pkt-line that says how to refresh it.
 // A request with two Authorization headers gets a git ERR pkt-line that says how to keep one. The
-// report of an accepted push gives the refs that Artifacts accepted.
+// report of an accepted push gives the refs that Artifacts accepted. A push of two refs is refused
+// before Artifacts sees it.
 
+import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
+import type { FetchCapability } from "../src/capabilities.ts";
 import type { Env } from "../src/env.ts";
 import { acceptedRefs, artifactHeaders, gitResponse, guard } from "../src/guard.ts";
 import { concat, FLUSH, pkt } from "../src/pkt.ts";
 import { clockAt, NO_NETWORK, NOW } from "./capabilities.ts";
+import { memoryD1 } from "./d1.ts";
+
+const ZERO = "0".repeat(40);
+const NEXT = "1".repeat(40);
+const ONE_DRAFT = "push one draft at a time: git push origin <draft>";
+
+/** The body of a receive-pack push of these two refs, with no pack: the guard refuses two refs
+ * before it reads the pack. */
+function twoRefs(one: string, two: string): Uint8Array {
+  return concat([pkt(`${ZERO} ${NEXT} ${one}\0report-status`), pkt(`${ZERO} ${NEXT} ${two}`), FLUSH]);
+}
+
+/** The payload of each pkt-line of `bytes`. */
+function payloads(bytes: Uint8Array): string[] {
+  const decoder = new TextDecoder();
+  const lines: string[] = [];
+  let at = 0;
+  while (at + 4 <= bytes.length) {
+    const length = parseInt(decoder.decode(bytes.subarray(at, at + 4)), 16);
+    if (length === 0) {
+      at += 4;
+      continue;
+    }
+    lines.push(decoder.decode(bytes.subarray(at + 4, at + length)).replace(/\n$/, ""));
+    at += length;
+  }
+  return lines;
+}
 
 test("the guard forwards the Authorization header of git", () => {
   const bearer = artifactHeaders(
@@ -110,4 +141,40 @@ test("the report of a push gives the refs that Artifacts accepted, with or witho
   ]);
   expect(acceptedRefs(banded, ["report-status", "side-band-64k"])).toEqual(accepted);
   expect(acceptedRefs(concat([pkt("unpack ok\n"), FLUSH]), ["report-status"])).toEqual([]);
+});
+
+test("a push of two refs is refused, and Artifacts gets nothing", async () => {
+  let sent = 0;
+  const capabilities = {
+    ...Capabilities.create<FetchCapability>({
+      http: async () => {
+        sent += 1;
+        throw new Error("Artifacts must get nothing");
+      },
+    }),
+    ...clockAt(() => NOW),
+  };
+  const repo = {
+    [Symbol.dispose]() {},
+    info: async () => ({ remote: "https://artifacts.example/finance.git" }),
+  };
+  const artifacts = { get: async () => repo };
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a fake Artifacts binding with the methods the guard uses
+  const binding = artifacts as unknown as Artifacts;
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the guard reads only DB and ARTIFACTS for this push
+  const env = { DB: memoryD1(async () => {}), ARTIFACTS: binding } as Env;
+  const request = new Request("https://videos.example.com/git/finance.git/git-receive-pack", {
+    method: "POST",
+    headers: { Authorization: "Bearer art_v2_x_secret?expires=4000000000" },
+    body: twoRefs("refs/heads/ana/one", "refs/heads/ana/two"),
+  });
+  const answer = await guard(capabilities, request, env, "finance", "/git-receive-pack");
+  expect(answer.status).toBe(200);
+  expect(answer.headers.get("content-type")).toBe("application/x-git-receive-pack-result");
+  expect(payloads(new Uint8Array(await answer.arrayBuffer()))).toEqual([
+    "unpack ok",
+    `ng refs/heads/ana/one ${ONE_DRAFT}`,
+    `ng refs/heads/ana/two ${ONE_DRAFT}`,
+  ]);
+  expect(sent).toBe(0);
 });
