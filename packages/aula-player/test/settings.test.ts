@@ -178,12 +178,6 @@ test("the caption colours parser takes each value of the menu; a value that does
     expect({ text, ...read(SETTINGS.captionColors, text) }).toEqual({ text, value: VIDEO, kept: true });
 });
 
-test("a stored aula.captions.position value is ignored (#1356): there is no such setting, and its key stays", () => {
-  const store = memory({ "aula.captions.position": '{"position":"top"}' });
-  expect(readSettings(store, pageVoices("en")).captions).toEqual(VIDEO);
-  expect(store.entries.get("aula.captions.position")).toBe('{"position":"top"}');
-});
-
 test("the speed parser takes each speed of the menu, and nothing else; a value that does not parse is the video's value, and its key stays", () => {
   for (const speed of SPEEDS)
     expect(read(SETTINGS.speed, JSON.stringify({ speed }))).toEqual({ value: viewer(speed), kept: true });

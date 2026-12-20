@@ -131,23 +131,17 @@ const times =
 
 /** The settings of the player.
  *
- * The kept shapes are a public contract: they stay in the browsers of viewers across versions. A
- * change never gives an old key a new meaning. A new field is optional, and its absence means the
- * old behaviour; a new shape gets a new key (for example `aula.captions.v2`), and the old key is
- * then not read. A value that this player cannot parse (a newer `_tag`, a newer shape) is ignored and
- * kept: its key changes only when the viewer changes that setting. Each key is the key of the
- * setting on the page's site (`siteKey`): `aula.mode` is `/aula/en/aula.mode` on the site at
- * `/aula/en/`. The keys with no path before them (before #1528) are not read.
+ * Each key has one shape, and a changed shape changes in place. A value that this player cannot
+ * parse is ignored and kept: its key changes only when the viewer changes that setting. Each key is
+ * the key of the setting on the page's site (`siteKey`): `aula.mode` is `/aula/en/aula.mode` on the
+ * site at `/aula/en/`.
  *
  * - `aula.narrator`: `{ "_tag": "picked", "narrator": "phonon/hugh" }` (#1040). The id of a voice
  *   that is not a voice of the page (`PageData.voices`: a voice of another repository that `aula web`
- *   served at the same origin and path, of another language), or a retired id such as the old
- *   shared aula voice, is not valid here: the video uses its recommended voice.
- *   `{ "_tag": "recommended" }` is the video's value.
+ *   served at the same origin and path, of another language) is not valid here: the video uses its
+ *   recommended voice. `{ "_tag": "recommended" }` is the video's value.
  * - `aula.captions`: `{ "on": false, "size": "large" }`.
  * - `aula.captions.colors`: `{ "colors": "yellow-on-dark" }` (#1159).
- * - `aula.captions.position` is no longer read (#1356): a stored value is ignored, and the
- *   captions are always at the bottom.
  * - `aula.captionWords`: `{ "on": true }` (#1198).
  * - `aula.speed`: `{ "speed": 1.5 }` (#1151).
  * - `aula.pauses`: `{ "paragraphPauseSeconds": 2, "sentencePauseSeconds": 1 }` (#1115). A pause
