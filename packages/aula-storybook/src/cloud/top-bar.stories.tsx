@@ -19,8 +19,6 @@ const draft: TopBarLevel = {
   name: "lucas-aula-0-43-0-1220",
   href: "/projects/test123/drafts/lucas-aula-0-43-0-1220",
 };
-const version: TopBarLevel = { kind: "version", name: "v1", href: "/projects/test123/history/1" };
-
 /** The bar of the live install: the user and the other projects stay; the path is the page's. */
 const bar = (path: readonly TopBarLevel[]): TopBarData => ({ ...realDraftPassed.bar, path });
 
