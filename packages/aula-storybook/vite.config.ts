@@ -1,7 +1,7 @@
 // The Vite configuration of the Storybook: the one Tailwind build of the repository
 // (generated/app.css of aula-ui, #2156) copied as aula-app.css, and the shared React Compiler
-// plugin (ADR 35) for the Storybook's React source and the aula-cloud client pages it renders.
-// Vendored Kumo is not compiled.
+// plugin (ADR 35) for the Storybook's React source, the aula-cloud client pages it renders and
+// aula-ui. Vendored Kumo is not compiled.
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
@@ -29,7 +29,7 @@ function stylesheet(): Plugin {
 
 export default defineConfig({
   plugins: [
-    reactCompiler(/\/packages\/(?:aula-cloud-client|aula-storybook)\/src\/(?!kumo\/)[^?]*\.tsx?$/),
+    reactCompiler(/\/packages\/(?:aula-cloud-client|aula-storybook|aula-ui)\/src\/(?!kumo\/)[^?]*\.tsx?$/),
     stylesheet(),
   ],
 });
