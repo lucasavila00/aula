@@ -22,19 +22,23 @@ declare const AULA_CLOUD_VERSION: string;
 /** The version of @beff/aula-cloud that this Worker is: the version of its Inertia pages. */
 export const cloudVersion = (): string => AULA_CLOUD_VERSION;
 
-const isVisit = (request: Request): boolean => request.headers.get("X-Inertia") === "true";
+/** Whether the request is an Inertia visit of the web app. */
+export const isVisit = (request: Request): boolean => request.headers.get("X-Inertia") === "true";
 
 /** The answer of a page: its component and props, at the URL of the request, for the web app of
- * `version`. A visit from a tab of another version gets 409: the tab loads the URL again. */
+ * `version`, with the HTTP `status` (200 unless the page is an error). A visit from a tab of
+ * another version gets 409: the tab loads the URL again. */
 export function page<Name extends keyof Pages>(
   request: Request,
   version: string,
   component: Name,
   props: Pages[Name],
+  status?: number | null | undefined,
 ): Response {
   if (isVisit(request) && request.headers.get("X-Inertia-Version") !== version) {
     return new Response(null, { status: 409, headers: { "X-Inertia-Location": request.url } });
   }
+  const httpStatus = status ?? 200;
   const url = new URL(request.url);
   const data = {
     component,
@@ -45,7 +49,7 @@ export function page<Name extends keyof Pages>(
     rescuedProps: [],
   };
   if (isVisit(request)) {
-    return Response.json(data, { headers: { "X-Inertia": "true", Vary: "X-Inertia" } });
+    return Response.json(data, { status: httpStatus, headers: { "X-Inertia": "true", Vary: "X-Inertia" } });
   }
   // `<` in JSON as \u003c: the script element ends at no text of the props.
   const json = JSON.stringify(data).replace(/</g, "\\u003c");
@@ -65,7 +69,10 @@ export function page<Name extends keyof Pages>(
 </body>
 </html>
 `;
-  return new Response(html, { headers: { "Content-Type": "text/html; charset=utf-8", Vary: "X-Inertia" } });
+  return new Response(html, {
+    status: httpStatus,
+    headers: { "Content-Type": "text/html; charset=utf-8", Vary: "X-Inertia" },
+  });
 }
 
 /** The answer of an action: the browser goes to the page at `path`. */

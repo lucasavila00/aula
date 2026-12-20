@@ -18,6 +18,7 @@ import type {
   DeploymentRow,
   DeploymentsProps,
   DraftState,
+  ErrorProps,
   HistoryProps,
   JobDetail,
   JobProps,
@@ -270,6 +271,7 @@ const page = (path: readonly TopBarLevel[], options?: PageOptions | null | undef
 });
 
 const homePath: TopBarLevel[] = [{ kind: "projects", name: "Projects", href: "/" }];
+const errorPath: TopBarLevel[] = [{ kind: "projects", name: "Error", href: "/" }];
 const projectPath = (repository: string): TopBarLevel[] => [
   { kind: "project", name: repository, href: repositoryUrl(repository) },
 ];
@@ -1389,6 +1391,18 @@ export const videoLongNames: VideoProps = {
   video: "long-video",
   title: longTitle,
   frame: "about:blank",
+};
+
+// An error answer of the app: an Inertia visit gets the Error page with its status and message.
+export const errorNotFound: ErrorProps = {
+  ...page(errorPath),
+  status: 404,
+  message: "demo-videos has no version 3",
+};
+export const errorConflict: ErrorProps = {
+  ...page(errorPath),
+  status: 409,
+  message: "a job that is not ended (build 3 is running)",
 };
 
 // The MCP card of the tool show.
