@@ -13,7 +13,9 @@ use aula_stage::markdown;
 
 use crate::catalog::pinned_file;
 use crate::catalog::{self, NarrationLanguage, Voice};
-use crate::{HostedFile, PinnedFile, SiteOptions, SitePaths, SiteVideo, hosted_file, site_paths};
+use crate::{
+    HostedFile, PinnedFile, SITE_NPM, SiteOptions, SitePaths, SiteVideo, hosted_file, site_paths,
+};
 
 /// Where a copied file comes from: a file of the built page, or a file of the repository (an imported
 /// file of a scene).
@@ -280,7 +282,7 @@ pub struct SiteFilesOptions {
     pub base: Option<String>,
     /// The code of the repository (none: a site of diagnostics).
     pub code: Option<SiteCode>,
-    /// The voices of `bundle.voices` of `aula.json` (`--copy-assets`); none: every voice.
+    /// The voices of `bundle.voices` of `aula.json` (`--copy-cdn`); none: every voice.
     pub bundled: Option<Vec<String>>,
     /// True when the page loads the hosted files from the site, which has copies of them.
     pub local_assets: bool,
@@ -437,12 +439,13 @@ fn page_error(message: impl Into<String>) -> Diagnostic {
     Diagnostic::error(message).code("site-page").hint("run `pnpm --filter @beff/aula-player build`")
 }
 
-/// The id of the page's build: the folder of its entry chunk, `assets/<id>/index.js`.
+/// The id of the page's build: the folder of its entry chunk, `aula-npm/assets/<id>/index.js`.
 fn build_id(page_files: &[String]) -> Result<String, Diagnostic> {
     page_files
         .iter()
         .find_map(|file| {
-            let id = file.strip_prefix("assets/")?.strip_suffix("/index.js")?;
+            let id =
+                file.strip_prefix(SITE_NPM)?.strip_prefix("assets/")?.strip_suffix("/index.js")?;
             (!id.is_empty() && !id.contains('/')).then(|| id.to_owned())
         })
         .ok_or_else(|| page_error("the site page has no entry chunk"))
@@ -1762,7 +1765,7 @@ mod tests {
     }
 
     fn page_files() -> Vec<String> {
-        vec!["index.html".into(), "assets/0a1b2c3d/index.js".into(), "isolation.js".into()]
+        vec!["index.html".into(), "aula-npm/assets/0a1b2c3d/index.js".into(), "isolation.js".into()]
     }
 
     fn text<'a>(files: &'a [SiteFile], path: &str) -> &'a str {
@@ -1929,7 +1932,7 @@ mod tests {
         assert_eq!(
             masked(&listing(&files)),
             concat!(
-                "assets/0a1b2c3d/index.js | text/javascript | copy Page assets/0a1b2c3d/index.js\n",
+                "aula-npm/assets/0a1b2c3d/index.js | text/javascript | copy Page aula-npm/assets/0a1b2c3d/index.js\n",
                 "isolation.js | text/javascript | copy Page isolation.js\n",
                 "index.html | text/html; charset=utf-8 | text\n",
                 "site-0a1b2c3d.json | application/json | text\n",
@@ -1954,15 +1957,15 @@ mod tests {
                 "next/code/next/one-4.js | text/javascript | code next/one-4.js @beff/aula=../aula-provide-beff-aula.js\n",
                 "next/code/next/one-4.js.map | application/json | source map next/one-4.js\n",
                 "llms.txt | text/plain; charset=utf-8 | text\n",
-                "aula-assets/<sha256>/major-125-pulse-0.wav | audio/wav | hosted <origin>/aula-ost/stems/<sha256>/major-125-pulse-0.wav\n",
-                "aula-assets/<sha256>/aula-voice.avw | application/octet-stream | hosted <origin>/aula-voice/models/aula-voice/<sha256>/aula-voice.avw\n",
-                "aula-assets/<sha256>/6PWnV0Nq4wu7RVBT.safetensors | application/octet-stream | hosted <origin>/aula-models/phonon/<sha256>/6PWnV0Nq4wu7RVBT.safetensors\n",
-                "aula-assets/<sha256>/major-125-pad-0.wav | audio/wav | hosted <origin>/aula-ost/stems/<sha256>/major-125-pad-0.wav\n",
-                "aula-assets/<sha256>/tokenizer.json | application/json | hosted <origin>/aula-models/phonon/<sha256>/tokenizer.json\n",
-                "aula-assets/<sha256>/major-125-piano-1.wav | audio/wav | hosted <origin>/aula-ost/stems/<sha256>/major-125-piano-1.wav\n",
-                "aula-assets/<sha256>/model.q8.gguf | application/octet-stream | hosted <origin>/aula-models/phonon/<sha256>/model.q8.gguf\n",
-                "aula-assets/<sha256>/config.json | application/json | hosted <origin>/aula-models/phonon/<sha256>/config.json\n",
-                "aula-assets/<sha256>/major-125-bass-3.wav | audio/wav | hosted <origin>/aula-ost/stems/<sha256>/major-125-bass-3.wav\n",
+                "aula-cdn/aula-ost/stems/<sha256>/major-125-pulse-0.wav | audio/wav | hosted <origin>/aula-ost/stems/<sha256>/major-125-pulse-0.wav\n",
+                "aula-cdn/aula-voice/models/aula-voice/<sha256>/aula-voice.avw | application/octet-stream | hosted <origin>/aula-voice/models/aula-voice/<sha256>/aula-voice.avw\n",
+                "aula-cdn/aula-models/phonon/<sha256>/6PWnV0Nq4wu7RVBT.safetensors | application/octet-stream | hosted <origin>/aula-models/phonon/<sha256>/6PWnV0Nq4wu7RVBT.safetensors\n",
+                "aula-cdn/aula-ost/stems/<sha256>/major-125-pad-0.wav | audio/wav | hosted <origin>/aula-ost/stems/<sha256>/major-125-pad-0.wav\n",
+                "aula-cdn/aula-models/phonon/<sha256>/tokenizer.json | application/json | hosted <origin>/aula-models/phonon/<sha256>/tokenizer.json\n",
+                "aula-cdn/aula-ost/stems/<sha256>/major-125-piano-1.wav | audio/wav | hosted <origin>/aula-ost/stems/<sha256>/major-125-piano-1.wav\n",
+                "aula-cdn/aula-models/phonon/<sha256>/model.q8.gguf | application/octet-stream | hosted <origin>/aula-models/phonon/<sha256>/model.q8.gguf\n",
+                "aula-cdn/aula-models/phonon/<sha256>/config.json | application/json | hosted <origin>/aula-models/phonon/<sha256>/config.json\n",
+                "aula-cdn/aula-ost/stems/<sha256>/major-125-bass-3.wav | audio/wav | hosted <origin>/aula-ost/stems/<sha256>/major-125-bass-3.wav\n",
             )
         );
         assert_eq!(
@@ -1970,7 +1973,7 @@ mod tests {
             concat!(
                 "<!DOCTYPE html>\n<html data-aula-video lang=\"en\">\n  <head>\n    <base href=\"../../\" />\n",
                 "    <script id=\"aula-page\" type=\"application/json\">{\"list\":\"site-0a1b2c3d.json\",",
-                "\"weights\":{\"url\":\"aula-assets/<sha256>/aula-voice.avw\",\"host\":\"<origin>/aula-voice/models/aula-voice/\",\"name\":\"aula-voice.avw\",\"bytes\":17204864,\"sha256\":\"<sha256>\"},\"language\":\"en\",\"voices\":[\"aula/emma\",\"phonon/maeve\"],\"narrator\":null,\"host\":null}</script>\n",
+                "\"weights\":{\"url\":\"aula-cdn/aula-voice/models/aula-voice/<sha256>/aula-voice.avw\",\"host\":\"<origin>/aula-voice/models/aula-voice/\",\"name\":\"aula-voice.avw\",\"bytes\":17204864,\"sha256\":\"<sha256>\"},\"language\":\"en\",\"voices\":[\"aula/emma\",\"phonon/maeve\"],\"narrator\":null,\"host\":null}</script>\n",
                 "    <title>The start-here</title>\n",
                 "    <meta property=\"og:title\" content=\"The start-here\" />\n",
                 "    <meta property=\"og:description\" content=\"A dot &amp; a &quot;line&quot;.\" />\n  </head>\n",

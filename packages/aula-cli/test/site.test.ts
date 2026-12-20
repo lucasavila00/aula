@@ -103,7 +103,7 @@ function pageDataOf(html: string): unknown {
 }
 
 /** The folder of the copies of the hosted files in a site. */
-const COPIES = "aula-assets";
+const COPIES = "aula-cdn";
 
 /** The copy of `file` in a site, from its root (`site-paths` of the engine). */
 function copyOf(file: PinnedFile): string {
@@ -156,11 +156,11 @@ async function listFile(out: string): Promise<string> {
   return name;
 }
 
-/** The build id the entry script of the page `html` names: the folder of `assets/<id>/index.js`
+/** The build id the entry script of the page `html` names: the folder of `aula-npm/assets/<id>/index.js`
  * (#504), from which the entry script names the site list (`site-<id>.json`, #1314). */
 function entryId(html: string): string {
-  const src = /<script type="module"[^>]*src="[^"]*assets\/([^/]+)\/index\.js"/.exec(html)?.[1];
-  if (src == null) throw new Error("the page has no entry chunk under assets/<id>/");
+  const src = /<script type="module"[^>]*src="[^"]*aula-npm\/assets\/([^/]+)\/index\.js"/.exec(html)?.[1];
+  if (src == null) throw new Error("the page has no entry chunk under aula-npm/assets/<id>/");
   return src;
 }
 
@@ -360,7 +360,10 @@ test(
       host: null,
     });
     expect(existsSync(path.join(out, COPIES))).toBe(false);
-    expect(existsSync(path.join(out, "assets"))).toBe(true);
+    expect(existsSync(path.join(out, "aula-npm"))).toBe(true);
+    expect(existsSync(path.join(out, "assets"))).toBe(false);
+    expect(existsSync(path.join(out, "lite.html"))).toBe(false);
+    expect(existsSync(path.join(out, "isolation.js"))).toBe(true);
     expect(existsSync(path.join(out, "videos"))).toBe(false);
     // The site list at the build's name: `site-<id>.json`, `<id>` the folder of the entry chunk
     // the page names.
@@ -457,7 +460,9 @@ test(
     const { out } = await builtSeries();
     // The only Markdown files are the licenses of the player page.
     const files = await fs.readdir(out, { recursive: true });
-    expect(files.filter((file) => file.endsWith(".md") && !file.startsWith("third-party-licenses"))).toEqual([]);
+    expect(files.filter((file) => file.endsWith(".md") && !file.startsWith("aula-npm/third-party-licenses"))).toEqual(
+      [],
+    );
     expect(await fs.readFile(path.join(out, "llms.txt"), "utf8")).toBe(
       "# Series\n\n- [Start Here](start-here/article/)\n",
     );
@@ -600,7 +605,14 @@ test(
       .map((file) => file.slice(file.indexOf("/media/") + "/media/".length));
     expect([...new Set(written)].toSorted()).toEqual(media);
     // No file at a name that is not a video, a missing asset or a missing file.
-    const missing = ["nothing/index.html", "nothing", "x.png", "assets/00000000/index.js", "isolation.jsx", "a/b/c"];
+    const missing = [
+      "nothing/index.html",
+      "nothing",
+      "x.png",
+      "aula-npm/assets/00000000/index.js",
+      "isolation.jsx",
+      "a/b/c",
+    ];
     expect(missing.filter((file) => existsSync(path.join(out, file)))).toEqual([]);
   },
 );
@@ -991,7 +1003,7 @@ test("a site list in the output folder that lists no files is an error, before t
 });
 
 test(
-  "--copy-assets: the site has the files of the default aula voice and the stems of each bed, and the page loads them from there",
+  "--copy-cdn: the site has the files of the default aula voice and the stems of each bed, and the page loads them from there",
   { timeout: 60_000 },
   async () => {
     await using run = await videoRun(await nodeEngine());
@@ -1008,7 +1020,7 @@ test(
       "d/index.ts": music("d", "d").replace("title:", "draft: true, title:"),
     });
     const lines: string[] = [];
-    await site(capabilities(lines), { folder: repository, out, base: "/videos/", copyAssets: true });
+    await site(capabilities(lines), { folder: repository, out, base: "/videos/", copyCdn: true });
     const pinned = [
       aulaVoiceWeights(),
       ...pickBed(tested, "major-125", "a").files,
@@ -1038,7 +1050,7 @@ test(
     }
     expect(lines.at(-1)).toMatch(new RegExp(`: 3 videos, ${String(new Set(files).size)} files, `));
 
-    // A run with no --copy-assets removes the copies, and the page loads the files from the hosts.
+    // A run with no --copy-cdn removes the copies, and the page loads the files from the hosts.
     await site(capabilities([]), { folder: repository, out, base: null });
     expect(existsSync(path.join(out, COPIES))).toBe(false);
     expect(pageDataOf(await fs.readFile(path.join(out, "index.html"), "utf8"))).toEqual({
@@ -1052,7 +1064,7 @@ test(
   },
 );
 
-test("--copy-assets copies the Phonon files of the voices of bundle.voices, and the dialog lists only those (#1560)", async () => {
+test("--copy-cdn copies the Phonon files of the voices of bundle.voices, and the dialog lists only those (#1560)", async () => {
   await using run = await videoRun(await nodeEngine());
   await using repositoryFolder = await temp();
   const repository = repositoryFolder.path;
@@ -1067,7 +1079,7 @@ test("--copy-assets copies the Phonon files of the voices of bundle.voices, and 
     ),
     "b/index.ts": emptyProject("b", "B", false),
   });
-  await site(capabilities([]), { folder: repository, out, base: null, copyAssets: true });
+  await site(capabilities([]), { folder: repository, out, base: null, copyCdn: true });
   const files = [
     aulaVoiceWeights(),
     ...catalogVoice(catalogNow(), "phonon/maeve").files,
@@ -1079,13 +1091,13 @@ test("--copy-assets copies the Phonon files of the voices of bundle.voices, and 
   });
   // `"all"` bundles every voice.
   await write(repository, aulaJson({ voices: "all" }));
-  await site(capabilities([]), { folder: repository, out, base: null, copyAssets: true });
+  await site(capabilities([]), { folder: repository, out, base: null, copyCdn: true });
   const freya = catalogVoice(catalogNow(), "phonon/freya").files[0];
   if (freya == null) throw new Error("phonon/freya has no file");
   expect(existsSync(path.join(out, copyOf(freya)))).toBe(true);
 });
 
-test("--copy-assets stops at a voice of a video that bundle.voices does not have; with no --copy-assets, bundle does nothing (#1560)", async () => {
+test("--copy-cdn stops at a voice of a video that bundle.voices does not have; with no --copy-cdn, bundle does nothing (#1560)", async () => {
   await using run = await videoRun(await nodeEngine());
   await using repositoryFolder = await temp();
   const repository = repositoryFolder.path;
@@ -1099,7 +1111,7 @@ test("--copy-assets stops at a voice of a video that bundle.voices does not have
       'theme: { narration: { narrator: "phonon/hugh" } }, title:',
     ),
   });
-  await expect(site(capabilities([]), { folder: repository, out, base: null, copyAssets: true })).rejects.toThrow(
+  await expect(site(capabilities([]), { folder: repository, out, base: null, copyCdn: true })).rejects.toThrow(
     'video "intro" recommends "phonon/hugh", but the site bundles only the voices in bundle.voices of aula.json, and "phonon/hugh" is not there',
   );
   expect(existsSync(path.join(out, "index.html"))).toBe(false);
@@ -1107,7 +1119,7 @@ test("--copy-assets stops at a voice of a video that bundle.voices does not have
   await write(repository, {
     "aula.json": JSON.stringify({ entry: "./index.ts", theme: "./theme.ts", language: "en" }),
   });
-  await expect(site(capabilities([]), { folder: repository, out, base: null, copyAssets: true })).rejects.toThrow(
+  await expect(site(capabilities([]), { folder: repository, out, base: null, copyCdn: true })).rejects.toThrow(
     /video "intro" recommends "phonon\/hugh"/,
   );
   await site(capabilities([]), { folder: repository, out, base: null });
@@ -1723,7 +1735,8 @@ test(
       times: { check: expect.any(Number), narration: expect.any(Number), site: expect.any(Number) },
     });
     expect(isPng(await fs.readFile(thumb))).toBe(true);
-    expect(metadata.player.lite).toBe("lite.html");
+    expect(metadata.player.lite).toBe("aula-npm/lite.html");
+    expect(metadata.player.files.every((file) => file.path.startsWith("aula-npm/"))).toBe(true);
     for (const file of metadata.player.files) {
       const bytes = await fs.readFile(path.join(out, file.path));
       expect(file.bytes).toBe(bytes.length);
@@ -1801,4 +1814,74 @@ test("aula site takes --narration, --json-metadata and --thumbnails, and each is
   expect(parseArgs("site", ["out", "--narration", "http://n"]).values.get("--narration")).toBe("http://n");
   expect(parseArgs("site", ["out", "--json-metadata", "a.json"]).values.get("--json-metadata")).toBe("a.json");
   expect(parseArgs("site", ["out", "--thumbnails", "thumbs"]).values.get("--thumbnails")).toBe("thumbs");
+  expect(parseArgs("site", ["out", "--copy-cdn"]).flags.has("--copy-cdn")).toBe(true);
+});
+
+test("each file of a site is in aula-npm/, in aula-cdn/ with --copy-cdn, or is user content", async () => {
+  await using run = await videoRun(await nodeEngine());
+  await using repositoryFolder = await temp();
+  const repository = repositoryFolder.path;
+  await using outFolder = await temp();
+  const out = outFolder.path;
+  await write(repository, {
+    ...ROOT_FILES,
+    "index.ts": seriesModule("s", "T", ["a"], ""),
+    "a/index.ts": emptyProject("a", "A", false),
+  });
+  await site(capabilities([]), { folder: repository, out, base: null });
+  const user = new Set(["index.html", "isolation.js", "llms.txt"]);
+  for (const file of (await filesIn(out)).files) {
+    if (file.startsWith("aula-npm/")) continue;
+    if (file.startsWith("aula-cdn/")) throw new Error(`${file} is a CDN copy with no --copy-cdn`);
+    if (user.has(file) || /^site-[0-9a-f]+\.json$/.test(file) || file.startsWith("a/") || file.startsWith("s/"))
+      continue;
+    throw new Error(`${file} is not aula-npm/, aula-cdn/ or user content`);
+  }
+  expect((await filesIn(out)).files.some((file) => file.startsWith("aula-npm/"))).toBe(true);
+  expect(existsSync(path.join(out, "aula-npm", "lite.html"))).toBe(true);
+
+  await site(capabilities([]), { folder: repository, out, base: null, copyCdn: true });
+  const copied = (await filesIn(out)).files.filter((file) => file.startsWith("aula-cdn/"));
+  expect(copied.length).toBeGreaterThan(0);
+  for (const file of (await filesIn(out)).files) {
+    if (file.startsWith("aula-npm/") || file.startsWith("aula-cdn/")) continue;
+    if (user.has(file) || /^site-[0-9a-f]+\.json$/.test(file) || file.startsWith("a/") || file.startsWith("s/"))
+      continue;
+    throw new Error(`${file} is not aula-npm/, aula-cdn/ or user content`);
+  }
+  const list = await listJson(out);
+  for (const hosted of list.paths.hosted) {
+    expect(hosted.url.startsWith("aula-cdn/")).toBe(true);
+    expect(copied).toContain(hosted.url);
+    expect(hosted.url).toBe(`aula-cdn/${hosted.key}`);
+  }
+});
+
+test("the aula-npm/ of two repositories has the same bytes", async () => {
+  await using run = await videoRun(await nodeEngine());
+  await using firstFolder = await temp();
+  await using secondFolder = await temp();
+  await using firstOut = await temp();
+  await using secondOut = await temp();
+  await write(firstFolder.path, {
+    ...ROOT_FILES,
+    "index.ts": seriesModule("s", "One", ["a"], ""),
+    "a/index.ts": emptyProject("a", "A", false),
+  });
+  await write(secondFolder.path, {
+    ...ROOT_FILES,
+    "index.ts": seriesModule("s", "Two", ["b"], ""),
+    "b/index.ts": emptyProject("b", "B", false),
+  });
+  await site(capabilities([]), { folder: firstFolder.path, out: firstOut.path, base: null });
+  await site(capabilities([]), { folder: secondFolder.path, out: secondOut.path, base: null });
+  const first = (await filesIn(firstOut.path)).files.filter((file) => file.startsWith("aula-npm/"));
+  const second = (await filesIn(secondOut.path)).files.filter((file) => file.startsWith("aula-npm/"));
+  expect(first).toEqual(second);
+  expect(first.length).toBeGreaterThan(0);
+  for (const file of first) {
+    const a = await fs.readFile(path.join(firstOut.path, file));
+    const b = await fs.readFile(path.join(secondOut.path, file));
+    expect(a.equals(b)).toBe(true);
+  }
 });

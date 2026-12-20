@@ -44,9 +44,12 @@ pub use files::{
 };
 pub use out::{SiteRemoval, list_name};
 
-/// The folder of the hosted files in a site that has copies of them (`aula site --copy-assets`)
-/// and in `aula web`, which serves them from the CLI's asset cache.
-pub const SITE_ASSETS: &str = "aula-assets/";
+/// The folder of the player in a site: each file of the npm package of the CLI.
+pub const SITE_NPM: &str = "aula-npm/";
+
+/// The folder of the copies of the CDN files in a site (`aula site --copy-cdn`) and in
+/// `aula web`, which serves them from the CLI's asset cache. A copy is at `aula-cdn/<key>`.
+pub const SITE_CDN: &str = "aula-cdn/";
 
 /// A file that aula loads from a host, as it is pinned: its host (a base URL that ends with
 /// `/`), its name on the host, its size and its SHA-256.
@@ -187,7 +190,7 @@ pub struct SiteVideo {
 
 /// What a site is made with besides its videos: the id of the page's build, the ids of the
 /// series that have a page, the hosted files that the page can load, and whether the page loads
-/// them from the site (`aula-assets/`) or from their hosts.
+/// them from the site (`aula-cdn/`) or from their hosts.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SiteOptions {
     /// The id of the build of the page (the folder of its entry chunk).
@@ -196,7 +199,7 @@ pub struct SiteOptions {
     pub series: Vec<String>,
     /// The hosted files that the page can load.
     pub hosted: Vec<PinnedFile>,
-    /// True when the page loads the hosted files from the site (`SITE_ASSETS`).
+    /// True when the page loads the hosted files from the site (`SITE_CDN`).
     pub local_assets: bool,
     /// The aula-cloud install that the page loads the hosted files from when they are not in the
     /// site (the `cloud` field of `aula.json`); none: their hosts.
@@ -282,13 +285,6 @@ fn page(id: &str, folder: &str) -> PagePath {
 
 /// The paths of the site of `videos`.
 pub fn site_paths(videos: &[SiteVideo], options: &SiteOptions) -> SitePaths {
-    let host = |file: &PinnedFile| {
-        if options.local_assets {
-            PinnedFile { host: SITE_ASSETS.to_owned(), ..file.clone() }
-        } else {
-            file.clone()
-        }
-    };
     SitePaths {
         list: crate::out::list_name(&options.build),
         series: options
@@ -308,8 +304,12 @@ pub fn site_paths(videos: &[SiteVideo], options: &SiteOptions) -> SitePaths {
             .hosted
             .iter()
             .map(|file| {
-                let cloud = if options.local_assets { None } else { options.cloud.as_deref() };
-                HostedFile { key: hosted_file(file, None).key, ..hosted_file(&host(file), cloud) }
+                let hosted = hosted_file(file, None);
+                if options.local_assets {
+                    HostedFile { url: format!("{SITE_CDN}{}", hosted.key), ..hosted }
+                } else {
+                    hosted_file(file, options.cloud.as_deref())
+                }
             })
             .collect(),
     }
@@ -396,8 +396,9 @@ mod tests {
         assert_eq!(files[2].url, "https://videos.example/spacy/ab12/tagger_pt.bin");
         let local = SiteOptions { local_assets: true, ..cloud };
         let files = site_paths(&[], &local).hosted;
-        assert_eq!(files[0].url, "aula-assets/ab12/aula-voice.avw");
+        assert_eq!(files[0].url, "aula-cdn/v1/ab12/aula-voice.avw");
         assert_eq!(files[0].path, "ab12/aula-voice.avw");
+        assert_eq!(files[0].key, "v1/ab12/aula-voice.avw");
         assert_eq!((files[1].bytes, files[1].sha256.as_str()), (3, "ab12"));
     }
 }

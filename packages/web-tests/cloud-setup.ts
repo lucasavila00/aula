@@ -11,7 +11,7 @@
 import { execFileSync, spawn, type SpawnOptions } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { once } from "node:events";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { cp, mkdtempDisposable, readFile, rename, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { homedir, tmpdir } from "node:os";
@@ -451,8 +451,16 @@ const ASSETS = process.env["AULA_CACHE"] ?? join(homedir(), ".cache/aula/assets"
 /** The file `key` (`<sha256>/<name>`) of aula's host: from the site of the fixtures, or from the
  * asset cache, which `pnpm --filter web-tests sites` fills. Null when neither has it. */
 export function findHosted(key: string): string | null | undefined {
-  const inSite = join(FIXTURES_SITE, "aula-assets", key);
-  if (existsSync(inSite)) return inSite;
+  const cdn = join(FIXTURES_SITE, "aula-cdn");
+  if (existsSync(cdn)) {
+    const found = readdirSync(cdn, { recursive: true })
+      .map((file) => String(file).split("/").join("/"))
+      .find((file) => file.endsWith(`/${key}`) || file === key);
+    if (found != null) {
+      const inSite = join(cdn, found);
+      if (existsSync(inSite) && statSync(inSite).isFile()) return inSite;
+    }
+  }
   const kept = join(ASSETS, key);
   return existsSync(kept) ? kept : null;
 }

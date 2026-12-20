@@ -87,9 +87,9 @@ export const OPTIONS = {
     value: "<path>",
     about: "pin the site to a base path such as /aula/ (default: the site works at any path)",
   },
-  "--copy-assets": {
+  "--copy-cdn": {
     about:
-      "put the voice files and the music stems that the videos use in the site, so it needs no host of aula (default: the page loads them from aula's hosts)",
+      "put the voice files and the music stems that the videos use in aula-cdn/ of the site, so it needs no host of aula (default: the page loads them from aula's CDN)",
   },
   "--language": {
     // The tag of a language of the engine's catalog: the engine's `tokens-language` checks it.
@@ -176,7 +176,7 @@ export const COMMANDS = {
   },
   site: {
     arguments: [{ name: "<out>", about: "the folder of the website" }],
-    options: ["--include-drafts", "--json-metadata", "--narration", "--thumbnails", "--base", "--copy-assets"],
+    options: ["--include-drafts", "--json-metadata", "--narration", "--thumbnails", "--base", "--copy-cdn"],
     summary: "A website of the videos, as plain files for any static host.",
     description:
       "A website of the videos (as aula web): the files that the entry module imports with their packages, and the web app, as plain files in <out> for any static host. The title is the title of the entry module. With --narration <url>, it narrates with the voice of that aula-cloud install. With --json-metadata <file>, it writes the metadata file of contract 1, with the snapshot. A check error is then not a failed command: the file has the errors, and the exit code is 0. With --thumbnails <folder>, it draws a PNG of each video into <folder>/<id>.png. A thumbnail that cannot be drawn gives result failed in the metadata file.",

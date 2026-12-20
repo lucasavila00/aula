@@ -6,7 +6,7 @@
 // The differences with `aula site` (ADR 04):
 // - The site list (`site-<build id>.json`) carries the diagnostics of the code when it has
 //   some (`aula site` stops on them).
-// - The page loads the hosted files from the site's copies (`hosts: "site"` of `siteFiles`), and
+// - The page loads the hosted files from `aula-cdn/<key>` (`copyCdn` of `siteFiles`), and
 //   the server serves them from the CLI's asset cache, so the page works with no network: the
 //   weight file of aula-voice, the files of each voice of the table (#934), the files of the
 //   tagger of the language and the stems of the beds of the videos, each at its URL in the site.
@@ -198,7 +198,11 @@ export async function serve(
     for (const line of paths == null ? [] : engine.site.changeLines(options.repository, before, listed, [...paths])) {
       capabilities.log.out(`aula web: ${line}`);
     }
-    return siteFiles(capabilities, options.repository, resolved, { base: null, hosts: "site", copyAssets: false });
+    return siteFiles(capabilities, options.repository, resolved, {
+      base: null,
+      copyCdn: true,
+      bundleVoices: false,
+    });
   };
   /** The text of `error` in the engine's form of a diagnostic, as the other commands print it. */
   const errorText = (error: unknown): string => {

@@ -12,7 +12,7 @@ inputs:
 runs:
   using: composite
   steps:
-    # The server of `aula web` (the node group) and `aula site --copy-assets` (packages/web-tests/
+    # The server of `aula web` (the node group) and `aula site --copy-cdn` (packages/web-tests/
     # build-sites.ts) get aula-voice's weight file, the stems and the Phonon files through the
     # product's download, into aula's asset cache (#1530). The pages load them from the server or
     # from the site, never from the internet. Every job of the web tests reads the same files.

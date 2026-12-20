@@ -18,7 +18,7 @@ import { fakeNarrator } from "../narrator-swap.ts";
 // the headers, and loads again one time. When the page cannot be isolated, it shows the error
 // screen and plays nothing (#1315): there is no fallback voice. A fake narrator speaks silence at
 // once (fast-narrator.ts). The weight
-// file and the stems come from the site's copy (`aula site --copy-assets`, build-sites.ts).
+// file and the stems come from the site's copy (`aula site --copy-cdn`, build-sites.ts).
 //
 // The other tests block service workers (playwright.config.ts): this file allows them.
 

@@ -1,8 +1,8 @@
 // The files that the page loads from aula's hosts on a site with no copy (#956): aula-voice's
 // weight files (the hosts of the engine's catalog), the stems and the Phonon files. The web tests
 // never download from the internet (#1530): `aula web` serves those files from the CLI's asset
-// cache, and each site of the tests is built with `aula site --copy-assets` (build-sites.ts), so
-// it serves them from its own `aula-assets/`. Both fill the asset cache with the product's
+// cache, and each site of the tests is built with `aula site --copy-cdn` (build-sites.ts), so
+// it serves them from its own `aula-cdn/`. Both fill the asset cache with the product's
 // download, and the page loads each file with its own code.
 
 import { readFile } from "node:fs/promises";
@@ -20,7 +20,7 @@ import { packagedFiles, requireTex } from "aula-engine/node";
 import { videoRun } from "../aula/src/run-engine.ts";
 
 /** Where a site with copies and `aula web` serve `file`, from the site root (`site-paths` of the
- * engine): `aula-assets/<sha256>/<file>`. */
+ * engine): `aula-cdn/<key>`. */
 async function siteUrlOf(capabilities: Capabilities<RunStorageCapability>, file: PinnedFile): Promise<string> {
   const options = { build: "", series: [], hosted: [file], localAssets: true };
   const [hosted] = getEngine(capabilities).site.sitePaths([], options).hosted;

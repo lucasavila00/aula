@@ -39,6 +39,6 @@ Never make the baselines with your own browsers. To add a frame, add it to `fram
 
 ## Rules
 
-- `build-sites.ts` builds the test sites before Playwright starts. The sites use `aula site --copy-assets`, so Playwright never downloads from the internet.
+- `build-sites.ts` builds the test sites before Playwright starts. The sites use `aula site --copy-cdn`, so Playwright never downloads from the internet.
 - Most tests use a fake narrator (`narrator-swap.ts`, `idle-narrator.ts`), so CI downloads no model.
 - A test never depends on a duration: hold the fake's answers and read the page state.

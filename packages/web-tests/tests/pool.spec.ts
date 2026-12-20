@@ -64,9 +64,9 @@ interface Hashed {
 function appWorker(): string {
   const dist = fileURLToPath(new URL("../../aula-cli/web/site/", import.meta.url));
   const html = readFileSync(join(dist, "index.html"), "utf8");
-  const id = /src="\.?\/?assets\/([\da-f]{8})\/index\.js"/.exec(html)?.[1];
-  if (id == null) throw new Error("index.html has no entry script in assets/<id>/");
-  return `/assets/${id}/pool-worker.js`;
+  const id = /src="\.?\/?aula-npm\/assets\/([\da-f]{8})\/index\.js"/.exec(html)?.[1];
+  if (id == null) throw new Error("index.html has no entry script in aula-npm/assets/<id>/");
+  return `/aula-npm/assets/${id}/pool-worker.js`;
 }
 
 /** The path of the hosted files on the server of `aula web`. */

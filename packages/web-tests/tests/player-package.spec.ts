@@ -19,7 +19,7 @@ const LIST = "/v/k3j9/site.json";
 
 test("a host fills the built page with a list of two bundles at other paths, and both play", async ({ page }) => {
   const base = "/player/";
-  const { list, html } = await hostPage(PLAYER, { base, list: LIST, bundles: BUNDLES, hosted: "/aula-assets/" });
+  const { list, html } = await hostPage(PLAYER, { base, list: LIST, bundles: BUNDLES, hosted: "/aula-cdn/" });
   const asked: string[] = [];
   await using host = await siteServer(PLAYER, (path, response) => {
     asked.push(path);
@@ -31,7 +31,7 @@ test("a host fills the built page with a list of two bundles at other paths, and
       response.end(html);
     } else if (path.startsWith(base)) {
       sendFile(response, join(PLAYER, path.slice(base.length)));
-    } else if (path.startsWith("/aula-assets/")) {
+    } else if (path.startsWith("/aula-cdn/")) {
       sendFile(response, join(FIXTURES_SITE, path));
     } else {
       const bundle = Object.entries(BUNDLES).find(([, at]) => path.startsWith(at));

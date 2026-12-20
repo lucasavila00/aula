@@ -30,7 +30,7 @@ export type PackageExports = string | null | PackageExports[] | { [key: string]:
  * language of the repository: its URL (from the site root, or absolute), which the early script
  * downloads, and its pin.
  * `language` is the language of the repository (#1459). `voices`: the voices of the dialog of the
- * voices: the voices of the site that speak its language (with `aula site --copy-assets`, only
+ * voices: the voices of the site that speak its language (with `aula site --copy-cdn`, only
  * the voices that it bundles), and the narrator. `narrator`: the voice whose cues the host made
  * (aula-cloud: the voice of its build), which the player starts with and which "Use recommended"
  * gives; null: each video's recommended voice. `host`: the URL of the host data from the site root

@@ -56,7 +56,7 @@ const previewConfig = fileURLToPath(new URL("vite-preview.config.ts", import.met
 // - "base": the site of fixtures/series, served under a base path (`--base`). routes.spec.ts
 //   opens the URL of each video, and moves back and forward between the list and the videos;
 //   deep-links.spec.ts opens the links to a chapter and a time.
-// - "offline": the site of a project with music, made with `aula site --copy-assets`.
+// - "offline": the site of a project with music, made with `aula site --copy-cdn`.
 //   offline.spec.ts plays it with the real narrator and the hosts of aula blocked (#958).
 //
 // build-sites.ts builds the sites that the selected groups read, all at the same time, before

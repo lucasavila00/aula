@@ -30,12 +30,12 @@ const FILES: Record<string, string> = {
   "src/generated/aula.core.wasm": "the engine",
   "src/generated/tagger.bin": "the tagger",
   "web/site/index.html": "the site page",
-  "web/site/assets/aula.core-Bt1.wasm": "the engine",
-  "web/site/assets/tagger-Ed1.bin": "the tagger",
-  "web/site/assets/run-Cx.js": "the site's run",
-  "web/site/assets/voice_bg-Dk.wasm": "the voice",
-  "web/site/third-party-licenses/espeak-ng-COPYING.txt": "the notice",
-  "web/site/third-party-licenses/misaki-LICENSE.txt": "the Apache license",
+  "web/site/aula-npm/assets/aula.core-Bt1.wasm": "the engine",
+  "web/site/aula-npm/assets/tagger-Ed1.bin": "the tagger",
+  "web/site/aula-npm/assets/run-Cx.js": "the site's run",
+  "web/site/aula-npm/assets/voice_bg-Dk.wasm": "the voice",
+  "web/site/aula-npm/third-party-licenses/espeak-ng-COPYING.txt": "the notice",
+  "web/site/aula-npm/third-party-licenses/misaki-LICENSE.txt": "the Apache license",
 };
 
 /** The files of a dependency, by its name and the path of each in its folder. */
@@ -62,9 +62,9 @@ test("each file of the web build reads the same bytes after the package keeps on
   await using run = await videoRun(tested);
   const root = pathToFileURL(`${folder.path}/`);
   const shared = await sharedFiles(capabilities, root);
-  expect(shared["web/site/assets/voice_bg-Dk.wasm"]).toBe("node_modules/voice/wasm/voice_bg.wasm");
+  expect(shared["web/site/aula-npm/assets/voice_bg-Dk.wasm"]).toBe("node_modules/voice/wasm/voice_bg.wasm");
   // A license text belongs to its component: the same bytes in a dependency is a coincidence.
-  expect(shared["web/site/third-party-licenses/misaki-LICENSE.txt"]).toBe("licenses/misaki-LICENSE.txt");
+  expect(shared["web/site/aula-npm/third-party-licenses/misaki-LICENSE.txt"]).toBe("licenses/misaki-LICENSE.txt");
   const resolve = (specifier: string): URL => pathToFileURL(path.join(dependency.path, specifier));
   const read = Object.fromEntries(
     Object.keys(FILES).map((file) => [
@@ -87,6 +87,7 @@ test("a checkout has no list, and each file is in its place", async () => {
   const root = pathToFileURL(`${folder.path}/`);
   const shared = await sharedFiles(capabilities, root);
   expect(
-    packageFile(capabilities, shared, "web/site/assets/run-Cx.js", root, (specifier) => new URL(specifier)).href,
-  ).toBe(`${root.href}web/site/assets/run-Cx.js`);
+    packageFile(capabilities, shared, "web/site/aula-npm/assets/run-Cx.js", root, (specifier) => new URL(specifier))
+      .href,
+  ).toBe(`${root.href}web/site/aula-npm/assets/run-Cx.js`);
 });

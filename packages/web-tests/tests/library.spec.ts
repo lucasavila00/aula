@@ -159,10 +159,10 @@ test("the landing page draws its thumbnails from the entry and the thumbnail fil
   expect(thumbnails.size).toBeGreaterThanOrEqual(Math.min(8, firstScreen.length));
 });
 
-/** Whether `path` is a G2P data file of the engine (`assets/<name>-<hash>.bin`): the lexicons,
+/** Whether `path` is a G2P data file of the engine (`aula-npm/assets/<name>-<hash>.bin`): the lexicons,
  * the tokenizer tables and the English tagger. The page reads one when a worker first reads text. */
 const isG2pFile = (path: string): boolean =>
-  G2P_FILES.some((name) => new RegExp(`/assets/${name.replace(/\.bin$/, "")}-[\\w-]+\\.bin$`).test(path));
+  G2P_FILES.some((name) => new RegExp(`/aula-npm/assets/${name.replace(/\.bin$/, "")}-[\\w-]+\\.bin$`).test(path));
 
 // A thumbnail needs no text: the build draws it from the entry file and the thumbnail module, with
 // no read pass, no narration script and no G2P. A read pass or a script runs the chapters (their

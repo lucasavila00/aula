@@ -2,16 +2,17 @@
 
 The web app of aula: the player, the build of a video in the browser, and the narrator in the browser. It is a shell. It has the DOM, the audio and the workers, and it asks the core packages for every decision.
 
-Its one build (`vite build`) has two pages, the player full and the player lite. The player full (`src/main.ts`) is the page of the sites of `aula site`, which `aula web` serves too (ADR 04). The page reads its files from the site root: the site list that its data names, the bundle folder of each video (`aula-bundle.json`, `code/`, `media/`) at the URL that the list gives and, in `aula web`, the change events. A page of a site of `aula site` reads the host data (`aula-host.json`, contract 1, `src/host-data.ts`) when it opens: it loads the hosted files and the cues of the cloud voice from its URLs. The build writes into `packages/aula-cli/web/site/`.
+Its one build (`vite build`) has two pages, the player full and the player lite. The player full (`src/main.ts`) is the page of the sites of `aula site`, which `aula web` serves too (ADR 04). The page reads its files from the site root: the site list that its data names, the bundle folder of each video (`aula-bundle.json`, `code/`, `media/`) at the URL that the list gives and, in `aula web`, the change events. A page of a site of `aula site` reads the host data (`aula-host.json`, contract 1, `src/host-data.ts`) when it opens: it loads the hosted files and the cues of the cloud voice from its URLs. The build writes into `packages/aula-cli/web/site/`. The player files go into `aula-npm/`. Only `index.html` and `isolation.js` stay at the root.
 
 It is private: the CLI holds the build, and `aula site` copies it into each site. The build is:
 
 | File | What it is |
 | --- | --- |
 | `index.html` | The page template, with no video in it: the slots `{{aula:lang}}`, `{{aula:title}}` and `{{aula:data}}`. It has the text of each language and shows the text of its `lang`. `player-page` of the engine fills it. |
-| `lite.html` | The player lite: the player of one video of aula-cloud in a sandboxed `blob:` frame of any origin (`src/main-lite.ts`). Its host makes each `src` and `href` absolute at the player folder (no `<base>`) and adds the `aula-lite` element: the lite start data of contract 1 (the site, the video and its page, `src/host-data.ts`). |
-| `assets/`, `isolation.js` | The engine wasm, the player JS, the fonts and the data files. |
-| `third-party-licenses/` | The license texts of the code and the data in the files. |
+| `isolation.js` | The service worker of cross-origin isolation. It stays at the root. |
+| `aula-npm/lite.html` | The player lite: the player of one video of aula-cloud in a sandboxed `blob:` frame of any origin (`src/main-lite.ts`). Its host makes each `src` and `href` absolute at the player folder (no `<base>`) and adds the `aula-lite` element: the lite start data of contract 1 (the site, the video and its page, `src/host-data.ts`). |
+| `aula-npm/assets/` | The engine wasm, the player JS, the fonts and the data files. |
+| `aula-npm/third-party-licenses/` | The license texts of the code and the data in the files. |
 
 ## Player full and player lite
 

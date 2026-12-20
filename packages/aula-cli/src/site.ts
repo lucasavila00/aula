@@ -13,7 +13,7 @@
 //   texts of the packages that its build inlines and the notices of its wasm and data files), or
 //   an imported file of a scene (`media/`: clips, pictures and fonts, `import logo from
 //   "./logo.svg"`, in the `media/` of the bundle of each video that imports it);
-// - a hosted file (`aula-assets/<sha256>/<file>`, only with `--copy-assets` and in `aula web`):
+// - a hosted file (`aula-cdn/<key>`, only with `--copy-cdn` and in `aula web`):
 //   the files of the voices of the site, of the tagger of the language and the stems of the music
 //   beds, from the CLI's asset cache;
 // - a file of the bundle of a video (`<video>/`): a file of the code of the `WorkspaceBundle`
@@ -81,13 +81,13 @@ import { tempFolder } from "./temp.ts";
 import { resolveRepositoryProjects } from "./workspace-load.ts";
 
 /** The options of `aula site`: absolute folders, the base path (null: none), whether draft
- * videos are included, and whether the site has the hosted files (`--copy-assets`). */
+ * videos are included, and whether the site has the hosted files (`--copy-cdn`). */
 export interface SiteArguments {
   folder: string;
   out: string;
   base: string | null | undefined;
   includeDrafts?: boolean | null | undefined;
-  copyAssets?: boolean | null | undefined;
+  copyCdn?: boolean | null | undefined;
   /** True when `aula site --json-metadata` writes its site into the current folder, which may be
    * the repository. */
   insideRepository?: boolean | null | undefined;
@@ -98,6 +98,8 @@ export interface SiteArguments {
    * `aula-host.json`): the page data names it. The site then bundles only the voices of
    * `bundle.voices`, as the host has only those. None: no host data. */
   host?: string | null | undefined;
+  /** True when `runSite` needs the SHA-256 of each player file (`--json-metadata`). */
+  hashPlayer?: boolean | null | undefined;
 }
 
 /** A file of a site: its media type, and a function that reads its bytes. */
@@ -132,13 +134,13 @@ export type Resolved = Either<
   }
 >;
 
-/** How `siteFiles` makes a site: its base path (null: none), where the page loads the hosted files
- * (`site`: from the site's copies at `aula-assets/`), and whether the site bundles only the voices
- * of `bundle.voices` (`--copy-assets`). */
+/** How `siteFiles` makes a site: its base path (null: none), whether the page loads the hosted
+ * files from `aula-cdn/<key>` of the site, and whether the site lists only the voices of
+ * `bundle.voices`. */
 export interface SiteBuildOptions {
   base: string | null | undefined;
-  hosts: "public" | "site";
-  copyAssets: boolean;
+  copyCdn: boolean;
+  bundleVoices: boolean;
   narrator?: string | null | undefined;
   host?: string | null | undefined;
 }
@@ -190,14 +192,14 @@ async function pageFiles(capabilities: Capabilities<FsCapability | RunStorageCap
   );
 }
 
-/** The module of each package that the player provides (`assets/<build>/provided.json` of the
- * page, which its build writes): the code of a video bundle imports them. */
+/** The module of each package that the player provides (`aula-npm/assets/<build>/provided.json` of
+ * the page, which its build writes): the code of a video bundle imports them. */
 async function providedModules(
   capabilities: Capabilities<FsCapability>,
   page: ReadonlyMap<string, URL>,
 ): Promise<ProvidedModules> {
   const at =
-    [...page].find(([file]) => /^assets\/[^/]+\/provided\.json$/.test(file))?.[1] ??
+    [...page].find(([file]) => /^aula-npm\/assets\/[^/]+\/provided\.json$/.test(file))?.[1] ??
     fault("the site page has no provided.json", "run `pnpm --filter @beff/aula-player build`");
   const json = parseJson(await capabilities.fs.readFile(at, "utf8"));
   if (json._tag === "Left") throw json.left;
@@ -211,7 +213,7 @@ const text = (content: string) => (): Promise<Uint8Array> => Promise.resolve(new
 
 /** The files of the site of `folder` (ADR 04), as the engine lists them (`site-files`): the page, a
  * page for each video, the site list (`site-<id>.json`), the bundle of each video and, with the
- * hosted files in the site (`hosts: "site"`), their copies. With diagnostics, the site has only
+ * hosted files in the site (`copyCdn`), their copies. With diagnostics, the site has only
  * the page and the site list, which carries them. */
 export async function siteFiles(
   capabilities: Capabilities<AssetsCapability | FsCapability | HostedFilesCapability | RunStorageCapability>,
@@ -224,7 +226,7 @@ export async function siteFiles(
   const index = await capabilities.fs.readFile(path.join(PAGE_FOLDER, "index.html"), "utf8");
   const common = {
     ...(options.base == null ? {} : { base: options.base }),
-    localAssets: options.hosts === "site",
+    localAssets: options.copyCdn,
     aula: await cliVersion(capabilities, PACKAGE),
   };
   const list = (
@@ -276,7 +278,7 @@ export async function siteFiles(
   });
   // A site with copies of the hosted files, or with a host, has only the voices of `bundle.voices`.
   const bundled =
-    options.copyAssets || options.host != null
+    options.bundleVoices || options.host != null
       ? resolved.right.bundled === "all"
         ? ({ tag: "all" } as const)
         : { tag: "ids" as const, val: Array.from(resolved.right.bundled) }
@@ -352,10 +354,8 @@ function filesOf(
   const files: Map<string, SiteFileBytes> = new Map(
     listed.map((file) => [file.path, { contentType: file.contentType, read: read(file.path, file.content) }]),
   );
-  // The files of the player: the copies of the built page.
-  const player = new Set(
-    listed.flatMap((file) => (file.content.tag === "copy" && file.content.val.source === "page" ? [file.path] : [])),
-  );
+  // The files of the player: the copies of the built page in `aula-npm/`.
+  const player = new Set(listed.flatMap((file) => (file.path.startsWith("aula-npm/") ? [file.path] : [])));
   return { files, copied, player, built };
 }
 
@@ -385,9 +385,9 @@ async function writeSite(
   >,
   options: SiteArguments,
 ): Promise<SiteWritten | null | undefined> {
-  const { folder, out, base, includeDrafts: includeDraftsValue = false, copyAssets: copyAssetsValue = false } = options;
+  const { folder, out, base, includeDrafts: includeDraftsValue = false, copyCdn: copyCdnValue = false } = options;
   const includeDrafts = includeDraftsValue ?? false;
-  const copyAssets = copyAssetsValue ?? false;
+  const copyCdn = copyCdnValue ?? false;
   if (!capabilities.fs.existsSync(folder) || !(await capabilities.fs.stat(folder)).isDirectory()) {
     throw wrongArgument(`${folder} is not a folder`, "give the folder of an aula.json");
   }
@@ -405,21 +405,24 @@ async function writeSite(
   }
   const { files, copied, player, built } = await siteFiles(capabilities, folder, resolved, {
     base,
-    hosts: copyAssets ? "site" : "public",
-    copyAssets,
+    copyCdn,
+    bundleVoices: copyCdn,
     narrator: options.narrator,
     host: options.host,
   });
   // The bytes of each file, before the old site goes: a file that cannot be read stops the command
   // with the old site in place.
   const written = await Promise.all([...files].map(async ([file, { read }]) => ({ file, bytes: await read() })));
-  const players = written
-    .filter(({ file }) => player.has(file))
-    .map(({ file, bytes }) => ({
-      path: file,
-      sha256: createHash("sha256").update(bytes).digest("hex"),
-      bytes: bytes.length,
-    }));
+  const players =
+    options.hashPlayer === true
+      ? written
+          .filter(({ file }) => player.has(file))
+          .map(({ file, bytes }) => ({
+            path: file,
+            sha256: createHash("sha256").update(bytes).digest("hex"),
+            bytes: bytes.length,
+          }))
+      : [];
   // A site with no videos has no files: it is a success and changes nothing.
   if (written.length === 0) return { built, player: players };
 
@@ -467,7 +470,7 @@ type SiteCommandCapabilities = Capabilities<
 >;
 
 /** The page of the lite player, among the files of the player. */
-const LITE = "lite.html";
+const LITE = "aula-npm/lite.html";
 
 /** Reads the JSON snapshot file that the check wrote, or gives a defect of aula. */
 async function readSnapshot(capabilities: Capabilities<FsCapability>, file: string): Promise<Snapshot> {
@@ -597,6 +600,7 @@ export async function runSite(
     insideRepository: jsonMetadata != null,
     narrator: voice?.narrator,
     host: narrationUrl == null ? undefined : HOST_FILE,
+    hashPlayer: jsonMetadata != null,
   });
   if (written == null) {
     if (jsonMetadata != null) return fail([{ video: null, chapter: null, message: "the site failed", fix: null }]);

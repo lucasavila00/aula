@@ -108,7 +108,7 @@ interface EntryParts {
 export async function createApp(platform: Platform, entry: PageEntry): Promise<App> {
   const { AudioContext, AudioWorkletNode } = platform;
   // The page's data resolves now, against the site root: a relative URL of the weights (`aula
-  // web`, `aula site --copy-assets`) is from the root of the site. A click on a video puts the URL
+  // web`, `aula site --copy-cdn`) is from the root of the site. A click on a video puts the URL
   // of the video in the history, and a page with no `<base>` (the list) then has the video's URL
   // as its base.
   const data = pageData(platform.document);
