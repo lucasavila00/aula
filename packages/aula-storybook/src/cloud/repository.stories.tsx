@@ -5,7 +5,7 @@ import { Repository } from "../../../aula-cloud-client/src/pages.tsx";
 
 import {
   repositoryBuilding,
-  repositoryDeveloperModeOff,
+  repositoryCodeModeOff,
   repositoryEmptyWriter,
   repositoryFailedBuild,
   repositoryLongNames,
@@ -30,4 +30,4 @@ export const Writer: Story = { args: repositoryTypicalWriter };
 export const LongNames: Story = { args: repositoryLongNames };
 export const FailedBuild: Story = { args: repositoryFailedBuild };
 export const Building: Story = { args: repositoryBuilding };
-export const DeveloperModeOff: Story = { args: repositoryDeveloperModeOff };
+export const CodeModeOff: Story = { args: repositoryCodeModeOff };

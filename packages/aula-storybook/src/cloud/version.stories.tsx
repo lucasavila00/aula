@@ -1,6 +1,6 @@
 // The page of one version in the aula-cloud web app. RealFirst is the page of the first version of the
 // live install (real.ts); DerivedLater is a version 2 derived from it. The other stories (fixtures.ts, with
-// developer mode on) are the states that the live install does not have: a version that builds, and
+// code mode on) are the states that the live install does not have: a version that builds, and
 // each case of the changes section.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 

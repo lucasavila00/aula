@@ -5,7 +5,7 @@
 // The options button opens the path of the page (each level a link), the actions of the page and
 // the other projects. At 640 px or more it is Kumo's `DropdownMenu` below the button; below 640 px
 // it is Kumo's `LayerDialog`, a bottom sheet with rows of 48 px. The bar has both buttons, and CSS
-// shows the one of the width. The avatar opens the profile menu: who is signed in, the Developer
+// shows the one of the width. The avatar opens the profile menu: who is signed in, the Code
 // mode switch and, when the host has it, sign out.
 
 import { DropdownMenu, LayerDialog, Switch } from "@cloudflare/kumo";
@@ -22,7 +22,7 @@ export interface TopBarAction {
   readonly disabled?: boolean | null | undefined;
 }
 
-/** What the bar shows, and what it does on a link, a rename, a sign-out or a developer mode change. */
+/** What the bar shows, and what it does on a link, a rename, a sign-out or a code mode change. */
 export interface TopBarProps {
   readonly data: TopBarData;
   /** The actions of the page, in the order of the menu. */
@@ -32,7 +32,7 @@ export interface TopBarProps {
   /** Follows a link of the bar in the app (an Inertia visit). With no handler, a link loads the page. */
   readonly onNavigate?: ((href: string) => void) | null | undefined;
   readonly onSignOut?: (() => void) | null | undefined;
-  readonly onDeveloperModeChange?: ((developerMode: boolean) => void) | null | undefined;
+  readonly onCodeModeChange?: ((codeMode: boolean) => void) | null | undefined;
 }
 
 /** The word of each type of page, in the menu and as the name of its icon. */
@@ -352,7 +352,7 @@ const SHEET_PORTAL = [
 ].join(" ");
 
 /** The avatar and its profile menu, or the link to sign in. */
-function Profile({ data, onSignOut, onDeveloperModeChange }: TopBarProps) {
+function Profile({ data, onSignOut, onCodeModeChange }: TopBarProps) {
   if (data.user == null) {
     return data.signIn != null ? (
       <a
@@ -388,17 +388,17 @@ function Profile({ data, onSignOut, onDeveloperModeChange }: TopBarProps) {
                 click on it goes up to the item, and the item (click, Space or Enter) changes the
                 mode once. On, the switch has aula's accent, not Kumo's blue. */}
             <DropdownMenu.Item
-              aria-label="Developer mode"
+              aria-label="Code mode"
               closeOnClick={false}
               className="justify-between gap-4"
-              onClick={() => onDeveloperModeChange?.(!data.developerMode)}
+              onClick={() => onCodeModeChange?.(!data.codeMode)}
             >
-              Developer mode
+              Code mode
               <Switch
                 size="sm"
-                checked={data.developerMode}
+                checked={data.codeMode}
                 tabIndex={-1}
-                aria-label="Developer mode"
+                aria-label="Code mode"
                 className="aria-checked:bg-kumo-brand aria-checked:ring-kumo-brand"
               />
             </DropdownMenu.Item>

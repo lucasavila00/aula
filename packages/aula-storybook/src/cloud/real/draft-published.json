@@ -26,7 +26,7 @@
     ],
     "user": "lucas@example.com",
     "email": "lucas@example.com",
-    "developerMode": false,
+    "codeMode": false,
     "signIn": null
   },
   "repository": "test123",

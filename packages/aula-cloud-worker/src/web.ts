@@ -1,6 +1,6 @@
 // The web app of the app's origin: each page and action needs a session, else the browser goes to
 // /login. A signed-in person is a writer: they see the published videos of every project and its
-// series, the drafts, what a draft changes, and publish it. With developer mode on they also see
+// series, the drafts, what a draft changes, and publish it. With code mode on they also see
 // the code and the builds. The agent writes every change; the web app writes no video. Only
 // levelOf (session.ts) tells a signed-in person from no session.
 //
@@ -11,7 +11,7 @@
 // and only to a signed-in person (session.ts). Nothing writes through it.
 //
 // The pages of the domains: Projects (the front page and each project, with its Drafts and its
-// History), Builds (developer mode) and Video (the page of a video link: the app's top bar, then
+// History), Builds (code mode) and Video (the page of a video link: the app's top bar, then
 // the video in a frame of the media origin). The History of a project is main in git (ADR 31):
 // its versions, and what each changed. A build link goes to its project, its draft and, if it is
 // a version, the version. Every page has the top bar (aula-ui): the path of the page (pathOf),
@@ -93,7 +93,7 @@ import {
   validRepository,
 } from "./repos.ts";
 import { clientCallback } from "./oauth.ts";
-import { developerModeOf, updatePreferences } from "./preferences.ts";
+import { codeModeOf, updatePreferences } from "./preferences.ts";
 import { callback, levelOf, login, logout, sessionEmail, sessionUser, signedOut, webSignIn } from "./session.ts";
 import { readSite } from "./site.ts";
 import { publishBase, squashedOf } from "./squash.ts";
@@ -320,7 +320,7 @@ async function pathOf(env: Env, where: Where): Promise<readonly TopBarLevel[]> {
 }
 
 /** A page, with the top bar: the path of the page, the other projects, the signed-in user, its
- * email and developer mode. */
+ * email and code mode. */
 const page = async <Name extends keyof Pages>(
   request: Request,
   env: Env,
@@ -330,7 +330,7 @@ const page = async <Name extends keyof Pages>(
 ): Promise<Response> => {
   const user = sessionUser(request);
   const email = sessionEmail(request);
-  const developerMode = user !== "" ? await developerModeOf(env.DB, user) : false;
+  const codeMode = user !== "" ? await codeModeOf(env.DB, user) : false;
   const path = await pathOf(env, where);
   const project = path[0]?.kind === "project" ? path[0].name : null;
   const bar: TopBarData = {
@@ -341,7 +341,7 @@ const page = async <Name extends keyof Pages>(
       .map((name) => ({ name, href: repositoryUrl(name) })),
     user: user === "" ? null : user,
     email,
-    developerMode,
+    codeMode,
     signIn: null,
   };
   // TypeScript cannot prove that the shared fields plus the route props are Pages[Name].
@@ -533,7 +533,7 @@ async function commitsPage(
 
 /** The page of one commit: its message, author and time, the state of its build, and its videos
  * when the build passed. The code diff against its parent is loaded by the web app (Kumo's
- * Artifacts diff view) only with developer mode on, as on the Code tab. */
+ * Artifacts diff view) only with code mode on, as on the Code tab. */
 async function commitPage(
   capabilities: Capabilities<WallClockCapability>,
   request: Request,

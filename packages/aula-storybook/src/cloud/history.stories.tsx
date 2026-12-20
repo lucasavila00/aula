@@ -4,7 +4,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import { History } from "../../../aula-cloud-client/src/pages.tsx";
 
-import { historyDeveloperMode, historyEmpty, historyTypicalWriter } from "./fixtures.ts";
+import { historyCodeMode, historyEmpty, historyTypicalWriter } from "./fixtures.ts";
 import { PageStory } from "./inertia.tsx";
 
 const meta = {
@@ -20,4 +20,4 @@ type Story = StoryObj<typeof meta>;
 
 export const Empty: Story = { args: historyEmpty };
 export const Typical: Story = { args: historyTypicalWriter };
-export const DeveloperMode: Story = { args: historyDeveloperMode };
+export const CodeMode: Story = { args: historyCodeMode };

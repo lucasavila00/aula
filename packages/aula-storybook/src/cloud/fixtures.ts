@@ -254,7 +254,7 @@ type PageBase = Pick<PageProps, "bar">;
 
 type PageOptions = {
   readonly user?: string | null | undefined;
-  readonly developerMode?: boolean | null | undefined;
+  readonly codeMode?: boolean | null | undefined;
 };
 
 /** The props of the top bar of a page: its path, the other projects of the install and the user. */
@@ -265,7 +265,7 @@ const page = (path: readonly TopBarLevel[], options?: PageOptions | null | undef
     projects: ["bank-funding", "first-video"].map((name) => ({ name, href: repositoryUrl(name) })),
     user: options?.user ?? AUTHOR,
     email: options?.user ?? AUTHOR,
-    developerMode: options?.developerMode ?? true,
+    codeMode: options?.codeMode ?? true,
     signIn: null,
   },
 });
@@ -697,9 +697,9 @@ const otherChanges: Changes = {
 const noChanges: Changes = { base: DEMO_MAIN, aula: null, videos: scriptChanges.videos.slice(1) };
 
 export const branchChanges: BranchProps = { ...branchTypicalWriter, changes: scriptChanges };
-export const branchChangesDeveloperMode: BranchProps = {
+export const branchChangesCodeMode: BranchProps = {
   ...branchTypicalWriter,
-  ...page(draftPath("demo-videos", "feature/add-docs"), { developerMode: true }),
+  ...page(draftPath("demo-videos", "feature/add-docs"), { codeMode: true }),
   changes: scriptChanges,
 };
 export const branchChangesWholeAndRemoved: BranchProps = { ...branchTypicalWriter, changes: otherChanges };
@@ -865,9 +865,9 @@ export const commitOlderAula: CommitProps = {
   ...commitTypicalWriter,
   behind: behindWarning("0.38.0", "0.41.0"),
 };
-export const commitDeveloperModeOff: CommitProps = {
+export const commitCodeModeOff: CommitProps = {
   ...page(commitPath("demo-videos", "feature/add-docs", DEMO_FEATURE), {
-    developerMode: false,
+    codeMode: false,
   }),
   repository: "demo-videos",
   changes: null,
@@ -1207,8 +1207,8 @@ export const historyTypicalWriter: HistoryProps = {
   repository: "demo-videos",
   versions: typicalVersions,
 };
-export const historyDeveloperMode: HistoryProps = {
-  ...page(projectPath("demo-videos"), { developerMode: true }),
+export const historyCodeMode: HistoryProps = {
+  ...page(projectPath("demo-videos"), { codeMode: true }),
   repository: "demo-videos",
   versions: typicalVersions,
 };
@@ -1229,9 +1229,9 @@ export const versionWholeAndRemoved: VersionProps = {
 export const versionNoChange: VersionProps = { ...versionTypicalWriter, changes: noChanges };
 export const versionBuilding: VersionProps = { ...versionTypicalWriter, check: building, changes: null };
 
-// The profile menu's developer mode off: the repository tabs leave out Code.
-export const repositoryDeveloperModeOff: RepositoryProps = {
-  ...page(projectPath("demo-videos"), { developerMode: false }),
+// The profile menu's code mode off: the repository tabs leave out Code.
+export const repositoryCodeModeOff: RepositoryProps = {
+  ...page(projectPath("demo-videos"), { codeMode: false }),
   repository: "demo-videos",
   kind: "library",
   series: [

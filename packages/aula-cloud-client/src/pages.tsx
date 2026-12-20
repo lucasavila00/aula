@@ -2,7 +2,7 @@
 // (src/web.ts). The front page shows each project as one card: its name, then its videos in
 // the shared playlist, by series. A dashed New project card at the end of the list creates a
 // project. The page of a project has tabs for its published videos, its drafts and its history
-// (the versions of main), and its code, builds and deployments with developer mode on. A video
+// (the versions of main), and its code, builds and deployments with code mode on. A video
 // opens at its published link, in the player of its aula version. The git views of a draft and
 // of the code page are Cloudflare's Kumo block (kumo/artifacts/, copied in by
 // `npx @cloudflare/kumo add Artifacts`) and the hooks of @cloudflare/artifacts, which read the
@@ -185,10 +185,10 @@ const signOut = (): void => {
   router.post("/logout");
 };
 
-/** Turns developer mode on or off for the signed-in person. The Worker saves it and sends the
+/** Turns code mode on or off for the signed-in person. The Worker saves it and sends the
  * browser back to the page `back` (303): Inertia loads its new props and keeps the open menu. */
-const changeDeveloperMode = (developerMode: boolean, back: string): void => {
-  router.post("/preferences", { developerMode, back }, { preserveState: true, preserveScroll: true });
+const changeCodeMode = (codeMode: boolean, back: string): void => {
+  router.post("/preferences", { codeMode, back }, { preserveState: true, preserveScroll: true });
 };
 
 /** The look of a tab of the page: the selected tab has the line of the accent. */
@@ -225,13 +225,13 @@ function Tabs({
   );
 }
 
-/** The tabs of the home pages: Projects, and Builds and Deployments with developer mode on. */
+/** The tabs of the home pages: Projects, and Builds and Deployments with code mode on. */
 function HomeTabs({ current }: { current: "repositories" | "builds" | "deployments" }) {
   const { bar } = usePage<{ bar: TopBarData }>().props;
   const tabs: { id: "repositories" | "builds" | "deployments"; href: string; label: string }[] = [
     { id: "repositories", href: "/", label: "Projects" },
   ];
-  if (bar.developerMode) {
+  if (bar.codeMode) {
     tabs.push(
       { id: "builds", href: "/builds", label: "Builds" },
       { id: "deployments", href: deploymentsUrl(), label: "Deployments" },
@@ -242,7 +242,7 @@ function HomeTabs({ current }: { current: "repositories" | "builds" | "deploymen
 
 type RepositoryTab = "videos" | "code" | "branches" | "builds" | "deployments" | "history";
 
-/** The tabs of a project: Videos, Drafts, Code, Builds and Deployments with developer mode on, and
+/** The tabs of a project: Videos, Drafts, Code, Builds and Deployments with code mode on, and
  * History (the versions of main). */
 function RepositoryTabs({ repository, current }: { repository: string; current: RepositoryTab }) {
   const { bar } = usePage<{ bar: TopBarData }>().props;
@@ -250,7 +250,7 @@ function RepositoryTabs({ repository, current }: { repository: string; current: 
     { id: "videos", href: repositoryUrl(repository), label: "Videos" },
   ];
   tabs.push({ id: "branches", href: draftsUrl(repository), label: "Drafts" });
-  if (bar.developerMode) {
+  if (bar.codeMode) {
     tabs.push(
       {
         id: "code",
@@ -298,7 +298,7 @@ function Shell({
         actions={actions}
         onNavigate={visit}
         onSignOut={signOut}
-        onDeveloperModeChange={(on) => changeDeveloperMode(on, url)}
+        onCodeModeChange={(on) => changeCodeMode(on, url)}
       />
       {tabs != null && (
         <div className={`border-b border-kumo-line bg-kumo-base ${PAGE} ${FOCUS}`}>
@@ -664,10 +664,10 @@ export function Branches({ bar, repository, filter, counts, branches }: Branches
             <Table.Row>
               <Table.Head>Draft</Table.Head>
               <Table.Head>State</Table.Head>
-              <Table.Head>{bar.developerMode ? "Last commit" : "Last change"}</Table.Head>
+              <Table.Head>{bar.codeMode ? "Last commit" : "Last change"}</Table.Head>
               <Table.Head>Author</Table.Head>
               <Table.Head>Time</Table.Head>
-              {bar.developerMode && <Table.Head>Check</Table.Head>}
+              {bar.codeMode && <Table.Head>Check</Table.Head>}
               <Table.Head />
             </Table.Row>
           </Table.Header>
@@ -681,12 +681,12 @@ export function Branches({ bar, repository, filter, counts, branches }: Branches
                   <StateBadge state={branch.state} />
                 </Table.Cell>
                 <Table.Cell>
-                  {bar.developerMode && <Text variant="mono-secondary">{branch.commit.slice(0, 7)}</Text>}{" "}
+                  {bar.codeMode && <Text variant="mono-secondary">{branch.commit.slice(0, 7)}</Text>}{" "}
                   {branch.message}
                 </Table.Cell>
                 <Table.Cell>{branch.author}</Table.Cell>
                 <Table.Cell>{shortTime(branch.time)}</Table.Cell>
-                {bar.developerMode && (
+                {bar.codeMode && (
                   <Table.Cell>
                     <CheckBadge check={branch.check} />
                   </Table.Cell>
@@ -813,17 +813,17 @@ function Part({
 function CommitList({
   repository,
   commits,
-  developerMode,
+  codeMode,
 }: {
   repository: string;
   commits: readonly Squashed[];
-  developerMode: boolean;
+  codeMode: boolean;
 }) {
   return (
     <ul className="flex flex-col gap-1">
       {commits.map((one) => (
         <li key={one.commit} className="flex min-w-0 gap-2">
-          {developerMode && <span className="font-mono text-kumo-subtle">{one.commit.slice(0, 7)}</span>}
+          {codeMode && <span className="font-mono text-kumo-subtle">{one.commit.slice(0, 7)}</span>}
           <Link className="truncate text-kumo-link hover:underline" href={commitUrl(repository, one.commit)}>
             {one.subject || "(no message)"}
           </Link>
@@ -834,7 +834,7 @@ function CommitList({
 }
 
 /** The page of a draft, in the order of a review: what the draft is, its build, its videos or its
- * errors, what it changes, Publish, and the commits that Publish squashes. Developer mode adds
+ * errors, what it changes, Publish, and the commits that Publish squashes. Code mode adds
  * every build of the head commit and the code diff against main. */
 export function Branch({
   bar,
@@ -879,7 +879,7 @@ export function Branch({
           <span>{author}</span>
           <span aria-hidden="true">·</span>
           <time dateTime={time}>{shortTime(time)}</time>
-          {bar.developerMode && (
+          {bar.codeMode && (
             <>
               <span aria-hidden="true">·</span>
               <span className="font-mono" title={commit}>
@@ -893,12 +893,12 @@ export function Branch({
       {check.state === "building" && (
         <ReloadWhileBuilding only={["check", "videos", "builds", "retryable", "behind", "changes"]} />
       )}
-      {bar.developerMode && (check.state === "failed" || check.state === "refused" || check.state === "stopped") && (
+      {bar.codeMode && (check.state === "failed" || check.state === "refused" || check.state === "stopped") && (
         <Part label="Errors" title="Errors">
           <pre className="m-0 overflow-x-auto text-xs whitespace-pre-wrap">{check.errors}</pre>
         </Part>
       )}
-      <VideoChanges changes={changes} check={check} developerMode={bar.developerMode} />
+      <VideoChanges changes={changes} check={check} codeMode={bar.codeMode} />
       <Part label="Publish" title="Publish">
         {state === "published" ? (
           <p>
@@ -945,10 +945,10 @@ export function Branch({
         {commits.length === 0 ? (
           <p className="text-kumo-subtle">Nothing new to publish.</p>
         ) : (
-          <CommitList repository={repository} commits={commits} developerMode={bar.developerMode} />
+          <CommitList repository={repository} commits={commits} codeMode={bar.codeMode} />
         )}
       </Part>
-      {bar.developerMode && (
+      {bar.codeMode && (
         <section aria-label="Builds" className="flex flex-col gap-2">
           <Text variant="heading">Builds of {commit.slice(0, 7)}</Text>
           <JobsTable
@@ -957,7 +957,7 @@ export function Branch({
           />
         </section>
       )}
-      {bar.developerMode && (
+      {bar.codeMode && (
         <section aria-label="Code diff" className="flex flex-col gap-2">
           <Text variant="heading">Code diff against main</Text>
           {main == null ? (
@@ -1054,7 +1054,7 @@ const commitBody = (message: string): string => {
   return at < 0 ? "" : message.slice(at + 1).trim();
 };
 
-/** The history of a draft, newest first: each change with its author and time. Developer mode
+/** The history of a draft, newest first: each change with its author and time. Code mode
  * also shows the short hash and the state of the build. The author of a commit of main is who
  * published it. A page has 30 commits. */
 export function Commits({ bar, repository, branch, commits, offset, hasMore }: CommitsProps) {
@@ -1090,12 +1090,12 @@ export function Commits({ bar, repository, branch, commits, offset, hasMore }: C
                     {commit.author} · <time dateTime={commit.time}>{shortTime(commit.time)}</time>
                   </span>
                 </span>
-                {bar.developerMode && (
+                {bar.codeMode && (
                   <span className="shrink-0 font-mono text-sm text-kumo-subtle" title={commit.hash}>
                     {commit.hash.slice(0, 7)}
                   </span>
                 )}
-                {bar.developerMode && <CheckBadge check={commit.check} />}
+                {bar.codeMode && <CheckBadge check={commit.check} />}
               </Link>
             </li>
           ))}
@@ -1144,7 +1144,7 @@ function CommitDiff({ repository, hash }: { repository: string; hash: string }) 
 }
 
 /** One commit: its message, author and time, the state of its build, its videos when the build
- * passed, and, with developer mode on, the code diff against its parent. */
+ * passed, and, with code mode on, the code diff against its parent. */
 export function Commit({
   bar,
   repository,
@@ -1162,7 +1162,7 @@ export function Commit({
         <Text variant="heading" size="lg" as="h1">
           {commitSubject(commit.message)}
         </Text>
-        {bar.developerMode && <CheckBadge check={commit.check} />}
+        {bar.codeMode && <CheckBadge check={commit.check} />}
         <span className="ml-auto">
           <OpenVideo {...openVideoOf(commit.check, commit.videos[0]?.link)} />
         </span>
@@ -1177,7 +1177,7 @@ export function Commit({
         <span>{commit.author}</span>
         <span aria-hidden="true">·</span>
         <time dateTime={commit.time}>{shortTime(commit.time)}</time>
-        {bar.developerMode && (
+        {bar.codeMode && (
           <>
             <span aria-hidden="true">·</span>
             <span className="font-mono" title={commit.hash}>
@@ -1187,14 +1187,14 @@ export function Commit({
         )}
       </div>
       {behind != null && behind !== "" && <Banner variant="alert" title="Older aula" description={behind} />}
-      {bar.developerMode &&
+      {bar.codeMode &&
         (commit.check.state === "failed" || commit.check.state === "refused" || commit.check.state === "stopped") && (
           <pre className="overflow-x-auto rounded-lg border border-kumo-hairline p-4 text-xs">
             {commit.check.errors}
           </pre>
         )}
-      <VideoChanges changes={changes} check={commit.check} developerMode={bar.developerMode} />
-      {bar.developerMode && commit.jobs.length > 0 && (
+      <VideoChanges changes={changes} check={commit.check} codeMode={bar.codeMode} />
+      {bar.codeMode && commit.jobs.length > 0 && (
         <section aria-label="Jobs" className="flex flex-col gap-2">
           <div className="flex flex-wrap items-center gap-3">
             <Text variant="heading">Jobs</Text>
@@ -1224,7 +1224,7 @@ export function Commit({
           </ul>
         </section>
       )}
-      {bar.developerMode && (
+      {bar.codeMode && (
         <section aria-label="Code diff" className="flex flex-col gap-2">
           <Text variant="heading">Code diff against parent</Text>
           <ArtifactsScope artifacts={artifacts}>
@@ -1449,7 +1449,7 @@ export function Video({ bar, title, frame }: VideoProps) {
         data={bar}
         onNavigate={visit}
         onSignOut={signOut}
-        onDeveloperModeChange={(on) => changeDeveloperMode(on, url)}
+        onCodeModeChange={(on) => changeCodeMode(on, url)}
       />
       <main className="min-h-0 flex-1">
         <VideoFrame title={title} src={frame} full />
@@ -1491,7 +1491,7 @@ export function History({ bar, repository, versions }: HistoryProps) {
                   </span>
                   {version.summary != null && <span className="text-sm text-kumo-default">{version.summary}</span>}
                 </span>
-                {bar.developerMode && (
+                {bar.codeMode && (
                   <span className="shrink-0 font-mono text-sm text-kumo-subtle" title={version.commit}>
                     {version.commit.slice(0, 7)}
                   </span>
@@ -1506,7 +1506,7 @@ export function History({ bar, repository, versions }: HistoryProps) {
 }
 
 /** The page of one version, in the order of a review: the version, its videos, what it changed
- * (its draft, the commits that it squashed, and the changes of its videos), then, with developer
+ * (its draft, the commits that it squashed, and the changes of its videos), then, with code
  * mode on, its commits and the code diff against the version before it. */
 export function Version({
   bar,
@@ -1557,15 +1557,15 @@ export function Version({
           </Link>
           , {plural(version.squashed.length, "commit", "commits")}:
         </p>
-        <CommitList repository={repository} commits={version.squashed} developerMode={bar.developerMode} />
+        <CommitList repository={repository} commits={version.squashed} codeMode={bar.codeMode} />
       </Part>
       <VideoChanges
         changes={changes}
         check={check}
-        developerMode={bar.developerMode}
+        codeMode={bar.codeMode}
         base={version.number === 1 ? "nothing: it is the first version" : `version ${String(version.number - 1)}`}
       />
-      {bar.developerMode && (
+      {bar.codeMode && (
         <dl className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-2 text-[14px] leading-5">
           <dt className="text-kumo-subtle">aula</dt>
           <dd>{version.aula}</dd>
@@ -1577,7 +1577,7 @@ export function Version({
           </dd>
         </dl>
       )}
-      {bar.developerMode && version.number > 1 && (
+      {bar.codeMode && version.number > 1 && (
         <section aria-label="Code diff" className="flex flex-col gap-2">
           <Text variant="heading">Code diff against version {String(version.number - 1)}</Text>
           <ArtifactsScope artifacts={artifacts}>

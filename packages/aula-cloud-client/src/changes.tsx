@@ -1,6 +1,6 @@
 // What a version changes, as plain text: the videos and chapters (new, removed, changed,
 // unchanged), and the script of each changed chapter, before and after. A reviewer who reads no
-// code reads this section; it names videos and chapters by their titles and headings. Developer
+// code reads this section; it names videos and chapters by their titles and headings. Code
 // mode adds the ids and the hashes. The Worker gives the lines (changes.ts of aula-cloud-worker);
 // this file only marks the changed words of a pair of lines.
 import { Badge, Text } from "@cloudflare/kumo";
@@ -137,14 +137,14 @@ function Lines({ lines }: { lines: readonly ScriptLine[] }) {
   return <div className="flex flex-col gap-0.5 pl-4">{rows}</div>;
 }
 
-function Chapter({ chapter, developerMode }: { chapter: ChapterChange; developerMode: boolean }) {
+function Chapter({ chapter, codeMode }: { chapter: ChapterChange; codeMode: boolean }) {
   return (
     <li className="flex flex-col gap-1" aria-label={`Chapter ${chapter.heading}`}>
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-medium text-kumo-strong">{chapter.heading}</span>
         <span className="text-kumo-subtle">— {STATE[chapter.state]}</span>
-        {developerMode && <code className="text-[12px] text-kumo-subtle">{chapter.id}</code>}
-        {developerMode && chapter.state === "changed" && (
+        {codeMode && <code className="text-[12px] text-kumo-subtle">{chapter.id}</code>}
+        {codeMode && chapter.state === "changed" && (
           <code className="text-[12px] text-kumo-subtle">
             {short(chapter.fingerprint.before)} → {short(chapter.fingerprint.after)}
           </code>
@@ -158,13 +158,13 @@ function Chapter({ chapter, developerMode }: { chapter: ChapterChange; developer
   );
 }
 
-function Video({ video, developerMode }: { video: VideoChange; developerMode: boolean }) {
+function Video({ video, codeMode }: { video: VideoChange; codeMode: boolean }) {
   return (
     <section aria-label={`Changes of ${video.title}`} className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2">
         <Text variant="heading">{video.title}</Text>
         <Badge variant={BADGE[video.state]}>{STATE[video.state]}</Badge>
-        {developerMode && <code className="text-[12px] text-kumo-subtle">{video.id}</code>}
+        {codeMode && <code className="text-[12px] text-kumo-subtle">{video.id}</code>}
         {video.link != null && (
           <Link className="ml-auto text-sm underline" href={video.link}>
             {video.state === "removed" ? "Watch the published version" : "Watch this version"}
@@ -179,7 +179,7 @@ function Video({ video, developerMode }: { video: VideoChange; developerMode: bo
       {video.head.changed && (
         <p className="text-kumo-subtle">
           The title, the description, the voice, the music, the title card or the thumbnail changed.
-          {developerMode && (
+          {codeMode && (
             <code className="ml-2 text-[12px]">
               {short(video.head.before)} → {short(video.head.after)}
             </code>
@@ -188,7 +188,7 @@ function Video({ video, developerMode }: { video: VideoChange; developerMode: bo
       )}
       <ul className="flex flex-col gap-3">
         {video.chapters.map((chapter) => (
-          <Chapter key={chapter.id} chapter={chapter} developerMode={developerMode} />
+          <Chapter key={chapter.id} chapter={chapter} codeMode={codeMode} />
         ))}
       </ul>
     </section>
@@ -196,16 +196,16 @@ function Video({ video, developerMode }: { video: VideoChange; developerMode: bo
 }
 
 /** What a version changes from its base: `base` names the base (the published version when it is
- * absent; with developer mode on, its commit). A build that runs or failed has one line. */
+ * absent; with code mode on, its commit). A build that runs or failed has one line. */
 export function VideoChanges({
   changes,
   check,
-  developerMode,
+  codeMode,
   base,
 }: {
   changes: Changes | null | undefined;
   check: Check;
-  developerMode: boolean;
+  codeMode: boolean;
   base?: string | null | undefined;
 }) {
   if (check.state !== "passed") {
@@ -218,7 +218,7 @@ export function VideoChanges({
   }
   if (changes == null) return null;
   const name =
-    developerMode && changes.base != null ? (
+    codeMode && changes.base != null ? (
       <code>{short(changes.base)}</code>
     ) : (
       (base ?? (changes.base == null ? "nothing: every video is new" : "the published version"))
@@ -237,7 +237,7 @@ export function VideoChanges({
         )}
       </div>
       {moved.map((video) => (
-        <Video key={video.id} video={video} developerMode={developerMode} />
+        <Video key={video.id} video={video} codeMode={codeMode} />
       ))}
       {same.length > 0 && <p className="text-kumo-subtle">{same.map(({ title }) => title).join(", ")} — unchanged</p>}
     </section>
