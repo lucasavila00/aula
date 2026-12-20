@@ -6,9 +6,13 @@
 // the table in place.
 //
 // A job row has the id `<project>@<commit>/<kind>/<n>`, where `n` counts from 1 for each input of
-// the kind (kind, project, commit and video). It is written before a job starts and updated while
-// it runs and after it ends. The newest job that passed is the current job of its input: its site
-// is the link of the commit. An archived repository row marks a repository as hidden and closed:
+// the kind (kind, project, commit and video). The newest job that passed is the current job of its
+// input: its site is the link of the commit.
+//
+// The states of a job (ADR 39): `accepted` → `queued` → `running` → `passed`, `failed`, `refused`
+// or `stopped`. Only the Durable Object `Job` of a job writes its row (job.ts), and each write of a
+// state is one `UPDATE … WHERE id = ? AND state = <from>`: a write from another state changes no
+// row, so an ended job never changes. An archived repository row marks a repository as hidden and closed:
 // its git repository and its sites stay, and deleting the row restores it.
 
 import type { Capabilities } from "@beff/diy";
@@ -18,11 +22,17 @@ import { type WallClockCapability, isoTime } from "./capabilities.ts";
 /** The kind of work of a job. `mp4` will be another kind. */
 export type JobKind = "build";
 
-/** The state of a job, the same for every kind. A job over `buildsPerPersonPerHour` is `refused`:
- * it does not run. `stopped` is a job whose Container ended without a result. */
-type JobState = "waiting" | "running" | "passed" | "failed" | "stopped" | "refused";
+/** The state of a job, the same for every kind (ADR 39). `accepted`: the app wrote its row, and no
+ * run has it. `queued`: its run has it and waits for a slot of `buildsAtOnce`. `running`: it has a
+ * slot. The four others are ended. A job over `buildsPerPersonPerHour` is `refused`: it does not
+ * run. `stopped` is a job with no result whose cause is the install: it did not start, its run
+ * stopped, or it passed its deadline. */
+type JobState = "accepted" | "queued" | "running" | "passed" | "failed" | "refused" | "stopped";
 
-/** A job that starts or is refused: its kind, input, who started it and when. */
+/** The states of a job that is not ended, as SQL. */
+const ACTIVE = "('accepted', 'queued', 'running')";
+
+/** The input of a job: its kind, its input and who started it. */
 export interface JobStart {
   readonly kind: JobKind;
   readonly project: string;
@@ -33,8 +43,6 @@ export interface JobStart {
   /** The email of the person who pushed the commit, or null for a job that no push started
    * (a publish). */
   readonly pushedBy?: string | null | undefined;
-  /** The time of the start, the push time for a push build (ISO 8601). */
-  readonly startedAt?: string | null | undefined;
 }
 
 /** A job row. */
@@ -51,7 +59,11 @@ export interface JobRecord {
   readonly site: string | null | undefined;
   readonly error: string | null | undefined;
   readonly pushed_by: string | null | undefined;
-  readonly started_at: string;
+  /** The time of the row: for a push, the push time. */
+  readonly created_at: string;
+  /** The time its run took it (`accepted` → `queued`), or null. `buildsPerPersonPerHour` counts
+   * only the jobs that have it. */
+  readonly queued_at: string | null | undefined;
   readonly ended_at: string | null | undefined;
 }
 
@@ -65,7 +77,7 @@ export interface ArchivedRepository {
 /** The lists return this many rows: the newest first. */
 const PAGE = 50;
 
-const JOB_COLUMNS = `id, kind, project, branch, "commit", video, n, state, step, site, error, pushed_by, started_at, ended_at`;
+const JOB_COLUMNS = `id, kind, project, branch, "commit", video, n, state, step, site, error, pushed_by, created_at, queued_at, ended_at`;
 
 /** The first line of an error, as the list line of an older job keeps it. */
 const firstLine = (text: string): string => text.split("\n")[0] ?? "";
@@ -88,14 +100,15 @@ const SCHEMA = [
     site TEXT,
     error TEXT,
     pushed_by TEXT,
-    started_at TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    queued_at TEXT,
     ended_at TEXT
   )`,
   // SQLite treats NULLs as different values in a unique index: the coalesce makes the unique
   // constraint hold for the build kind, whose video is null.
   `CREATE UNIQUE INDEX IF NOT EXISTS jobs_input_n ON jobs (kind, project, "commit", COALESCE(video, ''), n)`,
-  "CREATE INDEX IF NOT EXISTS jobs_project_started_at ON jobs (project, started_at)",
-  "CREATE INDEX IF NOT EXISTS jobs_pushed_by_started_at ON jobs (pushed_by, started_at)",
+  "CREATE INDEX IF NOT EXISTS jobs_project_created_at ON jobs (project, created_at)",
+  "CREATE INDEX IF NOT EXISTS jobs_pushed_by_queued_at ON jobs (pushed_by, queued_at)",
   "CREATE INDEX IF NOT EXISTS jobs_site ON jobs (site)",
   `CREATE TABLE IF NOT EXISTS archived_repositories (
     repository TEXT PRIMARY KEY,
@@ -116,205 +129,186 @@ async function tables(db: D1Database): Promise<D1Database> {
   return db;
 }
 
-/** How many build jobs of `pushedBy` are in the hour from `since`, and the push time of the
- * oldest. `except` leaves out one job (the job that asks if it may start). */
+/** How many build jobs of `pushedBy` started (were queued) in the hour from `since`, and the time
+ * of the oldest. `except` leaves out one job (the job that asks if it may start). */
 export async function buildsSince(
   db: D1Database,
   pushedBy: string,
   since: string,
-  except?: string | null | undefined,
+  except: string,
 ): Promise<{ readonly count: number; readonly oldest: string | null | undefined }> {
   const row = await (
     await tables(db)
   )
     .prepare(
-      `SELECT COUNT(*) AS count, MIN(started_at) AS oldest FROM jobs
-       WHERE kind = 'build' AND pushed_by = ? AND started_at >= ? AND state <> 'refused' AND id <> ?`,
+      `SELECT COUNT(*) AS count, MIN(queued_at) AS oldest FROM jobs
+       WHERE kind = 'build' AND pushed_by = ? AND queued_at >= ? AND id <> ?`,
     )
-    .bind(pushedBy, since, except ?? "")
+    .bind(pushedBy, since, except)
     .first<{ readonly count: number; readonly oldest: string | null | undefined }>();
   return { count: row?.count ?? 0, oldest: row?.oldest };
 }
 
-/** Whether a job is waiting or running: a new job of its input may not start yet. */
+/** Whether a job is not ended: a new job of its input may not start yet. */
 export const jobIsActive = (row: Pick<JobRecord, "state">): boolean =>
-  row.state === "waiting" || row.state === "running";
+  row.state === "accepted" || row.state === "queued" || row.state === "running";
 
-/** Inserts a new job of an input: its `n` is one more than the greatest of the input, in one
- * statement, so two starts never get the same `n`. With `whenIdle`, it inserts only when the
- * newest job of the input is not waiting or running. Its row starts `waiting`. */
-async function insertJob(
-  capabilities: Capabilities<WallClockCapability>,
-  db: D1Database,
-  input: JobStart,
-  whenIdle: boolean,
-): Promise<JobRecord | null | undefined> {
-  const database = await tables(db);
+/** The id of the job `n` of an input. */
+export const jobIdOf = (input: Pick<JobStart, "kind" | "project" | "commit">, n: number): string =>
+  `${input.project}@${input.commit}/${input.kind}/${String(n)}`;
+
+/** Inserts the job `n` of an input as `accepted`, only when `n` is the next number of the input
+ * and no job of the input is not ended: `n` = 1 for a commit with no job (a push), or one more than
+ * the newest, ended job (a retry). Answers whether it inserted the row. */
+export async function acceptJob(db: D1Database, input: JobStart, n: number, createdAt: string): Promise<boolean> {
   const video = valueOrNull(input.video);
-  const pushedBy = valueOrNull(input.pushedBy);
-  const startedAt = input.startedAt ?? isoTime(capabilities.clock.wall());
-  const prefix = `${input.project}@${input.commit}/${input.kind}/`;
-  const guard = whenIdle
-    ? `WHERE COALESCE((SELECT state FROM jobs
-                     WHERE kind = ? AND project = ? AND "commit" = ? AND video IS ?
-                     ORDER BY n DESC LIMIT 1), '') NOT IN ('waiting', 'running')`
-    : "";
-  const args = [
-    prefix,
-    input.kind,
-    input.project,
-    input.branch,
-    input.commit,
-    video,
-    pushedBy,
-    startedAt,
-    input.kind,
-    input.project,
-    input.commit,
-    video,
-    ...(whenIdle ? [input.kind, input.project, input.commit, video] : []),
-  ];
-  return await database
+  const result = await (
+    await tables(db)
+  )
     .prepare(
-      `INSERT INTO jobs (id, kind, project, branch, "commit", video, n, state, step, site, error, pushed_by, started_at, ended_at)
-       SELECT ? || CAST(next.n AS TEXT), ?, ?, ?, ?, ?, next.n, 'waiting', NULL, NULL, NULL, ?, ?, NULL
-       FROM (SELECT COALESCE(MAX(n), 0) + 1 AS n FROM jobs
-             WHERE kind = ? AND project = ? AND "commit" = ? AND video IS ?) AS next
-       ${guard}
-       RETURNING ${JOB_COLUMNS}`,
-    )
-    .bind(...args)
-    .first<JobRecord>();
-}
-
-/** A new job of an input: its `n` is one more than the greatest of the input. Its row starts
- * `waiting`. */
-export async function newJob(
-  capabilities: Capabilities<WallClockCapability>,
-  db: D1Database,
-  input: JobStart,
-): Promise<JobRecord> {
-  const row = await insertJob(capabilities, db, input, false);
-  if (row == null) throw new Error(`could not make a job for ${input.project}@${input.commit}`);
-  return row;
-}
-
-/** A new job of a retry of the input: its `n` is one more than the greatest of the input, and it
- * inserts only when the newest job of the input is not waiting or running. Null when a job of the
- * input is waiting or running. */
-export async function newRetryJob(
-  capabilities: Capabilities<WallClockCapability>,
-  db: D1Database,
-  input: JobStart,
-): Promise<JobRecord | null | undefined> {
-  return await insertJob(capabilities, db, input, true);
-}
-
-/** The first job of an input: it inserts `n = 1` only when the input has no job (a push event that
- * Artifacts sends twice makes one job). Returns the job of the input, new or present. */
-export async function newJobOnce(db: D1Database, input: JobStart & { readonly startedAt: string }): Promise<JobRecord> {
-  const database = await tables(db);
-  const video = valueOrNull(input.video);
-  const pushedBy = valueOrNull(input.pushedBy);
-  const { startedAt } = input;
-  await database
-    .prepare(
-      `INSERT INTO jobs (id, kind, project, branch, "commit", video, n, state, step, site, error, pushed_by, started_at, ended_at)
-       SELECT ?, ?, ?, ?, ?, ?, 1, 'waiting', NULL, NULL, NULL, ?, ?, NULL
-       WHERE NOT EXISTS (
-         SELECT 1 FROM jobs WHERE kind = ? AND project = ? AND "commit" = ? AND video IS ?
-       )
+      `INSERT INTO jobs (id, kind, project, branch, "commit", video, n, state, pushed_by, created_at)
+       SELECT ?, ?, ?, ?, ?, ?, ?, 'accepted', ?, ?
+       WHERE (SELECT COALESCE(MAX(n), 0) FROM jobs
+              WHERE kind = ? AND project = ? AND "commit" = ? AND video IS ?) = ?
+         AND NOT EXISTS (SELECT 1 FROM jobs
+              WHERE kind = ? AND project = ? AND "commit" = ? AND video IS ? AND state IN ${ACTIVE})
        ON CONFLICT DO NOTHING`,
     )
     .bind(
-      `${input.project}@${input.commit}/${input.kind}/1`,
+      jobIdOf(input, n),
       input.kind,
       input.project,
       input.branch,
       input.commit,
       video,
-      pushedBy,
-      startedAt,
+      n,
+      valueOrNull(input.pushedBy),
+      createdAt,
+      input.kind,
+      input.project,
+      input.commit,
+      video,
+      n - 1,
       input.kind,
       input.project,
       input.commit,
       video,
     )
     .run();
-  const row = await database
+  return result.meta.changes > 0;
+}
+
+/** Inserts the job 1 of the squash commit of a publish: `running` when the merge of the publish
+ * builds it (its run has the slot and the Container), or `passed` with `site` when it is a copy of
+ * the draft's job (same tree, no run). The squash commit is new, so it has no job. */
+export async function newPublishJob(
+  db: D1Database,
+  input: JobStart,
+  at: string,
+  end: { readonly state: "running" } | { readonly state: "passed"; readonly site: string },
+): Promise<JobRecord> {
+  const passed = end.state === "passed";
+  const row = await (
+    await tables(db)
+  )
     .prepare(
-      `SELECT ${JOB_COLUMNS} FROM jobs
-       WHERE kind = ? AND project = ? AND "commit" = ? AND video IS ?
-       ORDER BY n ASC LIMIT 1`,
+      `INSERT INTO jobs (id, kind, project, branch, "commit", video, n, state, site, pushed_by, created_at, queued_at, ended_at)
+       VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?)
+       RETURNING ${JOB_COLUMNS}`,
     )
-    .bind(input.kind, input.project, input.commit, video)
+    .bind(
+      jobIdOf(input, 1),
+      input.kind,
+      input.project,
+      input.branch,
+      input.commit,
+      valueOrNull(input.video),
+      end.state,
+      passed ? end.site : null,
+      valueOrNull(input.pushedBy),
+      at,
+      at,
+      passed ? at : null,
+    )
     .first<JobRecord>();
-  if (row == null) throw new Error(`could not make a job for ${input.project}@${input.commit}`);
+  if (row == null) throw new Error(`could not make the job of ${input.project}@${input.commit}`);
   return row;
 }
 
-/** Marks the waiting job `id` as `running` when it may start. With `window`, the job starts only
- * while fewer than `window.perHour` build jobs of `window.pushedBy` run or ended since
- * `window.since`; it answers whether the job may start. */
-export async function claimJobStart(
+/** `accepted` → `queued`: the run of the job `id` took it at `queuedAt`. With `window`, only while
+ * fewer than `window.perHour` build jobs of `window.pushedBy` were queued since `window.since`.
+ * Answers whether the row changed. */
+export async function queueJob(
   db: D1Database,
   id: string,
-  window?: { readonly pushedBy: string; readonly since: string; readonly perHour: number } | null | undefined,
+  queuedAt: string,
+  window: { readonly pushedBy: string; readonly since: string; readonly perHour: number } | null | undefined,
 ): Promise<boolean> {
   const database = await tables(db);
   if (window == null) {
     const result = await database
-      .prepare("UPDATE jobs SET state = 'running' WHERE id = ? AND state = 'waiting'")
-      .bind(id)
+      .prepare("UPDATE jobs SET state = 'queued', queued_at = ? WHERE id = ? AND state = 'accepted'")
+      .bind(queuedAt, id)
       .run();
     return result.meta.changes > 0;
   }
   const result = await database
     .prepare(
-      `UPDATE jobs SET state = 'running'
-       WHERE id = ? AND state = 'waiting' AND (
+      `UPDATE jobs SET state = 'queued', queued_at = ?
+       WHERE id = ? AND state = 'accepted' AND (
          SELECT COUNT(*) FROM jobs
-         WHERE kind = 'build' AND pushed_by = ? AND started_at >= ?
-           AND state NOT IN ('refused', 'waiting') AND id <> ?
+         WHERE kind = 'build' AND pushed_by = ? AND queued_at >= ? AND id <> ?
        ) < ?`,
     )
-    .bind(id, window.pushedBy, window.since, id, window.perHour)
+    .bind(queuedAt, id, window.pushedBy, window.since, id, window.perHour)
     .run();
   return result.meta.changes > 0;
 }
 
-/** The step now of the running job `id`, and its state `running`. */
-export async function setJobStep(db: D1Database, id: string, step: string): Promise<void> {
-  await (await tables(db)).prepare("UPDATE jobs SET state = 'running', step = ? WHERE id = ?").bind(step, id).run();
+/** `queued` → `running`: the job `id` has a slot. Answers whether the row changed. */
+export async function jobRunning(db: D1Database, id: string): Promise<boolean> {
+  const result = await (
+    await tables(db)
+  )
+    .prepare("UPDATE jobs SET state = 'running' WHERE id = ? AND state = 'queued'")
+    .bind(id)
+    .run();
+  return result.meta.changes > 0;
 }
 
-/** The job `id` ended: `passed` with its site, `refused` with its errors, `failed` with the step
- * that failed, or `stopped` when its Container ended without a result. */
+/** The step now of the job `id`, while it is `running`. */
+export async function setJobStep(db: D1Database, id: string, step: string): Promise<void> {
+  await (await tables(db)).prepare("UPDATE jobs SET step = ? WHERE id = ? AND state = 'running'").bind(step, id).run();
+}
+
+/** Ends the job `id` with its result `built` (the result in R2): `passed` with its site, or the
+ * state of its errors, with the step that failed. Only a job that is not ended changes. Answers
+ * whether the row changed. */
 export async function jobEnded(
   capabilities: Capabilities<WallClockCapability>,
   db: D1Database,
   id: string,
   built: Built,
   step: string | null | undefined,
-  stopped?: boolean | null | undefined,
-): Promise<void> {
+): Promise<boolean> {
   const failed = "errors" in built;
-  const state: JobState = !failed
-    ? "passed"
-    : built.refused === true
-      ? "refused"
-      : stopped === true
-        ? "stopped"
-        : "failed";
-  const site = failed ? null : built.site;
-  const failedStep = failed ? valueOrNull(step) : null;
-  const error = failed ? firstLine(built.errors) : null;
-  await (
+  const result = await (
     await tables(db)
   )
-    .prepare("UPDATE jobs SET state = ?, step = ?, site = ?, error = ?, ended_at = ? WHERE id = ?")
-    .bind(state, failedStep, site, error, isoTime(capabilities.clock.wall()), id)
+    .prepare(
+      `UPDATE jobs SET state = ?, step = ?, site = ?, error = ?, ended_at = ?
+       WHERE id = ? AND state IN ${ACTIVE}`,
+    )
+    .bind(
+      failed ? built.state : "passed",
+      failed ? valueOrNull(step) : null,
+      failed ? null : built.site,
+      failed ? firstLine(built.errors) : null,
+      isoTime(capabilities.clock.wall()),
+      id,
+    )
     .run();
+  return result.meta.changes > 0;
 }
 
 /** The newest job of an input, whatever its state, or null. */
@@ -361,14 +355,14 @@ export async function jobsOf(db: D1Database, project: string, commit: string): P
   const result = await (
     await tables(db)
   )
-    .prepare(`SELECT ${JOB_COLUMNS} FROM jobs WHERE project = ? AND "commit" = ? ORDER BY started_at DESC, id DESC`)
+    .prepare(`SELECT ${JOB_COLUMNS} FROM jobs WHERE project = ? AND "commit" = ? ORDER BY created_at DESC, id DESC`)
     .bind(project, commit)
     .all<JobRecord>();
   return result.results;
 }
 
 /** The jobs, newest first: of one project when `project` is given, of one branch when `branch` is
- * given, before `before` (the started_at of the last row of the page before) for the next page. */
+ * given, before `before` (the created_at of the last row of the page before) for the next page. */
 export async function jobs(
   db: D1Database,
   options: {
@@ -388,14 +382,14 @@ export async function jobs(
     values.push(options.branch);
   }
   if (options.before != null) {
-    where.push("started_at < ?");
+    where.push("created_at < ?");
     values.push(options.before);
   }
   const clause = where.length === 0 ? "" : ` WHERE ${where.join(" AND ")}`;
   const result = await (
     await tables(db)
   )
-    .prepare(`SELECT ${JOB_COLUMNS} FROM jobs${clause} ORDER BY started_at DESC, id DESC LIMIT ${String(PAGE)}`)
+    .prepare(`SELECT ${JOB_COLUMNS} FROM jobs${clause} ORDER BY created_at DESC, id DESC LIMIT ${String(PAGE)}`)
     .bind(...values)
     .all<JobRecord>();
   return result.results;

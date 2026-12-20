@@ -795,7 +795,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(description("publish")).not.toMatch(/approv|verdict/i);
     for (const phrase of [
       "same kind and input",
-      "waiting or running",
+      "the newest job of that input is ended",
       "<project>@<commit>/<kind>/<n>",
       "no automatic retries",
     ]) {
@@ -865,8 +865,8 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     gitOk(work, "commit", "-m", "two columns");
     gitOk(work, "push", "origin", "maria/two-columns");
     commits["maria/two-columns"] = gitOk(work, "rev-parse", "HEAD");
-    // The guard writes the head and a waiting job when Artifacts accepts the push: list shows the
-    // draft before the push event starts the Workflow.
+    // The guard writes the head and an accepted job when Artifacts accepts the push: list shows
+    // the draft before the push event starts the Workflow.
     expect(await listed("finance", "maria/two-columns")).toMatch(
       /^ {2}maria\/two-columns @[0-9a-f]{40}: building: [a-zA-Z ]+, \d+ s$/,
     );
@@ -959,7 +959,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
 
   await test.step("the same push event twice makes one job", async () => {
     // Push the same commit to another branch: Artifacts sends a second push event for the same
-    // commit, and newJobOnce keeps its one job.
+    // commit, and the Job of the commit accepts and runs one job.
     gitOk(work, "push", "origin", `${base}:refs/heads/same-commit-base`);
     await expect
       .poll(() => listed("finance", "same-commit-base"), { timeout: 60_000, intervals: [500] })
@@ -1048,7 +1048,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
   await test.step("the builds list shows a build while it is building, and then its state", async () => {
     await expect
       .poll(() => writerHtml(session, "/builds"), { timeout: 180_000, intervals: [1000] })
-      .toMatch(/"state":"(?:waiting|running)"/);
+      .toMatch(/"state":"(?:accepted|queued|running)"/);
   });
   await test.step("each push is built: list gives its step while it runs, then its links or its errors", async () => {
     const names = [
@@ -1071,8 +1071,8 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
         },
       )
       .toEqual([]);
-    // A build that waits or runs gives its step ("waiting" before its Job starts) and the
-    // seconds since the push.
+    // A build that is not ended gives its step ("not started" before its run takes it, "in the
+    // queue" before it has a slot) and the seconds since the push.
     for (const line of building) expect(line).toMatch(/: building(: [a-zA-Z ]+(, \d+\/\d+ cues)?, \d+ s)?$/);
     // After the build, the time of each step, from the push to the store of the site.
     const times =
@@ -1588,7 +1588,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     const commit = "e".repeat(40);
     const at = new Date().toISOString();
     await local.d1Run(
-      `INSERT INTO jobs (id, kind, project, branch, "commit", video, n, state, step, site, error, pushed_by, started_at, ended_at) VALUES ('finance@${commit}/build/1', 'build', 'finance', 'waiting-draft', '${commit}', NULL, 1, 'waiting', NULL, NULL, NULL, NULL, '${at}', NULL)`,
+      `INSERT INTO jobs (id, kind, project, branch, "commit", video, n, state, step, site, error, pushed_by, created_at, queued_at, ended_at) VALUES ('finance@${commit}/build/1', 'build', 'finance', 'waiting-draft', '${commit}', NULL, 1, 'accepted', NULL, NULL, NULL, NULL, '${at}', NULL, NULL)`,
     );
     const link = `${APP}/r/finance/@${commit}/two-columns/`;
     await using chat = { page: await page.context().newPage(), [Symbol.asyncDispose]: () => chat.page.close() };
@@ -1936,25 +1936,25 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await expect(jobs.getByRole("button", { name: "Retry", exact: true })).toBeEnabled();
   });
 
-  await test.step("a retry by the MCP tool or the web app is refused while a newer job of the same input waits or runs", async () => {
+  await test.step("a retry by the MCP tool or the web app is refused while a newer job of the same input is not ended", async () => {
     const carol = commits["carol/columns"] ?? "";
-    // A retry of an input whose newest job is waiting or running is refused, and the buttons are
+    // A retry of an input whose newest job is not ended is refused, and the buttons are
     // disabled. A request with no session goes to the sign-in page.
     const at = new Date().toISOString();
     await local.d1Run(
-      `INSERT INTO jobs (id, kind, project, branch, "commit", video, n, state, step, site, error, pushed_by, started_at, ended_at) VALUES ('finance@${carol}/build/3', 'build', 'finance', 'carol/columns', '${carol}', NULL, 3, 'waiting', NULL, NULL, NULL, NULL, '${at}', NULL)`,
+      `INSERT INTO jobs (id, kind, project, branch, "commit", video, n, state, step, site, error, pushed_by, created_at, queued_at, ended_at) VALUES ('finance@${carol}/build/3', 'build', 'finance', 'carol/columns', '${carol}', NULL, 3, 'accepted', NULL, NULL, NULL, NULL, '${at}', NULL, NULL)`,
     );
-    for (const jobState of ["waiting", "running"]) {
+    for (const jobState of ["accepted", "running"]) {
       await local.d1Run(`UPDATE jobs SET state = '${jobState}' WHERE id = 'finance@${carol}/build/3'`);
       const refused = await tool(bearer, "retry", { job: `finance@${carol}/build/2` });
       expect(refused.refused, refused.text).toBe(true);
-      expect(refused.text).toContain("waiting or running");
+      expect(refused.text).toContain(`a job that is not ended (build 3 is ${jobState})`);
     }
     const webRefused = await actionAs(session, `/repositories/finance/jobs/${carol}/build/2/retry`, "POST", {
       redirect: "job",
     });
     expect(webRefused.status).toBe(409);
-    expect(await webRefused.text()).toContain("waiting or running");
+    expect(await webRefused.text()).toContain("a job that is not ended");
     const signedOut = await actionAs(null, `/repositories/finance/jobs/${carol}/build/2/retry`, "POST", {
       redirect: "job",
     });
@@ -2307,9 +2307,9 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     // that git does not have: a restart of `wrangler dev` with low limits takes too long for the
     // test, and a restart during a build keeps the build's slot of the gate.
     const now = new Date().toISOString();
-    await local.d1Run(`INSERT INTO jobs (id, kind, project, branch, "commit", n, state, pushed_by, started_at)
+    await local.d1Run(`INSERT INTO jobs (id, kind, project, branch, "commit", n, state, pushed_by, created_at, queued_at)
        WITH RECURSIVE k(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM k WHERE i < ${String(limit)})
-       SELECT 'limits-fill@' || i || '/build/1', 'build', 'limits-fill', 'main', 'fill' || i, 1, 'passed', '${email}', '${now}' FROM k`);
+       SELECT 'limits-fill@' || i || '/build/1', 'build', 'limits-fill', 'main', 'fill' || i, 1, 'passed', '${email}', '${now}', '${now}' FROM k`);
     const reached = `Build limit reached: ${String(limit)} builds in one hour (buildsPerPersonPerHour) for ${email}.`;
     // A new push over the limit is refused. From the commit of portuguese: under the limit, its
     // build runs and fails at once.

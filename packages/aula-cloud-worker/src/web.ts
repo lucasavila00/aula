@@ -142,15 +142,21 @@ function artifactsHandler(
   return handler;
 }
 
-/** The state of a job as the check of a commit, a draft or a version. */
+/** The step that the pages show for a job that is not ended. */
+const stepOfRow = (row: JobRecord): string | null | undefined =>
+  row.state === "accepted" ? "Not started" : row.state === "queued" ? "In the queue" : row.step;
+
+/** The state of a job as the check of a commit, a draft or a version: `none` for a commit with no
+ * job. */
 const checkOfRow = (row: JobRecord | null | undefined, built?: Built | null | undefined): Check => {
-  if (row == null) return { state: "building" };
-  if (row.state === "waiting" || row.state === "running") {
-    return { state: "building", ...(row.step == null || row.step === "" ? {} : { step: row.step }) };
-  }
+  if (row == null) return { state: "none" };
   if (row.state === "passed") return { state: "passed" };
-  const errors = built != null && "errors" in built ? built.errors : (row.error ?? "");
-  return { state: row.state === "refused" ? "refused" : "failed", errors };
+  if (row.state === "failed" || row.state === "refused" || row.state === "stopped") {
+    const errors = built != null && "errors" in built ? built.errors : (row.error ?? "");
+    return { state: row.state, errors };
+  }
+  const step = stepOfRow(row);
+  return { state: "building", ...(step == null || step === "" ? {} : { step }) };
 };
 
 /** The newest job that passed of a commit, or else its newest job: the check that the pages show,
@@ -169,8 +175,8 @@ async function stateOf(
     return { check: { state: "passed" }, built: await readJob(env.BUNDLES, current.id), job: current };
   }
   const newest = (await jobsOf(env.DB, repository, commit)).find((row) => row.kind === "build");
-  if (newest == null) return { check: { state: "building" }, built: null, job: null };
-  if (newest.state === "waiting" || newest.state === "running") {
+  if (newest == null) return { check: checkOfRow(null), built: null, job: null };
+  if (jobIsActive(newest)) {
     return { check: checkOfRow(newest), built: null, job: newest };
   }
   const built = await readJob(env.BUNDLES, newest.id);
@@ -657,12 +663,13 @@ async function jobRowOf(env: Env, row: JobRecord, now: number): Promise<JobRow> 
     video: valueOrNull(row.video),
     n: row.n,
     state: row.state,
-    step: valueOrNull(row.step),
+    step: valueOrNull(stepOfRow(row)),
     site: valueOrNull(row.site),
     error: valueOrNull(row.error),
-    started_at: row.started_at,
+    created_at: row.created_at,
+    queued_at: valueOrNull(row.queued_at),
     ended_at: valueOrNull(row.ended_at),
-    time: relativeTime(row.started_at, now),
+    time: relativeTime(row.created_at, now),
     version: await versionOfBuild(env, row.project, row.branch, row.commit),
   };
 }
@@ -944,7 +951,7 @@ export async function web(
       if (existing == null || (await archivedRepository(env.DB, existing.project)) != null) {
         return text(404, "not found");
       }
-      const result = await retryJob(capabilities, env, existing.id, sessionUser(request));
+      const result = await retryJob(env, existing.id, sessionUser(request));
       if ("refused" in result) return text(409, result.refused);
       if (fields.get("redirect") === "commit") return redirect(commitUrl(result.job.project, result.job.commit));
       return redirect(jobUrl(result.job.project, result.job.commit, result.job.kind, result.job.n));

@@ -11,13 +11,17 @@ export type PageProps = {
   readonly bar: TopBarData;
 };
 
-/** The result of the check of a commit: its build (npm ci, aula check, aula site). A build over
- * `buildsPerPersonPerHour` is refused, with its message. */
+/** The result of the check of a commit: its build (npm ci, aula check, aula site). `none`: the
+ * commit has no job. `building`: its job is not ended, and `step` says what it does. A build over
+ * `buildsPerPersonPerHour` is refused, with its message. A build whose cause is the install (it
+ * did not start, its run stopped, or it passed its deadline) is stopped: retry it. */
 export type Check =
+  | { readonly state: "none" }
   | { readonly state: "building"; readonly step?: string | null | undefined }
   | { readonly state: "passed" }
   | { readonly state: "failed"; readonly errors: string }
-  | { readonly state: "refused"; readonly errors: string };
+  | { readonly state: "refused"; readonly errors: string }
+  | { readonly state: "stopped"; readonly errors: string };
 
 /** A video of a build: its folder, the title, the description and the chapter count of its
  * bundle, its link, and the URL of its thumbnail. */
@@ -60,8 +64,9 @@ export type VideoLink = {
 /** The kind of work of a job. */
 export type JobKind = "build";
 
-/** The state of a job, the same for every kind. */
-export type JobState = "waiting" | "running" | "passed" | "failed" | "stopped" | "refused";
+/** The state of a job, the same for every kind (ADR 39): `accepted`, `queued` and `running` are not
+ * ended; `passed`, `failed`, `refused` and `stopped` are ended. */
+export type JobState = "accepted" | "queued" | "running" | "passed" | "failed" | "refused" | "stopped";
 
 /** The time of one step of a job. */
 export type JobStep = {
@@ -82,7 +87,8 @@ export type JobRow = {
   readonly step: string | null | undefined;
   readonly site: string | null | undefined;
   readonly error: string | null | undefined;
-  readonly started_at: string;
+  readonly created_at: string;
+  readonly queued_at: string | null | undefined;
   readonly ended_at: string | null | undefined;
   readonly time: string;
   /** The number of the version of main that this job is, or null. */
@@ -264,7 +270,7 @@ export type BranchProps = PageProps & {
   readonly check: Check;
   /** The build jobs of the head commit, newest first. */
   readonly builds: readonly JobRow[];
-  /** Whether no job of the head commit is waiting or running: Retry is enabled then. */
+  /** Whether the newest job of the head commit is ended: Retry is enabled then. */
   readonly retryable: boolean;
   /** The commits that Publish squashes, oldest first. */
   readonly commits: readonly Squashed[];
@@ -294,7 +300,7 @@ export type CommitProps = PageProps & {
   readonly changes: Changes | null | undefined;
   /** The warning when the build used an older aula than the app. */
   readonly behind?: string | null | undefined;
-  /** Whether a job of the commit is waiting or running: Retry is disabled then. */
+  /** Whether the newest job of the commit is ended: Retry is enabled then. */
   readonly retryable: boolean;
 };
 
@@ -346,7 +352,7 @@ export type RepositoryDeploymentsProps = PageProps & {
 /** The props of the page of one job. */
 export type JobProps = PageProps & {
   readonly job: JobDetail;
-  /** Whether a job of the input is waiting or running: Retry is disabled then. */
+  /** Whether the newest job of the input is ended: Retry is enabled then. */
   readonly retryable: boolean;
 };
 

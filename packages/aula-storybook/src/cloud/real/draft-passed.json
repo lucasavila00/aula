@@ -53,7 +53,8 @@
       "step": null,
       "site": "v34oigwwyl65wurr7h224rrbkiabxfmlw35h4d3j2nr5ojkzkqcq",
       "error": null,
-      "started_at": "2026-12-20T02:24:56.298Z",
+      "created_at": "2026-12-20T02:24:56.298Z",
+      "queued_at": "2026-12-20T02:24:56.298Z",
       "ended_at": "2026-12-20T02:27:58.013Z",
       "time": "40 min ago",
       "version": null
