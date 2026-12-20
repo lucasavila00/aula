@@ -5,7 +5,7 @@ The web app builds and plays the videos of a repository in the browser. For the 
 | Build | What it does |
 | --- | --- |
 | `aula web` | Serves the app for the repository. It bundles the videos in Node, serves the media and the model files, and rebuilds when a file changes. |
-| `aula site <out>` ([A site](#a-site)) | Writes the same app as static files. Optional cloud arguments narrate, write the metadata file of contract 1 of aula-cloud, and draw thumbnails. |
+| `aula site <out>` ([A site](#a-site)) | Writes the same app as static files. |
 
 The page narrates in the browser. The page is the same in both builds.
 
@@ -88,28 +88,23 @@ A series that wants one look for its site gives `page` in the repository theme.
 - Anchors are `#c<n>` (chapter) and `#c<n>p<m>` (paragraph).
 - A path that is not a file gets the host's 404. There is no fallback page.
 - `--base <path>` sets the `<base>` of the page. URLs are relative, so no base is needed on most hosts.
-- `--narration <url>` narrates with the voice of that aula-cloud install. The player reads `aula-host.json`.
-- `--json-metadata <file>` writes the metadata file of contract 1 of aula-cloud, with the snapshot. A check error is then not a failed command: the file has the errors, and the exit code is 0.
-- `--thumbnails <folder>` draws a PNG of each video into `<folder>/<id>.png`. The PNG is outside the site. With `--json-metadata`, each video of the metadata file has that path in `thumbnail`. Without `--thumbnails`, `thumbnail` is `null`.
 - A plain `aula site` draws no picture. The site draws its thumbnails in the browser.
 
 ### The files of a site
 
-| Path | Kind | What it has |
-| --- | --- | --- |
-| `aula-npm/` | npm | The player, `lite.html` and the license texts. The same files for each repository. |
-| `aula-cdn/<key>` | CDN | A copy of a CDN file. Only with `--copy-cdn`. The path is the key of aula's CDN. |
-| `isolation.js`, the pages, `site-<build>.json`, `<video>/`, `llms.txt` | User content | Always. |
+| Path | What it has |
+| --- | --- |
+| `aula-npm/` | The player, `lite.html` and the license texts. The same files for each repository. |
+| `aula-cdn/<key>` | A copy of a CDN file. Only with `--copy-cdn`. The path is the key of aula's CDN. |
+| `isolation.js`, the pages, `site-<build>.json`, `<video>/`, `llms.txt` | Always. |
 
 `isolation.js` stays at the site root: a service worker controls only the pages below its own folder.
-
-The URL of a CDN file is a base and its key: aula's CDN, `aula-cdn/` of the site, or `aula-cdn/` of the install of `cloud` in `aula.json`.
 
 The bundle of a video has these files:
 
 | Path | What it has |
 | --- | --- |
-| `<video>/aula-bundle.json` | The manifest: `format`, the `aula` version, the `id`, `title`, `description`, `language`, `narrator`, `music`, `views` and `chapters` of the video, the `entry` file of its code, and each file of the bundle with its `sha256` and its `bytes`. |
+| `<video>/aula-bundle.json` | The manifest of the video. |
 | `<video>/code/` | The code of the video, its source maps, and a module for each package that the player gives it. |
 | `<video>/media/` | The files that the code of the video imports: pictures, clips and fonts. |
 
@@ -131,7 +126,7 @@ A Phonon voice needs a cross-origin isolated page. A static host cannot send the
 
 ## The model file
 
-The weight file of the narrator's aula voice (aula-voice, about 17 MB, Apache-2.0) and the music stems are not in the site or in an npm package. aula's host serves each at `<sha256>/<file>` of its folder. The site list (`site-<build>.json`) has the URL of each hosted file of the site.
+The weight file of the narrator's aula voice (aula-voice, about 17 MB, Apache-2.0) and the music stems are not in the site or in an npm package.
 
 - The CLI downloads them into the asset cache ([Files](./cli.md#files)). A failed download stops the command.
 - `aula web` serves them from the asset cache at `aula-cdn/<key>`, so it works offline after the first download.
