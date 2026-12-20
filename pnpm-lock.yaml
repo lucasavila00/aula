@@ -530,6 +530,9 @@ importers:
       '@beff/diy':
         specifier: ^0.0.38
         version: 0.0.38
+      aula-cloud-core:
+        specifier: workspace:*
+        version: link:../aula-cloud-core
       aula-engine:
         specifier: workspace:*
         version: link:../aula-engine
@@ -576,6 +579,9 @@ importers:
       '@beff/diy':
         specifier: ^0.0.38
         version: 0.0.38
+      aula-cloud-core:
+        specifier: workspace:*
+        version: link:../aula-cloud-core
       aula-engine:
         specifier: workspace:*
         version: link:../aula-engine

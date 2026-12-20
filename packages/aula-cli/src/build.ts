@@ -16,6 +16,7 @@ import type { Capabilities } from "@beff/diy";
 import {
   type AulaBuildError,
   type AulaBuildJson,
+  CONTRACT,
   Parsers as CloudParsers,
   type CloudVoiceJson,
   type Snapshot,
@@ -183,7 +184,7 @@ export async function build(
 
   if (metadataFile != null) {
     const metadata: AulaBuildJson = {
-      contract: 1,
+      contract: CONTRACT,
       errors: checks,
       videos,
       snapshot,

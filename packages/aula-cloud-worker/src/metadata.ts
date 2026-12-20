@@ -3,22 +3,29 @@
 // contract number first, refuses an aula that is too old or a contract that it does not know, and
 // parses the rest with the Beff type of aula-cloud-core.
 
-import { type AulaBuildError, type AulaBuildJson, type AulaBuildTimes, Parsers } from "aula-cloud-core";
+import {
+  type AulaBuildError,
+  type AulaBuildJson,
+  type AulaBuildTimes,
+  CONTRACT,
+  CONTRACT_AULA,
+  Parsers,
+} from "aula-cloud-core";
 import { parseJson } from "aula-engine/errors";
 
 import { olderVersion } from "./behind.ts";
 
-/** The newest contract that this install reads. A newer contract asks to update aula-cloud. */
-const CONTRACT = 1;
+/** The first aula that writes the contract of this install (CONTRACT of aula-cloud-core, the newest
+ * that it reads): the first release of CONTRACT_AULA. Before a release writes it, the table has no
+ * entry and `install`, the aula of this install, is the first. */
+const firstAula = (install: string): string => CONTRACT_AULA[CONTRACT]?.first ?? install;
 
-/** The first version of aula that has `aula build`: an older aula is refused with one line. */
-export const FIRST_AULA_BUILD = "0.42.0";
-
-/** The message of an aula that is older than the first version with `aula build`, or null when it
- * has `aula build`. A version that is not `x.y.z` is not refused here. */
-export function tooOldAula(version: string): string | null | undefined {
-  if (!olderVersion(version, FIRST_AULA_BUILD)) return null;
-  return `aula ${version} has no aula build: use aula ${FIRST_AULA_BUILD} or later`;
+/** The message of an aula that is older than the first aula with `aula build` (`firstAula`), or
+ * null when it has `aula build`. A version that is not `x.y.z` is not refused here. */
+export function tooOldAula(version: string, install: string): string | null | undefined {
+  const first = firstAula(install);
+  if (!olderVersion(version, first)) return null;
+  return `aula ${version} has no aula build: use aula ${first} or later`;
 }
 
 /** The message of an aula that writes a contract that this install does not know. */

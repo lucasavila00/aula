@@ -2,8 +2,8 @@
 
 aula-cloud runs one command of the aula of a video to build it: `aula build`. The command, its
 metadata file, its narration requests and the files of the cloud voice are contract 1. A release of
-aula-cloud keeps every contract number that an older aula can write. The first aula with this command
-is 0.42.0.
+aula-cloud keeps every contract number that an older aula can write. The first release with this
+command is 0.43.0.
 
 ## The command
 
@@ -24,8 +24,8 @@ site, and it exits with 0. A wrong argument or a defect of aula stops the comman
 exit code. There is no diff in the metadata: aula-cloud diffs two snapshots when it needs the
 changes of a draft.
 
-Before the command runs, aula-cloud refuses an aula older than 0.42.0 with one line:
-`aula 0.41.0 has no aula build: use aula 0.42.0 or later`. It also refuses a metadata file whose
+Before the command runs, aula-cloud refuses an aula older than 0.43.0 with one line:
+`aula 0.41.0 has no aula build: use aula 0.43.0 or later`. It also refuses a metadata file whose
 contract number it does not know: `aula <version> writes contract <n>: this install reads up to <m>:
 update aula-cloud`.
 
