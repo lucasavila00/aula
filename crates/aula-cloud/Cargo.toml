@@ -1,0 +1,19 @@
+[package]
+name = "aula-cloud"
+description = "The cloud component (the world `cloud` of crates/aula-engine/wit/engine.wit): what the aula-cloud Worker needs of the engine, and nothing else."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["rlib"]
+
+[dependencies]
+aula-diagnostic.workspace = true
+aula-site.workspace = true
+wit-bindgen = "0.46"
+
+[lints]
+workspace = true

@@ -18,6 +18,8 @@
 //   `@custom-variant`, with no selector rules;
 // - the cloud app has one palette, Kumo's: no `app-` colour class or colour token;
 // - the player and the playlist of aula-ui import no `@cloudflare/kumo` (ADR 37).
+// - the aula-cloud Worker imports the cloud component of aula-engine (`aula-engine/cloud`) and
+//   its helpers that load no engine, never the whole engine (#2261).
 import { execFileSync, spawnSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -137,6 +139,23 @@ function specOf(where: string): string | null | undefined {
   const at = where.indexOf(": ");
   return at < 0 ? null : where.slice(at + 2);
 }
+
+/** What aula-cloud-worker may import of aula-engine: the cloud component, and the types and
+ * helpers that load no engine. */
+const WORKER_ENGINE_ENTRIES = [
+  "aula-engine/cloud",
+  "aula-engine/errors",
+  "aula-engine/capability",
+  "aula-engine/page-tokens",
+];
+
+test("the aula-cloud Worker loads the cloud component, never the whole engine", () => {
+  const specs = EDGES.filter(({ from, to }) => from === "packages/aula-cloud-worker" && to === "packages/aula-engine")
+    .map(({ where }) => specOf(where))
+    .filter((spec) => spec != null);
+  expect(specs).toContain("aula-engine/cloud");
+  expect(specs.filter((spec) => !WORKER_ENGINE_ENTRIES.includes(spec))).toEqual([]);
+});
 
 test("only tooling reaches into another package by a relative path", () => {
   const bad = EDGES.filter(
@@ -352,7 +371,9 @@ test("no hand-written type mirrors a WIT type", () => {
 function entries(folder: string): string[] {
   const manifest: unknown = JSON.parse(readFileSync(path.join(ROOT, folder, "package.json"), "utf8"));
   const exported: unknown = typeof manifest === "object" && manifest != null ? Reflect.get(manifest, "exports") : {};
+  // An entry with conditions (`aula-engine/cloud`) has a file for each.
   return Object.values(typeof exported === "object" && exported != null ? exported : {})
+    .flatMap((value: unknown) => (typeof value === "object" && value != null ? Object.values(value) : [value]))
     .filter((file): file is string => typeof file === "string" && file.endsWith(".ts"))
     .map((file) => path.join(folder, file));
 }

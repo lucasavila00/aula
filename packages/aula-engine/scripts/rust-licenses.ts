@@ -1,7 +1,7 @@
 // The licenses of the Rust crates compiled into the shipped wasm (#1609): aula.core5.wasm
-// (crates/aula-engine), sampler.wasm (crates/aula-sampler) and aula-render.core.wasm
-// (crates/aula-render). `cargo metadata` for wasm32-unknown-unknown gives the resolved graph; the
-// crates are those that the three reach by normal dependencies, without the dev and build
+// (crates/aula-engine), aula-cloud.core.wasm (crates/aula-cloud), sampler.wasm
+// (crates/aula-sampler) and aula-render.core.wasm (crates/aula-render). `cargo metadata` for
+// wasm32-unknown-unknown gives the resolved graph; the crates are those that the four reach by normal dependencies, without the dev and build
 // dependencies and without the proc macros (they run on the build machine). The workspace's own
 // crates are aula's (MIT, LICENSE). Each crate's license files come from its source in the cargo
 // registry. A few crates publish no license file: packages/aula-engine/licenses/<crate>-<version>/
@@ -20,7 +20,7 @@ import { fileURLToPath } from "node:url";
 /** The name of the file, in the engine's generated folder and in dist/licenses/. */
 export const RUST_LICENSES_FILE = "rust-crates-LICENSES.txt";
 
-const ROOTS = ["aula-engine", "aula-sampler", "aula-render"];
+const ROOTS = ["aula-engine", "aula-cloud", "aula-sampler", "aula-render"];
 
 interface Crate {
   name: string;

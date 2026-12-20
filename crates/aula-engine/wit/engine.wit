@@ -2852,3 +2852,14 @@ world aula {
   export site;
   export install;
 }
+
+/// The cloud component (crates/aula-cloud): everything that the aula-cloud Worker needs of the
+/// engine, and nothing else. It calls the same Rust as the engine. A new need of the Worker is a
+/// new function here.
+world cloud {
+  use types.{diagnostic};
+  /// The `diff-snapshots` of `engine` (`aula diff`).
+  export diff-snapshots: func(base: option<string>, head: string) -> result<string, diagnostic>;
+  /// The `hosted-origin` of `site`: the origin of aula's host.
+  export hosted-origin: func() -> string;
+}
