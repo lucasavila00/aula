@@ -350,7 +350,7 @@ export default defineConfig({
   },
   // `examples/`, `fixtures/` and `projects/` are video code: the video profile (VIDEO_CODE, the
   // last override) lints them.
-  // The Kumo block of aula-cloud's web app is Cloudflare's code, as `kumo add` copies it.
+  // The Kumo block of aula-cloud's web app is Cloudflare's code, a `kumo add` copy with aula's patches.
   ignorePatterns: ["**/generated/**", "crates/**", "**/.claude/**", "packages/aula-cloud-client/src/kumo/**"],
   overrides: [
     // The one React profile (ADR 35), for all of packages/. It comes first: a later override that

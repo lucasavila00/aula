@@ -56,7 +56,7 @@ Do not change Kumo's components to put dark text on the brand colour: they are K
 
 - A new component of the cloud app uses Kumo when Kumo has it. A component that the player also shows goes in `aula-ui`, with no Kumo import.
 - A test of `packages/dev-scripts/test/boundary.test.ts` must fail on an import of `@cloudflare/kumo` in `packages/aula-player/src` or in `packages/aula-ui/src/playlist.tsx`.
-- The vendored Kumo blocks of `packages/aula-cloud-client/src/kumo/` stay as `kumo add` copies them ([ADR 35](35-one-react-approach.md)).
+- The vendored Kumo blocks of `packages/aula-cloud-client/src/kumo/` are `kumo add` copies with aula's patches on top ([ADR 35](35-one-react-approach.md)).
 - The MCP card keeps the style variables of its host.
 - A new colour of the cloud app is a page token or a `kumo-*` token bound to one, not a new token.
 - Kumo's CSS is in the stylesheet of the player, though the player uses little of it.
