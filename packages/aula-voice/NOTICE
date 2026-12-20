@@ -21,9 +21,9 @@ The Phonon voices
 
 aula downloads Phonon 31M (https://huggingface.co/gradium/phonon-31m-en) of
 Gradium, its q8 weights, tokenizer and config, and the files of its voices, from
-the host of aula's models (https://aula.lucasavila.com/aula-models/phonon/).
+aula's host.
 The model and its voices are licensed under the Apache License, Version 2.0 (the
-LICENSE file of the model, pinned in src/phonon-files.ts). aula runs them with
+LICENSE file of the model, which aula's host serves beside it). aula runs them with
 the runtime phonon-tts (https://www.npmjs.com/package/phonon-tts), licensed
 under the Apache License, Version 2.0, or the MIT License; its
 THIRD_PARTY_LICENSES.md lists the code that it includes.

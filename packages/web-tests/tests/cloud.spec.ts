@@ -30,6 +30,7 @@ import {
   wranglerDev,
 } from "../cloud-setup.ts";
 import { press } from "../controls.ts";
+import { HOSTED_ORIGIN } from "../hosts.ts";
 import { plays } from "../host-page.ts";
 import { rpc, showInHost } from "../mcp-host.ts";
 import { FIXTURES_SITE } from "../sites.ts";
@@ -43,7 +44,7 @@ import { FIXTURES_SITE } from "../sites.ts";
 // The app is the OAuth server of the MCP clients, and a real Keycloak (Docker, the
 // realm of ../keycloak/) is its sign-in: a client registers, signs in, calls a tool, refreshes
 // its token and calls again, and a refresh fails once the session at Keycloak ended.
-// With no route to aula.lucasavila.com, the CLI of this checkout checks a repository whose
+// With no route to aula's host, the CLI of this checkout checks a repository whose
 // aula.json has the app as its `cloud`, and downloads its hosted files from the app. Then real
 // `git` pushes a repository of two videos of the fixtures (npm ci gets the packed aula and CLI
 // from R2) to branches with the clone command of `remote`, whose token is in an Authorization
@@ -93,7 +94,7 @@ const HIGH_LIMITS = {
 /** The CLI of this checkout. */
 const CLI = join(ROOT, "packages/aula-cli/src/cli.ts");
 
-/** The environment of a process with no route to aula.lucasavila.com, nor to any host but this
+/** The environment of a process with no route to aula's host, nor to any host but this
  * machine: Node's fetch sends every other request to a proxy that is not there. */
 const OFFLINE = {
   ...process.env,
@@ -414,8 +415,8 @@ async function http(method, url, hash) {
     ["GET", "https://1.1.1.1/"],
     ["GET", "https://registry.npmjs.org/left-pad"],
     ["PUT", "https://registry.npmjs.org/left-pad"],
-    ["GET", "https://aula.lucasavila.com/"],
-    ["GET", "https://aula.lucasavila.com/aula-voice/models/aula-voice/${"0".repeat(64)}/aula-voice.avw"],
+    ["GET", "${HOSTED_ORIGIN}/"],
+    ["GET", "${HOSTED_ORIGIN}/aula-voice/models/aula-voice/${"0".repeat(64)}/aula-voice.avw"],
     ["GET", ${JSON.stringify(hosted)}, true],
     ["POST", "http://source/finance.git/git-receive-pack"],
   ]) {
@@ -580,7 +581,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
   const siteHosted = hostedOfFixtures();
   // The built pages load the voice weights and other hosted files from aula's host. Serve them
   // from the local fixture assets, so the browser never needs the external host.
-  await page.context().route("https://aula.lucasavila.com/**", async (route) => {
+  await page.context().route(`${HOSTED_ORIGIN}/**`, async (route) => {
     const path = new URL(route.request().url()).pathname;
     const match = /\/([0-9a-f]{64})\/([^/]+)$/.exec(path);
     const file = match == null ? null : findHosted(`${match[1] ?? ""}/${match[2] ?? ""}`);
@@ -1189,7 +1190,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(html).toContain('"step":"aula build"');
   });
 
-  await test.step("with no route to aula.lucasavila.com, a repository whose cloud is the app checks with the hosted files of the app", async () => {
+  await test.step("with no route to aula's host, a repository whose cloud is the app checks with the hosted files of the app", async () => {
     // A repository of two-columns whose aula.json names the app as its cloud, with the packages of the
     // fixtures, and an empty asset cache: the CLI must download the voice weights.
     const root = join(temp.path, "cloud-root");
@@ -1206,7 +1207,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     const env = { ...OFFLINE, AULA_CACHE: cache };
     const blocked = spawnSync(
       process.execPath,
-      ["-e", 'fetch("https://aula.lucasavila.com/").then(() => process.exit(0), () => process.exit(3))'],
+      ["-e", `fetch("${HOSTED_ORIGIN}/").then(() => process.exit(0), () => process.exit(3))`],
       { env, timeout: 30_000 },
     );
     expect(blocked.status).toBe(3);
@@ -1230,8 +1231,8 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       "TCP github.com:22 blocked",
       "GET https://registry.npmjs.org/left-pad 200",
       "PUT https://registry.npmjs.org/left-pad 403",
-      "GET https://aula.lucasavila.com/ 403",
-      `GET https://aula.lucasavila.com/aula-voice/models/aula-voice/${"0".repeat(64)}/aula-voice.avw 404`,
+      `GET ${HOSTED_ORIGIN}/ 403`,
+      `GET ${HOSTED_ORIGIN}/aula-voice/models/aula-voice/${"0".repeat(64)}/aula-voice.avw 404`,
       `GET ${hostedUrl} 200 ${hostedSha256}`,
       "POST http://source/finance.git/git-receive-pack 403",
     ]) {

@@ -232,7 +232,7 @@ The voice **Cloud** (`cloud/voice`) is the voice of the install. Cloudflare AI s
 
 ## The hosted files
 
-The Worker is a mirror of aula's host (`aula.lucasavila.com`) for the hosted files: aula-voice, the taggers, the Phonon voices and the music stems. The first time the Worker needs a file, it gets the same path from aula's host and stores it in R2 at `hosted/<sha256>/<name>`. R2 checks the SHA-256 and keeps nothing when the bytes are wrong.
+The Worker is a mirror of aula's host for the hosted files ([docs/asset-host.md](../../docs/asset-host.md)): aula-voice, the taggers, the Phonon voices and the music stems. The first time the Worker needs a file, it gets the same path from aula's host and stores it in R2 at `hosted/<sha256>/<name>`. R2 checks the SHA-256 and keeps nothing when the bytes are wrong.
 
 | Reader of the hosted files                                                         | How                                                                                                  |
 | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
@@ -252,7 +252,7 @@ Each repository of videos has the URL of the app in its `aula.json`:
 { "entry": "./index.ts", "theme": "./theme.ts", "language": "en", "cloud": "https://videos.acme.com" }
 ```
 
-You do not set it: the MCP tool `remote` tells the agent that makes the video to set it. With it, aula downloads the hosted files from the app, not from `aula.lucasavila.com`, with the same SHA-256 check. Thus behind a firewall, only the domain of the app must be open.
+You do not set it: the MCP tool `remote` tells the agent that makes the video to set it. With it, aula downloads the hosted files from the app, not from aula's host, with the same SHA-256 check. Thus behind a firewall, only the domain of the app must be open.
 
 ## Run it on this machine
 
@@ -289,8 +289,9 @@ curl -s -i https://videos.acme.com/mcp
 curl -s -i https://videos.acme.com/
 # a redirect to /login
 
-curl -s -o /dev/null -w '%{http_code}\n' https://videos.acme.com/aula-voice/models/aula-voice/1c1077cbeb8b63c356eb7eded3829e568d9b3408d724fa96cb43b54c4fce2e89/aula-voice.avw
-# 200: the weights of aula-voice in English, from aula's host the first time
+curl -s -o /dev/null -w '%{http_code}\n' https://videos.acme.com/<path of a hosted file>
+# 200: the file, from aula's host the first time. The site list of a build (`site-<build>.json`)
+# has the URL of each hosted file of the site: use its path.
 ```
 
 | Result                                                                                                         | Cause                                                                                                              |
@@ -361,7 +362,7 @@ The build of a publish that merges has `with main` after the commit, and a step 
 | A build fails with                                                                                                                                          | Cause                                                     | Fix                                                                              |
 | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- | -------------------------------------------------------------------------------- |
 | `the repository is in <language>: this app builds repositories in <language> (language <language> of aula-cloud.jsonc)` | A repository of another language.                         | None in the install: an install has one language.                                |
-| `hosted files failed: <url> gave <status>` or `… does not have its SHA-256`                                                 | aula's host does not have a hosted file of the site, or gave other bytes. | Check that the Worker can reach `aula.lucasavila.com`, then run the build again. |
+| `hosted files failed: <url> gave <status>` or `… does not have its SHA-256`                                                 | aula's host does not have a hosted file of the site, or gave other bytes. | Check that the Worker can reach aula's host, then run the build again. |
 | `npm ci failed` or `aula build failed`                                                                                                                      | The repository or the build.                              | None in the install: the agent that makes the video fixes it.                    |
 | `aula build failed: … Cloudflare AI …`                                                                                                                      | A call of Cloudflare AI failed.                           | Load AI credits for `pt-BR`, or check the language of the install, then run the build again. |
 | `aula <version> has no aula build: use aula <first> or later`                                                                                               | The repository pins an aula older than `<first>`, the first release that writes contract 1 (0.43.0). | Update `@beff/aula-cli` (and `@beff/aula`) in the repository to `<first>` or later, then push. |

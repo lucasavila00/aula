@@ -9,12 +9,11 @@
 
 import type { Capabilities } from "@beff/diy";
 import type { FetchCapability } from "./capabilities.ts";
+import { hostedOrigin } from "./diff-engine.ts";
 import { type Env } from "./env.ts";
 import { once } from "./r2.ts";
 import { Refusal } from "./tar.ts";
 
-/** The origin of aula's hosted files; `HOSTED_ORIGIN` names another one (the tests' fake host). */
-const HOSTED_ORIGIN = "https://aula.lucasavila.com";
 /** The path of a hosted file: it ends in /<sha256>/<name>. */
 export const HOSTED_PATH = /\/([0-9a-f]{64})\/([^/]+)$/;
 
@@ -55,7 +54,7 @@ export async function mirrorHosted(
   const sha256 = HOSTED_PATH.exec(path)?.[1];
   if (key == null || sha256 == null) return null;
   if ((await env.BUNDLES.head(key)) != null) return { key };
-  const origin = env.HOSTED_ORIGIN == null || env.HOSTED_ORIGIN === "" ? HOSTED_ORIGIN : env.HOSTED_ORIGIN;
+  const origin = env.HOSTED_ORIGIN == null || env.HOSTED_ORIGIN === "" ? await hostedOrigin() : env.HOSTED_ORIGIN;
   const url = `${origin.replace(/\/+$/, "")}${path}`;
   const answer = await capabilities.http(url);
   if (!answer.ok || answer.body == null) {

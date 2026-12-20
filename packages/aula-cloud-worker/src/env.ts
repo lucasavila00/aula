@@ -40,8 +40,8 @@ export interface Env extends LimitEnv {
       options?: { readonly returnRawResponse?: boolean | null | undefined } | null | undefined,
     ): unknown;
   };
-  /** The origin of aula's hosted files: https://aula.lucasavila.com, or the fake host of the cloud
-   * tests. */
+  /** The origin that the Worker gets a hosted file from when R2 does not have it: the fake host
+   * of the cloud tests. Unset: aula's host (`hosted-origin` of the engine). */
   readonly HOSTED_ORIGIN?: string | null | undefined;
   /** The D1 database: the records of the jobs (records.ts makes its table), the starts of the
    * hourly MCP limits (rate.ts) and the preferences. */
