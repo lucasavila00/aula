@@ -1168,7 +1168,9 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
   });
 
   // After the builds: the first Container start makes Docker change the machine's network, and
-  // Chromium fails requests in flight with ERR_NETWORK_CHANGED, which stops the page load.
+  // Chromium fails requests in flight with ERR_NETWORK_CHANGED, which stops the page load. The
+  // cloud project preloads a filter of Chromium's network-change detector (playwright.config.ts);
+  // signing in after the builds also keeps the browser idle while the Containers stop.
   await test.step("the web app signs in at Keycloak", async () => {
     await page.goto(`${APP}/`);
     await page.waitForURL((url) => url.href.startsWith(`${ISSUER}/protocol/openid-connect/auth`));
