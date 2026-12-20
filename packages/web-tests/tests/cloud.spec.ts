@@ -1076,7 +1076,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     for (const line of building) expect(line).toMatch(/: building(: [a-zA-Z ]+(, \d+\/\d+ cues)?, \d+ s)?$/);
     // After the build, the time of each step, from the push to the store of the site.
     const times =
-      /^ {4}wait \d+ s · Container start \d+ s · git checkout \d+ s · npm ci \d+ s · aula check \d+ s · narration \d+ s · aula site \d+ s · hosted files \d+ s · store \d+ s \(total \d+ s\)$/;
+      /^ {4}wait \d+ s · Container start \d+ s · git checkout \d+ s · npm ci \d+ s · aula check \d+ s · narration \d+ s · aula site \d+ s · thumbnails \d+ s · hosted files \d+ s · store \d+ s \(total \d+ s\)$/;
     const changes = /^ {4}changes \d+ videos?, \d+ chapters?$/;
     for (const name of ["maria/two-columns", "bob/columns", "carol/columns"]) {
       const [line, changesLine, steps] = (await listed("finance", name)).split("\n");
