@@ -6,6 +6,7 @@
 import type { Preview } from "@storybook/react-vite";
 
 import { PAGE_STYLE } from "aula-engine";
+import { KUMO_BODY } from "aula-ui/kumo";
 import { SPLASH_STYLE } from "../../aula-player/src/splash/markup.ts";
 
 for (const [id, css] of [
@@ -20,7 +21,7 @@ for (const [id, css] of [
 // `prepend` puts each one first: the page tokens must come before the splash's style.
 const tokens = document.getElementById("aula-page-style");
 if (tokens) document.head.prepend(tokens);
-document.body.classList.add("bg-kumo-base", "font-ui", "text-page-fg");
+document.body.classList.add("bg-kumo-base", "font-ui", "text-page-fg", ...KUMO_BODY.split(" "));
 
 const preview: Preview = {
   globalTypes: {
