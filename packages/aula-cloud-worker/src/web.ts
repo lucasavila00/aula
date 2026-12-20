@@ -64,6 +64,7 @@ import { away, createServer, failure, pageAt, redirect, type Reply } from "aula-
 
 import { barOf, shownRepositories, versionOfBuild } from "./bar.ts";
 import { behindOfBuild } from "./behind.ts";
+import { voices } from "./narration.ts";
 import { type Built, readPipeline, readThumbnail, retryPipeline } from "./build.ts";
 import {
   archiveRef,
@@ -463,6 +464,11 @@ async function videoLinkPage(
   const current = await currentPipeline(capabilities, "build", repository, at);
   const build = current == null ? null : await readPipeline(capabilities, current.id);
   if (current == null || build == null) return failure(404, `${at} has no build yet`);
+  const choices = async (id: string) => {
+    const pick = "errors" in build ? null : build.narrators?.[id];
+    if (pick == null) return null;
+    return { commit: at, n: current.n, ...pick, offered: await voices(capabilities.bindings.AULA_LANGUAGE ?? "") };
+  };
   const user = sessionUser(request);
   const href = new URL(request.url).pathname;
   if (path === "" && commit != null && commit !== "") {
@@ -475,7 +481,7 @@ async function videoLinkPage(
       const frame = await mediaUrl(capabilities, build.site, known.page, user);
       const where = { page: "video", pipeline: current, title: known.title, href, pinned: true } as const;
       const bar = await barOf(capabilities, request, where);
-      return { bar, repository, video: known.id, title: known.title, frame };
+      return { bar, repository, video: known.id, title: known.title, frame, choices: await choices(known.id) };
     }
     const frame = await mediaUrl(capabilities, build.site, "", user);
     const bar = await barOf(capabilities, request, {
@@ -501,7 +507,7 @@ async function videoLinkPage(
       : granted;
   const where = { page: "video", pipeline: current, title: known.title, href, pinned: commit != null } as const;
   const bar = await barOf(capabilities, request, where);
-  return { bar, repository, video, title: known.title, frame };
+  return { bar, repository, video, title: known.title, frame, choices: await choices(known.id) };
 }
 
 /** The Drafts tab of a repository: every draft (not main), newest first, with its name, its id,
@@ -787,6 +793,7 @@ async function pipelinePage(
   const videos = await videosOf(capabilities, row.repository, built, row.commit, row.id);
   const now = capabilities.clock.wall();
   const pipeline: PipelineDetail = {
+    picks: built == null || "errors" in built ? null : built.narrators,
     stages: await stagesOf(capabilities, row.id),
     ...(await pipelineRowOf(capabilities, row, now)),
     endedTime: row.ended_at == null ? null : relativeTime(row.ended_at, now),
@@ -1089,7 +1096,13 @@ export const server = createServer<Allowed>()(cloudApp, {
       if (existing == null || (await archivedRepository(capabilities, existing.repository)) != null) {
         return failure(404, "not found");
       }
-      const result = await retryPipeline(capabilities, existing.id, sessionUser(request), body.from);
+      const result = await retryPipeline(
+        capabilities,
+        existing.id,
+        sessionUser(request),
+        body.change == null ? body.from : "narration",
+        body.change,
+      );
       if ("refused" in result) return failure(409, result.refused);
       const { repository: project, commit, kind, n } = result.pipeline;
       if (body.redirect === "commit") {

@@ -2582,7 +2582,6 @@ interface site {
     bundled: option<bundled-voices>,
     local-assets: bool,
     cloud: option<string>,
-    narrator: option<string>,
     host: option<string>,
     aula: string,
     diagnostics: option<list<diagnostic>>,
@@ -2637,7 +2636,6 @@ interface site {
     weights: pinned-file,
     language: narration-language,
     voices: list<string>,
-    narrator: option<string>,
     host: option<string>,
   }
   /// A page of a player: its title, whether it plays a video, its `<base href>` (the site root;
@@ -2796,7 +2794,7 @@ interface site {
   repository-theme-error: func(errors: list<diagnostic>, shown: string, theme-written: string, theme-specifier: option<string>) -> option<diagnostic>;
 
   /// The provider of a voice: the narrator code that runs it, and the first part of its id.
-  enum provider { aula, phonon, cloud }
+  enum provider { aula, phonon }
   /// The gender of a voice, for the dialog of the voices.
   enum gender { female, male }
   /// A narration language: its tag (BCP 47, as the `language` of `aula.json` gives it), the

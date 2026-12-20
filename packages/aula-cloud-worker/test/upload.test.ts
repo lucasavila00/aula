@@ -22,12 +22,23 @@ const metadata: BuildBuilt = {
   aula: "1.2.3",
   result: "built",
   site: { root: "video", series: [{ title: "S", videos: ["v"] }] },
-  videos: [{ id: "v", title: "V", description: null, chapters: 1, page: "v/", thumbnail: null }],
+  videos: [
+    {
+      id: "v",
+      narrator: "aula/emma",
+      preNarrators: ["aula/emma"],
+      title: "V",
+      description: null,
+      chapters: 1,
+      page: "v/",
+      thumbnail: null,
+    },
+  ],
   npm: { id: "0".repeat(64), lite: "lite.html" },
   cdn: [],
-  narration: { narrator: "cloud-aura2/pandora", cueVoice: "voice", cueBuild: "build", cueHashes: [] },
+  cues: [],
   snapshot: { aula: "1.2.3", videos: [] },
-  times: { check: 1, narration: 2, site: 3 },
+  times: { check: 1, site: 3 },
 };
 
 class FakeBucket {
@@ -188,7 +199,6 @@ test("the site of a pipeline is stored one time: a second store keeps it and wri
     videos: metadata.videos,
     player: "0".repeat(64),
     lite: "lite.html",
-    narration: metadata.narration,
   });
   expect(Object.keys(Object(Reflect.get(Object(record), "files")))).toEqual(["v/index.html"]);
   const writes = bucket.writes;

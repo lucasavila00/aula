@@ -558,3 +558,17 @@ export async function endStage(
     )
     .run();
 }
+
+/** The last successful narration for a site. An in-progress retry keeps the previous voices. */
+export async function sitePipeline(
+  capabilities: Capabilities<BindingsCapability>,
+  site: string,
+): Promise<string | null | undefined> {
+  const row = await (
+    await tables(capabilities)
+  )
+    .prepare("SELECT id FROM pipelines WHERE site=? AND state='passed' ORDER BY ended_at DESC, rowid DESC LIMIT 1")
+    .bind(site)
+    .first<{ id: string }>();
+  return row?.id;
+}

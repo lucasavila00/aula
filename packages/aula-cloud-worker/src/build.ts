@@ -3,12 +3,11 @@
 // `Build`, which asks the Durable Object `Pipeline` of the first pipeline of the commit to accept it (the git
 // proxy accepted it already when the push came through it) and to run it. The Pipeline owns its pipeline
 // (pipeline.ts, ADR 39): its states, its deadlines and its row. The Pipeline starts a Container (container/Dockerfile of @beff/aula-cloud) that runs the
-// normal CLI: `npm ci`, then `aula site dist --narration --narrator-url http://narration --json-metadata
+// normal CLI: `npm ci`, then `aula site dist --json-metadata
 // aula-build.json --thumbnails /tmp/aula-thumbnails`, the build API of contract 1
 // (docs/contracts/build-play.md). Before `aula site`, the Worker reads the version of
 // the installed @beff/aula-cli: an aula older than the first of contract 1 cannot write a metadata
-// file. Then it reads only the metadata file (metadata.ts). `POST /start` of the narration service
-// refuses another contract or language in one line, which becomes the error of the build. Before
+// file. Then it reads only the metadata file (metadata.ts). Before
 // the build passes, R2 gets each CDN file of `cdn` of the metadata file (hosted.ts). The Worker
 // stores the player (`aula-npm/` of `dist/`) one time for each `npm.id` (player-files.ts) and the
 // files of `dist/` but `aula-npm/` and `aula-cdn/` with `storeSite` (upload.ts), with what the
@@ -26,8 +25,6 @@
 //   `/aula-cdn/<key>` when the root's aula.json names it as its `cloud`), which the Worker answers
 //   from R2, which
 //   gets a missing file from aula's CDN (`readCdn`);
-// - it asks the Worker for the speech of Cloudflare AI at http://narration/ (narration-worker.ts), and
-//   gives it each finished cue there;
 // - it gets the commit with git from http://source/, which the Worker answers with a read token of
 //   the repository: the Container holds no token, and a push there is refused;
 // - its output is user input: the site goes through the checks of `storeSite`, and the squash
@@ -49,6 +46,10 @@ import {
 
 import {
   type BuildMetadata,
+  type BuildBuilt,
+  type MissingCue,
+  type NarratorPick,
+  cueHash,
   CDN_FOLDER,
   METADATA_FILE as METADATA,
   noMetadata,
@@ -70,7 +71,7 @@ import { buildSteps, errorsText, NO_CLI, parseMetadata, tooOldAula } from "./met
 import { type HoldState, type Lock, locked } from "./hold.ts";
 import { hostedHost, mirrorCdn, readCdn } from "./hosted.ts";
 import { readPlayer, storePlayer } from "./player-files.ts";
-import { cueKey } from "./narration.ts";
+import { cueKey, voices, getNarrators } from "./narration.ts";
 import { once } from "./r2.ts";
 import { pipelineOwner, QUEUED_MS, RUNNING_MS, type Results } from "./pipeline.ts";
 import {
@@ -111,7 +112,8 @@ export type Built = (
   | {
       readonly site: string;
       readonly videos: readonly string[];
-      readonly cueHashes?: readonly string[] | null | undefined;
+      readonly script?: Pick<BuildBuilt, "aula" | "videos" | "cues"> | null | undefined;
+      readonly narrators?: Record<string, NarratorPick> | null | undefined;
     }
   | { readonly errors: string; readonly state: "failed" | "refused" | "stopped" }
 ) & {
@@ -164,6 +166,7 @@ export async function retryPipeline(
   id: string,
   by: string,
   from?: Stage | null | undefined,
+  change?: (NarratorPick & { video: string }) | null | undefined,
 ): Promise<Retried> {
   const previous = await pipelineOf(capabilities, id);
   if (previous == null) return { refused: `there is no pipeline ${id}` };
@@ -180,6 +183,23 @@ export async function retryPipeline(
   if (retry === "narration" && !stages.some((stage) => stage.name === "site" && stage.state === "passed")) {
     return { refused: "the site step must pass before retrying narration" };
   }
+  const prior = await readPipeline(capabilities, previous.id);
+  let overrides = await getNarrators(capabilities.bindings, previous.id);
+  if (change != null) {
+    const current = await currentPipeline(capabilities, "build", previous.repository, previous.commit);
+    if (current?.id !== previous.id || prior == null || "errors" in prior || prior.narrators == null)
+      return { refused: "select the current passed pipeline" };
+    if (!prior.videos.includes(change.video)) return { refused: "the site has no such video" };
+    const { narrator, preNarrators } = change;
+    if (!preNarrators.includes(narrator)) return { refused: "the pre-narrators must include the initial narrator" };
+    const offered = (await voices(settings(capabilities.bindings).language)).map((voice) => voice.id);
+    for (const id of preNarrators)
+      if (!offered.includes(id))
+        return {
+          refused: `the video ${change.video} asks for the narrator ${id}: this install offers ${offered.join(", ")}`,
+        };
+    overrides = { ...prior.narrators, [change.video]: { narrator, preNarrators: [...new Set(preNarrators)] } };
+  }
   const input: PipelineStart = {
     kind: previous.kind,
     repository: previous.repository,
@@ -194,6 +214,7 @@ export async function retryPipeline(
       input,
       newest.n + 1,
       retry === "narration" ? previous.id : null,
+      overrides,
     ))
   ) {
     return {
@@ -265,8 +286,6 @@ interface PipelineLog {
  * dev`), and each start writes the step where list reads it (`write`). */
 interface Steps {
   next(step: string): Promise<void>;
-  /** Shows `step` in list in place of the step now, with no new step: the progress of a step. */
-  show(step: string): Promise<void>;
   end(): readonly StepTime[];
 }
 
@@ -292,9 +311,6 @@ function recordSteps(
       close();
       step = name;
       await write?.(step);
-    },
-    async show(name) {
-      await write?.(name);
     },
     end() {
       if (!finished) {
@@ -481,58 +497,6 @@ export class Pipeline extends DurableObject<Env> {
     await this.owner.hold.alarm();
   }
 
-  /** The narration of the pipeline: its steps, the refusal of `POST /start` (one line), the hashes of
-   * the cues of `POST /cues`, the cues that R2 did not have and the cues that the Container gave.
-   * Null before the step `aula site`. */
-  private narration:
-    | {
-        steps: Steps;
-        refused: string | null | undefined;
-        cues: readonly string[] | null | undefined;
-        total: number;
-        made: Set<string>;
-        asked: Set<string>;
-      }
-    | null
-    | undefined = null;
-
-  /** `POST /start` refused the build with `line`: the error of the build. */
-  async narrationRefused(line: string): Promise<void> {
-    if (this.narration != null) this.narration.refused = line;
-  }
-
-  /** The Container asked for the cues `cues`, and R2 does not have `missing`: they are the cues
-   * that it can give. */
-  async narrationCues(cues: readonly string[], missing: readonly string[]): Promise<void> {
-    const narration = this.narration;
-    if (narration == null) throw new Error("the Container asked for cues outside the step aula site");
-    narration.cues = cues;
-    narration.total = cues.length;
-    narration.asked = new Set(missing);
-    narration.made = new Set();
-    await this.showNarration();
-  }
-
-  /** Whether the Container may give the cue `hash`: the build asked for it. */
-  async expectsCue(hash: string): Promise<boolean> {
-    return this.narration?.asked.has(hash) ?? false;
-  }
-
-  /** The Container gave the cue `hash`. */
-  async narratedCue(hash: string): Promise<void> {
-    this.narration?.made.add(hash);
-    await this.showNarration();
-  }
-
-  /** The step of list: `aula site, 12/40 cues`, or `aula site` when the cues are done. */
-  private async showNarration(): Promise<void> {
-    const narration = this.narration;
-    if (narration == null) return;
-    const done = narration.total - narration.asked.size + narration.made.size;
-    const step = done >= narration.total ? "aula site" : `aula site, ${String(done)}/${String(narration.total)} cues`;
-    await narration.steps.show(step);
-  }
-
   /** The name of this Durable Object: the pipeline id for a pipeline, or the name that publish gave its
    * helper. */
   private doName(): string {
@@ -549,8 +513,15 @@ export class Pipeline extends DurableObject<Env> {
 
   /** Starts the pipeline `n` of a Retry and runs it: false when the newest pipeline of the input is not
    * ended or a row has this `n`. */
-  async start(input: PipelineStart, n: number, copy: string | null | undefined): Promise<boolean> {
+  async start(
+    input: PipelineStart,
+    n: number,
+    copy: string | null | undefined,
+    overrides: Record<string, NarratorPick>,
+  ): Promise<boolean> {
     if (!(await this.owner.start(input, n))) return false;
+    if (Object.keys(overrides).length > 0)
+      await this.env.BUNDLES.put(`pipelines/${this.doName()}/picks.json`, JSON.stringify(overrides), once());
     await this.run(copy);
     return true;
   }
@@ -590,23 +561,86 @@ export class Pipeline extends DurableObject<Env> {
           ended(log, attempt.built);
           return { built: attempt.built, step: attempt.step, snapshot: attempt.snapshot };
         },
-        (site) => this.checkNarration(site),
+        (site) => this.narrate(id, site),
         copy,
       );
     });
   }
 
-  /** Contract 1 supplies finished cues from aula site. Verify the complete list before exposing links. */
-  private async checkNarration(site: Extract<Built, { site: string }>): Promise<Built> {
-    const cues = site.cueHashes;
-    if (cues == null) return { state: "failed", errors: "the site result has no cue hashes" };
-    for (let i = 0; i < cues.length; i += 16) {
-      const batch = cues.slice(i, i + 16);
-      const found = await Promise.all(batch.map((hash) => this.capabilities.bindings.BUNDLES.head(cueKey(hash))));
-      const missing = found.findIndex((object) => object == null);
-      if (missing >= 0) return { state: "failed", errors: `missing narration cue ${batch[missing] ?? ""}` };
+  /** Only the site result has the script. Retries reuse it without running the repository. */
+  private async narrate(id: string, site: Extract<Built, { site: string }>): Promise<Built> {
+    const started = this.capabilities.clock.wall();
+    const steps = () => [...(site.steps ?? []), { step: "narration", ms: this.capabilities.clock.wall() - started }];
+    const fail = (errors: string): Built => ({ state: "failed", errors, steps: steps() });
+    const { script } = site;
+    if (script == null) return fail("the site has no script");
+    const { language } = settings(this.env);
+    if (language !== "en" && language !== "es" && language !== "pt-BR") return fail(`unknown language ${language}`);
+    const offered = (await voices(language)).map((voice) => voice.id);
+    const overrides = await getNarrators(this.env, id);
+    const picks = new Map<string, NarratorPick>();
+    for (const video of script.videos) {
+      const { narrator, preNarrators } = Object.hasOwn(overrides, video.id) ? (overrides[video.id] ?? video) : video;
+      if (!preNarrators.includes(narrator)) return fail(`the video ${video.id} needs ${narrator} in its pre-narrators`);
+      for (const voice of preNarrators)
+        if (!offered.includes(voice))
+          return fail(
+            `the video ${video.id} asks for the narrator ${voice}: this install offers ${offered.join(", ")}`,
+          );
+      picks.set(video.id, { narrator, preNarrators });
     }
-    return site;
+    const entries = new Map<string, MissingCue>();
+    for (const { video, key } of script.cues) {
+      const pick = picks.get(video);
+      if (pick == null || key.language !== language.toLowerCase()) return fail(`invalid cue of ${video}`);
+      for (const voice of pick.preNarrators) {
+        const hash = await cueHash(voice, key);
+        entries.set(hash, { hash, key, voice });
+      }
+    }
+    const bucket = this.env.BUNDLES;
+    const missing: MissingCue[] = [];
+    for (const entry of entries.values()) if ((await bucket.head(cueKey(entry.hash))) == null) missing.push(entry);
+    if (missing.length > 0) {
+      const voicesNeeded = Array.from(
+        new Set(missing.map((entry) => entry.voice).filter((voice) => voice.startsWith("cloud-"))),
+      );
+      await using box = await this.box(voicesNeeded);
+      const { container } = box;
+      const folder = "/tmp";
+      const tarball = `https://${REGISTRY}/@beff/aula-cli/-/aula-cli-${script.aula}.tgz`;
+      const install = await run(
+        container,
+        ["npm", "install", "--ignore-scripts", "--no-save", tarball],
+        folder,
+        COMMAND_TIMEOUT_MS,
+      );
+      if (install.code !== 0)
+        return fail(`install of aula ${script.aula} failed:
+${tail(install.output)}`);
+      const wrote = await runCommand(container, ["tee", "missing.json"], {
+        cwd: folder,
+        timeoutMs: COMMAND_TIMEOUT_MS,
+        stdin: new Response(JSON.stringify(missing)).body,
+      });
+      if (wrote.code !== 0) return fail("cannot write missing.json");
+      const made = await run(
+        container,
+        ["./node_modules/.bin/aula", "narrate", "missing.json", "out", "--narrator-url", `http://${NARRATION_HOST}`],
+        folder,
+        BUILD_TIMEOUT_MS,
+      );
+      if (made.code !== 0)
+        return fail(`aula narrate failed:
+${tail(made.output)}`);
+      for (const { hash } of missing) {
+        const data = await containerBytes(container, `${folder}/out/${hash}`);
+        if (data == null || data.length === 0) return fail(`missing narration cue ${hash}`);
+        await bucket.put(cueKey(hash), data, once());
+        if ((await bucket.head(cueKey(hash))) == null) return fail(`missing narration cue ${hash}`);
+      }
+    }
+    return { site: site.site, videos: site.videos, narrators: Object.fromEntries(picks), steps: steps() };
   }
 
   private async copySite(source: string, id: string) {
@@ -632,6 +666,8 @@ export class Pipeline extends DurableObject<Env> {
     const narration = await readPipeline(this.capabilities, source + "/narration");
     if (narration == null || "errors" in narration) throw new Error("the narration result is missing");
     const results = resultsIn(this.capabilities);
+    if (narration.narrators != null)
+      await this.env.BUNDLES.put(`pipelines/${id}/picks.json`, JSON.stringify(narration.narrators), once());
     await results.write(id + "/site", site.built, site.snapshot);
     await results.write(id + "/narration", narration, null);
     await results.write(id, narration, site.snapshot);
@@ -730,7 +766,7 @@ export class Pipeline extends DurableObject<Env> {
                   built: { errors: `the build stopped:\n${message}`, state: "stopped", steps: steps.end() },
                   step: "site",
                 },
-                (site) => this.checkNarration(site),
+                (site) => this.narrate(created.id ?? this.doName(), site),
               );
             }
             throw error;
@@ -740,7 +776,9 @@ export class Pipeline extends DurableObject<Env> {
             return attempt;
           }
           if (created.id == null || attempt.merge == null) throw new Error("the merge gave no pipeline");
-          const built = await this.owner.finish(created.id, attempt, (site) => this.checkNarration(site));
+          const built = await this.owner.finish(created.id, attempt, (site) =>
+            this.narrate(created.id ?? this.doName(), site),
+          );
           await hold.clear();
           ended({ ...log, commit: attempt.merge.oid }, built);
           return { merge: attempt.merge, pipelineId: created.id, built };
@@ -840,7 +878,6 @@ export class Pipeline extends DurableObject<Env> {
       merge = merged;
       if (onMerge != null) await onMerge(merge);
     }
-    this.narration = null;
     let aulaVersion: string | null | undefined = null;
     for (const [name, command] of STEPS) {
       await steps.next(name);
@@ -849,7 +886,20 @@ export class Pipeline extends DurableObject<Env> {
         const refused = aulaVersion == null ? NO_CLI : tooOldAula(aulaVersion, AULA_VERSION);
         if (refused != null)
           return { built: { errors: refused, state: "failed", steps: steps.end() }, merge, step: name };
-        this.narration = { steps, refused: null, cues: null, total: 0, made: new Set(), asked: new Set() };
+        const file = await containerCat(container, `${SOURCE}/aula.json`);
+        const config = parseJson(file.output);
+        const language: unknown = config._tag === "Right" ? Reflect.get(Object(config.right), "language") : null;
+        const expected = settings(this.env).language;
+        if (typeof language === "string" && language !== expected)
+          return {
+            built: {
+              errors: `the repository is in ${language}: this install builds repositories in ${expected}`,
+              state: "failed",
+              steps: steps.end(),
+            },
+            merge,
+            step: name,
+          };
       }
       const timeout = name === "aula site" ? BUILD_TIMEOUT_MS : COMMAND_TIMEOUT_MS;
       const ran = await retryCommand(() => run(container, command, SOURCE, timeout), {
@@ -872,10 +922,8 @@ export class Pipeline extends DurableObject<Env> {
         },
       });
       if (ran.code !== 0) {
-        // A refusal of `POST /start` is the error of the build, in its one line.
-        const refused = name === "aula site" ? this.narration?.refused : null;
         return {
-          built: { errors: refused ?? `${name} failed:\n${tail(ran.output)}`, state: "failed", steps: steps.end() },
+          built: { errors: `${name} failed:\n${tail(ran.output)}`, state: "failed", steps: steps.end() },
           merge,
           step: name,
         };
@@ -903,7 +951,9 @@ export class Pipeline extends DurableObject<Env> {
       merge,
       step: "aula site",
     });
-    if (metadata.narration == null) return refuse("it has no narration");
+    if (metadata.aula !== aulaVersion || !/^\d+\.\d+\.\d+(-[a-zA-Z0-9.-]+)?$/.test(metadata.aula))
+      return refuse("invalid aula version");
+    const script = { aula: metadata.aula, videos: metadata.videos, cues: metadata.cues };
     const pipelineId = siteOf();
     const thumbnails = await readVideoThumbnails(metadata.videos, (file) => containerBytes(container, file));
     if ("refused" in thumbnails) return refuse(thumbnails.refused);
@@ -912,15 +962,6 @@ export class Pipeline extends DurableObject<Env> {
         httpMetadata: { contentType: "image/png" },
         ...once(),
       });
-    }
-    // The cloud voice: the cues of `POST /cues` of this build, each in R2 (R2 had the others then).
-    const narration = this.narration;
-    const cues = metadata.narration.cueHashes;
-    if (narration?.cues == null || narration.cues.join() !== cues.join()) {
-      return refuse("its cueHashes are not the cues that it asked for with POST /cues");
-    }
-    if ([...narration.asked].some((hash) => !narration.made.has(hash))) {
-      return refuse("it did not give each missing cue with PUT /cue/<hash>");
     }
     await steps.next("hosted files");
     // Each CDN file of the site is in R2 with the SHA-256 of its row before the build passes: a
@@ -955,7 +996,7 @@ export class Pipeline extends DurableObject<Env> {
     const kept = await keptSite(this.capabilities, id);
     if (kept != null) {
       return {
-        built: { site: kept.id, videos: kept.videos, cueHashes: cues, steps: timedSteps() },
+        built: { site: kept.id, videos: kept.videos, script, steps: timedSteps() },
         merge,
         step: null,
         snapshot: `${JSON.stringify(metadata.snapshot)}\n`,
@@ -992,7 +1033,7 @@ export class Pipeline extends DurableObject<Env> {
     if (stored._tag === "Left") return refuse(stored.left.message);
     if ((await tar.exitCode) !== 0) throw new Error("the tar of the site failed in the Container");
     return {
-      built: { site: stored.right.id, videos: stored.right.videos, cueHashes: cues, steps: timedSteps() },
+      built: { site: stored.right.id, videos: stored.right.videos, script, steps: timedSteps() },
       merge,
       step: null,
       snapshot: `${JSON.stringify(metadata.snapshot)}\n`,
@@ -1001,21 +1042,30 @@ export class Pipeline extends DurableObject<Env> {
 
   /** A new Container for a pipeline on repository: no Internet, the repository's git at http://source/
    * (with a read token that only the Worker holds), and reads of npm and of aula's hosted files. */
-  private async box(repository: string): Promise<Box> {
+  private async box(input: string | string[]): Promise<Box> {
     const container = this.ctx.container;
     if (container == null)
       throw new Error(
         "the Pipeline has no Container: the Wrangler config must give it one (run npx aula-cloud wrangler)",
       );
     await stopContainer(container);
-    const repo = await openRepository(this.capabilities, repository);
-    if (repo == null) throw new Error(`there is no repository ${repository}`);
-    const token = await repo.createToken("read", 3600);
-    const { remote } = await repo.info();
-    const source = this.ctx.exports.Source({ props: { remote, password: password(token), repository } });
-    await container.interceptOutboundHttp(SOURCE_HOST, source);
-    const narration = this.ctx.exports.Narration({ props: { pipeline: this.doName() } });
-    await container.interceptOutboundHttp(NARRATION_HOST, narration);
+    let cleanup: (() => Promise<void>) | undefined;
+    if (typeof input === "string") {
+      const repository = input;
+      const repo = await openRepository(this.capabilities, repository);
+      if (repo == null) throw new Error(`there is no repository ${repository}`);
+      const token = await repo.createToken("read", 3600);
+      cleanup = async () => {
+        using close = repo;
+        await repo.revokeToken(token.id);
+      };
+      const { remote } = await repo.info();
+      const source = this.ctx.exports.Source({ props: { remote, password: password(token), repository } });
+      await container.interceptOutboundHttp(SOURCE_HOST, source);
+    } else {
+      const narration = this.ctx.exports.Narration({ props: { voices: input } });
+      await container.interceptOutboundHttp(NARRATION_HOST, narration);
+    }
     await container.interceptOutboundHttps(REGISTRY, this.ctx.exports.Registry);
     const hosted = this.ctx.exports.Hosted;
     await container.interceptOutboundHttps(await hostedHost(), hosted);
@@ -1035,14 +1085,9 @@ export class Pipeline extends DurableObject<Env> {
     return {
       container,
       [Symbol.asyncDispose]: async () => {
-        using close = {
-          [Symbol.dispose]: () => {
-            repo[Symbol.dispose]();
-          },
-        };
         await using revoke = {
           [Symbol.asyncDispose]: async () => {
-            await repo.revokeToken(token.id);
+            await cleanup?.();
           },
         };
         await stopContainer(container);
@@ -1336,6 +1381,11 @@ export class Registry extends WorkerEntrypoint<Env> {
     const url = new URL(request.url);
     if (url.hostname !== REGISTRY || (request.method !== "GET" && request.method !== "HEAD")) {
       return new Response(`the Container may only read ${REGISTRY}\n`, { status: 403 });
+    }
+    // Local development can exercise an unpublished CLI from the same packed checkout as the site.
+    if (settings(this.env).app.hostname === "localhost" && url.pathname.startsWith("/@beff/aula-cli/-/")) {
+      const packed = await this.env.BUNDLES.get("dev" + url.pathname);
+      if (packed != null) return new Response(packed.body);
     }
     return this.capabilities.http(url, {
       method: request.method,

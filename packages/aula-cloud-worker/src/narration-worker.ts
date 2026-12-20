@@ -22,13 +22,12 @@ interface DevAIInput {
 }
 
 /** The narration service of the Container of a pipeline (http://narration/): see the top of
- * narration.ts. `pipeline` is the id of the Pipeline Durable Object, which keeps its progress. */
-export class Narration extends WorkerEntrypoint<Env, { pipeline: string }> {
+ * narration.ts. `voices` restricts the models the Container can call. */
+export class Narration extends WorkerEntrypoint<Env, { voices: string[] }> {
   private readonly capabilities = create(this.env);
 
   override async fetch(request: Request): Promise<Response> {
-    const pipeline = this.capabilities.bindings.PIPELINE.getByName(this.ctx.props.pipeline);
-    return await handleNarration(this.capabilities, pipeline, request);
+    return await handleNarration(this.capabilities, this.ctx.props.voices, request);
   }
 }
 

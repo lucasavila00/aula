@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 
 import { expect, test } from "vitest";
 
-import { VOICE_TABLE, cueVoice, narratorId, speak } from "../src/narration.ts";
+import { voices, speak } from "../src/narration.ts";
 import { bindingsOf, NO_NETWORK } from "./capabilities.ts";
 
 /** One call of the fake `AI` binding. */
@@ -68,17 +68,18 @@ function dataUrl(bytes: Uint8Array, type: string): string {
   return `data:${type};base64,${btoa(binary)}`;
 }
 
-test("one table picks the voice id, the model and the speaker of each language, and all are in the cue key", () => {
-  expect(VOICE_TABLE).toEqual({
-    en: { id: "cloud-aura2/pandora", model: "@cf/deepgram/aura-2-en", speaker: "pandora" },
-    es: { id: "cloud-aura2/aquila", model: "@cf/deepgram/aura-2-es", speaker: "aquila" },
-    "pt-BR": { id: "cloud-gemini/kore", model: "google/gemini-3.8-flash-tts", speaker: "Kore" },
-  });
-  expect(cueVoice(bindingsOf({ AULA_LANGUAGE: "en" }))).toBe("cloud-aura2/pandora:@cf/deepgram/aura-2-en:pandora");
-  expect(cueVoice(bindingsOf({ AULA_LANGUAGE: "es" }))).toBe("cloud-aura2/aquila:@cf/deepgram/aura-2-es:aquila");
-  expect(cueVoice(bindingsOf({ AULA_LANGUAGE: "pt-BR" }))).toBe("cloud-gemini/kore:google/gemini-3.8-flash-tts:Kore");
-  expect(narratorId(bindingsOf({ AULA_LANGUAGE: "pt-BR" }))).toBe("cloud-gemini/kore");
-  expect(() => cueVoice(bindingsOf({ AULA_LANGUAGE: "fr" }))).toThrow('the language "fr" has no voice of aula-cloud');
+test("the install offers local and host voices of its language, including Kore", async () => {
+  for (const [language, local] of [
+    ["en", "aula/emma"],
+    ["es", "aula/dora-es"],
+    ["pt-BR", "aula/dora-pt"],
+  ] as const) {
+    const offered = (await voices(language)).map(({ id }) => id);
+    expect(offered).toContain(local);
+    expect(offered).toContain("cloud-gemini/kore");
+    expect(offered.includes("cloud-aura2/pandora")).toBe(language === "en");
+    expect(offered.includes("cloud-aura2/aquila")).toBe(language === "es");
+  }
 });
 
 test("an en speech calls aura-2-en with pandora, and its WAV comes back as the model gives it", async () => {
@@ -88,7 +89,7 @@ test("an en speech calls aura-2-en with pandora, and its WAV comes back as the m
     "en",
     () => new Response(source, { headers: { "Content-Type": "audio/wav" } }),
   );
-  const spoken = await speak(capabilities, "Hello.");
+  const spoken = await speak(capabilities, "cloud-aura2/pandora", "Hello.");
   if (!("wav" in spoken)) throw new Error(spoken.failed);
   expect(calls).toEqual([
     {
@@ -103,7 +104,7 @@ test("an en speech calls aura-2-en with pandora, and its WAV comes back as the m
 test("an es speech calls aura-2-es with aquila and reads a data URL answer", async () => {
   const source = wav([0, 1000, -1000, 0], 24_000);
   const { capabilities, calls } = fakeEnv("es", () => ({ audio: dataUrl(source, "audio/wav") }));
-  const spoken = await speak(capabilities, "Hola.");
+  const spoken = await speak(capabilities, "cloud-aura2/aquila", "Hola.");
   if (!("wav" in spoken)) throw new Error(spoken.failed);
   expect(calls).toEqual([
     {
@@ -124,7 +125,7 @@ test("the fixture language-pt-br calls the pt-BR model with Kore, and its raw 16
   const source = wav([0, 500, -500, 0], 24_000);
   const pcm = source.slice(44);
   const { capabilities, calls } = fakeEnv(language, () => ({ audio: dataUrl(pcm, "audio/L16;codec=pcm;rate=24000") }));
-  const spoken = await speak(capabilities, "Um vídeo em português brasileiro.");
+  const spoken = await speak(capabilities, "cloud-gemini/kore", "Um vídeo em português brasileiro.");
   if (!("wav" in spoken)) throw new Error(spoken.failed);
   expect(calls).toEqual([
     {
@@ -140,7 +141,7 @@ test("a failed call names the model of the language", async () => {
   const { capabilities } = fakeEnv("en", () => {
     throw new Error("the model is down");
   });
-  const spoken = await speak(capabilities, "Hello.");
+  const spoken = await speak(capabilities, "cloud-aura2/pandora", "Hello.");
   expect(spoken).toEqual({
     failed: "Cloudflare AI (@cf/deepgram/aura-2-en): the model is down",
   });
