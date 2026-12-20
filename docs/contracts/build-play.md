@@ -1,13 +1,13 @@
 # Contract: build and play
 
-A host builds a repository with the aula version that the repository pins, and serves the built site to viewers. The video code can change from one aula version to the next. This contract does not change, in both directions:
+The host runs the CLI that the repository pins and serves the site it builds. This contract covers the data that the host exchanges with the CLI and the built player. It works in both directions.
 
 | Host | aula of the repository | Works |
 | --- | --- | --- |
 | Newer | Older | Yes. A host update does not break the videos that people made before it. |
 | Older | Newer | Yes. A person gets each new aula release (fixes of aula, of `@beff/aula-method`, of the player) without an update of the host. |
 
-The contract has a number: `CONTRACT` of `aula-cloud-core/src/contract.ts`. It is `1`. The Beff types of each record are in `aula-cloud-core/src/parsers.ts`.
+Each reader accepts only its own contract number (`CONTRACT`, currently `1`). The [record types](../../packages/aula-cloud-core/src/parsers.ts) define the data below.
 
 ## Terms
 
@@ -15,9 +15,9 @@ The contract has a number: `CONTRACT` of `aula-cloud-core/src/contract.ts`. It i
 | --- | --- | --- |
 | The host | The program that builds the repository and serves the site. aula-cloud is a host. | |
 | The player | The web app in `aula-npm/` of a built site. It plays the videos. | |
-| `<hash>` | The hash of a narration cue: 64 lowercase hexadecimal characters. The aula of the video computes it. | `0a7f…` |
+| `<hash>` | The hash of a narration cue: 64 lowercase hexadecimal characters. The host and the player use the same hash. | `0a7f…` |
 | `<site>` | The URL of the root of a site. It ends with `/`. | `https://media.example.com/s/k3j…/` |
-| `<key>` | The key of a CDN file (`docs/contracts/cdn.md`). | `aula-ost/stems/4c1e…/pad-0.wav` |
+| `<key>` | The key of a [CDN file](cdn.md). | `aula-ost/stems/4c1e…/pad-0.wav` |
 | `<id>` | The id of a video. | `first-week` |
 
 ## Build
@@ -37,7 +37,7 @@ aula site dist --json-metadata aula-build.json --thumbnails <folder>
 | `--json-metadata <file>` | The file where the command writes the metadata (`BuildMetadata`). |
 | `--thumbnails <folder>` | The folder where the command writes one PNG for each video: `<folder>/<id>.png`. |
 
-The command checks the repository, writes the site and draws the thumbnails, in one process. It skips a draft video.
+The site and the metadata omit draft videos.
 
 | Result | Exit code | Metadata file | `dist/` |
 | --- | --- | --- | --- |
@@ -47,7 +47,7 @@ The command checks the repository, writes the site and draws the thumbnails, in 
 
 ### The narration step
 
-For each video, the host uses its saved picks for this build or the theme defaults. It checks that it offers each pre-narrator and that the initial narrator is among them. It combines each cue key with each pre-narrator of the video.
+The CLI gives the host the cue keys of each video in `BuildBuilt.cues`. The host pairs each key with the voice ID of each pre-narrator of that video.
 
 ```ts
 interface BuildCueKey {
@@ -68,13 +68,13 @@ interface MissingCue {
 
 The hash is SHA-256 in lowercase hex of the UTF-8 bytes of the canonical JSON of `{ key, voice }`. Sort the keys of each object in lexicographic order, as above. Write the numbers and strings as `JSON.stringify` does, with no extra space. The build identifies the engine and weight pins. The voice is only its id.
 
-For each distinct hash absent from `aula-cue/<hash>`, the host puts one entry in `missing.json`, an array of `MissingCue`. For a nonempty array it installs the CLI version in the metadata in a fresh Container with no repository and runs
+The host writes a JSON array to `missing.json` with one `MissingCue` for each distinct hash it lacks. If the array has entries, the host runs the CLI version named by `BuildBuilt.aula`.
 
 ```sh
 aula narrate missing.json out --narrator-url http://narration
 ```
 
-The command checks all hashes with its own build before it makes speech. It runs catalog voices locally. For a host voice, `POST /speech?voice=<id>` takes one sentence as UTF-8 text and returns a WAV file. A provider failure fails the step. The host takes only the requested files from `out/<hash>`, writes each key only if free, and checks that all cues exist before publishing the picks.
+For a host voice, the CLI sends one sentence as UTF-8 text to `POST /speech?voice=<id>` at the base URL of `--narrator-url`. The host returns a WAV file. The CLI writes each finished cue to `out/<hash>`.
 
 ### The metadata file
 
@@ -111,7 +111,7 @@ interface BuildBuilt {
   /** Each CDN file that a player of this site can load. */
   cdn: BuildCdn[];
   cues: { video: string; key: BuildCueKey }[];
-  /** The snapshot of the check: the input of the diff of two builds (`aula-cloud-core/src/diff.ts`). */
+  /** The snapshot of the check. */
   snapshot: Snapshot;
 }
 
@@ -137,7 +137,9 @@ interface BuildSite {
 
 /** One video of the site. */
 interface BuildVideo {
+  /** The default initial narrator ID. */
   narrator: string;
+  /** The default set of voices for which the host supplies finished cues. */
   preNarrators: string[];
   id: string;
   title: string;
@@ -165,29 +167,19 @@ interface BuildCdn {
   sha256: string;
   bytes: number;
 }
-
 ```
 
 ### The site folder
 
 The first folder of a path in `dist/` tells what the file is.
 
-| Path | What it is | Constant |
-| --- | --- | --- |
-| `aula-npm/` | The player of the aula version. Two builds with the same aula version have the same files here. | `NPM_FOLDER` |
-| `aula-cdn/<key>` | A copy of a CDN file. Only `aula site --copy-cdn` writes it, so a host build has none. | `CDN_FOLDER` |
-| Every other path | The user content: the pages, the bundles of the videos, `isolation.js`, `llms.txt`. | |
+| Path | What it is |
+| --- | --- |
+| `aula-npm/` | The player files identified by `npm.id`. |
+| `aula-cdn/<key>` | A copy of a CDN file. The host command above omits these files. |
+| Every other path | Site content. |
 
 ## Play
-
-| Player | Narrators of a video |
-| --- | --- |
-| Full, on every site | The pre-narrators and the live voices the page can run |
-| Lite, on aula-cloud only | The pre-narrators |
-
-Without a host all voices are live. Each player starts with the initial narrator unless it still offers the viewer's saved pick. "Use initial" restores the initial narrator. A pre-narrator reads the finished cue by the hash above. A missing cue or unavailable voice gives an error.
-
-A built player never changes. The host gives it what it reads, and nothing else.
 
 ### What the host serves
 
@@ -197,16 +189,10 @@ A built player never changes. The host gives it what it reads, and nothing else.
 | `<site>aula-host.json` | The host data (`HostData`). |
 | The `narration.cueFolder` of the host data, then `<hash>` | One finished cue. |
 | The `cdn` of the host data, then `<key>` | One CDN file. |
-| `/aula-npm/<npm id>/<path>` | A file of the player, for anyone. The lite player gets its page here. |
-
-| Route | Headers |
-| --- | --- |
-| The full player | `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp` on each file. `Cross-Origin-Resource-Policy: cross-origin` on each HTML page. |
-| The lite player, the player files and the CDN files | `Access-Control-Allow-Origin: *` and `Cross-Origin-Resource-Policy: cross-origin`. No cookie. |
 
 ### The host data: `aula-host.json`
 
-The player reads it when its page opens, before it picks a narrator.
+The host gives the player a list of narrators and a selection for each video ID. Each `preNarrators` entry names a narrator in the list. The initial `narrator` must be one of that video's pre-narrators. The player requests each finished cue by the hash defined in [the narration step](#the-narration-step).
 
 ```ts
 interface HostData {
@@ -215,8 +201,8 @@ interface HostData {
   /** The base URL of the CDN files. The URL of a file is `cdn` and then its key. Ends with "/". */
   cdn: string;
   narration: {
-    narrators: {id:string;name:string;description:string}[];
-    videos: Record<string,{narrator:string;preNarrators:string[]}>;
+    narrators: { id: string; name: string; description: string }[];
+    videos: Record<string, { narrator: string; preNarrators: string[] }>;
     /** The base URL of the finished cues. The URL of a cue is `cueFolder` and then its hash. Ends with "/". */
     cueFolder: string;
   };
@@ -227,11 +213,7 @@ A URL in the host data is absolute, or relative to the URL of `aula-host.json`.
 
 ### The lite start data: the `aula-lite` element
 
-The card plays a video in a sandboxed `blob:` frame. That page has no URL of its own, so the card gives it its site and its video. The card:
-
-1. Gets the lite page (`npm.lite`) from the folder of the player files.
-2. Makes each `src` and `href` of the page absolute at that folder. The page gets no `<base>`.
-3. Adds `<script id="aula-lite" type="application/json">` as the first element of the `<head>`, with `LiteStart`.
+The host supplies the lite player with `LiteStart` as JSON in `<script id="aula-lite" type="application/json">`.
 
 ```ts
 interface LiteStart {
@@ -245,56 +227,3 @@ interface LiteStart {
   page: string;
 }
 ```
-
-The lite player then reads `aula-host.json` at `site`, as the full player does.
-
-### The URLs of the player
-
-| Path, from `<site>` | What it shows |
-| --- | --- |
-| Empty | The list of the videos. A site of one video shows its player. |
-| `<id>/` | The player of the video. |
-| `<id>/article/` | The article of the video. |
-| `<id>/slides/` | The slides of the video. The fragment names the slide: `#<slide>`. |
-
-### The settings of the viewer
-
-The player keeps each setting that the viewer picks in `localStorage`. The key is the path of the site, then the name: `/aula/en/aula.mode` for a site at `/aula/en/`. A value that the player cannot parse is ignored and kept.
-
-```ts
-interface ViewerSettings {
-  "aula.narrator": { _tag: "picked"; narrator: string } | { _tag: "recommended" };
-  "aula.captions": { on: boolean; size: "small" | "medium" | "large" };
-  "aula.captions.colors": { colors: "white-on-dark" | "yellow-on-dark" };
-  "aula.captionWords": { on: boolean };
-  "aula.speed": { speed: 1 | 1.25 | 1.5 | 1.75 | 2 };
-  "aula.pauses": { paragraphPauseSeconds: number; sentencePauseSeconds: number };
-  /** MusicMix of aula-voice. */
-  "aula.mix": MusicMix;
-  "aula.mode": { mode: "light" | "dark" };
-}
-```
-
-## The rules
-
-| Rule | What it means |
-| --- | --- |
-| One number | A reader accepts only its own `CONTRACT`. There is no range of numbers. |
-| An aula that is too old | The host refuses a repository whose aula is older than the first aula of the contract (`CONTRACT_AULA` of `aula-cloud-core`), before it runs `aula site`. |
-| A built site | A built site never changes. |
-| Validation | Each reader reads `contract` first. Then it parses the record with its Beff type. |
-
-### Refusals
-
-A refusal is one line: what is wrong, then the fix.
-
-| Case | Who refuses | The line |
-| --- | --- | --- |
-| The repository has no aula CLI. | The host, before `aula site`. | `the repository has no @beff/aula-cli: add it to package.json` |
-| The aula is too old. | The host, before `aula site`. | `aula <version> does not write contract 1: use @beff/aula-cli <first version> or later` |
-| The aula writes another contract. | The host, at the metadata file. | `aula <version> writes contract <n>: this install reads contract 1: update aula-cloud` |
-| The repository has a language that the host does not narrate. | The host, before `aula site`. | `the repository is in <language>: this install builds repositories in <language>` |
-| The metadata file is missing, is not JSON, or is not of its type. | The host, after `aula site`. | `aula site wrote no metadata file of contract 1 (aula-build.json): <the first error of the parser>` |
-| The site fails a check of the host. | The host, when it stores the site. | `the site of aula site is refused: <the check>` |
-| The host follows another contract than the player. | The player, when its page opens. | `aula-cloud follows contract <n>: the player of this video follows contract 1: build the video again` |
-| The host data or the lite start data is not of its type. | The player, when its page opens. | `the host data (aula-host.json) is not of contract 1: <the first error of the parser>` |
