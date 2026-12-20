@@ -47,6 +47,9 @@ export interface VoicePage extends IsolationPage {
  * `failed` marks the root element (`ISOLATION_FAIL_MARK`, which the app reads at its start) and
  * throws `config.isolationError`, which reaches the app's error handler (#1315). */
 export function startVoiceRequest(page: VoicePage, config: VoiceRequestConfig): void {
+  // The site root when the page opens: a move to a video's URL changes `baseURI` of a root page
+  // with no `<base>`, and a relative weights URL still names the same file at the site root.
+  const base = page.document.baseURI;
   /** The page's lazies: the page lives as long as its scope, so the scope is never closed. */
   const lazies = Lazy.scope();
   /** The isolation gate: it opens when the page will not load again. */
@@ -61,7 +64,7 @@ export function startVoiceRequest(page: VoicePage, config: VoiceRequestConfig): 
     const weights: unknown = typeof data === "object" && data != null ? Reflect.get(data, "weights") : null;
     const at = typeof weights === "object" && weights != null && "url" in weights ? weights.url : null;
     if (typeof at !== "string" || at === "") throw new Error("the page's data has no aula-voice weights URL");
-    const url = new URL(at, page.document.baseURI).href;
+    const url = new URL(at, base).href;
     const net = (): Promise<Response> => page.fetch(url);
     if (page.caches == null) return net();
     return page.caches
