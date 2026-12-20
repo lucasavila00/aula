@@ -11,11 +11,11 @@ import { fileURLToPath } from "node:url";
 import { AULA_VOICE_RELEASE } from "aula-voice";
 import { BROWSER_TARGETS, BROWSERS } from "aula-project";
 import compat from "core-js-compat";
-import type { Plugin, UserConfig } from "vite";
+import { createServer, type Plugin, type UserConfig } from "vite";
 
 import { buildTag } from "./src/build-tag.ts";
 import { voiceScript } from "./early.ts";
-import { byLanguage, SPLASH_STYLE, splashMarkup, splashScript } from "./src/splash/markup.ts";
+import { byLanguage, SPLASH_STYLE, splashScript } from "./src/splash/markup.ts";
 import { faviconHref, getEngine, PAGE_DATA_ID, PAGE_STYLE } from "aula-engine";
 import { reactCompiler } from "aula-engine/web";
 import { videoRun } from "@beff/aula";
@@ -44,7 +44,7 @@ function commitSha(): string {
  * `aula-build-folder` plugin replaces it with the build's id. */
 const FOLDER = "aula-build-folder-id";
 
-/** The source of aula's mark (#1532): the favicon and the splash derive their forms from it. */
+/** The source of aula's mark (#1532): the favicon derives its form from it. */
 const MARK = readFileSync(createRequire(import.meta.url).resolve("aula-engine/mark.svg"), "utf8");
 
 /** The one Tailwind build of the repository (#2156), from aula-ui. The build copies it byte for
@@ -77,7 +77,30 @@ function stylesheet(): Plugin {
  * language, and shows the text of its `lang` (#1943). The player lite (`lite.html`,
  * src/main-lite.ts) fills its data itself, downloads no voice and keeps no setting: it has no
  * request for the weight file, and its splash reads no kept mode. */
-function splash(): Plugin {
+/** The splash HTML, with aula's mark from `Icon`. Vite loads `html.ts`, because Node cannot load
+ * the `.tsx` of aula-ui. */
+async function splashHtml(): Promise<string> {
+  const server = await createServer({
+    configFile: false,
+    root: here("."),
+    appType: "custom",
+    logLevel: "error",
+    server: { middlewareMode: true },
+  });
+  try {
+    const loaded: unknown = await server.ssrLoadModule(here("./src/splash/html.ts"));
+    if (typeof loaded !== "object" || loaded == null) throw new Error("the splash HTML module is not an object");
+    const markup: unknown = Reflect.get(loaded, "splashMarkup");
+    if (typeof markup !== "function") throw new Error("the splash HTML module has no splashMarkup");
+    const html: unknown = markup();
+    if (typeof html !== "string") throw new Error("splashMarkup did not return a string");
+    return html;
+  } finally {
+    await server.close();
+  }
+}
+
+function splash(html: string): Plugin {
   return {
     name: "aula-splash",
     transformIndexHtml: (_, context) => [
@@ -110,7 +133,7 @@ function splash(): Plugin {
       { tag: "style", children: PAGE_STYLE, injectTo: "head-prepend" },
       { tag: "style", children: SPLASH_STYLE, injectTo: "head-prepend" },
       { tag: "link", attrs: { rel: "icon", type: "image/svg+xml", href: faviconHref(MARK) }, injectTo: "head" },
-      { tag: "div", attrs: { id: "splash" }, children: splashMarkup(MARK), injectTo: "body-prepend" },
+      { tag: "div", attrs: { id: "splash" }, children: html, injectTo: "body-prepend" },
     ],
   };
 }
@@ -296,6 +319,7 @@ export async function appBuild(options: { root: string; outDir: string }): Promi
   const bag = await nodeEngine();
   await using run = await videoRun(bag);
   const isolationHeaders = getEngine(bag).site.isolationHeaders();
+  const html = await splashHtml();
   return {
     root: options.root,
     base: "./",
@@ -312,7 +336,7 @@ export async function appBuild(options: { root: string; outDir: string }): Promi
     plugins: [
       reactCompiler(),
       stylesheet(),
-      splash(),
+      splash(html),
       polyfills(),
       isolationWorker(),
       phononSimdOnly(),

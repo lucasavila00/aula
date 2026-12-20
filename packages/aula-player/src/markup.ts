@@ -15,8 +15,7 @@
 // the Info dialog, as the Info row of the settings menu does), and the "Next" button at the end
 // of a video.
 
-import { inlineMark } from "aula-engine";
-import MARK from "aula-engine/mark.svg?raw";
+import { iconHtml } from "aula-ui/icon";
 import { PLAYER_FOCUS } from "./focus.ts";
 import type { UiStrings } from "./ui-catalog/index.ts";
 
@@ -38,9 +37,6 @@ const BUSY =
 /** The classes of the loading indicator box of the stage and of the slides frame. */
 const WAITS =
   "waits absolute left-1/2 top-1/2 z-2 flex w-max max-w-[92%] -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-aula-2 pointer-events-none";
-/** The classes of the `10` of the back and forward buttons. */
-const ARROW_TEXT = "font-[sans-serif] text-[7px] font-semibold";
-
 /** The markup of the player, with the strings of its repository (#1459). */
 export function markup(strings: UiStrings): string {
   const controls = strings.controls;
@@ -64,14 +60,14 @@ export function markup(strings: UiStrings): string {
         </div>
         <div class="center absolute left-1/2 top-1/2 z-4 hidden -translate-x-1/2 -translate-y-1/2 items-center gap-aula-6 [transition:opacity_150ms] group-data-[input=touch]/player:flex group-data-[loading]/player:invisible group-data-[controls=hidden]/player:pointer-events-none group-data-[controls=hidden]/player:opacity-0 motion-reduce:[transition:none]">
           <button class="back10 ${CENTER_BUTTON}" aria-label="${controls.back10}" disabled>
-            <svg class="size-7 fill-current" viewBox="0 0 24 24"><path d="M12 5V2L7 6l5 4V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z" /><text class="${ARROW_TEXT}" x="12" y="16.5" text-anchor="middle">10</text></svg>
+            ${iconHtml("back10", "size-7 fill-current")}
           </button>
           <button class="center-play ${CENTER_BUTTON} size-16" aria-label="${controls.play}" disabled>
-            <svg class="icon-play size-9 fill-current" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>
-            <svg class="icon-pause hidden size-9 fill-current group-data-[playback=playing]/main:block group-data-[playback=starting]/main:block" viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z" /></svg>
+            ${iconHtml("play", "icon-play size-9 fill-current")}
+            ${iconHtml("pause", "icon-pause hidden size-9 fill-current group-data-[playback=playing]/main:block group-data-[playback=starting]/main:block")}
           </button>
           <button class="forward10 ${CENTER_BUTTON}" aria-label="${controls.forward10}" disabled>
-            <svg class="size-7 fill-current" viewBox="0 0 24 24"><path d="M12 5V2l5 4-5 4V7a6 6 0 1 0 6 6h2a8 8 0 1 1-8-8z" /><text class="${ARROW_TEXT}" x="12" y="16.5" text-anchor="middle">10</text></svg>
+            ${iconHtml("forward10", "size-7 fill-current")}
           </button>
         </div>
         <div class="controls absolute inset-x-0 bottom-0 z-6 col-start-1 row-start-2 flex flex-col bg-[linear-gradient(transparent,var(--aula-scrim)_var(--aula-space-6))] pt-aula-6 pr-[calc(var(--aula-space-3)_+_var(--aula-inset-right))] pb-aula-1 pl-[calc(var(--aula-space-3)_+_var(--aula-inset-left))] [transition:opacity_150ms] group-data-[controls=hidden]/player:pointer-events-none group-data-[controls=hidden]/player:opacity-0 max-medium:pb-0 short:pb-[calc(var(--aula-space-1)_+_var(--aula-inset-bottom))] [.player:fullscreen_&]:pb-[calc(var(--aula-space-1)_+_var(--aula-inset-bottom))] motion-reduce:[transition:none]">
@@ -83,36 +79,26 @@ export function markup(strings: UiStrings): string {
           </span>
           <div class="buttons flex items-center gap-aula-1">
             <button class="play ${CONTROL_BUTTON} group-data-[input=touch]/player:hidden" aria-label="${controls.play}" disabled>
-              <svg class="icon-play size-6 fill-current group-data-[playback=playing]/main:hidden group-data-[playback=starting]/main:hidden" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>
-              <svg class="icon-pause hidden size-6 fill-current group-data-[playback=playing]/main:block group-data-[playback=starting]/main:block" viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z" /></svg>
+              ${iconHtml("play", "icon-play size-6 fill-current group-data-[playback=playing]/main:hidden group-data-[playback=starting]/main:hidden")}
+              ${iconHtml("pause", "icon-pause hidden size-6 fill-current group-data-[playback=playing]/main:block group-data-[playback=starting]/main:block")}
             </button>
             <button class="mute ${CONTROL_BUTTON} group/mute max-medium:hidden" aria-label="${controls.mute}" aria-pressed="false">
-              <svg class="size-6 fill-current" viewBox="0 0 24 24">
-                <path d="M4 9v6h4l5 5V4L8 9z" />
-                <path class="waves group-aria-pressed/mute:hidden" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" />
-                <path class="cross hidden group-aria-pressed/mute:inline" d="M16 9l5 6M21 9l-5 6" fill="none" stroke="currentColor" stroke-width="2" />
-              </svg>
+              ${iconHtml("speaker", "size-6 fill-current group-aria-pressed/mute:hidden")}
+              ${iconHtml("speaker-slash", "hidden size-6 fill-current group-aria-pressed/mute:block")}
             </button>
             <input class="volume m-0 w-[72px] cursor-pointer accent-fg max-medium:hidden" type="range" aria-label="${controls.volume}" min="0" max="1" step="0.05" value="1" />
             <span class="time ml-aula-3 flex-none text-[13px] text-fg-2 tabular-nums">0:00 / 0:00</span>
             <button class="captions relative ml-auto ${CONTROL_BUTTON} aria-pressed:after:absolute aria-pressed:after:right-aula-3 aria-pressed:after:bottom-aula-1 aria-pressed:after:left-aula-3 aria-pressed:after:h-0.5 aria-pressed:after:rounded-round aria-pressed:after:bg-focus aria-pressed:after:content-['']" aria-label="${controls.captions}" aria-pressed="true">
-              <svg class="size-6 fill-current" viewBox="0 0 24 24">
-                <path d="M4 6h16v12H4z" fill="none" stroke="currentColor" stroke-width="2" />
-                <path d="M7 10h4M13 10h4M7 14h10" fill="none" stroke="currentColor" stroke-width="2" />
-              </svg>
+              ${iconHtml("captions", "size-6 fill-current")}
             </button>
             <button class="settings-button ${CONTROL_BUTTON}" aria-label="${controls.settings}" aria-haspopup="menu" aria-expanded="false" aria-controls="settings-menu">
-              <svg class="size-6 fill-current" viewBox="0 0 24 24">
-                <path d="M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.4-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.3h-4l-.4 2.7a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.4L6.6 11a7.5 7.5 0 0 0 0 2l-2.1 1.6 2 3.4 2.5-1a7.4 7.4 0 0 0 1.7 1l.4 2.7h4l.4-2.7a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.4zM12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" />
-              </svg>
+              ${iconHtml("gear", "size-6 fill-current")}
             </button>
             <a class="aula-link grid size-control flex-none place-items-center rounded-m text-inherit hover:bg-menu-hover max-compact:group-data-[input=mouse]/player:hidden" href="${AULA_URL}" target="_blank" rel="noopener noreferrer" aria-label="${controls.aulaLink}" title="${controls.aulaLink}">
-              ${inlineMark(MARK, "aula-mark size-6 fill-current")}
+              ${iconHtml("aula", "aula-mark size-6 fill-current")}
             </a>
             <button class="fullscreen ${CONTROL_BUTTON}" aria-label="${controls.fullscreen}">
-              <svg class="size-6 fill-current" viewBox="0 0 24 24">
-                <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="2" />
-              </svg>
+              ${iconHtml("fullscreen", "size-6 fill-current")}
             </button>
           </div>
         </div>
