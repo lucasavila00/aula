@@ -48,7 +48,7 @@ export async function changesFor(
   app: URL,
   repository: string,
   commit: string,
-  href: (video: string) => string | null | undefined = () => null,
+  href: (video: string) => string | null | undefined,
 ): Promise<Changes | null | undefined> {
   const head = await snapshotOf(env, repository, commit);
   if (head == null) return null;

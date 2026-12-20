@@ -12,6 +12,7 @@ import {
   branchEmptyWriter,
   branchLongNames,
   branchChanges,
+  branchFirstVersion,
   branchChangesCodeMode,
   branchChangesWholeAndRemoved,
   branchNoChange,
@@ -45,6 +46,7 @@ export const NotBuilt: Story = { args: branchNotBuilt };
 export const PublishRefused: Story = { args: branchPublishRefused };
 export const OlderAula: Story = { args: branchOlderAula };
 export const Changes: Story = { args: branchChanges };
+export const FirstVersion: Story = { args: branchFirstVersion };
 export const ChangesCodeMode: Story = { args: branchChangesCodeMode };
 export const ChangesWholeAndRemoved: Story = { args: branchChangesWholeAndRemoved };
 export const NoChange: Story = { args: branchNoChange };

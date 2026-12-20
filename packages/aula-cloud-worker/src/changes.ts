@@ -22,12 +22,12 @@ const paragraphsOf = (
 ): ParagraphChange[] =>
   (paragraphs ?? []).map((paragraph) => ({
     state: paragraph.state,
-    seconds: paragraph.seconds ?? null,
+    seconds: paragraph.seconds,
     text: paragraph.text,
     link: link == null ? null : videoAt(link, paragraph.seconds),
   }));
 
-const secondsOf = (chapters: readonly SnapshotChapterEntry[] | undefined): number | null => {
+const secondsOf = (chapters: readonly SnapshotChapterEntry[] | null | undefined): number | null | undefined => {
   if (chapters == null || chapters.length === 0) return null;
   let total = 0;
   for (const chapter of chapters) {
@@ -43,7 +43,7 @@ const chapterOf = (
   fingerprint: { readonly before: string | null | undefined; readonly after: string | null | undefined },
   link: string | null | undefined,
 ): ChapterChange => {
-  const seconds = chapter.seconds ?? null;
+  const seconds = chapter.seconds;
   return {
     id: chapter.id,
     heading,
@@ -66,7 +66,7 @@ export function changesOf(
   base: Snapshot | null | undefined,
   head: Snapshot,
   link: (video: string, removed: boolean) => string | null | undefined,
-  href: (video: string) => string | null | undefined = () => null,
+  href: (video: string) => string | null | undefined,
 ): Changes {
   const videos: VideoChange[] = diff.videos.map((video) => {
     const before = base?.videos.find(({ id }) => id === video.id);
@@ -78,13 +78,8 @@ export function changesOf(
       const old = before?.chapters.find(({ id }) => id === chapter.id);
       const next = after?.chapters.find(({ id }) => id === chapter.id);
       const heading = (next ?? old)?.heading ?? chapter.id;
-      const seconds = chapter.seconds ?? next?.seconds ?? old?.seconds ?? null;
-      return chapterOf(
-        { ...chapter, seconds },
-        heading,
-        { before: old?.fingerprint, after: next?.fingerprint },
-        play,
-      );
+      const seconds = chapter.seconds ?? next?.seconds ?? old?.seconds;
+      return chapterOf({ ...chapter, seconds }, heading, { before: old?.fingerprint, after: next?.fingerprint }, play);
     });
     return {
       id: video.id,

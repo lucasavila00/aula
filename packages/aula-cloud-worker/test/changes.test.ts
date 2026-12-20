@@ -68,11 +68,7 @@ const diff: Diff = {
             {
               state: "changed",
               seconds: 1,
-              text: [
-                { text: "Hello" },
-                { text: ".", change: "removed" },
-                { text: " there.", change: "added" },
-              ],
+              text: [{ text: "Hello" }, { text: ".", change: "removed" }, { text: " there.", change: "added" }],
             },
           ],
         },
@@ -116,11 +112,7 @@ test("changesOf joins the engine diff with the two snapshots and gives the links
               {
                 state: "changed",
                 seconds: 1,
-                text: [
-                  { text: "Hello" },
-                  { text: ".", change: "removed" },
-                  { text: " there.", change: "added" },
-                ],
+                text: [{ text: "Hello" }, { text: ".", change: "removed" }, { text: " there.", change: "added" }],
                 link: "/r/repo/@head/video/?t=1",
               },
             ],
@@ -151,8 +143,13 @@ test("changesOf with no base snapshot makes every video new", () => {
       },
     ],
   };
-  const changes = changesOf(null, none, null, head, (video, removed) =>
-    removed ? `/r/repo/${video}/` : `/r/repo/@head/${video}/`,
+  const changes = changesOf(
+    null,
+    none,
+    null,
+    head,
+    (video, removed) => (removed ? `/r/repo/${video}/` : `/r/repo/@head/${video}/`),
+    () => null,
   );
   expect(changes.base).toBeNull();
   expect(changes.videos[0]?.state).toBe("new");

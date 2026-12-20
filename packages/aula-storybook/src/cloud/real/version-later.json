@@ -57,158 +57,99 @@
     }
   ],
   "changes": {
+    "base": "96909c2857523fefae9184faf631f3e925d805e1",
     "aula": null,
+    "many": false,
     "videos": [
       {
         "id": "what-is-aula-cloud",
         "title": "What is aula-cloud?",
         "state": "changed",
         "whole": false,
+        "seconds": 3.1166666666666667,
         "head": {
           "changed": false,
+          "before": null,
           "after": "7e5894171e59db3d8d5c7fcef5e8254c414679dafabc17163c11aaa4fdd79521"
         },
         "link": "https://videos.lucasavila.com/r/test123/@e2a7c41b98d03f65a1c27e8b4d90f3a6c5b18e72/what-is-aula-cloud/",
+        "href": "/projects/test123/versions/2/changes/what-is-aula-cloud",
         "chapters": [
           {
             "id": "one-place",
             "heading": "One place for the team's videos",
             "state": "changed",
-            "lines": [
+            "seconds": 3.1166666666666667,
+            "narration": true,
+            "picture": false,
+            "paragraphs": [
               {
-                "change": "same",
-                "kind": "paragraph",
+                "state": "changed",
                 "seconds": 3.1166666666666667,
-                "text": ""
+                "text": [
+                  {
+                    "text": "aula-cloud keeps "
+                  },
+                  {
+                    "text": "all ",
+                    "change": "added"
+                  },
+                  {
+                    "text": "the videos of a "
+                  },
+                  {
+                    "text": "whole ",
+                    "change": "removed"
+                  },
+                  {
+                    "text": "team in one place. Each person asks Claude for a video, and the videos land in the same box. Each video has its own link, and it plays in the browser."
+                  }
+                ],
+                "link": "https://videos.lucasavila.com/r/test123/@e2a7c41b98d03f65a1c27e8b4d90f3a6c5b18e72/what-is-aula-cloud/?t=3"
               },
               {
-                "change": "removed",
-                "kind": "say",
-                "seconds": 3.2666666666666666,
-                "text": "aula-cloud keeps the videos of a whole team in one place."
-              },
-              {
-                "change": "added",
-                "kind": "say",
-                "seconds": 3.2666666666666666,
-                "text": "aula-cloud keeps all the videos of a team in one place."
-              },
-              {
-                "change": "same",
-                "kind": "show",
-                "seconds": 3.1666666666666665,
-                "text": "the amber aula-cloud box appears in the centre, with three grey people in a row under it",
-                "timing": "25%"
-              },
-              {
-                "change": "same",
-                "kind": "say",
-                "seconds": 7.066666666666666,
-                "text": "Each person asks Claude for a video, and the videos land in the same box."
-              },
-              {
-                "change": "same",
-                "kind": "show",
-                "seconds": 6.966666666666667,
-                "text": "a video screen rises from each person into the box, and the three screens sit side by side in it",
-                "timing": "100%"
-              },
-              {
-                "change": "same",
-                "kind": "say",
-                "seconds": 12.066666666666666,
-                "text": "Each video has its own link, and it plays in the browser."
-              },
-              {
-                "change": "same",
-                "kind": "show",
-                "seconds": 11.966666666666667,
-                "text": "a thin line runs from one screen in the box out to a larger screen at the right, and its play triangle turns into a moving bar",
-                "timing": "50%"
-              },
-              {
-                "change": "same",
-                "kind": "paragraph",
+                "state": "same",
                 "seconds": 16.7,
-                "text": ""
+                "text": [
+                  {
+                    "text": "Each video lives in a repository, a folder with the file aula.json at its top. aula-cloud keeps each folder as its own git repository."
+                  }
+                ],
+                "link": "https://videos.lucasavila.com/r/test123/@e2a7c41b98d03f65a1c27e8b4d90f3a6c5b18e72/what-is-aula-cloud/?t=16"
               },
               {
-                "change": "same",
-                "kind": "say",
-                "seconds": 16.85,
-                "text": "Each video lives in a repository, a folder with the file aula.json at its top."
-              },
-              {
-                "change": "same",
-                "kind": "show",
-                "seconds": 16.75,
-                "text": "the people, the link, the large screen and two screens leave; the middle screen opens into a folder with four file rows, and the top row is named aula.json",
-                "timing": "50%"
-              },
-              {
-                "change": "same",
-                "kind": "say",
-                "seconds": 22.666666666666668,
-                "text": "aula-cloud keeps each folder as its own git repository."
-              },
-              {
-                "change": "same",
-                "kind": "show",
-                "seconds": 22.566666666666666,
-                "text": "a blue main line grows under the folder, and three blue commit dots appear on it from left to right",
-                "timing": "100%"
-              },
-              {
-                "change": "same",
-                "kind": "paragraph",
+                "state": "same",
                 "seconds": 27.566666666666666,
-                "text": ""
-              },
-              {
-                "change": "same",
-                "kind": "say",
-                "seconds": 27.716666666666665,
-                "text": "It is free and open source, and each company hosts its own copy."
-              },
-              {
-                "change": "same",
-                "kind": "show",
-                "seconds": 27.616666666666667,
-                "text": "a dashed grey outline named company grows around the box, the folder and the main line, with a gap in its right side",
-                "timing": "50%"
-              },
-              {
-                "change": "same",
-                "kind": "say",
-                "seconds": 32.166666666666664,
-                "text": "On a private install, each person signs in through the sign-in page of the company."
-              },
-              {
-                "change": "same",
-                "kind": "show",
-                "seconds": 32.06666666666667,
-                "text": "a grey person outside walks to the gap, a green lamp fills above the gap, and the person steps inside next to the box",
-                "timing": "100%"
+                "text": [
+                  {
+                    "text": "It is free and open source, and each company hosts its own copy. On a private install, each person signs in through the sign-in page of the company."
+                  }
+                ],
+                "link": "https://videos.lucasavila.com/r/test123/@e2a7c41b98d03f65a1c27e8b4d90f3a6c5b18e72/what-is-aula-cloud/?t=27"
               }
             ],
             "fingerprint": {
               "before": "f87ee97293b74585e997f3c5b506d855fee5d18841f2728f537367474e4c3140",
               "after": "3b9e04c7d1a65f28e0c4b7a93d1f56e2a8c40b97d3e15f6a2c89b04d7e1a3c65"
-            }
+            },
+            "link": "https://videos.lucasavila.com/r/test123/@e2a7c41b98d03f65a1c27e8b4d90f3a6c5b18e72/what-is-aula-cloud/?t=3"
           },
           {
             "id": "from-request-to-link",
             "heading": "From a request to a published link",
             "state": "same",
-            "lines": null,
+            "seconds": null,
+            "narration": false,
+            "picture": false,
+            "paragraphs": [],
             "fingerprint": {
               "before": "f05a8dce9ba6b7c35cf1f92a02675fb324712e4daf65a7dcec3bd6888e594217",
               "after": "f05a8dce9ba6b7c35cf1f92a02675fb324712e4daf65a7dcec3bd6888e594217"
-            }
+            },
+            "link": null
           }
         ]
       }
-    ],
-    "base": "96909c2857523fefae9184faf631f3e925d805e1"
+    ]
   }
 }

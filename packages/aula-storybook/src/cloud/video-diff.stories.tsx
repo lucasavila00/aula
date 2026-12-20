@@ -7,8 +7,8 @@ import { VideoDiff } from "../../../aula-cloud-client/src/pages.tsx";
 import { branchChanges } from "./fixtures.ts";
 import { PageStory } from "./inertia.tsx";
 
-const video = branchChanges.changes?.videos[0];
-if (video == null || branchChanges.changes == null) throw new Error("the Changes fixture has no video");
+const video = branchChanges.changes?.videos.find((one) => one.state === "changed");
+if (video == null || branchChanges.changes == null) throw new Error("the Changes fixture has no changed video");
 
 const meta = {
   title: "Cloud/VideoDiff",
@@ -23,7 +23,13 @@ type Story = StoryObj<typeof meta>;
 
 export const OneVideo: Story = {
   args: {
-    bar: branchChanges.bar,
+    bar: {
+      ...branchChanges.bar,
+      path: [
+        { kind: "project", name: "demo-videos", href: "/projects/demo-videos" },
+        { kind: "video", name: video.title, href: video.href ?? "about:blank" },
+      ],
+    },
     repository: branchChanges.repository,
     video,
     changes: branchChanges.changes,

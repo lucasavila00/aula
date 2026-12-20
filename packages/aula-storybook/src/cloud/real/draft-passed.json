@@ -107,359 +107,149 @@
     }
   ],
   "changes": {
+    "base": null,
     "aula": null,
+    "many": false,
     "videos": [
       {
         "id": "what-is-aula-cloud",
         "title": "What is aula-cloud?",
         "state": "new",
         "whole": false,
+        "seconds": 58.166666666666664,
         "head": {
           "changed": false,
+          "before": null,
           "after": "7e5894171e59db3d8d5c7fcef5e8254c414679dafabc17163c11aaa4fdd79521"
         },
         "link": "https://videos.lucasavila.com/r/test123/@0c5dd18e557c8532c23e8022ab497068cb1a7b55/what-is-aula-cloud/",
+        "href": "/projects/test123/drafts/lucas-aula-0-43-0-1220/changes/what-is-aula-cloud",
         "chapters": [
           {
             "id": "one-place",
             "heading": "One place for the team's videos",
             "state": "new",
-            "lines": [
+            "seconds": 3.1166666666666667,
+            "narration": true,
+            "picture": true,
+            "paragraphs": [
               {
-                "change": "added",
-                "kind": "paragraph",
+                "state": "new",
                 "seconds": 3.1166666666666667,
-                "text": ""
+                "text": [
+                  {
+                    "text": "aula-cloud keeps the videos of a whole team in one place. Each person asks Claude for a video, and the videos land in the same box. Each video has its own link, and it plays in the browser."
+                  }
+                ],
+                "link": "https://videos.lucasavila.com/r/test123/@0c5dd18e557c8532c23e8022ab497068cb1a7b55/what-is-aula-cloud/?t=3"
               },
               {
-                "change": "added",
-                "kind": "say",
-                "seconds": 3.2666666666666666,
-                "text": "aula-cloud keeps the videos of a whole team in one place."
-              },
-              {
-                "change": "added",
-                "kind": "show",
-                "seconds": 3.1666666666666665,
-                "text": "the amber aula-cloud box appears in the centre, with three grey people in a row under it",
-                "timing": "25%"
-              },
-              {
-                "change": "added",
-                "kind": "say",
-                "seconds": 7.066666666666666,
-                "text": "Each person asks Claude for a video, and the videos land in the same box."
-              },
-              {
-                "change": "added",
-                "kind": "show",
-                "seconds": 6.966666666666667,
-                "text": "a video screen rises from each person into the box, and the three screens sit side by side in it",
-                "timing": "100%"
-              },
-              {
-                "change": "added",
-                "kind": "say",
-                "seconds": 12.066666666666666,
-                "text": "Each video has its own link, and it plays in the browser."
-              },
-              {
-                "change": "added",
-                "kind": "show",
-                "seconds": 11.966666666666667,
-                "text": "a thin line runs from one screen in the box out to a larger screen at the right, and its play triangle turns into a moving bar",
-                "timing": "50%"
-              },
-              {
-                "change": "added",
-                "kind": "paragraph",
+                "state": "new",
                 "seconds": 16.7,
-                "text": ""
+                "text": [
+                  {
+                    "text": "Each video lives in a repository, a folder with the file aula.json at its top. aula-cloud keeps each folder as its own git repository."
+                  }
+                ],
+                "link": "https://videos.lucasavila.com/r/test123/@0c5dd18e557c8532c23e8022ab497068cb1a7b55/what-is-aula-cloud/?t=16"
               },
               {
-                "change": "added",
-                "kind": "say",
-                "seconds": 16.85,
-                "text": "Each video lives in a repository, a folder with the file aula.json at its top."
-              },
-              {
-                "change": "added",
-                "kind": "show",
-                "seconds": 16.75,
-                "text": "the people, the link, the large screen and two screens leave; the middle screen opens into a folder with four file rows, and the top row is named aula.json",
-                "timing": "50%"
-              },
-              {
-                "change": "added",
-                "kind": "say",
-                "seconds": 22.666666666666668,
-                "text": "aula-cloud keeps each folder as its own git repository."
-              },
-              {
-                "change": "added",
-                "kind": "show",
-                "seconds": 22.566666666666666,
-                "text": "a blue main line grows under the folder, and three blue commit dots appear on it from left to right",
-                "timing": "100%"
-              },
-              {
-                "change": "added",
-                "kind": "paragraph",
+                "state": "new",
                 "seconds": 27.566666666666666,
-                "text": ""
-              },
-              {
-                "change": "added",
-                "kind": "say",
-                "seconds": 27.716666666666665,
-                "text": "It is free and open source, and each company hosts its own copy."
-              },
-              {
-                "change": "added",
-                "kind": "show",
-                "seconds": 27.616666666666667,
-                "text": "a dashed grey outline named company grows around the box, the folder and the main line, with a gap in its right side",
-                "timing": "50%"
-              },
-              {
-                "change": "added",
-                "kind": "say",
-                "seconds": 32.166666666666664,
-                "text": "On a private install, each person signs in through the sign-in page of the company."
-              },
-              {
-                "change": "added",
-                "kind": "show",
-                "seconds": 32.06666666666667,
-                "text": "a grey person outside walks to the gap, a green lamp fills above the gap, and the person steps inside next to the box",
-                "timing": "100%"
+                "text": [
+                  {
+                    "text": "It is free and open source, and each company hosts its own copy. On a private install, each person signs in through the sign-in page of the company."
+                  }
+                ],
+                "link": "https://videos.lucasavila.com/r/test123/@0c5dd18e557c8532c23e8022ab497068cb1a7b55/what-is-aula-cloud/?t=27"
               }
             ],
             "fingerprint": {
               "before": null,
               "after": "f87ee97293b74585e997f3c5b506d855fee5d18841f2728f537367474e4c3140"
-            }
+            },
+            "link": "https://videos.lucasavila.com/r/test123/@0c5dd18e557c8532c23e8022ab497068cb1a7b55/what-is-aula-cloud/?t=3"
           },
           {
             "id": "from-request-to-link",
             "heading": "From a request to a published link",
             "state": "new",
-            "lines": [
+            "seconds": 3.0833333333333335,
+            "narration": true,
+            "picture": true,
+            "paragraphs": [
               {
-                "change": "added",
-                "kind": "paragraph",
+                "state": "new",
                 "seconds": 3.0833333333333335,
-                "text": ""
+                "text": [
+                  {
+                    "text": "A person asks Claude for a new video. Claude writes it on a new branch, and pushes the branch."
+                  }
+                ],
+                "link": "https://videos.lucasavila.com/r/test123/@0c5dd18e557c8532c23e8022ab497068cb1a7b55/what-is-aula-cloud/?t=3"
               },
               {
-                "change": "added",
-                "kind": "say",
-                "seconds": 3.2333333333333334,
-                "text": "A person asks Claude for a new video."
-              },
-              {
-                "change": "added",
-                "kind": "show",
-                "seconds": 3.1333333333333333,
-                "text": "a grey person at the left sends an arrow to the coral Claude star, above a blue main line with two commit dots",
-                "timing": "50%"
-              },
-              {
-                "change": "added",
-                "kind": "say",
-                "seconds": 6.233333333333333,
-                "text": "Claude writes it on a new branch, and pushes the branch."
-              },
-              {
-                "change": "added",
-                "kind": "show",
-                "seconds": 6.133333333333334,
-                "text": "a purple branch line forks up from the last main dot and grows to the right, with a purple commit dot at its end",
-                "timing": "100%"
-              },
-              {
-                "change": "added",
-                "kind": "paragraph",
+                "state": "new",
                 "seconds": 10.783333333333333,
-                "text": ""
+                "text": [
+                  {
+                    "text": "aula-cloud builds each commit that it gets. It installs the packages, checks the video, and makes the pages that play it."
+                  }
+                ],
+                "link": "https://videos.lucasavila.com/r/test123/@0c5dd18e557c8532c23e8022ab497068cb1a7b55/what-is-aula-cloud/?t=10"
               },
               {
-                "change": "added",
-                "kind": "say",
-                "seconds": 10.933333333333334,
-                "text": "aula-cloud builds each commit that it gets."
-              },
-              {
-                "change": "added",
-                "kind": "show",
-                "seconds": 10.833333333333334,
-                "text": "three empty lamps appear in a row to the right of the commit dot, named npm ci, aula check and aula site",
-                "timing": "25%"
-              },
-              {
-                "change": "added",
-                "kind": "say",
-                "seconds": 13.95,
-                "text": "It installs the packages, checks the video, and makes the pages that play it."
-              },
-              {
-                "change": "added",
-                "kind": "show",
-                "seconds": 13.85,
-                "text": "the purple commit dot travels to the right past the three lamps, the branch grows behind it, and each lamp fills green with a check mark as the dot passes",
-                "timing": "100%"
-              },
-              {
-                "change": "added",
-                "kind": "paragraph",
+                "state": "new",
                 "seconds": 19.733333333333334,
-                "text": ""
+                "text": [
+                  {
+                    "text": "When the build passes, the commit gets a preview link of its own. In Claude, a card shows the video, with buttons to open it and to publish it."
+                  }
+                ],
+                "link": "https://videos.lucasavila.com/r/test123/@0c5dd18e557c8532c23e8022ab497068cb1a7b55/what-is-aula-cloud/?t=19"
               },
               {
-                "change": "added",
-                "kind": "say",
-                "seconds": 19.866666666666667,
-                "text": "When the build passes, the commit gets a preview link of its own."
-              },
-              {
-                "change": "added",
-                "kind": "show",
-                "seconds": 19.766666666666666,
-                "text": "the lamps and their names leave; a screen with a purple outline, named preview, grows out of the purple commit dot",
-                "timing": "50%"
-              },
-              {
-                "change": "added",
-                "kind": "say",
-                "seconds": 24,
-                "text": "In Claude, a card shows the video, with buttons to open it and to publish it."
-              },
-              {
-                "change": "added",
-                "kind": "show",
-                "seconds": 23.9,
-                "text": "a card grows next to the Claude star, with a small copy of the preview screen and two buttons named Open and Publish",
-                "timing": "50%"
-              },
-              {
-                "change": "added",
-                "kind": "paragraph",
+                "state": "new",
                 "seconds": 29.883333333333333,
-                "text": ""
+                "text": [
+                  {
+                    "text": "On the branch page, the team watches the new video beside the published one. The page also shows the code diff, so the team sees each change before it is published."
+                  }
+                ],
+                "link": "https://videos.lucasavila.com/r/test123/@0c5dd18e557c8532c23e8022ab497068cb1a7b55/what-is-aula-cloud/?t=29"
               },
               {
-                "change": "added",
-                "kind": "say",
-                "seconds": 30.033333333333335,
-                "text": "On the branch page, the team watches the new video beside the published one."
-              },
-              {
-                "change": "added",
-                "kind": "show",
-                "seconds": 29.933333333333334,
-                "text": "the card, the arrow and the person leave; a blue published screen grows out of the last main dot and stands at the right of the purple preview screen",
-                "timing": "50%"
-              },
-              {
-                "change": "added",
-                "kind": "say",
-                "seconds": 34.733333333333334,
-                "text": "The page also shows the code diff, so the team sees each change before it is published."
-              },
-              {
-                "change": "added",
-                "kind": "show",
-                "seconds": 34.63333333333333,
-                "text": "a diff panel grows under the two screens, with green added rows and red removed rows",
-                "timing": "50%"
-              },
-              {
-                "change": "added",
-                "kind": "paragraph",
+                "state": "new",
                 "seconds": 41.233333333333334,
-                "text": ""
+                "text": [
+                  {
+                    "text": "When the team is happy, a person presses Publish. Main moves to that commit, and the published link stays the same. From now on, that link plays the new video."
+                  }
+                ],
+                "link": "https://videos.lucasavila.com/r/test123/@0c5dd18e557c8532c23e8022ab497068cb1a7b55/what-is-aula-cloud/?t=41"
               },
               {
-                "change": "added",
-                "kind": "say",
-                "seconds": 41.38333333333333,
-                "text": "When the team is happy, a person presses Publish."
-              },
-              {
-                "change": "added",
-                "kind": "show",
-                "seconds": 41.28333333333333,
-                "text": "the diff panel leaves; the purple branch bends down and joins the main line under the published screen, the main line grows to the join, and a new blue dot appears there",
-                "timing": "100%"
-              },
-              {
-                "change": "added",
-                "kind": "say",
-                "seconds": 44.88333333333333,
-                "text": "Main moves to that commit, and the published link stays the same."
-              },
-              {
-                "change": "added",
-                "kind": "show",
-                "seconds": 44.78333333333333,
-                "text": "a thin blue line drops from the published screen to the new main dot",
-                "timing": "50%"
-              },
-              {
-                "change": "added",
-                "kind": "say",
-                "seconds": 49.13333333333333,
-                "text": "From now on, that link plays the new video."
-              },
-              {
-                "change": "added",
-                "kind": "show",
-                "seconds": 49.03333333333333,
-                "text": "the purple play triangle of the preview screen slides into the blue published screen and replaces its triangle, and the preview screen leaves",
-                "timing": "50%"
-              },
-              {
-                "change": "added",
-                "kind": "paragraph",
+                "state": "new",
                 "seconds": 53.06666666666667,
-                "text": ""
-              },
-              {
-                "change": "added",
-                "kind": "say",
-                "seconds": 53.233333333333334,
-                "text": "So a request to Claude becomes a branch, then a preview link that the team watches."
-              },
-              {
-                "change": "added",
-                "kind": "show",
-                "seconds": 53.13333333333333,
-                "text": "the picture clears; a short blue main line with one dot comes back, with the blue published screen at the right; a purple branch forks up from the dot, and a purple preview screen grows from its commit dot",
-                "timing": "100%"
-              },
-              {
-                "change": "added",
-                "kind": "say",
-                "seconds": 58.266666666666666,
-                "text": "One press of Publish moves it to the link that the whole team shares."
-              },
-              {
-                "change": "added",
-                "kind": "show",
-                "seconds": 58.166666666666664,
-                "text": "the branch bends down and joins main under the published screen, a new blue dot appears there, a thin blue line ties the published screen to it, and the purple play triangle slides into the published screen, and the empty preview screen leaves",
-                "timing": "100%"
+                "text": [
+                  {
+                    "text": "So a request to Claude becomes a branch, then a preview link that the team watches. One press of Publish moves it to the link that the whole team shares."
+                  }
+                ],
+                "link": "https://videos.lucasavila.com/r/test123/@0c5dd18e557c8532c23e8022ab497068cb1a7b55/what-is-aula-cloud/?t=53"
               }
             ],
             "fingerprint": {
               "before": null,
               "after": "f05a8dce9ba6b7c35cf1f92a02675fb324712e4daf65a7dcec3bd6888e594217"
-            }
+            },
+            "link": "https://videos.lucasavila.com/r/test123/@0c5dd18e557c8532c23e8022ab497068cb1a7b55/what-is-aula-cloud/?t=3"
           }
         ]
       }
     ]
   },
   "refused": null,
-  "behind": null
+  "behind": null,
+  "changesFrom": "nothing"
 }

@@ -6,7 +6,13 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import { Version } from "../../../aula-cloud-client/src/pages.tsx";
 
-import { storyArtifacts, versionBuilding, versionNoChange, versionWholeAndRemoved } from "./fixtures.ts";
+import {
+  storyArtifacts,
+  versionBuilding,
+  versionNoChange,
+  versionTypicalWriter,
+  versionWholeAndRemoved,
+} from "./fixtures.ts";
 import { PageStory } from "./inertia.tsx";
 import { realVersionFirst, realVersionLater } from "./real.ts";
 
@@ -23,6 +29,7 @@ type Story = StoryObj<typeof meta>;
 
 export const RealFirst: Story = { args: realVersionFirst };
 export const DerivedLater: Story = { args: realVersionLater };
+export const Changes: Story = { args: versionTypicalWriter };
 export const WholeAndRemoved: Story = { args: versionWholeAndRemoved };
 export const NoChange: Story = { args: versionNoChange };
 export const Building: Story = { args: versionBuilding };

@@ -559,10 +559,9 @@ export function changesLine(changes: Changes): string {
     const narration = chapters.filter((chapter) => chapter.narration).length;
     const videos = plural(changes.videos.length, "video", "videos");
     const chapterCount = plural(chapters.length, "chapter", "chapters");
-    const head =
-      changes.videos.every(({ state }) => state !== "same")
-        ? `Every video changed: ${videos}, ${chapterCount}.`
-        : `${videos}: ${chapterCount} changed.`;
+    const head = changes.videos.every(({ state }) => state !== "same")
+      ? `Every video changed: ${videos}, ${chapterCount}.`
+      : `${videos}: ${chapterCount} changed.`;
     return `${head} The picture changed in ${plural(picture, "chapter", "chapters")}, the narration in ${String(narration)}.`;
   }
   const count = (state: VideoChange["state"]): number => changes.videos.filter((video) => video.state === state).length;
@@ -578,7 +577,8 @@ export function changesLine(changes: Changes): string {
 
 /** The chapters of one video, in one line: "5 chapters: 3 changed, 1 new, 1 unchanged." */
 export function videoChangesLine(video: VideoChange): string {
-  const count = (state: ChapterChange["state"]): number => video.chapters.filter((chapter) => chapter.state === state).length;
+  const count = (state: ChapterChange["state"]): number =>
+    video.chapters.filter((chapter) => chapter.state === state).length;
   const parts = [
     count("changed") > 0 ? `${String(count("changed"))} changed` : null,
     count("new") > 0 ? `${String(count("new"))} new` : null,
@@ -597,7 +597,8 @@ export function videoRowLine(video: VideoChange, many: boolean): string {
     if (many && narration > 0) return `${chapters} · narration changed in ${String(narration)}`;
     return time === "" ? chapters : `${chapters} · ${time}`;
   }
-  const count = (state: ChapterChange["state"]): number => video.chapters.filter((chapter) => chapter.state === state).length;
+  const count = (state: ChapterChange["state"]): number =>
+    video.chapters.filter((chapter) => chapter.state === state).length;
   const parts = [
     count("changed") > 0 ? `${plural(count("changed"), "chapter", "chapters")} changed` : null,
     count("new") > 0 ? `${String(count("new"))} new` : null,

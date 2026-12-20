@@ -44,6 +44,7 @@ import {
   retryJobUrl,
   shortTime,
   versionUrl,
+  videoChangesLine,
   type BranchProps,
   type BranchesProps,
   type BuildsProps,
@@ -86,7 +87,6 @@ import {
 import { ArtifactsProvider as ArtifactsBlockProvider } from "./kumo/artifacts/artifacts-context.tsx";
 import { ArtifactsRepoBrowser } from "./kumo/artifacts/artifacts-repo-browser.tsx";
 import { VideoChapterChanges, VideoChanges, VideoDiffHead } from "./changes.tsx";
-import { videoChangesLine } from "aula-cloud-core";
 
 /** The namespace of the binding ARTIFACTS, as the handler of the Worker names it. */
 const NAMESPACE = "default";
@@ -1563,7 +1563,7 @@ export function Version({
         changes={changes}
         check={check}
         codeMode={bar.codeMode}
-        base={version.number === 1 ? "nothing: it is the first version" : `version ${String(version.number - 1)}`}
+        base={version.number === 1 ? "nothing" : `version ${String(version.number - 1)}`}
       />
       {bar.codeMode && (
         <dl className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-2 text-[14px] leading-5">

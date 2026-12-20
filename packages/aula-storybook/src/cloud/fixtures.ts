@@ -605,6 +605,29 @@ const scriptChanges: Changes = {
   many: false,
   videos: [
     {
+      id: "first-video",
+      title: "First Video",
+      state: "new",
+      whole: false,
+      seconds: 21,
+      head: { changed: false, before: null, after: "h0" },
+      link: "about:blank",
+      href: "/projects/demo-videos/drafts/feature/add-docs/changes/first-video",
+      chapters: [
+        {
+          id: "hello",
+          heading: "Hello",
+          state: "new",
+          seconds: 0,
+          narration: true,
+          picture: true,
+          fingerprint: { before: null, after: "0000000aaa" },
+          link: "about:blank",
+          paragraphs: [{ state: "new", seconds: 0, link: "about:blank", text: [{ text: "This is the first video." }] }],
+        },
+      ],
+    },
+    {
       id: "compound-interest",
       title: "Compound interest",
       state: "changed",
@@ -690,18 +713,29 @@ const scriptChanges: Changes = {
       href: "/projects/demo-videos/drafts/feature/add-docs/changes/simple-interest",
       chapters: [],
     },
-    {
-      id: "inflation",
-      title: "Inflation",
-      state: "same",
-      whole: false,
-      seconds: 18,
-      head: { changed: false, before: "h3", after: "h3" },
-      link: "about:blank",
-      href: "/projects/demo-videos/drafts/feature/add-docs/changes/inflation",
-      chapters: [],
-    },
   ],
+};
+const firstVersionChanges: Changes = {
+  base: null,
+  aula: null,
+  many: false,
+  videos: scriptChanges.videos
+    .filter((video) => video.state !== "same")
+    .map((video) => ({
+      ...video,
+      state: "new" as const,
+      chapters: video.chapters.map((chapter) => ({
+        ...chapter,
+        state: "new" as const,
+        narration: true,
+        picture: true,
+        paragraphs: chapter.paragraphs.map((paragraph) => ({
+          ...paragraph,
+          state: "new" as const,
+          text: paragraph.text.map(({ text }) => ({ text })),
+        })),
+      })),
+    })),
 };
 const otherChanges: Changes = {
   base: DEMO_MAIN,
@@ -763,9 +797,19 @@ const otherChanges: Changes = {
     },
   ],
 };
-const noChanges: Changes = { base: DEMO_MAIN, aula: null, many: false, videos: scriptChanges.videos.slice(1) };
+const noChanges: Changes = {
+  base: DEMO_MAIN,
+  aula: null,
+  many: false,
+  videos: scriptChanges.videos.filter((video) => video.state === "same"),
+};
 
 export const branchChanges: BranchProps = { ...branchTypicalWriter, changes: scriptChanges };
+export const branchFirstVersion: BranchProps = {
+  ...branchTypicalWriter,
+  changesFrom: "nothing",
+  changes: firstVersionChanges,
+};
 export const branchChangesCodeMode: BranchProps = {
   ...branchTypicalWriter,
   ...page(draftPath("demo-videos", "feature/add-docs"), { codeMode: true }),
@@ -1282,7 +1326,7 @@ export const historyCodeMode: HistoryProps = {
   versions: typicalVersions,
 };
 
-const versionTypicalWriter: VersionProps = {
+export const versionTypicalWriter: VersionProps = {
   ...page(versionPath("demo-videos", 4)),
   repository: "demo-videos",
   version: version(4, "Add the doubling example", "ana@acme.test", "2026-12-19T10:00:00Z", 2),
