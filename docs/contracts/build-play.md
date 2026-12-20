@@ -66,12 +66,12 @@ interface BuildBuilt {
   contract: 1;
   aula: string;
   result: "built";
-  times: { check: number; narration?: number | null; site: number }; // ms
+  times: { check: number; narration: number | null; site: number }; // ms; narration: null without --narration
   site: BuildSite;
   videos: BuildVideo[]; // site order, 1 or more
   npm: BuildNpm;
   cdn: BuildCdn[];
-  narration?: BuildNarration | null;
+  narration: BuildNarration | null; // null without --narration
   snapshot: Snapshot; // aula-cloud-core/src/diff.ts
 }
 
@@ -93,7 +93,7 @@ interface BuildVideo {
   description: string | null;
   chapters: number;
   page: string; // "" or ends with "/"
-  thumbnail?: string | null; // <folder>/<id>.png
+  thumbnail: string | null; // <folder>/<id>.png; null without --thumbnails
 }
 
 interface BuildNpm {
