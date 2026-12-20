@@ -22,4 +22,4 @@ The install updates on its own schedule; each video keeps the aula it was made w
 - A new feature of the build (for example the MP4 of a video) that an older aula cannot make is only for the contracts that have it. An older video builds without it.
 - The players of each released aula stay in R2 for as long as the install keeps that contract.
 
-The reference of contract 1 is `packages/aula-method/reference/build.md`.
+The reference of contract 1 is [docs/contracts/build-play.md](../contracts/build-play.md).

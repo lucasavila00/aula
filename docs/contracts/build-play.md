@@ -6,7 +6,6 @@
 | Builder | A host that runs `aula site` (aula-cloud) |
 | Player | The player in `aula-npm/` of a built site |
 | Types | `aula-cloud-core/src/parsers.ts` (Beff) |
-| Detail | `packages/aula-method/reference/build.md` |
 
 ## Build
 
