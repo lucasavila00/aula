@@ -300,6 +300,8 @@ function check(
       return refused(`the site has no page ${video.page}index.html of the video ${video.id}`);
     }
   }
+  const narration = metadata.narration;
+  if (narration == null) return refused("the site has no narration");
   return {
     _tag: "Right",
     right: {
@@ -309,7 +311,7 @@ function check(
       videos: metadata.videos,
       player,
       lite: metadata.player.lite,
-      narration: metadata.narration,
+      narration,
       files: Object.fromEntries(files),
     },
   };
