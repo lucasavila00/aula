@@ -1048,10 +1048,12 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await branch("bob/columns", base, () => edit(COLUMNS, "say`Two Columns`", "say`Two Columns by Bob`"));
     // Carol's chapter also has code that asks every window above it to publish: the card of show
     // plays it, and the host gets no such call. Her video has music: the card plays its stems, which
-    // the site list names on the app (the stems of the pages fixtures, the same seed and theme).
+    // the site list names on the app. The track and the seed of a video of the pages fixtures pick
+    // its stems, which the asset cache has (build-sites.ts).
     await branch("carol/columns", base, async () => {
       await edit(COLUMNS, "say`Two Columns`", "say`Two Columns by Carol`");
       await edit(COLUMNS, "music: false", 'music: { seed: "a-second-music-video" }');
+      await edit(COLUMNS, "  theme,\n", '  theme: { ...theme, music: { track: "major-125" } },\n');
       await edit(CHAPTER, "export default AulaChapter(", `${INTRUDER}export default AulaChapter(`);
     });
     await branch("alice/short", base, () => edit(SHORT, "say`Two Columns Short`", "say`Two Columns Short by Alice`"));
