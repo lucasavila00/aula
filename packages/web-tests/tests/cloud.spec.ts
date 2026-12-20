@@ -1,13 +1,14 @@
 import { spawnSync } from "node:child_process";
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { cp, mkdir, mkdtempDisposable, readdir, readFile, rename, rm, symlink, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtempDisposable, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import process from "node:process";
 
 import { expect } from "@playwright/test";
+import { CONTRACT_AULA } from "aula-cloud-core";
 
 import {
   APP,
@@ -66,6 +67,23 @@ import { FIXTURES_SITE } from "../sites.ts";
 const VERSION = String(
   Reflect.get(Object(JSON.parse(readFileSync(join(ROOT, "packages/aula/package.json"), "utf8"))), "version"),
 );
+
+/** Whether version `a` is older than `b` (`x.y.z`). */
+const older = (a: string, b: string): boolean => a.localeCompare(b, "en", { numeric: true }) < 0;
+
+/** The first aula that writes contract 1: the Worker refuses an older one. Before a release
+ * writes it (CONTRACT_AULA has no entry), the aula of the install, this checkout's, is the first. */
+const FIRST_AULA = CONTRACT_AULA[1]?.first ?? VERSION;
+
+/** The rows of the build contract (ADR 36): the first and the last released aula of each contract
+ * (CONTRACT_AULA of aula-cloud-core), from npm, that are older than this checkout. The aula of
+ * this checkout is the row "Current": the other builds of the test. */
+const CONTRACT_ROWS = [
+  ...new Set(Object.values(CONTRACT_AULA).flatMap((aula) => (aula == null ? [] : [aula.first, aula.last]))),
+].filter((version) => older(version, VERSION));
+
+/** The draft of the repository "onboarding" that builds with the released aula `version`. */
+const rowDraft = (version: string): string => `aula-${version}`;
 
 /** The limits of the install of the long test: the test makes many builds and MCP calls, and
  * tests the limits themselves in a step of its own, with low limits (LOW_LIMITS). */
@@ -284,46 +302,6 @@ async function hostPacked(app: string, origin: string, packed: { aula: string; c
   return hosted;
 }
 
-/** A packed tarball of `from` whose package.json version is `version`. With `otherPlayer` (a
- * CLI), one CSS file of its page gets other bytes: its sites have another player. Gives the
- * tarball, and the path of that file in a site. */
-async function packedAt(
-  from: string,
-  folder: string,
-  name: string,
-  version: string,
-  otherPlayer: boolean,
-): Promise<{ file: string; changed: string }> {
-  const out = join(folder, `${name}-${version}.tgz`);
-  await using stage = await mkdtempDisposable(join(folder, `stage-${name}-`));
-  const unpacked = spawnSync("tar", ["-xzf", from, "-C", stage.path], { encoding: "utf8" });
-  expect(unpacked.status, unpacked.stderr).toBe(0);
-  const root = join(stage.path, "package");
-  const manifest: unknown = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
-  Reflect.set(Object(manifest), "version", version);
-  await writeFile(join(root, "package.json"), `${JSON.stringify(manifest, null, 2)}\n`);
-  let changed = "";
-  if (otherPlayer) {
-    const assets = join(root, "dist/web/site/assets");
-    const css = (await readdir(assets)).find((file) => file.endsWith(".css"));
-    if (css == null) throw new Error(`the page of the CLI has no CSS file in ${assets}`);
-    await writeFile(join(assets, css), `${await readFile(join(assets, css), "utf8")}\n${OTHER_PLAYER}\n`);
-    changed = `assets/${css}`;
-  }
-  const packed = spawnSync("npm", ["pack", "--pack-destination", folder], {
-    cwd: root,
-    encoding: "utf8",
-    timeout: 60_000,
-  });
-  expect(packed.status, packed.stdout + packed.stderr).toBe(0);
-  const made = packed.stdout.trim().split("\n").at(-1) ?? "";
-  await rename(join(folder, made), out);
-  return { file: out, changed };
-}
-
-/** The bytes that `packedAt` adds to a file of the page of an older CLI. */
-const OTHER_PLAYER = "/* the player of an older aula */";
-
 /** The pin of aula-voice's weight file of the site of the fixtures (its page data). */
 function weightsOfFixtures(): { url: string; sha256: string; name: string } {
   const html = readFileSync(join(FIXTURES_SITE, "index.html"), "utf8");
@@ -372,16 +350,17 @@ function hostedPathsOfVoice(id: string): string[] {
 const playerIdOf = (player: string): string =>
   new RegExp(`^${MEDIA}/public/player/([0-9a-f]{64})/lite\\.html$`).exec(player)?.[1] ?? "";
 
+/** The aula and CLI of a test repository: a version on npm, or the packed ones of this checkout
+ * at their hosted URLs (hostPacked). */
+type RepositoryAula = string | Record<string, { path: string; url: string }>;
+
 /** A repository `name` in `folder` of the videos of the fixtures two-columns and two-columns-short,
  * with the entry `entry`, the example kit, and its package-lock.json, whose aula and CLI are the
- * packed ones at their URLs in `hosted`: what Claude pushes. Gives its folder. */
-async function testRepository(
-  folder: string,
-  hosted: Record<string, { path: string; url: string }>,
-  name: string,
-  entry: string,
-): Promise<string> {
+ * version `aula` of npm (its integrity in the lock file pins it), or the packed ones at their URLs:
+ * what Claude pushes. Gives its folder. */
+async function testRepository(folder: string, aula: RepositoryAula, name: string, entry: string): Promise<string> {
   const repository = join(folder, `${name}-repository`);
+  const hosted = typeof aula === "string" ? {} : aula;
   // The lock file is made from a copy of the packed files, then names their URLs.
   await mkdir(join(repository, "vendor"), { recursive: true });
   for (const [file, { path }] of Object.entries(hosted)) await cp(path, join(repository, `vendor/${file}.tgz`));
@@ -407,8 +386,8 @@ async function testRepository(
     private: true,
     type: "module",
     dependencies: {
-      "@beff/aula": "file:vendor/aula.tgz",
-      "@beff/aula-cli": "file:vendor/aula-cli.tgz",
+      "@beff/aula": typeof aula === "string" ? aula : "file:vendor/aula.tgz",
+      "@beff/aula-cli": typeof aula === "string" ? aula : "file:vendor/aula-cli.tgz",
       "example-kit": "file:example-kit",
     },
   };
@@ -883,6 +862,8 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
   /** The second repository, of one video, and the commit of its branch. */
   const onboarding = join(temp.path, "onboarding");
   let firstWeek = "";
+  /** The commit of the draft of each row of the build contract (CONTRACT_ROWS), by its version. */
+  const rowCommits: Record<string, string> = {};
 
   await test.step("remote makes a repository; a branch push goes through, also one over 1 MiB", async () => {
     expect((await tool(bearer, "list", {})).text).toContain("no repository yet");
@@ -1003,6 +984,17 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     gitOk(onboarding, "commit", "-m", "your first week");
     gitOk(onboarding, "push", "origin", "first-week");
     firstWeek = gitOk(onboarding, "rev-parse", "HEAD");
+    // The rows of the build contract: first-week with a released aula from npm, built with the
+    // others.
+    for (const row of CONTRACT_ROWS) {
+      const rowSource = await testRepository(temp.path, row, `onboarding-${row}`, ONBOARDING);
+      gitOk(onboarding, "switch", "-c", rowDraft(row), firstWeek);
+      for (const file of ["package.json", "package-lock.json"]) await cp(join(rowSource, file), join(onboarding, file));
+      gitOk(onboarding, "commit", "-am", `aula ${row}`);
+      gitOk(onboarding, "push", "origin", rowDraft(row));
+      rowCommits[row] = gitOk(onboarding, "rev-parse", "HEAD");
+    }
+    gitOk(onboarding, "switch", "first-week");
     await branch("bob/columns", base, () => edit(COLUMNS, "say`Two Columns`", "say`Two Columns by Bob`"));
     // Carol's chapter also has code that asks every window above it to publish: the card of show
     // plays it, and the host gets no such call.
@@ -1072,6 +1064,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     const names = [
       ...Object.keys(commits).map((name) => ["finance", name] as const),
       ["onboarding", "first-week"] as const,
+      ...CONTRACT_ROWS.map((row) => ["onboarding", rowDraft(row)] as const),
     ];
     const building: string[] = [];
     await expect
@@ -1107,6 +1100,13 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(firstWeekLine).toBe(`  first-week @${firstWeek}: ${APP}/r/onboarding/@${firstWeek}/two-columns-short/`);
     expect(firstWeekChanges).toMatch(changes);
     expect(firstWeekSteps).toMatch(times);
+    // Each row of the build contract passes, with the links of its video and its older aula.
+    for (const row of CONTRACT_ROWS) {
+      const commit = rowCommits[row] ?? "";
+      const [rowLine, rowAula] = (await listed("onboarding", rowDraft(row))).split("\n");
+      expect(rowLine).toBe(`  ${rowDraft(row)} @${commit}: ${APP}/r/onboarding/@${commit}/two-columns-short/`);
+      expect(rowAula).toBe(`    aula ${row} (the app is on ${VERSION})`);
+    }
     const broken = await listed("finance", "broken");
     expect(broken).toContain("the build failed");
     expect(broken).toContain("aula build failed");
@@ -1148,9 +1148,10 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(r2Has(app, `hosted/${wrong?.[2] ?? ""}`)).toBe(false);
     expect(zoey).not.toContain(APP);
     // The other builds got no hosted file of the first build from aula's host, and stored no
-    // player: they have the player bytes of the first build.
+    // player: they have the player bytes of the first build. Each row of the build contract
+    // stores the player of its aula.
     for (const path of firstHosted) expect(asked(path), path).toBe(1);
-    expect(storedPlayers()).toHaveLength(1);
+    expect(storedPlayers()).toHaveLength(1 + CONTRACT_ROWS.length);
   });
 
   await test.step("the builds list has the passed and failed states, and a failed build names its step", async () => {
@@ -1293,6 +1294,27 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await expect(player).toHaveAttribute("data-playback", "ended", { timeout: 120_000 });
     await expect(frame.getByRole("alert")).toBeHidden();
     expect(aiCalls().length).toBe(calls);
+  });
+
+  await test.step("the player of each row of the build contract plays its video with the cloud voice", async () => {
+    for (const row of CONTRACT_ROWS) {
+      const commit = rowCommits[row] ?? "";
+      await page.goto(`${APP}/r/onboarding/@${commit}/two-columns-short/`);
+      const frame = page.frameLocator("iframe");
+      const player = frame.locator("main");
+      await expect(player).toHaveAttribute("data-build", "done", { timeout: 120_000 });
+      await press(frame.getByRole("button", { name: "Settings" }), frame);
+      await frame.getByRole("menuitem", { name: /^Narrator/ }).click();
+      const dialog = frame.getByRole("dialog", { name: "Narrator" });
+      await dialog.getByRole("button", { name: /^Cloud/ }).click();
+      await expect(dialog).toBeHidden();
+      await expect(frame.locator(".build-tag .playing-voice")).toHaveText("voice cloud/voice", { timeout: 120_000 });
+      await expect(player).toHaveAttribute("data-build", "done", { timeout: 120_000 });
+      await frame.locator("main .play").click();
+      // The first caption is enough: the row checks the contract, not the whole video.
+      await expect(frame.locator("main .caption-text"), row).toHaveText(/\S/u, { timeout: 60_000 });
+      await expect(frame.getByRole("alert")).toBeHidden();
+    }
   });
 
   await test.step("watch gives the card URL of a video and its player: a page with no cookie reads them, another token gets 403", async () => {
@@ -2578,18 +2600,9 @@ document.body.append(frame);
     expect((await tool(bearer, "list", {})).text).not.toContain("onboarding");
   });
 
-  await test.step("a project pinned to 0.41.0 is refused with the one-line aula build error", async () => {
-    const older = "0.41.0";
-    const olderFolder = join(temp.path, "older-aula");
-    await mkdir(olderFolder, { recursive: true });
-    const current = await aulaCli;
-    const olderAula = await packedAt(current.aula, olderFolder, "aula", older, false);
-    const olderCli = await packedAt(current.cli, olderFolder, "aula-cli", older, false);
-    const olderHosted = await hostPacked(app, new URL(hostedUrl).origin, {
-      aula: olderAula.file,
-      cli: olderCli.file,
-    });
-    const olderSource = await testRepository(temp.path, olderHosted, "legacy", ONBOARDING);
+  await test.step("a project pinned to 0.41.0 of npm is refused with the one-line aula build error", async () => {
+    // The real 0.41.0, as a row of the build contract gets its aula: it has no aula build.
+    const olderSource = await testRepository(temp.path, "0.41.0", "legacy", ONBOARDING);
     const remote = await remoteGit(bearer, "legacy");
     const legacy = join(temp.path, "legacy");
     gitShellOk(temp.path, remote.command);
@@ -2599,7 +2612,7 @@ document.body.append(frame);
     gitOk(legacy, "commit", "-m", "older aula");
     gitOk(legacy, "push", "origin", "old");
     const olderCommit = gitOk(legacy, "rev-parse", "HEAD");
-    const refused = "aula 0.41.0 has no aula build: use aula 0.42.0 or later";
+    const refused = `aula 0.41.0 has no aula build: use aula ${FIRST_AULA} or later`;
     await expect
       .poll(
         async () => {

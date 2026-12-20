@@ -84,6 +84,9 @@ import { historyOf, MAIN, password, PUBLISH_SECONDS, pushRefs, repository as ope
 import { objectId, onePack, publishBase, squashBytes, squashedOf } from "./squash.ts";
 import { keptSite, PLAYER_FILES, siteId, storeSite } from "./upload.ts";
 
+/** The version of @beff/aula, which the build of the Worker writes in (scripts/build.ts). */
+declare const AULA_VERSION: string;
+
 /** The time of one step of a job, in milliseconds. */
 export interface StepTime {
   readonly step: string;
@@ -773,7 +776,7 @@ export class Job extends DurableObject<Env> {
           };
         }
         aulaVersion = await containerAulaVersion(container);
-        const older = aulaVersion == null ? null : tooOldAula(aulaVersion);
+        const older = aulaVersion == null ? null : tooOldAula(aulaVersion, AULA_VERSION);
         if (older != null) {
           return { built: { errors: older, steps: steps.end() }, merge, step: name };
         }
