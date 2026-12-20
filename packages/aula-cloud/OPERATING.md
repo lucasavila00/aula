@@ -165,7 +165,7 @@ The web app says project and draft. The page of a project is `/projects/<reposit
 
 The history of a project is `main` in git ([ADR 31](../../docs/adr/31-cloud-git-is-the-only-ledger.md)). Each **Publish** adds one commit to `main`: a version, with its title, its draft, its source commit, who published it and the commits that it squashed. The **History** tab (`/projects/<repository>/history`) lists the versions; each has a page (`/projects/<repository>/history/<n>`) with what it changed.
 
-Git only grows. No ref is deleted or moved back: a force push, a deletion and a push of other history to a taken draft name are refused. **Publish** and **Close** write an archive ref (`refs/archive/<draft>/published-<n>` or `closed-<unix seconds>`) and keep the draft's own ref. A new push to a published or closed draft opens it again.
+Git only grows. No ref is deleted or moved back: a force push, a deletion and a push of other history to a taken draft name are refused. Push one draft at a time. **Publish** and **Close** write an archive ref (`refs/archive/<draft>/published-<n>` or `closed-<unix seconds>`) and keep the draft's own ref. A new push to a published or closed draft opens it again.
 
 A draft name stays taken forever. Tell each person to name a draft with their name, what it changes and the date: `lucas-video-01-edit-1219`. Two people who pick the same name collide: the second push is refused, and that person pushes to a new name.
 

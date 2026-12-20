@@ -53,7 +53,7 @@ import { FIXTURES_SITE } from "../sites.ts";
 // (../mcp-host.ts: Open plays the commit, Publish makes the first version), and `publish`: each
 // publish adds one squash commit to main, a version whose message parses (ADR 31), with the draft
 // merged into main when main moved, or a conflict. Git only grows: the guard refuses a force push,
-// a deletion and a push to a taken draft name. A second repository of one video, "onboarding", is
+// a deletion, a push of more than one ref and a push to a taken draft name. A second repository of one video, "onboarding", is
 // built and published too. The web app signs in at Keycloak, creates a repository, lists the
 // published videos of each repository, plays a video in a frame, shows a draft (a commit's jobs,
 // its build, its code diff, the links of its video and of the video of main), retries a build, publishes a
@@ -721,6 +721,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       "git clone",
       "git switch -c",
       "git push origin",
+      "Push one draft at a time",
       "Call list again until",
       "Call show",
       "call publish with the draft and its commit",
@@ -771,6 +772,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     for (const phrase of [
       "git config",
       "refused as a whole",
+      "Push one draft at a time",
       "Authorization header",
       "not in the URL",
       "a force push",
@@ -2072,8 +2074,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(deleteMain.output).toContain(`! [remote rejected] main ${protectedMain}`);
     const both = git(work, "push", "--force", "origin", "dave/rates", "HEAD:main");
     expect(both.status).not.toBe(0);
-    expect(both.output).toContain(`! [remote rejected] HEAD -> main ${protectedMain}`);
-    expect(both.output).toContain("! [remote rejected] dave/rates -> dave/rates (another ref of this push is refused)");
+    expect(both.output).toContain("(push one draft at a time: git push origin <draft>)");
     expect(gitOk(work, "ls-remote", "origin", "refs/heads/dave/rates")).toBe("");
     expect(main()).toBe(before);
   });
@@ -2105,6 +2106,19 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(refOf(work, "refs/heads/egress")).toBe(egress);
     expect(refOf(work, "refs/heads/portuguese")).toBe(commits["portuguese"] ?? "");
     expect(refOf(work, "refs/tags/v1")).toBe("");
+    gitOk(work, "switch", "-c", "erin/one", base);
+    await writeFile(join(work, "erin.txt"), "erin\n");
+    gitOk(work, "add", ".");
+    gitOk(work, "commit", "-m", "erin");
+    gitOk(work, "switch", "-c", "erin/two", base);
+    await writeFile(join(work, "erin-two.txt"), "erin two\n");
+    gitOk(work, "add", ".");
+    gitOk(work, "commit", "-m", "erin two");
+    const two = git(work, "push", "origin", "erin/one", "erin/two");
+    expect(two.status).not.toBe(0);
+    expect(two.output).toContain("(push one draft at a time: git push origin <draft>)");
+    expect(gitOk(work, "ls-remote", "origin", "refs/heads/erin/one")).toBe("");
+    expect(gitOk(work, "ls-remote", "origin", "refs/heads/erin/two")).toBe("");
   });
 
   await test.step("a branch shows its Open video button, its code diff, its commits, and its build links", async () => {
