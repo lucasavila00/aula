@@ -21,12 +21,9 @@ test("the site step runs npm ci and aula site only", () => {
 
 test("a video with no thumbnail, or a missing thumbnail file, fails the build", async () => {
   const png = new Uint8Array([137, 80, 78, 71]);
-  expect(
-    await readVideoThumbnails(
-      [{ id: "one", thumbnail: null }],
-      async () => png,
-    ),
-  ).toEqual({ refused: "the video one has no thumbnail" });
+  expect(await readVideoThumbnails([{ id: "one", thumbnail: null }], async () => png)).toEqual({
+    refused: "the video one has no thumbnail",
+  });
   expect(
     await readVideoThumbnails(
       [

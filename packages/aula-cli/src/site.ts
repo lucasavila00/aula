@@ -66,7 +66,7 @@ import { firstParagraph, type LoadedWorkspace, siteCode, type WorkspaceBundle, t
 import type { NarratorCapability } from "aula-voice";
 
 import type { EnvCapability, HostedFilesCapability } from "./capabilities.ts";
-import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
+import type { ClockCapability, LogCapability } from "aula-engine/capability";
 import type { FsCapability } from "aula-voice/node";
 import { nodeTree } from "./bundler.ts";
 import { type CheckError, checkRepository } from "./commands.ts";
@@ -451,7 +451,6 @@ type SiteCommandCapabilities = Capabilities<
   | EnvCapability
   | FsCapability
   | HostedFilesCapability
-  | HttpCapability
   | LogCapability
   | NarratorCapability
   | RunStorageCapability

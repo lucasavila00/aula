@@ -12,23 +12,12 @@ const METADATA = "aula-build.json";
 /** The steps of a build, in the repository: each must pass. */
 export const STEPS: readonly (readonly [string, readonly string[]])[] = [
   ["npm ci", ["npm", "ci"]],
-  [
-    "aula site",
-    [
-      "./node_modules/.bin/aula",
-      "site",
-      "dist",
-      "--json-metadata",
-      METADATA,
-      "--thumbnails",
-      THUMBNAILS,
-    ],
-  ],
+  ["aula site", ["./node_modules/.bin/aula", "site", "dist", "--json-metadata", METADATA, "--thumbnails", THUMBNAILS]],
 ];
 
 /** The PNG of each video of the metadata, or the refusal of a missing path or file. */
 export async function readVideoThumbnails(
-  videos: readonly Pick<BuildVideo,"id"|"thumbnail">[],
+  videos: readonly Pick<BuildVideo, "id" | "thumbnail">[],
   read: (path: string) => Promise<Uint8Array | null | undefined>,
 ): Promise<
   { readonly refused: string } | { readonly files: readonly { readonly id: string; readonly png: Uint8Array }[] }

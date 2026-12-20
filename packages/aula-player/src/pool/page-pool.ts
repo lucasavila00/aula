@@ -154,7 +154,7 @@ export function getPoolMemoized(capabilities: PagePoolCapabilities): Pool {
         [wasmName(SAMPLER)]: () => capabilities.assets.wasm(SAMPLER),
         // G2P files and the core bytes for the cue hash, read on first use.
         ...Object.fromEntries(
-          [...PACKAGED_FILES,...Object.values(CORE)].map((url) => [
+          [...PACKAGED_FILES, ...Object.values(CORE)].map((url) => [
             packagedName(url),
             async () => share(capabilities, await capabilities.assets.packaged(url)),
           ]),

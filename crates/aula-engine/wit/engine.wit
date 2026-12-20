@@ -2571,11 +2571,9 @@ interface site {
   /// catalog (`catalog`). `aula` is the version of aula that makes the site: each video bundle
   /// names it. `diagnostics` are the diagnostics of a site that has them: the site list carries
   /// them. `cloud` is the aula-cloud install of the root (`cloud` of `aula.json`): the page loads
-  /// the hosted files that are not in the site from it, and the copies come from it. `narrator` is
-  /// the voice whose cues the host made (aula-cloud: the voice of its build): the page data has
-  /// it, the player starts with it, and offers it (none: each video's initial voice). `host`
-  /// is the URL of the host data of the host, from the site root (`aula build`: `aula-host.json`):
-  /// the page data has it (none: the site has no host data).
+  /// the hosted files that are not in the site from it, and the copies come from it. `host`
+  /// is the URL of the host data from the site root (`aula site --json-metadata` gives `aula-host.json`).
+  /// A site with no host omits it.
   record site-files-options {
     base: option<string>,
     code: option<site-code>,
@@ -2627,8 +2625,7 @@ interface site {
   site-files: func(videos: list<site-source-video>, source: option<site-source>, page: string, page-files: list<string>, options: site-files-options) -> result<site-files-result, diagnostic>;
   /// The data of a page (`PageData` of aula-project): the URL of its site list and of its weight
   /// file (from the site root, or absolute), the pin of the weight file (the file of the
-  /// language's default voice), its language, the voices that it offers, the voice that the
-  /// player starts with (none: each video's initial voice), and the URL of the host data from
+  /// language's default voice), its language, the live voices, and the URL of the host data from
   /// the site root (none: the site has no host data).
   record player-page-data {
     %list: string,

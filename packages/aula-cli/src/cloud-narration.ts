@@ -53,7 +53,7 @@ async function answer(
 }
 
 export async function listCues(
-  capabilities: NarrateCapabilities,
+  capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability>,
   cwd: string,
   folder: string,
   includeDrafts: boolean,
