@@ -290,8 +290,9 @@ curl -s -i https://videos.acme.com/mcp
 curl -s -i https://videos.acme.com/
 # a redirect to /login
 
-curl -s -o /dev/null -w '%{http_code}\n' https://videos.acme.com/aula-voice/models/aula-voice/1c1077cbeb8b63c356eb7eded3829e568d9b3408d724fa96cb43b54c4fce2e89/aula-voice.avw
-# 200: the weights of aula-voice in English, from aula's host the first time
+curl -s -o /dev/null -w '%{http_code}\n' https://videos.acme.com/<path of a hosted file>
+# 200: the file, from aula's host the first time. The site list of a build (`site-<build>.json`)
+# has the URL of each hosted file of the site: use its path.
 ```
 
 | Result                                                                                                         | Cause                                                                                                              |

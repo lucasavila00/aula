@@ -59,8 +59,7 @@ import { archiveRef, gitRefs, refMoved, versionsAt, versionsKept } from "./cache
 import { buildSteps, errorsText, parseMetadata, tooOldAula } from "./metadata.ts";
 import { cueVoice } from "./narration.ts";
 import { Hold, type Lock, locked } from "./hold.ts";
-import { hostedOrigin } from "./diff-engine.ts";
-import { hostedUrls, mirrorHosted, readHosted } from "./hosted.ts";
+import { hostedHost, hostedUrls, mirrorHosted, readHosted } from "./hosted.ts";
 import { hasPlayer, PLAYER_ID, storePlayer } from "./player-files.ts";
 import { once } from "./r2.ts";
 import {
@@ -169,8 +168,6 @@ const METADATA = "aula-build.json";
 const METADATA_FILE = `${SOURCE}/${METADATA}`;
 const CA = "/etc/cloudflare/certs/cloudflare-containers-ca.crt";
 const REGISTRY = "registry.npmjs.org";
-/** The host name of aula's host (the voice weights that `aula build` narrates with). */
-const hostedHost = async (): Promise<string> => new URL(await hostedOrigin()).hostname;
 /** The host name of the repository's git in the Container. */
 const SOURCE_HOST = "source";
 /** The host name of the narration of `cloud/voice` in the Container (narration-worker.ts). */
@@ -990,7 +987,7 @@ export class Job extends DurableObject<Env> {
     await container.interceptOutboundHttp(NARRATION_HOST, narration);
     await container.interceptOutboundHttps(REGISTRY, this.ctx.exports.Registry);
     const hosted = this.ctx.exports.Hosted;
-    await container.interceptOutboundHttps(await hostedHost(), hosted);
+    await container.interceptOutboundHttps(hostedHost(), hosted);
     // A root whose `cloud` is this app gets its hosted files from the app. An app of `aula-cloud
     // dev` is on localhost, which the Container cannot reach.
     const { app } = settings(this.env);
@@ -1332,7 +1329,7 @@ export class Hosted extends WorkerEntrypoint<Env> {
 
   override async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
-    const host = url.hostname === (await hostedHost()) || url.host === settings(this.env).app.host;
+    const host = url.hostname === hostedHost() || url.host === settings(this.env).app.host;
     const hosted =
       host && request.method === "GET" ? await readHosted(this.capabilities, this.env, url.pathname) : null;
     if (hosted == null) return new Response("the Container may only get aula's hosted files\n", { status: 403 });
