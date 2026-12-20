@@ -48,6 +48,7 @@ test("the playlist draws the series heading, its videos with the still URL, and 
     );
   });
   expect(box.querySelector(".series-row h2")?.textContent).toBe("Basics");
+  expect(box.querySelector(".series-row h3")).toBeNull();
   expect(box.querySelector(".see-series")?.getAttribute("href")).toBe("/basics/");
   expect(box.querySelectorAll(".card")).toHaveLength(2);
   expect(box.querySelector(".card .title")?.textContent).toBe("1. First");
@@ -69,6 +70,19 @@ test("the playlist draws the series heading, its videos with the still URL, and 
   });
   expect(seriesClick.defaultPrevented).toBe(true);
   expect(opened).toEqual(["basics"]);
+  root.unmount();
+  box.remove();
+});
+
+test("headingLevel 3 draws the series title as an h3", () => {
+  const box = document.createElement("div");
+  document.body.append(box);
+  const root = createRoot(box);
+  flushSync(() => {
+    root.render(createElement(Playlist, { series: SERIES, strings: STRINGS, headingLevel: 3 }));
+  });
+  expect(box.querySelector(".series-row h2")).toBeNull();
+  expect(box.querySelector(".series-row h3")?.textContent).toBe("Basics");
   root.unmount();
   box.remove();
 });

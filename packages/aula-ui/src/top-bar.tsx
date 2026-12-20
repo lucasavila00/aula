@@ -61,7 +61,7 @@ const ICON_PATHS: { readonly [Name in TopBarKind | "home"]: readonly string[] } 
   video: ["M4.5 4.5h15a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1v-13a1 1 0 0 1 1-1z", "M10 9v6l5-3z"],
 };
 
-function Icon({ name, className }: { name: TopBarKind | "home"; className: string }) {
+export function Icon({ name, className }: { name: TopBarKind | "home"; className: string }) {
   return (
     <svg
       viewBox="0 0 24 24"
