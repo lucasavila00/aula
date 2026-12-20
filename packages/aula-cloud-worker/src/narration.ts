@@ -24,6 +24,9 @@
 // (narration-worker.ts): it answers a tone (60 ms for each character), logs each call, and fails a
 // text with the word `xyzzy`. The code of the Worker is the same in dev and in a deploy.
 
+import type { Capabilities } from "@beff/diy";
+import type { FetchCapability } from "./capabilities.ts";
+
 /** One pick of the voice `cloud/voice`: a model of Cloudflare AI and a speaker of that model. */
 export interface CloudVoice {
   readonly model: string;
@@ -144,7 +147,11 @@ const base64Bytes = (text: string): Uint8Array<ArrayBuffer> => Uint8Array.from(a
 
 /** The bytes of a text that is a data URL (audio/wav, or raw PCM `audio/l16` at its `rate`), the
  * URL of a WAV file, a base64 answer, or a binary string. */
-async function audioBytesOfString(audio: string, model: string): Promise<Uint8Array<ArrayBuffer>> {
+async function audioBytesOfString(
+  capabilities: Capabilities<FetchCapability>,
+  audio: string,
+  model: string,
+): Promise<Uint8Array<ArrayBuffer>> {
   if (audio.startsWith("data:")) {
     const comma = audio.indexOf(",");
     if (comma < 0) throw new Error(`${model} gave a data URL with no comma`);
@@ -155,7 +162,7 @@ async function audioBytesOfString(audio: string, model: string): Promise<Uint8Ar
     return pcmWav(bytes, rate);
   }
   if (/^https?:\/\//i.test(audio)) {
-    const response = await fetch(audio);
+    const response = await capabilities.http(audio);
     if (!response.ok) throw new Error(`the audio of ${model}: HTTP ${String(response.status)}`);
     return new Uint8Array(await response.arrayBuffer());
   }
@@ -169,12 +176,16 @@ async function audioBytesOfString(audio: string, model: string): Promise<Uint8Ar
 
 /** The WAV bytes of an answer of the model: a Response (raw audio or JSON), bytes, a stream, a
  * data URL, a URL, or an object with an `audio` string. */
-async function answerBytes(answer: unknown, model: string): Promise<Uint8Array<ArrayBuffer>> {
-  if (typeof answer === "string") return audioBytesOfString(answer, model);
+async function answerBytes(
+  capabilities: Capabilities<FetchCapability>,
+  answer: unknown,
+  model: string,
+): Promise<Uint8Array<ArrayBuffer>> {
+  if (typeof answer === "string") return audioBytesOfString(capabilities, answer, model);
   if (answer instanceof Response) {
     if (!answer.ok) throw new Error(`${model} answered HTTP ${String(answer.status)}`);
     const type = answer.headers.get("content-type")?.toLowerCase() ?? "";
-    if (type.includes("json")) return answerBytes(await answer.json(), model);
+    if (type.includes("json")) return answerBytes(capabilities, await answer.json(), model);
     return new Uint8Array(await answer.arrayBuffer());
   }
   if (answer instanceof ArrayBuffer) return new Uint8Array(answer.slice(0));
@@ -184,7 +195,7 @@ async function answerBytes(answer: unknown, model: string): Promise<Uint8Array<A
   }
   if (typeof answer === "object" && answer != null) {
     const audio: unknown = Reflect.get(Object(answer), "audio");
-    if (typeof audio === "string") return audioBytesOfString(audio, model);
+    if (typeof audio === "string") return audioBytesOfString(capabilities, audio, model);
   }
   throw new Error(`${model} gave no audio`);
 }
@@ -192,6 +203,7 @@ async function answerBytes(answer: unknown, model: string): Promise<Uint8Array<A
 /** The speech of `text` from the `AI` binding, with the model and speaker of the language of the
  * install, as the WAV file of the model, or the error of the call. */
 export async function speak(
+  capabilities: Capabilities<FetchCapability>,
   env: NarrationEnv,
   text: string,
 ): Promise<{ readonly wav: Uint8Array<ArrayBuffer> } | { readonly failed: string }> {
@@ -205,7 +217,7 @@ export async function speak(
       adapter.raw === true
         ? await env.AI.run(pick.model, input, { returnRawResponse: true })
         : await env.AI.run(pick.model, input);
-    return { wav: await answerBytes(answer, pick.model) };
+    return { wav: await answerBytes(capabilities, answer, pick.model) };
   } catch (error) {
     const who = pick == null ? "Cloudflare AI" : `Cloudflare AI (${pick.model})`;
     return { failed: `${who}: ${error instanceof Error ? error.message : String(error)}` };

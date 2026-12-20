@@ -5,8 +5,10 @@
 // The web app reads it from its session cookie (session.ts). The OAuth server of the MCP clients
 // (oauth.ts) checks the token of each sign-in and of each refresh at the issuer with it.
 
+import type { Capabilities } from "@beff/diy";
 import { createRemoteJWKSet, errors, jwtVerify } from "jose";
 
+import type { FetchCapability } from "./capabilities.ts";
 import type { Settings } from "./env.ts";
 
 type KeySet = ReturnType<typeof createRemoteJWKSet>;
@@ -25,9 +27,9 @@ interface Issuer {
 let discovered: { issuer: string; value: Issuer } | null | undefined = null;
 
 /** The keys and the endpoints of the issuer, from its OIDC discovery. */
-export async function discovery(issuer: string): Promise<Issuer> {
+export async function discovery(capabilities: Capabilities<FetchCapability>, issuer: string): Promise<Issuer> {
   if (discovered?.issuer === issuer) return discovered.value;
-  const answer = await fetch(`${issuer.replace(/\/$/, "")}/.well-known/openid-configuration`);
+  const answer = await capabilities.http(`${issuer.replace(/\/$/, "")}/.well-known/openid-configuration`);
   if (!answer.ok) throw new Error(`the issuer ${issuer} gave ${String(answer.status)} for its OIDC discovery`);
   const json: unknown = await answer.json();
   const field = (name: string): string => {
@@ -48,8 +50,12 @@ export async function discovery(issuer: string): Promise<Issuer> {
 
 /** Whether `token` is a valid access token of the issuer for the app: its audience is APP_URL or
  * OIDC_CLIENT_ID, or its `client_id` claim is OIDC_CLIENT_ID. */
-export async function validToken(token: string, config: Settings): Promise<boolean> {
-  const { keys } = await discovery(config.issuer);
+export async function validToken(
+  capabilities: Capabilities<FetchCapability>,
+  token: string,
+  config: Settings,
+): Promise<boolean> {
+  const { keys } = await discovery(capabilities, config.issuer);
   try {
     const { payload } = await jwtVerify(token, keys, { issuer: config.issuer });
     const audience = typeof payload.aud === "string" ? [payload.aud] : (payload.aud ?? []);

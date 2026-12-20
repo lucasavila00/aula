@@ -2,12 +2,14 @@
 // remote, publish and show, the view of show and its tool watch (show.ts). /mcp lets in only a request with
 // a token of the app (oauth.ts). An agent learns the use of the app from these texts only.
 
+import type { Capabilities } from "@beff/diy";
 import { type CallToolResult, fromJsonSchema, McpServer } from "@modelcontextprotocol/server";
 import { cardLine, plural, type StoredDiff, videoLinks } from "aula-cloud-core";
 
 import { behindListOfBuild } from "./behind.ts";
 import { type Built, ERRORS_LENGTH, readDiff, readJob, stepLine } from "./build.ts";
 import { draftState, refsOf, versionsAt } from "./cache.ts";
+import { type WallClockCapability, parseTime } from "./capabilities.ts";
 import type { Env, Settings } from "./env.ts";
 import { archivedRepositories, archivedRepository, currentJob, jobsOf, type JobRecord } from "./records.ts";
 import { cloneCommand, headerKey, remote, repositoryNames, REPOSITORY_RULE, validRepository } from "./repos.ts";
@@ -67,16 +69,16 @@ The links. Give the person only links that list or publish gave:
 - ${app.origin}/r/<repository>/<video>/ plays the build of main: the published video.`;
 
 /** One line of a job of a commit that is not the one shown on the line of the commit: its kind,
- * number and state, and the first line of its error. */
-function jobLine(row: JobRecord): string {
+ * number and state, and the first line of its error. `now` is the time of the call (ms). */
+function jobLine(row: JobRecord, now: number): string {
   if (row.state === "failed" || row.state === "stopped" || row.state === "refused") {
     const error = row.error == null || row.error === "" ? "" : `: ${row.error}`;
     return `\n    ${row.kind} ${String(row.n)} ${row.state}${error}`;
   }
   if (row.state === "waiting" || row.state === "running") {
     if (row.step == null || row.step === "") return `\n    ${row.kind} ${String(row.n)} building`;
-    const started = Date.parse(row.started_at);
-    const seconds = Number.isNaN(started) ? 0 : Math.round((Date.now() - started) / 1000);
+    const started = parseTime(row.started_at);
+    const seconds = Number.isNaN(started) ? 0 : Math.round((now - started) / 1000);
     return `\n    ${row.kind} ${String(row.n)} building: ${row.step}, ${String(seconds)} s`;
   }
   return `\n    ${row.kind} ${String(row.n)} ${row.state}`;
@@ -84,7 +86,7 @@ function jobLine(row: JobRecord): string {
 
 /** The lines of a draft (or of main) in list: its commit, the links of its newest passed build
  * (or its errors, or the step of the job that runs and the seconds since the push), the time of
- * each step, and one line for each other job of the commit. */
+ * each step, and one line for each other job of the commit. `now` is the time of the call (ms). */
 function branchLine(
   app: URL,
   repository: string,
@@ -96,12 +98,13 @@ function branchLine(
   built: Built | null | undefined,
   diff: StoredDiff | null | undefined,
   older: string | null | undefined,
+  now: number,
 ): string {
   const head = `  ${name} @${commit}`;
   if (display == null) return `${head}: building`;
   const otherJobs = rows
     .filter((row) => row.id !== display.id)
-    .map(jobLine)
+    .map((row) => jobLine(row, now))
     .join("");
   if (current != null) {
     if (built == null) return `${head}: building${otherJobs}`;
@@ -127,8 +130,8 @@ function branchLine(
   }
   if (display.state === "waiting" || display.state === "running") {
     if (display.step == null || display.step === "") return `${head}: building${otherJobs}`;
-    const started = Date.parse(display.started_at);
-    const seconds = Number.isNaN(started) ? 0 : Math.round((Date.now() - started) / 1000);
+    const started = parseTime(display.started_at);
+    const seconds = Number.isNaN(started) ? 0 : Math.round((now - started) / 1000);
     return `${head}: building: ${display.step}, ${String(seconds)} s${otherJobs}`;
   }
   const times = built != null && built.steps != null ? `\n    ${stepLine(built.steps)}` : "";
@@ -140,7 +143,13 @@ function branchLine(
   return `${head}: ${state}${times}\n${(display.error ?? "").replace(/^/gm, "    ")}${otherJobs}`;
 }
 
-export function mcpServer(env: Env, config: Settings, user: string, personName: string): McpServer {
+export function mcpServer(
+  capabilities: Capabilities<WallClockCapability>,
+  env: Env,
+  config: Settings,
+  user: string,
+  personName: string,
+): McpServer {
   const server = new McpServer({ name: "aula-cloud", version: "1.0.0" }, { instructions: instructions(config) });
   server.registerTool(
     "list",
@@ -153,6 +162,7 @@ export function mcpServer(env: Env, config: Settings, user: string, personName: 
       if (names.length === 0)
         return answer("The app keeps no repository yet. Call remote with a new repository name to make one.", false);
       const lines: string[] = [];
+      const now = capabilities.clock.wall();
       for (const repository of names) {
         const refs = await refsOf(env, repository);
         const heads = refs?.heads ?? [];
@@ -174,7 +184,7 @@ export function mcpServer(env: Env, config: Settings, user: string, personName: 
           const built = display == null ? null : await readJob(env.BUNDLES, display.id);
           const diff = current == null || name === "main" ? null : await readDiff(env.BUNDLES, current.id);
           const older = current == null ? null : await behindListOfBuild(env.BUNDLES, built);
-          lines.push(branchLine(config.app, repository, name, commit, rows, current, display, built, diff, older));
+          lines.push(branchLine(config.app, repository, name, commit, rows, current, display, built, diff, older, now));
         }
         if (ended.length > 0) lines.push(`  ${plural(ended.length, "draft", "drafts")} published or closed`);
       }
@@ -307,7 +317,7 @@ export function mcpServer(env: Env, config: Settings, user: string, personName: 
       _meta: { ui: { resourceUri: CARD_URI, visibility: ["app"] } },
     },
     async ({ link }) => {
-      const urls = await watch(env, config, link);
+      const urls = await watch(capabilities, env, config, link);
       if ("refused" in urls) return answer(`watch refused:\n${urls.refused}`, true);
       return { content: [{ type: "text", text: `${urls.site}\n${urls.player}` }], structuredContent: urls };
     },
