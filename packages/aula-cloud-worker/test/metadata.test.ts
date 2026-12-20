@@ -6,7 +6,6 @@ import { spawnSync } from "node:child_process";
 import * as fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 
 import { expect, test } from "vitest";
 
@@ -14,8 +13,8 @@ import { CONTRACT_AULA } from "aula-cloud-core";
 
 import { buildSteps, errorsText, NO_CLI, parseMetadata, tooOldAula } from "../src/metadata.ts";
 
-const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
-const CLI = fileURLToPath(new URL("../../aula-cli/src/cli.ts", import.meta.url));
+const ROOT = path.resolve(import.meta.dirname, "../../..");
+const CLI = path.join(ROOT, "packages/aula-cli/src/cli.ts");
 
 const failed = {
   contract: 1,
