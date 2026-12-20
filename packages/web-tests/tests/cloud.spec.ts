@@ -798,6 +798,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       // The tokens.
       "the git URL holds no token",
       "If git says that the token expired, call remote again and run the git config command that it gives.",
+      "One token per clone",
       "Do not give a token to the person",
       "do not write it into a commit",
       "Each commit must have the email of the signed-in person as its committer",
@@ -827,6 +828,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       "Authorization header",
       "not in the URL",
       "a force push",
+      "One token per clone",
     ]) {
       expect(description("remote")).toContain(phrase);
     }
@@ -898,7 +900,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
   /** The commit of the draft of each row of the build contract (CONTRACT_ROWS), by its version. */
   const rowCommits: Record<string, string> = {};
 
-  await test.step("remote makes a repository; a branch push goes through, also one over 1 MiB", async () => {
+  await test.step("remote makes a repository; a branch push goes through, also one over 1 MiB, and list shows it at once", async () => {
     expect((await tool(bearer, "list", {})).text).toContain("no repository yet");
     expect((await tool(bearer, "remote", { repository: "../finance" })).refused).toBe(true);
     const remote = await remoteGit(bearer, "finance");
@@ -917,12 +919,14 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     gitOk(work, "commit", "-m", "two columns");
     gitOk(work, "push", "origin", "maria/two-columns");
     commits["maria/two-columns"] = gitOk(work, "rev-parse", "HEAD");
-    await expect
-      .poll(() => listed("finance", "maria/two-columns"), { timeout: 60_000, intervals: [500] })
-      .toMatch(/^ {2}maria\/two-columns @[0-9a-f]{40}: /);
+    // The guard writes the head and a waiting job when Artifacts accepts the push: list shows the
+    // draft before the push event starts the Workflow.
+    expect(await listed("finance", "maria/two-columns")).toMatch(
+      /^ {2}maria\/two-columns @[0-9a-f]{40}: building: [a-zA-Z ]+, \d+ s$/,
+    );
   });
 
-  await test.step("an expired or wrong token says how to refresh it, and a push and fetch after the refresh work", async () => {
+  await test.step("an expired or wrong token, or two tokens, says how to fix it, and a push and fetch after the refresh work", async () => {
     const message = `fatal: remote error: the aula-cloud token of this clone expired. Call the tool remote of aula-cloud with the repository "finance", then run: git config http.${APP}/git/.extraHeader "Authorization: Bearer <the new token>"`;
     const fresh = await remoteGit(bearer, "finance");
     // Artifacts does not check the expiry in the text of the token: it keeps the expiry with the
@@ -945,6 +949,19 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     gitOk(work, "push", "origin", "maria/two-columns");
     gitOk(work, "fetch", "origin");
     expect(gitOk(work, "ls-remote", "origin", "refs/heads/wrong-token")).toBe("");
+    // A -c with a second token, in a clone that keeps one: git sends two Authorization headers.
+    const twice = git(
+      work,
+      "-c",
+      `http.${APP}/git/.extraHeader=Authorization: Bearer ${fresh.token}`,
+      "push",
+      "origin",
+      "HEAD:refs/heads/two-tokens",
+    );
+    expect(twice.status).not.toBe(0);
+    expect(twice.output).toContain(
+      `fatal: remote error: this request has two Authorization headers. A clone keeps one token: call the tool remote of aula-cloud with the repository "finance", then run: git config http.${APP}/git/.extraHeader "Authorization: Bearer <the new token>" (it replaces the old one), and do not also pass -c`,
+    );
   });
 
   await test.step("a second remote clones the branch back", async () => {
@@ -1114,8 +1131,8 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
         },
       )
       .toEqual([]);
-    // A build that runs gives its step and the seconds since the push; before its Job
-    // starts, only "building".
+    // A build that waits or runs gives its step ("waiting" before its Job starts) and the
+    // seconds since the push.
     for (const line of building) expect(line).toMatch(/: building(: [a-zA-Z ]+(, \d+\/\d+ cues)?, \d+ s)?$/);
     // After the build, the time of each step, from the push to the store of the site.
     const times =
