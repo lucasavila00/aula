@@ -2,7 +2,7 @@
 // of the draft. A draft is a branch with a name: the branch is its id in git, and the name is what
 // people read (ADR 31). It is not git work, and a rename never touches a ref. Until v1 an install
 // is disposable (ADR 27): the Worker makes the table on first use, with no migration. A draft
-// with no row has its branch as its name: a draft that an older release made keeps working.
+// with no row has its branch as its name, the default name of a draft.
 
 interface DraftRow {
   readonly branch: string;
