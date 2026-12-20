@@ -1251,7 +1251,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await page.locator("#password").fill("alice");
     await page.locator("#kc-login").click();
     await page.waitForURL(`${APP}/`);
-    await expect(page.getByText("alice@example.com")).toBeVisible();
+    await expect(page.getByRole("button", { name: "alice@example.com" })).toBeVisible();
   });
 
   await test.step("the preview link of a commit stays on the app and plays in its frame", async () => {
@@ -1267,8 +1267,12 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(answer?.headers()["cross-origin-embedder-policy"]).toBe("require-corp");
     const bar = page.locator(".aula-top-bar");
     await expect(bar).toBeVisible();
-    await expect(bar.getByRole("link", { name: "finance", exact: true })).toHaveAttribute("href", "/projects/finance");
     await expect(bar.locator('[aria-current="page"]')).toHaveText("Two Columns");
+    // The options menu of the bar has the path of the video: its project first.
+    await bar.getByRole("button", { name: "Options" }).click();
+    const options = page.getByRole("menu", { name: "Options" });
+    await expect(options.getByRole("menuitem").first()).toHaveAttribute("href", "/projects/finance");
+    await page.keyboard.press("Escape");
     const frame = await page.locator("iframe").getAttribute("src");
     if (frame == null) throw new Error("the video page has no frame");
     expect(frame).toMatch(new RegExp(`^${MEDIA}/s/[a-z2-7]+/two-columns/\\?grant=`));
@@ -1646,7 +1650,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
 
   await test.step("a project shows its series", async () => {
     await page.goto(`${APP}/`);
-    await expect(page.getByText("alice@example.com")).toBeVisible();
+    await expect(page.getByRole("button", { name: "alice@example.com" })).toBeVisible();
     const homeTabs = page.getByRole("navigation", { name: "Home tabs" });
     await expect(homeTabs.getByRole("link", { name: "Projects", exact: true })).toHaveAttribute("aria-current", "page");
     await expect(homeTabs.getByRole("link", { name: "Builds", exact: true })).toHaveCount(0);
@@ -1825,8 +1829,25 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       preview("maria/two-columns", "two-columns"),
     );
 
+    // At 375 px the top bar of a build page is one line. Its options button opens a sheet that goes
+    // back to the draft of the build, and then changes the project.
+    const desktop = page.viewportSize();
+    await page.setViewportSize({ width: 375, height: 740 });
+    const bar = page.locator(".aula-top-bar");
+    expect((await bar.boundingBox())?.height).toBeLessThanOrEqual(49);
+    await expect(bar.locator('[aria-current="page"]')).toHaveText("Build 1");
+    await bar.getByRole("button", { name: "Options" }).click();
+    await page
+      .getByRole("dialog", { name: "Options" })
+      .getByRole("link", { name: /^maria\/two-columns/ })
+      .click();
+    await page.waitForURL(`${APP}/projects/finance/drafts/maria/two-columns`);
+    await bar.getByRole("button", { name: "Options" }).click();
+    await page.getByRole("dialog", { name: "Options" }).getByRole("link", { name: "onboarding", exact: true }).click();
+    await page.waitForURL(`${APP}/projects/onboarding`);
+    if (desktop != null) await page.setViewportSize(desktop);
+
     // The History tab: each version, newest first, with its title and who published it.
-    await page.goto(`${APP}/projects/onboarding`);
     await page.getByRole("navigation", { name: "Project tabs" }).getByRole("link", { name: "History" }).click();
     await page.waitForURL(`${APP}/projects/onboarding/history`);
     const versions = page.getByRole("list", { name: "Versions" }).getByRole("listitem");
@@ -1932,26 +1953,23 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
   });
 
   await test.step("a signed-in preview link stays on the app, has the top bar, and its grant works once", async () => {
-    const bob = commits["bob/columns"] ?? "";
     const link = preview("bob/columns", "two-columns");
     await page.goto(link);
     expect(page.url()).toBe(link);
     await plays(page);
     const bar = page.locator(".aula-top-bar");
     await expect(bar).toBeVisible();
-    await expect(bar.getByText("alice@example.com")).toBeVisible();
+    await expect(bar.getByRole("button", { name: "alice@example.com" })).toBeVisible();
     await expect(page.frameLocator("iframe").locator(".aula-top-bar")).toHaveCount(0);
-    await expect(bar.getByRole("link", { name: "aula-cloud", exact: true })).toHaveAttribute("href", "/");
-    await expect(bar.getByRole("link", { name: "finance", exact: true })).toHaveAttribute("href", "/projects/finance");
-    await expect(bar.getByRole("link", { name: "bob/columns", exact: true })).toHaveAttribute(
-      "href",
-      "/projects/finance/drafts/bob/columns",
-    );
-    await expect(bar.getByRole("link", { name: bob.slice(0, 7), exact: true })).toHaveAttribute(
-      "href",
-      `/repositories/finance/jobs/${bob}/build/1`,
-    );
+    await expect(bar.getByRole("link", { name: "Projects", exact: true })).toHaveAttribute("href", "/");
     await expect(bar.locator('[aria-current="page"]')).toHaveText("Two Columns by Bob");
+    // The path of a video of a draft: the project, the draft, then the video.
+    await bar.getByRole("button", { name: "Options" }).click();
+    const path = page.getByRole("menu", { name: "Options" }).getByRole("menuitem");
+    await expect(path.nth(0)).toHaveAttribute("href", "/projects/finance");
+    await expect(path.nth(1)).toHaveAttribute("href", "/projects/finance/drafts/bob/columns");
+    await expect(path.nth(2)).toHaveAttribute("aria-current", "page");
+    await page.keyboard.press("Escape");
     // The frame's grant is in its URL once; the media origin redirects to the same URL without it.
     const frame = await page.locator("iframe").getAttribute("src");
     if (frame == null) throw new Error("the video page has no frame");
@@ -1961,7 +1979,8 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     // Opening the frame URL with the same grant a second time is refused.
     const replay = await fetch(frame, { redirect: "manual" });
     expect(replay.status).toBe(403);
-    await bar.getByRole("link", { name: "finance", exact: true }).click();
+    await bar.getByRole("button", { name: "Options" }).click();
+    await path.nth(0).click();
     await page.waitForURL(`${APP}/projects/finance`);
   });
 
@@ -2158,12 +2177,13 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(page.url()).toBe(published("two-columns"));
     await plays(page);
     const bar = page.locator(".aula-top-bar");
-    await expect(bar.getByRole("link", { name: "finance", exact: true })).toHaveAttribute("href", "/projects/finance");
-    await expect(bar.getByRole("link", { name: "version 3", exact: true })).toHaveAttribute(
-      "href",
-      "/projects/finance/history/3",
-    );
     await expect(bar.locator('[aria-current="page"]')).toHaveText("Two Columns by Bob");
+    await bar.getByRole("button", { name: "Options" }).click();
+    const path = page.getByRole("menu", { name: "Options" }).getByRole("menuitem");
+    await expect(path.nth(0)).toHaveAttribute("href", "/projects/finance");
+    await expect(path.nth(1)).toHaveText(/^v3/);
+    await expect(path.nth(1)).toHaveAttribute("href", "/projects/finance/history/3");
+    await page.keyboard.press("Escape");
   });
 
   await test.step("two branches that changed the same line conflict", async () => {
