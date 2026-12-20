@@ -82,55 +82,53 @@ const longTitle =
 
 const branchRow = (
   name: string,
-  message: string,
-  author: string,
+  branch: string,
   time: string,
+  updated: string,
   check: Check,
   state: DraftState,
 ): BranchRow => ({
-  name: message,
-  branch: name,
+  name,
+  branch,
   state,
-  commit: "7c9d46d5a9f0e5d0c3b2a1f0e9d8c7b6a5f4e3d2",
-  message,
-  author,
-  time,
   check,
-  link: check.state === "passed" ? "about:blank" : null,
+  time,
+  updated,
 });
 
 const typicalBranches: BranchRow[] = [
   branchRow(
-    "maya-add-docs-1218",
     "Add the docs page and its screenshots",
-    "Maya Chen",
+    "maya-add-docs-1218",
     "2026-12-18T14:05:00Z",
+    "2 d ago",
     passed,
     "open",
   ),
+];
+const none: Check = { state: "none" };
+const everyState: BranchRow[] = [
+  branchRow("Retitle the first video", "alice-retitle-1217", "2026-12-17T09:30:00Z", "just now", building, "open"),
   branchRow(
-    "alice-retitle-1217",
-    "Retitle the first video",
-    "alice@acme.test",
-    "2026-12-17T09:30:00Z",
-    building,
+    "Add the docs page and its screenshots",
+    "maya-add-docs-1218",
+    "2026-12-18T14:05:00Z",
+    "12 min ago",
+    passed,
     "open",
   ),
-  branchRow("maya-old-cut-1216", "Try an older chapter cut", "Maya Chen", "2026-12-16T11:20:00Z", failed, "open"),
-];
-const allBranches: BranchRow[] = [
-  ...typicalBranches,
+  branchRow("Wait for the first build", "maya-wait-build-1216", "2026-12-16T18:00:00Z", "2 h ago", none, "open"),
+  branchRow("Try an older chapter cut", "maya-old-cut-1216", "2026-12-16T11:20:00Z", "3 h ago", failed, "open"),
   branchRow(
-    "alice-intro-voice-1212",
     "Fix the voice of the intro",
-    "alice@acme.test",
+    "alice-intro-voice-1212",
     "2026-12-12T10:00:00Z",
+    "2 d ago",
     passed,
     "published",
   ),
-  branchRow("maya-try-music-1210", "Try another music", "Maya Chen", "2026-12-10T10:00:00Z", passed, "closed"),
+  branchRow("Try another music", "maya-try-music-1210", "2026-12-10T10:00:00Z", "5 d ago", passed, "closed"),
 ];
-const counts = { open: 3, published: 1, closed: 1, all: 5 };
 
 const longBranchName = "feature/add-a-very-long-branch-name-that-describes-the-whole-change";
 const longRepository = "a-really-long-repository-name-for-a-company-video-catalog";
@@ -403,67 +401,27 @@ export const repositoryBuilding: RepositoryProps = {
 export const branchesEmptyWriter: BranchesProps = {
   ...page(projectPath("demo-videos")),
   repository: "demo-videos",
-  filter: "open",
-  counts,
   branches: [],
 };
 export const branchesTypicalWriter: BranchesProps = {
   ...page(projectPath("demo-videos")),
   repository: "demo-videos",
-  filter: "open",
-  counts,
   branches: typicalBranches,
 };
-export const branchesFailedBuild: BranchesProps = {
+export const branchesEveryState: BranchesProps = {
   ...page(projectPath("demo-videos")),
   repository: "demo-videos",
-  filter: "open",
-  counts,
-  branches: [
-    branchRow("feature/old-cut", "Try an older chapter cut", "Maya Chen", "2026-12-16T11:20:00Z", failed, "open"),
-  ],
-};
-export const branchesBuilding: BranchesProps = {
-  ...page(projectPath("demo-videos")),
-  repository: "demo-videos",
-  filter: "open",
-  counts,
-  branches: [
-    branchRow(
-      "feature/retitle",
-      "Retitle the first video",
-      "alice@acme.test",
-      "2026-12-17T09:30:00Z",
-      building,
-      "open",
-    ),
-  ],
-};
-export const branchesAll: BranchesProps = {
-  ...page(projectPath("demo-videos")),
-  repository: "demo-videos",
-  filter: "all",
-  counts,
-  branches: allBranches,
-};
-export const branchesPublished: BranchesProps = {
-  ...page(projectPath("demo-videos")),
-  repository: "demo-videos",
-  filter: "published",
-  counts,
-  branches: allBranches.filter(({ state }) => state === "published"),
+  branches: everyState,
 };
 export const branchesLongNames: BranchesProps = {
   ...page(projectPath(longRepository), { user: LONG_AUTHOR }),
   repository: longRepository,
-  filter: "open",
-  counts,
   branches: [
     branchRow(
-      longBranchName,
       "Add the very long branch's documentation change with an equally long commit message that keeps going",
-      "Alexandra Long-Name Author",
+      longBranchName,
       "2026-12-18T14:05:00Z",
+      "4 h ago",
       passed,
       "open",
     ),
@@ -518,6 +476,7 @@ const draftHead = (repository: string, branch: string, commit: string) => ({
     { commit: "7c9d46d5a9f0e5d0c3b2a1f0e9d8c7b6a5f4e3d2", subject: "Retitle the first video" },
     { commit, subject: "Add the docs page and its screenshots" },
   ],
+  site: `${APP}/r/${repository}/@${commit}/`,
 });
 export const branchEmptyWriter: BranchProps = {
   ...page(draftPath("demo-videos", "feature/add-docs", "Add the docs page and its screenshots")),
