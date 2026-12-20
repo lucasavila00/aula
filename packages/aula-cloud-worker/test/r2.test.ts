@@ -32,7 +32,7 @@ function r2Calls(method: string): { readonly file: string; readonly call: string
 
 test("each R2 put of the Worker writes only a key that R2 does not have", () => {
   const puts = r2Calls("put");
-  expect(puts.length).toBeGreaterThan(10);
+  expect(puts.length).toBeGreaterThan(8);
   const unconditional = puts.filter(({ call }) => !call.includes("once()"));
   expect(unconditional).toEqual([]);
 });

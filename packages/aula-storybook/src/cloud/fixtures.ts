@@ -460,8 +460,9 @@ const jobRow = (
   step,
   site: null,
   error,
-  started_at: "2026-12-18T14:05:00Z",
-  ended_at: state === "waiting" || state === "running" ? null : "2026-12-18T14:07:00Z",
+  created_at: "2026-12-18T14:05:00Z",
+  queued_at: state === "accepted" ? null : "2026-12-18T14:05:10Z",
+  ended_at: state === "accepted" || state === "queued" || state === "running" ? null : "2026-12-18T14:07:00Z",
   time,
   version,
 });
@@ -532,6 +533,32 @@ export const branchLongNames: BranchProps = {
   title: "Add the docs page and its screenshots",
   changes: null,
   refused: null,
+};
+/** A draft whose build stopped: the cause is the install, and Retry builds it. */
+export const branchStopped: BranchProps = {
+  ...branchTypicalWriter,
+  check: { state: "stopped", errors: "the build did not start: no push event came in 2 minutes. Retry the job." },
+  builds: [
+    jobRow(
+      "demo-videos",
+      "feature/add-docs",
+      DEMO_FEATURE,
+      1,
+      "stopped",
+      "3 min ago",
+      null,
+      null,
+      "the build did not start: no push event came in 2 minutes. Retry the job.",
+    ),
+  ],
+  videos: [],
+};
+/** A draft whose head commit has no job. */
+export const branchNotBuilt: BranchProps = {
+  ...branchTypicalWriter,
+  check: { state: "none" },
+  builds: [],
+  videos: [],
 };
 export const branchPublishRefused: BranchProps = {
   ...page(draftPath("demo-videos", "feature/add-docs")),
@@ -1099,10 +1126,20 @@ export const jobStopped: JobProps = {
     ...typicalJobDetail("failed", "demo-videos"),
     state: "stopped",
     step: null,
-    error: "the build failed:",
-    errors: "the build failed:\nthe Container stopped in the middle of the narration",
+    error: "the build stopped:",
+    errors: "the build stopped:\nthe Container stopped in the middle of the narration",
   },
   retryable: true,
+};
+export const jobNotStarted: JobProps = {
+  ...page(buildPath("demo-videos", "feature/add-docs", DEMO_FEATURE, 1)),
+  job: { ...typicalJobDetail("running", "demo-videos"), state: "accepted", step: "Not started", queued_at: null },
+  retryable: false,
+};
+export const jobQueued: JobProps = {
+  ...page(buildPath("demo-videos", "feature/add-docs", DEMO_FEATURE, 1)),
+  job: { ...typicalJobDetail("running", "demo-videos"), state: "queued", step: "In the queue" },
+  retryable: false,
 };
 export const jobBuilding: JobProps = {
   ...page(buildPath("demo-videos", "feature/add-docs", DEMO_FEATURE, 1)),

@@ -13,7 +13,14 @@ import { draftState, refsOf, versionsAt } from "./cache.ts";
 import { type WallClockCapability, parseTime } from "./capabilities.ts";
 import { changesFor } from "./changes-for.ts";
 import type { Env, Settings } from "./env.ts";
-import { archivedRepositories, archivedRepository, currentJob, jobsOf, type JobRecord } from "./records.ts";
+import {
+  archivedRepositories,
+  archivedRepository,
+  currentJob,
+  jobIsActive,
+  jobsOf,
+  type JobRecord,
+} from "./records.ts";
 import { cloneCommand, headerKey, remote, repositoryNames, REPOSITORY_RULE, validRepository } from "./repos.ts";
 import { CARD_TYPE, CARD_URI, cardHtml, MOST_CARDS, show, watch } from "./show.ts";
 
@@ -72,12 +79,22 @@ The links. Give the person only links that list or publish gave:
 - ${app.origin}/r/<repository>/@<commit>/<video>/ plays the build of one commit. It is not published.
 - ${app.origin}/r/<repository>/<video>/ plays the build of main: the published video.`;
 
-/** The state of a job that is waiting or running: "building: <step>, <seconds since the push> s".
- * Before its first step, the step is its state (waiting or running). `now` is the time of the call
- * (ms). */
+/** What a job that is not ended does now: "not started" (`accepted`), "in the queue" (`queued`),
+ * or its step (`running`). */
+const doing = (row: JobRecord): string =>
+  row.state === "accepted"
+    ? "not started"
+    : row.state === "queued"
+      ? "in the queue"
+      : row.step == null || row.step === ""
+        ? "starting"
+        : row.step;
+
+/** The state of a job that is not ended: "building: <what it does>, <seconds since the push> s".
+ * `now` is the time of the call (ms). */
 function buildingText(row: JobRecord, now: number): string {
-  const step = row.step == null || row.step === "" ? row.state : row.step;
-  const started = parseTime(row.started_at);
+  const step = doing(row);
+  const started = parseTime(row.created_at);
   const seconds = Number.isNaN(started) ? 0 : Math.round((now - started) / 1000);
   return `building: ${step}, ${String(seconds)} s`;
 }
@@ -90,7 +107,7 @@ function jobLine(row: JobRecord, now: number): string {
     const error = row.error == null || row.error === "" ? "" : `: ${row.error}`;
     return `\n    ${row.kind} ${String(row.n)} ${row.state}${error} (${row.id})`;
   }
-  if (row.state === "waiting" || row.state === "running") {
+  if (jobIsActive(row)) {
     return `\n    ${row.kind} ${String(row.n)} ${buildingText(row, now)} (${row.id})`;
   }
   return `\n    ${row.kind} ${String(row.n)} ${row.state} (${row.id})`;
@@ -113,7 +130,7 @@ function branchLine(
   now: number,
 ): string {
   const head = `  ${name} @${commit}`;
-  if (display == null) return `${head}: building`;
+  if (display == null) return `${head}: not built`;
   const otherJobs = rows
     .filter((row) => row.id !== display.id)
     .map((row) => jobLine(row, now))
@@ -135,19 +152,21 @@ function branchLine(
     const times = built.steps == null ? "" : `\n    ${stepLine(built.steps)}`;
     const aula = older == null || older === "" ? "" : `\n    ${older}`;
     if ("errors" in built) {
-      const state = built.refused === true ? "the build was refused" : "the build failed";
-      return `${head}: ${state} (${display.id})${moved}${times}\n${built.errors.replace(/^/gm, "    ")}${otherJobs}`;
+      return `${head}: the build ${built.state} (${display.id})${moved}${times}\n${built.errors.replace(/^/gm, "    ")}${otherJobs}`;
     }
     return `${head}: ${videoLinks(app, repository, built.videos, name === "main" ? null : commit).join(" ")} (${display.id})${aula}${moved}${times}${otherJobs}`;
   }
-  if (display.state === "waiting" || display.state === "running")
-    return `${head}: ${buildingText(display, now)}${otherJobs}`;
+  if (jobIsActive(display)) return `${head}: ${buildingText(display, now)}${otherJobs}`;
   const times = built != null && built.steps != null ? `\n    ${stepLine(built.steps)}` : "";
+  const state =
+    display.state === "refused"
+      ? "the build was refused"
+      : display.state === "stopped"
+        ? `the build stopped: retry the job ${display.id}`
+        : "the build failed";
   if (built != null && "errors" in built) {
-    const state = built.refused === true || display.state === "refused" ? "the build was refused" : "the build failed";
     return `${head}: ${state} (${display.id})${times}\n${built.errors.replace(/^/gm, "    ")}${otherJobs}`;
   }
-  const state = display.state === "refused" ? "the build was refused" : "the build failed";
   return `${head}: ${state} (${display.id})${times}\n${(display.error ?? "").replace(/^/gm, "    ")}${otherJobs}`;
 }
 
@@ -162,7 +181,7 @@ export function mcpServer(
   server.registerTool(
     "list",
     {
-      description: `Lists the repositories (the folders with aula.json) that the app keeps in git: the latest version of each (its number and title), main, and the last commit of each open draft: the links of its videos when its newest build that passed (npm ci, aula build) passed, its errors when it failed, then the time of each step of the build; or, while it runs, "building: <step>, <seconds since the push> s" (the step is "waiting" until the build starts). A commit has a list of builds; its links are of the newest that passed. The line of the commit gives the job id of the job that it shows, in parentheses: <project>@<commit>/<kind>/<n>. Each other job of the commit is one line with its job id, for example "build 1 failed: <first error line> (finance@<commit>/build/1)". A failed build shows the step that failed ("npm ci failed:" or "aula build failed:") and the last ${ERRORS} characters of the output of that step. A build with a check error shows the errors from the metadata file of aula build. A project pinned to an aula older than the first release with aula build fails with one line that names that release. A build refused by a limit shows "the build was refused" and the message with the time to push a new commit. When a passed build used an older aula than this app, the line of the commit says aula <version> (the app is on <version>). The links of main are the published links (/r/<repository>/<video>/); the links of each draft are of its commit (/r/<repository>/@<commit>/<video>/). A published or closed draft is not listed; a push of new commits opens it again.`,
+      description: `Lists the repositories (the folders with aula.json) that the app keeps in git: the latest version of each (its number and title), main, and the last commit of each open draft: the links of its videos when its newest build that passed (npm ci, aula build) passed, its errors when it failed, then the time of each step of the build; or, while it has not ended, "building: <step>, <seconds since the push> s" (the step is "not started" until the push event starts the build, and "in the queue" while it waits for a free slot). A build that did not start in 2 minutes, or that ran for more than 60 minutes, or whose run stopped shows "the build stopped: retry the job <job id>": call retry with that job id. A commit with no build shows "not built". A commit has a list of builds; its links are of the newest that passed. The line of the commit gives the job id of the job that it shows, in parentheses: <project>@<commit>/<kind>/<n>. Each other job of the commit is one line with its job id, for example "build 1 failed: <first error line> (finance@<commit>/build/1)". A failed build shows the step that failed ("npm ci failed:" or "aula build failed:") and the last ${ERRORS} characters of the output of that step. A build with a check error shows the errors from the metadata file of aula build. A project pinned to an aula older than the first release with aula build fails with one line that names that release. A build refused by a limit shows "the build was refused" and the message with the time to push a new commit. When a passed build used an older aula than this app, the line of the commit says aula <version> (the app is on <version>). The links of main are the published links (/r/<repository>/<video>/); the links of each draft are of its commit (/r/<repository>/@<commit>/<video>/). A published or closed draft is not listed; a push of new commits opens it again.`,
     },
     async () => {
       const archived = new Set(await archivedRepositories(env.DB));
@@ -297,11 +316,11 @@ export function mcpServer(
     "retry",
     {
       description:
-        "Retries a job by hand: starts a new job with the same kind and input, and runs it now. Allowed when the newest job of that input is not waiting or running: a failed, stopped, refused or passed job can be retried. There are no automatic retries. A new job writes only the R2 objects that R2 does not have, and counts as a start of its kind for the hourly limits of the signed-in person. The links of the commit change only when the new job passes. Give the job id that list and the job page give: <project>@<commit>/<kind>/<n>. The answer gives the new job's id and state, its links when it passed, or its errors; retry a job that stopped or failed because of the install, not one whose video has errors.",
+        "Retries a job by hand: starts a new job with the same kind and input, and runs it now. Allowed when the newest job of that input is ended: a failed, stopped, refused or passed job can be retried. There are no automatic retries. A new job writes only the R2 objects that R2 does not have, and counts as a start of its kind for the hourly limits of the signed-in person. The links of the commit change only when the new job passes. Give the job id that list and the job page give: <project>@<commit>/<kind>/<n>. The answer gives the new job's id and state, its links when it passed, or its errors; retry a job that stopped or failed because of the install, not one whose video has errors.",
       inputSchema: strings({ job: "The id of the job: <project>@<commit>/<kind>/<n>, as list gives it." }),
     },
     async ({ job }) => {
-      const result = await retryJob(capabilities, env, job.trim(), user);
+      const result = await retryJob(env, job.trim(), user);
       if ("refused" in result) return answer(`retry refused: ${result.refused}`, true);
       const row = result.job;
       const built = await readJob(env.BUNDLES, row.id);

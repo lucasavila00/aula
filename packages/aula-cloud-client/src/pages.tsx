@@ -118,14 +118,17 @@ function follow(event: MouseEvent<HTMLAnchorElement>, href: string): void {
   router.visit(href);
 }
 
-/** The state of the one Open video button: the build runs, it failed, or the video is ready. */
+/** The state of the one Open video button: the build runs, it failed, the commit has no build, or
+ * the video is ready. */
 export type OpenVideoProps =
   | { readonly state: "loading" }
   | { readonly state: "error" }
+  | { readonly state: "none" }
   | { readonly state: "ready"; readonly href: string };
 
 /** The one Open video button of a draft: greyed Loading… while its build runs, greyed Error when
- * the build failed, and Open video when it passed. Nothing else. */
+ * the build failed or stopped, greyed Not built when the commit has no build, and Open video when
+ * it passed. Nothing else. */
 export function OpenVideo(props: OpenVideoProps) {
   if (props.state === "ready") {
     return (
@@ -136,7 +139,7 @@ export function OpenVideo(props: OpenVideoProps) {
   }
   return (
     <Button variant="secondary" size="sm" disabled>
-      {props.state === "loading" ? "Loading…" : "Error"}
+      {props.state === "loading" ? "Loading…" : props.state === "none" ? "Not built" : "Error"}
     </Button>
   );
 }
@@ -144,6 +147,7 @@ export function OpenVideo(props: OpenVideoProps) {
 /** The state of the Open video button of a draft, from its check and the link of its first video. */
 export function openVideoOf(check: Check, link: string | null | undefined): OpenVideoProps {
   if (check.state === "building") return { state: "loading" };
+  if (check.state === "none") return { state: "none" };
   if (check.state === "passed" && link != null && link !== "") return { state: "ready", href: link };
   return { state: "error" };
 }
@@ -338,6 +342,8 @@ function CheckBadge({ check }: { check: Pick<Check, "state"> & { readonly step?:
   if (check.state === "passed") return <Badge variant="success">check passed</Badge>;
   if (check.state === "failed") return <Badge variant="error">check failed</Badge>;
   if (check.state === "refused") return <Badge variant="error">refused</Badge>;
+  if (check.state === "stopped") return <Badge variant="error">stopped</Badge>;
+  if (check.state === "none") return <Badge variant="neutral">not built</Badge>;
   const step = check.step;
   return (
     <span {...(step == null || step === "" ? {} : { title: step })}>
@@ -850,7 +856,7 @@ export function Branch({
       {check.state === "building" && (
         <ReloadWhileBuilding only={["check", "videos", "builds", "retryable", "behind", "changes"]} />
       )}
-      {bar.developerMode && (check.state === "failed" || check.state === "refused") && (
+      {bar.developerMode && (check.state === "failed" || check.state === "refused" || check.state === "stopped") && (
         <Part label="Errors" title="Errors">
           <pre className="m-0 overflow-x-auto text-xs whitespace-pre-wrap">{check.errors}</pre>
         </Part>
@@ -1144,9 +1150,12 @@ export function Commit({
         )}
       </div>
       {behind != null && behind !== "" && <Banner variant="alert" title="Older aula" description={behind} />}
-      {bar.developerMode && (commit.check.state === "failed" || commit.check.state === "refused") && (
-        <pre className="overflow-x-auto rounded-lg border border-kumo-hairline p-4 text-xs">{commit.check.errors}</pre>
-      )}
+      {bar.developerMode &&
+        (commit.check.state === "failed" || commit.check.state === "refused" || commit.check.state === "stopped") && (
+          <pre className="overflow-x-auto rounded-lg border border-kumo-hairline p-4 text-xs">
+            {commit.check.errors}
+          </pre>
+        )}
       <VideoChanges changes={changes} check={commit.check} developerMode={bar.developerMode} />
       {bar.developerMode && commit.jobs.length > 0 && (
         <section aria-label="Jobs" className="flex flex-col gap-2">
@@ -1158,7 +1167,7 @@ export function Commit({
                 size="sm"
                 onClick={() => retryJob(latest, "commit")}
                 disabled={!retryable}
-                title={retryable ? undefined : "A job of this commit is waiting or running."}
+                title={retryable ? undefined : "A job of this commit is not ended."}
               >
                 Retry
               </Button>
@@ -1309,7 +1318,7 @@ export function Job({ bar, job, retryable }: JobProps) {
           className="ml-auto"
           onClick={() => retryJob(job, "job")}
           disabled={!retryable}
-          title={retryable ? undefined : "A job of this commit is waiting or running."}
+          title={retryable ? undefined : "A job of this commit is not ended."}
         >
           Retry
         </Button>
@@ -1341,7 +1350,9 @@ export function Job({ bar, job, retryable }: JobProps) {
         )}
         {job.step != null && (
           <>
-            <dt className="text-kumo-subtle">Failed step</dt>
+            <dt className="text-kumo-subtle">
+              {job.state === "accepted" || job.state === "queued" || job.state === "running" ? "Step" : "Failed step"}
+            </dt>
             <dd>{job.step}</dd>
           </>
         )}
@@ -1384,8 +1395,8 @@ export function Job({ bar, job, retryable }: JobProps) {
           </ul>
         </section>
       )}
-      {(job.state === "waiting" || job.state === "running") && (
-        <p className="text-kumo-subtle">The job is still running.</p>
+      {(job.state === "accepted" || job.state === "queued" || job.state === "running") && (
+        <p className="text-kumo-subtle">The job is not ended.</p>
       )}
     </Shell>
   );

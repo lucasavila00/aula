@@ -1,7 +1,8 @@
 // The gate of the jobs that run at once in an install (`buildsAtOnce`). Each job asks the one
 // Durable Object `BuildGate` for a slot, keyed by its job id, before it starts its Container and
 // releases it when the job ends. A job that finds no free slot waits in FIFO order for the next
-// release: there is no other queue and no retry of a refused job.
+// release: there is no other queue and no retry of a refused job. A job that stopped while it
+// waits leaves the queue with no slot.
 
 import { DurableObject } from "cloudflare:workers";
 
@@ -27,11 +28,13 @@ export class BuildGate extends DurableObject<Env> {
     return this.slots;
   }
 
-  /** Waits for a slot for the build `key`. */
-  async acquire(key: string): Promise<void> {
+  /** Waits for a slot for the build `key`: true when it has one, false when it left the queue
+   * (its job stopped). */
+  async acquire(key: string): Promise<boolean> {
     const slots = this.gate();
-    await slots.acquire(key);
+    const slot = await slots.acquire(key);
     await this.ctx.storage.put(ACTIVE_KEY, slots.activeKeys());
+    return slot;
   }
 
   /** Releases the slot of the build `key`. */
