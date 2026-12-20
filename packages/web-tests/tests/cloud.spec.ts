@@ -1735,11 +1735,12 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     const loading = page.getByRole("button", { name: "Loading…", exact: true });
     await expect(loading).toBeVisible();
     await expect(loading).toBeDisabled();
+    const newerLink = `${APP}/r/finance/@${newer}/two-columns/`;
     const openVideo = page.getByRole("link", { name: "Open video", exact: true });
     await expect(openVideo).toBeVisible({ timeout: 180_000 });
-    await expect(openVideo).toHaveAttribute("href", preview("maria/two-columns", "two-columns"));
+    await expect(openVideo).toHaveAttribute("href", newerLink);
     await openVideo.click();
-    await page.waitForURL(preview("maria/two-columns", "two-columns"));
+    await page.waitForURL(newerLink);
     await expect(page.locator("iframe")).toBeVisible();
     await expect
       .poll(
