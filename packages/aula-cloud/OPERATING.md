@@ -98,6 +98,7 @@ Each install sets its limits in the required field `limits` of `aula-cloud.jsonc
 
   A refused build is not built later by itself: push a new commit after the time. The install counts the builds of each person in D1 (`pushed_by`, `started_at`).
 - A build job waits when `buildsAtOnce` jobs run in the install. The Worker gives the free slot to the oldest waiting job (the Durable Object `BuildGate`, keyed by the job id).
+- A job whose run stops before it ends (a deploy, a crash, `wrangler dev` stopped) does not keep its slot. Within about one minute, the job gets the state `stopped` with the error `the build stopped before it ended: … Retry the job.`, its Container stops and its slot is free. Retry the job.
 - A call of `remote` over `tokensPerPersonPerHour`, or an MCP tool call over `toolCallsPerPersonPerHour`, gets HTTP 429 with the message and the time to try again: one hour after the oldest call of the hour. The install counts the calls of each person in D1 (the table `starts`).
 
 ## The OIDC issuer

@@ -58,6 +58,7 @@ import { Parsers, type RepositoryAulaJson } from "./parsers.ts";
 import { archiveRef, gitRefs, refMoved, versionsAt, versionsKept } from "./cache.ts";
 import { buildSteps, errorsText, parseMetadata, tooOldAula } from "./metadata.ts";
 import { cueVoice } from "./narration.ts";
+import { Hold, type Lock, locked } from "./hold.ts";
 import { hostedUrls, mirrorHosted, readHosted } from "./hosted.ts";
 import { hasPlayer, PLAYER_ID, storePlayer } from "./player-files.ts";
 import { once } from "./r2.ts";
@@ -216,20 +217,6 @@ const STEPS: readonly (readonly [string, readonly string[]])[] = [
 /** The Container of one job, with a read token of the repository in the Worker. Dispose of it. */
 interface Box extends AsyncDisposable {
   readonly container: Container;
-}
-
-/** One holder at a time: the publish of a repository. */
-interface Lock {
-  tail: Promise<void>;
-}
-
-async function locked<T>(lock: Lock, task: () => Promise<T>): Promise<T> {
-  const previous = lock.tail;
-  const { promise, resolve } = Promise.withResolvers<void>();
-  lock.tail = promise;
-  await previous;
-  using held = { [Symbol.dispose]: resolve };
-  return await task();
 }
 
 /** What a job logs on each line: the build it is. */
@@ -441,12 +428,56 @@ async function putJobResult(
   if (!("errors" in built) && snapshot != null) await bucket.put(snapshotKey(jobId), snapshot, once());
 }
 
+/** The key of the hold of a Job in its storage (hold.ts). */
+const HOLD_KEY = "hold";
+/** How often the alarm of a Job checks that its run still holds its slot. */
+const HOLD_CHECK_MS = 60_000;
+/** The error of a job whose run stopped before it ended: its Durable Object or its Container
+ * stopped (a deploy, a crash, `wrangler dev` stopped). */
+const STOPPED_RUN =
+  "the build stopped before it ended: the Worker or its Container stopped (for example in a deploy). Retry the job.";
+
 /** One Durable Object per job, named by its job id: it runs the kind of the job in its Container
  * and records its state, step, site and error in D1. The narration service also asks it for the
  * progress of its build. */
 export class Job extends DurableObject<Env> {
   private readonly capabilities = create();
   private readonly lock: Lock = { tail: Promise.resolve() };
+  /** The hold of this Job's slot of the gate: the alarm of a new instance ends the job of a run
+   * that stopped with its old instance, and frees its slot (hold.ts). The slot key is the name of
+   * this Durable Object. */
+  private readonly hold = new Hold(
+    {
+      read: async () => await this.ctx.storage.get<string>(HOLD_KEY),
+      write: async (job) => {
+        await this.ctx.storage.put(HOLD_KEY, job);
+      },
+      clear: async () => {
+        await this.ctx.storage.delete(HOLD_KEY);
+        await this.ctx.storage.deleteAlarm();
+      },
+      wake: async () => {
+        await this.ctx.storage.setAlarm(this.capabilities.clock.wall() + HOLD_CHECK_MS);
+      },
+    },
+    {
+      stopJob: async (job) => {
+        const row = await jobOf(this.env.DB, job);
+        if (row == null || !jobIsActive(row)) return;
+        const built: Built = { errors: STOPPED_RUN };
+        await putJobResult(this.env.BUNDLES, job, built, null);
+        await jobEnded(this.capabilities, this.env.DB, job, built, row.step, true);
+      },
+      free: async () => {
+        if (this.ctx.container != null) await stopContainer(this.ctx.container);
+        await this.env.BUILD_GATE.getByName("gate").release(this.doName());
+      },
+    },
+  );
+
+  override async alarm(): Promise<void> {
+    await this.hold.alarm();
+  }
 
   /** The narration of the job: its steps, the build of aula of its cues (`aula build
    * --narration`), the hashes of the cues that it makes, and the number of cues that R2 has.
@@ -519,65 +550,67 @@ export class Job extends DurableObject<Env> {
       const limits = settings(this.env).limits;
       const since = isoTime(this.capabilities.clock.wall() - HOUR_MS);
       const person = row.pushed_by == null || row.pushed_by === "" ? null : row.pushed_by;
-      const claimed = await claimJobStart(
-        this.env.DB,
-        id,
-        person == null ? null : { pushedBy: person, since, perHour: limits.buildsPerPersonPerHour },
-      );
-      if (!claimed) {
-        const current = await jobOf(this.env.DB, id);
-        if (current == null || current.state !== "waiting") return;
-        if (person != null) {
-          const stats = await buildsSince(this.env.DB, person, since, id);
-          const oldest = stats.oldest == null ? Number.NaN : parseTime(stats.oldest);
-          const after = clockOf((Number.isNaN(oldest) ? this.capabilities.clock.wall() : oldest) + HOUR_MS);
-          const message = buildLimitReachedMessage({
-            limit: limits.buildsPerPersonPerHour,
-            email: person,
-            commit: row.commit,
-            after,
-          });
-          await this.env.BUNDLES.put(jobKey(id), JSON.stringify({ errors: message, refused: true }), once());
-          await jobEnded(this.capabilities, this.env.DB, id, { errors: message, refused: true }, null);
-          console.log(
-            JSON.stringify({
-              message: "aula-cloud build refused",
-              repository: row.project,
+      await this.hold.run(id, async () => {
+        const claimed = await claimJobStart(
+          this.env.DB,
+          id,
+          person == null ? null : { pushedBy: person, since, perHour: limits.buildsPerPersonPerHour },
+        );
+        if (!claimed) {
+          const current = await jobOf(this.env.DB, id);
+          if (current == null || current.state !== "waiting") return;
+          if (person != null) {
+            const stats = await buildsSince(this.env.DB, person, since, id);
+            const oldest = stats.oldest == null ? Number.NaN : parseTime(stats.oldest);
+            const after = clockOf((Number.isNaN(oldest) ? this.capabilities.clock.wall() : oldest) + HOUR_MS);
+            const message = buildLimitReachedMessage({
+              limit: limits.buildsPerPersonPerHour,
+              email: person,
               commit: row.commit,
-              pushedBy: person,
-            }),
-          );
+              after,
+            });
+            await this.env.BUNDLES.put(jobKey(id), JSON.stringify({ errors: message, refused: true }), once());
+            await jobEnded(this.capabilities, this.env.DB, id, { errors: message, refused: true }, null);
+            console.log(
+              JSON.stringify({
+                message: "aula-cloud build refused",
+                repository: row.project,
+                commit: row.commit,
+                pushedBy: person,
+              }),
+            );
+          }
+          return;
         }
-        return;
-      }
-      await using slot = await gateSlot(this.env, id);
-      const startedAt = parseTime(row.started_at);
-      const started = Number.isNaN(startedAt) ? this.capabilities.clock.wall() : startedAt;
-      const log: JobLog = { repository: row.project, commit: row.commit, main: null };
-      const steps = recordSteps(this.capabilities, log, started, async (step) => {
-        await setJobStep(this.env.DB, id, step);
+        await using slot = await gateSlot(this.env, id);
+        const startedAt = parseTime(row.started_at);
+        const started = Number.isNaN(startedAt) ? this.capabilities.clock.wall() : startedAt;
+        const log: JobLog = { repository: row.project, commit: row.commit, main: null };
+        const steps = recordSteps(this.capabilities, log, started, async (step) => {
+          await setJobStep(this.env.DB, id, step);
+        });
+        let attempt: Attempt;
+        let stopped = false;
+        try {
+          attempt = await kind.run(this, row, steps);
+        } catch (error) {
+          // A thrown Container or infrastructure error still ends the job, so list never leaves it
+          // waiting or running forever.
+          const message = error instanceof Error ? error.message : String(error);
+          attempt = { built: { errors: `the build failed:\n${message}`, steps: steps.end() }, merge: null, step: null };
+          stopped = true;
+        }
+        if ("conflicts" in attempt) throw new Error("a build job of a commit does not merge");
+        await putJobResult(this.env.BUNDLES, id, attempt.built, attempt.snapshot);
+        await jobEnded(this.capabilities, this.env.DB, id, attempt.built, attempt.step, stopped);
+        ended(log, attempt.built);
+        if (!("errors" in attempt.built)) {
+          for (const next of kind.after(row, attempt.built)) {
+            const made = await newJob(this.capabilities, this.env.DB, next);
+            await this.env.JOB.getByName(made.id).run();
+          }
+        }
       });
-      let attempt: Attempt;
-      let stopped = false;
-      try {
-        attempt = await kind.run(this, row, steps);
-      } catch (error) {
-        // A thrown Container or infrastructure error still ends the job, so list never leaves it
-        // waiting or running forever.
-        const message = error instanceof Error ? error.message : String(error);
-        attempt = { built: { errors: `the build failed:\n${message}`, steps: steps.end() }, merge: null, step: null };
-        stopped = true;
-      }
-      if ("conflicts" in attempt) throw new Error("a build job of a commit does not merge");
-      await putJobResult(this.env.BUNDLES, id, attempt.built, attempt.snapshot);
-      await jobEnded(this.capabilities, this.env.DB, id, attempt.built, attempt.step, stopped);
-      ended(log, attempt.built);
-      if (!("errors" in attempt.built)) {
-        for (const next of kind.after(row, attempt.built)) {
-          const made = await newJob(this.capabilities, this.env.DB, next);
-          await this.env.JOB.getByName(made.id).run();
-        }
-      }
     });
   }
 
@@ -602,69 +635,72 @@ export class Job extends DurableObject<Env> {
   }): Promise<
     { readonly conflicts: readonly string[] } | { readonly merge: Merge; readonly jobId: string; readonly built: Built }
   > {
-    return await locked(this.lock, async () => {
-      const log: JobLog = { repository: request.repository, commit: request.commit, main: request.main };
-      const created: { id: string | null | undefined } = { id: null };
-      const steps = recordSteps(this.capabilities, log, this.capabilities.clock.wall(), async (step) => {
-        if (created.id != null) await setJobStep(this.env.DB, created.id, step);
-      });
-      const into: MergeInto = {
-        main: request.main,
-        base: request.base,
-        bytes: (tree) =>
-          squashBytes({
-            tree,
-            main: request.main,
-            user: request.user,
-            app: new URL(request.app),
-            seconds: request.seconds,
-            message: request.message,
-          }),
-      };
-      let attempt: Attempt;
-      {
-        await using slot = await gateSlot(this.env, `publish:${request.repository}:${request.commit}:merge`);
-        try {
-          attempt = await this.pipeline(
-            request.repository,
-            request.commit,
-            into,
-            steps,
-            async (merge) => {
-              const row = await newJob(this.capabilities, this.env.DB, {
-                kind: "build",
-                project: request.repository,
-                branch: "main",
-                commit: merge.oid,
-                pushedBy: null,
-              });
-              created.id = row.id;
-              await claimJobStart(this.env.DB, row.id, null);
-            },
-            () => {
-              if (created.id == null) throw new Error("the merge of publish has no build job");
-              return created.id;
-            },
-          );
-        } catch (error) {
-          if (created.id != null) {
-            const message = error instanceof Error ? error.message : String(error);
-            const built: Built = { errors: `the build failed:\n${message}`, steps: steps.end() };
-            await putJobResult(this.env.BUNDLES, created.id, built, null);
-            await jobEnded(this.capabilities, this.env.DB, created.id, built, null, true);
+    return await locked(this.lock, () =>
+      this.hold.run(null, async () => {
+        const log: JobLog = { repository: request.repository, commit: request.commit, main: request.main };
+        const created: { id: string | null | undefined } = { id: null };
+        const steps = recordSteps(this.capabilities, log, this.capabilities.clock.wall(), async (step) => {
+          if (created.id != null) await setJobStep(this.env.DB, created.id, step);
+        });
+        const into: MergeInto = {
+          main: request.main,
+          base: request.base,
+          bytes: (tree) =>
+            squashBytes({
+              tree,
+              main: request.main,
+              user: request.user,
+              app: new URL(request.app),
+              seconds: request.seconds,
+              message: request.message,
+            }),
+        };
+        let attempt: Attempt;
+        {
+          await using slot = await gateSlot(this.env, `publish:${request.repository}:${request.commit}:merge`);
+          try {
+            attempt = await this.pipeline(
+              request.repository,
+              request.commit,
+              into,
+              steps,
+              async (merge) => {
+                const row = await newJob(this.capabilities, this.env.DB, {
+                  kind: "build",
+                  project: request.repository,
+                  branch: "main",
+                  commit: merge.oid,
+                  pushedBy: null,
+                });
+                created.id = row.id;
+                await this.hold.setJob(row.id);
+                await claimJobStart(this.env.DB, row.id, null);
+              },
+              () => {
+                if (created.id == null) throw new Error("the merge of publish has no build job");
+                return created.id;
+              },
+            );
+          } catch (error) {
+            if (created.id != null) {
+              const message = error instanceof Error ? error.message : String(error);
+              const built: Built = { errors: `the build failed:\n${message}`, steps: steps.end() };
+              await putJobResult(this.env.BUNDLES, created.id, built, null);
+              await jobEnded(this.capabilities, this.env.DB, created.id, built, null, true);
+            }
+            throw error;
           }
-          throw error;
         }
-      }
-      if ("conflicts" in attempt) return attempt;
-      if (created.id == null || attempt.merge == null) {
-        throw new Error("the merge of publish gave no build job or squash commit");
-      }
-      await putJobResult(this.env.BUNDLES, created.id, attempt.built, attempt.snapshot);
-      await jobEnded(this.capabilities, this.env.DB, created.id, attempt.built, attempt.step);
-      ended({ ...log, commit: attempt.merge.oid }, attempt.built);
-      return { merge: attempt.merge, jobId: created.id, built: attempt.built };
-    });
+        if ("conflicts" in attempt) return attempt;
+        if (created.id == null || attempt.merge == null) {
+          throw new Error("the merge of publish gave no build job or squash commit");
+        }
+        await putJobResult(this.env.BUNDLES, created.id, attempt.built, attempt.snapshot);
+        await jobEnded(this.capabilities, this.env.DB, created.id, attempt.built, attempt.step);
+        ended({ ...log, commit: attempt.merge.oid }, attempt.built);
+        return { merge: attempt.merge, jobId: created.id, built: attempt.built };
+      }),
+    );
   }
 
   /** Builds commit, or the squash of its merge into main (`into`), in a new Container. `onMerge`
