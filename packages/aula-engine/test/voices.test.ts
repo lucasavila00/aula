@@ -51,12 +51,9 @@ test(
     for (const file of hugh.files) expect(hugh.key).toContain(file.sha256.slice(0, 12));
     // aula/aula speaks each language with the weights of that language.
     const portuguese = site.voiceFiles("aula/aula", "pt-br");
-    expect(portuguese.files.map((file) => [file.host, file.name, file.sha256])).toEqual([
-      [
-        "https://aula.lucasavila.com/aula-voice/models/aula-voice-pt-br/",
-        "aula-voice.avw",
-        "b9ce01b0f64ce783b2b36bdcef521df4c48e45e4d7e47aa7b21ed6c264a4f86e",
-      ],
+    expect(portuguese.files).toEqual([catalogLanguage(catalog, "pt-br").aulaVoice]);
+    expect(portuguese.files.map((file) => [file.host, file.name])).toEqual([
+      [`${site.hostedOrigin()}/aula-voice/models/aula-voice-pt-br/`, "aula-voice.avw"],
     ]);
     expect(portuguese.key).not.toBe(site.voiceFiles("aula/aula", "en").key);
     // A Phonon voice speaks only its language.

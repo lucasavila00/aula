@@ -38,11 +38,12 @@ impl Guest for Component {
             let file = instrument.takes.get(pick as usize).ok_or_else(|| {
                 fail(format!("the music library has no take of {} in {track_id}", instrument.name))
             })?;
+            let file = file.file();
             files.push(PinnedFile {
-                host: file.host.to_string(),
-                name: file.name.to_string(),
+                host: file.host,
+                name: file.name,
                 bytes: file.bytes,
-                sha256: file.sha256.to_string(),
+                sha256: file.sha256,
             });
             names.push(format!("{}-{pick}", instrument.name));
         }
