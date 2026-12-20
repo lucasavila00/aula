@@ -408,6 +408,7 @@ export class Page implements View {
     strings: UiStrings,
     language: NarrationLanguage,
     voices: readonly string[],
+    hostNarrator: string | null | undefined,
     page: PlayerPage,
   ) {
     this.strings = strings;
@@ -461,7 +462,7 @@ export class Page implements View {
         focusPlayer(this.box, target);
       },
     });
-    this.ui = createUi(dom, edge, startState(language, voices, page), this.strings);
+    this.ui = createUi(dom, edge, startState(language, voices, page, null, hostNarrator), this.strings);
     // A page with no hover is touch until the first pointer says otherwise. A browser that does
     // not allow full screen (an iPhone) has no full screen button. The playlist box starts open
     // in the two columns of the wide layout, where the side column has room: there, and only

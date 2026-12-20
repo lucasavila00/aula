@@ -40,7 +40,7 @@ export function voiceLoads(report: (load: VoiceLoad | null | undefined) => void)
     report(load);
   };
   /** Starts the load of `voice`, if it is a Phonon voice that did not answer a cue yet: aula-voice
-   * and `cloud/voice` have no load to show. */
+   * and the voices of aula-cloud have no load to show. */
   const load = (voice: Voice): void => {
     if (voice.provider !== "phonon" || ready.has(voice.id) || loading?.id === voice.id) return;
     loading = voice;

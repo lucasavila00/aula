@@ -31,12 +31,15 @@ export type PackageExports = string | null | PackageExports[] | { [key: string]:
  * downloads, and its pin.
  * `language` is the language of the repository (#1459). `voices`: the voices of the dialog of the
  * voices: the voices of the site that speak its language (with `aula site --copy-assets`, only
- * the voices that it bundles). */
+ * the voices that it bundles), and the narrator. `narrator`: the voice whose cues the host made
+ * (aula-cloud: the voice of its build), which the player starts with and which "Use recommended"
+ * gives; null: each video's recommended voice. */
 export interface PageData {
   list: string;
   weights: { url: string; host: string; name: string; bytes: number; sha256: string };
   language: NarrationLanguage;
   voices: string[];
+  narrator: string | null | undefined;
 }
 
 /** The `aula.json` a bundle was built from, as its synthetic entry exports it

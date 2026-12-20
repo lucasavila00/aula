@@ -214,15 +214,15 @@ The API token is an account token with these permissions:
 
 On the Free and Pro plans of Cloudflare, a Worker takes a request body of at most 100 MB. That limits a git push.
 
-## The voice Cloud
+## The cloud voice
 
-The voice **Cloud** (`cloud/voice`) is the voice of the install. Cloudflare AI speaks it, through the `AI` binding of the Worker. The table picks the model and the speaker of each language, the same for every install. There is no setting. Only aula-cloud has it: `aula site`, `aula web` and `aula export` do not.
+The cloud voice is the voice of the install. Cloudflare AI speaks it, through the `AI` binding of the Worker. The table picks the voice, the model and the speaker of each language, the same for every install. There is no setting. The player of a video starts with this voice; a viewer can pick another voice. Only aula-cloud has it: `aula site`, `aula web` and `aula export` do not.
 
-| Language | Model                         | Speaker   | Billing                                                    |
-| -------- | ----------------------------- | --------- | ---------------------------------------------------------- |
-| `en`     | `@cf/deepgram/aura-2-en`      | `pandora` | Workers AI (10,000 free Neurons each day)                  |
-| `es`     | `@cf/deepgram/aura-2-es`      | `aquila`  | Workers AI (10,000 free Neurons each day)                  |
-| `pt-BR`  | `google/gemini-3.8-flash-tts` | `Kore`    | AI Gateway credits (no Workers AI model speaks Portuguese) |
+| Language | Voice                 | Model                         | Speaker   | Billing                                                    |
+| -------- | --------------------- | ----------------------------- | --------- | ---------------------------------------------------------- |
+| `en`     | `cloud-aura2/pandora` | `@cf/deepgram/aura-2-en`      | `pandora` | Workers AI (10,000 free Neurons each day)                  |
+| `es`     | `cloud-aura2/aquila`  | `@cf/deepgram/aura-2-es`      | `aquila`  | Workers AI (10,000 free Neurons each day)                  |
+| `pt-BR`  | `cloud-gemini/kore`   | `google/gemini-3.8-flash-tts` | `Kore`    | AI Gateway credits (no Workers AI model speaks Portuguese) |
 
 | Item          | What                                                                                                                                                                                                                                   |
 | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -369,7 +369,7 @@ The build of a publish that merges has `with main` after the commit, and a step 
 | `aula <version> has no aula build: use aula <first> or later`                                                           | The repository pins an aula older than `<first>`, the first release that writes contract 1 (0.43.0). | Update `@beff/aula-cli` (and `@beff/aula`) in the repository to `<first>` or later, then push. |
 | `aula <version> writes contract <n>: this install reads up to <m>: update aula-cloud`                                   | The repository pins an aula with a newer contract.                                                   | Update `@beff/aula-cloud` to a release that reads that contract, then deploy.                  |
 
-A build has 30 minutes, and the app does not start it again by itself. A person or an agent retries a job by hand with **Retry** on its page or the commit page, or with the MCP tool `retry(job)`. The Worker logs a JSON line at the end of each step of a build (`"message": "aula-cloud build step"`, with the repository, the commit, the step and its milliseconds), and one at the end of the build (`"aula-cloud build ended"`). `wrangler tail` and the Workers logs show them. The Container has no Internet and no token: it reads only the commit, npm's registry and the hosted files through the Worker, and asks the Worker for the speech of the voice Cloud.
+A build has 30 minutes, and the app does not start it again by itself. A person or an agent retries a job by hand with **Retry** on its page or the commit page, or with the MCP tool `retry(job)`. The Worker logs a JSON line at the end of each step of a build (`"message": "aula-cloud build step"`, with the repository, the commit, the step and its milliseconds), and one at the end of the build (`"aula-cloud build ended"`). `wrangler tail` and the Workers logs show them. The Container has no Internet and no token: it reads only the commit, npm's registry and the hosted files through the Worker, and asks the Worker for the speech of the cloud voice.
 
 ## What R2 holds
 
@@ -381,7 +381,7 @@ A build has 30 minutes, and the app does not start it again by itself. A person 
 | `hosted/<sha256>/<name>`            | A hosted file, from aula's host.                                                                                                                                                         | The Worker gets it from aula's host again the next time it needs it.                                   |
 | `blobs/<sha256>`                    | One player file, by the SHA-256 of its bytes. Each site with the same file uses it.                                                                                                      | Each video whose player has the file stops.                                                            |
 | `players/<player id>.json`          | The paths of the files of one player, each with its SHA-256. Each site with the same player bytes uses it.                                                                               | Each video of that player stops.                                                                       |
-| `cues/<sha256>`                     | A finished cue of the voice Cloud: its sound and its word times. A cue never changes.                                                                                                    | The voice Cloud stops at that cue, until the next build of the commit makes it again.                  |
+| `cues/<sha256>`                     | A finished cue of the cloud voice: its sound and its word times. A cue never changes.                                                                                                    | The cloud voice stops at that cue, until the next build of the commit makes it again.                  |
 
 ## Never do this
 

@@ -52,7 +52,8 @@ cue, and the Worker of aula-cloud never computes it.
 
 | Request to `--narration` | Answer |
 | --- | --- |
-| `GET /voice` | The voice of the cue keys, as text: `cloud/voice`, the model and the speaker of the language of the install. |
+| `GET /voice` | The voice of the cue keys, as text: the voice id, the model and the speaker of the language of the install. |
+| `GET /narrator` | The voice id of the language of the install, as text: `cloud-aura2/pandora` (`en`), `cloud-aura2/aquila` (`es`) or `cloud-gemini/kore` (`pt-BR`). |
 | `POST /cues` with `{ build, cues }` | `{ missing }`: the hashes of the cues whose finished cue the service does not have. `build` is the build of aula that made them; `cues` is the hash of each cue. |
 | `POST /speech` with a sentence, as text | Its speech, a 24 kHz WAV file. |
 | `PUT /cue/<hash>` | Stores the finished cue of the hash. The service accepts only a hash of the `missing` list of this build. |
@@ -66,7 +67,7 @@ With `--narration`, the site has the cloud voice. Without it, the site is the pl
 
 | File or place | What it has |
 | --- | --- |
-| `<meta name="aula-voice" content="cloud/voice">` in each HTML page | The player uses the cloud cues. |
+| `"narrator"` in the page data of each HTML page | The voice id of `GET /narrator`. The player offers this voice, starts with it, and "Use recommended" gives it. A voice that the viewer picked stays. Without `--narration`, it is `null`. |
 | `aula-cloud-voice.json` at the root of the site | The voice and the cues of the site: `voice`, `build` and `cues` (the hash of each cue of the site). |
 | `aula-cue/<hash>` at the root of the site | One finished cue. The build writes each finished cue that it made. |
 

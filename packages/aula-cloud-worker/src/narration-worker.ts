@@ -1,4 +1,4 @@
-// The Worker entrypoints of the narration of `cloud/voice` (narration.ts): the service in the
+// The Worker entrypoints of the narration of the voice of aula-cloud (narration.ts): the service in the
 // Container (`Narration`), and the `AI` binding of `aula-cloud wrangler --dev` (`DevAI`).
 
 import { WorkerEntrypoint } from "cloudflare:workers";
