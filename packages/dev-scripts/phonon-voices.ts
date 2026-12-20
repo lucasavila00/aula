@@ -225,12 +225,13 @@ ${model("PHONON_40M_ES", "phonon-40m-es", "Phonon 40M, Spanish (CC BY-NC 4.0: no
 
 /// The voices, by id \`<provider>/<voice>\`: \`aula/aula\` (aula's own voice, which learns from
 /// Kokoro's British voice bf_emma; its files are the aula-voice weight file of each language),
-/// \`cloud/voice\` (Cloudflare AI on aula-cloud: it speaks every language, and has no files), then
+/// the voices of Cloudflare AI on aula-cloud (\`cloud-aura2/pandora\`, \`cloud-aura2/aquila\` and
+/// \`cloud-gemini/kore\`: each speaks one language, and has no files), then
 /// the English voices of Phonon, its Brazilian Portuguese voices and its Spanish voices. The
 /// license of each is the license of its model: a \`CC-BY-NC-4.0\` voice (Phonon 40M) is
 /// non-commercial. A Phonon voice's files are the weights, the tokenizer and the config of its
 /// model, then its own file.
-pub(crate) const VOICES: [Voice; ${catalogueVoices.length + 2}] = [
+pub(crate) const VOICES: [Voice; ${catalogueVoices.length + 4}] = [
 ${[
   voice({
     id: "aula/aula",
@@ -243,12 +244,32 @@ ${[
     files: "&[]",
   }),
   voice({
-    id: "cloud/voice",
+    id: "cloud-aura2/pandora",
     provider: "Cloud",
-    locale: "mul",
-    name: "Cloud",
+    locale: "en-GB",
+    name: "Pandora",
     gender: "female",
-    description: "Cloudflare AI speaks it. Only aula-cloud has it.",
+    description: "Deepgram Aura-2 on Cloudflare AI. Only aula-cloud has it.",
+    license: "Cloudflare AI",
+    files: "&[]",
+  }),
+  voice({
+    id: "cloud-aura2/aquila",
+    provider: "Cloud",
+    locale: "es-MX",
+    name: "Aquila",
+    gender: "male",
+    description: "Deepgram Aura-2 on Cloudflare AI. Only aula-cloud has it.",
+    license: "Cloudflare AI",
+    files: "&[]",
+  }),
+  voice({
+    id: "cloud-gemini/kore",
+    provider: "Cloud",
+    locale: "pt-BR",
+    name: "Kore",
+    gender: "female",
+    description: "Gemini TTS on Cloudflare AI. Only aula-cloud has it.",
     license: "Cloudflare AI",
     files: "&[]",
   }),

@@ -99,7 +99,8 @@ function narration(allMissing: boolean) {
     const method = init?.method ?? "GET";
     const body = typeof init?.body === "string" ? init.body : "";
     calls.push({ method, path: pathname, body });
-    if (method === "GET" && pathname === "/voice") return new Response("cloud/voice:test:voice");
+    if (method === "GET" && pathname === "/voice") return new Response("cloud-aura2/pandora:test:voice");
+    if (method === "GET" && pathname === "/narrator") return new Response("cloud-aura2/pandora");
     if (method === "POST" && pathname === "/cues") {
       const value: unknown = JSON.parse(body);
       const parsed = CloudParsers.NarrationCuesRequest.safeParse(value);
@@ -219,11 +220,15 @@ test(
 
     const site = path.join(temp.path, "dist");
     const cloud: unknown = JSON.parse(await fs.readFile(path.join(site, "aula-cloud-voice.json"), "utf8"));
-    expect(cloud).toEqual({ voice: "cloud/voice:test:voice", build: request.data.build, cues: request.data.cues });
+    expect(cloud).toEqual({
+      voice: "cloud-aura2/pandora:test:voice",
+      build: request.data.build,
+      cues: request.data.cues,
+    });
     for (const page of ["index.html", "two-columns/index.html", "two-columns/article/index.html"]) {
-      expect(await fs.readFile(path.join(site, page), "utf8")).toContain(
-        '<meta name="aula-voice" content="cloud/voice">',
-      );
+      // The page data names the voice of the build: the player starts with it, and offers it.
+      const html = await fs.readFile(path.join(site, page), "utf8");
+      expect(html).toContain('"cloud-aura2/pandora"],"narrator":"cloud-aura2/pandora"}');
     }
     // Every cue that the service did not have was made and stored, and is next to the site.
     const puts = service.calls.filter((call) => call.method === "PUT" && call.path.startsWith("/cue/"));
@@ -297,7 +302,7 @@ test(
       times: { check: expect.any(Number), narration: 0, site: expect.any(Number) },
     });
     const site = path.join(temp.path, "dist");
-    expect(await fs.readFile(path.join(site, "index.html"), "utf8")).not.toContain('name="aula-voice"');
+    expect(await fs.readFile(path.join(site, "index.html"), "utf8")).toContain('"narrator":null}');
     await expect(fs.access(path.join(site, "aula-cloud-voice.json"))).rejects.toThrow("ENOENT");
     // Without --json-metadata no metadata file is written.
     await using noMeta = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-build-nometa-"));

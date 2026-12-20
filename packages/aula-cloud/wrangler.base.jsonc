@@ -25,7 +25,7 @@
   // The clients, grants and tokens of the OAuth server of the MCP clients, and the cache of git
   // (the refs and the versions of each repository).
   "kv_namespaces": [{ "binding": "OAUTH_KV" }, { "binding": "CACHE" }],
-  // Cloudflare AI, which speaks the voice cloud/voice in the builds. `npx aula-cloud wrangler --dev`
+  // Cloudflare AI, which speaks the cloud voice in the builds. `npx aula-cloud wrangler --dev`
   // binds it to the entrypoint DevAI of the Worker, which answers a tone.
   "ai": { "binding": "AI" },
   // The source of the repositories: one git repository for each.

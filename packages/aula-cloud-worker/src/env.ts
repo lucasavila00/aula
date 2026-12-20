@@ -31,7 +31,7 @@ export interface Env extends LimitEnv {
   readonly AULA_LANGUAGE?: string | null | undefined;
   /** The gate of `buildsAtOnce` (gate.ts). */
   readonly BUILD_GATE: DurableObjectNamespace<BuildGate>;
-  /** Cloudflare AI, which speaks `cloud/voice` (narration.ts): the `AI` binding, or the entrypoint
+  /** Cloudflare AI, which speaks the voice of aula-cloud (narration.ts): the `AI` binding, or the entrypoint
    * `DevAI` with `aula-cloud wrangler --dev`. */
   readonly AI: {
     run(

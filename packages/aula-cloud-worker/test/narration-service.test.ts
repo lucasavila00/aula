@@ -1,5 +1,5 @@
 // The request parsing of the narration service (src/narration-service.ts) and the protocol of
-// contract 1: GET /voice, POST /cues with the Beff type of aula-cloud-core, POST /speech and
+// contract 1: GET /voice, GET /narrator, POST /cues with the Beff type of aula-cloud-core, POST /speech and
 // PUT /cue/<hash>.
 
 import { expect, test } from "vitest";
@@ -100,11 +100,21 @@ test("GET /voice answers the voice of the cue keys of the language of the instal
     new Request("http://narration/voice"),
   );
   expect(response.status).toBe(200);
-  expect(await response.text()).toBe("cloud/voice:@cf/deepgram/aura-2-en:pandora");
+  expect(await response.text()).toBe("cloud-aura2/pandora:@cf/deepgram/aura-2-en:pandora");
   expect(
     (await handleNarration(NO_NETWORK, env("es", bucket([])), builder([]), new Request("http://narration/voice")))
       .status,
   ).toBe(200);
+});
+
+test("GET /narrator answers the voice id of the language of the install", async () => {
+  const response = await handleNarration(
+    NO_NETWORK,
+    env("es", bucket([])),
+    builder([]),
+    new Request("http://narration/narrator"),
+  );
+  expect(await response.text()).toBe("cloud-aura2/aquila");
 });
 
 test("POST /cues parses { build, cues } with the Beff type, gives the missing hashes and records the build", async () => {

@@ -12,8 +12,9 @@
 // show (show.ts) reads the same files at `/card/<token>/s/<id>/` (the token of the tool watch,
 // media-auth.ts), the player files at `/public/player/<player id>/` and the hosted files, with CORS
 // `*` and no cookie.
-// A site whose build made the cues of `cloud/voice` (narration.ts) gets `<meta name="aula-voice"
-// content="cloud/voice">` in each HTML page, its `CloudVoiceJson` at `/s/<id>/aula-cloud-voice.json` and
+// A site whose build made the cues of the voice of aula-cloud (narration.ts) names that voice in
+// the page data of each HTML page (`narrator`, written by its `aula build`), and gets its
+// `CloudVoiceJson` at `/s/<id>/aula-cloud-voice.json` and
 // each finished cue at `/s/<id>/aula-cue/<hash>`, from R2. The page that runs the code of a bundle
 // is on the media origin, so that code cannot act as the app.
 
@@ -37,7 +38,7 @@ import { blobKey, readPlayer } from "./player-files.ts";
 // Container's requests (build.ts). The gate of `buildsAtOnce` (gate.ts).
 export { Build, Hosted, Job, Publisher, Registry, Source } from "./build.ts";
 export { BuildGate } from "./gate.ts";
-// The narration of `cloud/voice` in the Container, and the `AI` binding of `aula-cloud wrangler
+// The narration of the voice of aula-cloud in the Container, and the `AI` binding of `aula-cloud wrangler
 // --dev` (narration-worker.ts, narration.ts).
 export { DevAI, Narration } from "./narration-worker.ts";
 
@@ -179,7 +180,7 @@ async function siteResponse(
     return new Response(request.method === "HEAD" ? null : body, { status, headers });
   };
   if (path === CLOUD_VOICE_FILE) {
-    if (site.cloud == null) return text(404, "this build made no cue of cloud/voice");
+    if (site.cloud == null) return text(404, "this build made no cue of the voice of aula-cloud");
     const headers = new Headers({
       "Content-Type": "application/json",
       "Cache-Control": "private, max-age=31536000, immutable",
@@ -191,7 +192,7 @@ async function siteResponse(
     const hash = path.slice(CUE_FOLDER.length + 1);
     // The build made each cue that its player asks for: a cue that R2 does not have is a defect.
     const object = CUE_HASH.test(hash) ? await env.BUNDLES.get(cueKey(hash)) : null;
-    if (object == null) return text(404, "aula-cloud has no such cue of cloud/voice");
+    if (object == null) return text(404, "aula-cloud has no such cue");
     const headers = new Headers({
       "Content-Type": "application/octet-stream",
       ETag: object.httpEtag,
@@ -227,8 +228,7 @@ async function siteResponse(
     await fetched.body?.cancel();
     return respond(null, headers, fetched.status);
   }
-  const base = respond(fetched.body, headers, fetched.status);
-  return path.endsWith(".html") && fetched.status === 200 && site.cloud != null ? markCloudVoice(base) : base;
+  return respond(fetched.body, headers, fetched.status);
 }
 
 /** Whether an If-None-Match header names the ETag `etag`: the tag, a weak tag, or `*`. */
@@ -237,29 +237,6 @@ function etagMatches(header: string | null | undefined, etag: string): boolean {
   return header.split(",").some((one) => {
     const tag = one.trim();
     return tag === "*" || tag === etag || tag === `W/${etag}`;
-  });
-}
-
-/** Adds `<meta name="aula-voice" content="cloud/voice">` to the `<head>` of an HTML page of a site
- * whose build made the cues of `cloud/voice`: the player adds the voice to its menu. */
-function markCloudVoice(page: Response): Response {
-  const rewritten = new HTMLRewriter()
-    .on('meta[name="aula-voice"]', {
-      element(element) {
-        element.remove();
-      },
-    })
-    .on("head", {
-      element(element) {
-        element.append('<meta name="aula-voice" content="cloud/voice">', { html: true });
-      },
-    })
-    .transform(page);
-  rewritten.headers.delete("Content-Length");
-  return new Response(rewritten.body, {
-    status: rewritten.status,
-    statusText: rewritten.statusText,
-    headers: rewritten.headers,
   });
 }
 

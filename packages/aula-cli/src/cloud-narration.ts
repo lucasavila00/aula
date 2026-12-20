@@ -1,9 +1,10 @@
-// `aula build --narration <url>` (and `aula narrate <url>`): the narration of `cloud/voice` in the build
+// `aula build --narration <url>` (and `aula narrate <url>`): the narration of the voice of aula-cloud in the build
 // of a commit on aula-cloud. The build gives the narration service of its Worker at <url>: the Container of the build has no
 // Internet, and only the Worker holds the `AI` binding of Cloudflare AI.
 //
 // The narration protocol is contract 1 (reference/build.md of @beff/aula-method):
-// - `GET <url>/voice`: the voice of the cue keys (the model and the voice of the install).
+// - `GET <url>/voice`: the voice of the cue keys (the voice id, the model and the speaker of the install).
+// - `GET <url>/narrator`: the voice id of the install (the page data of the site names it).
 // - `POST <url>/cues` with `{ build, cues }`: the hashes of the cues that aula-cloud does not have.
 // - `POST <url>/speech` with the text of one sentence: its speech, a WAV file.
 // - `PUT <url>/cue/<hash>`: the finished cue (`finished-cue` of the engine).
@@ -38,7 +39,7 @@ import { texts } from "aula-video";
 
 import { withRepository } from "./workspace-load.ts";
 
-/** The cues of `cloud/voice` that a build makes at the same time. */
+/** The cues of the voice of aula-cloud that a build makes at the same time. */
 const AT_ONCE = 4;
 
 /** What the narration uses. */
@@ -54,10 +55,11 @@ interface CloudCue {
 }
 type ScriptLanguage = Parameters<typeof cueKeyOf>[1];
 
-/** What the narration of a cloud build gave: the voice of the cue keys, the build of aula that
- * made the cues, the hashes of all cues of the site (in the order of the videos), and the bytes of
- * each finished cue that the build made. */
+/** What the narration of a cloud build gave: the voice id (`narrator`), the voice of the cue keys,
+ * the build of aula that made the cues, the hashes of all cues of the site (in the order of the
+ * videos), and the bytes of each finished cue that the build made. */
 export interface CloudNarration {
+  readonly narrator: string;
   readonly voice: string;
   readonly build: string;
   readonly cues: readonly string[];
@@ -80,9 +82,10 @@ async function answer(
   );
 }
 
-/** `aula narrate`: makes the finished cue of `cloud/voice` of each cue of each video of the
+/** `aula narrate`: makes the finished cue of the voice of aula-cloud of each cue of each video of the
  * repository in `folder` that the narration service `url` does not have, and sends it there. It
- * gives the voice, the build, all cue hashes and the finished cues that it made. */
+ * gives the voice id, the voice of the cue keys, the build, all cue hashes and the finished cues
+ * that it made. */
 export async function narrateCloudCues(
   capabilities: NarrateCapabilities,
   cwd: string,
@@ -128,6 +131,9 @@ export async function narrateCloudCues(
   const parsed = Parsers.NarrationCuesAnswer.safeParse(json.right);
   if (!parsed.success) return fault("aula-cloud gave no missing cues", "report it");
   const given: NarrationCuesAnswer = parsed.data;
+  const narrator = (
+    await (await answer(capabilities, "the narrator of aula-cloud", `${service}/narrator`, null)).text()
+  ).trim();
   const missing = given.missing.map((hash) => cues.get(hash) ?? fault(`aula-cloud asked for no cue ${hash}`));
   const { defaultVoice } = await getCatalogMemoized(capabilities);
   const { tts } = await getEngineMemoized(capabilities);
@@ -169,10 +175,10 @@ export async function narrateCloudCues(
   };
   await Promise.all(Array.from({ length: Math.min(AT_ONCE, missing.length) }, work));
   capabilities.log.out(`aula narrate: ${String(missing.length)} new cues`);
-  return { voice, build, cues: [...cues.keys()], made };
+  return { narrator, voice, build, cues: [...cues.keys()], made };
 }
 
-/** `aula narrate`: makes the finished cue of `cloud/voice` of each cue of each video of the
+/** `aula narrate`: makes the finished cue of the voice of aula-cloud of each cue of each video of the
  * repository in `folder` that the narration service `url` does not have, and sends it there. */
 export async function narrateCloud(
   capabilities: NarrateCapabilities,

@@ -70,6 +70,9 @@ export interface SiteArguments {
   copyAssets?: boolean | null | undefined;
   /** True when `aula build` writes its site into the current folder, which may be the repository. */
   insideRepository?: boolean | null | undefined;
+  /** The voice whose cues `aula build --narration` made: the page data names it, and the player
+   * starts with it. None: each video's recommended voice. */
+  narrator?: string | null | undefined;
 }
 
 /** A file of a site: its media type, and a function that reads its bytes. */
@@ -108,6 +111,7 @@ export interface SiteBuildOptions {
   base: string | null | undefined;
   hosts: "public" | "site";
   copyAssets: boolean;
+  narrator?: string | null | undefined;
 }
 
 /** The folder of the built page. */
@@ -257,6 +261,7 @@ export async function siteFiles(
     code: siteCode(bundle.metafile, bundle.entry, await providedModules(capabilities, page)),
     ...(bundled == null ? {} : { bundled }),
     ...(cloud == null ? {} : { cloud }),
+    ...(options.narrator == null ? {} : { narrator: options.narrator }),
   });
   const code = new Map(bundle.files.map((file) => [file.path, file]));
   const codeOf = (file: string) => code.get(file) ?? fault(`no file ${file} in the bundle`);
@@ -362,6 +367,7 @@ export async function site(
     base,
     hosts: copyAssets ? "site" : "public",
     copyAssets,
+    narrator: options.narrator,
   });
   // The bytes of each file, before the old site goes: a file that cannot be read stops the command
   // with the old site in place.
