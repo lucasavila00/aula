@@ -37,11 +37,15 @@ export const OPTIONS = {
   "--json": { about: "print the result as one JSON object" },
   "--json-metadata": {
     value: "<file>",
-    about: "build: write the metadata file of the build (contract 1) to <file>",
+    about: "site: write the metadata file of contract 1, with the snapshot, to <file>",
   },
   "--narration": {
     value: "<url>",
-    about: "build: the narration service of the aula-cloud install (contract 1)",
+    about: "site: the narration service of the aula-cloud install (contract 1)",
+  },
+  "--thumbnails": {
+    value: "<folder>",
+    about: "site: write a PNG of each video into <folder>/<id>.png",
   },
   "--snapshot": {
     value: "<file>",
@@ -131,14 +135,6 @@ export const COMMANDS = {
     description:
       "Installs or updates aula in this folder: it adds @beff/aula, @beff/aula-cli and @beff/aula-method at the version of this command, and typescript and @types/node, with the package manager of the lockfile (npm when there is none). It writes a tsconfig.json when there is none. It links each skill of node_modules/@beff/aula-method/skills/ into .claude/skills/ and .agents/skills/. Run it as npx -y @beff/aula-cli@latest install. When a step fails, the other steps still run, and the command gives an error for each failed step and exits with 1. With --dry-run, it prints each step that it would do and changes nothing.",
   },
-  build: {
-    arguments: [],
-    options: ["--json-metadata", "--narration"],
-    required: ["--json-metadata", "--narration"],
-    summary: "The whole build for aula-cloud: checks, narrates and writes the site and its metadata.",
-    description:
-      "The whole build of a repository for aula-cloud in one process (contract 1). It starts the narration at the service of --narration <url>, which answers the voice of the install or refuses the build. Then it checks each video, narrates each new cue with the cloud voice and sends it to the service, and writes the site into dist/ of the current folder. It writes the metadata file of the build to --json-metadata <file>. A check error is not a failed command: the metadata file has the errors, no site is written, and the exit code is 0. A refusal of the service, a wrong argument or a defect of aula exits non-zero, and the last line says why. aula site makes a site with no cloud voice.",
-  },
   check: {
     arguments: [
       {
@@ -180,10 +176,10 @@ export const COMMANDS = {
   },
   site: {
     arguments: [{ name: "<out>", about: "the folder of the website" }],
-    options: ["--include-drafts", "--base", "--copy-assets"],
+    options: ["--include-drafts", "--json-metadata", "--narration", "--thumbnails", "--base", "--copy-assets"],
     summary: "A website of the videos, as plain files for any static host.",
     description:
-      "A website of the videos (as aula web): the files that the entry module imports with their packages, and the web app, as plain files in <out> for any static host. The title is the title of the entry module.",
+      "A website of the videos (as aula web): the files that the entry module imports with their packages, and the web app, as plain files in <out> for any static host. The title is the title of the entry module. With --narration <url>, it narrates with the voice of that aula-cloud install. With --json-metadata <file>, it writes the metadata file of contract 1, with the snapshot. A check error is then not a failed command: the file has the errors, and the exit code is 0. With --thumbnails <folder>, it draws a PNG of each video into <folder>/<id>.png. A thumbnail that cannot be drawn gives result failed in the metadata file.",
   },
   diff: {
     arguments: [

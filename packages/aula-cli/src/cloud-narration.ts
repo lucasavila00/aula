@@ -1,4 +1,4 @@
-// `aula build --narration <url>`: the narration of the voice of aula-cloud in the build of a commit
+// `aula site --narration <url>`: the narration of the voice of aula-cloud in the build of a commit
 // on aula-cloud. The build gives the narration service of its Worker at <url>: the Container of the
 // build has no Internet, and only the Worker holds the `AI` binding of Cloudflare AI.
 //
@@ -120,7 +120,7 @@ export async function narrateCloudCues(
     cwd,
     folder,
     true,
-    { rules: false, folderLabel: path.relative(cwd, folder) || ".", command: "build" },
+    { rules: false, folderLabel: path.relative(cwd, folder) || ".", command: "site" },
     async (built): Promise<Either<Diagnostic[], { build: string; cues: Map<string, CloudCue> }>> => {
       const build = await getCueBuildMemoized(capabilities);
       const { tts } = await getEngineMemoized(capabilities);
@@ -187,6 +187,6 @@ export async function narrateCloudCues(
     }
   };
   await Promise.all(Array.from({ length: Math.min(AT_ONCE, missing.length) }, work));
-  capabilities.log.out(`aula build: ${String(missing.length)} new cues of ${String(cues.size)}`);
+  capabilities.log.out(`aula site: ${String(missing.length)} new cues of ${String(cues.size)}`);
   return { cueBuild: build, cueHashes: [...cues.keys()] };
 }

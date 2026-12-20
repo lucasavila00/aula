@@ -26,4 +26,4 @@ We rejected an `aula site` that leaves out a broken video and writes the others.
 - The build of the player has one error state for each video. It does not throw and it does not hang on a broken chapter.
 - A new kind of defect gets a check in Node, not a recovery in the browser.
 - `aula site` writes a whole site or nothing: an older site in the output folder stays as it was.
-- `aula site` draws no thumbnail. `aula check` draws each one and finds a thumbnail that throws.
+- A plain `aula site` draws no thumbnail. `aula check` draws each one and finds a thumbnail that throws. `aula site --thumbnails` draws a PNG of each video for aula-cloud.

@@ -1,5 +1,5 @@
 // What the Worker reads of a build of the Container (contract 1, reference/build.md of
-// @beff/aula-method): the version of the installed aula CLI before `aula build`, which says
+// @beff/aula-method): the version of the installed aula CLI before `aula site`, which says
 // whether it writes contract 1 at all, and then only the metadata file. Each refusal is one line:
 // what is wrong, then the fix.
 
@@ -40,7 +40,7 @@ export function parseMetadata(text: string, version: string): Read<BuildMetadata
   return readMetadata(json.right, version);
 }
 
-/** The errors of the check of an `aula build`, as the text of a failed build: one line for each
+/** The errors of the check of an `aula site`, as the text of a failed build: one line for each
  * error, with its video and chapter and its fix. */
 export function errorsText(errors: readonly BuildError[]): string {
   return errors
@@ -52,13 +52,13 @@ export function errorsText(errors: readonly BuildError[]): string {
     .join("\n");
 }
 
-/** The times of the phases of an `aula build` as the steps that list shows, in place of the time
+/** The times of the phases of an `aula site` as the steps that list shows, in place of the time
  * of the whole command. A check that failed ran no narration and no site. */
 export function buildSteps(metadata: BuildMetadata): readonly { readonly step: string; readonly ms: number }[] {
   if (metadata.result === "failed") return [{ step: "aula check", ms: metadata.times.check }];
   return [
     { step: "aula check", ms: metadata.times.check },
-    { step: "narration", ms: metadata.times.narration },
+    ...(metadata.times.narration == null ? [] : [{ step: "narration", ms: metadata.times.narration }]),
     { step: "aula site", ms: metadata.times.site },
   ];
 }

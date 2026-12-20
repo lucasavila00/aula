@@ -27,18 +27,32 @@ import { createHash } from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { printErrors } from "@beff/client";
 import type { Capabilities } from "@beff/diy";
 
+import {
+  type BuildError,
+  type BuildMetadata,
+  type CloudLanguage,
+  CONTRACT,
+  HOST_FILE,
+  type NarrationVoice,
+  Parsers as CloudParsers,
+  type Snapshot,
+} from "aula-cloud-core";
+import type { NarrationLanguage } from "@beff/aula";
 import {
   type BundleFile,
   type Either,
   fault,
   parseJson,
   type Diagnostic,
+  getCatalogMemoized,
   getEngine,
   getEngineMemoized,
   planned,
   Problems,
+  settled,
   type ManifestFile,
   type SiteContent,
   type SiteFile as EngineSiteFile,
@@ -50,16 +64,20 @@ import {
   type AssetsCapability,
   type RunStorageCapability,
 } from "aula-engine";
-import type { NarrationLanguage } from "@beff/aula";
 import { firstParagraph, type LoadedWorkspace, siteCode, type WorkspaceBundle, type LocalVideo } from "aula-project";
-import { printErrors } from "@beff/client";
+import { getDeclaredRepositoryMemoized } from "aula-project/node";
+import type { NarratorCapability } from "aula-voice";
 
-import type { HostedFilesCapability } from "./capabilities.ts";
-import type { LogCapability } from "aula-engine/capability";
+import type { EnvCapability, HostedFilesCapability } from "./capabilities.ts";
+import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
 import type { FsCapability } from "aula-voice/node";
 import { nodeTree } from "./bundler.ts";
+import { type CheckError, checkRepository } from "./commands.ts";
+import { narrateCloudCues, startNarration } from "./cloud-narration.ts";
 import { cliVersion, PACKAGE, packageFile, sharedFiles } from "./package.ts";
 import { Parsers, type ProvidedModules } from "./parsers.ts";
+import { stillPng } from "./still-png.ts";
+import { tempFolder } from "./temp.ts";
 import { resolveRepositoryProjects } from "./workspace-load.ts";
 
 /** The options of `aula site`: absolute folders, the base path (null: none), whether draft
@@ -70,12 +88,13 @@ export interface SiteArguments {
   base: string | null | undefined;
   includeDrafts?: boolean | null | undefined;
   copyAssets?: boolean | null | undefined;
-  /** True when `aula build` writes its site into the current folder, which may be the repository. */
+  /** True when `aula site --json-metadata` writes its site into the current folder, which may be
+   * the repository. */
   insideRepository?: boolean | null | undefined;
-  /** The voice whose cues `aula build --narration` made: the page data names it, and the player
+  /** The voice whose cues `aula site --narration` made: the page data names it, and the player
    * starts with it. None: each video's recommended voice. */
   narrator?: string | null | undefined;
-  /** The URL of the host data of the host of the site, from the site root (`aula build`:
+  /** The URL of the host data of the host of the site, from the site root (`aula site --narration`:
    * `aula-host.json`): the page data names it. The site then bundles only the voices of
    * `bundle.voices`, as the host has only those. None: no host data. */
   host?: string | null | undefined;
@@ -342,7 +361,7 @@ function filesOf(
 
 /** What a written site is: what the engine says of it (`built`), and the path, the SHA-256 and
  * the size of each file of its player. */
-export interface SiteWritten {
+interface SiteWritten {
   readonly built: SiteBuilt;
   readonly player: readonly { readonly path: string; readonly sha256: string; readonly bytes: number }[];
 }
@@ -360,7 +379,7 @@ export async function site(
 }
 
 /** `site`, with what the written site is; null when a chapter fails. */
-export async function writeSite(
+async function writeSite(
   capabilities: Capabilities<
     AssetsCapability | RunStorageCapability | FsCapability | HostedFilesCapability | LogCapability
   >,
@@ -424,4 +443,219 @@ export async function writeSite(
   }
   capabilities.log.out(engine.site.siteLine(out, projects.length, copied, BigInt(bytes)));
   return { built, player: players };
+}
+
+/** The options of `aula site <out>` from the command line: the site, and the optional cloud
+ * options. Each cloud option is independent of the others. */
+export interface SiteCommandOptions extends SiteArguments {
+  readonly narration?: string | null | undefined;
+  readonly jsonMetadata?: string | null | undefined;
+  readonly thumbnails?: string | null | undefined;
+}
+
+/** What `runSite` uses. */
+type SiteCommandCapabilities = Capabilities<
+  | AssetsCapability
+  | ClockCapability
+  | EnvCapability
+  | FsCapability
+  | HostedFilesCapability
+  | HttpCapability
+  | LogCapability
+  | NarratorCapability
+  | RunStorageCapability
+>;
+
+/** The page of the lite player, among the files of the player. */
+const LITE = "lite.html";
+
+/** Reads the JSON snapshot file that the check wrote, or gives a defect of aula. */
+async function readSnapshot(capabilities: Capabilities<FsCapability>, file: string): Promise<Snapshot> {
+  const json = parseJson(await capabilities.fs.readFile(file, "utf8"));
+  if (json._tag === "Left") fault(`the snapshot of the check is not JSON: ${json.left.message}`, "report it");
+  const parsed = CloudParsers.Snapshot.safeParse(json.right);
+  if (!parsed.success) fault(`the snapshot of the check is not one: ${printErrors(parsed.errors)}`, "report it");
+  return parsed.data;
+}
+
+/** Whether `tag` is a language that aula-cloud narrates. */
+const isCloudLanguage = (tag: string): tag is CloudLanguage => tag === "en" || tag === "es" || tag === "pt-BR";
+
+/** The voice of the install at `url` for the repository in `folder` (`POST /start`), or null when
+ * the repository has no `aula.json` that reads: then the check fails and says why. */
+async function startOf(
+  capabilities: Capabilities<AssetsCapability | FsCapability | HttpCapability | RunStorageCapability>,
+  cwd: string,
+  folder: string,
+  url: string,
+  aula: string,
+): Promise<NarrationVoice | null | undefined> {
+  const declared = await settled(getDeclaredRepositoryMemoized(capabilities, cwd, folder));
+  if (declared._tag === "Left" || declared.right == null) return null;
+  const { language } = declared.right;
+  const { languages } = await getCatalogMemoized(capabilities);
+  const tag = languages.find((row) => row.language === language)?.tag;
+  if (tag == null || !isCloudLanguage(tag)) return fault(`aula-cloud narrates no ${tag ?? language}`, "report it");
+  return startNarration(capabilities, url, { contract: CONTRACT, aula, language: tag });
+}
+
+/** The errors of the check as the metadata file writes them. */
+const asBuildErrors = (errors: readonly CheckError[]): BuildError[] =>
+  errors.map(({ video, chapter, message, fix }) => ({
+    video,
+    chapter: chapter == null ? null : chapter,
+    message,
+    fix: fix == null ? null : fix,
+  }));
+
+/** Writes the metadata file of contract 1. */
+async function writeMetadata(
+  capabilities: Capabilities<FsCapability>,
+  file: string,
+  metadata: BuildMetadata,
+): Promise<void> {
+  await capabilities.fs.mkdir(path.dirname(file), { recursive: true });
+  await capabilities.fs.writeFile(file, `${JSON.stringify(metadata)}\n`);
+}
+
+/** `aula site <out>`: checks the repository, then writes the site. Each cloud option adds one
+ * step. Without them, the command works as a plain site. With `--json-metadata`, a check error
+ * or a thumbnail that cannot be drawn writes `result: "failed"` and the command is still true. */
+export async function runSite(
+  capabilities: SiteCommandCapabilities,
+  cwd: string,
+  options: SiteCommandOptions,
+): Promise<boolean> {
+  const aula = await cliVersion(capabilities, PACKAGE);
+  const jsonMetadata = options.jsonMetadata;
+  const narrationUrl = options.narration;
+  const thumbnails = options.thumbnails;
+  const includeDrafts = options.includeDrafts ?? false;
+  const wantScenes = jsonMetadata != null || thumbnails != null;
+  const voice = narrationUrl == null ? null : await startOf(capabilities, cwd, options.folder, narrationUrl, aula);
+  await using work = await tempFolder(capabilities, path.join(capabilities.env.temp, "aula-site-"));
+  const headSnapshot = wantScenes && jsonMetadata != null ? path.join(work.path, "snapshot.json") : null;
+  const scenes = new Map<string, Uint8Array>();
+  const errors: CheckError[] = [];
+  const elapsed = (start: number): number => Math.max(0, Math.round(capabilities.clock.now() - start));
+
+  let start = capabilities.clock.now();
+  const ok = await checkRepository(
+    capabilities,
+    cwd,
+    options.folder,
+    [],
+    false,
+    includeDrafts,
+    undefined,
+    !wantScenes,
+    headSnapshot,
+    jsonMetadata == null ? undefined : errors,
+    wantScenes ? scenes : undefined,
+  );
+  const check = elapsed(start);
+  const fail = async (checks: readonly BuildError[]): Promise<boolean> => {
+    if (jsonMetadata == null) return false;
+    await writeMetadata(capabilities, jsonMetadata, {
+      contract: CONTRACT,
+      aula,
+      result: "failed",
+      errors: checks,
+      times: { check },
+    });
+    return true;
+  };
+  if (!ok) return fail(asBuildErrors(errors));
+
+  let narration:
+    | {
+        narrator: string;
+        cueVoice: string;
+        cueBuild: string;
+        cueHashes: readonly string[];
+      }
+    | null
+    | undefined = null;
+  let narrated = 0;
+  if (narrationUrl != null) {
+    if (voice == null) return fault("the check passed, and the narration did not start", "report it");
+    start = capabilities.clock.now();
+    const made = await narrateCloudCues(capabilities, cwd, options.folder, narrationUrl, voice.cueVoice);
+    narrated = elapsed(start);
+    narration = {
+      narrator: voice.narrator,
+      cueVoice: voice.cueVoice,
+      cueBuild: made.cueBuild,
+      cueHashes: made.cueHashes,
+    };
+  }
+
+  start = capabilities.clock.now();
+  const written = await writeSite(capabilities, {
+    ...options,
+    includeDrafts,
+    insideRepository: jsonMetadata != null,
+    narrator: voice?.narrator,
+    host: narrationUrl == null ? undefined : HOST_FILE,
+  });
+  if (written == null) {
+    if (jsonMetadata != null) return fail([{ video: null, chapter: null, message: "the site failed", fix: null }]);
+    return false;
+  }
+
+  const thumbnailPaths = new Map<string, string>();
+  if (thumbnails != null) {
+    await capabilities.fs.mkdir(thumbnails, { recursive: true });
+    for (const video of written.built.videos) {
+      const scene = scenes.get(video.id);
+      if (scene == null) {
+        const missing: BuildError = {
+          video: video.id,
+          chapter: null,
+          message: `the thumbnail of ${video.id} cannot be drawn`,
+          fix: "fix the thumbnail of the video",
+        };
+        if (jsonMetadata != null) return fail([missing]);
+        capabilities.log.err(missing.message);
+        return false;
+      }
+      const file = path.join(thumbnails, `${video.id}.png`);
+      await capabilities.fs.writeFile(file, stillPng(scene));
+      thumbnailPaths.set(video.id, file);
+    }
+  }
+
+  if (jsonMetadata != null) {
+    const { built, player } = written;
+    if (!player.some((file) => file.path === LITE)) fault(`the player has no ${LITE}`, "report it");
+    const snapshot = await readSnapshot(capabilities, headSnapshot ?? fault("no snapshot of the check", "report it"));
+    const metadata: BuildMetadata = {
+      contract: CONTRACT,
+      aula,
+      result: "built",
+      times: {
+        check,
+        ...(narrationUrl == null ? {} : { narration: narrated }),
+        site: elapsed(start),
+      },
+      site: {
+        root: built.root,
+        series: built.series.map(({ title, videos }) => ({ title, videos })),
+      },
+      videos: built.videos.map(({ id, title, description, chapters, page }) => ({
+        id,
+        title,
+        description: description == null ? null : description,
+        chapters,
+        page,
+        ...(thumbnailPaths.has(id) ? { thumbnail: thumbnailPaths.get(id) } : {}),
+      })),
+      player: { files: player, lite: LITE },
+      hosted: built.hosted.map(({ key, sha256, bytes }) => ({ key, sha256, bytes })),
+      ...(narration == null ? {} : { narration }),
+      snapshot,
+    };
+    await writeMetadata(capabilities, jsonMetadata, metadata);
+  }
+  return true;
 }

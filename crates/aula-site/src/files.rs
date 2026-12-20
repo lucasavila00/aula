@@ -290,7 +290,7 @@ pub struct SiteFilesOptions {
     /// The voice whose cues the host made (aula-cloud: the voice of its build): the player starts
     /// with it, and offers it. None: each video speaks with its own recommended voice.
     pub narrator: Option<String>,
-    /// The URL of the host data of the host of the site, from the site root (`aula build`:
+    /// The URL of the host data of the host of the site, from the site root (`aula site --narration`:
     /// `aula-host.json`): the page data has it. None: the site has no host data.
     pub host: Option<String>,
     /// The diagnostics of a site that has them: the site list carries them.
@@ -305,11 +305,11 @@ pub struct SiteFiles {
     pub files: Vec<SiteFile>,
     /// The number of files that are copies of a file of the repository or of a host.
     pub copied: u32,
-    /// What the site is: `aula build` writes it in its metadata file.
+    /// What the site is: `aula site --json-metadata` writes it in its metadata file.
     pub built: SiteBuilt,
 }
 
-/// A video of a site, as the metadata file of `aula build` gives it: its id, title, first
+/// A video of a site, as the metadata file of `aula site --json-metadata` gives it: its id, title, first
 /// paragraph, chapter count, and the path of the page of its player from the site root (it ends
 /// with `/`).
 #[derive(Clone, Debug, PartialEq, Eq)]

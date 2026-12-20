@@ -30,16 +30,8 @@ function expectFails(argv: readonly string[], message: string): void {
 }
 
 /** A value for each required argument of `command`. */
-const required = (command: keyof typeof COMMANDS): string[] => [
-  ...COMMANDS[command].arguments.filter((argument) => !("kind" in argument)).map((_, i) => `a${String(i)}`),
-  ...requiredOptions(command).flatMap((option) => withValue(option)),
-];
-
-/** The options that `command` requires (`aula build`: --json-metadata and --narration). */
-const requiredOptions = (command: keyof typeof COMMANDS): readonly OptionName[] => {
-  const entry = COMMANDS[command];
-  return "required" in entry ? entry.required : [];
-};
+const required = (command: keyof typeof COMMANDS): string[] =>
+  COMMANDS[command].arguments.filter((argument) => !("kind" in argument)).map((_, i) => `a${String(i)}`);
 
 /** An option with its value, when it takes one (`1`, which is also a port, or its first choice). */
 const withValue = (option: OptionName): string[] => {
@@ -78,7 +70,7 @@ describe.each(NAMES)("aula %s", (command) => {
     const base = [command, ...required(command)];
     expectFails([...base, "--nosuch"], "unknown option --nosuch");
     expectFails([...base, "-j"], "unknown option -j");
-    for (const option of COMMANDS[command].options.filter((one) => !requiredOptions(command).includes(one))) {
+    for (const option of COMMANDS[command].options) {
       expect(commandLine([...base, ...withValue(option)])).toMatchObject({ kind: "run" });
       expectFails([...base, ...withValue(option), ...withValue(option)], `${option} is given two times`);
     }
@@ -101,10 +93,7 @@ const BOUNDED = NAMES.filter((name) =>
 );
 
 test.each(BOUNDED)("aula %s: an extra argument is unexpected", (command) => {
-  const full = [
-    ...COMMANDS[command].arguments.map((_, i) => `a${String(i)}`),
-    ...requiredOptions(command).flatMap((option) => withValue(option)),
-  ];
+  const full = COMMANDS[command].arguments.map((_, i) => `a${String(i)}`);
   expect(commandLine([command, ...full])).toMatchObject({ kind: "run", command });
   expectFails([command, ...full, "extra"], "unexpected argument extra");
 });
@@ -134,6 +123,7 @@ describe("aula", () => {
     expectFails(["script"], "unknown command script");
     // `aula script` is gone: `aula timeline` is the text view.
     expect(() => commandLine(["script", "."])).toThrow("unknown command script");
+    expectFails(["build"], "unknown command build");
     expectFails(["help", "script"], "unknown command script");
     expectFails(["help", "check", "x"], "unexpected argument x");
     expectFails(["--version", "x"], "unexpected argument x");
@@ -155,7 +145,7 @@ describe("aula", () => {
 
   test("no command takes a folder: --repository <folder> names the repository", () => {
     for (const command of NAMES) {
-      expect(usageLine(command)).not.toContain("<folder>");
+      expect(usageLine(command).replace("[--thumbnails <folder>]", "")).not.toContain("<folder>");
       expect(commandHelp(command)).toContain("  --repository <folder>");
       expect(parseArgs(command, [...required(command), "--repository", "fixtures"]).values.get("--repository")).toBe(
         "fixtures",

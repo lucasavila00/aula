@@ -10,17 +10,19 @@ player share.
 
 ### The command
 
+The cloud runs `aula site` with `--narration`, `--json-metadata` and `--thumbnails`. Refer to [`site`](./cli.md#site) and [A site](./site.md#a-site).
+
 ```sh
-aula build --json-metadata aula-build.json --narration http://narration
+aula site dist --narration http://narration --json-metadata aula-build.json --thumbnails /tmp/aula-thumbnails
 ```
 
 | Rule | Detail |
 | --- | --- |
-| Both flags are required. | A command without one of them stops with a usage error. `aula site` makes a site without a cloud voice. |
 | The repository is the current folder. | |
-| The site goes into `dist/` of the current folder. | A fixed name of the contract. |
-| The command checks, narrates and makes the site, in one process. | A draft video is skipped. |
+| The site goes into `dist/` of the current folder. | |
+| The command checks, narrates, makes the site and draws the thumbnails, in one process. | A draft video is skipped. |
 | A failed check is not a failed command. | The metadata file has `result: "failed"`, no site is written, and the exit code is 0. |
+| A thumbnail that cannot be drawn gives `result: "failed"`. | |
 | A defect of aula, a wrong argument or a refusal of the narration service is a failed command. | The exit code is not 0. The last line of the output says why. |
 
 ### The narration service
@@ -55,7 +57,7 @@ The hash of a cue is 64 lowercase hexadecimal characters. The aula of the video 
 
 ### The metadata file
 
-The file is JSON. Each field in the tables is required. A field that can have no value is `null`; it is never absent.
+The file is JSON. Each field in the tables is required, unless the row says that it is optional. A field that can have no value is `null`; it is never absent. The cloud gives `--narration` and `--thumbnails`, so a cloud file has `narration`, `times.narration` and `videos[].thumbnail`.
 
 Fields of every metadata file:
 
@@ -85,12 +87,12 @@ More fields when `result` is `"built"`:
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `times` | `{ "check": number, "narration": number, "site": number }` | The time of each phase, in milliseconds. |
+| `times` | `{ "check": number, "narration"?: number, "site": number }` | The time of each phase, in milliseconds. `narration` is present when the command has `--narration`. |
 | `site` | `BuildSite` | What the site lists. The web app shows it. |
 | `videos` | list of `BuildVideo`, 1 or more | Each video of the site, in the order of the site. |
 | `player` | `BuildPlayer` | The files of the player in `dist/`. |
 | `hosted` | list of `BuildHosted` | Each hosted file that a player of this site can load. The install has each of them before the build passes. |
-| `narration` | `BuildNarration` | The cloud voice of the site. |
+| `narration` | `BuildNarration` | The cloud voice of the site. It is present when the command has `--narration`. The Worker refuses a cloud file with no `narration`. |
 | `snapshot` | `Snapshot` | The snapshot of the check: the input of the diff of two builds. Its shape does not change: `aula`, and `videos` with `id`, `title`, `head` and `chapters` (`id`, `heading`, `fingerprint`, `items`). The Worker stores it and gives it to the diff as it is. |
 
 `BuildSite`:
@@ -109,6 +111,7 @@ More fields when `result` is `"built"`:
 | `description` | string \| null | Its first paragraph. | `null` |
 | `chapters` | integer | How many chapters it has. | `4` |
 | `page` | string | The path of the page of its player, from the site root. It is `""` or it ends with `/`. A link of the app opens it. | `"first-week/"` |
+| `thumbnail` | string | The path of the PNG of the video, from `--thumbnails`. It is present when the command has `--thumbnails`. The Worker reads this file and refuses a cloud file that has none. | `"/tmp/aula-thumbnails/first-week.png"` |
 
 `BuildPlayer`:
 
@@ -144,7 +147,7 @@ Example of a build that passed (the snapshot is cut):
   "times": { "check": 5120, "narration": 20400, "site": 3100 },
   "site": { "root": "series", "series": [{ "title": "Onboarding", "videos": ["first-week"] }] },
   "videos": [
-    { "id": "first-week", "title": "Your first week", "description": null, "chapters": 4, "page": "first-week/" }
+    { "id": "first-week", "title": "Your first week", "description": null, "chapters": 4, "page": "first-week/", "thumbnail": "/tmp/aula-thumbnails/first-week.png" }
   ],
   "player": {
     "files": [
@@ -271,12 +274,13 @@ A refusal is one line: what is wrong, then the fix. The build of the commit fail
 
 | Case | Who refuses, and when | The line |
 | --- | --- | --- |
-| The repository has no aula CLI. | Worker, before `aula build` | `the repository has no @beff/aula-cli: add it to package.json` |
-| The aula is older than the first aula of contract 1. | Worker, before `aula build` | `aula 0.43.1 does not write contract 1: use @beff/aula-cli 0.44.0 or later` |
+| The repository has no aula CLI. | Worker, before `aula site` | `the repository has no @beff/aula-cli: add it to package.json` |
+| The aula is older than the first aula of contract 1. | Worker, before `aula site` | `aula 0.43.1 does not write contract 1: use @beff/aula-cli 0.44.0 or later` |
 | The aula writes another contract. | Worker, at `POST /start` (409) and at the metadata file | `aula 0.50.0 writes contract 2: this install reads contract 1: update aula-cloud` |
 | The repository has another language. | Worker, at `POST /start` (409) | `the repository is in pt-BR: this install builds repositories in en` |
-| The metadata file is missing, is not JSON or is not of its type. | Worker, after `aula build` | `aula build wrote no metadata file of contract 1 (aula-build.json): <the first error of the parser>` |
-| The site fails a check. | Worker, at the store | `the site of aula build is refused: <the check>` |
+| The metadata file is missing, is not JSON or is not of its type. | Worker, after `aula site` | `aula site wrote no metadata file of contract 1 (aula-build.json): <the first error of the parser>` |
+| The site fails a check. | Worker, at the store | `the site of aula site is refused: <the check>` |
+| A video has no thumbnail, or its PNG is missing. | Worker, after `aula site` | `the site of aula site is refused: the video <id> has no thumbnail` or `… has no thumbnail file of <id>` |
 | The host follows another contract than the player. | Player, when the page opens | `aula-cloud follows contract 2: the player of this video follows contract 1: build the video again` |
 | The host data or the lite start data is not of its type. | Player, when the page opens | `the host data (aula-host.json) is not of contract 1: <the first error of the parser>` |
 

@@ -3,26 +3,24 @@
 // `Build`, which asks the Durable Object `Job` of the first job of the commit to accept it (the git
 // proxy accepted it already when the push came through it) and to run it. The Job owns its job
 // (job.ts, ADR 39): its states, its deadlines and its row. The Job starts a Container (container/Dockerfile of @beff/aula-cloud) that runs the
-// normal CLI: `npm ci`, then `aula build --json-metadata aula-build.json --narration
-// http://narration`, the build API of contract 1 (reference/build.md of @beff/aula-method). After
-// `aula build` the job draws the thumbnail of each video (`aula preview <out> thumbnail --video
-// <id>`) and stores each PNG in R2 with the job. Before
-// `aula build`, the Worker reads the version of the installed @beff/aula-cli: an aula older than the
-// first of contract 1 cannot write a metadata file. Then it reads only the metadata file
-// (metadata.ts). `POST /start` of the narration service refuses another contract or language in one
-// line, which becomes the error of the build. Before the build passes, R2 gets each hosted file of
-// `hosted` of the metadata file (hosted.ts). The Worker stores the files of `player.files` one time
-// each (player-files.ts) and the other files of `dist/` with `storeSite` (upload.ts), with what the
-// metadata file says of the site, and writes the job in R2 at jobs/<job id>.json:
-// the site and its videos, or the errors, its snapshot at jobs/<job id>.snapshot.json, each
-// thumbnail at jobs/<job id>/<video>/thumbnail.png, and records the job in D1 (records.ts). A
-// commit has a list of `build` jobs; the newest one that passed is its current job, and its site
-// is the link of the commit. The changes of a commit are made on demand from two snapshots
-// (changes.ts, changes-for.ts); no diff is stored.
+// normal CLI: `npm ci`, then `aula site dist --narration http://narration --json-metadata
+// aula-build.json --thumbnails /tmp/aula-thumbnails`, the build API of contract 1
+// (reference/build.md of @beff/aula-method). Before `aula site`, the Worker reads the version of
+// the installed @beff/aula-cli: an aula older than the first of contract 1 cannot write a metadata
+// file. Then it reads only the metadata file (metadata.ts). `POST /start` of the narration service
+// refuses another contract or language in one line, which becomes the error of the build. Before
+// the build passes, R2 gets each hosted file of `hosted` of the metadata file (hosted.ts). The
+// Worker stores the files of `player.files` one time each (player-files.ts) and the other files of
+// `dist/` with `storeSite` (upload.ts), with what the metadata file says of the site, and writes
+// the job in R2 at jobs/<job id>.json: the site and its videos, or the errors, its snapshot at
+// jobs/<job id>.snapshot.json, each thumbnail at jobs/<job id>/<video>/thumbnail.png, and records
+// the job in D1 (records.ts). A commit has a list of `build` jobs; the newest one that passed is
+// its current job, and its site is the link of the commit. The changes of a commit are made on
+// demand from two snapshots (changes.ts, changes-for.ts); no diff is stored.
 //
 // The Container runs code that a chat wrote, so:
 // - it starts with no Internet. Its requests go through the Worker, which lets through only reads
-//   of registry.npmjs.org (for `npm ci`) and GET requests of aula's hosted files (`aula build`
+//   of registry.npmjs.org (for `npm ci`) and GET requests of aula's hosted files (`aula site`
 //   narrates with the voice weights of aula's host, or of the app when the root's aula.json names
 //   it as its `cloud`): each such URL ends in /<sha256>/<name>, and the Worker answers it from R2,
 //   which gets a missing file from aula's host (`readHosted`);
@@ -63,6 +61,7 @@ import { type CommandResult, retryCommand, runCommand, stopContainer, TIMED_OUT 
 import { type Env, settings } from "./env.ts";
 import { archiveRef, gitRefs, refMoved, versionsAt, versionsKept } from "./cache.ts";
 import { displayDraftName } from "./drafts.ts";
+import { readVideoThumbnails, STEPS } from "./build-steps.ts";
 import { buildSteps, errorsText, NO_CLI, parseMetadata, tooOldAula } from "./metadata.ts";
 import { type HoldState, type Lock, locked } from "./hold.ts";
 import { HOSTED_PATH, hostedHost, mirrorHosted, readHosted } from "./hosted.ts";
@@ -129,7 +128,7 @@ export async function readJob(bucket: R2Bucket, jobId: string): Promise<Built | 
   return object == null ? null : object.json<Built>();
 }
 
-/** The snapshot of the job `jobId` (`snapshot` of the metadata file of `aula build`), or null
+/** The snapshot of the job `jobId` (`snapshot` of the metadata file of `aula site`), or null
  * when it has none (a failed job or an old one). */
 export async function readSnapshot(bucket: R2Bucket, jobId: string): Promise<Snapshot | null | undefined> {
   const object = await bucket.get(snapshotKey(jobId));
@@ -173,7 +172,7 @@ export async function retryJob(env: Env, id: string, by: string): Promise<Retrie
   return { job: made };
 }
 
-/** The folder in the Container where the repository is, and where `aula build` writes its site
+/** The folder in the Container where the repository is, and where `aula site` writes its site
  * (`dist/` of the repository). */
 const SOURCE = "/work/repository";
 const OUT = `${SOURCE}/dist`;
@@ -184,6 +183,7 @@ const REGISTRY = "registry.npmjs.org";
 const SOURCE_HOST = "source";
 /** The host name of the narration of the voice of aula-cloud in the Container (narration-worker.ts). */
 const NARRATION_HOST = "narration";
+
 /** The longest errors that a build keeps: the end of the output. */
 export const ERRORS_LENGTH = 20_000;
 const ZERO = "0".repeat(40);
@@ -191,7 +191,7 @@ const COMMIT = /^[0-9a-f]{40}$/;
 
 /** The longest a command in a build Container may take, in milliseconds. */
 const COMMAND_TIMEOUT_MS = 90_000;
-/** The longest `aula build` may take: each new cue waits for Cloudflare AI. */
+/** The longest `aula site` may take: each new cue waits for Cloudflare AI. */
 const BUILD_TIMEOUT_MS = 900_000;
 /** The longest a git fetch from http://source/ may take. A healthy fetch takes under 5 s; one
  * that stalls is killed and retried, never left to hold the step open forever. */
@@ -214,15 +214,6 @@ const ENV: Record<string, string> = {
   npm_config_fund: "false",
   npm_config_update_notifier: "false",
 };
-
-/** The steps of a build, in the repository: each must pass. */
-const STEPS: readonly (readonly [string, readonly string[]])[] = [
-  ["npm ci", ["npm", "ci"]],
-  [
-    "aula build",
-    ["./node_modules/.bin/aula", "build", "--json-metadata", METADATA, "--narration", `http://${NARRATION_HOST}`],
-  ],
-];
 
 /** The Container of one job, with a read token of the repository in the Worker. Dispose of it. */
 interface Box extends AsyncDisposable {
@@ -375,10 +366,10 @@ async function containerAulaVersion(container: Container): Promise<string | null
 }
 
 /** The step times of list, with the phases of the metadata file (`check`, `narration`, `site`) in
- * place of the time of the whole `aula build` command. */
+ * place of the time of the whole `aula site` command. */
 function withMetadataTimes(times: readonly StepTime[], metadata: BuildMetadata): readonly StepTime[] {
   const phases = buildSteps(metadata);
-  return times.flatMap((entry) => (entry.step === "aula build" ? phases : [entry]));
+  return times.flatMap((entry) => (entry.step === "aula site" ? phases : [entry]));
 }
 
 /** Waits for a slot of the build gate for the merge of a publish `key`; closing the slot releases
@@ -456,7 +447,7 @@ export class Job extends DurableObject<Env> {
 
   /** The narration of the job: its steps, the refusal of `POST /start` (one line), the hashes of
    * the cues of `POST /cues`, the cues that R2 did not have and the cues that the Container gave.
-   * Null before the step `aula build`. */
+   * Null before the step `aula site`. */
   private narration:
     | {
         steps: Steps;
@@ -478,7 +469,7 @@ export class Job extends DurableObject<Env> {
    * that it can give. */
   async narrationCues(cues: readonly string[], missing: readonly string[]): Promise<void> {
     const narration = this.narration;
-    if (narration == null) throw new Error("the Container asked for cues outside the step aula build");
+    if (narration == null) throw new Error("the Container asked for cues outside the step aula site");
     narration.cues = cues;
     narration.total = cues.length;
     narration.asked = new Set(missing);
@@ -497,12 +488,12 @@ export class Job extends DurableObject<Env> {
     await this.showNarration();
   }
 
-  /** The step of list: `aula build, 12/40 cues`, or `aula build` when the cues are done. */
+  /** The step of list: `aula site, 12/40 cues`, or `aula site` when the cues are done. */
   private async showNarration(): Promise<void> {
     const narration = this.narration;
     if (narration == null) return;
     const done = narration.total - narration.asked.size + narration.made.size;
-    const step = done >= narration.total ? "aula build" : `aula build, ${String(done)}/${String(narration.total)} cues`;
+    const step = done >= narration.total ? "aula site" : `aula site, ${String(done)}/${String(narration.total)} cues`;
     await narration.steps.show(step);
   }
 
@@ -766,14 +757,14 @@ export class Job extends DurableObject<Env> {
     let aulaVersion: string | null | undefined = null;
     for (const [name, command] of STEPS) {
       await steps.next(name);
-      if (name === "aula build") {
+      if (name === "aula site") {
         aulaVersion = await containerAulaVersion(container);
         const refused = aulaVersion == null ? NO_CLI : tooOldAula(aulaVersion, AULA_VERSION);
         if (refused != null)
           return { built: { errors: refused, state: "failed", steps: steps.end() }, merge, step: name };
         this.narration = { steps, refused: null, cues: null, total: 0, made: new Set(), asked: new Set() };
       }
-      const timeout = name === "aula build" ? BUILD_TIMEOUT_MS : COMMAND_TIMEOUT_MS;
+      const timeout = name === "aula site" ? BUILD_TIMEOUT_MS : COMMAND_TIMEOUT_MS;
       const ran = await retryCommand(() => run(container, command, SOURCE, timeout), {
         attempts: TRANSIENT_ATTEMPTS,
         // npm ci is network-bound (a transient registry or hosted file error retries); the other
@@ -795,7 +786,7 @@ export class Job extends DurableObject<Env> {
       });
       if (ran.code !== 0) {
         // A refusal of `POST /start` is the error of the build, in its one line.
-        const refused = name === "aula build" ? this.narration?.refused : null;
+        const refused = name === "aula site" ? this.narration?.refused : null;
         return {
           built: { errors: refused ?? `${name} failed:\n${tail(ran.output)}`, state: "failed", steps: steps.end() },
           merge,
@@ -803,58 +794,34 @@ export class Job extends DurableObject<Env> {
         };
       }
     }
-    if (aulaVersion == null) throw new Error("the step aula build ran with no aula");
+    if (aulaVersion == null) throw new Error("the step aula site ran with no aula");
     const metadataFile = await containerCat(container, METADATA_FILE);
     const parsed =
       metadataFile.code === 0
         ? parseMetadata(metadataFile.output, aulaVersion)
         : { refused: noMetadata(metadataFile.output) };
     if ("refused" in parsed)
-      return { built: { errors: parsed.refused, state: "failed", steps: steps.end() }, merge, step: "aula build" };
+      return { built: { errors: parsed.refused, state: "failed", steps: steps.end() }, merge, step: "aula site" };
     const metadata = parsed.value;
     const timedSteps = (): readonly StepTime[] => withMetadataTimes(steps.end(), metadata);
     if (metadata.result === "failed") {
       return {
-        built: { errors: `aula build failed:\n${errorsText(metadata.errors)}`, state: "failed", steps: timedSteps() },
+        built: { errors: `aula site failed:\n${errorsText(metadata.errors)}`, state: "failed", steps: timedSteps() },
         merge,
-        step: "aula build",
+        step: "aula site",
       };
     }
     const refuse = (check: string): Attempt => ({
-      built: { errors: `the site of aula build is refused: ${check}`, state: "failed", steps: timedSteps() },
+      built: { errors: `the site of aula site is refused: ${check}`, state: "failed", steps: timedSteps() },
       merge,
-      step: "aula build",
+      step: "aula site",
     });
-    await steps.next("thumbnails");
+    if (metadata.narration == null) return refuse("it has no narration");
     const jobId = siteOf();
-    for (const video of metadata.videos) {
-      const out = `/tmp/aula-thumbnail-${video.id}`;
-      const drawn = await run(
-        container,
-        ["./node_modules/.bin/aula", "preview", out, "thumbnail", "--video", video.id],
-        SOURCE,
-        COMMAND_TIMEOUT_MS,
-      );
-      if (drawn.code !== 0) {
-        return {
-          built: { errors: `thumbnails failed:\n${tail(drawn.output)}`, state: "failed", steps: timedSteps() },
-          merge,
-          step: "thumbnails",
-        };
-      }
-      const png = await containerBytes(container, `${out}/thumbnail.png`);
-      if (png == null) {
-        return {
-          built: {
-            errors: `thumbnails failed: the Container has no thumbnail of ${video.id}`,
-            state: "failed",
-            steps: timedSteps(),
-          },
-          merge,
-          step: "thumbnails",
-        };
-      }
-      await this.env.BUNDLES.put(thumbnailKey(jobId, video.id), png, {
+    const thumbnails = await readVideoThumbnails(metadata.videos, (file) => containerBytes(container, file));
+    if ("refused" in thumbnails) return refuse(thumbnails.refused);
+    for (const { id, png } of thumbnails.files) {
+      await this.env.BUNDLES.put(thumbnailKey(jobId, id), png, {
         httpMetadata: { contentType: "image/png" },
         ...once(),
       });

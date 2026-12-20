@@ -34,7 +34,7 @@ export type PackageExports = string | null | PackageExports[] | { [key: string]:
  * the voices that it bundles), and the narrator. `narrator`: the voice whose cues the host made
  * (aula-cloud: the voice of its build), which the player starts with and which "Use recommended"
  * gives; null: each video's recommended voice. `host`: the URL of the host data from the site root
- * (`"aula-host.json"` in a site of `aula build`, contract 1), which the player reads when the page
+ * (`"aula-host.json"` in a site of `aula site`, contract 1), which the player reads when the page
  * opens; null in a site of `aula site` or `aula web`, which has none. */
 export interface PageData {
   list: string;

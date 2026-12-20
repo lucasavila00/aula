@@ -5,8 +5,7 @@ The web app builds and plays the videos of a repository in the browser. For the 
 | Build | What it does |
 | --- | --- |
 | `aula web` | Serves the app for the repository. It bundles the videos in Node, serves the media and the model files, and rebuilds when a file changes. |
-| `aula site <out>` ([A site](#a-site)) | Writes the same app as static files. |
-| `aula build` | Checks, narrates the cloud voice and writes the same site into `dist/`, with the metadata file of [contract 1](./build.md). |
+| `aula site <out>` ([A site](#a-site)) | Writes the same app as static files. Optional cloud arguments narrate, write the metadata file of [contract 1](./build.md), and draw thumbnails. |
 
 The page narrates in the browser. The page is the same in both builds.
 
@@ -89,6 +88,10 @@ A series that wants one look for its site gives `page` in the repository theme.
 - Anchors are `#c<n>` (chapter) and `#c<n>p<m>` (paragraph).
 - A path that is not a file gets the host's 404. There is no fallback page.
 - `--base <path>` sets the `<base>` of the page. URLs are relative, so no base is needed on most hosts.
+- `--narration <url>` narrates with the voice of that aula-cloud install. The player reads `aula-host.json`.
+- `--json-metadata <file>` writes the metadata file of [contract 1](./build.md), with the snapshot. A check error is then not a failed command: the file has the errors, and the exit code is 0.
+- `--thumbnails <folder>` draws a PNG of each video into `<folder>/<id>.png`. The PNG is outside the site. With `--json-metadata`, each video of the metadata file has that path in `thumbnail`.
+- A plain `aula site` draws no picture. The site draws its thumbnails in the browser.
 
 ### The files of a site
 

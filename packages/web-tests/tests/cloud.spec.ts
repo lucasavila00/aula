@@ -39,7 +39,7 @@ import { FIXTURES_SITE } from "../sites.ts";
 // of the asset cache, and `wrangler dev` with the local URLs (on this machine, with its Containers
 // in Docker). The Worker starts with no player and no hosted file in R2: the first build gets
 // each hosted file that its site names from the fake host one time, each build sends the player
-// files that its `aula build` wrote, R2 keeps one copy of each file, and the site plays from R2.
+// files that its `aula site` wrote, R2 keeps one copy of each file, and the site plays from R2.
 // The app is the OAuth server of the MCP clients, and a real Keycloak (Docker, the
 // realm of ../keycloak/) is its sign-in: a client registers, signs in, calls a tool, refreshes
 // its token and calls again, and a refresh fails once the session at Keycloak ended.
@@ -1019,7 +1019,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     // none of them.
     for (const path of hostedPathsOfVoice("phonon/zoey")) cloud.host.corrupt.add(path);
     await branch("zoey", base, () => edit("aula.json", '"phonon/maeve"', '"phonon/zoey"'));
-    // The dev AI fails a text with the word xyzzy: the build fails at the narration phase of aula build.
+    // The dev AI fails a text with the word xyzzy: the build fails at the narration phase of aula site.
     await branch("mute", base, () => edit(CHAPTER, "say`it owes deposits.`", "say`it owes xyzzy deposits.`"));
     // Code of the repository: npm ci runs the preinstall script of the repository's package.json.
     // The branch has no package, so its Container installs nothing.
@@ -1085,7 +1085,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     for (const line of building) expect(line).toMatch(/: building(: [a-zA-Z ]+(, \d+\/\d+ cues)?, \d+ s)?$/);
     // After the build, the time of each step, from the push to the store of the site.
     const times =
-      /^ {4}wait \d+ s · Container start \d+ s · git checkout \d+ s · npm ci \d+ s · aula check \d+ s · narration \d+ s · aula site \d+ s · thumbnails \d+ s · hosted files \d+ s · store \d+ s \(total \d+ s\)$/;
+      /^ {4}wait \d+ s · Container start \d+ s · git checkout \d+ s · npm ci \d+ s · aula check \d+ s · narration \d+ s · aula site \d+ s · hosted files \d+ s · store \d+ s \(total \d+ s\)$/;
     const changes = /^ {4}changes \d+ videos?, \d+ chapters?$/;
     for (const name of ["maria/two-columns", "bob/columns", "carol/columns"]) {
       const [line, changesLine, steps] = (await listed("finance", name)).split("\n");
@@ -1113,7 +1113,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     }
     const broken = await listed("finance", "broken");
     expect(broken).toContain("the build failed");
-    expect(broken).toContain("aula build failed");
+    expect(broken).toContain("aula site failed");
     expect(broken).toContain("a broken chapter");
     expect(broken).not.toContain(APP);
     expect(
@@ -1125,7 +1125,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       ).status,
     ).toBe(404);
     const mute = await listed("finance", "mute");
-    expect(mute).toContain("aula build failed");
+    expect(mute).toContain("aula site failed");
     expect(mute).toContain("Cloudflare AI (@cf/deepgram/aura-2-en)");
     expect(mute).toMatch(/the dev AI fails the text "[^"]*it owes xyzzy deposits\."/);
     expect(mute).not.toContain(APP);
@@ -1141,7 +1141,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     // A repository of another language: POST /start refuses it before the check, in one line.
     const portuguese = await listed("finance", "portuguese");
     expect(portuguese).toContain("the repository is in pt-BR: this install builds repositories in en");
-    expect(portuguese).not.toContain("aula build failed");
+    expect(portuguese).not.toContain("aula site failed");
     // A hosted file with other bytes fails the build before it passes, and R2 does not keep it.
     const zoey = await listed("finance", "zoey");
     expect(zoey).toContain("hosted files failed");
@@ -1160,7 +1160,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     const html = await writerHtml(session, "/builds");
     expect(html).toContain('"state":"passed"');
     expect(html).toContain('"state":"failed"');
-    expect(html).toContain('"step":"aula build"');
+    expect(html).toContain('"step":"aula site"');
   });
 
   await test.step("with no route to aula's host, a repository whose cloud is the app checks with the hosted files of the app", async () => {
@@ -1839,13 +1839,13 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     );
     const failedRow = page.getByRole("row").filter({ hasText: broken.slice(0, 7) });
     await expect(failedRow).toContainText("failed");
-    await expect(failedRow).not.toContainText("aula build");
+    await expect(failedRow).not.toContainText("aula site");
 
     // The page of a failing build shows its step and its errors from R2.
     await failedRow.getByRole("link", { name: broken.slice(0, 7) }).click();
     await page.waitForURL(`${APP}/repositories/finance/jobs/${broken}/build/1`);
     await expect(page.getByText("failed", { exact: true }).first()).toBeVisible();
-    await expect(page.locator("dl").getByText("aula build", { exact: true })).toBeVisible();
+    await expect(page.locator("dl").getByText("aula site", { exact: true })).toBeVisible();
     await expect(page.locator("pre")).toContainText("a broken chapter");
     await expect(page.locator("dl").getByRole("link", { name: "finance", exact: true })).toHaveAttribute(
       "href",
@@ -1920,11 +1920,11 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     const requestsBefore = cloud.host.requests.length;
     const playersBefore = storedPlayers().length;
     const callsBefore = aiCalls().length;
-    // The build 1 stopped in the middle: its Container went away during aula build. Its state is
+    // The build 1 stopped in the middle: its Container went away during aula site. Its state is
     // `stopped`, with no site; the commit has no links until a job passes.
     const stoppedAt = new Date().toISOString();
     await local.d1Run(
-      `UPDATE jobs SET state = 'stopped', step = 'aula build', site = NULL, error = 'the build failed: the Container stopped', ended_at = '${stoppedAt}' WHERE id = 'finance@${carol}/build/1'`,
+      `UPDATE jobs SET state = 'stopped', step = 'aula site', site = NULL, error = 'the build failed: the Container stopped', ended_at = '${stoppedAt}' WHERE id = 'finance@${carol}/build/1'`,
     );
     const stoppedPage = await writerHtml(session, `/repositories/finance/jobs/${carol}/build/1`);
     expect(stoppedPage).toContain('"state":"stopped"');

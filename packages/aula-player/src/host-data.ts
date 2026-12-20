@@ -1,5 +1,5 @@
 // The host data of a page (`aula-host.json`, contract 1: the player API of reference/build.md of
-// @beff/aula-method): what the host of a site of `aula build` gives its built player. The page data
+// @beff/aula-method): what the host of a site of `aula site` gives its built player. The page data
 // names it (`PageData.host`); the player reads it one time when the page opens, checks `contract`
 // first and parses it with the Beff type of aula-cloud-core. It gives the base URL of the hosted
 // files and the cloud voice of the site: its narrator, the voice and the build of its cues, and the

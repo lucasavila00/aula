@@ -139,15 +139,6 @@ export async function run(
   }
 }
 
-/** The options of `build`: the metadata file to write (absolute) and the URL of the narration
- * service. `parseArgs` checked that both are there. */
-export function buildOptions(cwd: string, args: Args): { jsonMetadata: string; narration: string } {
-  return {
-    jsonMetadata: path.resolve(cwd, String(args.values.get("--json-metadata"))),
-    narration: String(args.values.get("--narration")),
-  };
-}
-
 /** The options of `web`: the repository (absolute), the port, the listen host (none: the engine's
  * default), and `--include-drafts`. */
 export function webOptions(
@@ -165,7 +156,8 @@ export function webOptions(
 }
 
 /** The options of `site`: the repository and the output folder (absolute), the base path (null: the
- * site works at any path), `--include-drafts` and `--copy-assets`. */
+ * site works at any path), `--include-drafts`, `--copy-assets`, and the optional cloud options
+ * `--narration`, `--json-metadata` and `--thumbnails`. */
 export function siteOptions(
   cwd: string,
   args: Args,
@@ -175,13 +167,22 @@ export function siteOptions(
   base: string | null | undefined;
   includeDrafts: boolean;
   copyAssets: boolean;
+  narration: string | null | undefined;
+  jsonMetadata: string | null | undefined;
+  thumbnails: string | null | undefined;
 } {
   const base = args.values.get("--base");
+  const narration = args.values.get("--narration");
+  const jsonMetadata = args.values.get("--json-metadata");
+  const thumbnails = args.values.get("--thumbnails");
   return {
     folder: repositoryOf(cwd, args),
     out: path.resolve(cwd, argumentAt(args, 0)),
     base: typeof base === "string" ? base : null,
     includeDrafts: args.flags.has("--include-drafts"),
     copyAssets: args.flags.has("--copy-assets"),
+    narration: typeof narration === "string" ? narration : null,
+    jsonMetadata: typeof jsonMetadata === "string" ? path.resolve(cwd, jsonMetadata) : null,
+    thumbnails: typeof thumbnails === "string" ? path.resolve(cwd, thumbnails) : null,
   };
 }

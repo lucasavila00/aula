@@ -37,7 +37,7 @@ import {
 export const ACCEPTED_MS = 2 * 60_000;
 /** The deadline of `queued`: the wait for a slot of `buildsAtOnce`. */
 export const QUEUED_MS = 60 * 60_000;
-/** The deadline of `running`: `aula build` may take 2 × 15 minutes, with `npm ci` and the store. */
+/** The deadline of `running`: `aula site` may take 2 × 15 minutes, with `npm ci` and the store. */
 export const RUNNING_MS = 60 * 60_000;
 
 /** The results of the jobs in R2, each written one time (ADR 33). */

@@ -32,12 +32,17 @@ import {
   type Video,
 } from "aula-engine";
 import { catalogLanguage, catalogVoice, resolveChapters, renderChapter, videoRun } from "@beff/aula";
-import type { HostedFilesCapability } from "../src/capabilities.ts";
-import type { LogCapability } from "aula-engine/capability";
+import type { EnvCapability, HostedFilesCapability } from "../src/capabilities.ts";
+import type { ClockCapability, Http, HttpCapability, LogCapability } from "aula-engine/capability";
+import { type BuildBuilt, Parsers as CloudParsers, readMetadata } from "aula-cloud-core";
+import type { NarratorCapability } from "aula-voice";
+import type { SpawnCapability } from "aula-project/node";
 
-import { lineLog, testFs } from "./fixtures/capabilities.ts";
+import { collectingLog, fakeNarrator, lineLog, oneNarrator, testFs } from "./fixtures/capabilities.ts";
+import { stillClock } from "./fixtures/clock.ts";
 import { withThumbnails } from "./fixtures/thumbnail-module.ts";
-import { site } from "../src/site.ts";
+import { parseArgs } from "../src/args.ts";
+import { runSite, site } from "../src/site.ts";
 import { withRepository } from "../src/workspace-load.ts";
 import { nodeEngine } from "@beff/aula/node";
 
@@ -1441,3 +1446,359 @@ test(
     }
   },
 );
+
+const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
+
+/** A temporary repository of the fixture `two-columns`, with its theme, its package links and
+ * `aula.json`. With `broken`, the chapter has an empty `say` (a check error). */
+async function twoColumns(folder: string, broken: boolean): Promise<string> {
+  const repository = path.join(folder, "repository");
+  await fs.cp(path.join(ROOT, "fixtures/two-columns"), repository, { recursive: true });
+  await fs.mkdir(path.join(repository, "node_modules/@beff"), { recursive: true });
+  await fs.symlink(path.join(ROOT, "packages/aula"), path.join(repository, "node_modules/@beff/aula"));
+  await fs.symlink(path.join(ROOT, "examples/example-kit"), path.join(repository, "node_modules/example-kit"));
+  await fs.writeFile(
+    path.join(repository, "aula.json"),
+    JSON.stringify({ entry: "./index.ts", theme: "./theme.ts", language: "en" }),
+  );
+  await fs.writeFile(path.join(repository, "theme.ts"), "export default {};\n");
+  if (broken) {
+    const chapter = path.join(repository, "a-bank-in-two-columns.ts");
+    const text = await fs.readFile(chapter, "utf8");
+    const changed = text.replace("say`it owes deposits.`", "say``");
+    if (changed === text) throw new Error("the chapter of two-columns has no say to empty");
+    await fs.writeFile(chapter, changed);
+  }
+  return repository;
+}
+
+/** A WAV file of 16-bit mono PCM at 24 kHz: a tone of 60 ms for each character of `text`. */
+function speechWav(text: string): Uint8Array<ArrayBuffer> {
+  const rate = 24_000;
+  const samples = Math.max(1, Math.round((rate * 60 * text.length) / 1000));
+  const out = new Uint8Array(44 + samples * 2);
+  const view = new DataView(out.buffer);
+  const ascii = (at: number, word: string): void => {
+    for (let i = 0; i < word.length; i++) out[at + i] = word.charCodeAt(i);
+  };
+  ascii(0, "RIFF");
+  view.setUint32(4, 36 + samples * 2, true);
+  ascii(8, "WAVEfmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, rate, true);
+  view.setUint32(28, rate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  ascii(36, "data");
+  view.setUint32(40, samples * 2, true);
+  for (let i = 0; i < samples; i++) {
+    view.setInt16(44 + i * 2, Math.round(8000 * Math.sin((2 * Math.PI * 220 * i) / rate)), true);
+  }
+  return out;
+}
+
+/** A fake narration service of contract 1. */
+function narration(allMissing: boolean, refusal?: string | null | undefined) {
+  const calls: { method: string; path: string; body: string }[] = [];
+  const stored = new Map<string, Uint8Array>();
+  const http = async (
+    url: string,
+    init?:
+      | {
+          readonly headers?: Record<string, string> | null | undefined;
+          readonly method?: "GET" | "POST" | "PUT" | null | undefined;
+          readonly body?: Uint8Array<ArrayBuffer> | string | null | undefined;
+        }
+      | null
+      | undefined,
+  ): Promise<Response> => {
+    const pathname = new URL(url).pathname;
+    const method = init?.method ?? "GET";
+    const body = typeof init?.body === "string" ? init.body : "";
+    calls.push({ method, path: pathname, body });
+    if (method === "POST" && pathname === "/start") {
+      if (!CloudParsers.NarrationStart.safeParse(JSON.parse(body)).success) return new Response("bad", { status: 400 });
+      if (refusal != null) return new Response(`${refusal}\n`, { status: 409 });
+      return Response.json({ narrator: "cloud-aura2/pandora", cueVoice: "cloud-aura2/pandora:test:voice" });
+    }
+    if (method === "POST" && pathname === "/cues") {
+      const value: unknown = JSON.parse(body);
+      const parsed = CloudParsers.NarrationCuesRequest.safeParse(value);
+      if (!parsed.success) return new Response("bad request", { status: 400 });
+      const missingList = allMissing ? parsed.data.cues.filter((hash) => !stored.has(hash)) : [];
+      return Response.json({ missing: missingList });
+    }
+    if (method === "POST" && pathname === "/speech") {
+      return new Response(speechWav(body), { headers: { "Content-Type": "audio/wav" } });
+    }
+    if (method === "PUT" && pathname.startsWith("/cue/")) {
+      const hash = pathname.slice("/cue/".length);
+      const bytes =
+        typeof init?.body === "string" ? new TextEncoder().encode(init.body) : new Uint8Array(init?.body ?? []);
+      stored.set(hash, bytes);
+      return new Response(null, { status: 204 });
+    }
+    return new Response("not found", { status: 404 });
+  };
+  return { calls, stored, http };
+}
+
+type SiteCommandCaps =
+  | AssetsCapability
+  | ClockCapability
+  | EnvCapability
+  | FsCapability
+  | HostedFilesCapability
+  | HttpCapability
+  | LogCapability
+  | NarratorCapability
+  | RunStorageCapability
+  | SpawnCapability
+  | TexCapability;
+
+/** The capabilities of an `aula site` test with the cloud options. */
+function commandCapabilities(
+  work: string,
+  service: { http: Http },
+  lines: string[],
+  errLines: string[],
+): Capabilities<SiteCommandCaps> {
+  let tick = 0;
+  const clock = {
+    ...stillClock,
+    now: () => {
+      tick += 10;
+      return tick;
+    },
+  };
+  return Capabilities.create<SiteCommandCaps>({
+    ...tested,
+    clock,
+    env: { variables: {}, temp: work, cores: 4, freeMemory: () => Number.POSITIVE_INFINITY },
+    fs: testFs,
+    hostedFiles: (files) => Promise.resolve(files.map((file) => new TextEncoder().encode(file.path))),
+    log: collectingLog(lines, errLines),
+    narrator: oneNarrator(fakeNarrator(2400)),
+    http: (url, init) => service.http(url, init),
+    spawn: () => {
+      throw new Error("site tests do not spawn");
+    },
+  });
+}
+
+/** Whether `bytes` start with the PNG signature. */
+const isPng = (bytes: Uint8Array): boolean =>
+  bytes.length >= 8 && bytes[0] === 137 && bytes[1] === 80 && bytes[2] === 78 && bytes[3] === 71;
+
+test("aula site with no cloud option writes the site and no PNG", { timeout: 120_000 }, async () => {
+  await using run = await videoRun(await nodeEngine());
+  await using folder = await temp();
+  const repository = await twoColumns(folder.path, false);
+  const out = path.join(folder.path, "out");
+  const caps = commandCapabilities(folder.path, narration(false), [], []);
+  expect(await runSite(caps, folder.path, { folder: repository, out, base: null })).toBe(true);
+  expect(existsSync(path.join(out, "index.html"))).toBe(true);
+  const pngs = (await fs.readdir(out, { recursive: true })).filter((name) => name.endsWith(".png"));
+  expect(pngs).toEqual([]);
+  await expect(fs.access(path.join(folder.path, "aula-build.json"))).rejects.toThrow("ENOENT");
+});
+
+test(
+  "aula site --narration uses the voice of POST /start and writes no metadata file",
+  { timeout: 120_000 },
+  async () => {
+    await using run = await videoRun(await nodeEngine());
+    await using folder = await temp();
+    const repository = await twoColumns(folder.path, false);
+    const out = path.join(folder.path, "out");
+    const service = narration(true);
+    const lines: string[] = [];
+    const caps = commandCapabilities(folder.path, service, lines, []);
+    expect(
+      await runSite(caps, folder.path, { folder: repository, out, base: null, narration: "http://narration" }),
+    ).toBe(true);
+    expect(service.calls[0]).toMatchObject({ method: "POST", path: "/start" });
+    const html = await fs.readFile(path.join(out, "two-columns/index.html"), "utf8");
+    expect(html).toContain('"narrator":"cloud-aura2/pandora","host":"aula-host.json"}');
+    await expect(fs.access(path.join(folder.path, "aula-build.json"))).rejects.toThrow("ENOENT");
+    expect(lines.some((line) => line.includes("aula site:") && line.includes("new cues"))).toBe(true);
+  },
+);
+
+test(
+  "aula site --json-metadata writes the metadata file and the snapshot, with no PNG",
+  { timeout: 120_000 },
+  async () => {
+    await using run = await videoRun(await nodeEngine());
+    await using folder = await temp();
+    const repository = await twoColumns(folder.path, false);
+    const out = path.join(folder.path, "out");
+    const metadataFile = path.join(folder.path, "aula-build.json");
+    const caps = commandCapabilities(folder.path, narration(false), [], []);
+    expect(await runSite(caps, folder.path, { folder: repository, out, base: null, jsonMetadata: metadataFile })).toBe(
+      true,
+    );
+    const read = readMetadata(JSON.parse(await fs.readFile(metadataFile, "utf8")), "");
+    if (!("value" in read) || read.value.result !== "built")
+      throw new Error(`not a built metadata file: ${JSON.stringify(read)}`);
+    expect(read.value.snapshot.videos[0]?.id).toBe("two-columns");
+    expect(read.value.videos[0]?.thumbnail).toBeUndefined();
+    expect(read.value.narration).toBeUndefined();
+  },
+);
+
+test("aula site --thumbnails writes a PNG of each video and no metadata file", { timeout: 120_000 }, async () => {
+  await using run = await videoRun(await nodeEngine());
+  await using folder = await temp();
+  const repository = await twoColumns(folder.path, false);
+  const out = path.join(folder.path, "out");
+  const thumbs = path.join(folder.path, "thumbs");
+  const caps = commandCapabilities(folder.path, narration(false), [], []);
+  expect(await runSite(caps, folder.path, { folder: repository, out, base: null, thumbnails: thumbs })).toBe(true);
+  const png = await fs.readFile(path.join(thumbs, "two-columns.png"));
+  expect(isPng(png)).toBe(true);
+  await expect(fs.access(path.join(folder.path, "aula-build.json"))).rejects.toThrow("ENOENT");
+});
+
+test(
+  "aula site with the three cloud options: POST /start first, the metadata file, and a PNG of each video",
+  { timeout: 120_000 },
+  async () => {
+    await using run = await videoRun(await nodeEngine());
+    await using folder = await temp();
+    const repository = await twoColumns(folder.path, false);
+    const out = path.join(folder.path, "dist");
+    const metadataFile = path.join(folder.path, "aula-build.json");
+    const thumbs = path.join(folder.path, "thumbs");
+    const service = narration(true);
+    const lines: string[] = [];
+    const caps = commandCapabilities(folder.path, service, lines, []);
+    expect(
+      await runSite(caps, folder.path, {
+        folder: repository,
+        out,
+        base: null,
+        narration: "http://narration",
+        jsonMetadata: metadataFile,
+        thumbnails: thumbs,
+      }),
+    ).toBe(true);
+
+    const [first] = service.calls;
+    expect(first).toMatchObject({ method: "POST", path: "/start" });
+    expect(JSON.parse(first?.body ?? "null")).toEqual({ contract: 1, aula: expect.any(String), language: "en" });
+    const asks = service.calls.filter((call) => call.method === "POST" && call.path === "/cues");
+    expect(asks).toHaveLength(1);
+    const request = CloudParsers.NarrationCuesRequest.safeParse(JSON.parse(asks[0]?.body ?? "null"));
+    if (!request.success) throw new Error("the cues request is not a NarrationCuesRequest");
+
+    const read = readMetadata(JSON.parse(await fs.readFile(metadataFile, "utf8")), "");
+    if (!("value" in read) || read.value.result !== "built")
+      throw new Error(`not a built metadata file: ${JSON.stringify(read)}`);
+    const metadata: BuildBuilt = read.value;
+    const thumb = path.join(thumbs, "two-columns.png");
+    expect(metadata).toMatchObject({
+      contract: 1,
+      aula: JSON.parse(first?.body ?? "null").aula,
+      site: { root: "video", series: [{ title: expect.any(String), videos: ["two-columns"] }] },
+      videos: [
+        {
+          id: "two-columns",
+          title: "Two Columns",
+          description: expect.anything(),
+          chapters: 1,
+          page: "two-columns/",
+          thumbnail: thumb,
+        },
+      ],
+      narration: {
+        narrator: "cloud-aura2/pandora",
+        cueVoice: "cloud-aura2/pandora:test:voice",
+        cueBuild: expect.stringMatching(/\S/),
+        cueHashes: request.data.cues,
+      },
+      snapshot: { videos: [{ id: "two-columns", title: "Two Columns" }] },
+      times: { check: expect.any(Number), narration: expect.any(Number), site: expect.any(Number) },
+    });
+    expect(isPng(await fs.readFile(thumb))).toBe(true);
+    expect(metadata.player.lite).toBe("lite.html");
+    for (const file of metadata.player.files) {
+      const bytes = await fs.readFile(path.join(out, file.path));
+      expect(file.bytes).toBe(bytes.length);
+      expect(file.sha256).toBe(createHash("sha256").update(bytes).digest("hex"));
+    }
+    for (const page of ["index.html", "two-columns/index.html", "two-columns/article/index.html"]) {
+      const html = await fs.readFile(path.join(out, page), "utf8");
+      expect(html).toContain('"narrator":"cloud-aura2/pandora","host":"aula-host.json"}');
+    }
+    await expect(fs.access(path.join(out, "aula-cloud-voice.json"))).rejects.toThrow("ENOENT");
+    await expect(fs.access(path.join(out, "aula-cue"))).rejects.toThrow("ENOENT");
+    expect(lines.some((line) => line.includes("aula site:") && line.includes("new cues"))).toBe(true);
+  },
+);
+
+test(
+  "aula site --json-metadata with a check error: a failed metadata file, exit is true, and no site is written",
+  { timeout: 120_000 },
+  async () => {
+    await using run = await videoRun(await nodeEngine());
+    await using folder = await temp();
+    const repository = await twoColumns(folder.path, true);
+    const out = path.join(folder.path, "dist");
+    const metadataFile = path.join(folder.path, "aula-build.json");
+    const service = narration(false);
+    const caps = commandCapabilities(folder.path, service, [], []);
+    expect(
+      await runSite(caps, folder.path, {
+        folder: repository,
+        out,
+        base: null,
+        narration: "http://narration",
+        jsonMetadata: metadataFile,
+      }),
+    ).toBe(true);
+    const metadata: unknown = JSON.parse(await fs.readFile(metadataFile, "utf8"));
+    expect(readMetadata(metadata, "")).toEqual({ value: metadata });
+    expect(metadata).toEqual({
+      contract: 1,
+      aula: expect.any(String),
+      result: "failed",
+      errors: [{ video: "two-columns", chapter: 1, message: expect.stringContaining("say"), fix: expect.any(String) }],
+      times: { check: expect.any(Number) },
+    });
+    expect(service.calls.map((call) => call.path)).toEqual(["/start"]);
+    await expect(fs.access(out)).rejects.toThrow("ENOENT");
+  },
+);
+
+test("a refusal of POST /start stops aula site with its line, before the check", { timeout: 120_000 }, async () => {
+  await using run = await videoRun(await nodeEngine());
+  await using folder = await temp();
+  const repository = await twoColumns(folder.path, false);
+  const out = path.join(folder.path, "dist");
+  const metadataFile = path.join(folder.path, "aula-build.json");
+  const line = "the repository is in en: this install builds repositories in pt-BR";
+  const service = narration(false, line);
+  const caps = commandCapabilities(folder.path, service, [], []);
+  await expect(
+    runSite(caps, folder.path, {
+      folder: repository,
+      out,
+      base: null,
+      narration: "http://narration",
+      jsonMetadata: metadataFile,
+    }),
+  ).rejects.toThrow(line);
+  expect(service.calls.map((call) => call.path)).toEqual(["/start"]);
+  await expect(fs.access(metadataFile)).rejects.toThrow("ENOENT");
+  await expect(fs.access(out)).rejects.toThrow("ENOENT");
+});
+
+test("aula site takes --narration, --json-metadata and --thumbnails, and each is optional", () => {
+  expect(parseArgs("site", ["out"]).values.size).toBe(0);
+  expect(parseArgs("site", ["out", "--narration", "http://n"]).values.get("--narration")).toBe("http://n");
+  expect(parseArgs("site", ["out", "--json-metadata", "a.json"]).values.get("--json-metadata")).toBe("a.json");
+  expect(parseArgs("site", ["out", "--thumbnails", "thumbs"]).values.get("--thumbnails")).toBe("thumbs");
+});
