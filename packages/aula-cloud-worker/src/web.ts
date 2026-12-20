@@ -1058,7 +1058,6 @@ export async function web(
   capabilities: Capabilities<FetchCapability | WallClockCapability | BindingsCapability>,
   request: Request,
 ): Promise<Response | null | undefined> {
-  const env = capabilities.bindings;
   const config = settings(capabilities.bindings);
   const url = new URL(request.url);
   const { pathname } = url;
@@ -1066,14 +1065,15 @@ export async function web(
   if (pathname === "/callback") {
     return webSignIn(request, url)
       ? callback(capabilities, request, url, config)
-      : clientCallback(capabilities, request, url, env, config);
+      : clientCallback(capabilities, request, url, capabilities.bindings, config);
   }
   if (pathname === "/signed-out") return signedOut(config);
   if (pathname.startsWith(`${API}/`)) {
     const named = /^\/api\/artifacts\/namespaces\/[^/]+\/repos\/([^/]+)/.exec(pathname)?.[1];
     const name = named == null ? null : decodePath(named);
-    if (name != null && (await archivedRepository(env.DB, name)) != null) return text(404, "not found");
-    return artifactsHandler(capabilities, env, config)(request);
+    if (name != null && (await archivedRepository(capabilities.bindings.DB, name)) != null)
+      return text(404, "not found");
+    return artifactsHandler(capabilities, capabilities.bindings, config)(request);
   }
   const buildRoute = /^\/builds(?:\/([^/]+))?$/.exec(pathname);
   const deploymentRoute = /^\/deployments(?:\/([^/]+))?$/.exec(pathname);
@@ -1097,170 +1097,186 @@ export async function web(
   if (!app) return null;
   const method = request.method;
   const builtRoute = /^\/r\/([^/]+)\/(?:@([0-9a-f]{40})\/)?(.*)$/.exec(pathname);
-  if (builtRoute?.[1] != null && (await archivedRepository(env.DB, builtRoute[1])) != null) {
-    return errorPage(request, env, 404, `the repository ${builtRoute[1]} is archived`);
+  if (builtRoute?.[1] != null && (await archivedRepository(capabilities.bindings.DB, builtRoute[1])) != null) {
+    return errorPage(request, capabilities.bindings, 404, `the repository ${builtRoute[1]} is archived`);
   }
   if ((await levelOf(capabilities, request, config)) == null) {
     return away(request, `/login?next=${encodeURIComponent(pathname)}`);
   }
   if (builtRoute?.[1] != null) {
-    if (method !== "GET" && method !== "HEAD") return errorPage(request, env, 405, "get a video with GET");
-    return videoLinkPage(capabilities, request, env, config, builtRoute[1], builtRoute[2], builtRoute[3] ?? "");
+    if (method !== "GET" && method !== "HEAD")
+      return errorPage(request, capabilities.bindings, 405, "get a video with GET");
+    return videoLinkPage(
+      capabilities,
+      request,
+      capabilities.bindings,
+      config,
+      builtRoute[1],
+      builtRoute[2],
+      builtRoute[3] ?? "",
+    );
   }
   const stillRoute = /^\/stills\/([^/]+)\/([^/]+)$/.exec(pathname);
   if (stillRoute?.[1] != null && stillRoute[2] != null) {
-    if (method !== "GET" && method !== "HEAD") return errorPage(request, env, 405, "get a thumbnail with GET");
-    return stillPage(request, env, stillRoute[1], stillRoute[2]);
+    if (method !== "GET" && method !== "HEAD")
+      return errorPage(request, capabilities.bindings, 405, "get a thumbnail with GET");
+    return stillPage(request, capabilities.bindings, stillRoute[1], stillRoute[2]);
   }
   // An action comes from a page of the app: a cookie of another site's request does nothing.
   if (method !== "GET" && method !== "HEAD" && request.headers.get("Origin") !== config.app.origin) {
-    return errorPage(request, env, 403, "an action of the web app comes from its own pages");
+    return errorPage(request, capabilities.bindings, 403, "an action of the web app comes from its own pages");
   }
   if (pathname === "/preferences") {
-    return updatePreferences(request, env, config.app.origin, sessionUser(request), (status, message) =>
-      errorPage(request, env, status, message),
+    return updatePreferences(
+      request,
+      capabilities.bindings,
+      config.app.origin,
+      sessionUser(request),
+      (status, message) => errorPage(request, capabilities.bindings, status, message),
     );
   }
   if (jobRoute != null) {
     const project = decodePath(jobRoute[1] ?? "");
-    if (project == null) return errorPage(request, env, 404, "not found");
+    if (project == null) return errorPage(request, capabilities.bindings, 404, "not found");
     const commit = jobRoute[2] ?? "";
     const kind = jobRoute[3] ?? "";
     const n = jobRoute[4] ?? "";
     if (jobRoute[5] != null) {
-      if (method !== "POST") return errorPage(request, env, 405, "retry a job with POST");
+      if (method !== "POST") return errorPage(request, capabilities.bindings, 405, "retry a job with POST");
       const bodyType = request.headers.get("content-type") ?? "";
       const fields = bodyType.includes("application/json")
         ? await actionFields(request, ["redirect"])
         : new Map<string, string>();
-      const existing = await jobOf(env.DB, `${project}@${commit}/${kind}/${n}`);
-      if (existing == null || (await archivedRepository(env.DB, existing.project)) != null) {
-        return errorPage(request, env, 404, "not found");
+      const existing = await jobOf(capabilities.bindings.DB, `${project}@${commit}/${kind}/${n}`);
+      if (existing == null || (await archivedRepository(capabilities.bindings.DB, existing.project)) != null) {
+        return errorPage(request, capabilities.bindings, 404, "not found");
       }
-      const result = await retryJob(env, existing.id, sessionUser(request));
-      if ("refused" in result) return errorPage(request, env, 409, result.refused);
+      const result = await retryJob(capabilities.bindings, existing.id, sessionUser(request));
+      if ("refused" in result) return errorPage(request, capabilities.bindings, 409, result.refused);
       if (fields.get("redirect") === "commit") return redirect(commitUrl(result.job.project, result.job.commit));
       return redirect(jobUrl(result.job.project, result.job.commit, result.job.kind, result.job.n));
     }
-    if (method !== "GET" && method !== "HEAD") return errorPage(request, env, 405, "get a job with GET");
-    return jobPage(capabilities, request, env, config, project, commit, kind, n);
+    if (method !== "GET" && method !== "HEAD")
+      return errorPage(request, capabilities.bindings, 405, "get a job with GET");
+    return jobPage(capabilities, request, capabilities.bindings, config, project, commit, kind, n);
   }
   if (pathname === "/logout")
     return method === "POST"
       ? logout(capabilities, request, config)
-      : errorPage(request, env, 405, "sign out with POST");
+      : errorPage(request, capabilities.bindings, 405, "sign out with POST");
   if (pathname === "/") {
     return method === "GET"
-      ? videosPage(request, env, config, {})
-      : errorPage(request, env, 405, "not an action of the web app");
+      ? videosPage(request, capabilities.bindings, config, {})
+      : errorPage(request, capabilities.bindings, 405, "not an action of the web app");
   }
   if (pathname === "/projects") {
     if (method === "POST") {
       const fields = await actionFields(request, ["name"]);
       const name = fields.get("name") ?? "";
-      if (!validRepository(name)) return videosPage(request, env, config, { name: REPOSITORY_RULE });
-      if ((await archivedRepository(env.DB, name)) != null) {
-        return videosPage(request, env, config, { name: `the repository ${name} is archived` });
+      if (!validRepository(name)) return videosPage(request, capabilities.bindings, config, { name: REPOSITORY_RULE });
+      if ((await archivedRepository(capabilities.bindings.DB, name)) != null) {
+        return videosPage(request, capabilities.bindings, config, { name: `the repository ${name} is archived` });
       }
-      using existing = await openRepository(env.ARTIFACTS, name);
+      using existing = await openRepository(capabilities.bindings.ARTIFACTS, name);
       if (existing == null) {
-        using repo = await makeRepository(env.ARTIFACTS, name);
-        await forgetRepository(env, name);
+        using repo = await makeRepository(capabilities.bindings.ARTIFACTS, name);
+        await forgetRepository(capabilities.bindings, name);
       }
       return redirect(repositoryUrl(name));
     }
-    return errorPage(request, env, 405, "not an action of the web app");
+    return errorPage(request, capabilities.bindings, 405, "not an action of the web app");
   }
   if (buildRoute != null) {
-    if (method !== "GET") return errorPage(request, env, 405, "not an action of the web app");
-    if (buildRoute[1] != null) return errorPage(request, env, 404, "not found");
-    return buildsPage(capabilities, request, url, env, null);
+    if (method !== "GET") return errorPage(request, capabilities.bindings, 405, "not an action of the web app");
+    if (buildRoute[1] != null) return errorPage(request, capabilities.bindings, 404, "not found");
+    return buildsPage(capabilities, request, url, capabilities.bindings, null);
   }
   if (deploymentRoute != null) {
-    if (method !== "GET") return errorPage(request, env, 405, "not an action of the web app");
-    if (deploymentRoute[1] != null) return errorPage(request, env, 404, "not found");
-    return deploymentsPage(capabilities, request, url, env, null);
+    if (method !== "GET") return errorPage(request, capabilities.bindings, 405, "not an action of the web app");
+    if (deploymentRoute[1] != null) return errorPage(request, capabilities.bindings, 404, "not found");
+    return deploymentsPage(capabilities, request, url, capabilities.bindings, null);
   }
   const repository = repositoryRoute?.[1];
-  if (repository == null) return errorPage(request, env, 404, "not found");
-  if (!validRepository(repository)) return errorPage(request, env, 404, REPOSITORY_RULE);
+  if (repository == null) return errorPage(request, capabilities.bindings, 404, "not found");
+  if (!validRepository(repository)) return errorPage(request, capabilities.bindings, 404, REPOSITORY_RULE);
   const section = repositoryRoute?.[2];
   const tail = repositoryRoute?.[3];
-  if ((await archivedRepository(env.DB, repository)) != null) {
+  if ((await archivedRepository(capabilities.bindings.DB, repository)) != null) {
     if (method === "POST" && section === "drafts" && tail != null) {
-      return errorPage(request, env, 403, `the repository ${repository} is archived`);
+      return errorPage(request, capabilities.bindings, 403, `the repository ${repository} is archived`);
     }
-    return errorPage(request, env, 404, `there is no repository ${repository}`);
+    return errorPage(request, capabilities.bindings, 404, `there is no repository ${repository}`);
   }
   if (section == null) {
-    if (method === "GET") return mainPage(request, env, config, repository);
+    if (method === "GET") return mainPage(request, capabilities.bindings, config, repository);
     if (method === "DELETE") {
-      await archiveRepository(capabilities, env.DB, repository, sessionUser(request));
+      await archiveRepository(capabilities, capabilities.bindings.DB, repository, sessionUser(request));
       return redirect("/");
     }
-    return errorPage(request, env, 405, "not an action of the web app");
+    return errorPage(request, capabilities.bindings, 405, "not an action of the web app");
   }
   if (section === "tree" || section === "blob") {
-    if (method !== "GET") return errorPage(request, env, 405, "not an action of the web app");
-    return codePage(request, env, url, repository, section, tail);
+    if (method !== "GET") return errorPage(request, capabilities.bindings, 405, "not an action of the web app");
+    return codePage(request, capabilities.bindings, url, repository, section, tail);
   }
   if (section === "builds") {
-    if (tail != null) return errorPage(request, env, 404, "not found");
-    if (method !== "GET") return errorPage(request, env, 405, "not an action of the web app");
-    return buildsPage(capabilities, request, url, env, repository);
+    if (tail != null) return errorPage(request, capabilities.bindings, 404, "not found");
+    if (method !== "GET") return errorPage(request, capabilities.bindings, 405, "not an action of the web app");
+    return buildsPage(capabilities, request, url, capabilities.bindings, repository);
   }
   if (section === "deployments") {
-    if (tail != null) return errorPage(request, env, 404, "not found");
-    if (method !== "GET") return errorPage(request, env, 405, "not an action of the web app");
-    return deploymentsPage(capabilities, request, url, env, repository);
+    if (tail != null) return errorPage(request, capabilities.bindings, 404, "not found");
+    if (method !== "GET") return errorPage(request, capabilities.bindings, 405, "not an action of the web app");
+    return deploymentsPage(capabilities, request, url, capabilities.bindings, repository);
   }
   if (section === "history") {
-    if (method !== "GET") return errorPage(request, env, 405, "not an action of the web app");
-    if (tail == null) return historyPage(request, env, config, repository);
-    return versionPage(request, env, config, repository, tail);
+    if (method !== "GET") return errorPage(request, capabilities.bindings, 405, "not an action of the web app");
+    if (tail == null) return historyPage(request, capabilities.bindings, config, repository);
+    return versionPage(request, capabilities.bindings, config, repository, tail);
   }
   if (section === "versions") {
-    if (method !== "GET") return errorPage(request, env, 405, "not an action of the web app");
+    if (method !== "GET") return errorPage(request, capabilities.bindings, 405, "not an action of the web app");
     const parts = tail == null ? null : /^([1-9]\d*)\/changes\/([^/]+)$/.exec(tail);
-    if (parts?.[1] == null || parts[2] == null) return errorPage(request, env, 404, "not found");
+    if (parts?.[1] == null || parts[2] == null) return errorPage(request, capabilities.bindings, 404, "not found");
     const video = decodePath(parts[2]);
-    if (video == null) return errorPage(request, env, 404, "not found");
-    return versionVideoDiffPage(request, env, config, repository, parts[1], video);
+    if (video == null) return errorPage(request, capabilities.bindings, 404, "not found");
+    return versionVideoDiffPage(request, capabilities.bindings, config, repository, parts[1], video);
   }
   if (section === "drafts" && tail != null) {
     const parts = /^(.*)\/changes\/([^/]+)$/.exec(tail);
     if (parts?.[1] != null && parts[2] != null) {
-      if (method !== "GET") return errorPage(request, env, 405, "not an action of the web app");
+      if (method !== "GET") return errorPage(request, capabilities.bindings, 405, "not an action of the web app");
       const branch = decodePath(parts[1]);
       const video = decodePath(parts[2]);
-      if (branch == null || video == null) return errorPage(request, env, 404, "not a branch");
+      if (branch == null || video == null) return errorPage(request, capabilities.bindings, 404, "not a branch");
       if (branch === "main") return redirect(repositoryUrl(repository));
-      return draftVideoDiffPage(request, env, config, repository, branch, video);
+      return draftVideoDiffPage(request, capabilities.bindings, config, repository, branch, video);
     }
   }
   if (section === "commits") {
-    if (tail == null) return errorPage(request, env, 404, "not found");
-    if (method !== "GET") return errorPage(request, env, 405, "not an action of the web app");
+    if (tail == null) return errorPage(request, capabilities.bindings, 404, "not found");
+    if (method !== "GET") return errorPage(request, capabilities.bindings, 405, "not an action of the web app");
     const branch = decodePath(tail);
-    if (branch == null) return errorPage(request, env, 404, "not a branch");
-    return commitsPage(request, url, env, repository, branch);
+    if (branch == null) return errorPage(request, capabilities.bindings, 404, "not a branch");
+    return commitsPage(request, url, capabilities.bindings, repository, branch);
   }
   if (section === "commit") {
-    if (tail == null) return errorPage(request, env, 404, "not found");
-    if (method !== "GET") return errorPage(request, env, 405, "not an action of the web app");
+    if (tail == null) return errorPage(request, capabilities.bindings, 404, "not found");
+    if (method !== "GET") return errorPage(request, capabilities.bindings, 405, "not an action of the web app");
     const sha = decodePath(tail);
-    if (sha == null) return errorPage(request, env, 404, "not found");
-    return commitPage(capabilities, request, env, config, repository, sha);
+    if (sha == null) return errorPage(request, capabilities.bindings, 404, "not found");
+    return commitPage(capabilities, request, capabilities.bindings, config, repository, sha);
   }
   if (tail == null) {
     return method === "GET"
-      ? branchesPage(capabilities, request, env, repository)
-      : errorPage(request, env, 405, "not an action of the web app");
+      ? branchesPage(capabilities, request, capabilities.bindings, repository)
+      : errorPage(request, capabilities.bindings, 405, "not an action of the web app");
   }
   const branch = decodePath(tail);
-  if (branch == null) return errorPage(request, env, 404, "not a branch");
+  if (branch == null) return errorPage(request, capabilities.bindings, 404, "not a branch");
   if (branch === "main") return redirect(repositoryUrl(repository));
-  if (method === "GET") return branchPage(capabilities, request, env, config, repository, branch, null);
+  if (method === "GET")
+    return branchPage(capabilities, request, capabilities.bindings, config, repository, branch, null);
   if (method === "POST") {
     // Rename, Publish (it accepts the draft) or Close. Only Publish moves main (the MCP tool
     // publish too). Publish gives the version the name of the draft.
@@ -1268,32 +1284,42 @@ export async function web(
     const action = fields.get("action") ?? "";
     if (action === "rename") {
       const next = cleanDraftName(fields.get("name") ?? "");
-      if (next === "") return errorPage(request, env, 400, "a draft needs a name");
-      const refs = await cachedRefs(env, repository);
+      if (next === "") return errorPage(request, capabilities.bindings, 400, "a draft needs a name");
+      const refs = await cachedRefs(capabilities.bindings, repository);
       if (refs == null || !refs.heads.some((head) => head.name === branch)) {
-        return errorPage(request, env, 404, `${repository} has no draft ${branch}`);
+        return errorPage(request, capabilities.bindings, 404, `${repository} has no draft ${branch}`);
       }
-      await renameDraft(env.DB, repository, branch, next);
+      await renameDraft(capabilities.bindings.DB, repository, branch, next);
       return redirect(branchUrl(repository, branch));
     }
     const commit = fields.get("commit") ?? "";
     if (!/^[0-9a-f]{40}$/.test(commit))
-      return errorPage(request, env, 400, "Publish and Close need the whole commit id");
+      return errorPage(request, capabilities.bindings, 400, "Publish and Close need the whole commit id");
     if (action === "close") {
-      const refused = await closeDraft(capabilities, env, repository, branch, commit);
-      if (refused != null) return branchPage(capabilities, request, env, config, repository, branch, refused);
+      const refused = await closeDraft(capabilities, capabilities.bindings, repository, branch, commit);
+      if (refused != null)
+        return branchPage(capabilities, request, capabilities.bindings, config, repository, branch, refused);
       return redirect(draftsUrl(repository));
     }
-    if (action !== "publish") return errorPage(request, env, 400, "an action of a draft is publish, close or rename");
-    const result = await env.PUBLISHER.getByName(`publish:${repository}`).publish(
+    if (action !== "publish")
+      return errorPage(request, capabilities.bindings, 400, "an action of a draft is publish, close or rename");
+    const result = await capabilities.bindings.PUBLISHER.getByName(`publish:${repository}`).publish(
       repository,
       branch,
       commit,
       sessionUser(request),
     );
     if ("refused" in result)
-      return branchPage(capabilities, request, env, config, repository, branch, `publish refused: ${result.refused}`);
+      return branchPage(
+        capabilities,
+        request,
+        capabilities.bindings,
+        config,
+        repository,
+        branch,
+        `publish refused: ${result.refused}`,
+      );
     return redirect(versionUrl(repository, result.version.number));
   }
-  return errorPage(request, env, 405, "not an action of the web app");
+  return errorPage(request, capabilities.bindings, 405, "not an action of the web app");
 }
