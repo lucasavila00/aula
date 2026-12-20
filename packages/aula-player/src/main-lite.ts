@@ -16,9 +16,10 @@
 //   no Narrator row, no dialog of the voices and no "Use recommended" banner. The code that reads
 //   aula-voice's weight file is not in its chunks (src/narrator/weights.ts, test/vite.test.ts).
 // - The settings are in memory (a card keeps no setting), with `cloud/voice` picked.
-// - Each worker of the pool starts from a `blob:` URL that imports the worker of the player: an
-//   opaque origin starts no worker by a URL of another origin. The page shares copies of its bytes
-//   with the workers.
+// - Each worker of the pool starts from a classic `blob:` script that imports the worker of the
+//   player with `import()`: an opaque origin starts no worker by a URL of another origin, and
+//   Chromium starts no module worker from a `blob:` URL of an opaque origin. The page shares
+//   copies of its bytes with the workers.
 // - The files of the site are read from the site root of the video's page; the files cache in the
 //   HTTP cache only (they are `immutable`).
 // - It plays the one video: no router, no list, no article. Its React part is only the settings
@@ -141,7 +142,7 @@ const settings: SettingStore = {
 };
 writeSetting(settings, SETTINGS.narrator, viewer(CLOUD_VOICE));
 
-/** The `blob:` module that imports the worker of the pool, made on the first start. */
+/** The classic `blob:` script that imports the worker of the pool, made on the first start. */
 let workerBlob: string | null | undefined = null;
 
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the window is the platform, as in main.ts
@@ -151,11 +152,18 @@ const app = await createApp(platform, {
   files: { files: () => files },
   // A worker of the pool: the entry chunk `assets/<id>/pool-worker.js`, beside this file's chunk.
   worker: new URL(/* @vite-ignore */ "./pool-worker.js", import.meta.url),
+  // A classic `blob:` worker that imports the worker of the pool with `import()`. Chromium fails a
+  // module worker from a `blob:` URL of an opaque origin before it runs; the CSP of Claude has no
+  // `data:` in `worker-src`. The pool sends a task only after the worker says it is ready. An
+  // import that fails is thrown again as an error of the worker: the pool sees that it did not load.
   startWorker: (url, name) => {
     workerBlob ??= URL.createObjectURL(
-      new Blob([`import ${JSON.stringify(url.href)};\n`], { type: "text/javascript" }),
+      new Blob(
+        [`import(${JSON.stringify(url.href)}).catch(function (e) { setTimeout(function () { throw e; }); });\n`],
+        { type: "text/javascript" },
+      ),
     );
-    return new Worker(workerBlob, { type: "module", name });
+    return new Worker(workerBlob, { name });
   },
   settings,
   caches: null,

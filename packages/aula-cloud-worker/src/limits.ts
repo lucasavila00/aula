@@ -1,14 +1,13 @@
 // The messages and times that the Worker gives when a limit of an install is reached. The names of
 // the limits and their vars are in aula-cloud-core.
 
+import { isoTime } from "./capabilities.ts";
+
 /** One hour, in milliseconds. */
 export const HOUR_MS = 3_600_000;
 
 /** A time of day in UTC, as `HH:MM`. */
-export function clockOf(ms: number): string {
-  const date = new Date(ms);
-  return `${String(date.getUTCHours()).padStart(2, "0")}:${String(date.getUTCMinutes()).padStart(2, "0")}`;
-}
+export const clockOf = (ms: number): string => isoTime(ms).slice(11, 16);
 
 const plural = (count: number, one: string, many: string): string => (count === 1 ? one : many);
 

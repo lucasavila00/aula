@@ -11,6 +11,7 @@
 // 3. Each refresh of a token of the app first refreshes at the issuer. When the issuer refuses,
 //    the app refuses too and deletes the grant: the client signs in again.
 
+import type { Capabilities } from "@beff/diy";
 import {
   AuthorizationError,
   authorizationErrorRedirect,
@@ -25,6 +26,7 @@ import type { AuthorizeProps } from "aula-cloud-core";
 import { decodeJwt } from "jose";
 
 import { validToken } from "./auth.ts";
+import type { FetchCapability } from "./capabilities.ts";
 import { type Env, type Settings, settings, text } from "./env.ts";
 import { page } from "./inertia.ts";
 import { codeTokens, issuerSignIn, issuerToken } from "./session.ts";
@@ -64,16 +66,18 @@ interface Pending {
 /** Refreshes the tokens of the issuer before a refresh of a token of the app: the new grant
  * keeps the new refresh token of the issuer. A refusal of the issuer, or a token that is no
  * longer for the app, refuses the refresh (invalid_grant), and the library deletes the grant. */
-async function refreshAtIssuer({
-  grantType,
-  props,
-  env,
-}: TokenExchangeCallbackOptions<Env>): Promise<TokenExchangeCallbackResult> {
+async function refreshAtIssuer(
+  capabilities: Capabilities<FetchCapability>,
+  { grantType, props, env }: TokenExchangeCallbackOptions<Env>,
+): Promise<TokenExchangeCallbackResult> {
   // The exchange of a code keeps the grant of the sign-in as it is.
   if (grantType !== GrantType.REFRESH_TOKEN) return {};
   const config = settings(env);
   const { user, name, upstream }: Grant = props;
-  const { status, tokens } = await issuerToken(config, { grant_type: "refresh_token", refresh_token: upstream });
+  const { status, tokens } = await issuerToken(capabilities, config, {
+    grant_type: "refresh_token",
+    refresh_token: upstream,
+  });
   if (status >= 500) {
     throw new OAuthError("temporarily_unavailable", {
       description: `${config.issuer} gave ${String(status)}: try again`,
@@ -81,7 +85,7 @@ async function refreshAtIssuer({
     });
   }
   const access: unknown = Reflect.get(Object(tokens), "access_token");
-  if (status !== 200 || typeof access !== "string" || !(await validToken(access, config))) {
+  if (status !== 200 || typeof access !== "string" || !(await validToken(capabilities, access, config))) {
     throw new OAuthError("invalid_grant", { description: `${config.issuer} refused the sign-in: sign in again` });
   }
   const next: unknown = Reflect.get(Object(tokens), "refresh_token");
@@ -95,6 +99,7 @@ let built: { readonly origin: string; readonly provider: OAuthProvider<Env> } | 
  * the handler of every other request. The library gives `app` its helpers as
  * `env.OAUTH_PROVIDER`. */
 export function oauthServer(
+  capabilities: Capabilities<FetchCapability>,
   config: Settings,
   handlers: { readonly mcp: ExportedHandlerFetchHandler<Env>; readonly app: ExportedHandlerFetchHandler<Env> },
 ): OAuthProvider<Env> {
@@ -109,7 +114,7 @@ export function oauthServer(
     accessTokenTTL: ACCESS_SECONDS,
     refreshTokenTTL: REFRESH_SECONDS,
     resourceMetadata: { resource: `${config.app.origin}/mcp`, resource_name: "aula-cloud" },
-    tokenExchangeCallback: refreshAtIssuer,
+    tokenExchangeCallback: (options) => refreshAtIssuer(capabilities, options),
   });
   built = { origin: config.app.origin, provider };
   return provider;
@@ -144,7 +149,12 @@ function withHeaders(answer: Response, headers: Headers): Response {
 
 /** /authorize: GET shows the consent page; POST takes the answer. Allow sends the browser to the
  * issuer; Deny goes back to the client with access_denied. */
-export function authorize(request: Request, env: Env, config: Settings): Promise<Response> {
+export function authorize(
+  capabilities: Capabilities<FetchCapability>,
+  request: Request,
+  env: Env,
+  config: Settings,
+): Promise<Response> {
   const oauth = helpers(env);
   return shown(async () => {
     if (request.method === "POST") {
@@ -161,7 +171,7 @@ export function authorize(request: Request, env: Env, config: Settings): Promise
         data: pending,
         headers: approved.headers,
       });
-      headers.set("Location", (await issuerSignIn(config, state, pending.verifier)).href);
+      headers.set("Location", (await issuerSignIn(capabilities, config, state, pending.verifier)).href);
       return new Response(null, { status: 302, headers });
     }
     const asked = await oauth.parseAuthRequest(request);
@@ -180,7 +190,13 @@ export function authorize(request: Request, env: Env, config: Settings): Promise
 
 /** /callback of a sign-in of a client: takes the tokens of the code at the issuer, and gives the
  * client a code of the app. */
-export function clientCallback(request: Request, url: URL, env: Env, config: Settings): Promise<Response> {
+export function clientCallback(
+  capabilities: Capabilities<FetchCapability>,
+  request: Request,
+  url: URL,
+  env: Env,
+  config: Settings,
+): Promise<Response> {
   const oauth = helpers(env);
   return shown(async () => {
     const { request: asked, data, headers } = await oauth.finishUpstream<Pending>(request);
@@ -192,7 +208,7 @@ export function clientCallback(request: Request, url: URL, env: Env, config: Set
       );
       return new Response(null, { status: 302, headers });
     }
-    const tokens = await codeTokens(config, code, data.verifier);
+    const tokens = await codeTokens(capabilities, config, code, data.verifier);
     if ("refused" in tokens) return tokens.refused;
     if (tokens.refresh == null) {
       return text(

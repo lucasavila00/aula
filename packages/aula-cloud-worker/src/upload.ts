@@ -5,9 +5,11 @@
 // written one time.
 // The app runs none of the code of the site.
 
+import type { Capabilities } from "@beff/diy";
 import type { CloudVoiceJson } from "aula-cloud-core";
 import { type Either, parseJson } from "aula-engine/errors";
 
+import type { WallClockCapability } from "./capabilities.ts";
 import { type BundleManifest, Parsers } from "./parsers.ts";
 import type { Settings } from "./env.ts";
 import { contentType } from "./mime.ts";
@@ -108,6 +110,7 @@ export async function keptSite(bucket: R2Bucket, id: string): Promise<StoredSite
  * R2 has no condition for a multipart upload, so the store fails when R2 has the tar already: a
  * tar with no index is of a store that stopped, and R2 never replaces an object. */
 export async function storeSite(
+  capabilities: Capabilities<WallClockCapability>,
   body: ReadableStream<Uint8Array>,
   env: StoreEnv,
   config: Settings,
@@ -119,7 +122,7 @@ export async function storeSite(
   const manifests = new Map<string, string>();
   const lists: string[] = [];
   const time: StoreTime = { read: 0, upload: 0, bytes: 0 };
-  const started = Date.now();
+  const started = capabilities.clock.wall();
   if ((await env.BUNDLES.head(`sites/${id}.tar`)) != null) {
     throw new Error(
       `R2 has sites/${id}.tar and no index of it: a store of the site stopped, and R2 never replaces an object`,
@@ -137,7 +140,7 @@ export async function storeSite(
   };
   const parts = new Parts(multipart, time);
   const tooLarge = tooLargeRefusal(config.maxBytes);
-  const stream = indexedStream(body, parts, config.maxBytes, time);
+  const stream = indexedStream(capabilities, body, parts, config.maxBytes, time);
   const read = await readTar(stream, config.maxBytes, tooLarge, async (path, size, offset, raw) => {
     if (PLAYER_FILES.test(path)) return null;
     // Contract 1 aula build writes its cloud voice files into the site too; the media origin
@@ -158,14 +161,14 @@ export async function storeSite(
     return null;
   });
   if (read._tag === "Left") return read;
-  const tarEnd = Date.now();
+  const tarEnd = capabilities.clock.wall();
   const site = check({ files, manifests, lists }, player);
   if (site._tag === "Left") return site;
-  const checked = Date.now();
-  const completeStart = Date.now();
+  const checked = capabilities.clock.wall();
+  const completeStart = capabilities.clock.wall();
   await multipart.complete(parts.uploaded);
   upload.completed = true;
-  time.upload += Date.now() - completeStart;
+  time.upload += capabilities.clock.wall() - completeStart;
   // Where the time of a store goes (`wrangler tail`, the Workers logs, the output of `dev`).
   console.log(
     JSON.stringify({
@@ -175,7 +178,7 @@ export async function storeSite(
       ms: time.upload,
     }),
   );
-  const recordStart = Date.now();
+  const recordStart = capabilities.clock.wall();
   // Written one time (ADR 33): a key that R2 has is the site of the same job.
   await env.BUNDLES.put(`sites/${id}.json`, JSON.stringify({ ...site.right, cloud }), once());
   console.log(
@@ -188,7 +191,7 @@ export async function storeSite(
       readMs: time.read,
       uploadMs: time.upload,
       checkMs: checked - tarEnd,
-      siteJsonMs: Date.now() - recordStart,
+      siteJsonMs: capabilities.clock.wall() - recordStart,
     }),
   );
   return { _tag: "Right", right: { id, videos: videoFolders(manifests.keys()) } };
@@ -218,7 +221,7 @@ class Parts {
   }
 
   /** Adds `chunk` to the parts, uploading a part each time PART bytes are ready. */
-  async write(chunk: Uint8Array): Promise<void> {
+  async write(capabilities: Capabilities<WallClockCapability>, chunk: Uint8Array): Promise<void> {
     let rest = chunk;
     while (rest.length > 0) {
       const room = PART - this.pendingBytes;
@@ -230,20 +233,20 @@ class Parts {
       this.pending.push(rest.subarray(0, room));
       this.pendingBytes += room;
       rest = rest.subarray(room);
-      await this.flush();
+      await this.flush(capabilities);
     }
   }
 
   /** Uploads the bytes of the pending part, if there are any. */
-  async flush(): Promise<void> {
+  async flush(capabilities: Capabilities<WallClockCapability>): Promise<void> {
     if (this.pendingBytes === 0) return;
     const bytes = concat(this.pending);
     this.pending.length = 0;
     this.pendingBytes = 0;
     const partNumber = this.uploaded.length + 1;
-    const start = Date.now();
+    const start = capabilities.clock.wall();
     const part = await this.upload.uploadPart(partNumber, bytes);
-    this.time.upload += Date.now() - start;
+    this.time.upload += capabilities.clock.wall() - start;
     this.uploaded.push(part);
   }
 
@@ -258,6 +261,7 @@ class Parts {
  * the limit of the site, it stops uploading and only gives the chunks on: the reader refuses the
  * site. */
 function indexedStream(
+  capabilities: Capabilities<WallClockCapability>,
   body: ReadableStream<Uint8Array>,
   parts: Parts,
   limit: number,
@@ -269,16 +273,16 @@ function indexedStream(
   return new ReadableStream<Uint8Array>({
     async pull(controller) {
       for (;;) {
-        const start = Date.now();
+        const start = capabilities.clock.wall();
         const { value, done } = await reader.read();
-        time.read += Date.now() - start;
+        time.read += capabilities.clock.wall() - start;
         if (done) {
           if (over) {
             controller.close();
             return;
           }
           try {
-            await parts.flush();
+            await parts.flush(capabilities);
           } catch (error) {
             controller.error(error);
             return;
@@ -296,7 +300,7 @@ function indexedStream(
           return;
         }
         try {
-          await parts.write(value);
+          await parts.write(capabilities, value);
         } catch (error) {
           controller.error(error);
           return;
