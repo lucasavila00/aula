@@ -1,9 +1,10 @@
 // The JSON body of an action of the web app is read once: a Publish carries its action, commit
-// and title, and any missing or non-string field is empty.
+// and title, and any missing or non-string field is empty. A page carries the version of the web
+// app, and a visit from a tab of another version gets 409 with the URL to load again.
 
 import { expect, test } from "vitest";
 
-import { actionFields } from "../src/inertia.ts";
+import { actionFields, page } from "../src/inertia.ts";
 
 test("an action reads its JSON body once and gives each named string field, or an empty string", async () => {
   const commit = "a".repeat(40);
@@ -20,4 +21,28 @@ test("an action reads its JSON body once and gives each named string field, or a
     ["missing", ""],
     ["count", ""],
   ]);
+});
+
+test("a page carries the version of the web app, and a visit of another version gets 409 to load the URL again", async () => {
+  const url = "https://videos.example.com/projects/finance?state=open";
+  const props = { client: "Claude", redirectHost: "claude.ai", local: false, handle: "h" };
+  const visit = (headers: Record<string, string>) => page(new Request(url, { headers }), "new", "Authorize", props);
+
+  const first = visit({});
+  expect(first.headers.get("Content-Type")).toBe("text/html; charset=utf-8");
+  expect(await first.text()).toContain('"version":"new"');
+
+  const same = visit({ "X-Inertia": "true", "X-Inertia-Version": "new" });
+  expect(same.status).toBe(200);
+  expect(await same.json()).toMatchObject({
+    component: "Authorize",
+    version: "new",
+    url: "/projects/finance?state=open",
+  });
+
+  for (const old of [{ "X-Inertia-Version": "old" }, {}]) {
+    const stale = visit({ "X-Inertia": "true", ...old });
+    expect(stale.status).toBe(409);
+    expect(stale.headers.get("X-Inertia-Location")).toBe(url);
+  }
 });
