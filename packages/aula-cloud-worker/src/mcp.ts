@@ -326,7 +326,7 @@ export function mcpServer(
   server.registerTool(
     "show",
     {
-      description: `Shows a card of each video in the chat: its title, its project and draft (or published), the video, which plays in the card on a click on Play, and its link as Open in the app: <link> (a click opens the link in a new tab). The card does not publish. Call publish to publish a commit. Call show when you give the person videos, with 1 to ${String(MOST_CARDS)} links that list or publish gave.`,
+      description: `Shows a card of each video in the chat: its title, its project and draft (or published), the video, which plays in the card on a click on Play, and its link as Open in the app: <link> (a click opens the link in a new tab). While the build of a link runs, the card shows Loading…; when it failed, it shows Error; when it passed, Play plays the video. The card does not publish. Call publish to publish a commit. Call show when you give the person videos, with 1 to ${String(MOST_CARDS)} links that list or publish gave.`,
       inputSchema: fromJsonSchema<{ links: string[] }>({
         type: "object",
         properties: {
@@ -356,14 +356,19 @@ export function mcpServer(
     "watch",
     {
       description:
-        "Gives the URL of the files of the video of a link, with a token of one hour, and the URL of its player. Only the card of show calls it, on a click on Play.",
+        "Gives the URL of the files of the video of a link, with a token of one hour, and the URL of its player; or says that the build of the link is loading or failed. Only the card of show calls it, on a click on Play.",
       inputSchema: strings({ link: "The link of the video, as the card shows it." }),
       _meta: { ui: { resourceUri: CARD_URI, visibility: ["app"] } },
     },
     async ({ link }) => {
-      const urls = await watch(capabilities, env, config, link);
-      if ("refused" in urls) return answer(`watch refused:\n${urls.refused}`, true);
-      return { content: [{ type: "text", text: `${urls.site}\n${urls.player}` }], structuredContent: urls };
+      const watched = await watch(capabilities, env, config, link);
+      if ("refused" in watched) return answer(`watch refused:\n${watched.refused}`, true);
+      return {
+        content: [
+          { type: "text", text: watched.state === "ready" ? `${watched.site}\n${watched.player}` : watched.state },
+        ],
+        structuredContent: watched,
+      };
     },
   );
   server.registerResource("videos", CARD_URI, { title: "The videos", mimeType: CARD_TYPE }, (uri) => ({

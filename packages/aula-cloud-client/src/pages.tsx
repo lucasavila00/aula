@@ -1,7 +1,7 @@
 // The pages of the web app: each shows the props that its route of the Worker gives
 // (src/web.ts). The front page shows the published videos of each project under its banner;
 // the page of a project has tabs for its published videos, its drafts and its history (the
-// versions of main), and its code and builds with developer mode on. A video
+// versions of main), and its code, builds and deployments with developer mode on. A video
 // opens at its published link, in the player of its aula version. The git views of a draft and
 // of the code page are Cloudflare's Kumo block (kumo/artifacts/, copied in by
 // `npx @cloudflare/kumo add Artifacts`) and the hooks of @cloudflare/artifacts, which read the
@@ -16,13 +16,14 @@ import {
   Empty,
   Input,
   LayerCard,
+  LinkButton,
   Loader,
   Popover,
   Table,
   Text,
 } from "@cloudflare/kumo";
 import { ArtifactsProvider, useArtifactsLoaders, useCommitDiff, useCompareCommits } from "@cloudflare/artifacts/react";
-import { Link, router, usePage } from "@inertiajs/react";
+import { Link, router, usePage, usePoll } from "@inertiajs/react";
 import {
   type AuthorizeProps,
   branchUrl,
@@ -31,6 +32,7 @@ import {
   commitUrl,
   commitsUrl,
   countLine,
+  deploymentsUrl,
   draftsUrl,
   historyUrl,
   jobUrl,
@@ -47,6 +49,7 @@ import {
   type CodeProps,
   type CommitProps,
   type CommitsProps,
+  type DeploymentsProps,
   type DraftFilter,
   type DraftState,
   type HistoryProps,
@@ -55,6 +58,7 @@ import {
   type JobState,
   type Pages,
   type RepositoryBuildsProps,
+  type RepositoryDeploymentsProps,
   type RepositoryProps,
   type Squashed,
   type VersionProps,
@@ -101,6 +105,46 @@ const CARD_SHADOW = "[box-shadow:0_0_0_1px_var(--color-page-line)]!";
 const PICTURE_FILL = "bg-kumo-fill";
 const BANNER_TEXT = "text-[18px] leading-7 text-kumo-subtle upto640:text-lg upto640:leading-6";
 const SMALL = "text-kumo-subtle text-[14px] leading-5";
+
+/** The state of the one Open video button: the build runs, it failed, or the video is ready. */
+export type OpenVideoProps =
+  | { readonly state: "loading" }
+  | { readonly state: "error" }
+  | { readonly state: "ready"; readonly href: string };
+
+/** The one Open video button of a draft: greyed Loading… while its build runs, greyed Error when
+ * the build failed, and Open video when it passed. Nothing else. */
+export function OpenVideo(props: OpenVideoProps) {
+  if (props.state === "ready") {
+    return (
+      <LinkButton variant="primary" size="sm" href={props.href}>
+        Open video
+      </LinkButton>
+    );
+  }
+  return (
+    <Button variant="secondary" size="sm" disabled>
+      {props.state === "loading" ? "Loading…" : "Error"}
+    </Button>
+  );
+}
+
+/** The state of the Open video button of a draft, from its check and the link of its first video. */
+export function openVideoOf(check: Check, link: string | null | undefined): OpenVideoProps {
+  if (check.state === "building") return { state: "loading" };
+  if (check.state === "passed" && link != null && link !== "") return { state: "ready", href: link };
+  return { state: "error" };
+}
+
+/** How often a page with a running build reloads its data. */
+const RELOAD_WHILE_BUILDING_MS = 2000;
+
+/** Reloads the page data (an Inertia partial reload) while a test of the page is true. The caller
+ * mounts it only while a build runs, so it stops and cleans up its timer when the build ends. */
+function ReloadWhileBuilding({ only }: { readonly only: readonly string[] }) {
+  usePoll(RELOAD_WHILE_BUILDING_MS, { only: [...only] }, { autoStart: true });
+  return null;
+}
 
 /** The strings of the shared playlist in English: the web app has one language. */
 const PLAYLIST_STRINGS: PlaylistStrings = {
@@ -177,20 +221,25 @@ function Tabs({
   );
 }
 
-/** The tabs of the home pages: Projects, and Builds with developer mode on. */
-function HomeTabs({ current }: { current: "repositories" | "builds" }) {
+/** The tabs of the home pages: Projects, and Builds and Deployments with developer mode on. */
+function HomeTabs({ current }: { current: "repositories" | "builds" | "deployments" }) {
   const { bar } = usePage<{ bar: TopBarData }>().props;
-  const tabs: { id: "repositories" | "builds"; href: string; label: string }[] = [
+  const tabs: { id: "repositories" | "builds" | "deployments"; href: string; label: string }[] = [
     { id: "repositories", href: "/", label: "Projects" },
   ];
-  if (bar.developerMode) tabs.push({ id: "builds", href: "/builds", label: "Builds" });
+  if (bar.developerMode) {
+    tabs.push(
+      { id: "builds", href: "/builds", label: "Builds" },
+      { id: "deployments", href: deploymentsUrl(), label: "Deployments" },
+    );
+  }
   return <Tabs label="Home tabs" current={current} tabs={tabs} />;
 }
 
-type RepositoryTab = "videos" | "code" | "branches" | "builds" | "history";
+type RepositoryTab = "videos" | "code" | "branches" | "builds" | "deployments" | "history";
 
-/** The tabs of a project: Videos, Drafts, Code and Builds with developer mode on, and History
- * (the versions of main). */
+/** The tabs of a project: Videos, Drafts, Code, Builds and Deployments with developer mode on, and
+ * History (the versions of main). */
 function RepositoryTabs({ repository, current }: { repository: string; current: RepositoryTab }) {
   const { bar } = usePage<{ bar: TopBarData }>().props;
   const tabs: { id: RepositoryTab; href: string; label: ReactNode }[] = [
@@ -212,6 +261,7 @@ function RepositoryTabs({ repository, current }: { repository: string; current: 
         ),
       },
       { id: "builds", href: `${repositoryUrl(repository)}/builds`, label: "Builds" },
+      { id: "deployments", href: deploymentsUrl(repository), label: "Deployments" },
     );
   }
   tabs.push({ id: "history", href: historyUrl(repository), label: "History" });
@@ -302,16 +352,6 @@ function JobStateBadge({ state }: { state: JobState }) {
         ? "error"
         : "warning";
   return <Badge variant={variant}>{state}</Badge>;
-}
-
-/** The check of a job row for the lists that show the check of a commit. */
-function checkOfJobState(
-  job: Pick<JobRow, "state" | "step">,
-): Pick<Check, "state"> & { step?: string | null | undefined } {
-  if (job.state === "passed") return { state: "passed" };
-  if (job.state === "failed" || job.state === "stopped") return { state: "failed" };
-  if (job.state === "refused") return { state: "refused" };
-  return { state: "building", step: job.step };
 }
 
 /** A video in the player of its aula version, in a frame of the media origin. */
@@ -603,22 +643,28 @@ export function Branches({ bar, repository, filter, counts, branches }: Branches
                     <CheckBadge check={branch.check} />
                   </Table.Cell>
                 )}
-                <Table.Cell className="text-right">
-                  {branch.state === "open" && (
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      aria-label={`Close ${branch.name}`}
-                      onClick={() => closeDraft(repository, branch.name, branch.commit)}
-                    >
-                      Close
-                    </Button>
-                  )}
+                <Table.Cell>
+                  <span className="flex items-center justify-end gap-2">
+                    <OpenVideo {...openVideoOf(branch.check, branch.link)} />
+                    {branch.state === "open" && (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        aria-label={`Close ${branch.name}`}
+                        onClick={() => closeDraft(repository, branch.name, branch.commit)}
+                      >
+                        Close
+                      </Button>
+                    )}
+                  </span>
                 </Table.Cell>
               </Table.Row>
             ))}
           </Table.Body>
         </Table>
+      )}
+      {branches.some((branch) => branch.check.state === "building") && (
+        <ReloadWhileBuilding only={["branches", "counts"]} />
       )}
     </ProjectShell>
   );
@@ -715,39 +761,6 @@ function Part({
   );
 }
 
-/** The newest build of a draft: its state, its step while it runs, when it started, the link to
- * its page, and Retry when it failed. */
-function BuildLine({ job, retryable }: { job: JobRow | null | undefined; retryable: boolean }) {
-  if (job == null) return <p className="text-kumo-subtle">The build starts soon.</p>;
-  const active = job.state === "waiting" || job.state === "running";
-  return (
-    <div className="flex flex-wrap items-center gap-3">
-      <JobStateBadge state={job.state} />
-      {job.step != null && job.step !== "" && <span>{job.step}</span>}
-      <span className="text-kumo-subtle">{active ? `started ${job.time}` : job.time}</span>
-      <span className="ml-auto flex items-center gap-2">
-        {(job.state === "failed" || job.state === "stopped") && (
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => retryJob(job, "job")}
-            disabled={!retryable}
-            title={retryable ? undefined : "A build of this commit is waiting or running."}
-          >
-            Retry
-          </Button>
-        )}
-        <Link
-          className="font-medium text-kumo-link hover:underline"
-          href={jobUrl(job.project, job.commit, job.kind, job.n)}
-        >
-          View build
-        </Link>
-      </span>
-    </div>
-  );
-}
-
 /** The commits of a draft or of a version: each subject links to its commit page. */
 function CommitList({
   repository,
@@ -787,7 +800,6 @@ export function Branch({
   version,
   check,
   builds,
-  retryable,
   commits,
   title,
   videos,
@@ -804,11 +816,14 @@ export function Branch({
             {title}
           </Text>
           <StateBadge state={state} />
-          {state === "open" && (
-            <Button variant="secondary" className="ml-auto" onClick={() => closeDraft(repository, branch, commit)}>
-              Close
-            </Button>
-          )}
+          <span className="ml-auto flex items-center gap-2">
+            <OpenVideo {...openVideoOf(check, videos[0]?.link)} />
+            {state === "open" && (
+              <Button variant="secondary" onClick={() => closeDraft(repository, branch, commit)}>
+                Close
+              </Button>
+            )}
+          </span>
         </div>
         <p className={`flex flex-wrap items-center gap-2 ${SMALL}`}>
           <span className="font-mono">{branch}</span>
@@ -826,42 +841,13 @@ export function Branch({
           )}
         </p>
       </div>
-      <Part label="Build" title="Build">
-        <BuildLine job={newestJob(builds)} retryable={retryable} />
-        {behind != null && behind !== "" && <Banner variant="alert" title="Older aula" description={behind} />}
-      </Part>
-      {check.state === "failed" || check.state === "refused" ? (
+      {behind != null && behind !== "" && <Banner variant="alert" title="Older aula" description={behind} />}
+      {check.state === "building" && (
+        <ReloadWhileBuilding only={["check", "videos", "builds", "retryable", "behind", "changes"]} />
+      )}
+      {bar.developerMode && (check.state === "failed" || check.state === "refused") && (
         <Part label="Errors" title="Errors">
           <pre className="m-0 overflow-x-auto text-xs whitespace-pre-wrap">{check.errors}</pre>
-        </Part>
-      ) : (
-        <Part label="Videos" title={check.state === "passed" ? plural(videos.length, "video", "videos") : "Videos"}>
-          {check.state === "building" ? (
-            <p className="text-kumo-subtle">The videos show when the build passes.</p>
-          ) : videos.length === 0 ? (
-            <p className="text-kumo-subtle">The build has no video.</p>
-          ) : (
-            <ul className="flex flex-col gap-2">
-              {videos.map((video) => (
-                <li key={video.video} className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                  <a className="font-medium text-kumo-link hover:underline" href={video.link}>
-                    {video.title}
-                  </a>
-                  <span className="text-kumo-subtle">{plural(video.chapters, "chapter", "chapters")}</span>
-                  {bar.developerMode && <code className="text-[12px] text-kumo-subtle">{video.video}</code>}
-                  {video.main != null && (
-                    <a
-                      className="ml-auto text-kumo-subtle hover:underline"
-                      href={video.main}
-                      aria-label={`Published version of ${video.title}`}
-                    >
-                      Published version
-                    </a>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
         </Part>
       )}
       <VideoChanges changes={changes} check={check} developerMode={bar.developerMode} />
@@ -917,7 +903,10 @@ export function Branch({
       {bar.developerMode && (
         <section aria-label="Builds" className="flex flex-col gap-2">
           <Text variant="heading">Builds of {commit.slice(0, 7)}</Text>
-          <BuildsTable builds={builds} />
+          <JobsTable
+            jobs={builds}
+            empty={{ title: "No build yet", description: "A push to a draft starts a build." }}
+          />
         </section>
       )}
       {bar.developerMode && (
@@ -1126,7 +1115,11 @@ export function Commit({
           {commitSubject(commit.message)}
         </Text>
         {bar.developerMode && <CheckBadge check={commit.check} />}
+        <span className="ml-auto">
+          <OpenVideo {...openVideoOf(commit.check, commit.videos[0]?.link)} />
+        </span>
       </div>
+      {commit.check.state === "building" && <ReloadWhileBuilding only={["commit", "changes", "behind", "retryable"]} />}
       {body !== "" && (
         <pre className="m-0 font-app text-[14px] leading-5 break-words whitespace-pre-wrap text-kumo-subtle">
           {body}
@@ -1150,7 +1143,7 @@ export function Commit({
         <pre className="overflow-x-auto rounded-lg border border-kumo-hairline p-4 text-xs">{commit.check.errors}</pre>
       )}
       <VideoChanges changes={changes} check={commit.check} developerMode={bar.developerMode} />
-      {commit.jobs.length > 0 && (
+      {bar.developerMode && commit.jobs.length > 0 && (
         <section aria-label="Jobs" className="flex flex-col gap-2">
           <div className="flex flex-wrap items-center gap-3">
             <Text variant="heading">Jobs</Text>
@@ -1180,20 +1173,6 @@ export function Commit({
           </ul>
         </section>
       )}
-      {commit.videos.length > 0 && (
-        <section aria-label="Videos" className="flex flex-col gap-2">
-          <Text variant="heading">Videos</Text>
-          <ul className="flex flex-col gap-1">
-            {commit.videos.map((video) => (
-              <li key={video.video}>
-                <a className="underline" href={video.link}>
-                  {video.title}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
       {bar.developerMode && (
         <section aria-label="Code diff" className="flex flex-col gap-2">
           <Text variant="heading">Code diff against parent</Text>
@@ -1206,67 +1185,62 @@ export function Commit({
   );
 }
 
-/** The table of the jobs: each row links to its project, its draft, its job and, when it is a
- * version of main, the version. */
-function BuildsTable({ builds }: { builds: readonly JobRow[] }) {
-  if (builds.length === 0) {
-    return <Empty title="No build yet" description="A push to a draft starts a build." />;
-  }
+/** A job row of a plain list: a deployment row also names its draft from the version of main. */
+type ListedJob = JobRow & { readonly draft?: string | null | undefined };
+
+/** The plain table of jobs, newest first: state, project, draft, commit and time. A row opens the
+ * page of its job. */
+function JobsTable({
+  jobs,
+  empty,
+}: {
+  readonly jobs: readonly ListedJob[];
+  readonly empty: { readonly title: string; readonly description: string };
+}) {
+  if (jobs.length === 0) return <Empty title={empty.title} description={empty.description} />;
   return (
     <Table>
       <Table.Header>
         <Table.Row>
+          <Table.Head>State</Table.Head>
           <Table.Head>Project</Table.Head>
           <Table.Head>Draft</Table.Head>
           <Table.Head>Commit</Table.Head>
-          <Table.Head>State</Table.Head>
           <Table.Head>Time</Table.Head>
-          <Table.Head>Version</Table.Head>
         </Table.Row>
       </Table.Header>
       <Table.Body>
-        {builds.map((job) => (
-          <Table.Row key={job.id}>
-            <Table.Cell>
-              <Link href={repositoryUrl(job.project)}>{job.project}</Link>
-            </Table.Cell>
-            <Table.Cell>
-              <Link href={branchUrl(job.project, job.branch)}>{job.branch}</Link>
-            </Table.Cell>
-            <Table.Cell>
-              <Link href={jobUrl(job.project, job.commit, job.kind, job.n)}>
-                <Text variant="mono-secondary">{job.commit.slice(0, 7)}</Text>
-              </Link>
-            </Table.Cell>
-            <Table.Cell>
-              <CheckBadge check={checkOfJobState(job)} />
-              {(job.state === "failed" || job.state === "stopped") && job.step != null && (
-                <span className="ml-2 text-[14px] leading-5 text-kumo-subtle">{job.step}</span>
-              )}
-            </Table.Cell>
-            <Table.Cell>{job.time}</Table.Cell>
-            <Table.Cell>
-              {job.version == null ? (
-                "—"
-              ) : (
-                <Link href={versionUrl(job.project, job.version)}>version {String(job.version)}</Link>
-              )}
-            </Table.Cell>
-          </Table.Row>
-        ))}
+        {jobs.map((job) => {
+          const href = jobUrl(job.project, job.commit, job.kind, job.n);
+          return (
+            <Table.Row key={job.id} className="cursor-pointer hover:bg-kumo-tint" onClick={() => router.visit(href)}>
+              <Table.Cell>
+                <JobStateBadge state={job.state} />
+              </Table.Cell>
+              <Table.Cell>{job.project}</Table.Cell>
+              <Table.Cell>{job.draft ?? job.branch}</Table.Cell>
+              <Table.Cell>
+                <Link href={href} onClick={(event) => event.stopPropagation()}>
+                  <Text variant="mono-secondary">{job.commit.slice(0, 7)}</Text>
+                </Link>
+              </Table.Cell>
+              <Table.Cell>{job.time}</Table.Cell>
+            </Table.Row>
+          );
+        })}
       </Table.Body>
     </Table>
   );
 }
 
-/** The global page of the builds: every build, newest first. */
+/** The global page of the builds: every build job, newest first. */
 export function Builds({ bar, builds }: BuildsProps) {
   return (
     <Shell bar={bar} tabs={<HomeTabs current="builds" />}>
       <Text variant="heading" size="lg">
         Builds
       </Text>
-      <BuildsTable builds={builds} />
+      <JobsTable jobs={builds} empty={{ title: "No build yet", description: "A push to a draft starts a build." }} />
     </Shell>
   );
 }
@@ -1278,7 +1252,38 @@ export function RepositoryBuilds({ bar, repository, builds }: RepositoryBuildsPr
       <Text variant="heading" size="lg">
         Builds of {repository}
       </Text>
-      <BuildsTable builds={builds} />
+      <JobsTable jobs={builds} empty={{ title: "No build yet", description: "A push to a draft starts a build." }} />
+    </ProjectShell>
+  );
+}
+
+/** The global page of the deployments: the build jobs of main (one for each publish), newest
+ * first. */
+export function Deployments({ bar, deployments }: DeploymentsProps): ReactNode {
+  return (
+    <Shell bar={bar} tabs={<HomeTabs current="deployments" />}>
+      <Text variant="heading" size="lg">
+        Deployments
+      </Text>
+      <JobsTable
+        jobs={deployments}
+        empty={{ title: "No deployment yet", description: "Publish a draft to make a deployment." }}
+      />
+    </Shell>
+  );
+}
+
+/** The page of the deployments of one repository. */
+export function RepositoryDeployments({ bar, repository, deployments }: RepositoryDeploymentsProps) {
+  return (
+    <ProjectShell bar={bar} repository={repository} tab="deployments">
+      <Text variant="heading" size="lg">
+        Deployments of {repository}
+      </Text>
+      <JobsTable
+        jobs={deployments}
+        empty={{ title: "No deployment yet", description: "Publish a draft to make a deployment." }}
+      />
     </ProjectShell>
   );
 }
@@ -1570,6 +1575,8 @@ export const pages: { readonly [Name in keyof Pages]: (props: Pages[Name]) => Re
   Commit,
   Builds,
   RepositoryBuilds,
+  Deployments,
+  RepositoryDeployments,
   Job,
   History,
   Version,
