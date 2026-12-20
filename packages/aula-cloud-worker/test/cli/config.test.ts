@@ -1,6 +1,5 @@
 // The settings of an install (aula-cloud.jsonc) against the base config of the release: the
-// routes, the vars and the rate limiting bindings that `aula-cloud wrangler` adds, and the errors
-// of a missing or wrong field.
+// routes and the vars that `aula-cloud wrangler` adds, and the errors of a missing or wrong field.
 
 import { readFileSync } from "node:fs";
 
@@ -28,7 +27,7 @@ const settings = (change: Record<string, unknown>) => {
 /** The settings of the example with the fields of `change` changed in `limits`. */
 const limits = (change: Record<string, unknown>) => settings({ limits: { ...LIMITS, ...change } });
 
-test("the example gives the routes, the vars and the rate limits, and keeps the base config", () => {
+test("the example gives the routes and the vars, and keeps the base config", () => {
   const config: unknown = parse(wranglerConfig(BASE, EXAMPLE, false));
   expect(Reflect.get(Object(config), "routes")).toEqual([
     { pattern: "videos.example.com", custom_domain: true },
@@ -45,10 +44,7 @@ test("the example gives the routes, the vars and the rate limits, and keeps the 
     TOKENS_PER_PERSON_PER_HOUR: 30,
     TOOL_CALLS_PER_PERSON_PER_HOUR: 600,
   });
-  expect(Reflect.get(Object(config), "ratelimits")).toEqual([
-    { name: "TOKEN_LIMIT", namespace_id: "2132001", simple: { limit: 30, period: 60 } },
-    { name: "TOOL_CALL_LIMIT", namespace_id: "2132002", simple: { limit: 600, period: 60 } },
-  ]);
+  expect(Reflect.get(Object(config), "ratelimits")).toBeUndefined();
   expect(Reflect.get(Object(config), "main")).toBe("../node_modules/@beff/aula-cloud/dist/worker.js");
   expect(Reflect.get(Object(config), "observability")).toEqual({ enabled: true });
   expect(Reflect.get(Object(config), "ai")).toEqual({ binding: "AI" });

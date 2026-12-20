@@ -84,20 +84,12 @@ async function tokenFingerprint(secret: string): Promise<string> {
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-/** The write token secret of an Authorization header: `Bearer <token>` or the password of
- * `Basic <user>:<token>`, without its "?expires=" part. */
+/** The write token secret of an Authorization header `Bearer <token>`, without its "?expires="
+ * part. */
 function tokenSecret(authorization: string | null | undefined): string | null | undefined {
   if (authorization == null) return null;
-  const value = authorization.trim();
-  let token = /^Bearer\s+(.+)$/i.exec(value)?.[1];
-  if (token == null) {
-    const basic = /^Basic\s+(.+)$/i.exec(value)?.[1];
-    if (basic == null || basic.length % 4 === 1 || !/^[A-Za-z0-9+/]*={0,2}$/.test(basic)) return null;
-    const decoded = atob(basic);
-    const colon = decoded.indexOf(":");
-    if (colon < 0) return null;
-    token = decoded.slice(colon + 1);
-  }
+  const token = /^Bearer\s+(.+)$/i.exec(authorization.trim())?.[1];
+  if (token == null) return null;
   const secret = token.trim().split("?expires=")[0] ?? "";
   return secret === "" ? null : secret;
 }

@@ -17,11 +17,11 @@ Each install sets its limits in the required field `limits` of `aula-cloud.jsonc
 
 - **Builds.** The Workflow `Build` takes the email of the pusher from the committer of the pushed commit. The D1 row of each build job keeps that email (`pushed_by`) and the time of the start, the push time for a push build (`started_at`): a push over `buildsPerPersonPerHour` is refused before it starts a Container. Its row and its R2 job have the state `refused` and the message with the time to push a new commit. A refused build is not built later by itself; a new push starts a new build. The message goes through the same pages and `list` line as a failed build.
 - **Builds at once.** The Durable Object `BuildGate` holds the active build keys of the install, in its storage. A build asks it for a slot and waits in FIFO order when `buildsAtOnce` builds run; it releases the slot when the build ends. A base build that a running build starts uses its parent's slot. There is no separate queue of refused builds and no retry of one.
-- **Write tokens and tool calls.** The Workers Rate Limiting bindings `TOKEN_LIMIT` and `TOOL_CALL_LIMIT` take their numbers from `tokensPerPersonPerHour` and `toolCallsPerPersonPerHour` (`ratelimits` of `wrangler.base.jsonc`, set by `npx aula-cloud wrangler`), keyed by the email of the person. A call over a limit gets HTTP 429 with the message and the time to try again.
+- **Write tokens and tool calls.** The D1 table `starts` keeps one row for each write token of `remote` and each MCP tool call of the last hour: its kind, the email of the person and the time. A call adds its row only when the person has fewer rows of that kind than the limit; the same batch deletes the rows older than one hour. A call over a limit gets HTTP 429 with the message and the time to try again: one hour after the oldest row.
 
 ## Why
 
-The limits are a decision of each company, so they are settings of the install, not constants of the release. D1 already keeps each build with who pushed it and when, so the build limit needs no new service. The Workers Rate Limiting bindings count the MCP calls before the MCP server handles them. The gate is one Durable Object per install because the Worker has no shared memory between its Durable Objects.
+The limits are a decision of each company, so they are settings of the install, not constants of the release. D1 already keeps each build with who pushed it and when, so the build limit needs no new service. The MCP calls are counted in D1 in the same way, before the MCP server handles them. Workers Rate Limiting cannot count them: its period is 10 or 60 seconds, not one hour. The gate is one Durable Object per install because the Worker has no shared memory between its Durable Objects.
 
 ## Consequences
 

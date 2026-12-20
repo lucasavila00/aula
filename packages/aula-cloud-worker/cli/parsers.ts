@@ -6,7 +6,7 @@ import type { JSONSchema7, NumberFormat, StringFormat } from "@beff/client";
 import type { Diff, Snapshot } from "aula-cloud-core";
 
 import parse from "../generated/parser.js";
-import { LIMIT_FIELDS } from "../src/limits.ts";
+import { isLimit, LIMIT_VARS, type LimitsOf } from "../src/limits.ts";
 
 /** An absolute URL, such as `https://videos.acme.com`. */
 type Url = StringFormat<"Url">;
@@ -28,23 +28,21 @@ export interface InstallSettings {
   /** The language of the repositories that the app builds. */
   language: "en" | "pt-BR" | "es";
   /** The limits of each person and of the install, each a whole number of 1 or more. */
-  limits: {
-    /** The builds that one person's pushes start in one hour. */
-    readonly buildsPerPersonPerHour: WholeNumber;
-    /** The builds that run at once in the install; a new build waits for a free one. */
-    readonly buildsAtOnce: WholeNumber;
-    /** The write tokens that `remote` gives one person in one hour. */
-    readonly tokensPerPersonPerHour: WholeNumber;
-    /** The MCP tool calls of one person in one hour. */
-    readonly toolCallsPerPersonPerHour: WholeNumber;
-  };
+  limits: LimitsOf<WholeNumber>;
   /** `true` turns on Workers traces: each request shows the time of each binding call and
    * subrequest (D1, R2, KV, Artifacts, fetch). The default is `false`. */
   traces?: boolean | null | undefined;
 }
 
+/** A JSON-RPC message of an MCP request that calls a tool: rate.ts counts it. */
+interface McpToolCall {
+  method: "tools/call";
+  params: { name: string };
+}
+
 const parsers = parse.buildParsers<{
   InstallSettings: InstallSettings;
+  McpToolCall: McpToolCall;
   Snapshot: Snapshot;
   Diff: Diff;
 }>({
@@ -57,7 +55,7 @@ const parsers = parse.buildParsers<{
   },
   numberFormats: {
     WholeNumber: {
-      validator: (input) => Number.isSafeInteger(input) && input >= 1,
+      validator: isLimit,
       errorMessage: () => "expected a whole number of 1 or more",
     },
   },
@@ -76,7 +74,7 @@ function limitsSchema(schema: JSONSchema7): JSONSchema7 {
     }
     const next: JSONSchema7 = { ...field };
     delete next.format;
-    if ((LIMIT_FIELDS as readonly string[]).includes(name)) {
+    if (Object.hasOwn(LIMIT_VARS, name)) {
       next.type = "integer";
       next.minimum = 1;
     }
