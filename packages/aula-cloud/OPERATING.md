@@ -171,7 +171,7 @@ To restore an archived repository, delete its row in D1:
 npx wrangler d1 execute DB --remote --command "DELETE FROM archived_repositories WHERE repository = '<name>'"
 ```
 
-To delete an archived repository for good, delete its git repository in Artifacts, its objects in R2 and its row in D1. `npx wrangler r2 bucket list` names the bucket of the Worker; the keys are `builds/<name>/…`, `running/<name>/…`, and the `sites/<id>.tar` and `sites/<id>.json` of its builds:
+To delete an archived repository for good, delete its git repository in Artifacts, its objects in R2 and its row in D1. `npx wrangler r2 bucket list` names the bucket of the Worker; the keys are `builds/<name>/…`, and the `sites/<id>.tar` and `sites/<id>.json` of its builds (the `site` of each `builds/<name>/<commit>.json` that passed):
 
 ```bash
 npx wrangler artifacts repos delete <name> --namespace default -y
@@ -368,9 +368,8 @@ A build has 30 minutes, and the app does not start it again. The Worker logs a J
 
 | Key                                  | Is                                                                                                                                                 | If you delete it                                                                                                  |
 | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `sites/<id>.tar`, `sites/<id>.json`  | The files of one build's site as one tar (but its player files), and the index of its files (their offsets, sizes and content types, the aula version, the player id and the open path). | Each link of that site stops, a published link too.                                                               |
+| `sites/<id>.tar`, `sites/<id>.json`  | The files of the site of one commit as one tar (but its player files), and the index of its files (their offsets, sizes and content types, the aula version, the player id and the open path). | Each link of that site stops, a published link too.                                                               |
 | `builds/<repository>/<commit>.json`  | The result of the build of a commit.                                                                                                               | The commit shows as building, gets no new build, and cannot be published.                                         |
-| `running/<repository>/<commit>.json` | The step of a build that runs. The build deletes it when it ends.                                                                                  | `list` shows only `building` for that commit.                                                                     |
 | `hosted/<sha256>/<name>`             | A hosted file, from aula's host.                                                                                                                   | The Worker gets it from aula's host again the next time it needs it.                                             |
 | `blobs/<sha256>`                     | One player file, by the SHA-256 of its bytes. Each site with the same file uses it.                                                                | Each video whose player has the file stops.                                                                       |
 | `players/<player id>.json`           | The paths of the files of one player, each with its SHA-256. Each site with the same player bytes uses it.                                         | Each video of that player stops.                                                                                  |

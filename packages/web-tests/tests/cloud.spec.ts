@@ -2087,6 +2087,10 @@ document.body.append(frame);
     expect(mainLine).toBe(`  main @${fourth.commit}: ${published("two-columns")} ${published("two-columns-short")}`);
     // The build of the merge has a step more: the merge.
     expect(mainSteps).toMatch(/^ {4}wait \d+ s · Container start \d+ s · git checkout \d+ s · merge \d+ s · npm ci /);
+    // The site of the merge is named by the merge commit, not by the draft commit (ADR 33).
+    const mergeSite = Reflect.get(Object(r2Json(app, `builds/finance/${fourth.commit}.json`)), "site");
+    expect(mergeSite).toMatch(/^[a-z2-7]{52}$/);
+    expect(mergeSite).not.toBe(Reflect.get(Object(r2Json(app, `builds/finance/${alice}.json`)), "site"));
   });
 
   await test.step("two branches that changed the same line conflict", async () => {
@@ -2409,7 +2413,6 @@ document.body.append(frame);
     expect(refused).toContain('git commit --allow-empty -m "Build again" && git push');
     expect(refused).not.toContain("/r/finance/@");
     expect(r2Has(app, `builds/finance/${refusedCommit}.json`)).toBe(true);
-    expect(r2Has(app, `running/finance/${refusedCommit}.json`)).toBe(false);
     expect(
       d1Rows(app, `SELECT state FROM builds WHERE repository = 'finance' AND "commit" = '${refusedCommit}'`)[0]?.[
         "state"

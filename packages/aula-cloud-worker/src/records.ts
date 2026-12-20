@@ -4,7 +4,8 @@
 // (ADR 31; cache.ts). The Worker makes the table on first use (`tables`): an install has no schema
 // step. Until aula v1 an install is disposable (ADR 27): a release changes the table in place.
 //
-// A build row has the id `<repository>@<commit>`. It is written before the Container starts and
+// A build row has the id `<repository>@<commit>`. It is written before the Container starts,
+// keeps the step of the build while it runs (R2 keeps no state that changes, ADR 33), and is
 // updated after the build JSON goes to R2. An archived repository row marks a repository as hidden
 // and closed: its git repository and its sites stay, and deleting the row restores it.
 
@@ -212,6 +213,38 @@ export async function buildRefused(db: D1Database, build: BuildStart): Promise<v
       pushedBy,
     )
     .run();
+}
+
+/** A build that runs: its step now, and the time of its push (milliseconds since the epoch). */
+export interface Running {
+  readonly step: string;
+  readonly started: number;
+}
+
+/** The build of `commit` in `repository` that runs is at `step`. */
+export async function buildStep(db: D1Database, repository: string, commit: string, step: string): Promise<void> {
+  await (
+    await tables(db)
+  )
+    .prepare("UPDATE builds SET step = ? WHERE id = ? AND state = 'building'")
+    .bind(step, buildId(repository, commit))
+    .run();
+}
+
+/** The step of the build of `commit` in `repository` that runs, or null when it has no step yet
+ * or has ended. */
+export async function readRunning(
+  db: D1Database,
+  repository: string,
+  commit: string,
+): Promise<Running | null | undefined> {
+  const row = await (
+    await tables(db)
+  )
+    .prepare("SELECT step, started_at FROM builds WHERE id = ? AND state = 'building' AND step IS NOT NULL")
+    .bind(buildId(repository, commit))
+    .first<{ readonly step: string; readonly started_at: string }>();
+  return row == null ? null : { step: row.step, started: Date.parse(row.started_at) };
 }
 
 /** The build ended: `passed` with its site, or `failed` with the step that failed. */

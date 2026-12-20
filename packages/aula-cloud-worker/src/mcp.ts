@@ -6,10 +6,10 @@ import { type CallToolResult, fromJsonSchema, McpServer } from "@modelcontextpro
 import { cardLine, plural, type StoredDiff, videoLinks } from "aula-cloud-core";
 
 import { behindListOfBuild } from "./behind.ts";
-import { type Built, ERRORS_LENGTH, readBuild, readDiff, readRunning, type Running, stepLine } from "./build.ts";
+import { type Built, ERRORS_LENGTH, readBuild, readDiff, stepLine } from "./build.ts";
 import { draftState, refsOf, versionsAt } from "./cache.ts";
 import type { Env, Settings } from "./env.ts";
-import { archivedRepositories, archivedRepository } from "./records.ts";
+import { archivedRepositories, archivedRepository, readRunning, type Running } from "./records.ts";
 import { cloneCommand, headerKey, remote, repositoryNames, REPOSITORY_RULE, validRepository } from "./repos.ts";
 import { CARD_TYPE, CARD_URI, cardHtml, MOST_CARDS, show, watch } from "./show.ts";
 
@@ -134,7 +134,7 @@ export function mcpServer(env: Env, config: Settings, user: string, personName: 
         for (const { name, commit } of heads) {
           if (ended.some((head) => head.name === name)) continue;
           const built = await readBuild(env.BUNDLES, repository, commit);
-          const running = built == null ? await readRunning(env.BUNDLES, repository, commit) : null;
+          const running = built == null ? await readRunning(env.DB, repository, commit) : null;
           const diff = name === "main" ? null : await readDiff(env.BUNDLES, repository, commit);
           const older = await behindListOfBuild(env.BUNDLES, built);
           lines.push(branchLine(config.app, repository, name, commit, built, running, diff, older));

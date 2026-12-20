@@ -17,7 +17,8 @@ The Cloudflare Worker of aula-cloud, as TypeScript with the Workers types, and t
 | `src/mcp.ts` | The MCP server and its tools `list` (the latest version, the open drafts, the diff line of a draft, and the older-aula line), `remote`, `publish` and `show`. |
 | `src/behind.ts` | Whether a site was made with an older aula than this app, and the warning and the list line of that build. |
 | `src/show.ts` | The tool `show`: the cards of the links that it reads, with the title, project, draft or published, and link, from `aula-cloud-core`. The card view itself is in `aula-cloud-client`. |
-| `src/upload.ts` | The store of a site of `aula site` from a build: one multipart upload of its tar into R2 and the checks of the site. |
+| `src/upload.ts` | The store of a site of `aula site` from a build: one multipart upload of its tar into R2 and the checks of the site. The id of a site comes from its repository and commit (`siteId`). |
+| `src/r2.ts` | The put options of every R2 write (`once`, `If-None-Match: *`): R2 is immutable (ADR 33). |
 | `src/tar.ts` | Reads a tar stream one file at a time, with the offset of each file's data in the archive. |
 | `src/site.ts` | The index of a site in R2 (`sites/<id>.json`): `readSite`, `fileBody` (a ranged get of `sites/<id>.tar`), `byteRange` and `fileJson`. |
 | `src/player-files.ts`, `src/mime.ts` | The player files of the sites, one copy of each in R2 (`blobs/<sha256>`, `players/<player id>.json`), and the content type of each stored file. |
@@ -33,7 +34,7 @@ The Cloudflare Worker of aula-cloud, as TypeScript with the Workers types, and t
 | `src/narration.ts` | The voice `cloud/voice` (ADR 32): the table of the model and the speaker of each language, one adapter for the input shape of each model, the call of Cloudflare AI, and the speech as a 24 kHz WAV file. |
 | `src/narration-worker.ts` | The entrypoints of the narration: `Narration` (the service of contract 1 for the Container) and `DevAI`, the `AI` binding of `aula-cloud wrangler --dev`. |
 | `src/narration-service.ts` | The request handler of the narration service: parses each request with the Beff types of contract 1, answers the missing cues, the speech of Cloudflare AI and the store of each finished cue at `cues/<sha256>`. |
-| `src/records.ts` | The `builds` and `archived_repositories` tables of D1, made on first use: the lists, the pages and the top bar of a video page; the claim of a build of a push under `buildsPerPersonPerHour` (`pushed_by`, `started_at`) and its refusal. |
+| `src/records.ts` | The `builds` and `archived_repositories` tables of D1, made on first use: the lists, the pages and the top bar of a video page; the claim of a build of a push under `buildsPerPersonPerHour` (`pushed_by`, `started_at`) and its refusal; the step of a build that runs (`builds.step`). |
 | `src/preferences.ts` | The `preferences` table of D1, made on first use with no migration: the developer mode of each person and `POST /api/preferences`. |
 | `src/container.ts` | Stops a build Container: SIGTERM, waits up to 5 s for its exit, and destroys it only if it still runs. |
 | `src/guard.ts`, `src/pack.ts`, `src/pkt.ts` | `/git/<repository>.git`: git's smart HTTP to Artifacts with the `Authorization` header of git, a refusal of an archived repository, a refusal of each push that names `main`, deletes a ref, names a ref that is not a draft, does not keep the head of a draft or has a commit whose committer email is not the email of the token's person (it reads the commits of the pack), and a git `ERR` reply that tells how to refresh an expired token when Artifacts answers 401. |
