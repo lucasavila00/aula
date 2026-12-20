@@ -338,6 +338,10 @@ impl Guest for Component {
         aula_site::DEFAULT_HOST.to_owned()
     }
 
+    fn hosted_origin() -> String {
+        aula_site::hosted::HOSTED_ORIGIN.to_owned()
+    }
+
     fn open_host(host: String) -> String {
         aula_site::open_host(&host)
     }

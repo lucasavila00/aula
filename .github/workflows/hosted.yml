@@ -1,0 +1,21 @@
+name: Hosted
+
+# By hand only: `gh workflow run hosted.yml`. It gets each row of crates/aula-site/hosted.tsv from
+# aula's public host, and checks its size, its SHA-256, its type and its Cache-Control
+# (docs/adr/38-asset-host.md). It uses no key.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  hosted:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: ./.github/actions/setup
+      # About 520 MB from the host.
+      - run: node packages/dev-scripts/hosted.ts public
+        timeout-minutes: 10

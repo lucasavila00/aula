@@ -9,6 +9,7 @@
 use aula_diagnostic::Diagnostic;
 
 use crate::PinnedFile;
+use crate::hosted::HOSTED_ORIGIN;
 pub use crate::voices::NarrationLanguage;
 use crate::voices::{LANGUAGES, VOICES};
 
@@ -47,11 +48,12 @@ pub enum Gender {
     Male,
 }
 
-/// A pinned file of the registry: [`PinnedFile`] as a constant.
+/// A pinned file of the registry, a row of the manifest of aula's host ([`crate::hosted`]): its
+/// key on the host is `<prefix><sha256>/<name>`.
 #[derive(Clone, Copy, Debug)]
 pub struct Pin {
-    /// The base URL of its host.
-    pub host: &'static str,
+    /// The prefix of its key (`aula-ost/stems/`).
+    pub prefix: &'static str,
     /// Its name on the host.
     pub name: &'static str,
     /// Its size in bytes.
@@ -61,10 +63,10 @@ pub struct Pin {
 }
 
 impl Pin {
-    /// The file as a [`PinnedFile`].
+    /// The file as a [`PinnedFile`]: its host is the origin of aula's host and the prefix.
     pub fn file(&self) -> PinnedFile {
         PinnedFile {
-            host: self.host.to_string(),
+            host: format!("{HOSTED_ORIGIN}/{}", self.prefix),
             name: self.name.to_string(),
             bytes: self.bytes,
             sha256: self.sha256.to_string(),

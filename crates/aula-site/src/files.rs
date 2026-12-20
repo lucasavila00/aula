@@ -1696,6 +1696,23 @@ mod tests {
         }
     }
 
+    /// `text` with `<origin>` for the origin of aula's host and `<sha256>` for each SHA-256: the
+    /// manifest of the host (`hosted.tsv`) is the one place of its SHA-256 values.
+    fn masked(text: &str) -> String {
+        let text = text.replace(crate::hosted::HOSTED_ORIGIN, "<origin>");
+        let mut out = String::new();
+        let mut rest = text.as_str();
+        while let Some(at) = rest.find(|c: char| c.is_ascii_hexdigit()) {
+            out.push_str(&rest[..at]);
+            rest = &rest[at..];
+            let end = rest.find(|c: char| !c.is_ascii_hexdigit()).unwrap_or(rest.len());
+            out.push_str(if end == 64 { "<sha256>" } else { &rest[..end] });
+            rest = &rest[end..];
+        }
+        out.push_str(rest);
+        out
+    }
+
     /// One line for each file: its path, its media type and the kind of its content.
     fn listing(files: &[SiteFile]) -> String {
         files
@@ -1790,7 +1807,7 @@ mod tests {
         let files =
             site_files(&videos, Some(&source()), PAGE, &page_files(), &options()).unwrap().files;
         assert_eq!(
-            listing(&files),
+            masked(&listing(&files)),
             concat!(
                 "assets/0a1b2c3d/index.js | text/javascript | copy Page assets/0a1b2c3d/index.js\n",
                 "isolation.js | text/javascript | copy Page isolation.js\n",
@@ -1817,23 +1834,23 @@ mod tests {
                 "next/code/next/one-4.js | text/javascript | code next/one-4.js @beff/aula=../aula-provide-beff-aula.js\n",
                 "next/code/next/one-4.js.map | application/json | source map next/one-4.js\n",
                 "llms.txt | text/plain; charset=utf-8 | text\n",
-                "aula-assets/0d4477013dfba137f512d82888a66e4841f7306cecf8f2c02d6a5118335d1caf/major-125-pulse-0.wav | audio/wav | hosted https://aula.lucasavila.com/aula-ost/stems/0d4477013dfba137f512d82888a66e4841f7306cecf8f2c02d6a5118335d1caf/major-125-pulse-0.wav\n",
-                "aula-assets/1c1077cbeb8b63c356eb7eded3829e568d9b3408d724fa96cb43b54c4fce2e89/aula-voice.avw | application/octet-stream | hosted https://aula.lucasavila.com/aula-voice/models/aula-voice/1c1077cbeb8b63c356eb7eded3829e568d9b3408d724fa96cb43b54c4fce2e89/aula-voice.avw\n",
-                "aula-assets/56494ee67d533ad227ff0dfd0b1c13ff5aa91f1ad6e596e66c2986ba3005e844/6PWnV0Nq4wu7RVBT.safetensors | application/octet-stream | hosted https://aula.lucasavila.com/aula-models/phonon/56494ee67d533ad227ff0dfd0b1c13ff5aa91f1ad6e596e66c2986ba3005e844/6PWnV0Nq4wu7RVBT.safetensors\n",
-                "aula-assets/5cc65cda2c3ff6ee4f3494b2489c0fd66cf0482ce0fd8625811c0c34314d6b51/major-125-pad-0.wav | audio/wav | hosted https://aula.lucasavila.com/aula-ost/stems/5cc65cda2c3ff6ee4f3494b2489c0fd66cf0482ce0fd8625811c0c34314d6b51/major-125-pad-0.wav\n",
-                "aula-assets/691a00068fa7b989f2f3e5ae5daa2d1a5bb319f2d5360deafcfb19a8bb6e7936/tokenizer.json | application/json | hosted https://aula.lucasavila.com/aula-models/phonon/691a00068fa7b989f2f3e5ae5daa2d1a5bb319f2d5360deafcfb19a8bb6e7936/tokenizer.json\n",
-                "aula-assets/99468b7c0f98c26ab8b9a3705f6e4b86ab0a0f4f2b63a97d10c8424b505892c1/major-125-piano-1.wav | audio/wav | hosted https://aula.lucasavila.com/aula-ost/stems/99468b7c0f98c26ab8b9a3705f6e4b86ab0a0f4f2b63a97d10c8424b505892c1/major-125-piano-1.wav\n",
-                "aula-assets/a7d9aad2cd6dc66473f24a08bc6d2939030ef4d751ef82349361fbef3272dbae/model.q8.gguf | application/octet-stream | hosted https://aula.lucasavila.com/aula-models/phonon/a7d9aad2cd6dc66473f24a08bc6d2939030ef4d751ef82349361fbef3272dbae/model.q8.gguf\n",
-                "aula-assets/b5d0f88353638370d94035b7d73d7d6577c0554d78f8d7ecfd40490aae39ae85/config.json | application/json | hosted https://aula.lucasavila.com/aula-models/phonon/b5d0f88353638370d94035b7d73d7d6577c0554d78f8d7ecfd40490aae39ae85/config.json\n",
-                "aula-assets/bdf535452b431f29c1ba53785bf731840c13faf4b7d197036a400e5c45f970b7/major-125-bass-3.wav | audio/wav | hosted https://aula.lucasavila.com/aula-ost/stems/bdf535452b431f29c1ba53785bf731840c13faf4b7d197036a400e5c45f970b7/major-125-bass-3.wav\n",
+                "aula-assets/<sha256>/major-125-pulse-0.wav | audio/wav | hosted <origin>/aula-ost/stems/<sha256>/major-125-pulse-0.wav\n",
+                "aula-assets/<sha256>/aula-voice.avw | application/octet-stream | hosted <origin>/aula-voice/models/aula-voice/<sha256>/aula-voice.avw\n",
+                "aula-assets/<sha256>/6PWnV0Nq4wu7RVBT.safetensors | application/octet-stream | hosted <origin>/aula-models/phonon/<sha256>/6PWnV0Nq4wu7RVBT.safetensors\n",
+                "aula-assets/<sha256>/major-125-pad-0.wav | audio/wav | hosted <origin>/aula-ost/stems/<sha256>/major-125-pad-0.wav\n",
+                "aula-assets/<sha256>/tokenizer.json | application/json | hosted <origin>/aula-models/phonon/<sha256>/tokenizer.json\n",
+                "aula-assets/<sha256>/major-125-piano-1.wav | audio/wav | hosted <origin>/aula-ost/stems/<sha256>/major-125-piano-1.wav\n",
+                "aula-assets/<sha256>/model.q8.gguf | application/octet-stream | hosted <origin>/aula-models/phonon/<sha256>/model.q8.gguf\n",
+                "aula-assets/<sha256>/config.json | application/json | hosted <origin>/aula-models/phonon/<sha256>/config.json\n",
+                "aula-assets/<sha256>/major-125-bass-3.wav | audio/wav | hosted <origin>/aula-ost/stems/<sha256>/major-125-bass-3.wav\n",
             )
         );
         assert_eq!(
-            text(&files, "start-here/article/index.html"),
+            masked(text(&files, "start-here/article/index.html")),
             concat!(
                 "<!DOCTYPE html>\n<html data-aula-video lang=\"en\">\n  <head>\n    <base href=\"../../\" />\n",
                 "    <script id=\"aula-page\" type=\"application/json\">{\"list\":\"site-0a1b2c3d.json\",",
-                "\"weights\":{\"url\":\"aula-assets/1c1077cbeb8b63c356eb7eded3829e568d9b3408d724fa96cb43b54c4fce2e89/aula-voice.avw\",\"host\":\"https://aula.lucasavila.com/aula-voice/models/aula-voice/\",\"name\":\"aula-voice.avw\",\"bytes\":17204864,\"sha256\":\"1c1077cbeb8b63c356eb7eded3829e568d9b3408d724fa96cb43b54c4fce2e89\"},\"language\":\"en\",\"voices\":[\"aula/aula\",\"phonon/maeve\"],\"narrator\":null}</script>\n",
+                "\"weights\":{\"url\":\"aula-assets/<sha256>/aula-voice.avw\",\"host\":\"<origin>/aula-voice/models/aula-voice/\",\"name\":\"aula-voice.avw\",\"bytes\":17204864,\"sha256\":\"<sha256>\"},\"language\":\"en\",\"voices\":[\"aula/aula\",\"phonon/maeve\"],\"narrator\":null}</script>\n",
                 "    <title>The start-here</title>\n",
                 "    <meta property=\"og:title\" content=\"The start-here\" />\n",
                 "    <meta property=\"og:description\" content=\"A dot &amp; a &quot;line&quot;.\" />\n  </head>\n",

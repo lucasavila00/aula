@@ -25,6 +25,8 @@ and writes the summary line of `aula site`. The id of a video or of a series is 
 in a URL as `encodeURIComponent` does, and stays as written in the name of a file. A hosted
 file (a weight file of a voice, a stem of the music, a file of a tagger) is at
 `<sha256>/<file>` of its host, so its URL never changes and a copy kept by its URL cannot be
-old. No drawing code.
+old. Each file of aula's host is a row of the manifest `hosted.tsv`, and the origin of the host
+is one constant (`hosted`): [docs/adr/38-asset-host.md](../../docs/adr/38-asset-host.md) says how to make
+and upload each file. No drawing code.
 
 <!-- cargo-rdme end -->

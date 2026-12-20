@@ -2675,6 +2675,9 @@ interface site {
   download-error: func(url: string, reason: string) -> download-failure;
   /// The host that `aula web` listens on when `--host` is not given: `127.0.0.1`.
   default-host: func() -> string;
+  /// The origin of aula's host (`https://` and a host name, with no `/` at the end): every URL of
+  /// a hosted file is this origin, or the `cloud` of `aula.json`, and a key of its manifest.
+  hosted-origin: func() -> string;
   /// The URL host to open in a browser for the listen host `host`: `0.0.0.0` and `::` map to
   /// loopback so the printed address is clickable.
   open-host: func(host: string) -> string;
