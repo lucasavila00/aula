@@ -55,6 +55,7 @@ const LAYERS: Readonly<Record<string, Layer>> = {
   "packages/aula-video": "core",
   "packages/aula-project": "core",
   "packages/aula-ui": "core",
+  "packages/aula-inertia": "core",
   "packages/aula-method": "userspace",
   "examples/example-kit": "userspace",
   "projects/en": "userspace",
