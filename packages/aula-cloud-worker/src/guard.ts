@@ -7,8 +7,9 @@
 // update, it reads the commits of the pack (pack.ts), and the repository only for a commit that
 // the pack does not have. It also refuses a new commit whose committer email is not the email of
 // the person of its write token. Else it sends the push to Artifacts as it is. When Artifacts
-// accepts a push, the guard writes each new head in the cache of git and a `waiting` build job
-// for its commit, so that `list` shows the draft before the Workflow `Build` starts.
+// accepts a push, the guard writes each new head in the cache of git and asks the Job of the first
+// build job of its commit to accept it, so that `list` shows the draft before the Workflow `Build`
+// starts.
 // A request with two Authorization headers (a clone that keeps a token, and a `-c` with another)
 // gets a git ERR answer that says how to keep one.
 
@@ -16,7 +17,7 @@ import type { Capabilities } from "@beff/diy";
 import { type FetchCapability, isoTime, type WallClockCapability } from "./capabilities.ts";
 import { refMoved } from "./cache.ts";
 import { type Env, text } from "./env.ts";
-import { archivedRepository, newJobOnce } from "./records.ts";
+import { archivedRepository, jobIdOf, type JobStart } from "./records.ts";
 import { type PackCommit, packCommits } from "./pack.ts";
 import { descends, MAIN, repository as openRepository, tokenEmail, validRepository } from "./repos.ts";
 import { concat, FLUSH, pkt } from "./pkt.ts";
@@ -254,8 +255,8 @@ export function acceptedRefs(answer: Uint8Array, features: readonly string[]): s
 }
 
 /** Writes each draft that a push moved to a new commit, as Artifacts accepted it: its head in the
- * cache of git, and the first `build` job of its commit, `waiting`. The Workflow `Build` of the
- * push event then runs that job (`newJobOnce` gives the same row). */
+ * cache of git, and asks the Job of the first `build` job of its commit to accept it (`accepted`,
+ * with a deadline of 2 minutes). The Workflow `Build` of the push event then runs that job. */
 async function pushAccepted(
   capabilities: Capabilities<WallClockCapability>,
   env: Env,
@@ -268,14 +269,14 @@ async function pushAccepted(
   for (const { ref, next } of commands) {
     if (next === ZERO || !accepted.includes(ref)) continue;
     await refMoved(env, repository, ref, next, now);
-    await newJobOnce(env.DB, {
+    const input: JobStart = {
       kind: "build",
       project: repository,
       branch: ref.slice(BRANCH.length),
       commit: next,
       pushedBy: email,
-      startedAt: now,
-    });
+    };
+    await env.JOB.getByName(jobIdOf(input, 1)).accept(input, now);
   }
 }
 

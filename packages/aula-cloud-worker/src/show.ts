@@ -75,7 +75,7 @@ async function builtLink(env: Env, config: Settings, link: string): Promise<Buil
   if (current == null) {
     const newest = (await jobsOf(env.DB, named, at)).find((row) => row.kind === "build");
     if (newest != null && (newest.state === "failed" || newest.state === "stopped" || newest.state === "refused")) {
-      const why = newest.state === "refused" ? "was refused" : "failed";
+      const why = newest.state === "refused" ? "was refused" : newest.state === "stopped" ? "stopped" : "failed";
       return no(`is no video: the build of ${at} ${why} (list gives its errors)`);
     }
     return no(`is no video yet: the build of ${at} has not ended`);
@@ -83,7 +83,7 @@ async function builtLink(env: Env, config: Settings, link: string): Promise<Buil
   const build = await readJob(env.BUNDLES, current.id);
   if (build == null) return no(`is no video yet: the build of ${at} has not ended`);
   if ("errors" in build) {
-    const why = build.refused === true ? "was refused" : "failed";
+    const why = build.state === "refused" ? "was refused" : build.state;
     return no(`is no video: the build of ${at} ${why} (list gives its errors)`);
   }
   if (!build.videos.includes(video)) return no(`is no video: the build of ${at} has no video ${video}`);

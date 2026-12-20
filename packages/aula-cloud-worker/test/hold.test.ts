@@ -1,22 +1,23 @@
-// The hold of a job's slot (hold.ts): the slot of a job whose Durable Object stopped is free
-// again, and a live job keeps its slot.
+// The hold of a job (hold.ts): what the alarm of a Job does with it. job.test.ts runs the holds of
+// whole jobs; these are the cases of the hold alone.
 
 import { expect, test } from "vitest";
 
-import { Hold, type HoldEnd, type HoldStore } from "../src/hold.ts";
-import { Slots } from "../src/slots.ts";
+import { Hold, type HoldCause, type HoldState, type HoldStore } from "../src/hold.ts";
+import { NOW } from "./capabilities.ts";
 
 /** A plain fake of the storage of one Job Durable Object, which outlives each of its instances. */
-function memoryStore(): HoldStore & { job: string | null | undefined; alarm: boolean } {
-  const store: HoldStore & { job: string | null | undefined; alarm: boolean } = {
-    job: null,
+function memoryStore(): HoldStore & { hold: HoldState | null | undefined; alarm: boolean } {
+  const store: HoldStore & { hold: HoldState | null | undefined; alarm: boolean } = {
+    hold: null,
     alarm: false,
-    read: async () => store.job,
-    write: async (job: string) => {
-      store.job = job;
+    read: async () => store.hold,
+    write: async (hold) => {
+      store.hold = hold;
+      store.alarm = true;
     },
     clear: async () => {
-      store.job = null;
+      store.hold = null;
       store.alarm = false;
     },
     wake: async () => {
@@ -26,92 +27,42 @@ function memoryStore(): HoldStore & { job: string | null | undefined; alarm: boo
   return store;
 }
 
-/** The end of a dead hold of the job `key`: its job stops, and its slot of `slots` is free. */
-function endOf(slots: Slots, key: string): HoldEnd & { stopped: string[] } {
-  const stopped: string[] = [];
-  return {
-    stopped,
-    stopJob: async (job) => {
-      stopped.push(job);
+/** A hold of `store` whose ends are in `ended`. */
+function holdOf(store: HoldStore, ended: [string, HoldCause | "free"][]): Hold {
+  return new Hold(
+    store,
+    {
+      stopJob: async (job, cause) => {
+        ended.push([job, cause]);
+      },
+      free: async () => {
+        ended.push(["", "free"]);
+      },
     },
-    free: async () => {
-      slots.release(key);
-    },
-  };
+    () => NOW,
+  );
 }
 
-test("the slot of a job whose Durable Object stopped is free again, and its job stops", async () => {
-  const slots = new Slots(1, []);
+test("an alarm with no hold deletes the alarm", async () => {
   const store = memoryStore();
-  const first = new Hold(store, endOf(slots, "a"));
-  // The job a takes the only slot, then its instance stops (a deploy): its work never ends.
-  void first.run("a", async () => {
-    await slots.acquire("a");
-    await new Promise<never>(() => {});
-  });
-  await new Promise((resolve) => setTimeout(resolve, 0));
-  expect(slots.activeKeys()).toEqual(["a"]);
-  expect(store).toMatchObject({ job: "a", alarm: true });
-
-  // The next instance of the Durable Object gets the alarm.
-  const end = endOf(slots, "a");
-  await new Hold(store, end).alarm();
-  expect(end.stopped).toEqual(["a"]);
-  expect(slots.activeKeys()).toEqual([]);
-  expect(store).toMatchObject({ job: null, alarm: false });
-  await slots.acquire("b");
-  expect(slots.activeKeys()).toEqual(["b"]);
+  store.alarm = true;
+  await holdOf(store, []).alarm();
+  expect(store).toMatchObject({ hold: null, alarm: false });
 });
 
-test("a live job keeps its slot at each alarm, so no more than buildsAtOnce builds run", async () => {
-  const slots = new Slots(1, []);
+test("a publish that stopped before its job existed frees its slot, and a new publish ends its hold first", async () => {
   const store = memoryStore();
-  const end = endOf(slots, "a");
-  const hold = new Hold(store, end);
-  const done = Promise.withResolvers<void>();
-  const running = hold.run("a", async () => {
-    await slots.acquire("a");
-    await done.promise;
-    slots.release("a");
-    return "passed";
-  });
-  await new Promise((resolve) => setTimeout(resolve, 0));
-  store.alarm = false;
-  await hold.alarm();
-  expect(end.stopped).toEqual([]);
-  expect(slots.activeKeys()).toEqual(["a"]);
-  expect(store).toMatchObject({ job: "a", alarm: true });
-
-  const order: string[] = [];
-  const b = slots.acquire("b").then(() => order.push("b"));
-  await Promise.resolve();
-  expect(order).toEqual([]);
-  done.resolve();
-  expect(await running).toBe("passed");
-  await b;
-  expect(slots.activeKeys()).toEqual(["b"]);
-  expect(store).toMatchObject({ job: null, alarm: false });
-});
-
-test("a job that threw is stopped by the next alarm, and a new run ends a dead hold first", async () => {
-  const slots = new Slots(1, []);
-  const store = memoryStore();
-  const end = endOf(slots, "publish");
-  const hold = new Hold(store, end);
-  // A publish has no job until its merge makes one.
+  const ended: [string, HoldCause | "free"][] = [];
+  const hold = holdOf(store, ended);
+  await hold.set({ job: "", until: NOW + 60_000, taken: true });
   await expect(
-    hold.run(null, async () => {
-      await hold.setJob("made");
+    hold.run(async () => {
       throw new Error("the gate stopped");
     }),
   ).rejects.toThrow("the gate stopped");
-  expect(store).toMatchObject({ job: "made", alarm: true });
-  // The next run of the same Durable Object ends the dead hold before it holds a slot.
-  await hold.run(null, async () => {
-    expect(end.stopped).toEqual(["made"]);
-  });
-  expect(store).toMatchObject({ job: null, alarm: false });
-  // An alarm with no hold does nothing.
-  await hold.alarm();
-  expect(end.stopped).toEqual(["made"]);
+  expect(store.hold).toEqual({ job: "", until: NOW + 60_000, taken: true });
+  await hold.endLeft();
+  // No job to stop: only the slot and the Container.
+  expect(ended).toEqual([["", "free"]]);
+  expect(store).toMatchObject({ hold: null, alarm: false });
 });
