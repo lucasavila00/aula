@@ -33,6 +33,8 @@ export interface TopBarProps {
   readonly onNavigate?: ((href: string) => void) | null | undefined;
   readonly onSignOut?: (() => void) | null | undefined;
   readonly onCodeModeChange?: ((codeMode: boolean) => void) | null | undefined;
+  /** When true, the bar fills the window. The side padding is the margin of the player. */
+  readonly full?: boolean | null | undefined;
 }
 
 /** The word of each type of page, in the menu and as the name of its icon. */
@@ -416,20 +418,25 @@ function Profile({ data, onSignOut, onCodeModeChange }: TopBarProps) {
 }
 
 export function TopBar(props: TopBarProps): ReactNode {
-  const { data, actions, onRename, onNavigate } = props;
+  const { data, actions, onRename, onNavigate, full } = props;
   const page = data.path.at(-1);
   if (page == null) throw new Error("the top bar has no page: its path is empty");
   // The home pages have no path in the menu: they are the list of the projects.
   const path = page.kind === "projects" ? [] : data.path;
   const content: MenuContent = { path, actions: actions ?? [], data, onNavigate };
   const [portal, setPortal] = useState<HTMLDivElement | null | undefined>(null);
+  // Below 600 px the player has no side margin. From 600 px it has 24 px. From 1100 px the
+  // player starts 12 px from the left, and the playlist ends at the right edge of the window.
+  const inner = full
+    ? "flex h-12 w-full items-center gap-3 px-0 medium:px-aula-6 wide:pr-0 wide:pl-aula-3"
+    : "mx-auto flex h-12 w-full max-w-[1360px] items-center gap-3 px-10 upto640:px-4";
   return (
     <>
       <header
         className={`aula-top-bar w-full border-b border-kumo-line bg-kumo-base font-app text-[14px] leading-5 font-medium text-kumo-default ${FOCUS}`}
       >
-        <div className="mx-auto flex h-12 w-full max-w-[1360px] items-center gap-3 px-10 upto640:px-4">
-          <nav className="-ml-2 flex min-w-0 flex-1 items-center gap-2" aria-label="Page">
+        <div className={inner}>
+          <nav className={`${full ? "" : "-ml-2 "}flex min-w-0 flex-1 items-center gap-2`} aria-label="Page">
             <a
               className={`${ICON_BUTTON} mr-1`}
               href={data.home}

@@ -1444,7 +1444,13 @@ export function Video({ bar, title, frame }: VideoProps) {
   const { url } = usePage();
   return (
     <div className={`flex h-dvh flex-col ${PAGE}`}>
-      <TopBar data={bar} onNavigate={visit} onSignOut={signOut} onCodeModeChange={(on) => changeCodeMode(on, url)} />
+      <TopBar
+        full
+        data={bar}
+        onNavigate={visit}
+        onSignOut={signOut}
+        onCodeModeChange={(on) => changeCodeMode(on, url)}
+      />
       <main className="min-h-0 flex-1">
         <VideoFrame title={title} src={frame} full />
       </main>
