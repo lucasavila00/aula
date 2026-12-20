@@ -22,24 +22,24 @@ import { type AuthorizeRule, createArtifactsHandler, createBindingTransport } fr
 import type { TopBarData } from "aula-ui/data";
 import {
   branchUrl,
-  buildUrl,
   changesLine,
   COMMITS_PER_PAGE,
   draftsUrl,
   historyUrl,
+  jobUrl,
   repositoryUrl,
   splitCodePath,
   versionUrl,
   videoLinks,
   type BranchRow,
-  type BuildDetail,
-  type BuildRow,
   type Changes,
   type Check,
   type CodeLocation,
   type CommitDetail,
   type CommitRow,
   type DraftFilter,
+  type JobDetail,
+  type JobRow,
   type PageProps,
   type Pages,
   type Published,
@@ -52,7 +52,7 @@ import {
 } from "aula-cloud-core";
 
 import { behindOfBuild } from "./behind.ts";
-import { type Built, readBuild, readDiff, readRunning, readSnapshot, type Running } from "./build.ts";
+import { type Built, readDiff, readJob, readSnapshot } from "./build.ts";
 import {
   archiveRef,
   draftState,
@@ -71,9 +71,12 @@ import {
   archiveRepository,
   archivedRepositories,
   archivedRepository,
-  buildOf,
-  buildOfSite,
-  builds,
+  currentJob,
+  jobOf,
+  jobs,
+  jobsOf,
+  newJob,
+  type JobRecord,
 } from "./records.ts";
 import {
   makeRepository,
@@ -128,15 +131,40 @@ function artifactsHandler(env: Env, config: Settings): (request: Request) => Pro
   return handler;
 }
 
-/** The result of the check of a commit. */
-const check = (built: Built | null | undefined, running?: Running | null | undefined): Check =>
-  built == null
-    ? { state: "building", ...(running == null ? {} : { step: running.step }) }
-    : "errors" in built
-      ? built.refused === true
-        ? { state: "refused", errors: built.errors }
-        : { state: "failed", errors: built.errors }
-      : { state: "passed" };
+/** The state of a job as the check of a commit, a draft or a version. */
+const checkOfRow = (row: JobRecord | null | undefined, built?: Built | null | undefined): Check => {
+  if (row == null) return { state: "building" };
+  if (row.state === "waiting" || row.state === "running") {
+    return { state: "building", ...(row.step == null || row.step === "" ? {} : { step: row.step }) };
+  }
+  if (row.state === "passed") return { state: "passed" };
+  const errors = built != null && "errors" in built ? built.errors : (row.error ?? "");
+  return { state: row.state === "refused" ? "refused" : "failed", errors };
+};
+
+/** The newest job that passed of a commit, or else its newest job: the check that the pages show,
+ * and the result of the job when it has one. */
+async function stateOf(
+  env: Env,
+  repository: string,
+  commit: string,
+): Promise<{
+  readonly check: Check;
+  readonly built: Built | null | undefined;
+  readonly job: JobRecord | null | undefined;
+}> {
+  const current = await currentJob(env.DB, "build", repository, commit);
+  if (current != null) {
+    return { check: { state: "passed" }, built: await readJob(env.BUNDLES, current.id), job: current };
+  }
+  const newest = (await jobsOf(env.DB, repository, commit)).find((row) => row.kind === "build");
+  if (newest == null) return { check: { state: "building" }, built: null, job: null };
+  if (newest.state === "waiting" || newest.state === "running") {
+    return { check: checkOfRow(newest), built: null, job: newest };
+  }
+  const built = await readJob(env.BUNDLES, newest.id);
+  return { check: checkOfRow(newest, built), built, job: newest };
+}
 
 const foldersOf = (built: Built | null | undefined): readonly string[] =>
   built == null || "errors" in built ? [] : built.videos;
@@ -181,7 +209,8 @@ async function publishedOf(
   refs: readonly { readonly name: string; readonly commit: string }[],
 ): Promise<Published> {
   const main = refs.find(({ name }) => name === "main")?.commit;
-  const built = main == null ? null : await readBuild(env.BUNDLES, repository, main);
+  const mainJob = main == null ? null : await currentJob(env.DB, "build", repository, main);
+  const built = mainJob == null ? null : await readJob(env.BUNDLES, mainJob.id);
   if (built == null || "errors" in built) return { kind: "series", series: [] };
   const videos = await videosOf(env, config, repository, built, null);
   const site = await readSite(env.BUNDLES, built.site);
@@ -268,10 +297,12 @@ async function changesFor(
   repository: string,
   commit: string,
 ): Promise<Changes | null | undefined> {
-  const diff = await readDiff(env.BUNDLES, repository, commit);
-  const head = diff == null ? null : await readSnapshot(env.BUNDLES, repository, commit);
+  const job = await currentJob(env.DB, "build", repository, commit);
+  const diff = job == null ? null : await readDiff(env.BUNDLES, job.id);
+  const head = job == null || diff == null ? null : await readSnapshot(env.BUNDLES, job.id);
   if (diff == null || head == null) return null;
-  const base = diff.base == null ? null : await readSnapshot(env.BUNDLES, repository, diff.base);
+  const baseJob = diff.base == null ? null : await currentJob(env.DB, "build", repository, diff.base);
+  const base = baseJob == null ? null : await readSnapshot(env.BUNDLES, baseJob.id);
   return changesOf(
     diff,
     base,
@@ -320,22 +351,21 @@ async function mainPage(request: Request, env: Env, config: Settings, repository
 const repositoryPage = (repository: string): Response =>
   new Response(null, { status: 302, headers: { Location: repositoryUrl(repository) } });
 
-/** The trail of the top bar of a video page: the project, the version when the build is a version
- * of main, the draft when it is not, and the build with developer mode on. */
-async function videoTrail(env: Env, site: string, developerMode: boolean): Promise<readonly Crumb[]> {
-  const build = await buildOfSite(env.DB, site);
-  if (build == null) throw new Error(`the site ${site} has no build`);
-  const trail: Crumb[] = [{ label: build.repository, href: repositoryUrl(build.repository) }];
+/** The trail of the top bar of a video page: the project, the version when the job is a version
+ * of main, the draft when it is not, and the job with developer mode on. */
+async function videoTrail(env: Env, job: JobRecord, developerMode: boolean): Promise<readonly Crumb[]> {
+  const trail: Crumb[] = [{ label: job.project, href: repositoryUrl(job.project) }];
   const version =
-    build.branch === "main"
-      ? (await versionsOfRepository(env, build.repository)).find(({ commit }) => commit === build.commit)
+    job.branch === "main"
+      ? (await versionsOfRepository(env, job.project)).find(({ commit }) => commit === job.commit)
       : null;
   if (version != null) {
-    trail.push({ label: `version ${String(version.number)}`, href: versionUrl(build.repository, version.number) });
-  } else if (build.branch !== "main") {
-    trail.push({ label: build.branch, href: branchUrl(build.repository, build.branch) });
+    trail.push({ label: `version ${String(version.number)}`, href: versionUrl(job.project, version.number) });
+  } else if (job.branch !== "main") {
+    trail.push({ label: job.branch, href: branchUrl(job.project, job.branch) });
   }
-  if (developerMode) trail.push({ label: shortCommit(build.commit), href: buildUrl(build.id) });
+  if (developerMode)
+    trail.push({ label: shortCommit(job.commit), href: jobUrl(job.project, job.commit, job.kind, job.n) });
   return trail;
 }
 
@@ -355,8 +385,9 @@ async function videoLinkPage(
   if (!validRepository(repository)) return text(404, REPOSITORY_RULE);
   const at = commit ?? (await mainOf(env, repository));
   if (at == null) return text(404, `${repository} has no published video`);
-  const build = await readBuild(env.BUNDLES, repository, at);
-  if (build == null) return text(404, `${at} has no build yet`);
+  const current = await currentJob(env.DB, "build", repository, at);
+  const build = current == null ? null : await readJob(env.BUNDLES, current.id);
+  if (current == null || build == null) return text(404, `${at} has no build yet`);
   if ("errors" in build || !build.videos.includes(video)) {
     if (commit == null && path === "") return repositoryPage(repository);
     return text(404, "no video at this link");
@@ -368,7 +399,7 @@ async function videoLinkPage(
   const user = sessionUser(request);
   const developerMode = user !== "" ? await developerModeOf(env.DB, user) : false;
   const frame = await mediaUrl(env.OAUTH_KV, config, build.site, `${video}/`, user);
-  const trail = await videoTrail(env, build.site, developerMode);
+  const trail = await videoTrail(env, current, developerMode);
   const props = { repository, video, title: manifest.title, frame };
   return page(request, env, "Video", props, trail, manifest.title);
 }
@@ -398,7 +429,7 @@ async function branchesPage(request: Request, url: URL, env: Env, repository: st
       message: message.split("\n")[0] ?? "",
       author: author.name,
       time: authoredAt,
-      check: check(await readBuild(env.BUNDLES, repository, head.commit)),
+      check: (await stateOf(env, repository, head.commit)).check,
     });
   }
   const count = (state: DraftFilter): number =>
@@ -434,14 +465,12 @@ async function commitsPage(
   const hasMore = log.length > COMMITS_PER_PAGE;
   const commits: CommitRow[] = await Promise.all(
     log.slice(0, COMMITS_PER_PAGE).map(async ({ hash, message, author, authoredAt }) => {
-      const built = await readBuild(env.BUNDLES, repository, hash);
-      const running = built == null ? await readRunning(env.BUNDLES, repository, hash) : null;
       return {
         hash,
         message,
         author: author.name,
         time: new Date(authoredAt * 1000).toISOString(),
-        check: check(built, running),
+        check: (await stateOf(env, repository, hash)).check,
       };
     }),
   );
@@ -474,23 +503,28 @@ async function commitPage(
   if (repo == null) return text(404, `there is no repository ${repository}`);
   const commit = await repo.readCommit(sha);
   if (commit == null) return text(404, `there is no commit ${sha} in ${repository}`);
-  const built = await readBuild(env.BUNDLES, repository, sha);
-  const running = built == null ? await readRunning(env.BUNDLES, repository, sha) : null;
+  const state = await stateOf(env, repository, sha);
+  const current = await currentJob(env.DB, "build", repository, sha);
+  const currentBuilt = current == null ? null : await readJob(env.BUNDLES, current.id);
   const videos: Video[] =
-    built != null && !("errors" in built) ? await videosOf(env, config, repository, built, sha) : [];
+    currentBuilt != null && !("errors" in currentBuilt)
+      ? await videosOf(env, config, repository, currentBuilt, sha)
+      : [];
+  const rows = await jobsOf(env.DB, repository, sha);
   const detail: CommitDetail = {
     hash: commit.hash,
     message: commit.message,
     author: commit.author.name,
     time: new Date(commit.authoredAt * 1000).toISOString(),
-    check: check(built, running),
+    check: state.check,
     videos: videos.map(({ video, title, link }): VideoLink => ({ video, title, link })),
+    jobs: await Promise.all(rows.map((row) => jobRowOf(env, row))),
   };
   const props = {
     repository,
     commit: detail,
     changes: await changesFor(env, config, repository, sha),
-    behind: await behindOfBuild(env.BUNDLES, built),
+    behind: await behindOfBuild(env.BUNDLES, currentBuilt),
   };
   return page(
     request,
@@ -520,12 +554,15 @@ async function branchPage(
   const { commit } = head;
   const main = refs.heads.find(({ name }) => name === "main")?.commit;
   const versions = await versionsAt(env, repository, main);
-  const built = await readBuild(env.BUNDLES, repository, commit);
-  const mainBuilt = main == null ? null : await readBuild(env.BUNDLES, repository, main);
+  const state = await stateOf(env, repository, commit);
+  const built = state.built;
+  const mainState = main == null ? null : await stateOf(env, repository, main);
+  const mainBuilt = mainState?.built;
   const published = foldersOf(mainBuilt);
   const mains = videoLinks(config.app, repository, published, null);
-  const branchSite = built != null && !("errors" in built) ? built.site : null;
-  const mainSite = mainBuilt != null && !("errors" in mainBuilt) ? mainBuilt.site : null;
+  const branchSite = built != null && !("errors" in built) && state.job?.state === "passed" ? built.site : null;
+  const mainSite =
+    mainBuilt != null && !("errors" in mainBuilt) && mainState?.job?.state === "passed" ? mainBuilt.site : null;
   const user = sessionUser(request);
   const videos = await Promise.all(
     (await videosOf(env, config, repository, built, commit)).map(async (video) => {
@@ -551,7 +588,7 @@ async function branchPage(
     commit,
     main,
     state: draftState(head, refs, versions),
-    check: check(built),
+    check: state.check,
     title,
     videos,
     changes: await changesFor(env, config, repository, commit),
@@ -582,7 +619,30 @@ async function versionOfBuild(
   return (await versionsOfRepository(env, repository)).find((version) => version.commit === commit)?.number;
 }
 
-/** The page of the builds: every build newest first, or the builds of a repository when
+const valueOrNull = <T>(value: T | null | undefined): T | null | undefined => (value == null ? null : value);
+
+/** A job row of a list or a detail page: its row and its time and version. */
+async function jobRowOf(env: Env, row: JobRecord): Promise<JobRow> {
+  return {
+    id: row.id,
+    kind: row.kind,
+    project: row.project,
+    branch: row.branch,
+    commit: row.commit,
+    video: valueOrNull(row.video),
+    n: row.n,
+    state: row.state,
+    step: valueOrNull(row.step),
+    site: valueOrNull(row.site),
+    error: valueOrNull(row.error),
+    started_at: row.started_at,
+    ended_at: valueOrNull(row.ended_at),
+    time: relativeTime(row.started_at),
+    version: await versionOfBuild(env, row.project, row.branch, row.commit),
+  };
+}
+
+/** The page of the builds: every job newest first, or the jobs of a repository when
  * `repository` is given. */
 async function buildsPage(
   request: Request,
@@ -596,18 +656,12 @@ async function buildsPage(
   const before = url.searchParams.get("before");
   const archived = repository == null ? new Set(await archivedRepositories(env.DB)) : new Set<string>();
   const rows = (
-    await builds(env.DB, {
-      repository,
+    await jobs(env.DB, {
+      project: repository,
       before: before == null || before === "" ? null : before,
     })
-  ).filter((build) => !archived.has(build.repository));
-  const listed: BuildRow[] = await Promise.all(
-    rows.map(async (build) => ({
-      ...build,
-      time: relativeTime(build.started_at),
-      version: await versionOfBuild(env, build.repository, build.branch, build.commit),
-    })),
-  );
+  ).filter((row) => !archived.has(row.project));
+  const listed: JobRow[] = await Promise.all(rows.map((row) => jobRowOf(env, row)));
   const props = { builds: listed };
   if (repository == null) return page(request, env, "Builds", { ...props, repository }, [], "Builds");
   return page(
@@ -620,34 +674,42 @@ async function buildsPage(
   );
 }
 
-/** The page of one build: its state, the step that failed and the errors (R2), its video links,
- * and its version if it is one. */
-async function buildPage(request: Request, env: Env, config: Settings, id: string): Promise<Response> {
-  const build = await buildOf(env.DB, id);
-  if (build == null) return text(404, "not found");
-  if ((await archivedRepository(env.DB, build.repository)) != null) return text(404, "not found");
-  const built = await readBuild(env.BUNDLES, build.repository, build.commit);
-  const errors = built != null && "errors" in built ? built.errors : null;
-  const videos = await videosOf(env, config, build.repository, built, build.commit);
-  const detail: BuildDetail = {
-    ...build,
-    time: relativeTime(build.started_at),
-    endedTime: build.ended_at == null ? null : relativeTime(build.ended_at),
+/** The page of one job: its state, its steps and times, the step that failed and the errors (R2),
+ * its video links, and its version if it is one. */
+async function jobPage(
+  request: Request,
+  env: Env,
+  config: Settings,
+  project: string,
+  commit: string,
+  kind: string,
+  n: string,
+): Promise<Response> {
+  if (!validRepository(project) || kind !== "build") return text(404, "not found");
+  const row = await jobOf(env.DB, `${project}@${commit}/${kind}/${n}`);
+  if (row == null) return text(404, "not found");
+  if ((await archivedRepository(env.DB, row.project)) != null) return text(404, "not found");
+  const built = await readJob(env.BUNDLES, row.id);
+  const errors = built != null && "errors" in built ? built.errors : valueOrNull(row.error);
+  const videos = await videosOf(env, config, row.project, built, row.commit);
+  const detail: JobDetail = {
+    ...(await jobRowOf(env, row)),
+    endedTime: row.ended_at == null ? null : relativeTime(row.ended_at),
     errors,
     videos: videos.map(({ video, title, link }): VideoLink => ({ video, title, link })),
-    version: await versionOfBuild(env, build.repository, build.branch, build.commit),
+    steps: built != null && built.steps != null ? built.steps : null,
   };
-  const props = { build: detail };
+  const props = { job: detail };
   return page(
     request,
     env,
-    "Build",
+    "Job",
     props,
     [
-      { label: build.repository, href: repositoryUrl(build.repository) },
-      { label: build.branch, href: branchUrl(build.repository, build.branch) },
+      { label: row.project, href: repositoryUrl(row.project) },
+      { label: row.branch, href: branchUrl(row.project, row.branch) },
     ],
-    shortCommit(build.commit),
+    shortCommit(row.commit),
   );
 }
 
@@ -686,13 +748,12 @@ async function versionPage(
   const versions = await versionsOfRepository(env, repository);
   const version: Version | null | undefined = versions.find(({ number }) => number === Number(numberText));
   if (version == null) return text(404, `${repository} has no version ${numberText}`);
-  const built = await readBuild(env.BUNDLES, repository, version.commit);
-  const running = built == null ? await readRunning(env.BUNDLES, repository, version.commit) : null;
-  const videos = await videosOf(env, config, repository, built, version.commit);
+  const state = await stateOf(env, repository, version.commit);
+  const videos = await videosOf(env, config, repository, state.built, version.commit);
   const props = {
     repository,
     version,
-    check: check(built, running),
+    check: state.check,
     videos: videos.map(({ video, title, link }): VideoLink => ({ video, title, link })),
     changes: await changesFor(env, config, repository, version.commit),
   };
@@ -794,6 +855,7 @@ export async function web(
     return artifactsHandler(env, config)(request);
   }
   const buildRoute = /^\/builds(?:\/([^/]+))?$/.exec(pathname);
+  const jobRoute = /^\/(?:repositories|projects)\/([^/]+)\/jobs\/([0-9a-f]{40})\/([^/]+)\/([1-9]\d*)$/.exec(pathname);
   const repositoryRoute =
     /^\/projects(?:\/([^/]+)(?:\/(drafts|tree|blob|builds|commits|commit|history)(?:\/(.+))?)?)?$/.exec(pathname);
   const app =
@@ -802,6 +864,8 @@ export async function web(
     pathname === "/projects" ||
     pathname.startsWith("/projects/") ||
     pathname.startsWith("/builds") ||
+    pathname.startsWith("/repositories/") ||
+    pathname === "/api/jobs/start" ||
     pathname.startsWith("/r/");
   if (!app) return null;
   const method = request.method;
@@ -819,6 +883,32 @@ export async function web(
   // An action comes from a page of the app: a cookie of another site's request does nothing.
   if (method !== "GET" && method !== "HEAD" && request.headers.get("Origin") !== config.app.origin) {
     return text(403, "an action of the web app comes from its own pages");
+  }
+  if (jobRoute != null) {
+    if (method !== "GET" && method !== "HEAD") return text(405, "get a job with GET");
+    const project = decodePath(jobRoute[1] ?? "");
+    if (project == null) return text(404, "not found");
+    return jobPage(request, env, config, project, jobRoute[2] ?? "", jobRoute[3] ?? "", jobRoute[4] ?? "");
+  }
+  if (pathname === "/api/jobs/start") {
+    if (method !== "POST") return text(405, "start a job with POST");
+    const fields = await actionFields(request, ["project", "commit"]);
+    const project = fields.get("project") ?? "";
+    const commit = fields.get("commit") ?? "";
+    if (!validRepository(project) || !/^[0-9a-f]{40}$/.test(commit)) return text(400, "give project and commit");
+    if ((await archivedRepository(env.DB, project)) != null) return text(404, `there is no repository ${project}`);
+    const previous = (await jobsOf(env.DB, project, commit)).find((row) => row.kind === "build");
+    if (previous == null) return text(404, `there is no job for ${commit}`);
+    const made = await newJob(env.DB, {
+      kind: "build",
+      project,
+      branch: previous.branch,
+      commit,
+      pushedBy: null,
+      startedAt: new Date().toISOString(),
+    });
+    await env.JOB.getByName(made.id).run();
+    return Response.json({ job: await jobOf(env.DB, made.id) });
   }
   if (pathname === "/logout") return method === "POST" ? logout(request, config) : text(405, "sign out with POST");
   if (pathname === "/") {
@@ -843,11 +933,8 @@ export async function web(
   }
   if (buildRoute != null) {
     if (method !== "GET") return text(405, "not an action of the web app");
-    const id = buildRoute[1];
-    if (id == null) return buildsPage(request, url, env, null);
-    const decoded = decodePath(id);
-    if (decoded == null) return text(404, "not found");
-    return buildPage(request, env, config, decoded);
+    if (buildRoute[1] != null) return text(404, "not found");
+    return buildsPage(request, url, env, null);
   }
   const repository = repositoryRoute?.[1];
   if (repository == null) return text(404, "not found");
@@ -914,7 +1001,7 @@ export async function web(
       if (refused != null) return branchPage(request, env, config, repository, name, refused);
       return redirect(draftsUrl(repository));
     }
-    const result = await env.BUILDER.getByName(`publish:${repository}`).publish(
+    const result = await env.PUBLISHER.getByName(`publish:${repository}`).publish(
       repository,
       name,
       commit,
