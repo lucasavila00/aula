@@ -11,8 +11,8 @@
 import type { Capabilities } from "@beff/diy";
 import { type RunStorageCapability, once } from "aula-engine";
 import { serveTasks } from "aula-project";
+import type { Crash } from "aula-ui/crash";
 
-import type { Crash } from "../crash.ts";
 import type { FromWorker, ToWorker } from "./messages.ts";
 import { markWorker } from "./pool-browser.ts";
 import { transferables } from "./transfer.ts";

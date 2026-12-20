@@ -10,6 +10,6 @@
     // Cloudflare's Kumo block (src/kumo/, a `kumo add` copy with aula's patches) has no `override`.
     "noImplicitOverride": false
   },
-  "include": ["src/**/*.ts", "src/**/*.tsx"],
+  "include": ["src/**/*.ts", "src/**/*.tsx", "test/**/*.ts"],
   "exclude": ["node_modules", "dist"]
 }

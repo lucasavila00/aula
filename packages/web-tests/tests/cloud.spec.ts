@@ -2031,6 +2031,27 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await expect(section("finance")).toContainText("2 videos");
     await expect(section("onboarding")).toContainText("1 video");
     await expect(section("safety")).toContainText("No videos yet");
+
+    // A page component that throws in its render stops the web app with the error screen of the
+    // player and its bug report (#2266). Here the front page gets the component of another page.
+    await page.route(`${APP}/`, async (route) => {
+      const answer = await route.fetch();
+      const body = (await answer.text()).replace('"component":"Videos"', '"component":"Job"');
+      await route.fulfill({ response: answer, body });
+    });
+    await page.goto(`${APP}/`);
+    await page.unroute(`${APP}/`);
+    const crash = page.getByRole("alert");
+    await expect(crash).toContainText("The app stopped because of an error.");
+    const message = (await crash.locator(".message").textContent()) ?? "";
+    expect(message).toMatch(/^TypeError: /);
+    await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: APP });
+    await crash.getByRole("button", { name: "Copy a bug report" }).click();
+    await expect(crash.getByRole("button", { name: "Copied" })).toBeVisible();
+    const report = await page.evaluate(() => navigator.clipboard.readText());
+    expect(report).toMatch(/^## aula bug report\n\n- aula-cloud: \d+\.\d+\.\d+\n/);
+    expect(report).toContain(`- page: ${APP}/\n`);
+    expect(report).toContain(`\`\`\`text\n${message}\n`);
   });
 
   await test.step("a push that names main is refused as a whole", async () => {
