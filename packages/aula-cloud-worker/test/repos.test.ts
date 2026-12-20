@@ -33,8 +33,7 @@ test("remote gives a plain git URL and a write token of one hour, and keeps its 
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a fake KV binding with the methods remote uses
   const namespace = kv as unknown as KVNamespace;
   const capabilities = bindingsOf({ ARTIFACTS: artifacts, OAUTH_KV: namespace });
-  const app = new URL("https://videos.example.com");
-  expect(await remote(capabilities, app, "finance", PERSON)).toEqual({
+  expect(await remote(capabilities, "finance", PERSON)).toEqual({
     url: "https://videos.example.com/git/finance.git",
     token: TOKEN,
     person: PERSON,

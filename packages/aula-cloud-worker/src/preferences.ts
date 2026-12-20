@@ -6,6 +6,7 @@
 import type { Capabilities } from "@beff/diy";
 
 import type { BindingsCapability } from "./capabilities.ts";
+import { settings } from "./env.ts";
 import { redirect } from "./inertia.ts";
 
 /** The D1 databases whose `preferences` table this isolate has made. */
@@ -66,11 +67,10 @@ async function preferenceBody(
 
 /** POST /preferences, an action of the web app (web.ts checks its session and origin): saves the
  * code mode of the signed-in person `user`, then sends the browser back to the page `back` of
- * the app at `origin` (303). Inertia loads that page as a visit. An error is the answer of `onError`. */
+ * the app (303). Inertia loads that page as a visit. An error is the answer of `onError`. */
 export async function updatePreferences(
   capabilities: Capabilities<BindingsCapability>,
   request: Request,
-  origin: string,
   user: string,
   onError: (status: number, message: string) => Response | Promise<Response>,
 ): Promise<Response> {
@@ -78,6 +78,7 @@ export async function updatePreferences(
   if (user === "") return onError(401, "sign in to change your preferences");
   const body = await preferenceBody(request);
   if (body == null) return onError(400, "the body needs codeMode (true or false) and back (the path of the page)");
+  const { origin } = settings(capabilities.bindings).app;
   const back = new URL(body.back, origin);
   if (back.origin !== origin) return onError(400, "back is a path of the web app");
   await setCodeMode(capabilities, user, body.codeMode);

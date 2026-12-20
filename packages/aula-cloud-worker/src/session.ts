@@ -82,7 +82,7 @@ export async function logout(
   request: Request,
 ): Promise<Response> {
   const config = settings(capabilities.bindings);
-  const { logout: end } = await discovery(capabilities, config.issuer);
+  const { logout: end } = await discovery(capabilities);
   let target = "/signed-out";
   if (end != null) {
     const url = new URL(end);
@@ -109,7 +109,7 @@ export async function issuerSignIn(
   verifier: string,
 ): Promise<URL> {
   const config = settings(capabilities.bindings);
-  const { authorization } = await discovery(capabilities, config.issuer);
+  const { authorization } = await discovery(capabilities);
   const challenge = base64url(new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(verifier))));
   const target = new URL(authorization);
   for (const [name, value] of [
@@ -133,7 +133,7 @@ export async function issuerToken(
   grant: Record<string, string>,
 ): Promise<{ readonly status: number; readonly tokens: unknown }> {
   const config = settings(capabilities.bindings);
-  const { token } = await discovery(capabilities, config.issuer);
+  const { token } = await discovery(capabilities);
   const answer = await capabilities.http(token, {
     method: "POST",
     body: new URLSearchParams({ ...grant, client_id: config.clientId, client_secret: config.clientSecret }),

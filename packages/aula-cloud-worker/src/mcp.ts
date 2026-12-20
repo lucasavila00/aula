@@ -215,7 +215,7 @@ export function mcpServer(
           const changes =
             name === "main" || current == null || built == null || "errors" in built
               ? null
-              : await changesFor(capabilities, config.app, repository, commit, () => null);
+              : await changesFor(capabilities, repository, commit, () => null);
           const older = current == null ? null : await behindListOfBuild(capabilities, built);
           const draftName = name === "main" ? name : displayDraftNameOf(draftNames, name);
           lines.push(
@@ -252,7 +252,7 @@ export function mcpServer(
       if ((await archivedRepository(capabilities, repository)) != null) {
         return answer(`the repository ${repository} is archived`, true);
       }
-      const git = await remote(capabilities, config.app, repository, {
+      const git = await remote(capabilities, repository, {
         name: personName === "" ? user : personName,
         email: user,
       });

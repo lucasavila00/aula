@@ -6,6 +6,7 @@
 
 import type { Capabilities } from "@beff/diy";
 import type { BindingsCapability, FetchCapability } from "./capabilities.ts";
+import { settings } from "./env.ts";
 import { concat, FLUSH, pkt } from "./pkt.ts";
 
 /** The branch that only publish moves. */
@@ -139,10 +140,10 @@ export interface Remote {
 
 export async function remote(
   capabilities: Capabilities<BindingsCapability>,
-  app: URL,
   name: string,
   person: Person,
 ): Promise<Remote> {
+  const { app } = settings(capabilities.bindings);
   using repo = await makeRepository(capabilities, name);
   const token = await repo.createToken("write", REMOTE_SECONDS);
   await rememberToken(capabilities, token, person.email);

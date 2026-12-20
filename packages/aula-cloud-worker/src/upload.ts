@@ -103,7 +103,7 @@ export async function storeSite(
   };
   const parts = new Parts(multipart, time);
   const tooLarge = tooLargeRefusal(config.maxBytes);
-  const stream = indexedStream(capabilities, body, parts, config.maxBytes, time);
+  const stream = indexedStream(capabilities, body, parts, time);
   const read = await readTar(stream, config.maxBytes, tooLarge, async (path, size, offset) => {
     if (playerFiles.has(path)) return null;
     time.bytes += size;
@@ -211,12 +211,12 @@ class Parts {
  * the limit of the site, it stops uploading and only gives the chunks on: the reader refuses the
  * site. */
 function indexedStream(
-  capabilities: Capabilities<WallClockCapability>,
+  capabilities: Capabilities<WallClockCapability | BindingsCapability>,
   body: ReadableStream<Uint8Array>,
   parts: Parts,
-  limit: number,
   time: StoreTime,
 ): ReadableStream<Uint8Array> {
+  const limit = settings(capabilities.bindings).maxBytes;
   const reader = body.getReader();
   let total = 0;
   let over = false;

@@ -629,7 +629,6 @@ async function commitPage(
   repository: string,
   sha: string,
 ): Promise<Response> {
-  const config = settings(capabilities.bindings);
   if (!/^[0-9a-f]{40}$/.test(sha)) return errorPage(capabilities, request, 404, "not found");
   using repo = await openRepository(capabilities, repository);
   if (repo == null) return errorPage(capabilities, request, 404, `there is no repository ${repository}`);
@@ -664,7 +663,7 @@ async function commitPage(
     name,
     branch,
     commit: detail,
-    changes: await changesFor(capabilities, config.app, repository, sha, () => null),
+    changes: await changesFor(capabilities, repository, sha, () => null),
     behind: await behindOfBuild(capabilities, currentBuilt),
     retryable: newest == null || !jobIsActive(newest),
   };
@@ -732,7 +731,7 @@ async function branchPage(
     retryable: newest == null || !jobIsActive(newest),
     commits: squashedOf(history, publishBase(versions, history)?.commit, versions),
     videos,
-    changes: await changesFor(capabilities, config.app, repository, commit, (video) =>
+    changes: await changesFor(capabilities, repository, commit, (video) =>
       draftVideoChangesUrl(repository, branch, video),
     ),
     changesFrom: changesFromOf(versions, history),
@@ -882,13 +881,12 @@ async function jobPage(
 /** The History tab of a repository: its versions, newest first, each with what it changed in one
  * line. */
 async function historyPage(capabilities: Capabilities<BindingsCapability>, request: Request, repository: string) {
-  const config = settings(capabilities.bindings);
   const refs = await refsOf(capabilities, repository);
   if (refs == null) return errorPage(capabilities, request, 404, `there is no repository ${repository}`);
   const versions = await versionsAt(capabilities, repository, refs.find(({ name }) => name === "main")?.commit);
   const rows: VersionRow[] = await Promise.all(
     versions.map(async (version) => {
-      const changes = await changesFor(capabilities, config.app, repository, version.commit, () => null);
+      const changes = await changesFor(capabilities, repository, version.commit, () => null);
       return { ...version, summary: changes == null ? null : changesLine(changes) };
     }),
   );
@@ -903,7 +901,6 @@ async function versionPage(
   repository: string,
   numberText: string,
 ): Promise<Response> {
-  const config = settings(capabilities.bindings);
   if (!/^[1-9]\d*$/.test(numberText)) return errorPage(capabilities, request, 404, "not found");
   const versions = await versionsOfRepository(capabilities, repository);
   let version: Version | null | undefined = versions.find(({ number }) => number === Number(numberText));
@@ -920,7 +917,7 @@ async function versionPage(
     version,
     check: state.check,
     videos: videos.map(({ video, title, link }): VideoLink => ({ video, title, link })),
-    changes: await changesFor(capabilities, config.app, repository, version.commit, (video) =>
+    changes: await changesFor(capabilities, repository, version.commit, (video) =>
       versionVideoChangesUrl(repository, version.number, video),
     ),
   };
@@ -935,7 +932,6 @@ async function draftVideoDiffPage(
   branch: string,
   videoId: string,
 ): Promise<Response> {
-  const config = settings(capabilities.bindings);
   const refs = await cachedRefs(capabilities, repository);
   if (refs == null) return errorPage(capabilities, request, 404, `there is no repository ${repository}`);
   const head = refs.heads.find(({ name }) => name === branch);
@@ -945,7 +941,7 @@ async function draftVideoDiffPage(
   const history = await historyOf(repo, head.commit);
   const versions = await versionsAt(capabilities, repository, refs.heads.find(({ name }) => name === "main")?.commit);
   const published = publishBase(versions, history);
-  const changes = await changesFor(capabilities, config.app, repository, head.commit, (video) =>
+  const changes = await changesFor(capabilities, repository, head.commit, (video) =>
     draftVideoChangesUrl(repository, branch, video),
   );
   if (changes == null) return errorPage(capabilities, request, 404, "the changes show when the build passes");
@@ -982,7 +978,6 @@ async function versionVideoDiffPage(
   numberText: string,
   videoId: string,
 ): Promise<Response> {
-  const config = settings(capabilities.bindings);
   if (!/^[1-9]\d*$/.test(numberText)) return errorPage(capabilities, request, 404, "not found");
   const versions = await versionsOfRepository(capabilities, repository);
   let version: Version | null | undefined = versions.find(({ number }) => number === Number(numberText));
@@ -990,7 +985,7 @@ async function versionVideoDiffPage(
     version = (await versionsFromGit(capabilities, repository)).find(({ number }) => number === Number(numberText));
   }
   if (version == null) return errorPage(capabilities, request, 404, `${repository} has no version ${numberText}`);
-  const changes = await changesFor(capabilities, config.app, repository, version.commit, (video) =>
+  const changes = await changesFor(capabilities, repository, version.commit, (video) =>
     versionVideoChangesUrl(repository, version.number, video),
   );
   if (changes == null) return errorPage(capabilities, request, 404, "the changes show when the build passes");
@@ -1142,7 +1137,7 @@ export async function web(
     return errorPage(capabilities, request, 403, "an action of the web app comes from its own pages");
   }
   if (pathname === "/preferences") {
-    return updatePreferences(capabilities, request, config.app.origin, sessionUser(request), (status, message) =>
+    return updatePreferences(capabilities, request, sessionUser(request), (status, message) =>
       errorPage(capabilities, request, status, message),
     );
   }

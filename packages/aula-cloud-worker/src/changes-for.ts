@@ -14,6 +14,7 @@ import { readSnapshot } from "./build.ts";
 import { versionsOfRepository } from "./cache.ts";
 import type { BindingsCapability } from "./capabilities.ts";
 import { changesOf } from "./changes.ts";
+import { settings } from "./env.ts";
 import { currentJob } from "./records.ts";
 import { historyOf, repository as openRepository } from "./repos.ts";
 import { publishBase } from "./squash.ts";
@@ -50,11 +51,11 @@ async function snapshotOf(capabilities: Capabilities<BindingsCapability>, reposi
  * main for a removed video. */
 export async function changesFor(
   capabilities: Capabilities<BindingsCapability>,
-  app: URL,
   repository: string,
   commit: string,
   href: (video: string) => string | null | undefined,
 ): Promise<Changes | null | undefined> {
+  const { app } = settings(capabilities.bindings);
   const head = await snapshotOf(capabilities, repository, commit);
   if (head == null) return null;
   const baseCommit = await baseCommitOf(capabilities, repository, commit);

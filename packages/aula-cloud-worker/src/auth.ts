@@ -27,7 +27,8 @@ interface Issuer {
 let discovered: { issuer: string; value: Issuer } | null | undefined = null;
 
 /** The keys and the endpoints of the issuer, from its OIDC discovery. */
-export async function discovery(capabilities: Capabilities<FetchCapability>, issuer: string): Promise<Issuer> {
+export async function discovery(capabilities: Capabilities<FetchCapability | BindingsCapability>): Promise<Issuer> {
+  const issuer = settings(capabilities.bindings).issuer;
   if (discovered?.issuer === issuer) return discovered.value;
   const answer = await capabilities.http(`${issuer.replace(/\/$/, "")}/.well-known/openid-configuration`);
   if (!answer.ok) throw new Error(`the issuer ${issuer} gave ${String(answer.status)} for its OIDC discovery`);
@@ -55,7 +56,7 @@ export async function validToken(
   token: string,
 ): Promise<boolean> {
   const config = settings(capabilities.bindings);
-  const { keys } = await discovery(capabilities, config.issuer);
+  const { keys } = await discovery(capabilities);
   try {
     const { payload } = await jwtVerify(token, keys, { issuer: config.issuer });
     const audience = typeof payload.aud === "string" ? [payload.aud] : (payload.aud ?? []);
