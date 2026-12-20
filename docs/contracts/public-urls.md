@@ -1,44 +1,58 @@
 # Contract: aula-cloud public URLs
 
-| Origin | Variable |
-| --- | --- |
-| App | `APP_URL` |
-| Media | `MEDIA_URL` |
+People share the links of aula-cloud, and pages embed them. Each URL in this document keeps working after v1.
 
-## Video links (app)
+## Terms
 
-| URL | Plays | Access |
+| Term | Meaning | Example |
 | --- | --- | --- |
-| `/r/<repository>/<video>/` | The video, newest published version (`main`) | Sign-in |
-| `/r/<repository>/@<commit>/<video>/` | The video, build of `<commit>` | Sign-in |
-| `/r/<repository>/@<commit>/` | The site root of the build of `<commit>` | Sign-in |
-| any of the above + `?t=<seconds>` | Starts at `<seconds>` | Sign-in |
+| `<app>` | The origin of the web app: the variable `APP_URL` of the install. | `https://videos.example.com` |
+| `<media>` | The origin of the sites: the variable `MEDIA_URL` of the install. The code of a video runs only on this origin. | `https://media.example.com` |
+| `<repository>` | The name of a repository (`docs/contracts/git.md`). | `finance` |
+| `<commit>` | A commit id: 40 lowercase hexadecimal characters. | `3f2a…` |
+| `<video>` | The id of a video (`BuildVideo.id`, `docs/contracts/build-play.md`). | `first-week` |
+| `<seconds>` | A whole number of seconds from the start of a video. | `95` |
+| `<site id>` | The id of the site of a build (`docs/contracts/stored-data.md`). | `k3j…` |
+| `<path>` | A path in a site, from its root. | `first-week/` |
+| `<npm id>` | The id of a player (`docs/contracts/build-play.md`). | `5e9a…` |
+| `<key>` | The key of a CDN file (`docs/contracts/cdn.md`). | `aula-ost/stems/4c1e…/pad-0.wav` |
+| `<token>` | A signed token that the MCP tool `watch` makes. It is valid for 1 hour. | |
 
-```ts
-type Repository = string; // docs/contracts/git.md
-type Commit = string; // 40 hex
-type Video = string; // BuildVideo.id
-```
+## Video links
 
-## Sites (media)
+These are the links that people share. Each one opens a page of the web app that plays the video.
 
-`<SiteId>`: `docs/contracts/stored-data.md`.
-
-| URL | Answer | Access |
+| URL | What it opens | Who can open it |
 | --- | --- | --- |
-| `/s/<SiteId>/<path>` | User content of the site | Sign-in |
-| `/s/<SiteId>/aula-host.json` | `HostData` (`docs/contracts/build-play.md`) | Sign-in |
-| `/s/<SiteId>/aula-cue/<hash>` | One finished cue | Sign-in |
-| `/s/<SiteId>/aula-npm/<path>` | Player file | Public |
-| `/card/<token>/s/<SiteId>/<path>` | The same, for the card of the MCP tool `watch` | Token, 1 hour; CORS `*`, no cookie |
-| `/aula-npm/<npm id>/<path>` | Player file | Public; CORS `*` |
-| `/aula-cdn/<key>` | CDN file (`docs/contracts/cdn.md`) | Public; CORS `*`; both origins |
+| `<app>/r/<repository>/<video>/` | The video in the newest published version of the repository. | A person who is signed in. |
+| `<app>/r/<repository>/@<commit>/<video>/` | The video in the build of `<commit>`. | A person who is signed in. |
+| `<app>/r/<repository>/@<commit>/` | The site of the build of `<commit>`: its list of videos. | A person who is signed in. |
+| Any URL above, with `?t=<seconds>` | The same page. The video starts at `<seconds>`. | A person who is signed in. |
 
-## Endpoints (app)
+## Sites
 
-| URL | What |
+The web app frames these URLs. A person can also open them.
+
+| URL | What it gives | Who can open it |
+| --- | --- | --- |
+| `<media>/s/<site id>/<path>` | A file of the user content of the site. A path that is empty or ends with `/` gives its `index.html`. | A person who is signed in. |
+| `<media>/s/<site id>/aula-host.json` | The host data of the site (`HostData`, `docs/contracts/build-play.md`). | A person who is signed in. |
+| `<media>/s/<site id>/aula-cue/<hash>` | One finished narration cue. | A person who is signed in. |
+| `<media>/s/<site id>/aula-npm/<path>` | A file of the player of the site. | Anyone. |
+| `<media>/card/<token>/s/<site id>/<path>` | The same files as `/s/<site id>/`, for the card of the MCP tool `watch`. No cookie is sent or needed. | Anyone with the token, for 1 hour. |
+
+## Files for anyone
+
+| URL | What it gives | Headers |
+| --- | --- | --- |
+| `<media>/aula-npm/<npm id>/<path>` | A file of a player. | `Access-Control-Allow-Origin: *` |
+| `<app>/aula-cdn/<key>` and `<media>/aula-cdn/<key>` | A CDN file (`docs/contracts/cdn.md`). | `Access-Control-Allow-Origin: *` |
+
+## Endpoints
+
+| URL | What it is |
 | --- | --- |
-| `/git/<repository>.git` | git remote (`docs/contracts/git.md`) |
-| `/mcp` | MCP server (not a contract: tools may be removed) |
-| `/.well-known/oauth-authorization-server`, `/authorize`, `/token`, `/register` | OAuth server of the MCP clients |
-| `/login`, `/callback`, `/signed-out` | Sign-in |
+| `<app>/git/<repository>.git` | The git remote of a repository (`docs/contracts/git.md`). |
+| `<app>/mcp` | The MCP server. Its tools are not a contract: a tool can be removed when a better one comes. |
+| `<app>/.well-known/oauth-authorization-server`, `<app>/authorize`, `<app>/token`, `<app>/register` | The OAuth server of the MCP clients. |
+| `<app>/login`, `<app>/callback`, `<app>/signed-out` | The sign-in of the web app. |
