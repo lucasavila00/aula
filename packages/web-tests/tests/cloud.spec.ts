@@ -1047,9 +1047,13 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     gitOk(onboarding, "switch", "first-week");
     await branch("bob/columns", base, () => edit(COLUMNS, "say`Two Columns`", "say`Two Columns by Bob`"));
     // Carol's chapter also has code that asks every window above it to publish: the card of show
-    // plays it, and the host gets no such call.
+    // plays it, and the host gets no such call. Her video has music: the card plays its stems, which
+    // the site list names on the app. The track and the seed of a video of the pages fixtures pick
+    // its stems, which the asset cache has (build-sites.ts).
     await branch("carol/columns", base, async () => {
       await edit(COLUMNS, "say`Two Columns`", "say`Two Columns by Carol`");
+      await edit(COLUMNS, "music: false", 'music: { seed: "a-second-music-video" }');
+      await edit(COLUMNS, "  theme,\n", '  theme: { ...theme, music: { track: "major-125" } },\n');
       await edit(CHAPTER, "export default AulaChapter(", `${INTRUDER}export default AulaChapter(`);
     });
     await branch("alice/short", base, () => edit(SHORT, "say`Two Columns Short`", "say`Two Columns Short by Alice`"));
@@ -1716,9 +1720,11 @@ document.body.append(frame);
     // window above it, and main did not move.
     expect(log.calls.map((call) => Reflect.get(Object(call.params), "name"))).toEqual(["watch"]);
     expect(main()).toBe(mainBefore);
-    // The card and its player made requests to the media origin only, with the cues of the build.
+    // The card and its player made requests to the media origin only, with the cues of the build
+    // and the music stems.
     expect(log.requests.filter((url) => !url.startsWith(`${MEDIA}/`))).toEqual([]);
     expect(log.requests.some((url) => /\/aula-cue\/[0-9a-f]{64}$/.test(url))).toBe(true);
+    expect(log.requests.filter((url) => /\/[0-9a-f]{64}\/[\w-]+\.wav$/.test(url)).length).toBeGreaterThan(0);
     // No voice model file, and no chunk of the code that reads it.
     expect(
       log.requests.filter((url) => url.includes(hostedSha256) || /\/assets\/weights-[\w-]+\.js$/.test(url)),

@@ -10,8 +10,8 @@
 // serves each site at `/s/<id>/`: the files of `aula site` from R2, and its player files
 // (`assets/`, `isolation.js`, `lite.html`) from blobs/<sha256> of its player (player-files.ts). The card of
 // show (show.ts) reads the same files at `/card/<token>/s/<id>/` (the token of the tool watch,
-// media-auth.ts) and the player files at `/public/player/<player id>/`, with CORS `*` and no
-// cookie.
+// media-auth.ts), the player files at `/public/player/<player id>/` and the hosted files, with CORS
+// `*` and no cookie.
 // A site whose build made the cues of `cloud/voice` (narration.ts) gets `<meta name="aula-voice"
 // content="cloud/voice">` in each HTML page, its `CloudVoiceJson` at `/s/<id>/aula-cloud-voice.json` and
 // each finished cue at `/s/<id>/aula-cue/<hash>`, from R2. The page that runs the code of a bundle
@@ -102,7 +102,8 @@ function opened(response: Response): Response {
 }
 
 /** The media origin: /s/<id>/<path> with the grant or cookie of a site, /card/<token>/s/<id>/<path>
- * with the token of a card URL, and /public/player/<player id>/<path>, the files of a player. */
+ * with the token of a card URL, /public/player/<player id>/<path>, the files of a player, and the
+ * hosted files (`/…/<sha256>/<name>`). */
 async function media(request: Request, url: URL, env: Env, config: Settings): Promise<Response> {
   const player = /^\/public\/player\/([0-9a-f]{64})\/(.*)$/.exec(url.pathname);
   if (player?.[1] != null) return playerFile(request, env, player[1], player[2] ?? "");
@@ -115,7 +116,9 @@ async function media(request: Request, url: URL, env: Env, config: Settings): Pr
   }
   const match = /^\/s\/([a-z2-7]+)\/(.*)$/.exec(url.pathname);
   const id = match?.[1];
-  if (id == null) return text(404, "not found");
+  // The hosted files, as on the app: the card in Claude may connect only to this origin.
+  if (id == null)
+    return HOSTED_PATH.test(url.pathname) ? hostedFile(request, env, url.pathname) : text(404, "not found");
   const access = await authorizeMedia(capabilities, env.OAUTH_KV, request, url, config, id);
   if ("denied" in access) return access.denied;
   const { setCookie, redirect } = access;
@@ -260,8 +263,9 @@ function markCloudVoice(page: Response): Response {
   });
 }
 
-/** A hosted file (`readHosted`), for anyone: the CLI of a root whose `cloud` is the app, and the
- * players of its pages on other origins (CORS). 404 when aula's host does not have it either. */
+/** A hosted file (`readHosted`), for anyone, on both origins: the CLI of a root whose `cloud` is the
+ * app, and the players of its pages on other origins (CORS). 404 when aula's host does not have it
+ * either. */
 async function hostedFile(request: Request, env: Env, path: string): Promise<Response> {
   if (request.method !== "GET" && request.method !== "HEAD") return text(405, "get a hosted file with GET");
   const hosted = await readHosted(capabilities, env, path);

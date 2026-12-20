@@ -4,7 +4,7 @@
 
 Every install of aula-cloud is private. A person who signs in is a writer: they can see every page and every link and change things, for example publish. A request with no session goes to sign-in for a page, and gets 403 for a media file. The visibility setting is gone.
 
-Sign-in covers every page and every link: the web app, the video links and the files of the media origin. Two kinds of path are public: `/public/player/<player id>/` of the media origin (the player files of a build, by the SHA-256 of their bytes), and the hosted files `/…/<sha256>/<name>` (voice weights, taggers, music stems). They are aula's own files and hold no video. A link that a member shares opens only for another member. A link that leaves the company shows nothing.
+Sign-in covers every page and every link: the web app, the video links and the files of the media origin. Two kinds of path are public: `/public/player/<player id>/` of the media origin (the player files of a build, by the SHA-256 of their bytes), and the hosted files `/…/<sha256>/<name>` of the app and of the media origin (voice weights, taggers, music stems; the card in Claude reads them from the media origin). They are aula's own files and hold no video. A link that a member shares opens only for another member. A link that leaves the company shows nothing.
 
 There is no share link, no unlisted link, and no token in a URL that lets a person without an account watch.
 
