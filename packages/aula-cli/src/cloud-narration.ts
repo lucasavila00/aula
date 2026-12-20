@@ -32,8 +32,8 @@ type NarrateCapabilities = Capabilities<
 >;
 
 interface Listed {
-  cues:{video:string;key:BuildCueKey}[];
-  picks:Map<string,NarratorPick>;
+  cues: { video: string; key: BuildCueKey }[];
+  picks: Map<string, NarratorPick>;
 }
 
 /** The answer of the narration service to `what`, or the error of a failed request. */
@@ -52,7 +52,12 @@ async function answer(
   );
 }
 
-export async function listCues(capabilities:NarrateCapabilities,cwd:string,folder:string,includeDrafts:boolean):Promise<Listed>{
+export async function listCues(
+  capabilities: NarrateCapabilities,
+  cwd: string,
+  folder: string,
+  includeDrafts: boolean,
+): Promise<Listed> {
   const found = await withRepository(
     capabilities,
     cwd,
@@ -62,14 +67,18 @@ export async function listCues(capabilities:NarrateCapabilities,cwd:string,folde
     async (built): Promise<Either<Diagnostic[], Listed>> => {
       const build = await getCueBuildMemoized(capabilities);
       const cues: Listed["cues"] = [];
-      const picks = new Map<string,NarratorPick>();
+      const picks = new Map<string, NarratorPick>();
       for (const video of built.workspace.videos) {
         const project = await resolveChapters(video, null);
-        picks.set(project.id,{narrator:project.narrator,preNarrators:project.preNarrators});
+        const { narrator, preNarrators } = project.theme.narration;
+        picks.set(project.id, { narrator, preNarrators: preNarrators ?? [narrator] });
         for (const chapter of narrationScript(capabilities, project, texts(project, built.host))) {
           for (const cue of chapter) {
-            const {words,plain,sentences,sentencePause} = cue;
-            cues.push({video:project.id,key:{build,language:project.language,words,plain,sentences:Array.from(sentences),sentencePause}});
+            const { words, plain, sentences, sentencePause } = cue;
+            cues.push({
+              video: project.id,
+              key: { build, language: project.language, words, plain, sentences: Array.from(sentences), sentencePause },
+            });
           }
         }
       }
@@ -80,40 +89,59 @@ export async function listCues(capabilities:NarrateCapabilities,cwd:string,folde
   return found.right;
 }
 
-export async function narrate(capabilities:NarrateCapabilities,file:string,folder:string,url:string|number|null|undefined):Promise<void>{
- if(typeof url!=="string")throw wrongArgument("narrate needs --narrator-url","run `aula narrate --help`");
- const service=url.replace(/\/$/,"");
- const json=parseJson(await capabilities.fs.readFile(file,"utf8"));
- if(json._tag==="Left") throw json.left;
- const parsed=Parsers.MissingCues.safeParse(json.right);
- if(!parsed.success) return fault("invalid list of missing cues","give the cue list of contract 1");
- const missing=parsed.data;
- const {site,tts}=await getEngineMemoized(capabilities);
- const build=await getCueBuildMemoized(capabilities);
- const hashes=new Set<string>();
- for(const {hash,key,voice} of missing){
- if(key.build!==build || tts.cueHash(build,cueKeyOf(voice,key.language,key.words,key))!==hash) return fault(`wrong cue hash ${hash}`,"use the version of aula that made the site");
- if(hashes.has(hash))return fault(`duplicate cue ${hash}`);
- hashes.add(hash);
- }
- await capabilities.fs.mkdir(folder,{recursive:true});
+export async function narrate(
+  capabilities: NarrateCapabilities,
+  file: string,
+  folder: string,
+  url: string | number | null | undefined,
+): Promise<void> {
+  if (typeof url !== "string") throw wrongArgument("narrate needs --narrator-url", "run `aula narrate --help`");
+  const service = url.replace(/\/$/, "");
+  const json = parseJson(await capabilities.fs.readFile(file, "utf8"));
+  if (json._tag === "Left") throw json.left;
+  const parsed = Parsers.MissingCues.safeParse(json.right);
+  if (!parsed.success) return fault("invalid list of missing cues", "give the cue list of contract 1");
+  const missing = parsed.data;
+  const { site, tts } = await getEngineMemoized(capabilities);
+  const build = await getCueBuildMemoized(capabilities);
+  const hashes = new Set<string>();
+  for (const { hash, key, voice } of missing) {
+    if (key.build !== build || tts.cueHash(build, cueKeyOf(voice, key.language, key.words, key)) !== hash)
+      return fault(`wrong cue hash ${hash}`, "use the version of aula that made the site");
+    if (hashes.has(hash)) return fault(`duplicate cue ${hash}`);
+    hashes.add(hash);
+  }
+  await capabilities.fs.mkdir(folder, { recursive: true });
   /** The speech of one sentence, from Cloudflare AI through the service. */
-  const sound = (voice:string)=>async (text: string): Promise<Float32Array> => {
-    const spoken = await answer(capabilities, `the speech of "${text}"`, `${service}/speech?voice=${encodeURIComponent(voice)}`, {
-      method: "POST",
-      headers: { "Content-Type": "text/plain; charset=utf-8" },
-      body: text,
-    });
-    return tts.speechWav(new Uint8Array(await spoken.arrayBuffer()));
-  };
+  const sound =
+    (voice: string) =>
+    async (text: string): Promise<Float32Array> => {
+      const spoken = await answer(
+        capabilities,
+        `the speech of "${text}"`,
+        `${service}/speech?voice=${encodeURIComponent(voice)}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "text/plain; charset=utf-8" },
+          body: text,
+        },
+      );
+      return tts.speechWav(new Uint8Array(await spoken.arrayBuffer()));
+    };
   let next = 0;
   let done = 0;
   const work = async (): Promise<void> => {
     for (let at = next++; at < missing.length; at = next++) {
-      const {key,voice,hash}=missing[at] ?? fault("no cue");
-      const speech=voice.startsWith("cloud-")
-        ?await warpedSpeech(capabilities,key.words,key,sound(voice),capabilities.narrator.of(site.defaultVoice(key.language),key.language))
-        :await capabilities.narrator.of(voice,key.language).speak(key.words,key);
+      const { key, voice, hash } = missing[at] ?? fault("no cue");
+      const speech = voice.startsWith("cloud-")
+        ? await warpedSpeech(
+            capabilities,
+            key.words,
+            key,
+            sound(voice),
+            capabilities.narrator.of(site.defaultVoice(key.language), key.language),
+          )
+        : await capabilities.narrator.of(voice, key.language).speak(key.words, key);
       const bytes = tts.finishedCue({
         samples: speech.samples,
         clock: {
@@ -123,7 +151,7 @@ export async function narrate(capabilities:NarrateCapabilities,file:string,folde
           sounds: speech.sounds,
         },
       });
-      await capabilities.fs.writeFile(path.join(folder,hash),bytes);
+      await capabilities.fs.writeFile(path.join(folder, hash), bytes);
       done += 1;
       capabilities.log.progress?.(`narrated ${String(done)}/${String(missing.length)} cues`);
     }

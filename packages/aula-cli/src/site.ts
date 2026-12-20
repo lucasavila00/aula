@@ -574,7 +574,7 @@ export async function runSite(
     const { built, npm } = written;
     if (!npm.some((file) => file.path === LITE)) fault(`the player has no ${NPM_FOLDER}${LITE}`, "report it");
     const snapshot = await readSnapshot(capabilities, headSnapshot ?? fault("no snapshot of the check", "report it"));
-    const { cues,picks } = await listCues(capabilities,cwd,options.folder,includeDrafts);
+    const { cues, picks } = await listCues(capabilities, cwd, options.folder, includeDrafts);
     const metadata: BuildMetadata = {
       contract: CONTRACT,
       aula,

@@ -175,20 +175,18 @@ export const COMMANDS = {
       "The web app of the videos, in the order of the series. The page narrates in the browser. When a file changes, it builds the video again. Its address opens only on this machine: for a person in Claude chat or a cloud session, use export.",
   },
   narrate: {
- arguments: [{name:"<list.json>",about:"the missing cues of contract 1"},{name:"<folder>",about:"the output folder"}],
- options:["--narrator-url"],
- summary:"Make the missing cues of a site.",
- description:"Check each cue hash and write one finished cue per hash. Give --narrator-url <url> for the host speech service. This command needs no repository.",
+    arguments: [
+      { name: "<list.json>", about: "the missing cues of contract 1" },
+      { name: "<folder>", about: "the output folder" },
+    ],
+    options: ["--narrator-url"],
+    summary: "Make the missing cues of a site.",
+    description:
+      "Check each cue hash and write one finished cue per hash. Give --narrator-url <url> for the host speech service. This command needs no repository.",
   },
   site: {
     arguments: [{ name: "<out>", about: "the folder of the website" }],
-    options: [
-      "--include-drafts",
-      "--json-metadata",
-      "--thumbnails",
-      "--base",
-      "--copy-cdn",
-    ],
+    options: ["--include-drafts", "--json-metadata", "--thumbnails", "--base", "--copy-cdn"],
     summary: "A website of the videos, as plain files for any static host.",
     description:
       "A website of the videos (as aula web): the files that the entry module imports with their packages, and the web app, as plain files in <out> for any static host. The title is the title of the entry module. With --json-metadata <file>, it writes the metadata file of contract 1, with the snapshot. A check error is then not a failed command: the file has the errors, and the exit code is 0. With --thumbnails <folder>, it draws a PNG of each video into <folder>/<id>.png. A thumbnail that cannot be drawn gives result failed in the metadata file.",

@@ -55,9 +55,13 @@ pub(crate) fn hash(build: &str, key: &CueKey) -> String {
     let language = aula_site::catalog::NarrationLanguage::from(key.language);
     let canonical = format!(
         r#"{{"key":{{"build":{},"language":{},"plain":{},"sentencePause":{},"sentences":{},"words":{}}},"voice":{}}}"#,
-        json!(build), json!(language.info().id), json!(&key.plain),
+        json!(build),
+        json!(language.info().id),
+        json!(&key.plain),
         ryu_js::Buffer::new().format(key.sentence_pause),
-        json!(&key.sentences), json!(&key.words), json!(&key.voice)
+        json!(&key.sentences),
+        json!(&key.words),
+        json!(&key.voice)
     );
     hex(&Sha256::digest(canonical.as_bytes()))
 }

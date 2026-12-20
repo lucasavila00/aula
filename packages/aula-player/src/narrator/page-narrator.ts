@@ -57,9 +57,10 @@ function pageNarrator(capabilities: PoolCapabilities): PageVoice {
   };
   return {
     speak: async (words, id, language, text, signal) => {
+      if (text.preNarrated === true)
+        return getPoolMemoized(capabilities).run(SPEAK, { words, voice: id, language, text }, { signal });
+      if (capabilities.page.player === "lite") throw new Error(`no finished cues for ${id}`);
       const spoken = catalogVoice(await pageCatalog(capabilities), id);
-      if (capabilities.page.player === "lite" && spoken.provider !== "cloud")
-        throw new Error(`the player lite speaks only the voice of its build, not ${id}: open the video on its site`);
       const loads = getVoiceLoadsMemoized(capabilities);
       loads.asked(spoken);
       try {

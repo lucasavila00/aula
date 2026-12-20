@@ -45,7 +45,7 @@ test(
     const { site } = getEngine(bag);
     // The voices of English: the aula voice and the voices of its locales.
     const { locales } = catalogLanguage(catalog, "en");
-    const english = catalog.voices.filter((voice) => voice.provider !== "cloud" && locales.includes(voice.locale));
+    const english = catalog.voices.filter((voice) => locales.includes(voice.locale));
     const keys = english.map((voice) => site.voiceFiles(voice.id, "en").key);
     expect(new Set(keys).size).toBe(english.length);
     const hugh = site.voiceFiles("phonon/hugh", "en");

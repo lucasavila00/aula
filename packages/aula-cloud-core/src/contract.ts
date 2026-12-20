@@ -154,8 +154,11 @@ export function readLiteStart(value: unknown): Read<LiteStart> {
 }
 
 /** Canonical JSON in lexicographic property order, with the same hash as the engine. */
-export async function cueHash(voice:string,{build,language,plain,sentencePause,sentences,words}: BuildCueKey):Promise<string>{
-const json=JSON.stringify({key:{build,language,plain,sentencePause,sentences,words},voice});
-const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(json));
-return Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,"0")).join("");
+export async function cueHash(
+  voice: string,
+  { build, language, plain, sentencePause, sentences, words }: BuildCueKey,
+): Promise<string> {
+  const json = JSON.stringify({ key: { build, language, plain, sentencePause, sentences, words }, voice });
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(json));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }

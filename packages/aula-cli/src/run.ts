@@ -14,7 +14,6 @@ import {
   getEngine,
   type Host,
   type RunStorageCapability,
-  wrongArgument,
 } from "aula-engine";
 import type { SpawnCapability } from "aula-project/node";
 import type { EnvCapability, ThreadCapability } from "./capabilities.ts";

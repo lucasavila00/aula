@@ -2,7 +2,7 @@
 
 The web app of aula: the player, the build of a video in the browser, and the narrator in the browser. It is a shell. It has the DOM, the audio and the workers, and it asks the core packages for every decision.
 
-Its one build (`vite build`) has two pages, the player full and the player lite. The player full (`src/main.ts`) is the page of the sites of `aula site`, which `aula web` serves too (ADR 04). The page reads its files from the site root: the site list that its data names, the bundle folder of each video (`aula-bundle.json`, `code/`, `media/`) at the URL that the list gives and, in `aula web`, the change events. A page of a site of `aula site` reads the host data (`aula-host.json`, contract 1, `src/host-data.ts`) when it opens: it loads the hosted files and the cues of the cloud voice from its URLs. The build writes into `packages/aula-cli/web/site/`. The player files go into `aula-npm/`. Only `index.html` and `isolation.js` stay at the root.
+Its one build (`vite build`) has two pages, the player full and the player lite. The player full (`src/main.ts`) is the page of the sites of `aula site`, which `aula web` serves too (ADR 04). The page reads its files from the site root: the site list that its data names, the bundle folder of each video (`aula-bundle.json`, `code/`, `media/`) at the URL that the list gives and, in `aula web`, the change events. A page of a site of `aula site` reads the host data (`aula-host.json`, contract 1, `src/host-data.ts`) when it opens: it loads the hosted files and the cues of the pre-narrators from its URLs. The build writes into `packages/aula-cli/web/site/`. The player files go into `aula-npm/`. Only `index.html` and `isolation.js` stay at the root.
 
 It is private: the CLI holds the build, and `aula site` copies it into each site. The build is:
 
@@ -22,7 +22,7 @@ The two pages share one code: the same components and the same `createApp` of `s
 | --- | --- | --- |
 | Where | A site, `aula web`, the web app of aula-cloud | The card of the tool `show` of aula-cloud in Claude |
 | Page | `index.html` (`src/main.ts`) | `lite.html` (`src/main-lite.ts`), at `/aula-npm/<player id>/` of aula-cloud |
-| Narrator | The voices of the page, the Narrator row and the "Use initial" banner | The cloud voice of its build only (`narrator` of the host data): no Narrator row, no dialog of the voices, no banner. A cue of another provider is an error that names it |
+| Narrator | Each pre-narrator of the video and the live voices of the site | Each pre-narrator of the video. The same Narrator row and "Use initial" choice as the full player |
 | Voice model (the weight file of the default aula voice) | Downloaded when a video uses the narrator's aula voice | Never: `src/narrator/weights.ts` is a dynamic import of `src/main.ts` only. `test/vite.test.ts` checks the chunks of the build |
 | Isolation, service worker, Cache Storage | Yes | None: an opaque origin, the HTTP cache only, settings in memory |
 | A missing cue | — | An error that names the cue |

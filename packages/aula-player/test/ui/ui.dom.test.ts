@@ -842,7 +842,15 @@ test("a site of aula site --copy-cdn lists only the voices it bundles in the dia
   menuItem("narrator").click();
   expect(rows()).toEqual(["", "aula/emma", "phonon/hugh"]);
   // On aula-cloud, the voice of the build is the narrator of the host, and it is first.
-  open(fakeEdge(memory()), null, ["aula/emma", "cloud-aura2/pandora", "phonon/hugh"], "cloud-aura2/pandora");
+  const voices = ["aula/emma", "cloud-aura2/pandora", "phonon/hugh"];
+  const ui = open(fakeEdge(memory()), null, voices);
+  ui.send({
+    type: "offer narrators",
+    initial: "cloud-aura2/pandora",
+    pre: [{ id: "cloud-aura2/pandora", name: "Pandora", description: "Host" }],
+    voices,
+    narrator: { _tag: "video" },
+  });
   settingsButton().click();
   menuItem("narrator").click();
   expect(rows()).toEqual(["", "cloud-aura2/pandora", "aula/emma", "phonon/hugh"]);

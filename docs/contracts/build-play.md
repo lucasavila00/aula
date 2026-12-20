@@ -24,76 +24,57 @@ The contract has a number: `CONTRACT` of `aula-cloud-core/src/contract.ts`. It i
 
 ### The command
 
-The host runs one command, in the folder of the repository:
+The host runs this command in the repository.
 
 ```sh
-aula site dist --narration --narrator-url <url> --json-metadata aula-build.json --thumbnails <folder>
+aula site dist --json-metadata aula-build.json --thumbnails <folder>
 ```
 
 | Argument | Meaning |
 | --- | --- |
 | The current folder | The repository. It has `aula.json`, `package.json` and `package-lock.json`. |
 | `dist` | The folder where the command writes the site. |
-| `--narration` | Narrate the site in this build. |
-| `--narrator-url <url>` | The base URL of the narration service of the host. It needs `--narration`. |
 | `--json-metadata <file>` | The file where the command writes the metadata (`BuildMetadata`). |
 | `--thumbnails <folder>` | The folder where the command writes one PNG for each video: `<folder>/<id>.png`. |
 
-The command checks the repository, narrates it, writes the site and draws the thumbnails, in one process. It skips a draft video.
+The command checks the repository, writes the site and draws the thumbnails, in one process. It skips a draft video.
 
 | Result | Exit code | Metadata file | `dist/` |
 | --- | --- | --- | --- |
 | The check passed. | `0` | `result: "built"` | The site. |
 | The check found errors, or a thumbnail cannot be drawn. | `0` | `result: "failed"`, with the errors. | Empty. |
-| A defect of aula, a wrong argument, or a refusal of the narration service. | Not `0` | None. | Undefined. The last line of the output says why. |
+| A defect of aula, or a wrong argument. | Not `0` | None. | Undefined. The last line of the output says why. |
 
-### The narration service
+### The narration step
 
-The host serves it at the URL of `--narrator-url`. `--narration` turns the narration of this build on. `--narrator-url` needs `--narration`. Each JSON body has a Beff type. An error is a status of 400 or more, with one line of text.
-
-| Request | Body | Answer | Why it is needed |
-| --- | --- | --- | --- |
-| `POST /start` | `NarrationStart` | `200` with `NarrationVoice`, or `409` with one line that tells why the host refuses the build. | The host refuses a contract or a language that it cannot build, before the check costs time. It also names the voice of the host. |
-| `POST /cues` | `NarrationCuesRequest` | `200` with `NarrationCuesAnswer`. | The host keeps each finished cue for all builds. aula makes only the cues that the host does not have, so an edit pays only for what changed. |
-| `POST /speech` | One sentence, as plain text. | `200` with its speech, a WAV file at 24 kHz. | Only the host can run its voice: the voice model is in the account of the host. aula cannot call it. |
-| `PUT /cue/<hash>` | The bytes of one finished cue. | `204`. The host accepts only a hash of the `missing` list of this build. | aula turns the speech into a cue: the word times and the encoding come from the cue code of aula. The host stores the cue, and the player reads it from the host. |
-
-`POST /start` is the first request. It comes before the check, so a refusal costs no time.
+For each video, the host uses its saved picks for this build or the theme defaults. It checks that it offers each pre-narrator and that the initial narrator is among them. It combines each cue key with each pre-narrator of the video.
 
 ```ts
-/** The languages that a host can narrate. */
-type CloudLanguage = "en" | "es" | "pt-BR";
-
-/** The body of POST /start. */
-interface NarrationStart {
-  /** The contract that this aula writes. */
-  contract: 1;
-  /** The version of the aula CLI. */
-  aula: string;
-  /** The `language` of aula.json. */
-  language: CloudLanguage;
+interface BuildCueKey {
+  build: string;
+  language: "en" | "es" | "pt-br";
+  plain: string[];
+  sentencePause: number;
+  sentences: number[];
+  words: string[];
 }
 
-/** The answer of POST /start. */
-interface NarrationVoice {
-  /** The voice id that the player starts with. */
-  narrator: string;
-  /** The text that names the voice in each cue key. aula uses it as it is. */
-  cueVoice: string;
-}
-
-/** The body of POST /cues. */
-interface NarrationCuesRequest {
-  /** The hash of each cue of the site. */
-  cues: string[];
-}
-
-/** The answer of POST /cues. */
-interface NarrationCuesAnswer {
-  /** The hashes of the cues that the host does not have yet. */
-  missing: string[];
+interface MissingCue {
+  hash: string;
+  key: BuildCueKey;
+  voice: string;
 }
 ```
+
+The hash is SHA-256 in lowercase hex of the UTF-8 bytes of the canonical JSON of `{ key, voice }`. Sort the keys of each object in lexicographic order, as above. Write the numbers and strings as `JSON.stringify` does, with no extra space. The build identifies the engine and weight pins. The voice is only its id.
+
+For each distinct hash absent from `aula-cue/<hash>`, the host puts one entry in `missing.json`, an array of `MissingCue`. For a nonempty array it installs the CLI version in the metadata in a fresh Container with no repository and runs
+
+```sh
+aula narrate missing.json out --narrator-url http://narration
+```
+
+The command checks all hashes with its own build before it makes speech. It runs catalog voices locally. For a host voice, `POST /speech?voice=<id>` takes one sentence as UTF-8 text and returns a WAV file. A provider failure fails the step. The host takes only the requested files from `out/<hash>`, writes each key only if free, and checks that all cues exist before publishing the picks.
 
 ### The metadata file
 
@@ -119,8 +100,8 @@ interface BuildBuilt {
   /** The version of the aula CLI that wrote the file. */
   aula: string;
   result: "built";
-  /** The time of each phase, in milliseconds. `narration` is null without --narration. */
-  times: { check: number; narration: number | null; site: number };
+  /** The time of each phase, in milliseconds. */
+  times: { check: number; site: number };
   /** What the site lists. */
   site: BuildSite;
   /** Each video of the site, in the order of the site. One or more. */
@@ -129,8 +110,7 @@ interface BuildBuilt {
   npm: BuildNpm;
   /** Each CDN file that a player of this site can load. */
   cdn: BuildCdn[];
-  /** The cloud voice of the site. Null without --narration. */
-  narration: BuildNarration | null;
+  cues: { video: string; key: BuildCueKey }[];
   /** The snapshot of the check: the input of the diff of two builds (`aula-cloud-core/src/diff.ts`). */
   snapshot: Snapshot;
 }
@@ -157,6 +137,8 @@ interface BuildSite {
 
 /** One video of the site. */
 interface BuildVideo {
+  narrator: string;
+  preNarrators: string[];
   id: string;
   title: string;
   /** The first paragraph of its description. */
@@ -184,17 +166,6 @@ interface BuildCdn {
   bytes: number;
 }
 
-/** The cloud voice of the site. */
-interface BuildNarration {
-  /** The `narrator` of NarrationVoice. */
-  narrator: string;
-  /** The `cueVoice` of NarrationVoice. */
-  cueVoice: string;
-  /** The build of aula that made the cues. It is in each cue key. */
-  cueBuild: string;
-  /** The hash of each cue of the site: the list of POST /cues. */
-  cueHashes: string[];
-}
 ```
 
 ### The site folder
@@ -208,6 +179,13 @@ The first folder of a path in `dist/` tells what the file is.
 | Every other path | The user content: the pages, the bundles of the videos, `isolation.js`, `llms.txt`. | |
 
 ## Play
+
+| Player | Narrators of a video |
+| --- | --- |
+| Full, on every site | The pre-narrators and the live voices the page can run |
+| Lite, on aula-cloud only | The pre-narrators |
+
+Without a host all voices are live. Each player starts with the initial narrator unless it still offers the viewer's saved pick. "Use initial" restores the initial narrator. A pre-narrator reads the finished cue by the hash above. A missing cue or unavailable voice gives an error.
 
 A built player never changes. The host gives it what it reads, and nothing else.
 
@@ -236,14 +214,9 @@ interface HostData {
   contract: 1;
   /** The base URL of the CDN files. The URL of a file is `cdn` and then its key. Ends with "/". */
   cdn: string;
-  /** The cloud voice of the site. */
   narration: {
-    /** The voice id of the cues. The player uses the cues only for this voice. */
-    narrator: string;
-    /** The `cueVoice` of the build. */
-    cueVoice: string;
-    /** The `cueBuild` of the build. */
-    cueBuild: string;
+    narrators: {id:string;name:string;description:string}[];
+    videos: Record<string,{narrator:string;preNarrators:string[]}>;
     /** The base URL of the finished cues. The URL of a cue is `cueFolder` and then its hash. Ends with "/". */
     cueFolder: string;
   };
@@ -319,8 +292,8 @@ A refusal is one line: what is wrong, then the fix.
 | --- | --- | --- |
 | The repository has no aula CLI. | The host, before `aula site`. | `the repository has no @beff/aula-cli: add it to package.json` |
 | The aula is too old. | The host, before `aula site`. | `aula <version> does not write contract 1: use @beff/aula-cli <first version> or later` |
-| The aula writes another contract. | The host, at `POST /start` and at the metadata file. | `aula <version> writes contract <n>: this install reads contract 1: update aula-cloud` |
-| The repository has a language that the host does not narrate. | The host, at `POST /start`. | `the repository is in <language>: this install builds repositories in <language>` |
+| The aula writes another contract. | The host, at the metadata file. | `aula <version> writes contract <n>: this install reads contract 1: update aula-cloud` |
+| The repository has a language that the host does not narrate. | The host, before `aula site`. | `the repository is in <language>: this install builds repositories in <language>` |
 | The metadata file is missing, is not JSON, or is not of its type. | The host, after `aula site`. | `aula site wrote no metadata file of contract 1 (aula-build.json): <the first error of the parser>` |
 | The site fails a check of the host. | The host, when it stores the site. | `the site of aula site is refused: <the check>` |
 | The host follows another contract than the player. | The player, when its page opens. | `aula-cloud follows contract <n>: the player of this video follows contract 1: build the video again` |

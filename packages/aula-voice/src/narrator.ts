@@ -10,7 +10,6 @@ import {
   catalogVoice,
   type CueKey,
   type Either,
-  fault,
   getCatalogMemoized,
   getEngineMemoized,
   type RunStorageCapability,
@@ -60,6 +59,7 @@ export const cueText = (
  * cue. A voice that reads text (#934) speaks `plain`; aula-voice reads the phonemes of `words`.
  * Each voice paces the sentences (`SentencePace`). */
 export interface TextCue extends SentencePace {
+  preNarrated?: boolean | null | undefined;
   plain: readonly string[];
 }
 
@@ -139,7 +139,6 @@ export function voiceNarrator(
     // `voice-unknown` or `voice-language` when the voice cannot speak the language.
     (await getEngineMemoized(capabilities)).site.voiceFiles(voice, language);
     const { provider } = catalogVoice(await getCatalogMemoized(capabilities), voice);
-    if (provider === "cloud") return fault(`only aula-cloud speaks ${voice}`, "give a voice of aula");
     return provider === "aula"
       ? getAulaVoiceNarratorMemoized(capabilities, voice, language)
       : getPhononNarratorMemoized(capabilities, voice, language);

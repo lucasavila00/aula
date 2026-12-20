@@ -50,23 +50,23 @@ export type CloudLanguage = "en" | "es" | "pt-BR";
 
 /** A cue before the host picks a voice. */
 export interface BuildCueKey {
- readonly build: string;
- readonly language: "en" | "es" | "pt-br";
- readonly words: readonly string[];
- readonly plain: readonly string[];
- readonly sentences: readonly number[];
- readonly sentencePause: number;
+  readonly build: string;
+  readonly language: "en" | "es" | "pt-br";
+  readonly words: readonly string[];
+  readonly plain: readonly string[];
+  readonly sentences: readonly number[];
+  readonly sentencePause: number;
 }
 
 export interface MissingCue {
- readonly hash: string;
- readonly voice: string;
- readonly key: BuildCueKey;
+  readonly hash: string;
+  readonly voice: string;
+  readonly key: BuildCueKey;
 }
 
 export interface NarratorPick {
- readonly narrator: string;
- readonly preNarrators: readonly string[];
+  readonly narrator: string;
+  readonly preNarrators: readonly string[];
 }
 
 /** One error of the check: its video (null: of the repository), its chapter (the title card is 0;
@@ -147,7 +147,7 @@ export interface HostData {
   readonly contract: number;
   readonly cdn: string;
   readonly narration: {
-    readonly narrators: readonly {readonly id:string;readonly name:string;readonly description:string}[];
+    readonly narrators: readonly { readonly id: string; readonly name: string; readonly description: string }[];
     readonly videos: Record<string, NarratorPick>;
     readonly cueFolder: string;
   };

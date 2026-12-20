@@ -15,7 +15,7 @@ export const CATALOG = catalog as NarrationCatalog;
  * voices of the locales of the language, but the voices of aula-cloud. */
 export const pageVoices = (language: NarrationLanguage): string[] =>
   CATALOG.voices
-    .filter((voice) => voice.provider !== "cloud" && catalogLanguage(CATALOG, language).locales.includes(voice.locale))
+    .filter((voice) => catalogLanguage(CATALOG, language).locales.includes(voice.locale))
     .map((voice) => voice.id);
 
 /** The start state of the UI of a page in `language` (`start` of ui/state.ts) that has read the

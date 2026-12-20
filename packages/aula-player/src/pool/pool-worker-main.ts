@@ -159,8 +159,6 @@ async function readCloudCues(): Promise<CloudCues> {
   if (narration == null) throw new Error("only aula-cloud has the cues of its voice: the page has no host data");
   const field = (name: keyof PageHost["narration"]): string => String(Reflect.get(Object(narration), name));
   return {
-    voice: field("cueVoice"),
-    build: field("cueBuild"),
     read: async (hash) => {
       const cue = await fetch(new URL(hash, field("cueFolder")));
       if (!cue.ok) throw new Error(`aula-cloud has no cue ${hash} (HTTP ${String(cue.status)})`);

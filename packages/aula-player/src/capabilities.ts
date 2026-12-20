@@ -208,9 +208,7 @@ export interface Site {
   /** The voices of the site that speak its language (`PageData.voices`): the dialog of the voices
    * lists only these, and a kept narrator is one of them. */
   voices: readonly string[];
-  /** The voice whose cues the host made (`PageData.narrator`, aula-cloud): the player starts with
-   * it. Null: each video's initial voice. */
-  narrator: string | null | undefined;
+  host?: PageHost | null | undefined;
   /** The weight file of aula-voice in the language of the repository (`PageData.weights`): the app
    * reads
    * it when it opens a video. */

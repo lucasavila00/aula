@@ -1,16 +1,9 @@
-// The cloud voice in the player of aula-cloud (ADR 03, a voice of the provider `cloud`): Cloudflare AI spoke each cue in the build of
-// the commit (`aula site --narration`), and aula-cloud keeps the finished cue (its samples and its word
-// times) by the hash of its key (`cueHash` of the engine). The player reads the finished cue of
-// each cue: no voice runs in the page. Its predicted clock is aula-voice's, as for each voice.
-// Only the page that aula-cloud serves has the cues (`CloudCuesCapability`, from the host data of
-// the page, contract 1): another page has no cloud voice in its menu.
-
+// A pre-narrator reads finished cues from the host. A live voice speaks locally.
 import type { NarrationLanguage } from "@beff/aula";
 import type { Capabilities, Capability } from "@beff/diy";
 import {
   type AssetsCapability,
   catalogLanguage,
-  catalogVoice,
   getCatalogMemoized,
   getEngineMemoized,
   once,
@@ -37,10 +30,6 @@ export function getCueBuildMemoized(
 
 /** The finished cues of the build of a page of aula-cloud. */
 export interface CloudCues {
-  /** The voice of the cue keys: the model and the voice of the install. */
-  voice: string;
-  /** The build of aula that made the cues (`getCueBuildMemoized` of the build). */
-  build: string;
   /** The bytes of the finished cue whose key has the hash `hash`. */
   read(hash: string): Promise<Uint8Array>;
 }
@@ -64,14 +53,15 @@ function getCloudReferenceMemoized(
 function getCloudNarratorMemoized(
   capabilities: Capabilities<AssetsCapability | CloudCuesCapability | RunStorageCapability>,
   language: NarrationLanguage,
+  voice: string,
 ): Narrator {
-  return once(capabilities, `cloud-narrator:${language}`, () => {
+  return once(capabilities, `cloud-narrator:${language}:${voice}`, () => {
     return speechNarrator(
       async (words, text) => {
         const cues = await capabilities.cloudCues();
         const { tts } = await getEngineMemoized(capabilities);
         const { sampleRate } = await getCatalogMemoized(capabilities);
-        const hash = tts.cueHash(cues.build, cueKeyOf(cues.voice, language, words, text));
+        const hash = tts.cueHash(await getCueBuildMemoized(capabilities), cueKeyOf(voice, language, words, text));
         const { samples, clock } = tts.readFinishedCue(await cues.read(hash));
         return {
           _tag: "Right" as const,
@@ -97,14 +87,14 @@ export function playerNarrator(
   voice: string,
   language: NarrationLanguage,
 ): Narrator {
-  const narrator = async (): Promise<Narrator> =>
-    catalogVoice(await getCatalogMemoized(capabilities), voice).provider === "cloud"
-      ? getCloudNarratorMemoized(capabilities, language)
+  const narrator = (text: { preNarrated?: boolean | null | undefined }): Narrator =>
+    text.preNarrated === true
+      ? getCloudNarratorMemoized(capabilities, language, voice)
       : voiceNarrator(capabilities, voice, language);
   return {
-    speak: async (words, text) => (await narrator()).speak(words, text),
-    time: async (words, text) => (await narrator()).time(words, text),
-    tryTime: async (words, text) => (await narrator()).tryTime(words, text),
-    predict: async (words, text) => (await narrator()).predict(words, text),
+    speak: (words, text) => narrator(text).speak(words, text),
+    time: (words, text) => narrator(text).time(words, text),
+    tryTime: (words, text) => narrator(text).tryTime(words, text),
+    predict: (words, text) => narrator(text).predict(words, text),
   };
 }

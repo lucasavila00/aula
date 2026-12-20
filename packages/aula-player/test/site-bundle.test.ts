@@ -205,9 +205,8 @@ test("with host data, a hosted file's URL is the cdn of the host data and its ke
   const host: PageHost = {
     cdn: "https://media.example/aula-cdn/",
     narration: {
-      narrator: "cloud-aura2/pandora",
-      cueVoice: "v",
-      cueBuild: "b",
+      narrators: [{ id: "cloud-aura2/pandora", name: "Pandora", description: "Host" }],
+      videos: { "two-columns": { narrator: "cloud-aura2/pandora", preNarrators: ["cloud-aura2/pandora"] } },
       cueFolder: "https://media.example/s/x/aula-cue/",
     },
   };

@@ -83,9 +83,10 @@ const HOST_DATA = {
   contract: 1,
   cdn: "/aula-cdn/",
   narration: {
-    narrator: "cloud-aura2/pandora",
-    cueVoice: "cloud-aura2/pandora:@cf/deepgram/aura-2-en:pandora",
-    cueBuild: expect.any(String),
+    narrators: expect.arrayContaining([expect.objectContaining({ id: "cloud-aura2/pandora", name: "Pandora" })]),
+    videos: expect.objectContaining({
+      "two-columns": { narrator: "cloud-aura2/pandora", preNarrators: ["cloud-aura2/pandora"] },
+    }),
     cueFolder: "aula-cue/",
   },
 };
@@ -233,6 +234,7 @@ async function hostPacked(local: LocalState, origin: string, packed: { aula: str
   ] as const) {
     const bytes = await readFile(path);
     const sha256 = createHash("sha256").update(bytes).digest("hex");
+    if (name === "aula-cli") await local.r2Put(`dev/@beff/aula-cli/-/aula-cli-${VERSION}.tgz`, bytes);
     await local.r2Put(`cdn/npm/${sha256}/${name}.tgz`, bytes);
     hosted[name] = { path, url: `${origin}/${CDN_FOLDER}npm/${sha256}/${name}.tgz` };
   }
@@ -324,7 +326,10 @@ async function testRepository(folder: string, aula: RepositoryAula, name: string
     join(repository, "aula.json"),
     '{\n  "entry": "./index.ts",\n  "theme": "./theme.ts",\n  "language": "en",\n  "bundle": { "voices": ["phonon/maeve"] }\n}\n',
   );
-  await writeFile(join(repository, "theme.ts"), "const theme = {};\nexport default theme;\n");
+  await writeFile(
+    join(repository, "theme.ts"),
+    'const theme = {narration:{narrator:"cloud-aura2/pandora"}};\nexport default theme;\n',
+  );
   await writeFile(join(repository, "index.ts"), entry);
   const manifest = {
     name,
@@ -1118,7 +1123,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     for (const line of building) expect(line).toMatch(/: building(: [a-zA-Z ]+(, \d+\/\d+ cues)?, \d+ s)?$/);
     // After the build, the time of each step, from the push to the store of the site.
     const times =
-      /^ {4}wait \d+ s · Container start \d+ s · git checkout \d+ s · npm ci \d+ s · aula check \d+ s · narration \d+ s · aula site \d+ s · hosted files \d+ s · store \d+ s \(total \d+ s\)$/;
+      /^ {4}wait \d+ s · Container start \d+ s · git checkout \d+ s · npm ci \d+ s · aula check \d+ s · aula site \d+ s · hosted files \d+ s · store \d+ s · narration \d+ s \(total \d+ s\)$/;
     const changes = /^ {4}changes \d+ videos?, \d+ chapters?$/;
     for (const name of ["maria/two-columns", "bob/columns", "carol/columns"]) {
       const [line, changesLine, steps] = (await listed("finance", name)).split("\n");
@@ -1158,7 +1163,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       ).status,
     ).toBe(404);
     const mute = await listed("finance", "mute");
-    expect(mute).toContain("aula site failed");
+    expect(mute).toContain("aula narrate failed");
     expect(mute).toContain("Cloudflare AI (@cf/deepgram/aura-2-en)");
     expect(mute).toMatch(/the dev AI fails the text "[^"]*it owes xyzzy deposits\."/);
     expect(mute).not.toContain(APP);
@@ -1218,7 +1223,10 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       join(root, "aula.json"),
       JSON.stringify({ entry: "./index.ts", theme: "./theme.ts", language: "en", cloud: APP }),
     );
-    await writeFile(join(root, "theme.ts"), "const theme = {};\nexport default theme;\n");
+    await writeFile(
+      join(root, "theme.ts"),
+      'const theme = {narration:{narrator:"cloud-aura2/pandora"}};\nexport default theme;\n',
+    );
     await writeFile(join(root, "index.ts"), 'export { default } from "./two-columns/index.ts";\n');
     const cache = join(temp.path, "cloud-cache");
     const env = { ...OFFLINE, AULA_CACHE: cache };
@@ -1638,9 +1646,9 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await frame.locator("main .play").click();
     await expect(frame.locator("main .caption-text")).toHaveText(/\S/u, { timeout: 60_000 });
     await expect(frame.getByRole("alert")).toBeHidden();
-    // The card plays the player lite: no Narrator row.
+    // The card offers the pre-narrators of the video.
     await press(frame.getByRole("button", { name: "Settings" }), frame);
-    await expect(frame.getByRole("menuitem", { name: /^Narrator/ })).toBeHidden();
+    await expect(frame.getByRole("menuitem", { name: /^Narrator/ })).toBeVisible();
     // The link stays.
     await card.getByRole("link", { name: `Open in the app: ${link}` }).click();
     await expect.poll(() => log.opened, { timeout: 30_000 }).toEqual([link]);

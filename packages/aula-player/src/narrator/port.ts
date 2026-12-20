@@ -47,6 +47,7 @@ export function portNarrator(port: MessagePort, workers: NarratorWorkers): Voice
       plain,
       sentences,
       sentencePause,
+      preNarrated,
       language,
     }: { words: readonly string[] } & TextCue & {
         language: NarrationLanguage;
@@ -56,7 +57,7 @@ export function portNarrator(port: MessagePort, workers: NarratorWorkers): Voice
     new Promise((resolve) => {
       const id = next++;
       waiting.set(id, resolve);
-      const text = { plain: [...plain], sentences: Array.from(sentences), sentencePause };
+      const text = { plain: [...plain], sentences: Array.from(sentences), sentencePause, preNarrated };
       // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a port's postMessage has no target origin
       port.postMessage({ id, words, voice, language, text } satisfies SpeakRequest);
     });

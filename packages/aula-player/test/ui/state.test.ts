@@ -493,14 +493,14 @@ test("the narrator of the host starts the player and is 'Use initial' for every 
   expect(none.videoValues.narrator).toBe("phonon/maeve");
 });
 
-test("the player lite has no Narrator row and no banner, even with the video's voice on the page", () => {
+test("the player lite has a Narrator row and no banner, even with the video's voice on the page", () => {
   const full = onCloudVoice("full");
   expect(rowShown(full, "narrator")).toBe(true);
   expect(banner(full)).toEqual({ initial: "aula/emma", picked: "cloud-aura2/pandora" });
   const lite = onCloudVoice("lite");
   expect(voiceChoice(lite)).toEqual({ picked: "cloud-aura2/pandora" });
-  expect(rowShown(lite, "narrator")).toBe(false);
-  expect(items(reduce(lite, { type: "settings click" }).state)).not.toContain("narrator");
+  expect(rowShown(lite, "narrator")).toBe(true);
+  expect(items(reduce(lite, { type: "settings click" }).state)).toContain("narrator");
   expect(banner(lite)).toBeNull();
 });
 

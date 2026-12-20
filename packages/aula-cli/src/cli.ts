@@ -237,10 +237,10 @@ async function main(argv: readonly string[]): Promise<number> {
 async function start(command: CommandName, args: Args): Promise<number> {
   const engine = await getEngineMemoized(capabilities);
   if (command === "narrate") {
- const { narrate } = await import("./cloud-narration.ts");
- await narrate(capabilities, argumentAt(args,0), argumentAt(args,1),args.values.get("--narrator-url"));
- return 0;
-}
+    const { narrate } = await import("./cloud-narration.ts");
+    await narrate(capabilities, argumentAt(args, 0), argumentAt(args, 1), args.values.get("--narrator-url"));
+    return 0;
+  }
   const plan = engine.engine.planCommand(command);
   const version = await cliVersion(capabilities, PACKAGE);
   const { oneVersion, refreshLatest } = await import("aula-project/node");

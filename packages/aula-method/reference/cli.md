@@ -112,6 +112,12 @@ Open each contact sheet with your image tool. Refer to the picture review of [RE
 - It writes one bundle folder for each video: its manifest `aula-bundle.json`, its code and its media files.
 - Refer to [A site](./site.md#a-site) for the pages and the files.
 
+With `--json-metadata <file>`, the site command lists the cue keys and each video's initial narrator and pre-narrators. With `--thumbnails <folder>`, it writes a PNG for each video. The site has no audio.
+
+## narrate
+
+A host runs `aula narrate <list.json> <folder> --narrator-url <url>` with the same version of aula that made the site. Each entry gives the voice id, cue key and hash. The command checks all hashes before it writes a finished cue at `<folder>/<hash>`. It needs no repository.
+
 ## tokens
 
 It reads JSON lines `{"id"?, "text"}` on stdin and writes the phonemes and token ids on stdout. With `--video <id>`, it uses the language and the lexicon of that video: use it to [test a reading](./narration.md#test-a-reading).

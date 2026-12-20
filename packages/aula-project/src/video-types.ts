@@ -182,6 +182,7 @@ export interface BuildLike {
 /** The words of a cue that a narrator speaks (`ScriptCue.words`), and its text for a voice that reads
  * text (`plain` and `sentences`). */
 type VoiceCue = Pick<ScriptCue, "words" | "plain" | "sentences" | "sentencePause"> & {
+  preNarrated?: boolean | null | undefined;
   /** The language of the video that speaks the cue (#1429). */
   language: NarrationLanguage;
 };
