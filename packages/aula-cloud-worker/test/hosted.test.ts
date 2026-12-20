@@ -32,7 +32,7 @@ class FakeR2 {
   }
 }
 
-const KEY = `aula-ost/stems/${"a".repeat(64)}/pad.wav`;
+const KEY = `fake/stems/${"a".repeat(64)}/pad.wav`;
 
 /** A fake CDN at https://cdn.example that has only KEY, and the URLs asked. */
 function cdn(): { readonly asked: string[]; readonly capabilities: Capabilities<FetchCapability> } {
@@ -71,10 +71,10 @@ test("a key of aula's CDN is stored at cdn/<key> and read from R2 after; another
     const read = await readCdn(capabilities, key);
     return read != null && "refused" in read ? read.refused.message : null;
   };
-  const other = `aula-ost/stems/${"b".repeat(64)}/other.wav`;
+  const other = `fake/stems/${"b".repeat(64)}/other.wav`;
   expect(await refused(other)).toBe(`https://cdn.example/${other} gave 404`);
-  expect(await refused("aula-ost/stems/LICENSE")).toBe(
-    "aula-ost/stems/LICENSE is not a key <prefix><sha256>/<name> of aula's CDN",
+  expect(await refused("fake/stems/LICENSE")).toBe(
+    "fake/stems/LICENSE is not a key <prefix><sha256>/<name> of aula's CDN",
   );
   expect([...bucket.objects.keys()]).toEqual([`cdn/${KEY}`]);
   for (const key of ["", "../x", "a//b", "a/./b"]) expect(await readCdn(capabilities, key)).toBeNull();
