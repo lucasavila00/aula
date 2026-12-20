@@ -302,7 +302,13 @@ const versionPath = (repository: string, version: number): TopBarLevel[] => [
   ...projectPath(repository),
   { kind: "version", name: `v${String(version)}`, href: versionUrl(repository, version) },
 ];
-const videoPath = (
+/** The path of a published video, and of a pinned video with Code mode off. */
+const videoPath = (repository: string, title: string): TopBarLevel[] => [
+  ...projectPath(repository),
+  { kind: "video", name: title, href: "about:blank" },
+];
+/** The path of a pinned draft video with Code mode on. */
+const pinnedDraftVideoPath = (
   repository: string,
   branch: string,
   title: string,
@@ -1275,14 +1281,44 @@ export const repositoryCodeModeOff: RepositoryProps = {
 
 // The Video page: a video link stays on the app, with the video in a frame.
 export const videoTypical: VideoProps = {
-  ...page(videoPath("demo-videos", "main", "Introducing the video catalog")),
+  ...page(videoPath("demo-videos", "Introducing the video catalog"), { codeMode: false }),
   repository: "demo-videos",
   video: "intro",
   title: "Introducing the video catalog",
   frame: "about:blank",
 };
+export const videoPublishedCodeModeOn: VideoProps = {
+  ...videoTypical,
+  ...page(videoPath("demo-videos", "Introducing the video catalog"), { codeMode: true }),
+};
+export const videoDraftCodeModeOff: VideoProps = {
+  ...page(videoPath("demo-videos", "Review a branch before publishing"), { codeMode: false }),
+  repository: "demo-videos",
+  video: "branch-review",
+  title: "Review a branch before publishing",
+  frame: "about:blank",
+};
+export const videoDraftCodeModeOn: VideoProps = {
+  ...page(
+    pinnedDraftVideoPath(
+      "demo-videos",
+      "maya-add-docs-1218",
+      "Review a branch before publishing",
+      "Add the docs page and its screenshots",
+    ),
+    {
+      codeMode: true,
+    },
+  ),
+  repository: "demo-videos",
+  video: "branch-review",
+  title: "Review a branch before publishing",
+  frame: "about:blank",
+};
 export const videoLongNames: VideoProps = {
-  ...page(videoPath(longRepository, longBranchName, longTitle), { user: LONG_AUTHOR }),
+  ...page(pinnedDraftVideoPath(longRepository, longBranchName, longTitle, "Add the docs page and its screenshots"), {
+    user: LONG_AUTHOR,
+  }),
   repository: longRepository,
   video: "long-video",
   title: longTitle,

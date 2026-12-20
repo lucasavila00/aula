@@ -1248,10 +1248,12 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     const bar = page.locator(".aula-top-bar");
     await expect(bar).toBeVisible();
     await expect(bar.locator('[aria-current="page"]')).toHaveText("Two Columns");
-    // The options menu of the bar has the path of the video: its project first.
+    // Code mode is off: a video pinned to a commit names the project, then the video.
     await bar.getByRole("button", { name: "Options" }).click();
     const options = page.getByRole("menu", { name: "Options" });
-    await expect(options.getByRole("menuitem").first()).toHaveAttribute("href", "/projects/finance");
+    await expect(options.getByRole("menuitem").nth(0)).toHaveAttribute("href", "/projects/finance");
+    await expect(options.getByRole("menuitem").nth(1)).toHaveAttribute("aria-current", "page");
+    await expect(options.getByRole("menuitem", { name: /maria\/two-columns/ })).toHaveCount(0);
     await page.keyboard.press("Escape");
     const frame = await page.locator("iframe").getAttribute("src");
     if (frame == null) throw new Error("the video page has no frame");
@@ -1989,7 +1991,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await expect(page.frameLocator("iframe").locator(".aula-top-bar")).toHaveCount(0);
     await expect(bar.getByRole("link", { name: "Projects", exact: true })).toHaveAttribute("href", "/");
     await expect(bar.locator('[aria-current="page"]')).toHaveText("Two Columns by Bob");
-    // The path of a video of a draft: the project, the draft, then the video.
+    // Code mode is on: a video of a draft names the project, the draft, then the video.
     await bar.getByRole("button", { name: "Options" }).click();
     const path = page.getByRole("menu", { name: "Options" }).getByRole("menuitem");
     await expect(path.nth(0)).toHaveAttribute("href", "/projects/finance");
@@ -2249,7 +2251,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await expect(page.getByRole("row").filter({ hasText: "bob/columns" })).toBeVisible();
     expect(refOf(work, "refs/archive/bob/columns/published-3")).toBe(bob);
 
-    // The top bar of a published video links to its version.
+    // The top bar of a published video names the project and the video, not the version.
     await page.goto(published("two-columns"));
     expect(page.url()).toBe(published("two-columns"));
     await plays(page);
@@ -2258,8 +2260,8 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await bar.getByRole("button", { name: "Options" }).click();
     const path = page.getByRole("menu", { name: "Options" }).getByRole("menuitem");
     await expect(path.nth(0)).toHaveAttribute("href", "/projects/finance");
-    await expect(path.nth(1)).toHaveText(/^v3/);
-    await expect(path.nth(1)).toHaveAttribute("href", "/projects/finance/history/3");
+    await expect(path.nth(1)).toHaveAttribute("aria-current", "page");
+    await expect(path.getByText("v3", { exact: true })).toHaveCount(0);
     await page.keyboard.press("Escape");
   });
 

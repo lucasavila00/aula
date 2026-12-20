@@ -2,22 +2,44 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 import { expect, test } from "@playwright/test";
-import { SPLASH_STYLE, splashMarkup } from "../../aula-player/src/splash/markup.ts";
+import { SPLASH_STYLE } from "../../aula-player/src/splash/markup.ts";
 import { fill, uiStrings } from "../../aula-player/src/ui-catalog/index.ts";
 import { megabytes } from "../../aula-player/src/splash/model.ts";
 import { playerPage } from "../host-page.ts";
 import { ENGLISH_WEIGHTS } from "../hosts.ts";
 
-/** The source of aula's mark, which the splash shows before its name (#1532). */
-const MARK = readFileSync(new URL("../../aula-engine/src/mark.svg", import.meta.url), "utf8");
-
 // The rows of the loading splash in each language (#1527): the label column is as wide as the
 // longest label of the language, every detail starts at the same x, and no label or detail is cut,
 // at a phone width and at a desktop width. The splash is the HTML and CSS of the build alone, so
-// the page here is that markup and nothing else (no server, no script).
+// the page here is that markup and nothing else (no server, no script). The HTML comes from the
+// built page: Node of this suite does not load the `.tsx` of `Icon` (#2285).
 
 const LANGUAGES = ["en", "pt-BR", "es"];
 const WIDTHS = [360, 1280];
+
+/** The inside of `#splash` of the player build. */
+function splashMarkup(): string {
+  const page = readFileSync(fileURLToPath(new URL("../../aula-cli/web/site/index.html", import.meta.url)), "utf8");
+  const open = '<div id="splash">';
+  const start = page.indexOf(open);
+  if (start < 0) throw new Error("the built page has no splash");
+  let at = start + open.length;
+  let depth = 1;
+  while (at < page.length && depth > 0) {
+    const nextOpen = page.indexOf("<div", at);
+    const nextClose = page.indexOf("</div>", at);
+    if (nextClose < 0) throw new Error("the splash of the built page does not close");
+    if (nextOpen >= 0 && nextOpen < nextClose) {
+      depth += 1;
+      at = nextOpen + 4;
+    } else {
+      depth -= 1;
+      if (depth === 0) return page.slice(start + open.length, nextClose);
+      at = nextClose + 6;
+    }
+  }
+  throw new Error("the splash of the built page does not close");
+}
 
 for (const language of LANGUAGES) {
   for (const width of WIDTHS) {
@@ -26,7 +48,7 @@ for (const language of LANGUAGES) {
     }) => {
       await page.setViewportSize({ width, height: 700 });
       await page.setContent(
-        `<!doctype html><html lang="${language}"><head><style>body{margin:0}${SPLASH_STYLE}</style></head><body><div id="splash">${splashMarkup(MARK)}</div></body></html>`,
+        `<!doctype html><html lang="${language}"><head><style>body{margin:0}${SPLASH_STYLE}</style></head><body><div id="splash">${splashMarkup()}</div></body></html>`,
       );
       // The longest detail that the rows show, in every row: the download of the voice's real
       // weight file, with three digits of each number (as `src/splash/model.ts` writes it).
@@ -71,7 +93,7 @@ for (const language of LANGUAGES) {
   test(`failed splash of ${language} at 360px: the whole line shows, with no bar and no rows`, async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 700 });
     await page.setContent(
-      `<!doctype html><html lang="${language}"><head><style>body{margin:0}${SPLASH_STYLE}</style></head><body><div id="splash" data-failed>${splashMarkup(MARK)}</div></body></html>`,
+      `<!doctype html><html lang="${language}"><head><style>body{margin:0}${SPLASH_STYLE}</style></head><body><div id="splash" data-failed>${splashMarkup()}</div></body></html>`,
     );
     const line = page.locator("#splash .splash-status");
     await line.evaluate((element, text) => {

@@ -71,7 +71,8 @@ import {
   type VideosProps,
 } from "aula-cloud-core";
 import { useState, type FormEvent, type MouseEvent, type ReactNode } from "react";
-import { Icon, TopBar, type TopBarAction, type TopBarData } from "aula-ui";
+import { TopBar, type TopBarAction, type TopBarData } from "aula-ui";
+import { Icon } from "aula-ui/icon";
 import { Playlist, type PlaylistSeries, type PlaylistStrings, type PlaylistVideo } from "aula-ui/playlist";
 
 import { DeleteDialog } from "./kumo/artifacts/artifacts-actions.tsx";
@@ -417,11 +418,7 @@ function RepositoryMenu({ repository }: { repository: string }) {
             />
           }
         >
-          <svg viewBox="0 0 24 24" aria-hidden="true" className="size-5 fill-current">
-            <circle cx="5" cy="12" r="2" />
-            <circle cx="12" cy="12" r="2" />
-            <circle cx="19" cy="12" r="2" />
-          </svg>
+          <Icon name="dots" className="size-5" />
         </DropdownMenu.Trigger>
         <DropdownMenu.Content
           align="end"
@@ -1465,7 +1462,13 @@ export function Video({ bar, title, frame }: VideoProps) {
   const { url } = usePage();
   return (
     <div className={`flex h-dvh flex-col ${PAGE}`}>
-      <TopBar data={bar} onNavigate={visit} onSignOut={signOut} onCodeModeChange={(on) => changeCodeMode(on, url)} />
+      <TopBar
+        full
+        data={bar}
+        onNavigate={visit}
+        onSignOut={signOut}
+        onCodeModeChange={(on) => changeCodeMode(on, url)}
+      />
       <main className="min-h-0 flex-1">
         <VideoFrame title={title} src={frame} full />
       </main>

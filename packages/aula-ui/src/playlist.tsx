@@ -12,6 +12,8 @@
 
 import { type MouseEvent, type ReactNode, type RefCallback, useRef, useState } from "react";
 
+import { Icon } from "./icon.tsx";
+
 /** One video of a playlist, with its link and its still. */
 export interface PlaylistVideo {
   readonly id: string;
@@ -98,28 +100,6 @@ function Anchor({
     <a href={href} className={className ?? ""} onClick={click} {...(dataId == null ? {} : { "data-id": dataId })}>
       {children}
     </a>
-  );
-}
-
-/** The play icon of a button. */
-export function PlayIcon() {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" className="size-5 flex-none fill-current">
-      <path d="M7 4.5v15l12-7.5z" />
-    </svg>
-  );
-}
-
-/** A chevron that points to the right (`right`) or to the left. */
-export function Chevron({ right, className }: { readonly right: boolean; readonly className: string }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      aria-hidden="true"
-      className={`flex-none fill-none stroke-current stroke-2 [stroke-linecap:round] [stroke-linejoin:round] ${className}`}
-    >
-      <path d={right ? "M9 5l7 7-7 7" : "M15 5l-7 7 7 7"} />
-    </svg>
   );
 }
 
@@ -329,7 +309,7 @@ function Row({
             row?.scrollBy({ left: row.clientWidth * 0.8, behavior: "smooth" });
           }}
         >
-          <Chevron right className="size-5" />
+          <Icon name="caret-right" className="size-5" />
         </button>
       </div>
     </section>

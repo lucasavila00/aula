@@ -2,7 +2,7 @@
   "name": "aula-ui",
   "version": "0.0.0",
   "private": true,
-  "description": "The shared React UI of aula's web apps: the top bar of aula-cloud, the playlist of videos and the error screen with its bug report.",
+  "description": "The shared React UI of aula's web apps: the top bar of aula-cloud, the playlist of videos, the one Icon, and the error screen with its bug report.",
   "type": "module",
   "exports": {
     ".": "./src/top-bar.tsx",
@@ -11,7 +11,8 @@
     "./kumo": "./src/kumo.ts",
     "./crash": "./src/crash.ts",
     "./crash-screen": "./src/crash-screen.tsx",
-    "./report": "./src/report.ts"
+    "./report": "./src/report.ts",
+    "./icon": "./src/icon.tsx"
   },
   "scripts": {
     "prepare": "beff -p beff.json && node scripts/css.ts",
@@ -22,7 +23,9 @@
   "dependencies": {
     "@beff/client": "^1.0.1",
     "@cloudflare/kumo": "2.22.0",
-    "react": "^19.3.1"
+    "@phosphor-icons/react": "2.1.10",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
     "@tailwindcss/node": "^4.3.5",
@@ -30,7 +33,6 @@
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
-    "react-dom": "^19.3.1",
     "tailwindcss": "^4.3.5"
   }
 }
