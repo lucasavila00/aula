@@ -8,6 +8,7 @@ import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 
 import { VOICE_TABLE, cueVoice, type NarrationEnv, speak } from "../src/narration.ts";
+import { NO_NETWORK } from "./capabilities.ts";
 
 /** One call of the fake `AI` binding. */
 interface Call {
@@ -80,7 +81,7 @@ test("an en speech calls aura-2-en with pandora, and its WAV comes back as the m
   const samples = Array.from({ length: 1000 }, (_, i) => Math.round(8000 * Math.sin(i / 10)));
   const source = wav(samples, 48_000);
   const { env, calls } = fakeEnv("en", () => new Response(source, { headers: { "Content-Type": "audio/wav" } }));
-  const spoken = await speak(env, "Hello.");
+  const spoken = await speak(NO_NETWORK, env, "Hello.");
   if (!("wav" in spoken)) throw new Error(spoken.failed);
   expect(calls).toEqual([
     {
@@ -95,7 +96,7 @@ test("an en speech calls aura-2-en with pandora, and its WAV comes back as the m
 test("an es speech calls aura-2-es with aquila and reads a data URL answer", async () => {
   const source = wav([0, 1000, -1000, 0], 24_000);
   const { env, calls } = fakeEnv("es", () => ({ audio: dataUrl(source, "audio/wav") }));
-  const spoken = await speak(env, "Hola.");
+  const spoken = await speak(NO_NETWORK, env, "Hola.");
   if (!("wav" in spoken)) throw new Error(spoken.failed);
   expect(calls).toEqual([
     {
@@ -116,7 +117,7 @@ test("the fixture language-pt-br calls the pt-BR model with Kore, and its raw 16
   const source = wav([0, 500, -500, 0], 24_000);
   const pcm = source.slice(44);
   const { env, calls } = fakeEnv(language, () => ({ audio: dataUrl(pcm, "audio/L16;codec=pcm;rate=24000") }));
-  const spoken = await speak(env, "Um vídeo em português brasileiro.");
+  const spoken = await speak(NO_NETWORK, env, "Um vídeo em português brasileiro.");
   if (!("wav" in spoken)) throw new Error(spoken.failed);
   expect(calls).toEqual([
     {
@@ -132,7 +133,7 @@ test("a failed call names the model of the language", async () => {
   const { env } = fakeEnv("en", () => {
     throw new Error("the model is down");
   });
-  const spoken = await speak(env, "Hello.");
+  const spoken = await speak(NO_NETWORK, env, "Hello.");
   expect(spoken).toEqual({
     failed: "Cloudflare AI (@cf/deepgram/aura-2-en): the model is down",
   });

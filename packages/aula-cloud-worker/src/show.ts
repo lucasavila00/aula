@@ -8,10 +8,12 @@
 // show holds no token. The card plays only the cues of `cloud/voice` of the build: watch refuses a
 // site whose build made none.
 
+import type { Capabilities } from "@beff/diy";
 import type { Card } from "aula-cloud-core";
 
 import { behindOfBuild } from "./behind.ts";
 import { type Built, readJob } from "./build.ts";
+import type { WallClockCapability } from "./capabilities.ts";
 import type { Env, Settings } from "./env.ts";
 import { mainOf, refsOf } from "./cache.ts";
 import { archivedRepository, currentJob, jobsOf } from "./records.ts";
@@ -127,6 +129,7 @@ export async function show(
  * page of its player (the same for each video with the same player bytes), or why it is not a
  * link of a built video. */
 export async function watch(
+  capabilities: Capabilities<WallClockCapability>,
   env: Env,
   config: Settings,
   link: string,
@@ -140,7 +143,7 @@ export async function watch(
     return { refused: `${link} does not play in the chat: its build made no cue of cloud/voice. Open it in the app.` };
   }
   return {
-    site: await cardUrl(config, site, built.video === "" ? "" : `${built.video}/`),
+    site: await cardUrl(capabilities, config, site, built.video === "" ? "" : `${built.video}/`),
     player: `${config.media.origin}/public/player/${stored.player}/lite.html`,
   };
 }

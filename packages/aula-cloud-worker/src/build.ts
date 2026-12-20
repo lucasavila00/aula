@@ -32,6 +32,7 @@
 // of the squash is a copy of the draft commit's current job. Else the Container merges the draft
 // into main with the merge base of `publishBase`, and builds the result as a new job.
 
+import type { Capabilities } from "@beff/diy";
 import {
   DurableObject,
   WorkerEntrypoint,
@@ -50,6 +51,7 @@ import {
 } from "aula-cloud-core";
 import { parseJson } from "aula-engine/errors";
 
+import { type WallClockCapability, create, isoTime, parseTime } from "./capabilities.ts";
 import { type CommandResult, retryCommand, runCommand, stopContainer, TIMED_OUT } from "./container.ts";
 import { type Env, settings } from "./env.ts";
 import { Parsers, type RepositoryAulaJson } from "../cli/parsers.ts";
@@ -122,20 +124,24 @@ export type Retried = { readonly job: JobRecord } | { readonly refused: string }
 /** Retries the job `id` by hand: starts a new job of the same kind and input, when the newest job
  * of the input is not waiting or running, and runs it. The retrying person `by` counts as the
  * start of its kind for `buildsPerPersonPerHour`. There are no automatic retries. */
-export async function retryJob(env: Env, id: string, by: string): Promise<Retried> {
+export async function retryJob(
+  capabilities: Capabilities<WallClockCapability>,
+  env: Env,
+  id: string,
+  by: string,
+): Promise<Retried> {
   const previous = await jobOf(env.DB, id);
   if (previous == null) return { refused: `there is no job ${id}` };
   if ((await archivedRepository(env.DB, previous.project)) != null) {
     return { refused: `the repository ${previous.project} is archived` };
   }
-  const made = await newRetryJob(env.DB, {
+  const made = await newRetryJob(capabilities, env.DB, {
     kind: previous.kind,
     project: previous.project,
     branch: previous.branch,
     commit: previous.commit,
     video: previous.video,
     pushedBy: by,
-    startedAt: new Date().toISOString(),
   });
   if (made == null) {
     const newest = await newestJob(env.DB, previous);
@@ -240,13 +246,18 @@ interface Steps {
   end(): readonly StepTime[];
 }
 
-function recordSteps(log: JobLog, started: number, write: ((step: string) => Promise<void>) | null | undefined): Steps {
+function recordSteps(
+  capabilities: Capabilities<WallClockCapability>,
+  log: JobLog,
+  started: number,
+  write: ((step: string) => Promise<void>) | null | undefined,
+): Steps {
   const times: StepTime[] = [];
   // From the push (or the call of publish) to the start of the job.
   let step = "wait";
   let at = started;
   const close = (): void => {
-    const now = Date.now();
+    const now = capabilities.clock.wall();
     times.push({ step, ms: now - at });
     console.log(JSON.stringify({ message: "aula-cloud build step", ...log, step, ms: now - at, since: now - started }));
     at = now;
@@ -431,6 +442,7 @@ async function putJobResult(
  * and records its state, step, site and error in D1. The narration service also asks it for the
  * progress of its build. */
 export class Job extends DurableObject<Env> {
+  private readonly capabilities = create();
   private readonly lock: Lock = { tail: Promise.resolve() };
 
   /** The narration of the job: its steps, the build of aula of its cues (`aula build
@@ -502,7 +514,7 @@ export class Job extends DurableObject<Env> {
       const kind = KINDS[row.kind];
       if (kind == null) throw new Error(`there is no kind ${row.kind} of job ${id}`);
       const limits = settings(this.env).limits;
-      const since = new Date(Date.now() - HOUR_MS).toISOString();
+      const since = isoTime(this.capabilities.clock.wall() - HOUR_MS);
       const person = row.pushed_by == null || row.pushed_by === "" ? null : row.pushed_by;
       const claimed = await claimJobStart(
         this.env.DB,
@@ -514,8 +526,8 @@ export class Job extends DurableObject<Env> {
         if (current == null || current.state !== "waiting") return;
         if (person != null) {
           const stats = await buildsSince(this.env.DB, person, since, id);
-          const oldest = stats.oldest == null ? Number.NaN : Date.parse(stats.oldest);
-          const after = clockOf((Number.isNaN(oldest) ? Date.now() : oldest) + HOUR_MS);
+          const oldest = stats.oldest == null ? Number.NaN : parseTime(stats.oldest);
+          const after = clockOf((Number.isNaN(oldest) ? this.capabilities.clock.wall() : oldest) + HOUR_MS);
           const message = buildLimitReachedMessage({
             limit: limits.buildsPerPersonPerHour,
             email: person,
@@ -523,7 +535,7 @@ export class Job extends DurableObject<Env> {
             after,
           });
           await this.env.BUNDLES.put(jobKey(id), JSON.stringify({ errors: message, refused: true }), once());
-          await jobEnded(this.env.DB, id, { errors: message, refused: true }, null);
+          await jobEnded(this.capabilities, this.env.DB, id, { errors: message, refused: true }, null);
           console.log(
             JSON.stringify({
               message: "aula-cloud build refused",
@@ -536,10 +548,10 @@ export class Job extends DurableObject<Env> {
         return;
       }
       await using slot = await gateSlot(this.env, id);
-      const startedAt = Date.parse(row.started_at);
-      const started = Number.isNaN(startedAt) ? Date.now() : startedAt;
+      const startedAt = parseTime(row.started_at);
+      const started = Number.isNaN(startedAt) ? this.capabilities.clock.wall() : startedAt;
       const log: JobLog = { repository: row.project, commit: row.commit, main: null };
-      const steps = recordSteps(log, started, async (step) => {
+      const steps = recordSteps(this.capabilities, log, started, async (step) => {
         await setJobStep(this.env.DB, id, step);
       });
       let attempt: Attempt;
@@ -555,11 +567,11 @@ export class Job extends DurableObject<Env> {
       }
       if ("conflicts" in attempt) throw new Error("a build job of a commit does not merge");
       await putJobResult(this.env.BUNDLES, id, attempt.built, attempt.snapshot);
-      await jobEnded(this.env.DB, id, attempt.built, attempt.step, stopped);
+      await jobEnded(this.capabilities, this.env.DB, id, attempt.built, attempt.step, stopped);
       ended(log, attempt.built);
       if (!("errors" in attempt.built)) {
         for (const next of kind.after(row, attempt.built)) {
-          const made = await newJob(this.env.DB, next);
+          const made = await newJob(this.capabilities, this.env.DB, next);
           await this.env.JOB.getByName(made.id).run();
         }
       }
@@ -590,7 +602,7 @@ export class Job extends DurableObject<Env> {
     return await locked(this.lock, async () => {
       const log: JobLog = { repository: request.repository, commit: request.commit, main: request.main };
       const created: { id: string | null | undefined } = { id: null };
-      const steps = recordSteps(log, Date.now(), async (step) => {
+      const steps = recordSteps(this.capabilities, log, this.capabilities.clock.wall(), async (step) => {
         if (created.id != null) await setJobStep(this.env.DB, created.id, step);
       });
       const into: MergeInto = {
@@ -616,13 +628,12 @@ export class Job extends DurableObject<Env> {
             into,
             steps,
             async (merge) => {
-              const row = await newJob(this.env.DB, {
+              const row = await newJob(this.capabilities, this.env.DB, {
                 kind: "build",
                 project: request.repository,
                 branch: "main",
                 commit: merge.oid,
                 pushedBy: null,
-                startedAt: new Date().toISOString(),
               });
               created.id = row.id;
               await claimJobStart(this.env.DB, row.id, null);
@@ -637,7 +648,7 @@ export class Job extends DurableObject<Env> {
             const message = error instanceof Error ? error.message : String(error);
             const built: Built = { errors: `the build failed:\n${message}`, steps: steps.end() };
             await putJobResult(this.env.BUNDLES, created.id, built, null);
-            await jobEnded(this.env.DB, created.id, built, null, true);
+            await jobEnded(this.capabilities, this.env.DB, created.id, built, null, true);
           }
           throw error;
         }
@@ -647,7 +658,7 @@ export class Job extends DurableObject<Env> {
         throw new Error("the merge of publish gave no build job or squash commit");
       }
       await putJobResult(this.env.BUNDLES, created.id, attempt.built, attempt.snapshot);
-      await jobEnded(this.env.DB, created.id, attempt.built, attempt.step);
+      await jobEnded(this.capabilities, this.env.DB, created.id, attempt.built, attempt.step);
       ended({ ...log, commit: attempt.merge.oid }, attempt.built);
       return { merge: attempt.merge, jobId: created.id, built: attempt.built };
     });
@@ -840,7 +851,7 @@ export class Job extends DurableObject<Env> {
     const urls = siteHostedUrls(list.output, bundled);
     if (typeof urls === "string") return failed("aula build", urls);
     for (const url of urls) {
-      const got = await mirrorHosted(this.env, new URL(url).pathname);
+      const got = await mirrorHosted(this.capabilities, this.env, new URL(url).pathname);
       if (got != null && "refused" in got) return failed("hosted files", got.refused.message);
     }
     await steps.next("store");
@@ -872,7 +883,7 @@ export class Job extends DurableObject<Env> {
         snapshot: `${JSON.stringify(snapshot)}\n`,
       };
     }
-    const execStart = Date.now();
+    const execStart = this.capabilities.clock.wall();
     const tar = await container.exec(
       [
         "tar",
@@ -889,7 +900,14 @@ export class Job extends DurableObject<Env> {
       { stderr: "ignore" },
     );
     // The time to start tar in the Container; storeSite logs the rest of the store.
-    console.log(JSON.stringify({ message: "aula-cloud store exec", repository, commit, ms: Date.now() - execStart }));
+    console.log(
+      JSON.stringify({
+        message: "aula-cloud store exec",
+        repository,
+        commit,
+        ms: this.capabilities.clock.wall() - execStart,
+      }),
+    );
     if (tar.stdout == null) throw new Error("the Container gave no output for the tar of the site");
     // The output of the Container is user input: the checks of storeSite.
     // The finished cues of the site: the build of aula that `aula build --narration` gave.
@@ -897,7 +915,7 @@ export class Job extends DurableObject<Env> {
     const build = narration?.build;
     const cloud: CloudVoiceJson | null | undefined =
       build == null ? null : { voice: cueVoice(this.env), build, cues: narration?.cues ?? [] };
-    const stored = await storeSite(tar.stdout, this.env, settings(this.env), id, cloud, player);
+    const stored = await storeSite(this.capabilities, tar.stdout, this.env, settings(this.env), id, cloud, player);
     // A refusal can stop reading the tar early: its Container then goes with the job.
     if (stored._tag === "Left") {
       return {
@@ -971,6 +989,7 @@ const KINDS: Readonly<Record<JobKind, Kind>> = {
  * at a time in the repository. It keeps no Container of its own: the merge and build runs as a
  * Job of the squash commit, and the merge bytes are made by the Job's Container. */
 export class Publisher extends DurableObject<Env> {
+  private readonly capabilities = create();
   private readonly lock: Lock = { tail: Promise.resolve() };
 
   /** Publishes the head commit of a draft whose build passed: one squash commit on main, and the
@@ -1058,7 +1077,7 @@ export class Publisher extends DurableObject<Env> {
       aula: snapshot.aula,
       squashed,
     });
-    const at = Math.floor(Date.now() / 1000);
+    const at = Math.floor(this.capabilities.clock.wall() / 1000);
     const { app } = settings(this.env);
     const bytes = (tree: string): Uint8Array => squashBytes({ tree, main, user, app, seconds: at, message });
     const treeOf = async (oid: string): Promise<string> => {
@@ -1110,6 +1129,7 @@ export class Publisher extends DurableObject<Env> {
     }
     const archive = archiveRef(draft, "published", number);
     const refused = await pushRefs(
+      this.capabilities,
       url,
       auth,
       [
@@ -1123,20 +1143,19 @@ export class Publisher extends DurableObject<Env> {
     if (sameTree) {
       // The job of the squash is a copy of the draft commit's current job: the same tree, no
       // Container. It has its own id, so its result and snapshot are new objects.
-      const copy = await newJob(this.env.DB, {
+      const copy = await newJob(this.capabilities, this.env.DB, {
         kind: "build",
         project: repository,
         branch: "main",
         commit: squash,
         pushedBy: null,
-        startedAt: new Date().toISOString(),
       });
       await this.env.BUNDLES.put(jobKey(copy.id), JSON.stringify(built), once());
       const stored = await this.env.BUNDLES.get(snapshotKey(draftJob.id));
       if (stored != null) await this.env.BUNDLES.put(snapshotKey(copy.id), await stored.text(), once());
-      await jobEnded(this.env.DB, copy.id, built, null);
+      await jobEnded(this.capabilities, this.env.DB, copy.id, built, null);
     }
-    const now = new Date(at * 1000).toISOString();
+    const now = isoTime(at * 1000);
     await refMoved(this.env, repository, MAIN, squash, now);
     await refMoved(this.env, repository, archive, commit, now);
     const version = parseVersion({ hash: squash, message, date: now }, number);
@@ -1224,6 +1243,8 @@ async function squashMerge(container: Container, into: MergeInto, commit: string
 /** The repository's git for the Container (http://source/<repository>.git): git's smart HTTP to
  * Artifacts with the read token of the job, for a fetch only. */
 export class Source extends WorkerEntrypoint<Env, { remote: string; password: string; repository: string }> {
+  private readonly capabilities = create();
+
   override async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
     const service = /^\/[^/]+\.git(\/info\/refs|\/git-upload-pack)$/.exec(url.pathname)?.[1];
@@ -1237,7 +1258,7 @@ export class Source extends WorkerEntrypoint<Env, { remote: string; password: st
       if (value != null) headers.set(name, value);
     }
     headers.set("Authorization", `Basic ${btoa(`x:${this.ctx.props.password}`)}`);
-    return fetch(this.ctx.props.remote + service + url.search, {
+    return this.capabilities.http(this.ctx.props.remote + service + url.search, {
       method: request.method,
       headers,
       body: request.body,
@@ -1249,12 +1270,14 @@ export class Source extends WorkerEntrypoint<Env, { remote: string; password: st
 
 /** npm's registry for `npm ci` in the Container: GET and HEAD only, so that nothing is published. */
 export class Registry extends WorkerEntrypoint<Env> {
+  private readonly capabilities = create();
+
   override async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
     if (url.hostname !== REGISTRY || (request.method !== "GET" && request.method !== "HEAD")) {
       return new Response(`the Container may only read ${REGISTRY}\n`, { status: 403 });
     }
-    return fetch(url, {
+    return this.capabilities.http(url, {
       method: request.method,
       headers: { accept: request.headers.get("accept") ?? "*/*" },
       signal: AbortSignal.timeout(REGISTRY_TIMEOUT_MS),
@@ -1265,10 +1288,13 @@ export class Registry extends WorkerEntrypoint<Env> {
 /** aula's hosted files for the Container: a GET of <path>/<sha256>/<name> of aula's host or of the
  * app, from R2, which gets a missing file from aula's host (`readHosted`). Nothing else. */
 export class Hosted extends WorkerEntrypoint<Env> {
+  private readonly capabilities = create();
+
   override async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
     const host = url.hostname === HOSTED_HOST || url.host === settings(this.env).app.host;
-    const hosted = host && request.method === "GET" ? await readHosted(this.env, url.pathname) : null;
+    const hosted =
+      host && request.method === "GET" ? await readHosted(this.capabilities, this.env, url.pathname) : null;
     if (hosted == null) return new Response("the Container may only get aula's hosted files\n", { status: 403 });
     if ("refused" in hosted) return new Response(`${hosted.refused.message}\n`, { status: 404 });
     return new Response(hosted.object.body);

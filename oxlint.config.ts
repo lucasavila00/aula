@@ -609,9 +609,9 @@ export default defineConfig({
         "packages/web-tests/pool-harness/page.ts",
         "packages/aula-player/src/main.ts",
         "packages/aula-player/src/main-lite.ts",
-        // The Worker of aula-cloud runs in workerd, which gives each request the globals: every
-        // file of it is its entry.
-        "packages/aula-cloud-worker/src/*.ts",
+        // The Worker of aula-cloud: the bag of its entries (the fetch handler and the classes that
+        // workerd calls) is the only file that touches the globals.
+        "packages/aula-cloud-worker/src/capabilities.ts",
         // The command of aula-cloud: its entry.
         "packages/aula-cloud-worker/cli/main.ts",
         // The script of the MCP card of aula-cloud: its entry.

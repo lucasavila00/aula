@@ -17,6 +17,7 @@
 // a version, the version. Every page has the top bar (aula-ui): the name, the breadcrumbs and
 // the signed-in user.
 
+import type { Capabilities } from "@beff/diy";
 import { createArtifactsClient } from "@cloudflare/artifacts";
 import { type AuthorizeRule, createArtifactsHandler, createBindingTransport } from "@cloudflare/artifacts/server";
 import type { TopBarData } from "aula-ui/data";
@@ -63,6 +64,7 @@ import {
   versionsAt,
   versionsOfRepository,
 } from "./cache.ts";
+import { type FetchCapability, type WallClockCapability, isoTime, parseTime } from "./capabilities.ts";
 import { changesFor } from "./changes-for.ts";
 import { decodePath, type Env, type Settings, text } from "./env.ts";
 import { actionFields, away, page as inertiaPage, redirect } from "./inertia.ts";
@@ -101,11 +103,17 @@ const API = "/api/artifacts";
 /** The handler of the reads of the git views, one for each binding. */
 const handlers = new WeakMap<Artifacts, (request: Request) => Promise<Response>>();
 
-function artifactsHandler(env: Env, config: Settings): (request: Request) => Promise<Response> {
+function artifactsHandler(
+  capabilities: Capabilities<FetchCapability>,
+  env: Env,
+  config: Settings,
+): (request: Request) => Promise<Response> {
   const found = handlers.get(env.ARTIFACTS);
   if (found != null) return found;
   const reads: AuthorizeRule = async (request) =>
-    (await levelOf(request, config)) === "writer" ? true : { allowed: false, status: 401, message: "sign in again" };
+    (await levelOf(capabilities, request, config)) === "writer"
+      ? true
+      : { allowed: false, status: 401, message: "sign in again" };
   const handler = createArtifactsHandler({
     namespaces: { [NAMESPACE]: env.ARTIFACTS },
     basePath: API,
@@ -243,11 +251,11 @@ interface Crumb {
 
 const shortCommit = (commit: string): string => commit.slice(0, 7);
 
-/** A time, relative to now: "just now", "3 min ago", "2 h ago", "4 d ago". */
-const relativeTime = (time: string): string => {
-  const at = Date.parse(time);
+/** A time, relative to `now` (ms): "just now", "3 min ago", "2 h ago", "4 d ago". */
+const relativeTime = (time: string, now: number): string => {
+  const at = parseTime(time);
   if (Number.isNaN(at)) return time;
-  const seconds = Math.max(0, Math.floor((Date.now() - at) / 1000));
+  const seconds = Math.max(0, Math.floor((now - at) / 1000));
   if (seconds < 60) return "just now";
   const minutes = Math.floor(seconds / 60);
   if (minutes < 60) return `${String(minutes)} min ago`;
@@ -351,6 +359,7 @@ async function videoTrail(env: Env, job: JobRecord, developerMode: boolean): Pro
  * /r/<repository>/<video>/ the build of main. The page is the app's: the top bar, then the video
  * in a frame of the media origin with a single-use grant for the signed-in user. */
 async function videoLinkPage(
+  capabilities: Capabilities<WallClockCapability>,
   request: Request,
   env: Env,
   config: Settings,
@@ -376,7 +385,7 @@ async function videoLinkPage(
   if (manifest == null) throw new Error(`the site ${build.site} has no ${MANIFEST} for ${video}`);
   const user = sessionUser(request);
   const developerMode = user !== "" ? await developerModeOf(env.DB, user) : false;
-  const frame = await mediaUrl(env.OAUTH_KV, config, build.site, `${video}/`, user);
+  const frame = await mediaUrl(capabilities, env.OAUTH_KV, config, build.site, `${video}/`, user);
   const trail = await videoTrail(env, current, developerMode);
   const props = { repository, video, title: manifest.title, frame };
   return page(request, env, "Video", props, trail, manifest.title);
@@ -447,7 +456,7 @@ async function commitsPage(
         hash,
         message,
         author: author.name,
-        time: new Date(authoredAt * 1000).toISOString(),
+        time: isoTime(authoredAt * 1000),
         check: (await stateOf(env, repository, hash)).check,
       };
     }),
@@ -470,6 +479,7 @@ async function commitsPage(
  * when the build passed. The code diff against its parent is loaded by the web app (Kumo's
  * Artifacts diff view) only with developer mode on, as on the Code tab. */
 async function commitPage(
+  capabilities: Capabilities<WallClockCapability>,
   request: Request,
   env: Env,
   config: Settings,
@@ -497,10 +507,10 @@ async function commitPage(
     hash: commit.hash,
     message: commit.message,
     author: commit.author.name,
-    time: new Date(commit.authoredAt * 1000).toISOString(),
+    time: isoTime(commit.authoredAt * 1000),
     check: state.check,
     videos: videos.map(({ video, title, link }): VideoLink => ({ video, title, link })),
-    jobs: await Promise.all(rows.map((row) => jobRowOf(env, row))),
+    jobs: await Promise.all(rows.map((row) => jobRowOf(env, row, capabilities.clock.wall()))),
   };
   const props = {
     repository,
@@ -523,6 +533,7 @@ async function commitPage(
  * its videos beside those of main, and its code diff against main (the hooks of the Artifacts SDK).
  * `refused` is why Publish refused. */
 async function branchPage(
+  capabilities: Capabilities<WallClockCapability>,
   request: Request,
   env: Env,
   config: Settings,
@@ -553,9 +564,14 @@ async function branchPage(
       return {
         ...video,
         main: at < 0 ? undefined : mains[at],
-        frame: branchSite == null ? "" : await mediaUrl(env.OAUTH_KV, config, branchSite, `${video.video}/`, user),
+        frame:
+          branchSite == null
+            ? ""
+            : await mediaUrl(capabilities, env.OAUTH_KV, config, branchSite, `${video.video}/`, user),
         mainFrame:
-          at < 0 || mainSite == null ? null : await mediaUrl(env.OAUTH_KV, config, mainSite, `${video.video}/`, user),
+          at < 0 || mainSite == null
+            ? null
+            : await mediaUrl(capabilities, env.OAUTH_KV, config, mainSite, `${video.video}/`, user),
       };
     }),
   );
@@ -605,7 +621,7 @@ async function versionOfBuild(
 const valueOrNull = <T>(value: T | null | undefined): T | null | undefined => (value == null ? null : value);
 
 /** A job row of a list or a detail page: its row and its time and version. */
-async function jobRowOf(env: Env, row: JobRecord): Promise<JobRow> {
+async function jobRowOf(env: Env, row: JobRecord, now: number): Promise<JobRow> {
   return {
     id: row.id,
     kind: row.kind,
@@ -620,7 +636,7 @@ async function jobRowOf(env: Env, row: JobRecord): Promise<JobRow> {
     error: valueOrNull(row.error),
     started_at: row.started_at,
     ended_at: valueOrNull(row.ended_at),
-    time: relativeTime(row.started_at),
+    time: relativeTime(row.started_at, now),
     version: await versionOfBuild(env, row.project, row.branch, row.commit),
   };
 }
@@ -628,6 +644,7 @@ async function jobRowOf(env: Env, row: JobRecord): Promise<JobRow> {
 /** The page of the builds: every job newest first, or the jobs of a repository when
  * `repository` is given. */
 async function buildsPage(
+  capabilities: Capabilities<WallClockCapability>,
   request: Request,
   url: URL,
   env: Env,
@@ -644,7 +661,8 @@ async function buildsPage(
       before: before == null || before === "" ? null : before,
     })
   ).filter((row) => !archived.has(row.project));
-  const listed: JobRow[] = await Promise.all(rows.map((row) => jobRowOf(env, row)));
+  const now = capabilities.clock.wall();
+  const listed: JobRow[] = await Promise.all(rows.map((row) => jobRowOf(env, row, now)));
   const props = { builds: listed };
   if (repository == null) return page(request, env, "Builds", { ...props, repository }, [], "Builds");
   return page(
@@ -660,6 +678,7 @@ async function buildsPage(
 /** The page of one job: its state, its steps and times, the step that failed and the errors (R2),
  * its video links, and its version if it is one. */
 async function jobPage(
+  capabilities: Capabilities<WallClockCapability>,
   request: Request,
   env: Env,
   config: Settings,
@@ -675,9 +694,10 @@ async function jobPage(
   const built = await readJob(env.BUNDLES, row.id);
   const errors = built != null && "errors" in built ? built.errors : valueOrNull(row.error);
   const videos = await videosOf(env, config, row.project, built, row.commit);
+  const now = capabilities.clock.wall();
   const detail: JobDetail = {
-    ...(await jobRowOf(env, row)),
-    endedTime: row.ended_at == null ? null : relativeTime(row.ended_at),
+    ...(await jobRowOf(env, row, now)),
+    endedTime: row.ended_at == null ? null : relativeTime(row.ended_at, now),
     errors,
     videos: videos.map(({ video, title, link }): VideoLink => ({ video, title, link })),
     steps: built != null && built.steps != null ? built.steps : null,
@@ -757,6 +777,7 @@ async function versionPage(
 /** Closes a draft: the archive ref `refs/archive/<draft>/closed-<unix seconds>` at its head. Its
  * own ref does not move. Nothing when it is closed already. */
 async function closeDraft(
+  capabilities: Capabilities<FetchCapability | WallClockCapability>,
   env: Env,
   repository: string,
   draft: string,
@@ -770,10 +791,11 @@ async function closeDraft(
   if (draftState(head, refs, versions) === "closed") return null;
   using repo = await openRepository(env.ARTIFACTS, repository);
   if (repo == null) return `there is no repository ${repository}`;
-  const seconds = Math.floor(Date.now() / 1000);
+  const seconds = Math.floor(capabilities.clock.wall() / 1000);
   const ref = archiveRef(draft, "closed", seconds);
   const token = await repo.createToken("write", 60);
   const refused = await pushRefs(
+    capabilities,
     (await repo.info()).remote,
     { username: "x", password: password(token) },
     [{ ref, old: null, next: commit }],
@@ -781,7 +803,7 @@ async function closeDraft(
   );
   await repo.revokeToken(token.id);
   if (refused.length > 0) return `the draft ${draft} could not be closed: close it again`;
-  await refMoved(env, repository, ref, commit, new Date(seconds * 1000).toISOString());
+  await refMoved(env, repository, ref, commit, isoTime(seconds * 1000));
   return null;
 }
 
@@ -817,26 +839,29 @@ async function codePage(
 
 /** The routes of the web app, or null when the path is none of them. */
 export async function web(
+  capabilities: Capabilities<FetchCapability | WallClockCapability>,
   request: Request,
   url: URL,
   env: Env,
   config: Settings,
 ): Promise<Response | null | undefined> {
   const { pathname } = url;
-  if (pathname === "/login") return login(url, config);
+  if (pathname === "/login") return login(capabilities, url, config);
   if (pathname === "/callback") {
-    return webSignIn(request, url) ? callback(request, url, config) : clientCallback(request, url, env, config);
+    return webSignIn(request, url)
+      ? callback(capabilities, request, url, config)
+      : clientCallback(capabilities, request, url, env, config);
   }
   if (pathname === "/signed-out") return signedOut(config);
   if (pathname === "/api/preferences") {
-    const signedIn = (await levelOf(request, config)) != null;
+    const signedIn = (await levelOf(capabilities, request, config)) != null;
     return updatePreferences(request, env, config.app.origin, signedIn ? sessionUser(request) : null);
   }
   if (pathname.startsWith(`${API}/`)) {
     const named = /^\/api\/artifacts\/namespaces\/[^/]+\/repos\/([^/]+)/.exec(pathname)?.[1];
     const name = named == null ? null : decodePath(named);
     if (name != null && (await archivedRepository(env.DB, name)) != null) return text(404, "not found");
-    return artifactsHandler(env, config)(request);
+    return artifactsHandler(capabilities, env, config)(request);
   }
   const buildRoute = /^\/builds(?:\/([^/]+))?$/.exec(pathname);
   const jobRoute =
@@ -857,12 +882,12 @@ export async function web(
   if (builtRoute?.[1] != null && (await archivedRepository(env.DB, builtRoute[1])) != null) {
     return text(404, `the repository ${builtRoute[1]} is archived`);
   }
-  if ((await levelOf(request, config)) == null) {
+  if ((await levelOf(capabilities, request, config)) == null) {
     return away(request, `/login?next=${encodeURIComponent(pathname)}`);
   }
   if (builtRoute?.[1] != null) {
     if (method !== "GET" && method !== "HEAD") return text(405, "get a video with GET");
-    return videoLinkPage(request, env, config, builtRoute[1], builtRoute[2], builtRoute[3] ?? "");
+    return videoLinkPage(capabilities, request, env, config, builtRoute[1], builtRoute[2], builtRoute[3] ?? "");
   }
   // An action comes from a page of the app: a cookie of another site's request does nothing.
   if (method !== "GET" && method !== "HEAD" && request.headers.get("Origin") !== config.app.origin) {
@@ -884,15 +909,16 @@ export async function web(
       if (existing == null || (await archivedRepository(env.DB, existing.project)) != null) {
         return text(404, "not found");
       }
-      const result = await retryJob(env, existing.id, sessionUser(request));
+      const result = await retryJob(capabilities, env, existing.id, sessionUser(request));
       if ("refused" in result) return text(409, result.refused);
       if (fields.get("redirect") === "commit") return redirect(commitUrl(result.job.project, result.job.commit));
       return redirect(jobUrl(result.job.project, result.job.commit, result.job.kind, result.job.n));
     }
     if (method !== "GET" && method !== "HEAD") return text(405, "get a job with GET");
-    return jobPage(request, env, config, project, commit, kind, n);
+    return jobPage(capabilities, request, env, config, project, commit, kind, n);
   }
-  if (pathname === "/logout") return method === "POST" ? logout(request, config) : text(405, "sign out with POST");
+  if (pathname === "/logout")
+    return method === "POST" ? logout(capabilities, request, config) : text(405, "sign out with POST");
   if (pathname === "/") {
     return method === "GET" ? videosPage(request, env, config, {}) : text(405, "not an action of the web app");
   }
@@ -916,7 +942,7 @@ export async function web(
   if (buildRoute != null) {
     if (method !== "GET") return text(405, "not an action of the web app");
     if (buildRoute[1] != null) return text(404, "not found");
-    return buildsPage(request, url, env, null);
+    return buildsPage(capabilities, request, url, env, null);
   }
   const repository = repositoryRoute?.[1];
   if (repository == null) return text(404, "not found");
@@ -932,7 +958,7 @@ export async function web(
   if (section == null) {
     if (method === "GET") return mainPage(request, env, config, repository);
     if (method === "DELETE") {
-      await archiveRepository(env.DB, repository, sessionUser(request));
+      await archiveRepository(capabilities, env.DB, repository, sessionUser(request));
       return redirect("/");
     }
     return text(405, "not an action of the web app");
@@ -944,7 +970,7 @@ export async function web(
   if (section === "builds") {
     if (tail != null) return text(404, "not found");
     if (method !== "GET") return text(405, "not an action of the web app");
-    return buildsPage(request, url, env, repository);
+    return buildsPage(capabilities, request, url, env, repository);
   }
   if (section === "history") {
     if (method !== "GET") return text(405, "not an action of the web app");
@@ -963,7 +989,7 @@ export async function web(
     if (method !== "GET") return text(405, "not an action of the web app");
     const sha = decodePath(tail);
     if (sha == null) return text(404, "not found");
-    return commitPage(request, env, config, repository, sha);
+    return commitPage(capabilities, request, env, config, repository, sha);
   }
   if (tail == null) {
     return method === "GET" ? branchesPage(request, url, env, repository) : text(405, "not an action of the web app");
@@ -971,7 +997,7 @@ export async function web(
   const name = decodePath(tail);
   if (name == null) return text(404, "not a branch");
   if (name === "main") return redirect(repositoryUrl(repository));
-  if (method === "GET") return branchPage(request, env, config, repository, name, null);
+  if (method === "GET") return branchPage(capabilities, request, env, config, repository, name, null);
   if (method === "POST") {
     // Publish (it accepts the draft) or Close, of the commit that the page showed. Only Publish
     // moves main (the MCP tool publish too).
@@ -979,8 +1005,8 @@ export async function web(
     const commit = fields.get("commit") ?? "";
     if (!/^[0-9a-f]{40}$/.test(commit)) return text(400, "Publish and Close need the whole commit id");
     if (fields.get("action") === "close") {
-      const refused = await closeDraft(env, repository, name, commit);
-      if (refused != null) return branchPage(request, env, config, repository, name, refused);
+      const refused = await closeDraft(capabilities, env, repository, name, commit);
+      if (refused != null) return branchPage(capabilities, request, env, config, repository, name, refused);
       return redirect(draftsUrl(repository));
     }
     const result = await env.PUBLISHER.getByName(`publish:${repository}`).publish(
@@ -991,7 +1017,7 @@ export async function web(
       sessionUser(request),
     );
     if ("refused" in result)
-      return branchPage(request, env, config, repository, name, `publish refused: ${result.refused}`);
+      return branchPage(capabilities, request, env, config, repository, name, `publish refused: ${result.refused}`);
     return redirect(versionUrl(repository, result.version.number));
   }
   return text(405, "not an action of the web app");

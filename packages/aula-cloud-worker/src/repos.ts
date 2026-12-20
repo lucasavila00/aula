@@ -4,6 +4,8 @@
 // main is the published history, and only publish moves it. Git is append-only (ADR 31): no ref
 // is deleted, and a ref moves only forward.
 
+import type { Capabilities } from "@beff/diy";
+import type { FetchCapability } from "./capabilities.ts";
 import { concat, FLUSH, pkt } from "./pkt.ts";
 
 /** The branch that only publish moves. */
@@ -196,6 +198,7 @@ export interface RefUpdate {
  * or are made: a push never deletes. The refs that the repository refused: a ref that is not `old`
  * any more. */
 export async function pushRefs(
+  capabilities: Capabilities<FetchCapability>,
   url: string,
   auth: Auth,
   updates: readonly RefUpdate[],
@@ -204,7 +207,7 @@ export async function pushRefs(
   const commands = updates.map(({ ref, old, next }, at) =>
     pkt(`${old ?? ZERO} ${next} ${ref}${at === 0 ? "\0report-status" : ""}\n`),
   );
-  const answer = await fetch(`${url}/git-receive-pack`, {
+  const answer = await capabilities.http(`${url}/git-receive-pack`, {
     method: "POST",
     headers: {
       Authorization: `Basic ${btoa(`${auth.username}:${auth.password}`)}`,

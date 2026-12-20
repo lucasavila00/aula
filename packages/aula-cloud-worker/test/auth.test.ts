@@ -3,16 +3,17 @@
 // test signs them with a local key.
 
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
+import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
 import { validToken } from "../src/auth.ts";
+import type { FetchCapability } from "../src/capabilities.ts";
 import type { Settings } from "../src/env.ts";
 
 const { publicKey, privateKey } = await generateKeyPair("ES256");
 const jwks = { keys: [{ ...(await exportJWK(publicKey)), alg: "ES256", kid: "key" }] };
 
-// The discovery of the issuer, as a data URL: fetch drops the fragment, which is where the app
-// adds `/.well-known/openid-configuration`.
+// The discovery of the issuer, which the fake network answers.
 const discovery = {
   issuer: "https://issuer.example.com",
   authorization_endpoint: "https://issuer.example.com/authorization",
@@ -23,7 +24,7 @@ const discovery = {
 const config: Settings = {
   app: new URL("https://videos.example.com"),
   media: new URL("https://media.example.com"),
-  issuer: `data:application/json,${encodeURIComponent(JSON.stringify(discovery))}#`,
+  issuer: "https://issuer.example.com",
   clientId: "aula-cloud",
   clientSecret: "client secret",
   maxBytes: 1000,
@@ -36,6 +37,14 @@ const config: Settings = {
   },
 };
 
+const capabilities = Capabilities.create<FetchCapability>({
+  http: async (input) => {
+    if (input !== `${config.issuer}/.well-known/openid-configuration`)
+      throw new Error("the fake network has only the discovery");
+    return Response.json(discovery);
+  },
+});
+
 const token = (claims: Record<string, unknown>, audience: string): Promise<string> =>
   new SignJWT({ scope: ["openid"], email: "alice@example.com", ...claims })
     .setProtectedHeader({ alg: "ES256", kid: "key" })
@@ -47,17 +56,21 @@ const token = (claims: Record<string, unknown>, audience: string): Promise<strin
     .sign(privateKey);
 
 test("A token of Cloudflare Access (aud is the redirect URI, client_id is the client) is valid", async () => {
-  expect(await validToken(await token({ client_id: "aula-cloud" }, "http://localhost:53117/callback"), config)).toBe(
-    true,
-  );
   expect(
-    await validToken(await token({ client_id: "aula-cloud" }, "https://claude.ai/api/mcp/auth_callback"), config),
+    await validToken(capabilities, await token({ client_id: "aula-cloud" }, "http://localhost:53117/callback"), config),
+  ).toBe(true);
+  expect(
+    await validToken(
+      capabilities,
+      await token({ client_id: "aula-cloud" }, "https://claude.ai/api/mcp/auth_callback"),
+      config,
+    ),
   ).toBe(true);
 });
 
 test("A token of another client with a foreign aud is refused", async () => {
-  expect(await validToken(await token({ client_id: "other-app" }, "http://localhost:53117/callback"), config)).toBe(
-    false,
-  );
-  expect(await validToken(await token({}, "http://localhost:53117/callback"), config)).toBe(false);
+  expect(
+    await validToken(capabilities, await token({ client_id: "other-app" }, "http://localhost:53117/callback"), config),
+  ).toBe(false);
+  expect(await validToken(capabilities, await token({}, "http://localhost:53117/callback"), config)).toBe(false);
 });

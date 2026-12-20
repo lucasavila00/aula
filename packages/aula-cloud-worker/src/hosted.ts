@@ -7,6 +7,8 @@
 // build.ts) and the app (`/…/<sha256>/<name>`, index.ts) read the same files. Two first readers at
 // the same time write the same bytes to the same key: there is no lock.
 
+import type { Capabilities } from "@beff/diy";
+import type { FetchCapability } from "./capabilities.ts";
 import { type Env } from "./env.ts";
 import { once } from "./r2.ts";
 import { Refusal } from "./tar.ts";
@@ -19,6 +21,7 @@ export const HOSTED_PATH = /\/([0-9a-f]{64})\/([^/]+)$/;
 /** The hosted file at `path` (`…/<sha256>/<name>`), from R2. When R2 does not have it, it gets
  * the same path from aula's host first (`mirrorHosted`). Null when the path names no hosted file. */
 export async function readHosted(
+  capabilities: Capabilities<FetchCapability>,
   env: Env,
   path: string,
 ): Promise<{ readonly object: R2ObjectBody } | { readonly refused: Refusal } | null | undefined> {
@@ -26,7 +29,7 @@ export async function readHosted(
   if (key == null) return null;
   const stored = await env.BUNDLES.get(key);
   if (stored != null) return { object: stored };
-  const mirrored = await mirrorHosted(env, path);
+  const mirrored = await mirrorHosted(capabilities, env, path);
   if (mirrored != null && "refused" in mirrored) return mirrored;
   const object = await env.BUNDLES.get(key);
   if (object == null) throw new Error(`R2 has no ${key} after its put`);
@@ -44,6 +47,7 @@ function hostedKey(path: string): string | null | undefined {
  * a refusal when aula's host does not have the file or gives other bytes (then R2 keeps nothing
  * of it). */
 export async function mirrorHosted(
+  capabilities: Capabilities<FetchCapability>,
   env: Env,
   path: string,
 ): Promise<{ readonly key: string } | { readonly refused: Refusal } | null | undefined> {
@@ -53,7 +57,7 @@ export async function mirrorHosted(
   if ((await env.BUNDLES.head(key)) != null) return { key };
   const origin = env.HOSTED_ORIGIN == null || env.HOSTED_ORIGIN === "" ? HOSTED_ORIGIN : env.HOSTED_ORIGIN;
   const url = `${origin.replace(/\/+$/, "")}${path}`;
-  const answer = await fetch(url);
+  const answer = await capabilities.http(url);
   if (!answer.ok || answer.body == null) {
     await answer.body?.cancel();
     return { refused: new Refusal(502, `${url} gave ${String(answer.status)}`) };

@@ -3,6 +3,7 @@
 
 import { WorkerEntrypoint } from "cloudflare:workers";
 
+import { create } from "./capabilities.ts";
 import { pcmWav, RATE } from "./narration.ts";
 import { handleNarration } from "./narration-service.ts";
 import type { Env } from "./env.ts";
@@ -23,9 +24,11 @@ interface DevAIInput {
 /** The narration service of the Container of a job (http://narration/): see the top of
  * narration.ts. `job` is the id of the Job Durable Object, which keeps its progress. */
 export class Narration extends WorkerEntrypoint<Env, { job: string }> {
+  private readonly capabilities = create();
+
   override async fetch(request: Request): Promise<Response> {
     const job = this.env.JOB.getByName(this.ctx.props.job);
-    return await handleNarration(this.env, job, request);
+    return await handleNarration(this.capabilities, this.env, job, request);
   }
 }
 

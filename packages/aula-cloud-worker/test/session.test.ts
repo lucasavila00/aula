@@ -2,13 +2,14 @@
 // Access for SaaS): Keycloak, the issuer of the cloud tests, always has one, so this test gives the
 // discovery itself.
 
+import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
+import type { FetchCapability } from "../src/capabilities.ts";
 import type { Settings } from "../src/env.ts";
 import { levelOf, logout, signedOut } from "../src/session.ts";
 
-// The discovery of the issuer, as a data URL: fetch drops the fragment, which is where the app
-// adds `/.well-known/openid-configuration`.
+// The discovery of the issuer, which the fake network answers.
 const discovery = {
   issuer: "https://issuer.example.com",
   authorization_endpoint: "https://issuer.example.com/authorization",
@@ -19,7 +20,7 @@ const discovery = {
 const config: Settings = {
   app: new URL("https://videos.example.com"),
   media: new URL("https://media.example.com"),
-  issuer: `data:application/json,${encodeURIComponent(JSON.stringify(discovery))}#`,
+  issuer: "https://issuer.example.com",
   clientId: "aula-cloud",
   clientSecret: "client secret",
   maxBytes: 1000,
@@ -32,8 +33,20 @@ const config: Settings = {
   },
 };
 
+const capabilities = Capabilities.create<FetchCapability>({
+  http: async (input) => {
+    if (input !== `${config.issuer}/.well-known/openid-configuration`)
+      throw new Error("the fake network has only the discovery");
+    return Response.json(discovery);
+  },
+});
+
 test("Sign out at an issuer with no sign-out ends the session and goes to /signed-out", async () => {
-  const answer = await logout(new Request("https://videos.example.com/logout", { method: "POST" }), config);
+  const answer = await logout(
+    capabilities,
+    new Request("https://videos.example.com/logout", { method: "POST" }),
+    config,
+  );
   expect(answer.status).toBe(302);
   expect(answer.headers.get("Location")).toBe("/signed-out");
   expect(answer.headers.get("Set-Cookie")).toMatch(/^aula-session=; Path=\/; Max-Age=0;/);
@@ -45,6 +58,6 @@ test("Sign out at an issuer with no sign-out ends the session and goes to /signe
 
 test("levelOf: a request with no session gives no level, so the app sends the browser to /login", async () => {
   const request = new Request("https://videos.example.com/");
-  expect(await levelOf(request, config)).toBeNull();
-  expect(await levelOf(null, config)).toBeNull();
+  expect(await levelOf(capabilities, request, config)).toBeNull();
+  expect(await levelOf(capabilities, null, config)).toBeNull();
 });

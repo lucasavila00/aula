@@ -3,8 +3,10 @@
 // aula-cloud. The JSON bodies cross a boundary, so Beff parses them with the types of
 // aula-cloud-core.
 
+import type { Capabilities } from "@beff/diy";
 import { type NarrationCuesAnswer, Parsers } from "aula-cloud-core";
 
+import type { FetchCapability } from "./capabilities.ts";
 import { CUE_HASH, cueKey, cueVoice, type NarrationEnv, speak } from "./narration.ts";
 import { once } from "./r2.ts";
 
@@ -37,6 +39,7 @@ export interface NarrationBuilder {
 /** The answer of the narration service to `request`: GET /voice, POST /cues, POST /speech,
  * PUT /cue/<hash>, or 403 for anything else. The request bodies and the cue hash are parsed here. */
 export async function handleNarration(
+  capabilities: Capabilities<FetchCapability>,
   env: NarrationServiceEnv,
   builder: NarrationBuilder,
   request: Request,
@@ -58,7 +61,7 @@ export async function handleNarration(
   }
   if (request.method === "POST" && url.pathname === "/speech") {
     const text = await request.text();
-    const spoken = await speak(env, text);
+    const spoken = await speak(capabilities, env, text);
     if ("failed" in spoken) return new Response(`${spoken.failed}\n`, { status: 502 });
     return new Response(spoken.wav, { headers: { "Content-Type": "audio/wav" } });
   }

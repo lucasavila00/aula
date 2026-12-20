@@ -11,7 +11,9 @@
 // is the link of the commit. An archived repository row marks a repository as hidden and closed:
 // its git repository and its sites stay, and deleting the row restores it.
 
+import type { Capabilities } from "@beff/diy";
 import type { Built } from "./build.ts";
+import { type WallClockCapability, isoTime } from "./capabilities.ts";
 
 /** The kind of work of a job. `mp4` will be another kind. */
 export type JobKind = "build";
@@ -62,8 +64,6 @@ export interface ArchivedRepository {
 
 /** The lists return this many rows: the newest first. */
 const PAGE = 50;
-
-const now = (): string => new Date().toISOString();
 
 const JOB_COLUMNS = `id, kind, project, branch, "commit", video, n, state, step, site, error, pushed_by, started_at, ended_at`;
 
@@ -143,11 +143,16 @@ export const jobIsActive = (row: Pick<JobRecord, "state">): boolean =>
 /** Inserts a new job of an input: its `n` is one more than the greatest of the input, in one
  * statement, so two starts never get the same `n`. With `whenIdle`, it inserts only when the
  * newest job of the input is not waiting or running. Its row starts `waiting`. */
-async function insertJob(db: D1Database, input: JobStart, whenIdle: boolean): Promise<JobRecord | null | undefined> {
+async function insertJob(
+  capabilities: Capabilities<WallClockCapability>,
+  db: D1Database,
+  input: JobStart,
+  whenIdle: boolean,
+): Promise<JobRecord | null | undefined> {
   const database = await tables(db);
   const video = valueOrNull(input.video);
   const pushedBy = valueOrNull(input.pushedBy);
-  const startedAt = input.startedAt ?? now();
+  const startedAt = input.startedAt ?? isoTime(capabilities.clock.wall());
   const prefix = `${input.project}@${input.commit}/${input.kind}/`;
   const guard = whenIdle
     ? `WHERE COALESCE((SELECT state FROM jobs
@@ -184,8 +189,12 @@ async function insertJob(db: D1Database, input: JobStart, whenIdle: boolean): Pr
 
 /** A new job of an input: its `n` is one more than the greatest of the input. Its row starts
  * `waiting`. */
-export async function newJob(db: D1Database, input: JobStart): Promise<JobRecord> {
-  const row = await insertJob(db, input, false);
+export async function newJob(
+  capabilities: Capabilities<WallClockCapability>,
+  db: D1Database,
+  input: JobStart,
+): Promise<JobRecord> {
+  const row = await insertJob(capabilities, db, input, false);
   if (row == null) throw new Error(`could not make a job for ${input.project}@${input.commit}`);
   return row;
 }
@@ -193,17 +202,21 @@ export async function newJob(db: D1Database, input: JobStart): Promise<JobRecord
 /** A new job of a retry of the input: its `n` is one more than the greatest of the input, and it
  * inserts only when the newest job of the input is not waiting or running. Null when a job of the
  * input is waiting or running. */
-export async function newRetryJob(db: D1Database, input: JobStart): Promise<JobRecord | null | undefined> {
-  return await insertJob(db, input, true);
+export async function newRetryJob(
+  capabilities: Capabilities<WallClockCapability>,
+  db: D1Database,
+  input: JobStart,
+): Promise<JobRecord | null | undefined> {
+  return await insertJob(capabilities, db, input, true);
 }
 
 /** The first job of an input: it inserts `n = 1` only when the input has no job (a push event that
  * Artifacts sends twice makes one job). Returns the job of the input, new or present. */
-export async function newJobOnce(db: D1Database, input: JobStart): Promise<JobRecord> {
+export async function newJobOnce(db: D1Database, input: JobStart & { readonly startedAt: string }): Promise<JobRecord> {
   const database = await tables(db);
   const video = valueOrNull(input.video);
   const pushedBy = valueOrNull(input.pushedBy);
-  const startedAt = input.startedAt ?? now();
+  const { startedAt } = input;
   await database
     .prepare(
       `INSERT INTO jobs (id, kind, project, branch, "commit", video, n, state, step, site, error, pushed_by, started_at, ended_at)
@@ -278,6 +291,7 @@ export async function setJobStep(db: D1Database, id: string, step: string): Prom
 /** The job `id` ended: `passed` with its site, `refused` with its errors, `failed` with the step
  * that failed, or `stopped` when its Container ended without a result. */
 export async function jobEnded(
+  capabilities: Capabilities<WallClockCapability>,
   db: D1Database,
   id: string,
   built: Built,
@@ -299,7 +313,7 @@ export async function jobEnded(
     await tables(db)
   )
     .prepare("UPDATE jobs SET state = ?, step = ?, site = ?, error = ?, ended_at = ? WHERE id = ?")
-    .bind(state, failedStep, site, error, now(), id)
+    .bind(state, failedStep, site, error, isoTime(capabilities.clock.wall()), id)
     .run();
 }
 
@@ -392,7 +406,12 @@ export async function jobOf(db: D1Database, id: string): Promise<JobRecord | nul
 
 /** Archives a repository: its pages and links give 404, and pushes and publishes are refused. The
  * git repository in Artifacts and the sites in R2 stay. Deleting its row restores it. */
-export async function archiveRepository(db: D1Database, repository: string, archivedBy: string): Promise<void> {
+export async function archiveRepository(
+  capabilities: Capabilities<WallClockCapability>,
+  db: D1Database,
+  repository: string,
+  archivedBy: string,
+): Promise<void> {
   await (
     await tables(db)
   )
@@ -400,7 +419,7 @@ export async function archiveRepository(db: D1Database, repository: string, arch
       `INSERT INTO archived_repositories (repository, archived_by, archived) VALUES (?, ?, ?)
        ON CONFLICT(repository) DO UPDATE SET archived_by = excluded.archived_by, archived = excluded.archived`,
     )
-    .bind(repository, archivedBy, now())
+    .bind(repository, archivedBy, isoTime(capabilities.clock.wall()))
     .run();
 }
 
