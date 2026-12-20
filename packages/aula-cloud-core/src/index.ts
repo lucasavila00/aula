@@ -93,6 +93,7 @@ export type {
   DeploymentsProps,
   DraftFilter,
   DraftState,
+  ErrorProps,
   HistoryProps,
   JobDetail,
   JobKind,

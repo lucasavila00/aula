@@ -356,6 +356,12 @@ export type JobProps = PageProps & {
   readonly retryable: boolean;
 };
 
+/** The props of an error answer of the app: the HTTP status and the message. */
+export type ErrorProps = PageProps & {
+  readonly status: number;
+  readonly message: string;
+};
+
 /** The props of the page of a video link: the app's top bar and the video in a frame of the media
  * origin. */
 export type VideoProps = PageProps & {
@@ -386,6 +392,7 @@ export type Pages = {
   History: HistoryProps;
   Version: VersionProps;
   Video: VideoProps;
+  Error: ErrorProps;
 };
 
 /** The page of a repository. The web app says project. */
