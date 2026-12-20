@@ -122,11 +122,12 @@ export function groupsOfFile(file: string): readonly string[] {
  * shard of its own: its Container starts change the machine's network, and Chromium fails requests
  * in flight with `ERR_NETWORK_CHANGED` (cloud.spec.ts), so the other groups cannot run next to it.
  * The `node` group and `edit`, which depends on it, share a shard: in another shard, `node` would
- * run again as that dependency. */
+ * run again as that dependency. `pages` is in their shard so that the two player shards take
+ * about the same time. */
 export const CHROMIUM_SHARDS: readonly (readonly string[])[] = [
   ["cloud"],
-  ["node", "edit"],
-  ["pages", "site", "base", "offline"],
+  ["node", "edit", "pages"],
+  ["site", "base", "offline"],
 ];
 
 /** The groups of the `--project=<group>-<browser>` options in `args`, or null for all groups

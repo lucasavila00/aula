@@ -380,7 +380,8 @@ function plugInto(socket: Uint8Array, plug: string): Uint8Array {
 
 /** Builds one component and its JS bindings. */
 async function build(component: Component): Promise<void> {
-  // jco is a development dependency: only a checkout builds the components.
+  // jco is a development dependency: only a checkout builds the components. The cache key of the
+  // components has the locked versions of these packages (COMPONENT_PACKAGES of components.ts).
   const { componentNew } = await import("@bytecodealliance/jco");
   const { transpileBytes } = await import("@bytecodealliance/jco-transpile");
   // The G2P's data files (#600): `build.rs` copies them where the env says, and the copies

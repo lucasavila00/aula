@@ -3,12 +3,15 @@
 // pre-push hook (.githooks/pre-push) run this same command, so they cannot drift. It runs no
 // tests and no builds.
 // Every check runs, also after a failure. The summary names each failed check and its fix.
+// The checks run in 3 lanes at the same time: the Rust checks; the types; the formatting, the
+// lint, DIY and knip. Each lane runs its checks one after the other, keeps their output, and
+// prints it when the lane ends, so the output of two lanes does not mix.
 // The root is the current folder (`pnpm` runs scripts in the folder of the package.json). The
 // Rust checks run only when the root has a Cargo.toml.
 // The types, the lint and knip read the engine and renderer components (`pnpm install` or
 // `pnpm build:engine` makes them). Without them, these checks would report false errors: outside
 // CI they are skipped, with a message. In CI the setup always makes the components.
-import { spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
 
@@ -73,45 +76,70 @@ const methodRuleTable: Check[] = hasRuleTable
     ]
   : [];
 
-const checks: Check[] = [
-  { name: "format", fix: "pnpm format", commands: [pnpm("format:check")] },
-  ...rust,
-  ...methodRuleTable,
-  { name: "typecheck", fix: "the errors above (pnpm typecheck)", commands: [pnpm("typecheck")], components: true },
-  { name: "lint", fix: "the errors above (pnpm lint)", commands: [pnpm("lint")], components: true },
-  { name: "DIY", fix: "the errors above (pnpm diy:check)", commands: [pnpm("diy:check")] },
-  { name: "knip", fix: "delete the unused code above (pnpm knip)", commands: [pnpm("knip")], components: true },
-];
+const format: Check = { name: "format", fix: "pnpm format", commands: [pnpm("format:check")] };
+const typecheck: Check = {
+  name: "typecheck",
+  fix: "the errors above (pnpm typecheck)",
+  commands: [pnpm("typecheck")],
+  components: true,
+};
+const lint: Check = { name: "lint", fix: "the errors above (pnpm lint)", commands: [pnpm("lint")], components: true };
+const diy: Check = { name: "DIY", fix: "the errors above (pnpm diy:check)", commands: [pnpm("diy:check")] };
+const knip: Check = {
+  name: "knip",
+  fix: "delete the unused code above (pnpm knip)",
+  commands: [pnpm("knip")],
+  components: true,
+};
+/** The order of the summary. */
+const checks: Check[] = [format, ...rust, ...methodRuleTable, typecheck, lint, diy, knip];
+const lanes: Check[][] = [rust, [typecheck], [format, ...methodRuleTable, lint, diy, knip]];
 
-const results: string[] = [];
-const failures: string[] = [];
-const skipped: string[] = [];
-for (const check of checks) {
-  if (skipComponents && check.components === true) {
-    results.push(`SKIP  ${check.name}`);
-    skipped.push(check.name);
-    continue;
-  }
-  console.log(`\n== ${check.name}`);
-  const start = performance.now();
-  let why = "";
-  for (const { command, args, cwd, env } of check.commands) {
-    const run = spawnSync(command, args, { cwd, stdio: "inherit", env: { ...process.env, ...env } });
-    if (run.status !== 0) {
-      const where = cwd === root ? "" : ` in ${path.relative(root, cwd)}`;
-      why = `${command} ${args.join(" ")}${where}: ${run.error == null ? `exit ${String(run.status ?? run.signal)}` : run.error.message}`;
-      break;
-    }
-  }
-  const seconds = ((performance.now() - start) / 1000).toFixed(1);
-  results.push(`${why === "" ? "pass" : "FAIL"}  ${check.name} (${seconds}s)`);
-  if (why !== "") failures.push(`  ${check.name}: ${why}\n    fix: ${check.fix}`);
+/** The result of `command`: null when it passed, else why it failed. Its output goes to `out`. */
+function run({ command, args, cwd, env }: Command, out: Buffer[]): Promise<string | null | undefined> {
+  const where = cwd === root ? "" : ` in ${path.relative(root, cwd)}`;
+  const failed = (why: string): string => `${command} ${args.join(" ")}${where}: ${why}`;
+  return new Promise((resolve) => {
+    const child = spawn(command, args, { cwd, stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, ...env } });
+    child.stdout.on("data", (chunk: Buffer) => out.push(chunk));
+    child.stderr.on("data", (chunk: Buffer) => out.push(chunk));
+    child.on("error", (error) => resolve(failed(error.message)));
+    child.on("close", (status, signal) => resolve(status === 0 ? null : failed(`exit ${String(status ?? signal)}`)));
+  });
 }
-console.log(`\n== Summary\n${results.join("\n")}`);
+
+const results = new Map<Check, string>();
+const failures = new Map<Check, string>();
+const skipped: string[] = [];
+await Promise.all(
+  lanes.map(async (lane) => {
+    const out: Buffer[] = [];
+    for (const check of lane) {
+      if (skipComponents && check.components === true) {
+        results.set(check, `SKIP  ${check.name}`);
+        skipped.push(check.name);
+        continue;
+      }
+      out.push(Buffer.from(`\n== ${check.name}\n`));
+      const start = performance.now();
+      let why: string | null | undefined = null;
+      for (const command of check.commands) {
+        why = await run(command, out);
+        if (why != null) break;
+      }
+      const seconds = ((performance.now() - start) / 1000).toFixed(1);
+      results.set(check, `${why == null ? "pass" : "FAIL"}  ${check.name} (${seconds}s)`);
+      if (why != null) failures.set(check, `  ${check.name}: ${why}\n    fix: ${check.fix}`);
+    }
+    process.stdout.write(Buffer.concat(out));
+  }),
+);
+const inOrder = (map: Map<Check, string>): string[] => checks.flatMap((check) => map.get(check) ?? []);
+console.log(`\n== Summary\n${inOrder(results).join("\n")}`);
 if (skipped.length > 0) {
   console.error(
     `\nSkipped (${skipped.join(", ")}): the components are not in ${missing.join(", ")}. Run pnpm build:engine, then run pnpm check:static again.`,
   );
 }
-if (failures.length > 0) console.error(`\nThese checks failed:\n${failures.join("\n")}`);
-process.exitCode = failures.length > 0 ? 1 : 0;
+if (failures.size > 0) console.error(`\nThese checks failed:\n${inOrder(failures).join("\n")}`);
+process.exitCode = failures.size > 0 ? 1 : 0;
