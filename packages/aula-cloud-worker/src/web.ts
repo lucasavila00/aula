@@ -5,8 +5,8 @@
 // levelOf (session.ts) tells a signed-in person from no session.
 //
 // Each page is a route here that reads its data and answers an Inertia page (inertia.ts): the
-// React component of aula-cloud-client's pages.tsx and its props. Each action (create, archive, Publish, Close) is a
-// route that does the work and redirects. The git views are Cloudflare's: the handler of
+// React component of aula-cloud-client's pages.tsx and its props. Each action (create, archive,
+// rename, Publish, Close) is a route that does the work and redirects. The git views are Cloudflare's: the handler of
 // @cloudflare/artifacts at /api/artifacts/ serves the reads of the Kumo block and of its hooks,
 // and only to a signed-in person (session.ts). Nothing writes through it.
 //
@@ -67,6 +67,7 @@ import {
 } from "./cache.ts";
 import { type FetchCapability, type WallClockCapability, isoTime, parseTime } from "./capabilities.ts";
 import { changesFor } from "./changes-for.ts";
+import { cleanDraftName, displayDraftName, displayDraftNameOf, draftNamesOf, renameDraft } from "./drafts.ts";
 import { decodePath, type Env, type Settings, text } from "./env.ts";
 import { actionFields, cloudVersion, away, page as inertiaPage, redirect } from "./inertia.ts";
 import { mediaUrl } from "./media-auth.ts";
@@ -261,7 +262,7 @@ const relativeTime = (time: string, now: number): string => {
 type Where =
   | { readonly page: "home" }
   | { readonly page: "project"; readonly repository: string }
-  | { readonly page: "draft"; readonly repository: string; readonly branch: string }
+  | { readonly page: "draft"; readonly repository: string; readonly branch: string; readonly name: string }
   | {
       readonly page: "commit";
       readonly repository: string;
@@ -287,7 +288,10 @@ const versionLevel = (repository: string, version: number): TopBarLevel => ({
 /** The level of the source of a job under its project: its version when the job is a version of
  * main, its draft when it is not, and none for a commit of main that is no version. */
 async function sourceLevel(env: Env, job: JobRecord): Promise<readonly TopBarLevel[]> {
-  if (job.branch !== "main") return [{ kind: "draft", name: job.branch, href: branchUrl(job.project, job.branch) }];
+  if (job.branch !== "main") {
+    const name = await displayDraftName(env.DB, job.project, job.branch);
+    return [{ kind: "draft", name, href: branchUrl(job.project, job.branch) }];
+  }
   const version = await versionOfBuild(env, job.project, job.branch, job.commit);
   return version == null ? [] : [versionLevel(job.project, version)];
 }
@@ -300,7 +304,7 @@ async function pathOf(env: Env, where: Where): Promise<readonly TopBarLevel[]> {
   if (where.page === "draft") {
     return [
       projectLevel(where.repository),
-      { kind: "draft", name: where.branch, href: branchUrl(where.repository, where.branch) },
+      { kind: "draft", name: where.name, href: branchUrl(where.repository, where.branch) },
     ];
   }
   if (where.page === "commit") {
@@ -458,6 +462,7 @@ async function branchesPage(
   const drafts = refs.heads
     .filter(({ name }) => name !== "main")
     .map((head) => ({ head, state: draftState(head, refs, versions) }));
+  const names = await draftNamesOf(env.DB, repository);
   const client = createArtifactsClient({
     transport: createBindingTransport({ namespaces: { [NAMESPACE]: env.ARTIFACTS } }),
   });
@@ -469,7 +474,8 @@ async function branchesPage(
     const videos = foldersOf(stateOfHead.built);
     const first = videos[0];
     rows.push({
-      name: head.name,
+      name: displayDraftNameOf(names, head.name),
+      branch: head.name,
       state,
       commit: head.commit,
       message: message.split("\n")[0] ?? "",
@@ -485,7 +491,7 @@ async function branchesPage(
     repository,
     filter,
     counts: { open: count("open"), published: count("published"), closed: count("closed"), all: count("all") },
-    branches: rows.toSorted((a, b) => b.time.localeCompare(a.time) || a.name.localeCompare(b.name)),
+    branches: rows.toSorted((a, b) => b.time.localeCompare(a.time) || a.branch.localeCompare(b.branch)),
   };
   return page(request, env, "Branches", props, { page: "project", repository });
 }
@@ -521,13 +527,14 @@ async function commitsPage(
       };
     }),
   );
-  const props = { repository, branch, commits, offset, hasMore };
+  const name = branch === "main" ? branch : await displayDraftName(env.DB, repository, branch);
+  const props = { repository, name, branch, commits, offset, hasMore };
   return page(
     request,
     env,
     "Commits",
     props,
-    branch === "main" ? { page: "project", repository } : { page: "draft", repository, branch },
+    branch === "main" ? { page: "project", repository } : { page: "draft", repository, branch, name },
   );
 }
 
@@ -568,8 +575,12 @@ async function commitPage(
     videos: videos.map(({ video, title, link }): VideoLink => ({ video, title, link })),
     jobs: await Promise.all(rows.map((row) => jobRowOf(env, row, capabilities.clock.wall()))),
   };
+  const branch = newest?.branch;
+  const name = branch == null ? null : branch === "main" ? branch : await displayDraftName(env.DB, repository, branch);
   const props = {
     repository,
+    name,
+    branch,
     commit: detail,
     changes: await changesFor(env, config.app, repository, sha),
     behind: await behindOfBuild(env.BUNDLES, currentBuilt),
@@ -617,8 +628,10 @@ async function branchPage(
     null,
   );
   const now = capabilities.clock.wall();
+  const name = await displayDraftName(env.DB, repository, branch);
   const props = {
     repository,
+    name,
     branch,
     commit,
     author: read?.author.name ?? "",
@@ -630,13 +643,12 @@ async function branchPage(
     builds: await Promise.all(rows.map((row) => jobRowOf(env, row, now))),
     retryable: newest == null || !jobIsActive(newest),
     commits: squashedOf(history, publishBase(versions, history)?.commit, versions),
-    title: read?.message.split("\n")[0]?.trim() || branch,
     videos,
     changes: await changesFor(env, config.app, repository, commit),
     refused,
     behind: await behindOfBuild(env.BUNDLES, built),
   };
-  return page(request, env, "Branch", props, { page: "draft", repository, branch });
+  return page(request, env, "Branch", props, { page: "draft", repository, branch, name });
 }
 
 /** The version of main that the build of `commit` is, or null. */
@@ -1048,30 +1060,41 @@ export async function web(
       ? branchesPage(request, url, env, config, repository)
       : text(405, "not an action of the web app");
   }
-  const name = decodePath(tail);
-  if (name == null) return text(404, "not a branch");
-  if (name === "main") return redirect(repositoryUrl(repository));
-  if (method === "GET") return branchPage(capabilities, request, env, config, repository, name, null);
+  const branch = decodePath(tail);
+  if (branch == null) return text(404, "not a branch");
+  if (branch === "main") return redirect(repositoryUrl(repository));
+  if (method === "GET") return branchPage(capabilities, request, env, config, repository, branch, null);
   if (method === "POST") {
-    // Publish (it accepts the draft) or Close, of the commit that the page showed. Only Publish
-    // moves main (the MCP tool publish too).
-    const fields = await actionFields(request, ["action", "commit", "title"]);
+    // Rename, Publish (it accepts the draft) or Close. Only Publish moves main (the MCP tool
+    // publish too). Publish gives the version the name of the draft.
+    const fields = await actionFields(request, ["action", "commit", "name"]);
+    const action = fields.get("action") ?? "";
+    if (action === "rename") {
+      const next = cleanDraftName(fields.get("name") ?? "");
+      if (next === "") return text(400, "a draft needs a name");
+      const refs = await cachedRefs(env, repository);
+      if (refs == null || !refs.heads.some((head) => head.name === branch)) {
+        return text(404, `${repository} has no draft ${branch}`);
+      }
+      await renameDraft(env.DB, repository, branch, next);
+      return redirect(branchUrl(repository, branch));
+    }
     const commit = fields.get("commit") ?? "";
     if (!/^[0-9a-f]{40}$/.test(commit)) return text(400, "Publish and Close need the whole commit id");
-    if (fields.get("action") === "close") {
-      const refused = await closeDraft(capabilities, env, repository, name, commit);
-      if (refused != null) return branchPage(capabilities, request, env, config, repository, name, refused);
+    if (action === "close") {
+      const refused = await closeDraft(capabilities, env, repository, branch, commit);
+      if (refused != null) return branchPage(capabilities, request, env, config, repository, branch, refused);
       return redirect(draftsUrl(repository));
     }
+    if (action !== "publish") return text(400, "an action of a draft is publish, close or rename");
     const result = await env.PUBLISHER.getByName(`publish:${repository}`).publish(
       repository,
-      name,
+      branch,
       commit,
-      fields.get("title"),
       sessionUser(request),
     );
     if ("refused" in result)
-      return branchPage(capabilities, request, env, config, repository, name, `publish refused: ${result.refused}`);
+      return branchPage(capabilities, request, env, config, repository, branch, `publish refused: ${result.refused}`);
     return redirect(versionUrl(repository, result.version.number));
   }
   return text(405, "not an action of the web app");

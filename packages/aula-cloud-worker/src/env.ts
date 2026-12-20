@@ -43,8 +43,8 @@ export interface Env extends LimitEnv {
   /** The origin that the Worker gets a hosted file from when R2 does not have it: the fake host
    * of the cloud tests. Unset: aula's host (`hosted-origin` of the cloud component, hosted.ts). */
   readonly HOSTED_ORIGIN?: string | null | undefined;
-  /** The D1 database: the records of the jobs (records.ts makes its table), the starts of the
-   * hourly MCP limits (rate.ts) and the preferences. */
+  /** The D1 database: the records of the jobs (records.ts), the names of the drafts (drafts.ts),
+   * the starts of the hourly MCP limits (rate.ts) and the preferences. */
   readonly DB: D1Database;
   /** The web app's files: dist/public/ of @beff/aula-cloud. */
   readonly ASSETS: Fetcher;

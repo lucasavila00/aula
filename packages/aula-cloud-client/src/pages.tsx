@@ -283,11 +283,13 @@ function Shell({
   bar,
   actions,
   tabs,
+  onRename,
   children,
 }: {
   bar: TopBarData;
   actions?: readonly TopBarAction[] | null | undefined;
   tabs?: ReactNode | null | undefined;
+  onRename?: ((name: string) => void) | null | undefined;
   children: ReactNode;
 }) {
   const { url } = usePage();
@@ -296,6 +298,7 @@ function Shell({
       <TopBar
         data={bar}
         actions={actions}
+        onRename={onRename}
         onNavigate={visit}
         onSignOut={signOut}
         onCodeModeChange={(on) => changeCodeMode(on, url)}
@@ -623,6 +626,11 @@ const closeDraft = (repository: string, branch: string, commit: string): void =>
   router.post(branchUrl(repository, branch), { action: "close", commit });
 };
 
+/** Renames a draft: its branch stays its id in git (ADR 31). */
+const renameDraft = (repository: string, branch: string, name: string): void => {
+  router.post(branchUrl(repository, branch), { action: "rename", name });
+};
+
 /** The Drafts tab: the drafts of a filter (Open, Published, Closed, All), as the pull requests of
  * GitHub. */
 export function Branches({ bar, repository, filter, counts, branches }: BranchesProps) {
@@ -656,7 +664,7 @@ export function Branches({ bar, repository, filter, counts, branches }: Branches
       {branches.length === 0 ? (
         <Empty
           title={filter === "open" ? "No open draft" : "No draft here"}
-          description="An agent pushes its work to a draft. Name it with your name, what it changes and the date: lucas-video-01-edit-1219."
+          description="An agent pushes its work to a draft: a branch with a name from its first commit. Rename the draft on its page."
         />
       ) : (
         <Table>
@@ -673,9 +681,12 @@ export function Branches({ bar, repository, filter, counts, branches }: Branches
           </Table.Header>
           <Table.Body>
             {branches.map((branch) => (
-              <Table.Row key={branch.name}>
+              <Table.Row key={branch.branch}>
                 <Table.Cell>
-                  <Link href={branchUrl(repository, branch.name)}>{branch.name}</Link>
+                  <span className="flex min-w-0 flex-col">
+                    <Link href={branchUrl(repository, branch.branch)}>{branch.name}</Link>
+                    <span className="font-mono text-xs text-kumo-subtle">{branch.branch}</span>
+                  </span>
                 </Table.Cell>
                 <Table.Cell>
                   <StateBadge state={branch.state} />
@@ -698,7 +709,7 @@ export function Branches({ bar, repository, filter, counts, branches }: Branches
                         variant="secondary"
                         size="sm"
                         aria-label={`Close ${branch.name}`}
-                        onClick={() => closeDraft(repository, branch.name, branch.commit)}
+                        onClick={() => closeDraft(repository, branch.branch, branch.commit)}
                       >
                         Close
                       </Button>
@@ -736,34 +747,26 @@ function BranchDiff({ repository, base, head }: { repository: string; base: stri
   );
 }
 
-/** Publishes a draft with the title of the form: one new version of main. */
-function publishDraft(event: FormEvent<HTMLFormElement>, repository: string, branch: string, commit: string) {
-  event.preventDefault();
-  const title = new FormData(event.currentTarget).get("title");
-  router.post(branchUrl(repository, branch), {
-    action: "publish",
-    commit,
-    title: typeof title === "string" ? title : "",
-  });
+/** Publishes a draft with its name as the title of the new version of main. */
+function publishDraft(repository: string, branch: string, commit: string) {
+  router.post(branchUrl(repository, branch), { action: "publish", commit });
 }
 
-/** The actions of a draft in the menu of the top bar: Publish (with the title of the draft) when
- * it is not published, and Close draft when it is open. The page keeps its own Publish form, which
- * can change the title, and its Close button. */
+/** The actions of a draft in the menu of the top bar: Publish when it is not published, and Close
+ * draft when it is open. The page keeps its own Publish button and its Close button. */
 function draftActions(
   repository: string,
   branch: string,
   commit: string,
   state: DraftState,
   check: Check,
-  title: string,
 ): TopBarAction[] {
   const actions: TopBarAction[] = [];
   if (state !== "published") {
     actions.push({
       label: "Publish",
       disabled: check.state !== "passed",
-      onSelect: () => router.post(branchUrl(repository, branch), { action: "publish", commit, title }),
+      onSelect: () => router.post(branchUrl(repository, branch), { action: "publish", commit }),
     });
   }
   if (state === "open") {
@@ -832,12 +835,14 @@ function CommitList({
   );
 }
 
-/** The page of a draft, in the order of a review: what the draft is, its build, its videos or its
- * errors, what it changes, Publish, and the commits that Publish squashes. Code mode adds
- * every build of the head commit and the code diff against main. */
+/** The page of a draft, in the order of a review: its name and branch, its build, its videos or
+ * its errors, what it changes, Publish, and the commits that Publish squashes. A click on the name
+ * in the top bar renames the draft. Code mode adds every build of the head commit and the code
+ * diff against main. */
 export function Branch({
   bar,
   repository,
+  name,
   branch,
   commit,
   author,
@@ -848,7 +853,6 @@ export function Branch({
   check,
   builds,
   commits,
-  title,
   videos,
   changes,
   refused,
@@ -856,11 +860,15 @@ export function Branch({
   artifacts,
 }: BranchProps & StoryArtifacts) {
   return (
-    <Shell bar={bar} actions={draftActions(repository, branch, commit, state, check, title)}>
+    <Shell
+      bar={bar}
+      actions={draftActions(repository, branch, commit, state, check)}
+      onRename={(next) => renameDraft(repository, branch, next)}
+    >
       <div className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-3">
           <Text variant="heading" size="lg" as="h1">
-            {title}
+            {name}
           </Text>
           <StateBadge state={state} />
           <span className="ml-auto flex items-center gap-2">
@@ -914,18 +922,19 @@ export function Branch({
             )}
           </p>
         ) : (
-          <form
-            aria-label="Publish"
-            className="flex flex-wrap items-end gap-2"
-            onSubmit={(event) => publishDraft(event, repository, branch, commit)}
-          >
-            <div className="min-w-64 flex-1">
-              <Input name="title" label="Title of the version" defaultValue={title} />
-            </div>
-            <Button type="submit" variant="primary" disabled={check.state !== "passed"}>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="primary"
+              disabled={check.state !== "passed"}
+              onClick={() => publishDraft(repository, branch, commit)}
+            >
               Publish
             </Button>
-          </form>
+            <span className="text-kumo-subtle">
+              {"The version title is the draft's name: "}
+              {name}.
+            </span>
+          </div>
         )}
         {check.state !== "passed" && state !== "published" && (
           <p className="text-kumo-subtle">Publish is possible when the build passes.</p>
@@ -1056,15 +1065,18 @@ const commitBody = (message: string): string => {
 /** The history of a draft, newest first: each change with its author and time. Code mode
  * also shows the short hash and the state of the build. The author of a commit of main is who
  * published it. A page has 30 commits. */
-export function Commits({ bar, repository, branch, commits, offset, hasMore }: CommitsProps) {
+export function Commits({ bar, repository, name, branch, commits, offset, hasMore }: CommitsProps) {
   const newer = offset > 0 ? Math.max(0, offset - COMMITS_PER_PAGE) : null;
   const older = hasMore ? offset + COMMITS_PER_PAGE : null;
   const published = branch === "main";
   return (
     <Shell bar={bar}>
-      <Text variant="heading" size="lg" as="h1">
-        {published ? `Published versions of ${repository}` : `History of ${branch}`}
-      </Text>
+      <div className="flex flex-col gap-1">
+        <Text variant="heading" size="lg" as="h1">
+          {published ? `Published versions of ${repository}` : `History of ${name}`}
+        </Text>
+        {!published && <span className="font-mono text-sm text-kumo-subtle">{branch}</span>}
+      </div>
       {commits.length === 0 ? (
         <Empty
           title={published ? "Nothing is published yet" : "No change yet"}
@@ -1147,6 +1159,8 @@ function CommitDiff({ repository, hash }: { repository: string; hash: string }) 
 export function Commit({
   bar,
   repository,
+  name,
+  branch,
   commit,
   changes,
   behind,
@@ -1173,6 +1187,13 @@ export function Commit({
         </pre>
       )}
       <div className="flex flex-wrap items-center gap-2 text-sm text-kumo-subtle">
+        {branch != null && branch !== "main" && (
+          <>
+            <span>{name ?? branch}</span>
+            <span className="font-mono">{branch}</span>
+            <span aria-hidden="true">·</span>
+          </>
+        )}
         <span>{commit.author}</span>
         <span aria-hidden="true">·</span>
         <time dateTime={commit.time}>{shortTime(commit.time)}</time>
