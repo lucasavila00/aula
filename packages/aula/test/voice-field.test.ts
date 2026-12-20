@@ -73,8 +73,9 @@ test("every id is <provider>/<voice>, with the provider of its row (a cloud voic
     const [provider, name, ...rest] = voice.id.split("/");
     expect(rest).toEqual([]);
     expect(name).toMatch(/^[a-z0-9-]+$/);
-    if (voice.provider === "cloud") expect(provider).toMatch(/^cloud-[a-z0-9]+$/);
-    else expect(provider).toBe(voice.provider);
+    expect(voice.provider === "cloud" ? provider?.replace(/^cloud-[a-z0-9]+$/, "cloud") : provider).toBe(
+      voice.provider,
+    );
   }
 });
 
