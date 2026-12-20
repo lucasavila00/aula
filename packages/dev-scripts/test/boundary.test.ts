@@ -19,11 +19,13 @@
 // - the cloud app has one palette, Kumo's: no `app-` colour class or colour token;
 // - the player and the playlist of aula-ui import no `@cloudflare/kumo` (ADR 37).
 import { execFileSync, spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { expect, test } from "vitest";
+
+import { KUMO_BODY } from "../../aula-ui/src/kumo.ts";
 
 import { BY_NAME, edges, FOLDERS, OUTSIDE, sources } from "../workspace-graph.ts";
 
@@ -245,6 +247,28 @@ test("the player and the playlist import no Kumo (ADR 37)", () => {
   expect(run.status).toBe(1);
 });
 
+test("each Kumo token of the @theme that Kumo's code reads with var() has the same value on the body (ADR 37)", () => {
+  // `@layer base` of Kumo's stylesheet sets these tokens on `:root` and wins over `@theme`.
+  const bound = [
+    ...readFileSync(path.join(ROOT, TAILWIND_ENTRY), "utf8").matchAll(/^\s*(--[\w-]*kumo-[\w-]+):\s*([^;]+);/gm),
+  ];
+  expect(bound.length).toBeGreaterThan(0);
+  const dist = path.join(ROOT, "packages/aula-ui/node_modules/@cloudflare/kumo/dist");
+  const code = readdirSync(dist, { recursive: true, encoding: "utf8" })
+    .filter((file) => file.endsWith(".js"))
+    .map((file) => readFileSync(path.join(dist, file), "utf8"))
+    .join("\n");
+  const read = bound.filter(([, token]) => code.includes(`var(${token})`));
+  expect(read.map(([, token]) => token)).toContain("--color-kumo-brand");
+  const body = KUMO_BODY.split(" ");
+  expect(read.filter(([, token, value]) => !body.includes(`[${token}:${value}]`)).map(([line]) => line.trim())).toEqual(
+    [],
+  );
+  expect(readFileSync(path.join(ROOT, "packages/aula-cloud-worker/src/inertia.ts"), "utf8")).toMatch(
+    /<body class="[^"]*\$\{KUMO_BODY\}"/,
+  );
+});
+
 test("only @beff/aula holds the global of a run: no other source imports engine, tts or music", () => {
   // Each other package gets the engine from the bag, with `getEngineMemoized` or `getEngine`.
   const held = new Set(["engine", "tts", "music"]);
@@ -327,6 +351,13 @@ function entries(folder: string): string[] {
     .map((file) => path.join(folder, file));
 }
 
+/** Whether `file` imports a WebAssembly module. A Worker bundler compiles those imports to
+ * `WebAssembly.Module` values; Node's require cannot load them, so the top-level-await probe
+ * skips such entries. The Worker build checks that its compiled modules load. */
+function importsWasm(file: string): boolean {
+  return /^\s*import\s+.*\s+from\s+["'][^"']*\.wasm["']/m.test(readFileSync(path.join(ROOT, file), "utf8"));
+}
+
 // One Node process requires each entry file: its module graph must not await at the top level.
 test("an import of a core package does no async work: no top-level await", { timeout: 60_000 }, () => {
   // A module worker adds its `message` listener when its imports are done. A top-level await
@@ -335,7 +366,7 @@ test("an import of a core package does no async work: no top-level await", { tim
   // module graph (ERR_REQUIRE_ASYNC_MODULE). The engine and any other wasm load on their first
   // use instead.
   const core = Object.keys(LAYERS).filter((folder) => LAYERS[folder] === "core");
-  const files = core.flatMap(entries);
+  const files = core.flatMap(entries).filter((file) => !importsWasm(file));
   expect(files).toContain("packages/aula/src/index.ts");
   expect(files).toContain("packages/aula/src/node.ts");
   expect(files).toContain("packages/aula-voice/src/index.ts");

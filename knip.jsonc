@@ -56,10 +56,6 @@
       // build.ts reads the stylesheet that the prepare script of aula-ui builds.
       "ignoreDependencies": ["aula-ui"]
     },
-    "packages/aula-storybook": {
-      // vite.config.ts reads the stylesheet that the prepare script of aula-ui builds.
-      "ignoreDependencies": ["aula-ui"]
-    },
     "packages/aula-cloud-core": {
       // The Beff parser in generated/ imports @beff/client/runtime; knip ignores generated/.
       "ignoreDependencies": ["@beff/client"]

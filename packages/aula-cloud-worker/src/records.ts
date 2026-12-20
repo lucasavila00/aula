@@ -1,6 +1,6 @@
 // The records of the jobs and the archived repositories in D1: the lists, the pages and the top
-// bar of a video page read them. The videos, the errors, the snapshot and the diff of a job stay
-// in R2 (`readJob`, `readSnapshot` and `readDiff` of build.ts). The history of a repository is
+// bar of a video page read them. The videos, the errors and the snapshot of a job stay in R2
+// (`readJob` and `readSnapshot` of build.ts); no diff is stored. The history of a repository is
 // main in git, not here (ADR 31; cache.ts). The Worker makes the table on first use (`tables`): an
 // install has no schema step. Until aula v1 an install is disposable (ADR 27): a release changes
 // the table in place.
@@ -31,7 +31,7 @@ export interface JobStart {
   /** The video of the input for a kind that is of one video; null for a build. */
   readonly video?: string | null | undefined;
   /** The email of the person who pushed the commit, or null for a job that no push started
-   * (a base build or a publish). */
+   * (a publish). */
   readonly pushedBy?: string | null | undefined;
   /** The time of the start, the push time for a push build (ISO 8601). */
   readonly startedAt?: string | null | undefined;

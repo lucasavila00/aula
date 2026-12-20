@@ -143,9 +143,9 @@ export async function storeSite(
   const stream = indexedStream(capabilities, body, parts, config.maxBytes, time);
   const read = await readTar(stream, config.maxBytes, tooLarge, async (path, size, offset, raw) => {
     if (PLAYER_FILES.test(path)) return null;
-    if (path === CLOUD_VOICE_FILE || path.startsWith(`${CUE_FOLDER}/`)) {
-      return new Refusal(400, `the site has ${path}: the media origin answers that path itself`);
-    }
+    // Contract 1 aula build writes its cloud voice files into the site too; the media origin
+    // answers these paths from sites/<id>.json and cues/<hash>, never from the tar.
+    if (path === CLOUD_VOICE_FILE || path.startsWith(`${CUE_FOLDER}/`)) return null;
     const manifest = isManifest(path);
     const isList = SITE_LIST.test(path);
     let source: string | null | undefined = null;

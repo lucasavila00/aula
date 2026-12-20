@@ -18,7 +18,8 @@
     "./errors": "./src/errors.ts",
     "./capability": "./src/capability.ts",
     "./mark.svg": "./src/mark.svg",
-    "./web": "./scripts/web.ts"
+    "./web": "./scripts/web.ts",
+    "./worker": "./src/worker.ts"
   },
   "scripts": {
     "prepare": "node scripts/engine-build.ts",
