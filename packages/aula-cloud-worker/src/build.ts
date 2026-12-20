@@ -56,7 +56,7 @@ import {
 } from "aula-cloud-core";
 import { parseJson } from "aula-engine/errors";
 
-import { type WallClockCapability, create, isoTime, parseTime } from "./capabilities.ts";
+import { type BindingsCapability, type WallClockCapability, create, isoTime, parseTime } from "./capabilities.ts";
 import { type CommandResult, retryCommand, runCommand, stopContainer, TIMED_OUT } from "./container.ts";
 import { type Env, settings } from "./env.ts";
 import { archiveRef, gitRefs, refMoved, versionsAt, versionsKept } from "./cache.ts";
@@ -114,24 +114,30 @@ const thumbnailKey = (jobId: string, video: string): string => `jobs/${jobId}/${
 
 /** The thumbnail PNG of a video of a job, or null when R2 does not have it. */
 export async function readThumbnail(
-  bucket: R2Bucket,
+  capabilities: Capabilities<BindingsCapability>,
   jobId: string,
   video: string,
 ): Promise<R2ObjectBody | null | undefined> {
-  return bucket.get(thumbnailKey(jobId, video));
+  return capabilities.bindings.BUNDLES.get(thumbnailKey(jobId, video));
 }
 
 /** The result of the job `jobId`, or null while it runs (or before it starts). */
-export async function readJob(bucket: R2Bucket, jobId: string): Promise<Built | null | undefined> {
-  const object = await bucket.get(jobKey(jobId));
+export async function readJob(
+  capabilities: Capabilities<BindingsCapability>,
+  jobId: string,
+): Promise<Built | null | undefined> {
+  const object = await capabilities.bindings.BUNDLES.get(jobKey(jobId));
   // The app wrote it.
   return object == null ? null : object.json<Built>();
 }
 
 /** The snapshot of the job `jobId` (`snapshot` of the metadata file of `aula site`), or null
  * when it has none (a failed job or an old one). */
-export async function readSnapshot(bucket: R2Bucket, jobId: string): Promise<Snapshot | null | undefined> {
-  const object = await bucket.get(snapshotKey(jobId));
+export async function readSnapshot(
+  capabilities: Capabilities<BindingsCapability>,
+  jobId: string,
+): Promise<Snapshot | null | undefined> {
+  const object = await capabilities.bindings.BUNDLES.get(snapshotKey(jobId));
   // The app wrote it.
   return object == null ? null : object.json<Snapshot>();
 }
@@ -142,13 +148,17 @@ export type Retried = { readonly job: JobRecord } | { readonly refused: string }
 /** Retries the job `id` by hand: asks the Job of the next job of the same kind and input to start
  * it, when the newest job of the input is ended, and runs it. The retrying person `by` counts as the
  * start of its kind for `buildsPerPersonPerHour`. There are no automatic retries. */
-export async function retryJob(env: Env, id: string, by: string): Promise<Retried> {
-  const previous = await jobOf(env.DB, id);
+export async function retryJob(
+  capabilities: Capabilities<BindingsCapability>,
+  id: string,
+  by: string,
+): Promise<Retried> {
+  const previous = await jobOf(capabilities, id);
   if (previous == null) return { refused: `there is no job ${id}` };
-  if ((await archivedRepository(env.DB, previous.project)) != null) {
+  if ((await archivedRepository(capabilities, previous.project)) != null) {
     return { refused: `the repository ${previous.project} is archived` };
   }
-  const newest = (await newestJob(env.DB, previous)) ?? previous;
+  const newest = (await newestJob(capabilities, previous)) ?? previous;
   const busy = (): Retried => ({
     refused: `the ${previous.kind} of ${previous.project}@${previous.commit} has a job that is not ended (${newest.kind} ${String(newest.n)} is ${newest.state}): retry it when it ends`,
   });
@@ -162,12 +172,12 @@ export async function retryJob(env: Env, id: string, by: string): Promise<Retrie
     pushedBy: by,
   };
   const next = jobIdOf(input, newest.n + 1);
-  if (!(await env.JOB.getByName(next).start(input, newest.n + 1))) {
+  if (!(await capabilities.bindings.JOB.getByName(next).start(input, newest.n + 1))) {
     return {
       refused: `the ${previous.kind} of ${previous.project}@${previous.commit} has a newer job: call list, and retry its newest job`,
     };
   }
-  const made = await jobOf(env.DB, next);
+  const made = await jobOf(capabilities, next);
   if (made == null) throw new Error(`the retry made no job ${next}`);
   return { job: made };
 }
@@ -375,8 +385,11 @@ function withMetadataTimes(times: readonly StepTime[], metadata: BuildMetadata):
 /** Waits for a slot of the build gate for the merge of a publish `key`; closing the slot releases
  * it. Null when the key left the queue with no slot: the alarm of its Job ended its hold. The gate
  * is a Durable Object: its stub gives no disposable over RPC, so the Worker makes it here. */
-async function gateSlot(env: Env, key: string): Promise<AsyncDisposable | null | undefined> {
-  const gate = env.BUILD_GATE.getByName("gate");
+async function gateSlot(
+  capabilities: Capabilities<BindingsCapability>,
+  key: string,
+): Promise<AsyncDisposable | null | undefined> {
+  const gate = capabilities.bindings.BUILD_GATE.getByName("gate");
   if (!(await gate.acquire(key))) return null;
   return { [Symbol.asyncDispose]: () => gate.release(key) };
 }
@@ -384,15 +397,17 @@ async function gateSlot(env: Env, key: string): Promise<AsyncDisposable | null |
 /** The results of the jobs in R2 (`Results` of job.ts): the result JSON, and on a pass its
  * snapshot, each at a key of the job (ADR 33: written once). A write gives the result that R2 has
  * after it: when R2 had one, the first write wins. */
-const resultsIn = (bucket: R2Bucket): Results => ({
-  read: async (job) => await readJob(bucket, job),
+const resultsIn = (capabilities: Capabilities<BindingsCapability>): Results => ({
+  read: async (job) => await readJob(capabilities, job),
   write: async (job, built, snapshot) => {
-    if ((await bucket.put(jobKey(job), JSON.stringify(built), once())) == null) {
-      const stored = await readJob(bucket, job);
+    if ((await capabilities.bindings.BUNDLES.put(jobKey(job), JSON.stringify(built), once())) == null) {
+      const stored = await readJob(capabilities, job);
       if (stored == null) throw new Error(`R2 refused the result of ${job} and has none`);
       return stored;
     }
-    if (!("errors" in built) && snapshot != null) await bucket.put(snapshotKey(job), snapshot, once());
+    if (!("errors" in built) && snapshot != null) {
+      await capabilities.bindings.BUNDLES.put(snapshotKey(job), snapshot, once());
+    }
     return built;
   },
 });
@@ -412,12 +427,11 @@ export class Job extends DurableObject<Env> {
    * the gate is the name of this Durable Object. */
   private readonly owner = jobOwner(this.capabilities, {
     name: this.ctx.id.name ?? "",
-    db: this.env.DB,
-    results: resultsIn(this.env.BUNDLES),
+    results: resultsIn(this.capabilities),
     gate: {
-      acquire: async (key) => await this.env.BUILD_GATE.getByName("gate").acquire(key),
+      acquire: async (key) => await this.capabilities.bindings.BUILD_GATE.getByName("gate").acquire(key),
       release: async (key) => {
-        await this.env.BUILD_GATE.getByName("gate").release(key);
+        await this.capabilities.bindings.BUILD_GATE.getByName("gate").release(key);
       },
     },
     store: {
@@ -438,7 +452,6 @@ export class Job extends DurableObject<Env> {
     stopContainer: async () => {
       if (this.ctx.container != null) await stopContainer(this.ctx.container);
     },
-    buildsPerPersonPerHour: settings(this.env).limits.buildsPerPersonPerHour,
   });
 
   override async alarm(): Promise<void> {
@@ -533,7 +546,7 @@ export class Job extends DurableObject<Env> {
         const started = Number.isNaN(createdAt) ? this.capabilities.clock.wall() : createdAt;
         const log: JobLog = { repository: row.project, commit: row.commit, main: null };
         const steps = recordSteps(this.capabilities, log, started, async (step) => {
-          await setJobStep(this.env.DB, id, step);
+          await setJobStep(this.capabilities, id, step);
         });
         let attempt: Attempt;
         try {
@@ -586,7 +599,7 @@ export class Job extends DurableObject<Env> {
         const log: JobLog = { repository: request.repository, commit: request.commit, main: request.main };
         const created: { id: string | null | undefined } = { id: null };
         const steps = recordSteps(this.capabilities, log, this.capabilities.clock.wall(), async (step) => {
-          if (created.id != null) await setJobStep(this.env.DB, created.id, step);
+          if (created.id != null) await setJobStep(this.capabilities, created.id, step);
         });
         const into: MergeInto = {
           main: request.main,
@@ -601,10 +614,10 @@ export class Job extends DurableObject<Env> {
               message: request.message,
             }),
         };
-        const results = resultsIn(this.env.BUNDLES);
+        const results = resultsIn(this.capabilities);
         let attempt: Attempt;
         {
-          await using slot = await gateSlot(this.env, name);
+          await using slot = await gateSlot(this.capabilities, name);
           if (slot == null)
             throw new Error("the merge of the publish waited 60 minutes for a free slot: publish again");
           const until = this.capabilities.clock.wall() + RUNNING_MS;
@@ -622,7 +635,7 @@ export class Job extends DurableObject<Env> {
                 await hold.set({ job: id, until, taken: true });
                 created.id = id;
                 await newPublishJob(
-                  this.env.DB,
+                  this.capabilities,
                   { kind: "build", project: request.repository, branch: "main", commit: merge.oid, pushedBy: null },
                   isoTime(this.capabilities.clock.wall()),
                   { state: "running" },
@@ -641,7 +654,7 @@ export class Job extends DurableObject<Env> {
                 { errors: `the build stopped:\n${message}`, state: "stopped", steps: steps.end() },
                 null,
               );
-              await jobEnded(this.capabilities, this.env.DB, created.id, built, null);
+              await jobEnded(this.capabilities, created.id, built, null);
             }
             throw error;
           }
@@ -654,7 +667,7 @@ export class Job extends DurableObject<Env> {
           throw new Error("the merge of publish gave no build job or squash commit");
         }
         const built = await results.write(created.id, attempt.built, attempt.snapshot);
-        await jobEnded(this.capabilities, this.env.DB, created.id, built, attempt.step);
+        await jobEnded(this.capabilities, created.id, built, attempt.step);
         await hold.clear();
         ended({ ...log, commit: attempt.merge.oid }, built);
         return { merge: attempt.merge, jobId: created.id, built };
@@ -821,7 +834,7 @@ export class Job extends DurableObject<Env> {
     const thumbnails = await readVideoThumbnails(metadata.videos, (file) => containerBytes(container, file));
     if ("refused" in thumbnails) return refuse(thumbnails.refused);
     for (const { id, png } of thumbnails.files) {
-      await this.env.BUNDLES.put(thumbnailKey(jobId, id), png, {
+      await this.capabilities.bindings.BUNDLES.put(thumbnailKey(jobId, id), png, {
         httpMetadata: { contentType: "image/png" },
         ...once(),
       });
@@ -845,7 +858,7 @@ export class Job extends DurableObject<Env> {
       if (HOSTED_PATH.exec(`/${file.key}`)?.[1] !== file.sha256) {
         return refuse(`the hosted file ${file.key} is not a key of aula's host with its SHA-256`);
       }
-      const got = await mirrorHosted(this.capabilities, this.env, `/${file.key}`);
+      const got = await mirrorHosted(this.capabilities, `/${file.key}`);
       if (got != null && "refused" in got) {
         return {
           built: { errors: `hosted files failed:\n${got.refused.message}`, state: "failed", steps: timedSteps() },
@@ -858,19 +871,19 @@ export class Job extends DurableObject<Env> {
     // The player files: one copy of each in R2, by the SHA-256 of its bytes. The Worker sends for
     // them only when R2 does not have the player, and checks each against the metadata file.
     const player = await playerId(metadata.player.files);
-    if (!(await hasPlayer(this.env.BUNDLES, player))) {
+    if (!(await hasPlayer(this.capabilities, player))) {
       const files = await container.exec(
         ["tar", "-C", OUT, "-c", "--", ...metadata.player.files.map((file) => `./${file.path}`)],
         { stderr: "ignore" },
       );
       if (files.stdout == null) throw new Error("the Container gave no output for the tar of the player files");
-      const stored = await storePlayer(this.env.BUNDLES, files.stdout, metadata.player.files, player);
+      const stored = await storePlayer(this.capabilities, files.stdout, metadata.player.files, player);
       if (stored._tag === "Left") return refuse(stored.left.message);
       if ((await files.exitCode) !== 0) return refuse("the tar of its player files failed in the Container");
     }
     // The site of the job (ADR 33): a key that R2 has is not written again.
     const id = await siteId(siteOf());
-    const kept = await keptSite(this.env.BUNDLES, id);
+    const kept = await keptSite(this.capabilities, id);
     if (kept != null) {
       return {
         built: { site: kept.id, videos: kept.videos, steps: timedSteps() },
@@ -904,7 +917,7 @@ export class Job extends DurableObject<Env> {
     );
     if (tar.stdout == null) throw new Error("the Container gave no output for the tar of the site");
     // The output of the Container is user input: the checks of storeSite.
-    const stored = await storeSite(this.capabilities, tar.stdout, this.env, settings(this.env), id, metadata, player);
+    const stored = await storeSite(this.capabilities, tar.stdout, id, metadata, player);
     // A refusal can stop reading the tar early: its Container then goes with the job.
     if (stored._tag === "Left") return refuse(stored.left.message);
     if ((await tar.exitCode) !== 0) throw new Error("the tar of the site failed in the Container");
@@ -923,7 +936,7 @@ export class Job extends DurableObject<Env> {
     if (container == null)
       throw new Error("the Job has no Container: the Wrangler config must give it one (run npx aula-cloud wrangler)");
     await stopContainer(container);
-    const repo = await openRepository(this.env.ARTIFACTS, repository);
+    const repo = await openRepository(this.capabilities, repository);
     if (repo == null) throw new Error(`there is no repository ${repository}`);
     const token = await repo.createToken("read", 3600);
     const { remote } = await repo.info();
@@ -936,7 +949,7 @@ export class Job extends DurableObject<Env> {
     await container.interceptOutboundHttps(await hostedHost(), hosted);
     // A root whose `cloud` is this app gets its hosted files from the app. An app of `aula-cloud
     // dev` is on localhost, which the Container cannot reach.
-    const { app } = settings(this.env);
+    const { app } = settings(this.capabilities.bindings);
     if (app.protocol === "https:") await container.interceptOutboundHttps(app.host, hosted);
     const image = container.images["base"];
     if (image == null)
@@ -986,16 +999,16 @@ export class Publisher extends DurableObject<Env> {
 
   private async publishNow(repository: string, draft: string, commit: string, user: string): Promise<Published> {
     if (draft === "main") return { refused: "main is the published history: publish a draft" };
-    if ((await archivedRepository(this.env.DB, repository)) != null) {
+    if ((await archivedRepository(this.capabilities, repository)) != null) {
       return { refused: `the repository ${repository} is archived` };
     }
-    const draftJob = await currentJob(this.env.DB, "build", repository, commit);
+    const draftJob = await currentJob(this.capabilities, "build", repository, commit);
     if (draftJob == null) {
-      const newest = (await jobsOf(this.env.DB, repository, commit)).find((row) => row.kind === "build");
+      const newest = (await jobsOf(this.capabilities, repository, commit)).find((row) => row.kind === "build");
       if (newest == null || jobIsActive(newest)) {
         return { refused: `the build of ${commit} has not ended: call list, and publish when it has links` };
       }
-      const stored = await readJob(this.env.BUNDLES, newest.id);
+      const stored = await readJob(this.capabilities, newest.id);
       const errors = stored != null && "errors" in stored ? stored.errors : (newest.error ?? "");
       if (newest.state === "refused") return { refused: `${commit} was refused its build: ${errors}` };
       if (newest.state === "stopped") {
@@ -1005,7 +1018,7 @@ export class Publisher extends DurableObject<Env> {
         refused: `${commit} failed its build: fix the errors that list gives, push, and publish the new commit`,
       };
     }
-    const built = await readJob(this.env.BUNDLES, draftJob.id);
+    const built = await readJob(this.capabilities, draftJob.id);
     if (built == null)
       return { refused: `the build of ${commit} has not ended: call list, and publish when it has links` };
     if ("errors" in built) {
@@ -1016,9 +1029,9 @@ export class Publisher extends DurableObject<Env> {
             : `${commit} failed its build: fix the errors that list gives, push, and publish the new commit`,
       };
     }
-    const snapshot = await readSnapshot(this.env.BUNDLES, draftJob.id);
+    const snapshot = await readSnapshot(this.capabilities, draftJob.id);
     if (snapshot == null) return { refused: `the build of ${commit} has no snapshot: push a new commit` };
-    using repo = await openRepository(this.env.ARTIFACTS, repository);
+    using repo = await openRepository(this.capabilities, repository);
     if (repo == null) return { refused: `there is no repository ${repository}: call remote, then push a draft` };
     const { remote: url } = await repo.info();
     const token = await repo.createToken("write", PUBLISH_SECONDS);
@@ -1035,7 +1048,7 @@ export class Publisher extends DurableObject<Env> {
       return { refused: `the draft ${draft} is at ${head}, not ${commit}: review its newest commit, then publish it` };
     }
     const main = refs.find(({ ref }) => ref === MAIN)?.oid;
-    const versions = await versionsAt(this.env, repository, main);
+    const versions = await versionsAt(this.capabilities, repository, main);
     const history = await historyOf(repo, commit);
     const base = publishBase(versions, history);
     const squashed = squashedOf(history, base?.commit, versions);
@@ -1046,7 +1059,7 @@ export class Publisher extends DurableObject<Env> {
     }
     const number = versions.length + 1;
     const message = versionMessage({
-      title: await displayDraftName(this.env.DB, repository, draft),
+      title: await displayDraftName(this.capabilities, repository, draft),
       draft,
       source: commit,
       publishedBy: user,
@@ -1054,7 +1067,7 @@ export class Publisher extends DurableObject<Env> {
       squashed,
     });
     const at = Math.floor(this.capabilities.clock.wall() / 1000);
-    const { app } = settings(this.env);
+    const { app } = settings(this.capabilities.bindings);
     const bytes = (tree: string): Uint8Array => squashBytes({ tree, main, user, app, seconds: at, message });
     const treeOf = async (oid: string): Promise<string> => {
       const read = await repo.readCommit(oid);
@@ -1079,7 +1092,9 @@ export class Publisher extends DurableObject<Env> {
       pack = await onePack("commit", object);
       result = built;
     } else {
-      const merged = await this.env.JOB.getByName(`publish:${repository}:${commit}:merge`).publishMerge({
+      const merged = await this.capabilities.bindings.JOB.getByName(
+        `publish:${repository}:${commit}:merge`,
+      ).publishMerge({
         repository,
         commit,
         main,
@@ -1122,31 +1137,31 @@ export class Publisher extends DurableObject<Env> {
       // `passed` in one statement, after its result is in R2.
       const input: JobStart = { kind: "build", project: repository, branch: "main", commit: squash, pushedBy: null };
       const copy = jobIdOf(input, 1);
-      await this.env.BUNDLES.put(jobKey(copy), JSON.stringify(built), once());
-      const stored = await this.env.BUNDLES.get(snapshotKey(draftJob.id));
-      if (stored != null) await this.env.BUNDLES.put(snapshotKey(copy), await stored.text(), once());
+      await this.capabilities.bindings.BUNDLES.put(jobKey(copy), JSON.stringify(built), once());
+      const stored = await this.capabilities.bindings.BUNDLES.get(snapshotKey(draftJob.id));
+      if (stored != null) await this.capabilities.bindings.BUNDLES.put(snapshotKey(copy), await stored.text(), once());
       if (!("errors" in built)) {
         for (const video of built.videos) {
-          const thumbnail = await this.env.BUNDLES.get(thumbnailKey(draftJob.id, video));
+          const thumbnail = await this.capabilities.bindings.BUNDLES.get(thumbnailKey(draftJob.id, video));
           if (thumbnail != null) {
-            await this.env.BUNDLES.put(thumbnailKey(copy, video), await thumbnail.arrayBuffer(), {
+            await this.capabilities.bindings.BUNDLES.put(thumbnailKey(copy, video), await thumbnail.arrayBuffer(), {
               httpMetadata: { contentType: "image/png" },
               ...once(),
             });
           }
         }
       }
-      await newPublishJob(this.env.DB, input, isoTime(this.capabilities.clock.wall()), {
+      await newPublishJob(this.capabilities, input, isoTime(this.capabilities.clock.wall()), {
         state: "passed",
         site: built.site,
       });
     }
     const now = isoTime(at * 1000);
-    await refMoved(this.env, repository, MAIN, squash, now);
-    await refMoved(this.env, repository, archive, commit, now);
+    await refMoved(this.capabilities, repository, MAIN, squash, now);
+    await refMoved(this.capabilities, repository, archive, commit, now);
     const version = parseVersion({ hash: squash, message, date: now }, number);
     if ("refused" in version) throw new Error(version.refused);
-    await versionsKept(this.env, repository, squash, [version, ...versions]);
+    await versionsKept(this.capabilities, repository, squash, [version, ...versions]);
     return { version, merged: !sameTree, built: result };
   }
 }
@@ -1278,9 +1293,8 @@ export class Hosted extends WorkerEntrypoint<Env> {
 
   override async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
-    const host = url.hostname === (await hostedHost()) || url.host === settings(this.env).app.host;
-    const hosted =
-      host && request.method === "GET" ? await readHosted(this.capabilities, this.env, url.pathname) : null;
+    const host = url.hostname === (await hostedHost()) || url.host === settings(this.capabilities.bindings).app.host;
+    const hosted = host && request.method === "GET" ? await readHosted(this.capabilities, url.pathname) : null;
     if (hosted == null) return new Response("the Container may only get aula's hosted files\n", { status: 403 });
     if ("refused" in hosted) return new Response(`${hosted.refused.message}\n`, { status: 404 });
     return new Response(hosted.object.body);
@@ -1329,25 +1343,27 @@ function pushed(event: unknown): PushEvent | null | undefined {
 /** The Workflow of each push event of Artifacts (triggers.events of wrangler.base.jsonc): it writes
  * the head of the branch in the cache, and builds the commit of a branch that is not main. */
 export class Build extends WorkflowEntrypoint<Env> {
+  private readonly capabilities = create(this.env);
+
   override async run(event: Readonly<WorkflowEvent<unknown>>, step: WorkflowStep): Promise<null> {
     const push = pushed(event.payload);
     if (push == null) return null;
     const archived = await step.do(
       "archived",
       { retries: { limit: 0, delay: 0 }, timeout: "1 minute" },
-      async () => (await archivedRepository(this.env.DB, push.repository)) != null,
+      async () => (await archivedRepository(this.capabilities, push.repository)) != null,
     );
     if (archived) return null;
     const pusher = await step.do("head", { retries: { limit: 0, delay: 0 }, timeout: "1 minute" }, async () => {
       await refMoved(
-        this.env,
+        this.capabilities,
         push.repository,
         `refs/heads/${push.branch}`,
         push.commit,
         event.timestamp.toISOString(),
       );
       if (push.pusher != null || push.commit == null) return push.pusher == null ? null : push.pusher;
-      using repo = await openRepository(this.env.ARTIFACTS, push.repository);
+      using repo = await openRepository(this.capabilities, push.repository);
       const read = repo == null ? null : await repo.readCommit(push.commit);
       const email = read?.committer.email;
       return email == null ? null : email;
@@ -1364,7 +1380,7 @@ export class Build extends WorkflowEntrypoint<Env> {
         commit,
         pushedBy: pusher,
       };
-      const job = this.env.JOB.getByName(jobIdOf(input, 1));
+      const job = this.capabilities.bindings.JOB.getByName(jobIdOf(input, 1));
       await job.accept(input, event.timestamp.toISOString());
       await job.run();
       return null;

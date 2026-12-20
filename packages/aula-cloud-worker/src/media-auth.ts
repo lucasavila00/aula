@@ -13,8 +13,8 @@
 // the site carries it. It works for one site for one hour, and more than once.
 
 import type { Capabilities } from "@beff/diy";
-import type { WallClockCapability } from "./capabilities.ts";
-import { type Settings, text } from "./env.ts";
+import type { BindingsCapability, WallClockCapability } from "./capabilities.ts";
+import { settings, text } from "./env.ts";
 import { cookie } from "./session.ts";
 import { base64url, readToken, signToken } from "./token.ts";
 
@@ -31,17 +31,6 @@ const CARD_SECONDS = 3600;
 /** The KV prefix of a grant id that has not been traded yet. */
 const GRANT_KEY = "media-grant:";
 
-/** The KV operations of the grants: OAUTH_KV in the Worker, a fake in the tests. */
-export interface GrantStore {
-  put(
-    key: string,
-    value: string,
-    options?: { readonly expirationTtl?: number | null | undefined } | null | undefined,
-  ): Promise<unknown>;
-  get(key: string): Promise<string | null | undefined>;
-  delete(key: string): Promise<unknown>;
-}
-
 const seconds = (capabilities: Capabilities<WallClockCapability>): number =>
   Math.floor(capabilities.clock.wall() / 1000);
 const userOf = (user: string | null | undefined): string | null | undefined =>
@@ -51,16 +40,15 @@ const randomId = (): string => base64url(crypto.getRandomValues(new Uint8Array(1
 
 /** The URL of a site on the media origin, with a single-use grant for the signed-in user. */
 export async function mediaUrl(
-  capabilities: Capabilities<WallClockCapability>,
-  grants: GrantStore,
-  config: Settings,
+  capabilities: Capabilities<WallClockCapability | BindingsCapability>,
   site: string,
   path: string,
   user?: string | null | undefined,
 ): Promise<string> {
+  const config = settings(capabilities.bindings);
   const base = `${config.media.origin}/s/${site}/${path}`;
   const id = randomId();
-  await grants.put(grantKey(id), "1", { expirationTtl: GRANT_SECONDS });
+  await capabilities.bindings.OAUTH_KV.put(grantKey(id), "1", { expirationTtl: GRANT_SECONDS });
   const grant = await signToken(config.clientSecret, {
     kind: "media-grant",
     site,
@@ -75,13 +63,12 @@ export async function mediaUrl(
  * (null when the token has none) and the grant id (null when it has none), or null when the token
  * is not valid. */
 async function validMediaToken(
-  capabilities: Capabilities<WallClockCapability>,
+  capabilities: Capabilities<WallClockCapability | BindingsCapability>,
   token: string,
-  config: Settings,
   kind: "media-grant" | "media-session" | "media-card",
   site: string,
 ): Promise<{ readonly user: string | null | undefined; readonly id: string | null | undefined } | null | undefined> {
-  const claims = await readToken(config.clientSecret, token);
+  const claims = await readToken(settings(capabilities.bindings).clientSecret, token);
   if (claims == null) return null;
   const exp = Reflect.get(claims, "exp");
   if (
@@ -102,11 +89,11 @@ async function validMediaToken(
 
 /** The card URL of `path` of a site: the token of one hour for that site is in the path. */
 export async function cardUrl(
-  capabilities: Capabilities<WallClockCapability>,
-  config: Settings,
+  capabilities: Capabilities<WallClockCapability | BindingsCapability>,
   site: string,
   path: string,
 ): Promise<string> {
+  const config = settings(capabilities.bindings);
   const exp = seconds(capabilities) + CARD_SECONDS;
   const token = await signToken(config.clientSecret, { kind: "media-card", site, exp });
   return `${config.media.origin}/card/${token}/s/${site}/${path}`;
@@ -114,20 +101,18 @@ export async function cardUrl(
 
 /** Whether `token` is a card token of `site` that has not expired. */
 export const validCardToken = async (
-  capabilities: Capabilities<WallClockCapability>,
+  capabilities: Capabilities<WallClockCapability | BindingsCapability>,
   token: string,
-  config: Settings,
   site: string,
-): Promise<boolean> => (await validMediaToken(capabilities, token, config, "media-card", site)) != null;
+): Promise<boolean> => (await validMediaToken(capabilities, token, "media-card", site)) != null;
 
 /** The Set-Cookie header of a new media session for `site`, with the `user` claim. */
 async function mediaCookie(
-  capabilities: Capabilities<WallClockCapability>,
-  config: Settings,
+  capabilities: Capabilities<WallClockCapability | BindingsCapability>,
   site: string,
   user: string | null | undefined,
 ): Promise<string> {
-  const token = await signToken(config.clientSecret, {
+  const token = await signToken(settings(capabilities.bindings).clientSecret, {
     kind: "media-session",
     site,
     user: userOf(user),
@@ -163,31 +148,33 @@ export type MediaAccess =
  * cookie learns nothing of the site. A grant trades once: its id is deleted from KV, and the
  * answer redirects to the same URL without it. */
 export async function authorizeMedia(
-  capabilities: Capabilities<WallClockCapability>,
-  grants: GrantStore,
+  capabilities: Capabilities<WallClockCapability | BindingsCapability>,
   request: Request,
   url: URL,
-  config: Settings,
   site: string,
 ): Promise<MediaAccess> {
   const grant = url.searchParams.get(GRANT_PARAM);
   if (grant != null && grant !== "") {
-    const granted = await validMediaToken(capabilities, grant, config, "media-grant", site);
-    if (granted == null || granted.id == null || (await grants.get(grantKey(granted.id))) == null) {
+    const granted = await validMediaToken(capabilities, grant, "media-grant", site);
+    if (
+      granted == null ||
+      granted.id == null ||
+      (await capabilities.bindings.OAUTH_KV.get(grantKey(granted.id))) == null
+    ) {
       return { denied: text(403, "sign in to watch this video") };
     }
-    await grants.delete(grantKey(granted.id));
+    await capabilities.bindings.OAUTH_KV.delete(grantKey(granted.id));
     const clean = new URL(url);
     clean.searchParams.delete(GRANT_PARAM);
     return {
       user: granted.user,
-      setCookie: await mediaCookie(capabilities, config, site, granted.user),
+      setCookie: await mediaCookie(capabilities, site, granted.user),
       redirect: `${clean.pathname}${clean.search}`,
     };
   }
   const existing = cookie(request, MEDIA_COOKIE);
   if (existing != null && existing !== "") {
-    const session = await validMediaToken(capabilities, existing, config, "media-session", site);
+    const session = await validMediaToken(capabilities, existing, "media-session", site);
     if (session != null) return { user: session.user, setCookie: null, redirect: null };
   }
   return { denied: text(403, "sign in to watch this video") };

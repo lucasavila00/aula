@@ -27,8 +27,8 @@ export class Narration extends WorkerEntrypoint<Env, { job: string }> {
   private readonly capabilities = create(this.env);
 
   override async fetch(request: Request): Promise<Response> {
-    const job = this.env.JOB.getByName(this.ctx.props.job);
-    return await handleNarration(this.capabilities, this.env, job, request);
+    const job = this.capabilities.bindings.JOB.getByName(this.ctx.props.job);
+    return await handleNarration(this.capabilities, job, request);
   }
 }
 

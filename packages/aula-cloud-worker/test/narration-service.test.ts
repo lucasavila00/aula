@@ -6,13 +6,17 @@ import { expect, test } from "vitest";
 
 import { Parsers as CloudParsers } from "aula-cloud-core";
 
-import type { NarrationBuilder, NarrationBucket, NarrationServiceEnv } from "../src/narration-service.ts";
+import type { NarrationBuilder } from "../src/narration-service.ts";
 import { handleNarration } from "../src/narration-service.ts";
 import { cueKey } from "../src/narration.ts";
-import { NO_NETWORK } from "./capabilities.ts";
+import { bindingsOf, NO_NETWORK } from "./capabilities.ts";
 
 /** A fake bucket: `has` are the cue hashes whose key it has, and `puts` records each put. */
-function bucket(has: readonly string[]): NarrationBucket & { puts: { key: string; bytes: Uint8Array }[] } {
+function bucket(has: readonly string[]): {
+  puts: { key: string; bytes: Uint8Array }[];
+  head: (key: string) => Promise<object | null | undefined>;
+  put: (key: string, bytes: Uint8Array) => Promise<object>;
+} {
   const puts: { key: string; bytes: Uint8Array }[] = [];
   return {
     puts,
@@ -74,23 +78,24 @@ function wav(samples: readonly number[], rate: number): Uint8Array<ArrayBuffer> 
   return out;
 }
 
-/** The narration environment of `language` with fake `AI`, and `bundles` as the bucket. */
-function env(
-  language: string,
-  bundles: NarrationBucket & { puts: { key: string; bytes: Uint8Array }[] },
-): NarrationServiceEnv & {
-  calls: { text: string; speaker: string | null | undefined }[];
-} {
+/** The narration bag of `language` with fake `AI`, and `bundles` as the bucket. */
+function service(language: string, bundles: ReturnType<typeof bucket>) {
   const calls: { text: string; speaker: string | null | undefined }[] = [];
   return {
-    AULA_LANGUAGE: language,
     calls,
-    BUNDLES: bundles,
-    AI: {
-      run(_model, input) {
-        calls.push({ text: input["text"] ?? "", speaker: input["speaker"] ?? input["voice"] });
-        return new Response(wav([0, 800, -800, 0], 48_000), { headers: { "Content-Type": "audio/wav" } });
-      },
+    capabilities: {
+      ...NO_NETWORK,
+      ...bindingsOf({
+        AULA_LANGUAGE: language,
+        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a fake R2 bucket with the calls that the narration service uses
+        BUNDLES: bundles as unknown as R2Bucket,
+        AI: {
+          run(_model, input) {
+            calls.push({ text: input["text"] ?? "", speaker: input["speaker"] ?? input["voice"] });
+            return new Response(wav([0, 800, -800, 0], 48_000), { headers: { "Content-Type": "audio/wav" } });
+          },
+        },
+      }),
     },
   };
 }
@@ -109,8 +114,7 @@ const start = (body: unknown): Request =>
 test("POST /start answers the voice id and the cue voice of the language of the install", async () => {
   const made = builder([]);
   const response = await handleNarration(
-    NO_NETWORK,
-    env("en", bucket([])),
+    service("en", bucket([])).capabilities,
     made,
     start({ contract: 1, aula: "0.44.0", language: "en" }),
   );
@@ -121,8 +125,7 @@ test("POST /start answers the voice id and the cue voice of the language of the 
     data: { narrator: "cloud-aura2/pandora", cueVoice: "cloud-aura2/pandora:@cf/deepgram/aura-2-en:pandora" },
   });
   const es = await handleNarration(
-    NO_NETWORK,
-    env("es", bucket([])),
+    service("es", bucket([])).capabilities,
     made,
     start({ contract: 1, aula: "0.44.0", language: "es" }),
   );
@@ -150,15 +153,14 @@ test("POST /start refuses another contract (higher and lower) and another langua
   ] as const;
   for (const [body, line] of cases) {
     const made = builder([]);
-    const response = await handleNarration(NO_NETWORK, env("en", bucket([])), made, start(body));
+    const response = await handleNarration(service("en", bucket([])).capabilities, made, start(body));
     expect(response.status).toBe(409);
     expect(await response.text()).toBe(`${line}\n`);
     // The Job keeps the line: it is the error of the build.
     expect(made.refused).toEqual([line]);
   }
   const bad = await handleNarration(
-    NO_NETWORK,
-    env("en", bucket([])),
+    service("en", bucket([])).capabilities,
     builder([]),
     start({ contract: 1, language: "en" }),
   );
@@ -166,11 +168,10 @@ test("POST /start refuses another contract (higher and lower) and another langua
 });
 
 test("POST /cues parses { cues } with the Beff type, and gives and records the missing hashes", async () => {
-  const service = env("en", bucket([HASH]));
+  const { capabilities } = service("en", bucket([HASH]));
   const made = builder([]);
   const response = await handleNarration(
-    NO_NETWORK,
-    service,
+    capabilities,
     made,
     new Request("http://narration/cues", {
       method: "POST",
@@ -197,8 +198,7 @@ test("POST /cues refuses a body that is not a cues request or has a hash that is
   for (const body of bodies) {
     const made = builder([]);
     const response = await handleNarration(
-      NO_NETWORK,
-      env("en", bucket([])),
+      service("en", bucket([])).capabilities,
       made,
       new Request("http://narration/cues", { method: "POST", body }),
     );
@@ -208,48 +208,44 @@ test("POST /cues refuses a body that is not a cues request or has a hash that is
 });
 
 test("POST /speech speaks the sentence through Cloudflare AI and answers the WAV file of the model", async () => {
-  const service = env("en", bucket([]));
+  const made = service("en", bucket([]));
   const response = await handleNarration(
-    NO_NETWORK,
-    service,
+    made.capabilities,
     builder([]),
     new Request("http://narration/speech", { method: "POST", body: "Hello." }),
   );
   expect(response.status).toBe(200);
   expect(response.headers.get("content-type")).toBe("audio/wav");
-  expect(service.calls).toEqual([{ text: "Hello.", speaker: "pandora" }]);
+  expect(made.calls).toEqual([{ text: "Hello.", speaker: "pandora" }]);
   const bytes = new Uint8Array(await response.arrayBuffer());
   expect(bytes).toEqual(wav([0, 800, -800, 0], 48_000));
 });
 
 test("PUT /cue/<hash> stores a cue only when the build asked for it, and records it", async () => {
   const bundles = bucket([]);
-  const service = env("en", bundles);
+  const made = service("en", bundles);
   const refused = await handleNarration(
-    NO_NETWORK,
-    service,
+    made.capabilities,
     builder([]),
     new Request(`http://narration/cue/${HASH}`, { method: "PUT", body: new Uint8Array([1, 2, 3]) }),
   );
   expect(refused.status).toBe(403);
 
-  const made = builder([HASH]);
+  const expecting = builder([HASH]);
   const bytes = new Uint8Array([1, 2, 3]);
   const stored = await handleNarration(
-    NO_NETWORK,
-    service,
-    made,
+    made.capabilities,
+    expecting,
     new Request(`http://narration/cue/${HASH}`, { method: "PUT", body: bytes }),
   );
   expect(stored.status).toBe(204);
   expect(bundles.puts).toEqual([{ key: cueKey(HASH), bytes }]);
-  expect(made.narrated).toEqual([HASH]);
+  expect(expecting.narrated).toEqual([HASH]);
   expect(
     (
       await handleNarration(
-        NO_NETWORK,
-        service,
-        made,
+        made.capabilities,
+        expecting,
         new Request("http://narration/cue/not-a-hash", { method: "PUT", body: bytes }),
       )
     ).status,

@@ -8,8 +8,8 @@
 import type { Capabilities } from "@beff/diy";
 import { createRemoteJWKSet, errors, jwtVerify } from "jose";
 
-import type { FetchCapability } from "./capabilities.ts";
-import type { Settings } from "./env.ts";
+import type { BindingsCapability, FetchCapability } from "./capabilities.ts";
+import { settings } from "./env.ts";
 
 type KeySet = ReturnType<typeof createRemoteJWKSet>;
 
@@ -51,10 +51,10 @@ export async function discovery(capabilities: Capabilities<FetchCapability>, iss
 /** Whether `token` is a valid access token of the issuer for the app: its audience is APP_URL or
  * OIDC_CLIENT_ID, or its `client_id` claim is OIDC_CLIENT_ID. */
 export async function validToken(
-  capabilities: Capabilities<FetchCapability>,
+  capabilities: Capabilities<FetchCapability | BindingsCapability>,
   token: string,
-  config: Settings,
 ): Promise<boolean> {
+  const config = settings(capabilities.bindings);
   const { keys } = await discovery(capabilities, config.issuer);
   try {
     const { payload } = await jwtVerify(token, keys, { issuer: config.issuer });

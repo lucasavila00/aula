@@ -5,6 +5,7 @@
 import { expect, test } from "vitest";
 
 import { cloneCommand, descends, headerKey, historyOf, remote, tokenEmail } from "../src/repos.ts";
+import { bindingsOf } from "./capabilities.ts";
 
 const TOKEN = "art_v2_x_secret?expires=4000000000";
 const PERSON = { name: "Ana Example", email: "ana@acme.com" };
@@ -31,18 +32,19 @@ test("remote gives a plain git URL and a write token of one hour, and keeps its 
   const artifacts = fake as unknown as Artifacts;
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a fake KV binding with the methods remote uses
   const namespace = kv as unknown as KVNamespace;
+  const capabilities = bindingsOf({ ARTIFACTS: artifacts, OAUTH_KV: namespace });
   const app = new URL("https://videos.example.com");
-  expect(await remote(artifacts, namespace, app, "finance", PERSON)).toEqual({
+  expect(await remote(capabilities, app, "finance", PERSON)).toEqual({
     url: "https://videos.example.com/git/finance.git",
     token: TOKEN,
     person: PERSON,
   });
   expect(created).toEqual([["write", 3600]]);
   expect(stored.get("git-token:id")).toBe("ana@acme.com");
-  expect(await tokenEmail(namespace, `Bearer ${TOKEN}`)).toBe("ana@acme.com");
-  expect(await tokenEmail(namespace, `Basic ${btoa(`x:${TOKEN.split("?")[0]}`)}`)).toBeNull();
-  expect(await tokenEmail(namespace, "Bearer another")).toBeNull();
-  expect(await tokenEmail(namespace, null)).toBeNull();
+  expect(await tokenEmail(capabilities, `Bearer ${TOKEN}`)).toBe("ana@acme.com");
+  expect(await tokenEmail(capabilities, `Basic ${btoa(`x:${TOKEN.split("?")[0]}`)}`)).toBeNull();
+  expect(await tokenEmail(capabilities, "Bearer another")).toBeNull();
+  expect(await tokenEmail(capabilities, null)).toBeNull();
 });
 
 test("cloneCommand puts the token in an Authorization header for the app's /git/ paths only, and sets user.name and user.email", () => {

@@ -1,7 +1,6 @@
 // The messages of the limits, the MCP rate limit answers (rate.ts), and the FIFO gate of
 // `buildsAtOnce` (slots.ts).
 
-import type { Limits } from "aula-cloud-core";
 import { expect, test } from "vitest";
 
 import {
@@ -13,13 +12,7 @@ import {
 } from "../src/limits.ts";
 import { limitMcpRequest } from "../src/rate.ts";
 import { Slots } from "../src/slots.ts";
-
-const LIMITS: Limits = {
-  buildsPerPersonPerHour: 20,
-  buildsAtOnce: 4,
-  tokensPerPersonPerHour: 30,
-  toolCallsPerPersonPerHour: 600,
-};
+import { bindingsOf, clockAt, NOW } from "./capabilities.ts";
 
 /** One row of the table `starts` of rate.ts. */
 interface Start {
@@ -77,8 +70,6 @@ const toolCall = (name: string, args: object) => ({
 
 const remote = () => mcpRequest(toolCall("remote", { repository: "finance" }));
 
-const NOW = 1797686400000;
-
 test("clockOf formats the UTC time of day as HH:MM", () => {
   expect(clockOf(NOW)).toBe("13:20");
 });
@@ -108,26 +99,29 @@ test("the token and tool call messages name their field, person and time", () =>
 
 test("a remote call over tokensPerPersonPerHour gets HTTP 429 with the time one hour after the oldest token", async () => {
   const { db } = startsDb();
-  const limits = { ...LIMITS, tokensPerPersonPerHour: 1 };
-  expect(await limitMcpRequest(db, limits, "ana@acme.com", remote(), NOW)).toBeNull();
-  const refused = await limitMcpRequest(db, limits, "ana@acme.com", remote(), NOW + 10 * 60_000);
+  let now = NOW;
+  const capabilities = { ...clockAt(() => now), ...bindingsOf({ DB: db, TOKENS_PER_PERSON_PER_HOUR: 1 }) };
+  expect(await limitMcpRequest(capabilities, "ana@acme.com", remote())).toBeNull();
+  now = NOW + 10 * 60_000;
+  const refused = await limitMcpRequest(capabilities, "ana@acme.com", remote());
   expect(refused?.status).toBe(429);
   expect(await refused?.text()).toBe(
     "Token limit reached: 1 write token in one hour (tokensPerPersonPerHour) for ana@acme.com.\nTry again after 14:20.\n",
   );
   // Another person has a count of their own, and one hour after the first token the hour is free.
-  expect(await limitMcpRequest(db, limits, "bo@acme.com", remote(), NOW + 10 * 60_000)).toBeNull();
-  expect(await limitMcpRequest(db, limits, "ana@acme.com", remote(), NOW + HOUR_MS)).toBeNull();
+  expect(await limitMcpRequest(capabilities, "bo@acme.com", remote())).toBeNull();
+  now = NOW + HOUR_MS;
+  expect(await limitMcpRequest(capabilities, "ana@acme.com", remote())).toBeNull();
 });
 
 test("a tool call over toolCallsPerPersonPerHour gets HTTP 429, and other methods count none", async () => {
   const fake = startsDb();
-  const limits = { ...LIMITS, toolCallsPerPersonPerHour: 1 };
+  const capabilities = { ...clockAt(() => NOW), ...bindingsOf({ DB: fake.db, TOOL_CALLS_PER_PERSON_PER_HOUR: 1 }) };
   const initialize = mcpRequest({ jsonrpc: "2.0", id: 1, method: "initialize", params: {} });
-  expect(await limitMcpRequest(fake.db, limits, "ana@acme.com", initialize, NOW)).toBeNull();
+  expect(await limitMcpRequest(capabilities, "ana@acme.com", initialize)).toBeNull();
   expect(fake.starts).toEqual([]);
-  expect(await limitMcpRequest(fake.db, limits, "ana@acme.com", mcpRequest(toolCall("list", {})), NOW)).toBeNull();
-  const refused = await limitMcpRequest(fake.db, limits, "ana@acme.com", mcpRequest(toolCall("list", {})), NOW);
+  expect(await limitMcpRequest(capabilities, "ana@acme.com", mcpRequest(toolCall("list", {})))).toBeNull();
+  const refused = await limitMcpRequest(capabilities, "ana@acme.com", mcpRequest(toolCall("list", {})));
   expect(refused?.status).toBe(429);
   expect(await refused?.text()).toBe(
     "Tool call limit reached: 1 MCP tool call in one hour (toolCallsPerPersonPerHour) for ana@acme.com.\nTry again after 14:20.\n",
@@ -137,8 +131,9 @@ test("a tool call over toolCallsPerPersonPerHour gets HTTP 429, and other method
 
 test("a malformed request is not a tool call: no limit is spent", async () => {
   const fake = startsDb();
+  const capabilities = { ...clockAt(() => NOW), ...bindingsOf({ DB: fake.db }) };
   const bad = new Request("https://videos.example.com/mcp", { method: "POST", body: "{" });
-  expect(await limitMcpRequest(fake.db, LIMITS, "ana@acme.com", bad, NOW)).toBeNull();
+  expect(await limitMcpRequest(capabilities, "ana@acme.com", bad)).toBeNull();
   expect(fake.starts).toEqual([]);
 });
 

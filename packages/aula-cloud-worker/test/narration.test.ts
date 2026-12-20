@@ -7,8 +7,8 @@ import { readFileSync } from "node:fs";
 
 import { expect, test } from "vitest";
 
-import { VOICE_TABLE, cueVoice, type NarrationEnv, narratorId, speak } from "../src/narration.ts";
-import { NO_NETWORK } from "./capabilities.ts";
+import { VOICE_TABLE, cueVoice, narratorId, speak } from "../src/narration.ts";
+import { bindingsOf, NO_NETWORK } from "./capabilities.ts";
 
 /** One call of the fake `AI` binding. */
 interface Call {
@@ -19,19 +19,22 @@ interface Call {
 
 /** An environment of `language` with a fake `AI` binding that answers `answer` and records each
  * call. */
-function fakeEnv(language: string, answer: (call: Call) => unknown): { env: NarrationEnv; calls: Call[] } {
+function fakeEnv(language: string, answer: (call: Call) => unknown) {
   const calls: Call[] = [];
-  const env: NarrationEnv = {
-    AULA_LANGUAGE: language,
-    AI: {
-      run(model, input, options) {
-        const call = { model, input, options };
-        calls.push(call);
-        return answer(call);
+  const capabilities = {
+    ...NO_NETWORK,
+    ...bindingsOf({
+      AULA_LANGUAGE: language,
+      AI: {
+        run(model, input, options) {
+          const call = { model, input, options };
+          calls.push(call);
+          return answer(call);
+        },
       },
-    },
+    }),
   };
-  return { env, calls };
+  return { capabilities, calls };
 }
 
 /** A mono WAV file of `samples` 16-bit PCM at `rate`. */
@@ -71,18 +74,21 @@ test("one table picks the voice id, the model and the speaker of each language, 
     es: { id: "cloud-aura2/aquila", model: "@cf/deepgram/aura-2-es", speaker: "aquila" },
     "pt-BR": { id: "cloud-gemini/kore", model: "google/gemini-3.8-flash-tts", speaker: "Kore" },
   });
-  expect(cueVoice({ AULA_LANGUAGE: "en" })).toBe("cloud-aura2/pandora:@cf/deepgram/aura-2-en:pandora");
-  expect(cueVoice({ AULA_LANGUAGE: "es" })).toBe("cloud-aura2/aquila:@cf/deepgram/aura-2-es:aquila");
-  expect(cueVoice({ AULA_LANGUAGE: "pt-BR" })).toBe("cloud-gemini/kore:google/gemini-3.8-flash-tts:Kore");
-  expect(narratorId({ AULA_LANGUAGE: "pt-BR" })).toBe("cloud-gemini/kore");
-  expect(() => cueVoice({ AULA_LANGUAGE: "fr" })).toThrow('the language "fr" has no voice of aula-cloud');
+  expect(cueVoice(bindingsOf({ AULA_LANGUAGE: "en" }))).toBe("cloud-aura2/pandora:@cf/deepgram/aura-2-en:pandora");
+  expect(cueVoice(bindingsOf({ AULA_LANGUAGE: "es" }))).toBe("cloud-aura2/aquila:@cf/deepgram/aura-2-es:aquila");
+  expect(cueVoice(bindingsOf({ AULA_LANGUAGE: "pt-BR" }))).toBe("cloud-gemini/kore:google/gemini-3.8-flash-tts:Kore");
+  expect(narratorId(bindingsOf({ AULA_LANGUAGE: "pt-BR" }))).toBe("cloud-gemini/kore");
+  expect(() => cueVoice(bindingsOf({ AULA_LANGUAGE: "fr" }))).toThrow('the language "fr" has no voice of aula-cloud');
 });
 
 test("an en speech calls aura-2-en with pandora, and its WAV comes back as the model gives it", async () => {
   const samples = Array.from({ length: 1000 }, (_, i) => Math.round(8000 * Math.sin(i / 10)));
   const source = wav(samples, 48_000);
-  const { env, calls } = fakeEnv("en", () => new Response(source, { headers: { "Content-Type": "audio/wav" } }));
-  const spoken = await speak(NO_NETWORK, env, "Hello.");
+  const { capabilities, calls } = fakeEnv(
+    "en",
+    () => new Response(source, { headers: { "Content-Type": "audio/wav" } }),
+  );
+  const spoken = await speak(capabilities, "Hello.");
   if (!("wav" in spoken)) throw new Error(spoken.failed);
   expect(calls).toEqual([
     {
@@ -96,8 +102,8 @@ test("an en speech calls aura-2-en with pandora, and its WAV comes back as the m
 
 test("an es speech calls aura-2-es with aquila and reads a data URL answer", async () => {
   const source = wav([0, 1000, -1000, 0], 24_000);
-  const { env, calls } = fakeEnv("es", () => ({ audio: dataUrl(source, "audio/wav") }));
-  const spoken = await speak(NO_NETWORK, env, "Hola.");
+  const { capabilities, calls } = fakeEnv("es", () => ({ audio: dataUrl(source, "audio/wav") }));
+  const spoken = await speak(capabilities, "Hola.");
   if (!("wav" in spoken)) throw new Error(spoken.failed);
   expect(calls).toEqual([
     {
@@ -117,8 +123,8 @@ test("the fixture language-pt-br calls the pt-BR model with Kore, and its raw 16
   expect(language).toBe("pt-BR");
   const source = wav([0, 500, -500, 0], 24_000);
   const pcm = source.slice(44);
-  const { env, calls } = fakeEnv(language, () => ({ audio: dataUrl(pcm, "audio/L16;codec=pcm;rate=24000") }));
-  const spoken = await speak(NO_NETWORK, env, "Um vídeo em português brasileiro.");
+  const { capabilities, calls } = fakeEnv(language, () => ({ audio: dataUrl(pcm, "audio/L16;codec=pcm;rate=24000") }));
+  const spoken = await speak(capabilities, "Um vídeo em português brasileiro.");
   if (!("wav" in spoken)) throw new Error(spoken.failed);
   expect(calls).toEqual([
     {
@@ -131,10 +137,10 @@ test("the fixture language-pt-br calls the pt-BR model with Kore, and its raw 16
 });
 
 test("a failed call names the model of the language", async () => {
-  const { env } = fakeEnv("en", () => {
+  const { capabilities } = fakeEnv("en", () => {
     throw new Error("the model is down");
   });
-  const spoken = await speak(NO_NETWORK, env, "Hello.");
+  const spoken = await speak(capabilities, "Hello.");
   expect(spoken).toEqual({
     failed: "Cloudflare AI (@cf/deepgram/aura-2-en): the model is down",
   });

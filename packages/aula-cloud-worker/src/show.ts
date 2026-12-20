@@ -13,8 +13,8 @@ import { type Card, CONTRACT, type LiteStart } from "aula-cloud-core";
 
 import { behindOfBuild } from "./behind.ts";
 import { type Built, readJob } from "./build.ts";
-import type { WallClockCapability } from "./capabilities.ts";
-import type { Env, Settings } from "./env.ts";
+import type { BindingsCapability, WallClockCapability } from "./capabilities.ts";
+import { settings } from "./env.ts";
 import { mainOf, refsOf } from "./cache.ts";
 import { archivedRepository, currentJob, jobsOf } from "./records.ts";
 import { cardUrl } from "./media-auth.ts";
@@ -34,8 +34,13 @@ export const MOST_CARDS = 8;
 export const cardHtml = (): string => CARD_HTML;
 
 /** The title of the video in the record of the site, or the fallback name. */
-async function titleOf(env: Env, site: string, video: string, fallback: string): Promise<string> {
-  const stored = await readSite(env.BUNDLES, site);
+async function titleOf(
+  capabilities: Capabilities<BindingsCapability>,
+  site: string,
+  video: string,
+  fallback: string,
+): Promise<string> {
+  const stored = await readSite(capabilities, site);
   return stored?.videos.find((one) => one.id === video)?.title ?? fallback;
 }
 
@@ -61,7 +66,8 @@ type Inspected =
 
 /** The state of the build of a link of this app, or why it is not a link of a video. A link whose
  * build runs or failed is still a link of this app: its card says Loading… or Error. */
-async function inspectLink(env: Env, config: Settings, link: string): Promise<Inspected> {
+async function inspectLink(capabilities: Capabilities<BindingsCapability>, link: string): Promise<Inspected> {
+  const config = settings(capabilities.bindings);
   const url = URL.canParse(link) ? new URL(link) : null;
   const no = (why: string) => ({ refused: `${link} ${why}` });
   if (url?.origin !== config.app.origin || url.search !== "" || url.hash !== "") {
@@ -70,22 +76,22 @@ async function inspectLink(env: Env, config: Settings, link: string): Promise<In
   const built = /^\/r\/([^/]+)\/(?:@([0-9a-f]{40})\/)?(?:([^/]+)\/)?$/.exec(url.pathname);
   const named = built?.[1];
   if (named == null || !validRepository(named)) return no("is not a link of a video of this app");
-  if ((await archivedRepository(env.DB, named)) != null) {
+  if ((await archivedRepository(capabilities, named)) != null) {
     return no(`is no video: the repository ${named} is archived`);
   }
   const commit = built?.[2];
   const video = built?.[3] ?? "";
-  const at = commit ?? (await mainOf(env, named));
+  const at = commit ?? (await mainOf(capabilities, named));
   if (at == null) return no(`is no video: ${named} has no published video`);
-  const current = await currentJob(env.DB, "build", named, at);
+  const current = await currentJob(capabilities, "build", named, at);
   if (current != null) {
-    const result = await readJob(env.BUNDLES, current.id);
+    const result = await readJob(capabilities, current.id);
     if (result == null) return { status: "loading", repository: named, commit, video };
     if ("errors" in result) return { status: "error", repository: named, commit, video };
     if (!result.videos.includes(video)) return no(`is no video: the build of ${at} has no video ${video}`);
     return { status: "ready", repository: named, commit, video, build: result };
   }
-  const newest = (await jobsOf(env.DB, named, at)).find((row) => row.kind === "build");
+  const newest = (await jobsOf(capabilities, named, at)).find((row) => row.kind === "build");
   if (newest != null && (newest.state === "failed" || newest.state === "stopped" || newest.state === "refused")) {
     return { status: "error", repository: named, commit, video };
   }
@@ -93,14 +99,17 @@ async function inspectLink(env: Env, config: Settings, link: string): Promise<In
 }
 
 /** The card of a link of this app, or why it is not one. */
-async function card(env: Env, config: Settings, link: string): Promise<Card | { readonly refused: string }> {
-  const inspected = await inspectLink(env, config, link);
+async function card(
+  capabilities: Capabilities<BindingsCapability>,
+  link: string,
+): Promise<Card | { readonly refused: string }> {
+  const inspected = await inspectLink(capabilities, link);
   if ("refused" in inspected) return inspected;
   const { repository: named, commit, video } = inspected;
   const build = inspected.status === "ready" ? inspected.build : null;
-  const title = build == null ? video || named : await titleOf(env, build.site, video, video || named);
+  const title = build == null ? video || named : await titleOf(capabilities, build.site, video, video || named);
   if (commit == null) return { kind: "main", link, title, repository: named };
-  const heads = ((await refsOf(env, named))?.heads ?? [])
+  const heads = ((await refsOf(capabilities, named))?.heads ?? [])
     .filter(({ commit: oid, name: branch }) => oid === commit && branch !== "main")
     .map(({ name: branch }) => branch);
   return {
@@ -109,20 +118,19 @@ async function card(env: Env, config: Settings, link: string): Promise<Card | { 
     title,
     repository: named,
     branches: heads.toSorted(),
-    behind: build == null ? undefined : await behindOfBuild(env.BUNDLES, build),
+    behind: build == null ? undefined : await behindOfBuild(capabilities, build),
   };
 }
 
 /** The answer of show to its links: the cards, or the refusals. */
 export async function show(
-  env: Env,
-  config: Settings,
+  capabilities: Capabilities<BindingsCapability>,
   links: readonly string[],
 ): Promise<{ readonly cards: readonly Card[] } | { readonly refused: string }> {
   if (links.length === 0 || links.length > MOST_CARDS) {
     return { refused: `show takes 1 to ${String(MOST_CARDS)} links, not ${String(links.length)}` };
   }
-  const answers = await Promise.all(links.map((link) => card(env, config, link)));
+  const answers = await Promise.all(links.map((link) => card(capabilities, link)));
   const refused = answers.flatMap((answer) => ("refused" in answer ? [answer.refused] : []));
   if (refused.length > 0) return { refused: refused.join("\n") };
   return { cards: answers.flatMap((answer) => ("refused" in answer ? [] : [answer])) };
@@ -138,24 +146,22 @@ export type Watched =
   | { readonly state: "error" };
 
 export async function watch(
-  capabilities: Capabilities<WallClockCapability>,
-  env: Env,
-  config: Settings,
+  capabilities: Capabilities<WallClockCapability | BindingsCapability>,
   link: string,
 ): Promise<Watched | { readonly refused: string }> {
-  const inspected = await inspectLink(env, config, link);
+  const inspected = await inspectLink(capabilities, link);
   if ("refused" in inspected) return inspected;
   if (inspected.status !== "ready") return { state: inspected.status };
   const { site } = inspected.build;
-  const stored = await readSite(env.BUNDLES, site);
+  const stored = await readSite(capabilities, site);
   const video = stored?.videos.find((one) => one.id === inspected.video);
   if (stored == null || video == null) return { refused: `${link} is no video: its site is missing` };
   return {
     state: "ready",
-    player: `${config.media.origin}/public/player/${stored.player}/${stored.lite}`,
+    player: `${settings(capabilities.bindings).media.origin}/public/player/${stored.player}/${stored.lite}`,
     start: {
       contract: CONTRACT,
-      site: await cardUrl(capabilities, config, site, ""),
+      site: await cardUrl(capabilities, site, ""),
       video: video.id,
       page: video.page,
     },

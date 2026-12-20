@@ -9,8 +9,8 @@ import type { Capabilities } from "@beff/diy";
 import type { BuildBuilt } from "aula-cloud-core";
 import type { Either } from "aula-engine/errors";
 
-import type { WallClockCapability } from "./capabilities.ts";
-import type { Settings } from "./env.ts";
+import type { BindingsCapability, WallClockCapability } from "./capabilities.ts";
+import { settings } from "./env.ts";
 import { contentType } from "./mime.ts";
 import { concat } from "./pkt.ts";
 import { once } from "./r2.ts";
@@ -27,28 +27,6 @@ export interface StorePartSession {
   abort(): Promise<unknown>;
 }
 
-/** The R2 calls and settings of the site store. */
-interface StoreBucket {
-  head(key: string): Promise<unknown>;
-  put(
-    key: string,
-    value: ReadableStream<Uint8Array> | ArrayBuffer | ArrayBufferView | string | Blob | null | undefined,
-    options: { readonly onlyIf: Headers },
-  ): Promise<unknown>;
-  delete(keys: string | string[]): Promise<unknown>;
-  createMultipartUpload(
-    key: string,
-    options?:
-      | { readonly httpMetadata?: { readonly contentType?: string | null | undefined } | Headers | null | undefined }
-      | null
-      | undefined,
-  ): Promise<StorePartSession>;
-}
-
-/** The bindings that the site store needs. */
-export interface StoreEnv {
-  readonly BUNDLES: StoreBucket;
-}
 /** The size of one part of the multipart upload of a tar (R2 needs parts of at least 5 MB). */
 const PART = 10 * 1024 * 1024;
 
@@ -81,8 +59,11 @@ export interface StoredSite {
 }
 
 /** The site `id` when R2 has its record: a job whose site R2 has stores no new site (ADR 33). */
-export async function keptSite(bucket: R2Bucket, id: string): Promise<StoredSite | null | undefined> {
-  const site = await readSite(bucket, id);
+export async function keptSite(
+  capabilities: Capabilities<BindingsCapability>,
+  id: string,
+): Promise<StoredSite | null | undefined> {
+  const site = await readSite(capabilities, id);
   return site == null ? null : { id, videos: site.videos.map((video) => video.id) };
 }
 
@@ -94,24 +75,23 @@ export async function keptSite(bucket: R2Bucket, id: string): Promise<StoredSite
  * the tar already: a tar with no record is of a store that stopped, and R2 never replaces an
  * object. */
 export async function storeSite(
-  capabilities: Capabilities<WallClockCapability>,
+  capabilities: Capabilities<WallClockCapability | BindingsCapability>,
   body: ReadableStream<Uint8Array>,
-  env: StoreEnv,
-  config: Settings,
   id: string,
   metadata: BuildBuilt,
   player: string,
 ): Promise<Either<Refusal, StoredSite>> {
+  const config = settings(capabilities.bindings);
   const files = new Map<string, SiteTarFile>();
   const playerFiles = new Set(metadata.player.files.map((file) => file.path));
   const time: StoreTime = { read: 0, upload: 0, bytes: 0 };
   const started = capabilities.clock.wall();
-  if ((await env.BUNDLES.head(`sites/${id}.tar`)) != null) {
+  if ((await capabilities.bindings.BUNDLES.head(`sites/${id}.tar`)) != null) {
     throw new Error(
       `R2 has sites/${id}.tar and no index of it: a store of the site stopped, and R2 never replaces an object`,
     );
   }
-  const multipart = await env.BUNDLES.createMultipartUpload(`sites/${id}.tar`, {
+  const multipart = await capabilities.bindings.BUNDLES.createMultipartUpload(`sites/${id}.tar`, {
     httpMetadata: { contentType: "application/x-tar" },
   });
   // A refused site, or an error, aborts the upload: nothing of it stays in R2.
@@ -150,7 +130,7 @@ export async function storeSite(
   );
   const recordStart = capabilities.clock.wall();
   // Written one time (ADR 33): a key that R2 has is the site of the same job.
-  await env.BUNDLES.put(`sites/${id}.json`, JSON.stringify(site.right), once());
+  await capabilities.bindings.BUNDLES.put(`sites/${id}.json`, JSON.stringify(site.right), once());
   console.log(
     JSON.stringify({
       message: "aula-cloud store",

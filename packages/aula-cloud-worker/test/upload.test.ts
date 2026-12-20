@@ -13,11 +13,8 @@ import { expect, test } from "vitest";
 
 import type { BuildBuilt } from "aula-cloud-core";
 
-import type { Settings } from "../src/env.ts";
-import { keptSite, siteId, storeSite, type StoreEnv, type StorePartSession } from "../src/upload.ts";
-import { clockAt, NOW } from "./capabilities.ts";
-
-const capabilities = clockAt(() => NOW);
+import { keptSite, siteId, storeSite, type StorePartSession } from "../src/upload.ts";
+import { bindingsOf, clockAt, NOW } from "./capabilities.ts";
 
 /** The metadata file of a build of one video, `v`, with the player file lite.html. */
 const metadata: BuildBuilt = {
@@ -31,22 +28,6 @@ const metadata: BuildBuilt = {
   narration: { narrator: "cloud-aura2/pandora", cueVoice: "voice", cueBuild: "build", cueHashes: [] },
   snapshot: { aula: "1.2.3", videos: [] },
   times: { check: 1, narration: 2, site: 3 },
-};
-
-const config: Settings = {
-  app: new URL("https://videos.example.com"),
-  media: new URL("https://media.example.com"),
-  issuer: "https://issuer.example.com",
-  clientId: "aula-cloud",
-  clientSecret: "client secret",
-  maxBytes: 2_000_000,
-  language: "en",
-  limits: {
-    buildsPerPersonPerHour: 20,
-    buildsAtOnce: 4,
-    tokensPerPersonPerHour: 30,
-    toolCallsPerPersonPerHour: 600,
-  },
 };
 
 class FakeBucket {
@@ -82,34 +63,43 @@ class FakeBucket {
   }
 }
 
+const capabilitiesOf = (bundles: FakeBucket | FakeR2) => ({
+  ...clockAt(() => NOW),
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a fake R2 bucket with the calls that a site store uses
+  ...bindingsOf({ BUNDLES: bundles as unknown as R2Bucket }),
+});
+
 test("a site over the limit is refused with 413", async () => {
   const bucket = new FakeBucket();
-  const env: StoreEnv = { BUNDLES: bucket };
+  let sent = 0;
+  const chunk = new Uint8Array(10_000_000);
   const body = new ReadableStream<Uint8Array>({
-    start(controller) {
-      controller.enqueue(new Uint8Array(1_200_000));
-      controller.enqueue(new Uint8Array(1_200_000));
-      controller.close();
+    pull(controller) {
+      if (sent > 500_000_000) {
+        controller.close();
+        return;
+      }
+      sent += chunk.byteLength;
+      controller.enqueue(chunk);
     },
   });
-  const stored = await storeSite(capabilities, body, env, config, "abcdefghijkl", metadata, "0".repeat(64));
+  const stored = await storeSite(capabilitiesOf(bucket), body, "abcdefghijkl", metadata, "0".repeat(64));
   if (stored._tag === "Right") throw new Error("no refusal");
   expect(stored.left.status).toBe(413);
-  expect(stored.left.message).toBe("the site is larger than 2 MB");
+  expect(stored.left.message).toBe("the site is larger than 500 MB");
   expect(bucket.aborted).toBe(true);
   expect(bucket.keys).toEqual([]);
 });
 
 test("a site that is not a tar is refused with 400", async () => {
   const bucket = new FakeBucket();
-  const env: StoreEnv = { BUNDLES: bucket };
   const body = new ReadableStream<Uint8Array>({
     start(controller) {
       controller.enqueue(new Uint8Array(512).fill(1));
       controller.close();
     },
   });
-  const stored = await storeSite(capabilities, body, env, config, "abcdefghijkl", metadata, "0".repeat(64));
+  const stored = await storeSite(capabilitiesOf(bucket), body, "abcdefghijkl", metadata, "0".repeat(64));
   if (stored._tag === "Right") throw new Error("no refusal");
   expect(stored.left.status).toBe(400);
   expect(stored.left.message).toBe("the site is not a tar of the folder of aula site (a header is not ustar)");
@@ -181,18 +171,9 @@ test("the site of a job is stored one time: a second store keeps it and writes n
   expect(await siteId(`finance@${"a".repeat(40)}/build/2`)).not.toBe(id);
   expect(await siteId(`finance@${"b".repeat(40)}/build/1`)).not.toBe(id);
   const bucket = new FakeR2();
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a fake R2 bucket with the calls that a site store uses
-  const r2 = bucket as unknown as R2Bucket;
-  expect(await keptSite(r2, id)).toBeNull();
-  const stored = await storeSite(
-    capabilities,
-    await siteTar(true),
-    { BUNDLES: bucket },
-    config,
-    id,
-    metadata,
-    "0".repeat(64),
-  );
+  const capabilities = capabilitiesOf(bucket);
+  expect(await keptSite(capabilities, id)).toBeNull();
+  const stored = await storeSite(capabilities, await siteTar(true), id, metadata, "0".repeat(64));
   expect(stored).toEqual({ _tag: "Right", right: { id, videos: ["v"] } });
   expect([...bucket.objects.keys()].toSorted()).toEqual([`sites/${id}.json`, `sites/${id}.tar`]);
   // The record keeps what the metadata file said, and no file of the player.
@@ -210,26 +191,18 @@ test("the site of a job is stored one time: a second store keeps it and writes n
   const writes = bucket.writes;
 
   // A second store of the job finds the site, and stores none.
-  expect(await keptSite(r2, id)).toEqual({ id, videos: ["v"] });
+  expect(await keptSite(capabilities, id)).toEqual({ id, videos: ["v"] });
   // A tar with no index is of a store that stopped: R2 never replaces it.
   bucket.objects.delete(`sites/${id}.json`);
-  await expect(
-    storeSite(capabilities, await siteTar(true), { BUNDLES: bucket }, config, id, metadata, "0".repeat(64)),
-  ).rejects.toThrow(`R2 has sites/${id}.tar and no index of it`);
+  await expect(storeSite(capabilities, await siteTar(true), id, metadata, "0".repeat(64))).rejects.toThrow(
+    `R2 has sites/${id}.tar and no index of it`,
+  );
   expect(bucket.writes).toBe(writes);
 });
 
 test("a site with no page of a video of the metadata file is refused", async () => {
   const bucket = new FakeR2();
-  const stored = await storeSite(
-    capabilities,
-    await siteTar(false),
-    { BUNDLES: bucket },
-    config,
-    "x",
-    metadata,
-    "0".repeat(64),
-  );
+  const stored = await storeSite(capabilitiesOf(bucket), await siteTar(false), "x", metadata, "0".repeat(64));
   if (stored._tag === "Right") throw new Error("no refusal");
   expect(stored.left.message).toBe("the site has no page v/index.html of the video v");
   expect(bucket.objects.has("sites/x.json")).toBe(false);

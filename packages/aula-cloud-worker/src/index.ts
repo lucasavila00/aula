@@ -21,8 +21,8 @@ import type { Capabilities } from "@beff/diy";
 import { createMcpHandler } from "agents/mcp/server";
 import { CONTRACT, HOST_FILE, type HostData } from "aula-cloud-core";
 
-import { create, type FetchCapability, type WallClockCapability } from "./capabilities.ts";
-import { decodePath, type Env, type Settings, settings, text } from "./env.ts";
+import { type BindingsCapability, create, type FetchCapability, type WallClockCapability } from "./capabilities.ts";
+import { decodePath, type Env, settings, text } from "./env.ts";
 import { guard } from "./guard.ts";
 import { HOSTED_PATH, readHosted } from "./hosted.ts";
 import { authorizeMedia, mediaRedirect, validCardToken } from "./media-auth.ts";
@@ -54,11 +54,10 @@ const ISOLATION = [
  * install gets HTTP 429 before the MCP server handles it (rate.ts). */
 const mcp: ExportedHandlerFetchHandler<Env> = async (request, env, ctx) => {
   const capabilities = create(env);
-  const config = settings(env);
   const user = grantUser(ctx.props);
-  const limited = await limitMcpRequest(env.DB, config.limits, user, request, capabilities.clock.wall());
+  const limited = await limitMcpRequest(capabilities, user, request);
   if (limited != null) return limited;
-  return createMcpHandler(() => mcpServer(capabilities, env, config, user, grantName(ctx.props)), { route: "/mcp" })(
+  return createMcpHandler(() => mcpServer(capabilities, user, grantName(ctx.props)), { route: "/mcp" })(
     request,
     env,
     ctx,
@@ -68,22 +67,22 @@ const mcp: ExportedHandlerFetchHandler<Env> = async (request, env, ctx) => {
 /** Each request but the OAuth server's own and /mcp. */
 const app: ExportedHandlerFetchHandler<Env> = async (request, env) => {
   const capabilities = create(env);
-  const config = settings(env);
+  const config = settings(capabilities.bindings);
   const url = new URL(request.url);
-  if (url.host === config.media.host) return media(capabilities, request, url, env, config);
-  if (url.pathname === "/authorize") return authorize(capabilities, request, env, config);
+  if (url.host === config.media.host) return media(capabilities, request, url);
+  if (url.pathname === "/authorize") return authorize(capabilities, request);
   const repository = /^\/git\/([^/]+)\.git(\/.*)$/.exec(url.pathname);
   if (repository?.[1] != null && repository[2] != null)
-    return guard(capabilities, request, env, repository[1], repository[2]);
+    return guard(capabilities, request, repository[1], repository[2]);
   // The web app: its pages are isolated too, so that the players in their frames are.
   const page = await web(capabilities, request);
   if (page != null) return isolated(page);
-  if (HOSTED_PATH.test(url.pathname)) return hostedFile(capabilities, request, env, url.pathname);
-  return isolated(await env.ASSETS.fetch(request));
+  if (HOSTED_PATH.test(url.pathname)) return hostedFile(capabilities, request, url.pathname);
+  return isolated(await capabilities.bindings.ASSETS.fetch(request));
 };
 
 export default {
-  fetch: (request, env, ctx) => oauthServer(create(env), settings(env), { mcp, app }).fetch(request, env, ctx),
+  fetch: (request, env, ctx) => oauthServer(create(env), { mcp, app }).fetch(request, env, ctx),
 } satisfies ExportedHandler<Env>;
 
 /** The headers of a file of the card URL (`/card/<token>/s/<id>/`) and of the player
@@ -105,47 +104,43 @@ function opened(response: Response): Response {
  * with the token of a card URL, /public/player/<player id>/<path>, the files of a player, and the
  * hosted files (`/…/<sha256>/<name>`). */
 async function media(
-  capabilities: Capabilities<FetchCapability | WallClockCapability>,
+  capabilities: Capabilities<FetchCapability | WallClockCapability | BindingsCapability>,
   request: Request,
   url: URL,
-  env: Env,
-  config: Settings,
 ): Promise<Response> {
   const player = /^\/public\/player\/([0-9a-f]{64})\/(.*)$/.exec(url.pathname);
-  if (player?.[1] != null) return playerFile(request, env, player[1], player[2] ?? "");
+  if (player?.[1] != null) return playerFile(capabilities, request, player[1], player[2] ?? "");
   const card = /^\/card\/([^/]+)\/s\/([a-z2-7]+)\/(.*)$/.exec(url.pathname);
   if (card?.[1] != null && card[2] != null) {
     // A refusal is open too: the frame reads its message (an expired link) and shows it.
-    if (!(await validCardToken(capabilities, card[1], config, card[2])))
+    if (!(await validCardToken(capabilities, card[1], card[2])))
       return opened(text(403, "this card link is not valid or has expired"));
-    return opened(await siteResponse(request, env, card[2], card[3] ?? "", null, OPEN));
+    return opened(await siteResponse(capabilities, request, card[2], card[3] ?? "", null, OPEN));
   }
   const match = /^\/s\/([a-z2-7]+)\/(.*)$/.exec(url.pathname);
   const id = match?.[1];
   // The hosted files, as on the app: the card in Claude may connect only to this origin.
   if (id == null)
-    return HOSTED_PATH.test(url.pathname)
-      ? hostedFile(capabilities, request, env, url.pathname)
-      : text(404, "not found");
-  const access = await authorizeMedia(capabilities, env.OAUTH_KV, request, url, config, id);
+    return HOSTED_PATH.test(url.pathname) ? hostedFile(capabilities, request, url.pathname) : text(404, "not found");
+  const access = await authorizeMedia(capabilities, request, url, id);
   if ("denied" in access) return access.denied;
   const { setCookie, redirect } = access;
   if (redirect != null) return mediaRedirect(redirect, setCookie);
-  return siteResponse(request, env, id, match?.[2] ?? "", setCookie, []);
+  return siteResponse(capabilities, request, id, match?.[2] ?? "", setCookie, []);
 }
 
 /** The file at `path` of the player `id` (a path of `PLAYER_FILES`): its blob in R2 and its
  * headers, or null when the player does not have it. The ETag is its SHA-256: a blob never
  * changes. */
 async function playerBlob(
-  env: Env,
+  capabilities: Capabilities<BindingsCapability>,
   id: string,
   path: string,
 ): Promise<{ readonly body: ReadableStream; readonly headers: Headers } | null | undefined> {
-  const player = await readPlayer(env.BUNDLES, id);
+  const player = await readPlayer(capabilities, id);
   const file = player != null && Object.hasOwn(player, path) ? player[path] : null;
   if (file == null) return null;
-  const object = await env.BUNDLES.get(blobKey(file.sha256));
+  const object = await capabilities.bindings.BUNDLES.get(blobKey(file.sha256));
   if (object == null) return null;
   const headers = new Headers({ "Content-Type": file.type, ETag: JSON.stringify(file.sha256) });
   for (const [name, value] of ISOLATION) headers.set(name, value);
@@ -154,9 +149,14 @@ async function playerBlob(
 
 /** A file of the player `id`, for anyone: the same URL for each video with the same player bytes,
  * so a browser keeps one copy of the engine. */
-async function playerFile(request: Request, env: Env, id: string, raw: string): Promise<Response> {
+async function playerFile(
+  capabilities: Capabilities<BindingsCapability>,
+  request: Request,
+  id: string,
+  raw: string,
+): Promise<Response> {
   const path = decodePath(raw);
-  const blob = path == null ? null : await playerBlob(env, id, path);
+  const blob = path == null ? null : await playerBlob(capabilities, id, path);
   if (blob == null) return text(404, "not found");
   // A player never changes.
   blob.headers.set("Cache-Control", "public, max-age=31536000, immutable");
@@ -168,14 +168,14 @@ async function playerFile(request: Request, env: Env, id: string, raw: string): 
  * its host data (`aula-host.json`, contract 1) or a cue. `setCookie` is the media cookie of a traded
  * grant; `extra` are the headers of the route, set last. */
 async function siteResponse(
+  capabilities: Capabilities<BindingsCapability>,
   request: Request,
-  env: Env,
   id: string,
   raw: string,
   setCookie: string | null | undefined,
   extra: readonly (readonly [string, string])[],
 ): Promise<Response> {
-  const site = await readSite(env.BUNDLES, id);
+  const site = await readSite(capabilities, id);
   if (site == null) return text(404, "no video at this link");
   let path = decodePath(raw);
   if (path == null) return text(404, "not found");
@@ -203,7 +203,7 @@ async function siteResponse(
   if (path.startsWith(`${CUE_FOLDER}/`)) {
     const hash = path.slice(CUE_FOLDER.length + 1);
     // The build made each cue that its player asks for: a cue that R2 does not have is a defect.
-    const object = CUE_HASH.test(hash) ? await env.BUNDLES.get(cueKey(hash)) : null;
+    const object = CUE_HASH.test(hash) ? await capabilities.bindings.BUNDLES.get(cueKey(hash)) : null;
     if (object == null) return text(404, "aula-cloud has no such cue");
     const headers = new Headers({
       "Content-Type": "application/octet-stream",
@@ -217,7 +217,7 @@ async function siteResponse(
   if (path === "" || path.endsWith("/")) path += "index.html";
   if (siteFile(site, path) == null) {
     // The build stored the player of the site before the link existed.
-    const blob = await playerBlob(env, site.player, path);
+    const blob = await playerBlob(capabilities, site.player, path);
     if (blob == null) return text(404, "not found");
     // A player never changes. An install is private: keep it out of shared caches.
     blob.headers.set("Cache-Control", "private, max-age=31536000, immutable");
@@ -232,7 +232,7 @@ async function siteResponse(
   // The page of a video plays in a frame of the web app, on the app's origin.
   if (path.endsWith(".html")) headers.set("Cross-Origin-Resource-Policy", "cross-origin");
   if (etagMatches(request.headers.get("If-None-Match"), etag)) return respond(null, headers, 304);
-  const fetched = await fileBody(env.BUNDLES, site, path, request.headers.get("Range"));
+  const fetched = await fileBody(capabilities, site, path, request.headers.get("Range"));
   if (fetched == null) return text(404, "not found");
   for (const [name, value] of fetched.headers) headers.set(name, value);
   if (request.method === "HEAD") {
@@ -255,13 +255,12 @@ function etagMatches(header: string | null | undefined, etag: string): boolean {
  * app, and the players of its pages on other origins (CORS). 404 when aula's host does not have it
  * either. */
 async function hostedFile(
-  capabilities: Capabilities<FetchCapability>,
+  capabilities: Capabilities<FetchCapability | BindingsCapability>,
   request: Request,
-  env: Env,
   path: string,
 ): Promise<Response> {
   if (request.method !== "GET" && request.method !== "HEAD") return text(405, "get a hosted file with GET");
-  const hosted = await readHosted(capabilities, env, path);
+  const hosted = await readHosted(capabilities, path);
   if (hosted == null) return text(404, "not found");
   if ("refused" in hosted) return text(404, `this app cannot get this hosted file: ${hosted.refused.message}`);
   const { object } = hosted;

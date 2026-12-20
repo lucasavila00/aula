@@ -11,6 +11,7 @@ import { join } from "node:path";
 import { expect, test } from "vitest";
 
 import { playerId, readPlayer, storePlayer } from "../src/player-files.ts";
+import { bindingsOf } from "./capabilities.ts";
 
 /** A plain fake R2 that keeps its objects and honours `If-None-Match: *`: a put of a key that it
  * has gives null and changes nothing. */
@@ -76,18 +77,19 @@ test("a player is stored one time: a second store of it writes no object", async
   const bucket = new FakeR2();
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a fake R2 bucket with the calls that a player store uses
   const r2 = bucket as unknown as R2Bucket;
+  const capabilities = bindingsOf({ BUNDLES: r2 });
   const id = await playerId(LISTED);
-  expect(await storePlayer(r2, streamOf(tar), LISTED, id)).toEqual({ _tag: "Right", right: null });
+  expect(await storePlayer(capabilities, streamOf(tar), LISTED, id)).toEqual({ _tag: "Right", right: null });
   expect(bucket.writes).toBe(4);
-  expect(Object.keys((await readPlayer(r2, id)) ?? {}).toSorted()).toEqual(Object.keys(FILES).toSorted());
-  expect(await storePlayer(r2, streamOf(tar), LISTED, id)).toEqual({ _tag: "Right", right: null });
+  expect(Object.keys((await readPlayer(capabilities, id)) ?? {}).toSorted()).toEqual(Object.keys(FILES).toSorted());
+  expect(await storePlayer(capabilities, streamOf(tar), LISTED, id)).toEqual({ _tag: "Right", right: null });
   expect(bucket.writes).toBe(4);
 });
 
 test("a player file that is not in player.files, or has other bytes, or is absent is refused", async () => {
   const tar = await makeTar();
   const refusal = async (files: typeof LISTED): Promise<string> => {
-    const stored = await storePlayer(emptyR2(), streamOf(tar), files, await playerId(files));
+    const stored = await storePlayer(bindingsOf({ BUNDLES: emptyR2() }), streamOf(tar), files, await playerId(files));
     if (stored._tag === "Right") throw new Error("no refusal");
     return stored.left.message;
   };

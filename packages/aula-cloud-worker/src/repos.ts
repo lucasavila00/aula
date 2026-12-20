@@ -5,7 +5,7 @@
 // is deleted, and a ref moves only forward.
 
 import type { Capabilities } from "@beff/diy";
-import type { FetchCapability } from "./capabilities.ts";
+import type { BindingsCapability, FetchCapability } from "./capabilities.ts";
 import { concat, FLUSH, pkt } from "./pkt.ts";
 
 /** The branch that only publish moves. */
@@ -27,9 +27,12 @@ export const validRepository = (name: string): boolean => name.length <= 63 && R
 const errorCode = (error: unknown): unknown => Reflect.get(Object(error), "code");
 
 /** The git repository of an aula repository, or null when there is none. Dispose of it (`using`). */
-export async function repository(artifacts: Artifacts, name: string): Promise<ArtifactsRepo | null | undefined> {
+export async function repository(
+  capabilities: Capabilities<BindingsCapability>,
+  name: string,
+): Promise<ArtifactsRepo | null | undefined> {
   try {
-    return await artifacts.get(name);
+    return await capabilities.bindings.ARTIFACTS.get(name);
   } catch (error) {
     if (errorCode(error) === "NOT_FOUND") return null;
     throw error;
@@ -37,11 +40,11 @@ export async function repository(artifacts: Artifacts, name: string): Promise<Ar
 }
 
 /** The names of the repositories, sorted. */
-export async function repositoryNames(artifacts: Artifacts): Promise<string[]> {
+export async function repositoryNames(capabilities: Capabilities<BindingsCapability>): Promise<string[]> {
   const names: string[] = [];
   let cursor: string | null | undefined;
   do {
-    const page = await artifacts.list(cursor == null ? { limit: 200 } : { limit: 200, cursor });
+    const page = await capabilities.bindings.ARTIFACTS.list(cursor == null ? { limit: 200 } : { limit: 200, cursor });
     names.push(...page.repos.map(({ name }) => name));
     cursor = page.cursor;
   } while (cursor != null);
@@ -52,18 +55,21 @@ export async function repositoryNames(artifacts: Artifacts): Promise<string[]> {
 export const password = (token: ArtifactsCreateTokenResult): string => token.plaintext.split("?expires=")[0] ?? "";
 
 /** The Artifacts repository of an aula repository; the first call makes it. */
-export async function makeRepository(artifacts: Artifacts, name: string): Promise<ArtifactsRepo> {
-  const found = await repository(artifacts, name);
+export async function makeRepository(
+  capabilities: Capabilities<BindingsCapability>,
+  name: string,
+): Promise<ArtifactsRepo> {
+  const found = await repository(capabilities, name);
   if (found != null) return found;
   try {
-    const created = await artifacts.create(name, { setDefaultBranch: "main" });
-    const repo = await artifacts.get(name);
+    const created = await capabilities.bindings.ARTIFACTS.create(name, { setDefaultBranch: "main" });
+    const repo = await capabilities.bindings.ARTIFACTS.get(name);
     await repo.revokeToken(created.token);
     return repo;
   } catch (error) {
     // Another call made it first.
     if (errorCode(error) !== "ALREADY_EXISTS") throw error;
-    return artifacts.get(name);
+    return capabilities.bindings.ARTIFACTS.get(name);
   }
 }
 
@@ -97,10 +103,14 @@ function tokenSecret(authorization: string | null | undefined): string | null | 
 }
 
 /** Keeps the email of the person of a write token in KV for the life of the token. */
-async function rememberToken(kv: KVNamespace, token: ArtifactsCreateTokenResult, email: string): Promise<void> {
+async function rememberToken(
+  capabilities: Capabilities<BindingsCapability>,
+  token: ArtifactsCreateTokenResult,
+  email: string,
+): Promise<void> {
   await Promise.all([
-    kv.put(`${TOKEN_KEY}${token.id}`, email, { expirationTtl: REMOTE_SECONDS }),
-    kv.put(`${TOKEN_INDEX_KEY}${await tokenFingerprint(password(token))}`, token.id, {
+    capabilities.bindings.OAUTH_KV.put(`${TOKEN_KEY}${token.id}`, email, { expirationTtl: REMOTE_SECONDS }),
+    capabilities.bindings.OAUTH_KV.put(`${TOKEN_INDEX_KEY}${await tokenFingerprint(password(token))}`, token.id, {
       expirationTtl: REMOTE_SECONDS,
     }),
   ]);
@@ -109,14 +119,14 @@ async function rememberToken(kv: KVNamespace, token: ArtifactsCreateTokenResult,
 /** The email of the person of the write token in an Authorization header, or null when the token
  * was not made by remote (or its record expired). */
 export async function tokenEmail(
-  kv: KVNamespace,
+  capabilities: Capabilities<BindingsCapability>,
   authorization: string | null | undefined,
 ): Promise<string | null | undefined> {
   const secret = tokenSecret(authorization);
   if (secret == null) return null;
-  const id = await kv.get(`${TOKEN_INDEX_KEY}${await tokenFingerprint(secret)}`);
+  const id = await capabilities.bindings.OAUTH_KV.get(`${TOKEN_INDEX_KEY}${await tokenFingerprint(secret)}`);
   if (id == null) return null;
-  return await kv.get(`${TOKEN_KEY}${id}`);
+  return await capabilities.bindings.OAUTH_KV.get(`${TOKEN_KEY}${id}`);
 }
 
 /** The plain git URL of a repository on the app, and a write token of one hour for its
@@ -128,15 +138,14 @@ export interface Remote {
 }
 
 export async function remote(
-  artifacts: Artifacts,
-  kv: KVNamespace,
+  capabilities: Capabilities<BindingsCapability>,
   app: URL,
   name: string,
   person: Person,
 ): Promise<Remote> {
-  using repo = await makeRepository(artifacts, name);
+  using repo = await makeRepository(capabilities, name);
   const token = await repo.createToken("write", REMOTE_SECONDS);
-  await rememberToken(kv, token, person.email);
+  await rememberToken(capabilities, token, person.email);
   return { url: `${app.origin}/git/${name}.git`, token: token.plaintext, person };
 }
 

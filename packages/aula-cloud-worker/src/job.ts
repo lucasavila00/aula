@@ -17,7 +17,8 @@
 import type { Capabilities } from "@beff/diy";
 
 import type { Built } from "./build.ts";
-import { type WallClockCapability, isoTime, parseTime } from "./capabilities.ts";
+import { type BindingsCapability, type WallClockCapability, isoTime, parseTime } from "./capabilities.ts";
+import { settings } from "./env.ts";
 import { Hold, type HoldCause, type HoldStore } from "./hold.ts";
 import { buildLimitReachedMessage, clockOf, HOUR_MS } from "./limits.ts";
 import {
@@ -66,13 +67,11 @@ export interface Ran {
 export interface JobParts {
   /** The name of the Durable Object: the job id (or the name of the merge of a publish). */
   readonly name: string;
-  readonly db: D1Database;
   readonly results: Results;
   readonly gate: Gate;
   readonly store: HoldStore;
   /** Stops the Container of the Job, when it has one. */
   readonly stopContainer: () => Promise<void>;
-  readonly buildsPerPersonPerHour: number;
 }
 
 /** The error of a job that the alarm stopped, by its state and the cause. */
@@ -102,18 +101,22 @@ export interface JobOwner {
 }
 
 /** The owner of the job of the Job `parts.name`. */
-export function jobOwner(capabilities: Capabilities<WallClockCapability>, parts: JobParts): JobOwner {
+export function jobOwner(
+  capabilities: Capabilities<WallClockCapability | BindingsCapability>,
+  parts: JobParts,
+): JobOwner {
   const now = capabilities.clock.wall;
   const id = parts.name;
+  const perHour = settings(capabilities.bindings).limits.buildsPerPersonPerHour;
 
   /** Ends the job `job` when it is not ended: with its result when R2 has one, else `stopped`. */
   const stopJob = async (job: string, cause: HoldCause): Promise<void> => {
-    const row = await jobOf(parts.db, job);
+    const row = await jobOf(capabilities, job);
     if (row == null || !jobIsActive(row)) return;
     const built =
       (await parts.results.read(job)) ??
       (await parts.results.write(job, { errors: stoppedError(row.state, cause), state: "stopped" }, null));
-    await jobEnded(capabilities, parts.db, job, built, row.step);
+    await jobEnded(capabilities, job, built, row.step);
   };
 
   const hold = new Hold(
@@ -143,19 +146,19 @@ export function jobOwner(capabilities: Capabilities<WallClockCapability>, parts:
 
   /** `accepted` → `refused`: the person reached `buildsPerPersonPerHour`. */
   const refuse = async (row: JobRecord, person: string, since: string): Promise<void> => {
-    const current = await jobOf(parts.db, row.id);
+    const current = await jobOf(capabilities, row.id);
     if (current?.state !== "accepted") return;
-    const stats = await buildsSince(parts.db, person, since, row.id);
+    const stats = await buildsSince(capabilities, person, since, row.id);
     const oldest = stats.oldest == null ? Number.NaN : parseTime(stats.oldest);
     const after = clockOf((Number.isNaN(oldest) ? now() : oldest) + HOUR_MS);
     const message = buildLimitReachedMessage({
-      limit: parts.buildsPerPersonPerHour,
+      limit: perHour,
       email: person,
       commit: row.commit,
       after,
     });
     const built = await parts.results.write(row.id, { errors: message, state: "refused" }, null);
-    await jobEnded(capabilities, parts.db, row.id, built, null);
+    await jobEnded(capabilities, row.id, built, null);
     console.log(
       JSON.stringify({
         message: "aula-cloud build refused",
@@ -172,9 +175,9 @@ export function jobOwner(capabilities: Capabilities<WallClockCapability>, parts:
       check(input, 1);
       await hold.locked(async () => {
         if ((await hold.read()) != null) return;
-        if ((await jobOf(parts.db, id)) != null) return;
+        if ((await jobOf(capabilities, id)) != null) return;
         await hold.set({ job: id, until: now() + ACCEPTED_MS, taken: false });
-        if (!(await acceptJob(parts.db, input, 1, createdAt))) await hold.clear();
+        if (!(await acceptJob(capabilities, input, 1, createdAt))) await hold.clear();
       });
     },
     start: async (input, n) => {
@@ -182,27 +185,27 @@ export function jobOwner(capabilities: Capabilities<WallClockCapability>, parts:
       return await hold.locked(async () => {
         if ((await hold.read()) != null) return false;
         await hold.set({ job: id, until: now() + ACCEPTED_MS, taken: false });
-        const made = await acceptJob(parts.db, input, n, isoTime(now()));
+        const made = await acceptJob(capabilities, input, n, isoTime(now()));
         if (!made) await hold.clear();
         return made;
       });
     },
     run: async (work) => {
-      const row = await jobOf(parts.db, id);
+      const row = await jobOf(capabilities, id);
       if (row?.state !== "accepted") return;
       await hold.run(async () => {
         const at = now();
         const since = isoTime(at - HOUR_MS);
         const person = row.pushed_by == null || row.pushed_by === "" ? null : row.pushed_by;
-        const window = person == null ? null : { pushedBy: person, since, perHour: parts.buildsPerPersonPerHour };
-        const queued = await step(at + QUEUED_MS, () => queueJob(parts.db, id, isoTime(at), window));
+        const window = person == null ? null : { pushedBy: person, since, perHour };
+        const queued = await step(at + QUEUED_MS, () => queueJob(capabilities, id, isoTime(at), window));
         if (!queued) {
           if (person != null) await refuse(row, person, since);
           await hold.clear();
           return;
         }
         if (!(await parts.gate.acquire(id))) return;
-        const running = await step(now() + RUNNING_MS, () => jobRunning(parts.db, id));
+        const running = await step(now() + RUNNING_MS, () => jobRunning(capabilities, id));
         if (!running) {
           await parts.gate.release(id);
           await hold.clear();
@@ -210,7 +213,7 @@ export function jobOwner(capabilities: Capabilities<WallClockCapability>, parts:
         }
         const ran = await work(row);
         const built = await parts.results.write(id, ran.built, ran.snapshot);
-        await jobEnded(capabilities, parts.db, id, built, ran.step);
+        await jobEnded(capabilities, id, built, ran.step);
         await parts.gate.release(id);
         await hold.clear();
       });

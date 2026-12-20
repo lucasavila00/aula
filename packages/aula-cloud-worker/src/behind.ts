@@ -1,9 +1,11 @@
 // Whether a site was made with an older aula than this app. The build of the Worker writes
 // AULA_VERSION: the version of @beff/aula that this release of @beff/aula-cloud ships with.
 
+import type { Capabilities } from "@beff/diy";
 import { behindListLine, behindWarning } from "aula-cloud-core";
 
 import type { Built } from "./build.ts";
+import type { BindingsCapability } from "./capabilities.ts";
 import { readSite } from "./site.ts";
 
 /** The version of @beff/aula, which the build of the Worker writes in (scripts/build.ts). */
@@ -34,26 +36,29 @@ function behind(site: { readonly aula: string }): boolean {
 
 /** The warning of a passed build whose site is older than this app, or null. */
 export async function behindOfBuild(
-  bucket: R2Bucket,
+  capabilities: Capabilities<BindingsCapability>,
   built: Built | null | undefined,
 ): Promise<string | null | undefined> {
-  const aula = await aulaOfBuild(bucket, built);
+  const aula = await aulaOfBuild(capabilities, built);
   return aula == null ? null : behindWarning(aula, AULA_VERSION);
 }
 
 /** The list line of a passed build whose site is older than this app, or null. */
 export async function behindListOfBuild(
-  bucket: R2Bucket,
+  capabilities: Capabilities<BindingsCapability>,
   built: Built | null | undefined,
 ): Promise<string | null | undefined> {
-  const aula = await aulaOfBuild(bucket, built);
+  const aula = await aulaOfBuild(capabilities, built);
   return aula == null ? null : behindListLine(aula, AULA_VERSION);
 }
 
 /** The aula of a passed build whose site is older than this app, or null. */
-async function aulaOfBuild(bucket: R2Bucket, built: Built | null | undefined): Promise<string | null | undefined> {
+async function aulaOfBuild(
+  capabilities: Capabilities<BindingsCapability>,
+  built: Built | null | undefined,
+): Promise<string | null | undefined> {
   if (built == null || "errors" in built) return null;
-  const site = await readSite(bucket, built.site);
+  const site = await readSite(capabilities, built.site);
   if (site == null || !behind(site)) return null;
   return site.aula;
 }

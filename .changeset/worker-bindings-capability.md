@@ -2,4 +2,4 @@
 "@beff/aula-cloud": patch
 ---
 
-The Worker of aula-cloud takes the bindings of workerd as a capability of its bag. A handler reads the bindings from the bag.
+The Worker of aula-cloud has one capabilities bag: the clock, the network, and the bindings of workerd. Each function that needs I/O takes that bag and reads from it.
