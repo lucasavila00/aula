@@ -7,7 +7,7 @@ import { fault, type FileUrl, type PinnedFile } from "aula-engine";
 import { CORE, G2P_DATA, SAMPLER } from "aula-engine/capability";
 
 /** The name of the shared value that holds the URL of the site root (`FilesLike.root`): a worker
- * reads the code of a video bundle and the cues of `cloud/voice` from it, not from its own URL (the
+ * reads the code of a video bundle and the cues of the voice of aula-cloud from it, not from its own URL (the
  * worker of a card is a `blob:` URL, and its player files are not in the site). */
 export const SITE_ROOT = "site-root";
 

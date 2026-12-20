@@ -6,7 +6,7 @@ import { expect, test } from "vitest";
 import { Parsers } from "../src/parsers.ts";
 
 test("CloudVoiceJson parses the voice, build and cue hashes, and refuses a missing cues list", () => {
-  const value = { voice: "cloud/voice:model:speaker", build: "the build", cues: ["a".repeat(64)] };
+  const value = { voice: "cloud-aura2/pandora:model:speaker", build: "the build", cues: ["a".repeat(64)] };
   const parsed = Parsers.CloudVoiceJson.safeParse(value);
   expect(parsed).toEqual({ success: true, data: value });
   expect(Parsers.CloudVoiceJson.safeParse({ voice: value.voice, build: value.build }).success).toBe(false);

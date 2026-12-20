@@ -152,19 +152,19 @@ const modules: LoadFile = async (path) => {
   return { url, exports: (await import(/* @vite-ignore */ url)) as unknown };
 };
 
-/** The file of the site root where aula-cloud describes the finished cues of `cloud/voice`
+/** The file of the site root where aula-cloud describes the finished cues of the voice of aula-cloud
  * (`{ "voice", "build", "cues" }`), and the folder of each cue (`aula-cue/<hash>`). Another host has
  * neither. */
 const CLOUD_VOICE_FILE = "aula-cloud-voice.json";
 
-/** The finished cues of `cloud/voice` of the page (cloud.ts of aula-voice): an error on a page that
+/** The finished cues of the voice of aula-cloud of the page (cloud.ts of aula-voice): an error on a page that
  * aula-cloud does not serve. */
 async function readCloudCues(): Promise<CloudCues> {
   const root = await siteRoot();
   const response = await fetch(new URL(CLOUD_VOICE_FILE, root));
   if (!response.ok) {
     throw new Error(
-      `only aula-cloud speaks cloud/voice: the page has no ${CLOUD_VOICE_FILE} (HTTP ${String(response.status)})`,
+      `only aula-cloud has the cues of its voice: the page has no ${CLOUD_VOICE_FILE} (HTTP ${String(response.status)})`,
     );
   }
   const json = parseJson(await response.text());
@@ -179,7 +179,7 @@ async function readCloudCues(): Promise<CloudCues> {
     build: data.build,
     read: async (hash) => {
       const cue = await fetch(new URL(`aula-cue/${hash}`, root));
-      if (!cue.ok) throw new Error(`aula-cloud has no cue ${hash} of cloud/voice (HTTP ${String(cue.status)})`);
+      if (!cue.ok) throw new Error(`aula-cloud has no cue ${hash} (HTTP ${String(cue.status)})`);
       return new Uint8Array(await cue.arrayBuffer());
     },
   };
@@ -191,7 +191,7 @@ let buildVoice: VoiceLike | null | undefined = null;
 const voiceOf = (build: BuildStart): VoiceLike => (buildVoice ??= portNarrator(build.narrator, build.workers));
 
 /** The root bag of this worker: the page's files, the clock, the values of the run, MathJax, the
- * Phonon runtime, the finished cues of `cloud/voice` on aula-cloud, the narrator of each voice,
+ * Phonon runtime, the finished cues of the voice of aula-cloud, the narrator of each voice,
  * which loads on its first cue, and the build's
  * capabilities over the ports of its `BuildStart` slot. */
 const capabilities: Capabilities<BuildTaskIo | CloudCuesCapability | NarratorCapability | PhononCapability> =

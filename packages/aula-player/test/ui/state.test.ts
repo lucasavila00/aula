@@ -123,7 +123,7 @@ test("the start state: the menu closed, each setting at the video's value (the c
     },
     language: "en",
     voices: pageVoices("en"),
-    recommended: null,
+    hostNarrator: null,
     page: "full",
     catalog: CATALOG,
     videoValues: {
@@ -455,47 +455,50 @@ test("the Narrator row shows on a page with a voice to pick: at the start, and a
 });
 
 /** The video two-columns of aula/aula on the player `page`, with the voices aula/aula and
- * cloud/voice, and cloud/voice picked. */
+ * cloud-aura2/pandora, and cloud-aura2/pandora picked. */
 const onCloudVoice = (page: "full" | "lite"): UiState =>
-  after(startOn("en", ["aula/aula", "cloud/voice"], page, CATALOG, null), kept(viewer("cloud/voice"), VIDEO), {
-    type: "video",
-    name: "two-columns",
-    theme: themeOf("aula/aula"),
-  }).state;
+  after(
+    startOn("en", ["aula/aula", "cloud-aura2/pandora"], page, CATALOG, null),
+    kept(viewer("cloud-aura2/pandora"), VIDEO),
+    {
+      type: "video",
+      name: "two-columns",
+      theme: themeOf("aula/aula"),
+    },
+  ).state;
 
-test("a voice that the host recommends is 'Use recommended' for every video; a kept voice wins; with none, the video's voice", () => {
-  const cloud = (narrator: Choice<string>, recommended: string | null | undefined): UiState =>
+test("the narrator of the host starts the player and is 'Use recommended' for every video; a kept voice wins; with none, the video's voice", () => {
+  const cloud = (narrator: Choice<string>, hostNarrator: string | null | undefined): UiState =>
     after(
-      startOn("en", ["aula/aula", "cloud/voice", "phonon/maeve"], "full", CATALOG, recommended),
+      startOn("en", ["aula/aula", "cloud-aura2/pandora", "phonon/maeve"], "full", CATALOG, hostNarrator),
       kept(narrator, VIDEO),
       { type: "video", name: "voice-phonon", theme: themeOf("phonon/maeve") },
     ).state;
-  const first = cloud(VIDEO, "cloud/voice");
-  expect(first.videoValues.narrator).toBe("cloud/voice");
-  expect(voiceChoice(first)).toEqual({ picked: "cloud/voice" });
+  const first = cloud(VIDEO, "cloud-aura2/pandora");
+  expect(first.videoValues.narrator).toBe("cloud-aura2/pandora");
+  expect(voiceChoice(first)).toEqual({ picked: "cloud-aura2/pandora" });
   expect(banner(first)).toBeNull();
   // "Use recommended" changes at once: no download of the video's Phonon voice.
-  const used = after(cloud(viewer("aula/aula"), "cloud/voice"), { type: "voice click", picked: null });
-  expect(used.effects[0]).toContainEqual({ kind: "expect", voice: "cloud/voice" });
-  expect(used.effects[0]).toContainEqual({ kind: "use voice", choice: { picked: "cloud/voice" } });
+  const used = after(cloud(viewer("aula/aula"), "cloud-aura2/pandora"), { type: "voice click", picked: null });
+  expect(used.effects[0]).toContainEqual({ kind: "expect", voice: "cloud-aura2/pandora" });
+  expect(used.effects[0]).toContainEqual({ kind: "use voice", choice: { picked: "cloud-aura2/pandora" } });
   expect(used.state.settings.narrator).toEqual(VIDEO);
-  // The kept voice of a viewer wins, and the banner offers cloud/voice.
-  const maeve = cloud(viewer("phonon/maeve"), "cloud/voice");
+  // The kept voice of a viewer wins, and the banner offers the narrator of the host.
+  const maeve = cloud(viewer("phonon/maeve"), "cloud-aura2/pandora");
   expect(voiceChoice(maeve)).toEqual({ picked: "phonon/maeve" });
-  expect(banner(maeve)).toEqual({ recommended: "cloud/voice", picked: "phonon/maeve" });
-  // With no recommended voice from the host, cloud/voice among the voices changes nothing.
+  expect(banner(maeve)).toEqual({ recommended: "cloud-aura2/pandora", picked: "phonon/maeve" });
+  // With no narrator of the host, a voice of aula-cloud among the voices changes nothing.
   const none = cloud(VIDEO, null);
   expect(voiceChoice(none)).toEqual({ picked: null });
   expect(none.videoValues.narrator).toBe("phonon/maeve");
-  expect(voiceChoice(onMaeve())).toEqual({ picked: null });
 });
 
 test("the player lite has no Narrator row and no banner, even with the video's voice on the page", () => {
   const full = onCloudVoice("full");
   expect(rowShown(full, "narrator")).toBe(true);
-  expect(banner(full)).toEqual({ recommended: "aula/aula", picked: "cloud/voice" });
+  expect(banner(full)).toEqual({ recommended: "aula/aula", picked: "cloud-aura2/pandora" });
   const lite = onCloudVoice("lite");
-  expect(voiceChoice(lite)).toEqual({ picked: "cloud/voice" });
+  expect(voiceChoice(lite)).toEqual({ picked: "cloud-aura2/pandora" });
   expect(rowShown(lite, "narrator")).toBe(false);
   expect(items(reduce(lite, { type: "settings click" }).state)).not.toContain("narrator");
   expect(banner(lite)).toBeNull();

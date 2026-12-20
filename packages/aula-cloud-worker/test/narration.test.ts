@@ -1,4 +1,4 @@
-// The voice `cloud/voice` (src/narration.ts): the table of the model and the speaker of each
+// The voice of aula-cloud (src/narration.ts): the table of the voice id, the model and the speaker of each
 // language, the input shape that each model gets, and its speech as the WAV file of the model. The
 // end-to-end call of the Worker is packages/web-tests/tests/cloud.spec.ts.
 /// <reference types="node" />
@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 
 import { expect, test } from "vitest";
 
-import { VOICE_TABLE, cueVoice, type NarrationEnv, speak } from "../src/narration.ts";
+import { VOICE_TABLE, cueVoice, type NarrationEnv, narratorId, speak } from "../src/narration.ts";
 import { NO_NETWORK } from "./capabilities.ts";
 
 /** One call of the fake `AI` binding. */
@@ -65,16 +65,17 @@ function dataUrl(bytes: Uint8Array, type: string): string {
   return `data:${type};base64,${btoa(binary)}`;
 }
 
-test("one table picks the model and the speaker of each language, and both are in the cue key", () => {
+test("one table picks the voice id, the model and the speaker of each language, and all are in the cue key", () => {
   expect(VOICE_TABLE).toEqual({
-    en: { model: "@cf/deepgram/aura-2-en", speaker: "pandora" },
-    es: { model: "@cf/deepgram/aura-2-es", speaker: "aquila" },
-    "pt-BR": { model: "google/gemini-3.8-flash-tts", speaker: "Kore" },
+    en: { id: "cloud-aura2/pandora", model: "@cf/deepgram/aura-2-en", speaker: "pandora" },
+    es: { id: "cloud-aura2/aquila", model: "@cf/deepgram/aura-2-es", speaker: "aquila" },
+    "pt-BR": { id: "cloud-gemini/kore", model: "google/gemini-3.8-flash-tts", speaker: "Kore" },
   });
-  expect(cueVoice({ AULA_LANGUAGE: "en" })).toBe("cloud/voice:@cf/deepgram/aura-2-en:pandora");
-  expect(cueVoice({ AULA_LANGUAGE: "es" })).toBe("cloud/voice:@cf/deepgram/aura-2-es:aquila");
-  expect(cueVoice({ AULA_LANGUAGE: "pt-BR" })).toBe("cloud/voice:google/gemini-3.8-flash-tts:Kore");
-  expect(() => cueVoice({ AULA_LANGUAGE: "fr" })).toThrow('the language "fr" has no voice of cloud/voice');
+  expect(cueVoice({ AULA_LANGUAGE: "en" })).toBe("cloud-aura2/pandora:@cf/deepgram/aura-2-en:pandora");
+  expect(cueVoice({ AULA_LANGUAGE: "es" })).toBe("cloud-aura2/aquila:@cf/deepgram/aura-2-es:aquila");
+  expect(cueVoice({ AULA_LANGUAGE: "pt-BR" })).toBe("cloud-gemini/kore:google/gemini-3.8-flash-tts:Kore");
+  expect(narratorId({ AULA_LANGUAGE: "pt-BR" })).toBe("cloud-gemini/kore");
+  expect(() => cueVoice({ AULA_LANGUAGE: "fr" })).toThrow('the language "fr" has no voice of aula-cloud');
 });
 
 test("an en speech calls aura-2-en with pandora, and its WAV comes back as the model gives it", async () => {

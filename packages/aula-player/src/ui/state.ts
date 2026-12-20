@@ -114,9 +114,10 @@ export interface UiState {
   /** The voices of the page (`PageData.voices`): the voices of the site that speak its language.
    * The dialog of the voices lists only these. */
   voices: readonly string[];
-  /** The voice that the host of the page recommends (`Site.recommended`): "Use recommended" gives
-   * it for every video. Null: the voice that each video recommends. */
-  recommended: string | null | undefined;
+  /** The voice whose cues the host of the page made (`PageData.narrator`, aula-cloud): the player
+   * starts with it, and "Use recommended" gives it for every video. Null: each video's
+   * recommended voice. */
+  hostNarrator: string | null | undefined;
   /** The player of the page: the player lite has no Narrator row, no dialog of the voices and no
    * "Use recommended" banner. */
   page: PlayerPage;
@@ -508,7 +509,7 @@ export function start(
   voices: readonly string[],
   page: PlayerPage,
   catalog: NarrationCatalog | null | undefined,
-  recommended: string | null | undefined,
+  hostNarrator: string | null | undefined,
 ): UiState {
   return {
     menu: { open: false },
@@ -522,10 +523,10 @@ export function start(
       mix: VIDEO,
       mode: VIDEO,
     },
-    videoValues: videoValues(null, SETTINGS_DEFAULTS.mode, catalog, recommended),
+    videoValues: videoValues(null, SETTINGS_DEFAULTS.mode, catalog, hostNarrator),
     language,
     voices,
-    recommended,
+    hostNarrator,
     page,
     catalog,
     muted: false,
@@ -595,14 +596,14 @@ export const pageColors = (state: UiState): { accent: string; stage: string } | 
   state.look == null ? null : { accent: state.look.page.accent[pageMode(state)], stage: state.look.background };
 
 /** The player's setting of the voice for the build, with the narrator `narrator` on a page whose
- * host recommends `recommended`: the video's value is "Use recommended", which is `recommended`,
- * or null (the voice that the video recommends) when the host recommends none. */
-export const choiceOf = (narrator: Choice<string>, recommended: string | null | undefined): VoiceChoice => ({
-  picked: narrator._tag === "video" ? recommended : narrator.value,
+ * host narrated with `hostNarrator`: the video's value is "Use recommended", which is
+ * `hostNarrator`, or null (the voice that the video recommends) when the host narrated none. */
+export const choiceOf = (narrator: Choice<string>, hostNarrator: string | null | undefined): VoiceChoice => ({
+  picked: narrator._tag === "video" ? hostNarrator : narrator.value,
 });
 
 /** The player's setting of the voice in `state`, as the build takes it. */
-export const voiceChoice = (state: UiState): VoiceChoice => choiceOf(state.settings.narrator, state.recommended);
+export const voiceChoice = (state: UiState): VoiceChoice => choiceOf(state.settings.narrator, state.hostNarrator);
 
 /** The player's pauses and mix in `state`, as the build takes them (#1115): the video's pauses
  * are null, so the build uses the pauses of the theme of each video. */
@@ -1077,12 +1078,12 @@ const choose = (state: UiState, picked: Choice<string>): Step => {
 };
 
 /** The viewer chose `picked` for the video. From the pick to the first sound of the new voice, the
- * player waits once, at its place. The setting changes at once for aula-voice and `cloud/voice`; a Phonon voice first
+ * player waits once, at its place. The setting changes at once for aula-voice and a cloud voice; a Phonon voice first
  * downloads its files (`prepare`), and the setting changes when they are here. A newer pick stops
  * the download of the one before. */
 function pick(state: UiState, picked: Choice<string>): Step {
   const before: UiEffect[] = state.picking ? [{ kind: "cancel load" }] : [];
-  const voice = effectiveVoice(state.videoValues.narrator, choiceOf(picked, state.recommended));
+  const voice = effectiveVoice(state.videoValues.narrator, choiceOf(picked, state.hostNarrator));
   before.push({ kind: "expect", voice });
   if (voiceOf(state, voice).provider !== "phonon") {
     const chosen = choose(state, picked);
@@ -1211,7 +1212,9 @@ export function reduce(state: UiState, event: UiEvent): Step {
         videoValues: {
           ...state.videoValues,
           narrator:
-            state.video?.theme == null ? (state.recommended ?? event.catalog.defaultVoice) : state.videoValues.narrator,
+            state.video?.theme == null
+              ? (state.hostNarrator ?? event.catalog.defaultVoice)
+              : state.videoValues.narrator,
           mix: event.catalog.mix,
         },
       });
@@ -1225,7 +1228,7 @@ export function reduce(state: UiState, event: UiEvent): Step {
         videoValues:
           event.theme == null
             ? state.videoValues
-            : videoValues(event.theme, state.videoValues.mode, state.catalog, state.recommended),
+            : videoValues(event.theme, state.videoValues.mode, state.catalog, state.hostNarrator),
         video: { name: event.name, theme: event.theme },
         look: event.theme ?? state.look,
       });

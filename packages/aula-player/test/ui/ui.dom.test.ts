@@ -163,7 +163,7 @@ const open = (
   fake: Fake,
   full: Element | null | undefined,
   voices?: readonly string[] | null | undefined,
-  recommended?: string | null | undefined,
+  hostNarrator?: string | null | undefined,
 ): Ui => {
   unmountDialogs();
   document.body.innerHTML = markup(ENGLISH);
@@ -201,7 +201,7 @@ const open = (
   const ui = createUi(
     dom,
     edge,
-    voices == null ? started("en") : start("en", voices, "full", CATALOG, recommended),
+    voices == null ? started("en") : start("en", voices, "full", CATALOG, hostNarrator),
     ENGLISH,
   );
   // Each event shows its new state at once, as the hand-written render did: React shows the menu
@@ -827,12 +827,12 @@ test("a site of aula site --copy-assets lists only the voices it bundles in the 
   settingsButton().click();
   menuItem("narrator").click();
   expect(rows()).toEqual(["", "aula/aula", "phonon/hugh"]);
-  // On aula-cloud, the host recommends cloud/voice, and it is first.
-  open(fakeEdge(memory()), null, ["aula/aula", "cloud/voice", "phonon/hugh"], "cloud/voice");
+  // On aula-cloud, the voice of the build is the narrator of the host, and it is first.
+  open(fakeEdge(memory()), null, ["aula/aula", "cloud-aura2/pandora", "phonon/hugh"], "cloud-aura2/pandora");
   settingsButton().click();
   menuItem("narrator").click();
-  expect(rows()).toEqual(["", "cloud/voice", "aula/aula", "phonon/hugh"]);
-  expect(voiceRow("Use recommended (Cloud)").getAttribute("data-voice")).toBe("");
+  expect(rows()).toEqual(["", "cloud-aura2/pandora", "aula/aula", "phonon/hugh"]);
+  expect(voiceRow("Use recommended (Pandora)").getAttribute("data-voice")).toBe("");
   open(fakeEdge(memory()), null);
   settingsButton().click();
   menuItem("narrator").click();

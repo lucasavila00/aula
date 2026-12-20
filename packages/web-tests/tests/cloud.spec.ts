@@ -1260,8 +1260,14 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       headers: { Cookie: `aula-session=${session}` },
     });
     expect(target.status).toBe(200);
-    // No kept setting: the player full of aula-cloud speaks the cues of the build at once.
+    // No kept setting: the player full of aula-cloud starts with the voice of the build (the
+    // narrator of the page data), speaks its cues at once and downloads no voice model.
     const cueRequest = page.waitForRequest(/\/aula-cue\/[0-9a-f]{64}$/, { timeout: 120_000 });
+    const pageRequests: string[] = [];
+    const ask = (request: { url(): string }) => {
+      pageRequests.push(request.url());
+    };
+    page.on("request", ask);
     const answer = await page.goto(link);
     expect(page.url()).toBe(link);
     expect(answer?.headers()["cross-origin-opener-policy"]).toBe("same-origin");
@@ -1276,6 +1282,8 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     const hostRequests = cloud.host.requests.length;
     await plays(page);
     cue = (await cueRequest).url().split("/").pop() ?? "";
+    page.off("request", ask);
+    expect(pageRequests.filter((url) => url.includes(hostedSha256))).toEqual([]);
     // The video plays with no request to aula's host.
     expect(cloud.host.requests.length).toBe(hostRequests);
     // The built site serves a Range request of a file of its tar and a 404 for a missing path.
@@ -1297,7 +1305,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     const voice = await fetch(`${MEDIA}/s/${id}/aula-cloud-voice.json`, { headers });
     expect(voice.status).toBe(200);
     expect(await voice.json()).toEqual({
-      voice: "cloud/voice:@cf/deepgram/aura-2-en:pandora",
+      voice: "cloud-aura2/pandora:@cf/deepgram/aura-2-en:pandora",
       build: expect.any(String),
       cues: expect.arrayContaining([expect.stringMatching(/^[0-9a-f]{64}$/)]),
     });
@@ -1305,19 +1313,24 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
 
   await test.step("Cloud speaks the video from the cues of its build at once, with captions, and calls no model", async () => {
     const calls = aiCalls().length;
-    // Still no kept setting: "Use recommended" is cloud/voice.
+    // Still no kept setting: "Use recommended" is the voice of the build.
     await page.goto(preview("maria/two-columns", "two-columns"));
     const frame = page.frameLocator("iframe");
     const player = frame.locator("main");
     await expect(player).toHaveAttribute("data-build", "done", { timeout: 120_000 });
-    await expect(frame.locator(".build-tag .playing-voice")).toHaveText("voice cloud/voice", { timeout: 120_000 });
-    // The page of the site is the player full: its Narrator row lists cloud/voice first, as the
-    // recommended voice.
+    await expect(frame.locator(".build-tag .playing-voice")).toHaveText("voice cloud-aura2/pandora", {
+      timeout: 120_000,
+    });
+    // The page of the site is the player full: its Narrator row lists the voice of the build
+    // first, as the recommended voice.
     await press(frame.getByRole("button", { name: "Settings" }), frame);
     await frame.getByRole("menuitem", { name: /^Narrator/ }).click();
     const dialog = frame.getByRole("dialog", { name: "Narrator" });
-    await expect(dialog.locator(".voices-list button").first()).toHaveAccessibleName(/^Use recommended \(Cloud\)/);
-    await expect(dialog.locator(".voices-list section button").first()).toHaveAttribute("data-voice", "cloud/voice");
+    await expect(dialog.locator(".voices-list button").first()).toHaveAccessibleName(/^Use recommended \(Pandora\)/);
+    await expect(dialog.locator(".voices-list section button").first()).toHaveAttribute(
+      "data-voice",
+      "cloud-aura2/pandora",
+    );
     await dialog.getByRole("button", { name: "Close" }).click();
     await expect(dialog).toBeHidden();
     await frame.locator("main .play").click();
@@ -1338,6 +1351,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       const dialog = frame.getByRole("dialog", { name: "Narrator" });
       await dialog.getByRole("button", { name: /^Cloud/ }).click();
       await expect(dialog).toBeHidden();
+      // The player of an older aula names the voice of aula-cloud `cloud/voice`.
       await expect(frame.locator(".build-tag .playing-voice")).toHaveText("voice cloud/voice", { timeout: 120_000 });
       await expect(player).toHaveAttribute("data-build", "done", { timeout: 120_000 });
       await frame.locator("main .play").click();
@@ -1380,7 +1394,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     const bundle: unknown = await (await openFile(`${card}aula-bundle.json`)).json();
     expect(Reflect.get(Object(bundle), "title")).toBe("Two Columns");
     expect(await (await openFile(`${MEDIA}/card/${token}/s/${site}/aula-cloud-voice.json`)).json()).toEqual({
-      voice: "cloud/voice:@cf/deepgram/aura-2-en:pandora",
+      voice: "cloud-aura2/pandora:@cf/deepgram/aura-2-en:pandora",
       build: expect.any(String),
       cues: expect.arrayContaining([expect.stringMatching(/^[0-9a-f]{64}$/)]),
     });
@@ -1598,9 +1612,9 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(log.blocked).toEqual([]);
   });
 
-  await test.step("Play of a card whose build made no cue of cloud/voice shows the refusal of watch, and the link stays", async () => {
-    // A copy of the build of Carol's commit at another commit, whose site has no cue of
-    // cloud/voice: every build of the app narrates, so the test writes it in R2.
+  await test.step("Play of a card whose build made no cue of the cloud voice shows the refusal of watch, and the link stays", async () => {
+    // A copy of the build of Carol's commit at another commit, whose site has no cue of the cloud
+    // voice: every build of the app narrates, so the test writes it in R2.
     const carol = commits["carol/columns"] ?? "";
     const built = Object(r2Json(app, `jobs/finance@${carol}/build/1.json`));
     const carolSite = String(Reflect.get(built, "site"));
@@ -1626,7 +1640,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     const card = view.getByRole("article");
     await card.getByRole("button", { name: "Play" }).click();
     await expect(card.locator(".refused")).toHaveText(
-      `watch refused:\n${link} does not play in the chat: its build made no cue of cloud/voice. Open it in the app.`,
+      `watch refused:\n${link} does not play in the chat: its build made no cue of the voice of aula-cloud. Open it in the app.`,
     );
     await expect(card.locator("iframe")).toHaveCount(0);
     await card.getByRole("link", { name: `Open in the app: ${link}` }).click();

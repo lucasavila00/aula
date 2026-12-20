@@ -1,6 +1,6 @@
 # aula-cloud-core
 
-The data of aula-cloud's web pages and chat cards, the finished cues of `cloud/voice`, and the link formats that the Worker, the web app and the player share. It has no I/O, no React and no Worker API. Its layer is `core`: it imports no other workspace package.
+The data of aula-cloud's web pages and chat cards, the finished cues of the cloud voice, and the link formats that the Worker, the web app and the player share. It has no I/O, no React and no Worker API. Its layer is `core`: it imports no other workspace package.
 
 | File | Contents |
 | --- | --- |
@@ -9,7 +9,7 @@ The data of aula-cloud's web pages and chat cards, the finished cues of `cloud/v
 | `src/diff.ts` | `Snapshot` and its items, chapters and videos, and `Diff` and its videos and chapters. The Worker makes a diff on demand from two snapshots. |
 | `src/card.ts` | `Card`, the data of one card of the tool `show` (the title, project, draft or published, and link), and `cardLine`. |
 | `src/limits.ts` | The limits of an install (`LimitsOf`, `Limits`), the var of the Worker of each (`LIMIT_VARS`, `limitsOf`), and the check of a limit (`isLimit`: a whole number of 1 or more). |
-| `src/parsers.ts` | `CloudVoiceJson` (the voice, build and cue hashes of the finished cues of `cloud/voice` of a site), `AulaBuildJson` and its errors and times, `NarrationCuesRequest` and `NarrationCuesAnswer` of contract 1, and their Beff parsers (`Parsers`). |
+| `src/parsers.ts` | `CloudVoiceJson` (the voice, build and cue hashes of the finished cues of the cloud voice of a site), `AulaBuildJson` and its errors and times, `NarrationCuesRequest` and `NarrationCuesAnswer` of contract 1, and their Beff parsers (`Parsers`). |
 | `src/index.ts` | The package entry: every type and helper above. |
 
 `aula-cloud-worker` uses it for the limits, the props that it sends, the cards that it returns, the `CloudVoiceJson` that it writes for a site and each narration request; `@beff/aula-cloud` uses it for the limits of `aula-cloud.jsonc`; `@beff/aula-cli` uses it for the metadata file and the narration answers of `aula build`; `aula-cloud-client` uses it for the pages and the card view; `aula-player` reads `CloudVoiceJson` with its parser. The shared types make a wrong prop a type error in both.

@@ -34,29 +34,6 @@ export function pageData(document: {
   return { ...data, weights: { ...data.weights, url: new URL(data.weights.url, document.baseURI).href } };
 }
 
-/** The voices that the host of the page adds to the voices of the site: the content of each
- * `<meta name="aula-voice" content="<voice>">`. aula-cloud adds `cloud/voice` to the pages whose
- * build made its cues; `aula site` and `aula web` add none. */
-export function hostVoices(document: {
-  querySelectorAll(selector: string): Iterable<{ getAttribute(name: string): string | null | undefined }>;
-}): string[] {
-  return [...document.querySelectorAll('meta[name="aula-voice"]')]
-    .map((meta) => meta.getAttribute("content")?.trim() ?? "")
-    .filter((voice) => voice !== "");
-}
-
-/** The voice that the host of the page recommends for every video: the content of
- * `<meta name="aula-recommended-voice" content="<voice>">`, or null when the page has none. aula-cloud
- * recommends `cloud/voice` on the pages whose build made its cues; `aula site` and `aula web`
- * recommend none, so each video speaks with its own recommended voice. */
-export function hostRecommended(document: {
-  querySelectorAll(selector: string): Iterable<{ getAttribute(name: string): string | null | undefined }>;
-}): string | null | undefined {
-  const [meta] = document.querySelectorAll('meta[name="aula-recommended-voice"]');
-  const voice = meta?.getAttribute("content")?.trim() ?? "";
-  return voice === "" ? null : voice;
-}
-
 /** The language of the repository, from the page's data. */
 export const pageLanguage = (capabilities: Capabilities<DocumentCapability>): NarrationLanguage =>
   pageData(capabilities.document).language;
@@ -70,8 +47,8 @@ export function readSite(capabilities: Capabilities<DocumentCapability | PageCap
   const data = pageData(capabilities.document);
   return {
     language: data.language,
-    voices: [...data.voices, ...hostVoices(capabilities.document)],
-    recommended: hostRecommended(capabilities.document),
+    voices: data.voices,
+    narrator: data.narrator,
     weights: data.weights,
     isolationFailed:
       !capabilities.page.isolated && capabilities.document.documentElement.hasAttribute(ISOLATION_FAIL_MARK),

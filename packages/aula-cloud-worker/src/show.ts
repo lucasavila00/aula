@@ -5,7 +5,7 @@
 // player (the player lite). The link Open in the app is `ui/open-link`. The card does not publish.
 // The tool watch, that only the card calls on Play, gives the card URL of the site of a link
 // (media-auth.ts) and the URL of its player (`/public/player/<player id>/lite.html`): the result of
-// show holds no token. The card plays only the cues of `cloud/voice` of the build: watch refuses a
+// show holds no token. The card plays only the cues of the voice of aula-cloud of the build: watch refuses a
 // site whose build made none.
 
 import type { Capabilities } from "@beff/diy";
@@ -140,7 +140,9 @@ export async function watch(
   const stored = await readSite(env.BUNDLES, site);
   if (stored == null) return { refused: `${link} is no video: its site is missing` };
   if (stored.cloud == null) {
-    return { refused: `${link} does not play in the chat: its build made no cue of cloud/voice. Open it in the app.` };
+    return {
+      refused: `${link} does not play in the chat: its build made no cue of the voice of aula-cloud. Open it in the app.`,
+    };
   }
   return {
     site: await cardUrl(capabilities, config, site, built.video === "" ? "" : `${built.video}/`),

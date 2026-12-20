@@ -171,7 +171,7 @@ const REGISTRY = "registry.npmjs.org";
 const HOSTED_HOST = "aula.lucasavila.com";
 /** The host name of the repository's git in the Container. */
 const SOURCE_HOST = "source";
-/** The host name of the narration of `cloud/voice` in the Container (narration-worker.ts). */
+/** The host name of the narration of the voice of aula-cloud in the Container (narration-worker.ts). */
 const NARRATION_HOST = "narration";
 /** The longest errors that a build keeps: the end of the output. */
 export const ERRORS_LENGTH = 20_000;
