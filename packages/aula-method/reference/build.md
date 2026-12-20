@@ -57,7 +57,7 @@ The hash of a cue is 64 lowercase hexadecimal characters. The aula of the video 
 
 ### The metadata file
 
-The file is JSON. Each field in the tables is required, unless the row says that it is optional. A field that can have no value is `null`; it is never absent. The cloud gives `--narration` and `--thumbnails`, so a cloud file has `narration`, `times.narration` and `videos[].thumbnail`.
+The file is JSON. Each field in the tables is required. A field that can have no value is `null`; it is never absent.
 
 Fields of every metadata file:
 
@@ -87,12 +87,12 @@ More fields when `result` is `"built"`:
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `times` | `{ "check": number, "narration"?: number, "site": number }` | The time of each phase, in milliseconds. `narration` is present when the command has `--narration`. |
+| `times` | `{ "check": number, "narration": number \| null, "site": number }` | The time of each phase, in milliseconds. `narration` is `null` when the command has no `--narration`. |
 | `site` | `BuildSite` | What the site lists. The web app shows it. |
 | `videos` | list of `BuildVideo`, 1 or more | Each video of the site, in the order of the site. |
 | `npm` | `BuildNpm` | The player: the files of `aula-npm/` of `dist/`. |
 | `cdn` | list of `BuildCdn` | Each file of aula's CDN that a player of this site can load. The install has each of them before the build passes. |
-| `narration` | `BuildNarration` | The cloud voice of the site. It is present when the command has `--narration`. The Worker refuses a cloud file with no `narration`. |
+| `narration` | `BuildNarration` \| null | The cloud voice of the site. It is `null` when the command has no `--narration`. The Worker refuses a cloud file whose `narration` is `null`. |
 | `snapshot` | `Snapshot` | The snapshot of the check: the input of the diff of two builds. Its shape does not change: `aula`, and `videos` with `id`, `title`, `head` and `chapters` (`id`, `heading`, `fingerprint`, `items`). The Worker stores it and gives it to the diff as it is. |
 
 `BuildSite`:
@@ -111,7 +111,7 @@ More fields when `result` is `"built"`:
 | `description` | string \| null | Its first paragraph. | `null` |
 | `chapters` | integer | How many chapters it has. | `4` |
 | `page` | string | The path of the page of its player, from the site root. It is `""` or it ends with `/`. A link of the app opens it. | `"first-week/"` |
-| `thumbnail` | string | The path of the PNG of the video, from `--thumbnails`. It is present when the command has `--thumbnails`. The Worker reads this file and refuses a cloud file that has none. | `"/tmp/aula-thumbnails/first-week.png"` |
+| `thumbnail` | string \| null | The path of the PNG of the video, from `--thumbnails`. It is `null` when the command has no `--thumbnails`. The Worker reads this file and refuses a cloud file whose `thumbnail` is `null`. | `"/tmp/aula-thumbnails/first-week.png"` |
 
 `BuildNpm`:
 

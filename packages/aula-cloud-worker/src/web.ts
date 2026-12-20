@@ -278,7 +278,7 @@ async function jobRowOf(capabilities: Capabilities<BindingsCapability>, row: Job
   return {
     id: row.id,
     kind: row.kind,
-    project: row.project,
+    project: row.repository,
     branch: row.branch,
     commit: row.commit,
     video: valueOrNull(row.video),
@@ -291,7 +291,7 @@ async function jobRowOf(capabilities: Capabilities<BindingsCapability>, row: Job
     queued_at: valueOrNull(row.queued_at),
     ended_at: valueOrNull(row.ended_at),
     time: relativeTime(row.created_at, now),
-    version: await versionOfBuild(capabilities, row.project, row.branch, row.commit),
+    version: await versionOfBuild(capabilities, row.repository, row.branch, row.commit),
   };
 }
 
@@ -302,7 +302,7 @@ async function deploymentRowOf(
   now: number,
 ): Promise<DeploymentRow> {
   const job = await jobRowOf(capabilities, row, now);
-  const version = (await versionsOfRepository(capabilities, row.project)).find((one) => one.commit === row.commit);
+  const version = (await versionsOfRepository(capabilities, row.repository)).find((one) => one.commit === row.commit);
   return { ...job, draft: version?.draft ?? row.branch };
 }
 
@@ -702,11 +702,11 @@ async function jobRecords(
 ): Promise<JobRecord[]> {
   const archived = repository == null ? new Set(await archivedRepositories(capabilities)) : new Set<string>();
   const rows = await jobs(capabilities, {
-    project: repository,
+    repository,
     ...(branch == null ? {} : { branch }),
     before: before == null || before === "" ? null : before,
   });
-  return rows.filter((row) => !archived.has(row.project));
+  return rows.filter((row) => !archived.has(row.repository));
 }
 
 /** The page of the builds of every repository: every job, newest first. */
@@ -776,10 +776,10 @@ async function jobPage(
   if (!validRepository(input.project)) return failure(404, "not found");
   const row = await jobOf(capabilities, `${input.project}@${input.commit}/${input.kind}/${String(input.n)}`);
   if (row == null) return failure(404, "not found");
-  if ((await archivedRepository(capabilities, row.project)) != null) return failure(404, "not found");
+  if ((await archivedRepository(capabilities, row.repository)) != null) return failure(404, "not found");
   const built = await readJob(capabilities, row.id);
   const errors = built != null && "errors" in built ? built.errors : valueOrNull(row.error);
-  const videos = await videosOf(capabilities, row.project, built, row.commit, row.id);
+  const videos = await videosOf(capabilities, row.repository, built, row.commit, row.id);
   const now = capabilities.clock.wall();
   const job: JobDetail = {
     ...(await jobRowOf(capabilities, row, now)),
@@ -1080,12 +1080,12 @@ export const server = createServer<Allowed>()(cloudApp, {
     },
     "/actions/job/retry": async (capabilities, request, body) => {
       const existing = await jobOf(capabilities, `${body.project}@${body.commit}/${body.kind}/${String(body.n)}`);
-      if (existing == null || (await archivedRepository(capabilities, existing.project)) != null) {
+      if (existing == null || (await archivedRepository(capabilities, existing.repository)) != null) {
         return failure(404, "not found");
       }
       const result = await retryJob(capabilities, existing.id, sessionUser(request));
       if ("refused" in result) return failure(409, result.refused);
-      const { project, commit, kind, n } = result.job;
+      const { repository: project, commit, kind, n } = result.job;
       if (body.redirect === "commit") {
         return redirect(
           cloudApp.href({ to: "/projects/{repository}/commit/{commit}", params: { repository: project, commit } }),

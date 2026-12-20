@@ -82,11 +82,11 @@ async function sourceLevel(
   job: JobRecord,
 ): Promise<readonly TopBarLevel[]> {
   if (job.branch !== "main") {
-    const name = await displayDraftName(capabilities, job.project, job.branch);
-    return [draftLevel(job.project, job.branch, name)];
+    const name = await displayDraftName(capabilities, job.repository, job.branch);
+    return [draftLevel(job.repository, job.branch, name)];
   }
-  const version = await versionOfBuild(capabilities, job.project, job.branch, job.commit);
-  return version == null ? [] : [versionLevel(job.project, version)];
+  const version = await versionOfBuild(capabilities, job.repository, job.branch, job.commit);
+  return version == null ? [] : [versionLevel(job.repository, version)];
 }
 
 /** The path of the top bar of a page: the project, then the draft or the version, then the page.
@@ -122,17 +122,17 @@ async function pathOf(
   if (where.page === "build") {
     const href = cloudApp.href({
       to: "/repositories/{project}/jobs/{commit}/{kind}/{n}",
-      params: { project: job.project, commit: job.commit, kind: job.kind, n: job.n },
+      params: { project: job.repository, commit: job.commit, kind: job.kind, n: job.n },
     });
     return [
-      projectLevel(job.project),
+      projectLevel(job.repository),
       ...(await sourceLevel(capabilities, job)),
       { kind: "build", name: `Build ${String(job.n)}`, href },
     ];
   }
   const video: TopBarLevel = { kind: "video", name: where.title, href: where.href };
   const source = codeMode && where.pinned ? await sourceLevel(capabilities, job) : [];
-  return [projectLevel(job.project), ...source, video];
+  return [projectLevel(job.repository), ...source, video];
 }
 
 /** The top bar of a page at `where`: its path, the other projects, the signed-in user, its email

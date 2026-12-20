@@ -89,15 +89,15 @@ export interface BuildSite {
 }
 
 /** A video of the site: its id, title, first paragraph, chapter count, and the path of the page of
- * its player from the site root (`""` or a path that ends with `/`). With `--thumbnails`,
- * `thumbnail` is the path of its PNG. */
+ * its player from the site root (`""` or a path that ends with `/`). `thumbnail` is the path of
+ * its PNG, or null when the command has no `--thumbnails`. */
 export interface BuildVideo {
   readonly id: string;
   readonly title: string;
   readonly description: string | null | undefined;
   readonly chapters: number;
   readonly page: string;
-  readonly thumbnail?: string | null | undefined;
+  readonly thumbnail: string | null | undefined;
 }
 
 /** The player of the site (the `aula-npm/` folder of `dist/`): its id, the SHA-256 of the lines
@@ -141,14 +141,14 @@ export interface BuildBuilt {
   readonly result: "built";
   readonly times: {
     readonly check: number;
-    readonly narration?: number | null | undefined;
+    readonly narration: number | null | undefined;
     readonly site: number;
   };
   readonly site: BuildSite;
   readonly videos: readonly BuildVideo[];
   readonly npm: BuildNpm;
   readonly cdn: readonly BuildCdn[];
-  readonly narration?: BuildNarration | null | undefined;
+  readonly narration: BuildNarration | null | undefined;
   readonly snapshot: Snapshot;
 }
 
