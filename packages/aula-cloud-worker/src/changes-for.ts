@@ -1,0 +1,59 @@
+// What a commit changes, for the pages and list: the snapshot of the commit and the snapshot of
+// its base, diffed on demand with the engine of aula (the Rust `diff-snapshots` that the Worker
+// bundles, diff-engine.ts); no diff is stored in R2. The base is the version before it for a
+// commit of main, and for a draft commit the newest version whose commit of main or whose source
+// is in its history (the same base that publish uses, `publishBase`); null when it has none.
+
+import { type Changes, Parsers, videoLinks } from "aula-cloud-core";
+
+import { readSnapshot } from "./build.ts";
+import { versionsOfRepository } from "./cache.ts";
+import { changesOf } from "./changes.ts";
+import { diffSnapshots } from "./diff-engine.ts";
+import type { Env } from "./env.ts";
+import { historyOf, repository as openRepository } from "./repos.ts";
+import { publishBase } from "./squash.ts";
+
+/** The commit that the changes of `commit` compare with: for a version of main, the version
+ * before it; for a draft commit, the newest version whose commit of main or whose source is in
+ * its history; null when it has no version before it. */
+async function baseCommitOf(env: Env, repository: string, commit: string): Promise<string | null | undefined> {
+  const versions = await versionsOfRepository(env, repository);
+  const versionAt = versions.findIndex((version) => version.commit === commit);
+  if (versionAt >= 0) return versions[versionAt + 1]?.commit;
+  if (versions.length === 0) return null;
+  using repo = await openRepository(env.ARTIFACTS, repository);
+  if (repo == null) return null;
+  const history = await historyOf(repo, commit);
+  // A commit that was published is the source of its own version: compare it with the version
+  // before that one, as its build did, not with itself.
+  const before = versions.filter((version) => version.source !== commit && version.commit !== commit);
+  return publishBase(before, history)?.commit;
+}
+
+/** What the build of `commit` changes from its base, or null while it has none: the build runs or
+ * failed, it has no snapshot, or its base has none. The link of a video is of this commit, or of
+ * main for a removed video. */
+export async function changesFor(
+  env: Env,
+  app: URL,
+  repository: string,
+  commit: string,
+): Promise<Changes | null | undefined> {
+  const head = await readSnapshot(env.BUNDLES, repository, commit);
+  if (head == null) return null;
+  const baseCommit = await baseCommitOf(env, repository, commit);
+  const base = baseCommit == null ? null : await readSnapshot(env.BUNDLES, repository, baseCommit);
+  if (baseCommit != null && base == null) return null;
+  const baseText = base == null ? null : JSON.stringify(base);
+  const json = await diffSnapshots(baseText, JSON.stringify(head));
+  const parsed = Parsers.Diff.safeParse(JSON.parse(json));
+  if (!parsed.success) throw new Error("the diff of the snapshots of aula has a bad shape");
+  return changesOf(
+    baseCommit,
+    parsed.data,
+    base,
+    head,
+    (video, removed) => videoLinks(app, repository, [video], removed ? null : commit)[0],
+  );
+}

@@ -1,6 +1,6 @@
 // The records of the builds and the archived repositories in D1: the lists, the pages and the top bar of a video page read
-// them. The videos, the errors, the snapshot and the diff of a build stay in R2 (`readBuild`,
-// `readSnapshot` and `readDiff` of build.ts). The history of a repository is main in git, not here
+// them. The videos, the errors and the snapshot of a build stay in R2 (`readBuild` and
+// `readSnapshot` of build.ts). The history of a repository is main in git, not here
 // (ADR 31; cache.ts). The Worker makes the table on first use (`tables`): an install has no schema
 // step. Until aula v1 an install is disposable (ADR 27): a release changes the table in place.
 //

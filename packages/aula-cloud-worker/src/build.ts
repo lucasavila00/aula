@@ -1,17 +1,19 @@
 // The builds of the app: each commit that a push brings to a branch of a repository is built in a
 // Container, and publish merges in one. Artifacts sends a push event to the Workflow `Build`, which
 // asks the Durable Object `Builder` of the commit to build it. The Builder starts a Container
-// (container/Dockerfile of @beff/aula-cloud) that runs the normal CLI: `npm ci`, then `aula check`
-// (after a check of the `language` of aula.json), the step `narration` (`aula narrate`: the
-// finished cues of `cloud/voice` that R2 does not have, narration.ts, narration-worker.ts) and
-// `aula site`. Before the build passes, R2 gets each hosted file that the site names (hosted.ts).
-// The Worker stores the player files of the site one time each (player-files.ts) and the rest of
-// the site with `storeSite` (upload.ts), writes the build of the commit in R2: the site and its
-// videos, or the errors, and records the build in D1 (records.ts).
+// (container/Dockerfile of @beff/aula-cloud) that runs the normal CLI: `npm ci`, then `aula build
+// --json-metadata aula-build.json --narration http://narration` (after a check of the `language`
+// of aula.json). The Worker reads only the metadata file (metadata.ts, contract 1:
+// reference/build.md of @beff/aula-method): the errors, the videos, the snapshot and the times.
+// Before the build passes, R2 gets each hosted file that the site names (hosted.ts). The Worker
+// stores the player files of the site one time each (player-files.ts) and the rest of the site
+// with `storeSite` (upload.ts), writes the build of the commit in R2: the site and its videos, or
+// the errors, its snapshot, and records the build in D1 (records.ts). The changes of a commit are
+// made on demand from two snapshots (changes.ts, diff-engine.ts); no diff is stored.
 //
 // The Container runs code that a chat wrote, so:
 // - it starts with no Internet. Its requests go through the Worker, which lets through only reads
-//   of registry.npmjs.org (for `npm ci`) and GET requests of aula's hosted files (`aula check`
+//   of registry.npmjs.org (for `npm ci`) and GET requests of aula's hosted files (`aula build`
 //   narrates with the voice weights of aula's host, or of the app when the root's aula.json names
 //   it as its `cloud`): each such URL ends in /<sha256>/<name>, and the Worker answers it from R2,
 //   which gets a missing file from aula's host (`readHosted`);
@@ -36,19 +38,20 @@ import {
 } from "cloudflare:workers";
 
 import {
+  type AulaBuildJson,
   type CloudVoiceJson,
-  type Diff,
   parseVersion,
   type Snapshot,
-  type StoredDiff,
   type Version,
   versionMessage,
 } from "aula-cloud-core";
 
+import { parseJson } from "aula-engine";
+
 import { type CommandResult, retryCommand, runCommand, stopContainer, TIMED_OUT } from "./container.ts";
 import { type Env, settings } from "./env.ts";
-import { Parsers } from "../cli/parsers.ts";
-import { archiveRef, gitRefs, refMoved, versionsAt, versionsKept, versionsOfRepository } from "./cache.ts";
+import { archiveRef, gitRefs, refMoved, versionsAt, versionsKept } from "./cache.ts";
+import { buildSteps, errorsText, parseMetadata, tooOldAula } from "./metadata.ts";
 import { cueVoice } from "./narration.ts";
 import { mirrorHosted, readHosted } from "./hosted.ts";
 import { hasPlayer, PLAYER_ID, storePlayer } from "./player-files.ts";
@@ -83,7 +86,6 @@ export interface Running {
 
 const buildKey = (repository: string, commit: string): string => `builds/${repository}/${commit}.json`;
 const snapshotKey = (repository: string, commit: string): string => `builds/${repository}/${commit}.snapshot.json`;
-const diffKey = (repository: string, commit: string): string => `builds/${repository}/${commit}.diff.json`;
 const runningKey = (repository: string, commit: string): string => `running/${repository}/${commit}.json`;
 
 /** The build of a commit, or null while it runs (or before it starts). */
@@ -97,8 +99,8 @@ export async function readBuild(
   return object == null ? null : object.json<Built>();
 }
 
-/** The snapshot of a build (`aula check --snapshot`), or null when it has none (a failed build
- * or an old one). */
+/** The snapshot of a build (`snapshot` of the metadata file of `aula build`), or null when it has
+ * none (a failed build or an old one). */
 export async function readSnapshot(
   bucket: R2Bucket,
   repository: string,
@@ -107,19 +109,6 @@ export async function readSnapshot(
   const object = await bucket.get(snapshotKey(repository, commit));
   // The app wrote it.
   return object == null ? null : object.json<Snapshot>();
-}
-
-/** The diff of a build (`aula diff`) against its base commit: of a draft commit, against the newest
- * version that it has; of a version, against the version before it. Null when it has none (a
- * failed build, or a base build). */
-export async function readDiff(
-  bucket: R2Bucket,
-  repository: string,
-  commit: string,
-): Promise<StoredDiff | null | undefined> {
-  const object = await bucket.get(diffKey(repository, commit));
-  // The app wrote it.
-  return object == null ? null : object.json<StoredDiff>();
 }
 
 /** The step of a build that runs, or null when it has not started or has ended. */
@@ -133,17 +122,16 @@ export async function readRunning(
   return object == null ? null : object.json<Running>();
 }
 
-/** The folder in the Container where the repository is, and where aula site writes. */
+/** The folder in the Container where the repository is, and where `aula build` writes its site
+ * (`dist/` of the repository). */
 const SOURCE = "/work/repository";
-const OUT = "/work/out";
-/** The files in the Container of the snapshot of the build, the snapshot of its base, and the
- * diff of a branch. */
-const SNAPSHOT = "/work/snapshot.json";
-const BASE = "/work/base.json";
-const DIFF = "/work/diff.json";
+const OUT = `${SOURCE}/dist`;
+/** The metadata file that `aula build --json-metadata` writes, in the repository folder. */
+const METADATA = "aula-build.json";
+const METADATA_FILE = `${SOURCE}/${METADATA}`;
 const CA = "/etc/cloudflare/certs/cloudflare-containers-ca.crt";
 const REGISTRY = "registry.npmjs.org";
-/** The host of aula's hosted files (the voice weights that `aula check` narrates with). */
+/** The host of aula's hosted files (the voice weights that `aula build` narrates with). */
 const HOSTED_HOST = "aula.lucasavila.com";
 /** The host name of the repository's git in the Container. */
 const SOURCE_HOST = "source";
@@ -156,8 +144,8 @@ const COMMIT = /^[0-9a-f]{40}$/;
 
 /** The longest a command in a build Container may take, in milliseconds. */
 const COMMAND_TIMEOUT_MS = 90_000;
-/** The longest the step `narration` may take: each new cue waits for Cloudflare AI. */
-const NARRATION_TIMEOUT_MS = 900_000;
+/** The longest `aula build` may take: each new cue waits for Cloudflare AI. */
+const BUILD_TIMEOUT_MS = 900_000;
 /** The longest a git fetch from http://source/ may take. A healthy fetch takes under 5 s; one
  * that stalls is killed and retried, never left to hold the step open forever. */
 const GIT_TIMEOUT_MS = 45_000;
@@ -183,9 +171,10 @@ const ENV: Record<string, string> = {
 /** The steps of a build, in the repository: each must pass. */
 const STEPS: readonly (readonly [string, readonly string[]])[] = [
   ["npm ci", ["npm", "ci"]],
-  ["aula check", ["./node_modules/.bin/aula", "check", "--snapshot", SNAPSHOT]],
-  ["narration", ["./node_modules/.bin/aula", "narrate", `http://${NARRATION_HOST}`]],
-  ["aula site", ["./node_modules/.bin/aula", "site", OUT]],
+  [
+    "aula build",
+    ["./node_modules/.bin/aula", "build", "--json-metadata", METADATA, "--narration", `http://${NARRATION_HOST}`],
+  ],
 ];
 
 /** The Container of one job, with a read token of the repository in the Worker. Dispose of it. */
@@ -290,30 +279,6 @@ async function containerCat(container: Container, path: string): Promise<Command
   return { code: 0, output: result.output };
 }
 
-/** The snapshot text after Beff checks its shape, or why it is refused. */
-function parseSnapshot(text: string): Snapshot | string {
-  let value: unknown;
-  try {
-    value = JSON.parse(text);
-  } catch {
-    return "the snapshot is not JSON";
-  }
-  const parsed = Parsers.Snapshot.safeParse(value);
-  return parsed.success ? parsed.data : "the snapshot has a bad shape";
-}
-
-/** The diff text after Beff checks its shape, or why it is refused. */
-function parseDiff(text: string): Diff | string {
-  let value: unknown;
-  try {
-    value = JSON.parse(text);
-  } catch {
-    return "the diff is not JSON";
-  }
-  const parsed = Parsers.Diff.safeParse(value);
-  return parsed.success ? parsed.data : "the diff has a bad shape";
-}
-
 /** The squash commit of a publish that merges and the pack of its new objects. */
 interface Merge {
   readonly oid: string;
@@ -343,8 +308,6 @@ type Job =
       readonly step: string | null | undefined;
       /** The snapshot JSON of the built tree when the build passed. */
       readonly snapshot?: string | null | undefined;
-      /** The diff of a branch commit against main when the build passed. */
-      readonly diff?: StoredDiff | null | undefined;
     };
 
 /** What publish did: the new version (merged: its tree is a merge with main), or why it refused. */
@@ -353,7 +316,7 @@ export type Published =
   | { readonly refused: string };
 
 /** The `language` of the aula.json of the repository, or null when it has none that the Worker
- * reads (then `aula check` fails and says why). */
+ * reads (then `aula build` fails and says why). */
 async function repositoryLanguage(container: Container): Promise<string | null | undefined> {
   const file = await run(container, ["cat", "aula.json"], SOURCE, COMMAND_TIMEOUT_MS);
   if (file.code !== 0) return null;
@@ -365,7 +328,28 @@ async function repositoryLanguage(container: Container): Promise<string | null |
   }
 }
 
-/** The URL of each hosted file that the site list `text` (`site-<build>.json` of `aula site`)
+/** The version of the installed aula CLI of the repository (its package.json), or null when the
+ * Container has none. An older aula is refused before `aula build` runs. */
+async function containerAulaVersion(container: Container): Promise<string | null | undefined> {
+  for (const name of ["@beff/aula-cli", "@beff/aula"]) {
+    const file = await containerCat(container, `${SOURCE}/node_modules/${name}/package.json`);
+    if (file.code !== 0) continue;
+    const parsed = parseJson(file.output);
+    if (parsed._tag === "Left") continue;
+    const version: unknown = Reflect.get(Object(parsed.right), "version");
+    if (typeof version === "string" && version !== "") return version;
+  }
+  return null;
+}
+
+/** The step times of list, with the phases of the metadata file (`check`, `narration`, `site`) in
+ * place of the time of the whole `aula build` command. */
+function withMetadataTimes(times: readonly StepTime[], metadata: AulaBuildJson): readonly StepTime[] {
+  const phases = buildSteps(metadata.times, metadata.errors.length === 0);
+  return times.flatMap((entry) => (entry.step === "aula build" ? phases : [entry]));
+}
+
+/** The URL of each hosted file that the site list `text` (`site-<build>.json` of `aula build`)
  * names, or why it is not a site list. */
 function hostedUrls(text: string): readonly string[] | string {
   let list: unknown;
@@ -392,9 +376,9 @@ const PLAYER_ID_COMMAND = `cd ${OUT} && test -d assets && test -f isolation.js &
 export class Builder extends DurableObject<Env> {
   private readonly lock: Lock = { tail: Promise.resolve() };
 
-  /** The narration of the job: its steps, the build of aula of its cues (`aula narrate`), the
-   * hashes of the cues that it makes, and the number of cues that R2 has. Null before the step
-   * `narration`. */
+  /** The narration of the job: its steps, the build of aula of its cues (`aula build
+   * --narration`), the hashes of the cues that it makes, and the number of cues that R2 has.
+   * Null before the step `aula build`. */
   private narration:
     | {
         steps: Steps;
@@ -411,7 +395,7 @@ export class Builder extends DurableObject<Env> {
    * `missing`: they are the cues that it can give. */
   async narrationCues(build: string, cues: readonly string[], missing: readonly string[]): Promise<void> {
     const narration = this.narration;
-    if (narration == null) throw new Error("the Container asked for cues outside the step narration");
+    if (narration == null) throw new Error("the Container asked for cues outside the step aula build");
     narration.build = build;
     narration.cues = cues;
     narration.total = cues.length;
@@ -431,12 +415,13 @@ export class Builder extends DurableObject<Env> {
     await this.showNarration();
   }
 
-  /** The step of list: `narration, 12/40 cues`. */
+  /** The step of list: `aula build, 12/40 cues`, or `aula build` when the cues are done. */
   private async showNarration(): Promise<void> {
     const narration = this.narration;
     if (narration == null) return;
     const done = narration.total - narration.asked.size + narration.made.size;
-    await narration.steps.show(`narration, ${String(done)}/${String(narration.total)} cues`);
+    const step = done >= narration.total ? "aula build" : `aula build, ${String(done)}/${String(narration.total)} cues`;
+    await narration.steps.show(step);
   }
 
   /** Builds a commit of a repository and writes its build, if it has none. `branch` is the branch
@@ -508,7 +493,7 @@ export class Builder extends DurableObject<Env> {
         });
         let job: Job;
         try {
-          job = await this.job(repository, commit, null, branch, steps, null);
+          job = await this.job(repository, commit, null, steps, null);
         } catch (error) {
           // A thrown Container or infrastructure error still ends the build, so list never leaves
           // it "building" forever.
@@ -517,13 +502,8 @@ export class Builder extends DurableObject<Env> {
         }
         if ("built" in job) {
           await this.env.BUNDLES.put(buildKey(repository, commit), JSON.stringify(job.built));
-          if (!("errors" in job.built)) {
-            if (job.snapshot != null) {
-              await this.env.BUNDLES.put(snapshotKey(repository, commit), job.snapshot);
-            }
-            if (job.diff != null) {
-              await this.env.BUNDLES.put(diffKey(repository, commit), JSON.stringify(job.diff));
-            }
+          if (!("errors" in job.built) && job.snapshot != null) {
+            await this.env.BUNDLES.put(snapshotKey(repository, commit), job.snapshot);
           }
           await buildEnded(this.env.DB, repository, commit, job.built, job.step);
           ended(log, job.built);
@@ -642,7 +622,6 @@ export class Builder extends DurableObject<Env> {
           repository,
           commit,
           { main, base: mergeBase, bytes },
-          null,
           recordSteps(log, Date.now(), null),
           async (merge) => {
             await buildStarted(this.env.DB, { repository, branch: "main", commit: merge.oid });
@@ -659,7 +638,6 @@ export class Builder extends DurableObject<Env> {
       if (job.merge == null) throw new Error("a job with main gave no squash commit");
       await this.env.BUNDLES.put(buildKey(repository, job.merge.oid), JSON.stringify(job.built));
       if (job.snapshot != null) await this.env.BUNDLES.put(snapshotKey(repository, job.merge.oid), job.snapshot);
-      if (job.diff != null) await this.env.BUNDLES.put(diffKey(repository, job.merge.oid), JSON.stringify(job.diff));
       await buildEnded(this.env.DB, repository, job.merge.oid, job.built, job.step);
       ended({ ...log, commit: job.merge.oid }, job.built);
       if ("errors" in job.built) {
@@ -690,38 +668,6 @@ export class Builder extends DurableObject<Env> {
       const stored = await this.env.BUNDLES.get(snapshotKey(repository, commit));
       if (stored != null) await this.env.BUNDLES.put(snapshotKey(repository, squash), await stored.text());
       await buildEnded(this.env.DB, repository, squash, built, null);
-      // What the version changes from the version before it: the diff of the draft commit when its
-      // base has the tree of main, else a build of the squash that diffs.
-      const own = await readDiff(this.env.BUNDLES, repository, commit);
-      const fits =
-        own != null &&
-        (own.base == null
-          ? main == null
-          : main != null && (own.base === main || (await treeOf(own.base)) === (await treeOf(main))));
-      if (own != null && fits) {
-        await this.env.BUNDLES.put(diffKey(repository, squash), JSON.stringify({ ...own, base: main }));
-      } else {
-        const gate = this.env.BUILD_GATE.getByName("gate");
-        const slotKey = `publish:${repository}:${commit}:diff`;
-        await gate.acquire(slotKey);
-        let job: Job;
-        try {
-          job = await this.job(
-            repository,
-            squash,
-            null,
-            "main",
-            recordSteps({ repository, commit: squash, main }, Date.now(), null),
-            null,
-            { base: main },
-          );
-        } finally {
-          await gate.release(slotKey);
-        }
-        if ("built" in job && job.diff != null) {
-          await this.env.BUNDLES.put(diffKey(repository, squash), JSON.stringify(job.diff));
-        }
-      }
     }
     const now = new Date(at * 1000).toISOString();
     await refMoved(this.env, repository, MAIN, squash, now);
@@ -732,18 +678,14 @@ export class Builder extends DurableObject<Env> {
     return { version, merged: !sameTree, built: result };
   }
 
-  /** Builds commit, or the squash of its merge into main (`into`), in a new Container. `branch` is
-   * the branch of a branch build (null for a merge of publish, or "main" for the build of a base
-   * commit). `onMerge` is called with the squash commit as soon as it is made, before its steps
-   * run. */
+  /** Builds commit, or the squash of its merge into main (`into`), in a new Container. `onMerge` is
+   * called with the squash commit as soon as it is made, before its steps run. */
   private async job(
     repository: string,
     commit: string,
     into: MergeInto | null | undefined,
-    branch: string | null | undefined,
     steps: Steps,
     onMerge: ((merge: Merge) => Promise<void>) | null | undefined,
-    against?: { readonly base: string | null | undefined } | null | undefined,
   ): Promise<Job> {
     await steps.next("Container start");
     await using box = await this.box(repository);
@@ -825,11 +767,10 @@ export class Builder extends DurableObject<Env> {
       if (onMerge != null) await onMerge(merge);
     }
     this.narration = null;
+    let aulaVersion: string | null | undefined = null;
     for (const [name, command] of STEPS) {
       await steps.next(name);
-      if (name === "narration")
-        this.narration = { steps, build: null, cues: [], total: 0, made: new Set(), asked: new Set() };
-      if (name === "aula check") {
+      if (name === "aula build") {
         // R2 has the hosted files of the language of the app only.
         const language = await repositoryLanguage(container);
         const own = settings(this.env).language;
@@ -843,8 +784,14 @@ export class Builder extends DurableObject<Env> {
             step: name,
           };
         }
+        aulaVersion = await containerAulaVersion(container);
+        const older = aulaVersion == null ? null : tooOldAula(aulaVersion);
+        if (older != null) {
+          return { built: { errors: older, steps: steps.end() }, merge, step: name };
+        }
+        this.narration = { steps, build: null, cues: [], total: 0, made: new Set(), asked: new Set() };
       }
-      const timeout = name === "narration" ? NARRATION_TIMEOUT_MS : COMMAND_TIMEOUT_MS;
+      const timeout = name === "aula build" ? BUILD_TIMEOUT_MS : COMMAND_TIMEOUT_MS;
       const ran = await retryCommand(() => run(container, command, SOURCE, timeout), {
         attempts: TRANSIENT_ATTEMPTS,
         // npm ci is network-bound (a transient registry or hosted file error retries); the other
@@ -872,166 +819,48 @@ export class Builder extends DurableObject<Env> {
         };
       }
     }
+    const metadataFile = await containerCat(container, METADATA_FILE);
+    if (metadataFile.code !== 0) {
+      return {
+        built: { errors: `aula build failed:\nthe build wrote no metadata file (${METADATA})`, steps: steps.end() },
+        merge,
+        step: "aula build",
+      };
+    }
+    const parsed = parseMetadata(metadataFile.output, aulaVersion);
+    if ("refused" in parsed) {
+      return { built: { errors: parsed.refused, steps: steps.end() }, merge, step: "aula build" };
+    }
+    if ("bad" in parsed) {
+      return {
+        built: { errors: `aula build failed:\n${parsed.bad}`, steps: steps.end() },
+        merge,
+        step: "aula build",
+      };
+    }
+    const metadata = parsed.metadata;
+    const timedSteps = (): readonly StepTime[] => withMetadataTimes(steps.end(), metadata);
     const failed = (step: string, output: string): Job => ({
-      built: { errors: `${step} failed:\n${tail(output)}`, steps: steps.end() },
+      built: { errors: `${step} failed:\n${tail(output)}`, steps: timedSteps() },
       merge,
       step,
     });
-    const snapshotFile = await containerCat(container, SNAPSHOT);
-    if (snapshotFile.code !== 0) return failed("aula check", snapshotFile.output);
-    const snapshot = parseSnapshot(snapshotFile.output);
-    if (typeof snapshot === "string") return failed("aula check", snapshot);
-    let diff: StoredDiff | null | undefined;
-    // The base of the diff: the version before a squash, the given one, or for a draft the newest
-    // version that it has (below).
-    let compare: { base: string | null | undefined } | null | undefined = into != null ? { base: into.main } : against;
-    if (compare == null && branch != null && branch !== "main") {
-      await steps.next("merge base");
-      // The base: the newest version whose commit of main or whose source the commit has, as for
-      // publish (publishBase), so that the diff shows only what is new since the last publish.
-      const versions = await versionsOfRepository(this.env, repository);
-      let base: string | null | undefined = null;
-      const newest = versions[0];
-      if (newest != null) {
-        const candidates = versions.flatMap(({ commit: main, source }) => [main, source]);
-        const mainFetched = await retryCommand(
-          () =>
-            run(
-              container,
-              [
-                "git",
-                "-c",
-                "http.lowSpeedLimit=1",
-                "-c",
-                "http.lowSpeedTime=15",
-                "fetch",
-                "-q",
-                "--no-tags",
-                sourceUrl,
-                newest.commit,
-              ],
-              SOURCE,
-              GIT_TIMEOUT_MS,
-            ),
-          {
-            attempts: TRANSIENT_ATTEMPTS,
-            retry: (result) => result.code !== 0,
-            onRetry: (result, next) => {
-              console.log(
-                JSON.stringify({
-                  message: "aula-cloud build retry",
-                  repository,
-                  commit,
-                  step: "merge base",
-                  next,
-                  code: result.code,
-                  output: brief(result.output),
-                }),
-              );
-            },
-          },
-        );
-        if (mainFetched.code !== 0) return failed("merge base", mainFetched.output);
-        let found = "";
-        for (const candidate of candidates) {
-          const ancestor = await run(
-            container,
-            ["git", "merge-base", "--is-ancestor", candidate, "HEAD"],
-            SOURCE,
-            COMMAND_TIMEOUT_MS,
-          );
-          if (ancestor.code === 0) {
-            found = candidate;
-            break;
-          }
-          if (ancestor.code === TIMED_OUT) return failed("merge base", ancestor.output);
-        }
-        if (found !== "" && !COMMIT.test(found)) {
-          return failed("merge base", `the merge base is not a commit id: ${found}`);
-        }
-        base = found === "" ? null : found;
-      }
-      compare = { base };
+    if (metadata.errors.length > 0) {
+      return {
+        built: { errors: `aula build failed:\n${errorsText(metadata.errors)}`, steps: timedSteps() },
+        merge,
+        step: "aula build",
+      };
     }
-    if (compare != null) {
-      const { base } = compare;
-      await steps.next("base build");
-      if (base != null && base !== commit) {
-        let built = await readBuild(this.env.BUNDLES, repository, base);
-        if (built == null) {
-          await this.env.BUILDER.getByName(`build:${repository}:${base}`).build(
-            repository,
-            base,
-            "main",
-            Date.now(),
-            null,
-            true,
-          );
-          built = await readBuild(this.env.BUNDLES, repository, base);
-        }
-        if (built == null) return failed("base build", `the build of ${base} gave no result`);
-        if ("errors" in built) return failed("base build", built.errors);
-        if ((await readSnapshot(this.env.BUNDLES, repository, base)) == null) {
-          return failed("base build", `the build of ${base} has no snapshot`);
-        }
-      }
-      await steps.next("aula diff");
-      if (base != null && base !== commit) {
-        const url = `http://${SOURCE_HOST}/snapshot/${repository}/${base}.json`;
-        const got = await retryCommand(
-          () =>
-            run(
-              container,
-              [
-                "node",
-                "--input-type=commonjs",
-                "-e",
-                `const fs = require("node:fs"); fetch(${JSON.stringify(url)}).then(async (response) => { if (!response.ok) throw new Error("base snapshot: HTTP " + response.status); fs.writeFileSync(${JSON.stringify(BASE)}, Buffer.from(await response.arrayBuffer())); }).catch((error) => { console.error(error.message); process.exit(1); });`,
-              ],
-              SOURCE,
-              COMMAND_TIMEOUT_MS,
-            ),
-          {
-            attempts: TRANSIENT_ATTEMPTS,
-            retry: (result) => result.code !== 0,
-            onRetry: (result, next) => {
-              console.log(
-                JSON.stringify({
-                  message: "aula-cloud build retry",
-                  repository,
-                  commit,
-                  step: "aula diff",
-                  next,
-                  code: result.code,
-                  output: brief(result.output),
-                }),
-              );
-            },
-          },
-        );
-        if (got.code !== 0) return failed("aula diff", got.output);
-      }
-      const command =
-        base == null
-          ? `exec ./node_modules/.bin/aula diff ${SNAPSHOT} > ${DIFF}`
-          : base === commit
-            ? `exec ./node_modules/.bin/aula diff ${SNAPSHOT} ${SNAPSHOT} > ${DIFF}`
-            : `exec ./node_modules/.bin/aula diff ${BASE} ${SNAPSHOT} > ${DIFF}`;
-      const ran = await run(container, ["sh", "-c", command], SOURCE, COMMAND_TIMEOUT_MS);
-      if (ran.code !== 0) return failed("aula diff", ran.output);
-      const diffFile = await containerCat(container, DIFF);
-      if (diffFile.code !== 0) return failed("aula diff", diffFile.output);
-      const parsed = parseDiff(diffFile.output);
-      if (typeof parsed === "string") return failed("aula diff", parsed);
-      diff = { base, ...parsed };
-    }
+    const snapshot = metadata.snapshot;
+    if (snapshot == null) return failed("aula build", "the metadata file has no snapshot");
     await steps.next("hosted files");
     // Each hosted file that the site names is in R2 before the build passes: a viewer never waits
     // for aula's host.
     const list = await run(container, ["sh", "-c", `cat ${OUT}/site-*.json`], SOURCE, COMMAND_TIMEOUT_MS);
-    if (list.code !== 0) return failed("aula site", "the site has no site list (site-<build>.json)");
+    if (list.code !== 0) return failed("aula build", "the site has no site list (site-<build>.json)");
     const urls = hostedUrls(list.output);
-    if (typeof urls === "string") return failed("aula site", urls);
+    if (typeof urls === "string") return failed("aula build", urls);
     for (const url of urls) {
       const got = await mirrorHosted(this.env, new URL(url).pathname);
       if (got != null && "refused" in got) return failed("hosted files", got.refused.message);
@@ -1042,7 +871,7 @@ export class Builder extends DurableObject<Env> {
     const hashed = await run(container, ["sh", "-c", PLAYER_ID_COMMAND], "/", COMMAND_TIMEOUT_MS);
     const player = /^([0-9a-f]{64})\s/.exec(hashed.output)?.[1];
     if (hashed.code !== 0 || player == null || !PLAYER_ID.test(player)) {
-      return failed("aula site", "the site has no player files (assets/, isolation.js, card.html)");
+      return failed("aula build", "the site has no player files (assets/, isolation.js, card.html)");
     }
     if (!(await hasPlayer(this.env.BUNDLES, player))) {
       const files = await container.exec(["tar", "-C", OUT, "-c", "./assets", "./isolation.js", "./card.html"], {
@@ -1050,7 +879,7 @@ export class Builder extends DurableObject<Env> {
       });
       if (files.stdout == null) throw new Error("the Container gave no output for the tar of the player files");
       const refused = await storePlayer(this.env.BUNDLES, files.stdout, player, (path) => PLAYER_FILES.test(path));
-      if (refused != null) return failed("aula site", `the site of aula site is refused: ${refused.refused.message}`);
+      if (refused != null) return failed("aula build", `the site of aula build is refused: ${refused.refused.message}`);
       if ((await files.exitCode) !== 0) throw new Error("the tar of the player files failed in the Container");
     }
     const execStart = Date.now();
@@ -1062,7 +891,7 @@ export class Builder extends DurableObject<Env> {
     console.log(JSON.stringify({ message: "aula-cloud store exec", repository, commit, ms: Date.now() - execStart }));
     if (tar.stdout == null) throw new Error("the Container gave no output for the tar of the site");
     // The output of the Container is user input: the checks of storeSite.
-    // The finished cues of the site: the build of aula that `aula narrate` gave.
+    // The finished cues of the site: the build of aula that `aula build --narration` gave.
     const narration = this.narration;
     const build = narration?.build;
     const cloud: CloudVoiceJson | null | undefined =
@@ -1071,18 +900,17 @@ export class Builder extends DurableObject<Env> {
     // A refusal can stop reading the tar early: its Container then goes with the job.
     if ("refused" in stored) {
       return {
-        built: { errors: `the site of aula site is refused: ${stored.refused.message}`, steps: steps.end() },
+        built: { errors: `the site of aula build is refused: ${stored.refused.message}`, steps: timedSteps() },
         merge,
-        step: "aula site",
+        step: "aula build",
       };
     }
     if ((await tar.exitCode) !== 0) throw new Error("the tar of the site failed in the Container");
     return {
-      built: { site: stored.id, videos: stored.videos, steps: steps.end() },
+      built: { site: stored.id, videos: metadata.videos, steps: timedSteps() },
       merge,
       step: null,
-      snapshot: snapshotFile.output,
-      diff,
+      snapshot: `${JSON.stringify(snapshot)}\n`,
     };
   }
 
@@ -1215,16 +1043,6 @@ async function squashMerge(container: Container, into: MergeInto, commit: string
 export class Source extends WorkerEntrypoint<Env, { remote: string; password: string; repository: string }> {
   override async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
-    const snapshot = /^\/snapshot\/([^/]+)\/([0-9a-f]{40})\.json$/.exec(url.pathname);
-    if (snapshot?.[1] != null && snapshot[2] != null) {
-      if (request.method !== "GET") return new Response("the Container may only get a snapshot\n", { status: 403 });
-      if (snapshot[1] !== this.ctx.props.repository) {
-        return new Response("the Container may only get a snapshot of its repository\n", { status: 403 });
-      }
-      const object = await this.env.BUNDLES.get(snapshotKey(snapshot[1], snapshot[2]));
-      if (object == null) return new Response("this build has no snapshot\n", { status: 404 });
-      return new Response(object.body, { headers: { "Content-Type": "application/json" } });
-    }
     const service = /^\/[^/]+\.git(\/info\/refs|\/git-upload-pack)$/.exec(url.pathname)?.[1];
     const read =
       (service === "/info/refs" && request.method === "GET" && url.searchParams.get("service") === "git-upload-pack") ||

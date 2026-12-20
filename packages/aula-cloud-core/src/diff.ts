@@ -1,6 +1,7 @@
-// The snapshot of a build (`aula check --snapshot`) and the diff of a branch (`aula diff`), as
-// aula-cloud stores them in R2 and renders them. The Worker validates the JSON of the Container
-// with Beff before it stores it: it is user input.
+// The snapshot of a build (`aula build --json-metadata`) and the diff of two snapshots (`aula
+// diff`, WIT `diff-snapshots`), as aula-cloud stores and renders them. The Worker validates the
+// snapshot of the metadata file with Beff before it stores it: it is user input. A diff is made
+// on demand from two stored snapshots and is never stored.
 
 /** One item of a snapshot. */
 export type SnapshotItem = {
@@ -26,7 +27,7 @@ export type SnapshotVideoEntry = {
   readonly chapters: readonly SnapshotChapterEntry[];
 };
 
-/** The snapshot that `aula check --snapshot` writes. */
+/** The snapshot that the metadata file of `aula build` has. */
 export type Snapshot = {
   readonly aula: string;
   readonly videos: readonly SnapshotVideoEntry[];
@@ -62,7 +63,3 @@ export type Diff = {
   readonly aula: { readonly from: string; readonly to: string } | null | undefined;
   readonly videos: readonly DiffVideo[];
 };
-
-/** The stored diff of a branch commit: the output of `aula diff` and its base commit, null when
- * the repository has no main. */
-export type StoredDiff = Diff & { readonly base: string | null | undefined };

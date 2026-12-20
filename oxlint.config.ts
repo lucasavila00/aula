@@ -336,8 +336,6 @@ export default defineConfig({
           "packages/aula-cloud-worker/src/upload.ts#storeSite",
           "packages/aula-cloud-worker/src/upload.ts#indexedStream",
           "packages/aula-cloud-worker/src/upload.ts#parseManifest",
-          "packages/aula-cloud-worker/src/build.ts#parseSnapshot",
-          "packages/aula-cloud-worker/src/build.ts#parseDiff",
           // A failed build records its error instead of leaving the build stuck as building, and
           // a command timeout becomes a failed step rather than an unhandled error.
           "packages/aula-cloud-worker/src/build.ts#build",

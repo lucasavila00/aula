@@ -39,8 +39,10 @@ const worker = await esbuild.build({
   target: "es2024",
   // The conditions of workerd, as Wrangler bundles a Worker.
   conditions: ["workerd", "worker", "browser"],
-  // The modules of workerd: nodejs_compat (wrangler.jsonc of the project) gives node:*.
-  external: ["node:*", "cloudflare:*"],
+  // The modules of workerd: nodejs_compat (wrangler.jsonc of the project) gives node:*. The
+  // engine wasm files stay as imports next to dist/worker.js: Wrangler compiles each to a
+  // WebAssembly.Module with its CompiledWasm rule (aula-engine/worker).
+  external: ["node:*", "cloudflare:*", "*.wasm"],
   define: {
     CARD_HTML: JSON.stringify(card),
     AULA_VERSION: JSON.stringify(aulaVersion),
@@ -65,11 +67,34 @@ const cli = await esbuild.build({
 });
 await esbuild.stop();
 writeFileSync(join(PUBLISHED, "install-schema.json"), `${JSON.stringify(Parsers.InstallSettings.schema(), null, 2)}\n`);
+// The core wasm files of the engine, imported by the Worker for the diff of two snapshots
+// (aula-engine/src/worker.ts). Wrangler bundles them from dist/generated/ as compiled modules.
+mkdirSync(join(DIST, "generated"), { recursive: true });
+const engineGenerated = join(PACKAGE, "../aula-engine/src/generated");
+for (const name of readdirSync(engineGenerated)) {
+  if (/^aula\.core\d*\.wasm$/.test(name)) cpSync(join(engineGenerated, name), join(DIST, "generated", name));
+}
 
 // The web app and the licenses of the packages that it inlines, from aula-cloud-client.
 cpSync(join(CLIENT, "app"), join(DIST, "public/app"), { recursive: true });
 cpSync(join(CLIENT, "licenses"), join(DIST, "licenses"), { recursive: true });
 mkdirSync(join(DIST, "licenses"), { recursive: true });
+// The notices of the third-party code and data in the engine wasm that the Worker ships.
+const ENGINE_LICENSES: Record<string, string> = {
+  "aula-voice-g2p-NOTICE.txt": "crates/aula-voice-g2p/NOTICE",
+  "espeak-ng-COPYING.txt": "crates/aula-voice-g2p/espeak/COPYING",
+  "misaki-LICENSE.txt": "crates/aula-voice-g2p/LICENSE-misaki",
+  "spacy-LICENSE.txt": "crates/aula-voice-g2p/LICENSE-spacy",
+  "spacy-en_core_web_sm-LICENSE.txt": "crates/aula-voice-g2p/LICENSE-en_core_web_sm",
+  "skia-pathops-NOTICE.txt": "crates/aula-mobject/NOTICE-skia",
+  "fonts-OFL-NunitoSans.txt": "crates/aula-mobject/fonts/OFL.txt",
+  "fonts-OFL-JetBrainsMono.txt": "crates/aula-mobject/fonts/OFL-JetBrainsMono.txt",
+  "fonts-OFL-NotoSans.txt": "crates/aula-mobject/fonts/OFL-NotoSans.txt",
+  "rust-crates-LICENSES.txt": "packages/aula-engine/src/generated/rust-crates-LICENSES.txt",
+};
+for (const [name, from] of Object.entries(ENGINE_LICENSES)) {
+  cpSync(join(PACKAGE, "../../", from), join(DIST, "licenses", name));
+}
 
 // The packages that the Worker and the command inline, from their inputs.
 const inlined = new Map<string, string>();

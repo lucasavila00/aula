@@ -34,7 +34,6 @@ import {
   type BranchRow,
   type BuildDetail,
   type BuildRow,
-  type Changes,
   type Check,
   type CodeLocation,
   type CommitDetail,
@@ -52,7 +51,7 @@ import {
 } from "aula-cloud-core";
 
 import { behindOfBuild } from "./behind.ts";
-import { type Built, readBuild, readDiff, readRunning, readSnapshot, type Running } from "./build.ts";
+import { type Built, readBuild, readRunning, type Running } from "./build.ts";
 import {
   archiveRef,
   draftState,
@@ -63,7 +62,7 @@ import {
   versionsAt,
   versionsOfRepository,
 } from "./cache.ts";
-import { changesOf } from "./changes.ts";
+import { changesFor } from "./changes-for.ts";
 import { decodePath, type Env, type Settings, text } from "./env.ts";
 import { actionFields, away, page as inertiaPage, redirect } from "./inertia.ts";
 import { mediaUrl } from "./media-auth.ts";
@@ -257,27 +256,6 @@ const page = async <Name extends keyof Pages>(
  * is no repository. */
 async function refsOf(env: Env, repository: string): Promise<{ name: string; commit: string }[] | null | undefined> {
   return (await cachedRefs(env, repository))?.heads.map(({ name, commit }) => ({ name, commit }));
-}
-
-/** What the build of `commit` changes from its base (its stored diff and the two snapshots), or
- * null while it has none: the build runs or failed, or it is a base build. The link of a video is
- * of this commit, or of main for a removed video. */
-async function changesFor(
-  env: Env,
-  config: Settings,
-  repository: string,
-  commit: string,
-): Promise<Changes | null | undefined> {
-  const diff = await readDiff(env.BUNDLES, repository, commit);
-  const head = diff == null ? null : await readSnapshot(env.BUNDLES, repository, commit);
-  if (diff == null || head == null) return null;
-  const base = diff.base == null ? null : await readSnapshot(env.BUNDLES, repository, diff.base);
-  return changesOf(
-    diff,
-    base,
-    head,
-    (video, removed) => videoLinks(config.app, repository, [video], removed ? null : commit)[0],
-  );
 }
 
 /** The repositories, with no archived repository. */
@@ -489,7 +467,7 @@ async function commitPage(
   const props = {
     repository,
     commit: detail,
-    changes: await changesFor(env, config, repository, sha),
+    changes: await changesFor(env, config.app, repository, sha),
     behind: await behindOfBuild(env.BUNDLES, built),
   };
   return page(
@@ -554,7 +532,7 @@ async function branchPage(
     check: check(built),
     title,
     videos,
-    changes: await changesFor(env, config, repository, commit),
+    changes: await changesFor(env, config.app, repository, commit),
     refused,
     behind: await behindOfBuild(env.BUNDLES, built),
   };
@@ -659,7 +637,7 @@ async function historyPage(request: Request, env: Env, config: Settings, reposit
   const versions = await versionsAt(env, repository, refs.find(({ name }) => name === "main")?.commit);
   const rows: VersionRow[] = await Promise.all(
     versions.map(async (version) => {
-      const changes = await changesFor(env, config, repository, version.commit);
+      const changes = await changesFor(env, config.app, repository, version.commit);
       return { ...version, summary: changes == null ? null : changesLine(changes) };
     }),
   );
@@ -694,7 +672,7 @@ async function versionPage(
     version,
     check: check(built, running),
     videos: videos.map(({ video, title, link }): VideoLink => ({ video, title, link })),
-    changes: await changesFor(env, config, repository, version.commit),
+    changes: await changesFor(env, config.app, repository, version.commit),
   };
   return page(
     request,
