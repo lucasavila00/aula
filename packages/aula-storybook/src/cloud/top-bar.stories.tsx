@@ -88,7 +88,7 @@ const videoPage = (title: string) => (
     props={{
       ...videoTypical,
       title,
-      bar: bar([project, version, { kind: "video", name: title, href: "/r/test123/what-is-aula-cloud/" }]),
+      bar: bar([project, { kind: "video", name: title, href: "/r/test123/what-is-aula-cloud/" }]),
     }}
   />
 );
