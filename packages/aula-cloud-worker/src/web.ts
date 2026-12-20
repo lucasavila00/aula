@@ -1154,6 +1154,12 @@ export async function web(capabilities: Capabilities<Allowed>, request: Request)
     if (name != null && (await archivedRepository(capabilities, name)) != null) return text(404, "not found");
     return artifactsHandler(capabilities)(request);
   }
+  // A link of an archived repository is gone for everyone, also with no session.
+  const segment = /^\/r\/([^/]+)\//.exec(pathname)?.[1];
+  const linked = segment == null ? null : decodePath(segment);
+  if (linked != null && (await archivedRepository(capabilities, linked)) != null) {
+    return server.error(capabilities, request, 404, `the repository ${linked} is archived`);
+  }
   const answer = await server.fetch(capabilities, request);
   if (answer != null || !inApp(pathname)) return answer;
   if ((await levelOf(capabilities, request)) == null) {

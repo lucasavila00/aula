@@ -1909,7 +1909,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await page.goto(`${APP}/repositories/finance/jobs/${base}/build/1`);
     await expect(page.getByRole("link", { name: "Two Columns", exact: true })).toHaveAttribute(
       "href",
-      preview("maria/two-columns", "two-columns"),
+      preview("maria/two-columns", "two-columns").slice(APP.length),
     );
 
     // At 375 px the top bar of a build page is one line. Its options button opens a sheet that goes
