@@ -193,10 +193,10 @@ export async function retryPipeline(
     const { narrator, preNarrators } = change;
     if (!preNarrators.includes(narrator)) return { refused: "the pre-narrators must include the initial narrator" };
     const offered = (await voices(settings(capabilities.bindings).language)).map((voice) => voice.id);
-    for (const id of preNarrators)
-      if (!offered.includes(id))
+    for (const voiceId of preNarrators)
+      if (!offered.includes(voiceId))
         return {
-          refused: `the video ${change.video} asks for the narrator ${id}: this install offers ${offered.join(", ")}`,
+          refused: `the video ${change.video} asks for the narrator ${voiceId}: this install offers ${offered.join(", ")}`,
         };
     overrides = { ...prior.narrators, [change.video]: { narrator, preNarrators: [...new Set(preNarrators)] } };
   }
@@ -1049,7 +1049,7 @@ ${tail(made.output)}`);
         "the Pipeline has no Container: the Wrangler config must give it one (run npx aula-cloud wrangler)",
       );
     await stopContainer(container);
-    let cleanup: (() => Promise<void>) | undefined;
+    let cleanup: (() => Promise<void>) | null | undefined;
     if (typeof input === "string") {
       const repository = input;
       const repo = await openRepository(this.capabilities, repository);

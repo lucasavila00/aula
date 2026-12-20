@@ -212,8 +212,8 @@ async function siteResponse(
     const videos = result.narrators;
     const used = new Set(Object.values(videos).flatMap((pick) => pick.preNarrators));
     const narrators = (await voices(settings(capabilities.bindings).language))
-      .filter(({ id }) => used.has(id))
-      .map(({ id, name, description }) => ({ id, name, description }));
+      .filter((voice) => used.has(voice.id))
+      .map(({ id: voiceId, name, description }) => ({ id: voiceId, name, description }));
     const host: HostData = {
       contract: CONTRACT,
       cdn: `/${CDN_FOLDER}`,
