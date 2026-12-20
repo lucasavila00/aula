@@ -12,11 +12,11 @@ import type { Capabilities } from "@beff/diy";
 import { type Card, CONTRACT, type LiteStart } from "aula-cloud-core";
 
 import { behindOfBuild } from "./behind.ts";
-import { type Built, readJob } from "./build.ts";
+import { type Built, readPipeline } from "./build.ts";
 import type { BindingsCapability, WallClockCapability } from "./capabilities.ts";
 import { settings } from "./env.ts";
 import { mainOf, refsOf } from "./cache.ts";
-import { archivedRepository, currentJob, jobsOf } from "./records.ts";
+import { archivedRepository, currentPipeline, pipelinesOf } from "./records.ts";
 import { cardUrl } from "./media-auth.ts";
 import { validRepository } from "./repos.ts";
 import { readSite } from "./site.ts";
@@ -83,15 +83,15 @@ async function inspectLink(capabilities: Capabilities<BindingsCapability>, link:
   const video = built?.[3] ?? "";
   const at = commit ?? (await mainOf(capabilities, named));
   if (at == null) return no(`is no video: ${named} has no published video`);
-  const current = await currentJob(capabilities, "build", named, at);
+  const current = await currentPipeline(capabilities, "build", named, at);
   if (current != null) {
-    const result = await readJob(capabilities, current.id);
+    const result = await readPipeline(capabilities, current.id);
     if (result == null) return { status: "loading", repository: named, commit, video };
     if ("errors" in result) return { status: "error", repository: named, commit, video };
     if (!result.videos.includes(video)) return no(`is no video: the build of ${at} has no video ${video}`);
     return { status: "ready", repository: named, commit, video, build: result };
   }
-  const newest = (await jobsOf(capabilities, named, at)).find((row) => row.kind === "build");
+  const newest = (await pipelinesOf(capabilities, named, at)).find((row) => row.kind === "build");
   if (newest != null && (newest.state === "failed" || newest.state === "stopped" || newest.state === "refused")) {
     return { status: "error", repository: named, commit, video };
   }

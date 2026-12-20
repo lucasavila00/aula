@@ -10,7 +10,7 @@ import { versionsOfRepository } from "./cache.ts";
 import type { BindingsCapability } from "./capabilities.ts";
 import { displayDraftName } from "./drafts.ts";
 import { codeModeOf } from "./preferences.ts";
-import { archivedRepositories, type JobRecord } from "./records.ts";
+import { archivedRepositories, type PipelineRecord } from "./records.ts";
 import { repositoryNames } from "./repos.ts";
 import { sessionEmail, sessionUser } from "./session.ts";
 
@@ -23,13 +23,13 @@ export type Where =
       readonly page: "commit";
       readonly repository: string;
       readonly commit: string;
-      readonly job: JobRecord | null | undefined;
+      readonly pipeline: PipelineRecord | null | undefined;
     }
-  | { readonly page: "build"; readonly job: JobRecord }
+  | { readonly page: "build"; readonly pipeline: PipelineRecord }
   | { readonly page: "version"; readonly repository: string; readonly version: number }
   | {
       readonly page: "video";
-      readonly job: JobRecord;
+      readonly pipeline: PipelineRecord;
       readonly title: string;
       readonly href: string;
       /** True when the link is `/r/<repository>/@<commit>/` or `/r/<repository>/@<commit>/<video>/`. */
@@ -75,18 +75,18 @@ const versionLevel = (repository: string, version: number): TopBarLevel => ({
   href: cloudApp.href({ to: "/projects/{repository}/history/{version}", params: { repository, version } }),
 });
 
-/** The level of the source of a job under its project: its version when the job is a version of
+/** The level of the source of a pipeline under its project: its version when the pipeline is a version of
  * main, its draft when it is not, and none for a commit of main that is no version. */
 async function sourceLevel(
   capabilities: Capabilities<BindingsCapability>,
-  job: JobRecord,
+  pipeline: PipelineRecord,
 ): Promise<readonly TopBarLevel[]> {
-  if (job.branch !== "main") {
-    const name = await displayDraftName(capabilities, job.repository, job.branch);
-    return [draftLevel(job.repository, job.branch, name)];
+  if (pipeline.branch !== "main") {
+    const name = await displayDraftName(capabilities, pipeline.repository, pipeline.branch);
+    return [draftLevel(pipeline.repository, pipeline.branch, name)];
   }
-  const version = await versionOfBuild(capabilities, job.repository, job.branch, job.commit);
-  return version == null ? [] : [versionLevel(job.repository, version)];
+  const version = await versionOfBuild(capabilities, pipeline.repository, pipeline.branch, pipeline.commit);
+  return version == null ? [] : [versionLevel(pipeline.repository, version)];
 }
 
 /** The path of the top bar of a page: the project, then the draft or the version, then the page.
@@ -109,7 +109,7 @@ async function pathOf(
     });
     return [
       projectLevel(where.repository),
-      ...(where.job == null ? [] : await sourceLevel(capabilities, where.job)),
+      ...(where.pipeline == null ? [] : await sourceLevel(capabilities, where.pipeline)),
       { kind: "commit", name: shortCommit(where.commit), href },
     ];
   }
@@ -118,21 +118,21 @@ async function pathOf(
     return [projectLevel(where.repository), { kind: "video", name: where.title, href: where.href }];
   }
   if (where.page === "error") return [{ kind: "projects", name: "Error", href: "/" }];
-  const { job } = where;
+  const { pipeline } = where;
   if (where.page === "build") {
     const href = cloudApp.href({
-      to: "/repositories/{project}/jobs/{commit}/{kind}/{n}",
-      params: { project: job.repository, commit: job.commit, kind: job.kind, n: job.n },
+      to: "/repositories/{project}/pipelines/{commit}/{kind}/{n}",
+      params: { project: pipeline.repository, commit: pipeline.commit, kind: pipeline.kind, n: pipeline.n },
     });
     return [
-      projectLevel(job.repository),
-      ...(await sourceLevel(capabilities, job)),
-      { kind: "build", name: `Build ${String(job.n)}`, href },
+      projectLevel(pipeline.repository),
+      ...(await sourceLevel(capabilities, pipeline)),
+      { kind: "build", name: `Build ${String(pipeline.n)}`, href },
     ];
   }
   const video: TopBarLevel = { kind: "video", name: where.title, href: where.href };
-  const source = codeMode && where.pinned ? await sourceLevel(capabilities, job) : [];
-  return [projectLevel(job.repository), ...source, video];
+  const source = codeMode && where.pinned ? await sourceLevel(capabilities, pipeline) : [];
+  return [projectLevel(pipeline.repository), ...source, video];
 }
 
 /** The top bar of a page at `where`: its path, the other projects, the signed-in user, its email

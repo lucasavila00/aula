@@ -185,7 +185,7 @@ test("the gate keeps an active build across a wait when no slot is free", async 
 
 test("the gate drops a released key that still waits: a dead waiter never takes a slot", async () => {
   const slots = new Slots(1, ["a"]);
-  // The job c died while it waited: its Durable Object releases its key.
+  // The pipeline c died while it waited: its Durable Object releases its key.
   void slots.acquire("c");
   await Promise.resolve();
   slots.release("c");

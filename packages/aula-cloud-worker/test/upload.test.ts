@@ -2,7 +2,7 @@
 // also when its tar is streamed in chunks with no Content-Length, and a stream that is not a tar
 // with 400. Each refusal aborts the upload. The record keeps what the metadata file said, a tar
 // with a path in aula-npm/ or aula-cdn/ is refused, and a video with no page is refused. R2 is immutable (ADR 33): a second
-// store of the site of a job keeps it and writes no object.
+// store of the site of a pipeline keeps it and writes no object.
 
 import { spawnSync } from "node:child_process";
 import { mkdir, mkdtempDisposable, writeFile } from "node:fs/promises";
@@ -165,12 +165,12 @@ async function siteTar(page: boolean, extra?: string | null | undefined): Promis
   return new Response(new Uint8Array(tar.stdout)).body ?? new ReadableStream();
 }
 
-test("the site of a job is stored one time: a second store keeps it and writes no object", async () => {
-  const job = `finance@${"a".repeat(40)}/build/1`;
-  const id = await siteId(job);
+test("the site of a pipeline is stored one time: a second store keeps it and writes no object", async () => {
+  const pipeline = `finance@${"a".repeat(40)}/build/1`;
+  const id = await siteId(pipeline);
   expect(id).toMatch(/^[a-z2-7]{52}$/);
-  expect(await siteId(job)).toBe(id);
-  // A second job of the same commit has its own site.
+  expect(await siteId(pipeline)).toBe(id);
+  // A second pipeline of the same commit has its own site.
   expect(await siteId(`finance@${"a".repeat(40)}/build/2`)).not.toBe(id);
   expect(await siteId(`finance@${"b".repeat(40)}/build/1`)).not.toBe(id);
   const bucket = new FakeR2();
@@ -193,7 +193,7 @@ test("the site of a job is stored one time: a second store keeps it and writes n
   expect(Object.keys(Object(Reflect.get(Object(record), "files")))).toEqual(["v/index.html"]);
   const writes = bucket.writes;
 
-  // A second store of the job finds the site, and stores none.
+  // A second store of the pipeline finds the site, and stores none.
   expect(await keptSite(capabilities, id)).toEqual({ id, videos: ["v"] });
   // A tar with no index is of a store that stopped: R2 never replaces it.
   bucket.objects.delete(`sites/${id}.json`);

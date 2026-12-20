@@ -6,10 +6,10 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { TopBarData, TopBarLevel } from "aula-ui/data";
 import type { ComponentProps } from "react";
 
-import { Job, Repository, Video, Version, Branch } from "../../../aula-cloud-client/src/pages.tsx";
+import { Pipeline, Repository, Video, Version, Branch } from "../../../aula-cloud-client/src/pages.tsx";
 import { TopBar } from "../../../aula-ui/src/top-bar.tsx";
 
-import { jobTypicalWriter, repositoryTypicalWriter, storyArtifacts, videoTypical } from "./fixtures.ts";
+import { pipelineTypicalWriter, repositoryTypicalWriter, storyArtifacts, videoTypical } from "./fixtures.ts";
 import { PageStory, storyCapabilities } from "./inertia.tsx";
 import { realDraftPassed, realVersionFirst } from "./real.ts";
 
@@ -71,10 +71,10 @@ export const DraftMenuOpen: Story = { ...DraftPage, play: openOptions };
 export const BuildPage: Story = {
   render: () => (
     <PageStory
-      component={Job}
-      name="Job"
+      component={Pipeline}
+      name="Pipeline"
       props={{
-        ...jobTypicalWriter,
+        ...pipelineTypicalWriter,
         capabilities: storyCapabilities,
         bar: bar([
           project,
@@ -82,7 +82,7 @@ export const BuildPage: Story = {
           {
             kind: "build",
             name: "Build 2",
-            href: "/repositories/test123/jobs/0c5dd18e557c8532c23e8022ab497068cb1a7b55/build/2",
+            href: "/repositories/test123/pipelines/0c5dd18e557c8532c23e8022ab497068cb1a7b55/build/2",
           },
         ]),
       }}

@@ -5,7 +5,7 @@ import { expect, test } from "vitest";
 
 import { readVideoThumbnails, STEPS, THUMBNAILS } from "../src/build-steps.ts";
 
-test("the job runs npm ci and aula site only", () => {
+test("the pipeline runs npm ci and aula site only", () => {
   expect(STEPS.map(([name]) => name)).toEqual(["npm ci", "aula site"]);
   expect(STEPS[0]?.[1]).toEqual(["npm", "ci"]);
   expect(STEPS[1]?.[1]).toEqual([

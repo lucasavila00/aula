@@ -54,9 +54,9 @@ import {
   type DraftState,
   type ErrorProps,
   type HistoryProps,
-  type JobProps,
-  type JobRow,
-  type JobState,
+  type PipelineProps,
+  type PipelineRow,
+  type PipelineState,
   type RepositoryBuildsProps,
   type RepositoryDeploymentsProps,
   type RepositoryProps,
@@ -431,8 +431,8 @@ function CheckBadge({ check }: { check: Pick<Check, "state"> & { readonly step?:
   );
 }
 
-/** The state of a job as a badge: its own word, as the job page and its list show it. */
-function JobStateBadge({ state }: { state: JobState }) {
+/** The state of a pipeline as a badge: its own word, as the pipeline page and its list show it. */
+function PipelineStateBadge({ state }: { state: PipelineState }) {
   const variant =
     state === "passed"
       ? "success"
@@ -897,16 +897,19 @@ function draftActions(
   return actions;
 }
 
-/** The body of a Retry of a job by hand: a new job of the same kind and input, then the page of the
- * new job or of the commit. */
+/** The body of a Retry of a pipeline by hand: a new pipeline of the same kind and input, then the page of the
+ * new pipeline or of the commit. */
 const retryOf = (
-  { project, commit, kind, n }: Pick<JobRow, "project" | "commit" | "kind" | "n">,
-  redirect: "job" | "commit",
+  { project, commit, kind, n }: Pick<PipelineRow, "project" | "commit" | "kind" | "n">,
+  redirect: "pipeline" | "commit",
 ) => ({ project, commit, kind, n, redirect });
 
-/** The newest job of a list: the one with the greatest number. */
-const newestJob = (jobs: readonly JobRow[]): JobRow | null | undefined =>
-  jobs.reduce<JobRow | null | undefined>((newest, job) => (newest == null || job.n > newest.n ? job : newest), null);
+/** The newest pipeline of a list: the one with the greatest number. */
+const newestPipeline = (pipelines: readonly PipelineRow[]): PipelineRow | null | undefined =>
+  pipelines.reduce<PipelineRow | null | undefined>(
+    (newest, pipeline) => (newest == null || pipeline.n > newest.n ? pipeline : newest),
+    null,
+  );
 
 /** A part of the page of a draft or of a version: a Kumo layer card with its title, and actions
  * at the end of the title. */
@@ -1118,9 +1121,9 @@ export function Branch(
       {bar.codeMode && (
         <section aria-label="Builds" className="flex flex-col gap-2">
           <Text variant="heading">Builds of {commit.slice(0, 7)}</Text>
-          <JobsTable
+          <PipelinesTable
             capabilities={capabilities}
-            jobs={builds}
+            pipelines={builds}
             empty={{ title: "No build yet", description: "A push to a draft starts a build." }}
           />
         </section>
@@ -1354,8 +1357,8 @@ export function Commit(
 ) {
   const { capabilities, bar, repository, name, branch, commit, changes, behind, retryable, artifacts } = props;
   const body = commitBody(commit.message);
-  const latest = newestJob(commit.jobs);
-  const retry = useAction(capabilities, "/actions/job/retry");
+  const latest = newestPipeline(commit.pipelines);
+  const retry = useAction(capabilities, "/actions/pipeline/retry");
   return (
     <Shell capabilities={capabilities} bar={bar}>
       <div className="flex flex-wrap items-center gap-3">
@@ -1401,10 +1404,10 @@ export function Commit(
           </pre>
         )}
       <VideoChanges capabilities={capabilities} changes={changes} check={commit.check} codeMode={bar.codeMode} />
-      {bar.codeMode && commit.jobs.length > 0 && (
-        <section aria-label="Jobs" className="flex flex-col gap-2">
+      {bar.codeMode && commit.pipelines.length > 0 && (
+        <section aria-label="Pipelines" className="flex flex-col gap-2">
           <div className="flex flex-wrap items-center gap-3">
-            <Text variant="heading">Jobs</Text>
+            <Text variant="heading">Pipelines</Text>
             {latest != null && (
               <Button
                 variant="secondary"
@@ -1412,26 +1415,28 @@ export function Commit(
                 onClick={() => void retry.submit(retryOf(latest, "commit"))}
                 loading={retry.pending}
                 disabled={!retryable}
-                title={retryable ? undefined : "A job of this commit is not ended."}
+                title={retryable ? undefined : "A pipeline of this commit is not ended."}
               >
                 Retry
               </Button>
             )}
           </div>
           <ul className="flex flex-col gap-1">
-            {commit.jobs.map((job) => (
-              <li key={job.id} className="flex flex-wrap items-center gap-2">
+            {commit.pipelines.map((pipeline) => (
+              <li key={pipeline.id} className="flex flex-wrap items-center gap-2">
                 <Link
                   capabilities={capabilities}
-                  to="/repositories/{project}/jobs/{commit}/{kind}/{n}"
-                  params={{ project: job.project, commit: job.commit, kind: job.kind, n: job.n }}
+                  to="/repositories/{project}/pipelines/{commit}/{kind}/{n}"
+                  params={{ project: pipeline.project, commit: pipeline.commit, kind: pipeline.kind, n: pipeline.n }}
                   className="underline"
                 >
-                  {job.kind} {String(job.n)}
+                  {pipeline.kind} {String(pipeline.n)}
                 </Link>
-                <JobStateBadge state={job.state} />
-                <Text variant="mono-secondary">{job.id}</Text>
-                {job.error != null && job.error !== "" && <span className="text-kumo-subtle">{job.error}</span>}
+                <PipelineStateBadge state={pipeline.state} />
+                <Text variant="mono-secondary">{pipeline.id}</Text>
+                {pipeline.error != null && pipeline.error !== "" && (
+                  <span className="text-kumo-subtle">{pipeline.error}</span>
+                )}
               </li>
             ))}
           </ul>
@@ -1449,21 +1454,21 @@ export function Commit(
   );
 }
 
-/** A job row of a plain list: a deployment row also names its draft from the version of main. */
-type ListedJob = JobRow & { readonly draft?: string | null | undefined };
+/** A pipeline row of a plain list: a deployment row also names its draft from the version of main. */
+type ListedPipeline = PipelineRow & { readonly draft?: string | null | undefined };
 
-/** The plain table of jobs, newest first: state, project, draft, commit and time. A row opens the
- * page of its job. */
-function JobsTable({
+/** The plain table of pipelines, newest first: state, project, draft, commit and time. A row opens the
+ * page of its pipeline. */
+function PipelinesTable({
   capabilities,
-  jobs,
+  pipelines,
   empty,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
-  readonly jobs: readonly ListedJob[];
+  readonly pipelines: readonly ListedPipeline[];
   readonly empty: { readonly title: string; readonly description: string };
 }) {
-  if (jobs.length === 0) return <Empty title={empty.title} description={empty.description} />;
+  if (pipelines.length === 0) return <Empty title={empty.title} description={empty.description} />;
   return (
     <Table>
       <Table.Header>
@@ -1476,28 +1481,28 @@ function JobsTable({
         </Table.Row>
       </Table.Header>
       <Table.Body>
-        {jobs.map((job) => {
+        {pipelines.map((pipeline) => {
           const link = {
-            to: "/repositories/{project}/jobs/{commit}/{kind}/{n}",
-            params: { project: job.project, commit: job.commit, kind: job.kind, n: job.n },
+            to: "/repositories/{project}/pipelines/{commit}/{kind}/{n}",
+            params: { project: pipeline.project, commit: pipeline.commit, kind: pipeline.kind, n: pipeline.n },
           } as const;
           return (
             <Table.Row
-              key={job.id}
+              key={pipeline.id}
               className="cursor-pointer hover:bg-kumo-tint"
               onClick={() => navigate(capabilities, link)}
             >
               <Table.Cell>
-                <JobStateBadge state={job.state} />
+                <PipelineStateBadge state={pipeline.state} />
               </Table.Cell>
-              <Table.Cell>{job.project}</Table.Cell>
-              <Table.Cell>{job.draft ?? job.branch}</Table.Cell>
+              <Table.Cell>{pipeline.project}</Table.Cell>
+              <Table.Cell>{pipeline.draft ?? pipeline.branch}</Table.Cell>
               <Table.Cell>
                 <Link capabilities={capabilities} {...link} onClick={(event) => event.stopPropagation()}>
-                  <Text variant="mono-secondary">{job.commit.slice(0, 7)}</Text>
+                  <Text variant="mono-secondary">{pipeline.commit.slice(0, 7)}</Text>
                 </Link>
               </Table.Cell>
-              <Table.Cell>{job.time}</Table.Cell>
+              <Table.Cell>{pipeline.time}</Table.Cell>
             </Table.Row>
           );
         })}
@@ -1506,7 +1511,7 @@ function JobsTable({
   );
 }
 
-/** The global page of the builds: every build job, newest first. */
+/** The global page of the builds: every build pipeline, newest first. */
 export function Builds(props: BuildsProps & { readonly capabilities: Capabilities<CloudInertiaCapability> }) {
   const { capabilities, bar, builds } = props;
   return (
@@ -1514,9 +1519,9 @@ export function Builds(props: BuildsProps & { readonly capabilities: Capabilitie
       <Text variant="heading" size="lg">
         Builds
       </Text>
-      <JobsTable
+      <PipelinesTable
         capabilities={capabilities}
-        jobs={builds}
+        pipelines={builds}
         empty={{ title: "No build yet", description: "A push to a draft starts a build." }}
       />
     </Shell>
@@ -1533,16 +1538,16 @@ export function RepositoryBuilds(
       <Text variant="heading" size="lg">
         Builds of {repository}
       </Text>
-      <JobsTable
+      <PipelinesTable
         capabilities={capabilities}
-        jobs={builds}
+        pipelines={builds}
         empty={{ title: "No build yet", description: "A push to a draft starts a build." }}
       />
     </ProjectShell>
   );
 }
 
-/** The global page of the deployments: the build jobs of main (one for each publish), newest
+/** The global page of the deployments: the build pipelines of main (one for each publish), newest
  * first. */
 export function Deployments(
   props: DeploymentsProps & { readonly capabilities: Capabilities<CloudInertiaCapability> },
@@ -1553,9 +1558,9 @@ export function Deployments(
       <Text variant="heading" size="lg">
         Deployments
       </Text>
-      <JobsTable
+      <PipelinesTable
         capabilities={capabilities}
-        jobs={deployments}
+        pipelines={deployments}
         empty={{ title: "No deployment yet", description: "Publish a draft to make a deployment." }}
       />
     </Shell>
@@ -1572,39 +1577,41 @@ export function RepositoryDeployments(
       <Text variant="heading" size="lg">
         Deployments of {repository}
       </Text>
-      <JobsTable
+      <PipelinesTable
         capabilities={capabilities}
-        jobs={deployments}
+        pipelines={deployments}
         empty={{ title: "No deployment yet", description: "Publish a draft to make a deployment." }}
       />
     </ProjectShell>
   );
 }
 
-/** The page of one job: its kind, state, steps and times, the failed step and its errors, its
+/** The page of one pipeline: its kind, state, steps and times, the failed step and its errors, its
  * video links and its version. */
-export function Job(props: JobProps & { readonly capabilities: Capabilities<CloudInertiaCapability> }) {
-  const { capabilities, bar, job, retryable } = props;
-  const retry = useAction(capabilities, "/actions/job/retry");
+export function Pipeline(props: PipelineProps & { readonly capabilities: Capabilities<CloudInertiaCapability> }) {
+  const { capabilities, bar, pipeline, retryable } = props;
+  const retry = useAction(capabilities, "/actions/pipeline/retry");
   return (
     <Shell
       capabilities={capabilities}
       bar={bar}
-      actions={retryable ? [{ label: "Retry build", onSelect: () => void retry.submit(retryOf(job, "job")) }] : []}
+      actions={
+        retryable ? [{ label: "Retry build", onSelect: () => void retry.submit(retryOf(pipeline, "pipeline")) }] : []
+      }
     >
       <div className="flex flex-wrap items-center gap-3">
         <Text variant="heading" size="lg">
-          {job.kind} <span className="font-mono text-[16px]">{job.commit.slice(0, 7)}</span>{" "}
-          <span className="font-mono text-[16px]">#{String(job.n)}</span>
+          {pipeline.kind} <span className="font-mono text-[16px]">{pipeline.commit.slice(0, 7)}</span>{" "}
+          <span className="font-mono text-[16px]">#{String(pipeline.n)}</span>
         </Text>
-        <JobStateBadge state={job.state} />
+        <PipelineStateBadge state={pipeline.state} />
         <Button
           variant="secondary"
           className="ml-auto"
-          onClick={() => void retry.submit(retryOf(job, "job"))}
+          onClick={() => void retry.submit(retryOf(pipeline, "pipeline"))}
           loading={retry.pending}
           disabled={!retryable}
-          title={retryable ? undefined : "A job of this commit is not ended."}
+          title={retryable ? undefined : "A pipeline of this commit is not ended."}
         >
           Retry
         </Button>
@@ -1612,8 +1619,8 @@ export function Job(props: JobProps & { readonly capabilities: Capabilities<Clou
       <dl className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-2 text-[14px] leading-5">
         <dt className="text-kumo-subtle">Project</dt>
         <dd>
-          <Link capabilities={capabilities} to="/projects/{repository}" params={{ repository: job.project }}>
-            {job.project}
+          <Link capabilities={capabilities} to="/projects/{repository}" params={{ repository: pipeline.project }}>
+            {pipeline.project}
           </Link>
         </dd>
         <dt className="text-kumo-subtle">Draft</dt>
@@ -1621,55 +1628,76 @@ export function Job(props: JobProps & { readonly capabilities: Capabilities<Clou
           <Link
             capabilities={capabilities}
             to="/projects/{repository}/drafts/{...branch}"
-            params={{ repository: job.project, branch: job.branch }}
+            params={{ repository: pipeline.project, branch: pipeline.branch }}
           >
-            {job.branch}
+            {pipeline.branch}
           </Link>
         </dd>
         <dt className="text-kumo-subtle">Commit</dt>
         <dd>
-          <Text variant="mono-secondary">{job.commit}</Text>
+          <Text variant="mono-secondary">{pipeline.commit}</Text>
         </dd>
-        <dt className="text-kumo-subtle">Job</dt>
+        <dt className="text-kumo-subtle">Pipeline</dt>
         <dd>
-          <Text variant="mono-secondary">{job.id}</Text>
+          <Text variant="mono-secondary">{pipeline.id}</Text>
         </dd>
         <dt className="text-kumo-subtle">Started</dt>
-        <dd>{job.time}</dd>
-        {job.endedTime != null && (
+        <dd>{pipeline.time}</dd>
+        {pipeline.endedTime != null && (
           <>
             <dt className="text-kumo-subtle">Ended</dt>
-            <dd>{job.endedTime}</dd>
+            <dd>{pipeline.endedTime}</dd>
           </>
         )}
-        {job.step != null && (
+        {pipeline.step != null && (
           <>
             <dt className="text-kumo-subtle">
-              {job.state === "accepted" || job.state === "queued" || job.state === "running" ? "Step" : "Failed step"}
+              {pipeline.state === "accepted" || pipeline.state === "queued" || pipeline.state === "running"
+                ? "Step"
+                : "Failed step"}
             </dt>
-            <dd>{job.step}</dd>
+            <dd>{pipeline.step}</dd>
           </>
         )}
-        {job.version != null && (
+        {pipeline.version != null && (
           <>
             <dt className="text-kumo-subtle">Version</dt>
             <dd>
               <Link
                 capabilities={capabilities}
                 to="/projects/{repository}/history/{version}"
-                params={{ repository: job.project, version: job.version }}
+                params={{ repository: pipeline.project, version: pipeline.version }}
               >
-                Version {String(job.version)}
+                Version {String(pipeline.version)}
               </Link>
             </dd>
           </>
         )}
       </dl>
-      {job.steps != null && job.steps.length > 0 && (
+      <section aria-label="Pipeline steps" className="flex flex-col gap-2">
+        <Text variant="heading">Pipeline steps</Text>
+        {pipeline.stages.map((stage, index) => (
+          <div key={stage.name} className="flex flex-wrap items-center gap-3">
+            <strong>{stage.name}</strong>
+            <span>{stage.state}</span>
+            {stage.copied_from != null && <span>Copied from {stage.copied_from}</span>}
+            {stage.error != null && <span>{stage.error}</span>}
+            <Button
+              variant="secondary"
+              className="ml-auto"
+              disabled={!retryable || pipeline.stages.slice(0, index).some((before) => before.state !== "passed")}
+              onClick={() => void retry.submit({ ...retryOf(pipeline, "pipeline"), from: stage.name })}
+            >
+              Run from {stage.name}
+            </Button>
+          </div>
+        ))}
+      </section>
+      {pipeline.steps != null && pipeline.steps.length > 0 && (
         <section aria-label="Steps" className="flex flex-col gap-2">
           <Text variant="heading">Steps</Text>
           <ul className="flex flex-col gap-1">
-            {job.steps.map((step, at) => (
+            {pipeline.steps.map((step, at) => (
               <li key={`${step.step}-${String(at)}`} className="flex gap-2">
                 <span>{step.step}</span>
                 <span className="text-kumo-subtle">{String(Math.round(step.ms / 1000))} s</span>
@@ -1678,14 +1706,14 @@ export function Job(props: JobProps & { readonly capabilities: Capabilities<Clou
           </ul>
         </section>
       )}
-      {job.errors != null && (
-        <pre className="overflow-x-auto rounded-lg border border-kumo-hairline p-4 text-xs">{job.errors}</pre>
+      {pipeline.errors != null && (
+        <pre className="overflow-x-auto rounded-lg border border-kumo-hairline p-4 text-xs">{pipeline.errors}</pre>
       )}
-      {job.videos.length > 0 && (
+      {pipeline.videos.length > 0 && (
         <section aria-label="Videos" className="flex flex-col gap-2">
           <Text variant="heading">Videos</Text>
           <ul className="flex flex-col gap-1">
-            {job.videos.map((video) => (
+            {pipeline.videos.map((video) => (
               <li key={video.video}>
                 <Link capabilities={capabilities} {...pageLink(video.link)} className="underline">
                   {video.title}
@@ -1695,8 +1723,8 @@ export function Job(props: JobProps & { readonly capabilities: Capabilities<Clou
           </ul>
         </section>
       )}
-      {(job.state === "accepted" || job.state === "queued" || job.state === "running") && (
-        <p className="text-kumo-subtle">The job is not ended.</p>
+      {(pipeline.state === "accepted" || pipeline.state === "queued" || pipeline.state === "running") && (
+        <p className="text-kumo-subtle">The pipeline is not ended.</p>
       )}
     </Shell>
   );
@@ -1971,7 +1999,7 @@ export const pages = {
   RepositoryBuilds,
   Deployments,
   RepositoryDeployments,
-  Job,
+  Pipeline,
   History,
   Version,
   Video,

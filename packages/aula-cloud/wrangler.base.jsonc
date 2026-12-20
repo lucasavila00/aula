@@ -30,24 +30,24 @@
   "ai": { "binding": "AI" },
   // The source of the repositories: one git repository for each.
   "artifacts": [{ "binding": "ARTIFACTS", "namespace": "default" }],
-  // The jobs: each push to a branch starts the Workflow Build, which makes a build job and runs
-  // it in a Container of the Durable Object Job. The deploy builds the image from the Dockerfile.
+  // The pipelines: each push to a branch starts the Workflow Build, which makes a build pipeline and runs
+  // it in a Container of the Durable Object Pipeline. The deploy builds the image from the Dockerfile.
   "containers": [
     {
-      "class_name": "Job",
+      "class_name": "Pipeline",
       "scheduling_policy": "durable_object",
       "images": { "base": { "dockerfile": "../node_modules/@beff/aula-cloud/container/Dockerfile" } },
     },
   ],
   "durable_objects": {
     "bindings": [
-      { "name": "JOB", "class_name": "Job" },
+      { "name": "PIPELINE", "class_name": "Pipeline" },
       { "name": "PUBLISHER", "class_name": "Publisher" },
       { "name": "BUILD_GATE", "class_name": "BuildGate" },
     ],
   },
   "exports": {
-    "Job": { "type": "durable-object", "storage": "sqlite" },
+    "Pipeline": { "type": "durable-object", "storage": "sqlite" },
     "Publisher": { "type": "durable-object", "storage": "sqlite" },
     "BuildGate": { "type": "durable-object", "storage": "sqlite" },
     "Build": { "type": "workflow", "name": "aula-cloud-build" },

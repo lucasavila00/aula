@@ -1,5 +1,5 @@
-// What a commit changes, for the pages and list: the snapshot of the current job of the commit
-// and the snapshot of the current job of its base, diffed on demand with the cloud component of
+// What a commit changes, for the pages and list: the snapshot of the current pipeline of the commit
+// and the snapshot of the current pipeline of its base, diffed on demand with the cloud component of
 // aula (the Rust `diff-snapshots` that the Worker bundles, `aula-engine/cloud`); no diff is stored in R2. The
 // base is the version before it for a commit of main, and for a draft commit the newest version
 // whose commit of main or whose source is in its history (the same base that publish uses,
@@ -15,7 +15,7 @@ import { versionsOfRepository } from "./cache.ts";
 import type { BindingsCapability } from "./capabilities.ts";
 import { changesOf } from "./changes.ts";
 import { settings } from "./env.ts";
-import { currentJob } from "./records.ts";
+import { currentPipeline } from "./records.ts";
 import { historyOf, repository as openRepository } from "./repos.ts";
 import { publishBase } from "./squash.ts";
 
@@ -40,10 +40,10 @@ async function baseCommitOf(
   return publishBase(before, history)?.commit;
 }
 
-/** The snapshot of the newest passed build job of `commit`, or null when it has none. */
+/** The snapshot of the newest passed build pipeline of `commit`, or null when it has none. */
 async function snapshotOf(capabilities: Capabilities<BindingsCapability>, repository: string, commit: string) {
-  const job = await currentJob(capabilities, "build", repository, commit);
-  return job == null ? null : await readSnapshot(capabilities, job.id);
+  const pipeline = await currentPipeline(capabilities, "build", repository, commit);
+  return pipeline == null ? null : await readSnapshot(capabilities, pipeline.id);
 }
 
 /** What the build of `commit` changes from its base, or null while it has none: the build runs or
