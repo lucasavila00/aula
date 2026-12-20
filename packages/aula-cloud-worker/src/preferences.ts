@@ -6,8 +6,6 @@
 import type { Capabilities } from "@beff/diy";
 
 import type { BindingsCapability } from "./capabilities.ts";
-import { settings } from "./env.ts";
-import { redirect } from "./inertia.ts";
 
 /** The D1 databases whose `preferences` table this isolate has made. */
 const ready = new WeakMap<D1Database, Promise<void>>();
@@ -37,7 +35,7 @@ export async function codeModeOf(capabilities: Capabilities<BindingsCapability>,
 }
 
 /** Saves whether the person `user` turned on code mode. */
-async function setCodeMode(
+export async function setCodeMode(
   capabilities: Capabilities<BindingsCapability>,
   user: string,
   codeMode: boolean,
@@ -48,39 +46,4 @@ async function setCodeMode(
   )
     .bind(user, codeMode ? 1 : 0)
     .run();
-}
-
-/** The body of POST /preferences: its `codeMode` boolean and `back`, the path of the page
- * that sent it, or null when one is absent or the body is not JSON. */
-async function preferenceBody(
-  request: Request,
-): Promise<{ readonly codeMode: boolean; readonly back: string } | null | undefined> {
-  try {
-    const json: unknown = await request.json();
-    const codeMode: unknown = Reflect.get(Object(json), "codeMode");
-    const back: unknown = Reflect.get(Object(json), "back");
-    return typeof codeMode === "boolean" && typeof back === "string" ? { codeMode, back } : null;
-  } catch {
-    return null;
-  }
-}
-
-/** POST /preferences, an action of the web app (web.ts checks its session and origin): saves the
- * code mode of the signed-in person `user`, then sends the browser back to the page `back` of
- * the app (303). Inertia loads that page as a visit. An error is the answer of `onError`. */
-export async function updatePreferences(
-  capabilities: Capabilities<BindingsCapability>,
-  request: Request,
-  user: string,
-  onError: (status: number, message: string) => Response | Promise<Response>,
-): Promise<Response> {
-  if (request.method !== "POST") return onError(405, "save preferences with POST");
-  if (user === "") return onError(401, "sign in to change your preferences");
-  const body = await preferenceBody(request);
-  if (body == null) return onError(400, "the body needs codeMode (true or false) and back (the path of the page)");
-  const { origin } = settings(capabilities.bindings).app;
-  const back = new URL(body.back, origin);
-  if (back.origin !== origin) return onError(400, "back is a path of the web app");
-  await setCodeMode(capabilities, user, body.codeMode);
-  return redirect(back.pathname + back.search);
 }

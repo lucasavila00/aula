@@ -5,7 +5,7 @@
 // (job.ts, ADR 39): its states, its deadlines and its row. The Job starts a Container (container/Dockerfile of @beff/aula-cloud) that runs the
 // normal CLI: `npm ci`, then `aula site dist --narration http://narration --json-metadata
 // aula-build.json --thumbnails /tmp/aula-thumbnails`, the build API of contract 1
-// (reference/build.md of @beff/aula-method). Before `aula site`, the Worker reads the version of
+// (docs/contracts/build-play.md). Before `aula site`, the Worker reads the version of
 // the installed @beff/aula-cli: an aula older than the first of contract 1 cannot write a metadata
 // file. Then it reads only the metadata file (metadata.ts). `POST /start` of the narration service
 // refuses another contract or language in one line, which becomes the error of the build. Before

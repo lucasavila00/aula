@@ -5,12 +5,13 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Branches } from "../../../aula-cloud-client/src/pages.tsx";
 
 import { branchesEmptyWriter, branchesEveryState, branchesLongNames, branchesTypicalWriter } from "./fixtures.ts";
-import { PageStory } from "./inertia.tsx";
+import { PageStory, storyCapabilities } from "./inertia.tsx";
 
 const meta = {
   title: "Cloud/Branches",
   component: Branches,
   parameters: { layout: "fullscreen" },
+  args: { capabilities: storyCapabilities },
   render: (args) => <PageStory component={Branches} name="Branches" props={args} />,
 } satisfies Meta<typeof Branches>;
 

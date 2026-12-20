@@ -13,12 +13,13 @@ import {
   videosRefusedName,
   videosTypicalWriter,
 } from "./fixtures.ts";
-import { PageStory } from "./inertia.tsx";
+import { PageStory, storyCapabilities } from "./inertia.tsx";
 
 const meta = {
   title: "Cloud/Videos",
   component: Videos,
   parameters: { layout: "fullscreen" },
+  args: { capabilities: storyCapabilities },
   render: (args) => <PageStory component={Videos} name="Videos" props={args} />,
 } satisfies Meta<typeof Videos>;
 

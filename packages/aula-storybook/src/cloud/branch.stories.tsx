@@ -21,13 +21,14 @@ import {
   branchPublishRefused,
   branchStopped,
 } from "./fixtures.ts";
-import { PageStory } from "./inertia.tsx";
+import { PageStory, storyCapabilities } from "./inertia.tsx";
 import { realDraftBuilding, realDraftFailed, realDraftPassed, realDraftPublished } from "./real.ts";
 
 const meta = {
   title: "Cloud/Branch",
   component: Branch,
   parameters: { layout: "fullscreen" },
+  args: { capabilities: storyCapabilities },
   render: (args) => <PageStory component={Branch} name="Branch" props={args} artifacts={storyArtifacts} />,
 } satisfies Meta<typeof Branch>;
 

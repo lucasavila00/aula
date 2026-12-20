@@ -123,8 +123,8 @@ interface AiCall {
   readonly input: Readonly<Record<string, unknown>>;
 }
 
-/** A request of an action of the web app, with the origin, the optional session cookie and the
- * JSON body that it needs. */
+/** A request of an action of the web app (`/actions/…` of `cloudApp`), with the origin, the
+ * optional session cookie and the JSON body that it needs. */
 const actionAs = (session: string | null | undefined, path: string, method: string, body?: object | null | undefined) =>
   fetch(`${APP}${path}`, {
     method,
@@ -1921,7 +1921,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await page.goto(`${APP}/repositories/finance/jobs/${base}/build/1`);
     await expect(page.getByRole("link", { name: "Two Columns", exact: true })).toHaveAttribute(
       "href",
-      preview("maria/two-columns", "two-columns"),
+      preview("maria/two-columns", "two-columns").slice(APP.length),
     );
 
     // At 375 px the top bar of a build page is one line. Its options button opens a sheet that goes
@@ -2046,14 +2046,11 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       expect(refused.refused, refused.text).toBe(true);
       expect(refused.text).toContain(`a job that is not ended (build 3 is ${jobState})`);
     }
-    const webRefused = await actionAs(session, `/repositories/finance/jobs/${carol}/build/2/retry`, "POST", {
-      redirect: "job",
-    });
+    const retry = { project: "finance", commit: carol, kind: "build", n: 2, redirect: "job" };
+    const webRefused = await actionAs(session, "/actions/job/retry", "POST", retry);
     expect(webRefused.status).toBe(409);
     expect(await webRefused.text()).toContain("a job that is not ended");
-    const signedOut = await actionAs(null, `/repositories/finance/jobs/${carol}/build/2/retry`, "POST", {
-      redirect: "job",
-    });
+    const signedOut = await actionAs(null, "/actions/job/retry", "POST", retry);
     expect(signedOut.status).toBe(302);
     expect(signedOut.headers.get("location")).toContain("/login?next=");
     await page.goto(`${APP}/projects/finance/commit/${carol}`);
@@ -2137,8 +2134,9 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await expect(thumb).toBeVisible();
     expect(await thumb.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
 
-    // A page component that throws in its render stops the web app with the error screen of the
-    // player and its bug report (#2266). Here the front page gets the component of another page.
+    // A page that throws in its render stops the web app with the error screen of the player and
+    // its bug report (#2266). Here the front page gets the component of another page: the check of
+    // its props (`resolve` of aula-inertia) refuses them.
     await page.route(`${APP}/`, async (route) => {
       const answer = await route.fetch();
       const body = (await answer.text()).replace('"component":"Videos"', '"component":"Job"');
@@ -2149,7 +2147,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     const crash = page.getByRole("alert");
     await expect(crash).toContainText("The app stopped because of an error.");
     const message = (await crash.locator(".message").textContent()) ?? "";
-    expect(message).toMatch(/^TypeError: /);
+    expect(message).toMatch(/^the page Job got props that are not of its type: /);
     await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: APP });
     await crash.getByRole("button", { name: "Copy a bug report" }).click();
     await expect(crash.getByRole("button", { name: "Copied" })).toBeVisible();
@@ -2159,11 +2157,30 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(report).toContain(`\`\`\`text\n${message}\n`);
   });
 
+  await test.step("a visit whose page data misses a prop shows the error screen with the page and the prop", async () => {
+    // The Worker sends the Drafts page without its `branches`: the parser of the page in `cloudApp`
+    // refuses the props, and the web app stops with the error screen, not a crash deep in React.
+    await page.goto(`${APP}/projects/finance`);
+    await page.route(`${APP}/projects/finance/drafts`, async (route) => {
+      const answer = await route.fetch();
+      const data: unknown = await answer.json();
+      const props = Object.entries(Object(Reflect.get(Object(data), "props")));
+      const broken = Object.fromEntries(props.filter(([name]) => name !== "branches"));
+      await route.fulfill({ response: answer, json: { ...Object(data), props: broken } });
+    });
+    await page.getByRole("navigation", { name: "Project tabs" }).getByRole("link", { name: "Drafts" }).click();
+    const crash = page.getByRole("alert");
+    await expect(crash).toContainText("The app stopped because of an error.");
+    await expect(crash.locator(".message")).toContainText("the page Branches got props that are not of its type");
+    await expect(crash.locator(".message")).toContainText("(branches) expected array");
+    await page.unroute(`${APP}/projects/finance/drafts`);
+  });
+
   await test.step("an error answer to an Inertia visit is a page of the app, not plain text", async () => {
     // A page of the app that answers 404 to an Inertia visit gives the Error page, in the shell
     // with the top bar and the same status, not plain text that Inertia shows in a modal.
     await page.goto(`${APP}/projects/safety`);
-    const archived = await actionAs(session, "/projects/safety", "DELETE");
+    const archived = await actionAs(session, "/actions/project/archive", "POST", { repository: "safety" });
     expect(archived.status).toBe(303);
     const loaded = loads;
     const answer = page.waitForResponse((response) => response.url() === `${APP}/projects/safety/drafts`);
@@ -2182,7 +2199,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     const plain = await fetch(`${APP}/projects/safety`, { headers: { Cookie: `aula-session=${session}` } });
     expect(plain.status).toBe(404);
     expect(plain.headers.get("content-type")).toBe("text/plain; charset=utf-8");
-    expect(await plain.text()).toBe("there is no repository safety\n");
+    expect(await plain.text()).toBe("there is no repository safety");
   });
 
   await test.step("a push that names main is refused as a whole", async () => {
@@ -2447,7 +2464,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     const push = git(onboarding, "push", "origin", "first-week");
     expect(push.status).not.toBe(0);
     expect(push.output).toContain("the repository onboarding is archived");
-    const duplicate = await actionAs(session, "/projects", "POST", { name: "onboarding" });
+    const duplicate = await actionAs(session, "/actions/project/create", "POST", { name: "onboarding" });
     expect(duplicate.status).toBe(200);
     expect(await duplicate.text()).toContain("the repository onboarding is archived");
     expect((await tool(bearer, "list", {})).text).not.toContain("onboarding");

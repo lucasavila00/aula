@@ -5,12 +5,13 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Error } from "../../../aula-cloud-client/src/pages.tsx";
 
 import { errorConflict, errorNotFound } from "./fixtures.ts";
-import { PageStory } from "./inertia.tsx";
+import { PageStory, storyCapabilities } from "./inertia.tsx";
 
 const meta = {
   title: "Cloud/Error",
   component: Error,
   parameters: { layout: "fullscreen" },
+  args: { capabilities: storyCapabilities },
   render: (args) => <PageStory component={Error} name="Error" props={args} />,
 } satisfies Meta<typeof Error>;
 

@@ -1,5 +1,4 @@
-// Contract 1 between aula-cloud and the aula of a video (ADR 36, reference/build.md of
-// @beff/aula-method): the number that each file and each first message carries, the first released
+// Contract 1 between aula-cloud and the aula of a video (ADR 36, docs/contracts/build-play.md): the number that each file and each first message carries, the first released
 // aula of each contract, and the readers of its records. A reader accepts one number: its own
 // `CONTRACT`. It reads `contract` first, then parses the record with its Beff type (parsers.ts). A
 // refusal is one line: what is wrong, then the fix.

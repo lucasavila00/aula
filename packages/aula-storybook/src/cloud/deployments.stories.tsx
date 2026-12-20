@@ -5,12 +5,13 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Deployments } from "../../../aula-cloud-client/src/pages.tsx";
 
 import { deploymentsEmptyWriter, deploymentsLongNames, deploymentsTypicalWriter } from "./fixtures.ts";
-import { PageStory } from "./inertia.tsx";
+import { PageStory, storyCapabilities } from "./inertia.tsx";
 
 const meta = {
   title: "Cloud/Deployments",
   component: Deployments,
   parameters: { layout: "fullscreen" },
+  args: { capabilities: storyCapabilities },
   render: (args) => <PageStory component={Deployments} name="Deployments" props={args} />,
 } satisfies Meta<typeof Deployments>;
 

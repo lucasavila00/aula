@@ -5,7 +5,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { VideoDiff } from "../../../aula-cloud-client/src/pages.tsx";
 
 import { branchChanges } from "./fixtures.ts";
-import { PageStory } from "./inertia.tsx";
+import { PageStory, storyCapabilities } from "./inertia.tsx";
 
 const video = branchChanges.changes?.videos.find((one) => one.state === "changed");
 if (video == null || branchChanges.changes == null) throw new Error("the Changes fixture has no changed video");
@@ -14,6 +14,7 @@ const meta = {
   title: "Cloud/VideoDiff",
   component: VideoDiff,
   parameters: { layout: "fullscreen" },
+  args: { capabilities: storyCapabilities },
   render: (args) => <PageStory component={VideoDiff} name="VideoDiff" props={args} />,
 } satisfies Meta<typeof VideoDiff>;
 

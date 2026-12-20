@@ -16,7 +16,7 @@ import {
   videoPublishedCodeModeOn,
   videoTypical,
 } from "./fixtures.ts";
-import { PageStory } from "./inertia.tsx";
+import { PageStory, storyCapabilities } from "./inertia.tsx";
 
 /** Paints the player of the page in the frame, so the bar can be checked against it. */
 const paintPlayer = async ({ canvasElement }: { canvasElement: HTMLElement }) => {
@@ -42,6 +42,7 @@ const meta = {
   title: "Cloud/Video",
   component: Video,
   parameters: { layout: "fullscreen" },
+  args: { capabilities: storyCapabilities },
   render: (args) => <PageStory component={Video} name="Video" props={args} />,
 } satisfies Meta<typeof Video>;
 

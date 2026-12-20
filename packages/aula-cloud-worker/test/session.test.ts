@@ -31,10 +31,9 @@ const capabilities = {
 };
 
 test("Sign out at an issuer with no sign-out ends the session and goes to /signed-out", async () => {
-  const answer = await logout(capabilities, new Request("https://videos.example.com/logout", { method: "POST" }));
-  expect(answer.status).toBe(302);
-  expect(answer.headers.get("Location")).toBe("/signed-out");
-  expect(answer.headers.get("Set-Cookie")).toMatch(/^aula-session=; Path=\/; Max-Age=0;/);
+  const answer = await logout(capabilities);
+  expect(answer.url).toBe("/signed-out");
+  expect(answer.cookie).toMatch(/^aula-session=; Path=\/; Max-Age=0;/);
 
   const page = signedOut(capabilities);
   expect(page.status).toBe(200);

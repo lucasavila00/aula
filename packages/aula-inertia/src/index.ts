@@ -83,10 +83,11 @@ type ValidDecl<D extends Decl> = {
   readonly actions: D["actions"];
 };
 
-/** An app: its declaration, and `href` of a link. */
+/** An app: its declaration, `href` of a link, and `linkAt` of a URL. */
 export interface App<D extends Decl = Decl> {
   readonly decl: D;
   href(link: Link<D>): string;
+  linkAt(url: string): Link<D> | null | undefined;
 }
 
 type Part =
@@ -130,8 +131,13 @@ function decode(text: string): string | null | undefined {
   }
 }
 
+/** A path segment: `encodeURIComponent`, but `@` and `:` stay, as a path allows them. */
+function encodeSegment(text: string): string {
+  return encodeURIComponent(text).replace(/%40/g, "@").replace(/%3A/g, ":");
+}
+
 function encodeRest(text: string): string {
-  return text.split("/").map(encodeURIComponent).join("/");
+  return text.split("/").map(encodeSegment).join("/");
 }
 
 function schemaOf(parser: BeffParser<unknown> | null | undefined): JSONSchema7 | null | undefined {
@@ -204,9 +210,9 @@ export function matchPath(pattern: string, pathname: string): Record<string, str
     }
     const slash = rest.indexOf("/");
     const last = index === parts.length - 1;
-    const segment = last ? rest : slash < 0 ? null : rest.slice(0, slash);
+    // A parameter or a fixed segment is one segment: the last one has no `/`.
+    const segment = last ? (slash < 0 ? rest : null) : slash < 0 ? null : rest.slice(0, slash);
     if (segment == null || segment === "") return null;
-    if (!last && slash < 0) return null;
     if (part.kind === "text") {
       if (segment !== part.text) return null;
     } else {
@@ -228,7 +234,7 @@ function writePath(pattern: string, params: object | null | undefined): string {
     const value = params == null ? undefined : field(params, part.name);
     const text = textOf(value);
     if (text == null) throw new Error(`the link of ${pattern} has no parameter ${part.name}`);
-    return part.kind === "rest" ? encodeRest(text) : encodeURIComponent(text);
+    return part.kind === "rest" ? encodeRest(text) : encodeSegment(text);
   });
   return `/${written.join("/")}`;
 }
@@ -268,6 +274,7 @@ export function defineApp<const D extends Decl>(decl: D & ValidDecl<D>): App<D> 
   const app: App<D> = {
     decl,
     href: (link) => href(app, link),
+    linkAt: (url) => linkAt(app, url),
   };
   return app;
 }
@@ -290,8 +297,27 @@ export function readParams(
 /** The query of the request as an object of texts, with numbers where the parser schema says so. */
 export function readSearch(url: URL, parser: BeffParser<unknown> | null | undefined): Record<string, unknown> {
   const values: Record<string, string> = {};
-  for (const [name, text] of url.searchParams.entries()) {
+  url.searchParams.forEach((text, name) => {
     if (!(name in values)) values[name] = text;
-  }
+  });
   return convertNumbers(values, parser);
+}
+
+/** The link of the page at `url` (a path, or a URL whose origin is ignored), or null when no page
+ * of the app matches it or its parsers refuse its values. It is the inverse of `href`, for a URL
+ * that a server gave as text. */
+export function linkAt<D extends Decl>(app: App<D>, url: string): Link<D> | null | undefined {
+  const parsed = new URL(url, "http://app.invalid");
+  for (const [to, page] of Object.entries(app.decl.pages)) {
+    const params = readParams(to, page, parsed.pathname);
+    if (params == null) continue;
+    const search = page.search == null ? null : page.search.safeParse(readSearch(parsed, page.search));
+    if (search != null && !search.success) return null;
+    const link: unknown = { to, params, ...(search == null ? {} : { search: search.data }) };
+    // `to` is a page of the app, and its parsers gave `params` and `search`. TypeScript cannot
+    // tie the path of a run-time match to its member of the union `Link<D>`.
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the parsers of this page checked its values
+    return link as Link<D>;
+  }
+  return null;
 }

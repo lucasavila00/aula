@@ -11,12 +11,13 @@ import {
   buildsLongNames,
   buildsTypicalWriter,
 } from "./fixtures.ts";
-import { PageStory } from "./inertia.tsx";
+import { PageStory, storyCapabilities } from "./inertia.tsx";
 
 const meta = {
   title: "Cloud/Builds",
   component: Builds,
   parameters: { layout: "fullscreen" },
+  args: { capabilities: storyCapabilities },
   render: (args) => <PageStory component={Builds} name="Builds" props={args} />,
 } satisfies Meta<typeof Builds>;
 

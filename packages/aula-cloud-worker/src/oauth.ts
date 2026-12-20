@@ -28,9 +28,9 @@ import { decodeJwt } from "jose";
 import { validToken } from "./auth.ts";
 import type { BindingsCapability, FetchCapability } from "./capabilities.ts";
 import { type Env, settings, text } from "./env.ts";
-import { cloudVersion, page } from "./inertia.ts";
 import { codeTokens, issuerSignIn, issuerToken } from "./session.ts";
 import { base64url } from "./token.ts";
+import { server } from "./web.ts";
 
 /** An access token of the app lasts one hour: the longest that a person whom the issuer cut off
  * can still call /mcp. */
@@ -182,7 +182,7 @@ export function authorize(
       local: details.redirectIsLoopback,
       handle: consent.handle,
     };
-    const answer = page(request, cloudVersion(), "Authorize", props);
+    const answer = server.page(request, "Authorize", props);
     return withHeaders(answer, consent.headers);
   });
 }
