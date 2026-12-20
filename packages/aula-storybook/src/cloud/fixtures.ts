@@ -338,32 +338,6 @@ export const videosRefusedName: VideosProps = {
   repositories: typicalRepositories,
   errors: { name: "a repository name has 1 to 63 letters, digits, - and _, and starts with a letter or a digit" },
 };
-export const videosLongNames: VideosProps = {
-  ...page(homePath, { user: LONG_AUTHOR }),
-  repositories: [
-    {
-      repository: longRepository,
-      kind: "library",
-      series: [
-        {
-          title: "A very long series title for the company's video catalog and its many chapters",
-          videos: [makeVideo("long-video", longTitle, 24, longTitle)],
-        },
-      ],
-    },
-  ],
-  errors: {},
-};
-export const videosFailedBuild: VideosProps = {
-  ...page(homePath),
-  repositories: [{ repository: longRepository, kind: "series", series: [] }],
-  errors: {},
-};
-export const videosBuilding: VideosProps = {
-  ...page(homePath),
-  repositories: [{ repository: "demo-videos", kind: "series", series: [] }],
-  errors: {},
-};
 
 // The Repository page.
 export const repositoryEmptyWriter: RepositoryProps = {

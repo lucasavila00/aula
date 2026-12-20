@@ -318,7 +318,7 @@ async function containerCat(container: Container, path: string): Promise<Command
 async function containerBytes(container: Container, path: string): Promise<Uint8Array | null | undefined> {
   const process = await container.exec(["cat", path], { stderr: "ignore" });
   const { stdout, exitCode } = await process.output();
-  if ((await exitCode) !== 0 || stdout == null) return null;
+  if (exitCode !== 0 || stdout == null) return null;
   return stdout instanceof Uint8Array ? stdout : new Uint8Array(stdout);
 }
 
