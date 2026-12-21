@@ -1107,6 +1107,13 @@ export function videoBuild(
       });
       return;
     }
+    if (!pre && voices.liveVoices != null && !voices.liveVoices.includes(voice)) {
+      send(build, {
+        type: "failed",
+        errors: [error(`This player does not offer ${voice}. Choose another narrator.`, { code: "voice-unavailable" })],
+      });
+      return;
+    }
     build.voiceKey = pre ? voice : engine.site.voiceFiles(voice, project.language).key;
     build.tuned = tuned;
     build.mix = mix;

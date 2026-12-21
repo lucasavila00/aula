@@ -140,6 +140,7 @@ function setup(options: {
   rate?: number | null | undefined;
   /** The workers of the voice: 1 by default, so the requests come one at a time. */
   workers?: number | null | undefined;
+  liveVoices?: readonly string[] | undefined;
   initial?: string | null | undefined;
   /** The rate of the player's sound: 24 kHz by default; null: the player gives none. */
   soundRate?: number | null | undefined;
@@ -282,7 +283,7 @@ function setup(options: {
   };
   const built = videoBuild(
     capabilities,
-    { picked: null },
+    { picked: null, liveVoices: options.liveVoices },
     () => {
       loads.count++;
       return Promise.resolve({
@@ -423,6 +424,18 @@ describe("the app's build", () => {
     });
     expect(voices.filter((call) => call.startsWith("speak ")).length).toBeGreaterThan(0);
     expect(new Set(voices)).toEqual(new Set(["speak aula/emma"]));
+  });
+
+  test("an unavailable local narrator fails without running a voice and the viewer can recover", async () => {
+    await using run = await videoRun(await nodeEngine());
+    const { watch, voices, built, state } = setup({ initial: "phonon/maeve", liveVoices: ["aula/emma"] });
+    watch("demo");
+    await settle();
+    expect(state("demo").errors).toMatchObject([{ code: "voice-unavailable" }]);
+    expect(voices).toEqual([]);
+    built.voices({ picked: "aula/emma" }, { chapter: 0, seconds: 0 });
+    await settle();
+    expect(voices).toContain("speak aula/emma");
   });
 
   test("a host voice without a host fails until the viewer picks a live voice", async () => {

@@ -739,7 +739,7 @@ function VoicesDialog({
         </button>
       </div>
       <div className="voices-list overflow-y-auto pb-aula-2">
-        {(!initial.startsWith("cloud-") || state.voices.includes(initial)) && (
+        {state.voices.includes(initial) && (
           <VoiceRow
             picked={null}
             label={fill(strings.menu.useInitial, { name: shownName(state, initial) })}

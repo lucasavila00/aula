@@ -25,8 +25,12 @@ The two pages share one code: the same components and the same `createApp` of `s
 | Narrator | Each pre-narrator of the video and the live voices of the site | Each pre-narrator of the video. The same Narrator row and "Use initial" choice as the full player |
 | Voice model (the weight file of the default aula voice) | Downloaded when a video uses the narrator's aula voice | Never: `src/narrator/weights.ts` is a dynamic import of `src/main.ts` only. `test/vite.test.ts` checks the chunks of the build |
 | Isolation, service worker, Cache Storage | Yes | None: an opaque origin, the HTTP cache only, settings in memory |
-| A missing cue | — | An error that names the cue |
+| A missing prepared cue | An error that names the cue | An error that names the cue |
 | Other settings (captions, speed, theme) | The same components | The same components |
+
+Both players follow the [narrator list for each video](../../docs/contracts/build-play.md#play). They use the host's name for a prepared voice and play its stored cues. Without a host, the full player offers only live voices.
+
+The player keeps a viewer's pick when the video offers it. **Use initial** returns to the host's choice for this video or, without a host, the video's theme. If that voice is unavailable, the player shows an error and lets the viewer choose another voice. It never substitutes a voice.
 
 ## A host draws the top bar
 

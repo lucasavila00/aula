@@ -4,7 +4,7 @@
 
 import { expect, test } from "vitest";
 
-import { liteStart, pageHost } from "../src/host-data.ts";
+import { liteStart, offeredNarrators, pageHost } from "../src/host-data.ts";
 
 const ROOT = new URL("https://media.example/s/abc/");
 
@@ -72,5 +72,35 @@ test("the lite player reads its site, its video and its page from the aula-lite 
   );
   expect(() => liteStart(litePage(JSON.stringify({ contract: 1, site: "x" })))).toThrow(
     /^the lite start data \(aula-lite\) is not of contract 1: /,
+  );
+});
+
+test("the lite player offers only this video's prepared voices and the full player adds live voices once", () => {
+  const emma = { id: "aula/emma", name: "Emma from the host", description: "Prepared" };
+  const host = {
+    ...HOST,
+    narration: {
+      ...HOST.narration,
+      narrators: [...HOST.narration.narrators, emma],
+      videos: {
+        ...HOST.narration.videos,
+        intro: { narrator: emma.id, preNarrators: [emma.id, emma.id] },
+      },
+    },
+  };
+  expect(offeredNarrators(host, "intro", [])).toEqual({ initial: emma.id, pre: [emma], voices: [emma.id] });
+  expect(offeredNarrators(host, "intro", [emma.id, "phonon/maeve"])).toEqual({
+    initial: emma.id,
+    pre: [emma],
+    voices: [emma.id, "phonon/maeve"],
+  });
+  expect(offeredNarrators(host, "two-columns", []).voices).toEqual(["cloud-aura2/pandora"]);
+});
+
+test("a missing initial or unknown prepared narrator fails without a substitute", () => {
+  const narration = { ...HOST.narration, narrators: [] };
+  expect(() => offeredNarrators(HOST, "missing", ["aula/emma"])).toThrow("no initial pre-narrator");
+  expect(() => offeredNarrators({ ...HOST, narration }, "two-columns", ["aula/emma"])).toThrow(
+    "no narrator cloud-aura2/pandora",
   );
 });
