@@ -208,7 +208,7 @@ test("the colors of the player and of the page have the contrast of WCAG 2.2 AA"
     { name: "all videos link", fg: [".all-videos", "color"], bg: "main", least: text },
     { name: "playlist: series", fg: [".playlist .series-name", "color"], bg: ".playlist", least: text },
     { name: "playlist: place", fg: [".playlist .video-meta", "color"], bg: ".playlist", least: text },
-    { name: "build tag", fg: [".build-tag", "color"], bg: ".build-tag", least: text },
+    { name: "Info: voice", fg: [".info .playing-voice", "color"], bg: ".info .playing-voice", least: text },
     // The splash (#1270): its text is the page tokens (`PAGE_TOKENS` of markup.ts), checked here
     // in the light mode and, below, in the dark mode. It has faded out by now, but its computed
     // colours are the ones it painted with; a row is put back to waiting, as it starts.

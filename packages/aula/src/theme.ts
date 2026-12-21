@@ -205,7 +205,7 @@ export const theme: Theme = {
   mode: "viewer",
   rules: {},
   picture: {
-    background: "#0F1318",
+    background: PAGE_TOKENS.dark["--aula-stage"],
     ink: "#FFFFFF",
     heading: "#ECE7DC",
     accent: "#E9B04A",

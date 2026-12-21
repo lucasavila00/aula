@@ -5,11 +5,16 @@
 // this lowest package (all their users import it), so the engine's accent check
 // (`PAGE_BACKGROUND` of theme.ts) and the splash read the same values.
 //
-// The page tokens (`--aula-page-*`), the default accent and error, and the splash's own mark
-// colour (`--splash-mark`, the ring's rest). The UI still sets `--aula-accent` of the video,
+// The page tokens (`--aula-page-*`), the default accent and error, the player box (`--aula-stage`),
+// and the splash's own mark colour (`--splash-mark`, the ring's rest). The UI still sets `--aula-accent` of the video,
 // which wins over this default. The text of the page and of the splash is `--aula-page-fg` and
 // `--aula-page-fg-2` on `--aula-page-bg`: 4.5:1 or more in each mode (the splash's markup.test.ts
 // of aula-player, and player-look.spec.ts of web-tests).
+
+/** The player box: the default `theme.picture.background` (`m.theme` of `@beff/aula` reads it), the
+ * same in each mode. The UI sets the background of the theme of the video (#1157), so the bars
+ * around the picture have its colour. */
+const STAGE = "#0F1318";
 
 export const PAGE_TOKENS = {
   light: {
@@ -20,6 +25,7 @@ export const PAGE_TOKENS = {
     "--aula-page-hover": "#f2f2f7",
     "--aula-accent": "#0b57d0", // 6.39:1; 5.3:1 on accent-soft
     "--aula-error": "#b3261e",
+    "--aula-stage": STAGE,
     "--splash-mark": "#c7c7cc",
   },
   dark: {
@@ -30,6 +36,7 @@ export const PAGE_TOKENS = {
     "--aula-page-hover": "#1e2228",
     "--aula-accent": "#8ab4f8", // 8.76:1; 7.1:1 on accent-soft
     "--aula-error": "#f2b8b5", // 10.8:1: #b3261e is 2.8:1 here
+    "--aula-stage": STAGE,
     "--splash-mark": "#5f6368",
   },
 } as const;

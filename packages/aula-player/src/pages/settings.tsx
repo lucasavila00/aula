@@ -17,7 +17,6 @@ import { catalogLanguage, type NarrationCatalog, type NarrationLanguage, type Vo
 import type { MusicMix } from "aula-music";
 import { Icon } from "aula-ui/icon";
 
-import { shortCommit } from "../build-tag.ts";
 import type { KeptCaptions } from "../parsers.ts";
 import {
   MENU_OPTIONS,
@@ -756,26 +755,22 @@ function VoicesDialog({
   );
 }
 
-/** The Info dialog (#1203): the "Made with aula" line, then the build tag
- * (the versions of aula and aula-voice, and the commit of a Pages build) with the voice that
- * speaks the video. "Close", a click on the backdrop or Escape closes it. */
+/** The Info dialog (#1203): the "Made with aula" line, then the name of the voice that speaks the
+ * video, as the Narrator row names it (#2422). The versions and the commit are in the bug report
+ * only. "Close", a click on the backdrop or Escape closes it. */
 function InfoDialog({
-  open,
-  tag,
-  commit,
+  state,
   voice,
   send,
   strings,
 }: {
-  open: boolean;
-  tag: string;
-  commit: string;
+  state: UiState;
   voice: string | null | undefined;
   send: (event: UiEvent) => void;
   strings: UiStrings;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
-  useDialog(ref, open);
+  useDialog(ref, state.info);
   return (
     <dialog
       ref={ref}
@@ -801,20 +796,8 @@ function InfoDialog({
         </button>
       </div>
       <p className="made-with m-0 px-aula-4 pt-aula-4 leading-[1.5]">{strings.menu.madeWith}</p>
-      <p className="build-tag m-0 p-aula-4 leading-[1.5] tabular-nums">
-        {tag}
-        {commit === "" ? null : (
-          <>
-            {" · "}
-            {shortCommit(commit)}
-          </>
-        )}
-        {voice == null ? null : (
-          <>
-            {" · "}
-            <span className="playing-voice">{fill(strings.menu.voiceTag, { voice })}</span>
-          </>
-        )}
+      <p className="playing-voice m-0 p-aula-4 leading-[1.5]">
+        {voice == null ? null : fill(strings.menu.voiceTag, { voice: shownName(state, voice) })}
       </p>
     </dialog>
   );
@@ -845,14 +828,7 @@ export function PlayerDialogs({ shell }: { shell: Pick<Shell, DialogsShell> }) {
     <>
       <SettingsMenu state={state} send={send} strings={shell.strings} />
       <VoicesDialog state={state} send={send} strings={shell.strings} />
-      <InfoDialog
-        open={state.info}
-        tag={shell.build.tag}
-        commit={shell.build.commit}
-        voice={voice}
-        send={send}
-        strings={shell.strings}
-      />
+      <InfoDialog state={state} voice={voice} send={send} strings={shell.strings} />
     </>,
     shell.mounts.player,
   );

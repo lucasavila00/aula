@@ -1365,7 +1365,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     const frame = page.frameLocator("iframe");
     const player = frame.locator("main");
     await expect(player).toHaveAttribute("data-build", "done", { timeout: 120_000 });
-    await expect(frame.locator(".build-tag .playing-voice")).toHaveText("voice cloud-aura2/pandora", {
+    await expect(frame.locator(".info .playing-voice")).toHaveText("voice Pandora", {
       timeout: 120_000,
     });
     // The page of the site is the player full: its Narrator row lists the voice of the build

@@ -25,7 +25,8 @@
  * token is emitted, also the one that only an arbitrary value or the page script reads. */
 @theme inline static {
   /* The colours of the page and of aula (#1969): `PAGE_TOKENS` and `PAGE_STYLE` of page-tokens.ts
-   * of aula-engine put the values inline in the page before this stylesheet. */
+   * of aula-engine put the values inline in the page before this stylesheet, the player box
+   * (`--aula-stage`) too. */
   --color-page-bg: var(--aula-page-bg);
   --color-page-fg: var(--aula-page-fg);
   --color-page-fg-2: var(--aula-page-fg-2);
@@ -78,9 +79,6 @@
    * focus ring 3:1 or more. The accent is the default of `theme.page.accent`; the UI sets the
    * accent of the theme of the video in the mode of the page (#1157). */
   --aula-accent-soft: color-mix(in srgb, var(--aula-accent) 12%, var(--aula-page-bg));
-  /* The player box: the default `theme.picture.background`; the UI sets the one of the theme of
-   * the video (#1157), so the bars around the picture have its colour. */
-  --aula-stage: #0f1318;
   /* The lines between the thumbnails of the block of a series page. */
   --aula-stage-line: #2a2e35;
   --aula-bar: #000;

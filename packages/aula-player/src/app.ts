@@ -77,8 +77,7 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
   // The splash stays: the app's markup goes beside it.
   capabilities.document.body.insertAdjacentHTML("afterbegin", markup(strings));
   // Vite's `appBuild` inlines the version tag and an optional commit SHA (Pages sets
-  // `AULA_COMMIT_SHA`; npm and local builds leave it empty). The React part shows them in the
-  // build tag of the Info dialog, through its shell (`build`).
+  // `AULA_COMMIT_SHA`; npm and local builds leave it empty). The bug report names them.
   const tagEnv = import.meta.env.AULA_BUILD_TAG;
   const commitEnv = import.meta.env.AULA_COMMIT_SHA;
   const tag = typeof tagEnv === "string" ? tagEnv : "";
@@ -336,23 +335,20 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
     getSlidesMemoized(capabilities).forget();
     for (const changed of changes) changed();
   });
-  const shell = page.shell(
-    {
-      stills: () => getStillsMemoized(capabilities),
-      slides: () => getSlidesMemoized(capabilities),
-      splash: {
-        settled: () => {
-          splash.end();
-        },
-      },
-      changes: {
-        changed: (listener) => {
-          changes.push(listener);
-        },
+  const shell = page.shell({
+    stills: () => getStillsMemoized(capabilities),
+    slides: () => getSlidesMemoized(capabilities),
+    splash: {
+      settled: () => {
+        splash.end();
       },
     },
-    { tag, commit },
-  );
+    changes: {
+      changed: (listener) => {
+        changes.push(listener);
+      },
+    },
+  });
   return {
     shell,
     start: (router, at) => {
