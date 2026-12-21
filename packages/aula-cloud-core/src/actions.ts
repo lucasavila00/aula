@@ -4,9 +4,18 @@
 
 import type { PipelineKind } from "./pages.ts";
 
-/** `/actions/project/create`: makes the repository `name`. */
+/** `/actions/project/create`: makes the repository with the id `repository` and the name `name`. */
 export interface CreateProject {
+  readonly repository: string;
   readonly name: string;
+}
+
+/** `/actions/project/rename`: gives the repository the name `name`, then shows the page `back`
+ * again. Its id never changes. */
+export interface RenameProject {
+  readonly repository: string;
+  readonly name: string;
+  readonly back: string;
 }
 
 /** `/actions/project/archive`: archives the repository. */

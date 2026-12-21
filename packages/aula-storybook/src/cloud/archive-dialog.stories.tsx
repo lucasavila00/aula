@@ -8,7 +8,7 @@ const meta = {
   component: DeleteDialog,
   parameters: { layout: "centered" },
   args: {
-    repo: "demo-videos",
+    repo: "Demo videos",
     open: true,
     onOpenChange: () => {},
     onDelete: async () => {},

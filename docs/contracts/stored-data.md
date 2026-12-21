@@ -6,7 +6,7 @@ An aula-cloud install stores its data in Cloudflare D1, R2, KV and Artifacts. Fr
 
 | Term | Meaning | Example |
 | --- | --- | --- |
-| `<repository>` | The name of a repository (`docs/contracts/git.md`). | `finance` |
+| `<repository>` | The id of a repository (`docs/contracts/git.md`). | `finance` |
 | `<commit>` | A commit id: 40 lowercase hexadecimal characters. | `3f2a…` |
 | `<pipeline id>` | The id of a pipeline: `<repository>@<commit>/<kind>/<n>`. `<kind>` is a key of `PLANS`. `<n>` is 1 for the first pipeline of that commit, 2 for a retry, and so on. | `finance@3f2a…/build/1` |
 | `<step>` | The name of a step: a key of `StepTypes`. | `narration` |
@@ -21,7 +21,7 @@ An aula-cloud install stores its data in Cloudflare D1, R2, KV and Artifacts. Fr
 
 | Binding | Service | What it keeps | Can it be emptied? |
 | --- | --- | --- | --- |
-| `DB` | D1 | The pipelines, the archived repositories, the names of the drafts, the preferences, and the starts of the hourly limits. | No. |
+| `DB` | D1 | The pipelines, the archived repositories, the names of the repositories and of the drafts, the preferences, and the starts of the hourly limits. | No. |
 | `BUNDLES` | R2 | The results of the pipelines, the sites, the players, the copies of CDN files, and the narration cues. | No. |
 | `ARTIFACTS` | Artifacts | One git repository for each repository. | No. |
 | `CACHE` | KV | A cache of the refs and versions of git. aula-cloud fills it again from `ARTIFACTS`. | Yes, at any time. |
@@ -91,6 +91,15 @@ One row for each archived repository.
 | `repository` | `TEXT`, primary key | No | `<repository>` |
 | `archived_by` | `TEXT` | No | The email of the person who archived it. |
 | `archived_at` | `TEXT` | No | The time, ISO 8601. |
+
+### `repository_names`
+
+The name of a repository that people read. A repository with no row has its id as its name. An archived repository keeps its row.
+
+| Column | Type | Null | Meaning |
+| --- | --- | --- | --- |
+| `repository` | `TEXT`, primary key | No | `<repository>` |
+| `name` | `TEXT` | No | The name of the repository. |
 
 ### `drafts`
 

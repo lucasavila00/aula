@@ -16,6 +16,7 @@ import type {
   PipelinesSearch,
   PublishDraft,
   RenameDraft,
+  RenameProject,
   RetryPipeline,
   SetCodeMode,
   SignOut,
@@ -192,6 +193,7 @@ export const Parsers = parse.buildParsers<{
   CreateProject: CreateProject;
   ArchiveProject: ArchiveProject;
   RenameDraft: RenameDraft;
+  RenameProject: RenameProject;
   PublishDraft: PublishDraft;
   CloseDraft: CloseDraft;
   RetryPipeline: RetryPipeline;

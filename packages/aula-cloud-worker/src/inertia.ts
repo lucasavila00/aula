@@ -33,7 +33,7 @@ export function document(pageJson: string): string {
 <link rel="stylesheet" href="${APP}/app.css">
 <script type="module" src="${APP}/app.js"></script>
 </head>
-<body class="bg-kumo-base ${KUMO_BODY}">
+<body class="bg-kumo-base font-app ${KUMO_BODY}">
 <script data-page="app" type="application/json">${json}</script>
 <div id="app"></div>
 </body>

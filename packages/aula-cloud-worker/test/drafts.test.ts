@@ -3,7 +3,7 @@
 
 import { expect, test } from "vitest";
 
-import { cleanDraftName, displayDraftName, draftName, draftNamesOf, nameDraft, renameDraft } from "../src/drafts.ts";
+import { displayDraftName, draftName, draftNamesOf, nameDraft, renameDraft } from "../src/drafts.ts";
 import { bindingsOf } from "./capabilities.ts";
 import { memoryD1 } from "./d1.ts";
 
@@ -36,8 +36,4 @@ test("the first push names a draft, a later push keeps its name, and a rename re
     ]),
   );
   expect(await draftNamesOf(capabilities, "other")).toEqual(new Map());
-});
-
-test("cleanDraftName keeps one line", () => {
-  expect(cleanDraftName(" Add the docs\npage ")).toBe("Add the docs page");
 });

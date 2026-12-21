@@ -27,7 +27,8 @@ export const OneVideo: Story = {
     bar: {
       ...branchChanges.bar,
       path: [
-        { kind: "project", name: "demo-videos", href: "/projects/demo-videos" },
+        ...branchChanges.bar.path,
+        { kind: "draft", name: branchChanges.name, href: "/projects/demo-videos/drafts/feature/add-docs" },
         { kind: "video", name: video.title, href: video.href ?? "about:blank" },
       ],
     },

@@ -19,9 +19,8 @@ export const PUBLISH_SECONDS = 600;
 const ZERO = "0".repeat(40);
 const REPOSITORY_NAME = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
 
-/** Why a repository name is refused. */
-export const REPOSITORY_RULE =
-  "a repository name has 1 to 63 letters, digits, - and _, and starts with a letter or a digit";
+/** Why the id of a repository is refused. */
+export const REPOSITORY_RULE = "An ID has 1 to 63 letters, digits, - and _, and starts with a letter or a digit";
 
 export const validRepository = (name: string): boolean => name.length <= 63 && REPOSITORY_NAME.test(name);
 
@@ -40,8 +39,8 @@ export async function repository(
   }
 }
 
-/** The names of the repositories, sorted. */
-export async function repositoryNames(capabilities: Capabilities<BindingsCapability>): Promise<string[]> {
+/** The ids of the repositories, sorted. */
+export async function repositoryIds(capabilities: Capabilities<BindingsCapability>): Promise<string[]> {
   const names: string[] = [];
   let cursor: string | null | undefined;
   do {

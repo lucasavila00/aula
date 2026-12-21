@@ -88,10 +88,11 @@ import {
   parseTime,
 } from "./capabilities.ts";
 import { changesFor } from "./changes-for.ts";
-import { cleanDraftName, displayDraftName, displayDraftNameOf, draftNamesOf, renameDraft } from "./drafts.ts";
+import { displayDraftName, draftNamesOf, renameDraft } from "./drafts.ts";
 import { decodePath, settings, text } from "./env.ts";
 import { cloudVersion, document } from "./inertia.ts";
 import { mediaUrl } from "./media-auth.ts";
+import { cleanName, displayNameOf } from "./names.ts";
 import {
   archiveRepository,
   archivedRepositories,
@@ -116,6 +117,7 @@ import {
   validRepository,
 } from "./repos.ts";
 import { setCodeMode } from "./preferences.ts";
+import { displayRepositoryName, nameRepository, repositoryNames } from "./repository-names.ts";
 import { levelOf, login, logout, sessionUser, signedOut } from "./session.ts";
 import { readSite } from "./site.ts";
 import { squashedOf } from "./squash.ts";
@@ -300,16 +302,19 @@ async function versionOfBuild(
   return (await versionsOfRepository(capabilities, repository)).find((version) => version.commit === commit)?.number;
 }
 
-/** A pipeline row of a list or a detail page: its row and its time and version. */
+/** A pipeline row of a list or a detail page: its row, the name of its project (`names`: the names
+ * of the repositories by id), its time and its version. */
 async function pipelineRowOf(
   capabilities: Capabilities<BindingsCapability>,
   row: PipelineRecord,
+  names: ReadonlyMap<string, string>,
   now: number,
 ): Promise<PipelineRow> {
   return {
     id: row.id,
     kind: row.kind,
     project: row.repository,
+    projectName: displayNameOf(names, row.repository),
     branch: row.branch,
     commit: row.commit,
     video: null,
@@ -330,9 +335,10 @@ async function pipelineRowOf(
 async function deploymentRowOf(
   capabilities: Capabilities<BindingsCapability>,
   row: PipelineRecord,
+  names: ReadonlyMap<string, string>,
   now: number,
 ): Promise<DeploymentRow> {
-  const pipeline = await pipelineRowOf(capabilities, row, now);
+  const pipeline = await pipelineRowOf(capabilities, row, names, now);
   const version = (await versionsOfRepository(capabilities, row.repository)).find((one) => one.commit === row.commit);
   return { ...pipeline, draft: version?.draft ?? row.branch };
 }
@@ -435,6 +441,7 @@ async function videosPage(
   request: Request,
   errors: VideosProps["errors"],
 ): Promise<VideosProps> {
+  const names = await repositoryNames(capabilities);
   const repositories: RepositoryRow[] = await Promise.all(
     (await shownRepositories(capabilities)).map(async (repository) => {
       const { kind, series } = await publishedOf(
@@ -442,7 +449,7 @@ async function videosPage(
         repository,
         (await refsOf(capabilities, repository)) ?? [],
       );
-      return { repository, kind, series };
+      return { repository, name: displayNameOf(names, repository), kind, series };
     }),
   );
   return { bar: await barOf(capabilities, request, { page: "home" }), repositories, errors };
@@ -460,7 +467,7 @@ async function mainPage(
   if (refs == null) return failure(404, `there is no repository ${repository}`);
   const { kind, series } = await publishedOf(capabilities, repository, refs);
   const bar = await barOf(capabilities, request, { page: "repository", repository });
-  return { bar, repository, kind, series };
+  return { bar, repository, repositoryName: await displayRepositoryName(capabilities, repository), kind, series };
 }
 
 /** The draft whose commit `pipeline` built, or null for a commit of main. */
@@ -520,7 +527,8 @@ async function videoLinkPage(
     }
     const frame = await mediaUrl(capabilities, build.site, "", user);
     const bar = await barOf(capabilities, request, { page: "repository", repository });
-    return { bar, repository, video: "", title: repository, frame };
+    const title = await displayRepositoryName(capabilities, repository);
+    return { bar, repository, video: "", title, frame };
   }
   if ("errors" in build || !build.videos.includes(video)) {
     if (commit == null && path === "") return redirect(projectHref(repository));
@@ -560,7 +568,7 @@ async function branchesPage(
     const time = read == null ? "" : isoTime(read.authoredAt * 1000);
     const stateOfHead = await stateOf(capabilities, repository, head.commit);
     rows.push({
-      name: displayDraftNameOf(names, head.name),
+      name: displayNameOf(names, head.name),
       branch: head.name,
       state,
       check: stateOfHead.check,
@@ -571,6 +579,7 @@ async function branchesPage(
   return {
     bar: await barOf(capabilities, request, { page: "repository", repository }),
     repository,
+    repositoryName: await displayRepositoryName(capabilities, repository),
     branches: rows.toSorted((a, b) => b.time.localeCompare(a.time) || a.branch.localeCompare(b.branch)),
   };
 }
@@ -606,7 +615,8 @@ async function commitsPage(
   );
   const name = branch === "main" ? branch : await displayDraftName(capabilities, repository, branch);
   const bar = await barOf(capabilities, request, { page: "repository", repository });
-  return { bar, repository, name, branch, commits, offset, hasMore };
+  const repositoryName = await displayRepositoryName(capabilities, repository);
+  return { bar, repository, repositoryName, name, branch, commits, offset, hasMore };
 }
 
 /** The page of one commit: its message, author and time, the state of its build, and its videos
@@ -637,6 +647,7 @@ async function commitPage(
     (latest, row) => (latest == null || row.n > latest.n ? row : latest),
     null,
   );
+  const names = await repositoryNames(capabilities);
   const detail: CommitDetail = {
     hash: commit.hash,
     message: commit.message,
@@ -644,7 +655,7 @@ async function commitPage(
     time: isoTime(commit.authoredAt * 1000),
     check: state.check,
     videos: videos.map(({ video, title, link }): VideoLink => ({ video, title, link })),
-    pipelines: await Promise.all(rows.map((row) => pipelineRowOf(capabilities, row, capabilities.clock.wall()))),
+    pipelines: await Promise.all(rows.map((row) => pipelineRowOf(capabilities, row, names, capabilities.clock.wall()))),
   };
   const branch = newest?.branch;
   const name =
@@ -756,6 +767,7 @@ async function branchPage(
     null,
   );
   const now = capabilities.clock.wall();
+  const names = await repositoryNames(capabilities);
   const name = await displayDraftName(capabilities, repository, branch);
   const changes = await changesFor(capabilities, repository, commit, (video) =>
     draftChangesHref(repository, branch, video),
@@ -771,7 +783,7 @@ async function branchPage(
     state: draftState(head, refs, versions),
     version: versions.find((version) => version.draft === branch && version.source === commit)?.number,
     check: state.check,
-    builds: await Promise.all(rows.map((row) => pipelineRowOf(capabilities, row, now))),
+    builds: await Promise.all(rows.map((row) => pipelineRowOf(capabilities, row, names, now))),
     retryable: newest == null || !pipelineIsActive(newest),
     commits: squashedOf(history, versions),
     videos,
@@ -808,8 +820,9 @@ async function buildsPage(
   before: string | null | undefined,
 ): Promise<BuildsProps> {
   const now = capabilities.clock.wall();
+  const names = await repositoryNames(capabilities);
   const rows = await pipelineRecords(capabilities, null, null, before);
-  const builds: PipelineRow[] = await Promise.all(rows.map((row) => pipelineRowOf(capabilities, row, now)));
+  const builds: PipelineRow[] = await Promise.all(rows.map((row) => pipelineRowOf(capabilities, row, names, now)));
   return { bar: await barOf(capabilities, request, { page: "home" }), repository: null, builds };
 }
 
@@ -824,9 +837,15 @@ async function repositoryBuildsPage(
   if (refused != null) return refused;
   if ((await refsOf(capabilities, repository)) == null) return failure(404, `there is no repository ${repository}`);
   const now = capabilities.clock.wall();
+  const names = await repositoryNames(capabilities);
   const rows = await pipelineRecords(capabilities, repository, null, before);
-  const builds: PipelineRow[] = await Promise.all(rows.map((row) => pipelineRowOf(capabilities, row, now)));
-  return { bar: await barOf(capabilities, request, { page: "repository", repository }), repository, builds };
+  const builds: PipelineRow[] = await Promise.all(rows.map((row) => pipelineRowOf(capabilities, row, names, now)));
+  return {
+    bar: await barOf(capabilities, request, { page: "repository", repository }),
+    repository,
+    repositoryName: displayNameOf(names, repository),
+    builds,
+  };
 }
 
 /** The page of the deployments of every repository: the build pipelines of main (one for each
@@ -837,8 +856,9 @@ async function deploymentsPage(
   before: string | null | undefined,
 ): Promise<DeploymentsProps> {
   const now = capabilities.clock.wall();
+  const names = await repositoryNames(capabilities);
   const rows = await pipelineRecords(capabilities, null, "main", before);
-  const deployments = await Promise.all(rows.map((row) => deploymentRowOf(capabilities, row, now)));
+  const deployments = await Promise.all(rows.map((row) => deploymentRowOf(capabilities, row, names, now)));
   return { bar: await barOf(capabilities, request, { page: "home" }), repository: null, deployments };
 }
 
@@ -853,9 +873,15 @@ async function repositoryDeploymentsPage(
   if (refused != null) return refused;
   if ((await refsOf(capabilities, repository)) == null) return failure(404, `there is no repository ${repository}`);
   const now = capabilities.clock.wall();
+  const names = await repositoryNames(capabilities);
   const rows = await pipelineRecords(capabilities, repository, "main", before);
-  const deployments = await Promise.all(rows.map((row) => deploymentRowOf(capabilities, row, now)));
-  return { bar: await barOf(capabilities, request, { page: "repository", repository }), repository, deployments };
+  const deployments = await Promise.all(rows.map((row) => deploymentRowOf(capabilities, row, names, now)));
+  return {
+    bar: await barOf(capabilities, request, { page: "repository", repository }),
+    repository,
+    repositoryName: displayNameOf(names, repository),
+    deployments,
+  };
 }
 
 /** The page of one pipeline: its state, its steps and times, the step that failed and the errors (R2),
@@ -873,6 +899,7 @@ async function pipelinePage(
   const errors = built != null && "errors" in built ? built.errors : valueOrNull(row.error);
   const videos = await videosOf(capabilities, row.repository, built, row.commit, row.id);
   const now = capabilities.clock.wall();
+  const names = await repositoryNames(capabilities);
   const pipeline: PipelineDetail = {
     picks: built == null || "errors" in built ? null : built.narrators,
     stages: (await stepsOf(capabilities, row.id)).map(({ step, ...fields }) => ({
@@ -880,7 +907,7 @@ async function pipelinePage(
       name: step,
       seconds: stageSeconds(fields.started_at, fields.ended_at),
     })),
-    ...(await pipelineRowOf(capabilities, row, now)),
+    ...(await pipelineRowOf(capabilities, row, names, now)),
     endedTime: row.ended_at == null ? null : relativeTime(row.ended_at, now),
     errors,
     videos: videos.map(({ video, title, link }): VideoLink => ({ video, title, link })),
@@ -909,7 +936,12 @@ async function historyPage(
       return { ...version, summary: changes == null ? null : changesLine(changes) };
     }),
   );
-  return { bar: await barOf(capabilities, request, { page: "repository", repository }), repository, versions: rows };
+  return {
+    bar: await barOf(capabilities, request, { page: "repository", repository }),
+    repository,
+    repositoryName: await displayRepositoryName(capabilities, repository),
+    versions: rows,
+  };
 }
 
 /** The version `number` of a repository. The cache can be behind git (KV is eventually
@@ -1063,7 +1095,12 @@ async function codePage(
     : kind === "blob"
       ? { repo: repository, ref, tab: "files", path: slash < 0 ? "" : path.slice(0, slash), file: path }
       : { repo: repository, ref, tab: "files", path, file: null };
-  return { bar: await barOf(capabilities, request, { page: "repository", repository }), repository, location };
+  return {
+    bar: await barOf(capabilities, request, { page: "repository", repository }),
+    repository,
+    repositoryName: await displayRepositoryName(capabilities, repository),
+    location,
+  };
 }
 
 /** The page of a draft. */
@@ -1085,6 +1122,30 @@ async function refusedDraft(
 function loginRedirect(request: Request) {
   const url = new URL(request.url);
   return away(`/login?next=${encodeURIComponent(url.pathname + url.search)}`);
+}
+
+/** The reply that shows the page `back` of the app again, with its new props. */
+function backTo(capabilities: Capabilities<BindingsCapability>, back: string): Reply {
+  const { origin } = settings(capabilities.bindings).app;
+  const page = new URL(back, origin);
+  if (page.origin !== origin) return failure(400, "back is a path of the web app");
+  return redirect(page.pathname + page.search);
+}
+
+/** The refusals of a new project: no name, or an id that the app cannot take. */
+async function refusedProject(
+  capabilities: Capabilities<BindingsCapability>,
+  repository: string,
+  name: string,
+): Promise<VideosProps["errors"] | null | undefined> {
+  const noName = cleanName(name) === "" ? { name: "A project needs a name" } : null;
+  if (!validRepository(repository)) return { ...noName, id: REPOSITORY_RULE };
+  if ((await archivedRepository(capabilities, repository)) != null) {
+    return { ...noName, id: `The ID ${repository} is taken by an archived project` };
+  }
+  using existing = await openRepository(capabilities, repository);
+  if (existing != null) return { ...noName, id: `The ID ${repository} is taken by another project` };
+  return noName;
 }
 
 /** The server of the web app: one handler for each page and each action of `cloudApp`. Its
@@ -1140,20 +1201,23 @@ export const server = createServer<Allowed>()(cloudApp, {
       videoLinkPage(capabilities, request, params.link, search.t),
   },
   actions: {
-    "/actions/project/create": async (capabilities, request, { name }) => {
-      if (!validRepository(name)) {
-        return pageAt(cloudApp, { to: "/" }, await videosPage(capabilities, request, { name: REPOSITORY_RULE }));
+    "/actions/project/create": async (capabilities, request, { repository, name }) => {
+      const errors = await refusedProject(capabilities, repository, name);
+      if (errors != null) return pageAt(cloudApp, { to: "/" }, await videosPage(capabilities, request, errors));
+      using _repo = await makeRepository(capabilities, repository);
+      await nameRepository(capabilities, repository, name);
+      await forgetRepository(capabilities, repository);
+      return redirect(projectHref(repository));
+    },
+    "/actions/project/rename": async (capabilities, _request, { repository, name, back }) => {
+      const refused = await refusedRepository(capabilities, repository);
+      if (refused != null) return refused;
+      if (cleanName(name) === "") return failure(400, "A project needs a name");
+      if ((await refsOf(capabilities, repository)) == null) {
+        return failure(404, `there is no repository ${repository}`);
       }
-      if ((await archivedRepository(capabilities, name)) != null) {
-        const props = await videosPage(capabilities, request, { name: `the repository ${name} is archived` });
-        return pageAt(cloudApp, { to: "/" }, props);
-      }
-      using existing = await openRepository(capabilities, name);
-      if (existing == null) {
-        using _repo = await makeRepository(capabilities, name);
-        await forgetRepository(capabilities, name);
-      }
-      return redirect(projectHref(name));
+      await nameRepository(capabilities, repository, name);
+      return backTo(capabilities, back);
     },
     "/actions/project/archive": async (capabilities, request, { repository }) => {
       const refused = await refusedRepository(capabilities, repository);
@@ -1164,7 +1228,7 @@ export const server = createServer<Allowed>()(cloudApp, {
     "/actions/draft/rename": async (capabilities, _request, { repository, branch, name }) => {
       const refused = await refusedDraftAction(capabilities, repository, branch);
       if (refused != null) return refused;
-      const next = cleanDraftName(name);
+      const next = cleanName(name);
       if (next === "") return failure(400, "a draft needs a name");
       const refs = await cachedRefs(capabilities, repository);
       if (refs == null || !refs.heads.some((head) => head.name === branch)) {
@@ -1184,7 +1248,7 @@ export const server = createServer<Allowed>()(cloudApp, {
       if ("refused" in result) {
         return refusedDraft(capabilities, request, repository, branch, `publish refused: ${result.refused}`);
       }
-      return redirect(versionHref(repository, result.version.number));
+      return redirect(draftHref(repository, branch));
     },
     "/actions/draft/close": async (capabilities, request, { repository, branch, commit }) => {
       const refused = await refusedDraftAction(capabilities, repository, branch);
@@ -1219,11 +1283,8 @@ export const server = createServer<Allowed>()(cloudApp, {
     "/actions/code-mode": async (capabilities, request, { codeMode, back }) => {
       const user = sessionUser(request);
       if (user === "") return failure(401, "sign in to change your preferences");
-      const { origin } = settings(capabilities.bindings).app;
-      const page = new URL(back, origin);
-      if (page.origin !== origin) return failure(400, "back is a path of the web app");
       await setCodeMode(capabilities, user, codeMode);
-      return redirect(page.pathname + page.search);
+      return backTo(capabilities, back);
     },
     "/actions/sign-out": async (capabilities) => {
       const { url, cookie } = await logout(capabilities);

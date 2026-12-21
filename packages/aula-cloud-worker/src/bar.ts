@@ -7,9 +7,11 @@ import { cloudApp } from "aula-cloud-core";
 import type { TopBarData, TopBarLevel } from "aula-ui/data";
 
 import type { BindingsCapability } from "./capabilities.ts";
+import { displayNameOf } from "./names.ts";
 import { codeModeOf } from "./preferences.ts";
 import { archivedRepositories } from "./records.ts";
-import { repositoryNames } from "./repos.ts";
+import { repositoryIds } from "./repos.ts";
+import { repositoryNames } from "./repository-names.ts";
 import { sessionEmail, sessionUser } from "./session.ts";
 
 /** The draft of a video: its branch and its name. */
@@ -32,23 +34,23 @@ export type Where =
     }
   | { readonly page: "error" };
 
-/** The repositories, with no archived repository. */
+/** The ids of the repositories, with no archived repository. */
 export async function shownRepositories(capabilities: Capabilities<BindingsCapability>): Promise<string[]> {
   const archived = new Set(await archivedRepositories(capabilities));
-  return (await repositoryNames(capabilities)).filter((name) => !archived.has(name));
+  return (await repositoryIds(capabilities)).filter((id) => !archived.has(id));
 }
 
 /** The path of the top bar of a page. The bar shows the last level: the video on a page of a video,
  * and the repository on each other page of a repository. The menu of the bar lists all the levels: a
  * video of a draft has its draft between the project and the video. The home pages have one level,
- * "Projects". */
-function pathOf(where: Where): readonly TopBarLevel[] {
+ * "Projects". `names` are the names of the repositories by id. */
+function pathOf(where: Where, names: ReadonlyMap<string, string>): readonly TopBarLevel[] {
   if (where.page === "home") return [{ kind: "projects", name: "Projects", href: "/" }];
   if (where.page === "error") return [{ kind: "projects", name: "Error", href: "/" }];
   const { repository } = where;
   const project: TopBarLevel = {
     kind: "project",
-    name: repository,
+    name: displayNameOf(names, repository),
     href: cloudApp.href({ to: "/projects/{repository}", params: { repository } }),
   };
   if (where.page === "repository") return [project];
@@ -68,13 +70,17 @@ export async function barOf(
 ): Promise<TopBarData> {
   const user = sessionUser(request);
   const codeMode = user !== "" ? await codeModeOf(capabilities, user) : false;
-  const project = "repository" in where ? where.repository : null;
+  const names = await repositoryNames(capabilities);
+  const path = pathOf(where, names);
   return {
     home: "/",
-    path: pathOf(where),
+    path,
     projects: (await shownRepositories(capabilities))
-      .filter((name) => name !== project)
-      .map((name) => ({ name, href: cloudApp.href({ to: "/projects/{repository}", params: { repository: name } }) })),
+      .map((repository) => ({
+        name: displayNameOf(names, repository),
+        href: cloudApp.href({ to: "/projects/{repository}", params: { repository } }),
+      }))
+      .filter(({ href }) => href !== path[0]?.href),
     user: user === "" ? null : user,
     email: sessionEmail(request),
     codeMode,

@@ -58,6 +58,7 @@ export const cloudApp = defineApp({
   },
   actions: {
     "/actions/project/create": Parsers.CreateProject,
+    "/actions/project/rename": Parsers.RenameProject,
     "/actions/project/archive": Parsers.ArchiveProject,
     "/actions/draft/rename": Parsers.RenameDraft,
     "/actions/draft/publish": Parsers.PublishDraft,

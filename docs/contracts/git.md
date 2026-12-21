@@ -7,7 +7,7 @@ aula-cloud keeps the source of each repository in git. People and agents clone i
 | Term | Meaning | Example |
 | --- | --- | --- |
 | `<app>` | The origin of the aula-cloud install. | `https://videos.example.com` |
-| `<repository>` | The name of a repository. 1 to 63 characters: letters, digits, `-` and `_`. The first character is a letter or a digit. | `finance` |
+| `<repository>` | The id of a repository. It never changes. 1 to 63 characters: letters, digits, `-` and `_`. The first character is a letter or a digit. | `finance` |
 | `<draft>` | The name of a git branch that is not `main`. One draft is one branch. | `lucas-video-01-edit-1219` |
 | `<version>` | The number of a published version. The first commit of `main` is version 1, the next is version 2, and so on. Only the first-parent history of `main` is counted. | `7` |
 | `<unix seconds>` | A time, in seconds since 1970-01-01 UTC. | `1766233200` |

@@ -137,6 +137,16 @@ const everyState: BranchRow[] = [
 ];
 
 const longBranchName = "feature/add-a-very-long-branch-name-that-describes-the-whole-change";
+/** The names of the projects by id. A project with no name here shows its id. */
+const PROJECT_NAMES: ReadonlyMap<string, string> = new Map([
+  ["demo-videos", "Demo videos"],
+  ["product-launch", "Product launch 2027"],
+  ["safety", "Safety training"],
+  ["bank-funding", "Bank funding and solvency"],
+  ["finance", "Finance course"],
+]);
+const projectName = (repository: string): string => PROJECT_NAMES.get(repository) ?? repository;
+
 const longRepository = "a-really-long-repository-name-for-a-company-video-catalog";
 
 // The mock transport computes its commit hashes deterministically from the repository name, the
@@ -270,7 +280,7 @@ const page = (path: readonly TopBarLevel[], options?: PageOptions | null | undef
   bar: {
     home: "/",
     path,
-    projects: ["bank-funding", "first-video"].map((name) => ({ name, href: repositoryUrl(name) })),
+    projects: ["bank-funding", "first-video"].map((id) => ({ name: projectName(id), href: repositoryUrl(id) })),
     user: options?.user ?? AUTHOR,
     email: options?.user ?? AUTHOR,
     codeMode: options?.codeMode ?? true,
@@ -281,7 +291,7 @@ const page = (path: readonly TopBarLevel[], options?: PageOptions | null | undef
 const homePath: TopBarLevel[] = [{ kind: "projects", name: "Projects", href: "/" }];
 const errorPath: TopBarLevel[] = [{ kind: "projects", name: "Error", href: "/" }];
 const projectPath = (repository: string): TopBarLevel[] => [
-  { kind: "project", name: repository, href: repositoryUrl(repository) },
+  { kind: "project", name: projectName(repository), href: repositoryUrl(repository) },
 ];
 /** The path of a video. */
 const videoPath = (repository: string, title: string): TopBarLevel[] => [
@@ -293,6 +303,7 @@ const videoPath = (repository: string, title: string): TopBarLevel[] => [
 const typicalRepositories: VideosProps["repositories"] = [
   {
     repository: "demo-videos",
+    name: projectName("demo-videos"),
     kind: "library",
     series: [
       { title: "Getting started", videos: typicalVideos.slice(0, 2) },
@@ -301,10 +312,11 @@ const typicalRepositories: VideosProps["repositories"] = [
   },
   {
     repository: "product-launch",
+    name: projectName("product-launch"),
     kind: "series",
     series: [{ title: "Launch", videos: typicalVideos.slice(2) }],
   },
-  { repository: "safety", kind: "series", series: [] },
+  { repository: "safety", name: projectName("safety"), kind: "series", series: [] },
 ];
 
 export const videosEmptyWriter: VideosProps = {
@@ -332,22 +344,24 @@ export const videosFormOpen: VideosProps = {
   repositories: typicalRepositories,
   errors: {},
 };
-export const videosRefusedName: VideosProps = {
+export const videosRefusedId: VideosProps = {
   ...page(homePath),
   repositories: typicalRepositories,
-  errors: { name: "a repository name has 1 to 63 letters, digits, - and _, and starts with a letter or a digit" },
+  errors: { id: "An ID has 1 to 63 letters, digits, - and _, and starts with a letter or a digit" },
 };
 
 // The Repository page.
 export const repositoryEmptyWriter: RepositoryProps = {
   ...page(projectPath("demo-videos")),
   repository: "demo-videos",
+  repositoryName: projectName("demo-videos"),
   kind: "video",
   series: [],
 };
 export const repositoryTypicalWriter: RepositoryProps = {
   ...page(projectPath("demo-videos")),
   repository: "demo-videos",
+  repositoryName: projectName("demo-videos"),
   kind: "library",
   series: [
     { title: "Getting started", videos: typicalVideos.slice(0, 2) },
@@ -357,6 +371,7 @@ export const repositoryTypicalWriter: RepositoryProps = {
 export const repositoryLongNames: RepositoryProps = {
   ...page(projectPath(longRepository), { user: LONG_AUTHOR }),
   repository: longRepository,
+  repositoryName: projectName(longRepository),
   kind: "series",
   series: [
     {
@@ -368,12 +383,14 @@ export const repositoryLongNames: RepositoryProps = {
 export const repositoryFailedBuild: RepositoryProps = {
   ...page(projectPath("demo-videos")),
   repository: "demo-videos",
+  repositoryName: projectName("demo-videos"),
   kind: "library",
   series: [],
 };
 export const repositoryBuilding: RepositoryProps = {
   ...page(projectPath("demo-videos")),
   repository: "demo-videos",
+  repositoryName: projectName("demo-videos"),
   kind: "video",
   series: [],
 };
@@ -382,21 +399,25 @@ export const repositoryBuilding: RepositoryProps = {
 export const branchesEmptyWriter: BranchesProps = {
   ...page(projectPath("demo-videos")),
   repository: "demo-videos",
+  repositoryName: projectName("demo-videos"),
   branches: [],
 };
 export const branchesTypicalWriter: BranchesProps = {
   ...page(projectPath("demo-videos")),
   repository: "demo-videos",
+  repositoryName: projectName("demo-videos"),
   branches: typicalBranches,
 };
 export const branchesEveryState: BranchesProps = {
   ...page(projectPath("demo-videos")),
   repository: "demo-videos",
+  repositoryName: projectName("demo-videos"),
   branches: everyState,
 };
 export const branchesLongNames: BranchesProps = {
   ...page(projectPath(longRepository), { user: LONG_AUTHOR }),
   repository: longRepository,
+  repositoryName: projectName(longRepository),
   branches: [
     branchRow(
       "Add the very long branch's documentation change with an equally long commit message that keeps going",
@@ -423,6 +444,7 @@ const pipelineRow = (
   id: `${project}@${commit}/build/${String(n)}`,
   kind: "build",
   project,
+  projectName: projectName(project),
   branch,
   commit,
   video: null,
@@ -903,6 +925,7 @@ const mainCommits: CommitRow[] = [
 export const commitsTypicalWriter: CommitsProps = {
   ...page(projectPath("demo-videos")),
   repository: "demo-videos",
+  repositoryName: projectName("demo-videos"),
   name: "Add the docs page and its screenshots",
   branch: "feature/add-docs",
   commits: typicalCommits,
@@ -912,6 +935,7 @@ export const commitsTypicalWriter: CommitsProps = {
 export const commitsEmptyWriter: CommitsProps = {
   ...page(projectPath("demo-videos")),
   repository: "demo-videos",
+  repositoryName: projectName("demo-videos"),
   name: "Add the docs page and its screenshots",
   branch: "feature/add-docs",
   commits: [],
@@ -921,6 +945,7 @@ export const commitsEmptyWriter: CommitsProps = {
 export const commitsMoreWriter: CommitsProps = {
   ...page(projectPath("demo-videos")),
   repository: "demo-videos",
+  repositoryName: projectName("demo-videos"),
   name: "main",
   branch: "main",
   commits: mainCommits,
@@ -930,6 +955,7 @@ export const commitsMoreWriter: CommitsProps = {
 export const commitsLaterPageWriter: CommitsProps = {
   ...page(projectPath("demo-videos")),
   repository: "demo-videos",
+  repositoryName: projectName("demo-videos"),
   name: "main",
   branch: "main",
   commits: mainCommits.slice(1),
@@ -939,6 +965,7 @@ export const commitsLaterPageWriter: CommitsProps = {
 export const commitsLongNames: CommitsProps = {
   ...page(projectPath(longRepository), { user: LONG_AUTHOR }),
   repository: longRepository,
+  repositoryName: projectName(longRepository),
   name: "Add the docs page and its screenshots",
   branch: longBranchName,
   commits: [
@@ -1082,21 +1109,25 @@ export const commitLongNames: CommitProps = {
 export const codeEmptyWriter: CodeProps = {
   ...page(projectPath("empty-repo")),
   repository: "empty-repo",
+  repositoryName: projectName("empty-repo"),
   location: { repo: "empty-repo", ref: "main", tab: "files" },
 };
 export const codeTreeWriter: CodeProps = {
   ...page(projectPath("demo-videos")),
   repository: "demo-videos",
+  repositoryName: projectName("demo-videos"),
   location: { repo: "demo-videos", ref: "main", tab: "files", path: "src" },
 };
 export const codeFileWriter: CodeProps = {
   ...page(projectPath("demo-videos")),
   repository: "demo-videos",
+  repositoryName: projectName("demo-videos"),
   location: { repo: "demo-videos", ref: "main", tab: "files", path: "src", file: "src/pages.tsx" },
 };
 export const codeLongNames: CodeProps = {
   ...page(projectPath(longRepository), { user: LONG_AUTHOR }),
   repository: longRepository,
+  repositoryName: projectName(longRepository),
   location: {
     repo: longRepository,
     ref: "main",
@@ -1237,26 +1268,31 @@ export const buildsLongNames: BuildsProps = {
 export const repositoryBuildsEmptyWriter: RepositoryBuildsProps = {
   ...page(projectPath("demo-videos")),
   repository: "demo-videos",
+  repositoryName: projectName("demo-videos"),
   builds: [],
 };
 export const repositoryBuildsTypicalWriter: RepositoryBuildsProps = {
   ...page(projectPath("demo-videos")),
   repository: "demo-videos",
+  repositoryName: projectName("demo-videos"),
   builds: typicalBuilds,
 };
 export const repositoryBuildsFailedBuild: RepositoryBuildsProps = {
   ...page(projectPath("demo-videos")),
   repository: "demo-videos",
+  repositoryName: projectName("demo-videos"),
   builds: typicalBuilds.filter((one) => one.state === "failed"),
 };
 export const repositoryBuildsBuilding: RepositoryBuildsProps = {
   ...page(projectPath("demo-videos")),
   repository: "demo-videos",
+  repositoryName: projectName("demo-videos"),
   builds: typicalBuilds.filter((one) => one.state === "running"),
 };
 export const repositoryBuildsLongNames: RepositoryBuildsProps = {
   ...page(projectPath(longRepository), { user: LONG_AUTHOR }),
   repository: longRepository,
+  repositoryName: projectName(longRepository),
   builds: [
     pipelineRow(
       longRepository,
@@ -1309,16 +1345,19 @@ export const deploymentsLongNames: DeploymentsProps = {
 export const repositoryDeploymentsEmptyWriter: RepositoryDeploymentsProps = {
   ...page(projectPath("demo-videos")),
   repository: "demo-videos",
+  repositoryName: projectName("demo-videos"),
   deployments: [],
 };
 export const repositoryDeploymentsTypicalWriter: RepositoryDeploymentsProps = {
   ...page(projectPath("demo-videos")),
   repository: "demo-videos",
+  repositoryName: projectName("demo-videos"),
   deployments: typicalDeployments.filter(({ project }) => project === "demo-videos"),
 };
 export const repositoryDeploymentsLongNames: RepositoryDeploymentsProps = {
   ...page(projectPath(longRepository), { user: LONG_AUTHOR }),
   repository: longRepository,
+  repositoryName: projectName(longRepository),
   deployments: [deploymentRow(longRepository, longBranchName, LONG_MAIN, "passed", "1 h ago", 2)],
 };
 export const pipelineTypicalWriter: PipelineProps = {
@@ -1415,16 +1454,19 @@ const typicalVersions: VersionRow[] = [
 export const historyEmpty: HistoryProps = {
   ...page(projectPath("demo-videos")),
   repository: "demo-videos",
+  repositoryName: projectName("demo-videos"),
   versions: [],
 };
 export const historyTypicalWriter: HistoryProps = {
   ...page(projectPath("demo-videos")),
   repository: "demo-videos",
+  repositoryName: projectName("demo-videos"),
   versions: typicalVersions,
 };
 export const historyCodeMode: HistoryProps = {
   ...page(projectPath("demo-videos"), { codeMode: true }),
   repository: "demo-videos",
+  repositoryName: projectName("demo-videos"),
   versions: typicalVersions,
 };
 
@@ -1457,6 +1499,7 @@ export const versionBuilding: VersionProps = {
 export const repositoryCodeModeOff: RepositoryProps = {
   ...page(projectPath("demo-videos"), { codeMode: false }),
   repository: "demo-videos",
+  repositoryName: projectName("demo-videos"),
   kind: "library",
   series: [
     { title: "Getting started", videos: typicalVideos.slice(0, 2) },
@@ -1522,6 +1565,7 @@ export const cardDraft: Card = {
   link: `${APP}/r/demo-videos/@7c9d46d5a9f0e5d0c3b2a1f0e9d8c7b6a5f4e3d2/intro/`,
   title: "Getting started",
   repository: "demo-videos",
+  repositoryName: projectName("demo-videos"),
   branches: ["feature/add-docs"],
   base: DEMO_MAIN,
 };
@@ -1534,6 +1578,7 @@ export const cardPublished: Card = {
   link: `${APP}/r/demo-videos/intro/`,
   title: "Getting started",
   repository: "demo-videos",
+  repositoryName: projectName("demo-videos"),
 };
 
 // The draft page and the version page of the design of #2410: the draft "Liquidity: add the bank
