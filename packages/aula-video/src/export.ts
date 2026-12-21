@@ -22,15 +22,13 @@ export function exportAudio(
   bed: LoadedBed | null | undefined,
   chapters: readonly ExportedChapter[],
 ): { chapters: Float32Array<ArrayBuffer>[]; samples: Float32Array<ArrayBuffer>; sampleRate: number } {
-  const parts = chapters.map(({ timeline, speeches }, index) => {
+  const parts = chapters.map(({ timeline, ...chapter }, index) => {
+    const speeches = chapter.speeches.map((s) => s.samples);
     // At the rate of the narration: the export resamples the video's audio once (media.ts).
-    using mixer = chapterMixer(capabilities, bed, timeline, index, chapters.length, timeline.sampleRate);
+    using mixer = chapterMixer(capabilities, bed, timeline, speeches, index, chapters.length, timeline.sampleRate);
     // The export is at 1×: the player's speed (#1151) is for the page only.
     return {
-      samples: mixer.mix(
-        speeches.map((s) => s.samples),
-        1,
-      ),
+      samples: mixer.mix(speeches, 1),
       length: timeline.samples,
     };
   });

@@ -117,7 +117,7 @@ test("each setting kept on one site is not seen on another site of the same orig
     captionWords: viewer(true),
     speed: viewer(1.5),
     pauses: viewer({ paragraphPauseSeconds: 1, sentencePauseSeconds: 0.5 }),
-    mix: viewer({ ...MIX, levelDb: -20 }),
+    mix: viewer({ ...MIX, underVoiceLu: 30 }),
     mode: viewer("dark"),
   };
   keepChoice(en, "narrator", picked.narrator);
@@ -190,7 +190,7 @@ test("the pauses and the mix parsers take their shapes, and ignore the fields th
     value: viewer({ paragraphPauseSeconds: 0.5, sentencePauseSeconds: 0 }),
     kept: true,
   });
-  const loud = { ...MIX, levelDb: -6, ducksDb: { ...MIX.ducksDb, bass: 0 } };
+  const loud = { ...MIX, underVoiceLu: 18, ducksDb: { ...MIX.ducksDb, bass: 0 } };
   expect(read(SETTINGS.mix, JSON.stringify({ ...loud, reverb: 1 })).value).toEqual(viewer(loud));
   // The video's value of the mix is the catalog's mix.
   expect(videoValues(null, "light", CATALOG, null).mix).toEqual(MIX);
@@ -218,10 +218,11 @@ test("a pauses or mix value that does not parse here, or with a pause or a time 
     JSON.stringify(flat),
     JSON.stringify({ ...MIX, ducksDb: { pulse: -14 } }),
     JSON.stringify({ ...MIX, holdSeconds: -1 }),
-    JSON.stringify({ ...MIX, levelDb: null }),
+    JSON.stringify({ ...MIX, underVoiceLu: -1 }),
+    JSON.stringify({ ...MIX, underVoiceLu: null }),
   ])
     expect({ text, ...read(SETTINGS.mix, text) }).toEqual({ text, value: VIDEO, kept: true });
-  // A level or a duck under 0 dB is a value of the mix.
+  // A duck under 0 dB is a value of the mix.
   expect(read(SETTINGS.mix, JSON.stringify({ ...MIX, cardDuckDb: -40 })).value).toEqual(
     viewer({ ...MIX, cardDuckDb: -40 }),
   );
@@ -271,8 +272,8 @@ test("a setting with no key is the video's value; a pick keeps the viewer's valu
   // The pauses and the mix keep their value as it is.
   writeSetting(store, SETTINGS.pauses, viewer({ paragraphPauseSeconds: 1, sentencePauseSeconds: 0.5 }));
   expect(store.getItem(SETTINGS.pauses.key)).toBe('{"paragraphPauseSeconds":1,"sentencePauseSeconds":0.5}');
-  writeSetting(store, SETTINGS.mix, viewer({ ...MIX, levelDb: -20 }));
-  expect(readSetting(store, SETTINGS.mix, pageVoices("en"))).toEqual(viewer({ ...MIX, levelDb: -20 }));
+  writeSetting(store, SETTINGS.mix, viewer({ ...MIX, underVoiceLu: 30 }));
+  expect(readSetting(store, SETTINGS.mix, pageVoices("en"))).toEqual(viewer({ ...MIX, underVoiceLu: 30 }));
   writeSetting(store, SETTINGS.pauses, VIDEO);
   writeSetting(store, SETTINGS.mix, VIDEO);
   writeSetting(store, SETTINGS.narrator, VIDEO);

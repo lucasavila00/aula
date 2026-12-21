@@ -146,10 +146,10 @@ const times =
  * - `aula.speed`: `{ "speed": 1.5 }` (#1151).
  * - `aula.pauses`: `{ "paragraphPauseSeconds": 2, "sentencePauseSeconds": 1 }` (#1115). A pause
  *   under 0 is not valid here.
- * - `aula.mix`: `MusicMix` of `aula-voice`, as the catalog's mix: `{ "levelDb": -12.6,
+ * - `aula.mix`: `MusicMix` of `aula-voice`, as the catalog's mix: `{ "underVoiceLu": 26,
  *   "ducksDb": { "pulse": -14, "piano": -12, "pad": -11, "bass": -6 }, "cardDuckDb": -6,
  *   "holdSeconds": 4, "duckLeadSeconds": 1, "releaseDelaySeconds": 0.5, "duckReleaseSeconds": 5 }`
- *   (#1115). A time under 0 is not valid here.
+ *   (#1115). A distance or a time under 0 is not valid here.
  * - `aula.mode`: `{ "mode": "dark" }` (#1214). No key is Auto: the browser's mode. */
 export const SETTINGS: { [K in SettingName]: Setting<SettingValues[K]> } = {
   narrator: {
@@ -377,7 +377,7 @@ export const MENU_OPTIONS = {
 /** The place of the mix before the page reads the catalog: no setting reads it, and the catalog's
  * event gives the video its mix. */
 const NO_MIX: MusicMix = {
-  levelDb: 0,
+  underVoiceLu: 0,
   ducksDb: { pulse: 0, piano: 0, pad: 0, bass: 0 },
   cardDuckDb: 0,
   holdSeconds: 0,

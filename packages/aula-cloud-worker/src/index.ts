@@ -16,6 +16,9 @@
 // docs/contracts/build-play.md), from its record: the voice of its cues, the folder of
 // its cues (`aula-cue/<hash>`, from R2) and the base URL of the CDN files. The page that runs the
 // code of a bundle is on the media origin, so that code cannot act as the app.
+//
+// Cloudflare serves the files below `/app/` on both origins, and the Worker does not run for them
+// (`run_worker_first` of wrangler.base.jsonc, scripts/build.ts).
 
 import type { Capabilities } from "@beff/diy";
 import { createMcpHandler } from "agents/mcp/server";
@@ -32,6 +35,7 @@ import {
 import { decodePath, type Env, settings, text } from "./env.ts";
 import { guard } from "./guard.ts";
 import { readCdn } from "./hosted.ts";
+import { ISOLATION } from "./isolation.ts";
 import { authorizeMedia, mediaRedirect, validCardToken } from "./media-auth.ts";
 import { mcpServer } from "./mcp.ts";
 import { authorize, clientCallback, grantName, grantUser, oauthServer } from "./oauth.ts";
@@ -51,13 +55,6 @@ export { BuildGate } from "./gate.ts";
 // The narration of the voice of aula-cloud in the Container, and the `AI` binding of `aula-cloud wrangler
 // --dev` (narration-worker.ts, narration.ts).
 export { DevAI, Narration } from "./narration-worker.ts";
-
-// The headers of a cross-origin isolated page (isolation-headers of aula's engine).
-const ISOLATION = [
-  ["Cross-Origin-Opener-Policy", "same-origin"],
-  ["Cross-Origin-Embedder-Policy", "require-corp"],
-  ["Cross-Origin-Resource-Policy", "same-origin"],
-] as const;
 
 /** The MCP server: the OAuth server (oauth.ts) lets in only a call with a token of the app, and
  * gives the props of its grant, with the user, in ctx.props. A tool call over a limit of the
@@ -94,9 +91,7 @@ const app: ExportedHandlerFetchHandler<Env> = async (request, env) => {
     return await guard(capabilities, request, repository[1], repository[2]);
   if (url.pathname.startsWith(`/${CDN_FOLDER}`)) return await cdnFile(capabilities, request, url.pathname);
   // The web app: its pages are isolated too, so that the players in their frames are.
-  const page = await web(capabilities, request);
-  if (page != null) return isolated(page);
-  return isolated(await capabilities.bindings.ASSETS.fetch(request));
+  return isolated((await web(capabilities, request)) ?? text(404, "not found"));
 };
 
 export default {
@@ -299,8 +294,8 @@ async function cdnFile(
   return new Response(request.method === "HEAD" ? null : object.body, { headers });
 }
 
-function isolated(asset: Response): Response {
-  const response = new Response(asset.body, asset);
+function isolated(page: Response): Response {
+  const response = new Response(page.body, page);
   for (const [name, value] of ISOLATION) response.headers.set(name, value);
   return response;
 }

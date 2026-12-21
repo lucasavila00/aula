@@ -1117,14 +1117,14 @@ test("the Music row: a typed duck keeps the viewer's mix, and a new page reads i
   const fake = fakeEdge(store);
   open(fake, null);
   const row = menuItem("mix");
-  expect(row.querySelector(".value")?.textContent).toBe("Auto · Level -12.6 dB");
+  expect(row.querySelector(".value")?.textContent).toBe("Auto · 26 LU under the voice");
   settingsButton().click();
   menuItem("advanced").click();
   row.click();
   const level = menuItem("mix:level");
   const bass = menuItem("mix:bass");
   if (!(level instanceof HTMLInputElement) || !(bass instanceof HTMLInputElement)) throw new Error("no input");
-  expect([level.value, bass.value]).toEqual(["-12.6", "-6"]);
+  expect([level.value, bass.value]).toEqual(["26", "-6"]);
   typeIn(bass, "-9");
   leave(bass);
   const mix = { ...CATALOG.mix, ducksDb: { ...CATALOG.mix.ducksDb, bass: -9 } };
@@ -1138,5 +1138,5 @@ test("the Music row: a typed duck keeps the viewer's mix, and a new page reads i
   expect(menuItem("mix:bass")).toHaveProperty("value", "-9");
   menuItem("reset:mix").click();
   expect(store.getItem(SETTINGS.mix.key)).toBeNull();
-  expect(menuItem("mix").querySelector(".value")?.textContent).toBe("Auto · Level -12.6 dB");
+  expect(menuItem("mix").querySelector(".value")?.textContent).toBe("Auto · 26 LU under the voice");
 });

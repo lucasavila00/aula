@@ -51,8 +51,6 @@ export interface Env extends LimitEnv {
   /** The D1 database: the records of the pipelines (records.ts), the names of the drafts (drafts.ts),
    * the starts of the hourly MCP limits (rate.ts) and the preferences. */
   readonly DB: D1Database;
-  /** The web app's files: dist/public/ of @beff/aula-cloud. */
-  readonly ASSETS: Fetcher;
   /** The sites, pipelines, players (`npm/`) and CDN files (`cdn/`). */
   readonly BUNDLES: R2Bucket;
   /** The source of the repositories: one git repository for each. */

@@ -94,7 +94,7 @@ fn bed_mix() -> BedMix {
     let mix = aula_stage::music::Mix::DEFAULT;
     let ducks = aula_stage::music::Ducks::DEFAULT;
     BedMix {
-        level_db: mix.level,
+        under_voice_lu: mix.under_voice,
         ducks_db: BedDucks {
             pulse: ducks.pulse,
             piano: ducks.piano,

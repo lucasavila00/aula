@@ -283,9 +283,10 @@ const pause = (key: keyof Pauses): Field => ({
   set: (value, n) => ({ ...value, [key]: n }),
 });
 
-/** A field of the mix: a time in seconds (0 or more), or decibels. */
+/** A field of the mix: the distance under the voice in LU or a time in seconds (both 0 or more),
+ * or decibels. */
 const mixField = (
-  key: "levelDb" | "cardDuckDb" | "holdSeconds" | "duckLeadSeconds" | "releaseDelaySeconds" | "duckReleaseSeconds",
+  key: "underVoiceLu" | "cardDuckDb" | "holdSeconds" | "duckLeadSeconds" | "releaseDelaySeconds" | "duckReleaseSeconds",
 ): Field => ({
   setting: "mix",
   min: key.endsWith("Db") ? null : 0,
@@ -305,7 +306,7 @@ const duck = (name: InstrumentName): Field => ({
 const FIELDS: Record<FieldId, Field> = {
   "pause:paragraph": pause("paragraphPauseSeconds"),
   "pause:sentence": pause("sentencePauseSeconds"),
-  "mix:level": mixField("levelDb"),
+  "mix:level": mixField("underVoiceLu"),
   "mix:pulse": duck("pulse"),
   "mix:piano": duck("piano"),
   "mix:pad": duck("pad"),
