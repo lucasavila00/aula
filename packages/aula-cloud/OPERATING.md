@@ -228,11 +228,7 @@ On the Free and Pro plans of Cloudflare, a Worker takes a request body of at mos
 
 Set `narration.providers` in `aula-cloud.jsonc`. Each install needs at least one provider with a cloud voice for its language. If you omit `narration`, the install offers all the cloud voices for that language. An empty list is invalid.
 
-| Provider ID | Voice ID | Languages |
-| --- | --- | --- |
-| `cloudflare` | `cloud-aura2/pandora` | English |
-| `cloudflare` | `cloud-aura2/aquila` | Spanish |
-| `cloudflare` | `cloud-gemini/kore` | English, Spanish, Brazilian Portuguese |
+The provider ID is `cloudflare`. [The cloud narrators](../../docs/contracts/cloud-narrators.md) lists each cloud voice: its ID, its languages and its model.
 
 The web app and the MCP tool `voices` list the enabled cloud voices and the local voices. Only the narration step calls Cloudflare AI. Changing the list affects new narration requests. Existing recordings keep their audio, names and descriptions.
 
