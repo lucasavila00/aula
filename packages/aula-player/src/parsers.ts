@@ -43,7 +43,7 @@ export interface KeptPauses {
 
 /** The kept mix of the music (#1115): as `MusicMix` of `aula-voice`. */
 export interface KeptMix {
-  levelDb: number;
+  underVoiceLu: number;
   ducksDb: { pulse: number; piano: number; pad: number; bass: number };
   cardDuckDb: number;
   holdSeconds: number;

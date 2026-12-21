@@ -72,7 +72,7 @@ const CATALOG: NarrationCatalog = {
   taggers: [],
   tracks: [],
   mix: {
-    levelDb: 0,
+    underVoiceLu: 0,
     ducksDb: { pulse: 0, piano: 0, pad: 0, bass: 0 },
     cardDuckDb: 0,
     holdSeconds: 0,

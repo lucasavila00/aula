@@ -1,8 +1,8 @@
 // The web app and `aula export` give the same samples for each chapter (#796). Both mix with the
 // engine's mixer (crates/aula-stage/src/mix.rs), on two different paths:
 //
-// - The web app (`videoBuild`) draws a chapter on the clocks of its cues, and mixes the chapter
-//   again each time the narrator speaks one cue, with the speeches that it has.
+// - The web app (`videoBuild`) draws a chapter when the narrator has spoken each of its
+//   cues, on the clocks of the cues, and mixes it in steps.
 // - `aula export` (`exportAudio`) narrates a chapter from all its speeches (`narratedChapter`),
 //   draws on that narration, and mixes all the speeches on the timeline of the drawing.
 //

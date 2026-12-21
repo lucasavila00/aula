@@ -17,8 +17,9 @@
 // plays them all). No set gets more gain, so the bed starts quieter and comes up to the level of
 // the full bed in the second half of the video. The arc is not a setting.
 //
-// The engine makes the music of each chapter from the chapter's timeline: it knows where the
-// narration speaks, so the music is low under the speech and up in the long pauses.
+// The engine makes the music of each chapter from the chapter's timeline and its speeches: it
+// measures how loud the narration is, so the music is the same distance under each voice, and it
+// knows where the narration speaks, so the music is low under the speech and up in the long pauses.
 //
 // The engine also mixes (crates/aula-stage/src/mix.rs): `chapterMixer` keeps the music of a
 // chapter (or silence, with no music), and its `mix` adds the sound of each cue. `joinChapters`
@@ -47,10 +48,11 @@ export type StemFile = PinnedFile;
 /** The name of an instrument of the library. */
 export type InstrumentName = keyof BedMix["ducksDb"];
 
-/** The mix of a bed (#1115): the level of every stem, added to the gain of its instrument
- * (`levelDb`), the duck of each instrument under speech and clips (`ducksDb`), the duck of every
- * stem under a card with no speech near it (`cardDuckDb`), all in decibels, and the times of the
- * duck in seconds: the shortest pause between two spans in which the duck ends (`holdSeconds`),
+/** The mix of a bed (#1115): the distance of the bed under the voice while the narrator
+ * speaks, in LU (`underVoiceLu`), the duck of each instrument under speech and clips (`ducksDb`)
+ * and the duck of every stem under a card with no speech near it (`cardDuckDb`), in decibels, and
+ * the times of the duck in seconds: the shortest pause between two spans in which the duck ends
+ * (`holdSeconds`),
  * the start before the speech (`duckLeadSeconds`), the full duck after it
  * (`releaseDelaySeconds`), and the end (`duckReleaseSeconds`). The engine's default is the mix of
  * the catalog (`catalog.mix`). */
@@ -93,11 +95,13 @@ export async function musicStems(
 /** A bed, loaded in the engine: the music of each chapter. */
 export interface LoadedBed {
   /** The music of chapter `index` of `count` (0 is the title card): the samples of the chapter,
-   * and 2 seconds more (the crossfade into the next chapter) when it is not the last. */
-  chapter(timeline: DrawnTimeline, index: number, count: number): Float32Array<ArrayBuffer>;
-  /** The mixer of chapter `index` of `count`, with its music, which gives the audio at `rate`
+   * and 2 seconds more (the crossfade into the next chapter) when it is not the last. Its level
+   * comes from the loudness of the speech of each cue (`speeches`, as in `ChapterMixer.mix`). */
+  chapter(timeline: DrawnTimeline, speeches: Speeches, index: number, count: number): Float32Array<ArrayBuffer>;
+  /** The mixer of chapter `index` of `count`, with its music under `speeches`, which gives the
+   * audio at `rate`
    * samples per second. */
-  mixer(timeline: DrawnTimeline, index: number, count: number, rate: number): ChapterMixer;
+  mixer(timeline: DrawnTimeline, speeches: Speeches, index: number, count: number, rate: number): ChapterMixer;
 }
 
 /** The mixer of one chapter, in the engine: it keeps the music of the chapter.
@@ -109,17 +113,17 @@ export interface ChapterMixer extends Disposable {
    * to `1 / speed` of their length with the same pitch, and the music plays at 1× under them: it
    * is the music of the chapter's timeline divided by `speed` (#1247). It has the samples of the
    * chapter (divided by `speed`), and 2 seconds more when its music has a tail. */
-  mix(speeches: readonly Speeches[number][], speed: number): Float32Array<ArrayBuffer>;
+  mix(speeches: Speeches, speed: number): Float32Array<ArrayBuffer>;
   /** `mix` in steps: `start` takes the speeches and the speed, each `step` resamples and stretches
    * up to `samples` samples of the audio and gives how many (fewer when the mix is done), and
    * `finish` gives the audio. A new `start` drops a mix that is not finished. */
-  start(speeches: readonly Speeches[number][], speed: number): void;
+  start(speeches: Speeches, speed: number): void;
   step(samples: number): number;
   finish(): Float32Array<ArrayBuffer>;
 }
 
 /** The speech of each cue of a chapter, for the mixer: null for a cue that is not spoken. */
-type Speeches = Parameters<ReturnType<Music["ChapterMix"]["silent"]>["mix"]>[0];
+type Speeches = readonly Parameters<ReturnType<Music["ChapterMix"]["silent"]>["mix"]>[0][number][];
 
 /** The engine's mixer as a `ChapterMixer`. */
 function mixerOf(mixer: ReturnType<Music["ChapterMix"]["silent"]>): ChapterMixer {
@@ -136,20 +140,22 @@ function mixerOf(mixer: ReturnType<Music["ChapterMix"]["silent"]>): ChapterMixer
   };
 }
 
-/** The mixer of chapter `index` of `count` on `timeline`: with the music of `bed`, or with no
- * music when `bed` is null. It gives the audio at `rate` samples per second: the export asks for
+/** The mixer of chapter `index` of `count` on `timeline`: with the music of `bed` under the
+ * speech of each cue (`speeches`), or with no music when `bed` is null. It gives the audio
+ * at `rate` samples per second: the export asks for
  * the rate of the narration, and the web app for the rate of its audio context (#1110). The
  * sounds that it mixes are at the rate of the narration. */
 export function chapterMixer(
   capabilities: Capabilities<RunStorageCapability>,
   bed: LoadedBed | null | undefined,
   timeline: DrawnTimeline,
+  speeches: Speeches,
   index: number,
   count: number,
   rate: number,
 ): ChapterMixer {
   const { music } = getEngine(capabilities);
-  return bed ? bed.mixer(timeline, index, count, rate) : mixerOf(music.ChapterMix.silent(timeline, rate));
+  return bed ? bed.mixer(timeline, speeches, index, count, rate) : mixerOf(music.ChapterMix.silent(timeline, rate));
 }
 
 /** The audio of a video: the audio of each chapter (`mix` of its mixer) after the one before it,
@@ -165,7 +171,8 @@ export function joinChapters(
 }
 
 /** The bed of the stems `stems` of the track `track` (one take of each instrument, in the order
- * of the track), in the engine, with the levels of the track and the mix `mix`. */
+ * of the track), in the engine, with the levels of the track and the mix `mix`. The engine
+ * measures the loudness of the bed. */
 export function loadMusicBed(
   capabilities: Capabilities<RunStorageCapability>,
   track: Track,
@@ -174,7 +181,7 @@ export function loadMusicBed(
 ): LoadedBed {
   const bed = getEngine(capabilities).music.MusicBed.load(track, [...stems], mix);
   return {
-    chapter: (timeline, index, count) => new Float32Array(bed.chapter(timeline, index, count)),
-    mixer: (timeline, index, count, rate) => mixerOf(bed.mixer(timeline, index, count, rate)),
+    chapter: (timeline, speeches, index, count) => new Float32Array(bed.chapter(timeline, [...speeches], index, count)),
+    mixer: (timeline, speeches, index, count, rate) => mixerOf(bed.mixer(timeline, [...speeches], index, count, rate)),
   };
 }

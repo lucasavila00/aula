@@ -74,6 +74,17 @@ fn timeline(chapter: DrawnTimeline) -> aula_stage::timeline::ChapterTimeline {
     crate::convert::timeline(chapter)
 }
 
+/// Chapter `index` of `count` for the bed: its timeline and the loudness of its speeches.
+fn chapter_of(
+    timeline: &aula_stage::timeline::ChapterTimeline,
+    speeches: &[Option<Vec<f32>>],
+    index: u32,
+    count: u32,
+) -> Chapter {
+    let speeches: Vec<Option<&[f32]>> = speeches.iter().map(|s| s.as_deref()).collect();
+    Chapter::of(timeline, &speeches, index, count)
+}
+
 /// Starts the mix of `speeches` by the places of their cues.
 fn started(
     res: &ChapterMixRes,
@@ -146,12 +157,13 @@ impl GuestMusicBed for MusicBedRes {
                         samples,
                         gain_db: instrument.gain_db,
                         duck_db,
+                        duck_reference_db: instrument.duck_db,
                         enter: instrument.enter,
                     })
                 })
                 .collect::<Result<Vec<_>, Diagnostic>>()?;
             let mix = Mix {
-                level: mix.level_db,
+                under_voice: mix.under_voice_lu,
                 hold: mix.hold_seconds,
                 duck_lead: mix.duck_lead_seconds,
                 release_delay: mix.release_delay_seconds,
@@ -166,23 +178,28 @@ impl GuestMusicBed for MusicBedRes {
     fn chapter(
         &self,
         chapter: DrawnTimeline,
+        speeches: Vec<Option<Vec<f32>>>,
         index: u32,
         count: u32,
     ) -> Result<Vec<f32>, Diagnostic> {
-        run(|| self.0.chapter(&Chapter::of(&timeline(chapter), index, count)).map_err(fail))
+        run(|| {
+            let chapter = chapter_of(&timeline(chapter), &speeches, index, count);
+            self.0.chapter(&chapter).map_err(fail)
+        })
     }
 
     fn mixer(
         &self,
         chapter: DrawnTimeline,
+        speeches: Vec<Option<Vec<f32>>>,
         index: u32,
         count: u32,
         rate: u32,
     ) -> Result<ChapterMixHandle, Diagnostic> {
         run(|| {
             let t = timeline(chapter);
-            let mix =
-                ChapterMix::new(&self.0, &Chapter::of(&t, index, count), rate).map_err(fail)?;
+            let mix = ChapterMix::new(&self.0, &chapter_of(&t, &speeches, index, count), rate)
+                .map_err(fail)?;
             Ok(ChapterMixHandle::new(ChapterMixRes(mix, t.cues)))
         })
     }
