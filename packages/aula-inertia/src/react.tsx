@@ -124,22 +124,27 @@ export function navigate<D extends Decl>(
   capabilities.inertia.visit(link, options);
 }
 
-type PageComponent<D extends Decl, Name extends keyof D["components"] & string> = (
-  props: PropsOf<D, Name> & { readonly capabilities: Capabilities<InertiaCapability<D>> },
-) => ReactNode;
+/** A page gets the bag of its web app: the Inertia capability, and the other capabilities `Other`. */
+type PageComponent<
+  D extends Decl,
+  Other extends Capability<string, unknown>,
+  Name extends keyof D["components"] & string,
+> = (props: PropsOf<D, Name> & { readonly capabilities: Capabilities<InertiaCapability<D> | Other> }) => ReactNode;
 
-type Components<D extends Decl> = { readonly [Name in keyof D["components"] & string]: PageComponent<D, Name> };
+type Components<D extends Decl, Other extends Capability<string, unknown>> = {
+  readonly [Name in keyof D["components"] & string]: PageComponent<D, Other, Name>;
+};
 
 /** The page `name` of `components`, behind the check of its props. */
-function checked<D extends Decl>(
-  capabilities: Capabilities<InertiaCapability<D>>,
+function checked<D extends Decl, Other extends Capability<string, unknown>>(
+  capabilities: Capabilities<InertiaCapability<D> | Other>,
   app: App<D>,
-  components: Components<D>,
+  components: Components<D, Other>,
   name: keyof D["components"] & string,
 ): (props: Record<string, unknown>) => ReactNode {
   const parser = app.decl.components[name];
   if (parser == null) throw new Error(`the app has no page component ${name}`);
-  const Page: PageComponent<D, typeof name> | null | undefined = components[name];
+  const Page: PageComponent<D, Other, typeof name> | null | undefined = components[name];
   if (Page == null) throw new Error(`the web app has no page ${name}`);
   return function CheckedPage(props: Record<string, unknown>): ReactNode {
     const parsed = parser.safeParse(props);
@@ -155,10 +160,10 @@ function checked<D extends Decl>(
 }
 
 /** The `resolve` of `createInertiaApp`. It checks the props of each page. */
-export function resolve<D extends Decl>(
-  capabilities: Capabilities<InertiaCapability<D>>,
+export function resolve<D extends Decl, Other extends Capability<string, unknown>>(
+  capabilities: Capabilities<InertiaCapability<D> | Other>,
   app: App<D>,
-  components: Components<D>,
+  components: Components<D, Other>,
 ): (name: string) => (props: Record<string, unknown>) => ReactNode {
   const wrapped = new Map<string, (props: Record<string, unknown>) => ReactNode>();
   for (const name of Object.keys(app.decl.components)) {

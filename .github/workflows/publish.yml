@@ -41,10 +41,13 @@ jobs:
       - run: pnpm install --frozen-lockfile
         timeout-minutes: 6
       # Build, pack and check the four npm packages (packages/dev-scripts/pack-check.sh). CI runs
-      # the same script on each pull request.
+      # the same script on each pull request. The builds write in `AULA_COMMIT_SHA`: About of the
+      # aula-cloud web app and the bug report of the player name it.
       - name: Pack the npm packages and check the tarballs
         timeout-minutes: 10
         run: bash packages/dev-scripts/pack-check.sh "$RUNNER_TEMP"
+        env:
+          AULA_COMMIT_SHA: ${{ github.sha }}
 
       - name: Publish with OIDC
         timeout-minutes: 5
