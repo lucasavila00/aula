@@ -287,6 +287,7 @@ const page = (path: readonly TopBarLevel[], options?: PageOptions | null | undef
     user: options?.user ?? AUTHOR,
     email: options?.user ?? AUTHOR,
     codeMode: options?.codeMode ?? true,
+    about: { name: "aula-cloud", version: "0.43.2", commit: null },
     signIn: null,
   },
 });

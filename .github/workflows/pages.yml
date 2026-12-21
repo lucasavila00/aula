@@ -37,8 +37,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
         timeout-minutes: 5
       # The page of the site, the homepage, then the command for each language: it copies the root
-      # with its packages, and writes the page and the narrator's weight file. `AULA_COMMIT_SHA` is Pages-only: the web
-      # app's Info dialog shows the short hash. npm builds leave it unset.
+      # with its packages, and writes the page and the narrator's weight file. `AULA_COMMIT_SHA` is the
+      # commit in the bug report of the player.
       - run: pnpm --filter @beff/aula-player build
         timeout-minutes: 3
         env:
