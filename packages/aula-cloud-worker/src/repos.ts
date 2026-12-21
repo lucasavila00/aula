@@ -20,8 +20,7 @@ const ZERO = "0".repeat(40);
 const REPOSITORY_NAME = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
 
 /** Why the id of a repository is refused. */
-export const REPOSITORY_RULE =
-  "a repository id has 1 to 63 letters, digits, - and _, and starts with a letter or a digit";
+export const REPOSITORY_RULE = "An ID has 1 to 63 letters, digits, - and _, and starts with a letter or a digit";
 
 export const validRepository = (name: string): boolean => name.length <= 63 && REPOSITORY_NAME.test(name);
 

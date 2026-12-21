@@ -406,7 +406,7 @@ export const videosFormOpen: VideosProps = {
 export const videosRefusedId: VideosProps = {
   ...page(homePath),
   repositories: typicalRepositories,
-  errors: { id: "a repository id has 1 to 63 letters, digits, - and _, and starts with a letter or a digit" },
+  errors: { id: "An ID has 1 to 63 letters, digits, - and _, and starts with a letter or a digit" },
 };
 
 // The Repository page.

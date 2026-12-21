@@ -1117,13 +1117,13 @@ async function refusedProject(
   repository: string,
   name: string,
 ): Promise<VideosProps["errors"] | null | undefined> {
-  const noName = cleanName(name) === "" ? { name: "a project needs a name" } : null;
+  const noName = cleanName(name) === "" ? { name: "A project needs a name" } : null;
   if (!validRepository(repository)) return { ...noName, id: REPOSITORY_RULE };
   if ((await archivedRepository(capabilities, repository)) != null) {
-    return { ...noName, id: `the repository ${repository} is archived` };
+    return { ...noName, id: `The ID ${repository} is taken by an archived project` };
   }
   using existing = await openRepository(capabilities, repository);
-  if (existing != null) return { ...noName, id: `the project ${repository} exists already` };
+  if (existing != null) return { ...noName, id: `The ID ${repository} is taken by another project` };
   return noName;
 }
 
@@ -1191,7 +1191,7 @@ export const server = createServer<Allowed>()(cloudApp, {
     "/actions/project/rename": async (capabilities, _request, { repository, name, back }) => {
       const refused = await refusedRepository(capabilities, repository);
       if (refused != null) return refused;
-      if (cleanName(name) === "") return failure(400, "a project needs a name");
+      if (cleanName(name) === "") return failure(400, "A project needs a name");
       if ((await refsOf(capabilities, repository)) == null) {
         return failure(404, `there is no repository ${repository}`);
       }

@@ -2203,11 +2203,11 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await expect(id).toHaveValue("bad id");
     await page.getByRole("button", { name: "Create project" }).click();
     await expect(
-      page.getByText("a repository id has 1 to 63 letters, digits, - and _, and starts with a letter or a digit"),
+      page.getByText("An ID has 1 to 63 letters, digits, - and _, and starts with a letter or a digit"),
     ).toBeVisible();
     await id.fill("finance");
     await page.getByRole("button", { name: "Create project" }).click();
-    await expect(page.getByText("the project finance exists already")).toBeVisible();
+    await expect(page.getByText("The ID finance is taken by another project")).toBeVisible();
     await id.fill("safety");
     await page.getByRole("button", { name: "Create project" }).click();
     await page.waitForURL(`${APP}/projects/safety`);
@@ -2223,7 +2223,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     );
     expect((await tool(bearer, "list", {})).text).toContain("Safety training (safety): no version yet");
     const noName = await actionAs(session, "/actions/project/create", "POST", { repository: "nameless", name: " " });
-    expect(await noName.text()).toContain("a project needs a name");
+    expect(await noName.text()).toContain("A project needs a name");
 
     await page.goto(`${APP}/`);
     const finance = section("finance");
@@ -2249,6 +2249,8 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await page.getByRole("button", { name: "More about Safety training" }).click();
     await page.getByRole("menuitem", { name: "Rename" }).click();
     const rename = page.getByRole("dialog", { name: "Rename Safety training" });
+    // On a desktop the dialog is a box, not a sheet as wide as the window.
+    expect((await rename.boundingBox())?.width).toBeLessThan(500);
     await rename.getByRole("textbox", { name: "Name" }).fill("Safety 2027");
     await rename.getByRole("button", { name: "Rename" }).click();
     await expect(rename).toBeHidden();
@@ -2648,7 +2650,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       name: "Onboarding",
     });
     expect(duplicate.status).toBe(200);
-    expect(await duplicate.text()).toContain("the repository onboarding is archived");
+    expect(await duplicate.text()).toContain("The ID onboarding is taken by an archived project");
     expect((await tool(bearer, "list", {})).text).not.toContain("onboarding");
   });
 

@@ -177,7 +177,7 @@ A video link stays on the app: the address bar keeps `/r/<repository>/<video>/`,
 
 ## Archive a repository
 
-A person archives a project in the web app: the menu of a project has **Archive**, which asks for the name of the project before it acts. The Worker writes its row in the D1 table `archived_repositories`; it does not delete the repository. An archived repository is hidden from the pages and from the MCP tools `list` and `show`, its pages and video links give 404, `remote`, push and publish are refused with `the repository <repository id> is archived`, and a new repository of that id is refused with the same message. Its git repository in Cloudflare Artifacts and its sites in R2 stay.
+A person archives a project in the web app: the menu of a project has **Archive**, which asks for the name of the project before it acts. The Worker writes its row in the D1 table `archived_repositories`; it does not delete the repository. An archived repository is hidden from the pages and from the MCP tools `list` and `show`, its pages and video links give 404, `remote`, push and publish are refused with `the repository <repository id> is archived`, and a new repository of that id is refused. Its git repository in Cloudflare Artifacts and its sites in R2 stay.
 
 To restore an archived repository, delete its row in D1. It keeps its name:
 
