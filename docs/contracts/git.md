@@ -20,12 +20,12 @@ aula-cloud keeps the source of each repository in git. People and agents clone i
 | --- | --- |
 | URL | `<app>/git/<repository>.git` |
 | Protocol | git smart HTTP |
-| Token | A token permits reads and writes. It expires after 1 hour. |
+| Token | The MCP tool `remote` gives it. It can read and write. It expires after 1 hour. |
 | Header | `Authorization: Bearer <token>`. Send it only on the `/git/` paths. Send one `Authorization` header in each request. |
 
 ## The refs
 
-A repository can have the following refs. Before the first publish, `main` can be absent.
+Only the following refs are allowed. Before the first publish, `main` can be absent.
 
 | Ref | What it points to | What moves it |
 | --- | --- | --- |
@@ -40,7 +40,7 @@ Publish and Close keep the draft branch and archive its head. A later push to th
 
 aula-cloud checks each push before it changes the repository. If one check fails, aula-cloud refuses the whole push and changes nothing.
 
-The server reports a refused ref with `ng` and a token error with `ERR`. The table gives examples of the messages. Clients must use the status and reason. The wording can change.
+The server reports a refused ref with `ng` and a token error with `ERR`. The table gives examples of the messages. Git can show a refusal as `fatal: remote error: <message>`. The wording can change.
 
 | Check | A push passes when | A push is refused when | Example message |
 | --- | --- | --- | --- |
