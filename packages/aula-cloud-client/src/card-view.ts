@@ -4,6 +4,7 @@
 // player in a nested frame, 16:9) and its link Open in the app. The view has the actions that a
 // host gives it; it does no JSON-RPC itself.
 import type { Card } from "aula-cloud-core";
+import { iconHtml } from "aula-ui/icon";
 
 /** The state of a cloud video in the player box of a card: the build still runs, or it failed. */
 type CardVideoState = "loading" | "error";
@@ -68,11 +69,11 @@ function playerBox(link: string, actions: CardActions): HTMLElement {
   };
   const play = element(
     "button",
-    "play cursor-pointer rounded-full border-0 bg-white px-5 py-2 [font:inherit] [font-weight:var(--font-semibold,600)] text-black disabled:cursor-default disabled:opacity-60",
-    "▶ Play",
+    "play flex cursor-pointer items-center gap-2 rounded-full border-0 bg-white px-5 py-2 [font:inherit] [font-weight:var(--font-semibold,600)] text-black disabled:cursor-default disabled:opacity-60",
+    "Play",
   );
+  play.insertAdjacentHTML("afterbegin", iconHtml("play", "size-4 fill-current"));
   play.type = "button";
-  play.ariaLabel = "Play";
   play.addEventListener("click", () => {
     play.disabled = true;
     const attempt = (): void => {
