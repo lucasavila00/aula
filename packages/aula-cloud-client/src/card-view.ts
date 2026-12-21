@@ -29,12 +29,11 @@ export function element<K extends keyof HTMLElementTagNameMap>(
   return made;
 }
 
-/** The line under the title of a card: its project and draft, or published. */
+/** The line under the title of a card: its project and the name of its draft, or published. */
 function lineOf(card: Card): string {
   if (card.kind === "main") return `${card.repositoryName} · published`;
-  const state =
-    card.branches.length === 0 ? "not published" : card.branches.map((branch) => `draft ${branch}`).join(" · ");
-  return `${card.repositoryName} · ${state} · base ${card.base?.slice(0, 7) ?? "none"}`;
+  const state = card.drafts.length === 0 ? "not published" : card.drafts.map((name) => `draft ${name}`).join(" · ");
+  return `${card.repositoryName} · ${state}`;
 }
 
 /** The classes of the root of the card view: the host's style variables, with a fallback for
@@ -130,7 +129,7 @@ export function cardView(card: Card, actions: CardActions): HTMLElement {
   const link = element(
     "a",
     "link wrap-anywhere underline-offset-2 text-[color:var(--color-text-link,LinkText)]",
-    `Open in the app: ${card.link}`,
+    "Open in the app",
   );
   link.href = card.link;
   link.addEventListener("click", (event) => {

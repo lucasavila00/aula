@@ -5,6 +5,7 @@ import { expect, test } from "@playwright/test";
 
 import { hostPage, plays } from "../host-page.ts";
 import { fileHeaders, sendFile, siteServer } from "../site-server.ts";
+import { fixtureManifest } from "../site-names.ts";
 import { FIXTURES_SITE } from "../sites.ts";
 
 // The built page (packages/aula-cli/web/site/) as a host of players uses it: the host serves the
@@ -47,7 +48,7 @@ test("a host fills the built page with a list of two bundles at other paths, and
   for (const [id, at] of Object.entries(BUNDLES)) {
     await page.goto(`${host.url}${base.slice(1)}${id}/`);
     await plays(page);
-    expect(asked).toContain(`${at}aula-bundle.json`);
+    expect(asked).toContain(`${at}${(await fixtureManifest(id)).name}`);
   }
   expect(asked.filter((path) => path.startsWith("/two-columns"))).toEqual([]);
 });

@@ -33,6 +33,7 @@ import { press } from "../controls.ts";
 import { HOSTED_ORIGIN } from "../hosts.ts";
 import { plays } from "../host-page.ts";
 import { rpc, showInHost } from "../mcp-host.ts";
+import { manifestUrl } from "../site-names.ts";
 import { FIXTURES_SITE } from "../sites.ts";
 
 // aula-cloud end to end, as a company runs it (../cloud-setup.ts): a copy of example/ of
@@ -197,10 +198,10 @@ async function title(video: string, session: string): Promise<string> {
   expect(moved.status).toBe(302);
   const media = /^aula-media=([^;]+)/.exec(moved.headers.get("set-cookie") ?? "")?.[1] ?? "";
   expect(media).not.toBe("");
-  const bundle = await fetch(new URL("aula-bundle.json", frame), {
-    headers: { Cookie: `aula-media=${media}` },
-  });
-  return String(Reflect.get(Object(await bundle.json()), "title"));
+  const get = async (url: string): Promise<string> =>
+    await (await fetch(url, { headers: { Cookie: `aula-media=${media}` } })).text();
+  const manifest: unknown = JSON.parse(await get(await manifestUrl(frame.replace(/\?.*$/, ""), get)));
+  return String(Reflect.get(Object(manifest), "title"));
 }
 
 /** The files of the repository in git, in the work tree of a clone. */
@@ -1348,10 +1349,11 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     const id = /\/s\/([a-z2-7]+)\//.exec(frame)?.[1] ?? "";
     expect(id).not.toBe("");
     site = id;
-    const path = `${MEDIA}/s/${id}/two-columns/aula-bundle.json`;
-    const mediaCookie = (await page.context().cookies(path)).find((one) => one.name === "aula-media")?.value ?? "";
+    const videoPage = `${MEDIA}/s/${id}/two-columns/`;
+    const mediaCookie = (await page.context().cookies(videoPage)).find((one) => one.name === "aula-media")?.value ?? "";
     expect(mediaCookie).not.toBe("");
     const headers = { Cookie: `aula-media=${mediaCookie}` };
+    const path = await manifestUrl(videoPage, async (url) => (await fetch(url, { headers })).text());
     const ranged = await fetch(path, { headers: { ...headers, Range: "bytes=0-99" } });
     expect(ranged.status).toBe(206);
     const full = Buffer.from(await (await fetch(path, { headers })).arrayBuffer());
@@ -1445,7 +1447,9 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     const assetUrl = new URL(asset, new URL(baseHref ?? "", card)).href;
     expect(assetUrl.startsWith(`${MEDIA}/card/${token}/s/${site}/aula-npm/assets/`), assetUrl).toBe(true);
     const assetBytes = Buffer.from(await (await openFile(assetUrl)).arrayBuffer());
-    const bundle: unknown = await (await openFile(`${card}aula-bundle.json`)).json();
+    const manifest = await manifestUrl(card, async (url) => (await openFile(url)).text());
+    const manifestName = manifest.slice(card.length);
+    const bundle: unknown = await (await openFile(manifest)).json();
     expect(Reflect.get(Object(bundle), "title")).toBe("Two Columns");
     expect(await (await openFile(`${MEDIA}/card/${token}/s/${site}/aula-host.json`)).json()).toEqual(HOST_DATA);
     expect(cue).toMatch(/^[0-9a-f]{64}$/);
@@ -1484,7 +1488,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     const otherSite = signedToken({ kind: "media-card", site: "nosuchlinkxx", exp: now + 3600 });
     const grantKind = signedToken({ kind: "media-session", site, exp: now + 3600 });
     for (const bad of [changed, expired, otherSite, grantKind]) {
-      const answer = await fetch(`${MEDIA}/card/${bad}/s/${site}/two-columns/aula-bundle.json`, {
+      const answer = await fetch(`${MEDIA}/card/${bad}/s/${site}/two-columns/${manifestName}`, {
         headers: { Origin: "null" },
       });
       expect(answer.status).toBe(403);
@@ -1493,12 +1497,12 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(
       (
         await fetch(
-          `${MEDIA}/card/${signedToken({ kind: "media-card", site, exp: now + 3600 })}/s/${site}/two-columns/aula-bundle.json`,
+          `${MEDIA}/card/${signedToken({ kind: "media-card", site, exp: now + 3600 })}/s/${site}/two-columns/${manifestName}`,
         )
       ).status,
     ).toBe(200);
     // /s/<id>/ still needs the grant or the cookie, but its player at /s/<id>/aula-npm/ is public.
-    expect((await fetch(`${MEDIA}/s/${site}/two-columns/aula-bundle.json`)).status).toBe(403);
+    expect((await fetch(`${MEDIA}/s/${site}/two-columns/${manifestName}`)).status).toBe(403);
     const sitePlayer = await fetch(`${MEDIA}/s/${site}/aula-npm/${npmPath}`);
     expect(sitePlayer.status).toBe(200);
     expect(Buffer.from(await sitePlayer.arrayBuffer()).equals(assetBytes)).toBe(true);
@@ -1635,8 +1639,10 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await expect(cards).toHaveCount(2);
     const draft = cards.nth(0);
     await expect(draft.getByRole("heading")).toHaveText("Two Columns");
-    await expect(draft).toContainText("finance · draft maria/two-columns");
-    const open = draft.getByRole("link", { name: `Open in the app: ${link}` });
+    // The card shows the name of the draft and no id: no branch, no commit.
+    await expect(draft.locator("p").first()).toHaveText("finance · draft two columns");
+    await expect(draft).not.toContainText(base.slice(0, 7));
+    const open = draft.getByRole("link", { name: "Open in the app", exact: true });
     await expect(open).toHaveAttribute("href", link);
     await expect(draft.getByRole("button", { name: "Play" })).toBeVisible();
     await open.click();
@@ -1645,7 +1651,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     const publishedCard = cards.nth(1);
     await expect(publishedCard.getByRole("heading")).toHaveText("Two Columns");
     await expect(publishedCard).toContainText("finance · published");
-    const openPublished = publishedCard.getByRole("link", { name: `Open in the app: ${publishedLink}` });
+    const openPublished = publishedCard.getByRole("link", { name: "Open in the app", exact: true });
     await expect(openPublished).toHaveAttribute("href", publishedLink);
     await expect(publishedCard.getByRole("button", { name: "Play" })).toBeVisible();
     await openPublished.click();
@@ -1686,7 +1692,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await expect(frame.locator(".voices-list section button")).toHaveAttribute("data-voice", "cloud-aura2/pandora");
     await frame.locator(".voices-close").click();
     // The link stays.
-    await card.getByRole("link", { name: `Open in the app: ${link}` }).click();
+    await card.getByRole("link", { name: "Open in the app", exact: true }).click();
     await expect.poll(() => log.opened, { timeout: 30_000 }).toEqual([link]);
     // The host got the call of watch only: the code of the video posted a call of publish to each
     // window above it, and main did not move.
@@ -1732,7 +1738,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     );
     await expect(card.getByText("Error", { exact: true })).toBeVisible({ timeout: 10_000 });
     await expect(card.locator("iframe")).toHaveCount(0);
-    await expect(card.getByRole("link", { name: `Open in the app: ${link}` })).toBeVisible();
+    await expect(card.getByRole("link", { name: "Open in the app", exact: true })).toBeVisible();
     await local.d1Run(`DELETE FROM pipelines WHERE id = 'finance@${commit}/build/1'`);
   });
 
@@ -1856,12 +1862,23 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await error.click();
     await page.waitForURL(`${APP}/repositories/finance/pipelines/${brokenCommit}/build/1`);
     expect(loads).toBe(visits);
-    // Outside code mode a build is one item: its state, its errors and one Retry, with no steps.
+    // Outside code mode a build is one item: its draft, its state, its failed step, its errors and one
+    // Retry, with no steps and no id.
     await expect(page.locator("pre")).toContainText("a broken chapter");
     await expect(page.getByRole("button", { name: "Retry", exact: true })).toBeEnabled();
     await expect(page.getByRole("region", { name: "Pipeline steps" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: /^Run from/ })).toHaveCount(0);
-    await expect(page.locator("dl").getByText("Failed step", { exact: true })).toHaveCount(0);
+    await expect(page.locator("dl")).toHaveText(/^Failed step\s*site$/);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Build of broken");
+    await expect(page.getByRole("main")).not.toContainText(brokenCommit.slice(0, 7));
+    await expect(page.getByRole("main")).not.toContainText("/build/1");
+    // The page of a draft shows its name, its author and its time: no branch and no commit.
+    await page.goto(`${APP}/projects/finance/drafts/maria/two-columns`);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("two columns");
+    await expect(page.getByRole("region", { name: "Changes", exact: true })).toBeVisible();
+    await expect(page.getByRole("main")).not.toContainText("maria/two-columns");
+    await expect(page.getByRole("main")).not.toContainText(base.slice(0, 7));
+    await expect(page.getByRole("main")).not.toContainText("/build/1");
     // The commit page of the failed draft has the same Error link.
     await page.goto(`${APP}/projects/finance/commit/${brokenCommit}`);
     const commitError = page.getByRole("link", { name: "Error", exact: true });
@@ -1869,9 +1886,10 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await commitError.click();
     await page.waitForURL(`${APP}/repositories/finance/pipelines/${brokenCommit}/build/1`);
     await expect(page.locator("pre")).toContainText("a broken chapter");
-    // The Drafts page is one table: each draft has its name, its id and its state, and no button.
+    // The Drafts page is one table: each draft has its name and its state, and no id and no button.
     await page.goto(`${APP}/projects/finance/drafts`);
-    await expect(page.getByRole("columnheader")).toHaveText(["Draft", "Id", "Updated"]);
+    await expect(page.getByRole("columnheader")).toHaveText(["Draft", "Updated"]);
+    await expect(page.getByRole("table")).not.toContainText("maria/two-columns");
     await expect(page.getByRole("heading", { name: /Drafts of/ })).toHaveCount(0);
     await expect(page.getByRole("navigation", { name: "Draft states" })).toHaveCount(0);
     const bobRow = page.getByRole("row").filter({ hasText: "bob/columns" });
@@ -1966,8 +1984,10 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
   });
 
   await test.step("a published draft keeps its ref; a new push opens it again, and the next publish squashes only what is new", async () => {
-    // The Drafts page lists every draft. The published draft is there, and the archive keeps its head.
+    // The Drafts page lists every draft, in code mode with its id. The published draft is there, and the
+    // archive keeps its head.
     await page.goto(`${APP}/projects/finance/drafts`);
+    await expect(page.getByRole("columnheader")).toHaveText(["Draft", "Id", "Updated"]);
     await expect(
       page.getByRole("row").filter({ hasText: "maria/two-columns" }).getByRole("img", { name: "Published" }),
     ).toBeVisible();
@@ -2208,7 +2228,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     const retry = { project: "finance", commit: carol, kind: "build", n: 2, redirect: "pipeline" };
     const webRefused = await actionAs(session, "/actions/pipeline/retry", "POST", retry);
     expect(webRefused.status).toBe(409);
-    expect(await webRefused.text()).toContain("a pipeline that is not ended");
+    expect(await webRefused.text()).toContain("this build cannot run again now: load its page again");
     const signedOut = await actionAs(null, "/actions/pipeline/retry", "POST", retry);
     expect(signedOut.status).toBe(302);
     expect(signedOut.headers.get("location")).toContain("/login?next=");
@@ -2880,7 +2900,11 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(series.headers.get("location")).toBe(`/login?next=${encodeURIComponent("/r/finance/")}`);
     // The media origin checks the sign-in before it reads the site: no grant or cookie gets 403,
     // also for a site that does not exist.
-    for (const path of [`/s/${site}/two-columns/`, `/s/${site}/two-columns/aula-bundle.json`, "/s/nosuchlinkxx/"]) {
+    for (const path of [
+      `/s/${site}/two-columns/`,
+      `/s/${site}/two-columns/aula-bundle-0a1b2c3d.json`,
+      "/s/nosuchlinkxx/",
+    ]) {
       expect((await fetch(`${MEDIA}${path}`)).status, path).toBe(403);
     }
   });

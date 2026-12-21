@@ -431,23 +431,26 @@ export function lazyOutputs(metafile: Metafile, entry: string): Map<string, stri
   );
 }
 
-/** The code of the bundle with the entry file `entry`, for the engine (`site-files`): each output
- * file with the module whose `import()` it is the entry of, the files that it imports with an
- * `import` statement and the modules of the tree in it; and the modules that each module of the
+/** The code of `bundle` for the engine (`site-files`): each output file with its text, its source
+ * map, the module whose `import()` it is the entry of, the files that it imports with an `import`
+ * statement and the modules of the tree in it; and the modules that each module of the
  * tree imports with `import()`; and each package that the player provides with the names that
- * it exports (`provided`, by package: `provided.json` of the player's build). The engine finds the
- * files of the bundle of each video, and writes a module of its own for each provided package. */
+ * it exports (`provided`, by package: `provided.json` of the player's build); and the bytes of each
+ * file that a scene imports (`media`). The engine finds the files of the bundle of each video, gives
+ * each its name, and writes a module of its own for each provided package. */
 export function siteCode(
-  metafile: Metafile,
-  entry: string,
+  { metafile, entry, files: outputs }: Pick<Bundle, "metafile" | "entry" | "files">,
   provided: Readonly<Record<string, PlayerModule>>,
+  media: ReadonlyMap<string, Uint8Array>,
 ): SiteCode {
+  const textOf = new Map(outputs.map((file) => [file.path, file]));
   const lazy = lazyOutputs(metafile, entry);
   const moduleOf = new Map([...lazy].map(([module, output]) => [output, module]));
   const files = Object.entries(metafile.outputs).flatMap(([key, output]) => {
     if (!key.endsWith(".js")) return [];
     const path = own(`/${key}`);
     const module = moduleOf.get(path);
+    const { code, map } = textOf.get(path) ?? fault(`no file ${path} in the bundle`);
     return [
       {
         path,
@@ -456,6 +459,8 @@ export function siteCode(
           .filter((one) => one.kind === "import-statement" && one.external !== true)
           .map((one) => own(`/${one.path}`)),
         inputs: Object.keys(output.inputs).flatMap((input) => treePath(input) ?? []),
+        code,
+        map,
       },
     ];
   });
@@ -468,7 +473,13 @@ export function siteCode(
     name,
     exports: (provided[name] ?? fault(`the player provides no ${name}`)).exports,
   }));
-  return { entry, files, lazy: lazyImports, provided: packages };
+  return {
+    entry,
+    files,
+    lazy: lazyImports,
+    provided: packages,
+    media: [...media].map(([path, bytes]) => ({ path, bytes })),
+  };
 }
 
 /** What the bundle with the entry file `entry` loads, for the engine (`static-chapters` and

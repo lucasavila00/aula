@@ -105,7 +105,7 @@ test("authorizeMedia: a valid grant sets the site's cookie, trades for a redirec
   const value = cookieValue(setCookie);
   expect(value).not.toBe("");
 
-  const nextUrl = new URL(`https://media.example.com/s/${SITE}/two-columns/aula-bundle.json`);
+  const nextUrl = new URL(`https://media.example.com/s/${SITE}/two-columns/aula-bundle-0a1b2c3d.json`);
   const next = new Request(nextUrl, { headers: { Cookie: `aula-media=${value}` } });
   const after = await authorizeMedia(capabilities(grants, MEDIA), next, nextUrl, SITE);
   expect(after).toEqual({ user: null, setCookie: null, redirect: null });

@@ -48,11 +48,11 @@ const ROOT_EXPORTS = {
 
 /** The manifest of the bundle of the video `demo`: its entry file, which the fake modules give. */
 const MANIFEST = JSON.stringify({
-  format: 1,
+  format: 2,
   aula: "0.34.0",
   id: "demo",
   entry: "code/site-abc.js",
-  files: [{ path: "code/site-abc.js", sha256: "", bytes: 0 }],
+  media: {},
 });
 
 /** What the build of a test asked of the page: the kind of each question about its files, and each
@@ -86,12 +86,12 @@ function buildBag(
           asked.questions.push("videos");
           return Promise.resolve({
             _tag: "Right",
-            right: { aula: "0.34.0", videos: [{ id: "demo", bundle: "demo/" }] },
+            right: { aula: "0.34.0", videos: [{ id: "demo", bundle: "demo/", manifest: "aula-bundle-0a1b2c3d.json" }] },
           });
         },
         file: (_video, path) => {
           asked.questions.push(path);
-          return path === "aula-bundle.json"
+          return path === "aula-bundle-0a1b2c3d.json"
             ? Promise.resolve(new TextEncoder().encode(MANIFEST))
             : Promise.reject(new Error(`no ${path}`));
         },
