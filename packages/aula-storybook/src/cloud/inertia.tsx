@@ -7,7 +7,7 @@ import { App } from "@inertiajs/react";
 import { cloudApp } from "aula-cloud-core";
 import type { ComponentType } from "react";
 
-import type { CloudAppCapability } from "../../../aula-cloud-client/src/capabilities.ts";
+import type { CloudAppCapability, CloudShellCapability } from "../../../aula-cloud-client/src/capabilities.ts";
 import { storyHttp } from "./fixtures.ts";
 
 /** The bag of a story: links have their real `href`; a visit, an action and a copy do nothing. */
@@ -21,21 +21,24 @@ export const storyCapabilities: Capabilities<CloudAppCapability> = {
   clipboard: { writeText: async () => {} },
 };
 
-/** A page with the props `props` and their bag, `storyCapabilities` when they have none. */
-export function PageStory<P extends { readonly capabilities?: Capabilities<CloudAppCapability> | null | undefined }>({
+/** A page with the props `props`. The bag of the props (the args of a story have it) stays out of
+ * the page data; the page gets `storyCapabilities`, with the repositories of `http`. */
+export function PageStory<P extends { readonly capabilities?: Capabilities<CloudShellCapability> | null | undefined }>({
   component: Component,
   name,
   props,
   url,
+  http,
 }: {
   readonly component: ComponentType<P & { readonly capabilities: Capabilities<CloudAppCapability> }>;
   readonly name: string;
   readonly props: P;
   readonly url?: string | null | undefined;
+  readonly http?: typeof storyHttp | null | undefined;
 }) {
   const data = Object.fromEntries(Object.entries(props).filter(([key]) => key !== "capabilities"));
-  const capabilities = props.capabilities ?? storyCapabilities;
-  const Page = (pageProps: P) => <Component {...pageProps} capabilities={capabilities} />;
+  const bag = { ...storyCapabilities, http: http ?? storyHttp };
+  const Page = (pageProps: P) => <Component {...pageProps} capabilities={bag} />;
   return (
     <App
       initialComponent={Page}

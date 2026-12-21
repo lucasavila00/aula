@@ -92,7 +92,12 @@ import {
 } from "./kumo/artifacts/artifacts.tsx";
 import { ArtifactsProvider as ArtifactsBlockProvider } from "./kumo/artifacts/artifacts-context.tsx";
 import { ArtifactsRepoBrowser } from "./kumo/artifacts/artifacts-repo-browser.tsx";
-import type { CloudAppCapability, CloudInertiaCapability, HttpCapability } from "./capabilities.ts";
+import type {
+  CloudAppCapability,
+  CloudInertiaCapability,
+  CloudShellCapability,
+  HttpCapability,
+} from "./capabilities.ts";
 import { VideoChapterChanges, VideoChanges, VideoDiffHead } from "./changes.tsx";
 import { pageLink, visitHref } from "./links.ts";
 import { Chevron, CodeId, VideoList } from "./videos.tsx";
@@ -363,7 +368,7 @@ function Shell({
   tabs,
   children,
 }: {
-  capabilities: Capabilities<CloudAppCapability>;
+  capabilities: Capabilities<CloudShellCapability>;
   bar: TopBarData;
   actions?: readonly TopBarAction[] | null | undefined;
   tabs?: ReactNode | null | undefined;
@@ -399,7 +404,7 @@ function ProjectShell({
   tab,
   children,
 }: {
-  capabilities: Capabilities<CloudAppCapability>;
+  capabilities: Capabilities<CloudShellCapability>;
   bar: TopBarData;
   repository: string;
   tab: RepositoryTab;
@@ -706,7 +711,7 @@ export function Videos({
   bar,
   repositories,
   errors,
-}: VideosProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
+}: VideosProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   const [creating, setCreating] = useState(errors.name != null || errors.id != null);
   return (
     <Shell capabilities={capabilities} bar={bar} tabs={<HomeTabs capabilities={capabilities} current="repositories" />}>
@@ -789,7 +794,7 @@ export function Repository({
   repositoryName,
   kind,
   series,
-}: RepositoryProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
+}: RepositoryProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   return (
     <ProjectShell capabilities={capabilities} bar={bar} repository={repository} tab="videos">
       <ProjectHeading
@@ -871,7 +876,7 @@ export function Branches({
   bar,
   repository,
   branches,
-}: BranchesProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
+}: BranchesProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   return (
     <ProjectShell capabilities={capabilities} bar={bar} repository={repository} tab="branches">
       {branches.length === 0 ? (
@@ -1405,7 +1410,7 @@ function CodeBrowser({
   repository,
   location,
 }: {
-  capabilities: Capabilities<CloudAppCapability>;
+  capabilities: Capabilities<CloudInertiaCapability | HttpCapability>;
   repository: string;
   location: ArtifactsRepoLocation;
 }) {
@@ -1486,7 +1491,7 @@ export function Commits({
   commits,
   offset,
   hasMore,
-}: CommitsProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
+}: CommitsProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   const newer = offset > 0 ? Math.max(0, offset - COMMITS_PER_PAGE) : null;
   const older = hasMore ? offset + COMMITS_PER_PAGE : null;
   const published = branch === "main";
@@ -1780,7 +1785,7 @@ export function Builds({
   capabilities,
   bar,
   builds,
-}: BuildsProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
+}: BuildsProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   return (
     <Shell capabilities={capabilities} bar={bar} tabs={<HomeTabs capabilities={capabilities} current="builds" />}>
       <Text variant="heading" size="lg">
@@ -1802,7 +1807,7 @@ export function RepositoryBuilds({
   repository,
   repositoryName,
   builds,
-}: RepositoryBuildsProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
+}: RepositoryBuildsProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   return (
     <ProjectShell capabilities={capabilities} bar={bar} repository={repository} tab="builds">
       <Text variant="heading" size="lg">
@@ -1823,7 +1828,7 @@ export function Deployments({
   capabilities,
   bar,
   deployments,
-}: DeploymentsProps & { readonly capabilities: Capabilities<CloudAppCapability> }): ReactNode {
+}: DeploymentsProps & { readonly capabilities: Capabilities<CloudShellCapability> }): ReactNode {
   return (
     <Shell capabilities={capabilities} bar={bar} tabs={<HomeTabs capabilities={capabilities} current="deployments" />}>
       <Text variant="heading" size="lg">
@@ -1845,7 +1850,7 @@ export function RepositoryDeployments({
   repository,
   repositoryName,
   deployments,
-}: RepositoryDeploymentsProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
+}: RepositoryDeploymentsProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   return (
     <ProjectShell capabilities={capabilities} bar={bar} repository={repository} tab="deployments">
       <Text variant="heading" size="lg">
@@ -1906,7 +1911,7 @@ export function Pipeline({
   pipeline,
   name,
   retryable,
-}: PipelineProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
+}: PipelineProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   const retry = useAction(capabilities, "/actions/pipeline/retry");
   const active = pipeline.state === "accepted" || pipeline.state === "queued" || pipeline.state === "running";
   const shownStep = pipeline.step != null && (bar.codeMode || !active) ? pipeline.step : null;
@@ -2033,7 +2038,7 @@ export function Video({
   bar,
   title,
   frame,
-}: VideoProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
+}: VideoProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   const { url } = usePage();
   return (
     <div className={`flex h-dvh flex-col ${PAGE}`}>
@@ -2065,7 +2070,7 @@ export function History({
   repository,
   repositoryName,
   versions,
-}: HistoryProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
+}: HistoryProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   return (
     <ProjectShell capabilities={capabilities} bar={bar} repository={repository} tab="history">
       <Text variant="heading" size="lg" as="h1">
@@ -2231,7 +2236,7 @@ export function Error({
   bar,
   status,
   message,
-}: ErrorProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
+}: ErrorProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   return (
     <Shell capabilities={capabilities} bar={bar}>
       <Text variant="heading" size="lg" as="h1">
@@ -2284,7 +2289,7 @@ export function VideoDiff({
   check,
   from,
   base,
-}: VideoDiffProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
+}: VideoDiffProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   return (
     <Shell capabilities={capabilities} bar={bar}>
       <div className="flex flex-col gap-2">

@@ -2,6 +2,7 @@
 // `fetch` of the Kumo Artifacts blocks: an in-memory `@cloudflare/artifacts/mock` repository with
 // the file tree, a file and the branch diff. The props and types are those of the Worker's
 // Inertia pages (`aula-cloud-core`).
+import type { Capabilities } from "@beff/diy";
 import { createMockArtifactsTransport, type MockRepoFixture } from "@cloudflare/artifacts/mock";
 import type {
   BranchProps,
@@ -38,6 +39,8 @@ import type {
 } from "aula-cloud-core";
 import { ARTIFACTS_API, behindWarning, changesLine, cloudApp, libraryArtifactsPath } from "aula-cloud-core";
 import type { TopBarLevel } from "aula-ui/data";
+
+import type { HttpCapability } from "../../../aula-cloud-client/src/capabilities.ts";
 
 /** The real origin of the fixture links; links are placeholders in Storybook. */
 const APP = "https://videos.example.test";
@@ -234,7 +237,7 @@ const mockRepos: Record<string, MockRepoFixture> = {
 
 /** The fake `http` of the bag of a story, for the git views: it answers from the mock
  * repositories `repos` and wraps each answer in the HTTP envelope that the proxy transport expects. */
-export function storyHttpOf(repos: Record<string, MockRepoFixture>): typeof fetch {
+export function storyHttpOf(repos: Record<string, MockRepoFixture>): Capabilities<HttpCapability>["http"] {
   const transport = createMockArtifactsTransport({
     latencyMs: 0,
     includeDefaultData: false,

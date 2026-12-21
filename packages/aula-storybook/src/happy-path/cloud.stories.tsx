@@ -121,7 +121,5 @@ export const VideoCard = {
 } satisfies Story;
 export const CodeMode = {
   name: "Code mode",
-  render: () => (
-    <PageStory component={Branch} name="Branch" props={{ ...codeMode, capabilities: { ...storyCapabilities, http } }} />
-  ),
+  render: () => <PageStory component={Branch} name="Branch" props={{ ...codeMode, ...bag }} http={http} />,
 } satisfies Story;

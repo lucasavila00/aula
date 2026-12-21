@@ -10,10 +10,13 @@ import type { InertiaCapability } from "aula-inertia/react";
 export type CloudInertiaCapability = InertiaCapability<CloudDecl>;
 
 /** The network: the `fetch` of the browser. The git views read the Worker with it. */
-export type HttpCapability = Capability<"http", typeof fetch>;
+export type HttpCapability = Capability<"http", Window["fetch"]>;
 
 /** The clipboard of the browser. */
 type ClipboardCapability = Capability<"clipboard", { writeText(text: string): Promise<void> }>;
 
-/** The bag of the web app: what each page gets. */
-export type CloudAppCapability = CloudInertiaCapability | HttpCapability | ClipboardCapability;
+/** What a page with no git view uses. */
+export type CloudShellCapability = CloudInertiaCapability | ClipboardCapability;
+
+/** The bag of the web app. */
+export type CloudAppCapability = CloudShellCapability | HttpCapability;

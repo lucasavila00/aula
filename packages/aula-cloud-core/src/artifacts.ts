@@ -17,5 +17,5 @@ export const appArtifactsUrl = (url: string): string => url.replace(LOG, "$1/com
 
 /** The path of the library for a path that the web app sent, or null for the path of the library
  * that the app does not have. */
-export const libraryArtifactsPath = (pathname: string): string | null =>
+export const libraryArtifactsPath = (pathname: string): string | null | undefined =>
   LOG.test(pathname) ? null : pathname.replace(COMMITS, "$1/log");
