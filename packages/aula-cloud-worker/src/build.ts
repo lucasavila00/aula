@@ -13,7 +13,7 @@
 // files of `dist/` but `aula-npm/` and `aula-cdn/` with `storeSite` (upload.ts), with what the
 // metadata file says of the site, and writes
 // the pipeline in R2 at pipelines/<pipeline id>.json: the site and its videos, or the errors, its snapshot at
-// pipelines/<pipeline id>.snapshot.json, each thumbnail at pipelines/<pipeline id>/<video>/thumbnail.png, and records
+// pipelines/<pipeline id>.snapshot.json, each thumbnail at stills/<repository>/<video>-<hash>.png, and records
 // the pipeline in D1 (records.ts). A commit has a list of `build` pipelines; the newest one that passed is
 // its current pipeline, and its site is the link of the commit. The changes of a commit are made on
 // demand from two snapshots (changes.ts, changes-for.ts); no diff is stored.
@@ -107,16 +107,17 @@ declare const AULA_VERSION: string;
 const narrationFailure = (error: string): StepOutcome<"narration"> => ({ _tag: "failed", error });
 
 const snapshotKey = (pipelineId: string): string => `pipelines/${pipelineId}.snapshot.json`;
-/** The thumbnail of a video of a pipeline, in R2. */
-const thumbnailKey = (pipelineId: string, video: string): string => `pipelines/${pipelineId}/${video}/thumbnail.png`;
+/** The key of the thumbnail `name` of a repository in R2. The name has a hash of the bytes
+ * (`readVideoThumbnails`), so the builds of a repository with the same picture share one object. */
+const thumbnailKey = (repository: string, name: string): string => `stills/${repository}/${name}`;
 
-/** The thumbnail PNG of a video of a pipeline, or null when R2 does not have it. */
+/** The thumbnail PNG `name` of a repository, or null when R2 does not have it. */
 export async function readThumbnail(
   capabilities: Capabilities<BindingsCapability>,
-  pipelineId: string,
-  video: string,
+  repository: string,
+  name: string,
 ): Promise<R2ObjectBody | null | undefined> {
-  return capabilities.bindings.BUNDLES.get(thumbnailKey(pipelineId, video));
+  return capabilities.bindings.BUNDLES.get(thumbnailKey(repository, name));
 }
 
 /** The result of the pipeline `pipelineId`, or null while it runs (or before it starts). */
@@ -483,7 +484,7 @@ export class Pipeline extends DurableObject<Env> {
           const steps = recordSteps(this.capabilities, log, started);
           let attempt: Attempt;
           try {
-            if (copy != null) return await this.copySite(copy, id);
+            if (copy != null) return await this.copySite(copy);
             attempt = await kind.run(this, row, steps);
           } catch (error) {
             // A thrown Container or install error ends the pipeline as stopped, so list never leaves it
@@ -577,7 +578,7 @@ ${tail(made.output)}`);
     return { _tag: "passed", result: { narrators, preparedVoices: preparedVoices(narrators, offered) } };
   }
 
-  private async copySite(source: string, id: string) {
+  private async copySite(source: string) {
     const file = await resultsIn(this.capabilities).read(stepFileKey(source, "site"));
     const built =
       file != null && "step" in file && file.step === "site" && file.outcome._tag === "passed"
@@ -587,21 +588,13 @@ ${tail(made.output)}`);
     const bucket = this.capabilities.bindings.BUNDLES;
     const snapshot = await bucket.get(snapshotKey(source + "/site"));
     if (snapshot == null) throw new Error("the site snapshot is missing: retry from site");
-    for (const video of built.videos) {
-      const thumbnail = await bucket.get(thumbnailKey(source, video));
-      if (thumbnail != null)
-        await bucket.put(thumbnailKey(id, video), thumbnail.body, {
-          httpMetadata: { contentType: "image/png" },
-          ...ifAbsent(),
-        });
-    }
     return { built, snapshot: await snapshot.text() };
   }
 
   async publishCopy(input: PipelineStart, source: string): Promise<void> {
     const id = this.doName();
     if (pipelineIdOf(input, 1) !== id) throw new Error("incorrect publish pipeline");
-    const site = await this.copySite(source, id);
+    const site = await this.copySite(source);
     const results = resultsIn(this.capabilities);
     const file = await results.read(pipelineFileKey(source));
     if (file == null || !("kind" in file) || file.outcome._tag !== "passed")
@@ -768,8 +761,8 @@ ${tail(made.output)}`);
     const script = { aula: metadata.aula, videos: metadata.videos, cues: metadata.cues };
     const thumbnails = await readVideoThumbnails(metadata.videos, (file) => containerBytes(container, file));
     if ("refused" in thumbnails) return refuse(thumbnails.refused);
-    for (const { id, png } of thumbnails.files) {
-      await this.capabilities.bindings.BUNDLES.put(thumbnailKey(pipelineId, id), png, {
+    for (const { name, png } of thumbnails.files) {
+      await this.capabilities.bindings.BUNDLES.put(thumbnailKey(repository, name), png, {
         httpMetadata: { contentType: "image/png" },
         ...ifAbsent(),
       });
@@ -836,7 +829,8 @@ ${tail(made.output)}`);
     );
     if (tar.stdout == null) throw new Error("the Container gave no output for the tar of the site");
     // The output of the Container is user input: the checks of storeSite.
-    const stored = await storeSite(this.capabilities, tar.stdout, id, metadata, player);
+    const site = { ...metadata, videos: thumbnails.videos };
+    const stored = await storeSite(this.capabilities, tar.stdout, id, site, player);
     // A refusal can stop reading the tar early: its Container then goes with the pipeline.
     if (stored._tag === "Left") return refuse(stored.left.message);
     if ((await tar.exitCode) !== 0) throw new Error("the tar of the site failed in the Container");

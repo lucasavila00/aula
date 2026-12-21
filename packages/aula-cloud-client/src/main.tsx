@@ -18,6 +18,7 @@ declare const AULA_CLOUD_VERSION: string;
 // The bag of the web app: the entry makes it one time, as `create` does in the Worker.
 const capabilities: Capabilities<CloudAppCapability> = {
   inertia: inertia(cloudApp, router),
+  http: (input, init) => fetch(input, init),
   clipboard: { writeText: (text) => navigator.clipboard.writeText(text) },
 };
 

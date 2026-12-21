@@ -143,6 +143,10 @@ const actionAs = (session: string | null | undefined, path: string, method: stri
     ...(body == null ? {} : { body: JSON.stringify(body) }),
   });
 
+/** The answer of the picture of a video at `path`, with the header `Cookie: <cookie>`. */
+const readStill = (path: string, cookie: string) =>
+  fetch(`${APP}${path}`, { redirect: "manual", headers: { Cookie: cookie } });
+
 /** The HTML of a page of the web app, with the session cookie `session`. */
 async function writerHtml(session: string, path: string): Promise<string> {
   const answer = await fetch(`${APP}${path}`, { headers: { Cookie: `aula-session=${session}` } });
@@ -1827,10 +1831,9 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     const draftVideos = page.getByRole("region", { name: "Videos", exact: true });
     await expect(page.getByRole("region", { name: "Changes", exact: true })).toHaveCount(0);
     const bobVideo = draftVideos.getByRole("listitem").filter({ hasText: "Two Columns by Bob" }).first();
-    await expect(bobVideo.getByRole("link", { name: "Watch Two Columns by Bob", exact: true })).toHaveAttribute(
-      "href",
-      bobLink,
-    );
+    const bobWatch = bobVideo.getByRole("link", { name: "Watch Two Columns by Bob", exact: true });
+    await expect(bobWatch).toHaveAttribute("href", bobLink);
+    await expect(bobWatch.locator("img")).toHaveAttribute("src", /^\/stills\/finance\/two-columns-[0-9a-f]{8}\.png$/);
     const bobChapters = bobVideo.getByRole("button", { name: /^\d+ chapters?$/ });
     if ((await bobChapters.getAttribute("aria-expanded")) !== "true") await bobChapters.click();
     await expect(bobVideo.getByRole("link", { name: /A bank in two columns/ })).toHaveAttribute(
@@ -2326,6 +2329,20 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     const thumb = finance.getByRole("link", { name: videoCard("Two Columns") }).locator("img");
     await expect(thumb).toBeVisible();
     expect(await thumb.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
+    // The name of a picture has the hash of its bytes, so the browser keeps it. It needs a session.
+    const still = (await thumb.getAttribute("src")) ?? "";
+    const picture = await readStill(still, `aula-session=${session}`);
+    expect(picture.status).toBe(200);
+    expect(picture.headers.get("content-type")).toBe("image/png");
+    expect(picture.headers.get("cache-control")).toBe("private, max-age=31536000, immutable");
+    const stillHash = createHash("sha256")
+      .update(new Uint8Array(await picture.arrayBuffer()))
+      .digest("hex")
+      .slice(0, 8);
+    expect(still).toBe(`/stills/finance/two-columns-${stillHash}.png`);
+    const wrongHash = stillHash === "00000000" ? "11111111" : "00000000";
+    expect((await readStill(still.replace(stillHash, wrongHash), `aula-session=${session}`)).status).toBe(404);
+    expect((await readStill(still, "")).status).toBe(302);
 
     // Rename in the menu of the project changes its name on the page that shows it. Its ID and its
     // links stay.
@@ -2508,6 +2525,31 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       "href",
       "/projects/finance/commits/bob/columns",
     );
+  });
+
+  await test.step("the Code tab shows the files and the commits in a browser with an ad blocker", async () => {
+    // EasyPrivacy has the rule `/log?ref=`, the URL of the library for the commits of a ref (#2477).
+    const blocked: string[] = [];
+    const tracker = /\/log\?ref=/;
+    await page.route(tracker, async (route) => {
+      blocked.push(route.request().url());
+      await route.abort("blockedbyclient");
+    });
+    await page.goto(`${APP}/projects/finance`);
+    await page
+      .getByRole("navigation", { name: "Project tabs" })
+      .getByRole("link", { name: "Code", exact: true })
+      .click();
+    await page.waitForURL((url) => url.pathname.startsWith("/projects/finance/tree"));
+    await expect(page.getByRole("main").getByRole("link", { name: "aula.json", exact: true })).toBeVisible();
+    await page.getByRole("tab", { name: "Commits", exact: true }).click();
+    await page.waitForURL((url) => url.searchParams.get("tab") === "commits");
+    await expect(page.getByRole("main").getByRole("link", { name: "two columns", exact: true }).first()).toBeVisible();
+    await page.unroute(tracker);
+    expect(blocked).toEqual([]);
+    // The route of the library is not a route of the app.
+    const log = await page.request.get(`${APP}/api/artifacts/namespaces/default/repos/finance/log?ref=main`);
+    expect(log.status()).toBe(404);
   });
 
   await test.step("Publish in the web app requires a new review after main moves, and the version page shows what it changed", async () => {

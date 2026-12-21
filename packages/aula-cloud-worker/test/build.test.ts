@@ -19,31 +19,32 @@ test("the site step runs npm ci and aula build only", () => {
   ]);
 });
 
+const video = {
+  id: "one",
+  narrator: "aula/george",
+  preNarrators: ["aula/george"],
+  title: "One",
+  description: null,
+  chapters: 1,
+  page: "one/",
+  thumbnail: "/tmp/aula-thumbnails/one.png",
+};
+
 test("a video with no thumbnail, or a missing thumbnail file, fails the build", async () => {
   const png = new Uint8Array([137, 80, 78, 71]);
-  expect(await readVideoThumbnails([{ id: "one", thumbnail: null }], async () => png)).toEqual({
+  expect(await readVideoThumbnails([{ ...video, thumbnail: null }], async () => png)).toEqual({
     refused: "the video one has no thumbnail",
   });
-  expect(
-    await readVideoThumbnails(
-      [
-        {
-          id: "one",
-          thumbnail: "/tmp/aula-thumbnails/one.png",
-        },
-      ],
-      async () => null,
-    ),
-  ).toEqual({ refused: "the Container has no thumbnail file of one" });
-  expect(
-    await readVideoThumbnails(
-      [
-        {
-          id: "one",
-          thumbnail: "/tmp/aula-thumbnails/one.png",
-        },
-      ],
-      async () => png,
-    ),
-  ).toEqual({ files: [{ id: "one", png }] });
+  expect(await readVideoThumbnails([video], async () => null)).toEqual({
+    refused: "the Container has no thumbnail file of one",
+  });
+});
+
+test("the name of a thumbnail has the hash of its bytes, in the video and in the file", async () => {
+  // `printf abc | sha256sum` starts with ba7816bf.
+  const png = new TextEncoder().encode("abc");
+  expect(await readVideoThumbnails([video], async () => png)).toEqual({
+    videos: [{ ...video, thumbnail: "one-ba7816bf.png" }],
+    files: [{ name: "one-ba7816bf.png", png }],
+  });
 });

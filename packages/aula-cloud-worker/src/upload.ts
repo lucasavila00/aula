@@ -14,7 +14,7 @@ import { settings } from "./env.ts";
 import { contentType } from "./mime.ts";
 import { concat } from "./pkt.ts";
 import { ifAbsent } from "./r2.ts";
-import { readSite, type SiteRecord, type SiteTarFile } from "./site.ts";
+import { readSite, type SiteRecord, type SiteTarFile, type SiteVideo } from "./site.ts";
 import { readTar, Refusal } from "./tar.ts";
 
 /** The parts of one multipart upload: the subset of R2MultipartUpload that a site tar uses. */
@@ -58,6 +58,9 @@ export interface StoredSite {
   readonly videos: readonly string[];
 }
 
+/** What the metadata file of a build said, with the name of the thumbnail of each video in R2. */
+export type SiteBuild = Omit<BuildBuilt, "videos"> & { readonly videos: readonly SiteVideo[] };
+
 /** The site `id` when R2 has its record: a pipeline whose site R2 has stores no new site (ADR 33). */
 export async function keptSite(
   capabilities: Capabilities<BindingsCapability>,
@@ -78,7 +81,7 @@ export async function storeSite(
   capabilities: Capabilities<WallClockCapability | BindingsCapability>,
   body: ReadableStream<Uint8Array>,
   id: string,
-  metadata: BuildBuilt,
+  metadata: SiteBuild,
   player: string,
 ): Promise<Either<Refusal, StoredSite>> {
   const config = settings(capabilities.bindings);
@@ -273,7 +276,7 @@ const refused = (message: string): Either<Refusal, SiteRecord> => ({ _tag: "Left
  * sites/<id>.json, with the id of its player, or a refusal. */
 function check(
   files: ReadonlyMap<string, SiteTarFile>,
-  metadata: BuildBuilt,
+  metadata: SiteBuild,
   player: string,
 ): Either<Refusal, SiteRecord> {
   for (const video of metadata.videos) {

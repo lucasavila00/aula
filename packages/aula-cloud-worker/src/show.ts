@@ -139,7 +139,7 @@ async function card(
     title,
     repository: named,
     repositoryName,
-    drafts: branches.map((branch) => displayNameOf(names, branch)),
+    drafts: [...new Set(branches.map((branch) => displayNameOf(names, branch)))],
     behind: behindOfSite(site),
   };
   return { card: one, line: cardLine(one, { branches, base }) };

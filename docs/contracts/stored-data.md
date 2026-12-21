@@ -15,6 +15,7 @@ An aula-cloud install stores its data in Cloudflare D1, R2, KV and Artifacts. [A
 | `<key>` | The key of a CDN file (`docs/contracts/cdn.md`). | `aula-ost/stems/4c1e…/pad-0.wav` |
 | `<hash>` | The hash of a narration cue: 64 lowercase hexadecimal characters. | `0a7f…` |
 | `<video>` | The id of a video. | `first-week` |
+| `<thumbnail>` | The name of a thumbnail: `<video>-<8 hex digits>.png`. The digits are the first 8 of the SHA-256 of the PNG. | `first-week-3f9a1c2b.png` |
 | `<draft>` | The name of a draft branch (`docs/contracts/git.md`). | `ana-intro-1219` |
 
 ## The places
@@ -144,7 +145,7 @@ aula-cloud writes each key one time. It never changes or deletes a key.
 | `pipelines/<pipeline id>.json` | The end of a pipeline, written after its last step. | JSON, `PipelineFile` |
 | `pipelines/<pipeline id>/site.snapshot.json` | The snapshot of the step `site`. A retry of a later step reads it. | JSON, `Snapshot` |
 | `pipelines/<pipeline id>.snapshot.json` | The snapshot of a pipeline that passed. The diffs read it. | JSON, `Snapshot` of `aula-cloud-core/src/diff.ts` |
-| `pipelines/<pipeline id>/<video>/thumbnail.png` | The thumbnail of a video. | PNG |
+| `stills/<repository>/<thumbnail>` | The thumbnail of a video. Builds of one repository that make the same picture share the file. | PNG |
 | `sites/<site id>.tar` | The user content of a site: each file of `dist/` but `aula-npm/` and `aula-cdn/`. | tar |
 | `sites/<site id>.json` | The index of that tar. | JSON, `SiteRecord` |
 | `npm/<npm id>.json` | The list of the files of a player. | JSON, `Player` |
@@ -302,8 +303,8 @@ interface SiteRecord {
   aula: string;
   /** `site` of the metadata file. */
   site: BuildSite;
-  /** `videos` of the metadata file. */
-  videos: BuildVideo[];
+  /** `videos` of the metadata file. `thumbnail` is the name <thumbnail>, not the path of the build. */
+  videos: (BuildVideo & { thumbnail: string })[];
   /** <npm id> of the player of the site. */
   player: string;
   /** The path of the lite page in aula-npm/. */
