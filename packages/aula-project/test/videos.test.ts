@@ -140,7 +140,7 @@ function setup(options: {
   rate?: number | null | undefined;
   /** The workers of the voice: 1 by default, so the requests come one at a time. */
   workers?: number | null | undefined;
-  liveVoices?: readonly string[] | undefined;
+  liveVoices?: readonly string[] | null | undefined;
   initial?: string | null | undefined;
   /** The rate of the player's sound: 24 kHz by default; null: the player gives none. */
   soundRate?: number | null | undefined;
