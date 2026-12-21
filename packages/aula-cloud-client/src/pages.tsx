@@ -1673,15 +1673,18 @@ export function Commit({
 /** A pipeline row of a plain list: a deployment row also names its draft from the version of main. */
 type ListedPipeline = PipelineRow & { readonly draft?: string | null | undefined };
 
-/** The plain table of pipelines, newest first: state, project, draft, commit and time. A row opens the
- * page of its pipeline. */
+/** The plain table of pipelines, newest first: state, project (not on a page of one project), draft,
+ * commit and time. On a phone, the project and the commit are under the draft. A row opens the page
+ * of its pipeline. */
 function PipelinesTable({
   capabilities,
   pipelines,
+  showProject,
   empty,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly pipelines: readonly ListedPipeline[];
+  readonly showProject: boolean;
   readonly empty: { readonly title: string; readonly description: string };
 }) {
   if (pipelines.length === 0) return <Empty title={empty.title} description={empty.description} />;
@@ -1690,9 +1693,9 @@ function PipelinesTable({
       <Table.Header>
         <Table.Row>
           <Table.Head>State</Table.Head>
-          <Table.Head>Project</Table.Head>
+          {showProject && <Table.Head className="upto640:hidden">Project</Table.Head>}
           <Table.Head>Draft</Table.Head>
-          <Table.Head>Commit</Table.Head>
+          <Table.Head className="upto640:hidden">Commit</Table.Head>
           <Table.Head>Time</Table.Head>
         </Table.Row>
       </Table.Header>
@@ -1702,6 +1705,11 @@ function PipelinesTable({
             to: "/repositories/{project}/pipelines/{commit}/{kind}/{n}",
             params: { project: pipeline.project, commit: pipeline.commit, kind: pipeline.kind, n: pipeline.n },
           } as const;
+          const commit = (
+            <Link capabilities={capabilities} {...link} onClick={(event) => event.stopPropagation()}>
+              <Text variant="mono-secondary">{pipeline.commit.slice(0, 7)}</Text>
+            </Link>
+          );
           return (
             <Table.Row
               key={pipeline.id}
@@ -1711,14 +1719,18 @@ function PipelinesTable({
               <Table.Cell>
                 <PipelineStateBadge state={pipeline.state} />
               </Table.Cell>
-              <Table.Cell>{pipeline.projectName}</Table.Cell>
-              <Table.Cell>{pipeline.draft ?? pipeline.branch}</Table.Cell>
+              {showProject && <Table.Cell className="upto640:hidden">{pipeline.projectName}</Table.Cell>}
               <Table.Cell>
-                <Link capabilities={capabilities} {...link} onClick={(event) => event.stopPropagation()}>
-                  <Text variant="mono-secondary">{pipeline.commit.slice(0, 7)}</Text>
-                </Link>
+                <span className="wrap-anywhere">{pipeline.draft ?? pipeline.branch}</span>
+                <span className="hidden text-kumo-subtle upto640:block">
+                  {showProject && <span className="block">{pipeline.projectName}</span>}
+                  {commit}
+                </span>
               </Table.Cell>
-              <Table.Cell>{pipeline.time}</Table.Cell>
+              <Table.Cell className="upto640:hidden">{commit}</Table.Cell>
+              <Table.Cell>
+                <span className="whitespace-nowrap">{pipeline.time}</span>
+              </Table.Cell>
             </Table.Row>
           );
         })}
@@ -1741,6 +1753,7 @@ export function Builds({
       <PipelinesTable
         capabilities={capabilities}
         pipelines={builds}
+        showProject={true}
         empty={{ title: "No build yet", description: "A push to a draft starts a build." }}
       />
     </Shell>
@@ -1763,6 +1776,7 @@ export function RepositoryBuilds({
       <PipelinesTable
         capabilities={capabilities}
         pipelines={builds}
+        showProject={false}
         empty={{ title: "No build yet", description: "A push to a draft starts a build." }}
       />
     </ProjectShell>
@@ -1784,6 +1798,7 @@ export function Deployments({
       <PipelinesTable
         capabilities={capabilities}
         pipelines={deployments}
+        showProject={true}
         empty={{ title: "No deployment yet", description: "Publish a draft to make a deployment." }}
       />
     </Shell>
@@ -1806,6 +1821,7 @@ export function RepositoryDeployments({
       <PipelinesTable
         capabilities={capabilities}
         pipelines={deployments}
+        showProject={false}
         empty={{ title: "No deployment yet", description: "Publish a draft to make a deployment." }}
       />
     </ProjectShell>
