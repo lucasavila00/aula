@@ -53,7 +53,7 @@ const ERRORS = ERRORS_LENGTH.toLocaleString("en-US");
 const instructions = ({ app, language }: Settings): string =>
   `aula-cloud keeps the videos of aula: the source of each repository in git, the builds of each pushed commit, and the links that play the videos. A commit has a list of builds; its links are of the newest that passed.
 
-Call voices before choosing a narrator. When aula.json sets cloud, select a cloud voice as the initial narrator and include it in preNarrators. Pre-narrate only cloud voices. To change one built video without a commit, call narrators with its repository, commit, video, narrator and preNarrators. To keep the choice for future commits, set the theme.
+Call voices before choosing a narrator. Pre-narrate only cloud voices. When aula.json sets cloud, select a cloud voice as the initial narrator and include it in preNarrators. To change one built video without a commit, call narrators with its repository, commit, video, narrator and preNarrators. To keep the choice for future commits, set the theme.
 
 A video in a repository:
 1. Call remote with the name of the repository. The answer has its plain git URL and a clone command that puts a write token of one hour in the Authorization header for the app's /git/ paths only.

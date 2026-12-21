@@ -171,14 +171,14 @@ test("two English installs can offer different cloud voices without changing sav
   expect(saved).toEqual([{ id: pandora, name: "Pandora", description: "English · Aura 2" }]);
 });
 
-test("a cloud video requires a prepared cloud initial voice and prepares no local voice", async () => {
+test("a cloud video requires a prepared cloud initial voice, and no build prepares a local voice", async () => {
   const cloud = "cloud-aura2/pandora";
   const local = "aula/emma";
   const offered = await voices(fakeEnv("en", () => null, cloud).capabilities.bindings);
   const both = [cloud, local];
   const pick = { narrator: local, preNarrators: both };
   expect(invalidPick("intro", pick, "cloud", offered)).toContain("cloud voice");
-  expect(invalidPick("intro", pick, "any", offered)).toBeNull();
+  expect(invalidPick("intro", pick, "any", offered)).toContain("pre-narrates the local voice aula/emma");
   expect(invalidPick("intro", { narrator: cloud, preNarrators: [local] }, "cloud", offered)).toContain(
     "include the initial",
   );

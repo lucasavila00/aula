@@ -2519,17 +2519,34 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(prepared.text).toContain("passed");
   });
 
-  await test.step("without cloud, a local initial narrator edit reuses the site and pre-narrates a catalog voice without a provider call", async () => {
+  await test.step("without cloud, a narrator edit refuses a local pre-narrator, reuses the site and pre-narrates a catalog voice without a provider call", async () => {
     const available = await tool(bearer, "voices", {});
     expect(available.refused, available.text).toBe(false);
     expect(available.text).toContain("cloud-gemini/kore");
     expect(available.text).not.toContain("cloud-aura2/aquila");
     const calls = aiCalls().length;
-    const change = { repository: "onboarding", commit: firstWeek, video: "two-columns-short", narrator: "aula/emma" };
-    const rejected = await tool(bearer, "narrators", { ...change, preNarrators: ["cloud-aura2/pandora"] });
+    const change = { repository: "onboarding", commit: firstWeek, video: "two-columns-short" };
+    const rejected = await tool(bearer, "narrators", {
+      ...change,
+      narrator: "aula/emma",
+      preNarrators: ["cloud-aura2/pandora"],
+    });
     expect(rejected.refused).toBe(true);
     expect(rejected.text).toContain("include the initial narrator");
-    const updated = await tool(bearer, "narrators", { ...change, preNarrators: ["aula/emma", "cloud-aura2/pandora"] });
+    const localPre = await tool(bearer, "narrators", {
+      ...change,
+      narrator: "aula/emma",
+      preNarrators: ["aula/emma", "cloud-aura2/pandora"],
+    });
+    expect(localPre.refused).toBe(true);
+    expect(localPre.text).toContain(
+      "the video two-columns-short pre-narrates the local voice aula/emma: a local voice narrates live in the full player. Remove it from preNarrators.",
+    );
+    const updated = await tool(bearer, "narrators", {
+      ...change,
+      narrator: "cloud-aura2/pandora",
+      preNarrators: ["cloud-aura2/pandora"],
+    });
     expect(updated.refused, updated.text).toBe(false);
     expect(updated.text).toBe(`onboarding@${firstWeek}/build/2 passed`);
     const rows = await local.d1Rows(

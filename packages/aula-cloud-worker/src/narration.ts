@@ -40,9 +40,8 @@ export function invalidPick(
     if (!offered.some((row) => row.id === id))
       return `the video ${video} asks for the narrator ${id}: choose a voice from voices. This install offers ${offered.map((row) => row.id).join(", ")}`;
   }
-  if (initialVoice === "any") return null;
   const local = (id: string) => offered.some((row) => row.id === id && row.provider === "local");
-  if (local(pick.narrator))
+  if (initialVoice === "cloud" && local(pick.narrator))
     return `the video ${video} sets cloud in aula.json: choose a cloud voice as the initial narrator`;
   const prepared = pick.preNarrators.find(local);
   if (prepared != null)
