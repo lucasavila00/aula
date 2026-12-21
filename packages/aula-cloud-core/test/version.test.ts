@@ -14,6 +14,7 @@ const version: Version = {
   title: "Add the doubling example",
   draft: "ana-doubling-example-1219",
   source: SOURCE,
+  base: ONE,
   publishedBy: "ana@acme.com",
   aula: "0.41.0",
   squashed: [
@@ -32,6 +33,7 @@ test("a version message parses back to the same version", () => {
       "",
       "Draft: ana-doubling-example-1219",
       `Source: ${SOURCE}`,
+      `Base: ${ONE}`,
       "Published-by: ana@acme.com",
       "Aula: 0.41.0",
       `Squashed: ${ONE} Narration: the example`,
@@ -40,13 +42,17 @@ test("a version message parses back to the same version", () => {
     ].join("\n"),
   );
   expect(parseVersion({ hash: MAIN, message, date: version.date }, 4)).toEqual(version);
-  expect(versionsOf([{ hash: MAIN, message, date: version.date }])[0]?.number).toBe(1);
+  expect(
+    versionsOf([{ hash: MAIN, message: versionMessage({ ...version, base: null }), date: version.date }])[0]?.base,
+  ).toBeNull();
 });
 
-const parse = (message: string) => parseVersion({ hash: MAIN, message, date: version.date }, 1);
+const parse = (message: string) => parseVersion({ hash: MAIN, message, date: version.date }, 4);
 
 test("the parser refuses a message of another shape", () => {
   const good = versionMessage(version);
+  expect(parse(good.replace(`Base: ${ONE}`, "Base: none"))).toHaveProperty("refused");
+  expect(parse(good.replace(`Base: ${ONE}\n`, ""))).toHaveProperty("refused");
   expect(parse("Merge branch 'x'\n")).toHaveProperty("refused");
   expect(parse(good.replace("Aula: 0.41.0\n", ""))).toHaveProperty("refused");
   expect(parse(good.replace("Aula:", "Approved-by: ben@acme.com\nAula:"))).toHaveProperty("refused");

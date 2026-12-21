@@ -20,7 +20,7 @@ export async function locked<T>(lock: Lock, task: () => Promise<T>): Promise<T> 
   return await task();
 }
 
-/** The hold of a pipeline: its id ("" before the pipeline of a publish exists), the time (ms) after which
+/** The hold of a pipeline: its id, the time (ms) after which
  * the alarm ends it, and whether a run took the pipeline. */
 export interface HoldState {
   readonly pipeline: string;
@@ -106,14 +106,6 @@ export class Hold {
     return this.endedLive;
   }
 
-  /** Ends a hold that a run left (a publish that stopped), before a new run of this instance. */
-  async endLeft(): Promise<void> {
-    await locked(this.lock, async () => {
-      const hold = await this.store.read();
-      if (hold != null) await this.endHold(hold, "run stopped");
-    });
-  }
-
   /** The alarm of the Pipeline. It sets the next alarm first, so an end that throws leaves an alarm. */
   async alarm(): Promise<void> {
     await this.store.wake();
@@ -131,7 +123,7 @@ export class Hold {
   }
 
   private async endHold(hold: HoldState, cause: HoldCause): Promise<void> {
-    if (hold.pipeline !== "") await this.end.stopPipeline(hold.pipeline, cause);
+    await this.end.stopPipeline(hold.pipeline, cause);
     await this.end.free();
     await this.store.clear();
   }

@@ -205,17 +205,13 @@ export async function acceptPipeline(
   return (inserted?.meta.changes ?? 0) > 0;
 }
 
-/** Inserts the pipeline 1 of the squash commit of a publish, with the step rows of its plan:
- * `running` when the merge of the publish builds it (its run has the slot and the Container), or
- * `passed` with `site` when it is a copy of the draft's pipeline `source` (same tree, no run; each
- * step is `passed` and copied from `source`). The squash commit is new, so it has no pipeline. */
+/** Copies the passed build of the draft to the squash commit. */
 export async function newPublishPipeline(
   capabilities: Capabilities<BindingsCapability>,
   input: PipelineStart,
   at: string,
-  end: { readonly state: "running" } | { readonly state: "passed"; readonly site: string; readonly source: string },
+  end: { readonly site: string; readonly source: string },
 ): Promise<PipelineRecord> {
-  const passed = end.state === "passed";
   const database = await tables(capabilities);
   const id = pipelineIdOf(input, 1);
   await database.batch([
@@ -230,25 +226,22 @@ export async function newPublishPipeline(
         input.repository,
         input.branch,
         input.commit,
-        end.state,
-        passed ? end.site : null,
+        "passed",
+        end.site,
         valueOrNull(input.pushedBy),
         at,
         at,
-        passed ? at : null,
-        passed ? end.source : null,
+        at,
+        end.source,
       ),
     ...insertSteps(database, id, input.kind),
-    ...(passed
-      ? [
-          database
-            .prepare(
-              `UPDATE pipeline_steps SET state = 'passed', started_at = ?, ended_at = ?, copied_from = ?
+
+    database
+      .prepare(
+        `UPDATE pipeline_steps SET state = 'passed', started_at = ?, ended_at = ?, copied_from = ?
                WHERE pipeline = ?`,
-            )
-            .bind(at, at, end.source, id),
-        ]
-      : []),
+      )
+      .bind(at, at, end.source, id),
   ]);
   const row = await pipelineOf(capabilities, id);
   if (row == null) throw new Error(`could not make the pipeline of ${input.repository}@${input.commit}`);

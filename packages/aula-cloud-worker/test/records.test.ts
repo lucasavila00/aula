@@ -101,17 +101,17 @@ test("buildsPerPersonPerHour counts only the pipelines that were queued", async 
   );
 });
 
-test("the pipeline of a publish is made running or passed in one statement", async () => {
+test("the pipeline of a publish is made passed in one statement", async () => {
   const db = memoryD1(async () => {});
-  const merge = await newPublishPipeline(bag(db), { ...input("m", ""), branch: "main" }, at(0), { state: "running" });
-  expect(merge).toMatchObject({ id: "finance@m/build/1", state: "running", queued_at: at(0), ended_at: null });
   const copy = await newPublishPipeline(bag(db), { ...input("s", ""), branch: "main" }, at(0), {
-    state: "passed",
+    source: "finance@draft/build/1",
     site: "x",
-    source: "finance@a/build/1",
   });
   expect(copy).toMatchObject({ state: "passed", site: "x", ended_at: at(0) });
   await expect(
-    newPublishPipeline(bag(db), { ...input("s", ANA), branch: "main" }, at(0), { state: "running" }),
+    newPublishPipeline(bag(db), { ...input("s", ANA), branch: "main" }, at(0), {
+      site: "x",
+      source: "finance@draft/build/1",
+    }),
   ).rejects.toThrow("UNIQUE constraint failed");
 });

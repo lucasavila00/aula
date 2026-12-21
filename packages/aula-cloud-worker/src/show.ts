@@ -12,6 +12,7 @@ import type { BuildView } from "./pipeline-types.ts";
 import type { Capabilities } from "@beff/diy";
 import { type Card, CONTRACT, type LiteStart } from "aula-cloud-core";
 
+import { baseCommitOf } from "./changes-for.ts";
 import { behindOfBuild } from "./behind.ts";
 import { readPipeline } from "./build.ts";
 import type { BindingsCapability, WallClockCapability } from "./capabilities.ts";
@@ -119,6 +120,7 @@ async function card(
     title,
     repository: named,
     branches: heads.toSorted(),
+    base: await baseCommitOf(capabilities, named, commit),
     behind: build == null ? undefined : await behindOfBuild(capabilities, build),
   };
 }

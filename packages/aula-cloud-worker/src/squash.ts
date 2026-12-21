@@ -1,7 +1,6 @@
 // The squash commit of a publish (ADR 31): one commit on main, with the previous main as its only
-// parent, the tree of the draft (or of its merge with main), the message of `versionMessage`, the
-// publisher as its author and aula-cloud as its committer. The Worker writes its bytes; a
-// Container that merges only gives the tree, and must store these same bytes.
+// parent, the tree of the draft, the message of `versionMessage`, the
+// publisher as its author and aula-cloud as its committer. The Worker writes its bytes; the draft supplies the tree.
 
 import type { Squashed, Version } from "aula-cloud-core";
 
@@ -66,30 +65,22 @@ export async function onePack(type: "commit", bytes: Uint8Array): Promise<Uint8A
 }
 
 /** Where a publish starts from: the newest version whose commit of main or whose source is in the
- * history of the draft commit. The merge base of the publish is that commit (git's own merge base
- * would make a draft conflict with its own earlier squash); null when no version is. */
+ * history of the draft commit. The source and its squash have the same tree. */
 export function publishBase(
   versions: readonly Version[],
   history: ReadonlyMap<string, HistoryCommit>,
-): { readonly version: Version; readonly commit: string } | null | undefined {
-  for (const version of versions) {
-    if (history.has(version.commit)) return { version, commit: version.commit };
-    if (history.has(version.source)) return { version, commit: version.source };
-  }
-  return null;
+): Version | null | undefined {
+  return versions.find((version) => history.has(version.commit) || history.has(version.source));
 }
 
 /** The commits that a publish squashes: those of the history of the draft commit that the base
  * does not have and that are no version, oldest first. */
-export function squashedOf(
-  history: ReadonlyMap<string, HistoryCommit>,
-  base: string | null | undefined,
-  versions: readonly Version[],
-): Squashed[] {
+export function squashedOf(history: ReadonlyMap<string, HistoryCommit>, versions: readonly Version[]): Squashed[] {
   const old = new Set<string>(versions.map(({ commit }) => commit));
-  const next = base == null ? [] : [base];
+  // After a manual merge the draft can also contain earlier sources of squash commits.
+  const next = versions.map(({ source }) => source).filter((source) => history.has(source));
   for (let oid = next.pop(); oid != null; oid = next.pop()) {
-    if (old.has(oid) && oid !== base) continue;
+    if (old.has(oid)) continue;
     old.add(oid);
     next.push(...(history.get(oid)?.parents ?? []));
   }

@@ -23,6 +23,7 @@ export interface RenameDraft {
 
 /** `/actions/draft/publish`: publishes the draft at its head `commit`. */
 export interface PublishDraft {
+  readonly base: string;
   readonly repository: string;
   readonly branch: string;
   readonly commit: string;

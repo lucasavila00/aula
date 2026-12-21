@@ -82,7 +82,7 @@ export interface Ran {
 
 /** What one Pipeline needs. */
 export interface PipelineParts {
-  /** The name of the Durable Object: the pipeline id (or the name of the merge of a publish). */
+  /** The name of the Durable Object: the pipeline id. */
   readonly name: string;
   readonly results: Results;
   readonly gate: Gate;

@@ -49,20 +49,3 @@ test("an alarm with no hold deletes the alarm", async () => {
   await holdOf(store, []).alarm();
   expect(store).toMatchObject({ hold: null, alarm: false });
 });
-
-test("a publish that stopped before its pipeline existed frees its slot, and a new publish ends its hold first", async () => {
-  const store = memoryStore();
-  const ended: [string, HoldCause | "free"][] = [];
-  const hold = holdOf(store, ended);
-  await hold.set({ pipeline: "", until: NOW + 60_000, taken: true });
-  await expect(
-    hold.run(async () => {
-      throw new Error("the gate stopped");
-    }),
-  ).rejects.toThrow("the gate stopped");
-  expect(store.hold).toEqual({ pipeline: "", until: NOW + 60_000, taken: true });
-  await hold.endLeft();
-  // No pipeline to stop: only the slot and the Container.
-  expect(ended).toEqual([["", "free"]]);
-  expect(store).toMatchObject({ hold: null, alarm: false });
-});

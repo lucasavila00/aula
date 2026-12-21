@@ -4,7 +4,7 @@ A push, Retry and Publish can all start work. A lost event, a deploy or an alarm
 
 ## Ownership and deadlines
 
-Only the Pipeline Durable Object writes its pipeline and step rows. The proxy calls `accept` before a push and the Build workflow calls `run` after the push. Retry calls `start` on a new Pipeline. Publish calls a Pipeline to build a merge or copy a passed pipeline for the same tree.
+Only the Pipeline Durable Object writes its pipeline and step rows. The proxy calls `accept` before a push and the Build workflow calls `run` after the push. Retry calls `start` on a new Pipeline. Publish calls a Pipeline to copy a passed pipeline for the same tree.
 
 The owner writes a hold with an alarm before creating an active row. It checks the hold each minute. A missing run after a restart or an expired deadline stops the pipeline. The owner stops its Container and releases the slot even when a deploy interrupted the run.
 

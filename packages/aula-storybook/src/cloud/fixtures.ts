@@ -523,7 +523,6 @@ export const branchEmptyWriter: BranchProps = {
   repository: "demo-videos",
   branch: "feature/add-docs",
   commit: DEMO_FEATURE,
-  main: null,
   check: passed,
   videos: [],
   state: "open",
@@ -538,7 +537,6 @@ const branchTypicalWriter: BranchProps = {
   repository: "demo-videos",
   branch: "feature/add-docs",
   commit: DEMO_FEATURE,
-  main: DEMO_MAIN,
   check: passed,
   videos: branchVideos,
   state: "open",
@@ -553,7 +551,6 @@ export const branchLongNames: BranchProps = {
   repository: longRepository,
   branch: longBranchName,
   commit: LONG_FEATURE,
-  main: LONG_MAIN,
   check: passed,
   videos: [
     {
@@ -599,7 +596,6 @@ export const branchPublishRefused: BranchProps = {
   repository: "demo-videos",
   branch: "feature/add-docs",
   commit: DEMO_FEATURE,
-  main: DEMO_MAIN,
   check: passed,
   videos: branchVideos,
   state: "open",
@@ -1378,6 +1374,7 @@ const version = (number: number, title: string, publishedBy: string, date: strin
   title,
   draft: `${publishedBy.split("@")[0] ?? "ana"}-version-${String(number)}-1219`,
   source: DEMO_FEATURE,
+  base: DEMO_MAIN,
   publishedBy,
   aula: "0.41.0",
   squashed: Array.from({ length: squashed }, (_, at) => ({
@@ -1507,6 +1504,7 @@ export const cardDraft: Card = {
   title: "Getting started",
   repository: "demo-videos",
   branches: ["feature/add-docs"],
+  base: DEMO_MAIN,
 };
 export const cardOlderAula: Card = {
   ...cardDraft,

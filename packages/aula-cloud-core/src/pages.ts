@@ -283,7 +283,6 @@ export type BranchProps = PageProps & {
   /** The author of the head commit, and its time (ISO 8601). */
   readonly author: string;
   readonly time: string;
-  readonly main: string | null | undefined;
   readonly state: DraftState;
   /** The version that published the head, or null. */
   readonly version: number | null | undefined;
