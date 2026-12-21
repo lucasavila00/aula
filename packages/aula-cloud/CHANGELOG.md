@@ -1,5 +1,17 @@
 # @beff/aula-cloud
 
+## 0.46.0
+
+### Minor Changes
+
+- 1f1e3b1: aula-cloud builds only a repository whose `aula.json` sets `cloud`: the step `site` refuses another with `aula.json has no cloud: set "cloud": "<APP_URL>"`. A cloud build pre-narrates only cloud voices. A local voice (`aula/…`, `phonon/…`) narrates live in the full player, so its cues are work and storage for nothing. When `aula.json` sets `cloud`, `aula check` and `aula site` refuse a local voice in `preNarrators` with `cloud-local-pre-narrator`. The narration step of aula-cloud and the MCP tool `narrators` refuse it too, before any narration. The web app offers only cloud voices as narrators. The examples and the error hints name only cloud voices.
+
+### Patch Changes
+
+- 1ded74d: The web app shows a build as one item: its state, its errors and one Retry, which runs again from the first step that did not pass. The pipeline steps, their times and their "Run from" buttons show only in code mode.
+- 0c23826: The draft page of the web app shows the draft as it is now by default: each video of its newest passed build, with its title, its chapters and its links. The diff against the base is the second view, Changes.
+- a254bf3: The web app: the Error button of a failed draft or commit opens the page of its newest build, with the failed step and its error text. The project page has no History button in its title row: the History tab opens the same page.
+
 ## 0.45.0
 
 ### Minor Changes
