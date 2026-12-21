@@ -12,8 +12,8 @@ export type PageProps = {
   readonly bar: TopBarData;
 };
 
-/** What each page of a repository gets: the top bar, the id of the repository (git and the links
- * have it) and its name (what people read). */
+/** What a page that says the name of its repository gets: the top bar, the id of the repository (git
+ * and the links have it) and its name (what people read). */
 type RepositoryPageProps = PageProps & {
   readonly repository: string;
   readonly repositoryName: string;
@@ -271,7 +271,8 @@ export type RepositoryProps = RepositoryPageProps & {
 };
 
 /** The props of the Drafts tab of a repository: every draft, newest first. */
-export type BranchesProps = RepositoryPageProps & {
+export type BranchesProps = PageProps & {
+  readonly repository: string;
   readonly branches: readonly BranchRow[];
 };
 
@@ -414,7 +415,8 @@ export type VideoDiffProps = PageProps & {
 };
 
 /** The props of the page of the code browser of a repository. */
-export type CodeProps = RepositoryPageProps & {
+export type CodeProps = PageProps & {
+  readonly repository: string;
   readonly location: CodeLocation;
 };
 
