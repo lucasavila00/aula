@@ -25,7 +25,7 @@ aula-cloud keeps the source of each repository in git. People and agents clone i
 
 ## The refs
 
-Each repository has these refs, and no others.
+Only the following refs are allowed. Before the first publish, `main` can be absent.
 
 | Ref | What it points to | What moves it |
 | --- | --- | --- |
@@ -34,13 +34,15 @@ Each repository has these refs, and no others.
 | `refs/archive/<draft>/published-<version>` | The head of the draft when it was published as version `<version>`. | A publish makes it. It never moves. |
 | `refs/archive/<draft>/closed-<unix seconds>` | The head of the draft when it was closed at `<unix seconds>`. | A close makes it. It never moves. |
 
-No ref is ever deleted. A ref moves only forward: its new commit has its old commit in its history.
+Publish and Close keep the draft branch and archive its head. A later push to the draft reopens it. No ref is ever deleted. A ref moves only forward: its new commit has its old commit in its history.
 
 ## A push
 
 aula-cloud checks each push before it changes the repository. If one check fails, aula-cloud refuses the whole push and changes nothing.
 
-| Check | A push passes when | A push is refused when | The message of the refusal |
+The server reports a refused ref with `ng` and a token error with `ERR`. The table gives examples of the messages. Git can show a refusal as `fatal: remote error: <message>`. The wording can change.
+
+| Check | A push passes when | A push is refused when | Example message |
 | --- | --- | --- | --- |
 | One draft | It changes one ref. | It changes two or more refs. | `push one draft at a time: git push origin <draft>` |
 | Not main | The ref is not `refs/heads/main`. | The ref is `refs/heads/main`. | `main is protected: push a draft, then publish` |
@@ -51,15 +53,13 @@ aula-cloud checks each push before it changes the repository. If one check fails
 | One token | The request has one `Authorization` header. | The request has two `Authorization` headers. | `this request has two Authorization headers. A clone keeps one token: …` |
 | Token | The token is valid. | The token is expired or wrong. | `the aula-cloud token of this clone expired. Call the tool remote of aula-cloud …` |
 
-git shows each message as `fatal: remote error: <message>`.
-
 ## A publish
 
 A publish adds one commit to `main`. Only aula-cloud makes this commit. Nobody pushes it.
 
 | Part of the commit | Value |
 | --- | --- |
-| Parent | The commit of `main` before the publish. The commit has only this parent. |
+| Parent | The first publish has no parent. Each later publish has one parent, the previous head of `main`. |
 | Tree | The tree of the draft. If `main` moved after the draft started, the tree of the merge of the draft and `main`. |
 | Author | The person who published. |
 | Committer | aula-cloud. |
@@ -74,7 +74,7 @@ A publish also makes the ref `refs/archive/<draft>/published-<version>`.
 
 Draft: <draft>
 Source: <commit>
-Published-by: <email>
+Published-by: <identity>
 Aula: <aula version>
 Squashed: <commit> <subject>
 Squashed: <commit> <subject>
@@ -86,15 +86,21 @@ Squashed: <commit> <subject>
 | empty line | | 1 |
 | `Draft:` | The draft that was published. | 1 |
 | `Source:` | The commit of the draft that was built and reviewed. | 1 |
-| `Published-by:` | The email of the person who published. | 1 |
+| `Published-by:` | The signed-in publisher’s email, or the subject of the session if it has no email. | 1 |
 | `Aula:` | The version of aula that built `Source`. | 1 |
-| `Squashed:` | One commit of the draft, and its subject. Oldest first. | 1 or more |
+| `Squashed:` | One commit of the draft, and its subject. The subject can be empty. Oldest first. | 1 or more |
 
 The lines are in this order. A line break inside a value becomes a space.
 
+Use full commit IDs for `Source` and `Squashed`. Each ID has 40 lowercase hexadecimal characters. Use one space after each colon. When a commit has no subject, end its `Squashed` line immediately after its ID.
+
+The title must be nonempty and have no leading or trailing whitespace. Each trailer must have a value. Reject missing, unknown or out-of-order trailers. Only `Squashed` can occur more than once. The writer ends the message with a newline. A reader ignores trailing newlines.
+
 ### The version, as data
 
-aula-cloud reads each commit of `main` into this type (`aula-cloud-core/src/version.ts`).
+Each published commit must produce the record below. Number the first commit 1. Increase the number by one for each subsequent commit on the first-parent history of `main`. Return the newest version first.
+
+The [writer and parser](../../packages/aula-cloud-core/src/version.ts) must conform to this definition.
 
 ```ts
 interface Version {
