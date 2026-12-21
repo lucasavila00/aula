@@ -1643,7 +1643,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await openPublished.click();
     await expect.poll(() => log.opened, { timeout: 30_000 }).toEqual([link, publishedLink]);
 
-    await expect(view.getByRole("button", { name: "Publish" })).toHaveCount(0);
+    await expect(view.getByRole("button", { name: "Publish", exact: true })).toHaveCount(0);
     // With no click on Play, the card calls no tool and loads nothing.
     expect(log.calls).toEqual([]);
     expect(log.context).toEqual([]);
@@ -1801,10 +1801,10 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     const bob = commits["bob/columns"] ?? "";
     // A writer publishes or closes an open draft: no approval step.
     await expect(page.getByText("Open", { exact: true })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Publish" })).toBeEnabled();
+    await expect(page.getByRole("button", { name: "Publish", exact: true })).toBeEnabled();
     // Kumo's primary button ends its gradient on aula's accent, and its white text is 4.5:1 or
     // more on the top and the bottom of the gradient, at rest and on hover (ADR 37).
-    const publish = page.getByRole("button", { name: "Publish" });
+    const publish = page.getByRole("button", { name: "Publish", exact: true });
     await expectWhiteText(publish, "--aula-accent");
     await expect(page.getByRole("button", { name: "Close", exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Approve" })).toHaveCount(0);
@@ -1812,7 +1812,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     // newest build, with the failed step and its error text, and Publish is disabled.
     await page.goto(`${APP}/projects/finance/drafts/broken`);
     await expect(page.getByRole("region", { name: "Errors" })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Publish" })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Publish", exact: true })).toBeDisabled();
     const brokenCommit = commits["broken"] ?? "";
     const error = page.getByRole("link", { name: "The newest build failed", exact: true });
     await expect(error).toHaveAttribute("href", `/repositories/finance/pipelines/${brokenCommit}/build/1`);
@@ -1926,9 +1926,9 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await page.goto(`${APP}/projects/finance/drafts/maria/two-columns`);
     const building = page.getByRole("link", { name: "Building the newest push", exact: true });
     await expect(building).toBeVisible();
-    await expect(page.getByRole("button", { name: "Publish" })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Publish", exact: true })).toBeDisabled();
     await expect(building).toHaveCount(0, { timeout: 180_000 });
-    await expect(page.getByRole("button", { name: "Publish" })).toBeEnabled();
+    await expect(page.getByRole("button", { name: "Publish", exact: true })).toBeEnabled();
     const newerSite = `${APP}/r/finance/@${newer}/`;
     await page.goto(newerSite);
     await expect(page.locator("iframe")).toBeVisible();
@@ -2410,7 +2410,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await expect(page.getByLabel("Title of the version")).toHaveCount(0);
     // The reviewed base is version 1. Version 2 has since shipped.
     const moved = "main moved: merge main into the draft, then review the new diff";
-    await page.getByRole("button", { name: "Publish" }).click();
+    await page.getByRole("button", { name: "Publish", exact: true }).click();
     await expect(page.getByText(moved, { exact: false })).toBeVisible();
     expect(main()).toBe(previous);
     // Giving the new main as the base cannot bypass the check of the reviewed pair.
@@ -2432,7 +2432,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       .toContain(`base ${previous}`);
     await page.reload();
     await expect(page.getByRole("region", { name: "Code diff" })).toContainText("Two Columns by Bob");
-    await page.getByRole("button", { name: "Publish" }).click();
+    await page.getByRole("button", { name: "Publish", exact: true }).click();
     await page.waitForURL(`${APP}/projects/finance/history/3`, { timeout: 240_000 });
     await expect(page.getByRole("heading", { name: /Version 3/ })).toBeVisible();
     await expect(page.getByRole("region", { name: "Changes", exact: true })).toBeVisible();
