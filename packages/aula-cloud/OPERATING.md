@@ -202,13 +202,14 @@ To restore an archived repository, delete its row in D1. It keeps its name:
 npx wrangler d1 execute DB --remote --config .aula-cloud/wrangler.jsonc --command "DELETE FROM archived_repositories WHERE repository = '<repository id>'"
 ```
 
-To delete an archived repository for good, delete its git repository in Artifacts, its objects in R2 and its two rows in D1. `npx wrangler r2 bucket list` names the bucket of the Worker; the keys are `pipelines/<project>@<commit>/<kind>/<n>…`, and the `sites/<id>.tar` and `sites/<id>.json` of its pipelines:
+To delete an archived repository for good, delete its git repository in Artifacts, its objects in R2 and its two rows in D1. `npx wrangler r2 bucket list` names the bucket of the Worker; the keys are `pipelines/<project>@<commit>/<kind>/<n>…`, the `sites/<id>.tar` and `sites/<id>.json` of its pipelines, and its thumbnails `stills/<project>/<video>-<hash>.png`:
 
 ```bash
 npx wrangler artifacts repos delete <repository id> --namespace default -y
 npx wrangler r2 object delete <bucket>/pipelines/<project>@<commit>/build/1.json
 npx wrangler r2 object delete <bucket>/sites/<id>.tar
 npx wrangler r2 object delete <bucket>/sites/<id>.json
+npx wrangler r2 object delete <bucket>/stills/<project>/<video>-<hash>.png
 npx wrangler d1 execute DB --remote --config .aula-cloud/wrangler.jsonc --command "DELETE FROM archived_repositories WHERE repository = '<repository id>'"
 npx wrangler d1 execute DB --remote --config .aula-cloud/wrangler.jsonc --command "DELETE FROM repository_names WHERE repository = '<repository id>'"
 ```
@@ -484,6 +485,7 @@ A build has the deadlines of [Limits](#limits), and the app does not start it ag
 | `pipelines/<pipeline id>/site.snapshot.json` | The site snapshot saved before narration. | A retry must build the site again. |
 | `pipelines/<pipeline id>.json`                | The result of the pipeline: its site and videos, or its errors and its end state, and the time of each step.                                                                                  | The pipeline cannot be published or show its full errors; its row still has its state and first error line. |
 | `pipelines/<pipeline id>.snapshot.json`       | The snapshot of a passed build (`snapshot` of the metadata file of `aula build`). No diff is stored: the app diffs two snapshots on demand.                                              | The changes of that commit stop; the commit still plays and publishes.                                 |
+| `stills/<project>/<video>-<hash>.png` | The thumbnail of a video. The hash is the first 8 hex digits of the SHA-256 of the PNG. Each build of the project with the same picture uses it. | The pages show no picture for the video. |
 | `cdn/<key>` | A file of aula's CDN, at its key, with its SHA-256. | The Worker gets it from aula's CDN again the next time it needs it. |
 | `npm/blobs/<sha256>` | One file of a player (`aula-npm/`), by the SHA-256 of its bytes. Each site with the same file uses it. | Each video whose player has the file stops. |
 | `npm/<player id>.json` | The paths of the files of one player in `aula-npm/`, each with its SHA-256. Each site with the same player bytes uses it. | Each video of that player stops. |

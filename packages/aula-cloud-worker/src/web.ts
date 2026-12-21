@@ -242,8 +242,8 @@ async function videosOf(
   return built.videos.map((video, at): Video => {
     const known = site?.videos.find((one) => one.id === video);
     if (known == null) throw new Error(`the site ${built.site} has no video ${video}`);
-    const { title, description, chapters } = known;
-    return { video, title, description, chapters, link: links[at] ?? "", still: stillUrl(pipeline.id, video) };
+    const { title, description, chapters, thumbnail } = known;
+    return { video, title, description, chapters, link: links[at] ?? "", still: stillUrl(repository, thumbnail) };
   });
 }
 
@@ -774,14 +774,17 @@ async function commitPage(
   };
 }
 
-/** The videos of a passed pipeline, from its snapshot: each with its thumbnail, its length, and
- * the start and the link of each chapter. Null when the pipeline has no snapshot. */
+/** The videos of a passed pipeline, from its snapshot and its site: each with its thumbnail, its length,
+ * and the start and the link of each chapter. Null when the pipeline has no snapshot. */
 async function buildVideosOf(
   capabilities: Capabilities<BindingsCapability | RunStorageCapability>,
   repository: string,
   pipeline: PipelineRecord,
 ): Promise<TabVideos | null | undefined> {
-  const snapshot = await getSnapshotMemoized(capabilities, pipeline.id);
+  const [snapshot, site] = await Promise.all([
+    getSnapshotMemoized(capabilities, pipeline.id),
+    siteOf(capabilities, pipeline),
+  ]);
   if (snapshot == null) return null;
   const { app } = settings(capabilities.bindings);
   const links = videoLinks(
@@ -796,6 +799,8 @@ async function buildVideosOf(
     time: pipeline.ended_at ?? pipeline.created_at,
     videos: snapshot.videos.map((video, at): TabVideo => {
       const link = links[at] ?? "";
+      const known = site?.videos.find((one) => one.id === video.id);
+      if (known == null) throw new Error(`the site ${pipeline.site ?? ""} has no video ${video.id}`);
       // The start of each chapter: the sum of the lengths of the chapters before it, while each
       // length is known. The length of the video is the start after its last chapter.
       let start: number | null | undefined = 0;
@@ -808,7 +813,7 @@ async function buildVideosOf(
         id: video.id,
         title: video.title,
         link,
-        still: stillUrl(pipeline.id, video.id),
+        still: stillUrl(repository, known.thumbnail),
         seconds: start,
         chapters,
       };
@@ -1444,22 +1449,23 @@ export const server = createServer<Allowed>()(cloudApp, {
   },
 });
 
-/** The thumbnail PNG of a video of a pipeline, for a signed-in person. */
+/** The thumbnail PNG of a video of a repository, for a signed-in person. Its name has a hash of its
+ * bytes, so the browser keeps it. */
 async function stillPage(
   capabilities: Capabilities<Allowed>,
   request: Request,
-  pipelinePart: string,
-  videoPart: string,
+  repositoryPart: string,
+  namePart: string,
 ): Promise<Response> {
-  const pipelineId = decodePath(pipelinePart);
-  const video = decodePath(videoPart);
-  if (pipelineId == null || video == null || pipelineId === "" || video === "") {
+  const repository = decodePath(repositoryPart);
+  const name = decodePath(namePart);
+  if (repository == null || name == null) {
     return server.error(capabilities, request, 404, "not found");
   }
-  const object = await readThumbnail(capabilities, pipelineId, video);
+  const object = await readThumbnail(capabilities, repository, name);
   if (object == null) return server.error(capabilities, request, 404, "not found");
   return new Response(object.body, {
-    headers: { "Content-Type": "image/png", "Cache-Control": "private, max-age=3600" },
+    headers: { "Content-Type": "image/png", "Cache-Control": "private, max-age=31536000, immutable" },
   });
 }
 
