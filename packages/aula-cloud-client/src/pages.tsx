@@ -112,6 +112,10 @@ const PAGE = "font-app text-[14px] leading-5 text-kumo-default";
 /** The focus ring of every control of a page: 2 px, 2 px out, in the brand colour. */
 const FOCUS =
   "[:where(&)_:focus-visible]:outline-2 [:where(&)_:focus-visible]:outline-solid [:where(&)_:focus-visible]:outline-offset-2 [:where(&)_:focus-visible]:outline-kumo-brand";
+/** The look of a link in the text of a page. */
+const LINK = "text-kumo-link hover:underline";
+/** A list of names and values, with a long id that breaks at the edge of the screen. */
+const FACTS = "grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-2 text-[14px] leading-5 wrap-anywhere";
 /** The shell of the pages: one column of 1360 px with the gutter of the mockup. */
 const SHELL = "mx-auto flex max-w-[1360px] flex-col gap-8 px-10 py-6 upto640:gap-5 upto640:p-4";
 /** The edge of a card, the fill of a banner and a card, and the shadow of the mockup. */
@@ -1241,7 +1245,7 @@ export function Branch({
                     capabilities={capabilities}
                     to="/projects/{repository}/history/{version}"
                     params={{ repository, version }}
-                    className="text-kumo-link hover:underline"
+                    className={LINK}
                   >
                     version {String(version)}
                   </Link>
@@ -1456,7 +1460,7 @@ export function Commits({
                 capabilities={capabilities}
                 to="/projects/{repository}/drafts/{...branch}"
                 params={{ repository, branch }}
-                className="text-kumo-link hover:underline"
+                className={LINK}
               >
                 {name}
               </Link>
@@ -1592,7 +1596,7 @@ export function Commit({
               capabilities={capabilities}
               to="/projects/{repository}/drafts/{...branch}"
               params={{ repository, branch }}
-              className="text-kumo-link hover:underline"
+              className={LINK}
             >
               {name ?? branch}
             </Link>
@@ -1637,14 +1641,14 @@ export function Commit({
               </Button>
             )}
           </div>
-          <ul className="flex flex-col gap-1">
+          <ul className="flex flex-col gap-1 wrap-anywhere">
             {commit.pipelines.map((pipeline) => (
               <li key={pipeline.id} className="flex flex-wrap items-center gap-2">
                 <Link
                   capabilities={capabilities}
                   to="/repositories/{project}/pipelines/{commit}/{kind}/{n}"
                   params={{ project: pipeline.project, commit: pipeline.commit, kind: pipeline.kind, n: pipeline.n }}
-                  className="underline"
+                  className={LINK}
                 >
                   {pipeline.kind} {String(pipeline.n)}
                 </Link>
@@ -1841,10 +1845,15 @@ export function Pipeline({
           Retry
         </Button>
       </div>
-      <dl className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-2 text-[14px] leading-5">
+      <dl className={FACTS}>
         <dt className="text-kumo-subtle">Project</dt>
         <dd>
-          <Link capabilities={capabilities} to="/projects/{repository}" params={{ repository: pipeline.project }}>
+          <Link
+            capabilities={capabilities}
+            to="/projects/{repository}"
+            params={{ repository: pipeline.project }}
+            className={LINK}
+          >
             {pipeline.projectName}
           </Link>
         </dd>
@@ -1854,6 +1863,7 @@ export function Pipeline({
             capabilities={capabilities}
             to="/projects/{repository}/drafts/{...branch}"
             params={{ repository: pipeline.project, branch: pipeline.branch }}
+            className={LINK}
           >
             {pipeline.branch}
           </Link>
@@ -1892,6 +1902,7 @@ export function Pipeline({
                 capabilities={capabilities}
                 to="/projects/{repository}/history/{version}"
                 params={{ repository: pipeline.project, version: pipeline.version }}
+                className={LINK}
               >
                 Version {String(pipeline.version)}
               </Link>
@@ -1943,7 +1954,7 @@ export function Pipeline({
           <ul className="flex flex-col gap-1">
             {pipeline.videos.map((video) => (
               <li key={video.video}>
-                <Link capabilities={capabilities} {...pageLink(video.link)} className="underline">
+                <Link capabilities={capabilities} {...pageLink(video.link)} className={LINK}>
                   {video.title}
                 </Link>
                 {pipeline.picks?.[video.video] != null && (
@@ -2091,7 +2102,7 @@ export function Version({
                 capabilities={capabilities}
                 to="/projects/{repository}/drafts/{...branch}"
                 params={{ repository, branch: version.draft }}
-                className="text-kumo-link hover:underline"
+                className={LINK}
               >
                 {draftName}
               </Link>
@@ -2141,7 +2152,7 @@ export function Version({
           />
         )}
         {bar.codeMode && (
-          <dl className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-2 text-[14px] leading-5">
+          <dl className={FACTS}>
             <dt className="text-kumo-subtle">aula</dt>
             <dd>{version.aula}</dd>
             <dt className="text-kumo-subtle">Commit</dt>
@@ -2152,6 +2163,7 @@ export function Version({
                 capabilities={capabilities}
                 to="/projects/{repository}/commit/{commit}"
                 params={{ repository, commit: version.source }}
+                className={LINK}
               >
                 {version.source}
               </Link>
