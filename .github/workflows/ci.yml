@@ -152,6 +152,11 @@ jobs:
         timeout-minutes: 7
       - uses: ./.github/actions/test-tools
         timeout-minutes: 5
+      # The checkout has no tag. The test of the migration files of aula-cloud compares them with the
+      # last release.
+      - run: |
+          tag=$(git ls-remote --refs --sort=-v:refname origin 'refs/tags/v*' | head -n 1 | cut -f 2)
+          git fetch --depth=1 origin "$tag:$tag"
       - run: pnpm test vitest $FILTERS
         timeout-minutes: 7
         env:

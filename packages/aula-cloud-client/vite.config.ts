@@ -1,8 +1,8 @@
 // The Vite configuration of the web app of aula-cloud (ADR 35): the app bundle with the same
 // React Compiler plugin as the player (aula-engine/web), the one Tailwind build of the repository
 // (generated/app.css of aula-ui, #2156), which the build copies, and the license texts of the
-// packages that the app inlines. The build writes app.js and app.css at the root of dist/app/, as
-// the Worker's Inertia page loads them. The git views are Cloudflare's Kumo (`src/kumo/`), which
+// packages that the app inlines. The build writes app-<hash>.js and app-<hash>.css at the root of
+// dist/app/, and Vite's manifest, which gives their names to the build of the Worker. The git views are Cloudflare's Kumo (`src/kumo/`), which
 // is not compiled. It writes in the version of @beff/aula-cloud as AULA_CLOUD_VERSION, for the bug
 // report of the error screen (src/main.tsx).
 import { cpSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -59,14 +59,15 @@ function licenses(): Plugin {
   };
 }
 
-/** Copies the one Tailwind build of the repository (aula-ui) as app.css. */
+/** Copies the one Tailwind build of the repository (aula-ui) as app-<hash>.css. The manifest names it by its
+ * `originalFileName`. */
 function stylesheet(): Plugin {
   return {
     name: "aula-cloud-client-stylesheet",
     apply: "build",
     generateBundle() {
       const source = readFileSync(fileURLToPath(new URL("../aula-ui/generated/app.css", import.meta.url)));
-      this.emitFile({ type: "asset", fileName: "app.css", source });
+      this.emitFile({ type: "asset", name: "app.css", originalFileName: "app.css", source });
     },
   };
 }
@@ -82,12 +83,13 @@ export default defineConfig({
     emptyOutDir: true,
     target: "es2024",
     minify: true,
+    manifest: true,
     rollupOptions: {
       input: { app: resolve(PACKAGE, "src/main.tsx") },
       output: {
-        entryFileNames: "app.js",
+        entryFileNames: "[name]-[hash].js",
         chunkFileNames: "assets/[name]-[hash].js",
-        assetFileNames: "assets/[name]-[hash][extname]",
+        assetFileNames: "[name]-[hash][extname]",
       },
     },
   },

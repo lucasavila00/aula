@@ -1750,6 +1750,9 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await expect(page.getByRole("button", { name: "alice@example.com" })).toBeVisible();
     // aula's mark is the favicon, and the home button of the top bar (its box is that of mark.svg).
     await expect(page.locator('head link[rel="icon"]')).toHaveAttribute("href", faviconHref(MARK));
+    // The names of the script and the style have a hash of their content.
+    await expect(page.locator('head link[rel="stylesheet"]')).toHaveAttribute("href", /^\/app\/app-[\w-]{8}\.css$/);
+    await expect(page.locator("head script[src]")).toHaveAttribute("src", /^\/app\/app-[\w-]{8}\.js$/);
     const home = page.locator(".aula-top-bar").getByRole("link", { name: "Home", exact: true });
     await expect(home.locator("svg")).toHaveAttribute("viewBox", "0 0 32 32");
     const loaded = loads;

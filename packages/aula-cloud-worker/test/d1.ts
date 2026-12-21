@@ -1,12 +1,29 @@
 // A plain fake D1 for the tests: Node's SQLite in memory, with the part of the D1 API that the
 // Worker uses (`prepare`, `bind`, `first`, `all`, `run` and `batch`). The SQL runs as in D1, so the
-// tests check the guards of the statements themselves.
+// tests check the guards of the statements themselves. The tables come from the migration files of
+// @beff/aula-cloud, as in an install.
 
+import { readdirSync, readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 
-/** A new empty D1 database. `before` runs before each statement: a test can stop there. */
+/** The folder of the migration files. */
+export const MIGRATIONS = new URL("../../aula-cloud/migrations/", import.meta.url);
+
+/** The migration files of this checkout, in their order: the name and the SQL of each. */
+export const migrations = (): [name: string, sql: string][] =>
+  readdirSync(MIGRATIONS)
+    .toSorted()
+    .map((name) => [name, readFileSync(new URL(name, MIGRATIONS), "utf8")]);
+
+/** A new D1 database with the tables. `before` runs before each statement: a test can stop there. */
 export function memoryD1(before: () => Promise<void>): D1Database {
   const sqlite = new DatabaseSync(":memory:");
+  for (const [, sql] of migrations()) sqlite.exec(sql);
+  return d1Of(sqlite, before);
+}
+
+/** The D1 API on the database `sqlite`. `before` runs before each statement. */
+export function d1Of(sqlite: DatabaseSync, before: () => Promise<void>): D1Database {
   const statement = (sql: string, values: readonly unknown[]) => {
     const args = (): unknown[] => values.map((value) => (value == null ? null : value));
     const one = {

@@ -1,33 +1,13 @@
 // The preferences of a person: a row of the D1 table `preferences`, keyed by the user that the
-// session gives (the email, else the subject). Until v1 an install is disposable (ADR 27): the
-// Worker makes the table on first use, with no migration. Code mode hides the code of the
+// session gives (the email, else the subject). Code mode hides the code of the
 // videos; it does not protect it (ADR 25).
 
 import type { Capabilities } from "@beff/diy";
 
 import type { BindingsCapability } from "./capabilities.ts";
 
-/** The D1 databases whose `preferences` table this isolate has made. */
-const ready = new WeakMap<D1Database, Promise<void>>();
-
-async function makeTable(capabilities: Capabilities<BindingsCapability>): Promise<void> {
-  await capabilities.bindings.DB.prepare(
-    'CREATE TABLE IF NOT EXISTS preferences ("user" TEXT PRIMARY KEY, code_mode INTEGER NOT NULL)',
-  ).run();
-}
-
-/** Makes the `preferences` table when it is not there yet. */
-function ensureTable(capabilities: Capabilities<BindingsCapability>): Promise<void> {
-  const current = ready.get(capabilities.bindings.DB);
-  if (current != null) return current;
-  const created = makeTable(capabilities);
-  ready.set(capabilities.bindings.DB, created);
-  return created;
-}
-
 /** Whether the person `user` turned on code mode: off when the person has no row. */
 export async function codeModeOf(capabilities: Capabilities<BindingsCapability>, user: string): Promise<boolean> {
-  await ensureTable(capabilities);
   const row = await capabilities.bindings.DB.prepare('SELECT code_mode FROM preferences WHERE "user" = ?')
     .bind(user)
     .first<{ readonly code_mode: number }>();
@@ -40,7 +20,6 @@ export async function setCodeMode(
   user: string,
   codeMode: boolean,
 ): Promise<void> {
-  await ensureTable(capabilities);
   await capabilities.bindings.DB.prepare(
     'INSERT INTO preferences ("user", code_mode) VALUES (?, ?) ON CONFLICT("user") DO UPDATE SET code_mode = excluded.code_mode',
   )

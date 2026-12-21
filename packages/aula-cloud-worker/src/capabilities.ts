@@ -32,9 +32,7 @@ export const createRequest = (
   env: Env,
   runStorage: RunStorage,
 ): Capabilities<WallClockCapability | FetchCapability | BindingsCapability | RunStorageCapability> => ({
-  clock: { wall: () => Date.now() },
-  http: (input, init) => fetch(input, init),
-  bindings: env,
+  ...create(env),
   runStorage,
 });
 
