@@ -4,6 +4,10 @@
 // its router (aula-player's src/pages/router.tsx) gives each view of each video its URL, and a move
 // between them does not load the page again, so the engine and the narrator start one time.
 
+import { PAGE_DATA_ID, settled } from "aula-engine";
+import type { PageData } from "aula-project";
+import { FileError } from "aula-ui/crash";
+
 import { appRouter, siteRouter } from "./pages/router.tsx";
 import { createBrowserHistory } from "@beff/aula-player";
 import { mountPages } from "./pages/mount.tsx";
@@ -13,19 +17,27 @@ import { siteFiles } from "./site-bundle.ts";
 import { siteRoot } from "./route.ts";
 import { createApp, type Platform } from "./services.ts";
 import { siteStore } from "./settings.ts";
+import { loadNewVersion, startMoment } from "./site-version.ts";
 
 // The site root, before the URL changes: a page of a video (`<video>/index.html`) has a
 // `<base href>` at the root. The downloads resolve against it, because the URL can change to a
 // video's.
 const root = siteRoot(document);
 
-/** The bytes at `url`: an HTTP error throws. */
+/** The file of the site at `url`: a file that does not load is a `FileError`. */
 const download = async (url: URL): Promise<Response> => {
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(`${url.href}: HTTP ${String(response.status)}`);
-  return response;
+  const response = await settled(fetch(url));
+  if (response._tag === "Left") throw new FileError(url.href, response.left);
+  if (!response.right.ok) throw new FileError(url.href, new Error(`HTTP ${String(response.right.status)}`));
+  return response.right;
 };
 const data = pageData(document);
+/** The data of the root page now. */
+const rootData = async (): Promise<PageData> => pageDataOf(document, await (await download(root)).text(), root);
+const versionOf = async (page: Promise<PageData>): Promise<string> => (await page).version;
+/** The version of the site that the page shows. A change of `aula dev` gives the open page the new
+ * version, so a move after it is no full load. */
+let version = Promise.resolve(data.version);
 
 const files = siteFiles(
   async (url) => new Uint8Array(await (await download(new URL(url, root))).arrayBuffer()),
@@ -34,10 +46,11 @@ const files = siteFiles(
   // list has a new name: the root page, which has a fixed name, gives it.
   (url, changed) => {
     if (data.host != null) return;
-    new EventSource(new URL(url, root)).addEventListener(
-      "message",
-      () => void changed(async () => pageDataOf(document, await (await download(root)).text(), root).list),
-    );
+    new EventSource(new URL(url, root)).addEventListener("message", () => {
+      const next = rootData();
+      version = versionOf(next);
+      void changed(async () => (await next).list);
+    });
   },
   // The name of the site list, from the page's data.
   data.list,
@@ -73,9 +86,9 @@ const app = await createApp(platform, {
     return readWeights(capabilities, file, window.aulaVoice);
   },
   isolated: crossOriginIsolated,
+  loadNewVersion: (moment) =>
+    loadNewVersion(window, { root: root.href, pageDataId: PAGE_DATA_ID }, () => version, moment),
 });
 const router = siteRouter(app.shell, root, createBrowserHistory(), window);
-const asked = new URL(document.URL).searchParams.get("t");
-const startAt = asked != null && /^[0-9]+(?:\.[0-9]+)?$/.test(asked) ? Number(asked) : null;
-app.start(appRouter(router), startAt);
+app.start(appRouter(router), startMoment(window, root.href));
 mountPages(app.shell, document, router);

@@ -114,6 +114,7 @@ function host(answers: Map<string, () => Response>) {
       holdWake: unused,
       copy: unused,
       reload: unused,
+      loadNewVersion: unused,
       onError: unused,
       blobUrl: unused,
       dropUrl: unused,

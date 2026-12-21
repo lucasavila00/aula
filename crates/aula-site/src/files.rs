@@ -561,8 +561,15 @@ pub struct PageData {
     pub host: Option<String>,
 }
 
-/// The JSON of `data`, for the page's data element.
-fn page_data(data: &PageData) -> String {
+/// The version of the site of a page: a hash of the template `template` of its player, which names
+/// the files of the player, and of the URL `list` of its site list, whose name is the hash of a
+/// text that names the files of each video. The player compares it with the server (ADR 43).
+fn site_version(template: &str, list: &str) -> String {
+    sha256(format!("{template}\n{list}").as_bytes())
+}
+
+/// The JSON of `data`, for the data element of a page of the site version `version`.
+fn page_data(data: &PageData, version: &str) -> String {
     let file = &data.weights;
     let mut out = format!(
         "{{\"list\":{},\"weights\":{{\"url\":{},\"host\":{},\"name\":{},\"bytes\":{},\"sha256\":{}}},\"language\":{}",
@@ -577,7 +584,7 @@ fn page_data(data: &PageData) -> String {
     let list: Vec<String> = data.voices.iter().map(|voice| json_string(voice)).collect();
     out.push_str(&format!(",\"voices\":[{}]", list.join(",")));
     let host = data.host.as_deref().map_or_else(|| "null".to_owned(), json_string);
-    out.push_str(&format!(",\"host\":{host}}}"));
+    out.push_str(&format!(",\"host\":{host},\"version\":{}}}", json_string(version)));
     out
 }
 
@@ -601,7 +608,8 @@ pub struct PlayerPage {
 /// `{{aula:<name>}}`) with every slot filled. `aula build`, `aula dev` and a host of players write
 /// each page with it. An error when the template is not one of this version.
 pub fn player_page(template: &str, page: &PlayerPage) -> Result<String, Diagnostic> {
-    let template = Template::new(template, &page_data(&page.data))?;
+    let version = site_version(template, &page.data.list);
+    let template = Template::new(template, &page_data(&page.data, &version))?;
     Ok(template.page(
         page.data.language.tag(),
         &page.title,
@@ -1947,7 +1955,7 @@ mod tests {
             concat!(
                 "<!DOCTYPE html>\n<html data-aula-video lang=\"en\">\n  <head>\n    <base href=\"../../\" />\n",
                 "    <script id=\"aula-page\" type=\"application/json\">{\"list\":\"site-<hash>.json\",",
-                "\"weights\":{\"url\":\"aula-cdn/aula-voice/models/aula-voice-george/<sha256>/aula-voice.avw\",\"host\":\"<origin>/aula-cdn/aula-voice/models/aula-voice-george/\",\"name\":\"aula-voice.avw\",\"bytes\":20317840,\"sha256\":\"<sha256>\"},\"language\":\"en\",\"voices\":[\"aula/george\",\"phonon/maeve\"],\"host\":null}</script>\n",
+                "\"weights\":{\"url\":\"aula-cdn/aula-voice/models/aula-voice-george/<sha256>/aula-voice.avw\",\"host\":\"<origin>/aula-cdn/aula-voice/models/aula-voice-george/\",\"name\":\"aula-voice.avw\",\"bytes\":20317840,\"sha256\":\"<sha256>\"},\"language\":\"en\",\"voices\":[\"aula/george\",\"phonon/maeve\"],\"host\":null,\"version\":\"<sha256>\"}</script>\n",
                 "    <title>The start-here</title>\n",
                 "    <meta property=\"og:title\" content=\"The start-here\" />\n",
                 "    <meta property=\"og:description\" content=\"A dot &amp; a &quot;line&quot;.\" />\n  </head>\n",
@@ -2086,5 +2094,31 @@ mod tests {
         assert!(!html.contains("{{aula:"), "{html}");
         assert!(html.contains("<base href=\"/players/0.34.0/\" />"), "{html}");
         assert!(html.contains("{\"list\":\"/v/k3j9/site.json\","), "{html}");
+    }
+
+    #[test]
+    fn the_version_of_a_page_is_of_its_player_and_its_list() {
+        let page = |list: &str, title: &str| PlayerPage {
+            title: title.into(),
+            video: false,
+            base: None,
+            head: String::new(),
+            data: PageData {
+                list: list.into(),
+                weights_url: "w".into(),
+                weights: pinned("w", "ab"),
+                language: NarrationLanguage::En,
+                voices: vec![],
+                host: None,
+            },
+        };
+        let version = |template: &str, list: &str, title: &str| {
+            let html = player_page(template, &page(list, title)).unwrap();
+            html.split("\"version\":").nth(1).unwrap()[..66].to_owned()
+        };
+        let first = version(PAGE, "site-1.json", "A");
+        assert_eq!(first, version(PAGE, "site-1.json", "B"));
+        assert_ne!(first, version(PAGE, "site-2.json", "A"));
+        assert_ne!(first, version(&PAGE.replace("</body>", " </body>"), "site-1.json", "A"));
     }
 }

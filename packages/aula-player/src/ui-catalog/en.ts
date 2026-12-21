@@ -80,8 +80,6 @@ export const ENGLISH_CATALOG = {
     copyBugReport: "Copy a bug report",
     copied: "Copied",
     atPlace: "at {place}",
-    staleTitle: "This page changed.",
-    staleMessage: "The files of this page do not match. Reload to get the new page.",
   },
   menu: {
     rows: {

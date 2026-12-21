@@ -1,0 +1,244 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { expect, type Page, test } from "@playwright/test";
+
+import { fastNarrators } from "../fast-narrator.ts";
+import { fakeNarrator } from "../narrator-swap.ts";
+import { manifestUrl } from "../site-names.ts";
+import { fileHeaders, sendFile, siteServer } from "../site-server.ts";
+import { PAGES_SITE } from "../sites.ts";
+import { videosTab } from "../test.ts";
+
+// A site gets a new version while a page of it is open (ADR 43): the files of the old version are
+// not on the server any more. The page loads again when it must, and only then.
+
+const VIDEO = "a-late-video";
+const OTHER = "a-second-music-video";
+const NEW_VERSION = "f".repeat(64);
+
+/** What changed in the new version: the player, or only the video `VIDEO`. */
+type Change = "player" | "video";
+
+/** The names that change in the new version, from the root of the site, with the new name of each. */
+async function newNames(change: Change): Promise<[string, string][]> {
+  const html = readFileSync(join(PAGES_SITE, "index.html"), "utf8");
+  if (change === "player") {
+    const id = /\.\/aula-npm\/assets\/([\da-f]{8})\//.exec(html)?.[1] ?? "";
+    // The folder of the player, and its audio worklet, which the first play loads.
+    return [[`assets/${id}/`, "assets/ffffffff/"]];
+  }
+  const list = /"list":"([^"]+)"/.exec(html)?.[1] ?? "";
+  const manifest = await manifestUrl(`http://site/${VIDEO}/`, (url) =>
+    Promise.resolve(
+      readFileSync(join(PAGES_SITE, new URL(url).pathname, url.endsWith("/") ? "index.html" : ""), "utf8"),
+    ),
+  );
+  return [
+    [list, "site-ffffffff.json"],
+    [manifest.split("/").at(-1) ?? "", "aula-bundle-ffffffff.json"],
+  ];
+}
+
+/** A server of the site of `PAGES_SITE`. `deploy` puts the new version on it: each page and the site
+ * list name the new files, and the old names answer 404. A path that `missing` takes answers 404
+ * in the old version. `at` runs before the answer of each path. */
+async function versions(
+  change: Change,
+  missing: (path: string) => boolean,
+  at?: ((path: string, deploy: () => void) => void) | null | undefined,
+) {
+  const names = await newNames(change);
+  let deployed = false;
+  const deploy = (): void => {
+    deployed = true;
+  };
+  const site = await siteServer(PAGES_SITE, (path, response) => {
+    at?.(path, deploy);
+    if (!deployed) {
+      if (!missing(path)) return false;
+      response.writeHead(404);
+      response.end();
+      return true;
+    }
+    if (names.some(([old]) => path.includes(old)) || missing(path)) {
+      response.writeHead(404);
+      response.end();
+      return true;
+    }
+    const old = names.reduce((name, [from, to]) => name.replace(to, from), path);
+    const file = join(PAGES_SITE, old.endsWith("/") ? `${old}index.html` : old);
+    if (!/(?:\/|site-[\da-f]+\.json)$/.test(old)) {
+      sendFile(response, file);
+      return true;
+    }
+    const text = names
+      .reduce((all, [from, to]) => all.replaceAll(from, to), readFileSync(file, "utf8"))
+      .replace(/"version":"[\da-f]+"/, `"version":"${NEW_VERSION}"`);
+    response.writeHead(200, fileHeaders(old.endsWith("/") ? "index.html" : old));
+    response.end(text);
+    return true;
+  });
+  return { ...site, deploy };
+}
+
+/** Counts the full loads of `page`. */
+function countLoads(page: Page): () => number {
+  let loads = 0;
+  page.on("request", (request) => {
+    if (request.isNavigationRequest()) loads += 1;
+  });
+  return () => loads;
+}
+
+/** The version of the site that `page` shows. */
+const versionOf = (page: Page): Promise<string> =>
+  page
+    .locator("#aula-page")
+    .textContent()
+    .then((text) => String(JSON.parse(text ?? "{}").version));
+
+const main = (page: Page) => page.locator("main");
+const seconds = (page: Page) => page.getByRole("slider", { name: "Seek" }).inputValue().then(Number);
+/** Waits until the page shows the built video. */
+const built = (page: Page) => expect(main(page)).toHaveAttribute("data-build", "done", { timeout: 60_000 });
+
+const noFile = (): boolean => false;
+
+test.beforeEach(async ({ page }) => {
+  await fakeNarrator(page, fastNarrators, 0);
+});
+
+for (const change of ["player", "video"] as const) {
+  test(`a new version of the ${change}: the page of another video loads in full`, async ({ page }) => {
+    await using site = await versions(change, noFile);
+    const loads = countLoads(page);
+    await page.goto(`${site.url}${VIDEO}/`);
+    await built(page);
+    // With the same version, a move is no load.
+    await page.getByRole("navigation", { name: "Views" }).getByRole("link", { name: "Slides" }).click();
+    await expect(page).toHaveURL(`${site.url}${VIDEO}/slides/`);
+    await page.getByRole("navigation", { name: "Views" }).getByRole("link", { name: "Video" }).click();
+    await expect(page.locator("main > .player")).toBeVisible();
+    expect(loads()).toBe(1);
+    site.deploy();
+    await videosTab(page);
+    await page.locator("nav ol button", { hasText: "A Second Music Video" }).first().click();
+    await expect.poll(loads, { timeout: 30_000 }).toBe(2);
+    await expect(page).toHaveURL((url) => url.pathname === `/${OTHER}/`);
+    await built(page);
+    expect(await versionOf(page)).toBe(NEW_VERSION);
+    // The click on the video plays it, also after the load.
+    await expect(main(page)).not.toHaveAttribute("data-playback", "paused");
+    await expect(page.getByRole("alert")).toHaveCount(0);
+    expect(loads()).toBe(2);
+  });
+}
+
+test("a new version of the player: a file that the page needs loads the page again, at the same time of the video", async ({
+  page,
+}) => {
+  // The first seek asks for the audio worklet, and the new version comes just before.
+  let asked = 0;
+  let worklet = false;
+  await using site = await versions(
+    "player",
+    () => worklet,
+    (path, deploy) => {
+      worklet = path.includes("player-worklet") && asked++ === 0;
+      if (worklet) deploy();
+    },
+  );
+  const loads = countLoads(page);
+  await page.goto(`${site.url}${VIDEO}/`);
+  await built(page);
+  await page.getByRole("slider", { name: "Seek" }).fill("5");
+  await expect.poll(loads, { timeout: 30_000 }).toBe(2);
+  await expect(page).toHaveURL(`${site.url}${VIDEO}/?t=5.0`);
+  await built(page);
+  expect(await versionOf(page)).toBe(NEW_VERSION);
+  expect(await seconds(page)).toBe(5);
+  await expect(main(page)).toHaveAttribute("data-playback", "paused");
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
+test("a new version of a video: a file of it that the page needs loads the page again, at the same time of the video", async ({
+  page,
+}) => {
+  // The new version comes between the page and the manifest of its video.
+  let manifests = 0;
+  await using site = await versions("video", noFile, (path, deploy) => {
+    if (path.includes("aula-bundle-") && manifests++ === 0) deploy();
+  });
+  const loads = countLoads(page);
+  await page.goto(`${site.url}${VIDEO}/?t=5`);
+  await expect.poll(loads, { timeout: 30_000 }).toBe(2);
+  await built(page);
+  expect(await versionOf(page)).toBe(NEW_VERSION);
+  expect(await seconds(page)).toBeGreaterThanOrEqual(5);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
+test("a new version of the player: a file that a worker needs loads the page again", async ({ page }) => {
+  let tasks = 0;
+  await using site = await versions("player", noFile, (path, deploy) => {
+    if (path.endsWith("/build-task.js") && tasks++ === 0) deploy();
+  });
+  const loads = countLoads(page);
+  await page.goto(`${site.url}${VIDEO}/`);
+  await expect.poll(loads, { timeout: 30_000 }).toBe(2);
+  await built(page);
+  expect(await versionOf(page)).toBe(NEW_VERSION);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
+test("a video that is paused stays paused at its time when the page loads again", async ({ page }) => {
+  await using site = await versions("player", noFile);
+  const loads = countLoads(page);
+  await page.goto(`${site.url}${VIDEO}/`);
+  await built(page);
+  await page.getByRole("slider", { name: "Seek" }).fill("5");
+  await expect.poll(() => seconds(page)).toBe(5);
+  site.deploy();
+  await page.getByRole("navigation", { name: "Views" }).getByRole("link", { name: "Slides" }).click();
+  await expect.poll(loads, { timeout: 30_000 }).toBe(2);
+  await expect(page).toHaveURL(`${site.url}${VIDEO}/slides/?t=5.0`);
+  await page.getByRole("navigation", { name: "Views" }).getByRole("link", { name: "Video" }).click();
+  await built(page);
+  expect(await seconds(page)).toBe(5);
+  await expect(main(page)).toHaveAttribute("data-playback", "paused");
+});
+
+test("a file that is missing in the same version: the error screen names it, and the page does not load again", async ({
+  page,
+}) => {
+  await using site = await versions("player", (path) => path.endsWith("/build-task.js"));
+  const loads = countLoads(page);
+  await page.goto(`${site.url}${VIDEO}/`);
+  const alert = page.getByRole("alert");
+  await expect(alert.locator(".message")).toContainText(
+    /^http:\/\/\S+\/aula-npm\/assets\/[\da-f]{8}\/build-task\.js did not load\ncaused by: /,
+  );
+  await expect(alert).not.toContainText("window");
+  expect(loads()).toBe(1);
+});
+
+test("a cache that gives the old page again: the page loads again one time, then shows the error", async ({ page }) => {
+  // A load of the page always gets the old page, and the question of the page the new one.
+  await using site = await siteServer(PAGES_SITE, (path, response, request) => {
+    if (path.endsWith("/build-task.js")) {
+      response.writeHead(404);
+      response.end();
+      return true;
+    }
+    if (!path.endsWith("/") || request.headers["sec-fetch-dest"] === "document") return false;
+    const html = readFileSync(join(PAGES_SITE, path, "index.html"), "utf8");
+    response.writeHead(200, fileHeaders("index.html"));
+    response.end(html.replace(/"version":"[\da-f]+"/, `"version":"${NEW_VERSION}"`));
+    return true;
+  });
+  const loads = countLoads(page);
+  await page.goto(`${site.url}${VIDEO}/`);
+  await expect(page.getByRole("alert")).toContainText("build-task.js did not load", { timeout: 30_000 });
+  expect(loads()).toBe(2);
+});

@@ -126,6 +126,7 @@ export const pageDataJson = (language: NarrationLanguage, voices: readonly strin
     weights: { url: "aula-voice.avw", host: "https://host.example/", name: "aula-voice.avw", bytes: 0, sha256: "" },
     language,
     voices,
+    version: "ab",
   });
 
 /** A document with only the page's data of a site in `language`, and no splash. */
@@ -196,6 +197,7 @@ export function fakePageBag(given: FakePage): PageCapabilities {
       holdWake: unused,
       copy: unused,
       reload: unused,
+      loadNewVersion: unused,
       onError: unused,
       userAgent: "test",
       isolated: true,

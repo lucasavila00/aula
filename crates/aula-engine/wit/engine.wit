@@ -2642,7 +2642,8 @@ interface site {
     head: string,
     data: player-page-data,
   }
-  /// The HTML of a page: `template` (the `index.html` of a player) with every slot filled. An
+  /// The HTML of a page: `template` (the `index.html` of a player) with every slot filled. Its
+  /// data also has the version of the site: a hash of `template` and of the URL of the site list. An
   /// error (`site-page`) when the template is not one of this version.
   player-page: func(template: string, options: player-page-options) -> result<string, diagnostic>;
   /// What the player reads of the manifest of a video bundle, with each path from the folder of the

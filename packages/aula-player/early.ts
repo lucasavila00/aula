@@ -31,9 +31,24 @@ export function voiceScript(isolationWorker: string, isolationError: Record<stri
     isolationWorker,
     isolationError,
   };
-  const entry = `import { startVoiceRequest } from "./src/narrator/voice-request.ts";\nstartVoiceRequest(window, ${JSON.stringify(config)});\n`;
+  return headScript(
+    `import { startVoiceRequest } from "./src/narrator/voice-request.ts";\nstartVoiceRequest(window, ${JSON.stringify(config)});\n`,
+  );
+}
+
+/** The script that compares the version of the page with the server when the page opens
+ * (src/site-version.ts): the browser can open an old copy of a page from its cache, whose files are
+ * not on the server any more. It is inline, because the entry script can be one of those files. */
+export function versionScript(): string {
+  return headScript(`import { loadNewVersion } from "./src/site-version.ts";
+void loadNewVersion(window, { root: document.baseURI, pageDataId: ${JSON.stringify(PAGE_DATA_ID)} }, null, () => null);
+`);
+}
+
+/** The module `entry`, bundled with esbuild into one classic script for the head of the page. */
+function headScript(entry: string): string {
   const { outputFiles } = buildSync({
-    stdin: { contents: entry, resolveDir: import.meta.dirname, loader: "ts", sourcefile: "voice-script.ts" },
+    stdin: { contents: entry, resolveDir: import.meta.dirname, loader: "ts", sourcefile: "head-script.ts" },
     bundle: true,
     write: false,
     format: "iife",
@@ -42,6 +57,6 @@ export function voiceScript(isolationWorker: string, isolationError: Record<stri
     legalComments: "none",
   });
   const [script] = outputFiles;
-  if (script == null) throw new Error("esbuild gave no voice script");
+  if (script == null) throw new Error("esbuild gave no head script");
   return script.text.trim();
 }

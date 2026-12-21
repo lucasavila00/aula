@@ -45,6 +45,7 @@ const fakePlayer: Player = {
   seek: () => undefined,
   chapter: () => undefined,
   position: () => 0,
+  plays: () => false,
   place: () => ({ chapter: 0, seconds: 0 }),
   unlock: () => undefined,
   voice: () => undefined,

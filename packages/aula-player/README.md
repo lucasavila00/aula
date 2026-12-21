@@ -53,6 +53,8 @@ article.
 | The narrator | Each cue is a task on the page's worker pool (`src/services.ts`), with at most 2 narrator workers. `voiceScript` of `early.ts` starts the weight download at the first byte of the HTML. |
 | The player lite | `src/main-lite.ts`: the same app with other capabilities (`PageEntry` of `src/services.ts`). Each pool worker starts from a `blob:` URL. It has no router: it plays one video. |
 | Cross-origin isolation | `src/isolation/`. `aula dev` sends the headers (`packages/aula-cli/src/dev/server.ts`). On a static host, `isolation-<hash>.js` adds them and the page reloads once (`sessionStorage` flag `aula-isolation-reload`). |
+| A file of the player | `src/player-file.ts` loads each one after the entry script, in the page and in a worker. The build (`vite.ts`) puts it around each `import()`. A file that does not load is a `FileError`, which goes to the handler of the page. |
+| The version of the site | `src/site-version.ts` compares the open page with the server and loads the page in full ([ADR 43](../../docs/adr/43-a-new-version-loads-in-full.md)). `src/app.ts` calls it for a move and for a missing file. `versionScript` of `early.ts` calls it when a page opens, inline in the head. |
 | The model files | `src/asset-cache.ts` and `src/asset-check.ts` keep each file in Cache Storage by its URL and check its SHA-256. A new file gets a new URL. |
 | The text of the app | One catalog per language (`src/ui-catalog/`), with the splash text. No host gives a string. To add a language, add a catalog beside `en.ts` and an entry in `ui-catalog/index.ts`. |
 

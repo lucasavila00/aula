@@ -18,6 +18,7 @@ export async function nested(): Promise<string> {
     worker: () => {
       throw new Error("a task started a worker");
     },
+    script: "",
     size: 1,
     shared: {},
     crashed: () => undefined,

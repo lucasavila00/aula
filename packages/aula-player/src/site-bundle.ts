@@ -21,38 +21,30 @@
 //
 // The list comes from a host, so it is not data this build wrote: it is validated here, at the
 // load boundary. A list that does not decode, or whose shape is not the shape this build reads
-// (an old list from a cache, #1314), rejects with `StaleListError`: the app shows "this page
-// changed; reload" for it, and no other error path runs.
+// (an old list from a cache, #1314), is a file of the site that did not load (`FileError`).
 
 import { printErrors } from "@beff/client";
 import { Lazy, parseJson, settled } from "aula-engine";
 import type { PinnedFile, SiteListJson } from "aula-engine";
 import type { ListedBundle } from "aula-project";
+import { FileError } from "aula-ui/crash";
 
 import type { FilesLike } from "./capabilities.ts";
 import type { PageHost } from "./host-data.ts";
 import { Parsers } from "./parsers.ts";
 
-/** The site list is not decodable as the shape this build reads: it comes from another build
- * (an old copy in the browser's cache, #1314). A reload fetches a fresh `index.html`, which names
- * this build's files. */
-export class StaleListError extends Error {
-  constructor(where: string) {
-    super(`the site list does not match this page (${where})`);
-    this.name = "StaleListError";
-  }
-}
-
 const encode = (path: string): string => path.split("/").map(encodeURIComponent).join("/");
 
-/** `bytes` decoded as a `SiteListJson` of this build (`Parsers.KeptSiteListJson` of
- * src/parsers.ts), or a `StaleListError` of its failures for any other shape: the reload
- * behavior is the same, only the place named in the error is the parser's. */
-function decode(bytes: Uint8Array): SiteListJson {
+/** `bytes`, the list at `url`, decoded as a `SiteListJson` of this build
+ * (`Parsers.KeptSiteListJson` of src/parsers.ts). Any other shape is a `FileError` with the
+ * failures of the parser. */
+function decode(url: string, bytes: Uint8Array): SiteListJson {
   const json = parseJson(new TextDecoder().decode(bytes));
-  if (json._tag === "Left") throw new StaleListError("not JSON");
+  if (json._tag === "Left") throw new FileError(url, json.left);
   const decoded = Parsers.KeptSiteListJson.safeParse(json.right);
-  if (!decoded.success) throw new StaleListError(printErrors(decoded.errors));
+  if (!decoded.success) {
+    throw new FileError(url, new Error(`the site list does not match this page (${printErrors(decoded.errors)})`));
+  }
   return decoded.data;
 }
 
@@ -78,7 +70,8 @@ export function siteFiles(
     return {
       lazies,
       site: lazies.async(async () => {
-        const json = decode(await download(await listUrl()));
+        const url = await listUrl();
+        const json = decode(new URL(url, siteRoot).href, await download(url));
         if (json._tag === "Left")
           return { json, bundles: new Map<string, ListedBundle>(), hosted: new Map<string, string>() };
         const data = await host;

@@ -5,7 +5,7 @@
 
 import { afterEach, expect, test } from "vitest";
 
-import { showCrash, showStale } from "../src/crash.ts";
+import { showCrash } from "../src/crash.ts";
 import { seriesListing, video } from "./fixtures/listing.ts";
 import { openPage, shown, type TestPage } from "./fixtures/page.ts";
 import { pageData } from "../src/page-data.ts";
@@ -95,11 +95,8 @@ test("a pt-BR page: Portuguese controls, settings, side column and view labels",
   expect(dialog?.textContent).toContain("Português brasileiro");
 });
 
-test("a pt-BR page: the stale and error screens in Portuguese", async () => {
+test("a pt-BR page: the error screen in Portuguese", async () => {
   open = await openPage("intro/", {}, undefined, [], "pt-br");
-  showStale(document, { reload: () => undefined }, PORTUGUESE);
-  expect(document.querySelector(".crash h1")?.textContent).toBe("Esta página mudou.");
-  expect(document.querySelector(".crash .reload")?.textContent).toBe("Recarregar");
   showCrash(
     document,
     { message: "boom", place: "a.ts:1:1", stack: ["at a.ts:1:1"] },
@@ -107,6 +104,7 @@ test("a pt-BR page: the stale and error screens in Portuguese", async () => {
     PORTUGUESE,
   );
   expect(document.querySelector(".crash h1")?.textContent).toBe("O aplicativo parou por causa de um erro.");
+  expect(document.querySelector(".crash .reload")?.textContent).toBe("Recarregar");
   expect(document.querySelector(".crash summary")?.textContent).toBe("Relatório de bug");
   expect(document.querySelector(".crash .copy")?.textContent).toBe("Copiar um relatório de bug");
   expect(document.querySelector(".crash .place")?.textContent).toBe("em a.ts:1:1");

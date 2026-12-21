@@ -25,7 +25,7 @@ const WEIGHTS = weightsAt("aula-assets/0123/aula-voice.avw");
 
 /** The data of a page in `language`, with the weight file `weights`. */
 const data = (weights: unknown, language: unknown) =>
-  JSON.stringify({ list: "site-ab.json", weights, language, voices: ["aula/george"], host: null });
+  JSON.stringify({ list: "site-ab.json", weights, language, voices: ["aula/george"], host: null, version: "ab" });
 
 test("a relative weights URL resolves against the site root of the page, and an absolute one stays", () => {
   expect(pageData(page("https://example.org/site/", data(WEIGHTS, "en")))).toEqual({
@@ -35,6 +35,7 @@ test("a relative weights URL resolves against the site root of the page, and an 
     voices: ["aula/george"],
 
     host: null,
+    version: "ab",
   });
   const absolute = "https://voice.example.com/0123/aula-voice.avw";
   expect(pageData(page("https://example.org/site/", data(weightsAt(absolute), "es"))).weights.url).toBe(absolute);

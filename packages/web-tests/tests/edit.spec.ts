@@ -142,6 +142,13 @@ test("an edit: the page builds the changed chapter again and shows it without a 
     expect(again.some((text) => text.startsWith(title))).toBe(false);
     // One scene per loaded chapter: the old scene of chapter 1 is gone.
     expect(await scenes()).toHaveLength(pictures);
+    // The page took the change: a move compares it with the version of now, and is no full load.
+    for (const view of ["Slides", "Video"]) {
+      const asked = page.waitForResponse((response) => response.url() === page.url());
+      await page.getByRole("navigation", { name: "Views" }).getByRole("link", { name: view }).click();
+      await (await asked).finished();
+    }
+    await expect(page.locator("main > .player")).toBeVisible();
     await expect(page.locator("body")).toHaveAttribute("data-mark", "same page");
     await expect(page.getByRole("alert")).toBeHidden();
   } finally {

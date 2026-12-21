@@ -7,6 +7,7 @@ import type { Capabilities } from "@beff/diy";
 import { fault, type RunStorageCapability } from "aula-engine";
 import type { ClockCapability } from "aula-engine/capability";
 import type { PageData } from "aula-project";
+import { FileError } from "aula-ui/crash";
 
 import { keepAsset } from "../asset-cache.ts";
 import type { DocumentCapability, PageAssetsCapability } from "../capabilities.ts";
@@ -29,7 +30,7 @@ export async function readWeights(
   const splash = getSplashMemoized(capabilities);
   splash.voice("download", 0, null);
   const response = await namedByUrl(url, start());
-  if (!response.ok) throw new Error(`${url}: HTTP ${String(response.status)}`);
+  if (!response.ok) throw new FileError(url, new Error(`HTTP ${String(response.status)}`));
   const bytes = await namedByUrl(
     url,
     readWithProgress(

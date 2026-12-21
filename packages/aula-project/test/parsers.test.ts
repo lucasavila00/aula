@@ -42,7 +42,7 @@ test("the data of a page needs its language, its weight file and the voices of i
     bytes: 3,
     sha256: "ab",
   };
-  const required = { list: "site-0a1b2c3d.json", weights, language: "pt-br", voices: ["aula/george"] };
+  const required = { list: "site-0a1b2c3d.json", weights, language: "pt-br", voices: ["aula/george"], version: "ab" };
   const parsed = Parsers.PageData.safeParse(required);
   expect(parsed.success).toBe(true);
   if (!parsed.success) throw new Error("the page data parses");

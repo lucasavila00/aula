@@ -75,8 +75,6 @@ export const PORTUGUESE_CATALOG: UiCatalog = {
     copyBugReport: "Copiar um relatório de bug",
     copied: "Copiado",
     atPlace: "em {place}",
-    staleTitle: "Esta página mudou.",
-    staleMessage: "Os arquivos desta página não correspondem. Recarregue para obter a nova página.",
   },
   menu: {
     rows: {

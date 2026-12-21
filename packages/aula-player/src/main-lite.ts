@@ -154,6 +154,7 @@ const app = await createApp(platform, {
   settings,
   caches: null,
   isolated: false,
+  loadNewVersion: () => Promise.resolve(false),
 });
 // The app's handler takes each error from now.
 removeEventListener("error", early);

@@ -27,6 +27,7 @@ import type { AssetStore } from "./asset-cache.ts";
 import type { PageHost } from "./host-data.ts";
 import type { PageVoice } from "./narrator/serve.ts";
 import type { SettingStore } from "./settings.ts";
+import type { Moment } from "./site-version.ts";
 import type { FromProcessor, ToProcessor } from "./worklet.ts";
 
 /** The site for the app (`aula build` and `aula dev`): its list, and a prebuilt bundle for each
@@ -166,10 +167,13 @@ interface PageLike {
   copy: (text: string) => Promise<void>;
   /** Loads the page again. */
   reload: () => void;
+  /** Asks the server for the page at the URL now, and loads it in full when the server has a new
+   * version of the site: the new page starts at `moment`. True when the page loads again
+   * (src/site-version.ts). */
+  loadNewVersion: (moment: () => Moment | null | undefined) => Promise<boolean>;
   /** Calls `crash` with each error that went up to the page (its `error` and `unhandledrejection`
-   * events): its message and its place. Calls `stale` for a stale site list (#1314), which the
-   * page shows with the reload screen, not the error screen. */
-  onError: (crash: (crash: Crash) => void, stale: () => void) => void;
+   * events): its message and its place. */
+  onError: (crash: (crash: Crash) => void) => void;
   /** A URL of `blob` (`URL.createObjectURL`) once its picture is decoded. */
   blobUrl: (blob: Blob) => Promise<string>;
   /** The end of a URL of `blobUrl`. */

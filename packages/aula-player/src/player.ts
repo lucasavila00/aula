@@ -373,6 +373,8 @@ export interface Player {
   chapter(start: number): void;
   /** The position now, in video seconds: 0 before a video is chosen. */
   position(): number;
+  /** Whether the viewer wants playback now: the video plays, or it plays when it is ready. */
+  plays(): boolean;
   /** The position now, as a place on the player's timeline: the build uses it as it is. */
   place(): Place;
   /** Starts the sound clock: call it inside a click. A video that plays later, out of a click,
@@ -790,6 +792,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View, strin
       click((known) => ({ type: "chapter", to, facts: known }));
     },
     position,
+    plays: () => wants(state),
     place: () => placeAt(video?.chapters ?? [], position()),
     unlock: wake,
     voice: (load) => {

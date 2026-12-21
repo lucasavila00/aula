@@ -2,7 +2,7 @@
 // with its props. `resolve` of aula-inertia checks the props with the parser of the page in
 // `cloudApp`, and gives the page the bag. It has no routes and no data of its own. After a deploy,
 // the next visit of an open tab gets 409 from the Worker (the version of its web app is old) and
-// loads the page again; a chunk of the old build that is gone loads the page again once.
+// loads the page in full. A chunk that is missing makes such a visit to the URL of the page (ADR 43).
 import type { Capabilities } from "@beff/diy";
 import { createInertiaApp, router } from "@inertiajs/react";
 import { cloudApp } from "aula-cloud-core";
@@ -35,19 +35,38 @@ const root = appRoot(document, {
 window.addEventListener("error", (event) => {
   root.error(event);
 });
+/** The errors of the chunks that are missing, while the visit below asks the Worker. */
+let held: unknown[] | null | undefined = null;
+/** True after an answer with no new version: from then, the error of a chunk is as each error. */
+let answered = false;
 window.addEventListener("unhandledrejection", (event) => {
-  root.rejection(event.reason);
+  if (held?.includes(event.reason) !== true) root.rejection(event.reason);
 });
 
-/** A failed chunk loads the page again only once in this time: a second failure shows its error. */
-const RELOAD_MS = 10_000;
-
+// Vite sends this event for a chunk that does not load. The Worker answers the visit with 409 when
+// it has a new version, and Inertia then loads the page in full. Another answer shows the error.
 window.addEventListener("vite:preloadError", (event) => {
-  const key = `aula-cloud-reloaded:${window.location.pathname}${window.location.search}`;
-  if (Date.now() - Number(window.sessionStorage.getItem(key) ?? 0) < RELOAD_MS) return;
-  window.sessionStorage.setItem(key, String(Date.now()));
-  event.preventDefault();
-  window.location.reload();
+  if (answered) return;
+  if (held != null) {
+    held.push(event.payload);
+    return;
+  }
+  const missing: unknown[] = [event.payload];
+  held = missing;
+  const show = (): false => {
+    answered = true;
+    held = null;
+    for (const error of missing) root.rejection(error);
+    return false;
+  };
+  router.visit(window.location.href, {
+    replace: true,
+    preserveScroll: true,
+    preserveState: true,
+    onSuccess: () => void show(),
+    onHttpException: show,
+    onNetworkError: show,
+  });
 });
 
 // The frame URL of a Video page holds a single-use grant: back or forward to one asks the Worker

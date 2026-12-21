@@ -23,6 +23,7 @@ import { type CloudCues, type CloudCuesCapability, playerNarrator, type PhononCa
 
 import type { BuildStart, BuildTaskIo } from "../build/build-task.ts";
 import type { FilesAnswer, FilesQuestion, FromBuild, ToBuild } from "../build/protocol.ts";
+import { fetchPlayerFile, playerFile } from "../player-file.ts";
 import { portNarrator } from "../narrator/port.ts";
 import { workerCrash } from "./worker-crash.ts";
 import type { NarratorCapability } from "./pool-browser.ts";
@@ -128,12 +129,14 @@ const whenOpened = async (): Promise<BuildStart> => openBuild ?? (await buildPor
  * folder, vite.ts) at `globalThis[Symbol.for("aula-provide:<package>")]`, one time: the module of
  * the package in each video bundle reads it there. */
 async function putProvided(folder: string): Promise<void> {
-  const json = parseJson(await (await fetch(new URL("provided.json", folder))).text());
+  const response = await fetchPlayerFile(new URL("provided.json", folder).href, (url) => fetch(url));
+  const json = parseJson(await response.text());
   if (json._tag === "Left") throw json.left;
   const modules: Readonly<Record<string, { file: string }>> = Object(json.right);
   for (const [name, key] of Object.entries(PROVIDED_IMPORTS)) {
     const file = modules[name]?.file ?? fault(`the player's provided.json has no ${name}`);
-    Reflect.set(globalThis, Symbol.for(key), await import(/* @vite-ignore */ new URL(file, folder).href));
+    const url = new URL(file, folder).href;
+    Reflect.set(globalThis, Symbol.for(key), await playerFile(url, () => import(/* @vite-ignore */ url)));
   }
 }
 let provided: Promise<void> | null | undefined = null;

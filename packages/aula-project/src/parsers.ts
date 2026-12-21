@@ -33,13 +33,16 @@ export type PackageExports = string | null | PackageExports[] | { [key: string]:
  * voices: the voices of the site that speak its language (with `aula build --copy-cdn`, only
  * the voices that it bundles). `host`: the URL of the host data from the site root
  * (`"aula-host.json"` in a site of `aula build`, contract 1), which the player reads when the page
- * opens; null in a site of `aula build` or `aula dev`, which has none. */
+ * opens; null in a site of `aula build` or `aula dev`, which has none.
+ * `version`: a hash of the names of the files of the player and of the videos: the open page
+ * compares it with the server (ADR 43). */
 export interface PageData {
   list: string;
   weights: { url: string; host: string; name: string; bytes: number; sha256: string };
   language: NarrationLanguage;
   voices: string[];
   host: string | null | undefined;
+  version: string;
 }
 
 /** The `aula.json` a bundle was built from, as its synthetic entry exports it
