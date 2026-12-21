@@ -6,11 +6,12 @@
 // the other projects. At 640 px or more it is Kumo's `DropdownMenu` below the button; below 640 px
 // it is Kumo's `LayerDialog`, a bottom sheet with rows of 48 px. The bar has both buttons, and CSS
 // shows the one of the width. The avatar opens the profile menu: who is signed in, the Code
-// mode switch and, when the host has it, sign out.
+// mode switch, About (about-dialog.tsx) and, when the host has it, sign out.
 
 import { DropdownMenu, LayerDialog, Switch } from "@cloudflare/kumo";
-import { type MouseEvent, type ReactNode, useState } from "react";
+import { type MouseEvent, type ReactNode, useRef, useState } from "react";
 
+import { AboutDialog } from "./about-dialog.tsx";
 import { Icon } from "./icon.tsx";
 import type { TopBarData, TopBarKind, TopBarLevel } from "./parsers.ts";
 
@@ -20,7 +21,7 @@ export interface TopBarAction {
   readonly onSelect: () => void;
 }
 
-/** What the bar shows, and what it does on a link, a sign-out or a code mode change. */
+/** What the bar shows, and what it does on a link, a sign-out, a code mode change or a copy. */
 export interface TopBarProps {
   readonly data: TopBarData;
   /** The actions of the page, in the order of the menu. */
@@ -29,6 +30,8 @@ export interface TopBarProps {
   readonly onNavigate?: ((href: string) => void) | null | undefined;
   readonly onSignOut?: (() => void) | null | undefined;
   readonly onCodeModeChange?: ((codeMode: boolean) => void) | null | undefined;
+  /** Puts the text of the About dialog on the clipboard. */
+  readonly onCopy: (text: string) => Promise<void>;
   /** When true, the bar fills the window. The side padding is the margin of the player. */
   readonly full?: boolean | null | undefined;
 }
@@ -242,7 +245,13 @@ const SHEET_PORTAL = [
 ].join(" ");
 
 /** The avatar and its profile menu, or the link to sign in. */
-function Profile({ data, onSignOut, onCodeModeChange }: TopBarProps) {
+function Profile({
+  data,
+  onSignOut,
+  onCodeModeChange,
+  onAbout,
+}: TopBarProps & { readonly onAbout: (avatar: HTMLButtonElement | null | undefined) => void }) {
+  const avatar = useRef<HTMLButtonElement>(null);
   if (data.user == null) {
     return data.signIn != null ? (
       <a
@@ -256,6 +265,7 @@ function Profile({ data, onSignOut, onCodeModeChange }: TopBarProps) {
   return (
     <DropdownMenu>
       <DropdownMenu.Trigger
+        ref={avatar}
         className="inline-flex size-7 flex-none cursor-pointer items-center justify-center rounded-full border-0 bg-kumo-brand p-0 text-[12px] leading-none font-semibold text-white uppercase"
         aria-label={data.user}
       >
@@ -292,12 +302,9 @@ function Profile({ data, onSignOut, onCodeModeChange }: TopBarProps) {
                 className="aria-checked:bg-kumo-brand aria-checked:ring-kumo-brand"
               />
             </DropdownMenu.Item>
-            {onSignOut == null ? null : (
-              <>
-                <DropdownMenu.Separator />
-                <DropdownMenu.Item onClick={onSignOut}>Sign out</DropdownMenu.Item>
-              </>
-            )}
+            <DropdownMenu.Separator />
+            <DropdownMenu.Item onClick={() => onAbout(avatar.current)}>About</DropdownMenu.Item>
+            {onSignOut == null ? null : <DropdownMenu.Item onClick={onSignOut}>Sign out</DropdownMenu.Item>}
           </DropdownMenu.Popup>
         </DropdownMenu.Positioner>
       </DropdownMenu.Portal>
@@ -306,13 +313,20 @@ function Profile({ data, onSignOut, onCodeModeChange }: TopBarProps) {
 }
 
 export function TopBar(props: TopBarProps): ReactNode {
-  const { data, actions, onNavigate, full } = props;
+  const { data, actions, onNavigate, onCopy, full } = props;
   const page = data.path.at(-1);
   if (page == null) throw new Error("the top bar has no page: its path is empty");
   // The home pages have no path in the menu: they are the list of the projects.
   const path = page.kind === "projects" ? [] : data.path;
   const content: MenuContent = { path, actions: actions ?? [], data, onNavigate };
   const [portal, setPortal] = useState<HTMLDivElement | null | undefined>(null);
+  const about = useRef<HTMLDialogElement>(null);
+  // The dialog gives the focus back to the element that had it when it opened: the avatar, not the
+  // item of the menu that closes.
+  const openAbout = (avatar: HTMLButtonElement | null | undefined): void => {
+    avatar?.focus();
+    about.current?.showModal();
+  };
   // Below 600 px the player has no side margin. From 600 px it has 24 px. From 1100 px the
   // player starts 12 px from the left, and the playlist ends at the right edge of the window.
   const inner = full
@@ -344,11 +358,12 @@ export function TopBar(props: TopBarProps): ReactNode {
             <OptionsSheet {...content} portal={portal} />
           </nav>
           <div className="ml-auto flex flex-none items-center">
-            <Profile {...props} />
+            <Profile {...props} onAbout={openAbout} />
           </div>
         </div>
       </header>
       <div ref={setPortal} className={SHEET_PORTAL} />
+      <AboutDialog ref={about} about={data.about} onClosed={() => about.current?.close()} onCopy={onCopy} />
     </>
   );
 }

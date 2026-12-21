@@ -1,13 +1,14 @@
 // The top bar of each page of the web app (aula-ui): the path of the page, the other projects,
-// the signed-in user, its email and code mode. A page says where it is (`Where`), and `barOf`
-// makes the bar.
+// the signed-in user, its email, code mode and the app for About. A page says where it is
+// (`Where`), and `barOf` makes the bar.
 
 import type { Capabilities } from "@beff/diy";
 import { cloudApp } from "aula-cloud-core";
-import type { TopBarData, TopBarLevel } from "aula-ui/data";
+import type { TopBarAbout, TopBarData, TopBarLevel } from "aula-ui/data";
 
 import type { BindingsCapability } from "./capabilities.ts";
 import { displayNameOf } from "./names.ts";
+import { cloudVersion } from "./inertia.ts";
 import { codeModeOf } from "./preferences.ts";
 import { archivedRepositories } from "./records.ts";
 import { repositoryIds } from "./repos.ts";
@@ -61,8 +62,22 @@ function pathOf(where: Where, names: ReadonlyMap<string, string>): readonly TopB
   return [project, { kind: "draft", name, href }, video];
 }
 
-/** The top bar of a page at `where`: its path, the other projects, the signed-in user, its email
- * and code mode. */
+/** The commit of aula that this Worker was built from, or "" for a local build: scripts/build.ts
+ * defines it. */
+declare const AULA_COMMIT_SHA: string;
+
+/** The app, for About: its version, and its commit when the build has one. */
+const about = (): TopBarAbout => ({
+  name: "aula-cloud",
+  version: cloudVersion(),
+  commit:
+    AULA_COMMIT_SHA === ""
+      ? null
+      : { hash: AULA_COMMIT_SHA, href: `https://github.com/lucasavila00/aula/commit/${AULA_COMMIT_SHA}` },
+});
+
+/** The top bar of a page at `where`: its path, the other projects, the signed-in user, its email,
+ * code mode and the app. */
 export async function barOf(
   capabilities: Capabilities<BindingsCapability>,
   request: Request,
@@ -84,6 +99,7 @@ export async function barOf(
     user: user === "" ? null : user,
     email: sessionEmail(request),
     codeMode,
+    about: about(),
     signIn: null,
   };
 }
