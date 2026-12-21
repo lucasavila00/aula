@@ -605,6 +605,7 @@ export default defineConfig({
         "packages/aula-engine/scripts/engine-build.ts",
         "packages/aula-engine/scripts/components-cache.ts",
         "packages/aula-engine/scripts/rust-licenses.ts",
+        "packages/aula-cloud-worker/scripts/build.ts",
         "packages/aula/scripts/*.ts",
         "packages/aula-method/scripts/*.ts",
         "packages/dev-scripts/*.ts",
