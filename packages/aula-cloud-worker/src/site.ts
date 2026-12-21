@@ -8,6 +8,7 @@
 
 import type { Capabilities } from "@beff/diy";
 import type { BuildSite, BuildVideo } from "aula-cloud-core";
+import { once, type RunStorageCapability } from "aula-engine/run-storage";
 
 import type { BindingsCapability } from "./capabilities.ts";
 
@@ -57,6 +58,14 @@ export async function readSite(
   const site = { ...record, id };
   sites.set(id, site);
   return site;
+}
+
+/** `readSite`, one time for each request. */
+export function getSiteMemoized(
+  capabilities: Capabilities<BindingsCapability | RunStorageCapability>,
+  id: string,
+): Promise<Site | null | undefined> {
+  return once(capabilities, `site:${id}`, () => readSite(capabilities, id));
 }
 
 /** The file at `path` of the site, or null when the index does not have it. */

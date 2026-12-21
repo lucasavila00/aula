@@ -7,12 +7,13 @@ import type { BuildView } from "./pipeline-types.ts";
 import type { Capabilities } from "@beff/diy";
 import { type CallToolResult, fromJsonSchema, McpServer } from "@modelcontextprotocol/server";
 import { cardLine, type Changes, plural, videoLinks } from "aula-cloud-core";
+import { memoryStorage, type RunStorageCapability } from "aula-engine/run-storage";
 
-import { behindListOfBuild } from "./behind.ts";
+import { behindListOfSite } from "./behind.ts";
 import { voices } from "./narration.ts";
 import { ERRORS_LENGTH, readPipeline, retryPipeline, stepLine } from "./build.ts";
-import { draftState, refsOf, versionsAt } from "./cache.ts";
-import { type BindingsCapability, type WallClockCapability, parseTime } from "./capabilities.ts";
+import { draftState, getRefsMemoized, getVersionsMemoized } from "./cache.ts";
+import { type BindingsCapability, createRequest, type WallClockCapability, parseTime } from "./capabilities.ts";
 import { changesFor } from "./changes-for.ts";
 import { draftNamesOf } from "./drafts.ts";
 import { settings, type Settings } from "./env.ts";
@@ -20,9 +21,9 @@ import { cleanName, displayNameOf } from "./names.ts";
 import {
   archivedRepositories,
   archivedRepository,
-  currentPipeline,
+  currentOf,
+  getPipelinesMemoized,
   pipelineIsActive,
-  pipelinesOf,
   type PipelineRecord,
 } from "./records.ts";
 import {
@@ -35,6 +36,7 @@ import {
   validRepository,
 } from "./repos.ts";
 import { nameRepository, repositoryNames } from "./repository-names.ts";
+import { readSite } from "./site.ts";
 import { CARD_TYPE, CARD_URI, cardHtml, MOST_CARDS, show, watch } from "./show.ts";
 
 /** The answer of a tool: its text, an error when refused. */
@@ -187,6 +189,49 @@ function branchLine(
   return `${head}: ${state} (${display.id})${display.step == null ? "" : " at " + display.step}${times}\n${(display.error ?? "").replace(/^/gm, "    ")}${otherPipelines}`;
 }
 
+/** The answer of the tool list. */
+async function listRepositories(
+  capabilities: Capabilities<WallClockCapability | BindingsCapability | RunStorageCapability>,
+): Promise<CallToolResult> {
+  const { app } = settings(capabilities.bindings);
+  const archived = new Set(await archivedRepositories(capabilities));
+  const ids = (await repositoryIds(capabilities)).filter((id) => !archived.has(id));
+  if (ids.length === 0)
+    return answer("The app keeps no repository yet. Call remote with a new repository id to make one.", false);
+  const lines: string[] = [];
+  const now = capabilities.clock.wall();
+  const names = await repositoryNames(capabilities);
+  for (const repository of ids) {
+    const refs = await getRefsMemoized(capabilities, repository);
+    const heads = refs?.heads ?? [];
+    const versions = await getVersionsMemoized(capabilities, repository);
+    const latest = versions[0];
+    lines.push(
+      `${displayNameOf(names, repository)} (${repository}): ${latest == null ? "no version yet" : `version ${String(latest.number)}, "${latest.title}"`}`,
+    );
+    const ended =
+      refs == null ? [] : heads.filter((head) => head.name !== "main" && draftState(head, refs, versions) !== "open");
+    const draftNames = await draftNamesOf(capabilities, repository);
+    for (const { name, commit } of heads) {
+      if (ended.some((head) => head.name === name)) continue;
+      const rows = await getPipelinesMemoized(capabilities, repository, commit);
+      const current = currentOf(rows);
+      const display = current ?? rows.find((row) => row.kind === "build") ?? rows[0];
+      const built = display == null ? null : await readPipeline(capabilities, display.id);
+      const passed = current == null || built == null || "errors" in built ? null : built;
+      const changes =
+        name === "main" || passed == null ? null : await changesFor(capabilities, repository, commit, () => null);
+      const older = passed == null ? null : behindListOfSite(await readSite(capabilities, passed.site));
+      const draftName = name === "main" ? name : displayNameOf(draftNames, name);
+      lines.push(
+        branchLine(app, repository, name, draftName, commit, rows, current, display, built, changes, older, now),
+      );
+    }
+    if (ended.length > 0) lines.push(`  ${plural(ended.length, "draft", "drafts")} published or closed`);
+  }
+  return answer(lines.join("\n"), false);
+}
+
 export function mcpServer(
   capabilities: Capabilities<WallClockCapability | BindingsCapability>,
   user: string,
@@ -205,59 +250,9 @@ export function mcpServer(
       description: `Lists the repositories (the folders with aula.json) that the app keeps in git: each as "<name> (<id>)" (the name is what people read; the tools, the links and git take the id) with its latest version (its number and title), main, and the last commit of each open draft: the links of its videos when its newest build that passed (npm ci, aula site) passed, its errors when it failed, then the time of each step of the build; or, while it has not ended, "building: <step>, <seconds since the push> s" (the step is "not started" until the push event starts the build, and "in the queue" while it waits for a free slot). The changes line gives the base commit for publish, or none before the first version. A draft is shown as "<name> (<branch>) @<commit>": the name is what people read (the subject of its first commit, or the name a person gave it), and the branch is the id in git. A build that did not start in 2 minutes, or that ran for more than 60 minutes, or whose run stopped shows "the build stopped: retry the pipeline <pipeline id>": call retry with that pipeline id. A commit with no build shows "not built". A commit has a list of builds; its links are of the newest that passed. The line of the commit gives the pipeline id of the pipeline that it shows, in parentheses: <project>@<commit>/<kind>/<n>. Each other pipeline of the commit is one line with its pipeline id, for example "build 1 failed: <first error line> (finance@<commit>/build/1)". A failed build shows the step that failed ("npm ci failed:" or "aula site failed:") and the last ${ERRORS} characters of the output of that step. A build with a check error shows the errors from the metadata file of aula site. A project pinned to an aula older than the first release with aula site fails with one line that names that release. A build refused by a limit shows "the build was refused" and the message with the time to push a new commit. When a passed build used an older aula than this app, the line of the commit says aula <version> (the app is on <version>). The links of main are the published links (/r/<repository>/<video>/); the links of each draft are of its commit (/r/<repository>/@<commit>/<video>/). A published or closed draft is not listed; a push of new commits opens it again.`,
     },
     async () => {
-      const archived = new Set(await archivedRepositories(capabilities));
-      const ids = (await repositoryIds(capabilities)).filter((id) => !archived.has(id));
-      if (ids.length === 0)
-        return answer("The app keeps no repository yet. Call remote with a new repository id to make one.", false);
-      const lines: string[] = [];
-      const now = capabilities.clock.wall();
-      const names = await repositoryNames(capabilities);
-      for (const repository of ids) {
-        const refs = await refsOf(capabilities, repository);
-        const heads = refs?.heads ?? [];
-        const main = heads.find(({ name }) => name === "main");
-        const versions = await versionsAt(capabilities, repository, main?.commit);
-        const latest = versions[0];
-        lines.push(
-          `${displayNameOf(names, repository)} (${repository}): ${latest == null ? "no version yet" : `version ${String(latest.number)}, "${latest.title}"`}`,
-        );
-        const ended =
-          refs == null
-            ? []
-            : heads.filter((head) => head.name !== "main" && draftState(head, refs, versions) !== "open");
-        const draftNames = await draftNamesOf(capabilities, repository);
-        for (const { name, commit } of heads) {
-          if (ended.some((head) => head.name === name)) continue;
-          const rows = await pipelinesOf(capabilities, repository, commit);
-          const current = await currentPipeline(capabilities, "build", repository, commit);
-          const display = current ?? rows.find((row) => row.kind === "build") ?? rows[0];
-          const built = display == null ? null : await readPipeline(capabilities, display.id);
-          const changes =
-            name === "main" || current == null || built == null || "errors" in built
-              ? null
-              : await changesFor(capabilities, repository, commit, () => null);
-          const older = current == null ? null : await behindListOfBuild(capabilities, built);
-          const draftName = name === "main" ? name : displayNameOf(draftNames, name);
-          lines.push(
-            branchLine(
-              config.app,
-              repository,
-              name,
-              draftName,
-              commit,
-              rows,
-              current,
-              display,
-              built,
-              changes,
-              older,
-              now,
-            ),
-          );
-        }
-        if (ended.length > 0) lines.push(`  ${plural(ended.length, "draft", "drafts")} published or closed`);
-      }
-      return answer(lines.join("\n"), false);
+      // The answer continues after the handler of /mcp returns, so each call is an entry (ADR 19).
+      await using runStorage = memoryStorage();
+      return await listRepositories(createRequest(capabilities.bindings, runStorage));
     },
   );
   server.registerTool(

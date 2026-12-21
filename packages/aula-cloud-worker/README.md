@@ -7,19 +7,20 @@ The Cloudflare Worker of aula-cloud, as TypeScript with the Workers types. It is
 | File | Does |
 | --- | --- |
 | `src/index.ts` | The entry: the routes of the app and of the media origin, and `/callback` (of the web app or of an MCP client). |
+| `src/capabilities.ts` | The capabilities of each entry: `create`, and `createRequest` for an entry that has a `runStorage`. |
 | `src/auth.ts` | The check of the access tokens of the issuer: of the web app, and of each sign-in and refresh of an MCP client. |
 | `src/session.ts` | The sign-in of the web app (`/login`, `/callback`), its session cookie, and whether a request has a session (a signed-in writer). Its steps at the issuer serve `oauth.ts` too. |
 | `src/oauth.ts` | The OAuth server of the MCP clients (`@cloudflare/workers-oauth-provider`, ADR 28): the consent page, the sign-in at the issuer, and the refresh at the issuer of each refresh. It checks the token of each call of `/mcp`. |
 | `src/media-auth.ts` | The sign-in of the media origin: the single-use signed grant in a frame URL, its KV id, the redirect that drops it, the cookie for one site, and the token of a card URL. |
 | `src/token.ts` | The signed tokens of the app (media grants and media cookies), kept apart by their `kind`. |
 | `src/web.ts` | The web app: `server` (`createServer` of `aula-inertia`) with one handler for each page and action of `cloudApp` (`aula-cloud-core`), including the video link page, the history of a branch, the **Builds** and **Deployments** pipeline tables, a draft page, a commit page, the pipeline page, and the actions of Archive, Rename, Publish, Close, Retry, code mode and sign out. Outside the table: the sign-in, the handler of the git views at `/api/artifacts/` and the thumbnails at `/stills/`. |
-| `src/bar.ts` | The top bar of each page: `Where` a page is, and `barOf`. It shows the name of the video on a page of a video, and the name of the repository on every other page of a repository. |
+| `src/bar.ts` | The top bar of each page: `Where` a page is, and `barOf`. It shows the name of the repository on a page of a repository. `videoBar` adds the name of the video on a page of a video. |
 | `src/inertia.ts` | The Inertia version of the pages (the version of `@beff/aula-cloud`, `AULA_CLOUD_VERSION`, from its `package.json` by `scripts/build.ts`) and the HTML document of a first load. |
 | `src/mcp.ts` | The MCP server and its tools `list` (the latest version, the open drafts as `<name> (<branch>) @<commit>`, the diff line of a draft, the older-aula line, and the pipeline ids), `remote`, `publish` (no title: the version takes the draft name), `retry` and `show`. |
 | `src/behind.ts` | Whether a site was made with an older aula than this app, and the warning and the list line of that build. |
 | `src/show.ts` | The tool `show`: the cards of the links that it reads, with the title, project, draft or published, and link, from `aula-cloud-core`; and the tool `watch`, which gives the card URL and player of a ready build or the state `loading` or `error` of its build. The card view itself is in `aula-cloud-client`. |
 | `src/upload.ts` | The store of a site of `aula site` from a build: one multipart upload of its tar into R2 and the checks of the site. The id of a site comes from the id of its pipeline (`siteId`). |
-| `src/r2.ts` | The put options of every R2 write (`once`, `If-None-Match: *`): R2 is immutable (ADR 33). |
+| `src/r2.ts` | The put options of every R2 write (`ifAbsent`, `If-None-Match: *`): R2 is immutable (ADR 33). |
 | `src/tar.ts` | Reads a tar stream one file at a time, with the offset of each file's data in the archive. |
 | `src/site.ts` | The record of a site in R2 (`sites/<id>.json`: what the metadata file said, the player id and the index of the files): `readSite`, `fileBody` (a ranged get of `sites/<id>.tar`) and `byteRange`. |
 | `src/player-files.ts`, `src/mime.ts` | The players of the sites (`aula-npm/`), one copy of each file in R2 (`npm/blobs/<sha256>`, `npm/<player id>.json`), and the content type of each stored file. |
@@ -39,7 +40,7 @@ The Cloudflare Worker of aula-cloud, as TypeScript with the Workers types. It is
 | `src/narration.ts` | Lists local and cloud voices, reads narrator choices and calls the speech models. |
 | `src/narration-worker.ts` | The entrypoints of the narration: `Narration` (the service of contract 1 for the Container) and `DevAI`, the `AI` binding of `aula-cloud wrangler --dev`. |
 | `src/narration-service.ts` | Accepts speech requests only for cloud voices that the step needs. |
-| `src/records.ts` | The `pipelines` and `archived_repositories` tables of D1, made on first use: the pipeline ids `<project>@<commit>/<kind>/<n>`, the lists and the pages; `acceptPipeline` (the next `n` of an input whose pipelines are ended), `newPublishPipeline`, the writes of each state guarded by the state they leave (`queuePipeline` under `buildsPerPersonPerHour` with `pushed_by` and `queued_at`, `pipelineRunning`, `setPipelineStep`, `pipelineEnded`), `newestPipeline`, `currentPipeline` (the newest pipeline that passed) and `pipelinesOf`. |
+| `src/records.ts` | The `pipelines` and `archived_repositories` tables of D1, made on first use: the pipeline ids `<project>@<commit>/<kind>/<n>`, the lists and the pages; `acceptPipeline` (the next `n` of an input whose pipelines are ended), `newPublishPipeline`, the writes of each state guarded by the state they leave (`queuePipeline` under `buildsPerPersonPerHour` with `pushed_by` and `queued_at`, `pipelineRunning`, `setPipelineStep`, `pipelineEnded`), `newestPipeline`, `pipelinesOf`, `pipelinesOfCommits` (one D1 batch for many commits) and `currentOf` (the newest build that passed). |
 | `src/preferences.ts` | The `preferences` table of D1, made on first use with no migration: the code mode of each person. |
 | `src/repository-names.ts` | The `repository_names` table of D1, made on first use with no migration: the name of each repository, by its id. **New project** and `remote` name a new repository, **Rename** changes the name, and a repository with no row shows its id. |
 | `src/names.ts` | The two rules of each name that people read (repositories and drafts): a name is one line, and a thing with no stored name shows its id. |
@@ -47,6 +48,19 @@ The Cloudflare Worker of aula-cloud, as TypeScript with the Workers types. It is
 | `src/container.ts` | Stops a build Container: SIGTERM, waits up to 5 s for its exit, and destroys it only if it still runs. |
 | `src/guard.ts`, `src/pack.ts`, `src/pkt.ts` | `/git/<repository>.git`: git's smart HTTP to Artifacts with the `Authorization` header of git, a refusal of an archived repository, a refusal of each push that updates more than one ref, names `main`, deletes a ref, names a ref that is not a draft, does not keep the head of a draft or has a commit whose committer email is not the email of the token's person (it reads the commits of the pack), the name of a new draft from the subject of its first new commit, and a git `ERR` reply that tells how to refresh an expired token when Artifacts answers 401. |
 | `src/parsers.ts`, `beff.json` | The Beff validators of the MCP tool calls (`beff -p beff.json` writes them into `generated/`). The metadata file is read with the types of `aula-cloud-core`. |
+
+## The requests of a page
+
+A page request keeps each answer until it ends, and it sends each request one time ([ADR 19](../../docs/adr/19-capabilities-are-io.md)).
+
+- Read a value that a page uses more than one time with its lazy, for example `getPipelinesMemoized(capabilities, repository, commit)`. The lazy is in the file of the function that reads the value.
+- Do not make a lazy for a value that a page reads one time.
+- Send the requests that do not need the answer of each other in one `Promise.all`. For the same query for many commits, use a D1 `batch` (`pipelinesOfCommits`).
+- Start a promise only in a `Promise.all`. A second failure then has a handler.
+- Do not close the git repository of `getRepositoryMemoized`. The end of the page request closes it.
+- In code that writes (an action, Publish, the Workflow, a Durable Object, `/git/`), call the functions that do not use `runStorage`.
+
+## Build and test
 
 - `pnpm build` builds `aula-cloud-client` first, then writes the `dist/` of `@beff/aula-cloud`. It bundles `src/index.ts` with esbuild into `dist/worker.js`, embeds the client's `dist/card.html` as the constant `CARD_HTML`, the version of `@beff/aula-cloud` as `AULA_CLOUD_VERSION`, and the version of `@beff/aula` as `AULA_VERSION`. It copies the client's `dist/app/` (its script, its assets and the one stylesheet of the repository as `app.css`) into `dist/public/app/` and its licenses into `dist/licenses/`, then adds the license file of each package that the Worker inlines and the licenses of the Rust crates of the cloud component. It copies the core wasm file of the cloud component into `dist/generated/` (`aula-engine/cloud`). The build of `@beff/aula-cloud` runs it, then adds the command.
 - The dependencies are pinned. `@modelcontextprotocol/server` is the version that `agents` needs.

@@ -5,6 +5,7 @@
 // is deleted, and a ref moves only forward.
 
 import type { Capabilities } from "@beff/diy";
+import { once, type RunStorageCapability } from "aula-engine/run-storage";
 import type { BindingsCapability, FetchCapability } from "./capabilities.ts";
 import { settings } from "./env.ts";
 import { concat, FLUSH, pkt } from "./pkt.ts";
@@ -39,6 +40,14 @@ export async function repository(
   }
 }
 
+/** `repository`, one time for each request. The end of the request disposes of it: a caller does not. */
+export function getRepositoryMemoized(
+  capabilities: Capabilities<BindingsCapability | RunStorageCapability>,
+  name: string,
+): Promise<ArtifactsRepo | null | undefined> {
+  return once(capabilities, `repository:${name}`, () => repository(capabilities, name));
+}
+
 /** The ids of the repositories, sorted. */
 export async function repositoryIds(capabilities: Capabilities<BindingsCapability>): Promise<string[]> {
   const names: string[] = [];
@@ -49,6 +58,13 @@ export async function repositoryIds(capabilities: Capabilities<BindingsCapabilit
     cursor = page.cursor;
   } while (cursor != null);
   return names.toSorted((a, b) => a.localeCompare(b));
+}
+
+/** `repositoryIds`, one time for each request. */
+export function getRepositoryIdsMemoized(
+  capabilities: Capabilities<BindingsCapability | RunStorageCapability>,
+): Promise<string[]> {
+  return once(capabilities, "repository-ids", () => repositoryIds(capabilities));
 }
 
 /** The password of a token in a git URL: the token without its "?expires=" part. */
@@ -269,4 +285,16 @@ export async function historyOf(repo: ArtifactsRepo, commit: string): Promise<Ma
     }
   }
   return history;
+}
+
+/** `historyOf` of a commit, one time for each request, or null when there is no repository. */
+export function getHistoryMemoized(
+  capabilities: Capabilities<BindingsCapability | RunStorageCapability>,
+  name: string,
+  commit: string,
+): Promise<Map<string, HistoryCommit> | null | undefined> {
+  return once(capabilities, `history:${name}:${commit}`, async () => {
+    const repo = await getRepositoryMemoized(capabilities, name);
+    return repo == null ? null : historyOf(repo, commit);
+  });
 }

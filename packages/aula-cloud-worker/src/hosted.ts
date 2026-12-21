@@ -13,7 +13,7 @@ import { CDN_FOLDER } from "aula-cloud-core";
 import { cloud } from "aula-engine/cloud";
 
 import type { BindingsCapability, FetchCapability } from "./capabilities.ts";
-import { once } from "./r2.ts";
+import { ifAbsent } from "./r2.ts";
 import { Refusal } from "./tar.ts";
 
 /** The host name of aula's CDN (`hosted-origin` of the cloud component). */
@@ -105,7 +105,7 @@ async function putChecked(
 ): Promise<boolean> {
   try {
     if (length == null) {
-      await capabilities.bindings.BUNDLES.put(key, body, { sha256, ...once() });
+      await capabilities.bindings.BUNDLES.put(key, body, { sha256, ...ifAbsent() });
       return true;
     }
     const fixed = new FixedLengthStream(length);
@@ -114,7 +114,7 @@ async function putChecked(
       () => null,
       (error: unknown) => error,
     );
-    await capabilities.bindings.BUNDLES.put(key, fixed.readable, { sha256, ...once() });
+    await capabilities.bindings.BUNDLES.put(key, fixed.readable, { sha256, ...ifAbsent() });
     const pumped = await pumping;
     if (pumped != null) throw pumped;
     return true;

@@ -55,6 +55,7 @@ import {
   versionMessage,
 } from "aula-cloud-core";
 import { parseJson, settled } from "aula-engine/errors";
+import { once, type RunStorageCapability } from "aula-engine/run-storage";
 
 import { type BindingsCapability, type WallClockCapability, create, isoTime, parseTime } from "./capabilities.ts";
 import { type CommandResult, retryCommand, runCommand, stopContainer, TIMED_OUT } from "./container.ts";
@@ -67,11 +68,11 @@ import { type HoldState, type Lock, locked } from "./hold.ts";
 import { hostedHost, mirrorCdn, readCdn } from "./hosted.ts";
 import { readPlayer, storePlayer } from "./player-files.ts";
 import { cueKey, voices, preparedVoices, invalidPick } from "./narration.ts";
-import { once } from "./r2.ts";
+import { ifAbsent } from "./r2.ts";
 import { pipelineOwner, type Results } from "./pipeline.ts";
 import {
   archivedRepository,
-  currentPipeline,
+  currentOf,
   stepsOf,
   pipelineIdOf,
   pipelineIsActive,
@@ -130,13 +131,29 @@ export async function readPipeline(
 
 /** The snapshot of the pipeline `pipelineId` (`snapshot` of the metadata file of `aula site`), or null
  * when it has none (a failed pipeline or an old one). */
-export async function readSnapshot(
+async function readSnapshot(
   capabilities: Capabilities<BindingsCapability>,
   pipelineId: string,
 ): Promise<Snapshot | null | undefined> {
   const object = await capabilities.bindings.BUNDLES.get(snapshotKey(pipelineId));
   // The app wrote it.
   return object == null ? null : object.json<Snapshot>();
+}
+
+/** `readPipeline`, one time for each request. */
+export function getPipelineFileMemoized(
+  capabilities: Capabilities<BindingsCapability | RunStorageCapability>,
+  pipelineId: string,
+): Promise<BuildView | null | undefined> {
+  return once(capabilities, `pipeline-file:${pipelineId}`, () => readPipeline(capabilities, pipelineId));
+}
+
+/** `readSnapshot`, one time for each request. */
+export function getSnapshotMemoized(
+  capabilities: Capabilities<BindingsCapability | RunStorageCapability>,
+  pipelineId: string,
+): Promise<Snapshot | null | undefined> {
+  return once(capabilities, `snapshot:${pipelineId}`, () => readSnapshot(capabilities, pipelineId));
 }
 
 /** What a retry did: the new pipeline, after it ran, or why the retry refused. */
@@ -367,10 +384,10 @@ const resultsIn = (capabilities: Capabilities<BindingsCapability>): Results => (
       await capabilities.bindings.BUNDLES.put(
         snapshotKey("kind" in built ? pipeline : pipeline + "/" + built.step),
         snapshot,
-        once(),
+        ifAbsent(),
       );
     }
-    if ((await capabilities.bindings.BUNDLES.put(key, JSON.stringify(built), once())) == null) {
+    if ((await capabilities.bindings.BUNDLES.put(key, JSON.stringify(built), ifAbsent())) == null) {
       const stored = await resultsIn(capabilities).read(key);
       if (stored == null) throw new Error(`R2 refused the result of ${pipeline} and has none`);
       return stored;
@@ -549,7 +566,7 @@ ${tail(made.output)}`);
       for (const { hash } of missing) {
         const data = await containerBytes(container, `${folder}/out/${hash}`);
         if (data == null || data.length === 0) return narrationFailure(`missing narration cue ${hash}`);
-        await bucket.put(cueKey(hash), data, once());
+        await bucket.put(cueKey(hash), data, ifAbsent());
         if ((await bucket.head(cueKey(hash))) == null) return narrationFailure(`missing narration cue ${hash}`);
       }
     }
@@ -572,7 +589,7 @@ ${tail(made.output)}`);
       if (thumbnail != null)
         await bucket.put(thumbnailKey(id, video), thumbnail.body, {
           httpMetadata: { contentType: "image/png" },
-          ...once(),
+          ...ifAbsent(),
         });
     }
     return { built, snapshot: await snapshot.text() };
@@ -751,7 +768,7 @@ ${tail(made.output)}`);
     for (const { id, png } of thumbnails.files) {
       await this.capabilities.bindings.BUNDLES.put(thumbnailKey(pipelineId, id), png, {
         httpMetadata: { contentType: "image/png" },
-        ...once(),
+        ...ifAbsent(),
       });
     }
     await steps.next("hosted files");
@@ -926,9 +943,10 @@ export class Publisher extends DurableObject<Env> {
     if ((await archivedRepository(this.capabilities, repository)) != null) {
       return { refused: `the repository ${repository} is archived` };
     }
-    const draftPipeline = await currentPipeline(this.capabilities, "build", repository, commit);
+    const pipelines = await pipelinesOf(this.capabilities, repository, commit);
+    const draftPipeline = currentOf(pipelines);
     if (draftPipeline == null) {
-      const newest = (await pipelinesOf(this.capabilities, repository, commit)).find((row) => row.kind === "build");
+      const newest = pipelines.find((row) => row.kind === "build");
       if (newest == null || pipelineIsActive(newest)) {
         return { refused: `the build of ${commit} has not ended: call list, and publish when it has links` };
       }

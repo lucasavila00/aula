@@ -5,6 +5,7 @@
 // has its id as its name.
 
 import type { Capabilities } from "@beff/diy";
+import { once, type RunStorageCapability } from "aula-engine/run-storage";
 
 import type { BindingsCapability } from "./capabilities.ts";
 import { cleanName, displayNameOf } from "./names.ts";
@@ -39,6 +40,13 @@ export async function repositoryNames(
   return new Map(result.results.map(({ repository, name }) => [repository, name]));
 }
 
+/** `repositoryNames`, one time for each request. */
+export function getRepositoryNamesMemoized(
+  capabilities: Capabilities<BindingsCapability | RunStorageCapability>,
+): Promise<ReadonlyMap<string, string>> {
+  return once(capabilities, "repository-names", () => repositoryNames(capabilities));
+}
+
 /** Names a repository: a new one, or one that a person renames. */
 export async function nameRepository(
   capabilities: Capabilities<BindingsCapability>,
@@ -53,7 +61,7 @@ export async function nameRepository(
     .run();
 }
 
-/** The name that a page, `list` or a card shows for a repository: its row, or its id. */
+/** The name that a card shows for a repository: its row, or its id. */
 export async function displayRepositoryName(
   capabilities: Capabilities<BindingsCapability>,
   repository: string,

@@ -13,7 +13,7 @@ import type { BindingsCapability, WallClockCapability } from "./capabilities.ts"
 import { settings } from "./env.ts";
 import { contentType } from "./mime.ts";
 import { concat } from "./pkt.ts";
-import { once } from "./r2.ts";
+import { ifAbsent } from "./r2.ts";
 import { readSite, type SiteRecord, type SiteTarFile } from "./site.ts";
 import { readTar, Refusal } from "./tar.ts";
 
@@ -131,7 +131,7 @@ export async function storeSite(
   );
   const recordStart = capabilities.clock.wall();
   // Written one time (ADR 33): a key that R2 has is the site of the same pipeline.
-  await capabilities.bindings.BUNDLES.put(`sites/${id}.json`, JSON.stringify(site.right), once());
+  await capabilities.bindings.BUNDLES.put(`sites/${id}.json`, JSON.stringify(site.right), ifAbsent());
   console.log(
     JSON.stringify({
       message: "aula-cloud store",
