@@ -33,8 +33,8 @@ function aulaPackageVersion(): string {
   return version;
 }
 
-/** The git commit SHA for the footer, only when the Pages workflow sets `AULA_COMMIT_SHA`.
- * npm and local builds leave it unset, so the footer shows no hash. */
+/** The git commit SHA for the bug report: the Pages and the npm workflows set `AULA_COMMIT_SHA`. A
+ * local build leaves it unset. */
 function commitSha(): string {
   const value = process.env["AULA_COMMIT_SHA"];
   return typeof value === "string" ? value : "";
@@ -387,7 +387,7 @@ export async function appBuild(options: { root: string; outDir: string }): Promi
     base: "./",
     appType: "mpa",
     // The footer build tag: aula from packages/aula/package.json, aula-voice from the pinned
-    // release, and an optional commit SHA (Pages sets `AULA_COMMIT_SHA`; empty otherwise).
+    // release, and an optional commit SHA (`AULA_COMMIT_SHA`; empty in a local build).
     define: {
       "import.meta.env.AULA_BUILD_TAG": JSON.stringify(buildTag(aulaPackageVersion(), AULA_VOICE_RELEASE)),
       "import.meta.env.AULA_COMMIT_SHA": JSON.stringify(commitSha()),
