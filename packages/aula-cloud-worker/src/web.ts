@@ -96,7 +96,7 @@ import {
   currentPipeline,
   pipelineIsActive,
   pipelineOf,
-  stagesOf,
+  stepsOf,
   pipelines,
   pipelinesOf,
   newestPipeline,
@@ -804,7 +804,7 @@ async function pipelinePage(
   const now = capabilities.clock.wall();
   const pipeline: PipelineDetail = {
     picks: built == null || "errors" in built || built.stage !== "narration" ? null : built.narrators,
-    stages: await stagesOf(capabilities, row.id),
+    stages: await stepsOf(capabilities, row.id),
     ...(await pipelineRowOf(capabilities, row, now)),
     endedTime: row.ended_at == null ? null : relativeTime(row.ended_at, now),
     errors,

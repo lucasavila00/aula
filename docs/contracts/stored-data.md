@@ -1,6 +1,6 @@
 # Contract: aula-cloud stored data
 
-An aula-cloud install stores its data in Cloudflare D1, R2, KV and Artifacts. From v1, each new release must read or migrate the durable records of earlier releases. Before v1, an install can reset its data under [ADR 27](../adr/27-cloud-reset-before-v1.md).
+An aula-cloud install stores its data in Cloudflare D1, R2, KV and Artifacts. From v1, each new release must read or migrate the durable records of earlier releases. Before v1, an install can reset its data.
 
 ## Terms
 
@@ -8,7 +8,8 @@ An aula-cloud install stores its data in Cloudflare D1, R2, KV and Artifacts. Fr
 | --- | --- | --- |
 | `<repository>` | The name of a repository (`docs/contracts/git.md`). | `finance` |
 | `<commit>` | A commit id: 40 lowercase hexadecimal characters. | `3f2a…` |
-| `<pipeline id>` | The id of a pipeline: `<repository>@<commit>/<kind>/<n>`. `<kind>` is `build`. `<n>` is 1 for the first pipeline of that commit, 2 for a retry, and so on. | `finance@3f2a…/build/1` |
+| `<pipeline id>` | The id of a pipeline: `<repository>@<commit>/<kind>/<n>`. `<kind>` is a key of `PLANS`. `<n>` is 1 for the first pipeline of that commit, 2 for a retry, and so on. | `finance@3f2a…/build/1` |
+| `<step>` | The name of a step: a key of `StepTypes`. | `narration` |
 | `<site id>` | The id of the site that a pipeline made: the SHA-256 of `<pipeline id>`, in lowercase base32 (52 characters). | `k3j…` |
 | `<npm id>` | The id of a player: `npm.id` of the metadata file (`docs/contracts/build-play.md`). | `5e9a…` |
 | `<key>` | The key of a CDN file (`docs/contracts/cdn.md`). | `aula-ost/stems/4c1e…/pad-0.wav` |
@@ -30,45 +31,56 @@ The library `@cloudflare/workers-oauth-provider` owns the format of the OAuth re
 
 ### Work in progress
 
-A Pipeline holds its deadline and alarm while a build is active. The BuildGate tracks occupied slots. After a deploy, the Worker must finish or stop interrupted work and release its slot. See [ADR 39](../adr/39-cloud-pipeline-states.md).
+A Pipeline holds its deadline and alarm while a build is active. The BuildGate tracks occupied slots. After a deploy, the Worker must finish or stop interrupted work and release its slot.
 
 ## D1
 
 ### `pipelines`
 
-One row for each pipeline.
+One row for each pipeline. The type of a row is `PipelineRecord` (see [The pipeline types](#the-pipeline-types)).
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
 | `id` | `TEXT`, primary key | No | `<pipeline id>` |
-| `kind` | `TEXT` | No | `build` |
+| `kind` | `TEXT` | No | The kind of the pipeline: a key of `PLANS`. |
 | `repository` | `TEXT` | No | `<repository>` |
 | `branch` | `TEXT` | No | The branch of the commit: `main` or a draft. |
 | `"commit"` | `TEXT` | No | `<commit>` |
-| `video` | `TEXT` | Yes | The video of a pipeline of one video. Null for a build. |
 | `n` | `INTEGER` | No | `<n>` of the pipeline id. |
-| `state` | `TEXT` | No | One of `accepted`, `queued`, `running`, `passed`, `failed`, `refused`, `stopped`. |
-| `step` | `TEXT` | Yes | The current step or the step where a pipeline failed or stopped. |
-| `site` | `TEXT` | Yes | `<site id>` of a passed pipeline. |
-| `error` | `TEXT` | Yes | The first error line of a pipeline that did not pass. |
-| `pushed_by` | `TEXT` | Yes | The email of the person who pushed, or the identity of the person who retried. A publish can leave it null. |
-| `created_at` | `TEXT` | No | The time of the row, ISO 8601. For a push, the push time. |
-| `queued_at` | `TEXT` | Yes | The time when the pipeline got its run, ISO 8601. |
+| `state` | `TEXT` | No | A `PipelineState`. |
+| `site` | `TEXT` | Yes | `<site id>` of a passed pipeline. It is the link of the commit. |
+| `error` | `TEXT` | Yes | The first line of the error of a pipeline that did not pass. |
+| `pushed_by` | `TEXT` | Yes | The email of the person who pushed, or of the person who retried. It is null for a publish. |
+| `created_at` | `TEXT` | No | The time of the row, ISO 8601. For a push, it is the time of the push. |
+| `queued_at` | `TEXT` | Yes | The time when the run of the pipeline took it, ISO 8601. |
 | `ended_at` | `TEXT` | Yes | The time when the pipeline ended, ISO 8601. |
-| `copied_from` | `TEXT` | Yes | Source of a copied publish. |
+| `copied_from` | `TEXT` | Yes | `<pipeline id>` that a publish of the same tree copied. It is null when the pipeline ran. |
 
-The attempt number `n` is unique for each combination of kind, repository, commit and video. A missing video and the empty string identify the same input.
+The number `n` is unique for each kind, repository and commit.
 
 | Index | Columns | Unique |
 | --- | --- | --- |
-| `pipelines_input_n` | `kind`, `repository`, `"commit"`, `COALESCE(video, '')`, `n` | Yes |
+| `pipelines_input_n` | `kind`, `repository`, `"commit"`, `n` | Yes |
 | `pipelines_repository_created_at` | `repository`, `created_at` | No |
 | `pipelines_pushed_by_queued_at` | `pushed_by`, `queued_at` | No |
 | `pipelines_site` | `site` | No |
 
 ### `pipeline_steps`
 
-One row per step, keyed by `pipeline` and `name`. The unique `position` in a pipeline orders site before narration. Each row has an `input` (commit or site result), `state` (waiting, running, passed, failed or stopped), `started_at`, `ended_at`, `error`, `result` (R2 result id) and `copied_from` (source pipeline id). A partial unique index allows one running step per pipeline.
+One row for each step of the plan of a pipeline. aula-cloud inserts the rows together with the row of the pipeline, in the order of the plan. The type of a row is `StepRecord`.
+
+| Column | Type | Null | Meaning |
+| --- | --- | --- | --- |
+| `pipeline` | `TEXT` | No | `<pipeline id>` |
+| `position` | `INTEGER` | No | The place of the step in the plan. The first step is 0. |
+| `step` | `TEXT` | No | `<step>` |
+| `state` | `TEXT` | No | A `StepState`. |
+| `started_at` | `TEXT` | Yes | The time when the step started, ISO 8601. |
+| `ended_at` | `TEXT` | Yes | The time when the step ended, ISO 8601. |
+| `error` | `TEXT` | Yes | The first line of the error of a step that failed or stopped. |
+| `copied_from` | `TEXT` | Yes | `<pipeline id>` whose step file this step reuses. It is null when this pipeline ran the step. |
+
+The primary key is (`pipeline`, `step`). (`pipeline`, `position`) is unique. The index `pipeline_steps_running` lets only one step of a pipeline be `running`. A step starts only when each earlier step of its pipeline passed.
 
 ### `archived_repositories`
 
@@ -113,22 +125,15 @@ Index `starts_kind_person_at` on (`kind`, `person`, `at`).
 
 ## R2
 
-The pipeline that first creates a site determines its ID. A narration retry or a publish of the same tree can reuse that site from a different pipeline.
-
-- The site result contains the `script` with the aula version, videos and cue keys. The site [snapshot](../../packages/aula-cloud-core/src/diff.ts) lets a retry reuse the site after narration fails.
-- Optional `picks.json` entries override the theme for individual videos. The passed narration result records the effective [NarratorPick](../../packages/aula-cloud-core/src/parsers.ts) for each video. The host reads the latest passed result for the site while another attempt is pending or has failed.
-- Both players read the prepared voices from the passed result through `aula-host.json`. The host uses the saved names and descriptions even if the install no longer offers those voices.
-- The passed pipeline has its own snapshot for comparisons and publishing. A copied publish keeps the site, the narrator choices and a copy of the snapshot.
-
 aula-cloud writes each key one time. It never changes or deletes a key.
 
 | Key | What it is | Format |
 | --- | --- | --- |
-| `pipelines/<pipeline id>/picks.json` | Optional narrator choices by video. | JSON, `Record<string, NarratorPick>` |
-| `pipelines/<pipeline id>/<step>.json` | Immutable result of site or narration. | JSON, `PipelineResult` |
-| `pipelines/<pipeline id>/site.snapshot.json` | Snapshot for reuse on retry. | JSON |
-| `pipelines/<pipeline id>.json` | The result of a pipeline. | JSON, `PipelineResult` |
-| `pipelines/<pipeline id>.snapshot.json` | The snapshot of a pipeline that passed. | JSON, `Snapshot` of `aula-cloud-core/src/diff.ts` |
+| `pipelines/<pipeline id>/steps/<step>.json` | The end of one step of one pipeline. | JSON, `StepFile` |
+| `pipelines/<pipeline id>.json` | The end of a pipeline, written after its last step. | JSON, `PipelineFile` |
+| `pipelines/<pipeline id>/picks.json` | The narrator picks that a person or an agent set for a built commit, by video. Optional. | JSON, `Record<string, NarratorPick>` |
+| `pipelines/<pipeline id>/site.snapshot.json` | The snapshot of the step `site`. A retry of a later step reads it. | JSON, `Snapshot` |
+| `pipelines/<pipeline id>.snapshot.json` | The snapshot of a pipeline that passed. The diffs read it. | JSON, `Snapshot` of `aula-cloud-core/src/diff.ts` |
 | `pipelines/<pipeline id>/<video>/thumbnail.png` | The thumbnail of a video. | PNG |
 | `sites/<site id>.tar` | The user content of a site: each file of `dist/` but `aula-npm/` and `aula-cdn/`. | tar |
 | `sites/<site id>.json` | The index of that tar. | JSON, `SiteRecord` |
@@ -137,37 +142,148 @@ aula-cloud writes each key one time. It never changes or deletes a key.
 | `cdn/<key>` | A copy of a CDN file. | The bytes |
 | `aula-cue/<hash>` | One finished narration cue for one voice. | Audio |
 
-```ts
-/** pipelines/<pipeline id>.json: a passed pipeline, or a pipeline that did not pass. */
-type PipelineResult = (
-  | ({
-      /** <site id> */
-      site: string;
-      /** The ids of the videos of the site. */
-      videos: string[];
-      /** When aula.json sets cloud, only a cloud voice can start the video. */
-      initialVoice: "cloud" | "any";
-    } & (
-      | { stage: "site"; script: Pick<BuildBuilt, "aula" | "videos" | "cues"> }
-      | {
-          stage: "narration";
-          narrators: Record<string, NarratorPick>;
-          /** Saved on successful narration and copied on publish. */
-          preparedVoices: { id: string; name: string; description: string }[];
-        }
-    ))
-  | {
-      /** The error text. */
-      errors: string;
-      /** "failed": the video or the repository is wrong. "refused": over the hourly limit.
-       * "stopped": the install stopped the pipeline. */
-      state: "failed" | "refused" | "stopped";
-    }
-) & {
-  /** The time of each step, in milliseconds. */
-  steps?: { step: string; ms: number }[] | null;
-};
+- The first pipeline that makes a site gives its id. A retry of the step `narration`, or a publish of the same tree, reuses that site. Its step `site` then has `copiedFrom`.
+- The host reads the newest passed pipeline of a site for its narrators. While another pipeline of the site runs or after it fails, the narrators of the older pipeline stay.
+- Both players read the prepared voices of the step `narration` through `aula-host.json`. The saved names and descriptions stay when the install no longer offers a voice.
 
+## The pipeline types
+
+A pipeline is a list of steps. Every type is generic over the steps. Two declarations name the steps, and no other type does:
+
+| Declaration | What it gives |
+| --- | --- |
+| `StepTypes` | Each step: the record that it reads (`input`) and the record that it writes when it passes (`result`). |
+| `PLANS` | Each kind of pipeline, and its steps in order. Each step reads the result of the step before it. The first step reads the input of the pipeline. A plan whose steps do not chain is a type error. |
+
+Each union has the tag `_tag`.
+
+### Add a step
+
+To add a step, add one entry to `StepTypes` and add its name to a plan. For example, the MP4 of each video:
+
+```ts
+interface StepTypes {
+  readonly site: { readonly input: CommitInput; readonly result: SiteResult };
+  readonly narration: { readonly input: SiteResult; readonly result: NarrationResult };
+  /** New: reads the narrated site, writes the MP4 of each video. */
+  readonly mp4: { readonly input: NarrationResult; readonly result: Mp4Result };
+}
+
+const PLANS = { build: ["site", "narration", "mp4"] };
+```
+
+The step rows, the step files, the pipeline file and the states then include the new step. No table, key or state changes.
+
+### The steps of aula-cloud
+
+```ts
+/** The input of a pipeline: the commit that it builds. */
+interface CommitInput {
+  repository: string;
+  branch: string;
+  /** <commit> */
+  commit: string;
+}
+
+/** The result of the step `site`: the site that `aula site` made, with no audio. */
+interface SiteResult {
+  /** <site id> */
+  site: string;
+  /** The ids of the videos of the site. */
+  videos: string[];
+  /** "cloud": aula.json sets `cloud`, so only a cloud voice can start a video. "any": any voice. */
+  initialVoice: "cloud" | "any";
+  /** What the step `narration` reads from the metadata file: the aula version, the videos and the
+   * cue keys (docs/contracts/build-play.md). */
+  script: Pick<BuildBuilt, "aula" | "videos" | "cues">;
+}
+
+/** The result of the step `narration`: the narrators of each video, with their cues in R2. */
+interface NarrationResult {
+  /** The narrator pick of each video, by video id. */
+  narrators: Record<string, NarratorPick>;
+  /** The voices that have cues, with the name and the description of each. */
+  preparedVoices: { id: string; name: string; description: string }[];
+}
+
+interface StepTypes {
+  site: { input: CommitInput; result: SiteResult };
+  narration: { input: SiteResult; result: NarrationResult };
+}
+
+/** Each kind of pipeline, and its steps in order. */
+const PLANS = { build: ["site", "narration"] };
+```
+
+### The generic types
+
+```ts
+/** <step> */
+type StepName = keyof StepTypes;
+/** The record that the step N writes when it passes. */
+type StepResult<N extends StepName> = StepTypes[N]["result"];
+/** The kind of a pipeline: a key of PLANS. */
+type PipelineKind = keyof typeof PLANS;
+/** The name of a step of the kind K. */
+type StepOf<K extends PipelineKind> = (typeof PLANS)[K][number];
+
+/** Why a pipeline or a step ended with no result. */
+type Failure =
+  /** The video or the repository is wrong. A new commit fixes it. */
+  | { _tag: "failed"; error: string }
+  /** The install stopped it, for example in a deploy or at a deadline. A retry runs it again. */
+  | { _tag: "stopped"; error: string };
+
+/** Why a pipeline did not start. Only a pipeline is refused, never a step. */
+interface Refusal {
+  /** Over buildsPerPersonPerHour. The error tells when the person can push again. */
+  _tag: "refused";
+  error: string;
+}
+
+/** The end of the step N: its result, or why it has none. */
+type StepOutcome<N extends StepName> = { _tag: "passed"; result: StepResult<N> } | Failure;
+
+/** pipelines/<pipeline id>/steps/<step>.json: one variant for each step. */
+type StepFile = {
+  [N in StepName]: {
+    step: N;
+    outcome: StepOutcome<N>;
+    /** How long the step ran, in milliseconds. Null for a step that the pipeline copied. */
+    ms: number | null;
+    /** <pipeline id> whose result this step reuses. Null when this pipeline ran the step. */
+    copiedFrom: string | null;
+  };
+}[StepName];
+
+/** pipelines/<pipeline id>.json: one variant for each kind. */
+type PipelineFile = {
+  [K in PipelineKind]: {
+    kind: K;
+    outcome:
+      /** The result of each step of the plan, by step name. */
+      | { _tag: "passed"; results: { [N in StepOf<K>]: StepResult<N> } }
+      /** step: the step that failed or stopped. Null when no step had started. */
+      | (Failure & { step: StepOf<K> | null })
+      | Refusal;
+    /** The time of each step that ran, in the order of the plan. */
+    times: { step: StepOf<K>; ms: number }[];
+  };
+}[PipelineKind];
+
+/** The state column of `pipelines`. The ended states are the tags of PipelineFile["outcome"].
+ * "accepted": the app wrote the row, and no run has it. "queued": its run waits for a slot of
+ * buildsAtOnce. "running": it has a slot. */
+type PipelineState = "accepted" | "queued" | "running" | "passed" | "failed" | "stopped" | "refused";
+
+/** The state column of `pipeline_steps`. The ended states are the tags of StepOutcome.
+ * "waiting": an earlier step did not pass yet. */
+type StepState = "waiting" | "running" | "passed" | "failed" | "stopped";
+```
+
+### Other records
+
+```ts
 /** sites/<site id>.json */
 interface SiteRecord {
   /** The contract of the build. */
@@ -190,7 +306,7 @@ interface SiteRecord {
 type Player = Record<string, { sha256: string; size: number; type: string }>;
 ```
 
-`BuildSite` and `BuildVideo` are in `docs/contracts/build-play.md`.
+`BuildBuilt`, `BuildSite`, `BuildVideo` and `NarratorPick` are in `docs/contracts/build-play.md`.
 
 ## Artifacts
 

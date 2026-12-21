@@ -23,10 +23,10 @@ import { Hold, type HoldCause, type HoldStore } from "./hold.ts";
 import { buildLimitReachedMessage, clockOf, HOUR_MS } from "./limits.ts";
 import {
   acceptPipeline,
-  beginStage,
-  endStage,
-  stagesOf,
-  type Stage,
+  beginStep,
+  endStep,
+  stepsOf,
+  type StepName,
   buildsSince,
   pipelineEnded,
   pipelineIdOf,
@@ -120,15 +120,15 @@ export function pipelineOwner(
   const stopPipeline = async (pipeline: string, cause: HoldCause): Promise<void> => {
     const row = await pipelineOf(capabilities, pipeline);
     if (row == null || !pipelineIsActive(row)) return;
-    const active = (await stagesOf(capabilities, pipeline)).find((stage) => stage.state === "running");
+    const active = (await stepsOf(capabilities, pipeline)).find((stage) => stage.state === "running");
     const stopped: Built = { errors: stoppedError(row.state, cause), state: "stopped" };
     let outcome = await parts.results.read(pipeline);
     if (active != null) {
       const stored = await parts.results.write(pipeline + "/" + active.name, stopped, null);
-      await endStage(capabilities, pipeline, active.name, stored);
+      await endStep(capabilities, pipeline, active.name, stored);
       if (active.name === "narration" || "errors" in stored) outcome = stored;
     }
-    const last = (await stagesOf(capabilities, pipeline)).find((stage) => stage.name === "narration");
+    const last = (await stepsOf(capabilities, pipeline)).find((stage) => stage.name === "narration");
     if (last?.state === "passed") outcome = await parts.results.read(pipeline + "/narration");
     let snapshot: string | null | undefined;
     if (outcome != null && !("errors" in outcome)) {
@@ -194,22 +194,22 @@ export function pipelineOwner(
     );
   };
 
-  const save = async (key: string, name: Stage, ran: Ran): Promise<Built> => {
+  const save = async (key: string, name: StepName, ran: Ran): Promise<Built> => {
     const stored = await parts.results.write(key + "/" + name, ran.built, ran.snapshot);
-    await endStage(capabilities, key, name, stored);
+    await endStep(capabilities, key, name, stored);
     return stored;
   };
 
   const finish: PipelineOwner["finish"] = async (key, site, narrate) => {
     const first = await save(key, "site", site);
     let result: Built = first;
-    let failed: Stage = "site";
+    let failed: StepName = "site";
     if (!("errors" in first)) {
       if (first.stage !== "site") throw new Error("expected a site result");
       const ready = await hold.locked(async () => {
         if (hold.ended()) return false;
         await hold.set({ pipeline: key, until: now() + RUNNING_MS, taken: true });
-        return await beginStage(capabilities, key, "narration", null);
+        return await beginStep(capabilities, key, "narration", null);
       });
       if (ready) {
         failed = "narration";
@@ -269,7 +269,7 @@ export function pipelineOwner(
           await hold.clear();
           return;
         }
-        if (await beginStage(capabilities, id, "site", copy)) {
+        if (await beginStep(capabilities, id, "site", copy)) {
           const ran = await work(row);
           await finish(id, ran, narrate);
         }

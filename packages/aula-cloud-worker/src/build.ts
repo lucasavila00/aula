@@ -78,9 +78,9 @@ import { pipelineOwner, QUEUED_MS, RUNNING_MS, type Results } from "./pipeline.t
 import {
   archivedRepository,
   currentPipeline,
-  beginStage,
-  stagesOf,
-  type Stage,
+  beginStep,
+  stepsOf,
+  type StepName,
   pipelineIdOf,
   pipelineIsActive,
   pipelineOf,
@@ -92,6 +92,7 @@ import {
   type PipelineRecord,
   type PipelineStart,
 } from "./records.ts";
+import { pipelineFileKey } from "./pipeline-types.ts";
 import { historyOf, MAIN, password, PUBLISH_SECONDS, pushRefs, repository as openRepository } from "./repos.ts";
 import { objectId, onePack, publishBase, squashBytes, squashedOf } from "./squash.ts";
 import { keptSite, siteId, storeSite } from "./upload.ts";
@@ -99,35 +100,6 @@ import { keptSite, siteId, storeSite } from "./upload.ts";
 /** The version of @beff/aula, which the build of the Worker writes in (scripts/build.ts). */
 declare const AULA_VERSION: string;
 
-/** The time of one step of a pipeline, in milliseconds. */
-export interface StepTime {
-  readonly step: string;
-  readonly ms: number;
-}
-
-/** The result of a build pipeline, in R2 at pipelines/<pipeline id>.json: the id of its site and the folder of
- * each video, or its errors and its end state (`failed`: the video or the repository is wrong;
- * `refused`: over `buildsPerPersonPerHour`; `stopped`: the cause is the install); and the time of
- * each step. */
-export type Built = (
-  | ({
-      readonly site: string;
-      readonly videos: readonly string[];
-      readonly initialVoice: "any" | "cloud";
-    } & (
-      | { readonly stage: "site"; readonly script: Pick<BuildBuilt, "aula" | "videos" | "cues"> }
-      | {
-          readonly stage: "narration";
-          readonly preparedVoices: HostData["narration"]["narrators"];
-          readonly narrators: Record<string, NarratorPick>;
-        }
-    ))
-  | { readonly errors: string; readonly state: "failed" | "refused" | "stopped" }
-) & {
-  readonly steps?: readonly StepTime[] | null | undefined;
-};
-
-const pipelineKey = (pipelineId: string): string => `pipelines/${pipelineId}.json`;
 const snapshotKey = (pipelineId: string): string => `pipelines/${pipelineId}.snapshot.json`;
 /** The thumbnail of a video of a pipeline, in R2. */
 const thumbnailKey = (pipelineId: string, video: string): string => `pipelines/${pipelineId}/${video}/thumbnail.png`;
@@ -146,7 +118,7 @@ export async function readPipeline(
   capabilities: Capabilities<BindingsCapability>,
   pipelineId: string,
 ): Promise<Built | null | undefined> {
-  const object = await capabilities.bindings.BUNDLES.get(pipelineKey(pipelineId));
+  const object = await capabilities.bindings.BUNDLES.get(pipelineFileKey(pipelineId));
   // The app wrote it.
   return object == null ? null : object.json<Built>();
 }
@@ -172,7 +144,7 @@ export async function retryPipeline(
   capabilities: Capabilities<BindingsCapability>,
   id: string,
   by: string,
-  from?: Stage | null | undefined,
+  from?: StepName | null | undefined,
   change?: (NarratorPick & { video: string }) | null | undefined,
 ): Promise<Retried> {
   const previous = await pipelineOf(capabilities, id);
@@ -185,7 +157,7 @@ export async function retryPipeline(
     refused: `the ${previous.kind} of ${previous.repository}@${previous.commit} has a pipeline that is not ended (${newest.kind} ${String(newest.n)} is ${newest.state}): retry it when it ends`,
   });
   if (pipelineIsActive(newest)) return busy();
-  const stages = await stagesOf(capabilities, previous.id);
+  const stages = await stepsOf(capabilities, previous.id);
   const retry = from ?? stages.find((stage) => stage.state !== "passed")?.name ?? "site";
   if (retry === "narration" && !stages.some((stage) => stage.name === "site" && stage.state === "passed")) {
     return { refused: "the site step must pass before retrying narration" };
@@ -449,7 +421,7 @@ const resultsIn = (capabilities: Capabilities<BindingsCapability>): Results => (
     if (!("errors" in built) && snapshot != null) {
       await capabilities.bindings.BUNDLES.put(snapshotKey(pipeline), snapshot, once());
     }
-    if ((await capabilities.bindings.BUNDLES.put(pipelineKey(pipeline), JSON.stringify(built), once())) == null) {
+    if ((await capabilities.bindings.BUNDLES.put(pipelineFileKey(pipeline), JSON.stringify(built), once())) == null) {
       const stored = await readPipeline(capabilities, pipeline);
       if (stored == null) throw new Error(`R2 refused the result of ${pipeline} and has none`);
       return stored;
@@ -769,7 +741,7 @@ ${tail(made.output)}`);
                   isoTime(this.capabilities.clock.wall()),
                   { state: "running" },
                 );
-                await beginStage(this.capabilities, id, "site", null);
+                await beginStep(this.capabilities, id, "site", null);
               },
               () => {
                 if (created.id == null) throw new Error("the merge of publish has no build pipeline");

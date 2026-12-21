@@ -9,7 +9,7 @@ import type { Built } from "../src/build.ts";
 import { isoTime } from "../src/capabilities.ts";
 import type { HoldState } from "../src/hold.ts";
 import { ACCEPTED_MS, type PipelineOwner, pipelineOwner, type Ran, QUEUED_MS, RUNNING_MS } from "../src/pipeline.ts";
-import { stagesOf, pipelineOf, type PipelineRecord, type PipelineStart } from "../src/records.ts";
+import { stepsOf, pipelineOf, type PipelineRecord, type PipelineStart } from "../src/records.ts";
 import { Slots } from "../src/slots.ts";
 import { bindingsOf, NOW } from "./capabilities.ts";
 import { memoryD1 } from "./d1.ts";
@@ -162,7 +162,7 @@ function install(options: {
     build,
     mostContainers: () => mostContainers,
     calls: () => calls,
-    stages: async (id: string) => await stagesOf(capabilities, id),
+    stages: async (id: string) => await stepsOf(capabilities, id),
     row: async (id: string) => await pipelineOf(capabilities, id),
     /** Moves the clock by `ms`, one minute at a time, and runs each alarm that is due. */
     wait: async (ms: number): Promise<void> => {
