@@ -5,6 +5,7 @@ import { FIXTURES } from "../fixtures.ts";
 import { idleNarrators } from "../idle-narrator.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
 import { fastNarrators } from "../fast-narrator.ts";
+import { manifestUrl } from "../site-names.ts";
 
 // The output that `aula dev` and `aula build` share (ADR 04), in a browser: this file runs on `aula dev`
 // in fixtures (the node group) and on the site that `aula build` in fixtures made, on a static server
@@ -19,7 +20,8 @@ import { fastNarrators } from "../fast-narrator.ts";
 const SITE_TITLE = "Aula fixtures";
 
 /** A path of a file of a package's kit (#922): fixtures/kit-logo/talk uses the kit logo-kit, a
- * link from fixtures/node_modules to kit-logo/logo-kit. The file has its real path (#1072). */
+ * link from fixtures/node_modules to kit-logo/logo-kit. The manifest of the video names the file by its
+ * real path (#1072). */
 const LOGO = "kit-logo/logo-kit/brand/logo.svg";
 
 /** The name of a video's button: its number, then its title. */
@@ -127,9 +129,13 @@ test("a video plays the clips of its embed rows and the file of its kit, and the
     .getByRole("button", { name: /A Kit Logo/ })
     .click();
   await expect(page.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
-  await expect
-    .poll(() => read.filter((r) => r.path.endsWith(`/${LOGO}`)).map((r) => r.status), { timeout: 60_000 })
-    .toContain(200);
+  const manifest = await manifestUrl(new URL("/talk/", page.url()).href, async (url) =>
+    (await page.request.get(url)).text(),
+  );
+  const { media }: { media: Record<string, string> } = await (await page.request.get(manifest)).json();
+  const logo = new URL(media[LOGO] ?? "", manifest).pathname;
+  expect(logo).toMatch(/\/talk\/media\/.*\/logo-[0-9a-f]{8}\.svg$/);
+  await expect.poll(() => read.filter((r) => r.path === logo).map((r) => r.status), { timeout: 60_000 }).toContain(200);
   // A project in a subfolder plays the clips of its embed rows, from its own folder (#593). It is
   // in another series: "All videos" goes back to the landing page, where its card plays it.
   await page.locator(".all-videos").click();
