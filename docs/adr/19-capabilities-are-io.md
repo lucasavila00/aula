@@ -20,17 +20,9 @@ Pass plain data such as the language as parameters. Derive services such as the 
 
 ### How a value is kept
 
-```ts
-export function getEngineMemoized(capabilities: Capabilities<AssetsCapability | RunStorageCapability>): Promise<EngineClient> {
-  return once(capabilities, "engine", () => loadEngine(capabilities));
-}
-```
+Use [once](../../packages/aula-engine/src/run-storage.ts) to keep a value for the run. Name the function `get<Name>Memoized` and include the arguments in its storage key, for example `tagger:pt-BR`. Concurrent callers share the promise, including a rejection.
 
-A function of the bag that keeps its value with `once` is named `get<Name>Memoized`.
-
-`once(capabilities, key, make)` gets the key from `capabilities.runStorage`. On a miss, it makes the value and keeps it. A kept promise shares one load and keeps a failure. The key is the name of the value and its arguments (`tagger:pt-BR`).
-
-A sync function cannot await a kept promise. `getEngineMemoized` also keeps the loaded engine under a second key, and `getEngine(capabilities)` reads that key.
+The [engine loader](../../packages/aula-engine/src/load.ts) also stores the resolved client under `engine:loaded` so synchronous callers can read it with `getEngine(capabilities)`.
 
 `runStorage` is in memory. It lives for one run. A value that must outlive the run is a file.
 

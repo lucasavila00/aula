@@ -6,7 +6,7 @@ The authoring API is synchronous, as Manim's is (`m.*`, `s.play`, [ADR 08](08-sy
 
 ## Decision
 
-1. `@beff/aula` has one way to open a run: `await using run = await videoRun(capabilities)`. `videoRun` gets the engine from the bag and sets the global. The close of the run clears it.
+1. `@beff/aula` has one way to open a run: `await using run = await videoRun(capabilities)`. [videoRun](../../packages/aula/src/run-engine.ts) loads the engine from the bag. Nested calls share the open run if they use the same engine. A second engine would change the meaning of synchronous calls while the first run is active, so the API rejects it. The last close clears the open run.
 2. The global is in `@beff/aula` and is private to it: the package does not export it, and no other package reads it. Only the authoring API (`m.*`) and the code that runs a chapter read it. `currentRun()` is the open run, `currentEngine()` is its engine, and `engine()` is the functions of that engine.
 3. Each entry (the CLI, each worker of the pool, the player, a test) opens a run around the chapter code that it calls, with its own bag. The run keeps that bag.
 4. All other code gets the engine from the bag. Async code calls `await getEngineMemoized(capabilities)`. Sync code takes `capabilities` and calls `getEngine(capabilities)`, which reads the loaded engine from `runStorage`. No function takes the engine as a parameter. When the authoring API calls a function of another package, it gives the bag of the open run, not the engine.

@@ -21,9 +21,9 @@ A run can change its voice with no change to the video and no change to a check 
 | The video | `theme.narration.narrator` sets the initial voice, by default the voice of the language. `theme.narration.preNarrators` lists the voices a host prepares, by default only the initial voice. |
 | `aula check`, `aula timeline`, `aula preview` | None. They have no `--voice`. |
 | `aula export` | `--voice <id>`, else the initial voice. |
-| The player (`aula web`, `aula site`) | The Narrator row of the settings menu: "Use initial", or one voice of the catalog. |
+| The player (`aula web`, `aula site`) | The Narrator row offers "Use initial" and the voices available on the page. |
 
-[ADR 03](03-voices.md) has the voices: their ids, their word times and what a new voice must do.
+The [play contract](../contracts/build-play.md#play) defines which voices each player offers. A host can change the [prepared narrators](32-cloud-narration-made-once-kept-by-cue.md) of a built video without editing its source. See [ADR 03](03-voices.md) for voice ids and word times.
 
 ### One limit for all voices
 
@@ -37,4 +37,4 @@ Some checks need the time of a cue: the pace of a chapter, the seconds of `aula 
 
 A threshold of such a check is one value that holds for all the voices of aula. The result is then valid for any narrator that is chosen later.
 
-A host can change the [prepared narrators](32-cloud-narration-made-once-kept-by-cue.md) of a built site without editing the video. The actual length of a performance can differ from the predicted length.
+The actual length of a performance can differ from the predicted length.
