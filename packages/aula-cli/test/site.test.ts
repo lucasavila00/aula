@@ -1964,3 +1964,26 @@ test("the aula-npm/ of two repositories has the same bytes", async () => {
     expect(a.equals(b)).toBe(true);
   }
 });
+
+test("aula.json with cloud requires a cloud initial narrator after theme inheritance", async () => {
+  await using run = await videoRun(await nodeEngine());
+  await using repository = await temp();
+  await using out = await temp();
+  await write(repository.path, {
+    "aula.json": JSON.stringify({
+      entry: "./index.ts",
+      theme: "./theme.ts",
+      language: "en",
+      cloud: "https://videos.example.com",
+    }),
+    "theme.ts": "export default {};",
+    "index.ts": seriesModule("s", "T", ["intro"], ""),
+    "intro/index.ts": emptyProject("intro", "A", false),
+  });
+  await expect(site(capabilities([]), { folder: repository.path, out: out.path, base: null })).rejects.toThrow(
+    "cloud initial narrator",
+  );
+  await write(repository.path, { "theme.ts": 'export default {narration:{narrator:"cloud-aura2/pandora"}};' });
+  await site(capabilities([]), { folder: repository.path, out: out.path, base: null });
+  expect(existsSync(path.join(out.path, "index.html"))).toBe(true);
+});

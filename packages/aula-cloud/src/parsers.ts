@@ -26,6 +26,8 @@ export interface InstallSettings {
   clientId: string;
   /** The language of the repositories that the app builds. */
   language: "en" | "pt-BR" | "es";
+  /** Cloud voices for builds. Omit to use all supported voices of the install language. */
+  narration?: { providers: { id: "cloudflare"; voices: string[] }[] } | null | undefined;
   /** The limits of each person and of the install, each a whole number of 1 or more. */
   limits: LimitsOf<WholeNumber>;
   /** `true` turns on Workers traces: each request shows the time of each binding call and

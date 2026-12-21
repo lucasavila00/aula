@@ -39,6 +39,7 @@ test("the example gives the routes and the vars, and keeps the base config", () 
     OIDC_ISSUER: "https://keycloak.example.com/realms/videos",
     OIDC_CLIENT_ID: "aula-cloud",
     AULA_LANGUAGE: "en",
+    CLOUD_VOICES: "cloud-aura2/pandora,cloud-gemini/kore",
     BUILDS_PER_PERSON_PER_HOUR: 20,
     BUILDS_AT_ONCE: 4,
     TOKENS_PER_PERSON_PER_HOUR: 30,
@@ -94,4 +95,29 @@ test("one origin for the app and the media fails", () => {
   expect(() => wranglerConfig(BASE, settings({ media: "https://videos.example.com/media" }), false)).toThrow(
     "app and media must be two origins",
   );
+});
+
+test("the install can select one cloud voice for its language", () => {
+  const narration = { providers: [{ id: "cloudflare", voices: ["cloud-aura2/pandora"] }] };
+  const config: unknown = parse(wranglerConfig(BASE, settings({ narration }), false));
+  expect(Reflect.get(Object(config), "vars")).toMatchObject({ CLOUD_VOICES: "cloud-aura2/pandora" });
+});
+
+const pandora = { id: "cloudflare", voices: ["cloud-aura2/pandora"] };
+test.each([
+  { providers: [], problem: "at least one cloud provider" },
+  { providers: [{ id: "cloudflare", voices: [] }], problem: "at least one cloud voice" },
+  { providers: [{ id: "unknown", voices: ["cloud-aura2/pandora"] }], problem: "providers" },
+  { providers: [pandora, pandora], problem: "duplicate provider" },
+  { providers: [{ id: "cloudflare", voices: ["aula/emma"] }], problem: "unknown voice" },
+  { providers: [{ id: "cloudflare", voices: ["cloud-aura2/aquila"] }], problem: "does not support en" },
+  { providers: [{ id: "cloudflare", voices: ["cloud-gemini/kore", "cloud-gemini/kore"] }], problem: "duplicate voice" },
+])("reject invalid speech settings: $problem", ({ providers, problem }) => {
+  expect(() => wranglerConfig(BASE, settings({ narration: { providers } }), false)).toThrow(problem);
+});
+
+test("omitting narration keeps all supported voices for the install language", () => {
+  const config: unknown = parse(wranglerConfig(BASE, settings({ narration: undefined }), false));
+  expect(Reflect.get(Object(config), "vars")).not.toHaveProperty("CLOUD_VOICES");
+  expect(Reflect.get(Object(config), "ai")).toEqual({ binding: "AI" });
 });

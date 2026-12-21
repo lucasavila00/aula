@@ -9,6 +9,11 @@
   "clientId": "aula-cloud",
   // The language of the repositories that the app builds: en, pt-BR or es.
   "language": "en",
+  "narration": {
+    "providers": [
+      { "id": "cloudflare", "voices": ["cloud-aura2/pandora", "cloud-gemini/kore"] }
+    ]
+  },
   // The limits of each person and of the install. Each is a whole number of 1 or more.
   "limits": {
     "buildsPerPersonPerHour": 20,

@@ -465,9 +465,16 @@ async function videoLinkPage(
   const build = current == null ? null : await readPipeline(capabilities, current.id);
   if (current == null || build == null) return failure(404, `${at} has no build yet`);
   const choices = async (id: string) => {
-    const pick = "errors" in build ? null : build.narrators?.[id];
+    if ("errors" in build) return null;
+    const pick = build.narrators?.[id];
     if (pick == null) return null;
-    return { commit: at, n: current.n, ...pick, offered: await voices(capabilities.bindings.AULA_LANGUAGE ?? "") };
+    return {
+      commit: at,
+      n: current.n,
+      ...pick,
+      cloudInitial: build.cloudInitial === true,
+      offered: await voices(capabilities.bindings),
+    };
   };
   const user = sessionUser(request);
   const href = new URL(request.url).pathname;

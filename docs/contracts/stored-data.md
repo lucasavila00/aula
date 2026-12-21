@@ -117,6 +117,7 @@ The pipeline that first creates a site determines its ID. A narration retry or a
 
 - The site result contains the `script` with the aula version, videos and cue keys. The site [snapshot](../../packages/aula-cloud-core/src/diff.ts) lets a retry reuse the site after narration fails.
 - Optional `picks.json` entries override the theme for individual videos. The passed narration result records the effective [NarratorPick](../../packages/aula-cloud-core/src/parsers.ts) for each video. The host reads the latest passed result for the site while another attempt is pending or has failed.
+- Both players read the prepared voices from the passed result through `aula-host.json`. Earlier results without `preparedVoices` use the saved IDs and the full catalog, independent of the install’s current selection.
 - The passed pipeline has its own snapshot for comparisons and publishing. A copied publish keeps the site, the narrator choices and a copy of the snapshot.
 
 aula-cloud writes each key one time. It never changes or deletes a key.
@@ -146,6 +147,10 @@ type PipelineResult = (
       videos: string[];
       script?: Pick<BuildBuilt, "aula" | "videos" | "cues">;
       narrators?: Record<string, NarratorPick>;
+      /** True when aula.json sets cloud. The initial narrator must be a cloud voice. */
+      cloudInitial?: boolean;
+      /** Display data for prepared voices, saved on successful narration and copied on publish. */
+      preparedVoices?: { id: string; name: string; description: string }[];
     }
   | {
       /** The error text. */

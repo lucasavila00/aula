@@ -45,6 +45,7 @@ import {
 } from "cloudflare:workers";
 
 import {
+  type HostData,
   type BuildMetadata,
   type BuildBuilt,
   type MissingCue,
@@ -71,7 +72,7 @@ import { buildSteps, errorsText, NO_CLI, parseMetadata, tooOldAula } from "./met
 import { type HoldState, type Lock, locked } from "./hold.ts";
 import { hostedHost, mirrorCdn, readCdn } from "./hosted.ts";
 import { readPlayer, storePlayer } from "./player-files.ts";
-import { cueKey, voices, getNarrators } from "./narration.ts";
+import { cueKey, voices, getNarrators, preparedVoices, invalidPick } from "./narration.ts";
 import { once } from "./r2.ts";
 import { pipelineOwner, QUEUED_MS, RUNNING_MS, type Results } from "./pipeline.ts";
 import {
@@ -113,6 +114,8 @@ export type Built = (
       readonly site: string;
       readonly videos: readonly string[];
       readonly script?: Pick<BuildBuilt, "aula" | "videos" | "cues"> | null | undefined;
+      readonly cloudInitial?: boolean | null | undefined;
+      readonly preparedVoices?: HostData["narration"]["narrators"] | null | undefined;
       readonly narrators?: Record<string, NarratorPick> | null | undefined;
     }
   | { readonly errors: string; readonly state: "failed" | "refused" | "stopped" }
@@ -191,13 +194,8 @@ export async function retryPipeline(
       return { refused: "select the current passed pipeline" };
     if (!prior.videos.includes(change.video)) return { refused: "the site has no such video" };
     const { narrator, preNarrators } = change;
-    if (!preNarrators.includes(narrator)) return { refused: "the pre-narrators must include the initial narrator" };
-    const offered = (await voices(settings(capabilities.bindings).language)).map((voice) => voice.id);
-    for (const voiceId of preNarrators)
-      if (!offered.includes(voiceId))
-        return {
-          refused: `the video ${change.video} asks for the narrator ${voiceId}: this install offers ${offered.join(", ")}`,
-        };
+    const refused = invalidPick(change.video, change, prior.cloudInitial === true, await voices(capabilities.bindings));
+    if (refused != null) return { refused };
     overrides = { ...prior.narrators, [change.video]: { narrator, preNarrators: [...new Set(preNarrators)] } };
   }
   const input: PipelineStart = {
@@ -588,17 +586,13 @@ export class Pipeline extends DurableObject<Env> {
     if (script == null) return fail("the site has no script");
     const { language } = settings(this.env);
     if (language !== "en" && language !== "es" && language !== "pt-BR") return fail(`unknown language ${language}`);
-    const offered = (await voices(language)).map((voice) => voice.id);
+    const offered = await voices(this.env);
     const overrides = await getNarrators(this.env, id);
     const picks = new Map<string, NarratorPick>();
     for (const video of script.videos) {
       const { narrator, preNarrators } = Object.hasOwn(overrides, video.id) ? (overrides[video.id] ?? video) : video;
-      if (!preNarrators.includes(narrator)) return fail(`the video ${video.id} needs ${narrator} in its pre-narrators`);
-      for (const voice of preNarrators)
-        if (!offered.includes(voice))
-          return fail(
-            `the video ${video.id} asks for the narrator ${voice}: this install offers ${offered.join(", ")}`,
-          );
+      const problem = invalidPick(video.id, { narrator, preNarrators }, site.cloudInitial === true, offered);
+      if (problem != null) return fail(problem);
       picks.set(video.id, { narrator, preNarrators });
     }
     const entries = new Map<string, MissingCue>();
@@ -652,7 +646,15 @@ ${tail(made.output)}`);
         if ((await bucket.head(cueKey(hash))) == null) return fail(`missing narration cue ${hash}`);
       }
     }
-    return { site: site.site, videos: site.videos, narrators: Object.fromEntries(picks), steps: steps() };
+    const narrators = Object.fromEntries(picks);
+    return {
+      site: site.site,
+      videos: site.videos,
+      cloudInitial: site.cloudInitial,
+      narrators,
+      preparedVoices: preparedVoices(narrators, offered),
+      steps: steps(),
+    };
   }
 
   private async copySite(source: string, id: string) {
@@ -891,6 +893,7 @@ ${tail(made.output)}`);
       merge = merged;
       if (onMerge != null) await onMerge(merge);
     }
+    let cloudInitial = false;
     let aulaVersion: string | null | undefined = null;
     for (const [name, command] of STEPS) {
       await steps.next(name);
@@ -901,6 +904,7 @@ ${tail(made.output)}`);
           return { built: { errors: refused, state: "failed", steps: steps.end() }, merge, step: name };
         const file = await containerCat(container, `${SOURCE}/aula.json`);
         const config = parseJson(file.output);
+        cloudInitial = config._tag === "Right" && typeof Reflect.get(Object(config.right), "cloud") === "string";
         const language: unknown = config._tag === "Right" ? Reflect.get(Object(config.right), "language") : null;
         const expected = settings(this.env).language;
         if (typeof language === "string" && language !== expected)
@@ -1009,7 +1013,7 @@ ${tail(made.output)}`);
     const kept = await keptSite(this.capabilities, id);
     if (kept != null) {
       return {
-        built: { site: kept.id, videos: kept.videos, script, steps: timedSteps() },
+        built: { site: kept.id, videos: kept.videos, cloudInitial, script, steps: timedSteps() },
         merge,
         step: null,
         snapshot: `${JSON.stringify(metadata.snapshot)}\n`,
@@ -1046,7 +1050,7 @@ ${tail(made.output)}`);
     if (stored._tag === "Left") return refuse(stored.left.message);
     if ((await tar.exitCode) !== 0) throw new Error("the tar of the site failed in the Container");
     return {
-      built: { site: stored.right.id, videos: stored.right.videos, script, steps: timedSteps() },
+      built: { site: stored.right.id, videos: stored.right.videos, cloudInitial, script, steps: timedSteps() },
       merge,
       step: null,
       snapshot: `${JSON.stringify(metadata.snapshot)}\n`,

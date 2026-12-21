@@ -136,3 +136,4 @@ export type {
   VersionProps,
   VersionRow,
 } from "./pages.ts";
+export { VOICE_TABLE, type CloudVoice } from "./voices.ts";

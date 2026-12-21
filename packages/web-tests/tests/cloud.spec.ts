@@ -1035,6 +1035,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     // the site list names on the app. The track and the seed of a video of the pages fixtures pick
     // its stems, which the asset cache has (build-sites.ts).
     await branch("carol/columns", base, async () => {
+      await edit("aula.json", '"language": "en"', `"language": "en", "cloud": "${APP}"`);
       await edit(COLUMNS, "say`Two Columns`", "say`Two Columns by Carol`");
       await edit(COLUMNS, "music: false", 'music: { seed: "a-second-music-video" }');
       await edit(COLUMNS, "  theme,\n", '  theme: { ...theme, music: { track: "major-125" } },\n');
@@ -1636,6 +1637,16 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
 
   await test.step("Play of a card plays the video in the card, from the media origin only; the code of the video calls no tool", async () => {
     const link = preview("carol/columns", "two-columns");
+    const callsBeforePlay = aiCalls().length;
+    const localInitial = await tool(bearer, "narrators", {
+      repository: "finance",
+      commit: commits["carol/columns"] ?? "",
+      video: "two-columns",
+      narrator: "aula/emma",
+      preNarrators: ["cloud-aura2/pandora", "aula/emma"],
+    });
+    expect(localInitial.refused).toBe(true);
+    expect(localInitial.text).toContain("choose a cloud voice");
     const mainBefore = main();
     await using chat = { page: await page.context().newPage(), [Symbol.asyncDispose]: () => chat.page.close() };
     const { view, log } = await showInHost(chat.page, bearer, [link]);
@@ -1652,6 +1663,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await frame.locator("main .play").click();
     await expect(frame.locator("main .caption-text")).toHaveText(/\S/u, { timeout: 60_000 });
     await expect(frame.getByRole("alert")).toBeHidden();
+    expect(aiCalls()).toHaveLength(callsBeforePlay);
     // The card offers the pre-narrators of the video.
     await press(frame.getByRole("button", { name: "Settings" }), frame);
     await frame.getByRole("menuitem", { name: /^Narrator/ }).click();

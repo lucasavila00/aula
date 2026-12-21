@@ -33,7 +33,7 @@ import { limitMcpRequest } from "./rate.ts";
 import { CUE_FOLDER, fileBody, readSite, siteFile } from "./site.ts";
 import { sitePipeline } from "./records.ts";
 import { readPipeline } from "./build.ts";
-import { CUE_HASH, cueKey, voices } from "./narration.ts";
+import { CUE_HASH, cueKey, recordedVoices } from "./narration.ts";
 import { web } from "./web.ts";
 import { blobKey, readPlayer } from "./player-files.ts";
 
@@ -210,10 +210,7 @@ async function siteResponse(
     if (result == null || "errors" in result || result.narrators == null)
       return text(404, "this site has no passed narration");
     const videos = result.narrators;
-    const used = new Set(Object.values(videos).flatMap((pick) => pick.preNarrators));
-    const narrators = (await voices(settings(capabilities.bindings).language))
-      .filter((voice) => used.has(voice.id))
-      .map(({ id: voiceId, name, description }) => ({ id: voiceId, name, description }));
+    const narrators = await recordedVoices(settings(capabilities.bindings).language, videos, result.preparedVoices);
     const host: HostData = {
       contract: CONTRACT,
       cdn: `/${CDN_FOLDER}`,
