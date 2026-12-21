@@ -56,7 +56,7 @@ export function offeredNarrators(host: PageHost, video: string, live: readonly s
   if (pick == null || !pick.preNarrators.includes(pick.narrator))
     throw new Error(`the host has no initial pre-narrator of ${video}`);
   const byId = new Map(host.narration.narrators.map((entry) => [entry.id, entry]));
-  const pre = pick.preNarrators.map((id) => {
+  const pre = Array.from(new Set(pick.preNarrators)).map((id) => {
     const row = byId.get(id);
     if (row == null) throw new Error(`the host has no narrator ${id}`);
     return row;

@@ -119,8 +119,7 @@ export interface UiState {
    * dialog shows the voices of this language, and a picked voice of another language does not
    * speak it. */
   language: NarrationLanguage;
-  /** The voices of the page (`PageData.voices`): the voices of the site that speak its language.
-   * The dialog of the voices lists only these. */
+  /** The voices offered for this video, including any pre-narrators named by the host. */
   voices: readonly string[];
   /** The host pick for the current video, if any. */
   hostNarrator: string | null | undefined;
@@ -640,8 +639,7 @@ export function banner({
   return { initial, picked: narrator.value };
 }
 
-/** True when the row `item` of the menu shows: the Narrator row on the player full when the dialog
- * of the voices has a choice (two voices of the page, or the video's voice is one), the Appearance
+/** True when the row `item` of the menu shows: the Narrator row when the player offers a voice, the Appearance
  * row when the video does not force a mode. */
 export function rowShown(state: UiState, item: ItemId): boolean {
   if (item === "narrator") return state.voices.length > 0;
@@ -1251,7 +1249,8 @@ export function reduce(state: UiState, event: UiEvent): Step {
         state.page === "full" &&
         state.settings.narrator._tag === "video" &&
         state.hostNarrator == null &&
-        initial?.startsWith("cloud-") === true;
+        initial != null &&
+        !state.voices.includes(initial);
       return same({
         ...state,
         dialog: state.dialog || unavailable,

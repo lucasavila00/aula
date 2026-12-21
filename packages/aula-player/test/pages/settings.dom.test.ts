@@ -456,6 +456,12 @@ test("the Narrator row shows the setting: 'Auto · <initial>', or the name of th
   expect(item("narrator").getAttribute("aria-label")).toBe("Narrator: Auto · Emma");
 });
 
+test("Use initial is absent when the site does not offer the video's local voice", async () => {
+  const { page } = await settingsPage(memory(), ["aula/emma"]);
+  onMaeve(page);
+  expect(voiceRows().map((row) => row.dataset["voice"])).toEqual(["aula/emma"]);
+});
+
 test("the dialog lists 'Use initial', then British English with Emma first, then American English", async () => {
   const { page } = await settingsPage(memory(), pageVoices("en"));
   onMaeve(page);

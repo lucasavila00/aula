@@ -38,6 +38,8 @@ export async function projectNarrator(
 
 /** The player's setting of the voice. */
 export interface VoiceChoice {
+  /** The live voices of the page, supplied once when opening the build. */
+  liveVoices?: readonly string[] | null | undefined;
   preNarrators?: readonly string[] | null | undefined;
   /** "Use initial" (null, the default) or the id of the picked voice. */
   picked: string | null | undefined;

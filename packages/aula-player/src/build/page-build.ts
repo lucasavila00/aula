@@ -100,7 +100,7 @@ export function getBuildClientMemoized(
     const data = pageData(capabilities.document);
     const voices = choiceOf(readSettings(capabilities.settings, data.voices).narrator, null);
     return buildClient(
-      openBuild(capabilities, narrator, voices),
+      openBuild(capabilities, narrator, { ...voices, liveVoices: data.voices }),
       () => capabilities.files.files(),
       (stage) => {
         splash.engine(stage === "engine" ? "project" : "done");
