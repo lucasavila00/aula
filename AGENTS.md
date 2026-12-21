@@ -30,7 +30,8 @@ pnpm install
 - Keep inference imports lazy (`packages/aula-voice/src/node.ts`).
 - Hard-wire good defaults. Do not add settings, flags or version fields unless something must vary.
 - Dead code fails CI (knip, `cargo shear`, rustc's `dead_code`): delete it. Make a Rust item `pub` only when another crate uses it.
-- Until aula v1, an aula-cloud install is disposable ([ADR 27](docs/adr/27-cloud-reset-before-v1.md)): write no migration, upgrade code or support for data of an older release. Change the D1 schema, the R2 layout or a link format in place.
+- Until aula v1, we can reset an aula-cloud install ([ADR 27](docs/adr/27-cloud-reset-before-v1.md)): write no code that supports the R2 files or the links of an older release. Change the R2 layout or a link format in place.
+- A change of the D1 tables of aula-cloud is a new file in `packages/aula-cloud/migrations/` ([ADR 42](docs/adr/42-cloud-forward-migrations.md)). A released file never changes.
 
 ## Errors
 

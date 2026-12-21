@@ -21,7 +21,8 @@
   },
   // With no name and no ID, the first deploy makes the bucket, the database and the namespace.
   "r2_buckets": [{ "binding": "BUNDLES" }],
-  "d1_databases": [{ "binding": "DB" }],
+  // `wrangler d1 migrations apply` applies the files of migrations_dir, which make the tables.
+  "d1_databases": [{ "binding": "DB", "migrations_dir": "../node_modules/@beff/aula-cloud/migrations" }],
   // The clients, grants and tokens of the OAuth server of the MCP clients, and the cache of git
   // (the refs and the versions of each repository).
   "kv_namespaces": [{ "binding": "OAUTH_KV" }, { "binding": "CACHE" }],

@@ -1,5 +1,7 @@
-# ADR 27: Until aula v1, an install of aula-cloud is disposable
+# ADR 27: Before aula v1, we can reset an install of aula-cloud
 
-Change stored formats in place. If a release breaks an install, reset the install and deploy again. This includes the Worker, D1, R2 and the repositories in Cloudflare Artifacts.
+Before aula v1, a release can need a reset of the install. A reset deletes the Worker, the D1 database, the R2 files and the repositories in Cloudflare Artifacts. Then the install is deployed again.
 
-During pre-v1 development the cost of maintaining migrations exceeds the value of the test data. This policy applies to the install. The shared [asset host](38-asset-host.md) is independent.
+Change the format of an R2 file or of a link in place. Before v1, code that reads old files costs more than the test data is worth. For the D1 database, obey [ADR 42](42-cloud-forward-migrations.md).
+
+This rule applies to the install. The shared [asset host](38-asset-host.md) is independent.

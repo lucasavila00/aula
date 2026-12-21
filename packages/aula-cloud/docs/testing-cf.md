@@ -46,7 +46,7 @@ The test uses only the included amounts.
 
 ## 2. The install
 
-Do steps 1, 2 and 4 to 6 of [The first install](../OPERATING.md#the-first-install) of OPERATING.md, in a folder `videos-app`, with `@beff/aula-cloud@<V>` in place of `@latest`, the values above, `"language": "en"` and the token of [Before you start](#before-you-start).
+Do steps 1, 2 and 4 to 7 of [The first install](../OPERATING.md#the-first-install) of OPERATING.md, in a folder `videos-app`, with `@beff/aula-cloud@<V>` in place of `@latest`, the values above, `"language": "en"` and the token of [Before you start](#before-you-start).
 
 | Check                                                                                                                                              | Expected                                                                                                       |
 | -------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |

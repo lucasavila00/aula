@@ -1,6 +1,6 @@
 # aula-cloud infrastructure
 
-An install of aula-cloud runs on one Cloudflare account. This document lists each Cloudflare product that an install uses, and the resources that a deploy makes. The Wrangler config of the release (`packages/aula-cloud/wrangler.base.jsonc`) declares all of them.
+An install of aula-cloud runs on one Cloudflare account. This document lists each Cloudflare product that an install uses, and the resources that `wrangler deploy` makes. `wrangler d1 migrations apply` makes the tables of the D1 database. The Wrangler config of the release (`packages/aula-cloud/wrangler.base.jsonc`) declares all of them.
 
 ## Terms
 

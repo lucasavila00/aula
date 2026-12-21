@@ -1,5 +1,5 @@
-// The names of the drafts (src/drafts.ts): the table is made on first use, the first push names a
-// draft and a later push or rename keeps it, and a draft with no row falls back to its branch.
+// The names of the drafts (src/drafts.ts): the first push names a draft and a later push or
+// rename keeps it, and a draft with no row falls back to its branch.
 
 import { expect, test } from "vitest";
 
@@ -7,7 +7,7 @@ import { displayDraftName, draftName, draftNamesOf, nameDraft, renameDraft } fro
 import { bindingsOf } from "./capabilities.ts";
 import { memoryD1 } from "./d1.ts";
 
-test("a draft with no row shows its branch, and the table is made on first use", async () => {
+test("a draft with no row shows its branch", async () => {
   const db = memoryD1(async () => {});
   const capabilities = bindingsOf({ DB: db });
   expect(await draftName(capabilities, "finance", "ana/intro")).toBeUndefined();

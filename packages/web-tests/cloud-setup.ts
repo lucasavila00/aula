@@ -427,8 +427,8 @@ async function writeWrangler(app: string): Promise<void> {
 
 /** An install in `app`, as a company makes it: a copy of example/ of @beff/aula-cloud, with
  * `cloud` (the packed @beff/aula-cloud) in place of the one on npm, after `npm install` and `npx
- * aula-cloud wrangler`, and the .dev.vars of `wrangler dev`. With `limits`, writes them to
- * aula-cloud.jsonc before `npx aula-cloud wrangler`. */
+ * aula-cloud wrangler`, the tables of the local D1 database, and the .dev.vars of `wrangler dev`.
+ * With `limits`, writes them to aula-cloud.jsonc before `npx aula-cloud wrangler`. */
 export async function install(app: string, cloud: string, limits?: InstallLimits | null | undefined): Promise<void> {
   await cp(join(ROOT, "packages/aula-cloud/example"), app, { recursive: true });
   const project: unknown = JSON.parse(await readFile(join(app, "package.json"), "utf8"));
@@ -443,6 +443,8 @@ export async function install(app: string, cloud: string, limits?: InstallLimits
   if (limits != null) await writeLimits(app, limits);
   run("npm", ["install", "--no-audit", "--no-fund"], app);
   await writeWrangler(app);
+  const local = ["--local", "--persist-to", ".wrangler/state", "--config", GENERATED_CONFIG];
+  run("npx", ["wrangler", "d1", "migrations", "apply", "DB", ...local], app);
 }
 
 /** aula's asset cache (`AULA_CACHE`, or ~/.cache/aula/assets): CI keeps it between runs. */

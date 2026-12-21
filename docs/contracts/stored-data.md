@@ -1,6 +1,6 @@
 # Contract: aula-cloud stored data
 
-An aula-cloud install stores its data in Cloudflare D1, R2, KV and Artifacts. From v1, each new release must read or migrate the durable records of earlier releases. Before v1, an install can reset its data.
+An aula-cloud install stores its data in Cloudflare D1, R2, KV and Artifacts. [ADR 42](../adr/42-cloud-forward-migrations.md) says which data a new release keeps. Before v1, an install can reset its data ([ADR 27](../adr/27-cloud-reset-before-v1.md)).
 
 ## Terms
 
@@ -34,6 +34,8 @@ The library `@cloudflare/workers-oauth-provider` owns the format of the OAuth re
 A Pipeline holds its deadline and alarm while a build is active. The BuildGate tracks occupied slots. After a deploy, the Worker must finish or stop interrupted work and release its slot.
 
 ## D1
+
+The migration files in `packages/aula-cloud/migrations/` make these tables.
 
 ### `pipelines`
 

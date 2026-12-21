@@ -1,8 +1,7 @@
 // The names of the drafts: a row of the D1 table `drafts`, keyed by the repository and the branch
 // of the draft. A draft is a branch with a name: the branch is its id in git, and the name is what
-// people read (ADR 31). It is not git work, and a rename never touches a ref. Until v1 an install
-// is disposable (ADR 27): the Worker makes the table on first use, with no migration. A draft
-// with no row has its branch as its name, the default name of a draft.
+// people read (ADR 31). It is not git work, and a rename never touches a ref. A draft with
+// no row has its branch as its name, the default name of a draft.
 
 import type { Capabilities } from "@beff/diy";
 
@@ -14,31 +13,12 @@ interface DraftRow {
   readonly name: string;
 }
 
-/** The D1 databases whose `drafts` table this isolate has made. */
-const ready = new WeakMap<D1Database, Promise<void>>();
-
-async function makeTable(capabilities: Capabilities<BindingsCapability>): Promise<void> {
-  await capabilities.bindings.DB.prepare(
-    "CREATE TABLE IF NOT EXISTS drafts (repository TEXT NOT NULL, branch TEXT NOT NULL, name TEXT NOT NULL, PRIMARY KEY (repository, branch))",
-  ).run();
-}
-
-/** Makes the `drafts` table when it is not there yet. */
-function ensureTable(capabilities: Capabilities<BindingsCapability>): Promise<void> {
-  const current = ready.get(capabilities.bindings.DB);
-  if (current != null) return current;
-  const created = makeTable(capabilities);
-  ready.set(capabilities.bindings.DB, created);
-  return created;
-}
-
 /** The name of the draft `branch` of `repository`, or null when it has no row. */
 export async function draftName(
   capabilities: Capabilities<BindingsCapability>,
   repository: string,
   branch: string,
 ): Promise<string | null | undefined> {
-  await ensureTable(capabilities);
   const row = await capabilities.bindings.DB.prepare("SELECT name FROM drafts WHERE repository = ? AND branch = ?")
     .bind(repository, branch)
     .first<{ readonly name: string }>();
@@ -50,7 +30,6 @@ export async function draftNamesOf(
   capabilities: Capabilities<BindingsCapability>,
   repository: string,
 ): Promise<ReadonlyMap<string, string>> {
-  await ensureTable(capabilities);
   const result = await capabilities.bindings.DB.prepare("SELECT branch, name FROM drafts WHERE repository = ?")
     .bind(repository)
     .all<DraftRow>();
@@ -64,7 +43,6 @@ export async function nameDraft(
   branch: string,
   name: string,
 ): Promise<void> {
-  await ensureTable(capabilities);
   await capabilities.bindings.DB.prepare(
     "INSERT INTO drafts (repository, branch, name) VALUES (?, ?, ?) ON CONFLICT(repository, branch) DO NOTHING",
   )
@@ -79,7 +57,6 @@ export async function renameDraft(
   branch: string,
   name: string,
 ): Promise<void> {
-  await ensureTable(capabilities);
   await capabilities.bindings.DB.prepare(
     "INSERT INTO drafts (repository, branch, name) VALUES (?, ?, ?) ON CONFLICT(repository, branch) DO UPDATE SET name = excluded.name",
   )
