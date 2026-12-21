@@ -467,7 +467,7 @@ async function mainPage(
 async function draftOfVideo(
   capabilities: Capabilities<BindingsCapability>,
   { repository, branch }: PipelineRecord,
-): Promise<DraftOfVideo | null> {
+): Promise<DraftOfVideo | null | undefined> {
   return branch === "main" ? null : { branch, name: await displayDraftName(capabilities, repository, branch) };
 }
 

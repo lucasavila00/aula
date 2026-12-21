@@ -26,7 +26,7 @@ export type Where =
       readonly page: "video";
       readonly repository: string;
       /** The draft of the video, or null for a video of main. */
-      readonly draft: DraftOfVideo | null;
+      readonly draft: DraftOfVideo | null | undefined;
       readonly title: string;
       readonly href: string;
     }
@@ -40,7 +40,8 @@ export async function shownRepositories(capabilities: Capabilities<BindingsCapab
 
 /** The path of the top bar of a page. The bar shows the last level: the video on a page of a video,
  * and the repository on each other page of a repository. The menu of the bar lists all the levels: a
- * video of a draft has its draft between the project and the video. The home pages have one level, "Projects". */
+ * video of a draft has its draft between the project and the video. The home pages have one level,
+ * "Projects". */
 function pathOf(where: Where): readonly TopBarLevel[] {
   if (where.page === "home") return [{ kind: "projects", name: "Projects", href: "/" }];
   if (where.page === "error") return [{ kind: "projects", name: "Error", href: "/" }];

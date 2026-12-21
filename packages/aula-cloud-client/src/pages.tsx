@@ -1104,8 +1104,8 @@ function HeadBanner({
 
 /** The page of a draft, in the order of a review: its name and branch with Close and Publish, why
  * Publish refused, its errors in code mode, its two tabs (Changes from its base, the default, and
- * the Videos of its newest passed build), and in code mode the commits that Publish squashes. Code mode adds the ids, the commit hash and
- * the code diff against its reviewed base. */
+ * the Videos of its newest passed build), and in code mode the commits that Publish squashes. Code
+ * mode adds the ids, the commit hash and the code diff against its reviewed base. */
 export function Branch(
   props: BranchProps & StoryArtifacts & { readonly capabilities: Capabilities<CloudInertiaCapability> },
 ) {
