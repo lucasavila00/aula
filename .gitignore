@@ -27,6 +27,8 @@ packages/aula-method/package.publish.json
 packages/aula-cloud/package.publish.json
 # The static build of the Storybook (`pnpm build-storybook`).
 packages/aula-storybook/storybook-static/
+# The player and the fixture videos of its happy path stories (build-player-site.ts).
+packages/aula-storybook/player-site/
 # The repository's LICENSE that prepack.ts copies into each published package while it packs.
 packages/aula/LICENSE
 packages/aula-cli/LICENSE
