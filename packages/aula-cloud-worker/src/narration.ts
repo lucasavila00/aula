@@ -12,18 +12,21 @@ function enabled(env: Env) {
   );
 }
 
-async function catalog(language: string, remote: readonly CloudVoice[]) {
+export async function voices(env: Env) {
+  const language = env.AULA_LANGUAGE ?? "";
   const local = (await cloud())
     .localVoices(language)
     .map(([id, name, description]) => ({ id, name, description, languages: [language], provider: "local" }));
   return [
     ...local,
-    ...remote.map(({ id, name, description, languages, provider }) => ({ id, name, description, languages, provider })),
+    ...enabled(env).map(({ id, name, description, languages, provider }) => ({
+      id,
+      name,
+      description,
+      languages,
+      provider,
+    })),
   ];
-}
-
-export async function voices(env: Env) {
-  return await catalog(env.AULA_LANGUAGE ?? "", enabled(env));
 }
 
 export function invalidPick(
@@ -46,15 +49,6 @@ export function invalidPick(
 export function preparedVoices(picks: Record<string, NarratorPick>, offered: HostData["narration"]["narrators"]) {
   const used = new Set(Object.values(picks).flatMap((pick) => pick.preNarrators));
   return offered.filter((voice) => used.has(voice.id)).map(({ id, name, description }) => ({ id, name, description }));
-}
-
-/** Builds made before voice selection stored only IDs. Ignore install filters for these recordings. */
-export async function recordedVoices(
-  language: string,
-  picks: Record<string, NarratorPick>,
-  saved: HostData["narration"]["narrators"] | null | undefined,
-) {
-  return saved ?? preparedVoices(picks, await catalog(language, VOICE_TABLE));
 }
 
 export async function getNarrators(env: Env, pipeline: string): Promise<Record<string, NarratorPick>> {

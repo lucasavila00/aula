@@ -33,7 +33,7 @@ import { limitMcpRequest } from "./rate.ts";
 import { CUE_FOLDER, fileBody, readSite, siteFile } from "./site.ts";
 import { sitePipeline } from "./records.ts";
 import { readPipeline } from "./build.ts";
-import { CUE_HASH, cueKey, recordedVoices } from "./narration.ts";
+import { CUE_HASH, cueKey } from "./narration.ts";
 import { web } from "./web.ts";
 import { blobKey, readPlayer } from "./player-files.ts";
 
@@ -207,10 +207,10 @@ async function siteResponse(
     // The CDN files are in the CDN folder of this origin, the cues in the folder of the site.
     const pipeline = await sitePipeline(capabilities, id);
     const result = pipeline == null ? null : await readPipeline(capabilities, pipeline);
-    if (result == null || "errors" in result || result.narrators == null)
+    if (result == null || "errors" in result || result.narrators == null || result.preparedVoices == null)
       return text(404, "this site has no passed narration");
     const videos = result.narrators;
-    const narrators = await recordedVoices(settings(capabilities.bindings).language, videos, result.preparedVoices);
+    const narrators = result.preparedVoices;
     const host: HostData = {
       contract: CONTRACT,
       cdn: `/${CDN_FOLDER}`,

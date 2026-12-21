@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 
 import { expect, test } from "vitest";
 
-import { voices, speak, invalidPick, recordedVoices, preparedVoices } from "../src/narration.ts";
+import { voices, speak, invalidPick, preparedVoices } from "../src/narration.ts";
 import { bindingsOf, NO_NETWORK } from "./capabilities.ts";
 
 /** One call of the fake `AI` binding. */
@@ -159,7 +159,9 @@ test("two English installs can offer different cloud voices without changing sav
   expect(
     (await voices(second.capabilities.bindings)).filter((row) => row.provider === "cloudflare").map((row) => row.id),
   ).toEqual([kore]);
-  expect((await voices(bindingsOf({}).bindings)).some((row) => row.provider === "cloudflare")).toBe(false);
+  expect(
+    (await voices(bindingsOf({ AULA_LANGUAGE: "en" }).bindings)).some((row) => row.provider === "cloudflare"),
+  ).toBe(false);
   expect(await speak(second.capabilities, pandora, "Hello")).toMatchObject({
     failed: expect.stringContaining(pandora),
   });
@@ -167,8 +169,6 @@ test("two English installs can offer different cloud voices without changing sav
   const picks = { intro: { narrator: pandora, preNarrators: [pandora] } };
   const saved = preparedVoices(picks, offered);
   expect(saved).toEqual([{ id: pandora, name: "Pandora", description: "English · Aura 2" }]);
-  expect(await recordedVoices("en", picks, saved)).toBe(saved);
-  expect(await recordedVoices("en", picks, undefined)).toEqual(saved);
 });
 
 test("a cloud video requires a prepared cloud initial voice but can also prepare a local voice", async () => {
