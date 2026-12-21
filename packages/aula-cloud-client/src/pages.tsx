@@ -112,6 +112,9 @@ const PAGE = "font-app text-[14px] leading-5 text-kumo-default";
 /** The focus ring of every control of a page: 2 px, 2 px out, in the brand colour. */
 const FOCUS =
   "[:where(&)_:focus-visible]:outline-2 [:where(&)_:focus-visible]:outline-solid [:where(&)_:focus-visible]:outline-offset-2 [:where(&)_:focus-visible]:outline-kumo-brand";
+/** The focus ring of a link in a box that cuts what is out of it (the row of tabs, a list with round
+ * corners): the ring is inside the link. */
+const FOCUS_INSIDE = "focus-visible:-outline-offset-2";
 /** The shell of the pages: one column of 1360 px with the gutter of the mockup. */
 const SHELL = "mx-auto flex max-w-[1360px] flex-col gap-8 px-10 py-6 upto640:gap-5 upto640:p-4";
 /** The edge of a card, the fill of a banner and a card, and the shadow of the mockup. */
@@ -282,7 +285,7 @@ function Tabs({
           capabilities={capabilities}
           {...link}
           aria-current={current === id ? "page" : undefined}
-          className={`${TAB} ${
+          className={`${TAB} ${FOCUS_INSIDE} ${
             current === id
               ? "border-kumo-brand text-kumo-strong"
               : "border-transparent text-kumo-subtle hover:border-kumo-line hover:text-kumo-default"
@@ -1483,7 +1486,7 @@ export function Commits({
                 capabilities={capabilities}
                 to="/projects/{repository}/commit/{commit}"
                 params={{ repository, commit: commit.hash }}
-                className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 hover:bg-kumo-tint"
+                className={`flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 hover:bg-kumo-tint ${FOCUS_INSIDE}`}
               >
                 <span className="flex min-w-0 flex-1 basis-64 flex-col gap-1">
                   <span className="font-medium text-kumo-strong">{commitSubject(commit.message)}</span>
@@ -2018,7 +2021,7 @@ export function History({
                 capabilities={capabilities}
                 to="/projects/{repository}/history/{version}"
                 params={{ repository, version: version.number }}
-                className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 hover:bg-kumo-tint"
+                className={`flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 hover:bg-kumo-tint ${FOCUS_INSIDE}`}
               >
                 <span className="flex min-w-0 flex-1 basis-64 flex-col gap-1">
                   <span className="font-medium text-kumo-strong">
