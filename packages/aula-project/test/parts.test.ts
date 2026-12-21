@@ -29,7 +29,7 @@ const DISK = Capabilities.create<AssetsCapability | FsCapability | RunStorageCap
   fs: { ...fs, existsSync, statSync, readFileSync },
 });
 
-/** The findings of the lazy parts of the video `demo` of a repository with `files`, as `aula site` finds
+/** The findings of the lazy parts of the video `demo` of a repository with `files`, as `aula build` finds
  * them: the files of its bundle are written and imported, in a temporary folder. */
 async function findingsOf(files: Record<string, string>): Promise<Diagnostic[]> {
   await using folder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-parts-"));
@@ -43,7 +43,7 @@ async function findingsOf(files: Record<string, string>): Promise<Diagnostic[]> 
     bundle.files,
     { "@beff/aula": aula, "@beff/aula-method": aula },
     (url) => import(/* @vite-ignore */ url),
-    // The frames of the files map to the files of the tree, as in `aula site`.
+    // The frames of the files map to the files of the tree, as in `aula build`.
     (at, map) => {
       maps.add(pathToFileURL(at).href, map, SOURCE_PREFIX);
       maps.add(at, map, SOURCE_PREFIX);

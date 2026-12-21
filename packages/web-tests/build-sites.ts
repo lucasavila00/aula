@@ -1,9 +1,9 @@
 // `pnpm --filter web-tests sites`: builds the static sites of the web tests (sites.ts) with
-// `aula site`, all at the same time. The `test` script runs it before `playwright test`, and CI
+// `aula build`, all at the same time. The `test` script runs it before `playwright test`, and CI
 // runs it in its own step, with the selected projects in `SELECT` or the arguments: only the
 // sites that their groups read are built. The servers of playwright.config.ts only serve the
 // folders. Each site is built with `--copy-cdn`: it serves the voice, Phonon and
-// music files from its own `aula-cdn/`, which `aula site` fills from the asset cache with the
+// music files from its own `aula-cdn/`, which `aula build` fills from the asset cache with the
 // product's download. So the web tests never download from the internet (#1530). A failed build
 // stops with its error and its exit code.
 import { spawn } from "node:child_process";
@@ -28,7 +28,7 @@ const CLI = fileURLToPath(new URL("../aula-cli/src/cli.ts", import.meta.url));
 
 type Site = "pages" | "fixtures" | "base" | "offline";
 
-/** The repository of each site, and the arguments of `aula site` in it. */
+/** The repository of each site, and the arguments of `aula build` in it. */
 const BUILDS: readonly (readonly [Site, string, readonly string[]])[] = [
   ["pages", "fixtures/pages", [PAGES_SITE, "--copy-cdn"]],
   ["fixtures", "fixtures", [FIXTURES_SITE, "--copy-cdn"]],
@@ -46,11 +46,11 @@ const SITE_OF_GROUP: Readonly<Record<string, readonly Site[]>> = {
   cloud: ["fixtures", "pages"],
 };
 
-/** Runs `aula site <args>` in the repository `repository`; resolves to null when it succeeds, else to
+/** Runs `aula build <args>` in the repository `repository`; resolves to null when it succeeds, else to
  * the reason. */
 const build = ([, repository, args]: readonly [Site, string, readonly string[]]): Promise<string | null | undefined> =>
   new Promise((resolve) => {
-    const child = spawn(process.execPath, [CLI, "site", ...args], {
+    const child = spawn(process.execPath, [CLI, "build", ...args], {
       cwd: path.join(ROOT, repository),
       stdio: "inherit",
     });
@@ -103,7 +103,7 @@ if (groups == null || groups.has("cloud")) {
 }
 const failed = builds.flatMap(([, repository, args], i) => {
   const reason = results[i];
-  return reason == null ? [] : [`${repository}: aula site ${args.join(" ")}: ${reason}`];
+  return reason == null ? [] : [`${repository}: aula build ${args.join(" ")}: ${reason}`];
 });
 if (failed.length > 0) {
   for (const line of failed) console.error(line);

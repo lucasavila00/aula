@@ -836,7 +836,7 @@ test("without a host the Narrator dialog opens for a live voice", () => {
   expect(ui.state.settings.narrator).toEqual({ _tag: "viewer", value: "aula/george" });
 });
 
-test("a site of aula site --copy-cdn lists only the voices it bundles in the dialog (#1560); another site lists every voice", () => {
+test("a site of aula build --copy-cdn lists only the voices it bundles in the dialog (#1560); another site lists every voice", () => {
   open(fakeEdge(memory()), null, ["aula/george", "phonon/hugh"]);
   settingsButton().click();
   menuItem("narrator").click();

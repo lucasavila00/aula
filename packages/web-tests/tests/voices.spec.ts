@@ -5,7 +5,7 @@ import { press } from "../controls.ts";
 import { catalogLanguage } from "aula-engine";
 import { CATALOG } from "../hosts.ts";
 
-// The one test that downloads a Phonon voice (#1049), on the isolated page of `aula web` in fixtures,
+// The one test that downloads a Phonon voice (#1049), on the isolated page of `aula dev` in fixtures,
 // with the real narrators: fixtures/voice-phonon recommends phonon/maeve. The rules of the voice
 // setting, the dialog, the toasts and the kept settings have tests with no browser (src/ui/ of
 // aula-player), and the reuse of the runtime and of the model in a worker has its own test

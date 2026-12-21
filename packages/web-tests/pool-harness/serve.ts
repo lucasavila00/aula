@@ -39,7 +39,7 @@ async function bundles(): Promise<Map<string, string>> {
 
 let built: Promise<Map<string, string>> | null | undefined = null;
 
-/** The headers of cross-origin isolation, as `aula web` sends them: the thread build of Phonon
+/** The headers of cross-origin isolation, as `aula dev` sends them: the thread build of Phonon
  * needs an isolated page (#934). */
 const ISOLATED = { "Cross-Origin-Opener-Policy": "same-origin", "Cross-Origin-Embedder-Policy": "require-corp" };
 

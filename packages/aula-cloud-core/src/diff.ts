@@ -1,4 +1,4 @@
-// The snapshot of a build (`aula site --json-metadata`) and the diff of two snapshots (`aula
+// The snapshot of a build (`aula build --json-metadata`) and the diff of two snapshots (`aula
 // diff`, WIT `diff-snapshots`), as aula-cloud stores and renders them. The Worker validates the
 // snapshot of the metadata file with Beff before it stores it: it is user input. A diff is made
 // on demand from two stored snapshots and is never stored.
@@ -29,7 +29,7 @@ export type SnapshotVideoEntry = {
   readonly chapters: readonly SnapshotChapterEntry[];
 };
 
-/** The snapshot that the metadata file of `aula site` has. */
+/** The snapshot that the metadata file of `aula build` has. */
 export type Snapshot = {
   readonly aula: string;
   readonly videos: readonly SnapshotVideoEntry[];

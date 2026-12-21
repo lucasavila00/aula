@@ -14,7 +14,7 @@ export interface RunLog extends Disposable {
   readonly log: Log;
   /** Holds the line `line` for the end of the run. */
   notice(line: string): void;
-  /** Prints the held notices now: for a command that does not end (`aula web`). */
+  /** Prints the held notices now: for a command that does not end (`aula dev`). */
   flush(): void;
 }
 

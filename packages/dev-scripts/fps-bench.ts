@@ -6,7 +6,7 @@
 // - in Node, for each project: the size of the scene of each chapter (raw and gzip), its keys and
 //   its holds, and the time of `renderChapter` for every chapter (the median of 3 passes). The
 //   chapters are narrated first with aula-voice, outside the timing;
-// - in headless Chromium, with the GPU and with `--disable-gpu`, on the Pages build (`aula site`
+// - in headless Chromium, with the GPU and with `--disable-gpu`, on the Pages build (`aula build`
 //   of the folders), with the stage at 1280×720 pixels: for each project, the time from the load
 //   of the page of the video to `data-build="done"`, then the playback of each chapter for `WINDOW` seconds:
 //   the p95 time of a paint in the render worker, the mean and p95 time between two animation
@@ -109,7 +109,7 @@ interface BenchChapter {
   holds: number;
 }
 
-/** The scene build of `folder` in Node, as the watch path of `aula web` runs it. */
+/** The scene build of `folder` in Node, as the watch path of `aula dev` runs it. */
 async function nodeBuild(folder: string): Promise<{ seconds: number[]; chapters: BenchChapter[] }> {
   const esbuild = await import("esbuild-wasm");
   const parent = path.dirname(path.resolve(root, folder));
@@ -208,7 +208,7 @@ async function serve(folder: string): Promise<{ url: string } & AsyncDisposable>
       return;
     }
     void fs.readFile(file).then((body) => {
-      // The isolation headers of `aula web`: the page is cross-origin isolated at once and does not
+      // The isolation headers of `aula dev`: the page is cross-origin isolated at once and does not
       // load again through the service worker.
       response.writeHead(200, {
         "content-type": types[path.extname(file)] ?? "application/octet-stream",
@@ -388,13 +388,13 @@ for (const folder of folders) {
 }
 
 // The Pages build of the web app has the engine that `pnpm build:engine` made.
-log.out("== Pages build and `aula site`");
+log.out("== Pages build and `aula build`");
 const site = path.join(out, "site");
 await fs.rm(site, { recursive: true, force: true });
-// `aula site` runs in the repository of the videos: the parent folder of the first one.
+// `aula build` runs in the repository of the videos: the parent folder of the first one.
 for (const [args, cwd] of [
   [["--filter", "@beff/aula-player", "build"], root],
-  [["aula", "site", site], path.join(root, path.dirname(folders[0] ?? "fixtures/x"))],
+  [["aula", "build", site], path.join(root, path.dirname(folders[0] ?? "fixtures/x"))],
 ] as const) {
   const run = spawnSync("pnpm", args, { cwd, stdio: ["ignore", "ignore", "inherit"] });
   if (run.status !== 0) throw new Error(`pnpm ${args.join(" ")} failed`);

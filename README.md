@@ -28,7 +28,7 @@ explains it to someone with no finance background.
 Use the aula-video skill.
 ```
 
-Then you get the video. On your computer, the agent gives you a link (`aula web`), and the video plays in your browser. In a chat, the agent gives you an MP4 file with captions (`aula export`).
+Then you get the video. On your computer, the agent gives you a link (`aula dev`), and the video plays in your browser. In a chat, the agent gives you an MP4 file with captions (`aula export`).
 
 Watch it, and tell the agent what to change. [The docs](https://lucasavila00.github.io/aula/docs/) have the ways to ask, to change and to share.
 

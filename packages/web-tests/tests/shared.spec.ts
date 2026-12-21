@@ -6,12 +6,12 @@ import { idleNarrators } from "../idle-narrator.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
 import { fastNarrators } from "../fast-narrator.ts";
 
-// The output that `aula web` and `aula site` share (ADR 04), in a browser: this file runs on `aula web`
-// in fixtures (the node group) and on the site that `aula site` in fixtures made, on a static server
+// The output that `aula dev` and `aula build` share (ADR 04), in a browser: this file runs on `aula dev`
+// in fixtures (the node group) and on the site that `aula build` in fixtures made, on a static server
 // with no fallback to a page (the site group). The landing page, the media files in the page, and the
 // isolation of the page. The HTTP answers and the files (the paths, the titles, the Open Graph
 // tags, the site list, `media/`, the 404 of an unknown path, the splash, the headers) need no
-// browser: web.test.ts and site.test.ts of @beff/aula-cli check them. The URL of each video and the
+// browser: dev.test.ts and build.test.ts of @beff/aula-cli check them. The URL of each video and the
 // title of the page are rules of the workspace (aula-player's workspace.test.ts); routes.spec.ts
 // keeps one test of them in a browser. The narrator is a fake, so CI downloads no model.
 
@@ -149,7 +149,7 @@ test.describe("cross-origin isolation (#933)", () => {
   // The other tests block service workers (playwright.config.ts).
   test.use({ serviceWorkers: "allow" });
 
-  test("the page is isolated: by the headers of aula web on its first load, or by the service worker of a static host after one load again", async ({
+  test("the page is isolated: by the headers of aula dev on its first load, or by the service worker of a static host after one load again", async ({
     page,
   }) => {
     // On the static site, isolation.spec.ts makes each check of this test: the list shows, and the
@@ -164,7 +164,7 @@ test.describe("cross-origin isolation (#933)", () => {
     await videosTab(page);
     await expect(page.locator("nav ol button").first()).toBeVisible({ timeout: 60_000 });
     await expect.poll(() => page.evaluate(() => crossOriginIsolated), { timeout: 60_000 }).toBe(true);
-    // `aula web` sends the headers (web.test.ts checks them): no service worker, and no load again.
+    // `aula dev` sends the headers (dev.test.ts checks them): no service worker, and no load again.
     // isolation.spec.ts tests the service worker of a static host.
     expect(await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length)).toBe(0);
     expect(documents).toBe(1);

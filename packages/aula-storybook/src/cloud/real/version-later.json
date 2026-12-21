@@ -22,6 +22,7 @@
     "user": "lucas@example.com",
     "email": "lucas@example.com",
     "codeMode": false,
+    "about": { "name": "aula-cloud", "version": "0.43.2", "commit": null },
     "signIn": null
   },
   "repository": "test123",

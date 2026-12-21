@@ -1,7 +1,7 @@
 // The request for aula-voice's weight file. The build writes this classic script into the
 // `<head>` of `index.html` (vite.ts). The script is the one place that starts the 34 MB download
 // (`startVoiceRequest`, src/narrator/voice-request.ts, a lazy of the page's `Lazy.scope`). On a
-// page that plays a video (`VIDEO_PAGE_MARK`, which `aula site` writes), it starts at the first
+// page that plays a video (`VIDEO_PAGE_MARK`, which `aula build` writes), it starts at the first
 // byte of the HTML: in parallel with the 3 MB entry script and the engine, not after them.
 // Another page
 // (the landing page, the page of a series) does not download it. The app calls

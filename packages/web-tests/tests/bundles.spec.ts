@@ -88,7 +88,7 @@ for (const [change, message] of [
     await page.goto(`${site.url}${VIDEO}/`);
     const alert = page.getByRole("alert");
     await expect(alert).toContainText(message, { timeout: 120_000 });
-    await expect(alert).toContainText("aula site");
+    await expect(alert).toContainText("aula build");
     await expect(page.locator("main")).toHaveAttribute("data-build", "failed");
   });
 }

@@ -1,6 +1,6 @@
-// The entry file of the player full, the page of `aula site` and `aula web` (ADR 04): the app with the files of the
+// The entry file of the player full, the page of `aula build` and `aula dev` (ADR 04): the app with the files of the
 // site root (the site list that the page's data names, and the bundle of each video), and the change events of
-// `aula web` (`changes`). aula-voice in the browser is its narrator. The page is one app (#1281):
+// `aula dev` (`changes`). aula-voice in the browser is its narrator. The page is one app (#1281):
 // its router (aula-player's src/pages/router.tsx) gives each view of each video its URL, and a move
 // between them does not load the page again, so the engine and the narrator start one time.
 
@@ -41,7 +41,7 @@ const files = siteFiles(
   // The version of aula of this page (vite.ts): it plays a video bundle of this version only.
   typeof import.meta.env.AULA_VERSION === "string" ? import.meta.env.AULA_VERSION : "",
   root,
-  // The host data of a site of `aula site`, read one time now (src/host-data.ts).
+  // The host data of a site of `aula build`, read one time now (src/host-data.ts).
   pageHost(async (url) => (await download(url)).text(), data.host, root),
 );
 

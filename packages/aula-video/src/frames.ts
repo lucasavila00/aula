@@ -1,5 +1,5 @@
 // The stack frames of an error where the user's code runs from bundles (the app, and the CLI's
-// `aula web` and `aula site`): each stack line of V8, SpiderMonkey or JavaScriptCore (read by
+// `aula dev` and `aula build`): each stack line of V8, SpiderMonkey or JavaScriptCore (read by
 // the engine: `stackFrames` of aula-engine), mapped to its original place through the source
 // map of its bundle.
 

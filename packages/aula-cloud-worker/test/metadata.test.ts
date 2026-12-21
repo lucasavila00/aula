@@ -34,7 +34,7 @@ test("a failed metadata file parses, and its steps are the check only", () => {
 test("a metadata file that is not JSON, of another contract or not of its type is refused in one line", () => {
   expect(parseMetadata("not json", "0.44.0")).toEqual({
     refused: expect.stringMatching(
-      /^aula site wrote no metadata file of contract 1 \(aula-build\.json\): it is not JSON/,
+      /^aula build wrote no metadata file of contract 1 \(aula-build\.json\): it is not JSON/,
     ),
   });
   expect(parseMetadata(JSON.stringify({ ...failed, contract: 2, aula: "0.50.0" }), "0.50.0")).toEqual({
@@ -42,7 +42,7 @@ test("a metadata file that is not JSON, of another contract or not of its type i
   });
   const bad = parseMetadata(JSON.stringify({ ...failed, times: {} }), "0.44.0");
   expect(bad).toEqual({
-    refused: expect.stringMatching(/^aula site wrote no metadata file of contract 1 \(aula-build\.json\): /),
+    refused: expect.stringMatching(/^aula build wrote no metadata file of contract 1 \(aula-build\.json\): /),
   });
   if (!("refused" in bad)) throw new Error("not refused");
   expect(bad.refused).not.toContain("\n");
@@ -70,7 +70,7 @@ test("the errors of the check become one line for each error, with its fix", () 
 });
 
 test(
-  "the Worker accepts a real metadata file of aula site, and refuses a file of another contract",
+  "the Worker accepts a real metadata file of aula build, and refuses a file of another contract",
   { timeout: 120_000 },
   async () => {
     await using folder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-metadata-"));
@@ -89,7 +89,7 @@ test(
       "node",
       [
         CLI,
-        "site",
+        "build",
         path.join(folder.path, "dist"),
         "--json-metadata",
         metadataFile,

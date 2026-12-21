@@ -30,11 +30,11 @@ const STATE: { readonly [State in VideoChange["state"]]: string } = {
   same: "unchanged",
 };
 
-const BADGE: { readonly [State in VideoChange["state"]]: "success" | "error" | "warning" | "neutral" } = {
+const BADGE: { readonly [State in VideoChange["state"]]: "success" | "error" | "warning" | "secondary" } = {
   new: "success",
   removed: "error",
   changed: "warning",
-  same: "neutral",
+  same: "secondary",
 };
 
 const short = (hash: string | null | undefined): string => (hash == null ? "—" : hash.slice(0, 7));
@@ -118,7 +118,7 @@ function SameRun({
   const label = `${plural(paragraphs.length, "paragraph", "paragraphs")} unchanged`;
   return (
     <Collapsible.Root open={open} onOpenChange={setOpen}>
-      <Collapsible.Trigger className="flex items-center gap-1 text-sm text-kumo-subtle">
+      <Collapsible.Trigger className="flex min-h-7 items-center gap-1 text-sm text-kumo-subtle">
         <Icon name={open ? "caret-down" : "caret-right"} className="size-4" />
         {label}
       </Collapsible.Trigger>
@@ -165,8 +165,8 @@ function ChapterMarks({ chapter, many }: { chapter: ChapterChange; many: boolean
       {!many && chapter.state !== "changed" && chapter.state !== "same" && (
         <Badge variant={BADGE[chapter.state]}>{STATE[chapter.state]}</Badge>
       )}
-      {many && chapter.narration && <Badge variant="neutral">Narration changed</Badge>}
-      {chapter.picture && (chapter.state === "changed" || many) && <Badge variant="neutral">Picture changed</Badge>}
+      {many && chapter.narration && <Badge variant="secondary">Narration changed</Badge>}
+      {chapter.picture && (chapter.state === "changed" || many) && <Badge variant="secondary">Picture changed</Badge>}
     </>
   );
 }
@@ -236,7 +236,7 @@ function Chapter({
   return (
     <li className={CHAPTER_ROW} aria-label={`Chapter ${chapter.heading}`}>
       <Collapsible.Root open={open} onOpenChange={setOpen}>
-        <Collapsible.Trigger className="w-full text-left">{heading}</Collapsible.Trigger>
+        <Collapsible.Trigger className="min-h-7 w-full text-left">{heading}</Collapsible.Trigger>
         <Collapsible.Panel className="flex flex-col gap-2 pt-2">
           <Paragraphs capabilities={capabilities} paragraphs={chapter.paragraphs} />
         </Collapsible.Panel>
@@ -315,7 +315,7 @@ function VideoRow({
       <Collapsible.Root open={open} onOpenChange={setOpen}>
         <div className={VIDEO_HEAD}>
           <Collapsible.Trigger
-            className="flex items-center text-left"
+            className="-m-1.5 flex items-center p-1.5 text-left"
             aria-label={`${open ? "Hide" : "Show"} ${video.title}`}
           >
             <Icon name={open ? "caret-down" : "caret-right"} className="size-4 text-kumo-subtle" />

@@ -4,14 +4,14 @@ The `aula` command is in `@beff/aula-cli`. Run it as `pnpm aula <command>`. `aul
 
 ## Arguments
 
-- The repository is the current folder. Its `aula.json` names the entry module, the theme module and the narration language: `{ "entry": "./video.ts", "theme": "./theme.ts", "language": "en" }`. The language is `en`, `pt-BR` or `es`. The optional `bundle` field is for [`site`](#site). The optional `"warningsAreErrors": true` makes each warning of each video an error ([Exit codes](#exit-codes)). The optional `"cloud": "https://videos.example.com"` names an aula-cloud install: aula downloads the voice files from it, and the pages of `site` load them from it. When you set `cloud`, choose a cloud voice from the install for `theme.narration.narrator`. If you list `preNarrators`, include that voice. A missing or unknown field is `bad-aula-json`. The theme can be a package specifier, such as `"my-kit/theme"` ([Kits](./kits.md#the-theme-of-the-repository-and-the-two-contracts)).
+- The repository is the current folder. Its `aula.json` names the entry module, the theme module and the narration language: `{ "entry": "./video.ts", "theme": "./theme.ts", "language": "en" }`. The language is `en`, `pt-BR` or `es`. The optional `bundle` field is for [`build`](#build). The optional `"warningsAreErrors": true` makes each warning of each video an error ([Exit codes](#exit-codes)). The optional `"cloud": "https://videos.example.com"` names an aula-cloud install: aula downloads the voice files from it, and the pages of a site load them from it. When you set `cloud`, choose a cloud voice from the install for `theme.narration.narrator`. If you list `preNarrators`, include that voice. A missing or unknown field is `bad-aula-json`. The theme can be a package specifier, such as `"my-kit/theme"` ([Kits](./kits.md#the-theme-of-the-repository-and-the-two-contracts)).
 - `--repository <folder>` reads the `aula.json` of `<folder>` in place of the current folder.
 - `<chapter>` is the number of the chapter in the chapter list of the page: `1` is the first item of `chapters`, and `0` is the title card. A command loads only the chapters that it names.
 - On a series, `timeline`, `preview` and `export` need `--video <id>`.
 
-When a newer aula is on npm, `check`, `timeline`, `preview`, `export`, `site` and `web` print one line on stderr: `aula <version> is out of date`. Refer to [Update aula](../METHOD.md#update-aula).
+When a newer aula is on npm, `check`, `timeline`, `preview`, `export`, `build` and `dev` print one line on stderr: `aula <version> is out of date`. Refer to [Update aula](../METHOD.md#update-aula).
 
-`check`, `timeline` and `preview` make no sound. They time the moves on aula-voice's predicted clock, whatever the voice. `export` and `aula web` narrate with the real voice, so a timing finding near a limit can move a little.
+`check`, `timeline` and `preview` make no sound. They time the moves on aula-voice's predicted clock, whatever the voice. `export` and `aula dev` narrate with the real voice, so a timing finding near a limit can move a little.
 
 ## What to use for each check
 
@@ -20,7 +20,7 @@ When a newer aula is on npm, `check`, `timeline`, `preview`, `export`, `site` an
 | Errors, open moves, timing warnings | `aula check` |
 | The text, the moves in order, each finding at its item | `aula timeline` |
 | The pictures | `aula preview` |
-| The narration and the whole video, with sound | the person, in `aula web` or in the MP4 of `aula export` |
+| The narration and the whole video, with sound | the person, in `aula dev` or in the MP4 of `aula export` |
 
 Do not use `export` for your own checks. It is the slowest command, and it shows nothing new.
 
@@ -29,7 +29,7 @@ Do not use `export` for your own checks. It is the slowest command, and it shows
 - Exit code 1: an error, or a command that cannot run.
 - The three aula packages have different versions: each command stops with `version-mismatch`. `--help` and `--version` still print.
 - A warning does not change the exit code.
-- Exception: with `"warningsAreErrors": true` in `aula.json`, `check`, `export` and `site` report each warning as an error.
+- Exception: with `"warningsAreErrors": true` in `aula.json`, `check`, `export` and `build` report each warning as an error.
 - A note (a word with an unclear reading) is a finding with the severity `note`. It does not change the exit code.
 - A repository where each video is a draft exits with 0.
 
@@ -103,8 +103,9 @@ Open each contact sheet with your image tool. Refer to the picture review of [RE
 - The notice band is at the bottom of every frame, with or without a notice. The file shows the [notice](./kits.md#the-notice) of the video, and the notice of a non-commercial voice before it.
 - It needs `ffmpeg` on the `PATH`.
 
-## site
+## build
 
+- It writes a site: the videos as static files for any host.
 - It runs `check` first. An error writes no file and exits with 1.
 - The output folder must be outside the repository.
 - A draft has no row and no page, but its code stays in the files. To keep a video out, remove its import from the entry module ([Draft videos](./site.md#draft-videos)).
@@ -112,7 +113,7 @@ Open each contact sheet with your image tool. Refer to the picture review of [RE
 - It writes one bundle folder for each video: its manifest `aula-bundle.json`, its code and its media files.
 - Refer to [A site](./site.md#a-site) for the pages and the files.
 
-With `--json-metadata <file>`, the site command lists the cue keys and each video's initial narrator and pre-narrators. With `--thumbnails <folder>`, it writes a PNG for each video. The site has no audio.
+With `--json-metadata <file>`, the command also writes a metadata file. The file lists the cue keys and each video's initial narrator and pre-narrators. With `--thumbnails <folder>`, it writes a PNG for each video. The site has no audio.
 
 ## narrate
 

@@ -6,7 +6,7 @@ import { BASE_PATH } from "../sites.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
 import { waitForPage } from "../test.ts";
 
-// The URL of each video (#904), on the site of fixtures/series that `aula site --base` made,
+// The URL of each video (#904), on the site of fixtures/series that `aula build --base` made,
 // served under a base path (sites.ts). The site is one app (#1281): a click in the list puts the
 // URL and the title of the video in the page, back and forward move between the list and the
 // videos, and the view switch of a video opens its article and back — deep-links.spec.ts checks

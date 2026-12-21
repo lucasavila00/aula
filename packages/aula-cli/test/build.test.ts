@@ -43,7 +43,7 @@ import { stillClock } from "./fixtures/clock.ts";
 import { withThumbnails } from "./fixtures/thumbnail-module.ts";
 import { parseArgs } from "../src/args.ts";
 import { narrate } from "../src/cloud-narration.ts";
-import { runSite, site } from "../src/site.ts";
+import { buildSite, runBuild } from "../src/build.ts";
 import { withRepository } from "../src/workspace-load.ts";
 import { nodeEngine } from "@beff/aula/node";
 
@@ -59,7 +59,7 @@ const aulaVoiceWeights = () => {
   if (file == null) throw new Error("the English default voice has no file");
   return file;
 };
-/** The voices of a site of `aula site` in English: the aula voice of the language and the Phonon
+/** The voices of a site of `aula build` in English: the aula voice of the language and the Phonon
  * voices, but no voice of aula-cloud. */
 const englishVoices = () => {
   const catalog = catalogNow();
@@ -247,7 +247,7 @@ const seriesModule = (id: string, title: string, folders: readonly string[], mor
 const site0 = { folder: SERIES, base: null };
 
 /** The site of fixtures/series with no base path, built one time for the two tests that read
- * it: its folder, the lines it printed, and the result of `site`. The tests do not change it. */
+ * it: its folder, the lines it printed, and the result of `buildSite`. The tests do not change it. */
 let seriesSite: Promise<{ out: string; lines: string[]; ok: boolean }> | undefined | null;
 const seriesFolder = await temp();
 afterAll(async () => {
@@ -257,7 +257,7 @@ afterAll(async () => {
 async function buildSeriesSite(): Promise<{ out: string; lines: string[]; ok: boolean }> {
   const out = seriesFolder.path;
   const lines: string[] = [];
-  const ok = await site(capabilities(lines), { ...site0, out });
+  const ok = await buildSite(capabilities(lines), { ...site0, out });
   return { out, lines, ok };
 }
 function builtSeries(): Promise<{ out: string; lines: string[]; ok: boolean }> {
@@ -416,7 +416,7 @@ test(
     expect(existsSync(path.join(out, "wip"))).toBe(false);
     // With a base path, the page's base is the base path.
     await using baseFolder = await temp();
-    await site(capabilities([]), { ...site0, out: baseFolder.path, base: "/videos/" });
+    await buildSite(capabilities([]), { ...site0, out: baseFolder.path, base: "/videos/" });
     expect(await fs.readFile(path.join(baseFolder.path, "start-here/index.html"), "utf8")).toContain(
       '<base href="/videos/" />',
     );
@@ -449,7 +449,7 @@ test(
     expect(existsSync(path.join(out, "next-steps/article.json"))).toBe(false);
     // With a base path, the base of the article is the base path.
     await using baseFolder = await temp();
-    await site(capabilities([]), { ...site0, out: baseFolder.path, base: "/videos/" });
+    await buildSite(capabilities([]), { ...site0, out: baseFolder.path, base: "/videos/" });
     expect(await fs.readFile(path.join(baseFolder.path, "start-here/article/index.html"), "utf8")).toContain(
       '<base href="/videos/" />',
     );
@@ -492,7 +492,7 @@ test(
     await write(repository, { ...ROOT_FILES, ...chapterProject("solo", undefined, undefined, "") });
     await using outFolder = await temp();
     const out = outFolder.path;
-    expect(await site(capabilities([]), { folder: repository, out, base: null })).toBe(true);
+    expect(await buildSite(capabilities([]), { folder: repository, out, base: null })).toBe(true);
     expect(existsSync(path.join(out, "solo", "article", "index.html"))).toBe(true);
     const pictures = (await fs.readdir(out, { recursive: true })).filter((file) => file.endsWith(".png"));
     expect(pictures).toEqual([]);
@@ -519,7 +519,7 @@ test("page.article: false gives neither an article nor stills, but its slides st
   await write(repository, { ...ROOT_FILES, ...chapterProject("solo", false, undefined, "") });
   await using outFolder = await temp();
   const out = outFolder.path;
-  expect(await site(capabilities([]), { folder: repository, out, base: null })).toBe(true);
+  expect(await buildSite(capabilities([]), { folder: repository, out, base: null })).toBe(true);
   expect(existsSync(path.join(out, "solo", "article"))).toBe(false);
   expect(existsSync(path.join(out, "solo", "slides", "index.html"))).toBe(true);
 });
@@ -534,10 +534,10 @@ test(
     await write(repository, { ...ROOT_FILES, ...chapterProject("solo", undefined, undefined, "") });
     await using outFolder = await temp();
     const out = outFolder.path;
-    expect(await site(capabilities([]), { folder: repository, out, base: null })).toBe(true);
+    expect(await buildSite(capabilities([]), { folder: repository, out, base: null })).toBe(true);
     expect(existsSync(path.join(out, "solo", "slides", "index.html"))).toBe(true);
     await write(repository, { ...ROOT_FILES, ...chapterProject("solo", undefined, false, "") });
-    expect(await site(capabilities([]), { folder: repository, out, base: null })).toBe(true);
+    expect(await buildSite(capabilities([]), { folder: repository, out, base: null })).toBe(true);
     expect(existsSync(path.join(out, "solo", "slides"))).toBe(false);
     expect(existsSync(path.join(out, "solo", "article", "index.html"))).toBe(true);
     expect(videosOf(await listJson(out))).toEqual([
@@ -546,9 +546,9 @@ test(
   },
 );
 
-// The files that `aula site` in fixtures writes, which a static host serves (ADR 04). A path that is
-// not a file of the site is 404 by the rule of the host: aula's part is the set of files. web.test.ts
-// checks the same site on `aula web`.
+// The files that `aula build` in fixtures writes, which a static host serves (ADR 04). A path that is
+// not a file of the site is 404 by the rule of the host: aula's part is the set of files. dev.test.ts
+// checks the same site on `aula dev`.
 test(
   "the site of fixtures: the list page, a page for each video, the site list, only the listed media files, and no other file",
   { timeout: 60_000 },
@@ -556,7 +556,7 @@ test(
     await using _run = await videoRun(await nodeEngine());
     await using outFolder = await temp();
     const out = outFolder.path;
-    expect(await site(capabilities([]), { folder: FIXTURES, out, base: null })).toBe(true);
+    expect(await buildSite(capabilities([]), { folder: FIXTURES, out, base: null })).toBe(true);
     // The list page: the site's title, and the splash with its inline style, so neither waits for a file.
     const index = await fs.readFile(path.join(out, "index.html"), "utf8");
     expect(index).toContain("<title>Aula fixtures</title>");
@@ -685,7 +685,7 @@ test("a library: the order of the code, a series page for each series, nested pa
     "videos/01-intro/index.ts": project("intro", "lib", "Intro"),
     "videos/99-unlisted/index.ts": emptyProject("unlisted", "Unlisted", false),
   });
-  await site(capabilities([]), { folder: path.join(repository, "videos"), out, base: "/aula/" });
+  await buildSite(capabilities([]), { folder: path.join(repository, "videos"), out, base: "/aula/" });
   const bundle = await listJson(out);
   const { root: kind, title, series: listed } = bundle;
   const media = await mediaOf(out);
@@ -739,7 +739,7 @@ test("llms.txt of a library lists the videos under the title of each series", { 
   });
   await using outFolder = await temp();
   const out = outFolder.path;
-  expect(await site(capabilities([]), { folder: repository, out, base: null })).toBe(true);
+  expect(await buildSite(capabilities([]), { folder: repository, out, base: null })).toBe(true);
   expect(await fs.readFile(path.join(out, "llms.txt"), "utf8")).toBe(
     "# Library\n\n## First series\n\n- [A](a/article/)\n- [B](b/article/)\n\n## Second series\n\n- [C](c/article/)\n",
   );
@@ -760,13 +760,13 @@ test("a repository that exports a series has no separate series page; a rerun as
   });
   await using outFolder = await temp();
   const out = outFolder.path;
-  expect(await site(capabilities([]), { folder: repository, out, base: null })).toBe(true);
+  expect(await buildSite(capabilities([]), { folder: repository, out, base: null })).toBe(true);
   expect(existsSync(path.join(out, "s"))).toBe(false);
   await write(repository, { "index.ts": library("lib", "L", [["s", "S", ["a"]]]) });
-  expect(await site(capabilities([]), { folder: repository, out, base: null })).toBe(true);
+  expect(await buildSite(capabilities([]), { folder: repository, out, base: null })).toBe(true);
   expect(await fs.readFile(path.join(out, "s/index.html"), "utf8")).toContain("<title>S</title>");
   await write(repository, { "index.ts": seriesModule("s", "S", ["a"], "") });
-  expect(await site(capabilities([]), { folder: repository, out, base: null })).toBe(true);
+  expect(await buildSite(capabilities([]), { folder: repository, out, base: null })).toBe(true);
   expect(existsSync(path.join(out, "s"))).toBe(false);
   expect(existsSync(path.join(out, "a/index.html"))).toBe(true);
 });
@@ -782,7 +782,7 @@ test("two videos with one id are an error that names both titles", async () => {
     "a/index.ts": emptyProject("same", "Alpha", false),
     "b/index.ts": emptyProject("same", "Beta", false),
   });
-  await expect(site(capabilities([]), { folder: repository, out: outFolder.path, base: null })).rejects.toThrow(
+  await expect(buildSite(capabilities([]), { folder: repository, out: outFolder.path, base: null })).rejects.toThrow(
     'two parts of the site have the id "same": the video "Alpha" and the video "Beta"',
   );
 });
@@ -800,7 +800,7 @@ test("draft: true videos stay out of the site list", async () => {
     "01-done/index.ts": emptyProject("done", "Done", false),
     "02-wip/index.ts": emptyProject("wip", "WIP", true),
   });
-  await site(capabilities(lines), { folder: repository, out, base: null });
+  await buildSite(capabilities(lines), { folder: repository, out, base: null });
   expect(lines.some((line) => line.includes("skipping"))).toBe(false);
   expect(videosOf(await listJson(out))).toEqual([
     { id: "done", title: "Done", description: null, chapters: 0, views: ["video", "article", "slides"] },
@@ -835,13 +835,13 @@ test("a video with a chapter that throws: no site is written, the error prints, 
     "02-broken/index.ts": broken,
     "02-broken/chapter.ts": brokenChapter,
   });
-  expect(await site(capabilities([], errs), { folder: repository, out, base: null })).toBe(false);
+  expect(await buildSite(capabilities([], errs), { folder: repository, out, base: null })).toBe(false);
   expect(errs.join("\n")).toContain("video broken, chapter 1: halfEditedSymbol is not defined");
   expect(await fs.readdir(out)).toEqual([]);
 });
 
 test(
-  "aula site stops on a chapter that an import statement brings in (chapter-static-import)",
+  "aula build stops on a chapter that an import statement brings in (chapter-static-import)",
   { timeout: 120_000 },
   async () => {
     await using _run = await videoRun(await nodeEngine());
@@ -849,14 +849,14 @@ test(
     const out = path.join(outFolder.path, "site");
     const folder = fileURLToPath(new URL("fixtures/static-chapter", import.meta.url));
     const cli = fileURLToPath(new URL("../src/cli.ts", import.meta.url));
-    const ran = spawnSync("node", [cli, "site", out], { cwd: folder, encoding: "utf8" });
+    const ran = spawnSync("node", [cli, "build", out], { cwd: folder, encoding: "utf8" });
     expect(ran.status).toBe(1);
     expect(`${ran.stdout}${ran.stderr}`).toContain("error[chapter-static-import]");
     expect(existsSync(out)).toBe(false);
   },
 );
 
-test("aula site runs aula check first: a check error means no site and exit 1", { timeout: 120_000 }, async () => {
+test("aula build runs aula check first: a check error means no site and exit 1", { timeout: 120_000 }, async () => {
   await using _run = await videoRun(await nodeEngine());
   await using repositoryFolder = await temp();
   const repository = repositoryFolder.path;
@@ -881,7 +881,7 @@ test("aula site runs aula check first: a check error means no site and exit 1", 
   ].join("\n");
   await write(repository, { ...aulaJson(undefined, true), "index.ts": strict, "chapter.ts": strictChapter });
   const cli = fileURLToPath(new URL("../src/cli.ts", import.meta.url));
-  const ran = spawnSync("node", [cli, "site", out], { cwd: repository, encoding: "utf8" });
+  const ran = spawnSync("node", [cli, "build", out], { cwd: repository, encoding: "utf8" });
   expect(ran.status).toBe(1);
   expect(ran.stdout).toContain("error[strict-warning]: a warning that is an error here");
   expect(existsSync(out)).toBe(false);
@@ -895,11 +895,11 @@ test("only drafts: skip lines and no site files, --include-drafts keeps them", a
   const out = outFolder.path;
   const lines: string[] = [];
   await write(repository, { ...ROOT_FILES, "index.ts": emptyProject("wip", "WIP", true) });
-  expect(await site(capabilities(lines), { folder: repository, out, base: null })).toBe(true);
+  expect(await buildSite(capabilities(lines), { folder: repository, out, base: null })).toBe(true);
   expect(lines).toEqual([]);
   expect((await fs.readdir(out)).filter((name) => /^site-[0-9a-f]+\.json$/.test(name))).toEqual([]);
   const kept: string[] = [];
-  expect(await site(capabilities(kept), { folder: repository, out, base: null, includeDrafts: true })).toBe(true);
+  expect(await buildSite(capabilities(kept), { folder: repository, out, base: null, includeDrafts: true })).toBe(true);
   expect(kept.some((line) => line.includes("skipping"))).toBe(false);
   expect(videosOf(await listJson(out))).toEqual([
     { id: "wip", title: "WIP", description: null, chapters: 0, views: ["video", "article", "slides"] },
@@ -919,11 +919,11 @@ test("a second run replaces the files of the first", async () => {
     "b/index.ts": `import old from "./pictures/old.png";\nexport const picture = old;\n${emptyProject("b", "B", false)}`,
     "b/pictures/old.png": "old",
   });
-  await site(capabilities([]), { folder: repository, out, base: null });
+  await buildSite(capabilities([]), { folder: repository, out, base: null });
   expect(await mediaOf(out)).toEqual(["b/pictures/old.png"]);
   await fs.rm(path.join(repository, "b"), { recursive: true });
   await write(repository, { ...ROOT_FILES, "index.ts": seriesModule("s", "T", ["a"], "") });
-  await site(capabilities([]), { folder: repository, out, base: null });
+  await buildSite(capabilities([]), { folder: repository, out, base: null });
   const parsed = await listJson(out);
   expect(videosOf(parsed)).toEqual([
     { id: "a", title: "A", description: null, chapters: 0, views: ["video", "article", "slides"] },
@@ -963,14 +963,14 @@ test("a second run into the same folder leaves only the files that it wrote, and
     "b/index.ts": `import old from "./pictures/old.png";\nexport const picture = old;\n${emptyProject("b", "B", false)}`,
     "b/pictures/old.png": "old",
   });
-  await site(capabilities([]), { folder: repository, out, base: null });
+  await buildSite(capabilities([]), { folder: repository, out, base: null });
   const first = await filesIn(out);
   expect(first.files).toEqual((await listJson(out)).files.toSorted());
   expect(first.files).toContain("b/index.html");
   expect(first.files).toContain("b/media/b/pictures/old.png");
   await fs.rm(path.join(repository, "b"), { recursive: true });
   await write(repository, { ...ROOT_FILES, "index.ts": seriesModule("s", "T", ["a"], "") });
-  await site(capabilities([]), { folder: repository, out, base: null });
+  await buildSite(capabilities([]), { folder: repository, out, base: null });
   const second = await filesIn(out);
   expect(second.files).toEqual((await listJson(out)).files.toSorted());
   expect(second.empty).toEqual([]);
@@ -984,11 +984,11 @@ test("the site list is named from the entry chunk, the same on each run", async 
   await using outFolder = await temp();
   const out = outFolder.path;
   await write(repository, { ...ROOT_FILES, "index.ts": emptyProject("a", "A", false) });
-  await site(capabilities([]), { folder: repository, out, base: null });
+  await buildSite(capabilities([]), { folder: repository, out, base: null });
   const html = await fs.readFile(path.join(out, "index.html"), "utf8");
   expect(await listFile(out)).toBe(`site-${entryId(html)}.json`);
   await using againFolder = await temp();
-  await site(capabilities([]), { folder: repository, out: againFolder.path, base: null });
+  await buildSite(capabilities([]), { folder: repository, out: againFolder.path, base: null });
   expect(await listFile(againFolder.path)).toBe(await listFile(out));
 });
 
@@ -1003,7 +1003,7 @@ test("a site list in the output folder that lists no files is an error, before t
     "site-deadbeef.json": JSON.stringify({ _tag: "Right", right: { videos: [{ id: "old-one" }] } }),
     "old-one/index.html": "old page",
   });
-  await expect(site(capabilities([]), { folder: repository, out, base: null })).rejects.toThrow(
+  await expect(buildSite(capabilities([]), { folder: repository, out, base: null })).rejects.toThrow(
     /does not list its files/,
   );
   expect(existsSync(path.join(out, "old-one/index.html"))).toBe(true);
@@ -1027,7 +1027,7 @@ test(
       "d/index.ts": music("d", "d").replace("title:", "draft: true, title:"),
     });
     const lines: string[] = [];
-    await site(capabilities(lines), { folder: repository, out, base: "/videos/", copyCdn: true });
+    await buildSite(capabilities(lines), { folder: repository, out, base: "/videos/", copyCdn: true });
     const pinned = [
       aulaVoiceWeights(),
       ...pickBed(tested, "major-125", "a").files,
@@ -1057,7 +1057,7 @@ test(
     expect(lines.at(-1)).toMatch(new RegExp(`: 3 videos, ${String(new Set(files).size)} files, `));
 
     // A run with no --copy-cdn removes the copies, and the page loads the files from the hosts.
-    await site(capabilities([]), { folder: repository, out, base: null });
+    await buildSite(capabilities([]), { folder: repository, out, base: null });
     expect(existsSync(path.join(out, COPIES))).toBe(false);
     expect(pageDataOf(await fs.readFile(path.join(out, "index.html"), "utf8"))).toEqual({
       list: LIST,
@@ -1089,7 +1089,7 @@ test("--copy-cdn copies the Phonon files of the voices of bundle.voices, and the
     ),
     "b/index.ts": emptyProject("b", "B", false),
   });
-  await site(capabilities([]), { folder: repository, out, base: null, copyCdn: true });
+  await buildSite(capabilities([]), { folder: repository, out, base: null, copyCdn: true });
   expect(await manifestOf(out, "a")).toMatchObject({
     narrator: "phonon/maeve",
     preNarrators: ["phonon/hugh", "phonon/maeve", "cloud-custom/name"],
@@ -1105,7 +1105,7 @@ test("--copy-cdn copies the Phonon files of the voices of bundle.voices, and the
   });
   // `"all"` bundles every voice.
   await write(repository, aulaJson({ voices: "all" }));
-  await site(capabilities([]), { folder: repository, out, base: null, copyCdn: true });
+  await buildSite(capabilities([]), { folder: repository, out, base: null, copyCdn: true });
   const freya = catalogVoice(catalogNow(), "phonon/freya").files[0];
   if (freya == null) throw new Error("phonon/freya has no file");
   expect(existsSync(path.join(out, copyOf(freya)))).toBe(true);
@@ -1125,7 +1125,7 @@ test("--copy-cdn stops at a voice of a video that bundle.voices does not have; w
       'theme: { narration: { narrator: "phonon/hugh" } }, title:',
     ),
   });
-  await expect(site(capabilities([]), { folder: repository, out, base: null, copyCdn: true })).rejects.toThrow(
+  await expect(buildSite(capabilities([]), { folder: repository, out, base: null, copyCdn: true })).rejects.toThrow(
     'video "intro" starts with "phonon/hugh", but the site bundles only the voices in bundle.voices of aula.json, and "phonon/hugh" is not there',
   );
   expect(existsSync(path.join(out, "index.html"))).toBe(false);
@@ -1133,10 +1133,10 @@ test("--copy-cdn stops at a voice of a video that bundle.voices does not have; w
   await write(repository, {
     "aula.json": JSON.stringify({ entry: "./index.ts", theme: "./theme.ts", language: "en" }),
   });
-  await expect(site(capabilities([]), { folder: repository, out, base: null, copyCdn: true })).rejects.toThrow(
+  await expect(buildSite(capabilities([]), { folder: repository, out, base: null, copyCdn: true })).rejects.toThrow(
     /video "intro" starts with "phonon\/hugh"/,
   );
-  await site(capabilities([]), { folder: repository, out, base: null });
+  await buildSite(capabilities([]), { folder: repository, out, base: null });
   expect(existsSync(path.join(out, COPIES))).toBe(false);
   expect(pageDataOf(await fs.readFile(path.join(out, "index.html"), "utf8"))).toMatchObject({
     voices: englishVoices(),
@@ -1151,14 +1151,14 @@ test("a folder with no aula.json, a missing folder and an output inside the fold
   await using outFolder = await temp();
   const out = outFolder.path;
   const options = { base: null };
-  await expect(site(capabilities([]), { ...options, folder: repository, out })).rejects.toThrow(
+  await expect(buildSite(capabilities([]), { ...options, folder: repository, out })).rejects.toThrow(
     `no aula.json in ${repository}`,
   );
-  await expect(site(capabilities([]), { ...options, folder: path.join(repository, "none"), out })).rejects.toThrowError(
-    /is not a folder/,
-  );
   await expect(
-    site(capabilities([]), { ...options, folder: repository, out: path.join(repository, "out") }),
+    buildSite(capabilities([]), { ...options, folder: path.join(repository, "none"), out }),
+  ).rejects.toThrowError(/is not a folder/);
+  await expect(
+    buildSite(capabilities([]), { ...options, folder: repository, out: path.join(repository, "out") }),
   ).rejects.toThrowError(/hold each other/);
 });
 
@@ -1173,7 +1173,7 @@ test("the title and the base path go into the page, escaped", { timeout: 60_000 
     "index.ts": seriesModule("s", 'A & "B" <c>', ["intro"], ""),
     "intro/index.ts": emptyProject("intro", "A & B", false),
   });
-  expect(await site(capabilities([]), { folder: repository, out, base: "/a/" })).toBe(true);
+  expect(await buildSite(capabilities([]), { folder: repository, out, base: "/a/" })).toBe(true);
   const index = await fs.readFile(path.join(out, "index.html"), "utf8");
   expect(index).toContain('<head>\n    <base href="/a/" />');
   expect(index).toContain("<title>A &amp; &quot;B&quot; &lt;c&gt;</title>\n");
@@ -1195,7 +1195,7 @@ test("a site with music beds has no stems: the page loads them from their host",
     "01-a/index.ts": music("a", "video-22"),
     "02-b/index.ts": music("b", "video-23"),
   });
-  expect(await site(capabilities([]), { folder: repository, out, base: null })).toBe(true);
+  expect(await buildSite(capabilities([]), { folder: repository, out, base: null })).toBe(true);
   expect((await fs.readdir(out, { recursive: true })).filter((name) => name.endsWith(".wav"))).toEqual([]);
 });
 
@@ -1213,7 +1213,7 @@ test("the site of fixtures/video-fonts has its four font files in the media/ of 
   await fs.symlink(path.join(PROJECT_FONTS, "../node_modules"), path.join(repository, "node_modules"));
   await using outFolder = await temp();
   const out = outFolder.path;
-  expect(await site(capabilities([]), { folder: repository, out, base: null })).toBe(true);
+  expect(await buildSite(capabilities([]), { folder: repository, out, base: null })).toBe(true);
   const fonts = [
     "fonts/NotoSansMono-Regular.ttf",
     "fonts/NotoSerif-Bold.ttf",
@@ -1253,7 +1253,7 @@ test(
     const folder = fileURLToPath(new URL("../../../fixtures/kit-logo", import.meta.url));
     // One capabilities bag for the runs and the check: they share the bundle of the repository.
     const caps = capabilities([]);
-    expect(await site(caps, { folder, out, base: null })).toBe(true);
+    expect(await buildSite(caps, { folder, out, base: null })).toBe(true);
     // The files that the code imports: not the logo of talk/brand/, which no module imports.
     const media = await mediaOf(out);
     expect(media).toEqual([
@@ -1308,7 +1308,7 @@ test(
 
     // The same bytes on each run.
     await using againFolder = await temp();
-    expect(await site(caps, { folder, out: againFolder.path, base: null })).toBe(true);
+    expect(await buildSite(caps, { folder, out: againFolder.path, base: null })).toBe(true);
     expect(await siteBytes(againFolder.path)).toEqual(await siteBytes(out));
   },
 );
@@ -1336,7 +1336,7 @@ test("a linked kit that 2 videos use: each file of the kit has one path in the m
   });
   await fs.mkdir(path.join(repository, "node_modules"));
   await fs.symlink("../kit", path.join(repository, "node_modules", "kit"));
-  expect(await site(capabilities([]), { folder: repository, out, base: null })).toBe(true);
+  expect(await buildSite(capabilities([]), { folder: repository, out, base: null })).toBe(true);
   const bundle = await listJson(out);
   expect(videosOf(bundle).map((each) => each.id)).toEqual(["one", "two"]);
   expect(await mediaOf(out)).toEqual(["kit/brand/logo.svg"]);
@@ -1363,7 +1363,7 @@ test("a repository that exports a video and a repository that is a series of tha
   const sites = [];
   for (const repository of [videoRepository.path, seriesRepository.path]) {
     await using outFolder = await temp();
-    expect(await site(capabilities([]), { folder: repository, out: outFolder.path, base: null })).toBe(true);
+    expect(await buildSite(capabilities([]), { folder: repository, out: outFolder.path, base: null })).toBe(true);
     const json: SiteListJson = JSON.parse(
       await fs.readFile(path.join(outFolder.path, await listFile(outFolder.path)), "utf8"),
     );
@@ -1459,7 +1459,9 @@ test(
     ] as const) {
       await using outFolder = await temp();
       const out = outFolder.path;
-      expect(await site(capabilities([]), { folder: path.join(FIXTURES, repository), out, base: null })).toBe(true);
+      expect(await buildSite(capabilities([]), { folder: path.join(FIXTURES, repository), out, base: null })).toBe(
+        true,
+      );
       for (const page of ["index.html", `${repository}/article/index.html`]) {
         const html = await fs.readFile(path.join(out, page), "utf8");
         expect(html).toContain(`lang="${language}"`);
@@ -1552,7 +1554,7 @@ function narration() {
   return { calls, http };
 }
 
-type SiteCommandCaps =
+type BuildCaps =
   | AssetsCapability
   | ClockCapability
   | EnvCapability
@@ -1565,13 +1567,13 @@ type SiteCommandCaps =
   | SpawnCapability
   | TexCapability;
 
-/** The capabilities of an `aula site` test with the cloud options. */
+/** The capabilities of an `aula build` test with the cloud options. */
 function commandCapabilities(
   work: string,
   service: { http: Http },
   lines: string[],
   errLines: string[],
-): Capabilities<SiteCommandCaps> {
+): Capabilities<BuildCaps> {
   let tick = 0;
   const clock = {
     ...stillClock,
@@ -1580,7 +1582,7 @@ function commandCapabilities(
       return tick;
     },
   };
-  return Capabilities.create<SiteCommandCaps>({
+  return Capabilities.create<BuildCaps>({
     ...tested,
     clock,
     env: { variables: {}, temp: work, cores: 4, freeMemory: () => Number.POSITIVE_INFINITY },
@@ -1599,13 +1601,13 @@ function commandCapabilities(
 const isPng = (bytes: Uint8Array): boolean =>
   bytes.length >= 8 && bytes[0] === 137 && bytes[1] === 80 && bytes[2] === 78 && bytes[3] === 71;
 
-test("aula site with no cloud option writes the site and no PNG", { timeout: 120_000 }, async () => {
+test("aula build with no cloud option writes the site and no PNG", { timeout: 120_000 }, async () => {
   await using _run = await videoRun(await nodeEngine());
   await using folder = await temp();
   const repository = await twoColumns(folder.path, false);
   const out = path.join(folder.path, "out");
   const caps = commandCapabilities(folder.path, narration(), [], []);
-  expect(await runSite(caps, folder.path, { folder: repository, out, base: null })).toBe(true);
+  expect(await runBuild(caps, folder.path, { folder: repository, out, base: null })).toBe(true);
   expect(existsSync(path.join(out, "index.html"))).toBe(true);
   const pngs = (await fs.readdir(out, { recursive: true })).filter((name) => name.endsWith(".png"));
   expect(pngs).toEqual([]);
@@ -1613,7 +1615,7 @@ test("aula site with no cloud option writes the site and no PNG", { timeout: 120
 });
 
 test(
-  "aula site --json-metadata writes the metadata file and the snapshot, with no PNG",
+  "aula build --json-metadata writes the metadata file and the snapshot, with no PNG",
   { timeout: 120_000 },
   async () => {
     await using _run = await videoRun(await nodeEngine());
@@ -1622,7 +1624,7 @@ test(
     const out = path.join(folder.path, "out");
     const metadataFile = path.join(folder.path, "aula-build.json");
     const caps = commandCapabilities(folder.path, narration(), [], []);
-    expect(await runSite(caps, folder.path, { folder: repository, out, base: null, jsonMetadata: metadataFile })).toBe(
+    expect(await runBuild(caps, folder.path, { folder: repository, out, base: null, jsonMetadata: metadataFile })).toBe(
       true,
     );
     const read = readMetadata(JSON.parse(await fs.readFile(metadataFile, "utf8")), "");
@@ -1634,14 +1636,14 @@ test(
   },
 );
 
-test("aula site --thumbnails writes a PNG of each video and no metadata file", { timeout: 120_000 }, async () => {
+test("aula build --thumbnails writes a PNG of each video and no metadata file", { timeout: 120_000 }, async () => {
   await using _run = await videoRun(await nodeEngine());
   await using folder = await temp();
   const repository = await twoColumns(folder.path, false);
   const out = path.join(folder.path, "out");
   const thumbs = path.join(folder.path, "thumbs");
   const caps = commandCapabilities(folder.path, narration(), [], []);
-  expect(await runSite(caps, folder.path, { folder: repository, out, base: null, thumbnails: thumbs })).toBe(true);
+  expect(await runBuild(caps, folder.path, { folder: repository, out, base: null, thumbnails: thumbs })).toBe(true);
   const png = await fs.readFile(path.join(thumbs, "two-columns.png"));
   expect(isPng(png)).toBe(true);
   await expect(fs.access(path.join(folder.path, "aula-build.json"))).rejects.toThrow("ENOENT");
@@ -1661,7 +1663,7 @@ test(
     const lines: string[] = [];
     const caps = commandCapabilities(folder.path, service, lines, []);
     expect(
-      await runSite(caps, folder.path, {
+      await runBuild(caps, folder.path, {
         folder: repository,
         out,
         base: null,
@@ -1777,7 +1779,7 @@ test(
 );
 
 test(
-  "aula site --json-metadata with a check error: a failed metadata file, exit is true, and no site is written",
+  "aula build --json-metadata with a check error: a failed metadata file, exit is true, and no site is written",
   { timeout: 120_000 },
   async () => {
     await using _run = await videoRun(await nodeEngine());
@@ -1788,7 +1790,7 @@ test(
     const service = narration();
     const caps = commandCapabilities(folder.path, service, [], []);
     expect(
-      await runSite(caps, folder.path, {
+      await runBuild(caps, folder.path, {
         folder: repository,
         out,
         base: null,
@@ -1810,7 +1812,7 @@ test(
 );
 
 test(
-  "aula site --json-metadata with a check error: the CLI writes a failed file and exits with 0",
+  "aula build --json-metadata with a check error: the CLI writes a failed file and exits with 0",
   { timeout: 120_000 },
   async () => {
     await using folder = await temp();
@@ -1818,7 +1820,7 @@ test(
     const out = path.join(folder.path, "dist");
     const metadataFile = path.join(folder.path, "aula-build.json");
     const cli = fileURLToPath(new URL("../src/cli.ts", import.meta.url));
-    const ran = spawnSync("node", [cli, "site", out, "--json-metadata", metadataFile], {
+    const ran = spawnSync("node", [cli, "build", out, "--json-metadata", metadataFile], {
       cwd: repository,
       encoding: "utf8",
     });
@@ -1845,7 +1847,7 @@ test(
 );
 
 test(
-  "aula site --json-metadata with a thumbnail that cannot be drawn: result failed",
+  "aula build --json-metadata with a thumbnail that cannot be drawn: result failed",
   { timeout: 120_000 },
   async () => {
     await using _run = await videoRun(await nodeEngine());
@@ -1860,7 +1862,7 @@ test(
     const thumbs = path.join(folder.path, "thumbs");
     const caps = commandCapabilities(folder.path, narration(), [], []);
     expect(
-      await runSite(caps, folder.path, {
+      await runBuild(caps, folder.path, {
         folder: repository,
         out,
         base: null,
@@ -1893,8 +1895,8 @@ test("narrate owns the speech URL", () => {
   expect(parseArgs("narrate", ["missing.json", "out", "--narrator-url", "http://n"]).values.get("--narrator-url")).toBe(
     "http://n",
   );
-  expect(() => parseArgs("site", ["out", "--narration"])).toThrow("--narration");
-  expect(() => parseArgs("site", ["out", "--narrator-url", "http://n"])).toThrow("--narrator-url");
+  expect(() => parseArgs("build", ["out", "--narration"])).toThrow("--narration");
+  expect(() => parseArgs("build", ["out", "--narrator-url", "http://n"])).toThrow("--narrator-url");
 });
 
 test("each file of a site is in aula-npm/, in aula-cdn/ with --copy-cdn, or is user content", async () => {
@@ -1908,7 +1910,7 @@ test("each file of a site is in aula-npm/, in aula-cdn/ with --copy-cdn, or is u
     "index.ts": seriesModule("s", "T", ["a"], ""),
     "a/index.ts": emptyProject("a", "A", false),
   });
-  await site(capabilities([]), { folder: repository, out, base: null });
+  await buildSite(capabilities([]), { folder: repository, out, base: null });
   const user = /^(index\.html|isolation-[0-9a-f]{8}\.js|llms\.txt|site-[0-9a-f]+\.json)$/;
   for (const file of (await filesIn(out)).files) {
     if (file.startsWith("aula-npm/")) continue;
@@ -1918,7 +1920,7 @@ test("each file of a site is in aula-npm/, in aula-cdn/ with --copy-cdn, or is u
   }
   expect((await filesIn(out)).files.some((file) => file.startsWith("aula-npm/"))).toBe(true);
 
-  await site(capabilities([]), { folder: repository, out, base: null, copyCdn: true });
+  await buildSite(capabilities([]), { folder: repository, out, base: null, copyCdn: true });
   const copied = (await filesIn(out)).files.filter((file) => file.startsWith("aula-cdn/"));
   expect(copied.length).toBeGreaterThan(0);
   for (const file of (await filesIn(out)).files) {
@@ -1950,8 +1952,8 @@ test("the aula-npm/ of two repositories has the same bytes", async () => {
     "index.ts": seriesModule("s", "Two", ["b"], ""),
     "b/index.ts": emptyProject("b", "B", false),
   });
-  await site(capabilities([]), { folder: firstFolder.path, out: firstOut.path, base: null });
-  await site(capabilities([]), { folder: secondFolder.path, out: secondOut.path, base: null });
+  await buildSite(capabilities([]), { folder: firstFolder.path, out: firstOut.path, base: null });
+  await buildSite(capabilities([]), { folder: secondFolder.path, out: secondOut.path, base: null });
   const first = (await filesIn(firstOut.path)).files.filter((file) => file.startsWith("aula-npm/"));
   const second = (await filesIn(secondOut.path)).files.filter((file) => file.startsWith("aula-npm/"));
   expect(first).toEqual(second);
@@ -1978,17 +1980,17 @@ test("aula.json with cloud requires a cloud initial narrator after theme inherit
     "index.ts": seriesModule("s", "T", ["intro"], ""),
     "intro/index.ts": emptyProject("intro", "A", false),
   });
-  await expect(site(capabilities([]), { folder: repository.path, out: out.path, base: null })).rejects.toThrow(
+  await expect(buildSite(capabilities([]), { folder: repository.path, out: out.path, base: null })).rejects.toThrow(
     "cloud initial narrator",
   );
   await write(repository.path, {
     "theme.ts":
       'export default {narration:{narrator:"cloud-aura2/pandora",preNarrators:["cloud-aura2/pandora","aula/george"]}};',
   });
-  await expect(site(capabilities([]), { folder: repository.path, out: out.path, base: null })).rejects.toThrow(
+  await expect(buildSite(capabilities([]), { folder: repository.path, out: out.path, base: null })).rejects.toThrow(
     "the video intro pre-narrates the local voice aula/george: a local voice narrates live in the full player.",
   );
   await write(repository.path, { "theme.ts": 'export default {narration:{narrator:"cloud-aura2/pandora"}};' });
-  await site(capabilities([]), { folder: repository.path, out: out.path, base: null });
+  await buildSite(capabilities([]), { folder: repository.path, out: out.path, base: null });
   expect(existsSync(path.join(out.path, "index.html"))).toBe(true);
 });
