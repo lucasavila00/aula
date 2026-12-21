@@ -1909,14 +1909,32 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     // Code mode is a menu item that holds a switch.
     const codeMode = menu.getByRole("menuitem", { name: "Code mode" });
     await expect(codeMode.getByRole("switch", { name: "Code mode" })).toHaveAttribute("aria-checked", "false");
+    const about = menu.getByRole("menuitem", { name: "About" });
     const signOut = menu.getByRole("menuitem", { name: "Sign out" });
     await expect(codeMode).toBeFocused();
     await page.keyboard.press("ArrowDown");
+    await expect(about).toBeFocused();
+    await page.keyboard.press("ArrowDown");
     await expect(signOut).toBeFocused();
+    await page.keyboard.press("ArrowUp");
     await page.keyboard.press("ArrowUp");
     await expect(codeMode).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(menu).toBeHidden();
+    await expect(profile).toBeFocused();
+
+    // About shows the version of @beff/aula-cloud. The build of the test has no commit, so there is
+    // no link. Escape closes the dialog and gives the focus back to the profile button.
+    await profile.click();
+    await about.click();
+    const dialog = page.getByRole("dialog", { name: "About" });
+    const release: unknown = JSON.parse(await readFile(join(ROOT, "packages/aula-cloud/package.json"), "utf8"));
+    await expect(
+      dialog.getByText(`aula-cloud ${String(Reflect.get(Object(release), "version"))}`, { exact: true }),
+    ).toBeVisible();
+    await expect(dialog.getByRole("link")).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
     await expect(profile).toBeFocused();
     await profile.click();
 

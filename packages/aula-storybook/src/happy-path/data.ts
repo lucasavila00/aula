@@ -66,7 +66,16 @@ const projectHref = cloudApp.href({ to: "/projects/{repository}", params });
 
 /** The bar of a page of the project. */
 const page = (path: PageProps["bar"]["path"]): PageProps => ({
-  bar: { home: "/", path, projects: [], user: ANA, email: ANA, codeMode: false, signIn: null },
+  bar: {
+    home: "/",
+    path,
+    projects: [],
+    user: ANA,
+    email: ANA,
+    codeMode: false,
+    about: { name: "aula-cloud", version: "0.43.2", commit: null },
+    signIn: null,
+  },
 });
 const homePage = page([{ kind: "projects", name: "Projects", href: "/" }]);
 const projectPath: PageProps["bar"]["path"] = [{ kind: "project", name: PROJECT_NAME, href: projectHref }];
