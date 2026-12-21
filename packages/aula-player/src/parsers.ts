@@ -59,8 +59,14 @@ export interface KeptMode {
 
 /** The site list (`SiteListJson` of aula-engine), as `decode` of src/site-bundle.ts reads
  * it: the diagnostics of its `Left`, or its `Right`: the site's `title`, its series and their
- * videos (each `views` among `VIEWS`), and its `paths` (the bundle folder of each video). */
+ * videos (each `views` among `VIEWS`), and its `paths` (the bundle of each video). */
 export type KeptSiteListJson = SiteListJson;
+
+/** What the page reads of the manifest of a video bundle (`aula-bundle-<hash>.json`): the file of
+ * each path that a scene imports, from the folder of the bundle. */
+export interface BundleMedia {
+  media: Record<string, string>;
+}
 
 export const Parsers = parse.buildParsers<{
   NarratorSetting: NarratorSetting;
@@ -72,4 +78,5 @@ export const Parsers = parse.buildParsers<{
   KeptMix: KeptMix;
   KeptMode: KeptMode;
   KeptSiteListJson: KeptSiteListJson;
+  BundleMedia: BundleMedia;
 }>();

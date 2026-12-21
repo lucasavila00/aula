@@ -10,16 +10,18 @@ import type { BuildView } from "./pipeline-types.ts";
 // token.
 
 import type { Capabilities } from "@beff/diy";
-import { type Card, CONTRACT, type LiteStart } from "aula-cloud-core";
+import { type Card, cardLine, CONTRACT, type LiteStart } from "aula-cloud-core";
 
 import { baseCommitOf } from "./changes-for.ts";
 import { behindOfSite } from "./behind.ts";
 import { readPipeline } from "./build.ts";
 import type { BindingsCapability, WallClockCapability } from "./capabilities.ts";
+import { draftNamesOf } from "./drafts.ts";
 import { settings } from "./env.ts";
 import { mainOf, refsOf } from "./cache.ts";
 import { archivedRepository, currentOf, pipelinesOf } from "./records.ts";
 import { cardUrl } from "./media-auth.ts";
+import { displayNameOf } from "./names.ts";
 import { validRepository } from "./repos.ts";
 import { displayRepositoryName } from "./repository-names.ts";
 import { readSite } from "./site.ts";
@@ -102,11 +104,14 @@ async function inspectLink(capabilities: Capabilities<BindingsCapability>, link:
   return { status: "loading", repository: named, commit, video };
 }
 
-/** The card of a link of this app, or why it is not one. */
+/** A card, and its line of text for the agent. */
+type Shown = { readonly card: Card; readonly line: string };
+
+/** The card of a link of this app with its line, or why it is not one. */
 async function card(
   capabilities: Capabilities<BindingsCapability>,
   link: string,
-): Promise<Card | { readonly refused: string }> {
+): Promise<Shown | { readonly refused: string }> {
   const inspected = await inspectLink(capabilities, link);
   if ("refused" in inspected) return inspected;
   const { repository: named, commit, video } = inspected;
@@ -114,34 +119,45 @@ async function card(
   const repositoryName = await displayRepositoryName(capabilities, named);
   const fallback = video || repositoryName;
   const title = build == null ? fallback : await titleOf(capabilities, build.site, video, fallback);
-  if (commit == null) return { kind: "main", link, title, repository: named, repositoryName };
-  const heads = ((await refsOf(capabilities, named))?.heads ?? [])
+  if (commit == null) {
+    const main: Card = { kind: "main", link, title, repository: named, repositoryName };
+    return { card: main, line: cardLine(main, { branches: [], base: null }) };
+  }
+  const [refs, names, base, site] = await Promise.all([
+    refsOf(capabilities, named),
+    draftNamesOf(capabilities, named),
+    baseCommitOf(capabilities, named, commit),
+    build == null ? null : readSite(capabilities, build.site),
+  ]);
+  const branches = (refs?.heads ?? [])
     .filter(({ commit: oid, name: branch }) => oid === commit && branch !== "main")
-    .map(({ name: branch }) => branch);
-  return {
+    .map(({ name: branch }) => branch)
+    .toSorted();
+  const one: Card = {
     kind: "commit",
     link,
     title,
     repository: named,
     repositoryName,
-    branches: heads.toSorted(),
-    base: await baseCommitOf(capabilities, named, commit),
-    behind: build == null ? undefined : behindOfSite(await readSite(capabilities, build.site)),
+    drafts: branches.map((branch) => displayNameOf(names, branch)),
+    behind: behindOfSite(site),
   };
+  return { card: one, line: cardLine(one, { branches, base }) };
 }
 
-/** The answer of show to its links: the cards, or the refusals. */
+/** The answer of show to its links: the cards and their text, or the refusals. */
 export async function show(
   capabilities: Capabilities<BindingsCapability>,
   links: readonly string[],
-): Promise<{ readonly cards: readonly Card[] } | { readonly refused: string }> {
+): Promise<{ readonly cards: readonly Card[]; readonly text: string } | { readonly refused: string }> {
   if (links.length === 0 || links.length > MOST_CARDS) {
     return { refused: `show takes 1 to ${String(MOST_CARDS)} links, not ${String(links.length)}` };
   }
   const answers = await Promise.all(links.map((link) => card(capabilities, link)));
   const refused = answers.flatMap((answer) => ("refused" in answer ? [answer.refused] : []));
   if (refused.length > 0) return { refused: refused.join("\n") };
-  return { cards: answers.flatMap((answer) => ("refused" in answer ? [] : [answer])) };
+  const shown = answers.flatMap((answer) => ("refused" in answer ? [] : [answer]));
+  return { cards: shown.map((one) => one.card), text: shown.map((one) => one.line).join("\n") };
 }
 
 /** The answer of watch to a link: the state of its build, and when it is ready, the URL of the

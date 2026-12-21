@@ -162,10 +162,8 @@ export type {
 export type {
   BedDucks,
   BedMix,
-  BundleFile,
   HostedFile,
   LanguageFiles,
-  ManifestFile,
   MusicInstrument,
   MusicTrack,
   ChangeVideo,
@@ -179,7 +177,6 @@ export type {
   SiteList,
   SiteListSeries,
   SiteListVideo,
-  SiteContent,
   SiteFile,
   SiteFilesOptions,
   SiteFilesResult,

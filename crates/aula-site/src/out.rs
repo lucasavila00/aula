@@ -3,6 +3,7 @@
 
 use aula_diagnostic::Diagnostic;
 
+use crate::code::hashed_name;
 use crate::files::earlier_files;
 
 /// The files to remove from a folder before a site is written, and their parent folders, deepest
@@ -38,17 +39,17 @@ pub trait Folder {
     fn kind(&self, path: &str) -> Result<PathKind, String>;
 }
 
-/// True when `name` is the name of a site list: `site-<hex>.json`, its id in lowercase hex.
-pub fn is_list_name(name: &str) -> bool {
+/// True when `name` is the name of a site list: `site-<hash>.json`, its hash in lowercase hex.
+fn is_list_name(name: &str) -> bool {
     let Some(id) = name.strip_prefix("site-").and_then(|rest| rest.strip_suffix(".json")) else {
         return false;
     };
     !id.is_empty() && id.bytes().all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
 }
 
-/// The name of the site list of the build `build`: `site-<build>.json`.
-pub fn list_name(build: &str) -> String {
-    format!("site-{build}.json")
+/// The name of the site list with the text `list`: `site-<hash>.json`.
+pub fn list_name(list: &str) -> String {
+    hashed_name("site.json", list.as_bytes())
 }
 
 /// `path` with `/` after `folder`: the path from `folder` to `name`.
@@ -77,7 +78,7 @@ fn depth(path: &str) -> usize {
 }
 
 /// The files that an earlier `aula build` wrote in `out`, read through `folder` (the engine's
-/// `files` import): every file that its site lists name, and the parent folders of those
+/// `files` import): its site lists, every file that they name, and the parent folders of those
 /// files, deepest first. An error when a site list is not one of this version, names a file out
 /// of the folder, or cannot be read.
 pub fn earlier_files_in<F: Folder>(folder: &F, out: &str) -> Result<SiteRemoval, Diagnostic> {
@@ -98,7 +99,7 @@ pub fn earlier_files_in<F: Folder>(folder: &F, out: &str) -> Result<SiteRemoval,
             .map_err(Diagnostic::error)?
             .ok_or_else(|| Diagnostic::error(format!("the site list {path} is not there")))?;
         let text = String::from_utf8_lossy(&bytes);
-        for file in earlier_files(&text)? {
+        for file in earlier_files(&text)?.into_iter().chain([name]) {
             if !files.contains(&file) {
                 files.push(file);
             }
