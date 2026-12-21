@@ -69,7 +69,7 @@ export async function playerPage(
     },
     tex: { sync: requireTex },
   };
-  await using run = await videoRun(bag);
+  await using _run = await videoRun(bag);
   const template = await readFile(join(player, "index.html"), "utf8");
   return getEngine(bag).site.playerPage(template, options);
 }

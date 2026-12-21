@@ -78,7 +78,7 @@ test(
   "the runtime speaks a sentence of SENTENCE_WORDS of the longest words in one piece",
   { timeout: 300_000 },
   async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const SENTENCE_WORDS = (await getCatalogMemoized(await nodeEngine())).sentenceWords;
     const [weights, tokenizer, config, voice] = await Promise.all([0, 1, 2, 3].map(file));
     if (!weights || !tokenizer || !config || !voice) throw new Error("a file is missing");
@@ -95,7 +95,7 @@ test(
   "a cue of three sentences gets each word start within 120 ms of a forced aligner",
   { timeout: 600_000 },
   async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const words = LONG.split(" ");
     const sentences = [0, 19, 30];
     const speech = await voiceNarrator(voiceBag(sharedStorage), PHONON_TEST_VOICE, "en").speak(words, {
@@ -139,7 +139,7 @@ const cueOf = async (item: TimelineItem, lexicon: Lexicon) => {
 // A reading has a say for every provider and phonemes for aula (#1132): the voices of aula speak
 // the phonemes, and the voices of Phonon the say.
 test("each voice speaks the reading of the lexicon for its provider", { timeout: 600_000 }, async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const lexicon: Lexicon = { Felix: { say: "Fee-lix", phonemes: { aula: "fˈilɪks" } } };
   const both = await cueOf(say`Felix runs.`, lexicon);
   const written = await cueOf(say`Felix runs.`, {});
@@ -162,7 +162,7 @@ test(
   "the narrators of one worker speak Maeve, then Hugh, with one runtime and one model",
   { timeout: 600_000 },
   async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const catalog = await getCatalogMemoized(await nodeEngine());
     const filesOf = (voice: string) => catalogVoice(catalog, voice).files;
     await using runStorage = memoryStorage();

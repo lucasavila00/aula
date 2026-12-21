@@ -82,9 +82,9 @@ test(
   "the bed is under the narration in loudness, in the voice band, and after the heading",
   { timeout: 1_200_000 },
   async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const MIX = getEngine(tested).site.catalog().mix;
-    await using lazies = Lazy.scope();
+    await using _lazies = Lazy.scope();
     const loaded = await fixtureVideo(capabilities, ROOT, path.dirname(PROJECT), path.basename(PROJECT));
     const project = loaded.video;
     if (project.music === false) throw new Error("the long music fixture has no music");

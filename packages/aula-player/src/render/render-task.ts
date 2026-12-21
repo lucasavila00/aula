@@ -596,6 +596,8 @@ function renderWorker(capabilities: Capabilities<AssetsCapability | ClockCapabil
       case "forget":
         forgetSlides();
         return { frame: -1 };
+      default:
+        return message satisfies never;
     }
   }
 

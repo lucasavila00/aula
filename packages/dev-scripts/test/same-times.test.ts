@@ -51,7 +51,7 @@ const kept = (file: PinnedFile): string =>
  * `spanish.test.ts` of aula-voice, with no model run. */
 
 test("aula-voice gives the same word times in the CLI and in the browser", { timeout: 600_000 }, async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const catalog = await getCatalogMemoized(await nodeEngine());
   const { sampleRate } = catalog;
   const defaultFile = (language: "en" | "pt-br" | "es"): PinnedFile => {
@@ -60,7 +60,7 @@ test("aula-voice gives the same word times in the CLI and in the browser", { tim
     return file;
   };
   const weights = kept(defaultFile("en"));
-  await using lazies = Lazy.scope();
+  await using _lazies = Lazy.scope();
   const cli = voiceNarrator(voiceBag(sharedStorage), "aula/emma", "en");
   // The CLI's narrator makes the weight file from the kept raw files; the browser's call reads it.
   await cli.time(["Warm", "up."], { plain: ["Warm", "up."], sentences: [0], sentencePause: 1 });

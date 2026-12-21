@@ -16,7 +16,7 @@ setFlagsFromString("--expose-gc");
 const gc = runInNewContext("gc") as () => void;
 
 test("the JS heap of an alwaysRedraw of 2 500 points is the same at 2 s and at 8 s", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const heap = new Map<number, number>();
   const at = (phase: number): void => {
     // The phase goes from 0 to 5 in 10 s.

@@ -132,7 +132,7 @@ test.each(["aula/emma", PHONON_TEST_VOICE] as const)(
   "%s: the cut keeps the quiet sound around each sentence and changes no sample of its sound",
   { timeout: 600_000 },
   async (voice) => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const bag = voiceBag(sharedStorage);
     /** The model sound of each sentence, from a narrator (Phonon) or the raw model call (aula). */
     let audioOf: (sentence: string) => Promise<Float32Array>;
@@ -209,7 +209,7 @@ test.each(["aula/emma", PHONON_TEST_VOICE] as const)(
   "%s: a wait at the first word of a later sentence comes before the margin of that sentence",
   { timeout: 600_000 },
   async (voice) => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const narrator = voiceNarrator(voiceBag(sharedStorage), voice, "en");
     const lead = Math.round(LEAD_MARGIN * RATE);
     // Two sentences with soft onsets: the wait placement is the same for every sentence.

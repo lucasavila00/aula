@@ -142,7 +142,7 @@ async function narrated(
 ): Promise<{ chapters: NarratedChapter[]; mostBusy: number }> {
   const { capabilities, mostBusy } = poolOf(size);
   // The pool closes with the values of this narration.
-  await using runStorage = capabilities.runStorage;
+  await using _runStorage = capabilities.runStorage;
   const voice = voiceOn(capabilities);
   const result = await narrateScript(
     tested,
@@ -163,7 +163,7 @@ test(
   "the cues of a video give the same bytes with 1 and 4 workers, and 4 workers run cues at the same time",
   { timeout: 900_000 },
   async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     // Four headings (the title and three chapter headings) give work to all four workers with
     // short speeches: equality and dispatch are per cue, so more cues only speak again.
     const chapters = [
@@ -194,7 +194,7 @@ test(
 );
 
 test("a cue that fails stops the narration with its error, and no worker is left", { timeout: 300_000 }, async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const chapters = await script();
   const cues = chapters.flat();
   // A cue with no phonemes: the narrator cannot say it.
@@ -202,7 +202,7 @@ test("a cue that fails stops the narration with its error, and no worker is left
   const broken = [cues.slice(0, 4), [bad], cues.slice(4, 6)];
   const { capabilities, ended } = poolOf(4);
   {
-    await using runStorage = capabilities.runStorage;
+    await using _runStorage = capabilities.runStorage;
     const voice = voiceOn(capabilities);
     await expect(
       narrateScript(

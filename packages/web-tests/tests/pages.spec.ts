@@ -986,7 +986,7 @@ async function countingPage(browser: Browser): Promise<{ other: Page; documents:
 
 test("an old page from the cache loads the page again one time", async ({ browser }) => {
   const { other, documents } = await countingPage(browser);
-  await using opened = other;
+  await using _opened = other;
   let answered = false;
   await other.route("**/*", async (route) => {
     if (route.request().resourceType() !== "document" || answered) return route.fallback();
@@ -1000,7 +1000,7 @@ test("an old page from the cache loads the page again one time", async ({ browse
 
 test("an old page that stays old does not load again and again", async ({ browser }) => {
   const { other, documents, checks } = await countingPage(browser);
-  await using opened = other;
+  await using _opened = other;
   await other.route("**/*", async (route) =>
     route.request().resourceType() === "document"
       ? route.fulfill({ contentType: "text/html; charset=utf-8", body: oldPage() })
@@ -1015,7 +1015,7 @@ test("an old page that stays old does not load again and again", async ({ browse
 
 test("a current page does not load again", async ({ browser }) => {
   const { other, documents, checks } = await countingPage(browser);
-  await using opened = other;
+  await using _opened = other;
   await other.goto("/");
   await expect.poll(() => checks.length).toBe(1);
   await expect(seriesItem(other)).toBeVisible();

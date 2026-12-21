@@ -358,7 +358,7 @@ export const test = base.extend<
     async ({}, use) => {
       await using folder = await mkdtempDisposable(join(tmpdir(), "aula-cloud-packed-"));
       const issuer = keycloak();
-      await using stopIssuer = { [Symbol.asyncDispose]: async () => (await issuer)[Symbol.asyncDispose]() };
+      await using _stopIssuer = { [Symbol.asyncDispose]: async () => (await issuer)[Symbol.asyncDispose]() };
       const packed = await pack(folder.path);
       await using fake = await fakeHost();
       await use({ packed, issuer, host: fake.host });

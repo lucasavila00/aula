@@ -45,7 +45,7 @@ const out = path.join(root, ".cache/bench");
 const profiles = path.join(out, "profiles");
 const log = { out: console.log, write: (text: string) => process.stdout.write(text), err: console.error };
 const models = assetCache(process.env, os.homedir());
-await using lazies = Lazy.scope();
+await using _lazies = Lazy.scope();
 await using runStorage = memoryStorage();
 const nodeFs = { ...fs, existsSync, statSync, readFileSync };
 const effects = {
@@ -72,7 +72,7 @@ const effects = {
   },
   spawn,
 };
-await using aulaRun = await videoRun(effects);
+await using _aulaRun = await videoRun(effects);
 
 /** The error of diagnostics of the project's code: their text. */
 const failure = (diagnostics: readonly Diagnostic[]): Error =>
@@ -178,7 +178,7 @@ async function sceneBuild(
   folder: string,
 ): Promise<{ chapters: number; names: string[]; steps: Record<string, number>; cpu: Cpu; script: ScriptCue[][] }> {
   const esbuild = await import("esbuild-wasm");
-  await using stopped = { [Symbol.asyncDispose]: () => esbuild.stop() };
+  await using _stopped = { [Symbol.asyncDispose]: () => esbuild.stop() };
   const modules = path.join(out, "modules");
   await fs.mkdir(modules, { recursive: true });
   const parent = path.dirname(path.resolve(root, folder));
@@ -235,7 +235,7 @@ async function sceneBuild(
   }
   const session = new Session();
   session.connect();
-  using connected = { [Symbol.dispose]: () => session.disconnect() };
+  using _connected = { [Symbol.dispose]: () => session.disconnect() };
   await session.post("Profiler.enable");
   await session.post("Profiler.start");
   start = performance.now();
