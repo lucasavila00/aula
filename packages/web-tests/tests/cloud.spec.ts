@@ -799,7 +799,8 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     const tools: unknown = Reflect.get(await rpc(bearer, "tools/list", {}), "tools");
     const names: string[] = Array.isArray(tools) ? tools.map((one) => String(Reflect.get(Object(one), "name"))) : [];
     expect(names).not.toContain("upload");
-    expect(names).toEqual(expect.arrayContaining(["voices", "narrators"]));
+    expect(names).toContain("voices");
+    expect(names).not.toContain("narrators");
     for (const name of names) expect(name).not.toMatch(/approve|verdict/i);
     const description = (name: string): string => {
       const found: unknown = Array.isArray(tools)
@@ -1393,14 +1394,10 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       const frame = page.frameLocator("iframe");
       const player = frame.locator("main");
       await expect(player).toHaveAttribute("data-build", "done", { timeout: 120_000 });
-      await press(frame.getByRole("button", { name: "Settings" }), frame);
-      await frame.getByRole("menuitem", { name: /^Narrator/ }).click();
-      const dialog = frame.getByRole("dialog", { name: "Narrator" });
-      await dialog.getByRole("button", { name: /^Cloud/ }).click();
-      await expect(dialog).toBeHidden();
-      // The player of an older aula names the voice of aula-cloud `cloud/voice`.
-      await expect(frame.locator(".build-tag .playing-voice")).toHaveText("voice cloud/voice", { timeout: 120_000 });
-      await expect(player).toHaveAttribute("data-build", "done", { timeout: 120_000 });
+      // The player of each row starts with the initial narrator of the build.
+      await expect(frame.locator(".build-tag .playing-voice"), row).toHaveText("voice cloud-aura2/pandora", {
+        timeout: 120_000,
+      });
       await frame.locator("main .play").click();
       // The first caption is enough: the row checks the contract, not the whole video.
       await expect(frame.locator("main .caption-text"), row).toHaveText(/\S/u, { timeout: 60_000 });
@@ -2506,6 +2503,9 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await page.goto(published("two-columns"));
     expect(page.url()).toBe(published("two-columns"));
     await plays(page);
+    // The watch page is the top bar and the player: the narrators are in the source.
+    await expect(page.getByRole("button", { name: "Update narration for this commit" })).toHaveCount(0);
+    await expect(page.getByText("Pre-narrators")).toHaveCount(0);
     const bar = page.locator(".aula-top-bar");
     await expect(bar.locator('[aria-current="page"]')).toHaveText("Two Columns by Bob");
     await bar.getByRole("button", { name: "Options" }).click();
@@ -2527,65 +2527,6 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(carol.refused).toBe(true);
     expect(carol.text).toContain("main moved: merge main into the draft, then review the new diff");
     expect(main()).toBe(merge);
-  });
-
-  await test.step("an editor must prepare an offered cloud voice as the initial narrator, and only cloud voices", async () => {
-    const change = { repository: "finance", commit: commits["carol/columns"] ?? "", video: "two-columns" };
-    const withLocal = ["cloud-aura2/pandora", "aula/george"];
-    const localInitial = await tool(bearer, "narrators", {
-      ...change,
-      narrator: "aula/george",
-      preNarrators: withLocal,
-    });
-    expect(localInitial.refused).toBe(true);
-    expect(localInitial.text).toContain("choose a cloud voice");
-    const localPrepared = await tool(bearer, "narrators", {
-      ...change,
-      narrator: "cloud-aura2/pandora",
-      preNarrators: withLocal,
-    });
-    expect(localPrepared.refused).toBe(true);
-    expect(localPrepared.text).toContain(
-      "the video two-columns pre-narrates the local voice aula/george: a local voice narrates live in the full player. Remove it from preNarrators.",
-    );
-    const cloudOnly = ["cloud-aura2/pandora"];
-    const unprepared = await tool(bearer, "narrators", {
-      ...change,
-      narrator: "cloud-gemini/kore",
-      preNarrators: cloudOnly,
-    });
-    expect(unprepared.refused).toBe(true);
-    expect(unprepared.text).toContain("include the initial narrator");
-    const prepared = await tool(bearer, "narrators", {
-      ...change,
-      narrator: "cloud-aura2/pandora",
-      preNarrators: cloudOnly,
-    });
-    expect(prepared.refused, prepared.text).toBe(false);
-    expect(prepared.text).toContain("passed");
-  });
-
-  await test.step("a narrator edit of cloud voices with cues reuses the site and calls no provider", async () => {
-    const available = await tool(bearer, "voices", {});
-    expect(available.refused, available.text).toBe(false);
-    expect(available.text).toContain("cloud-gemini/kore");
-    expect(available.text).not.toContain("cloud-aura2/aquila");
-    const calls = aiCalls().length;
-    const change = { repository: "onboarding", commit: firstWeek, video: "two-columns-short" };
-    // The refusals of a local voice are in the step "an editor must prepare …".
-    const updated = await tool(bearer, "narrators", {
-      ...change,
-      narrator: "cloud-aura2/pandora",
-      preNarrators: ["cloud-aura2/pandora"],
-    });
-    expect(updated.refused, updated.text).toBe(false);
-    expect(updated.text).toBe(`onboarding@${firstWeek}/build/2 passed`);
-    const rows = await local.d1Rows(
-      `SELECT site FROM pipelines WHERE repository='onboarding' AND "commit"='${firstWeek}' ORDER BY n`,
-    );
-    expect(rows).toHaveLength(2);
-    expect(rows[1]?.site).toBe(rows[0]?.site);
-    expect(aiCalls()).toHaveLength(calls);
   });
 
   await test.step("the web app archives a repository", async () => {

@@ -271,17 +271,17 @@ An install of Spanish videos that offers two voices:
 | A voice does not speak the language of the install. | `npx aula-cloud wrangler` refuses the settings and names the voice. |
 | A voice is not a voice of its provider, or it is in the list two times. | `npx aula-cloud wrangler` refuses the settings and names the voice. |
 | You remove a voice from the list. | A new build of a video that names the voice fails at the step `narration`, and the error lists the voices of the install. The builds that passed keep their narration, and they play as before. |
-| You add a voice to the list. | The new builds and the MCP tool `narrators` can use the voice. |
+| You add a voice to the list. | The new builds can use the voice. |
 
 ### The cost
 
-Only the step `narration` calls the provider. It makes each cue one time for the whole install: the install keeps the cue in R2 at `aula-cue/<hash>`, and each repository, commit and retry that needs the same text in the same voice uses it again. So a retry, a new commit that does not change the text, and a change of the narrators of a passed build call the provider only for the new cues.
+Only the step `narration` calls the provider. It makes each cue one time for the whole install: the install keeps the cue in R2 at `aula-cue/<hash>`, and each repository, commit and retry that needs the same text in the same voice uses it again. So a retry and a new commit that does not change the text call the provider only for the new cues.
 
 ### The videos
 
 aula-cloud builds only a repository that sets `cloud` in `aula.json`: the step `site` refuses another before `aula site` runs. Each video must start with a cloud voice of the install, and it pre-narrates only cloud voices. A local voice narrates live in the full player. For example, set `theme.narration` to `{ narrator: "cloud-aura2/pandora", preNarrators: ["cloud-aura2/pandora"] }` for English.
 
-The video sets the default narrator and the list of voices to prepare. The list must include the default. To change either for a passed build, open **Narrators** on the video or call the MCP tool `narrators` with the repository, commit, video, narrator and preNarrators. The new pipeline reuses the site and makes only the missing cues. Both players read the choices from the host after the pipeline passes. A new commit uses the choices in its source.
+The video sets the default narrator and the list of voices to prepare. The list must include the default. To change either, edit `theme.narration` and push. The viewer picks any pre-narrator in the voice menu of the player.
 
 ## The CDN files
 
@@ -377,7 +377,7 @@ npx wrangler deploy
 
 - The Wrangler config comes with the release. If a release changes the fields of `aula-cloud.jsonc`, `npx aula-cloud wrangler` names each field to change.
 - An old video continues to play: each site keeps the player that its build stored.
-- Until aula v1, a release keeps no data of an older release. When the changelog says so, delete the install and deploy it again.
+- Until aula v1, a release keeps no data of an older release. When the changelog says so, delete the install and deploy it again. [aula-cloud infrastructure](../../docs/cloud/infra.md) lists each resource to delete.
 - With the workflow `deploy`, do not deploy from your machine too.
 
 ## A slow page
