@@ -51,6 +51,8 @@
     "Publisher": { "type": "durable-object", "storage": "sqlite" },
     "BuildGate": { "type": "durable-object", "storage": "sqlite" },
     "Build": { "type": "workflow", "name": "aula-cloud-build" },
+    // A class that the Worker no longer has: the deploy deletes its namespace.
+    "Job": { "type": "durable-object", "state": "deleted" },
   },
   "triggers": {
     "events": [
