@@ -919,6 +919,9 @@ function BranchDiff({ repository, base, head }: { repository: string; base: stri
   );
 }
 
+/** What a page says while a build runs: Retry is disabled then. */
+const NOT_FINISHED = "The build is not finished yet.";
+
 /** The body of a Retry of a pipeline by hand: a new pipeline of the same kind and input, then the page of the
  * new pipeline or of the commit. */
 const retryOf = (
@@ -1641,7 +1644,7 @@ export function Commit({
                 onClick={() => void retry.submit(retryOf(latest, "commit"))}
                 loading={retry.pending}
                 disabled={!retryable}
-                title={retryable ? undefined : "A pipeline of this commit is not ended."}
+                title={retryable ? undefined : NOT_FINISHED}
               >
                 Retry
               </Button>
@@ -1886,7 +1889,7 @@ export function Pipeline({
           onClick={() => void retry.submit(retryOf(pipeline, "pipeline"))}
           loading={retry.pending}
           disabled={!retryable}
-          title={retryable ? undefined : "A pipeline of this commit is not ended."}
+          title={retryable ? undefined : NOT_FINISHED}
         >
           Retry
         </Button>
@@ -1983,7 +1986,7 @@ export function Pipeline({
           </ul>
         </section>
       )}
-      {active && <p className="text-kumo-subtle">The build is not finished yet.</p>}
+      {active && <p className="text-kumo-subtle">{NOT_FINISHED}</p>}
     </Shell>
   );
 }
