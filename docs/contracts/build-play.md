@@ -1,11 +1,8 @@
 # Contract: build and play
 
-The host runs the CLI that the repository pins and serves the site it builds. This contract covers the data that the host exchanges with the CLI and the built player. It works in both directions.
+The host runs the CLI that the repository pins and serves the site it builds. This contract covers the data that the host exchanges with the CLI and the built player.
 
-| Host | aula of the repository | Works |
-| --- | --- | --- |
-| Newer | Older | Yes. A host update does not break the videos that people made before it. |
-| Older | Newer | Yes. A person gets each new aula release (fixes of aula, of `@beff/aula-method`, of the player) without an update of the host. |
+A newer host can serve a repository that pins an older CLI. An older host can also run a newer CLI. Both releases must use the same contract number and support the features the video needs. For example, the host must offer the requested pre-narrators. See [ADR 36](../adr/36-cloud-v1-build-contract.md).
 
 Each reader accepts only its own contract number (`CONTRACT`, currently `1`). The [record types](../../packages/aula-cloud-core/src/parsers.ts) define the data below.
 
@@ -23,6 +20,8 @@ Each reader accepts only its own contract number (`CONTRACT`, currently `1`). Th
 ## Build
 
 ### The command
+
+After installing the locked dependencies, the host reads `version` from `node_modules/@beff/aula-cli/package.json`. The host also reads `language` from the repository's `aula.json`. If this field is a string, it must match the language of the install. For Brazilian Portuguese, the configuration uses `pt-BR` and cue keys use `pt-br`. The pinned CLI interprets the rest of the repository.
 
 The host runs this command in the repository.
 
@@ -42,8 +41,10 @@ The site and the metadata omit draft videos.
 | Result | Exit code | Metadata file | `dist/` |
 | --- | --- | --- | --- |
 | The check passed. | `0` | `result: "built"` | The site. |
-| The check found errors, or a thumbnail cannot be drawn. | `0` | `result: "failed"`, with the errors. | Empty. |
+| The check found errors, or a thumbnail cannot be drawn. | `0` | `result: "failed"`, with the errors. | Ignore any files. |
 | A defect of aula, or a wrong argument. | Not `0` | None. | Undefined. The last line of the output says why. |
+
+Use the site and thumbnails only after exit code `0` and a valid `built` result. The host checks that `BuildBuilt.aula` matches the installed CLI version. On failure, a folder can contain files from a previous run or files written before a thumbnail failed. The host uses the [snapshot](../../packages/aula-cloud-core/src/diff.ts) in a successful result to compare builds and publish a version.
 
 ### The narration step
 
@@ -74,7 +75,9 @@ The host writes a JSON array to `missing.json` with one `MissingCue` for each di
 aula narrate missing.json out --narrator-url http://narration
 ```
 
-For a host voice, the CLI sends one sentence as UTF-8 text to `POST /speech?voice=<id>` at the base URL of `--narrator-url`. The host returns a WAV file. The CLI writes each finished cue to `out/<hash>`.
+The CLI checks every requested hash. It makes audio locally for local voice IDs. For an ID that starts with `cloud-`, the CLI sends one sentence as UTF-8 text to `POST /speech?voice=<id>` at the base URL of `--narrator-url`. URL-encode the ID, including any slash. The host returns a WAV file with 16-bit PCM or 32-bit floating-point samples.
+
+The CLI writes one finished cue to `out/<hash>` for each request. A failed command or a missing output fails the narration step. The host must store and serve each cue unchanged. The player from the same aula release decodes it.
 
 ### The metadata file
 
@@ -163,6 +166,7 @@ interface BuildNpm {
 
 /** One CDN file. */
 interface BuildCdn {
+  /** The CDN key without the aula-cdn/ path segment. */
   key: string;
   sha256: string;
   bytes: number;
@@ -186,7 +190,9 @@ The first folder of a path in `dist/` tells what the file is.
 | Full | Every site | The video's pre-narrators and the live voices the page can run. |
 | Lite | The aula-cloud card | Only the video's pre-narrators. |
 
-The host supplies the names and descriptions of the pre-narrators. Both players fetch their cues from `cueFolder` followed by the hash, even if the full player could run the same voice live. A site without a host has only live voices and uses the initial narrator in the video theme.
+The host supplies the names and descriptions of the pre-narrators. Both players fetch their cues from `cueFolder` followed by the hash, even if the full player could run the same voice live. See the [player guide](../../packages/aula-player/README.md) for standalone playback.
+
+The host can append `?t=<seconds>` to a full player's video URL. The player starts at that time. The host uses a nonnegative whole number of seconds. See [video links](public-urls.md#video-links).
 
 ### What the host serves
 
