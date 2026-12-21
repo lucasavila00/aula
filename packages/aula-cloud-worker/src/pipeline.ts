@@ -73,11 +73,10 @@ interface Gate {
   release(key: string): Promise<void>;
 }
 
-/** What the run of a pipeline gives: its result, the step that failed, and its snapshot on a pass. */
+/** The site result and its snapshot. A retry can reuse a previous site. */
 export interface Ran {
   readonly built: SiteRun;
   readonly copiedFrom?: string | null | undefined;
-  readonly step: string | null | undefined;
   readonly snapshot?: string | null | undefined;
 }
 
@@ -150,7 +149,7 @@ export function pipelineOwner(
   const id = parts.name;
   const perHour = settings(capabilities.bindings).limits.buildsPerPersonPerHour;
 
-  /** Ends the pipeline `pipeline` when it is not ended: with its result when R2 has one, else `stopped`. */
+  /** Record the first outcome saved in R2, even if a late writer tried to replace it. */
   const save = async (key: string, file: StepFile, snapshot?: string | null | undefined) => {
     const stored = await parts.results.write(key, file, snapshot);
     if (!("step" in stored) || stored.step !== file.step) throw new Error("unexpected step file");

@@ -357,14 +357,12 @@ interface Conflicts {
   readonly conflicts: readonly string[];
 }
 
-/** What an attempt gave: the files in conflict, or the build (the merge when it merged, and the
- * step that failed, if any). */
+/** What an attempt gave: the files in conflict, or the build and its merge when it merged. */
 type Attempt =
   | Conflicts
   | {
       readonly built: SiteRun;
       readonly merge: Merge | null | undefined;
-      readonly step: string | null | undefined;
       /** The snapshot JSON of the built tree when the build passed. */
       readonly snapshot?: string | null | undefined;
     };
@@ -539,12 +537,11 @@ export class Pipeline extends DurableObject<Env> {
             attempt = {
               built: { errors: `the build stopped:\n${message}`, state: "stopped", steps: steps.end() },
               merge: null,
-              step: null,
             };
           }
           if ("conflicts" in attempt) throw new Error("a build pipeline of a commit does not merge");
           ended(log, attempt.built);
-          return { built: attempt.built, step: attempt.step, snapshot: attempt.snapshot };
+          return { built: attempt.built, snapshot: attempt.snapshot };
         },
         (site) => this.narrate(id, site),
         copy,
@@ -647,7 +644,7 @@ ${tail(made.output)}`);
           ...once(),
         });
     }
-    return { built, step: "site", snapshot: await snapshot.text() };
+    return { built, snapshot: await snapshot.text() };
   }
 
   async publishCopy(input: PipelineStart, source: string): Promise<void> {
@@ -762,7 +759,6 @@ ${tail(made.output)}`);
                 created.id,
                 {
                   built: { errors: `the build stopped:\n${message}`, state: "stopped", steps: steps.end() },
-                  step: "site",
                 },
                 (site) => this.narrate(created.id ?? this.doName(), site),
               );
@@ -805,7 +801,6 @@ ${tail(made.output)}`);
       return {
         built: { errors: `the Container did not start:\n${tail(ready.output)}`, state: "stopped", steps: steps.end() },
         merge: null,
-        step: "Container start",
       };
     }
     await steps.next("git checkout");
@@ -862,7 +857,6 @@ ${tail(made.output)}`);
           steps: steps.end(),
         },
         merge: null,
-        step: "git checkout",
       };
     }
     let merge: Merge | null | undefined = null;
@@ -883,8 +877,7 @@ ${tail(made.output)}`);
       if (name === "aula site") {
         aulaVersion = await containerAulaVersion(container);
         const refused = aulaVersion == null ? NO_CLI : tooOldAula(aulaVersion, AULA_VERSION);
-        if (refused != null)
-          return { built: { errors: refused, state: "failed", steps: steps.end() }, merge, step: name };
+        if (refused != null) return { built: { errors: refused, state: "failed", steps: steps.end() }, merge };
         const file = await containerCat(container, `${SOURCE}/aula.json`);
         const config = parseJson(file.output);
         initialVoice =
@@ -899,7 +892,6 @@ ${tail(made.output)}`);
               steps: steps.end(),
             },
             merge,
-            step: name,
           };
       }
       const timeout = name === "aula site" ? BUILD_TIMEOUT_MS : COMMAND_TIMEOUT_MS;
@@ -926,7 +918,6 @@ ${tail(made.output)}`);
         return {
           built: { errors: `${name} failed:\n${tail(ran.output)}`, state: "failed", steps: steps.end() },
           merge,
-          step: name,
         };
       }
     }
@@ -936,21 +927,18 @@ ${tail(made.output)}`);
       metadataFile.code === 0
         ? parseMetadata(metadataFile.output, aulaVersion)
         : { refused: noMetadata(metadataFile.output) };
-    if ("refused" in parsed)
-      return { built: { errors: parsed.refused, state: "failed", steps: steps.end() }, merge, step: "aula site" };
+    if ("refused" in parsed) return { built: { errors: parsed.refused, state: "failed", steps: steps.end() }, merge };
     const metadata = parsed.value;
     const timedSteps = (): readonly PhaseTime[] => withMetadataTimes(steps.end(), metadata);
     if (metadata.result === "failed") {
       return {
         built: { errors: `aula site failed:\n${errorsText(metadata.errors)}`, state: "failed", steps: timedSteps() },
         merge,
-        step: "aula site",
       };
     }
     const refuse = (check: string): Attempt => ({
       built: { errors: `the site of aula site is refused: ${check}`, state: "failed", steps: timedSteps() },
       merge,
-      step: "aula site",
     });
     if (metadata.aula !== aulaVersion || !/^\d+\.\d+\.\d+(-[a-zA-Z0-9.-]+)?$/.test(metadata.aula))
       return refuse("invalid aula version");
@@ -973,7 +961,6 @@ ${tail(made.output)}`);
         return {
           built: { errors: `hosted files failed:\n${got.refused.message}`, state: "failed", steps: timedSteps() },
           merge,
-          step: "hosted files",
         };
       }
     }
@@ -999,7 +986,6 @@ ${tail(made.output)}`);
       return {
         built: { site: kept.id, videos: kept.videos, initialVoice, script, steps: timedSteps() },
         merge,
-        step: null,
         snapshot: `${JSON.stringify(metadata.snapshot)}\n`,
       };
     }
@@ -1043,7 +1029,6 @@ ${tail(made.output)}`);
         steps: timedSteps(),
       },
       merge,
-      step: null,
       snapshot: `${JSON.stringify(metadata.snapshot)}\n`,
     };
   }

@@ -20,6 +20,7 @@ import type { Capabilities } from "@beff/diy";
 import { type BindingsCapability, type WallClockCapability, isoTime } from "./capabilities.ts";
 import {
   type KindInputs,
+  type PipelineFile,
   type PipelineKind,
   type PipelineRecord as PipelineData,
   plannedSteps,
@@ -303,7 +304,7 @@ export async function pipelineEnded(
   id: string,
   outcome:
     | { readonly _tag: "passed"; readonly site: string }
-    | { readonly _tag: PipelineRecord["state"]; readonly error: string },
+    | { readonly _tag: Exclude<PipelineFile["outcome"]["_tag"], "passed">; readonly error: string },
 ): Promise<boolean> {
   const passed = "site" in outcome;
   const result = await (

@@ -149,7 +149,7 @@ function install(options: {
       mostContainers = Math.max(mostContainers, containers.size);
       const built = await done;
       containers.delete(name);
-      return { built, step: null, snapshot: "site snapshot" };
+      return { built, snapshot: "site snapshot" };
     };
 
   return {
@@ -489,7 +489,6 @@ test("a failed narration leaves a reusable site and no links until the retry pas
         throw new Error("no site");
       return {
         built: built.outcome.result,
-        step: "site",
         snapshot: app.snapshots.get(id + "/site"),
       };
     },
@@ -501,6 +500,8 @@ test("a failed narration leaves a reusable site and no links until the retry pas
     { state: "passed", copied_from: null },
   ]);
   expect(await app.row(next)).toMatchObject({ state: "passed", site: "site" });
+  expect(app.r2.get(stepFileKey(next, "site"))).toMatchObject({ copiedFrom: id, ms: null });
+  expect(app.r2.get(pipelineFileKey(next))).toMatchObject({ outcome: final.outcome, times: [{ step: "narration" }] });
   expect(app.snapshots.get(next + "/site")).toBe("site snapshot");
   expect(app.snapshots.get(next)).toBe("site snapshot");
   expect(app.snapshots.has(id)).toBe(false);

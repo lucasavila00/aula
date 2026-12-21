@@ -148,18 +148,18 @@ aula-cloud writes each key one time. It never changes or deletes a key.
 
 ## The pipeline types
 
-A pipeline is a list of steps. Every type is generic over the steps. Two declarations name the steps, and no other type does:
+Two declarations define the steps used by the storage types:
 
 | Declaration | What it gives |
 | --- | --- |
 | `StepTypes` | Each step: the record that it reads (`input`) and the record that it writes when it passes (`result`). |
 | `PLANS` | Each kind of pipeline, and its steps in order. Each step reads the result of the step before it. The first step reads the input of the pipeline. A plan whose steps do not chain is a type error. |
 
-Each union has the tag `_tag`.
+Each outcome uses `_tag`. A step file identifies its step with `step`. A pipeline file identifies its plan with `kind`.
 
 ### Add a step
 
-To add a step, add one entry to `StepTypes` and add its name to a plan. For example, the MP4 of each video:
+To extend the storage types, add one entry to `StepTypes` and add its name to a plan. For example, the MP4 of each video:
 
 ```ts
 interface StepTypes {
@@ -172,7 +172,7 @@ interface StepTypes {
 const PLANS = { build: ["site", "narration", "mp4"] };
 ```
 
-The step rows, the step files, the pipeline file and the states then include the new step. No table, key or state changes.
+The step rows, the step files, the pipeline file and the states then include the new step. No table, key or state changes. Implement the new step in the runner and handle its result during recovery and publishing.
 
 ### The steps of aula-cloud
 

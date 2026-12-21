@@ -94,8 +94,8 @@ type CheckPlan<P extends readonly StepName[]> = P extends readonly [
   : P;
 
 /** The plans, unchanged: a plan whose steps do not chain is a type error here. */
-function definePlans<const T extends Record<string, readonly StepName[]>>(
-  plans: T & { readonly [K in keyof T]: CheckPlan<T[K]> },
+function definePlans<const T extends Record<keyof KindInputs, readonly [StepName, ...StepName[]]>>(
+  plans: T & { readonly [K in keyof KindInputs]: KindInputs[K] extends StepInput<T[K][0]> ? CheckPlan<T[K]> : never },
 ): T {
   return plans;
 }
