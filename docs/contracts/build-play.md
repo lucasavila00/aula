@@ -2,7 +2,12 @@
 
 The host runs the CLI that the repository pins and serves the site it builds. This contract covers the data that the host exchanges with the CLI and the built player.
 
-A newer host can serve a repository that pins an older CLI. An older host can also run a newer CLI. Both releases must use the same contract number and support the features the video needs. For example, the host must offer the requested pre-narrators. See [ADR 36](../adr/36-cloud-v1-build-contract.md).
+| Host | aula of the repository | Works |
+| --- | --- | --- |
+| Newer | Older | Yes. A host update does not break the videos that people made before it. |
+| Older | Newer | Yes. A person gets each new aula release (fixes of aula, of `@beff/aula-method`, of the player) without an update of the host. |
+
+Both releases must use the same contract number and support the features the video needs. For example, the host must offer the requested pre-narrators. See [ADR 36](../adr/36-cloud-v1-build-contract.md).
 
 Each reader accepts only its own contract number (`CONTRACT`, currently `1`). The [record types](../../packages/aula-cloud-core/src/parsers.ts) define the data below.
 
@@ -190,7 +195,7 @@ The first folder of a path in `dist/` tells what the file is.
 | Full | Every site | The video's pre-narrators and the live voices the page can run. |
 | Lite | The aula-cloud card | Only the video's pre-narrators. |
 
-The host supplies the names and descriptions of the pre-narrators. Both players fetch their cues from `cueFolder` followed by the hash, even if the full player could run the same voice live. See the [player guide](../../packages/aula-player/README.md) for standalone playback.
+The host supplies the names and descriptions of the pre-narrators. Both players fetch their cues from `cueFolder` followed by the hash, even if the full player could run the same voice live. A site without a host has only live voices and uses the initial narrator in the video theme. See the [player guide](../../packages/aula-player/README.md) for standalone playback.
 
 The host can append `?t=<seconds>` to a full player's video URL. The player starts at that time. The host uses a nonnegative whole number of seconds. See [video links](public-urls.md#video-links).
 

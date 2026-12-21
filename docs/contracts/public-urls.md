@@ -17,7 +17,7 @@ People share the links of aula-cloud, and pages embed them. Each URL in this doc
 | `<hash>` | The hash of a narration cue: 64 lowercase hexadecimal characters. | `0a7f…` |
 | `<npm id>` | The id of a player (`docs/contracts/build-play.md`). | `5e9a…` |
 | `<key>` | The key of a CDN file (`docs/contracts/cdn.md`). | `aula-ost/stems/4c1e…/pad-0.wav` |
-| `<token>` | A signed card token for one site. It is valid for one hour. | |
+| `<token>` | A signed token that the MCP tool `watch` makes for one site. It is valid for one hour. | |
 
 ## App pages
 
@@ -40,17 +40,18 @@ For example, `/projects/finance/drafts/maria/two-columns` opens a draft. The cod
 
 A shared video link opens the app. A link to an archived repository returns `404`.
 
-| URL | What it opens |
-| --- | --- |
-| `<app>/r/<repository>/<video>/` | The video on the current published `main`. |
-| `<app>/r/<repository>/@<commit>/<video>/` | The video from the latest passed build of this commit. |
-| `<app>/r/<repository>/@<commit>/` | The root of that build. A single video opens directly. A series or library opens its list. |
+| URL | What it opens | Who can open it |
+| --- | --- | --- |
+| `<app>/r/<repository>/<video>/` | The video on the current published `main`. | A person who is signed in. |
+| `<app>/r/<repository>/@<commit>/<video>/` | The video from the latest passed build of this commit. | A person who is signed in. |
+| `<app>/r/<repository>/@<commit>/` | The root of that build. A single video opens directly. A series or library opens its list. | A person who is signed in. |
+| A video URL above with `?t=<seconds>` | The video starts at `<seconds>`. | A person who is signed in. |
 
 Append `?t=<seconds>` to start a video at a whole number of seconds from the start. For example, `/r/finance/two-columns/?t=95` starts at 1 minute 35 seconds. A list has no start time.
 
 ## Sites
 
-The app gives the browser access to the selected site on the media origin. Signing in to the app alone does not grant direct access to private media URLs.
+The web app embeds these URLs in a frame. A person with access to the site can also open them directly. The app gives the browser access to the selected site on the media origin. Signing in to the app alone does not grant direct access to private media URLs.
 
 | URL | What it gives | Who can open it |
 | --- | --- | --- |
@@ -58,7 +59,7 @@ The app gives the browser access to the selected site on the media origin. Signi
 | `<media>/s/<site id>/aula-host.json` | The host data of the site (`HostData`, `docs/contracts/build-play.md`). | A browser with access to this site. |
 | `<media>/s/<site id>/aula-cue/<hash>` | One finished narration cue. | A browser with access to this site. |
 | `<media>/s/<site id>/aula-npm/<path>` | A file of the player of the site. | Anyone. |
-| `<media>/card/<token>/s/<site id>/<path>` | The same site files for a card. The token grants access to this site without a cookie. | Anyone with the token, for 1 hour. |
+| `<media>/card/<token>/s/<site id>/<path>` | The same site files for the card of `watch`. No cookie is sent or needed. | Anyone with the token, for 1 hour. |
 
 Player files under `aula-npm/` are public on both site routes. A card token is valid only for the site that it names.
 
