@@ -1,4 +1,4 @@
-// Contract 1 of aula-cloud-core: the metadata file of `aula site` (a union on `result`), the
+// Contract 1 of aula-cloud-core: the metadata file of `aula build` (a union on `result`), the
 // bodies of the narration service, the host data and the lite start data, each read with its
 // contract number first and refused in one line.
 
@@ -87,13 +87,13 @@ test("a metadata file that is not of its type is refused with the first error of
   ];
   for (const refusal of refusals) {
     expect(refusal).toEqual({
-      refused: expect.stringMatching(/^aula site wrote no metadata file of contract 1 \(aula-build\.json\): \S/),
+      refused: expect.stringMatching(/^aula build wrote no metadata file of contract 1 \(aula-build\.json\): \S/),
     });
     expect("refused" in refusal && refusal.refused.includes("\n")).toBe(false);
   }
   expect(refusals.at(-2)).toEqual({
     refused:
-      "aula site wrote no metadata file of contract 1 (aula-build.json): the page first-week of first-week does not end with /",
+      "aula build wrote no metadata file of contract 1 (aula-build.json): the page first-week of first-week does not end with /",
   });
 });
 
@@ -103,7 +103,7 @@ test("a built metadata file with no thumbnail, or cues is refused", () => {
   const refusals = [readMetadata({ ...built, videos: [noThumbnail] }, "0.44.0"), readMetadata(noNarration, "0.44.0")];
   for (const refusal of refusals) {
     expect(refusal).toEqual({
-      refused: expect.stringMatching(/^aula site wrote no metadata file of contract 1 \(aula-build\.json\): \S/),
+      refused: expect.stringMatching(/^aula build wrote no metadata file of contract 1 \(aula-build\.json\): \S/),
     });
     expect("refused" in refusal && refusal.refused.includes("\n")).toBe(false);
   }

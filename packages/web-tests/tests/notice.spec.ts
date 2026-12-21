@@ -7,11 +7,11 @@ import { fakeNarrator } from "../narrator-swap.ts";
 import { fastNarrators } from "../fast-narrator.ts";
 import { CATALOG } from "../hosts.ts";
 
-// The notice of a non-commercial voice in the player, on the Spanish fixture of `aula web`:
+// The notice of a non-commercial voice in the player, on the Spanish fixture of `aula dev`:
 // picking a Phonon 40M voice shows its notice on the picture (the reserved band at the bottom)
 // and in the side column; picking the default aula voice removes both. The video has no notice of its own.
 // A fake narrator answers each speech at once, so the model never runs. A pick still prepares
-// the voice's files through `aula web`'s server and rebuilds the video, so a cold asset cache
+// the voice's files through `aula dev`'s server and rebuilds the video, so a cold asset cache
 // needs time: the waits allow a minute.
 
 const SITE = "http://127.0.0.1:8771/";

@@ -63,7 +63,7 @@ const copy = (from: string, to: string): void => {
 for (const name of readdirSync(join(PACKAGE, "src/generated"))) {
   if (name.endsWith(".wasm")) copy(join("src/generated", name), join("src", name));
 }
-// The page of `aula site` and `aula web` (packages/aula-player's build, made by `pnpm build`),
+// The page of `aula build` and `aula dev` (packages/aula-player's build, made by `pnpm build`),
 // without the manifest of the build (`.vite/`), which only its tests read.
 cpSync(join(PACKAGE, "web/site"), join(DIST, "web/site"), {
   recursive: true,

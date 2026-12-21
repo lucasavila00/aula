@@ -1,4 +1,4 @@
-// The watcher of `aula web`: when files in the watched folders change, it calls `reload` once,
+// The watcher of `aula dev`: when files in the watched folders change, it calls `reload` once,
 // after a short quiet time (an editor writes a file in several steps), with the paths of the files
 // that changed in that time.
 

@@ -22,7 +22,7 @@ export interface TarMessages {
 }
 
 const SITE_TAR: TarMessages = {
-  notTar: (why) => new Refusal(400, `the site is not a tar of the folder of aula site (${why})`),
+  notTar: (why) => new Refusal(400, `the site is not a tar of the folder of aula build (${why})`),
   outOfFolder: (name) => new Refusal(400, `the site has the path ${name}, which is out of its folder`),
 };
 

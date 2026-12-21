@@ -13,6 +13,7 @@ export default AulaVideo({
         says: { say: "seis" },
         storyboard: { say: "estoribórdi" },
         export: { say: "ekispórti" },
+        dev: { say: "dévi" },
         preview: { say: "priviú" },
         TypeScript: { say: "taipiscrípt" },
       },

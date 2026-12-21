@@ -63,12 +63,12 @@ import { repositoryHost } from "./video.ts";
 /** What the videos of a repository load as: the options of a run that change the resolved videos. */
 export interface RepositoryLoadOptions {
   /** Keep the `rules` of each theme (`aula check`, `preview`, `export`, `timeline`); false for
-   * `aula site` and `aula web`, which check nothing. */
+   * `aula build` and `aula dev`, which check nothing. */
   rules: boolean;
   /** How a missing `aula.json` names the folder; the repository folder itself when not given. */
   folderLabel?: string | null | undefined;
   /** The command of the run on the repository, whose videos the engine's `run-videos` picks
-   * (`site` by default). */
+   * (`build` by default). */
   command?: string | null | undefined;
   /** The `--video <id>` of the run: one video of a series. */
   only?: string | null | undefined;
@@ -84,7 +84,7 @@ export interface VideoPickOptions {
   one: boolean;
 }
 
-/** The videos of a repository as `aula site`, `aula web`, and every command load them: the bundle of
+/** The videos of a repository as `aula build`, `aula dev`, and every command load them: the bundle of
  * its entry module, the bundle's files written to a scratch folder and imported. */
 export interface BuiltRepository {
   /** The working directory: the host names files from it. */
@@ -160,7 +160,7 @@ function repositoryCache(capabilities: Capabilities<RunStorageCapability>): Repo
   return made;
 }
 
-/** Drops the bundle of `folder` from the run and removes its scratch folder: `aula web` calls it
+/** Drops the bundle of `folder` from the run and removes its scratch folder: `aula dev` calls it
  * after a file changed, so the next load bundles the files again. */
 export async function invalidateRepository(
   capabilities: Capabilities<RunStorageCapability>,
@@ -337,7 +337,7 @@ export async function withRepository<T>(
   const run = planned(capabilities, () =>
     engine.engine.runVideos(
       {
-        command: options.command ?? "site",
+        command: options.command ?? "build",
         entry: plan.entryName,
         series: loaded.right.root !== "video",
         ...(options.only == null ? {} : { only: options.only }),
@@ -564,7 +564,7 @@ interface ResolvedRepository {
 }
 
 /** The videos of the entry module of `repository` after draft filtering, with their chapters: one shared
- * path for web and site. Left with the diagnostics of a repository that does not load, and the
+ * path for `dev` and `build`. Left with the diagnostics of a repository that does not load, and the
  * `chapter-static-import` errors (ADR 16). An empty `projects` means every video was a draft. The
  * bundle keeps the drafts, and the page leaves them out unless `includeDrafts`. */
 export async function resolveRepositoryProjects(
@@ -574,7 +574,7 @@ export async function resolveRepositoryProjects(
 ): Promise<Either<Diagnostic[], ResolvedRepository>> {
   // The site lists each video with the first paragraph of its first chapter, so it loads the
   // chapters of each listed video. It draws no thumbnail: the page draws them. A chapter that loads
-  // with the entry stops the site (ADR 16). `site` and `web` check nothing: the rules are empty.
+  // with the entry stops the site (ADR 16). This load checks nothing: the rules are empty.
   const resolved = await withRepository(
     capabilities,
     repository,

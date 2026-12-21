@@ -14,4 +14,4 @@ The web app calls a repository a **project**, and a branch other than `main` a *
 
 ## Why
 
-A repository already has a format, a check (`aula check`) and a site (`aula site`). If aula-cloud had a different unit, it would need its own rules and its own view, and a repository that works on a computer could fail in aula-cloud.
+A repository already has a format, a check (`aula check`) and a site (`aula build`). If aula-cloud had a different unit, it would need its own rules and its own view, and a repository that works on a computer could fail in aula-cloud.

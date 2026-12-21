@@ -3,9 +3,9 @@
 // `Build`, which asks the Durable Object `Pipeline` of the first pipeline of the commit to accept it (the git
 // proxy accepted it already when the push came through it) and to run it. The Pipeline owns its pipeline
 // (pipeline.ts, ADR 39): its states, its deadlines and its row. The Pipeline starts a Container (container/Dockerfile of @beff/aula-cloud) that runs the
-// normal CLI: `npm ci`, then `aula site dist --json-metadata
+// normal CLI: `npm ci`, then `aula build dist --json-metadata
 // aula-build.json --thumbnails /tmp/aula-thumbnails`, the build API of contract 1
-// (docs/contracts/build-play.md). Before `aula site`, the Worker reads the version of
+// (docs/contracts/build-play.md). Before `aula build`, the Worker reads the version of
 // the installed @beff/aula-cli: an aula older than the first of contract 1 cannot write a metadata
 // file. Then it reads only the metadata file (metadata.ts). Before
 // the build passes, R2 gets each CDN file of `cdn` of the metadata file (hosted.ts). The Worker
@@ -20,7 +20,7 @@
 //
 // The Container runs code that a chat wrote, so:
 // - it starts with no Internet. Its requests go through the Worker, which lets through only reads
-//   of registry.npmjs.org (for `npm ci`) and GET requests of aula's CDN files (`aula site`
+//   of registry.npmjs.org (for `npm ci`) and GET requests of aula's CDN files (`aula build`
 //   narrates with the voice weights of aula's CDN at `/aula-cdn/<key>`, or of the app at
 //   `/aula-cdn/<key>` when the root's aula.json names it as its `cloud`), which the Worker answers
 //   from R2, which
@@ -129,7 +129,7 @@ export async function readPipeline(
   return object == null ? null : buildView(await object.json<PipelineFile>());
 }
 
-/** The snapshot of the pipeline `pipelineId` (`snapshot` of the metadata file of `aula site`), or null
+/** The snapshot of the pipeline `pipelineId` (`snapshot` of the metadata file of `aula build`), or null
  * when it has none (a failed pipeline or an old one). */
 async function readSnapshot(
   capabilities: Capabilities<BindingsCapability>,
@@ -207,7 +207,7 @@ export async function retryPipeline(
   return { pipeline: made };
 }
 
-/** The folder in the Container where the repository is, and where `aula site` writes its site
+/** The folder in the Container where the repository is, and where `aula build` writes its site
  * (`dist/` of the repository). */
 const SOURCE = "/work/repository";
 const OUT = `${SOURCE}/dist`;
@@ -226,7 +226,7 @@ const COMMIT = /^[0-9a-f]{40}$/;
 
 /** The longest a command in a build Container may take, in milliseconds. */
 const COMMAND_TIMEOUT_MS = 90_000;
-/** The longest `aula site` may take: each new cue waits for Cloudflare AI. */
+/** The longest `aula build` may take: each new cue waits for Cloudflare AI. */
 const BUILD_TIMEOUT_MS = 900_000;
 /** The longest a git fetch from http://source/ may take. A healthy fetch takes under 5 s; one
  * that stalls is killed and retried, never left to hold the step open forever. */
@@ -362,10 +362,10 @@ async function containerAulaVersion(container: Container): Promise<string | null
 }
 
 /** The step times of list, with the phases of the metadata file (`check`, `narration`, `site`) in
- * place of the time of the whole `aula site` command. */
+ * place of the time of the whole `aula build` command. */
 function withMetadataTimes(times: readonly PhaseTime[], metadata: BuildMetadata): readonly PhaseTime[] {
   const phases = buildSteps(metadata);
-  return times.flatMap((entry) => (entry.step === "aula site" ? phases : [entry]));
+  return times.flatMap((entry) => (entry.step === "aula build" ? phases : [entry]));
 }
 
 /** The results of the pipelines in R2 (`Results` of pipeline.ts): the result JSON, and on a pass its
@@ -692,7 +692,7 @@ ${tail(made.output)}`);
     let aulaVersion: string | null | undefined = null;
     for (const [name, command] of STEPS) {
       await steps.next(name);
-      if (name === "aula site") {
+      if (name === "aula build") {
         aulaVersion = await containerAulaVersion(container);
         const refused = aulaVersion == null ? NO_CLI : tooOldAula(aulaVersion, AULA_VERSION);
         if (refused != null) return { built: { errors: refused, state: "failed", steps: steps.end() } };
@@ -717,7 +717,7 @@ ${tail(made.output)}`);
             },
           };
       }
-      const timeout = name === "aula site" ? BUILD_TIMEOUT_MS : COMMAND_TIMEOUT_MS;
+      const timeout = name === "aula build" ? BUILD_TIMEOUT_MS : COMMAND_TIMEOUT_MS;
       const ran = await retryCommand(() => run(container, command, SOURCE, timeout), {
         attempts: TRANSIENT_ATTEMPTS,
         // npm ci is network-bound (a transient registry or hosted file error retries); the other
@@ -743,7 +743,7 @@ ${tail(made.output)}`);
         };
       }
     }
-    if (aulaVersion == null) throw new Error("the step aula site ran with no aula");
+    if (aulaVersion == null) throw new Error("the step aula build ran with no aula");
     const metadataFile = await containerCat(container, METADATA_FILE);
     const parsed =
       metadataFile.code === 0
@@ -754,11 +754,11 @@ ${tail(made.output)}`);
     const timedSteps = (): readonly PhaseTime[] => withMetadataTimes(steps.end(), metadata);
     if (metadata.result === "failed") {
       return {
-        built: { errors: `aula site failed:\n${errorsText(metadata.errors)}`, state: "failed", steps: timedSteps() },
+        built: { errors: `aula build failed:\n${errorsText(metadata.errors)}`, state: "failed", steps: timedSteps() },
       };
     }
     const refuse = (check: string): Attempt => ({
-      built: { errors: `the site of aula site is refused: ${check}`, state: "failed", steps: timedSteps() },
+      built: { errors: `the site of aula build is refused: ${check}`, state: "failed", steps: timedSteps() },
     });
     if (metadata.aula !== aulaVersion || !/^\d+\.\d+\.\d+(-[a-zA-Z0-9.-]+)?$/.test(metadata.aula))
       return refuse("invalid aula version");

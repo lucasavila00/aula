@@ -140,7 +140,7 @@ function pageView(state: Open): PageView {
   return shown != null && shown.kind !== "video" ? "list" : state.view;
 }
 
-/** The title of the page in `state` (`viewTitle`, as `aula site` writes it in the page): the
+/** The title of the page in `state` (`viewTitle`, as `aula build` writes it in the page): the
  * title of the view of the video of the URL, of the series of the URL, or the site's title. Null
  * while the site's title or the list is not known: the page keeps its title. */
 export function title(state: Workspace, labelOf: ViewLabel): string | null | undefined {

@@ -97,7 +97,7 @@ const { diagnosticsOf, fault, getEngineMemoized, memoryStorage, once, planned, P
 const { packagedFiles, requireTex } = await import("aula-engine/node");
 
 // The values of this run: the engine, the worker pool, the bundled repositories and the files of
-// `aula web`. They close when the command ends, also after an error, last made first.
+// `aula dev`. They close when the command ends, also after an error, last made first.
 await using runStorage = memoryStorage();
 const nodeFs = {
   ...fs,
@@ -190,10 +190,10 @@ const capabilities = Capabilities.create<CliCapability>({
     of: (voice, language) => getPooledNarratorsMemoized().of(voice, language),
     files: (voice, language) => getPooledNarratorsMemoized().files(voice, language),
   },
-  // The hosted files of a site, from the asset cache: `aula web` serves them and `aula site
+  // The hosted files of a site, from the asset cache: `aula dev` serves them and `aula build
   // --copy-cdn` copies them.
   hostedFiles: (files): Promise<Uint8Array[]> => hostedFiles(capabilities, cache, files),
-  // `aula web` watches the folders of the files that the page reads.
+  // `aula dev` watches the folders of the files that the page reads.
   watch: (folder, changed) => {
     // A folder that is not there is not watched.
     if (!existsSync(folder)) return { close: () => undefined };
@@ -207,7 +207,7 @@ const capabilities = Capabilities.create<CliCapability>({
 const { host } = await import("./video.ts");
 const { selectVideo, withRepository } = await import("./workspace-load.ts");
 const { commandLine } = await import("./args.ts");
-const { checkOptions, diffOptions, repositoryOf, run, siteOptions, webOptions } = await import("./run.ts");
+const { checkOptions, diffOptions, repositoryOf, run, buildOptions, devOptions } = await import("./run.ts");
 
 /** The working directory: the CLI names files from it. */
 const cwd = process.cwd();
@@ -263,8 +263,8 @@ async function start(command: CommandName, args: Args): Promise<number> {
   // overlaps the load of the videos. An error of the repository is the load's to give.
   if (plan.narrates) void startVoice(repositoryOf(cwd, args));
   if (latest == null) return runCommand(command, args);
-  // `web` runs until it is stopped: its notice prints before it serves.
-  if (command === "web") output.flush();
+  // `dev` runs until it is stopped: its notice prints before it serves.
+  if (command === "dev") output.flush();
   // The request of the latest version runs next to the command, and ends when the command ends.
   const ended = new AbortController();
   const [code] = await Promise.all([
@@ -297,18 +297,18 @@ async function installAula(folder: string, version: string, dryRun: boolean): Pr
 /** Runs the command `command` with its arguments `args`: the exit code. */
 async function runCommand(command: CommandName, args: Args): Promise<number> {
   const engine = await getEngineMemoized(capabilities);
-  if (command === "web") {
-    const options = webOptions(cwd, args);
-    const { serve } = await import("./web/server.ts");
+  if (command === "dev") {
+    const options = devOptions(cwd, args);
+    const { serve } = await import("./dev/server.ts");
     const stop = new AbortController();
     for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, () => stop.abort());
     await serve(capabilities, { ...options, stop: stop.signal });
     return 0;
   }
-  if (command === "site") {
-    const { runSite } = await import("./site.ts");
-    const options = siteOptions(cwd, args);
-    return (await runSite(capabilities, cwd, options)) ? 0 : 1;
+  if (command === "build") {
+    const { runBuild } = await import("./build.ts");
+    const options = buildOptions(cwd, args);
+    return (await runBuild(capabilities, cwd, options)) ? 0 : 1;
   }
   if (command === "check") {
     const { checkRepository } = await import("./commands.ts");

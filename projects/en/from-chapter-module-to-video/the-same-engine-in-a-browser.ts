@@ -7,7 +7,7 @@ import { kit } from "example-kit";
 const { ENGINE, TEXT, FAINT, GREY, HOST, arrow, box, engineBox, label, timelineColumn, segment, tick, timeLine } =
   kit.aula;
 
-const SERVER = "../../packages/aula-cli/src/web/server.ts";
+const SERVER = "../../packages/aula-cli/src/dev/server.ts";
 const WEB = "../../packages/aula-player/README.md";
 const BUNDLE = "../../packages/aula-project/src/bundle.ts";
 const WORKSPACE = "../../packages/aula-project/src/workspace.ts";
@@ -177,10 +177,10 @@ export default AulaChapter({
     const browserBox = browserWindow(2.4, 2.0, [4.4, -1.6]);
 
     return [
-      paragraph`aula web serves the files of a folder, change events and the narrator's model file; the page does the build and the narration.`(
+      paragraph`aula dev serves the files of a folder, change events and the narrator's model file; the page does the build and the narration.`(
         { sources: [SERVER, WEB, PAGES_BUNDLE] },
       ),
-      say`aula web starts a small local server. The build runs in the page.`,
+      say`aula dev starts a small local server. The build runs in the page.`,
       show`a blue server box appears at the left, and a large blue browser window at the right``40%`((s) => {
         s.play(m.FadeIn(server.group), m.FadeIn(browser.group));
       }),

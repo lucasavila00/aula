@@ -78,12 +78,12 @@ export default AulaChapter({
     const request2 = request([-5.1, REQUEST_Y], 0.8);
 
     return [
-      paragraph`el agente le da a la persona la dirección de aula web, y la persona mira ahí y pide cambios con palabras sencillas.`(
+      paragraph`el agente le da a la persona la dirección de aula dev, y la persona mira ahí y pide cambios con palabras sencillas.`(
         {
           sources: [WATCH, METHOD],
         },
       ),
-      say`Cuando las verificaciones pasan, el agente inicia aula web y le da a la persona su dirección.`,
+      say`Cuando las verificaciones pasan, el agente inicia aula dev y le da a la persona su dirección.`,
       show`la cadena está arriba con todas las barras de verificación levantadas; la figura de la persona a la izquierda y el agente a su lado; el agente le entrega a la persona una línea gris corta de enlace``40%`(
         (s) => {
           s.play(m.FadeIn(top.group, ...top.checks.map((k) => k.bar), user.group, helper.group));

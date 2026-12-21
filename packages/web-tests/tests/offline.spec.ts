@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 import { CATALOG, isHosted, SITE_WEIGHTS } from "../hosts.ts";
 import { press, twiceSpeed } from "../controls.ts";
 
-// A site that `aula site --copy-cdn` made of a project with music (sites.ts, #958). The test
+// A site that `aula build --copy-cdn` made of a project with music (sites.ts, #958). The test
 // blocks the hosts of aula: the page loads aula-voice's weight file and the stems of the bed from
 // the site, and plays the video to its end with the real narrator.
 

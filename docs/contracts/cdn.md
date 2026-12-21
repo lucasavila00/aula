@@ -11,7 +11,7 @@ aula's CDN serves the large files that a player loads and that are not in npm: t
 | `<sha256>` | The SHA-256 of the bytes of the file: 64 lowercase hexadecimal characters. | `4c1e…` |
 | `<name>` | The file name. | `major-125-pad-0.wav` |
 | `<cloud>` | The origin of an aula-cloud install, given by the `cloud` field of `aula.json`. | `https://videos.example.com` |
-| `<site>` | The URL of the root of a site of `aula site`. It ends with `/`. | `https://example.com/course/` |
+| `<site>` | The URL of the root of a site of `aula build`. It ends with `/`. | `https://example.com/course/` |
 
 ## File keys
 
@@ -54,7 +54,7 @@ interface HostedRow {
 | --- | --- |
 | aula's CDN | `<origin>/aula-cdn/<key>`, where `<origin>` is `HOSTED_ORIGIN` in `crates/aula-cdn/src/lib.rs` |
 | An aula-cloud install | `<cloud>/aula-cdn/<key>` |
-| A site made with `aula site --copy-cdn` | `<site>aula-cdn/<key>` |
+| A site made with `aula build --copy-cdn` | `<site>aula-cdn/<key>` |
 
 ## The answer
 

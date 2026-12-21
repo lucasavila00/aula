@@ -40,7 +40,7 @@ import { FIXTURES_SITE } from "../sites.ts";
 // of the asset cache, and `wrangler dev` with the local URLs (on this machine, with its Containers
 // in Docker). The Worker starts with no player and no hosted file in R2: the first build gets
 // each hosted file that its site names from the fake host one time, each build sends the player
-// files that its `aula site` wrote, R2 keeps one copy of each file, and the site plays from R2.
+// files that its `aula build` wrote, R2 keeps one copy of each file, and the site plays from R2.
 // The app is the OAuth server of the MCP clients, and a real Keycloak (Docker, the
 // realm of ../keycloak/) is its sign-in: a client registers, signs in, calls a tool, refreshes
 // its token and calls again, and a refresh fails once the session at Keycloak ended.
@@ -1136,7 +1136,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     for (const line of building) expect(line).toMatch(/: building(: [a-zA-Z: ]+(, \d+\/\d+ cues)?, \d+ s)?$/);
     // After the build, the time of each step, from the push to the store of the site.
     const times =
-      /^ {4}wait \d+ s · Container start \d+ s · git checkout \d+ s · npm ci \d+ s · aula check \d+ s · aula site \d+ s · hosted files \d+ s · store \d+ s · narration \d+ s \(total \d+ s\)$/;
+      /^ {4}wait \d+ s · Container start \d+ s · git checkout \d+ s · npm ci \d+ s · aula check \d+ s · aula build \d+ s · hosted files \d+ s · store \d+ s · narration \d+ s \(total \d+ s\)$/;
     const changes = /^ {4}changes \d+ videos?, \d+ chapters? · base none$/;
     for (const name of ["maria/two-columns", "bob/columns", "carol/columns"]) {
       const [line, changesLine, steps] = (await listed("finance", name)).split("\n");
@@ -1164,7 +1164,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     }
     const broken = await listed("finance", "broken");
     expect(broken).toContain("the build failed");
-    expect(broken).toContain("aula site failed");
+    expect(broken).toContain("aula build failed");
     expect(broken).toContain("a broken chapter");
     expect(broken).not.toContain(APP);
     expect(
@@ -1178,7 +1178,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(await listed("finance", "local-initial")).toMatch(/choose a cloud voice/i);
     const noCloud = await listed("finance", "no-cloud");
     expect(noCloud).toContain('aula.json has no cloud: set "cloud": "');
-    expect(noCloud).not.toContain("aula site failed");
+    expect(noCloud).not.toContain("aula build failed");
     const mute = await listed("finance", "mute");
     expect(mute).toContain("aula narrate failed");
     expect(mute).toContain("Cloudflare AI (@cf/deepgram/aura-2-en)");
@@ -1196,7 +1196,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     // The host refuses another language before the check.
     const portuguese = await listed("finance", "portuguese");
     expect(portuguese).toContain("the repository is in pt-BR: this install builds repositories in en");
-    expect(portuguese).not.toContain("aula site failed");
+    expect(portuguese).not.toContain("aula build failed");
     // A hosted file with other bytes fails the build before it passes, and R2 does not keep it.
     const zoey = await listed("finance", "zoey");
     expect(zoey).toContain("hosted files failed");
@@ -1210,7 +1210,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     const npmId = await listed("finance", "npm-id");
     expect(npmId).toMatch(
       new RegExp(
-        `the site of aula site is refused: the files of aula-npm/ have the id [0-9a-f]{64}, not npm\\.id ${"0".repeat(64)}`,
+        `the site of aula build is refused: the files of aula-npm/ have the id [0-9a-f]{64}, not npm\\.id ${"0".repeat(64)}`,
       ),
     );
     expect(npmId).not.toContain(APP);
@@ -2058,7 +2058,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     );
     const failedRow = page.getByRole("row").filter({ hasText: broken.slice(0, 7) });
     await expect(failedRow).toContainText("failed");
-    await expect(failedRow).not.toContainText("aula site");
+    await expect(failedRow).not.toContainText("aula build");
 
     // In code mode, the page of a failing build shows its step and its errors from R2, and each
     // step of the pipeline with its state, its time and a "Run from" button.
@@ -2144,7 +2144,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     const requestsBefore = cloud.host.requests.length;
     const playersBefore = storedPlayers().length;
     const callsBefore = aiCalls().length;
-    // The build 1 stopped in the middle: its Container went away during aula site. Its state is
+    // The build 1 stopped in the middle: its Container went away during aula build. Its state is
     // `stopped`, with no site; the commit has no links until a pipeline passes.
     const stoppedAt = new Date().toISOString();
     await local.d1Run(

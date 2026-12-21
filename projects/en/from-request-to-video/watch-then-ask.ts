@@ -78,12 +78,12 @@ export default AulaChapter({
     const request2 = request([-5.1, REQUEST_Y], 0.8);
 
     return [
-      paragraph`the agent gives the person the address of aula web, and the person watches there and asks for changes in plain words.`(
+      paragraph`the agent gives the person the address of aula dev, and the person watches there and asks for changes in plain words.`(
         {
           sources: [WATCH, METHOD],
         },
       ),
-      say`When the checks pass, the agent starts aula web and gives the person its address.`,
+      say`When the checks pass, the agent starts aula dev and gives the person its address.`,
       show`the chain sits at the top with every check bar lifted; the person figure at the left and the agent beside it; the agent hands a short grey link line to the person``40%`(
         (s) => {
           s.play(m.FadeIn(top.group, ...top.checks.map((k) => k.bar), user.group, helper.group));

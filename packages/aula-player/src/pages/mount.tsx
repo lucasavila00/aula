@@ -1,6 +1,6 @@
 // The React part of the page (#1281): one React root for each load of the page, on the router of
 // the site. The player island (the app) is in `main` before React starts; the root route puts the
-// view of the URL and the side column beside it (root.tsx). An edit of the files (`aula web`) loads
+// view of the URL and the side column beside it (root.tsx). An edit of the files (`aula dev`) loads
 // the data of the route again. The player lite (src/main-lite.ts) plays one video: it has no
 // router, and its React part is only the settings menu and its dialogs in the player box.
 

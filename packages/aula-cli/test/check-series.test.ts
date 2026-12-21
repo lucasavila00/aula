@@ -924,7 +924,7 @@ test("--video <id> loads no part of another video, and <chapter> loads no other 
   }
 });
 
-test("the videos of aula web load when a chapter of one of them does not load: the error is that video's", async () => {
+test("the videos of aula dev load when a chapter of one of them does not load: the error is that video's", async () => {
   await using _run = await videoRun(await nodeEngine());
   const { ok: res } = await withCaps(
     (capabilities) => resolveRepositoryProjects(capabilities, ISOLATED, false),
@@ -1003,7 +1003,7 @@ test("a chapter module that does not parse is an error of that chapter: the othe
   }
 });
 
-test("the videos of aula web load when a chapter module of one of them does not parse: the error is that chapter's", async () => {
+test("the videos of aula dev load when a chapter module of one of them does not parse: the error is that chapter's", async () => {
   await using _run = await videoRun(await nodeEngine());
   await using folder = await syntaxErrorRepository();
   const { ok: res } = await withCaps(

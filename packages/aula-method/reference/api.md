@@ -36,7 +36,7 @@ const picture = m.Image(photo, { height: 3 });
 - The path starts at the folder of the module.
 - Extensions: `mp4`, `webm`, `wav`, `mp3`, `png`, `jpg`, `jpeg`, `webp`, `gif`, `svg`, `ttf`, `otf`.
 - A kit ships its files and imports them. A video replaces a kit file through an optional asset of the kit ([Files of a kit](./kits.md#files-of-a-kit)).
-- `aula site` carries each imported file, and no other file.
+- `aula build` carries each imported file, and no other file.
 - The `sources` of a paragraph are not files: no command loads them.
 
 | Code | When |

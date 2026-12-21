@@ -299,7 +299,7 @@ Only the step `narration` calls the provider. It makes each cue one time for the
 
 ### The videos
 
-aula-cloud builds only a repository that sets `cloud` in `aula.json`: the step `site` refuses another before `aula site` runs. Each video must start with a cloud voice of the install, and it pre-narrates only cloud voices. A local voice narrates live in the full player. For example, set `theme.narration` to `{ narrator: "cloud-aura2/pandora", preNarrators: ["cloud-aura2/pandora"] }` for English.
+aula-cloud builds only a repository that sets `cloud` in `aula.json`: the step `site` refuses another before `aula build` runs. Each video must start with a cloud voice of the install, and it pre-narrates only cloud voices. A local voice narrates live in the full player. For example, set `theme.narration` to `{ narrator: "cloud-aura2/pandora", preNarrators: ["cloud-aura2/pandora"] }` for English.
 
 The video sets the default narrator and the list of voices to prepare. The list must include the default. To change either, edit `theme.narration` and push. The viewer picks any pre-narrator in the voice menu of the player.
 
@@ -315,7 +315,7 @@ The Worker is a mirror of aula's CDN for the CDN files: aula-voice, the taggers,
 
 So a viewer never waits for aula's CDN, and a video plays when aula's CDN is down.
 
-An install has one language. A repository of another language fails each build before `aula site`.
+An install has one language. A repository of another language fails each build before `aula build`.
 
 ## The `cloud` field of the repositories
 
@@ -451,13 +451,13 @@ A page reads the D1 database many times. When the database is far from the peopl
 | The logs of the Worker     | `npx wrangler tail aula-cloud`, with the two Cloudflare settings in the environment.                                                                                                                                                                                                |
 | The logs of `wrangler dev` | Its output.                                                                                                                                                                                                                                                                         |
 
-For each pushed commit, the site Container runs `npm ci` and `aula site`. The narration step reads the script and checks the cue cache. If cues are missing, a separate Container runs `aula narrate` without the repository.
+For each pushed commit, the site Container runs `npm ci` and `aula build`. The narration step reads the script and checks the cue cache. If cues are missing, a separate Container runs `aula narrate` without the repository.
 
 ```
 aula-cloud build finance@1a2b3c4: Container start 2.1 s
 aula-cloud build finance@1a2b3c4: git checkout 0.8 s
 aula-cloud build finance@1a2b3c4: npm ci 41.3 s
-aula-cloud build finance@1a2b3c4: aula site 146.8 s
+aula-cloud build finance@1a2b3c4: aula build 146.8 s
 aula-cloud build finance@1a2b3c4: hosted files 0.3 s
 aula-cloud build finance@1a2b3c4: store 0.8 s
 ```
@@ -468,7 +468,7 @@ The pipeline shows the time and result of each step. Retry from narration to reu
 | ----------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
 | `the repository is in <language>: this app builds repositories in <language> (language <language> of aula-cloud.jsonc)` | A repository of another language.                                                                    | None in the install: an install has one language.                                              |
 | `hosted files failed: <url> gave <status>` or `… does not have its SHA-256`                                             | aula's CDN does not have a CDN file of the site, or gave other bytes.                            | Check that the Worker can reach aula's CDN, then run the build again.                         |
-| `npm ci failed` or `aula site failed`                                                                                  | The repository or the build.                                                                         | None in the install: the agent that makes the video fixes it.                                  |
+| `npm ci failed` or `aula build failed`                                                                                  | The repository or the build.                                                                         | None in the install: the agent that makes the video fixes it.                                  |
 | `aula narrate failed: … Cloudflare AI …`                                                                                  | A call of Cloudflare AI failed.                                                                      | Check AI credits, or check the language of the install, then run the build again.   |
 | `aula <version> does not write contract 1: use @beff/aula-cli <first> or later`                                        | The repository pins an aula older than `<first>`, the first release that writes contract 1.        | Update `@beff/aula-cli` (and `@beff/aula`) in the repository to `<first>` or later, then push. |
 | `aula <version> writes contract <n>: this install reads up to <m>: update aula-cloud`                                   | The repository pins an aula with a newer contract.                                                   | Update `@beff/aula-cloud` to a release that reads that contract, then deploy.                  |
@@ -483,7 +483,7 @@ A build has the deadlines of [Limits](#limits), and the app does not start it ag
 | `pipelines/<pipeline id>/steps/<step>.json` | The outcome of one step, its duration and the source of a copied step. | A retry cannot reuse a missing site result. |
 | `pipelines/<pipeline id>/site.snapshot.json` | The site snapshot saved before narration. | A retry must build the site again. |
 | `pipelines/<pipeline id>.json`                | The result of the pipeline: its site and videos, or its errors and its end state, and the time of each step.                                                                                  | The pipeline cannot be published or show its full errors; its row still has its state and first error line. |
-| `pipelines/<pipeline id>.snapshot.json`       | The snapshot of a passed build (`snapshot` of the metadata file of `aula site`). No diff is stored: the app diffs two snapshots on demand.                                              | The changes of that commit stop; the commit still plays and publishes.                                 |
+| `pipelines/<pipeline id>.snapshot.json`       | The snapshot of a passed build (`snapshot` of the metadata file of `aula build`). No diff is stored: the app diffs two snapshots on demand.                                              | The changes of that commit stop; the commit still plays and publishes.                                 |
 | `cdn/<key>` | A file of aula's CDN, at its key, with its SHA-256. | The Worker gets it from aula's CDN again the next time it needs it. |
 | `npm/blobs/<sha256>` | One file of a player (`aula-npm/`), by the SHA-256 of its bytes. Each site with the same file uses it. | Each video whose player has the file stops. |
 | `npm/<player id>.json` | The paths of the files of one player in `aula-npm/`, each with its SHA-256. Each site with the same player bytes uses it. | Each video of that player stops. |

@@ -50,8 +50,8 @@ interface Narration {
 
 | Where the video plays | What it can name | What happens to another choice |
 | --- | --- | --- |
-| aula-cloud | A cloud voice that the install offers, as the narrator and in the pre-narrators. A person can change to a local voice in the full player, which narrates it live. | `aula check` refuses it when `aula.json` sets `cloud`. aula-cloud refuses a repository without `cloud` before `aula site` runs, and the narration step refuses a local voice in the pre-narrators. |
-| Any other host (`aula site`, `aula export`) | Local voices only. | aula refuses a cloud voice with `only aula-cloud speaks <voice id>`. |
+| aula-cloud | A cloud voice that the install offers, as the narrator and in the pre-narrators. A person can change to a local voice in the full player, which narrates it live. | `aula check` refuses it when `aula.json` sets `cloud`. aula-cloud refuses a repository without `cloud` before `aula build` runs, and the narration step refuses a local voice in the pre-narrators. |
+| Any other host (`aula build`, `aula export`) | Local voices only. | aula refuses a cloud voice with `only aula-cloud speaks <voice id>`. |
 
 The lite player (`card.html`) plays only the pre-narrators. The full player plays the pre-narrators and the local voices.
 
