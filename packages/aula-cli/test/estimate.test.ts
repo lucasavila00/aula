@@ -62,21 +62,21 @@ test("the estimated narration pauses after each cue as the narration does", asyn
     .toMatchInlineSnapshot(`
       [
         [
-          "0-31 Banks.",
+          "0-34 Banks.",
         ],
         [
-          "0-36 A bank.",
-          "186-278 A bank owns loans.",
-          "478-565 It owes deposits.",
+          "0-40 A bank.",
+          "190-292 A bank owns loans.",
+          "492-589 It owes deposits.",
         ],
       ]
     `);
 });
 
-// The estimate speaks at the rate of the cue's language: 19.5 characters a second in English,
+// The estimate speaks at the rate of the cue's language: 17.6 characters a second in English,
 // 15.7 in pt-BR (#1429) and 15.6 in es (#1418), the constants of crates/aula-script/src/narration.rs.
 // The paragraph cue has 18 characters and one sentence, so its length in frames (hundredths of a
-// second) is the rounded characters over the rate: 92, 115 and 115. This pins the branch per
+// second) is the rounded characters over the rate: 102, 115 and 115. This pins the branch per
 // language with no model run; `estimate-rate.test.ts` of dev-scripts measures the English rate
 // against the narrator's clock on each run.
 test("the estimate of a paragraph cue speaks at the rate of its language", async () => {
@@ -101,7 +101,7 @@ test("the estimate of a paragraph cue speaks at the rate of its language", async
   const { value: text } = readChapter(project, 1, {});
   if (text == null) throw new Error("the chapter did not read");
   for (const [language, frames] of [
-    ["en", 92],
+    ["en", 102],
     ["pt-br", 115],
     ["es", 115],
   ] as const) {

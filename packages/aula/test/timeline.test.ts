@@ -189,9 +189,9 @@ test("timeline gives each item with its line, its second and the notes of each p
       "timeline.test.ts:0 | 2.0 | paragraph |  |  | mechanism: a square tiles the plane. | sources: notes/a.md, notes/b.md",
       "timeline.test.ts:1 | 2.0 | say | A square with sides of one unit has an area of one. | ",
       "timeline.test.ts:2 | 2.0 | show | a unit square fades in | 25%",
-      "timeline.test.ts:3 | 6.6 | paragraph |  | ",
-      "timeline.test.ts:4 | 6.6 | say | So. | ",
-      "timeline.test.ts:5 | 6.6 | open | it holds | 25%",
+      "timeline.test.ts:3 | 6.9 | paragraph |  | ",
+      "timeline.test.ts:4 | 6.9 | say | So. | ",
+      "timeline.test.ts:5 | 6.9 | open | it holds | 25%",
     ]
   `);
   // With no narration, every item is there with no second.

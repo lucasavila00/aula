@@ -111,9 +111,9 @@ test("the still of a move is just before the next move", async () => {
   for (const still of stills) expect(still.name).toMatch(/^L\d{4}$/);
   expect(stills.map((s) => `${String(s.frame)}: ${s.note}`)).toMatchInlineSnapshot(`
     [
-      "588: the tiles arrive one by one",
-      "802: the floor flashes",
-      "830: the floor dims",
+      "589: the tiles arrive one by one",
+      "812: the floor flashes",
+      "843: the floor dims",
     ]
   `);
 });

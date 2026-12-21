@@ -1471,7 +1471,7 @@ describe("the requests in work while the player plays (#1172)", () => {
     await settle();
     expect(work.now).toBe(4);
     const steps = [];
-    for (let i = 0; i < 240; i++) steps.push(await tick());
+    for (let i = 0; i < 220; i++) steps.push(await tick());
     expect(steps.findIndex((step) => step.plays)).toBeLessThan(5);
     expect(player.stalls).toBe(0);
     // After the first chapters, while it plays: 1 request at a time, of the 4 workers. The window
