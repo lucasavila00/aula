@@ -579,7 +579,6 @@ async function branchesPage(
   return {
     bar: await barOf(capabilities, request, { page: "repository", repository }),
     repository,
-    repositoryName: await displayRepositoryName(capabilities, repository),
     branches: rows.toSorted((a, b) => b.time.localeCompare(a.time) || a.branch.localeCompare(b.branch)),
   };
 }
@@ -1098,7 +1097,6 @@ async function codePage(
   return {
     bar: await barOf(capabilities, request, { page: "repository", repository }),
     repository,
-    repositoryName: await displayRepositoryName(capabilities, repository),
     location,
   };
 }

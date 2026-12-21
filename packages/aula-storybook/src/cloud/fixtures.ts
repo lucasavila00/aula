@@ -399,25 +399,21 @@ export const repositoryBuilding: RepositoryProps = {
 export const branchesEmptyWriter: BranchesProps = {
   ...page(projectPath("demo-videos")),
   repository: "demo-videos",
-  repositoryName: projectName("demo-videos"),
   branches: [],
 };
 export const branchesTypicalWriter: BranchesProps = {
   ...page(projectPath("demo-videos")),
   repository: "demo-videos",
-  repositoryName: projectName("demo-videos"),
   branches: typicalBranches,
 };
 export const branchesEveryState: BranchesProps = {
   ...page(projectPath("demo-videos")),
   repository: "demo-videos",
-  repositoryName: projectName("demo-videos"),
   branches: everyState,
 };
 export const branchesLongNames: BranchesProps = {
   ...page(projectPath(longRepository), { user: LONG_AUTHOR }),
   repository: longRepository,
-  repositoryName: projectName(longRepository),
   branches: [
     branchRow(
       "Add the very long branch's documentation change with an equally long commit message that keeps going",
@@ -1109,25 +1105,21 @@ export const commitLongNames: CommitProps = {
 export const codeEmptyWriter: CodeProps = {
   ...page(projectPath("empty-repo")),
   repository: "empty-repo",
-  repositoryName: projectName("empty-repo"),
   location: { repo: "empty-repo", ref: "main", tab: "files" },
 };
 export const codeTreeWriter: CodeProps = {
   ...page(projectPath("demo-videos")),
   repository: "demo-videos",
-  repositoryName: projectName("demo-videos"),
   location: { repo: "demo-videos", ref: "main", tab: "files", path: "src" },
 };
 export const codeFileWriter: CodeProps = {
   ...page(projectPath("demo-videos")),
   repository: "demo-videos",
-  repositoryName: projectName("demo-videos"),
   location: { repo: "demo-videos", ref: "main", tab: "files", path: "src", file: "src/pages.tsx" },
 };
 export const codeLongNames: CodeProps = {
   ...page(projectPath(longRepository), { user: LONG_AUTHOR }),
   repository: longRepository,
-  repositoryName: projectName(longRepository),
   location: {
     repo: longRepository,
     ref: "main",

@@ -122,6 +122,6 @@ Nothing is deleted: each version, each draft and each old commit stays, so an ol
 
 A project has a name and an ID. The person chooses both in **New project**, where the ID follows the name until the person edits it. The pages show the name, and with Code mode on, the project page and its card also show the ID. The git URL, the links and `aula.json` have the ID, and it never changes. The MCP tool `remote` also makes a project: its argument `name` gives the name, and with no name, the name is the ID.
 
-The menu of a project has **Rename** and **Archive**. **Rename** changes only the name: each link stays the same. **Archive** asks for the name of the project, then hides the project and closes it: its pages and video links give 404, and `remote`, push, publish and a new project of that ID are refused. Its git repository and its sites stay, and the operator can restore it or delete it for good, as [OPERATING.md](OPERATING.md#archive-a-repository) says.
+The menu of a project, on its card of the front page and next to the name on its page, has **Rename** and **Archive**. **Rename** changes only the name: each link stays the same. **Archive** asks for the name of the project, then hides the project and closes it: its pages and video links give 404, and `remote`, push, publish and a new project of that ID are refused. Its git repository and its sites stay, and the operator can restore it or delete it for good, as [OPERATING.md](OPERATING.md#archive-a-repository) says.
 
 A contributor to aula-cloud reads [AGENTS.md](AGENTS.md).
