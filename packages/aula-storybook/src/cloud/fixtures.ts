@@ -17,6 +17,7 @@ import type {
   CommitsProps,
   DeploymentRow,
   DeploymentsProps,
+  DraftCurrent,
   DraftState,
   ErrorProps,
   HistoryProps,
@@ -503,6 +504,40 @@ const branchVideos = [
     main: "about:blank",
   },
 ];
+/** The current state of a draft: the videos of the passed build of `commit`, each with its chapter
+ * headings. Each chapter plays from a start 30 s after the one before. */
+const draftCurrent = (
+  commit: string,
+  videos: readonly { readonly id: string; readonly title: string; readonly chapters: readonly string[] }[],
+): DraftCurrent => ({
+  commit,
+  videos: videos.map(({ id, title, chapters }) => ({
+    id,
+    title,
+    link: "/r/demo-videos/first-video/",
+    chapters: chapters.map((heading, at) => ({
+      id: `chapter-${String(at + 1)}`,
+      heading,
+      link: `/r/demo-videos/first-video/?t=${String(at * 30)}`,
+    })),
+  })),
+});
+const typicalCurrent = draftCurrent(DEMO_FEATURE, [
+  {
+    id: "intro",
+    title: "Introducing the video catalog",
+    chapters: [
+      "What the catalog is",
+      "Find a video",
+      "Watch a series",
+      "Share a link",
+      "The docs page",
+      "Screenshots",
+      "Drafts and versions",
+      "What comes next",
+    ],
+  },
+]);
 /** Who pushed the head of a draft and when, its build that passed, and the commits that Publish
  * squashes. */
 const draftHead = (repository: string, branch: string, commit: string) => ({
@@ -525,6 +560,7 @@ export const branchEmptyWriter: BranchProps = {
   commit: DEMO_FEATURE,
   check: passed,
   videos: [],
+  current: null,
   state: "open",
   name: "Add the docs page and its screenshots",
   changes: null,
@@ -539,6 +575,7 @@ const branchTypicalWriter: BranchProps = {
   commit: DEMO_FEATURE,
   check: passed,
   videos: branchVideos,
+  current: typicalCurrent,
   state: "open",
   name: "Add the docs page and its screenshots",
   changes: null,
@@ -558,6 +595,13 @@ export const branchLongNames: BranchProps = {
       main: "about:blank",
     },
   ],
+  current: draftCurrent(LONG_FEATURE, [
+    {
+      id: "long-video",
+      title: longTitle,
+      chapters: [longTitle, "A short chapter", `${longTitle} and its second part`],
+    },
+  ]),
   state: "open",
   name: "Add the docs page and its screenshots",
   changes: null,
@@ -582,6 +626,7 @@ export const branchStopped: BranchProps = {
     ),
   ],
   videos: [],
+  current: { ...typicalCurrent, commit: "7c9d46d5a9f0e5d0c3b2a1f0e9d8c7b6a5f4e3d2" },
 };
 /** A draft whose head commit has no pipeline. */
 export const branchNotBuilt: BranchProps = {
@@ -589,6 +634,7 @@ export const branchNotBuilt: BranchProps = {
   check: { state: "none" },
   builds: [],
   videos: [],
+  current: null,
 };
 export const branchPublishRefused: BranchProps = {
   ...page(draftPath("demo-videos", "feature/add-docs", "Add the docs page and its screenshots")),
@@ -598,6 +644,7 @@ export const branchPublishRefused: BranchProps = {
   commit: DEMO_FEATURE,
   check: passed,
   videos: branchVideos,
+  current: typicalCurrent,
   state: "open",
   name: "Add the docs page and its screenshots",
   changes: null,

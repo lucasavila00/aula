@@ -1773,6 +1773,22 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await page.goto(`${APP}/projects/finance/drafts/bob/columns`);
     await expect(page.getByRole("region", { name: "Code diff" })).toHaveCount(0);
     await expect(page.getByText("check passed")).toHaveCount(0);
+    // The draft view is the default: each video of the newest passed build, with its title, its
+    // Watch link and its chapters, each of which plays the video from its start.
+    const bobLink = preview("bob/columns", "two-columns").slice(APP.length);
+    await expect(page.getByRole("tab", { name: "Draft", exact: true })).toHaveAttribute("aria-selected", "true");
+    const draftVideos = page.getByRole("region", { name: "Videos", exact: true });
+    const bobVideo = draftVideos.getByRole("listitem").filter({ hasText: "Two Columns by Bob" }).first();
+    await expect(bobVideo.getByRole("link", { name: "Watch", exact: true })).toHaveAttribute("href", bobLink);
+    await expect(bobVideo.getByRole("link", { name: "A bank in two columns", exact: true })).toHaveAttribute(
+      "href",
+      `${bobLink}?t=0`,
+    );
+    await expect(page.getByRole("region", { name: "Changes", exact: true })).toHaveCount(0);
+    // The Changes view is the diff against the base.
+    await page.getByRole("tab", { name: "Changes", exact: true }).click();
+    await expect(page.getByRole("region", { name: "Changes", exact: true })).toContainText("Two Columns by Bob");
+    await expect(draftVideos).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Open player", exact: true })).toHaveAttribute(
       "href",
       siteOf("bob/columns"),

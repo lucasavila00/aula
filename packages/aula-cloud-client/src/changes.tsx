@@ -2,7 +2,8 @@
 // and the narration of each changed chapter as prose, with the changed words marked. A reviewer
 // who reads no code reads this section; it names videos and chapters by their titles and
 // headings. Code mode adds the ids and the hashes. The Worker gives the paragraphs (changes.ts
-// of aula-cloud-worker); this file only shows them.
+// of aula-cloud-worker); this file only shows them. The current state of a draft (its videos and
+// their chapters) uses the same list of videos.
 import type { Capabilities } from "@beff/diy";
 import { Badge, Collapsible, LinkButton, Text } from "@cloudflare/kumo";
 import {
@@ -11,6 +12,7 @@ import {
   type ChapterChange,
   type Changes,
   type Check,
+  type DraftCurrent,
   type ParagraphChange,
   plural,
   videoRowLine,
@@ -38,6 +40,24 @@ const BADGE: { readonly [State in VideoChange["state"]]: "success" | "error" | "
 };
 
 const short = (hash: string | null | undefined): string => (hash == null ? "—" : hash.slice(0, 7));
+
+/** The list of videos of the changes and of the current state of a draft. */
+const VIDEO_LIST = "flex flex-col overflow-hidden rounded-lg border border-kumo-hairline";
+/** One video of that list. */
+const VIDEO_ROW = "border-b border-kumo-hairline last:border-b-0";
+/** The head line of one video of that list: its title, its marks, and its Watch link at the end. */
+const VIDEO_HEAD = "flex flex-wrap items-center gap-2 px-4 py-3";
+/** One chapter of a video in that list. */
+const CHAPTER_ROW = "border-t border-kumo-hairline py-3 first:border-t-0 first:pt-0";
+
+/** The Watch link of a video in the list of videos. */
+function Watch({ capabilities, link }: { capabilities: Capabilities<CloudInertiaCapability>; link: string }) {
+  return (
+    <Link capabilities={capabilities} {...pageLink(link)} className="text-sm text-kumo-link hover:underline">
+      Watch
+    </Link>
+  );
+}
 
 function Words({ paragraph }: { paragraph: ParagraphChange }) {
   const struck = paragraph.state === "removed";
@@ -167,7 +187,7 @@ function Chapter({
   const [open, setOpen] = useState(!many && chapter.state !== "removed" && chapter.narration);
   if (chapter.state === "same") {
     return (
-      <li className="border-t border-kumo-hairline py-3 first:border-t-0 first:pt-0">
+      <li className={CHAPTER_ROW}>
         <p className="text-kumo-subtle" aria-label={`Chapter ${chapter.heading}`}>
           {chapter.heading} — unchanged
           {codeMode && <code className="ml-2 text-[12px]">{chapter.id}</code>}
@@ -202,30 +222,21 @@ function Chapter({
   );
   if (!canOpen) {
     return (
-      <li
-        className="flex flex-col gap-2 border-t border-kumo-hairline py-3 first:border-t-0 first:pt-0"
-        aria-label={`Chapter ${chapter.heading}`}
-      >
+      <li className={`flex flex-col gap-2 ${CHAPTER_ROW}`} aria-label={`Chapter ${chapter.heading}`}>
         {heading}
       </li>
     );
   }
   if (!folds) {
     return (
-      <li
-        className="flex flex-col gap-2 border-t border-kumo-hairline py-3 first:border-t-0 first:pt-0"
-        aria-label={`Chapter ${chapter.heading}`}
-      >
+      <li className={`flex flex-col gap-2 ${CHAPTER_ROW}`} aria-label={`Chapter ${chapter.heading}`}>
         {heading}
         <Paragraphs capabilities={capabilities} paragraphs={chapter.paragraphs} />
       </li>
     );
   }
   return (
-    <li
-      className="border-t border-kumo-hairline py-3 first:border-t-0 first:pt-0"
-      aria-label={`Chapter ${chapter.heading}`}
-    >
+    <li className={CHAPTER_ROW} aria-label={`Chapter ${chapter.heading}`}>
       <Collapsible.Root open={open} onOpenChange={setOpen}>
         <Collapsible.Trigger className="w-full text-left">{heading}</Collapsible.Trigger>
         <Collapsible.Panel className="flex flex-col gap-2 pt-2">
@@ -287,11 +298,7 @@ function VideoRow({
   const startOpen = !many && video.state === "changed";
   const [open, setOpen] = useState(startOpen);
   if (video.state === "same") {
-    return (
-      <li className="border-b border-kumo-hairline px-4 py-3 text-kumo-subtle last:border-b-0">
-        {video.title} — unchanged
-      </li>
-    );
+    return <li className={`${VIDEO_ROW} px-4 py-3 text-kumo-subtle`}>{video.title} — unchanged</li>;
   }
   const title =
     video.href == null ? (
@@ -306,9 +313,9 @@ function VideoRow({
       </Link>
     );
   return (
-    <li className="border-b border-kumo-hairline last:border-b-0">
+    <li className={VIDEO_ROW}>
       <Collapsible.Root open={open} onOpenChange={setOpen}>
-        <div className="flex flex-wrap items-center gap-2 px-4 py-3">
+        <div className={VIDEO_HEAD}>
           <Collapsible.Trigger
             className="flex items-center text-left"
             aria-label={`${open ? "Hide" : "Show"} ${video.title}`}
@@ -320,15 +327,7 @@ function VideoRow({
           {codeMode && <code className="text-[12px] text-kumo-subtle">{video.id}</code>}
           <span className="min-w-0 flex-1" />
           <span className="text-sm text-kumo-subtle">{videoRowLine(video, many)}</span>
-          {video.link != null && (
-            <Link
-              capabilities={capabilities}
-              {...pageLink(video.link)}
-              className="text-sm text-kumo-link hover:underline"
-            >
-              Watch
-            </Link>
-          )}
+          {video.link != null && <Watch capabilities={capabilities} link={video.link} />}
         </div>
         <Collapsible.Panel>
           <VideoBody capabilities={capabilities} video={video} codeMode={codeMode} many={many} />
@@ -420,9 +419,74 @@ export function VideoChanges({
           <p className="text-kumo-subtle">The usual cause is a change to shared code, to the theme or to the kit.</p>
         )}
       </div>
-      <ul className="flex flex-col overflow-hidden rounded-lg border border-kumo-hairline">
+      <ul className={VIDEO_LIST}>
         {changes.videos.map((video) => (
           <VideoRow key={video.id} capabilities={capabilities} video={video} codeMode={codeMode} many={changes.many} />
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** The current state of a draft: each video of its newest passed build, with its title, its Watch
+ * link and its chapters. A chapter heading plays the video from the start of the chapter. */
+export function DraftVideos({
+  capabilities,
+  current,
+  head,
+  codeMode,
+}: {
+  capabilities: Capabilities<CloudInertiaCapability>;
+  current: DraftCurrent | null | undefined;
+  /** The head commit of the draft. */
+  head: string;
+  codeMode: boolean;
+}) {
+  if (current == null) {
+    return (
+      <section aria-label="Videos" className="flex flex-col gap-2">
+        <p className="text-kumo-subtle">The videos show when a build of the draft passes.</p>
+      </section>
+    );
+  }
+  return (
+    <section aria-label="Videos" className="flex flex-col gap-4">
+      {current.commit !== head && (
+        <p className="text-kumo-subtle">
+          The newest build did not pass. These are the videos of the last build that passed
+          {codeMode ? (
+            <>
+              , <code>{short(current.commit)}</code>
+            </>
+          ) : null}
+          .
+        </p>
+      )}
+      <ul className={VIDEO_LIST}>
+        {current.videos.map((video) => (
+          <li key={video.id} className={VIDEO_ROW}>
+            <div className={VIDEO_HEAD}>
+              <span className="font-medium text-kumo-strong">{video.title}</span>
+              {codeMode && <code className="text-[12px] text-kumo-subtle">{video.id}</code>}
+              <span className="min-w-0 flex-1" />
+              <span className="text-sm text-kumo-subtle">{plural(video.chapters.length, "chapter", "chapters")}</span>
+              <Watch capabilities={capabilities} link={video.link} />
+            </div>
+            <ol className="flex flex-col px-4 pb-3">
+              {video.chapters.map((chapter) => (
+                <li key={chapter.id} className={CHAPTER_ROW} aria-label={`Chapter ${chapter.heading}`}>
+                  <Link
+                    capabilities={capabilities}
+                    {...pageLink(chapter.link)}
+                    className="text-kumo-link hover:underline"
+                  >
+                    {chapter.heading}
+                  </Link>
+                  {codeMode && <code className="ml-2 text-[12px] text-kumo-subtle">{chapter.id}</code>}
+                </li>
+              ))}
+            </ol>
+          </li>
         ))}
       </ul>
     </section>
