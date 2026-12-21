@@ -467,5 +467,8 @@ test("a failed narration leaves a reusable site and no links until the retry pas
     { state: "passed", copied_from: null },
   ]);
   expect(await app.row(next)).toMatchObject({ state: "passed", site: "site" });
+  expect(app.snapshots.get(next + "/site")).toBe("site snapshot");
+  expect(app.snapshots.get(next)).toBe("site snapshot");
+  expect(app.snapshots.has(id)).toBe(false);
   expect(app.r2.get(id)).toMatchObject({ state: "failed" });
 });
