@@ -8,13 +8,13 @@ import { fakeNarrator } from "../narrator-swap.ts";
 import { twiceSpeed } from "../controls.ts";
 import { SITE_WEIGHTS } from "../hosts.ts";
 
-// What only `aula web` does (ADR 04): its offline assets. One build of the first example project,
+// What only `aula dev` does (ADR 04): its offline assets. One build of the first example project,
 // from scratch, in the page, which narrates with the aula-voice worker, with its weight file from
 // the server (`GET /aula-cdn/<key>`, from the CLI's asset cache, which CI
-// keeps). web.test.ts of @beff/aula-cli checks the routes and the files of the server over HTTP.
-// shared.spec.ts tests what `aula web` and `aula site` share in a browser. The live edits are in
+// keeps). dev.test.ts of @beff/aula-cli checks the routes and the files of the server over HTTP.
+// shared.spec.ts tests what `aula dev` and `aula build` share in a browser. The live edits are in
 // edit.spec.ts, after this group (#1304).
-/** The path of the weight file on the server of `aula web`. */
+/** The path of the weight file on the server of `aula dev`. */
 const SERVER_WEIGHTS_PATH = `/${SITE_WEIGHTS}`;
 
 declare global {

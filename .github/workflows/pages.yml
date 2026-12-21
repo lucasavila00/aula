@@ -1,7 +1,7 @@
 name: Pages
 
 # The GitHub Pages site: the homepage and the docs pages at the root, and one site of the real
-# videos for each language, made by `aula site` in projects/<lang> (the command that a user runs
+# videos for each language, made by `aula build` in projects/<lang> (the command that a user runs
 # for a site of their own videos), published on each push to main. It runs fully in the
 # browser (packages/aula-method/reference/site.md).
 on:
@@ -37,8 +37,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
         timeout-minutes: 5
       # The page of the site, the homepage, then the command for each language: it copies the root
-      # with its packages, and writes the page and the narrator's weight file. `AULA_COMMIT_SHA` is Pages-only: the web
-      # app's Info dialog shows the short hash. npm builds leave it unset.
+      # with its packages, and writes the page and the narrator's weight file. `AULA_COMMIT_SHA` is the
+      # commit in the bug report of the player.
       - run: pnpm --filter @beff/aula-player build
         timeout-minutes: 3
         env:
@@ -50,9 +50,9 @@ jobs:
       - run: pnpm --filter aula-homepage build "$GITHUB_WORKSPACE/site" "$RUNNER_TEMP/posters"
         timeout-minutes: 1
       - run: |
-          (cd projects/en && pnpm aula site ../../site/en)
-          (cd projects/pt-br && pnpm aula site ../../site/pt-br)
-          (cd projects/es && pnpm aula site ../../site/es)
+          (cd projects/en && pnpm aula build ../../site/en)
+          (cd projects/pt-br && pnpm aula build ../../site/pt-br)
+          (cd projects/es && pnpm aula build ../../site/es)
         timeout-minutes: 6
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
         with:

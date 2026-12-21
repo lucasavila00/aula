@@ -42,7 +42,7 @@ An error is one of two kinds:
 | A failure that goes up to the top | Throw it where it happens, with its fix (`fault(message, fix)` of `aula-engine`), or let the library error go. Nothing catches or wraps it on the way, except `inStep(name, run)`. |
 | A failure that a caller handles | Return an `Either` (of `aula-engine`), or `null` when it needs no message. The caller branches. `tryRun(task, arg)` on the worker pool gives a task's result as an `Either<Error, R>`. |
 
-- Each process has one top-level handler: the CLI entry, the render child, the `aula web` request handler, the player (`packages/aula-player/src/services.ts`) and the aula-cloud web app (`packages/aula-cloud-client/src/main.tsx`). The player and the web app show the same error screen and bug report (`packages/aula-ui/src/crash-screen.tsx`).
+- Each process has one top-level handler: the CLI entry, the render child, the `aula dev` request handler, the player (`packages/aula-player/src/services.ts`) and the aula-cloud web app (`packages/aula-cloud-client/src/main.tsx`). The player and the web app show the same error screen and bug report (`packages/aula-ui/src/crash-screen.tsx`).
 - `parseJson(text)` (`packages/aula-engine/src/errors.ts`) is the one adapter of `JSON.parse` in `packages/*/src`.
 - `aula/no-catch` rejects `catch`, `.catch(`, `.then(ok, fail)` and `Promise.allSettled`. Its `files` option in `oxlint.config.ts` lists the files (or `<file>#<function>`) that may catch. Do not disable it with a comment.
 - `aula/no-own-error-check` keeps `instanceof` checks of aula's own errors in the top-level handler files. `aula/keep-cause` wants `{ cause }` on a `new Error(…)` in a catch.
@@ -71,7 +71,7 @@ pnpm test:web         # Playwright
 
 ## Videos and fixtures
 
-- `projects/` has only the real videos: full videos made with the skill, that a person watches. It has one repository per language, each its own workspace package: `projects/en/`, `projects/pt-br/` and `projects/es/`. The public website is a homepage and four docs pages (`packages/aula-homepage`) at the site root and the `aula site` of each repository under `/<lang>/`.
+- `projects/` has only the real videos: full videos made with the skill, that a person watches. It has one repository per language, each its own workspace package: `projects/en/`, `projects/pt-br/` and `projects/es/`. The public website is a homepage and four docs pages (`packages/aula-homepage`) at the site root and the site that `aula build` writes for each repository under `/<lang>/`.
 - `fixtures/` has the small fixture videos that the tests, the docs and the bench use, in `fixtures/<name>/`. The public website does not show them.
 - Tests never read `projects/`: no test, bench or script reads a real video's folder, text, audio or scene. What `projects/` still needs checked stays the `aula check` step of CI.
 - A new real video is a new folder in `projects/<lang>/` and a new line in the `videos` of `projects/<lang>/index.ts`, at its place in the list of the site. A new fixture is a new folder in `fixtures/` and a new line in the `videos` of `fixtures/index.ts`. `fixtures/pages/`, `language-pt-br/` and `language-es/` are their own repositories.

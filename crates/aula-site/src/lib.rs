@@ -1,4 +1,4 @@
-//! The files of a site of `aula site` and `aula web`: every file of a site, its media type and
+//! The files of a site of `aula build` and `aula dev`: every file of a site, its media type and
 //! where its bytes come from, the HTML of each page (its title, its head, its language and its
 //! data), the site list (`site-<hash>.json`) and `llms.txt` as text, the bundle of each video
 //! (`<video>/`: its manifest `aula-bundle-<hash>.json`, its code and its media files), the paths
@@ -17,7 +17,7 @@
 //! same version of aula reads its manifest, checks its format and its version, and imports its
 //! entry file. It also reads the folder of an earlier site through the engine's `files` import
 //! (`out::earlier_files_in`), checks that the repository folder and the output folder do not hold each other,
-//! and writes the summary line of `aula site`. The id of a video or of a series is percent-encoded
+//! and writes the summary line of `aula build`. The id of a video or of a series is percent-encoded
 //! in a URL as `encodeURIComponent` does, and stays as written in the name of a file. A hosted
 //! file (a weight file of a voice, a stem of the music, a file of a tagger) is at
 //! `<origin>/aula-cdn/<key>` on its origin (`key` is `<prefix><sha256>/<name>`), so its URL never
@@ -47,8 +47,8 @@ pub use out::SiteRemoval;
 /// The folder of the player in a site: each file of the npm package of the CLI.
 pub const SITE_NPM: &str = "aula-npm/";
 
-/// The folder of the copies of the CDN files in a site (`aula site --copy-cdn`) and in
-/// `aula web`, which serves them from the CLI's asset cache. A copy is at `aula-cdn/<key>`.
+/// The folder of the copies of the CDN files in a site (`aula build --copy-cdn`) and in
+/// `aula dev`, which serves them from the CLI's asset cache. A copy is at `aula-cdn/<key>`.
 pub const SITE_CDN: &str = "aula-cdn/";
 
 /// A file that aula loads from a host, as it is pinned: its host (the base URL of its CDN folder
@@ -141,7 +141,7 @@ pub fn download_failure(url: &str, reason: &str) -> DownloadFailure {
     }
 }
 
-/// The host that `aula web` listens on when `--host` is not given.
+/// The host that `aula dev` listens on when `--host` is not given.
 pub const DEFAULT_HOST: &str = "127.0.0.1";
 
 /// The URL host to open in a browser for the listen host `host`: `0.0.0.0` and `::` map to
@@ -331,7 +331,7 @@ pub fn site_paths(videos: &[SiteVideo], options: &SiteOptions) -> SitePaths {
     }
 }
 
-/// The headers of a page that is cross-origin isolated: `aula web` sends them, and the service
+/// The headers of a page that is cross-origin isolated: `aula dev` sends them, and the service
 /// worker of a static site adds them to each response of the site. aula's pages load files of
 /// their own origin, and the hosted files with CORS (`fetch`), which `require-corp` accepts. So
 /// `require-corp` blocks nothing, and it works in Safari, which has no `credentialless`.

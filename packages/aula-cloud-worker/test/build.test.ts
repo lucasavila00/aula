@@ -1,16 +1,16 @@
-// The Container of a build runs `npm ci` and one `aula site`. A video with no thumbnail path, or
+// The Container of a build runs `npm ci` and one `aula build`. A video with no thumbnail path, or
 // a missing PNG, fails the build.
 
 import { expect, test } from "vitest";
 
 import { readVideoThumbnails, STEPS, THUMBNAILS } from "../src/build-steps.ts";
 
-test("the site step runs npm ci and aula site only", () => {
-  expect(STEPS.map(([name]) => name)).toEqual(["npm ci", "aula site"]);
+test("the site step runs npm ci and aula build only", () => {
+  expect(STEPS.map(([name]) => name)).toEqual(["npm ci", "aula build"]);
   expect(STEPS[0]?.[1]).toEqual(["npm", "ci"]);
   expect(STEPS[1]?.[1]).toEqual([
     "./node_modules/.bin/aula",
-    "site",
+    "build",
     "dist",
     "--json-metadata",
     "aula-build.json",

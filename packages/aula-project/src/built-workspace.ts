@@ -1,4 +1,4 @@
-// A prebuilt site (`aula site`, `aula web`) as the page's build worker reads it: the files of the
+// A prebuilt site (`aula build`, `aula dev`) as the page's build worker reads it: the files of the
 // page (the site list, and the bundle of each video: its manifest, its code and the files that the
 // engine reads), the modules of the bundles and the stages of a load are I/O of the bag. The
 // listed projects of a load are a function of the bag.

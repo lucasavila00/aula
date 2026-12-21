@@ -6,7 +6,7 @@ aula downloads its large files (voice weights, models, music stems) from one ass
 
 This host is not the storage of an aula-cloud install, which has its own rule ([ADR 33](33-cloud-r2-is-immutable.md)).
 
-- **One URL shape.** A CDN file is at `<origin>/aula-cdn/<key>`. The origin is aula's host, or the `cloud` of `aula.json` for an aula-cloud install. The `key` is `<prefix><sha256>/<name>`. `aula site --copy-cdn` copies a file to `aula-cdn/<key>` and `aula web` serves it there.
+- **One URL shape.** A CDN file is at `<origin>/aula-cdn/<key>`. The origin is aula's host, or the `cloud` of `aula.json` for an aula-cloud install. The `key` is `<prefix><sha256>/<name>`. `aula build --copy-cdn` copies a file to `aula-cdn/<key>` and `aula dev` serves it there.
 - **A key names its content.** A new version of a file (new weights, new stems) is a new file with a new key.
 - **A write never replaces.** An upload fails when the key exists.
 - **Nothing deletes.** No script, workflow or person deletes a file of the host. A file that no aula names any more stays.

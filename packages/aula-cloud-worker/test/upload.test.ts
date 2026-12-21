@@ -113,7 +113,7 @@ test("a site that is not a tar is refused with 400", async () => {
   const stored = await storeSite(capabilitiesOf(bucket), body, "abcdefghijkl", metadata, "0".repeat(64));
   if (stored._tag === "Right") throw new Error("no refusal");
   expect(stored.left.status).toBe(400);
-  expect(stored.left.message).toBe("the site is not a tar of the folder of aula site (a header is not ustar)");
+  expect(stored.left.message).toBe("the site is not a tar of the folder of aula build (a header is not ustar)");
   expect(bucket.aborted).toBe(true);
   expect(bucket.keys).toEqual([]);
 });

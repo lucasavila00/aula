@@ -1,6 +1,6 @@
 // The files of a site (ADR 04): `siteFiles` makes the map from each path of a site to its media type
-// and its bytes. `aula site` writes the map to its output folder; `aula web` serves it
-// (web/server.ts). So the two have the same pages, the same site list and the same video bundles,
+// and its bytes. `aula build` writes the map to its output folder; `aula dev` serves it
+// (dev/server.ts). So the two have the same pages, the same site list and the same video bundles,
 // by construction.
 //
 // The engine makes the list (`site-files` of its `site` interface, crates/aula-site): every path of
@@ -15,14 +15,14 @@
 //   texts of the packages that its build inlines and the notices of its wasm and data files), or
 //   an imported file of a scene (`<video>/media/<path>-<hash>.<ext>`: clips, pictures and fonts,
 //   `import logo from "./logo.svg"`, in the bundle of each video that imports it);
-// - a hosted file (`aula-cdn/<key>`, only with `--copy-cdn` and in `aula web`):
+// - a hosted file (`aula-cdn/<key>`, only with `--copy-cdn` and in `aula dev`):
 //   the files of the voices of the site, of the tagger of the language and the stems of the music
 //   beds, from the CLI's asset cache;
 // - a file of the code of a video (`<video>/code/`): the text that the engine made from the files of
 //   the `WorkspaceBundle` that the video loads (split at each `import()`, ADR 16): each file, its
 //   source map, and the module of each package that the player provides.
 // The name of each file that the engine makes, and of each imported file, has the hash of its bytes.
-// A site with diagnostics (`aula web`) has the page and a site list that carries them.
+// A site with diagnostics (`aula dev`) has the page and a site list that carries them.
 
 import { createHash } from "node:crypto";
 import path from "node:path";
@@ -75,20 +75,20 @@ import { stillPng } from "./still-png.ts";
 import { tempFolder } from "./temp.ts";
 import { resolveRepositoryProjects } from "./workspace-load.ts";
 
-/** The options of `aula site`: absolute folders, the base path (null: none), whether draft
+/** The options of `aula build`: absolute folders, the base path (null: none), whether draft
  * videos are included, and whether the site has the hosted files (`--copy-cdn`). */
-export interface SiteArguments {
+export interface BuildArguments {
   folder: string;
   out: string;
   base: string | null | undefined;
   includeDrafts?: boolean | null | undefined;
   copyCdn?: boolean | null | undefined;
-  /** True when `aula site --json-metadata` writes its site into the current folder, which may be
+  /** True when `aula build --json-metadata` writes its site into the current folder, which may be
    * the repository. */
   insideRepository?: boolean | null | undefined;
   /** The host data file for a site with metadata. */
   host?: string | null | undefined;
-  /** True when `runSite` needs the SHA-256 of each player file (`--json-metadata`). */
+  /** True when `runBuild` needs the SHA-256 of each player file (`--json-metadata`). */
   hashPlayer?: boolean | null | undefined;
 }
 
@@ -337,24 +337,24 @@ interface SiteWritten {
   readonly npm: readonly { readonly path: string; readonly sha256: string }[];
 }
 
-/** `aula site`: writes the files of the site of the folder (`siteFiles`) into `out`. When a chapter
+/** `aula build`: writes the files of the site of the folder (`siteFiles`) into `out`. When a chapter
  * of any video fails, it writes nothing: it prints the diagnostics of every failed chapter on
  * stderr, and the result is false. */
-export async function site(
+export async function buildSite(
   capabilities: Capabilities<
     AssetsCapability | RunStorageCapability | FsCapability | HostedFilesCapability | LogCapability
   >,
-  options: SiteArguments,
+  options: BuildArguments,
 ): Promise<boolean> {
   return (await writeSite(capabilities, options)) != null;
 }
 
-/** `site`, with what the written site is; null when a chapter fails. */
+/** `buildSite`, with what the written site is; null when a chapter fails. */
 async function writeSite(
   capabilities: Capabilities<
     AssetsCapability | RunStorageCapability | FsCapability | HostedFilesCapability | LogCapability
   >,
-  options: SiteArguments,
+  options: BuildArguments,
 ): Promise<SiteWritten | null | undefined> {
   const { folder, out, base, includeDrafts: includeDraftsValue = false, copyCdn: copyCdnValue = false } = options;
   const includeDrafts = includeDraftsValue ?? false;
@@ -417,15 +417,15 @@ async function writeSite(
   return { built, npm };
 }
 
-/** The options of `aula site <out>` from the command line: the site, and the optional cloud
+/** The options of `aula build <out>` from the command line: the site, and the optional cloud
  * options. Each cloud option is independent of the others. */
-export interface SiteCommandOptions extends SiteArguments {
+export interface BuildOptions extends BuildArguments {
   readonly jsonMetadata?: string | null | undefined;
   readonly thumbnails?: string | null | undefined;
 }
 
-/** What `runSite` uses. */
-type SiteCommandCapabilities = Capabilities<
+/** What `runBuild` uses. */
+type BuildCapabilities = Capabilities<
   | AssetsCapability
   | ClockCapability
   | EnvCapability
@@ -474,14 +474,10 @@ async function writeMetadata(
   await capabilities.fs.writeFile(file, `${JSON.stringify(metadata)}\n`);
 }
 
-/** `aula site <out>`: checks the repository, then writes the site. Each cloud option adds one
+/** `aula build <out>`: checks the repository, then writes the site. Each cloud option adds one
  * step. Without them, the command works as a plain site. With `--json-metadata`, a check error
  * or a thumbnail that cannot be drawn writes `result: "failed"` and the command is still true. */
-export async function runSite(
-  capabilities: SiteCommandCapabilities,
-  cwd: string,
-  options: SiteCommandOptions,
-): Promise<boolean> {
+export async function runBuild(capabilities: BuildCapabilities, cwd: string, options: BuildOptions): Promise<boolean> {
   const aula = await cliVersion(capabilities, PACKAGE);
   const jsonMetadata = options.jsonMetadata;
   const thumbnails = options.thumbnails;

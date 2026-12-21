@@ -22,7 +22,7 @@ import { serveHarness } from "../pool-harness/serve.ts";
 import { waitForPage } from "../test.ts";
 import { packagedFiles } from "aula-engine/node";
 
-// The browser transport of the worker pool (#939), in Chromium, on the origin of `aula web`
+// The browser transport of the worker pool (#939), in Chromium, on the origin of `aula dev`
 // (the node group: the server has aula-voice's weight file). The harness (pool-harness/) puts the
 // transport of aula-player in a page; the cue test runs the player's own worker of the pool.
 
@@ -60,7 +60,7 @@ interface Hashed {
   words: unknown;
 }
 
-/** The worker of the pool of the app that `aula web` serves: the entry chunk in its build's folder. */
+/** The worker of the pool of the app that `aula dev` serves: the entry chunk in its build's folder. */
 function appWorker(): string {
   const dist = fileURLToPath(new URL("../../aula-cli/web/site/", import.meta.url));
   const html = readFileSync(join(dist, "index.html"), "utf8");
@@ -69,7 +69,7 @@ function appWorker(): string {
   return `/aula-npm/assets/${id}/pool-worker.js`;
 }
 
-/** The path of the hosted files on the server of `aula web`. */
+/** The path of the hosted files on the server of `aula dev`. */
 
 const WORDS = ["The", "same", "cue,", "in", "Node", "and", "in", "the", "browser."];
 

@@ -1,11 +1,11 @@
-// `aula web`: the site of the projects of the entry module of the repository, served on a listen host (default 127.0.0.1). The server serves the
-// files of `siteFiles` (site.ts), each with its media type, the same files that `aula site` writes (ADR 04), from memory. It
+// `aula dev`: the site of the projects of the entry module of the repository, served on a listen host (default 127.0.0.1). The server serves the
+// files of `siteFiles` (build.ts), each with its media type, the same files that `aula build` writes (ADR 04), from memory. It
 // makes them again after each change of the watched files. The browser runs the prebuilt bundle
 // on the engine and narrates with aula-voice.
 //
-// The differences with `aula site` (ADR 04):
+// The differences with `aula build` (ADR 04):
 // - The site list (`site-<hash>.json`) carries the diagnostics of the code when it has
-//   some (`aula site` stops on them).
+//   some (`aula build` stops on them).
 // - The page loads the hosted files from `aula-cdn/<key>` (`copyCdn` of `siteFiles`), and
 //   the server serves them from the CLI's asset cache, so the page works with no network: the
 //   weight file of aula-voice, the files of each voice of the table (#934), the files of the
@@ -48,12 +48,12 @@ import { nodeTree } from "../bundler.ts";
 import type { WatchCapability, HostedFilesCapability } from "../capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
 import { exists, host as repositoryFiles } from "../video.ts";
-import { type Resolved, type Site, siteFiles } from "../site.ts";
+import { type Resolved, type Site, siteFiles } from "../build.ts";
 
 import { invalidateRepository, resolveRepositoryProjects } from "../workspace-load.ts";
 import { watcher } from "./reload.ts";
 
-type WebCapabilities = Capabilities<
+type DevCapabilities = Capabilities<
   | AssetsCapability
   | ClockCapability
   | FsCapability
@@ -153,7 +153,7 @@ const listedOf = (repository: string, projects: readonly LocalVideo[]): ChangeVi
 /** Serves the site of the folder on `<host>:<port>` (host defaults to `127.0.0.1`; port 0 picks a
  * free port) until `stop` aborts (the CLI aborts it on SIGINT or SIGTERM). */
 export async function serve(
-  capabilities: WebCapabilities,
+  capabilities: DevCapabilities,
   options: {
     repository: string;
     port: number;
@@ -188,7 +188,7 @@ export async function serve(
   };
   /** The list of videos of the last build that had no diagnostics. */
   let listed: ChangeVideo[] = [];
-  /** The files of the site (`siteFiles`), as `aula site` makes them, with the hosted files in
+  /** The files of the site (`siteFiles`), as `aula build` makes them, with the hosted files in
    * the site. Its media files are inputs of the bundle: `resolve` watches them. After a change of
    * `paths` (null at the start), it prints what changed. */
   const build = async (paths: readonly string[] | null | undefined): Promise<Site> => {
@@ -197,7 +197,7 @@ export async function serve(
     const before = listed;
     if (resolved._tag === "Right") listed = listedOf(options.repository, resolved.right.projects);
     for (const line of paths == null ? [] : engine.site.changeLines(options.repository, before, listed, [...paths])) {
-      capabilities.log.out(`aula web: ${line}`);
+      capabilities.log.out(`aula dev: ${line}`);
     }
     return siteFiles(capabilities, options.repository, resolved, {
       base: null,
@@ -214,7 +214,7 @@ export async function serve(
    * next change (500). */
   const failed = (error: unknown): string => {
     const text = errorText(error);
-    capabilities.log.err(`aula web: ${text}`);
+    capabilities.log.err(`aula dev: ${text}`);
     return text;
   };
   /** The site of `paths`, or the text of why it could not be made. */
@@ -223,7 +223,7 @@ export async function serve(
     if (made._tag === "Right") return made;
     return { _tag: "Left", left: failed(made.left) };
   };
-  // The headers of cross-origin isolation (#933): the page of `aula web` is isolated on its first
+  // The headers of cross-origin isolation (#933): the page of `aula dev` is isolated on its first
   // load, so a narrator can use WebAssembly threads. A static host cannot send them: there, the
   // page's service worker adds them (packages/aula-player/src/isolation/).
   const isolation: Headers = Object.fromEntries(engine.site.isolationHeaders());
@@ -239,7 +239,7 @@ export async function serve(
   const server = createServer((request, response) => {
     answer(capabilities, isolation, watching, files, request, response).catch((error: unknown) => {
       const text = errorText(error);
-      capabilities.log.err(`aula web: ${request.url ?? ""}: ${text}`);
+      capabilities.log.err(`aula dev: ${request.url ?? ""}: ${text}`);
       if (!response.headersSent) send(isolation, request, response, `${text}\n`, "text/plain", 500);
       else response.destroy();
     });
@@ -250,7 +250,7 @@ export async function serve(
   const port = typeof address === "object" && address != null ? address.port : options.port;
   const open = `http://${engine.site.openHost(host)}:${String(port)}/`;
   const bindNote = host === "0.0.0.0" || host === "::" || host === "[::]" ? ` (listening on ${host})` : "";
-  capabilities.log.out(`aula web: open ${open} in a browser${bindNote} (Ctrl-C stops it)`);
+  capabilities.log.out(`aula dev: open ${open} in a browser${bindNote} (Ctrl-C stops it)`);
   // Stopping closes the server, the watcher and the requests held open; serve then resolves.
   options.stop.addEventListener("abort", () => {
     watching.close();

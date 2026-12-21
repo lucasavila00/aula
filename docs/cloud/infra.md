@@ -25,7 +25,7 @@ An install of aula-cloud runs on one Cloudflare account. This document lists eac
 | Durable Objects | `PIPELINE` | the class `Pipeline` | One object for each pipeline: it owns the state of the pipeline and runs its Container. |
 | Durable Objects | `PUBLISHER` | the class `Publisher` | One object for each repository: it runs one publish at a time. |
 | Durable Objects | `BUILD_GATE` | the class `BuildGate` | One object for the install: it gives the slots of `buildsAtOnce`. |
-| Containers | | `aula-cloud-pipeline` | The Container of the `Pipeline` object. It runs `npm ci` and `aula site` for a build, and `aula narrate` for the narration. The deploy builds its image from `packages/aula-cloud/container/Dockerfile`. |
+| Containers | | `aula-cloud-pipeline` | The Container of the `Pipeline` object. It runs `npm ci` and `aula build` for a build, and `aula narrate` for the narration. The deploy builds its image from `packages/aula-cloud/container/Dockerfile`. |
 | Workflows | | `aula-cloud-build` | The Workflow `Build`. Each push to a git repository of the install starts it (the event `cf.artifacts.repo.pushed`). |
 | Workers AI | `AI` | | The cloud voices of the step `narration` (`docs/contracts/cloud-narrators.md`). The Cloudflare account of the install pays for each call. |
 

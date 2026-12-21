@@ -1,23 +1,23 @@
-// The sites that the web tests serve, each made by `aula site` (packages/aula-cli/src/site.ts)
+// The sites that the web tests serve, each made by `aula build` (packages/aula-cli/src/build.ts)
 // into a folder of this package, which Git ignores.
 import { fileURLToPath } from "node:url";
 
 const here = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
 
-/** The pages fixture videos: `aula site` in fixtures/pages. */
+/** The pages fixture videos: `aula build` in fixtures/pages. */
 export const PAGES_SITE = here("site/pages");
 
-/** The fixture videos, as fixtures/index.ts lists them: `aula site` in fixtures. */
+/** The fixture videos, as fixtures/index.ts lists them: `aula build` in fixtures. */
 export const FIXTURES_SITE = here("site/fixtures");
 
-/** The series of two videos, as a host serves it under a base path: `aula site --base /videos/` in
+/** The series of two videos, as a host serves it under a base path: `aula build --base /videos/` in
  * fixtures/series. */
 export const BASE_SITE = here("site/base");
 
 /** The base path of `BASE_SITE` on its server. */
 export const BASE_PATH = "/videos/";
 
-/** A project with a music bed, with the files of aula's hosts in the site: `aula site --copy-cdn`
+/** A project with a music bed, with the files of aula's hosts in the site: `aula build --copy-cdn`
  * in packages/aula-cli/test/fixtures/offline-site (#958). */
 export const OFFLINE_SITE = here("site/offline");
 

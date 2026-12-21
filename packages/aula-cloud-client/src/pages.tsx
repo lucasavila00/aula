@@ -90,7 +90,7 @@ import {
 } from "./kumo/artifacts/artifacts.tsx";
 import { ArtifactsProvider as ArtifactsBlockProvider } from "./kumo/artifacts/artifacts-context.tsx";
 import { ArtifactsRepoBrowser } from "./kumo/artifacts/artifacts-repo-browser.tsx";
-import type { CloudInertiaCapability } from "./capabilities.ts";
+import type { CloudAppCapability, CloudInertiaCapability } from "./capabilities.ts";
 import { VideoChapterChanges, VideoChanges, VideoDiffHead } from "./changes.tsx";
 import { pageLink, visitHref } from "./links.ts";
 import { Chevron, CodeId, VideoList } from "./videos.tsx";
@@ -112,6 +112,9 @@ const PAGE = "font-app text-[14px] leading-5 text-kumo-default";
 /** The focus ring of every control of a page: 2 px, 2 px out, in the brand colour. */
 const FOCUS =
   "[:where(&)_:focus-visible]:outline-2 [:where(&)_:focus-visible]:outline-solid [:where(&)_:focus-visible]:outline-offset-2 [:where(&)_:focus-visible]:outline-kumo-brand";
+/** The focus ring of a link in a box that cuts what is out of it (the row of tabs, a list with round
+ * corners): the ring is inside the link. */
+const FOCUS_INSIDE = "focus-visible:-outline-offset-2";
 /** The shell of the pages: one column of 1360 px with the gutter of the mockup. */
 const SHELL = "mx-auto flex max-w-[1360px] flex-col gap-8 px-10 py-6 upto640:gap-5 upto640:p-4";
 /** The edge of a card, the fill of a banner and a card, and the shadow of the mockup. */
@@ -261,6 +264,14 @@ type TabItem = {
   readonly icon: IconName;
 };
 
+/** Scrolls a row of tabs that is wider than the screen to its current tab. A ref callback: it runs
+ * when the page opens. */
+const showCurrentTab = (row: HTMLElement | null | undefined): void => {
+  const current = row?.querySelector<HTMLElement>("[aria-current=page]");
+  if (row == null || current == null) return;
+  row.scrollTo({ left: current.offsetLeft + current.offsetWidth - row.clientWidth });
+};
+
 /** The tabs of a page: each is a link of the app (Inertia), the current one marked. Each tab
  * draws its icon before its name. The icon of the selected tab has the colour of its name. */
 function Tabs({
@@ -275,14 +286,14 @@ function Tabs({
   tabs: readonly TabItem[];
 }) {
   return (
-    <nav aria-label={label} className="-mx-3 flex items-center gap-1 overflow-x-auto">
+    <nav ref={showCurrentTab} aria-label={label} className="relative -mx-3 flex items-center gap-1 overflow-x-auto">
       {tabs.map(({ id, link, label: text, icon }) => (
         <Link
           key={id}
           capabilities={capabilities}
           {...link}
           aria-current={current === id ? "page" : undefined}
-          className={`${TAB} ${
+          className={`${TAB} ${FOCUS_INSIDE} ${
             current === id
               ? "border-kumo-brand text-kumo-strong"
               : "border-transparent text-kumo-subtle hover:border-kumo-line hover:text-kumo-default"
@@ -317,8 +328,8 @@ function HomeTabs({
 
 type RepositoryTab = "videos" | "code" | "branches" | "builds" | "deployments" | "history";
 
-/** The tabs of a project: Videos, Drafts, Code, Builds and Deployments with code mode on, and
- * History (the versions of main). */
+/** The tabs of a project: Videos, Drafts and History (the versions of main), then Code, Builds and
+ * Deployments with code mode on. */
 function RepositoryTabs({
   capabilities,
   repository,
@@ -333,6 +344,7 @@ function RepositoryTabs({
   const tabs: TabItem[] = [
     { id: "videos", link: { to: "/projects/{repository}", params }, label: "Videos", icon: "video" },
     { id: "branches", link: { to: "/projects/{repository}/drafts", params }, label: "Drafts", icon: "draft" },
+    { id: "history", link: { to: "/projects/{repository}/history", params }, label: "History", icon: "version" },
   ];
   if (bar.codeMode) {
     tabs.push(
@@ -346,12 +358,6 @@ function RepositoryTabs({
       },
     );
   }
-  tabs.push({
-    id: "history",
-    link: { to: "/projects/{repository}/history", params },
-    label: "History",
-    icon: "version",
-  });
   return <Tabs capabilities={capabilities} label="Project tabs" current={current} tabs={tabs} />;
 }
 
@@ -364,7 +370,7 @@ function Shell({
   tabs,
   children,
 }: {
-  capabilities: Capabilities<CloudInertiaCapability>;
+  capabilities: Capabilities<CloudAppCapability>;
   bar: TopBarData;
   actions?: readonly TopBarAction[] | null | undefined;
   tabs?: ReactNode | null | undefined;
@@ -379,6 +385,7 @@ function Shell({
         onNavigate={(href) => visitHref(capabilities, href)}
         onSignOut={() => signOut(capabilities)}
         onCodeModeChange={(on) => changeCodeMode(capabilities, on, url)}
+        onCopy={(text) => capabilities.clipboard.writeText(text)}
       />
       {tabs != null && (
         <div className={`border-b border-kumo-line bg-kumo-base ${PAGE} ${FOCUS}`}>
@@ -390,7 +397,7 @@ function Shell({
   );
 }
 
-/** A page of a project (Videos, Drafts, Code, Builds, History): the top bar and the tabs of the
+/** A page of a project (Videos, Drafts, History, Code, Builds): the top bar and the tabs of the
  * project, then the page. */
 function ProjectShell({
   capabilities,
@@ -399,7 +406,7 @@ function ProjectShell({
   tab,
   children,
 }: {
-  capabilities: Capabilities<CloudInertiaCapability>;
+  capabilities: Capabilities<CloudAppCapability>;
   bar: TopBarData;
   repository: string;
   tab: RepositoryTab;
@@ -421,7 +428,7 @@ function CheckBadge({ check }: { check: Pick<Check, "state"> & { readonly step?:
   if (check.state === "failed") return <Badge variant="error">check failed</Badge>;
   if (check.state === "refused") return <Badge variant="error">refused</Badge>;
   if (check.state === "stopped") return <Badge variant="error">stopped</Badge>;
-  if (check.state === "none") return <Badge variant="neutral">not built</Badge>;
+  if (check.state === "none") return <Badge variant="secondary">not built</Badge>;
   const step = check.step;
   return (
     <span {...(step == null || step === "" ? {} : { title: step })}>
@@ -619,6 +626,39 @@ function CreateProject({
   );
 }
 
+/** The heading of a project, on its card of the home page and on its own page: its title (the
+ * children), its id with code mode on and its count of videos, which wrap, and its menu at the end
+ * of the first line. */
+function ProjectHeading({
+  capabilities,
+  codeMode,
+  repository,
+  name,
+  kind,
+  series,
+  children,
+}: {
+  readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly codeMode: boolean;
+  readonly repository: string;
+  readonly name: string;
+  readonly kind: RepositoryRow["kind"];
+  readonly series: RepositoryRow["series"];
+  readonly children: ReactNode;
+}) {
+  const videos = series.flatMap((one) => one.videos);
+  return (
+    <div className="flex w-full items-start gap-3">
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 py-1">
+        {children}
+        {codeMode && <CodeId>{repository}</CodeId>}
+        <span className={SMALL}>{countLine(kind === "library" ? series.length : null, videos.length)}</span>
+      </div>
+      <RepositoryMenu capabilities={capabilities} repository={repository} name={name} />
+    </div>
+  );
+}
+
 /** The published videos of a project, on its card of the home page and on its own page: a library
  * shows each series title; a project of one video or one series does not. With no video, it says
  * how to publish one. */
@@ -673,7 +713,7 @@ export function Videos({
   bar,
   repositories,
   errors,
-}: VideosProps & { readonly capabilities: Capabilities<CloudInertiaCapability> }) {
+}: VideosProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
   const [creating, setCreating] = useState(errors.name != null || errors.id != null);
   return (
     <Shell capabilities={capabilities} bar={bar} tabs={<HomeTabs capabilities={capabilities} current="repositories" />}>
@@ -687,32 +727,35 @@ export function Videos({
         <ul className="flex flex-col gap-8 pb-12 upto640:gap-6">
           {repositories.map((row) => {
             const { repository, name, kind, series } = row;
-            const videos = series.flatMap((one) => one.videos);
             return (
               <li key={repository} aria-label={`Project ${name}`}>
                 <LayerCard>
-                  <LayerCard.Secondary className="flex flex-wrap items-center gap-3">
-                    <Icon name="project" className="size-5 text-kumo-default" />
-                    <Text
-                      variant="heading"
-                      size="lg"
-                      as="h2"
-                      DANGEROUS_className="text-[18px] leading-6 font-semibold text-kumo-strong"
+                  <LayerCard.Secondary>
+                    <ProjectHeading
+                      capabilities={capabilities}
+                      codeMode={bar.codeMode}
+                      repository={repository}
+                      name={name}
+                      kind={kind}
+                      series={series}
                     >
-                      <Link
-                        capabilities={capabilities}
-                        to="/projects/{repository}"
-                        params={{ repository }}
-                        className="hover:underline"
+                      <Icon name="project" className="size-5 text-kumo-default" />
+                      <Text
+                        variant="heading"
+                        size="lg"
+                        as="h2"
+                        DANGEROUS_className="min-w-0 text-[18px] leading-6 font-semibold text-kumo-strong"
                       >
-                        {name}
-                      </Link>
-                    </Text>
-                    {bar.codeMode && <CodeId>{repository}</CodeId>}
-                    <span className={SMALL}>{countLine(kind === "library" ? series.length : null, videos.length)}</span>
-                    <span className="ml-auto">
-                      <RepositoryMenu capabilities={capabilities} repository={repository} name={name} />
-                    </span>
+                        <Link
+                          capabilities={capabilities}
+                          to="/projects/{repository}"
+                          params={{ repository }}
+                          className="hover:underline"
+                        >
+                          {name}
+                        </Link>
+                      </Text>
+                    </ProjectHeading>
                   </LayerCard.Secondary>
                   <LayerCard.Primary>
                     <ProjectVideos capabilities={capabilities} {...row} headingLevel={3} />
@@ -753,20 +796,21 @@ export function Repository({
   repositoryName,
   kind,
   series,
-}: RepositoryProps & { readonly capabilities: Capabilities<CloudInertiaCapability> }) {
-  const videos = series.flatMap((one) => one.videos);
+}: RepositoryProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
   return (
     <ProjectShell capabilities={capabilities} bar={bar} repository={repository} tab="videos">
-      <div className="flex flex-wrap items-center gap-3">
+      <ProjectHeading
+        capabilities={capabilities}
+        codeMode={bar.codeMode}
+        repository={repository}
+        name={repositoryName}
+        kind={kind}
+        series={series}
+      >
         <Text variant="heading" size="lg" as="h1">
           {repositoryName}
         </Text>
-        {bar.codeMode && <CodeId>{repository}</CodeId>}
-        <span className={SMALL}>{countLine(kind === "library" ? series.length : null, videos.length)}</span>
-        <div className="ml-auto">
-          <RepositoryMenu capabilities={capabilities} repository={repository} name={repositoryName} />
-        </div>
-      </div>
+      </ProjectHeading>
       <div className="pb-12">
         <ProjectVideos
           capabilities={capabilities}
@@ -790,7 +834,7 @@ const STATE_LABEL: { readonly [State in DraftState]: string } = {
 
 function StateBadge({ state }: { state: DraftState }) {
   return (
-    <Badge variant={state === "open" ? "success" : state === "published" ? "info" : "neutral"}>
+    <Badge variant={state === "open" ? "success" : state === "published" ? "info" : "secondary"}>
       {STATE_LABEL[state]}
     </Badge>
   );
@@ -833,7 +877,7 @@ export function Branches({
   bar,
   repository,
   branches,
-}: BranchesProps & { readonly capabilities: Capabilities<CloudInertiaCapability> }) {
+}: BranchesProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
   return (
     <ProjectShell capabilities={capabilities} bar={bar} repository={repository} tab="branches">
       {branches.length === 0 ? (
@@ -1155,7 +1199,7 @@ export function Branch({
   behind,
   artifacts,
   view: initialView,
-}: BranchProps & StoryArtifacts & { readonly capabilities: Capabilities<CloudInertiaCapability> }) {
+}: BranchProps & StoryArtifacts & { readonly capabilities: Capabilities<CloudAppCapability> }) {
   const [view, setView] = useState(initialView);
   const publish = useAction(capabilities, "/actions/draft/publish");
   const close = useAction(capabilities, "/actions/draft/close");
@@ -1403,7 +1447,7 @@ export function Code({
   repository,
   location,
   artifacts,
-}: CodeProps & StoryArtifacts & { readonly capabilities: Capabilities<CloudInertiaCapability> }) {
+}: CodeProps & StoryArtifacts & { readonly capabilities: Capabilities<CloudAppCapability> }) {
   return (
     <ProjectShell capabilities={capabilities} bar={bar} repository={repository} tab="code">
       <CodeBrowser
@@ -1438,7 +1482,7 @@ export function Commits({
   commits,
   offset,
   hasMore,
-}: CommitsProps & { readonly capabilities: Capabilities<CloudInertiaCapability> }) {
+}: CommitsProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
   const newer = offset > 0 ? Math.max(0, offset - COMMITS_PER_PAGE) : null;
   const older = hasMore ? offset + COMMITS_PER_PAGE : null;
   const published = branch === "main";
@@ -1483,7 +1527,7 @@ export function Commits({
                 capabilities={capabilities}
                 to="/projects/{repository}/commit/{commit}"
                 params={{ repository, commit: commit.hash }}
-                className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 hover:bg-kumo-tint"
+                className={`flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 hover:bg-kumo-tint ${FOCUS_INSIDE}`}
               >
                 <span className="flex min-w-0 flex-1 basis-64 flex-col gap-1">
                   <span className="font-medium text-kumo-strong">{commitSubject(commit.message)}</span>
@@ -1561,7 +1605,7 @@ export function Commit({
   behind,
   retryable,
   artifacts,
-}: CommitProps & StoryArtifacts & { readonly capabilities: Capabilities<CloudInertiaCapability> }) {
+}: CommitProps & StoryArtifacts & { readonly capabilities: Capabilities<CloudAppCapability> }) {
   const body = commitBody(commit.message);
   const latest = newestPipeline(commit.pipelines);
   const retry = useAction(capabilities, "/actions/pipeline/retry");
@@ -1732,7 +1776,7 @@ export function Builds({
   capabilities,
   bar,
   builds,
-}: BuildsProps & { readonly capabilities: Capabilities<CloudInertiaCapability> }) {
+}: BuildsProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
   return (
     <Shell capabilities={capabilities} bar={bar} tabs={<HomeTabs capabilities={capabilities} current="builds" />}>
       <Text variant="heading" size="lg">
@@ -1754,7 +1798,7 @@ export function RepositoryBuilds({
   repository,
   repositoryName,
   builds,
-}: RepositoryBuildsProps & { readonly capabilities: Capabilities<CloudInertiaCapability> }) {
+}: RepositoryBuildsProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
   return (
     <ProjectShell capabilities={capabilities} bar={bar} repository={repository} tab="builds">
       <Text variant="heading" size="lg">
@@ -1775,7 +1819,7 @@ export function Deployments({
   capabilities,
   bar,
   deployments,
-}: DeploymentsProps & { readonly capabilities: Capabilities<CloudInertiaCapability> }): ReactNode {
+}: DeploymentsProps & { readonly capabilities: Capabilities<CloudAppCapability> }): ReactNode {
   return (
     <Shell capabilities={capabilities} bar={bar} tabs={<HomeTabs capabilities={capabilities} current="deployments" />}>
       <Text variant="heading" size="lg">
@@ -1797,7 +1841,7 @@ export function RepositoryDeployments({
   repository,
   repositoryName,
   deployments,
-}: RepositoryDeploymentsProps & { readonly capabilities: Capabilities<CloudInertiaCapability> }) {
+}: RepositoryDeploymentsProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
   return (
     <ProjectShell capabilities={capabilities} bar={bar} repository={repository} tab="deployments">
       <Text variant="heading" size="lg">
@@ -1820,7 +1864,7 @@ export function Pipeline({
   bar,
   pipeline,
   retryable,
-}: PipelineProps & { readonly capabilities: Capabilities<CloudInertiaCapability> }) {
+}: PipelineProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
   const retry = useAction(capabilities, "/actions/pipeline/retry");
   return (
     <Shell capabilities={capabilities} bar={bar}>
@@ -1971,7 +2015,7 @@ export function Video({
   bar,
   title,
   frame,
-}: VideoProps & { readonly capabilities: Capabilities<CloudInertiaCapability> }) {
+}: VideoProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
   const { url } = usePage();
   return (
     <div className={`flex h-dvh flex-col ${PAGE}`}>
@@ -1981,6 +2025,7 @@ export function Video({
         onNavigate={(href) => visitHref(capabilities, href)}
         onSignOut={() => signOut(capabilities)}
         onCodeModeChange={(on) => changeCodeMode(capabilities, on, url)}
+        onCopy={(text) => capabilities.clipboard.writeText(text)}
       />
       <main className="min-h-0 flex-1">
         <VideoFrame title={title} src={frame} full />
@@ -2002,7 +2047,7 @@ export function History({
   repository,
   repositoryName,
   versions,
-}: HistoryProps & { readonly capabilities: Capabilities<CloudInertiaCapability> }) {
+}: HistoryProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
   return (
     <ProjectShell capabilities={capabilities} bar={bar} repository={repository} tab="history">
       <Text variant="heading" size="lg" as="h1">
@@ -2018,7 +2063,7 @@ export function History({
                 capabilities={capabilities}
                 to="/projects/{repository}/history/{version}"
                 params={{ repository, version: version.number }}
-                className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 hover:bg-kumo-tint"
+                className={`flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 hover:bg-kumo-tint ${FOCUS_INSIDE}`}
               >
                 <span className="flex min-w-0 flex-1 basis-64 flex-col gap-1">
                   <span className="font-medium text-kumo-strong">
@@ -2059,7 +2104,7 @@ export function Version({
   changes,
   artifacts,
   view: initialView,
-}: VersionProps & StoryArtifacts & { readonly capabilities: Capabilities<CloudInertiaCapability> }) {
+}: VersionProps & StoryArtifacts & { readonly capabilities: Capabilities<CloudAppCapability> }) {
   const [view, setView] = useState(initialView);
   const showView = (next: PageView): void => {
     setView(next);
@@ -2169,7 +2214,7 @@ export function Error({
   bar,
   status,
   message,
-}: ErrorProps & { readonly capabilities: Capabilities<CloudInertiaCapability> }) {
+}: ErrorProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
   return (
     <Shell capabilities={capabilities} bar={bar}>
       <Text variant="heading" size="lg" as="h1">
@@ -2222,7 +2267,7 @@ export function VideoDiff({
   check,
   from,
   base,
-}: VideoDiffProps & { readonly capabilities: Capabilities<CloudInertiaCapability> }) {
+}: VideoDiffProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
   return (
     <Shell capabilities={capabilities} bar={bar}>
       <div className="flex flex-col gap-2">

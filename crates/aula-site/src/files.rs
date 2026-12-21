@@ -1,4 +1,4 @@
-//! The files of a site: the list of every file of `aula site` and `aula web`, with its media type
+//! The files of a site: the list of every file of `aula build` and `aula dev`, with its media type
 //! and where its bytes come from, and the HTML of each page. The shell reads the built page, gives
 //! it here with what its repository says, and writes or serves each file of the list.
 //!
@@ -267,7 +267,7 @@ pub struct SiteFilesOptions {
     /// The aula-cloud install of the root (the `cloud` field of `aula.json`): the page loads the
     /// hosted files from it, and the copies come from it. None: their hosts.
     pub cloud: Option<String>,
-    /// The URL of the host data of the host of the site, from the site root (`aula site --json-metadata`:
+    /// The URL of the host data of the host of the site, from the site root (`aula build --json-metadata`:
     /// `aula-host.json`): the page data has it. None: the site has no host data.
     pub host: Option<String>,
     /// The diagnostics of a site that has them: the site list carries them.
@@ -284,11 +284,11 @@ pub struct SiteFiles {
     pub code: Vec<(String, String)>,
     /// The number of files that are copies of a file of the repository or of a host.
     pub copied: u32,
-    /// What the site is: `aula site --json-metadata` writes it in its metadata file.
+    /// What the site is: `aula build --json-metadata` writes it in its metadata file.
     pub built: SiteBuilt,
 }
 
-/// A video of a site, as the metadata file of `aula site --json-metadata` gives it: its id, title, first
+/// A video of a site, as the metadata file of `aula build --json-metadata` gives it: its id, title, first
 /// paragraph, chapter count, and the path of the page of its player from the site root (it ends
 /// with `/`).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -598,7 +598,7 @@ pub struct PlayerPage {
 }
 
 /// The HTML of `page`: the template `template` (the `index.html` of a player, with its slots
-/// `{{aula:<name>}}`) with every slot filled. `aula site`, `aula web` and a host of players write
+/// `{{aula:<name>}}`) with every slot filled. `aula build`, `aula dev` and a host of players write
 /// each page with it. An error when the template is not one of this version.
 pub fn player_page(template: &str, page: &PlayerPage) -> Result<String, Diagnostic> {
     let template = Template::new(template, &page_data(&page.data))?;
@@ -1144,7 +1144,7 @@ pub struct BundleRead {
 /// as a player of the version `aula` reads it. An error when it is not a manifest, when its
 /// format is not `BUNDLE_FORMAT`, or when another version of aula made it.
 pub fn read_bundle(id: &str, manifest: &str, aula: &str) -> Result<BundleRead, Diagnostic> {
-    let remake = format!("make the site again with aula {aula}: run `aula site`");
+    let remake = format!("make the site again with aula {aula}: run `aula build`");
     let error =
         |message: String| Diagnostic::error(message).code("bundle-version").hint(remake.clone());
     let not_manifest =
@@ -1629,7 +1629,7 @@ fn in_site(path: &str) -> bool {
         .all(|part| !part.is_empty() && part != "." && part != ".." && !part.contains('\\'))
 }
 
-/// The files that an earlier `aula site` wrote in a folder, read from its site list `bundle` (the
+/// The files that an earlier `aula build` wrote in a folder, read from its site list `bundle` (the
 /// text of its `site-<hash>.json`): the path of each, from the folder. The
 /// shell removes them before it writes the new site. An error when `bundle` is not the site list
 /// of a site of this version, or names a file out of the folder.
@@ -1637,7 +1637,7 @@ pub fn earlier_files(bundle: &str) -> Result<Vec<String>, Diagnostic> {
     let error = |message: &str| {
         Diagnostic::error(message)
             .code("site-bundle")
-            .hint("remove the output folder, then run `aula site` again")
+            .hint("remove the output folder, then run `aula build` again")
     };
     let json: serde_json::Value = serde_json::from_str(bundle)
         .map_err(|_| error("the site list in the output folder is not JSON"))?;

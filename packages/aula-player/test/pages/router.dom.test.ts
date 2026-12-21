@@ -283,7 +283,7 @@ test("a reload of the entry being restored (#1481) does not overwrite its scroll
   fake.frame();
   fake.frame();
   expect(fake.y).toBe(302);
-  // The route reloads (as a change of the site's files makes it reload in `aula web`) while
+  // The route reloads (as a change of the site's files makes it reload in `aula dev`) while
   // the scroll is still clamped short: the target the new chase restores is still 354.
   rendered = nextRendered(router);
   void router.invalidate();
@@ -298,7 +298,7 @@ test("a reload of the entry being restored (#1481) does not overwrite its scroll
 /** A page of a site at `href` from its root, as the engine's `sitePaths` makes it. */
 const pagePath = (href: string, file: string, root: string): PagePath => ({ href, file, root });
 
-test("each page of the app on a site (the site paths that aula site writes) shows its video and its view, the page of a series its id; a path below a view is not found", async () => {
+test("each page of the app on a site (the site paths that aula build writes) shows its video and its view, the page of a series its id; a path below a view is not found", async () => {
   const videos = [video("intro", "Intro", ["video", "article"]), video("rates", "Rates", ["video"])];
   // The paths of the site of a library with the series `basics` and these videos, as the engine
   // makes them (`site.sitePaths`).

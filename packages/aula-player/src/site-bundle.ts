@@ -1,22 +1,22 @@
 // The files of the page: the site list at the site root and the bundle of each video
-// (`<video>/`), as `aula site` writes them and `aula web` serves them (ADR 04). The page's data
+// (`<video>/`), as `aula build` writes them and `aula dev` serves them (ADR 04). The page's data
 // names the site list (`PageData.list`, src/page-data.ts): its name has the hash of its content, so
 // a page never reads a list of another build (#1314). The list is a
 // `SiteListJson` of aula-engine: what the site lists (its title, its series and their videos, so
 // the list shows before the engine loads), every path of the site (the manifest of the bundle of
-// each video among them) and the catalog; or the diagnostics of the code, which only `aula web`
+// each video among them) and the catalog; or the diagnostics of the code, which only `aula dev`
 // serves.
 //
 // A video plays from its bundle: the build worker reads its manifest (`aula-bundle-<hash>.json`,
 // which the list names) with the engine, imports its entry file (`code/…`, ADR 16) and reads the
 // files that its scenes import (`media/`): the manifest gives the file of each path of the
 // repository. The page only downloads the files of the folder. So a bundle plays from any folder
-// that the list names. `aula web` sends an event on `changes` after each change of the files, and
+// that the list names. `aula dev` sends an event on `changes` after each change of the files, and
 // the page then gets the name of the new list; a static host has no `changes`, so the page gets no
 // event there. The article of a video reads the
 // loaded video, as the player does (#1283): it waits for the engine with the player. The list has
 // every path of the site (`paths`): the page finds a hosted file there, by its SHA-256. A page
-// with host data (`aula-host.json` of a site of `aula site`, src/host-data.ts) loads it from the
+// with host data (`aula-host.json` of a site of `aula build`, src/host-data.ts) loads it from the
 // `cdn` of the host data and its key; another page from its URL in the list.
 //
 // The list comes from a host, so it is not data this build wrote: it is validated here, at the

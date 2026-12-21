@@ -18,7 +18,7 @@ dist/
 packages/web-tests/test-results/
 # The pictures of a golden frame of the export that changed (golden-frames.test.ts).
 /test-results/
-# The sites that the web tests make with `aula site`.
+# The sites that the web tests make with `aula build`.
 packages/web-tests/site/
 packages/aula-engine/dist
 packages/aula/package.publish.json

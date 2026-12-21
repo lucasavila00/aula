@@ -1,8 +1,8 @@
-//! The lines that `aula web` prints after a change of the watched files (#1230): which videos
+//! The lines that `aula dev` prints after a change of the watched files (#1230): which videos
 //! were added, removed or changed their order or titles, the changed files of each video, and
 //! the changed files of no video folder. TypeScript keeps only the watcher and the log.
 
-/// A video in the list of the page of `aula web`, as it compares it from one change to the next.
+/// A video in the list of the page of `aula dev`, as it compares it from one change to the next.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ChangeVideo {
     /// The id of the video.
@@ -13,7 +13,7 @@ pub struct ChangeVideo {
     pub folder: String,
 }
 
-/// What `aula web` saw in one change, one line for each fact: the list of videos `before` and
+/// What `aula dev` saw in one change, one line for each fact: the list of videos `before` and
 /// `after` it, and the `paths` that changed. A path belongs to the video with the deepest folder
 /// that holds it; a video that was added or removed has no line for its files.
 pub fn change_lines(

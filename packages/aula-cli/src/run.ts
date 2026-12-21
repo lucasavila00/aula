@@ -87,7 +87,7 @@ export function exportFormat(
 }
 
 /** Runs project command `command` on `project`, which the CLI entry loaded, with the arguments
- * `rest`; resolves true when it found no error. `web` is cli.ts's. `cwd` is the
+ * `rest`; resolves true when it found no error. `dev` is cli.ts's. `cwd` is the
  * working directory of the command line: paths are relative to it. `folder` is the repository. */
 export async function run(
   capabilities: Capabilities<
@@ -139,9 +139,9 @@ export async function run(
   }
 }
 
-/** The options of `web`: the repository (absolute), the port, the listen host (none: the engine's
+/** The options of `dev`: the repository (absolute), the port, the listen host (none: the engine's
  * default), and `--include-drafts`. */
-export function webOptions(
+export function devOptions(
   cwd: string,
   args: Args,
 ): { repository: string; port: number; host: string | null | undefined; includeDrafts: boolean } {
@@ -155,10 +155,10 @@ export function webOptions(
   };
 }
 
-/** The options of `site`: the repository and the output folder (absolute), the base path (null: the
+/** The options of `build`: the repository and the output folder (absolute), the base path (null: the
  * site works at any path), `--include-drafts`, `--copy-cdn`, and the optional cloud options
  * `--json-metadata` and `--thumbnails`. */
-export function siteOptions(
+export function buildOptions(
   cwd: string,
   args: Args,
 ): {

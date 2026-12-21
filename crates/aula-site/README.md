@@ -2,7 +2,7 @@
 
 <!-- cargo-rdme start -->
 
-The files of a site of `aula site` and `aula web`: every file of a site, its media type and
+The files of a site of `aula build` and `aula dev`: every file of a site, its media type and
 where its bytes come from, the HTML of each page (its title, its head, its language and its
 data), the site list (`site-<hash>.json`) and `llms.txt` as text, the bundle of each video
 (`<video>/`: its manifest `aula-bundle-<hash>.json`, its code and its media files), the paths
@@ -21,7 +21,7 @@ player provides from a module of its own bundle, which reads it from the page. A
 same version of aula reads its manifest, checks its format and its version, and imports its
 entry file. It also reads the folder of an earlier site through the engine's `files` import
 (`out::earlier_files_in`), checks that the repository folder and the output folder do not hold each other,
-and writes the summary line of `aula site`. The id of a video or of a series is percent-encoded
+and writes the summary line of `aula build`. The id of a video or of a series is percent-encoded
 in a URL as `encodeURIComponent` does, and stays as written in the name of a file. A hosted
 file (a weight file of a voice, a stem of the music, a file of a tagger) is at
 `<origin>/aula-cdn/<key>` on its origin (`key` is `<prefix><sha256>/<name>`), so its URL never

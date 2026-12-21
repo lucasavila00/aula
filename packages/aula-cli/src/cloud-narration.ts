@@ -63,7 +63,7 @@ export async function listCues(
     cwd,
     folder,
     includeDrafts,
-    { rules: false, folderLabel: path.relative(cwd, folder) || ".", command: "site" },
+    { rules: false, folderLabel: path.relative(cwd, folder) || ".", command: "build" },
     async (built): Promise<Either<Diagnostic[], Listed>> => {
       const build = await getCueBuildMemoized(capabilities);
       const cues: Listed["cues"] = [];

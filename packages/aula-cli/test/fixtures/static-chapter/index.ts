@@ -1,5 +1,5 @@
 // A repository whose chapter comes in with an import statement: the entry of the site would load it
-// (`chapter-static-import`, check-series.test.ts and site.test.ts).
+// (`chapter-static-import`, check-series.test.ts and build.test.ts).
 import { AulaVideo, say } from "@beff/aula";
 import chapter from "./chapter.ts";
 

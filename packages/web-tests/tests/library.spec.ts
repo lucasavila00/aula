@@ -6,10 +6,10 @@ import { fakeNarrator } from "../narrator-swap.ts";
 import { isSiteWeights } from "../hosts.ts";
 import { manifestUrl } from "../site-names.ts";
 
-// The pages of the list of a library (#1642), on the site that `aula site` made of fixtures/ (an
+// The pages of the list of a library (#1642), on the site that `aula build` made of fixtures/ (an
 // AulaLibrary, see sites.ts): the page of a series at `<site>/<series>/`, and the link "All
 // videos" of the player back to the landing page. A page of the list hides the player and builds
-// no video. shared.spec.ts checks the landing page on `aula web`, and routes.spec.ts the page of a
+// no video. shared.spec.ts checks the landing page on `aula dev`, and routes.spec.ts the page of a
 // root series. Only a page that plays a video downloads the voice. A fake narrator speaks silence
 // at once (fast-narrator.ts).
 

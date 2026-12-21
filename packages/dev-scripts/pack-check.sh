@@ -79,7 +79,7 @@ done
 # Both have the license texts of every Rust crate compiled into the engine wasm (#1609).
 node packages/aula-engine/scripts/rust-licenses.ts --check "$out/aula.tgz" "$out/aula-cli.tgz"
 tar -tzf "$out/aula-cli.tgz" | grep -Ex 'package/dist/web/site/aula-npm/third-party-licenses-[0-9a-f]{8}\.md' > /dev/null
-# The names of the player's files that `aula site` reads.
+# The names of the player's files that `aula build` reads.
 tar -tzf "$out/aula-cli.tgz" | grep -x 'package/dist/web/site/.player.json' > /dev/null
 # The page's notices of the engine, and the license texts of misaki (Apache-2.0) and spaCy (MIT), are
 # the files of dist/licenses/ (web/shared.json), with the hash of the file in the name.

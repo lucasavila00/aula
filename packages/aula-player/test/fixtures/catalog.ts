@@ -11,7 +11,7 @@ import { start, type UiState } from "../../src/ui/state.ts";
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- catalog.json is the engine's catalog (test/catalog.test.ts)
 export const CATALOG = catalog as NarrationCatalog;
 
-/** The voices of a site of `aula site` in `language` (`PageData.voices`): the aula and Phonon
+/** The voices of a site of `aula build` in `language` (`PageData.voices`): the aula and Phonon
  * voices of the locales of the language, but the voices of aula-cloud. */
 export const pageVoices = (language: NarrationLanguage): string[] =>
   CATALOG.voices

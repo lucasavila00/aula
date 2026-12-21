@@ -1,6 +1,6 @@
 // The one data set of the aula-cloud happy path: one project, one draft that changes one video, and
 // its publish as version 3. The videos are the series "Basics" of `fixtures/`, with the thumbnails
-// that `aula site` draws (build-player-site.ts), so each page shows the video that the player plays.
+// that `aula build` draws (build-player-site.ts), so each page shows the video that the player plays.
 // The people and the rest are made up.
 import type {
   BranchesProps,
@@ -66,7 +66,16 @@ const projectHref = cloudApp.href({ to: "/projects/{repository}", params });
 
 /** The bar of a page of the project. */
 const page = (path: PageProps["bar"]["path"]): PageProps => ({
-  bar: { home: "/", path, projects: [], user: ANA, email: ANA, codeMode: false, signIn: null },
+  bar: {
+    home: "/",
+    path,
+    projects: [],
+    user: ANA,
+    email: ANA,
+    codeMode: false,
+    about: { name: "aula-cloud", version: "0.43.2", commit: null },
+    signIn: null,
+  },
 });
 const homePage = page([{ kind: "projects", name: "Projects", href: "/" }]);
 const projectPath: PageProps["bar"]["path"] = [{ kind: "project", name: PROJECT_NAME, href: projectHref }];

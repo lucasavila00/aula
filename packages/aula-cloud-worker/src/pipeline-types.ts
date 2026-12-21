@@ -25,7 +25,7 @@ interface CommitInput {
   readonly commit: string;
 }
 
-/** The result of the step `site`: the site that `aula site` made, with no audio. */
+/** The result of the step `site`: the site that `aula build` made, with no audio. */
 interface SiteResult {
   /** `<site id>`. */
   readonly site: string;

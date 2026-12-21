@@ -8,12 +8,18 @@ import { createInertiaApp, router } from "@inertiajs/react";
 import { cloudApp } from "aula-cloud-core";
 import { inertia, resolve } from "aula-inertia/react";
 
-import type { CloudInertiaCapability } from "./capabilities.ts";
+import type { CloudAppCapability } from "./capabilities.ts";
 import { pages } from "./pages.tsx";
 import { appRoot } from "./root.tsx";
 
 /** The version of `@beff/aula-cloud`: vite.config.ts defines it. */
 declare const AULA_CLOUD_VERSION: string;
+
+// The bag of the web app: the entry makes it one time, as `create` does in the Worker.
+const capabilities: Capabilities<CloudAppCapability> = {
+  inertia: inertia(cloudApp, router),
+  clipboard: { writeText: (text) => navigator.clipboard.writeText(text) },
+};
 
 // The one handler of the page (AGENTS.md, "Errors"): an error that no code handled, in a page
 // component or outside React, puts the error screen of the root in place of the page (#2266).
@@ -24,7 +30,7 @@ const root = appRoot(document, {
   reload: () => {
     window.location.reload();
   },
-  copy: (text) => navigator.clipboard.writeText(text),
+  copy: (text) => capabilities.clipboard.writeText(text),
 });
 window.addEventListener("error", (event) => {
   root.error(event);
@@ -49,9 +55,6 @@ window.addEventListener("vite:preloadError", (event) => {
 router.on("navigate", (event) => {
   if (event.detail.type === "history" && event.detail.page.component === "Video") router.reload();
 });
-
-// The bag of the web app: the entry makes it one time, as `create` does in the Worker.
-const capabilities: Capabilities<CloudInertiaCapability> = { inertia: inertia(cloudApp, router) };
 
 void createInertiaApp({
   resolve: resolve(capabilities, cloudApp, pages),
