@@ -211,7 +211,7 @@ In claude.ai, add a custom connector with the URL `<APP_URL>/mcp`, and nothing i
 
 To cut a person off, remove them from the policy of the issuer, or revoke their session there. Their client can still call the app until its access token expires: one hour at most.
 
-The MCP tools are `list`, `remote`, `publish`, `retry(pipeline)` and `show`. `list` shows each draft as `<name> (<branch>) @<commit>`. `publish` takes the draft branch id and its commit, and uses the draft name as the version title. `retry(pipeline)` starts a new pipeline with the same kind and input as the pipeline id `<project>@<commit>/<kind>/<n>`; it refuses while the newest pipeline of that input is not ended. Use it to retry a pipeline that stopped or failed because of the install, not one whose video has errors.
+The MCP tools are `list`, `remote`, `publish`, `retry(pipeline)` and `show`. `list` shows each draft as `<name> (<branch>) @<commit>`. `publish` takes the branch id, the draft commit and the base shown by `list` (`none` for the first publish), and uses the draft name as the version title. `retry(pipeline)` starts a new pipeline with the same kind and input as the pipeline id `<project>@<commit>/<kind>/<n>`; it refuses while the newest pipeline of that input is not ended. Use it to retry a pipeline that stopped or failed because of the install, not one whose video has errors.
 
 ## The Cloudflare account
 
@@ -366,8 +366,6 @@ aula-cloud build finance@1a2b3c4: store 0.8 s
 ```
 
 The pipeline shows the time and result of each step. Retry from narration to reuse a passed site.
-
-The build of a publish that merges has `with main` after the commit, and a step `merge`.
 
 | A build fails with                                                                                                      | Cause                                                                                                | Fix                                                                                            |
 | ----------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |

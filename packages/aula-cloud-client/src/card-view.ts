@@ -34,7 +34,7 @@ function lineOf(card: Card): string {
   if (card.kind === "main") return `${card.repository} · published`;
   const state =
     card.branches.length === 0 ? "not published" : card.branches.map((branch) => `draft ${branch}`).join(" · ");
-  return `${card.repository} · ${state}`;
+  return `${card.repository} · ${state} · base ${card.base?.slice(0, 7) ?? "none"}`;
 }
 
 /** The classes of the root of the card view: the host's style variables, with a fallback for

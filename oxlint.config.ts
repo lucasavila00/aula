@@ -317,7 +317,6 @@ export default defineConfig({
           // A failed job records its error instead of leaving the job stuck as waiting or
           // running, and a command timeout becomes a failed step rather than an unhandled error.
           "packages/aula-cloud-worker/src/build.ts#run",
-          "packages/aula-cloud-worker/src/build.ts#publishMerge",
           "packages/aula-cloud-worker/src/container.ts#stopContainer",
           "packages/aula-cloud-worker/src/container.ts#runCommand",
           "packages/aula-cloud-worker/src/hosted.ts#putChecked",

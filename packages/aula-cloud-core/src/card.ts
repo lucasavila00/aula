@@ -5,6 +5,7 @@
 export type Card =
   | {
       readonly kind: "commit";
+      readonly base: string | null | undefined;
       readonly link: string;
       readonly title: string;
       readonly repository: string;
@@ -20,6 +21,6 @@ export function cardLine(one: Card): string {
   if (one.kind === "main") return `${one.title} (${one.repository}, published): ${one.link}`;
   const state =
     one.branches.length === 0 ? "not published" : one.branches.map((branch) => `draft ${branch}`).join(", ");
-  const line = `${one.title} (${one.repository} · ${state}): ${one.link}`;
+  const line = `${one.title} (${one.repository} · ${state} · base ${one.base ?? "none"}): ${one.link}`;
   return one.behind == null || one.behind === "" ? line : `${line}\n${one.behind}`;
 }

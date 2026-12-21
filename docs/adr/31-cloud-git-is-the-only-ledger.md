@@ -13,7 +13,7 @@ Git is the only record of what people and agents did in a project: each draft, e
 
 The history of a project is the first-parent history of `main`.
 
-Only Publish writes `main`. Each version has the previous tip as its only parent. The [version writer and parser](../../packages/aula-cloud-core/src/version.ts) keep the draft id, source commit and publisher in Git trailers. The source commit supplies the merge base for a later publish of the same draft. Using only the common ancestor in Git could make the draft conflict with its own squash.
+Only Publish writes `main`. Each version has the previous tip as its only parent. The [version writer and parser](../../packages/aula-cloud-core/src/version.ts) keep the draft id, source commit, reviewed base and publisher in Git trailers. A draft can continue from the source commit of a version because the source and its squash have the same tree.
 
 Pushes can only advance a draft. Publish and Close retain its ref and record the head under an archive ref. The branch id stays taken even when the display name changes. This makes commit links stable for reviews.
 

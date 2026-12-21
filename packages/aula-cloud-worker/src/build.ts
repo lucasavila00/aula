@@ -1,5 +1,5 @@
 // The pipelines of the app: each commit that a push brings to a branch of a repository gets a `build`
-// Pipeline in a Container, and publish merges in one. Artifacts sends a push event to the Workflow
+// Pipeline in a Container. Artifacts sends a push event to the Workflow
 // `Build`, which asks the Durable Object `Pipeline` of the first pipeline of the commit to accept it (the git
 // proxy accepted it already when the push came through it) and to run it. The Pipeline owns its pipeline
 // (pipeline.ts, ADR 39): its states, its deadlines and its row. The Pipeline starts a Container (container/Dockerfile of @beff/aula-cloud) that runs the
@@ -27,13 +27,9 @@
 //   gets a missing file from aula's CDN (`readCdn`);
 // - it gets the commit with git from http://source/, which the Worker answers with a read token of
 //   the repository: the Container holds no token, and a push there is refused;
-// - its output is user input: the site goes through the checks of `storeSite`, and the squash
-//   commit of a publish that merges must be the bytes that the Worker wrote (squash.ts).
+// - its output is user input: the site goes through the checks of `storeSite`.
 //
-// Publish adds one squash commit to main (ADR 31): its message is a `Version`. When the result has
-// the tree of the draft commit, the Worker writes the commit and no Container runs: the build pipeline
-// of the squash is a copy of the draft commit's current pipeline. Else the Container merges the draft
-// into main with the merge base of `publishBase`, and builds the result as a new pipeline.
+// Publish writes a squash commit on main with the reviewed tree and copies its passed pipeline.
 
 import type { Capabilities } from "@beff/diy";
 import {
@@ -74,11 +70,10 @@ import { hostedHost, mirrorCdn, readCdn } from "./hosted.ts";
 import { readPlayer, storePlayer } from "./player-files.ts";
 import { cueKey, voices, getNarrators, preparedVoices, invalidPick } from "./narration.ts";
 import { once } from "./r2.ts";
-import { pipelineOwner, QUEUED_MS, RUNNING_MS, type Results } from "./pipeline.ts";
+import { pipelineOwner, type Results } from "./pipeline.ts";
 import {
   archivedRepository,
   currentPipeline,
-  beginStage,
   stagesOf,
   type Stage,
   pipelineIdOf,
@@ -280,7 +275,6 @@ interface Box extends AsyncDisposable {
 interface PipelineLog {
   readonly repository: string;
   readonly commit: string;
-  readonly main: string | null | undefined;
 }
 
 /** The steps of a pipeline. `next` ends the step now and starts the next one; `end` ends the last one.
@@ -363,46 +357,20 @@ async function containerBytes(container: Container, path: string): Promise<Uint8
   return stdout instanceof Uint8Array ? stdout : new Uint8Array(stdout);
 }
 
-/** The squash commit of a publish that merges and the pack of its new objects. */
-interface Merge {
-  readonly oid: string;
-  readonly pack: Uint8Array;
+interface Attempt {
+  readonly built: Built;
+  readonly step: string | null | undefined;
+  /** The snapshot JSON of the built tree when the build passed. */
+  readonly snapshot?: string | null | undefined;
 }
-
-/** What a publish that merges gives the pipeline: main, the merge base (null: git's own), and the
- * bytes of the squash commit of a tree. */
-interface MergeInto {
-  readonly main: string;
-  readonly base: string | null | undefined;
-  readonly bytes: (tree: string) => Uint8Array;
-}
-
-/** The files of a merge in conflict. */
-interface Conflicts {
-  readonly conflicts: readonly string[];
-}
-
-/** What an attempt gave: the files in conflict, or the build (the merge when it merged, and the
- * step that failed, if any). */
-type Attempt =
-  | Conflicts
-  | {
-      readonly built: Built;
-      readonly merge: Merge | null | undefined;
-      readonly step: string | null | undefined;
-      /** The snapshot JSON of the built tree when the build passed. */
-      readonly snapshot?: string | null | undefined;
-    };
 
 /** One kind of pipeline: its run. */
 interface Kind {
   readonly run: (pipeline: Pipeline, row: PipelineRecord, steps: Steps) => Promise<Attempt>;
 }
 
-/** What publish did: the new version (merged: its tree is a merge with main), or why it refused. */
-export type Published =
-  | { readonly version: Version; readonly merged: boolean; readonly built: Built }
-  | { readonly refused: string };
+/** What publish did: the new version, or why it refused. */
+export type Published = { readonly version: Version; readonly built: Built } | { readonly refused: string };
 
 /** The version of the installed aula CLI of the repository (`version` of
  * node_modules/@beff/aula-cli/package.json), or null when the Container has none: the one fact that
@@ -421,18 +389,6 @@ async function containerAulaVersion(container: Container): Promise<string | null
 function withMetadataTimes(times: readonly StepTime[], metadata: BuildMetadata): readonly StepTime[] {
   const phases = buildSteps(metadata);
   return times.flatMap((entry) => (entry.step === "aula site" ? phases : [entry]));
-}
-
-/** Waits for a slot of the build gate for the merge of a publish `key`; closing the slot releases
- * it. Null when the key left the queue with no slot: the alarm of its Pipeline ended its hold. The gate
- * is a Durable Object: its stub gives no disposable over RPC, so the Worker makes it here. */
-async function gateSlot(
-  capabilities: Capabilities<BindingsCapability>,
-  key: string,
-): Promise<AsyncDisposable | null | undefined> {
-  const gate = capabilities.bindings.BUILD_GATE.getByName("gate");
-  if (!(await gate.acquire(key))) return null;
-  return { [Symbol.asyncDispose]: () => gate.release(key) };
 }
 
 /** The results of the pipelines in R2 (`Results` of pipeline.ts): the result JSON, and on a pass its
@@ -504,8 +460,7 @@ export class Pipeline extends DurableObject<Env> {
     await this.owner.hold.alarm();
   }
 
-  /** The name of this Durable Object: the pipeline id for a pipeline, or the name that publish gave its
-   * helper. */
+  /** The pipeline id names its Durable Object. */
   private doName(): string {
     const name = this.ctx.id.name;
     if (name == null || name === "") throw new Error("a pipeline runs in the Durable Object of its pipeline id");
@@ -546,7 +501,7 @@ export class Pipeline extends DurableObject<Env> {
           if (kind == null) throw new Error(`there is no kind ${row.kind} of pipeline ${id}`);
           const createdAt = parseTime(row.created_at);
           const started = Number.isNaN(createdAt) ? this.capabilities.clock.wall() : createdAt;
-          const log: PipelineLog = { repository: row.repository, commit: row.commit, main: null };
+          const log: PipelineLog = { repository: row.repository, commit: row.commit };
           const steps = recordSteps(this.capabilities, log, started, async (step) => {
             await setPipelineStep(this.capabilities, id, `site: ${step}`);
           });
@@ -560,11 +515,10 @@ export class Pipeline extends DurableObject<Env> {
             const message = error instanceof Error ? error.message : String(error);
             attempt = {
               built: { errors: `the build stopped:\n${message}`, state: "stopped", steps: steps.end() },
-              merge: null,
+
               step: null,
             };
           }
-          if ("conflicts" in attempt) throw new Error("a build pipeline of a commit does not merge");
           ended(log, attempt.built);
           return { built: attempt.built, step: attempt.step, snapshot: attempt.snapshot };
         },
@@ -691,7 +645,6 @@ ${tail(made.output)}`);
     await results.write(id + "/narration", narration, null);
     await results.write(id, narration, site.snapshot);
     await newPublishPipeline(this.capabilities, input, isoTime(this.capabilities.clock.wall()), {
-      state: "passed",
       site: site.built.site,
       source,
     });
@@ -700,123 +653,7 @@ ${tail(made.output)}`);
   /** The build of the commit of the pipeline `row`, in the ones of its kind: a new Container for each
    * run. */
   async buildAttempt(row: PipelineRecord, steps: Steps): Promise<Attempt> {
-    return await this.pipeline(row.repository, row.commit, null, steps, null, () => row.id);
-  }
-
-  /** Runs the merge and build of a publish: merges the draft into main in a Container, makes the
-   * squash commit and its pack with the bytes the Worker wrote, and builds it as a new `build` pipeline
-   * of the squash commit. Returns the files in conflict, or the merge and its pipeline. */
-  async publishMerge(request: {
-    readonly repository: string;
-    readonly commit: string;
-    readonly main: string;
-    readonly base: string | null | undefined;
-    readonly user: string;
-    readonly app: string;
-    readonly seconds: number;
-    readonly message: string;
-  }): Promise<
-    | { readonly conflicts: readonly string[] }
-    | { readonly merge: Merge; readonly pipelineId: string; readonly built: Built }
-  > {
-    return await locked(this.lock, async () => {
-      const { hold } = this.owner;
-      // A hold that a publish of this Durable Object left (it stopped) ends first.
-      await hold.endLeft();
-      const name = this.doName();
-      await hold.set({ pipeline: "", until: this.capabilities.clock.wall() + QUEUED_MS, taken: true });
-      return await hold.run(async () => {
-        const log: PipelineLog = { repository: request.repository, commit: request.commit, main: request.main };
-        const created: { id: string | null | undefined } = { id: null };
-        const steps = recordSteps(this.capabilities, log, this.capabilities.clock.wall(), async (step) => {
-          if (created.id != null) await setPipelineStep(this.capabilities, created.id, `site: ${step}`);
-        });
-        const into: MergeInto = {
-          main: request.main,
-          base: request.base,
-          bytes: (tree) =>
-            squashBytes({
-              tree,
-              main: request.main,
-              user: request.user,
-              app: new URL(request.app),
-              seconds: request.seconds,
-              message: request.message,
-            }),
-        };
-        let attempt: Attempt;
-        {
-          await using slot = await gateSlot(this.capabilities, name);
-          if (slot == null)
-            throw new Error("the merge of the publish waited 60 minutes for a free slot: publish again");
-          const until = this.capabilities.clock.wall() + RUNNING_MS;
-          await hold.set({ pipeline: "", until, taken: true });
-          try {
-            attempt = await this.pipeline(
-              request.repository,
-              request.commit,
-              into,
-              steps,
-              async (merge) => {
-                // The hold has the pipeline id before its row exists: its run has the slot and the
-                // Container, so the row starts `running`.
-                const id = pipelineIdOf({ kind: "build", repository: request.repository, commit: merge.oid }, 1);
-                await hold.set({ pipeline: id, until, taken: true });
-                created.id = id;
-                await newPublishPipeline(
-                  this.capabilities,
-                  { kind: "build", repository: request.repository, branch: "main", commit: merge.oid, pushedBy: null },
-                  isoTime(this.capabilities.clock.wall()),
-                  { state: "running" },
-                );
-                await beginStage(this.capabilities, id, "site", null);
-              },
-              () => {
-                if (created.id == null) throw new Error("the merge of publish has no build pipeline");
-                return created.id;
-              },
-            );
-          } catch (error) {
-            if (created.id != null) {
-              const message = error instanceof Error ? error.message : String(error);
-              await this.owner.finish(
-                created.id,
-                {
-                  built: { errors: `the build stopped:\n${message}`, state: "stopped", steps: steps.end() },
-                  step: "site",
-                },
-                (site) => this.narrate(created.id ?? this.doName(), site),
-              );
-            }
-            throw error;
-          }
-          if ("conflicts" in attempt) {
-            await hold.clear();
-            return attempt;
-          }
-          if (created.id == null || attempt.merge == null) throw new Error("the merge gave no pipeline");
-          const built = await this.owner.finish(created.id, attempt, (site) =>
-            this.narrate(created.id ?? this.doName(), site),
-          );
-          await hold.clear();
-          ended({ ...log, commit: attempt.merge.oid }, built);
-          return { merge: attempt.merge, pipelineId: created.id, built };
-        }
-      });
-    });
-  }
-
-  /** Builds commit, or the squash of its merge into main (`into`), in a new Container. `onMerge`
-   * is called with the squash commit as soon as it is made, before its steps run. `siteOf` gives
-   * what makes the site: the id of its pipeline, whose hash is the site id (ADR 33). */
-  private async pipeline(
-    repository: string,
-    commit: string,
-    into: MergeInto | null | undefined,
-    steps: Steps,
-    onMerge: ((merge: Merge) => Promise<void>) | null | undefined,
-    siteOf: () => string,
-  ): Promise<Attempt> {
+    const { repository, commit, id: pipelineId } = row;
     await steps.next("Container start");
     await using box = await this.box(repository);
     const { container } = box;
@@ -825,7 +662,7 @@ ${tail(made.output)}`);
     if (ready.code !== 0) {
       return {
         built: { errors: `the Container did not start:\n${tail(ready.output)}`, state: "stopped", steps: steps.end() },
-        merge: null,
+
         step: "Container start",
       };
     }
@@ -850,7 +687,6 @@ ${tail(made.output)}`);
           "--no-tags",
           sourceUrl,
           commit,
-          ...(into?.main == null ? [] : [into.main]),
         ],
         SOURCE,
         GIT_TIMEOUT_MS,
@@ -882,20 +718,9 @@ ${tail(made.output)}`);
           state: "stopped",
           steps: steps.end(),
         },
-        merge: null,
+
         step: "git checkout",
       };
-    }
-    let merge: Merge | null | undefined = null;
-    if (into != null) {
-      await steps.next("merge");
-      const merged = await squashMerge(container, into, commit);
-      if ("conflicts" in merged) {
-        steps.end();
-        return merged;
-      }
-      merge = merged;
-      if (onMerge != null) await onMerge(merge);
     }
     let initialVoice: "any" | "cloud" = "any";
     let aulaVersion: string | null | undefined = null;
@@ -904,8 +729,7 @@ ${tail(made.output)}`);
       if (name === "aula site") {
         aulaVersion = await containerAulaVersion(container);
         const refused = aulaVersion == null ? NO_CLI : tooOldAula(aulaVersion, AULA_VERSION);
-        if (refused != null)
-          return { built: { errors: refused, state: "failed", steps: steps.end() }, merge, step: name };
+        if (refused != null) return { built: { errors: refused, state: "failed", steps: steps.end() }, step: name };
         const file = await containerCat(container, `${SOURCE}/aula.json`);
         const config = parseJson(file.output);
         initialVoice =
@@ -919,7 +743,7 @@ ${tail(made.output)}`);
               state: "failed",
               steps: steps.end(),
             },
-            merge,
+
             step: name,
           };
       }
@@ -946,7 +770,7 @@ ${tail(made.output)}`);
       if (ran.code !== 0) {
         return {
           built: { errors: `${name} failed:\n${tail(ran.output)}`, state: "failed", steps: steps.end() },
-          merge,
+
           step: name,
         };
       }
@@ -958,25 +782,24 @@ ${tail(made.output)}`);
         ? parseMetadata(metadataFile.output, aulaVersion)
         : { refused: noMetadata(metadataFile.output) };
     if ("refused" in parsed)
-      return { built: { errors: parsed.refused, state: "failed", steps: steps.end() }, merge, step: "aula site" };
+      return { built: { errors: parsed.refused, state: "failed", steps: steps.end() }, step: "aula site" };
     const metadata = parsed.value;
     const timedSteps = (): readonly StepTime[] => withMetadataTimes(steps.end(), metadata);
     if (metadata.result === "failed") {
       return {
         built: { errors: `aula site failed:\n${errorsText(metadata.errors)}`, state: "failed", steps: timedSteps() },
-        merge,
+
         step: "aula site",
       };
     }
     const refuse = (check: string): Attempt => ({
       built: { errors: `the site of aula site is refused: ${check}`, state: "failed", steps: timedSteps() },
-      merge,
+
       step: "aula site",
     });
     if (metadata.aula !== aulaVersion || !/^\d+\.\d+\.\d+(-[a-zA-Z0-9.-]+)?$/.test(metadata.aula))
       return refuse("invalid aula version");
     const script = { aula: metadata.aula, videos: metadata.videos, cues: metadata.cues };
-    const pipelineId = siteOf();
     const thumbnails = await readVideoThumbnails(metadata.videos, (file) => containerBytes(container, file));
     if ("refused" in thumbnails) return refuse(thumbnails.refused);
     for (const { id, png } of thumbnails.files) {
@@ -993,7 +816,7 @@ ${tail(made.output)}`);
       if ("refused" in got) {
         return {
           built: { errors: `hosted files failed:\n${got.refused.message}`, state: "failed", steps: timedSteps() },
-          merge,
+
           step: "hosted files",
         };
       }
@@ -1014,12 +837,12 @@ ${tail(made.output)}`);
       return refuse(`its lite page ${metadata.npm.lite} is not a file of ${NPM_FOLDER}`);
     }
     // The site of the pipeline (ADR 33): a key that R2 has is not written again.
-    const id = await siteId(siteOf());
+    const id = await siteId(pipelineId);
     const kept = await keptSite(this.capabilities, id);
     if (kept != null) {
       return {
         built: { site: kept.id, videos: kept.videos, stage: "site", initialVoice, script, steps: timedSteps() },
-        merge,
+
         step: null,
         snapshot: `${JSON.stringify(metadata.snapshot)}\n`,
       };
@@ -1063,7 +886,7 @@ ${tail(made.output)}`);
         script,
         steps: timedSteps(),
       },
-      merge,
+
       step: null,
       snapshot: `${JSON.stringify(metadata.snapshot)}\n`,
     };
@@ -1131,9 +954,9 @@ const KINDS: Readonly<Record<PipelineKind, Kind>> = {
   },
 };
 
-/** The Durable Object of the publish lock of a repository (`publish:<repository>`): one publish
- * at a time in the repository. It keeps no Container of its own: the merge and build runs as a
- * Pipeline of the squash commit, and the merge bytes are made by the Pipeline's Container. */
+const MAIN_MOVED = "main moved: merge main into the draft, then review the new diff";
+
+/** One publish at a time in each repository. */
 export class Publisher extends DurableObject<Env> {
   private readonly capabilities = create(this.env);
   private readonly lock: Lock = { tail: Promise.resolve() };
@@ -1141,11 +964,23 @@ export class Publisher extends DurableObject<Env> {
   /** Publishes the head commit of a draft whose build passed: one squash commit on main, and the
    * archive ref `refs/archive/<draft>/published-<version>` at the commit. The title of the version
    * is the name of the draft; `user` publishes it, and so accepts it. */
-  async publish(repository: string, draft: string, commit: string, user: string): Promise<Published> {
-    return locked(this.lock, () => this.publishNow(repository, draft, commit, user));
+  async publish(
+    repository: string,
+    draft: string,
+    commit: string,
+    reviewedBase: string,
+    user: string,
+  ): Promise<Published> {
+    return locked(this.lock, () => this.publishNow(repository, draft, commit, reviewedBase, user));
   }
 
-  private async publishNow(repository: string, draft: string, commit: string, user: string): Promise<Published> {
+  private async publishNow(
+    repository: string,
+    draft: string,
+    commit: string,
+    reviewedBase: string,
+    user: string,
+  ): Promise<Published> {
     if (draft === "main") return { refused: "main is the published history: publish a draft" };
     if ((await archivedRepository(this.capabilities, repository)) != null) {
       return { refused: `the repository ${repository} is archived` };
@@ -1201,10 +1036,11 @@ export class Publisher extends DurableObject<Env> {
     const versions = await versionsAt(this.capabilities, repository, main);
     const history = await historyOf(repo, commit);
     const base = publishBase(versions, history);
-    const squashed = squashedOf(history, base?.commit, versions);
+    if ((main ?? "none") !== reviewedBase || (base?.commit ?? "none") !== reviewedBase) return { refused: MAIN_MOVED };
+    const squashed = squashedOf(history, versions);
     if (squashed.length === 0) {
       return {
-        refused: `${commit} has nothing new to publish${base == null ? "" : `: version ${String(base.version.number)} has it`}`,
+        refused: `${commit} has nothing new to publish${base == null ? "" : `: version ${String(base.number)} has it`}`,
       };
     }
     const number = versions.length + 1;
@@ -1212,62 +1048,18 @@ export class Publisher extends DurableObject<Env> {
       title: await displayDraftName(this.capabilities, repository, draft),
       draft,
       source: commit,
+      base: main,
       publishedBy: user,
       aula: snapshot.aula,
       squashed,
     });
     const at = Math.floor(this.capabilities.clock.wall() / 1000);
     const { app } = settings(this.capabilities.bindings);
-    const bytes = (tree: string): Uint8Array => squashBytes({ tree, main, user, app, seconds: at, message });
-    const treeOf = async (oid: string): Promise<string> => {
-      const read = await repo.readCommit(oid);
-      if (read == null) throw new Error(`${repository} has no commit ${oid}`);
-      return read.treeHash;
-    };
-    // The merge base: main when the draft has it, else the base of the version.
-    const mergeBase = main != null && history.has(main) ? main : base?.commit;
-    if (main != null && mergeBase == null) {
-      return {
-        refused: `the draft ${draft} has no commit of main: make the draft from main (git switch -c <name> origin/main), or merge main into it`,
-      };
-    }
-    const sameTree =
-      main == null || mergeBase === main || (mergeBase != null && (await treeOf(main)) === (await treeOf(mergeBase)));
-    let squash: string;
-    let pack: Uint8Array;
-    let result: Built;
-    if (sameTree) {
-      const object = bytes(await treeOf(commit));
-      squash = await objectId("commit", object);
-      pack = await onePack("commit", object);
-      result = built;
-    } else {
-      const merged = await this.capabilities.bindings.PIPELINE.getByName(
-        `publish:${repository}:${commit}:merge`,
-      ).publishMerge({
-        repository,
-        commit,
-        main,
-        base: mergeBase,
-        user,
-        app: app.href,
-        seconds: at,
-        message,
-      });
-      if ("conflicts" in merged) {
-        return {
-          refused: `${commit} conflicts with main (${main}) in ${merged.conflicts.join(", ")}: pull main, merge it into the draft (never rebase), fix these files, push and publish again`,
-        };
-      }
-      if ("errors" in merged.built) {
-        return {
-          refused: `the merge of ${commit} with main (${main}) failed its build: pull main, merge it into the draft (never rebase), fix the errors, push and publish again\n${merged.built.errors}`,
-        };
-      }
-      squash = merged.merge.oid;
-      pack = merged.merge.pack;
-      result = merged.built;
-    }
+    const read = await repo.readCommit(commit);
+    if (read == null) throw new Error(`${repository} has no commit ${commit}`);
+    const object = squashBytes({ tree: read.treeHash, main, user, app, seconds: at, message });
+    const squash = await objectId("commit", object);
+    const pack = await onePack("commit", object);
     const archive = archiveRef(draft, "published", number);
     const refused = await pushRefs(
       this.capabilities,
@@ -1279,23 +1071,21 @@ export class Publisher extends DurableObject<Env> {
       ],
       pack,
     );
-    if (refused.includes(MAIN)) return { refused: "main moved during publish: publish again" };
+    if (refused.includes(MAIN)) return { refused: MAIN_MOVED };
     if (refused.length > 0) throw new Error(`Artifacts refused ${refused.join(", ")} of the publish of ${commit}`);
-    if (sameTree) {
-      // The pipeline of the squash is a copy of the draft commit's current pipeline: the same tree, no
-      // Container. It has its own id, so its result and snapshot are new objects. Its row is made
-      // `passed` in one statement, after its result is in R2.
-      const input: PipelineStart = { kind: "build", repository, branch: "main", commit: squash, pushedBy: null };
-      const copy = pipelineIdOf(input, 1);
-      await this.capabilities.bindings.PIPELINE.getByName(copy).publishCopy(input, draftPipeline.id);
-    }
+    // The pipeline of the squash is a copy of the draft commit's current pipeline: the same tree, no
+    // Container. It has its own id, so its result and snapshot are new objects. Its row is made
+    // `passed` in one statement, after its result is in R2.
+    const input: PipelineStart = { kind: "build", repository, branch: "main", commit: squash, pushedBy: null };
+    const copy = pipelineIdOf(input, 1);
+    await this.capabilities.bindings.PIPELINE.getByName(copy).publishCopy(input, draftPipeline.id);
     const now = isoTime(at * 1000);
     await refMoved(this.capabilities, repository, MAIN, squash, now);
     await refMoved(this.capabilities, repository, archive, commit, now);
     const version = parseVersion({ hash: squash, message, date: now }, number);
     if ("refused" in version) throw new Error(version.refused);
     await versionsKept(this.capabilities, repository, squash, [version, ...versions]);
-    return { version, merged: !sameTree, built: result };
+    return { version, built };
   }
 }
 
@@ -1304,74 +1094,6 @@ function ended(log: PipelineLog, built: Built): void {
   const total = (built.steps ?? []).reduce((sum, { ms }) => sum + ms, 0);
   const result = "errors" in built ? "failed" : "passed";
   console.log(JSON.stringify({ message: "aula-cloud build ended", ...log, result, total, steps: built.steps }));
-}
-
-/** Merges commit into main with git, before any code of the repository runs, with the merge base
- * of `into` (git's own when it is null), and stores the squash commit of the result: the bytes that
- * the Worker wrote, with one parent, main. Checks it out. The squash commit and the pack of its new
- * objects, or the files in conflict. */
-async function squashMerge(container: Container, into: MergeInto, commit: string): Promise<Merge | Conflicts> {
-  const merged = await run(
-    container,
-    [
-      "git",
-      "merge-tree",
-      "--write-tree",
-      "--name-only",
-      "--no-messages",
-      ...(into.base == null ? [] : [`--merge-base=${into.base}`]),
-      into.main,
-      commit,
-    ],
-    SOURCE,
-    COMMAND_TIMEOUT_MS,
-  );
-  const lines = merged.output
-    .trim()
-    .split("\n")
-    .filter((line) => line !== "");
-  if (merged.code === 1) return { conflicts: lines.slice(1) };
-  const tree = lines[0] ?? "";
-  if (merged.code !== 0 || !COMMIT.test(tree))
-    throw new Error(`git merge-tree failed in the Container:\n${merged.output}`);
-  const object = into.bytes(tree);
-  const oid = await objectId("commit", object);
-  const stored = await runCommand(container, ["git", "hash-object", "-t", "commit", "-w", "--stdin"], {
-    cwd: SOURCE,
-    env: ENV,
-    stderr: "combined",
-    timeoutMs: COMMAND_TIMEOUT_MS,
-    stdin: new ReadableStream<Uint8Array>({
-      start(controller) {
-        controller.enqueue(object);
-        controller.close();
-      },
-    }),
-  });
-  // The Container must store the bytes that the Worker wrote.
-  if (stored.code !== 0 || stored.output.trim() !== oid) {
-    throw new Error(`the Container did not store the squash commit ${oid}: ${stored.output}`);
-  }
-  const checkout = await run(container, ["git", "checkout", "-q", "--detach", oid], SOURCE, COMMAND_TIMEOUT_MS);
-  if (checkout.code !== 0) throw new Error(`git checkout of the squash commit failed:\n${checkout.output}`);
-  // `--revs` reads one revision per line: the squash commit, then the two commits that the
-  // repository already has.
-  const input = `${oid}\n^${into.main}\n^${commit}\n`;
-  const packed = await container.exec(["git", "pack-objects", "--revs", "--stdout", "-q"], {
-    cwd: SOURCE,
-    env: ENV,
-    stderr: "ignore",
-    signal: AbortSignal.timeout(COMMAND_TIMEOUT_MS),
-    stdin: new ReadableStream<Uint8Array>({
-      start(controller) {
-        controller.enqueue(new TextEncoder().encode(input));
-        controller.close();
-      },
-    }),
-  });
-  const { stdout, exitCode } = await packed.output();
-  if (exitCode !== 0) throw new Error("git pack-objects failed in the Container");
-  return { oid, pack: new Uint8Array(stdout) };
 }
 
 /** The repository's git for the Container (http://source/<repository>.git): git's smart HTTP to
