@@ -10,6 +10,7 @@ import { readFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { faviconLink } from "aula-engine";
 import * as esbuild from "esbuild-wasm";
 import { build } from "vite";
 
@@ -37,10 +38,14 @@ await esbuild.stop();
 const script = card.outputFiles[0]?.text.replaceAll("</script", "<\\/script") ?? "";
 const style = readFileSync(join(PACKAGE, "../aula-ui/generated/app.css"), "utf8");
 const page = readFileSync(join(PACKAGE, "src/card.html"), "utf8");
-for (const marker of ["/* CARD_STYLE */", "/* CARD_SCRIPT */"]) {
+for (const marker of ["<!-- CARD_FAVICON -->", "/* CARD_STYLE */", "/* CARD_SCRIPT */"]) {
   if (!page.includes(marker)) throw new Error(`src/card.html has no ${marker}`);
 }
+const mark = readFileSync(fileURLToPath(import.meta.resolve("aula-engine/mark.svg")), "utf8");
 writeFileSync(
   join(DIST, "card.html"),
-  page.replace("/* CARD_STYLE */", () => style).replace("/* CARD_SCRIPT */", () => script),
+  page
+    .replace("<!-- CARD_FAVICON -->", () => faviconLink(mark))
+    .replace("/* CARD_STYLE */", () => style)
+    .replace("/* CARD_SCRIPT */", () => script),
 );

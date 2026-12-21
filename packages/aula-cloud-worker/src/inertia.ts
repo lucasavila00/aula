@@ -19,6 +19,9 @@ declare const AULA_CLOUD_VERSION: string;
 /** The version of @beff/aula-cloud that this Worker is: the version of its Inertia pages. */
 export const cloudVersion = (): string => AULA_CLOUD_VERSION;
 
+/** The `<link rel="icon">` of aula's mark (`aula-engine/mark.svg`): scripts/build.ts defines it. */
+declare const AULA_FAVICON: string;
+
 /** The HTML of a first load, with the JSON of its page. */
 export function document(pageJson: string): string {
   // `<` in JSON as \u003c: the script element ends at no text of the props.
@@ -29,6 +32,7 @@ export function document(pageJson: string): string {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>aula-cloud</title>
+${AULA_FAVICON}
 <style id="aula-page-style">${PAGE_STYLE}</style>
 <link rel="stylesheet" href="${APP}/app.css">
 <script type="module" src="${APP}/app.js"></script>
