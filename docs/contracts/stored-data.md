@@ -1,6 +1,6 @@
 # Contract: aula-cloud stored data
 
-From v1, each new release must read or migrate the durable records of earlier releases. Before v1, an install can reset its data under [ADR 27](../adr/27-cloud-reset-before-v1.md).
+An aula-cloud install stores its data in Cloudflare D1, R2, KV and Artifacts. From v1, each new release must read or migrate the durable records of earlier releases. Before v1, an install can reset its data under [ADR 27](../adr/27-cloud-reset-before-v1.md).
 
 ## Terms
 
@@ -26,7 +26,7 @@ From v1, each new release must read or migrate the durable records of earlier re
 | `CACHE` | KV | A cache of the refs and versions of git. aula-cloud fills it again from `ARTIFACTS`. | Yes, at any time. |
 | `OAUTH_KV` | KV | OAuth clients, grants and tokens, Git token associations and pending media grants. | Clearing it requires clients to sign in again, breaks active Git token associations and invalidates pending media grants. |
 
-Git token associations last one hour. A browser can exchange a media grant once within 60 seconds. Keep both across a deploy until they expire. The OAuth library manages its own records.
+The library `@cloudflare/workers-oauth-provider` owns the format of the OAuth records. If you clear this store, every MCP client must sign in again. Git token associations last one hour. A browser can exchange a media grant once within 60 seconds. Keep both across a deploy until they expire. The OAuth library manages its own records.
 
 ### Work in progress
 
@@ -51,13 +51,20 @@ One row for each pipeline.
 | `step` | `TEXT` | Yes | The current step or the step where a pipeline failed or stopped. |
 | `site` | `TEXT` | Yes | `<site id>` of a passed pipeline. |
 | `error` | `TEXT` | Yes | The first error line of a pipeline that did not pass. |
-| `pushed_by` | `TEXT` | Yes | The identity of the person who pushed or retried. A publish can leave it null. |
+| `pushed_by` | `TEXT` | Yes | The email of the person who pushed, or the identity of the person who retried. A publish can leave it null. |
 | `created_at` | `TEXT` | No | The time of the row, ISO 8601. For a push, the push time. |
 | `queued_at` | `TEXT` | Yes | The time when the pipeline got its run, ISO 8601. |
 | `ended_at` | `TEXT` | Yes | The time when the pipeline ended, ISO 8601. |
 | `copied_from` | `TEXT` | Yes | Source of a copied publish. |
 
 The attempt number `n` is unique for each combination of kind, repository, commit and video. A missing video and the empty string identify the same input.
+
+| Index | Columns | Unique |
+| --- | --- | --- |
+| `pipelines_input_n` | `kind`, `repository`, `"commit"`, `COALESCE(video, '')`, `n` | Yes |
+| `pipelines_repository_created_at` | `repository`, `created_at` | No |
+| `pipelines_pushed_by_queued_at` | `pushed_by`, `queued_at` | No |
+| `pipelines_site` | `site` | No |
 
 ### `pipeline_steps`
 
@@ -101,6 +108,8 @@ The starts of the hourly limits. aula-cloud deletes a row when it is older than 
 | `kind` | `TEXT` | No | `tool`: an MCP tool call. `token`: a call of the tool `remote`, which makes a git token. |
 | `person` | `TEXT` | No | The email of the person. |
 | `at` | `INTEGER` | No | The time, in milliseconds since 1970-01-01 UTC. |
+
+Index `starts_kind_person_at` on (`kind`, `person`, `at`).
 
 ## R2
 
@@ -177,3 +186,13 @@ type Player = Record<string, { sha256: string; size: number; type: string }>;
 ## Artifacts
 
 Each repository is one git repository with the same name. Preserve the [refs and published commits](git.md). The Worker can rebuild the ref and version cache from this history.
+
+## KV `CACHE`
+
+This is a cache. aula-cloud can empty it at any time and fill it again from git.
+
+| Key | Value | Metadata |
+| --- | --- | --- |
+| `ref:<repository>:<ref>` | Empty | The commit of the ref and the time of the push. |
+| `filled:<repository>` | Empty | None. The key tells that the refs of the repository are in the cache. |
+| `versions:<repository>:<commit of main>` | JSON: the list of `Version` (`docs/contracts/git.md`) | None. |
