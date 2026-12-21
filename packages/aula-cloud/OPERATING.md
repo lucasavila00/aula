@@ -10,28 +10,43 @@ An install is a small project in a git repository of the company. It has only th
 | ------------------------------ | -------------------------------------------------------------------------------------------------------------- |
 | `package.json`                 | `@beff/aula-cloud` and `wrangler`, each at an exact version.                                                   |
 | `aula-cloud.jsonc`             | The settings of the company. Refer to [The settings](#the-settings).                                           |
-| `.github/workflows/deploy.yml` | `npm ci`, `npx aula-cloud wrangler`, then `npx wrangler deploy`, for each push to `main`.                      |
+| `.github/workflows/deploy.yml` | `npm ci`, then the three commands of [a later deploy](#the-commands-of-a-deploy), for each push to `main`.      |
 | `.env.example`                 | The secret of the first deploy.                                                                                |
 | `.gitignore`                   | Keeps `.env`, `.dev.vars`, `node_modules/` and `.wrangler/` out of git. npm does not ship this file: write it. |
 
-Each deploy is two commands:
+### The commands of a deploy
+
+The first deploy is three commands. The migrations are last, because `wrangler deploy` makes the database:
 
 ```bash
 npx aula-cloud wrangler
+npx wrangler deploy --secrets-file .env
+npx wrangler d1 migrations apply DB --remote --config .aula-cloud/wrangler.jsonc
+```
+
+Each later deploy is three commands. The migrations are before the deploy, because the new Worker uses the new tables:
+
+```bash
+npx aula-cloud wrangler
+npx wrangler d1 migrations apply DB --remote --config .aula-cloud/wrangler.jsonc
 npx wrangler deploy
 ```
+
+If a migration fails, do not deploy. Wrangler cancels all the changes of that file, and the old Worker continues to run. The workflow `deploy` stops at a migration that fails.
 
 | Command                   | Does                                                                                                                                                                                                                                                                                                                |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `npx aula-cloud wrangler` | Reads `aula-cloud.jsonc`, adds its routes and vars to the Wrangler config of the release, and writes `.aula-cloud/wrangler.jsonc`. Git ignores that folder. It also writes `.wrangler/deploy/config.json`, which points Wrangler at the generated file. An error names the field of `aula-cloud.jsonc` and the fix. |
 | `npx wrangler deploy`     | Deploys the generated config. `wrangler dev` and `wrangler secret put` read it too.                                                                                                                                                                                                                                 |
+| `npx wrangler d1 migrations apply` | Makes and changes the tables of the D1 database: it applies each migration file of the release that the database does not have. The `wrangler d1` commands do not find the generated config by themselves: always give `--config .aula-cloud/wrangler.jsonc`. |
 
 Do not edit `.aula-cloud/wrangler.jsonc`: the next `npx aula-cloud wrangler` writes it again.
 
 | On Cloudflare                                                                            | Who makes it                                                                                                                                                                                                                                                                                                                                                                                                               |
 | ---------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | The Worker `aula-cloud`, its Durable Object, its Workflow and the image of its Container | `wrangler deploy`.                                                                                                                                                                                                                                                                                                                                                                                                         |
-| The R2 bucket, the D1 database and the KV namespaces `OAUTH_KV` and `CACHE`              | The first `wrangler deploy` makes them: their bindings have no name and no ID. The Worker fills them: `OAUTH_KV` keeps the MCP clients, their grants and their tokens, and the single-use ids of media grants; `CACHE` keeps a copy of the refs and the versions of each repository, which the Worker can make again from git. It makes the tables of D1 on first use (`pipelines`, `preferences` and `archived_repositories`). |
+| The R2 bucket, the D1 database and the KV namespaces `OAUTH_KV` and `CACHE`              | The first `wrangler deploy` makes them: their bindings have no name and no ID. The Worker fills them: `OAUTH_KV` keeps the MCP clients, their grants and their tokens, and the single-use ids of media grants; `CACHE` keeps a copy of the refs and the versions of each repository, which the Worker can make again from git. |
+| The tables of D1 | `wrangler d1 migrations apply`. |
 | The two custom domains                                                                   | `wrangler deploy`, from the hosts of `app` and `media`.                                                                                                                                                                                                                                                                                                                                                                    |
 | The git repositories of the videos                                                       | The Worker, in Cloudflare Artifacts, the namespace `default`.                                                                                                                                                                                                                                                                                                                                                              |
 | The player and the CDN files, in R2 | The Worker: the player from each build whose player R2 does not have, and each CDN file from aula's CDN, the first time it needs it. |
@@ -50,11 +65,12 @@ Do the steps in this order. Node 26 or later and Docker (for the image of the Co
 | 3    | Make the client of the app. Refer to [The OIDC issuer](#the-oidc-issuer).                                                                                                          | Its access token has `app` or `clientId` in `aud`, or `clientId` in `client_id`. |
 | 4    | Copy `.env.example` to `.env`, and write the secret of the client for `OIDC_CLIENT_SECRET`.                                                                                        | Git does not show `.env`.                                                        |
 | 5    | `npx wrangler deploy --dry-run`                                                                                                                                                    | It lists the bindings, the vars and no error.                                    |
-| 6    | `npx wrangler deploy --secrets-file .env`, with `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` in the environment. Refer to [The Cloudflare account](#the-cloudflare-account). | [Check a deploy](#check-a-deploy).                                               |
-| 7    | Push the repository to GitHub, and add `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` as its secrets.                                                                          | The workflow `deploy` passes.                                                    |
-| 8    | Give the person the URL of the app, and the URL of the connector: `<APP_URL>/mcp`. Refer to [The MCP clients](#the-mcp-clients).                                                   | The person signs in.                                                             |
+| 6    | `npx wrangler deploy --secrets-file .env`, with `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` in the environment. Refer to [The Cloudflare account](#the-cloudflare-account). | It lists the two hosts.                                               |
+| 7    | `npx wrangler d1 migrations apply DB --remote --config .aula-cloud/wrangler.jsonc`, with the same environment. | It lists each migration file with ✅. Then [check the deploy](#check-a-deploy). |
+| 8    | Push the repository to GitHub, and add `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` as its secrets.                                                                          | The workflow `deploy` passes.                                                    |
+| 9    | Give the person the URL of the app, and the URL of the connector: `<APP_URL>/mcp`. Refer to [The MCP clients](#the-mcp-clients).                                                   | The person signs in.                                                             |
 
-The Worker keeps its secrets. Each later deploy is `npx aula-cloud wrangler`, then `npx wrangler deploy`, with no `.env`.
+The Worker keeps its secrets: a later deploy does not use `.env`. Refer to [The commands of a deploy](#the-commands-of-a-deploy).
 
 ## The settings
 
@@ -183,7 +199,7 @@ A person archives a project in the web app: the menu of a project has **Archive*
 To restore an archived repository, delete its row in D1. It keeps its name:
 
 ```bash
-npx wrangler d1 execute DB --remote --command "DELETE FROM archived_repositories WHERE repository = '<repository id>'"
+npx wrangler d1 execute DB --remote --config .aula-cloud/wrangler.jsonc --command "DELETE FROM archived_repositories WHERE repository = '<repository id>'"
 ```
 
 To delete an archived repository for good, delete its git repository in Artifacts, its objects in R2 and its two rows in D1. `npx wrangler r2 bucket list` names the bucket of the Worker; the keys are `pipelines/<project>@<commit>/<kind>/<n>…`, and the `sites/<id>.tar` and `sites/<id>.json` of its pipelines:
@@ -193,8 +209,8 @@ npx wrangler artifacts repos delete <repository id> --namespace default -y
 npx wrangler r2 object delete <bucket>/pipelines/<project>@<commit>/build/1.json
 npx wrangler r2 object delete <bucket>/sites/<id>.tar
 npx wrangler r2 object delete <bucket>/sites/<id>.json
-npx wrangler d1 execute DB --remote --command "DELETE FROM archived_repositories WHERE repository = '<repository id>'"
-npx wrangler d1 execute DB --remote --command "DELETE FROM repository_names WHERE repository = '<repository id>'"
+npx wrangler d1 execute DB --remote --config .aula-cloud/wrangler.jsonc --command "DELETE FROM archived_repositories WHERE repository = '<repository id>'"
+npx wrangler d1 execute DB --remote --config .aula-cloud/wrangler.jsonc --command "DELETE FROM repository_names WHERE repository = '<repository id>'"
 ```
 
 ## The MCP clients
@@ -313,7 +329,18 @@ You do not set it: the MCP tool `remote` tells the agent that makes the video to
 
 ## Run it on this machine
 
-Run `npx wrangler dev --port 8787 --ip 127.0.0.1 --no-infer-origin-from-routes` in the folder of the install, after `npx aula-cloud wrangler --dev`, with a `.dev.vars` file that has the local values. They win over the vars of `aula-cloud.jsonc`. Without `--no-infer-origin-from-routes`, the Worker sees the host of the first route, not the two local origins:
+Run these commands in the folder of the install:
+
+```bash
+npx aula-cloud wrangler --dev
+npx wrangler d1 migrations apply DB --local --persist-to .wrangler/state --config .aula-cloud/wrangler.jsonc
+npx wrangler dev --port 8787 --ip 127.0.0.1 --no-infer-origin-from-routes
+```
+
+- `--persist-to .wrangler/state` is the folder of the database of `wrangler dev`. Without it, the tables go into a different local database.
+- Without `--no-infer-origin-from-routes`, the Worker sees the host of the first route, not the two local origins.
+
+A `.dev.vars` file has the local values. They win over the vars of `aula-cloud.jsonc`:
 
 ```
 APP_URL=http://localhost:8787
@@ -376,12 +403,13 @@ The dependency bot of the company (Dependabot or Renovate) opens a pull request 
 npm install --save-exact @beff/aula-cloud@latest
 npx aula-cloud wrangler
 npx wrangler deploy --dry-run
+npx wrangler d1 migrations apply DB --remote --config .aula-cloud/wrangler.jsonc
 npx wrangler deploy
 ```
 
 - The Wrangler config comes with the release. If a release changes the fields of `aula-cloud.jsonc`, `npx aula-cloud wrangler` names each field to change.
 - An old video continues to play: each site keeps the player that its build stored.
-- Until aula v1, a release keeps no data of an older release. When the changelog says so, delete the install and deploy it again. [aula-cloud infrastructure](../../docs/cloud/infra.md) lists each resource to delete.
+- Until aula v1, a release can need a reset of the install. When the changelog says so, delete the install and deploy it again. [aula-cloud infrastructure](../../docs/cloud/infra.md) lists each resource to delete.
 - With the workflow `deploy`, do not deploy from your machine too.
 
 ## A slow page
@@ -400,7 +428,7 @@ A page reads the D1 database many times. When the database is far from the peopl
 1. Find the data center of the database, after the first deploy:
 
    ```bash
-   npx wrangler d1 execute DB --remote --json --command "SELECT 1"
+   npx wrangler d1 execute DB --remote --config .aula-cloud/wrangler.jsonc --json --command "SELECT 1"
    ```
 
    `served_by_colo` in the answer is the airport code of the data center, for example `DFW` (Dallas).

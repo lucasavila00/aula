@@ -14,15 +14,6 @@ import { Parsers } from "./parsers.ts";
 /** What a limit counts: a write token of `remote`, or an MCP tool call. */
 type Kind = "token" | "tool";
 
-/** The table of the starts of the last hour and its index. */
-const SCHEMA = [
-  "CREATE TABLE IF NOT EXISTS starts (kind TEXT NOT NULL, person TEXT NOT NULL, at INTEGER NOT NULL)",
-  "CREATE INDEX IF NOT EXISTS starts_kind_person_at ON starts (kind, person, at)",
-];
-
-/** The databases of this isolate that have the table. */
-const made = new WeakSet<D1Database>();
-
 /** Counts one start of `kind` for `person` at `now` (ms) when the last hour has fewer than
  * `limit`, and gives null. Over the limit it counts none, and gives the time (ms) of the oldest
  * start of the hour. The same batch deletes the starts older than one hour. */
@@ -33,10 +24,6 @@ async function claimStart(
   limit: number,
   now: number,
 ): Promise<number | null | undefined> {
-  if (!made.has(capabilities.bindings.DB)) {
-    await capabilities.bindings.DB.batch(SCHEMA.map((sql) => capabilities.bindings.DB.prepare(sql)));
-    made.add(capabilities.bindings.DB);
-  }
   const [, claimed, oldest] = await capabilities.bindings.DB.batch<{ readonly oldest: number | null | undefined }>([
     capabilities.bindings.DB.prepare("DELETE FROM starts WHERE at <= ?").bind(now - HOUR_MS),
     capabilities.bindings.DB.prepare(

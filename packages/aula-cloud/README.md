@@ -7,7 +7,7 @@ With aula-cloud, your whole team makes videos with Claude and keeps them in one 
 | A person who asks Claude for a video | A card for the video in the chat, which opens it.                                                                                                                                            |
 | A viewer                             | A link that plays the video in the browser. The person signs in first.                                                                                                                       |
 | A reviewer                           | A page for each change: its build, the links of its new videos and of the published videos, what changed in the script, and the code diff. A person publishes the change or closes it there. |
-| The IT admin                         | A small project with one settings file. Each deploy, the first one too, is `npx aula-cloud wrangler`, then `npx wrangler deploy`.                                                            |
+| The IT admin                         | A small project with one settings file. Each deploy is three commands ([OPERATING.md](OPERATING.md#the-commands-of-a-deploy)).                                                            |
 
 Each pipeline builds the site and then makes audio for the voices each video requests. Use the MCP tool `voices` to list the voices of the install. To change the narrators of a video, edit `theme.narration` and push.
 
@@ -31,7 +31,7 @@ An install has five files. [`example/`](example/) has them, and [aula-cloud-cons
 | `aula-cloud.jsonc`             | The settings of the company, below.                              |
 | `.env.example`                 | The secret of the first deploy.                                  |
 | `.gitignore`                   | Keeps the secrets and the generated files out of git.            |
-| `.github/workflows/deploy.yml` | `npm ci`, `npx aula-cloud wrangler`, then `npx wrangler deploy`. |
+| `.github/workflows/deploy.yml` | `npm ci`, then the three commands of a deploy.                   |
 
 ```jsonc
 {
@@ -61,7 +61,7 @@ Each value of `limits` is a whole number of 1 or more, and each is necessary. A 
 
 The Wrangler config comes with each release of the package. `npx aula-cloud wrangler` adds the settings to it and writes `.aula-cloud/wrangler.jsonc`, which `npx wrangler deploy` reads. An upgrade is a new version of the package.
 
-The first deploy makes the R2 bucket, the D1 database, the KV namespace and the two custom domains. Nobody makes them by hand.
+The first deploy makes the R2 bucket, the D1 database and its tables, the KV namespaces and the two custom domains. Nobody makes them by hand.
 
 ### Deploy from CI
 

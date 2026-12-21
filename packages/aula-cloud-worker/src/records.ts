@@ -1,9 +1,8 @@
 // The records of the pipelines and the archived repositories in D1: the lists, the pages and the top
 // bar of a video page read them. The step files, the pipeline file and the snapshot of a pipeline stay in R2
 // (`readPipeline` and `readSnapshot` of build.ts); no diff is stored. The history of a repository is
-// main in git, not here (ADR 31; cache.ts). The Worker makes the table on first use (`tables`): an
-// install has no schema step. Until aula v1 an install is disposable (ADR 27): a release changes
-// the table in place.
+// main in git, not here (ADR 31; cache.ts). The migration files of `@beff/aula-cloud` make the
+// tables (ADR 42).
 //
 // A pipeline row has the id `<project>@<commit>/<kind>/<n>`, where `n` counts from 1 for each input of
 // the kind (kind, repository and commit). The newest pipeline that passed is the current pipeline of its
@@ -63,62 +62,6 @@ const firstLine = (text: string): string => text.split("\n")[0] ?? "";
 /** A value that SQL or a record stores as null when it is absent. */
 const valueOrNull = <T>(value: T | null | undefined): T | null | undefined => (value == null ? null : value);
 
-/** The tables and their indexes. */
-const SCHEMA = [
-  `CREATE TABLE IF NOT EXISTS pipelines (
-    id TEXT PRIMARY KEY,
-    kind TEXT NOT NULL,
-    repository TEXT NOT NULL,
-    branch TEXT NOT NULL,
-    "commit" TEXT NOT NULL,
-    n INTEGER NOT NULL,
-    state TEXT NOT NULL,
-    site TEXT,
-    error TEXT,
-    pushed_by TEXT,
-    created_at TEXT NOT NULL,
-    queued_at TEXT,
-    ended_at TEXT,
-    copied_from TEXT
-  )`,
-  // One row for each step of the plan of a pipeline (`PLANS` of pipeline-types.ts): the app inserts
-  // them with the pipeline row. No SQL names a step.
-  `CREATE TABLE IF NOT EXISTS pipeline_steps (
-    pipeline TEXT NOT NULL REFERENCES pipelines(id) ON DELETE CASCADE,
-    position INTEGER NOT NULL,
-    step TEXT NOT NULL,
-    state TEXT NOT NULL,
-    started_at TEXT,
-    ended_at TEXT,
-    error TEXT,
-    copied_from TEXT,
-    PRIMARY KEY (pipeline, step),
-    UNIQUE (pipeline, position)
-  )`,
-  `CREATE UNIQUE INDEX IF NOT EXISTS pipeline_steps_running ON pipeline_steps (pipeline) WHERE state = 'running'`,
-  `CREATE UNIQUE INDEX IF NOT EXISTS pipelines_input_n ON pipelines (kind, repository, "commit", n)`,
-  "CREATE INDEX IF NOT EXISTS pipelines_repository_created_at ON pipelines (repository, created_at)",
-  "CREATE INDEX IF NOT EXISTS pipelines_pushed_by_queued_at ON pipelines (pushed_by, queued_at)",
-  "CREATE INDEX IF NOT EXISTS pipelines_site ON pipelines (site)",
-  `CREATE TABLE IF NOT EXISTS archived_repositories (
-    repository TEXT PRIMARY KEY,
-    archived_by TEXT NOT NULL,
-    archived_at TEXT NOT NULL
-  )`,
-];
-
-/** The databases of this isolate that have the tables. */
-const made = new WeakSet<D1Database>();
-
-/** `db`, after it has the tables: the first call of an isolate makes them if they are absent. */
-async function tables(capabilities: Capabilities<BindingsCapability>): Promise<D1Database> {
-  if (!made.has(capabilities.bindings.DB)) {
-    await capabilities.bindings.DB.batch(SCHEMA.map((sql) => capabilities.bindings.DB.prepare(sql)));
-    made.add(capabilities.bindings.DB);
-  }
-  return capabilities.bindings.DB;
-}
-
 /** How many build pipelines of `pushedBy` started (were queued) in the hour from `since`, and the time
  * of the oldest. `except` leaves out one pipeline (the pipeline that asks if it may start). */
 export async function buildsSince(
@@ -127,13 +70,10 @@ export async function buildsSince(
   since: string,
   except: string,
 ): Promise<{ readonly count: number; readonly oldest: string | null | undefined }> {
-  const row = await (
-    await tables(capabilities)
-  )
-    .prepare(
-      `SELECT COUNT(*) AS count, MIN(queued_at) AS oldest FROM pipelines
+  const row = await capabilities.bindings.DB.prepare(
+    `SELECT COUNT(*) AS count, MIN(queued_at) AS oldest FROM pipelines
        WHERE kind = 'build' AND pushed_by = ? AND queued_at >= ? AND id <> ?`,
-    )
+  )
     .bind(pushedBy, since, except)
     .first<{ readonly count: number; readonly oldest: string | null | undefined }>();
   return { count: row?.count ?? 0, oldest: row?.oldest };
@@ -170,7 +110,7 @@ export async function acceptPipeline(
   n: number,
   createdAt: string,
 ): Promise<boolean> {
-  const database = await tables(capabilities);
+  const database = capabilities.bindings.DB;
   const id = pipelineIdOf(input, n);
   const [inserted] = await database.batch([
     database
@@ -212,7 +152,7 @@ export async function newPublishPipeline(
   at: string,
   end: { readonly site: string; readonly source: string },
 ): Promise<PipelineRecord> {
-  const database = await tables(capabilities);
+  const database = capabilities.bindings.DB;
   const id = pipelineIdOf(input, 1);
   await database.batch([
     database
@@ -257,7 +197,7 @@ export async function queuePipeline(
   queuedAt: string,
   window: { readonly pushedBy: string; readonly since: string; readonly perHour: number } | null | undefined,
 ): Promise<boolean> {
-  const database = await tables(capabilities);
+  const database = capabilities.bindings.DB;
   if (window == null) {
     const result = await database
       .prepare("UPDATE pipelines SET state = 'queued', queued_at = ? WHERE id = ? AND state = 'accepted'")
@@ -280,10 +220,9 @@ export async function queuePipeline(
 
 /** `queued` → `running`: the pipeline `id` has a slot. Answers whether the row changed. */
 export async function pipelineRunning(capabilities: Capabilities<BindingsCapability>, id: string): Promise<boolean> {
-  const result = await (
-    await tables(capabilities)
+  const result = await capabilities.bindings.DB.prepare(
+    "UPDATE pipelines SET state = 'running' WHERE id = ? AND state = 'queued'",
   )
-    .prepare("UPDATE pipelines SET state = 'running' WHERE id = ? AND state = 'queued'")
     .bind(id)
     .run();
   return result.meta.changes > 0;
@@ -300,13 +239,10 @@ export async function pipelineEnded(
     | { readonly _tag: Exclude<PipelineFile["outcome"]["_tag"], "passed">; readonly error: string },
 ): Promise<boolean> {
   const passed = "site" in outcome;
-  const result = await (
-    await tables(capabilities)
-  )
-    .prepare(
-      `UPDATE pipelines SET state = ?, site = ?, error = ?, ended_at = ?
+  const result = await capabilities.bindings.DB.prepare(
+    `UPDATE pipelines SET state = ?, site = ?, error = ?, ended_at = ?
        WHERE id = ? AND state IN ${ACTIVE}`,
-    )
+  )
     .bind(
       outcome._tag,
       passed ? outcome.site : null,
@@ -323,14 +259,11 @@ export async function newestPipeline(
   capabilities: Capabilities<BindingsCapability>,
   input: Pick<PipelineStart, "kind" | "repository" | "commit">,
 ): Promise<PipelineRecord | null | undefined> {
-  const row = await (
-    await tables(capabilities)
-  )
-    .prepare(
-      `SELECT ${PIPELINE_COLUMNS}, ${CURRENT_STEP} FROM pipelines
+  const row = await capabilities.bindings.DB.prepare(
+    `SELECT ${PIPELINE_COLUMNS}, ${CURRENT_STEP} FROM pipelines
        WHERE kind = ? AND repository = ? AND "commit" = ?
        ORDER BY n DESC LIMIT 1`,
-    )
+  )
     .bind(input.kind, input.repository, input.commit)
     .first<PipelineRecord>();
   return row;
@@ -344,14 +277,11 @@ export async function newestPassedOfBranch(
   repository: string,
   branch: string,
 ): Promise<PipelineRecord | null | undefined> {
-  const row = await (
-    await tables(capabilities)
-  )
-    .prepare(
-      `SELECT ${PIPELINE_COLUMNS}, ${CURRENT_STEP} FROM pipelines
+  const row = await capabilities.bindings.DB.prepare(
+    `SELECT ${PIPELINE_COLUMNS}, ${CURRENT_STEP} FROM pipelines
        WHERE kind = ? AND repository = ? AND branch = ? AND state = 'passed'
        ORDER BY created_at DESC, n DESC LIMIT 1`,
-    )
+  )
     .bind(kind, repository, branch)
     .first<PipelineRecord>();
   return row;
@@ -364,14 +294,11 @@ export async function currentPipeline(
   repository: string,
   commit: string,
 ): Promise<PipelineRecord | null | undefined> {
-  const row = await (
-    await tables(capabilities)
-  )
-    .prepare(
-      `SELECT ${PIPELINE_COLUMNS}, ${CURRENT_STEP} FROM pipelines
+  const row = await capabilities.bindings.DB.prepare(
+    `SELECT ${PIPELINE_COLUMNS}, ${CURRENT_STEP} FROM pipelines
        WHERE kind = ? AND repository = ? AND "commit" = ? AND state = 'passed'
        ORDER BY n DESC LIMIT 1`,
-    )
+  )
     .bind(kind, repository, commit)
     .first<PipelineRecord>();
   return row;
@@ -383,12 +310,9 @@ export async function pipelinesOf(
   repository: string,
   commit: string,
 ): Promise<PipelineRecord[]> {
-  const result = await (
-    await tables(capabilities)
+  const result = await capabilities.bindings.DB.prepare(
+    `SELECT ${PIPELINE_COLUMNS}, ${CURRENT_STEP} FROM pipelines WHERE repository = ? AND "commit" = ? ORDER BY created_at DESC, id DESC`,
   )
-    .prepare(
-      `SELECT ${PIPELINE_COLUMNS}, ${CURRENT_STEP} FROM pipelines WHERE repository = ? AND "commit" = ? ORDER BY created_at DESC, id DESC`,
-    )
     .bind(repository, commit)
     .all<PipelineRecord>();
   return result.results;
@@ -419,12 +343,9 @@ export async function pipelines(
     values.push(options.before);
   }
   const clause = where.length === 0 ? "" : ` WHERE ${where.join(" AND ")}`;
-  const result = await (
-    await tables(capabilities)
+  const result = await capabilities.bindings.DB.prepare(
+    `SELECT ${PIPELINE_COLUMNS}, ${CURRENT_STEP} FROM pipelines${clause} ORDER BY created_at DESC, id DESC LIMIT ${String(PAGE)}`,
   )
-    .prepare(
-      `SELECT ${PIPELINE_COLUMNS}, ${CURRENT_STEP} FROM pipelines${clause} ORDER BY created_at DESC, id DESC LIMIT ${String(PAGE)}`,
-    )
     .bind(...values)
     .all<PipelineRecord>();
   return result.results;
@@ -435,10 +356,9 @@ export async function pipelineOf(
   capabilities: Capabilities<BindingsCapability>,
   id: string,
 ): Promise<PipelineRecord | null | undefined> {
-  const row = await (
-    await tables(capabilities)
+  const row = await capabilities.bindings.DB.prepare(
+    `SELECT ${PIPELINE_COLUMNS}, ${CURRENT_STEP} FROM pipelines WHERE id = ?`,
   )
-    .prepare(`SELECT ${PIPELINE_COLUMNS}, ${CURRENT_STEP} FROM pipelines WHERE id = ?`)
     .bind(id)
     .first<PipelineRecord>();
   return row;
@@ -451,13 +371,10 @@ export async function archiveRepository(
   repository: string,
   archivedBy: string,
 ): Promise<void> {
-  await (
-    await tables(capabilities)
-  )
-    .prepare(
-      `INSERT INTO archived_repositories (repository, archived_by, archived_at) VALUES (?, ?, ?)
+  await capabilities.bindings.DB.prepare(
+    `INSERT INTO archived_repositories (repository, archived_by, archived_at) VALUES (?, ?, ?)
        ON CONFLICT(repository) DO UPDATE SET archived_by = excluded.archived_by, archived_at = excluded.archived_at`,
-    )
+  )
     .bind(repository, archivedBy, isoTime(capabilities.clock.wall()))
     .run();
 }
@@ -467,29 +384,25 @@ export async function archivedRepository(
   capabilities: Capabilities<BindingsCapability>,
   repository: string,
 ): Promise<ArchivedRepository | null | undefined> {
-  return (await tables(capabilities))
-    .prepare("SELECT repository, archived_by, archived_at FROM archived_repositories WHERE repository = ?")
+  return capabilities.bindings.DB.prepare(
+    "SELECT repository, archived_by, archived_at FROM archived_repositories WHERE repository = ?",
+  )
     .bind(repository)
     .first<ArchivedRepository>();
 }
 
 /** The names of the archived repositories. */
 export async function archivedRepositories(capabilities: Capabilities<BindingsCapability>): Promise<string[]> {
-  const result = await (
-    await tables(capabilities)
-  )
-    .prepare("SELECT repository FROM archived_repositories ORDER BY repository")
-    .all<{ readonly repository: string }>();
+  const result = await capabilities.bindings.DB.prepare(
+    "SELECT repository FROM archived_repositories ORDER BY repository",
+  ).all<{ readonly repository: string }>();
   return result.results.map(({ repository }) => repository);
 }
 
 /** The step rows of the pipeline `id`, in the order of its plan. */
 export async function stepsOf(capabilities: Capabilities<BindingsCapability>, id: string): Promise<StepRecord[]> {
   return (
-    await (
-      await tables(capabilities)
-    )
-      .prepare("SELECT * FROM pipeline_steps WHERE pipeline = ? ORDER BY position")
+    await capabilities.bindings.DB.prepare("SELECT * FROM pipeline_steps WHERE pipeline = ? ORDER BY position")
       .bind(id)
       .all<StepRecord>()
   ).results;
@@ -503,16 +416,14 @@ export async function beginStep(
   step: StepName,
   copiedFrom: string | null | undefined,
 ): Promise<boolean> {
-  const started = await (
-    await tables(capabilities)
-  )
-    .prepare(`UPDATE pipeline_steps SET state = 'running', started_at = ?, copied_from = ?
+  const started =
+    await capabilities.bindings.DB.prepare(`UPDATE pipeline_steps SET state = 'running', started_at = ?, copied_from = ?
     WHERE pipeline = ? AND step = ? AND state = 'waiting'
     AND EXISTS (SELECT 1 FROM pipelines WHERE id = ? AND state = 'running')
     AND NOT EXISTS (SELECT 1 FROM pipeline_steps earlier WHERE earlier.pipeline = ?
       AND earlier.position < pipeline_steps.position AND earlier.state <> 'passed')`)
-    .bind(isoTime(capabilities.clock.wall()), valueOrNull(copiedFrom), id, step, id, id)
-    .run();
+      .bind(isoTime(capabilities.clock.wall()), valueOrNull(copiedFrom), id, step, id, id)
+      .run();
   return started.meta.changes > 0;
 }
 
@@ -523,10 +434,7 @@ export async function endStep<N extends StepName>(
   step: N,
   outcome: StepOutcome<N>,
 ): Promise<void> {
-  await (
-    await tables(capabilities)
-  )
-    .prepare(`UPDATE pipeline_steps SET state = ?, ended_at = ?, error = ?
+  await capabilities.bindings.DB.prepare(`UPDATE pipeline_steps SET state = ?, ended_at = ?, error = ?
     WHERE pipeline = ? AND step = ? AND state = 'running'`)
     .bind(
       outcome._tag,
@@ -543,10 +451,9 @@ export async function sitePipeline(
   capabilities: Capabilities<BindingsCapability>,
   site: string,
 ): Promise<string | null | undefined> {
-  const row = await (
-    await tables(capabilities)
+  const row = await capabilities.bindings.DB.prepare(
+    "SELECT id FROM pipelines WHERE site=? AND state='passed' ORDER BY ended_at DESC, rowid DESC LIMIT 1",
   )
-    .prepare("SELECT id FROM pipelines WHERE site=? AND state='passed' ORDER BY ended_at DESC, rowid DESC LIMIT 1")
     .bind(site)
     .first<{ id: string }>();
   return row?.id;

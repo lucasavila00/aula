@@ -101,9 +101,9 @@ for package in $packages; do
 done
 
 # aula-cloud from its tarball: its manifest has no dependency, only Wrangler as a peer. A copy of
-# its example/ that installs the tarball writes its Wrangler config (`aula-cloud wrangler`) and
-# passes `wrangler deploy --dry-run`: Wrangler bundles the Worker with its classes, reads the web
-# app and builds the image of the Container (Docker).
+# its example/ that installs the tarball writes its Wrangler config (`aula-cloud wrangler`), applies
+# the migration files to a local database and passes `wrangler deploy --dry-run`: Wrangler bundles
+# the Worker with its classes, reads the web app and builds the image of the Container (Docker).
 # cloud.spec.ts of the web tests runs such an install with `wrangler dev`.
 cloud=$(mktemp -d)
 (
@@ -120,6 +120,7 @@ cloud=$(mktemp -d)
   ' "$out/aula-cloud.tgz"
   npm install --no-audit --no-fund
   npx aula-cloud wrangler
+  WRANGLER_SEND_METRICS=false npx wrangler d1 migrations apply DB --local --config .aula-cloud/wrangler.jsonc
   WRANGLER_SEND_METRICS=false npx wrangler deploy --dry-run --outdir out
   for name in Build BuildGate Hosted Pipeline Publisher Registry Source; do grep -x "  $name," out/worker.js > /dev/null; done
 )

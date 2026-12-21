@@ -23,6 +23,7 @@
     "dist",
     "container",
     "example",
+    "migrations",
     "wrangler.base.jsonc",
     "install-schema.json",
     "README.md",
