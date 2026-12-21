@@ -33,6 +33,9 @@ export interface InstallSettings {
   /** `true` turns on Workers traces: each request shows the time of each binding call and
    * subrequest (D1, R2, KV, Artifacts, fetch). The default is `false`. */
   traces?: boolean | null | undefined;
+  /** The cloud region that is nearest to the D1 database, as `<provider>:<region>`, such as
+   * `gcp:us-south1`. The Worker runs near it. Omit to run the Worker near each person. */
+  placement?: string | null | undefined;
 }
 
 const parsers = parse.buildParsers<{

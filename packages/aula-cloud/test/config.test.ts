@@ -48,6 +48,7 @@ test("the example gives the routes and the vars, and keeps the base config", () 
   expect(Reflect.get(Object(config), "ratelimits")).toBeUndefined();
   expect(Reflect.get(Object(config), "main")).toBe("../node_modules/@beff/aula-cloud/dist/worker.js");
   expect(Reflect.get(Object(config), "observability")).toEqual({ enabled: true });
+  expect(config).not.toHaveProperty("placement");
   expect(Reflect.get(Object(config), "ai")).toEqual({ binding: "AI" });
 });
 
@@ -62,6 +63,11 @@ test("--dev binds AI to the entrypoint DevAI of the Worker", () => {
 test("traces: true turns on the traces", () => {
   const config: unknown = parse(wranglerConfig(BASE, settings({ traces: true }), false));
   expect(Reflect.get(Object(config), "observability")).toEqual({ enabled: true, traces: { enabled: true } });
+});
+
+test("placement gives the region of the Worker", () => {
+  const config: unknown = parse(wranglerConfig(BASE, settings({ placement: "gcp:us-south1" }), false));
+  expect(Reflect.get(Object(config), "placement")).toEqual({ region: "gcp:us-south1" });
 });
 
 test.each([

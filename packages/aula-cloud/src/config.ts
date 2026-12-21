@@ -1,5 +1,5 @@
 // The Wrangler config of an install: the base config of the release (wrangler.base.jsonc of
-// @beff/aula-cloud) with the routes and the vars of the install's aula-cloud.jsonc. The edits keep
+// @beff/aula-cloud) with the routes, the vars and the placement of the install's aula-cloud.jsonc. The edits keep
 // the comments of the base config.
 
 import { printErrors } from "@beff/client";
@@ -29,7 +29,7 @@ export function wranglerConfig(base: string, settings: string, dev: boolean): st
   const parsed = Parsers.InstallSettings.safeParse(json, { disallowExtraProperties: true });
   if (!parsed.success) throw new Error(`${SETTINGS_FILE}: ${printErrors(parsed.errors)}: ${FIX}`);
   const parsedSettings: InstallSettings = parsed.data;
-  const { app, media, issuer, clientId, language, limits, traces } = parsedSettings;
+  const { app, media, issuer, clientId, language, limits, traces, placement } = parsedSettings;
   const selected = new Set<string>();
   const providers = parsedSettings.narration?.providers;
   if (providers != null) {
@@ -74,6 +74,7 @@ export function wranglerConfig(base: string, settings: string, dev: boolean): st
       },
     ],
   ];
+  if (placement != null) fields.push(["placement", { region: placement }]);
   if (dev) {
     fields.push(["ai", undefined], ["services", [{ binding: "AI", service: "aula-cloud", entrypoint: "DevAI" }]]);
   }

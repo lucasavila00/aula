@@ -58,7 +58,7 @@ The Worker keeps its secrets. Each later deploy is `npx aula-cloud wrangler`, th
 
 ## The settings
 
-The settings are the fields of `aula-cloud.jsonc`, and one secret that the Worker keeps. Each field and each value of `limits` is necessary, except `traces` and `narration`. `npx aula-cloud wrangler` gives each field to the Worker as a var and turns the limits into the bindings.
+The settings are the fields of `aula-cloud.jsonc`, and one secret that the Worker keeps. Each field and each value of `limits` is necessary, except `traces`, `placement` and `narration`. `npx aula-cloud wrangler` gives each field to the Worker as a var and turns the limits into the bindings.
 
 | Field      | Var                                                                                                            | What                                                                                                                                                                                                            | From                          |
 | ---------- | -------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
@@ -70,6 +70,7 @@ The settings are the fields of `aula-cloud.jsonc`, and one secret that the Worke
 | `narration.providers` | `CLOUD_VOICES` | The providers of the install and the cloud voices that it offers. Refer to [Voices and providers](#voices-and-providers). |
 | `limits`   | `BUILDS_PER_PERSON_PER_HOUR`, `BUILDS_AT_ONCE`, `TOKENS_PER_PERSON_PER_HOUR`, `TOOL_CALLS_PER_PERSON_PER_HOUR` | The limits of each person and of the install, each a whole number of 1 or more. Refer to [Limits](#limits).                                                                                                     | Ask the person.               |
 | `traces`   |                                                                                                                | `true` turns on Workers traces. Refer to [A slow page](#a-slow-page). The default is `false`.                                                                                                                   | Leave it out.                 |
+| `placement` | | The cloud region that is nearest to the D1 database, for example `gcp:us-south1`. The Worker runs near it. Refer to [Run the Worker near its database](#run-the-worker-near-its-database). With no `placement`, the Worker runs near each person. | The database, after the first deploy. |
 |            | `OIDC_CLIENT_SECRET`                                                                                           | A secret: the secret of the client `clientId`.                                                                                                                                                                  | The issuer (step 4).          |
 
 - The hosts of `app` and `media` become the two custom domains of the Worker.
@@ -391,6 +392,28 @@ A trace gives the time of each binding call and subrequest of one request: D1, R
 2. In the Cloudflare dashboard, open **Workers & Pages** > `aula-cloud` > **Observability** > **Traces**.
 3. Open a request to the slow page.
 4. The call with the most time is the cause.
+
+## Run the Worker near its database
+
+A page reads the D1 database many times. When the database is far from the people, set `placement`: the Worker then runs near the database, and each read is short.
+
+1. Find the data center of the database, after the first deploy:
+
+   ```bash
+   npx wrangler d1 execute DB --remote --json --command "SELECT 1"
+   ```
+
+   `served_by_colo` in the answer is the airport code of the data center, for example `DFW` (Dallas).
+
+2. Find the region of AWS, Google Cloud or Azure that is nearest to that city. [Cloudflare's docs](https://developers.cloudflare.com/workers/configuration/placement/) link to the list of each provider. For Dallas, it is `us-south1` of Google Cloud.
+3. Set it in `aula-cloud.jsonc` as `<provider>:<region>`. The provider is `aws`, `gcp` or `azure`.
+
+   ```jsonc
+   "placement": "gcp:us-south1",
+   ```
+
+4. Run `npx aula-cloud wrangler` and `npx wrangler deploy`.
+5. Open a page of the app. Its response header `cf-placement` names the data center that ran the Worker, for example `remote-DFW`.
 
 ## Read the logs
 
