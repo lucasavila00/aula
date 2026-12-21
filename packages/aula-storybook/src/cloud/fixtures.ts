@@ -1472,6 +1472,28 @@ export const videoTypical: VideoProps = {
   title: "Introducing the video catalog",
   frame: "about:blank",
 };
+/** A video of a draft: its draft is between the project and the video in the options menu. */
+export const videoOfDraft: VideoProps = {
+  ...page(
+    [
+      ...projectPath("demo-videos"),
+      {
+        kind: "draft",
+        name: "Add the docs page and its screenshots",
+        href: cloudApp.href({
+          to: "/projects/{repository}/drafts/{...branch}",
+          params: { repository: "demo-videos", branch: "feature/add-docs" },
+        }),
+      },
+      { kind: "video", name: "Review a branch before publishing", href: "/r/demo-videos/first-video/" },
+    ],
+    { codeMode: false },
+  ),
+  repository: "demo-videos",
+  video: "branch-review",
+  title: "Review a branch before publishing",
+  frame: "about:blank",
+};
 export const videoLongNames: VideoProps = {
   ...page(videoPath(longRepository, longTitle), {
     user: LONG_AUTHOR,

@@ -66,7 +66,7 @@ import {
 } from "aula-cloud-core";
 import { away, createServer, failure, pageAt, redirect, type Reply } from "aula-inertia/server";
 
-import { barOf, shownRepositories } from "./bar.ts";
+import { barOf, shownRepositories, type DraftOfVideo } from "./bar.ts";
 import { behindOfBuild } from "./behind.ts";
 import { readPipeline, readSnapshot, readThumbnail, retryPipeline } from "./build.ts";
 import {
@@ -463,6 +463,14 @@ async function mainPage(
   return { bar, repository, kind, series };
 }
 
+/** The draft whose commit `pipeline` built, or null for a commit of main. */
+async function draftOfVideo(
+  capabilities: Capabilities<BindingsCapability>,
+  { repository, branch }: PipelineRecord,
+): Promise<DraftOfVideo | null> {
+  return branch === "main" ? null : { branch, name: await displayDraftName(capabilities, repository, branch) };
+}
+
 /** The page of a video link: /r/<repository>/@<commit>/<video>/ plays the build of a commit,
  * /r/<repository>/<video>/ the build of main, and /r/<repository>/@<commit>/ the site root of that
  * build. The page is the app's: the top bar, then the site in a frame of the media origin with a
@@ -506,7 +514,8 @@ async function videoLinkPage(
       const known = site.videos[0];
       if (known == null) return failure(404, "no video at this link");
       const frame = await videoFrame(known.page);
-      const bar = await barOf(capabilities, request, { page: "video", repository, title: known.title, href });
+      const draft = await draftOfVideo(capabilities, current);
+      const bar = await barOf(capabilities, request, { page: "video", repository, draft, title: known.title, href });
       return { bar, repository, video: known.id, title: known.title, frame };
     }
     const frame = await mediaUrl(capabilities, build.site, "", user);
@@ -521,7 +530,8 @@ async function videoLinkPage(
   const known = site?.videos.find((one) => one.id === video);
   if (known == null) return failure(404, "no video at this link");
   const frame = await videoFrame(known.page);
-  const bar = await barOf(capabilities, request, { page: "video", repository, title: known.title, href });
+  const draft = commit == null ? null : await draftOfVideo(capabilities, current);
+  const bar = await barOf(capabilities, request, { page: "video", repository, draft, title: known.title, href });
   return { bar, repository, video, title: known.title, frame };
 }
 
@@ -975,7 +985,13 @@ async function draftVideoDiffPage(
   const href = draftChangesHref(repository, branch, videoId);
   const name = await displayDraftName(capabilities, repository, branch);
   return {
-    bar: await barOf(capabilities, request, { page: "video", repository, title: video.title, href }),
+    bar: await barOf(capabilities, request, {
+      page: "video",
+      repository,
+      draft: { branch, name },
+      title: video.title,
+      href,
+    }),
     repository,
     video,
     changes,
@@ -1010,7 +1026,7 @@ async function versionVideoDiffPage(
   const state = await stateOf(capabilities, repository, version.commit);
   const href = versionChangesHref(repository, version.number, videoId);
   return {
-    bar: await barOf(capabilities, request, { page: "video", repository, title: video.title, href }),
+    bar: await barOf(capabilities, request, { page: "video", repository, draft: null, title: video.title, href }),
     repository,
     video,
     changes,

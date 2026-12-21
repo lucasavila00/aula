@@ -40,6 +40,7 @@ export interface TopBarProps {
 const KIND_LABEL: { readonly [Kind in TopBarKind]: string } = {
   projects: "Projects",
   project: "Project",
+  draft: "Draft",
   video: "Video",
 };
 

@@ -4,7 +4,7 @@
 import parse from "../generated/parser.js";
 
 /** The type of a level: the bar shows its icon, and the menu shows its word. */
-export type TopBarKind = "projects" | "project" | "video";
+export type TopBarKind = "projects" | "project" | "draft" | "video";
 
 /** A level of the path of a page: its type, its name and its link. */
 export interface TopBarLevel {
@@ -23,8 +23,8 @@ export interface TopBarProject {
 export interface TopBarData {
   /** The link of the home icon and of "All projects": the list of the projects. */
   readonly home: string;
-  /** The project of the page, then its video on a page of a video. The bar shows the icon and the
-   * name of the last level. The home pages have one level of the type "projects". */
+  /** The project of the page, then its video on a page of a video. A video of a draft has its draft
+   * between them. The bar shows the icon and the name of the last level, and the menu lists all. The home pages have one level of the type "projects". */
   readonly path: readonly TopBarLevel[];
   /** The other projects, for the "Switch project" group of the menu. */
   readonly projects: readonly TopBarProject[];

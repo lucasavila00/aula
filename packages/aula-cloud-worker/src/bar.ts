@@ -12,11 +12,24 @@ import { archivedRepositories } from "./records.ts";
 import { repositoryNames } from "./repos.ts";
 import { sessionEmail, sessionUser } from "./session.ts";
 
+/** The draft of a video: its branch and its name. */
+export interface DraftOfVideo {
+  readonly branch: string;
+  readonly name: string;
+}
+
 /** Where a page is: a page of no repository, a page of a repository, or a page of one of its videos. */
 export type Where =
   | { readonly page: "home" }
   | { readonly page: "repository"; readonly repository: string }
-  | { readonly page: "video"; readonly repository: string; readonly title: string; readonly href: string }
+  | {
+      readonly page: "video";
+      readonly repository: string;
+      /** The draft of the video, or null for a video of main. */
+      readonly draft: DraftOfVideo | null;
+      readonly title: string;
+      readonly href: string;
+    }
   | { readonly page: "error" };
 
 /** The repositories, with no archived repository. */
@@ -26,7 +39,8 @@ export async function shownRepositories(capabilities: Capabilities<BindingsCapab
 }
 
 /** The path of the top bar of a page. The bar shows the last level: the video on a page of a video,
- * and the repository on each other page of a repository. The home pages have one level, "Projects". */
+ * and the repository on each other page of a repository. The menu of the bar lists all the levels: a
+ * video of a draft has its draft between the project and the video. The home pages have one level, "Projects". */
 function pathOf(where: Where): readonly TopBarLevel[] {
   if (where.page === "home") return [{ kind: "projects", name: "Projects", href: "/" }];
   if (where.page === "error") return [{ kind: "projects", name: "Error", href: "/" }];
@@ -36,7 +50,12 @@ function pathOf(where: Where): readonly TopBarLevel[] {
     name: repository,
     href: cloudApp.href({ to: "/projects/{repository}", params: { repository } }),
   };
-  return where.page === "video" ? [project, { kind: "video", name: where.title, href: where.href }] : [project];
+  if (where.page === "repository") return [project];
+  const video: TopBarLevel = { kind: "video", name: where.title, href: where.href };
+  if (where.draft == null) return [project, video];
+  const { branch, name } = where.draft;
+  const href = cloudApp.href({ to: "/projects/{repository}/drafts/{...branch}", params: { repository, branch } });
+  return [project, { kind: "draft", name, href }, video];
 }
 
 /** The top bar of a page at `where`: its path, the other projects, the signed-in user, its email

@@ -1319,12 +1319,15 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     const bar = page.locator(".aula-top-bar");
     await expect(bar).toBeVisible();
     await expect(bar.locator('[aria-current="true"]')).toHaveText("Two Columns");
-    // The menu of a video has the project, then the video.
+    // Code mode is off: the menu of a video of a draft has the project, the draft, then the video.
     await bar.getByRole("button", { name: "Options" }).click();
     const options = page.getByRole("menu", { name: "Options" });
     await expect(options.getByRole("menuitem").nth(0)).toHaveAttribute("href", "/projects/finance");
-    await expect(options.getByRole("menuitem").nth(1)).toHaveAttribute("aria-current", "true");
-    await expect(options.getByRole("menuitem", { name: /maria\/two-columns/ })).toHaveCount(0);
+    await expect(options.getByRole("menuitem").nth(1)).toHaveAttribute(
+      "href",
+      "/projects/finance/drafts/maria/two-columns",
+    );
+    await expect(options.getByRole("menuitem").nth(2)).toHaveAttribute("aria-current", "true");
     await page.keyboard.press("Escape");
     const frame = await page.locator("iframe").getAttribute("src");
     if (frame == null) throw new Error("the video page has no frame");
@@ -2178,12 +2181,12 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await expect(page.frameLocator("iframe").locator(".aula-top-bar")).toHaveCount(0);
     await expect(bar.getByRole("link", { name: "Projects", exact: true })).toHaveAttribute("href", "/");
     await expect(bar.locator('[aria-current="true"]')).toHaveText("Two Columns by Bob");
-    // With code mode on too, the menu of a video has the project, then the video.
+    // With code mode on, the menu is the same: the project, the draft, then the video.
     await bar.getByRole("button", { name: "Options" }).click();
     const path = page.getByRole("menu", { name: "Options" }).getByRole("menuitem");
     await expect(path.nth(0)).toHaveAttribute("href", "/projects/finance");
-    await expect(path.nth(1)).toHaveAttribute("aria-current", "true");
-    await expect(path.getByText("bob/columns")).toHaveCount(0);
+    await expect(path.nth(1)).toHaveAttribute("href", "/projects/finance/drafts/bob/columns");
+    await expect(path.nth(2)).toHaveAttribute("aria-current", "true");
     await page.keyboard.press("Escape");
     // The frame's grant is in its URL once; the media origin redirects to the same URL without it.
     const frame = await page.locator("iframe").getAttribute("src");
@@ -2400,26 +2403,10 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
   await test.step("Publish in the web app requires a new review after main moves, and the version page shows what it changed", async () => {
     const original = commits["bob/columns"] ?? "";
     const previous = main();
-    // The top bar of a draft shows the name of the project, and a click on it renames nothing. The
-    // name of the draft is the subject of its first commit. Rename it in the heading: a click on
-    // the name gives the field, and Enter saves it.
-    const barName = page.locator('.aula-top-bar [aria-current="true"]');
-    await expect(barName).toHaveText("finance");
-    await barName.click();
-    const draftHeading = page.getByRole("heading", { level: 1 });
-    const nameField = page.getByRole("textbox", { name: "Name" });
-    await expect(nameField).toHaveCount(0);
-    await draftHeading.getByRole("button", { name: "bob/columns", exact: true }).click();
-    await nameField.fill("Bob's title");
-    await nameField.press("Enter");
-    await expect(draftHeading).toHaveText("Bob's title");
-    await expect(barName).toHaveText("finance");
-    expect((await listed("finance", "bob/columns")).split("\n")[0]).toContain("Bob's title (bob/columns)");
-    await page.goto(`${APP}/projects/finance/drafts`);
-    const renamedRow = page.getByRole("row").filter({ hasText: "bob/columns" });
-    await expect(renamedRow).toContainText("Bob's title");
-    await expect(renamedRow).toContainText("bob/columns");
-    await page.goto(`${APP}/projects/finance/drafts/bob/columns`);
+    // The top bar of a draft shows the name of the project. The heading has the name of the draft: the
+    // subject of its first commit.
+    await expect(page.locator('.aula-top-bar [aria-current="true"]')).toHaveText("finance");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("bob/columns");
     await expect(page.getByLabel("Title of the version")).toHaveCount(0);
     // The reviewed base is version 1. Version 2 has since shipped.
     const moved = "main moved: merge main into the draft, then review the new diff";
@@ -2450,7 +2437,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await expect(page.getByRole("heading", { name: /Version 3/ })).toBeVisible();
     await expect(page.getByRole("region", { name: "Changes", exact: true })).toBeVisible();
     // The version page has the tabs of the draft page, and links to the draft by its name.
-    await expect(page.getByRole("main").getByRole("link", { name: "Bob's title", exact: true })).toHaveAttribute(
+    await expect(page.getByRole("main").getByRole("link", { name: "bob/columns", exact: true })).toHaveAttribute(
       "href",
       "/projects/finance/drafts/bob/columns",
     );
@@ -2480,7 +2467,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(await local.r2Has(`pipelines/finance@${third.commit}/build/1.snapshot.json`)).toBe(true);
     expect(third.parents).toEqual([previous]);
     const lines = third.message.split("\n");
-    expect(lines[0]).toBe("Bob's title");
+    expect(lines[0]).toBe("bob/columns");
     expect(lines).toContain("Draft: bob/columns");
     expect(lines).toContain(`Source: ${bob}`);
     expect(tree(work, third.commit)).toBe(tree(work, bob));
@@ -2506,7 +2493,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await page.goto(`${APP}/projects/finance/history`);
     const versions = page.getByRole("list", { name: "Versions" }).getByRole("listitem");
     await expect(versions).toHaveCount(3);
-    await expect(versions.nth(0)).toContainText("Version 3 · Bob's title");
+    await expect(versions.nth(0)).toContainText("Version 3 · bob/columns");
     await expect(versions.nth(1)).toContainText("Version 2 · two columns");
     await expect(versions.nth(2)).toContainText("Version 1 · two columns");
     await versions.nth(1).getByRole("link").click();
