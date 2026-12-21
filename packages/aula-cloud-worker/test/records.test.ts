@@ -29,7 +29,14 @@ const input = (commit: string, pushedBy: string): PipelineStart => ({
   pushedBy,
 });
 const ANA = "ana@example.com";
-const PASSED: Built = { site: "site", videos: ["intro"] };
+const PASSED: Built = {
+  stage: "narration",
+  initialVoice: "any",
+  site: "site",
+  videos: ["intro"],
+  narrators: {},
+  preparedVoices: [],
+};
 const FAILED: Built = { errors: "aula site failed", state: "failed" };
 
 test("a commit gets one first pipeline, and a retry gets the next n only when the newest pipeline is ended", async () => {

@@ -1,60 +1,54 @@
-// The install offers local voices from the engine and host voices from this table.
+// The install offers local voices from the engine and host voices from the install settings.
 import type { Capabilities } from "@beff/diy";
-import type { NarratorPick } from "aula-cloud-core";
+import { VOICE_TABLE, type CloudVoice, type HostData, type NarratorPick } from "aula-cloud-core";
 import { cloud } from "aula-engine/cloud";
 import type { BindingsCapability, FetchCapability } from "./capabilities.ts";
 import type { Env } from "./env.ts";
 
-interface CloudVoice {
-  readonly id: string;
-  readonly name: string;
-  readonly description: string;
-  readonly languages: readonly string[];
-  readonly provider: "cloudflare";
-  readonly model: string;
-  readonly speaker: string;
+function enabled(env: Env) {
+  const ids = env.CLOUD_VOICES?.split(",");
+  return VOICE_TABLE.filter(
+    (row) => env.AI != null && row.languages.includes(env.AULA_LANGUAGE ?? "") && (ids == null || ids.includes(row.id)),
+  );
 }
 
-const VOICE_TABLE: readonly CloudVoice[] = [
-  {
-    id: "cloud-aura2/pandora",
-    name: "Pandora",
-    description: "English · Aura 2",
-    languages: ["en"],
-    provider: "cloudflare",
-    model: "@cf/deepgram/aura-2-en",
-    speaker: "pandora",
-  },
-  {
-    id: "cloud-aura2/aquila",
-    name: "Aquila",
-    description: "Spanish · Aura 2",
-    languages: ["es"],
-    provider: "cloudflare",
-    model: "@cf/deepgram/aura-2-es",
-    speaker: "aquila",
-  },
-  {
-    id: "cloud-gemini/kore",
-    name: "Kore",
-    description: "Multilingual · Gemini",
-    languages: ["en", "es", "pt-BR"],
-    provider: "cloudflare",
-    model: "google/gemini-3.8-flash-tts",
-    speaker: "Kore",
-  },
-];
-
-export async function voices(language: string) {
+export async function voices(env: Env) {
+  const language = env.AULA_LANGUAGE ?? "";
   const local = (await cloud())
     .localVoices(language)
-    .map(([id, name, description]) => ({ id, name, description, languages: [language] }));
+    .map(([id, name, description]) => ({ id, name, description, languages: [language], provider: "local" }));
   return [
     ...local,
-    ...VOICE_TABLE.filter((voice) => voice.languages.includes(language)).map(
-      ({ id, name, description, languages }) => ({ id, name, description, languages }),
-    ),
+    ...enabled(env).map(({ id, name, description, languages, provider }) => ({
+      id,
+      name,
+      description,
+      languages,
+      provider,
+    })),
   ];
+}
+
+export function invalidPick(
+  video: string,
+  pick: NarratorPick,
+  initialVoice: "any" | "cloud",
+  offered: readonly { id: string; provider: string }[],
+): string | null | undefined {
+  if (!pick.preNarrators.includes(pick.narrator)) return "the pre-narrators must include the initial narrator";
+  for (const id of pick.preNarrators) {
+    const voice = offered.find((row) => row.id === id);
+    if (voice == null)
+      return `the video ${video} asks for the narrator ${id}: choose a voice from voices. This install offers ${offered.map((row) => row.id).join(", ")}`;
+    if (initialVoice === "cloud" && id === pick.narrator && voice.provider === "local")
+      return `the video ${video} sets cloud in aula.json: choose a cloud voice as the initial narrator`;
+  }
+  return null;
+}
+
+export function preparedVoices(picks: Record<string, NarratorPick>, offered: HostData["narration"]["narrators"]) {
+  const used = new Set(Object.values(picks).flatMap((pick) => pick.preNarrators));
+  return offered.filter((voice) => used.has(voice.id)).map(({ id, name, description }) => ({ id, name, description }));
 }
 
 export async function getNarrators(env: Env, pipeline: string): Promise<Record<string, NarratorPick>> {
@@ -184,17 +178,17 @@ export async function speak(
 ): Promise<{ readonly wav: Uint8Array<ArrayBuffer> } | { readonly failed: string }> {
   let pick: CloudVoice | null | undefined = undefined;
   try {
-    pick = VOICE_TABLE.find(
-      (row) => row.id === voice && row.languages.includes(capabilities.bindings.AULA_LANGUAGE ?? ""),
-    );
-    if (pick == null) return { failed: `the install does not offer ${voice}` };
+    const ai = capabilities.bindings.AI;
+    pick = enabled(capabilities.bindings).find((row) => row.id === voice);
+    if (pick == null || ai == null)
+      return { failed: `the install does not offer ${voice}: choose a voice from voices` };
     const adapter = MODEL_ADAPTERS[pick.model];
     if (adapter == null) throw new Error(`there is no adapter for the model ${pick.model}`);
     const input = adapter.input(text, pick.speaker);
     const answer =
       adapter.raw === true
-        ? await capabilities.bindings.AI.run(pick.model, input, { returnRawResponse: true })
-        : await capabilities.bindings.AI.run(pick.model, input);
+        ? await ai.run(pick.model, input, { returnRawResponse: true })
+        : await ai.run(pick.model, input);
     return { wav: await answerBytes(capabilities, answer, pick.model) };
   } catch (error) {
     const who = pick == null ? "Cloudflare AI" : `Cloudflare AI (${pick.model})`;

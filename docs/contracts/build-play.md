@@ -26,7 +26,7 @@ Each reader accepts only its own contract number (`CONTRACT`, currently `1`). Th
 
 ### The command
 
-After installing the locked dependencies, the host reads `version` from `node_modules/@beff/aula-cli/package.json`. The host also reads `language` from the repository's `aula.json`. If this field is a string, it must match the language of the install. For Brazilian Portuguese, the configuration uses `pt-BR` and cue keys use `pt-br`. The pinned CLI interprets the rest of the repository.
+After installing the locked dependencies, the host reads `version` from `node_modules/@beff/aula-cli/package.json`. The host also reads `language` from the repository's `aula.json`. If this field is a string, it must match the language of the install. For Brazilian Portuguese, the configuration uses `pt-BR` and cue keys use `pt-br`. The host also reads the optional `cloud` URL. When present, each video must start with a cloud voice that the install offers. The initial voice must be a pre-narrator. The pinned CLI interprets the rest of the repository.
 
 The host runs this command in the repository.
 

@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 
 import { expect, test } from "vitest";
 
-import { voices, speak } from "../src/narration.ts";
+import { voices, speak, invalidPick, preparedVoices } from "../src/narration.ts";
 import { bindingsOf, NO_NETWORK } from "./capabilities.ts";
 
 /** One call of the fake `AI` binding. */
@@ -19,12 +19,13 @@ interface Call {
 
 /** An environment of `language` with a fake `AI` binding that answers `answer` and records each
  * call. */
-function fakeEnv(language: string, answer: (call: Call) => unknown) {
+function fakeEnv(language: string, answer: (call: Call) => unknown, enabled?: string | null | undefined) {
   const calls: Call[] = [];
   const capabilities = {
     ...NO_NETWORK,
     ...bindingsOf({
       AULA_LANGUAGE: language,
+      CLOUD_VOICES: enabled,
       AI: {
         run(model, input, options) {
           const call = { model, input, options };
@@ -74,7 +75,7 @@ test("the install offers local and host voices of its language, including Kore",
     ["es", "aula/dora-es"],
     ["pt-BR", "aula/dora-pt"],
   ] as const) {
-    const offered = (await voices(language)).map(({ id }) => id);
+    const offered = (await voices(fakeEnv(language, () => null).capabilities.bindings)).map(({ id }) => id);
     expect(offered).toContain(local);
     expect(offered).toContain("cloud-gemini/kore");
     expect(offered.includes("cloud-aura2/pandora")).toBe(language === "en");
@@ -145,4 +146,44 @@ test("a failed call names the model of the language", async () => {
   expect(spoken).toEqual({
     failed: "Cloudflare AI (@cf/deepgram/aura-2-en): the model is down",
   });
+});
+
+test("two English installs can offer different cloud voices without changing saved audio", async () => {
+  const pandora = "cloud-aura2/pandora";
+  const kore = "cloud-gemini/kore";
+  const first = fakeEnv("en", () => null, pandora);
+  const second = fakeEnv("en", () => null, kore);
+  const offered = await voices(first.capabilities.bindings);
+  expect(offered.filter((row) => row.provider === "cloudflare").map((row) => row.id)).toEqual([pandora]);
+  expect(offered).toContainEqual(expect.objectContaining({ id: "aula/emma", provider: "local" }));
+  expect(
+    (await voices(second.capabilities.bindings)).filter((row) => row.provider === "cloudflare").map((row) => row.id),
+  ).toEqual([kore]);
+  expect(
+    (await voices(bindingsOf({ AULA_LANGUAGE: "en" }).bindings)).some((row) => row.provider === "cloudflare"),
+  ).toBe(false);
+  expect(await speak(second.capabilities, pandora, "Hello")).toMatchObject({
+    failed: expect.stringContaining(pandora),
+  });
+  expect(second.calls).toEqual([]);
+  const picks = { intro: { narrator: pandora, preNarrators: [pandora] } };
+  const saved = preparedVoices(picks, offered);
+  expect(saved).toEqual([{ id: pandora, name: "Pandora", description: "English · Aura 2" }]);
+});
+
+test("a cloud video requires a prepared cloud initial voice but can also prepare a local voice", async () => {
+  const cloud = "cloud-aura2/pandora";
+  const local = "aula/emma";
+  const offered = await voices(fakeEnv("en", () => null, cloud).capabilities.bindings);
+  const both = [cloud, local];
+  const pick = { narrator: local, preNarrators: both };
+  expect(invalidPick("intro", pick, "cloud", offered)).toContain("cloud voice");
+  expect(invalidPick("intro", pick, "any", offered)).toBeNull();
+  expect(invalidPick("intro", { narrator: cloud, preNarrators: [local] }, "cloud", offered)).toContain(
+    "include the initial",
+  );
+  expect(invalidPick("intro", { narrator: cloud, preNarrators: both }, "cloud", offered)).toBeNull();
+  expect(
+    invalidPick("intro", { narrator: cloud, preNarrators: [cloud, "cloud-gemini/kore"] }, "cloud", offered),
+  ).toContain("cloud-gemini/kore");
 });

@@ -41,6 +41,11 @@ An install has five files. [`example/`](example/) has them, and [aula-cloud-cons
   "issuer": "https://keycloak.acme.com/realms/videos",
   "clientId": "aula-cloud",
   "language": "en",
+  "narration": {
+    "providers": [
+      { "id": "cloudflare", "voices": ["cloud-aura2/pandora", "cloud-gemini/kore"] }
+    ]
+  },
   "limits": {
     "buildsPerPersonPerHour": 20,
     "buildsAtOnce": 4,
@@ -49,6 +54,8 @@ An install has five files. [`example/`](example/) has them, and [aula-cloud-cons
   },
 }
 ```
+
+Each install needs at least one cloud voice for its language. Omit `narration` to offer all supported cloud voices for that language. See [the voice list](OPERATING.md#the-cloud-voice).
 
 Each value of `limits` is a whole number of 1 or more, and each is necessary. A build or retry over `buildsPerPersonPerHour` is refused with the time to push a new commit. When `buildsAtOnce` builds run, a new build waits for a free one. A write token of `remote` or an MCP tool call over its limit gets HTTP 429 with the time to try again. Refer to [Limits](OPERATING.md#limits).
 

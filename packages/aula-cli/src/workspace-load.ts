@@ -39,6 +39,7 @@ import type { FsCapability } from "aula-voice/node";
 import { bundleFrames, getSourceMapsMemoized } from "aula-video";
 import {
   definedAt,
+  error,
   type Diagnostic,
   type Either,
   fault,
@@ -349,6 +350,22 @@ export async function withRepository<T>(
   const listed = run
     .filter((video) => !video.skip)
     .map(({ id }) => loaded.right.videos.find((video) => video.id === id) ?? fault(`no listed video ${id}`));
+  if (declared.cloud != null) {
+    const problems = listed.flatMap((video) => {
+      const { narrator, preNarrators } = video.theme.narration;
+      if (!narrator.startsWith("cloud-"))
+        return [
+          error(
+            `The video ${video.id} needs a cloud initial narrator because aula.json sets cloud. Choose a cloud voice from the install with the voices tool.`,
+            { code: "cloud-initial-narrator" },
+          ),
+        ];
+      if (preNarrators != null && !preNarrators.includes(narrator))
+        return [error(`Include ${narrator} in preNarrators for ${video.id}.`, { code: "narrator-not-pre-narrated" })];
+      return [];
+    });
+    if (problems.length > 0) return { _tag: "Left", left: problems };
+  }
   await using lazies = Lazy.scope();
   const project = lazies.keyed(async (id: string): Promise<Either<Diagnostic[], LocalVideo>> => {
     return await loadProject(

@@ -1749,8 +1749,15 @@ function NarratorControls({
   video: string;
   choices: NonNullable<VideoProps["choices"]>;
 }) {
-  const [initial, setInitial] = useState(choices.narrator);
-  const [selected, setSelected] = useState(choices.preNarrators);
+  const initialOptions = choices.offered.filter(
+    (voice) => choices.initialVoice === "any" || voice.provider !== "local",
+  );
+  const [initial, setInitial] = useState(
+    initialOptions.some((voice) => voice.id === choices.narrator) ? choices.narrator : "",
+  );
+  const [selected, setSelected] = useState(
+    choices.preNarrators.filter((id) => choices.offered.some((voice) => voice.id === id)),
+  );
   const retry = useAction(capabilities, "/actions/pipeline/retry");
   const save = () =>
     void retry.submit({
@@ -1777,9 +1784,14 @@ function NarratorControls({
               if (!selected.includes(id)) setSelected([...selected, id]);
             }}
           >
-            {choices.offered.map((voice) => (
+            {initial === "" && (
+              <option value="" disabled>
+                Choose an available narrator
+              </option>
+            )}
+            {initialOptions.map((voice) => (
               <option key={voice.id} value={voice.id}>
-                {voice.name} ({voice.id})
+                {voice.name} ({voice.id}) · {voice.provider}
               </option>
             ))}
           </select>
@@ -1798,12 +1810,12 @@ function NarratorControls({
                   )
                 }
               />
-              {voice.name} · {voice.id} · {voice.description}
+              {voice.name} · {voice.id} · {voice.provider} · {voice.description}
             </label>
           ))}
         </fieldset>
         <div>
-          <Button variant="primary" loading={retry.pending} onClick={save}>
+          <Button variant="primary" disabled={initial === ""} loading={retry.pending} onClick={save}>
             Update narration for this commit
           </Button>
         </div>

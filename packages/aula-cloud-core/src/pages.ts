@@ -417,7 +417,13 @@ export type VideoProps = PageProps & {
         readonly n: number;
         readonly narrator: string;
         readonly preNarrators: readonly string[];
-        readonly offered: readonly { readonly id: string; readonly name: string; readonly description: string }[];
+        readonly initialVoice: "any" | "cloud";
+        readonly offered: readonly {
+          readonly provider: string;
+          readonly id: string;
+          readonly name: string;
+          readonly description: string;
+        }[];
       }
     | null
     | undefined;

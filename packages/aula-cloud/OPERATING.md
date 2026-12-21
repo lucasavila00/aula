@@ -58,7 +58,7 @@ The Worker keeps its secrets. Each later deploy is `npx aula-cloud wrangler`, th
 
 ## The settings
 
-The settings are the fields of `aula-cloud.jsonc`, and one secret that the Worker keeps. Each field and each value of `limits` is necessary, except `traces`. `npx aula-cloud wrangler` gives each field to the Worker as a var and turns the limits into the bindings.
+The settings are the fields of `aula-cloud.jsonc`, and one secret that the Worker keeps. Each field and each value of `limits` is necessary, except `traces` and `narration`. `npx aula-cloud wrangler` gives each field to the Worker as a var and turns the limits into the bindings.
 
 | Field      | Var                                                                                                            | What                                                                                                                                                                                                            | From                          |
 | ---------- | -------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
@@ -67,6 +67,7 @@ The settings are the fields of `aula-cloud.jsonc`, and one secret that the Worke
 | `issuer`   | `OIDC_ISSUER`                                                                                                  | The issuer of the tokens, for example `https://keycloak.acme.com/realms/videos`. The app reads its keys from its OIDC discovery.                                                                                | Ask the person.               |
 | `clientId` | `OIDC_CLIENT_ID`                                                                                               | The client of the app at the issuer.                                                                                                                                                                            | The example has `aula-cloud`. |
 | `language` | `AULA_LANGUAGE`                                                                                                | The language of the videos that the app builds: `en`, `pt-BR` or `es`.                                                                                                                                          | Ask the person.               |
+| `narration.providers` | `CLOUD_VOICES` | The enabled cloud voice IDs. See [The cloud voice](#the-cloud-voice). |
 | `limits`   | `BUILDS_PER_PERSON_PER_HOUR`, `BUILDS_AT_ONCE`, `TOKENS_PER_PERSON_PER_HOUR`, `TOOL_CALLS_PER_PERSON_PER_HOUR` | The limits of each person and of the install, each a whole number of 1 or more. Refer to [Limits](#limits).                                                                                                     | Ask the person.               |
 | `traces`   |                                                                                                                | `true` turns on Workers traces. Refer to [A slow page](#a-slow-page). The default is `false`.                                                                                                                   | Leave it out.                 |
 |            | `OIDC_CLIENT_SECRET`                                                                                           | A secret: the secret of the client `clientId`.                                                                                                                                                                  | The issuer (step 4).          |
@@ -225,7 +226,17 @@ On the Free and Pro plans of Cloudflare, a Worker takes a request body of at mos
 
 ## The cloud voice
 
-The MCP tool `voices` lists the local voices of the engine and the cloud voices for the language of the install. Cloudflare AI offers Pandora for English, Aquila for Spanish and Kore for English, Spanish and Brazilian Portuguese.
+Set `narration.providers` in `aula-cloud.jsonc`. Each install needs at least one provider with a cloud voice for its language. If you omit `narration`, the install offers all the cloud voices for that language. An empty list is invalid.
+
+| Provider ID | Voice ID | Languages |
+| --- | --- | --- |
+| `cloudflare` | `cloud-aura2/pandora` | English |
+| `cloudflare` | `cloud-aura2/aquila` | Spanish |
+| `cloudflare` | `cloud-gemini/kore` | English, Spanish, Brazilian Portuguese |
+
+The web app and the MCP tool `voices` list the enabled cloud voices and the local voices. Only the narration step calls Cloudflare AI. Changing the list affects new narration requests. Existing recordings keep their audio, names and descriptions.
+
+When a repository sets `cloud` in `aula.json`, each video must start with an enabled cloud voice. The video can also prepare local voices. For example, set `theme.narration` to `{ narrator: "cloud-aura2/pandora", preNarrators: ["cloud-aura2/pandora", "aula/emma"] }` for English.
 
 The video sets the default narrator and the list of voices to prepare. The list must include the default. To change either for a passed build, open **Narrators** on the video or call the MCP tool `narrators` with the repository, commit, video, narrator and preNarrators. The new pipeline reuses the site and makes only the missing cues. Both players read the choices from the host after the pipeline passes. A new commit uses the choices in its source.
 

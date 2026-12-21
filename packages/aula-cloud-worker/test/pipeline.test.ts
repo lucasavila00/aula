@@ -15,8 +15,15 @@ import { bindingsOf, NOW } from "./capabilities.ts";
 import { memoryD1 } from "./d1.ts";
 
 const MINUTE = 60_000;
-const passNarration = async (site: Built): Promise<Built> => site;
-const PASSED: Built = { site: "site", videos: ["intro"] };
+const passNarration = async (): Promise<Built> => PASSED;
+const PASSED: Built = {
+  stage: "narration",
+  initialVoice: "any",
+  site: "site",
+  videos: ["intro"],
+  narrators: {},
+  preparedVoices: [],
+};
 
 const inputOf = (commit: string): PipelineStart => ({
   kind: "build",
@@ -178,7 +185,14 @@ const settle = async (): Promise<void> => {
   for (let turn = 0; turn < 50; turn += 1) await new Promise((resolve) => setTimeout(resolve, 0));
 };
 
-const passed = (): Promise<Built> => Promise.resolve(PASSED);
+const SITE: Built = {
+  stage: "site",
+  initialVoice: "any",
+  site: "site",
+  videos: ["intro"],
+  script: { aula: "1.0.0", videos: [], cues: [] },
+};
+const passed = (): Promise<Built> => Promise.resolve(SITE);
 
 /** One slot, ten builds an hour, and no instance that stops. */
 const BASE = { buildsAtOnce: 1, perHour: 10, stopAt: null };
@@ -251,7 +265,7 @@ test("a pipeline waits queued for a slot, and never more than buildsAtOnce run",
     await Promise.all(commits.map(async (commit) => (await app.row(idOf(commit, 1)))?.state ?? ""));
   expect(await states()).toEqual(["running", "running", "queued", "queued", "queued"]);
   for (const commit of commits) {
-    done.get(commit)?.resolve(PASSED);
+    done.get(commit)?.resolve(SITE);
     await settle();
     expect((await states()).filter((state) => state === "running").length).toBeLessThanOrEqual(2);
   }
@@ -302,7 +316,7 @@ test("a running pipeline stops after 60 minutes, and its run that ends late chan
   expect(app.slots.activeKeys()).toEqual([]);
   // The deadline ended the hold: the run in the instance may start no Container.
   expect(app.owner(id).hold.ended()).toBe(true);
-  late.resolve(PASSED);
+  late.resolve(SITE);
   await run;
   expect(await app.row(id)).toMatchObject({ state: "stopped", site: null });
   expect(app.r2.get(id)).toMatchObject({ state: "stopped" });
@@ -422,18 +436,18 @@ test("site and narration have separate deadlines and keep one slot until both pa
   const speech = Promise.withResolvers<Built>();
   await app.owner(id).accept(inputOf("a"), isoTime(NOW));
   const run = app.owner(id).run(app.build(id, site.promise), async (input) => {
-    expect(input).toEqual(PASSED);
+    expect(input).toEqual(SITE);
     return await speech.promise;
   });
   await settle();
   await app.wait(RUNNING_MS - MINUTE);
-  site.resolve(PASSED);
+  site.resolve(SITE);
   await settle();
   expect(await app.stages(id)).toMatchObject([
     { name: "site", state: "passed" },
     { name: "narration", state: "running" },
   ]);
-  expect(app.r2.get(id + "/site")).toEqual(PASSED);
+  expect(app.r2.get(id + "/site")).toEqual(SITE);
   expect(app.r2.has(id)).toBe(false);
   await app.wait(RUNNING_MS - MINUTE);
   expect(app.slots.activeKeys()).toEqual([id]);

@@ -29,17 +29,22 @@ export interface Env extends LimitEnv {
   readonly OIDC_CLIENT_ID?: string | null | undefined;
   readonly OIDC_CLIENT_SECRET?: string | null | undefined;
   readonly AULA_LANGUAGE?: string | null | undefined;
+  /** Comma-separated voice IDs. An omitted setting enables all cloud voices of this language. */
+  readonly CLOUD_VOICES?: string | null | undefined;
   /** The gate of `buildsAtOnce` (gate.ts). */
   readonly BUILD_GATE: DurableObjectNamespace<BuildGate>;
   /** Cloudflare AI, which speaks the voice of aula-cloud (narration.ts): the `AI` binding, or the entrypoint
    * `DevAI` with `aula-cloud wrangler --dev`. */
-  readonly AI: {
-    run(
-      model: string,
-      input: Readonly<Record<string, string>>,
-      options?: { readonly returnRawResponse?: boolean | null | undefined } | null | undefined,
-    ): unknown;
-  };
+  readonly AI?:
+    | {
+        run(
+          model: string,
+          input: Readonly<Record<string, string>>,
+          options?: { readonly returnRawResponse?: boolean | null | undefined } | null | undefined,
+        ): unknown;
+      }
+    | null
+    | undefined;
   /** The origin that the Worker gets a CDN file from when R2 does not have it: the fake CDN of
    * the cloud tests. Unset: aula's CDN (`hosted-origin` of the cloud component, hosted.ts). */
   readonly HOSTED_ORIGIN?: string | null | undefined;
