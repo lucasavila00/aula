@@ -465,14 +465,14 @@ async function videoLinkPage(
   const build = current == null ? null : await readPipeline(capabilities, current.id);
   if (current == null || build == null) return failure(404, `${at} has no build yet`);
   const choices = async (id: string) => {
-    if ("errors" in build) return null;
-    const pick = build.narrators?.[id];
+    if ("errors" in build || build.stage !== "narration") return null;
+    const pick = build.narrators[id];
     if (pick == null) return null;
     return {
       commit: at,
       n: current.n,
       ...pick,
-      cloudInitial: build.cloudInitial === true,
+      initialVoice: build.initialVoice,
       offered: await voices(capabilities.bindings),
     };
   };
@@ -803,7 +803,7 @@ async function pipelinePage(
   const videos = await videosOf(capabilities, row.repository, built, row.commit, row.id);
   const now = capabilities.clock.wall();
   const pipeline: PipelineDetail = {
-    picks: built == null || "errors" in built ? null : built.narrators,
+    picks: built == null || "errors" in built || built.stage !== "narration" ? null : built.narrators,
     stages: await stagesOf(capabilities, row.id),
     ...(await pipelineRowOf(capabilities, row, now)),
     endedTime: row.ended_at == null ? null : relativeTime(row.ended_at, now),

@@ -32,7 +32,7 @@ export async function voices(env: Env) {
 export function invalidPick(
   video: string,
   pick: NarratorPick,
-  cloudInitial: boolean,
+  initialVoice: "any" | "cloud",
   offered: readonly { id: string; provider: string }[],
 ): string | null | undefined {
   if (!pick.preNarrators.includes(pick.narrator)) return "the pre-narrators must include the initial narrator";
@@ -40,7 +40,7 @@ export function invalidPick(
     const voice = offered.find((row) => row.id === id);
     if (voice == null)
       return `the video ${video} asks for the narrator ${id}: choose a voice from voices. This install offers ${offered.map((row) => row.id).join(", ")}`;
-    if (cloudInitial && id === pick.narrator && voice.provider === "local")
+    if (initialVoice === "cloud" && id === pick.narrator && voice.provider === "local")
       return `the video ${video} sets cloud in aula.json: choose a cloud voice as the initial narrator`;
   }
   return null;

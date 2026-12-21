@@ -92,7 +92,7 @@ function stoppedError(state: PipelineRecord["state"], cause: HoldCause): string 
 }
 
 /** The owner of the pipeline of one Pipeline Durable Object. */
-type Narrate = (site: Extract<Built, { site: string }>) => Promise<Built>;
+type Narrate = (site: Extract<Built, { stage: "site" }>) => Promise<Built>;
 export interface PipelineOwner {
   readonly hold: Hold;
   /** The first pipeline of a commit (`n` = 1), from the push or its push event: `accepted`, with a hold
@@ -205,6 +205,7 @@ export function pipelineOwner(
     let result: Built = first;
     let failed: Stage = "site";
     if (!("errors" in first)) {
+      if (first.stage !== "site") throw new Error("expected a site result");
       const ready = await hold.locked(async () => {
         if (hold.ended()) return false;
         await hold.set({ pipeline: key, until: now() + RUNNING_MS, taken: true });

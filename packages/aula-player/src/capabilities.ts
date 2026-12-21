@@ -208,7 +208,7 @@ export interface Site {
   /** The voices of the site that speak its language (`PageData.voices`): the dialog of the voices
    * lists only these, and a kept narrator is one of them. */
   voices: readonly string[];
-  host?: PageHost | null | undefined;
+  narration: { mode: "onlyLive" } | { mode: "withPrebuilt"; host: PageHost };
   /** The weight file of aula-voice in the language of the repository (`PageData.weights`): the app
    * reads
    * it when it opens a video. */

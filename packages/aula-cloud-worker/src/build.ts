@@ -110,14 +110,18 @@ export interface StepTime {
  * `refused`: over `buildsPerPersonPerHour`; `stopped`: the cause is the install); and the time of
  * each step. */
 export type Built = (
-  | {
+  | ({
       readonly site: string;
       readonly videos: readonly string[];
-      readonly script?: Pick<BuildBuilt, "aula" | "videos" | "cues"> | null | undefined;
-      readonly cloudInitial?: boolean | null | undefined;
-      readonly preparedVoices?: HostData["narration"]["narrators"] | null | undefined;
-      readonly narrators?: Record<string, NarratorPick> | null | undefined;
-    }
+      readonly initialVoice: "any" | "cloud";
+    } & (
+      | { readonly stage: "site"; readonly script: Pick<BuildBuilt, "aula" | "videos" | "cues"> }
+      | {
+          readonly stage: "narration";
+          readonly preparedVoices: HostData["narration"]["narrators"];
+          readonly narrators: Record<string, NarratorPick>;
+        }
+    ))
   | { readonly errors: string; readonly state: "failed" | "refused" | "stopped" }
 ) & {
   readonly steps?: readonly StepTime[] | null | undefined;
@@ -190,11 +194,11 @@ export async function retryPipeline(
   let overrides = await getNarrators(capabilities.bindings, previous.id);
   if (change != null) {
     const current = await currentPipeline(capabilities, "build", previous.repository, previous.commit);
-    if (current?.id !== previous.id || prior == null || "errors" in prior || prior.narrators == null)
+    if (current?.id !== previous.id || prior == null || "errors" in prior || prior.stage !== "narration")
       return { refused: "select the current passed pipeline" };
     if (!prior.videos.includes(change.video)) return { refused: "the site has no such video" };
     const { narrator, preNarrators } = change;
-    const refused = invalidPick(change.video, change, prior.cloudInitial === true, await voices(capabilities.bindings));
+    const refused = invalidPick(change.video, change, prior.initialVoice, await voices(capabilities.bindings));
     if (refused != null) return { refused };
     overrides = { ...prior.narrators, [change.video]: { narrator, preNarrators: [...new Set(preNarrators)] } };
   }
@@ -571,19 +575,18 @@ export class Pipeline extends DurableObject<Env> {
   }
 
   /** Only the site result has the script. Retries reuse it without running the repository. */
-  private async narrate(id: string, site: Extract<Built, { site: string }>): Promise<Built> {
+  private async narrate(id: string, site: Extract<Built, { stage: "site" }>): Promise<Built> {
     const result = await settled(this.finishNarration(id, site));
     if (result._tag === "Right") return result.right;
     const message = result.left instanceof Error ? result.left.message : String(result.left);
     return { state: "stopped", errors: `the narration stopped:\n${message}`, steps: site.steps };
   }
 
-  private async finishNarration(id: string, site: Extract<Built, { site: string }>): Promise<Built> {
+  private async finishNarration(id: string, site: Extract<Built, { stage: "site" }>): Promise<Built> {
     const started = this.capabilities.clock.wall();
     const steps = () => [...(site.steps ?? []), { step: "narration", ms: this.capabilities.clock.wall() - started }];
     const fail = (errors: string): Built => ({ state: "failed", errors, steps: steps() });
     const { script } = site;
-    if (script == null) return fail("the site has no script");
     const { language } = settings(this.env);
     if (language !== "en" && language !== "es" && language !== "pt-BR") return fail(`unknown language ${language}`);
     const offered = await voices(this.env);
@@ -591,7 +594,7 @@ export class Pipeline extends DurableObject<Env> {
     const picks = new Map<string, NarratorPick>();
     for (const video of script.videos) {
       const { narrator, preNarrators } = Object.hasOwn(overrides, video.id) ? (overrides[video.id] ?? video) : video;
-      const problem = invalidPick(video.id, { narrator, preNarrators }, site.cloudInitial === true, offered);
+      const problem = invalidPick(video.id, { narrator, preNarrators }, site.initialVoice, offered);
       if (problem != null) return fail(problem);
       picks.set(video.id, { narrator, preNarrators });
     }
@@ -650,7 +653,8 @@ ${tail(made.output)}`);
     return {
       site: site.site,
       videos: site.videos,
-      cloudInitial: site.cloudInitial,
+      stage: "narration",
+      initialVoice: site.initialVoice,
       narrators,
       preparedVoices: preparedVoices(narrators, offered),
       steps: steps(),
@@ -659,7 +663,7 @@ ${tail(made.output)}`);
 
   private async copySite(source: string, id: string) {
     const built = await readPipeline(this.capabilities, source + "/site");
-    if (built == null || "errors" in built) throw new Error("the site result is missing");
+    if (built == null || "errors" in built || built.stage !== "site") throw new Error("the site result is missing");
     const bucket = this.capabilities.bindings.BUNDLES;
     const snapshot = await bucket.get(snapshotKey(source + "/site"));
     if (snapshot == null) throw new Error("the site snapshot is missing: retry from site");
@@ -679,10 +683,10 @@ ${tail(made.output)}`);
     if (pipelineIdOf(input, 1) !== id) throw new Error("incorrect publish pipeline");
     const site = await this.copySite(source, id);
     const narration = await readPipeline(this.capabilities, source + "/narration");
-    if (narration == null || "errors" in narration) throw new Error("the narration result is missing");
+    if (narration == null || "errors" in narration || narration.stage !== "narration")
+      throw new Error("the narration result is missing");
     const results = resultsIn(this.capabilities);
-    if (narration.narrators != null)
-      await this.env.BUNDLES.put(`pipelines/${id}/picks.json`, JSON.stringify(narration.narrators), once());
+    await this.env.BUNDLES.put(`pipelines/${id}/picks.json`, JSON.stringify(narration.narrators), once());
     await results.write(id + "/site", site.built, site.snapshot);
     await results.write(id + "/narration", narration, null);
     await results.write(id, narration, site.snapshot);
@@ -893,7 +897,7 @@ ${tail(made.output)}`);
       merge = merged;
       if (onMerge != null) await onMerge(merge);
     }
-    let cloudInitial = false;
+    let initialVoice: "any" | "cloud" = "any";
     let aulaVersion: string | null | undefined = null;
     for (const [name, command] of STEPS) {
       await steps.next(name);
@@ -904,7 +908,8 @@ ${tail(made.output)}`);
           return { built: { errors: refused, state: "failed", steps: steps.end() }, merge, step: name };
         const file = await containerCat(container, `${SOURCE}/aula.json`);
         const config = parseJson(file.output);
-        cloudInitial = config._tag === "Right" && typeof Reflect.get(Object(config.right), "cloud") === "string";
+        initialVoice =
+          config._tag === "Right" && typeof Reflect.get(Object(config.right), "cloud") === "string" ? "cloud" : "any";
         const language: unknown = config._tag === "Right" ? Reflect.get(Object(config.right), "language") : null;
         const expected = settings(this.env).language;
         if (typeof language === "string" && language !== expected)
@@ -1013,7 +1018,7 @@ ${tail(made.output)}`);
     const kept = await keptSite(this.capabilities, id);
     if (kept != null) {
       return {
-        built: { site: kept.id, videos: kept.videos, cloudInitial, script, steps: timedSteps() },
+        built: { site: kept.id, videos: kept.videos, stage: "site", initialVoice, script, steps: timedSteps() },
         merge,
         step: null,
         snapshot: `${JSON.stringify(metadata.snapshot)}\n`,
@@ -1050,7 +1055,14 @@ ${tail(made.output)}`);
     if (stored._tag === "Left") return refuse(stored.left.message);
     if ((await tar.exitCode) !== 0) throw new Error("the tar of the site failed in the Container");
     return {
-      built: { site: stored.right.id, videos: stored.right.videos, cloudInitial, script, steps: timedSteps() },
+      built: {
+        site: stored.right.id,
+        videos: stored.right.videos,
+        stage: "site",
+        initialVoice,
+        script,
+        steps: timedSteps(),
+      },
       merge,
       step: null,
       snapshot: `${JSON.stringify(metadata.snapshot)}\n`,

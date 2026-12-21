@@ -140,18 +140,22 @@ aula-cloud writes each key one time. It never changes or deletes a key.
 ```ts
 /** pipelines/<pipeline id>.json: a passed pipeline, or a pipeline that did not pass. */
 type PipelineResult = (
-  | {
+  | ({
       /** <site id> */
       site: string;
       /** The ids of the videos of the site. */
       videos: string[];
-      script?: Pick<BuildBuilt, "aula" | "videos" | "cues">;
-      narrators?: Record<string, NarratorPick>;
-      /** True when aula.json sets cloud. The initial narrator must be a cloud voice. */
-      cloudInitial?: boolean;
-      /** Display data for prepared voices, saved on successful narration and copied on publish. */
-      preparedVoices?: { id: string; name: string; description: string }[];
-    }
+      /** When aula.json sets cloud, only a cloud voice can start the video. */
+      initialVoice: "cloud" | "any";
+    } & (
+      | { stage: "site"; script: Pick<BuildBuilt, "aula" | "videos" | "cues"> }
+      | {
+          stage: "narration";
+          narrators: Record<string, NarratorPick>;
+          /** Saved on successful narration and copied on publish. */
+          preparedVoices: { id: string; name: string; description: string }[];
+        }
+    ))
   | {
       /** The error text. */
       errors: string;

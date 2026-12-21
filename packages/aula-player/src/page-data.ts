@@ -12,6 +12,7 @@ import { printErrors } from "@beff/client";
 import type { Capabilities } from "@beff/diy";
 import type { NarrationLanguage } from "@beff/aula";
 
+import type { PageHost } from "./host-data.ts";
 import type { DocumentCapability, PageCapability, Site } from "./capabilities.ts";
 import { ISOLATION_FAIL_MARK } from "./isolation/register.ts";
 
@@ -43,7 +44,10 @@ export const pageLanguage = (capabilities: Capabilities<DocumentCapability>): Na
  * load again (#1315): the app shows the error screen before it lists or plays a video. A page whose
  * isolation load is still to come has no mark yet: it loads again, isolated, and never gets here
  * not isolated. */
-export function readSite(capabilities: Capabilities<DocumentCapability | PageCapability>): Site {
+export function readSite(
+  capabilities: Capabilities<DocumentCapability | PageCapability>,
+  host: PageHost | null | undefined,
+): Site {
   const data = pageData(capabilities.document);
   return {
     language: data.language,
@@ -51,6 +55,7 @@ export function readSite(capabilities: Capabilities<DocumentCapability | PageCap
     weights: data.weights,
     isolationFailed:
       !capabilities.page.isolated && capabilities.document.documentElement.hasAttribute(ISOLATION_FAIL_MARK),
+    narration: host == null ? { mode: "onlyLive" } : { mode: "withPrebuilt", host },
     browser: capabilities.page.userAgent,
   };
 }

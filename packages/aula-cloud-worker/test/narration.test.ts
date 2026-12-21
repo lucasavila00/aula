@@ -177,13 +177,13 @@ test("a cloud video requires a prepared cloud initial voice but can also prepare
   const offered = await voices(fakeEnv("en", () => null, cloud).capabilities.bindings);
   const both = [cloud, local];
   const pick = { narrator: local, preNarrators: both };
-  expect(invalidPick("intro", pick, true, offered)).toContain("cloud voice");
-  expect(invalidPick("intro", pick, false, offered)).toBeNull();
-  expect(invalidPick("intro", { narrator: cloud, preNarrators: [local] }, true, offered)).toContain(
+  expect(invalidPick("intro", pick, "cloud", offered)).toContain("cloud voice");
+  expect(invalidPick("intro", pick, "any", offered)).toBeNull();
+  expect(invalidPick("intro", { narrator: cloud, preNarrators: [local] }, "cloud", offered)).toContain(
     "include the initial",
   );
-  expect(invalidPick("intro", { narrator: cloud, preNarrators: both }, true, offered)).toBeNull();
+  expect(invalidPick("intro", { narrator: cloud, preNarrators: both }, "cloud", offered)).toBeNull();
   expect(
-    invalidPick("intro", { narrator: cloud, preNarrators: [cloud, "cloud-gemini/kore"] }, true, offered),
+    invalidPick("intro", { narrator: cloud, preNarrators: [cloud, "cloud-gemini/kore"] }, "cloud", offered),
   ).toContain("cloud-gemini/kore");
 });

@@ -1749,7 +1749,9 @@ function NarratorControls({
   video: string;
   choices: NonNullable<VideoProps["choices"]>;
 }) {
-  const initialOptions = choices.offered.filter((voice) => !choices.cloudInitial || voice.provider !== "local");
+  const initialOptions = choices.offered.filter(
+    (voice) => choices.initialVoice === "any" || voice.provider !== "local",
+  );
   const [initial, setInitial] = useState(
     initialOptions.some((voice) => voice.id === choices.narrator) ? choices.narrator : "",
   );

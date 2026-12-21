@@ -207,7 +207,7 @@ async function siteResponse(
     // The CDN files are in the CDN folder of this origin, the cues in the folder of the site.
     const pipeline = await sitePipeline(capabilities, id);
     const result = pipeline == null ? null : await readPipeline(capabilities, pipeline);
-    if (result == null || "errors" in result || result.narrators == null || result.preparedVoices == null)
+    if (result == null || "errors" in result || result.stage !== "narration")
       return text(404, "this site has no passed narration");
     const videos = result.narrators;
     const narrators = result.preparedVoices;
