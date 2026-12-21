@@ -1445,7 +1445,21 @@ export function Commits(props: CommitsProps & { readonly capabilities: Capabilit
     <Shell capabilities={capabilities} bar={bar}>
       <div className="flex flex-col gap-1">
         <Text variant="heading" size="lg" as="h1">
-          {published ? `Published versions of ${repository}` : `History of ${name}`}
+          {published ? (
+            `Published versions of ${repository}`
+          ) : (
+            <>
+              History of{" "}
+              <Link
+                capabilities={capabilities}
+                to="/projects/{repository}/drafts/{...branch}"
+                params={{ repository, branch }}
+                className="text-kumo-link hover:underline"
+              >
+                {name}
+              </Link>
+            </>
+          )}
         </Text>
         {!published && <span className="font-mono text-sm text-kumo-subtle">{branch}</span>}
       </div>
@@ -1564,7 +1578,14 @@ export function Commit(
       <div className="flex flex-wrap items-center gap-2 text-sm text-kumo-subtle">
         {branch != null && branch !== "main" && (
           <>
-            <span>{name ?? branch}</span>
+            <Link
+              capabilities={capabilities}
+              to="/projects/{repository}/drafts/{...branch}"
+              params={{ repository, branch }}
+              className="text-kumo-link hover:underline"
+            >
+              {name ?? branch}
+            </Link>
             <span className="font-mono">{branch}</span>
             <span aria-hidden="true">·</span>
           </>

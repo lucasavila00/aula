@@ -1851,6 +1851,11 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     // The top bar of a commit shows the name of the project, with code mode off and on.
     const barName = page.locator('.aula-top-bar [aria-current="true"]');
     await expect(barName).toHaveText("finance");
+    // The name of the draft is a link to the draft page.
+    await expect(page.getByRole("main").getByRole("link", { name: "bob/columns", exact: true })).toHaveAttribute(
+      "href",
+      "/projects/finance/drafts/bob/columns",
+    );
     await expect(page.getByRole("region", { name: "Code diff" })).toHaveCount(0);
     await expect(page.getByRole("region", { name: "Pipelines" })).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Open video", exact: true })).toHaveAttribute(
