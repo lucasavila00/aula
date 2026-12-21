@@ -6,18 +6,18 @@ import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
 import type { FetchCapability } from "../src/capabilities.ts";
-import { levelOf, logout, signedOut } from "../src/session.ts";
+import { levelOf, login, logout, signedOut } from "../src/session.ts";
 import { bindingsOf } from "./capabilities.ts";
 
 // The discovery of the issuer, which the fake network answers.
 const discovery = {
-  issuer: "https://issuer.example.com",
-  authorization_endpoint: "https://issuer.example.com/authorization",
-  token_endpoint: "https://issuer.example.com/token",
-  jwks_uri: "https://issuer.example.com/jwks",
+  issuer: "https://session-issuer.example.com",
+  authorization_endpoint: "https://session-issuer.example.com/authorization",
+  token_endpoint: "https://session-issuer.example.com/token",
+  jwks_uri: "https://session-issuer.example.com/jwks",
 };
 
-const ISSUER = "https://issuer.example.com";
+const ISSUER = "https://session-issuer.example.com";
 
 const capabilities = {
   ...Capabilities.create<FetchCapability>({
@@ -27,7 +27,7 @@ const capabilities = {
       return Response.json(discovery);
     },
   }),
-  ...bindingsOf({}),
+  ...bindingsOf({ OIDC_ISSUER: ISSUER }),
 };
 
 test("Sign out at an issuer with no sign-out ends the session and goes to /signed-out", async () => {
@@ -44,4 +44,18 @@ test("levelOf: a request with no session gives no level, so the app sends the br
   const request = new Request("https://videos.example.com/");
   expect(await levelOf(capabilities, request)).toBeNull();
   expect(await levelOf(capabilities, null)).toBeNull();
+});
+
+const pending = async (next: string) => {
+  const url = new URL("https://videos.example.com/login");
+  url.searchParams.set("next", next);
+  const response = await login(capabilities, url);
+  return response.headers.get("Set-Cookie")?.split(";")[0]?.split(".").slice(2).join(".");
+};
+
+test("login keeps local queries in the pending cookie and rejects external destinations", async () => {
+  expect(await pending("/r/finance/demo/?t=95")).toBe("/r/finance/demo/?t=95");
+  expect(await pending("/tree?tab=commits&file=a;b")).toBe("/tree?tab=commits&file=a%3Bb");
+  expect(await pending("//elsewhere.example/?t=1")).toBe("/");
+  expect(await pending("/\\elsewhere.example/?t=1")).toBe("/");
 });

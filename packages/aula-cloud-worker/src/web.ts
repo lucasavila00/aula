@@ -471,6 +471,13 @@ async function videoLinkPage(
   };
   const user = sessionUser(request);
   const href = new URL(request.url).pathname;
+  const videoFrame = async (page: string) => {
+    if ("errors" in build) throw new Error("the video has no site");
+    const granted = await mediaUrl(capabilities, build.site, page, user);
+    return start != null && Number.isSafeInteger(start) && start >= 0
+      ? `${granted}${granted.includes("?") ? "&" : "?"}t=${String(start)}`
+      : granted;
+  };
   if (path === "" && commit != null && commit !== "") {
     if ("errors" in build) return failure(404, "no video at this link");
     const site = await readSite(capabilities, build.site);
@@ -478,7 +485,7 @@ async function videoLinkPage(
     if (site.site.root === "video") {
       const known = site.videos[0];
       if (known == null) return failure(404, "no video at this link");
-      const frame = await mediaUrl(capabilities, build.site, known.page, user);
+      const frame = await videoFrame(known.page);
       const where = { page: "video", pipeline: current, title: known.title, href, pinned: true } as const;
       const bar = await barOf(capabilities, request, where);
       return { bar, repository, video: known.id, title: known.title, frame, choices: await choices(known.id) };
@@ -500,11 +507,7 @@ async function videoLinkPage(
   const site = await readSite(capabilities, build.site);
   const known = site?.videos.find((one) => one.id === video);
   if (known == null) return failure(404, "no video at this link");
-  const granted = await mediaUrl(capabilities, build.site, known.page, user);
-  const frame =
-    start != null && Number.isSafeInteger(start) && start >= 0
-      ? `${granted}${granted.includes("?") ? "&" : "?"}t=${String(start)}`
-      : granted;
+  const frame = await videoFrame(known.page);
   const where = { page: "video", pipeline: current, title: known.title, href, pinned: commit != null } as const;
   const bar = await barOf(capabilities, request, where);
   return { bar, repository, video, title: known.title, frame, choices: await choices(known.id) };
@@ -982,6 +985,11 @@ async function refusedDraft(
   return props;
 }
 
+function loginRedirect(request: Request) {
+  const url = new URL(request.url);
+  return away(`/login?next=${encodeURIComponent(url.pathname + url.search)}`);
+}
+
 /** The server of the web app: one handler for each page and each action of `cloudApp`. Its
  * `page` shows a page outside the table (the consent page of the OAuth server). */
 export const server = createServer<Allowed>()(cloudApp, {
@@ -989,9 +997,7 @@ export const server = createServer<Allowed>()(cloudApp, {
   document,
   origin: (capabilities) => settings(capabilities.bindings).app.origin,
   guard: async (capabilities, request) =>
-    (await levelOf(capabilities, request)) == null
-      ? away(`/login?next=${encodeURIComponent(new URL(request.url).pathname)}`)
-      : null,
+    (await levelOf(capabilities, request)) == null ? loginRedirect(request) : null,
   error: async (capabilities, request, status, message) => ({
     component: "Error",
     props: { bar: await barOf(capabilities, request, { page: "error" }), status, message },
@@ -1185,7 +1191,7 @@ export async function web(capabilities: Capabilities<Allowed>, request: Request)
   const answer = await server.fetch(capabilities, request);
   if (answer != null || !inApp(pathname)) return answer;
   if ((await levelOf(capabilities, request)) == null) {
-    return server.reply(capabilities, request, away(`/login?next=${encodeURIComponent(pathname)}`));
+    return server.reply(capabilities, request, loginRedirect(request));
   }
   const still = /^\/stills\/([^/]+)\/([^/]+)$/.exec(pathname);
   if (still?.[1] != null && still[2] != null) {

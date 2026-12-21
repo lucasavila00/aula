@@ -1272,17 +1272,22 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
   // cloud project preloads a filter of Chromium's network-change detector (playwright.config.ts);
   // signing in after the builds also keeps the browser idle while the Containers stop.
   await test.step("the web app signs in at Keycloak", async () => {
-    await page.goto(`${APP}/`);
+    const link = `${APP}/projects/finance/tree/${commits["maria/two-columns"] ?? ""}?tab=commits`;
+    await page.goto(link);
     await page.waitForURL((url) => url.href.startsWith(`${ISSUER}/protocol/openid-connect/auth`));
     await page.locator("#username").fill("alice");
     await page.locator("#password").fill("alice");
     await page.locator("#kc-login").click();
-    await page.waitForURL(`${APP}/`);
+    await page.waitForURL(link);
+    await page.goto(`${APP}/`);
     await expect(page.getByRole("button", { name: "alice@example.com" })).toBeVisible();
   });
 
   await test.step("the preview link of a commit stays on the app and plays in its frame", async () => {
+    const single = await frameUrlOf(`${APP}/r/onboarding/@${firstWeek}/?t=2`, session);
+    expect(new URL(single).searchParams.get("t")).toBe("2");
     const link = preview("maria/two-columns", "two-columns");
+    expect(new URL(await frameUrlOf(link + "?t=3", session)).searchParams.get("t")).toBe("3");
     const target = await fetch(link, {
       redirect: "manual",
       headers: { Cookie: `aula-session=${session}` },
@@ -2658,14 +2663,22 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
   });
 
   await test.step("a member signs in at a video link, and the link plays", async () => {
-    await page.goto(published("two-columns"));
+    const timed = published("two-columns") + "?t=1";
+    await page.goto(timed);
     await page.waitForURL((url) => url.href.startsWith(`${ISSUER}/protocol/openid-connect/auth`));
     await page.locator("#username").fill("alice");
     await page.locator("#password").fill("alice");
     await page.locator("#kc-login").click();
-    await page.waitForURL(published("two-columns"));
-    expect(page.url()).toBe(published("two-columns"));
+    await page.waitForURL(timed);
+    expect(page.url()).toBe(timed);
     await expect(page.locator(".aula-top-bar")).toBeVisible();
-    await plays(page);
+    const player = page.frameLocator("iframe");
+    await expect(player.locator("main")).toHaveAttribute("data-build", "done", { timeout: 120_000 });
+    expect(
+      page
+        .frames()
+        .some((frame) => frame.url().startsWith(MEDIA) && new URL(frame.url()).searchParams.get("t") === "1"),
+    ).toBe(true);
+    await expect(player.getByRole("alert")).toBeHidden();
   });
 });
