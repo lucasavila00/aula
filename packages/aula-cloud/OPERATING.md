@@ -377,7 +377,7 @@ npx wrangler deploy
 
 - The Wrangler config comes with the release. If a release changes the fields of `aula-cloud.jsonc`, `npx aula-cloud wrangler` names each field to change.
 - An old video continues to play: each site keeps the player that its build stored.
-- Until aula v1, a release keeps no data of an older release. When the changelog says so, delete the install and deploy it again.
+- Until aula v1, a release keeps no data of an older release. When the changelog says so, delete the install and deploy it again. [aula-cloud infrastructure](../../docs/cloud/infra.md) lists each resource to delete.
 - With the workflow `deploy`, do not deploy from your machine too.
 
 ## A slow page
