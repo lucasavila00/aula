@@ -86,7 +86,7 @@ function fakeClock(): Narrator {
 
 describe("aula check timing warnings", () => {
   test("a rule of the clock warns in aula check; the page has no .warnings", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const markup = await fs.readFile(
       path.join(path.dirname(fileURLToPath(import.meta.url)), "../../../aula-player/src/markup.ts"),
       "utf8",

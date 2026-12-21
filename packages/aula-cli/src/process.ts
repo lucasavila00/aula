@@ -56,7 +56,7 @@ export async function run(
   });
   // A write after the child stopped fails quietly; the exit then has the reason.
   child.stdin?.on("error", () => undefined);
-  using stop = {
+  using _stop = {
     [Symbol.dispose]: () => {
       child.kill();
       child.stdin?.destroy();

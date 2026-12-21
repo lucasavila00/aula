@@ -65,7 +65,7 @@ const CHAPTERS = MODES.map((mode) => `camera-${mode}`);
 const NUMBERS = MODES.map((_, i) => String(i + 1));
 
 test("timeline prints the camera mode of each chapter under its metaphor", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const out: string[] = [];
   await timeline(capabilities(out), ROOT, ROOT, await resolvedVideo(project), NUMBERS, false);
   const text = out.join("");
@@ -76,7 +76,7 @@ test("timeline prints the camera mode of each chapter under its metaphor", async
 });
 
 test("timeline --json gives the camera mode of each chapter", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const out: string[] = [];
   await timeline(capabilities(out), ROOT, ROOT, await resolvedVideo(project), NUMBERS, true);
   const json: unknown = JSON.parse(out.join(""));
@@ -84,7 +84,7 @@ test("timeline --json gives the camera mode of each chapter", async () => {
 });
 
 test("timeline gives the error of a chapter with no camera mode, and exits with an error", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const out: string[] = [];
   expect(await timeline(capabilities(out), ROOT, ROOT, await resolvedVideo(project), ["5"], true)).toBe(false);
   const json: unknown = JSON.parse(out.join(""));

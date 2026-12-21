@@ -13,7 +13,7 @@ const tokensLanguage = (language: string | null | undefined, video: string | nul
   planned(tested, () => getEngine(tested).engine.tokensLanguage(language, video));
 
 test("a --language with --video is an argument error naming the tag", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   for (const language of ["en", "pt-BR", "es"]) {
     expect(() => tokensLanguage(language, "talk")).toThrow(
       expect.objectContaining({
@@ -32,7 +32,7 @@ test("a --language with --video is an argument error naming the tag", async () =
 
 // The refusal is the one rule: an undeclared tag is refused with the catalog's tags.
 test("an undeclared tag is refused with the catalog's tags", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   expect(() => tokensLanguage("fr", "talk")).toThrow(
     expect.objectContaining({
       diagnostics: [
@@ -47,7 +47,7 @@ test("an undeclared tag is refused with the catalog's tags", async () => {
 });
 
 test("with no --video, --language is needed: no language is the default", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   expect(() => tokensLanguage(undefined, undefined)).toThrow(
     expect.objectContaining({
       diagnostics: [

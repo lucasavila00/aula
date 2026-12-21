@@ -44,7 +44,7 @@ const cloudVoice = () =>
 const unknownVoice = () => planned(tested, () => getEngine(tested).site.runVoice("nope", "aula/emma", "en"));
 
 test("--voice with a name that is not a voice is voice-unknown, and lists the voices", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   expect(voiceOption(new Map())).toBeUndefined();
   expect(voiceOption(new Map([["--voice", "aula/emma"]]))).toBe("aula/emma");
   // The engine checks the voice of the run (`run-voice`), as `aula export` does.
@@ -61,7 +61,7 @@ test("--voice with a name that is not a voice is voice-unknown, and lists the vo
 });
 
 test("--voice cloud-aura2/pandora is voice-cloud: only aula-cloud speaks it", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   expect(() => planned(tested, () => getEngine(tested).site.runVoice(undefined, "cloud-custom/name", "en"))).toThrow(
     expect.objectContaining({
       diagnostics: [expect.objectContaining({ code: "voice-cloud", hint: expect.stringContaining("--voice") })],
@@ -76,7 +76,7 @@ test("--voice cloud-aura2/pandora is voice-cloud: only aula-cloud speaks it", as
 });
 
 test("a voice file that answers 404 is voice-download at the AulaVideo call", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   await using runStorage = memoryStorage();
   const cache = await fs.mkdtemp(path.join(os.tmpdir(), "aula-voice-download-"));
   const asked: string[] = [];

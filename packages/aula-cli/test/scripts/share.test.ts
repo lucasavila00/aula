@@ -59,7 +59,7 @@ test("each file of the web build reads the same bytes after the package keeps on
   }
   shareCopies(folder.path, dependencies);
 
-  await using run = await videoRun(tested);
+  await using _run = await videoRun(tested);
   const root = pathToFileURL(`${folder.path}/`);
   const shared = await sharedFiles(capabilities, root);
   expect(shared["web/site/aula-npm/assets/voice_bg-Dk.wasm"]).toBe("node_modules/voice/wasm/voice_bg.wasm");
@@ -83,7 +83,7 @@ test("each file of the web build reads the same bytes after the package keeps on
 
 test("a checkout has no list, and each file is in its place", async () => {
   await using folder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-share-"));
-  await using run = await videoRun(tested);
+  await using _run = await videoRun(tested);
   const root = pathToFileURL(`${folder.path}/`);
   const shared = await sharedFiles(capabilities, root);
   expect(

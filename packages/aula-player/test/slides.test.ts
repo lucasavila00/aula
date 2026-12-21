@@ -75,7 +75,7 @@ async function inkBounds(lines: readonly string[], size: number) {
 }
 
 test("the text scene of a slide has the words and no shadow", async () => {
-  await using run = await videoRun(tested);
+  await using _run = await videoRun(tested);
   const text = "A gold dot appears at the centre.";
   const layout = slideLayout([text]);
   const lines = layout.lines[0] ?? [];
@@ -96,7 +96,7 @@ const LONGEST =
   "It could also take tax out of every payment. Rick's example was a bill he already pays under today's system: Zoom, fifteen thousand six hundred and fifty-four pesos. On top came four thousand four hundred and fifteen pesos of tax on spending in dollars, and five thousand one hundred and fifty-one of income-tax withholding. About sixty-one percent more.";
 
 test("the text of a slide is centred, fits the band's inner box, and keeps its margin at a push-in's most", async () => {
-  await using run = await videoRun(tested);
+  await using _run = await videoRun(tested);
   const short = "A gold dot appears at the centre.";
   // One size for the video, from its short and its longest paragraph together.
   const layout = slideLayout([short, LONGEST]);
@@ -124,7 +124,7 @@ test("the text of a slide is centred, fits the band's inner box, and keeps its m
 });
 
 test("the move between slides (#1350): 90 % of the way at 0.6 s, a long soft tail, settled at 8 s", async () => {
-  await using run = await videoRun(tested);
+  await using _run = await videoRun(tested);
   expect(SLIDE_MOVE_SECONDS).toBe(8);
   expect(slideMoveShare(-1)).toBe(0);
   expect(slideMoveShare(0)).toBe(0);
@@ -153,7 +153,7 @@ test("the move between slides (#1350): 90 % of the way at 0.6 s, a long soft tai
 });
 
 test("all the paragraph slides of a video have the same text size", async () => {
-  await using run = await videoRun(tested);
+  await using _run = await videoRun(tested);
   const short = "A gold dot appears at the centre.";
   // A long paragraph that begins with the short one's words, then filler in letters no taller
   // than its tallest, so the tallest glyph of each scene is the same glyph at the same size.

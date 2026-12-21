@@ -107,7 +107,7 @@ function buildBag(
 
 describe("buildHost", () => {
   test("the diagnostics of a site list that is a Left get their texts, and the build reads no file", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const posted: string[] = [];
     const asked = nothingAsked();
     const shown = Promise.withResolvers<Extract<FromBuild, { kind: "shown" }>>();
@@ -139,7 +139,7 @@ describe("buildHost", () => {
     ["aula/emma", 3],
     ["phonon/maeve", 2],
   ] as const)("with %s, the build has as many requests in work as the voice has workers", async (voice, count) => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const chapter = AulaChapter({
       id: "many",
       heading: say`Many`,
@@ -201,7 +201,7 @@ describe("buildHost", () => {
   });
 
   test("the thumbnail modules of a wave are all asked for before the build draws any of them", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const modules: ReturnType<typeof Promise.withResolvers<{ default: AulaThumbnail }>>[] = [];
     const project = AulaVideo({
       thumbnail: () => {
@@ -240,7 +240,7 @@ describe("buildHost", () => {
   });
 
   test("the stills of a chapter (#1265): its scene on the estimated clock, the frame of each paragraph's still in it, and the notes of its show rows; a chapter that the video does not have has none", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const chapter = AulaChapter({
       id: "dots",
       heading: say`Dots`,
@@ -292,7 +292,7 @@ describe("buildHost", () => {
   });
 
   test("the slides of a chapter (#1324): its scene and text scenes go straight to the render worker under the page's key, and the page gets only what it shows", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const chapter = AulaChapter({
       id: "dots",
       heading: say`Dots`,

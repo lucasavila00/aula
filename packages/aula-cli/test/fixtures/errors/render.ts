@@ -42,7 +42,7 @@ const capabilities = Capabilities.create<
     err: () => undefined,
   },
 });
-await using run = await videoRun(capabilities);
+await using _run = await videoRun(capabilities);
 const ROOT = fileURLToPath(new URL("../../../../..", import.meta.url));
 const h = host(capabilities, ROOT);
 /** The diagnostics as the CLI prints them. */

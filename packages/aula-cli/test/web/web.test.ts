@@ -104,7 +104,7 @@ async function writeRepository(repository: string, entry: string): Promise<void>
 
 describe("aula web", () => {
   test("a URL path is the candidates of a file of the site: a folder is its index.html", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const { site: engineSite } = getEngine(tested);
     expect(engineSite.urlFiles("/")).toEqual(["index.html"]);
     expect(engineSite.urlFiles("/demo/")).toEqual(["demo/index.html"]);
@@ -116,7 +116,7 @@ describe("aula web", () => {
   });
 
   test("openHost maps all-interfaces binds to a loopback URL host", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const { site: engineSite } = getEngine(tested);
     expect(engineSite.openHost("127.0.0.1")).toBe("127.0.0.1");
     expect(engineSite.openHost("0.0.0.0")).toBe("127.0.0.1");
@@ -127,7 +127,7 @@ describe("aula web", () => {
   });
 
   test("serves the files of the site: the pages, the site list and the bundle of each video, and 404 for each other path", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     await using repositoryFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-web-"));
     const repository = repositoryFolder.path;
     await fs.mkdir(path.join(repository, "01-demo", "pictures"), { recursive: true });
@@ -263,7 +263,7 @@ describe("aula web", () => {
   });
 
   test("listens on --host and prints a loopback URL when binding 0.0.0.0", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     await using repositoryFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-web-host-"));
     const repository = repositoryFolder.path;
     await fs.mkdir(path.join(repository, "01-demo"), { recursive: true });
@@ -308,7 +308,7 @@ describe("aula web", () => {
   });
 
   test("prints each change that it sees: the files of a video, a video added, a new order, a video removed", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     await using repositoryFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-web-changes-"));
     const repository = repositoryFolder.path;
     /** Writes the video `id` in the folder `folder`; its `index.ts` imports `intro.ts`. */
@@ -491,7 +491,7 @@ describe("aula web in fixtures", () => {
   });
 
   test("each file of the site of fixtures has the same bytes on aula web, apart from the hosts of the pages", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const paths = (await fs.readdir(out(), { recursive: true }))
       .filter((file) => statSync(path.join(out(), file)).isFile())
       .map((file) => file.split(path.sep).join("/"));
@@ -533,7 +533,7 @@ describe("aula web in fixtures", () => {
   // `llms.txt`: the same bytes as `aula site` writes (the test above compares each file), served
   // as plain text. A video has no Markdown file (#1941): the article view makes its Markdown.
   test("llms.txt is served as plain text and links the article page; no Markdown file is served", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const list = await fetch(`${url}/llms.txt`);
     expect(list.status).toBe(200);
     expect(list.headers.get("content-type")).toBe("text/plain; charset=utf-8");
@@ -542,7 +542,7 @@ describe("aula web in fixtures", () => {
   });
 
   test("the site list is JSON with the site; each file of the manifest of a bundle is served, and no other file of the folder", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const response = await fetch(`${url}/${await listNameAt(url)}`);
     expect(response.headers.get("content-type")).toBe("application/json");
     const json: SiteListJson = JSON.parse(await response.text());
@@ -563,7 +563,7 @@ describe("aula web in fixtures", () => {
   });
 
   test("the app pages of the site are the pages of its paths (`paths` of its list), on aula site and on aula web; each other path of a view of a video is 404 (#1281)", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const json: SiteListJson = JSON.parse(await fs.readFile(path.join(out(), await listFileIn(out())), "utf8"));
     const right = rightOf(json);
     const pages = [
@@ -595,7 +595,7 @@ describe("aula web in fixtures", () => {
   });
 
   test("a path that is not a file of the site is 404: a name that is not a video, a missing asset, a missing file", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const others = [
       "/nothing/",
       "/nothing",
@@ -610,7 +610,7 @@ describe("aula web in fixtures", () => {
   });
 
   test("the server serves the weight file of the asset cache, and has no narration routes", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     // The CLI's npm package carries the build of the app (web/site/): no model file.
     expect(readdirSync(PAGE_ASSETS).filter((name) => /\.(avw|safetensors|onnx)$/.test(name))).toEqual([]);
     const response = await fetch(`${url}${servedAt(aulaVoiceWeights())}`);
@@ -624,7 +624,7 @@ describe("aula web in fixtures", () => {
   // A bare video/article path, with no trailing slash, is the same page as with one, as a static
   // host serves it; a genuinely missing path is still 404.
   test("a video path without a trailing slash serves the same page as with one", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const video = await fetch(`${url}/start-here`);
     expect(video.status).toBe(200);
     expect(video.headers.get("content-type")).toBe("text/html; charset=utf-8");

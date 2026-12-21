@@ -47,21 +47,21 @@ async function refused(folder: string) {
 }
 
 test("the repository is the current folder, or the folder of --repository from it", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   expect(repositoryOf("/work/fixtures", parseArgs("check", []))).toBe("/work/fixtures");
   expect(repositoryOf("/work", parseArgs("check", ["--repository", "fixtures"]))).toBe("/work/fixtures");
   expect(repositoryOf("/work", parseArgs("preview", ["out", "--repository", "/abs"]))).toBe("/abs");
 });
 
 test("a video folder under a repository is no-aula-json: no search of the parent folders", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   await expect(pick(ROOT, path.join(ROOT, "fixtures/first-video"))).rejects.toMatchObject({
     diagnostics: [{ code: "no-aula-json", message: "no aula.json in fixtures/first-video" }],
   });
 });
 
 test("a folder with no aula.json is no-aula-json, with the aula.json to create", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   await using temp = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-no-repository-"));
   await writeFile(path.join(temp.path, "index.ts"), "export default 1;\n");
   await expect(pick(temp.path, temp.path)).rejects.toMatchObject({
@@ -76,7 +76,7 @@ test("a folder with no aula.json is no-aula-json, with the aula.json to create",
 });
 
 test("the pt-BR and es repositories pass, and a language other than en, pt-BR and es is bad-aula-json naming aula.json", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   // The declared pt-BR (#1429) and es (#1418) repositories themselves pass.
   for (const folder of ["fixtures/language-pt-br", "fixtures/language-es"]) {
     expect((await declaredRepository(capabilities, ROOT, path.join(ROOT, folder)))?.folder).toBe(
@@ -114,7 +114,7 @@ test("the pt-BR and es repositories pass, and a language other than en, pt-BR an
 });
 
 test("a malformed aula.json stops the command with bad-aula-json", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   await using temp = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-repository-"));
   const base = temp.path;
   await writeFile(
@@ -131,7 +131,7 @@ test("a malformed aula.json stops the command with bad-aula-json", async () => {
 });
 
 test("cloud of aula.json is the URL of an aula-cloud install, with no / at its end", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   await using temp = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-repository-"));
   const base = temp.path;
   const write = (cloud: string) =>
@@ -151,7 +151,7 @@ test("cloud of aula.json is the URL of an aula-cloud install, with no / at its e
 });
 
 test("a repository names the first declared module that does not exist, entry before theme", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   await using temp = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-repository-missing-"));
   const base = temp.path;
   await writeFile(path.join(base, "aula.json"), `{"entry": "./index.ts", "theme": "./theme.ts", "language": "en"}`);

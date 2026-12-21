@@ -71,7 +71,7 @@ function capabilitiesOf(temp: string, lines: string[]) {
 }
 
 test("aula preview <out> thumbnail writes the thumbnail as one PNG, and an invalid thumbnail is its error", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   await using temp = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-thumb-"));
   const lines: string[] = [];
   const out = path.join(temp.path, "out");

@@ -145,7 +145,7 @@ const memory = (): number => {
 };
 
 // The run of this worker lives as long as the worker: it opens once, here, not for each task.
-await using aulaRun = await videoRun(capabilities);
+await using _aulaRun = await videoRun(capabilities);
 
 // Each task module loads once, a lazy of this worker.
 const serve = serveTasks(capabilities, post, memory, lazies.keyed(importModule), () => process.exit(0));

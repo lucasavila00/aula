@@ -68,7 +68,7 @@ function capabilities(
 }
 
 test("check and timeline give the narrator's count of the spoken words", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   // The cues of the chapter: its heading and its paragraph, as the engine splits them.
   const heading = ["Spoken", "words."];
   const paragraph = Array.from({ length: 5 }, () => ["Node.js", "reads", "1,024", "GPU", "rows."]).flat();

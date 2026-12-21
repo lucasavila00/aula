@@ -121,7 +121,7 @@ async function oneVideo(video: string): Promise<{ cues: string[]; out: string[] 
 }
 
 test("a series: every cue of every video runs on one worker, after one voice start", { timeout: 60_000 }, async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const first = await oneVideo(VIDEOS[0] ?? "");
   const second = await oneVideo(VIDEOS[1] ?? "");
   // A cue that both videos have is timed one time.
@@ -141,7 +141,7 @@ test("a series: every cue of every video runs on one worker, after one voice sta
 });
 
 test("a series: a cue that fails fails only its video", { timeout: 60_000 }, async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const first = await oneVideo(VIDEOS[0] ?? "");
   const second = await oneVideo(VIDEOS[1] ?? "");
   const failing = first.cues.find((cue) => !second.cues.includes(cue));
@@ -157,7 +157,7 @@ test("a series: a cue that fails fails only its video", { timeout: 60_000 }, asy
 });
 
 test("a series on a real pool of 1 and of 4 workers: the same lines each time", { timeout: 300_000 }, async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const first = await checkOn({ run: threads(), cores: 1 }, SERIES, true);
   expect(first.ok).toBe(true);
   const expected = first.out.join("\n");

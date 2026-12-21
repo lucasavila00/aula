@@ -129,13 +129,13 @@ function diff(actual: Bitmap, expected: Bitmap, threshold: number): { image: Bit
 }
 
 test.skipIf(UPDATE)("frames.json lists each golden file, and each golden file is listed", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const files = (await fs.readdir(GOLDEN)).filter((f) => f.endsWith(".png")).toSorted();
   expect(files).toEqual(FRAMES.map((g) => `${g.name}.png`).toSorted());
 });
 
 test.each(FRAMES)("the export draws the golden frame $name: $shows", { timeout: 120_000 }, async (golden) => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const file = path.join(GOLDEN, `${golden.name}.png`);
   const actual = await draw(golden);
   if (UPDATE) {

@@ -34,7 +34,7 @@ const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const STILLS = path.join(ROOT, "fixtures/m-gallery/stills");
 
 test("each chapter of m-gallery draws the pixels of its still", { timeout: 300_000 }, async () => {
-  await using run = await videoRun(tested);
+  await using _run = await videoRun(tested);
   const loaded = await fixtureVideo(capabilities, ROOT, path.join(ROOT, "fixtures"), "m-gallery");
   const project = loaded.video;
   const disk = loaded.host;

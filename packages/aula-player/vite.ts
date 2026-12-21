@@ -341,7 +341,7 @@ export async function appBuild(options: { root: string; outDir: string }): Promi
   // The headers of an isolated page, from the engine: the service worker adds them to each
   // response of a static site.
   const bag = await nodeEngine();
-  await using run = await videoRun(bag);
+  await using _run = await videoRun(bag);
   const isolationHeaders = getEngine(bag).site.isolationHeaders();
   const html = await splashHtml();
   return {

@@ -66,7 +66,7 @@ const theme: ThemePart = {
 // starts (also in the next paragraph), or the end of the chapter. The tiles take 8 seconds, and
 // their still is after them, not 1.5 seconds in.
 test("the still of a move is just before the next move", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const chapter = AulaChapter({
     id: "tiles",
     heading: say`Tiles`,
@@ -126,7 +126,7 @@ test(
   "aula site and the page give the same timeline and stills with the real method",
   { timeout: 180_000 },
   async () => {
-    await using opened = await videoRun(await nodeEngine());
+    await using _opened = await videoRun(await nodeEngine());
     const fixtures = fileURLToPath(new URL("../../../fixtures", import.meta.url));
     const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
     const capabilities = Capabilities.create<
@@ -189,7 +189,7 @@ test(
 // guides each still is the frame itself, as `png` draws it: the guide pixels of the
 // guided still are absent, and no other pixel changes.
 test("a still has the pixels of the frame of the scene at its move", { timeout: 60_000 }, async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),

@@ -152,7 +152,7 @@ function cssRgb(hex: string): string {
 }
 
 test("paintStills paints each frame of a scene on its canvas, a frame two times one time, and a frame past the end as the last (#1265)", async () => {
-  await using opened = await videoRun(await nodeEngine());
+  await using _opened = await videoRun(await nodeEngine());
   const run = renderScene((s) => {
     s.play(m.FadeIn(m.Circle({ radius: 1, color: m.RED })), { runTime: 1 });
   }, {});
@@ -172,7 +172,7 @@ test("paintStills paints each frame of a scene on its canvas, a frame two times 
 });
 
 test("a still has no docked heading: the title and its chapter number do not paint, and the picture of the paragraph does (#1284)", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const chapter = AulaChapter({
     id: "bank",
     heading: say`A bank in two columns`,
@@ -257,7 +257,7 @@ async function dotScene(notice: boolean): Promise<Uint8Array> {
 }
 
 test("a still of a video with a notice paints the notice, in the docked colour, with the picture of the paragraph (#1344)", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const scene = await dotScene(true);
   const { made } = surface();
   const blobs = await paintStills(
@@ -275,7 +275,7 @@ test("a still of a video with a notice paints the notice, in the docked colour, 
 });
 
 test("a paragraph slide of a video with a notice paints the notice with its picture, before the band (#1344)", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const scene = await dotScene(true);
   const module = await getSamplerMemoized(tested);
   using pic = module.load(scene);
@@ -312,7 +312,7 @@ test("a paragraph slide of a video with a notice paints the notice with its pict
 });
 
 test("a slide paints its paragraph's text in a solid band in the same frame as its picture, with no chrome and no shadow (#1262, #1311)", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const chapter = AulaChapter({
     id: "bank",
     heading: say`A bank in two columns`,
@@ -380,7 +380,7 @@ test("a slide paints its paragraph's text in a solid band in the same frame as i
 });
 
 test("a still whose picture does not decode fails with the decode message, instead of a PNG without the picture (#1326)", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const { good, bad } = await photoScenes();
   const { made } = surface();
   // The good scene paints its picture (the fake bitmap), so the corruption is the cause.

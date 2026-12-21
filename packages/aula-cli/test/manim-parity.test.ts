@@ -46,7 +46,7 @@ test.skipIf(process.env["AULA_MANIM_PARITY"] !== "1")(
   "traces, boxes, rates and pixels match Manim CE",
   { timeout: 600_000 },
   async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const pixels = path.join(tmpdir(), "aula-manim-pixels");
     const manim = manimReport(pixels);
     expect(misses(aulaReport(), manim)).toEqual([]);
@@ -77,7 +77,7 @@ function image(width: number, height: number, grey: (x: number, y: number) => nu
 }
 
 test("a pixel counts once, with a limit of 12 inside and 20 on an antialiased edge", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   // Manim: black, with a white column at x = 3. The pixels at x = 2, 3, 4 are on its edge.
   const manim = image(6, 6, (x) => (x === 3 ? 255 : 0));
   const aula = image(6, 6, (x, y) => {
@@ -93,7 +93,7 @@ test("a pixel counts once, with a limit of 12 inside and 20 on an antialiased ed
 });
 
 test("aulaReport records 60 frames for every 1 s animation and stills have leaves", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const report = aulaReport();
   expect(Object.keys(report.stills).length).toBeGreaterThan(0);
   expect(misses({ ...report, stills: {} }, { ...report, stills: {} })).toEqual([]);

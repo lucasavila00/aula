@@ -59,7 +59,7 @@ const LIMIT = {
 };
 
 test("check: the long paragraph is an error at its line", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const out: string[] = [];
   expect(await check(capabilities(out), ROOT, ROOT, await resolvedVideo(long), [], true, [])).toBe(false);
   // The one error of the paragraph: not also "no spoken words".
@@ -71,7 +71,7 @@ test("check: the long paragraph is an error at its line", async () => {
 });
 
 test("timeline: the long paragraph is its one error", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const out: string[] = [];
   expect(await timeline(capabilities(out), ROOT, ROOT, await resolvedVideo(long), [], true)).toBe(false);
   const model: unknown = JSON.parse(out.join(""));
@@ -107,7 +107,7 @@ async function codesOfSay(count: number): Promise<(string | undefined | null)[]>
 }
 
 test("a paragraph of 4 096 tokens is read; one more token is the error", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   expect(await codesOfSay(4096)).not.toContain("limit-narration-text");
   expect(await codesOfSay(4097)).toEqual(["limit-narration-text"]);
 });

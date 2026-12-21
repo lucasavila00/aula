@@ -265,6 +265,7 @@ export default defineConfig({
           "_revoke",
           "_run",
           "_runStorage",
+          "_stop",
           "_stopIssuer",
           "_stopped",
         ],
