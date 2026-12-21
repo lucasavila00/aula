@@ -6,14 +6,14 @@ use crate::bindings::aula::engine::files::PathKind as WitPathKind;
 use crate::bindings::aula::engine::types::Diagnostic;
 use crate::bindings::aula::engine::types::NarrationLanguage;
 use crate::bindings::exports::aula::engine::site::{
-    AulaJsonFields as WitAulaJsonFields, BedDucks, BedMix, BuiltSeries, BuiltVideo, BundleBytes,
-    BundleFile, BundleRead, BundledVoices as WitBundledVoices, ChangeVideo, CodeFile, CopyFile,
-    DownloadFailure, FileRepository, Gender, Guest, HostedFile, LanguageFiles, LanguageInfo,
-    ManifestFile, ModuleKind as WitModuleKind, MusicInstrument, MusicTrack, NarrationCatalog,
-    PagePath, Paths, PinnedFile, PlayerPageData, PlayerPageOptions, Provider, RepositoryInput,
-    RepositoryPlan, SeriesPaths, SiteBuilt, SiteContent, SiteFile, SiteFilesOptions,
-    SiteFilesResult, SiteOptions, SiteRemoval as WitSiteRemoval, SiteRoot as WitSiteRoot,
-    SiteSource, SiteSourceVideo, SiteVideo, VideoPaths, Voice, VoicePins,
+    AulaJsonFields as WitAulaJsonFields, BedDucks, BedMix, BuiltSeries, BuiltVideo, BundleRead,
+    BundledVoices as WitBundledVoices, ChangeVideo, CodeText, CopyFile, DownloadFailure,
+    FileRepository, Gender, Guest, HostedFile, LanguageFiles, LanguageInfo,
+    ModuleKind as WitModuleKind, MusicInstrument, MusicTrack, NarrationCatalog, PagePath, Paths,
+    PinnedFile, PlayerPageData, PlayerPageOptions, Provider, RepositoryInput, RepositoryPlan,
+    SeriesPaths, SiteBuilt, SiteContent, SiteFile, SiteFilesOptions, SiteFilesResult, SiteOptions,
+    SiteRemoval as WitSiteRemoval, SiteRoot as WitSiteRoot, SiteSource, SiteSourceVideo, SiteVideo,
+    VideoPaths, Voice, VoicePins,
 };
 use aula_site::catalog;
 
@@ -65,12 +65,11 @@ fn page(page: aula_site::PagePath) -> PagePath {
 }
 
 fn video(video: SiteVideo) -> aula_site::SiteVideo {
-    aula_site::SiteVideo { id: video.id, views: video.views }
+    aula_site::SiteVideo { id: video.id, views: video.views, manifest: video.manifest }
 }
 
 fn paths(paths: aula_site::SitePaths) -> Paths {
     Paths {
-        list: paths.list,
         series: paths
             .series
             .into_iter()
@@ -83,6 +82,7 @@ fn paths(paths: aula_site::SitePaths) -> Paths {
                 id: video.id,
                 views: video.views.into_iter().map(page).collect(),
                 bundle: video.bundle,
+                manifest: video.manifest,
             })
             .collect(),
         hosted: paths.hosted.into_iter().map(hosted).collect(),
@@ -127,10 +127,13 @@ fn files_options(options: SiteFilesOptions) -> aula_site::SiteFilesOptions {
                     module: one.module,
                     imports: one.imports,
                     inputs: one.inputs,
+                    code: one.code,
+                    map: one.map,
                 })
                 .collect(),
             lazy: code.lazy.into_iter().map(|one| (one.module, one.imports)).collect(),
             provided: code.provided.into_iter().map(|one| (one.name, one.exports)).collect(),
+            media: code.media.into_iter().map(|one| (one.path, one.bytes)).collect(),
         }),
         bundled,
         local_assets: options.local_assets,
@@ -202,15 +205,7 @@ fn content(content: aula_site::SiteContent) -> SiteContent {
             file: copy.file,
         }),
         aula_site::SiteContent::Hosted(file) => SiteContent::Hosted(hosted(file)),
-        aula_site::SiteContent::Bundle(file) => SiteContent::Bundle(match file {
-            aula_site::BundleFile::Code(code) => {
-                BundleFile::Code(CodeFile { path: code.path, links: code.links })
-            }
-            aula_site::BundleFile::SourceMap(path) => BundleFile::SourceMap(path),
-            aula_site::BundleFile::Manifest(manifest) => {
-                BundleFile::Manifest(ManifestFile { head: manifest.head, files: manifest.files })
-            }
-        }),
+        aula_site::SiteContent::Code(path) => SiteContent::Code(path),
     }
 }
 
@@ -218,7 +213,6 @@ impl Guest for Component {
     fn site_paths(videos: Vec<SiteVideo>, options: SiteOptions) -> Paths {
         let videos: Vec<aula_site::SiteVideo> = videos.into_iter().map(video).collect();
         let options = aula_site::SiteOptions {
-            build: options.build,
             series: options.series,
             hosted: options.hosted.into_iter().map(pinned).collect(),
             local_assets: options.local_assets,
@@ -255,6 +249,7 @@ impl Guest for Component {
                     content: content(file.content),
                 })
                 .collect(),
+            code: built.code.into_iter().map(|(path, text)| CodeText { path, text }).collect(),
             copied: built.copied,
             built: SiteBuilt {
                 root: match built.built.root {
@@ -304,16 +299,10 @@ impl Guest for Component {
         aula_site::player_page(&template, &page).map_err(|error| crate::convert::diagnostic(&error))
     }
 
-    fn bundle_manifest(head: String, files: Vec<BundleBytes>) -> String {
-        let files: Vec<(String, Vec<u8>)> =
-            files.into_iter().map(|file| (file.path, file.bytes)).collect();
-        aula_site::bundle_manifest(&head, &files)
-    }
-
     fn read_bundle(id: String, manifest: String, aula: String) -> Result<BundleRead, Diagnostic> {
         let read = aula_site::read_bundle(&id, &manifest, &aula)
             .map_err(|error| crate::convert::diagnostic(&error))?;
-        Ok(BundleRead { entry: read.entry, files: read.files })
+        Ok(BundleRead { entry: read.entry, media: read.media })
     }
 
     fn link_bundle(code: String, player: Vec<(String, String)>) -> String {

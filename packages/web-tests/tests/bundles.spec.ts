@@ -6,9 +6,10 @@ import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 
 import { fileHeaders, sendFile, siteServer } from "../site-server.ts";
+import { fixtureManifest } from "../site-names.ts";
 import { FIXTURES_SITE } from "../sites.ts";
 
-// Each video of a site is a bundle folder (`<video>/`: `aula-bundle.json`, `code/`, `media/`).
+// Each video of a site is a bundle folder (`<video>/`: its manifest, `code/`, `media/`).
 // A server of the test serves the site of the fixtures with a change: the bundle of two-columns is
 // at another folder, or its manifest is of another format or another version of aula.
 
@@ -70,19 +71,19 @@ test("a copy of the bundle folder of a video at another depth plays, with the sa
   });
   await page.goto(`${site.url}${VIDEO}/`);
   await plays(page);
-  expect(asked).toContain(`${MOVED}aula-bundle.json`);
+  expect(asked).toContain(`${MOVED}${(await fixtureManifest(VIDEO)).name}`);
   expect(asked.filter((path) => path.startsWith(`/${VIDEO}/`) && !path.endsWith("/"))).toEqual([]);
 });
 
 for (const [change, message] of [
-  [{ format: 2 }, `the bundle of the video ${VIDEO} has the format 2, and this player reads the format 1`],
+  [{ format: 1 }, `the bundle of the video ${VIDEO} has the format 1, and this player reads the format 2`],
   [{ aula: "0.0.1" }, `aula 0.0.1 made the bundle of the video ${VIDEO}, and this player is aula`],
 ] as const) {
   test(`the player refuses a manifest with ${JSON.stringify(change)}`, async ({ page }) => {
-    const manifest: unknown = JSON.parse(await readFile(join(FIXTURES_SITE, VIDEO, "aula-bundle.json"), "utf8"));
+    const { name, json } = await fixtureManifest(VIDEO);
     await using site = await siteServer(FIXTURES_SITE, (path, response) => {
-      if (path !== `/${VIDEO}/aula-bundle.json`) return false;
-      sendJson(response, { ...Object(manifest), ...change });
+      if (path !== `/${VIDEO}/${name}`) return false;
+      sendJson(response, { ...json, ...change });
       return true;
     });
     await page.goto(`${site.url}${VIDEO}/`);

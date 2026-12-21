@@ -3,7 +3,7 @@
 // of the page (the worker pool, the build, the stills, the slides) is a function of the bag, and
 // tests replace only the I/O with plain fakes.
 //
-// `files` is the site that the entry injects: the site list (`site-<build id>.json`) and the
+// `files` is the site that the entry injects: the site list (`site-<hash>.json`) and the
 // bundle of each video (`<video>/`), as `aula build` writes them and `aula dev` serves them
 // (src/site-bundle.ts). The browser never bundles code.
 
@@ -40,8 +40,12 @@ export interface FilesLike {
    * only. A Left has the diagnostics of the code. */
   videos(): Promise<Either<Diagnostic[], SiteBundles>>;
   /** The bytes of `path` of the bundle of the video `video` (a path from the folder of the bundle:
-   * `aula-bundle.json`, `code/…`, `media/a.mp4`). A read that fails (no such file) is a Left. */
+   * `aula-bundle-<hash>.json`, `code/…`, `media/a-<hash>.mp4`). A read that fails (no such file) is
+   * a Left. */
   file(video: string, path: string): Promise<Either<unknown, Uint8Array>>;
+  /** The bytes of the file that a scene of the video `video` imports from `path` (a path from the
+   * repository, as the scene has it): the manifest of the bundle gives its file. */
+  media(video: string, path: string): Promise<Either<unknown, Uint8Array>>;
   /** What the site lists (its title, its series and their videos), from the site list, so the
    * list shows before the engine loads; null when the bundle has diagnostics, and the build
    * worker lists them. */
