@@ -1965,7 +1965,7 @@ test("the aula-npm/ of two repositories has the same bytes", async () => {
   }
 });
 
-test("aula.json with cloud requires a cloud initial narrator after theme inheritance", async () => {
+test("aula.json with cloud requires a cloud initial narrator after theme inheritance, and no local pre-narrator", async () => {
   await using _run = await videoRun(await nodeEngine());
   await using repository = await temp();
   await using out = await temp();
@@ -1982,6 +1982,13 @@ test("aula.json with cloud requires a cloud initial narrator after theme inherit
   });
   await expect(site(capabilities([]), { folder: repository.path, out: out.path, base: null })).rejects.toThrow(
     "cloud initial narrator",
+  );
+  await write(repository.path, {
+    "theme.ts":
+      'export default {narration:{narrator:"cloud-aura2/pandora",preNarrators:["cloud-aura2/pandora","aula/emma"]}};',
+  });
+  await expect(site(capabilities([]), { folder: repository.path, out: out.path, base: null })).rejects.toThrow(
+    "the video intro pre-narrates the local voice aula/emma: a local voice narrates live in the full player.",
   );
   await write(repository.path, { "theme.ts": 'export default {narration:{narrator:"cloud-aura2/pandora"}};' });
   await site(capabilities([]), { folder: repository.path, out: out.path, base: null });

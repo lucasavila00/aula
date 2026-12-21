@@ -2487,20 +2487,34 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(main()).toBe(merge);
   });
 
-  await test.step("with cloud, an editor must prepare an offered cloud voice as the initial narrator", async () => {
-    const change = {
-      repository: "finance",
-      commit: commits["carol/columns"] ?? "",
-      video: "two-columns",
-      preNarrators: ["cloud-aura2/pandora", "aula/emma"],
-    };
-    const localInitial = await tool(bearer, "narrators", { ...change, narrator: "aula/emma" });
+  await test.step("with cloud, an editor must prepare an offered cloud voice as the initial narrator, and only cloud voices", async () => {
+    const change = { repository: "finance", commit: commits["carol/columns"] ?? "", video: "two-columns" };
+    const withLocal = ["cloud-aura2/pandora", "aula/emma"];
+    const localInitial = await tool(bearer, "narrators", { ...change, narrator: "aula/emma", preNarrators: withLocal });
     expect(localInitial.refused).toBe(true);
     expect(localInitial.text).toContain("choose a cloud voice");
-    const unprepared = await tool(bearer, "narrators", { ...change, narrator: "cloud-gemini/kore" });
+    const localPrepared = await tool(bearer, "narrators", {
+      ...change,
+      narrator: "cloud-aura2/pandora",
+      preNarrators: withLocal,
+    });
+    expect(localPrepared.refused).toBe(true);
+    expect(localPrepared.text).toContain(
+      "the video two-columns pre-narrates the local voice aula/emma: a local voice narrates live in the full player. Remove it from preNarrators.",
+    );
+    const cloudOnly = ["cloud-aura2/pandora"];
+    const unprepared = await tool(bearer, "narrators", {
+      ...change,
+      narrator: "cloud-gemini/kore",
+      preNarrators: cloudOnly,
+    });
     expect(unprepared.refused).toBe(true);
     expect(unprepared.text).toContain("include the initial narrator");
-    const prepared = await tool(bearer, "narrators", { ...change, narrator: "cloud-aura2/pandora" });
+    const prepared = await tool(bearer, "narrators", {
+      ...change,
+      narrator: "cloud-aura2/pandora",
+      preNarrators: cloudOnly,
+    });
     expect(prepared.refused, prepared.text).toBe(false);
     expect(prepared.text).toContain("passed");
   });
