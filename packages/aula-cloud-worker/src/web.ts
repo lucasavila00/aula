@@ -1169,7 +1169,7 @@ export const server = createServer<Allowed>()(cloudApp, {
       if ("refused" in result) {
         return refusedDraft(capabilities, request, repository, branch, `publish refused: ${result.refused}`);
       }
-      return redirect(cloudApp.href({ to: "/projects/{repository}", params: { repository } }));
+      return redirect(draftHref(repository, branch));
     },
     "/actions/draft/close": async (capabilities, request, { repository, branch, commit }) => {
       const refused = await refusedDraftAction(capabilities, repository, branch);

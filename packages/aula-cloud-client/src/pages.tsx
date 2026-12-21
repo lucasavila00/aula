@@ -1184,7 +1184,12 @@ export function Branch(
                   variant="primary"
                   disabled={check.state !== "passed" || changes == null}
                   loading={publish.pending}
-                  onClick={() => void publish.submit({ repository, branch, commit, base: changes?.base ?? "none" })}
+                  onClick={() =>
+                    void publish.submit(
+                      { repository, branch, commit, base: changes?.base ?? "none" },
+                      { preserveScroll: true },
+                    )
+                  }
                 >
                   Publish
                 </Button>
