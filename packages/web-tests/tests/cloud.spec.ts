@@ -823,7 +823,8 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       "the step that failed",
       "the last 20,000 characters",
       "building: <step>",
-      "the latest version of each",
+      `each as "<name> (<id>)"`,
+      "with its latest version (its number and title)",
       "A published or closed draft is not listed",
       "older aula than this app",
     ]) {
