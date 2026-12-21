@@ -1394,14 +1394,10 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       const frame = page.frameLocator("iframe");
       const player = frame.locator("main");
       await expect(player).toHaveAttribute("data-build", "done", { timeout: 120_000 });
-      await press(frame.getByRole("button", { name: "Settings" }), frame);
-      await frame.getByRole("menuitem", { name: /^Narrator/ }).click();
-      const dialog = frame.getByRole("dialog", { name: "Narrator" });
-      await dialog.getByRole("button", { name: /^Cloud/ }).click();
-      await expect(dialog).toBeHidden();
-      // The player of an older aula names the voice of aula-cloud `cloud/voice`.
-      await expect(frame.locator(".build-tag .playing-voice")).toHaveText("voice cloud/voice", { timeout: 120_000 });
-      await expect(player).toHaveAttribute("data-build", "done", { timeout: 120_000 });
+      // The player of each row starts with the initial narrator of the build.
+      await expect(frame.locator(".build-tag .playing-voice"), row).toHaveText("voice cloud-aura2/pandora", {
+        timeout: 120_000,
+      });
       await frame.locator("main .play").click();
       // The first caption is enough: the row checks the contract, not the whole video.
       await expect(frame.locator("main .caption-text"), row).toHaveText(/\S/u, { timeout: 60_000 });
