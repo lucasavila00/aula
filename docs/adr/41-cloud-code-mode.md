@@ -1,8 +1,12 @@
 # ADR 41: Code mode shows the infrastructure; the regular mode shows videos
 
+An agent writes the code of the videos. A person watches the videos, reviews them and publishes them.
+
 ## Decision
 
-The aula-cloud web app has two modes. The **regular mode** is for a person who watches, reviews and publishes videos. **Code mode** is for whoever wants to see the infrastructure below the videos: git, the commits, the raw code, and why something happens at the deepest level. It adds these to the same pages.
+The aula-cloud web app is for the person, and it has two modes. The **regular mode** shows the videos. **Code mode** also shows what is below them: git, the commits, the raw code and the builds. It is for whoever wants to know why something happens, at the deepest level.
+
+For example, a draft changes every video, and a person asks why. Code mode shows the answer in the code diff: a file in `shared/` that all the videos use changed, or the theme of the playlist changed. Git is how the app stores the videos, so the answer is always there.
 
 One rule decides what a page shows:
 
@@ -31,17 +35,21 @@ Code mode is off by default, and it usually stays off. A person turns it on in t
 - **Code mode is not a permission.** It hides controls and text. A person who opens the URL of a code page sees that page ([ADR 25](25-cloud-visibility.md)).
 - **A URL can contain an id.** The rule is for what the page shows, not for its address.
 
+## The agent
+
+The agent always works in code mode. The MCP tools have no modes: they give the agent the branches, the commits, the pipeline ids and the errors, because it writes the code and pushes it with git.
+
+The video card of the MCP tools is for the person in the chat. It always follows the regular mode, and it has no switch.
+
 ## Where the rule does not apply
 
 | Place | What it shows |
 | --- | --- |
 | The form that creates a project | The id, because the person chooses it there. |
 | **About** in the profile menu | The version and the commit of the install. They identify the app, not a project. |
-| The text that the MCP tools give to an agent | Branches, commits and pipeline ids. The agent needs them for git. |
-| The video card of the MCP tools | Always the regular mode. A person reads the card, and it has no switch. |
 
 ## Why
 
-Most people open the app to watch a video and decide if it is ready. A hash or a branch id does not help them decide, and it takes the place of the name that does. Sometimes a person wants to look below the videos, at the git history, the code or the steps of a build. The app keeps all of that one switch away.
+Most people open the app to watch a video and decide if it is ready. A hash or a branch id does not help them decide, and it takes the place of the name that does. When a person does want to look below the videos, the app has it one switch away.
 
 One rule for all pages also decides each new page: if a value is an id, a commit or a pipeline detail, it goes in code mode.
