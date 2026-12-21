@@ -53,6 +53,6 @@
     "aula-video": "workspace:*",
     "aula-project": "workspace:*",
     "@beff/client": "^1.0.1",
-    "@beff/diy": "^0.0.38"
+    "@beff/diy": "^0.0.39"
   }
 }

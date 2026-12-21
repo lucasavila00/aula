@@ -51,7 +51,7 @@
     "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo"
   },
   "dependencies": {
-    "@beff/diy": "^0.0.38"
+    "@beff/diy": "^0.0.39"
   },
   "devDependencies": {
     "rolldown": "^1.4.0",
