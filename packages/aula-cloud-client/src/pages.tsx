@@ -75,7 +75,7 @@ import {
 } from "aula-cloud-core";
 import type { Link as LinkOf } from "aula-inertia";
 import { Link, navigate, useAction } from "aula-inertia/react";
-import { useState, type FormEvent, type MouseEvent, type ReactNode } from "react";
+import { useState, type FormEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { TopBar, type TopBarAction, type TopBarData } from "aula-ui";
 import { Icon, type IconName } from "aula-ui/icon";
 import { Playlist, type PlaylistSeries, type PlaylistStrings, type PlaylistVideo } from "aula-ui/playlist";
@@ -357,14 +357,12 @@ function Shell({
   bar,
   actions,
   tabs,
-  onRename,
   children,
 }: {
   capabilities: Capabilities<CloudInertiaCapability>;
   bar: TopBarData;
   actions?: readonly TopBarAction[] | null | undefined;
   tabs?: ReactNode | null | undefined;
-  onRename?: ((name: string) => void) | null | undefined;
   children: ReactNode;
 }) {
   const { url } = usePage();
@@ -373,7 +371,6 @@ function Shell({
       <TopBar
         data={bar}
         actions={actions}
-        onRename={onRename}
         onNavigate={(href) => visitHref(capabilities, href)}
         onSignOut={() => signOut(capabilities)}
         onCodeModeChange={(on) => changeCodeMode(capabilities, on, url)}
@@ -750,6 +747,45 @@ const renameDraft = (
   void capabilities.inertia.post("/actions/draft/rename", { repository, branch, name });
 };
 
+/** The name of a draft in the heading of its page: a button that gives a text field. Enter saves the
+ * field, and Escape or a click out of it cancels. */
+function DraftName({ name, onRename }: { name: string; onRename: (name: string) => void }) {
+  const [editing, setEditing] = useState(false);
+  if (!editing) {
+    return (
+      <button
+        type="button"
+        className="-mx-1 cursor-text rounded-md border-0 bg-transparent px-1 py-0 text-left wrap-anywhere text-inherit [font:inherit] hover:bg-kumo-tint"
+        title="Rename the draft"
+        onClick={() => setEditing(true)}
+      >
+        {name}
+      </button>
+    );
+  }
+  const keys = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === "Enter") {
+      const next = event.currentTarget.value.trim();
+      setEditing(false);
+      if (next !== "" && next !== name) onRename(next);
+    } else if (event.key === "Escape") {
+      setEditing(false);
+    }
+  };
+  return (
+    <input
+      aria-label="Name"
+      defaultValue={name}
+      // The field shows on a click of the name: the person types the new name at once.
+      ref={(field) => field?.focus()}
+      onKeyDown={keys}
+      onBlur={() => setEditing(false)}
+      size={Math.max(4, name.length + 1)}
+      className="-mx-1 max-w-[calc(100%+0.5rem)] min-w-0 rounded-md border-0 bg-kumo-base px-1 py-0 text-inherit ring-1 ring-kumo-brand [font:inherit] focus-visible:outline-none"
+    />
+  );
+}
+
 /** The look and the label of the state dot of a draft. */
 const draftDot = (state: DraftState, check: Check): { readonly label: string; readonly className: string } => {
   if (state === "published") return { label: "Published", className: "bg-kumo-info" };
@@ -1118,7 +1154,7 @@ function HeadBanner({
 /** The page of a draft, in the order of a review: its name and branch with Close and Publish, why
  * Publish refused, its errors in code mode, its two tabs (Changes from its base, the default, and
  * the Videos of its newest passed build), and in code mode the commits that Publish squashes. A
- * click on the name in the top bar renames the draft. Code mode adds the ids, the commit hash and
+ * click on the name renames the draft. Code mode adds the ids, the commit hash and
  * the code diff against its reviewed base. */
 export function Branch(
   props: BranchProps & StoryArtifacts & { readonly capabilities: Capabilities<CloudInertiaCapability> },
@@ -1160,13 +1196,12 @@ export function Branch(
       capabilities={capabilities}
       bar={bar}
       actions={draftActions(capabilities, repository, branch, commit, state, check, changes)}
-      onRename={(next) => renameDraft(capabilities, repository, branch, next)}
     >
       <div className={REVIEW}>
         <div className="flex flex-col gap-2">
           <div className="flex flex-wrap items-center gap-3">
-            <Text variant="heading" size="lg" as="h1">
-              {name}
+            <Text variant="heading" size="lg" as="h1" DANGEROUS_className="max-w-full min-w-0">
+              <DraftName name={name} onRename={(next) => renameDraft(capabilities, repository, branch, next)} />
             </Text>
             <StateBadge state={state} />
             <span className="ml-auto flex items-center gap-2">

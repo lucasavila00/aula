@@ -55,6 +55,13 @@ const openVideo =
 
 export const RealPublished: Story = { args: realDraftPublished };
 export const DerivedPassed: Story = { args: realDraftPassed };
+/** A click on the name in the heading gives the field that renames the draft. */
+export const Rename: Story = {
+  args: realDraftPassed,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole("button", { name: realDraftPassed.name }));
+  },
+};
 export const DerivedBuilding: Story = { args: realDraftBuilding };
 export const DerivedFailed: Story = { args: realDraftFailed };
 export const Empty: Story = { args: branchEmptyWriter };

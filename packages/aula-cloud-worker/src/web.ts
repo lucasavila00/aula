@@ -66,7 +66,7 @@ import {
 } from "aula-cloud-core";
 import { away, createServer, failure, pageAt, redirect, type Reply } from "aula-inertia/server";
 
-import { barOf, shownRepositories, versionOfBuild } from "./bar.ts";
+import { barOf, shownRepositories } from "./bar.ts";
 import { behindOfBuild } from "./behind.ts";
 import { readPipeline, readSnapshot, readThumbnail, retryPipeline } from "./build.ts";
 import {
@@ -289,6 +289,17 @@ const stageSeconds = (
 
 const valueOrNull = <T>(value: T | null | undefined): T | null | undefined => (value == null ? null : value);
 
+/** The version of main that the build of `commit` is, or null. */
+async function versionOfBuild(
+  capabilities: Capabilities<BindingsCapability>,
+  repository: string,
+  branch: string,
+  commit: string,
+): Promise<number | null | undefined> {
+  if (branch !== "main") return null;
+  return (await versionsOfRepository(capabilities, repository)).find((version) => version.commit === commit)?.number;
+}
+
 /** A pipeline row of a list or a detail page: its row and its time and version. */
 async function pipelineRowOf(
   capabilities: Capabilities<BindingsCapability>,
@@ -448,7 +459,7 @@ async function mainPage(
   const refs = await refsOf(capabilities, repository);
   if (refs == null) return failure(404, `there is no repository ${repository}`);
   const { kind, series } = await publishedOf(capabilities, repository, refs);
-  const bar = await barOf(capabilities, request, { page: "project", repository });
+  const bar = await barOf(capabilities, request, { page: "repository", repository });
   return { bar, repository, kind, series };
 }
 
@@ -495,18 +506,11 @@ async function videoLinkPage(
       const known = site.videos[0];
       if (known == null) return failure(404, "no video at this link");
       const frame = await videoFrame(known.page);
-      const where = { page: "video", pipeline: current, title: known.title, href, pinned: true } as const;
-      const bar = await barOf(capabilities, request, where);
+      const bar = await barOf(capabilities, request, { page: "video", repository, title: known.title, href });
       return { bar, repository, video: known.id, title: known.title, frame };
     }
     const frame = await mediaUrl(capabilities, build.site, "", user);
-    const bar = await barOf(capabilities, request, {
-      page: "video",
-      pipeline: current,
-      title: repository,
-      href,
-      pinned: true,
-    });
+    const bar = await barOf(capabilities, request, { page: "repository", repository });
     return { bar, repository, video: "", title: repository, frame };
   }
   if ("errors" in build || !build.videos.includes(video)) {
@@ -517,8 +521,7 @@ async function videoLinkPage(
   const known = site?.videos.find((one) => one.id === video);
   if (known == null) return failure(404, "no video at this link");
   const frame = await videoFrame(known.page);
-  const where = { page: "video", pipeline: current, title: known.title, href, pinned: commit != null } as const;
-  const bar = await barOf(capabilities, request, where);
+  const bar = await barOf(capabilities, request, { page: "video", repository, title: known.title, href });
   return { bar, repository, video, title: known.title, frame };
 }
 
@@ -556,7 +559,7 @@ async function branchesPage(
     });
   }
   return {
-    bar: await barOf(capabilities, request, { page: "project", repository }),
+    bar: await barOf(capabilities, request, { page: "repository", repository }),
     repository,
     branches: rows.toSorted((a, b) => b.time.localeCompare(a.time) || a.branch.localeCompare(b.branch)),
   };
@@ -592,11 +595,7 @@ async function commitsPage(
     })),
   );
   const name = branch === "main" ? branch : await displayDraftName(capabilities, repository, branch);
-  const where =
-    branch === "main"
-      ? ({ page: "project", repository } as const)
-      : ({ page: "draft", repository, branch, name } as const);
-  const bar = await barOf(capabilities, request, where);
+  const bar = await barOf(capabilities, request, { page: "repository", repository });
   return { bar, repository, name, branch, commits, offset, hasMore };
 }
 
@@ -641,7 +640,7 @@ async function commitPage(
   const name =
     branch == null ? null : branch === "main" ? branch : await displayDraftName(capabilities, repository, branch);
   return {
-    bar: await barOf(capabilities, request, { page: "commit", repository, commit: commit.hash, pipeline: newest }),
+    bar: await barOf(capabilities, request, { page: "repository", repository }),
     repository,
     name,
     branch,
@@ -752,7 +751,7 @@ async function branchPage(
     draftChangesHref(repository, branch, video),
   );
   return {
-    bar: await barOf(capabilities, request, { page: "draft", repository, branch, name }),
+    bar: await barOf(capabilities, request, { page: "repository", repository }),
     repository,
     name,
     branch,
@@ -817,7 +816,7 @@ async function repositoryBuildsPage(
   const now = capabilities.clock.wall();
   const rows = await pipelineRecords(capabilities, repository, null, before);
   const builds: PipelineRow[] = await Promise.all(rows.map((row) => pipelineRowOf(capabilities, row, now)));
-  return { bar: await barOf(capabilities, request, { page: "project", repository }), repository, builds };
+  return { bar: await barOf(capabilities, request, { page: "repository", repository }), repository, builds };
 }
 
 /** The page of the deployments of every repository: the build pipelines of main (one for each
@@ -846,7 +845,7 @@ async function repositoryDeploymentsPage(
   const now = capabilities.clock.wall();
   const rows = await pipelineRecords(capabilities, repository, "main", before);
   const deployments = await Promise.all(rows.map((row) => deploymentRowOf(capabilities, row, now)));
-  return { bar: await barOf(capabilities, request, { page: "project", repository }), repository, deployments };
+  return { bar: await barOf(capabilities, request, { page: "repository", repository }), repository, deployments };
 }
 
 /** The page of one pipeline: its state, its steps and times, the step that failed and the errors (R2),
@@ -878,7 +877,7 @@ async function pipelinePage(
     steps: built != null && built.steps != null ? built.steps : null,
   };
   const newest = await newestPipeline(capabilities, row);
-  const bar = await barOf(capabilities, request, { page: "build", pipeline: row });
+  const bar = await barOf(capabilities, request, { page: "repository", repository: row.repository });
   return { bar, pipeline, retryable: newest == null || !pipelineIsActive(newest) };
 }
 
@@ -900,7 +899,7 @@ async function historyPage(
       return { ...version, summary: changes == null ? null : changesLine(changes) };
     }),
   );
-  return { bar: await barOf(capabilities, request, { page: "project", repository }), repository, versions: rows };
+  return { bar: await barOf(capabilities, request, { page: "repository", repository }), repository, versions: rows };
 }
 
 /** The version `number` of a repository. The cache can be behind git (KV is eventually
@@ -930,7 +929,7 @@ async function versionPage(
   if (version == null) return failure(404, `${repository} has no version ${String(number)}`);
   const state = await stateOf(capabilities, repository, version.commit);
   return {
-    bar: await barOf(capabilities, request, { page: "version", repository, version: version.number }),
+    bar: await barOf(capabilities, request, { page: "repository", repository }),
     repository,
     version,
     draftName: await displayDraftName(capabilities, repository, version.draft),
@@ -976,7 +975,7 @@ async function draftVideoDiffPage(
   const href = draftChangesHref(repository, branch, videoId);
   const name = await displayDraftName(capabilities, repository, branch);
   return {
-    bar: await barOf(capabilities, request, { page: "video-diff", repository, title: video.title, href }),
+    bar: await barOf(capabilities, request, { page: "video", repository, title: video.title, href }),
     repository,
     video,
     changes,
@@ -1011,7 +1010,7 @@ async function versionVideoDiffPage(
   const state = await stateOf(capabilities, repository, version.commit);
   const href = versionChangesHref(repository, version.number, videoId);
   return {
-    bar: await barOf(capabilities, request, { page: "video-diff", repository, title: video.title, href }),
+    bar: await barOf(capabilities, request, { page: "video", repository, title: video.title, href }),
     repository,
     video,
     changes,
@@ -1048,7 +1047,7 @@ async function codePage(
     : kind === "blob"
       ? { repo: repository, ref, tab: "files", path: slash < 0 ? "" : path.slice(0, slash), file: path }
       : { repo: repository, ref, tab: "files", path, file: null };
-  return { bar: await barOf(capabilities, request, { page: "project", repository }), repository, location };
+  return { bar: await barOf(capabilities, request, { page: "repository", repository }), repository, location };
 }
 
 /** The page of a draft. */
