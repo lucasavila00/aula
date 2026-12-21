@@ -41,9 +41,7 @@ import {
 } from "cloudflare:workers";
 
 import {
-  type HostData,
   type BuildMetadata,
-  type BuildBuilt,
   type MissingCue,
   type NarratorPick,
   cueHash,
@@ -74,19 +72,30 @@ import { pipelineOwner, type Results } from "./pipeline.ts";
 import {
   archivedRepository,
   currentPipeline,
-  stagesOf,
-  type Stage,
+  stepsOf,
   pipelineIdOf,
   pipelineIsActive,
   pipelineOf,
   pipelinesOf,
   newestPipeline,
   newPublishPipeline,
-  setPipelineStep,
-  type PipelineKind,
   type PipelineRecord,
   type PipelineStart,
 } from "./records.ts";
+import {
+  type BuildView,
+  type StepName,
+  type PipelineKind,
+  type SiteRun,
+  type StepInput,
+  type StepOutcome,
+  type PhaseTime,
+  type PipelineFile,
+  type StoredFile,
+  buildView,
+  pipelineFileKey,
+  stepFileKey,
+} from "./pipeline-types.ts";
 import { historyOf, MAIN, password, PUBLISH_SECONDS, pushRefs, repository as openRepository } from "./repos.ts";
 import { objectId, onePack, publishBase, squashBytes, squashedOf } from "./squash.ts";
 import { keptSite, siteId, storeSite } from "./upload.ts";
@@ -94,35 +103,8 @@ import { keptSite, siteId, storeSite } from "./upload.ts";
 /** The version of @beff/aula, which the build of the Worker writes in (scripts/build.ts). */
 declare const AULA_VERSION: string;
 
-/** The time of one step of a pipeline, in milliseconds. */
-export interface StepTime {
-  readonly step: string;
-  readonly ms: number;
-}
+const narrationFailure = (error: string): StepOutcome<"narration"> => ({ _tag: "failed", error });
 
-/** The result of a build pipeline, in R2 at pipelines/<pipeline id>.json: the id of its site and the folder of
- * each video, or its errors and its end state (`failed`: the video or the repository is wrong;
- * `refused`: over `buildsPerPersonPerHour`; `stopped`: the cause is the install); and the time of
- * each step. */
-export type Built = (
-  | ({
-      readonly site: string;
-      readonly videos: readonly string[];
-      readonly initialVoice: "any" | "cloud";
-    } & (
-      | { readonly stage: "site"; readonly script: Pick<BuildBuilt, "aula" | "videos" | "cues"> }
-      | {
-          readonly stage: "narration";
-          readonly preparedVoices: HostData["narration"]["narrators"];
-          readonly narrators: Record<string, NarratorPick>;
-        }
-    ))
-  | { readonly errors: string; readonly state: "failed" | "refused" | "stopped" }
-) & {
-  readonly steps?: readonly StepTime[] | null | undefined;
-};
-
-const pipelineKey = (pipelineId: string): string => `pipelines/${pipelineId}.json`;
 const snapshotKey = (pipelineId: string): string => `pipelines/${pipelineId}.snapshot.json`;
 /** The thumbnail of a video of a pipeline, in R2. */
 const thumbnailKey = (pipelineId: string, video: string): string => `pipelines/${pipelineId}/${video}/thumbnail.png`;
@@ -140,10 +122,10 @@ export async function readThumbnail(
 export async function readPipeline(
   capabilities: Capabilities<BindingsCapability>,
   pipelineId: string,
-): Promise<Built | null | undefined> {
-  const object = await capabilities.bindings.BUNDLES.get(pipelineKey(pipelineId));
+): Promise<BuildView | null | undefined> {
+  const object = await capabilities.bindings.BUNDLES.get(pipelineFileKey(pipelineId));
   // The app wrote it.
-  return object == null ? null : object.json<Built>();
+  return object == null ? null : buildView(await object.json<PipelineFile>());
 }
 
 /** The snapshot of the pipeline `pipelineId` (`snapshot` of the metadata file of `aula site`), or null
@@ -167,7 +149,7 @@ export async function retryPipeline(
   capabilities: Capabilities<BindingsCapability>,
   id: string,
   by: string,
-  from?: Stage | null | undefined,
+  from?: StepName | null | undefined,
   change?: (NarratorPick & { video: string }) | null | undefined,
 ): Promise<Retried> {
   const previous = await pipelineOf(capabilities, id);
@@ -180,16 +162,16 @@ export async function retryPipeline(
     refused: `the ${previous.kind} of ${previous.repository}@${previous.commit} has a pipeline that is not ended (${newest.kind} ${String(newest.n)} is ${newest.state}): retry it when it ends`,
   });
   if (pipelineIsActive(newest)) return busy();
-  const stages = await stagesOf(capabilities, previous.id);
-  const retry = from ?? stages.find((stage) => stage.state !== "passed")?.name ?? "site";
-  if (retry === "narration" && !stages.some((stage) => stage.name === "site" && stage.state === "passed")) {
+  const stages = await stepsOf(capabilities, previous.id);
+  const retry = from ?? stages.find((stage) => stage.state !== "passed")?.step ?? "site";
+  if (retry === "narration" && !stages.some((stage) => stage.step === "site" && stage.state === "passed")) {
     return { refused: "the site step must pass before retrying narration" };
   }
   const prior = await readPipeline(capabilities, previous.id);
   let overrides = await getNarrators(capabilities.bindings, previous.id);
   if (change != null) {
     const current = await currentPipeline(capabilities, "build", previous.repository, previous.commit);
-    if (current?.id !== previous.id || prior == null || "errors" in prior || prior.stage !== "narration")
+    if (current?.id !== previous.id || prior == null || "errors" in prior)
       return { refused: "select the current passed pipeline" };
     if (!prior.videos.includes(change.video)) return { refused: "the site has no such video" };
     const { narrator, preNarrators } = change;
@@ -202,7 +184,6 @@ export async function retryPipeline(
     repository: previous.repository,
     branch: previous.branch,
     commit: previous.commit,
-    video: previous.video,
     pushedBy: by,
   };
   const next = pipelineIdOf(input, newest.n + 1);
@@ -279,19 +260,14 @@ interface PipelineLog {
 
 /** The steps of a pipeline. `next` ends the step now and starts the next one; `end` ends the last one.
  * Each end logs a JSON line (in `wrangler tail`, the Workers logs and the output of `aula-cloud
- * dev`), and each start writes the step where list reads it (`write`). */
+ * dev`). */
 interface Steps {
   next(step: string): Promise<void>;
-  end(): readonly StepTime[];
+  end(): readonly PhaseTime[];
 }
 
-function recordSteps(
-  capabilities: Capabilities<WallClockCapability>,
-  log: PipelineLog,
-  started: number,
-  write: ((step: string) => Promise<void>) | null | undefined,
-): Steps {
-  const times: StepTime[] = [];
+function recordSteps(capabilities: Capabilities<WallClockCapability>, log: PipelineLog, started: number): Steps {
+  const times: PhaseTime[] = [];
   // From the push (or the call of publish) to the start of the pipeline.
   let step = "wait";
   let at = started;
@@ -306,7 +282,6 @@ function recordSteps(
     async next(name) {
       close();
       step = name;
-      await write?.(step);
     },
     end() {
       if (!finished) {
@@ -321,7 +296,7 @@ function recordSteps(
 const seconds = (ms: number): string => `${String(Math.round(ms / 1000))} s`;
 
 /** The steps of a build as one line of list: `npm ci 31 s · aula check 6 s (total 37 s)`. */
-export function stepLine(times: readonly StepTime[]): string {
+export function stepLine(times: readonly PhaseTime[]): string {
   const total = times.reduce((sum, { ms }) => sum + ms, 0);
   return `${times.map(({ step, ms }) => `${step} ${seconds(ms)}`).join(" · ")} (total ${seconds(total)})`;
 }
@@ -358,8 +333,7 @@ async function containerBytes(container: Container, path: string): Promise<Uint8
 }
 
 interface Attempt {
-  readonly built: Built;
-  readonly step: string | null | undefined;
+  readonly built: SiteRun;
   /** The snapshot JSON of the built tree when the build passed. */
   readonly snapshot?: string | null | undefined;
 }
@@ -370,7 +344,7 @@ interface Kind {
 }
 
 /** What publish did: the new version, or why it refused. */
-export type Published = { readonly version: Version; readonly built: Built } | { readonly refused: string };
+export type Published = { readonly version: Version; readonly built: BuildView } | { readonly refused: string };
 
 /** The version of the installed aula CLI of the repository (`version` of
  * node_modules/@beff/aula-cli/package.json), or null when the Container has none: the one fact that
@@ -386,7 +360,7 @@ async function containerAulaVersion(container: Container): Promise<string | null
 
 /** The step times of list, with the phases of the metadata file (`check`, `narration`, `site`) in
  * place of the time of the whole `aula site` command. */
-function withMetadataTimes(times: readonly StepTime[], metadata: BuildMetadata): readonly StepTime[] {
+function withMetadataTimes(times: readonly PhaseTime[], metadata: BuildMetadata): readonly PhaseTime[] {
   const phases = buildSteps(metadata);
   return times.flatMap((entry) => (entry.step === "aula site" ? phases : [entry]));
 }
@@ -395,18 +369,23 @@ function withMetadataTimes(times: readonly StepTime[], metadata: BuildMetadata):
  * snapshot, each at a key of the pipeline (ADR 33: written once). A write gives the result that R2 has
  * after it: when R2 had one, the first write wins. */
 const resultsIn = (capabilities: Capabilities<BindingsCapability>): Results => ({
-  read: async (pipeline) => await readPipeline(capabilities, pipeline),
+  read: async (key) => (await capabilities.bindings.BUNDLES.get(key))?.json<StoredFile>(),
   snapshot: async (pipeline) => {
     const object = await capabilities.bindings.BUNDLES.get(snapshotKey(pipeline));
     return await object?.text();
   },
   write: async (pipeline, built, snapshot) => {
+    const key = "kind" in built ? pipelineFileKey(pipeline) : stepFileKey(pipeline, built.step);
     // A successful result commits the snapshot. A retry can supply it even if the result already exists.
-    if (!("errors" in built) && snapshot != null) {
-      await capabilities.bindings.BUNDLES.put(snapshotKey(pipeline), snapshot, once());
+    if (built.outcome._tag === "passed" && snapshot != null) {
+      await capabilities.bindings.BUNDLES.put(
+        snapshotKey("kind" in built ? pipeline : pipeline + "/" + built.step),
+        snapshot,
+        once(),
+      );
     }
-    if ((await capabilities.bindings.BUNDLES.put(pipelineKey(pipeline), JSON.stringify(built), once())) == null) {
-      const stored = await readPipeline(capabilities, pipeline);
+    if ((await capabilities.bindings.BUNDLES.put(key, JSON.stringify(built), once())) == null) {
+      const stored = await resultsIn(capabilities).read(key);
       if (stored == null) throw new Error(`R2 refused the result of ${pipeline} and has none`);
       return stored;
     }
@@ -502,9 +481,7 @@ export class Pipeline extends DurableObject<Env> {
           const createdAt = parseTime(row.created_at);
           const started = Number.isNaN(createdAt) ? this.capabilities.clock.wall() : createdAt;
           const log: PipelineLog = { repository: row.repository, commit: row.commit };
-          const steps = recordSteps(this.capabilities, log, started, async (step) => {
-            await setPipelineStep(this.capabilities, id, `site: ${step}`);
-          });
+          const steps = recordSteps(this.capabilities, log, started);
           let attempt: Attempt;
           try {
             if (copy != null) return await this.copySite(copy, id);
@@ -515,12 +492,10 @@ export class Pipeline extends DurableObject<Env> {
             const message = error instanceof Error ? error.message : String(error);
             attempt = {
               built: { errors: `the build stopped:\n${message}`, state: "stopped", steps: steps.end() },
-
-              step: null,
             };
           }
           ended(log, attempt.built);
-          return { built: attempt.built, step: attempt.step, snapshot: attempt.snapshot };
+          return { built: attempt.built, snapshot: attempt.snapshot };
         },
         (site) => this.narrate(id, site),
         copy,
@@ -529,33 +504,31 @@ export class Pipeline extends DurableObject<Env> {
   }
 
   /** Only the site result has the script. Retries reuse it without running the repository. */
-  private async narrate(id: string, site: Extract<Built, { stage: "site" }>): Promise<Built> {
+  private async narrate(id: string, site: StepInput<"narration">): Promise<StepOutcome<"narration">> {
     const result = await settled(this.finishNarration(id, site));
     if (result._tag === "Right") return result.right;
     const message = result.left instanceof Error ? result.left.message : String(result.left);
-    return { state: "stopped", errors: `the narration stopped:\n${message}`, steps: site.steps };
+    return { _tag: "stopped", error: `the narration stopped:\n${message}` };
   }
 
-  private async finishNarration(id: string, site: Extract<Built, { stage: "site" }>): Promise<Built> {
-    const started = this.capabilities.clock.wall();
-    const steps = () => [...(site.steps ?? []), { step: "narration", ms: this.capabilities.clock.wall() - started }];
-    const fail = (errors: string): Built => ({ state: "failed", errors, steps: steps() });
+  private async finishNarration(id: string, site: StepInput<"narration">): Promise<StepOutcome<"narration">> {
     const { script } = site;
     const { language } = settings(this.env);
-    if (language !== "en" && language !== "es" && language !== "pt-BR") return fail(`unknown language ${language}`);
+    if (language !== "en" && language !== "es" && language !== "pt-BR")
+      return narrationFailure(`unknown language ${language}`);
     const offered = await voices(this.env);
     const overrides = await getNarrators(this.env, id);
     const picks = new Map<string, NarratorPick>();
     for (const video of script.videos) {
       const { narrator, preNarrators } = Object.hasOwn(overrides, video.id) ? (overrides[video.id] ?? video) : video;
       const problem = invalidPick(video.id, { narrator, preNarrators }, site.initialVoice, offered);
-      if (problem != null) return fail(problem);
+      if (problem != null) return narrationFailure(problem);
       picks.set(video.id, { narrator, preNarrators });
     }
     const entries = new Map<string, MissingCue>();
     for (const { video, key } of script.cues) {
       const pick = picks.get(video);
-      if (pick == null || key.language !== language.toLowerCase()) return fail(`invalid cue of ${video}`);
+      if (pick == null || key.language !== language.toLowerCase()) return narrationFailure(`invalid cue of ${video}`);
       for (const voice of pick.preNarrators) {
         const hash = await cueHash(voice, key);
         entries.set(hash, { hash, key, voice });
@@ -579,14 +552,14 @@ export class Pipeline extends DurableObject<Env> {
         COMMAND_TIMEOUT_MS,
       );
       if (install.code !== 0)
-        return fail(`install of aula ${script.aula} failed:
+        return narrationFailure(`install of aula ${script.aula} failed:
 ${tail(install.output)}`);
       const wrote = await runCommand(container, ["tee", "missing.json"], {
         cwd: folder,
         timeoutMs: COMMAND_TIMEOUT_MS,
         stdin: new Response(JSON.stringify(missing)).body,
       });
-      if (wrote.code !== 0) return fail("cannot write missing.json");
+      if (wrote.code !== 0) return narrationFailure("cannot write missing.json");
       const made = await run(
         container,
         ["./node_modules/.bin/aula", "narrate", "missing.json", "out", "--narrator-url", `http://${NARRATION_HOST}`],
@@ -594,30 +567,26 @@ ${tail(install.output)}`);
         BUILD_TIMEOUT_MS,
       );
       if (made.code !== 0)
-        return fail(`aula narrate failed:
+        return narrationFailure(`aula narrate failed:
 ${tail(made.output)}`);
       for (const { hash } of missing) {
         const data = await containerBytes(container, `${folder}/out/${hash}`);
-        if (data == null || data.length === 0) return fail(`missing narration cue ${hash}`);
+        if (data == null || data.length === 0) return narrationFailure(`missing narration cue ${hash}`);
         await bucket.put(cueKey(hash), data, once());
-        if ((await bucket.head(cueKey(hash))) == null) return fail(`missing narration cue ${hash}`);
+        if ((await bucket.head(cueKey(hash))) == null) return narrationFailure(`missing narration cue ${hash}`);
       }
     }
     const narrators = Object.fromEntries(picks);
-    return {
-      site: site.site,
-      videos: site.videos,
-      stage: "narration",
-      initialVoice: site.initialVoice,
-      narrators,
-      preparedVoices: preparedVoices(narrators, offered),
-      steps: steps(),
-    };
+    return { _tag: "passed", result: { narrators, preparedVoices: preparedVoices(narrators, offered) } };
   }
 
   private async copySite(source: string, id: string) {
-    const built = await readPipeline(this.capabilities, source + "/site");
-    if (built == null || "errors" in built || built.stage !== "site") throw new Error("the site result is missing");
+    const file = await resultsIn(this.capabilities).read(stepFileKey(source, "site"));
+    const built =
+      file != null && "step" in file && file.step === "site" && file.outcome._tag === "passed"
+        ? file.outcome.result
+        : null;
+    if (built == null) throw new Error("the site result is missing");
     const bucket = this.capabilities.bindings.BUNDLES;
     const snapshot = await bucket.get(snapshotKey(source + "/site"));
     if (snapshot == null) throw new Error("the site snapshot is missing: retry from site");
@@ -629,21 +598,30 @@ ${tail(made.output)}`);
           ...once(),
         });
     }
-    return { built, step: "site", snapshot: await snapshot.text() };
+    return { built, snapshot: await snapshot.text() };
   }
 
   async publishCopy(input: PipelineStart, source: string): Promise<void> {
     const id = this.doName();
     if (pipelineIdOf(input, 1) !== id) throw new Error("incorrect publish pipeline");
     const site = await this.copySite(source, id);
-    const narration = await readPipeline(this.capabilities, source + "/narration");
-    if (narration == null || "errors" in narration || narration.stage !== "narration")
-      throw new Error("the narration result is missing");
     const results = resultsIn(this.capabilities);
-    await this.env.BUNDLES.put(`pipelines/${id}/picks.json`, JSON.stringify(narration.narrators), once());
-    await results.write(id + "/site", site.built, site.snapshot);
-    await results.write(id + "/narration", narration, null);
-    await results.write(id, narration, site.snapshot);
+    const file = await results.read(pipelineFileKey(source));
+    if (file == null || !("kind" in file) || file.outcome._tag !== "passed")
+      throw new Error("the narration result is missing");
+    const { results: passed } = file.outcome;
+    await this.env.BUNDLES.put(`pipelines/${id}/picks.json`, JSON.stringify(passed.narration.narrators), once());
+    await results.write(
+      id,
+      { step: "site", outcome: { _tag: "passed", result: passed.site }, ms: null, copiedFrom: source },
+      site.snapshot,
+    );
+    await results.write(
+      id,
+      { step: "narration", outcome: { _tag: "passed", result: passed.narration }, ms: null, copiedFrom: source },
+      null,
+    );
+    await results.write(id, { ...file, times: [], phases: [] }, site.snapshot);
     await newPublishPipeline(this.capabilities, input, isoTime(this.capabilities.clock.wall()), {
       site: site.built.site,
       source,
@@ -662,8 +640,6 @@ ${tail(made.output)}`);
     if (ready.code !== 0) {
       return {
         built: { errors: `the Container did not start:\n${tail(ready.output)}`, state: "stopped", steps: steps.end() },
-
-        step: "Container start",
       };
     }
     await steps.next("git checkout");
@@ -718,8 +694,6 @@ ${tail(made.output)}`);
           state: "stopped",
           steps: steps.end(),
         },
-
-        step: "git checkout",
       };
     }
     let initialVoice: "any" | "cloud" = "any";
@@ -729,7 +703,7 @@ ${tail(made.output)}`);
       if (name === "aula site") {
         aulaVersion = await containerAulaVersion(container);
         const refused = aulaVersion == null ? NO_CLI : tooOldAula(aulaVersion, AULA_VERSION);
-        if (refused != null) return { built: { errors: refused, state: "failed", steps: steps.end() }, step: name };
+        if (refused != null) return { built: { errors: refused, state: "failed", steps: steps.end() } };
         const file = await containerCat(container, `${SOURCE}/aula.json`);
         const config = parseJson(file.output);
         initialVoice =
@@ -743,8 +717,6 @@ ${tail(made.output)}`);
               state: "failed",
               steps: steps.end(),
             },
-
-            step: name,
           };
       }
       const timeout = name === "aula site" ? BUILD_TIMEOUT_MS : COMMAND_TIMEOUT_MS;
@@ -770,8 +742,6 @@ ${tail(made.output)}`);
       if (ran.code !== 0) {
         return {
           built: { errors: `${name} failed:\n${tail(ran.output)}`, state: "failed", steps: steps.end() },
-
-          step: name,
         };
       }
     }
@@ -781,21 +751,16 @@ ${tail(made.output)}`);
       metadataFile.code === 0
         ? parseMetadata(metadataFile.output, aulaVersion)
         : { refused: noMetadata(metadataFile.output) };
-    if ("refused" in parsed)
-      return { built: { errors: parsed.refused, state: "failed", steps: steps.end() }, step: "aula site" };
+    if ("refused" in parsed) return { built: { errors: parsed.refused, state: "failed", steps: steps.end() } };
     const metadata = parsed.value;
-    const timedSteps = (): readonly StepTime[] => withMetadataTimes(steps.end(), metadata);
+    const timedSteps = (): readonly PhaseTime[] => withMetadataTimes(steps.end(), metadata);
     if (metadata.result === "failed") {
       return {
         built: { errors: `aula site failed:\n${errorsText(metadata.errors)}`, state: "failed", steps: timedSteps() },
-
-        step: "aula site",
       };
     }
     const refuse = (check: string): Attempt => ({
       built: { errors: `the site of aula site is refused: ${check}`, state: "failed", steps: timedSteps() },
-
-      step: "aula site",
     });
     if (metadata.aula !== aulaVersion || !/^\d+\.\d+\.\d+(-[a-zA-Z0-9.-]+)?$/.test(metadata.aula))
       return refuse("invalid aula version");
@@ -816,8 +781,6 @@ ${tail(made.output)}`);
       if ("refused" in got) {
         return {
           built: { errors: `hosted files failed:\n${got.refused.message}`, state: "failed", steps: timedSteps() },
-
-          step: "hosted files",
         };
       }
     }
@@ -841,9 +804,8 @@ ${tail(made.output)}`);
     const kept = await keptSite(this.capabilities, id);
     if (kept != null) {
       return {
-        built: { site: kept.id, videos: kept.videos, stage: "site", initialVoice, script, steps: timedSteps() },
+        built: { site: kept.id, videos: kept.videos, initialVoice, script, steps: timedSteps() },
 
-        step: null,
         snapshot: `${JSON.stringify(metadata.snapshot)}\n`,
       };
     }
@@ -881,13 +843,12 @@ ${tail(made.output)}`);
       built: {
         site: stored.right.id,
         videos: stored.right.videos,
-        stage: "site",
+
         initialVoice,
         script,
         steps: timedSteps(),
       },
 
-      step: null,
       snapshot: `${JSON.stringify(metadata.snapshot)}\n`,
     };
   }
@@ -1090,7 +1051,7 @@ export class Publisher extends DurableObject<Env> {
 }
 
 /** Logs the end of a build: its result, and the time of each step. */
-function ended(log: PipelineLog, built: Built): void {
+function ended(log: PipelineLog, built: BuildView | SiteRun): void {
   const total = (built.steps ?? []).reduce((sum, { ms }) => sum + ms, 0);
   const result = "errors" in built ? "failed" : "passed";
   console.log(JSON.stringify({ message: "aula-cloud build ended", ...log, result, total, steps: built.steps }));

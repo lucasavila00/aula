@@ -1,13 +1,14 @@
 // The records of the pipelines and the archived repositories in D1: the lists, the pages and the top
-// bar of a video page read them. The videos, the errors and the snapshot of a pipeline stay in R2
+// bar of a video page read them. The step files, the pipeline file and the snapshot of a pipeline stay in R2
 // (`readPipeline` and `readSnapshot` of build.ts); no diff is stored. The history of a repository is
 // main in git, not here (ADR 31; cache.ts). The Worker makes the table on first use (`tables`): an
 // install has no schema step. Until aula v1 an install is disposable (ADR 27): a release changes
 // the table in place.
 //
 // A pipeline row has the id `<project>@<commit>/<kind>/<n>`, where `n` counts from 1 for each input of
-// the kind (kind, repository, commit and video). The newest pipeline that passed is the current pipeline of its
-// input: its site is the link of the commit.
+// the kind (kind, repository and commit). The newest pipeline that passed is the current pipeline of its
+// input: its site is the link of the commit. A pipeline has one step row for each step of the plan of
+// its kind (`PLANS` of pipeline-types.ts), inserted with it; its result files are in R2.
 //
 // The states of a pipeline (ADR 39): `accepted` → `queued` → `running` → `passed`, `failed`, `refused`
 // or `stopped`. Only the Durable Object `Pipeline` of a pipeline writes its row (pipeline.ts), and each write of a
@@ -16,56 +17,30 @@
 // its git repository and its sites stay, and deleting the row restores it.
 
 import type { Capabilities } from "@beff/diy";
-import type { Built } from "./build.ts";
 import { type BindingsCapability, type WallClockCapability, isoTime } from "./capabilities.ts";
-
-/** The kind of work of a pipeline. `mp4` will be another kind. */
-export type PipelineKind = "build";
-
-/** The state of a pipeline, the same for every kind (ADR 39). `accepted`: the app wrote its row, and no
- * run has it. `queued`: its run has it and waits for a slot of `buildsAtOnce`. `running`: it has a
- * slot. The four others are ended. A pipeline over `buildsPerPersonPerHour` is `refused`: it does not
- * run. `stopped` is a pipeline with no result whose cause is the install: it did not start, its run
- * stopped, or it passed its deadline. */
-type PipelineState = "accepted" | "queued" | "running" | "passed" | "failed" | "refused" | "stopped";
+import {
+  type KindInputs,
+  type PipelineFile,
+  type PipelineKind,
+  type PipelineRecord as PipelineData,
+  plannedSteps,
+  type StepName,
+  type StepOutcome,
+  type StepRecord,
+} from "./pipeline-types.ts";
 
 /** The states of a pipeline that is not ended, as SQL. */
 const ACTIVE = "('accepted', 'queued', 'running')";
 
-/** The input of a pipeline: its kind, its input and who started it. */
-export interface PipelineStart {
-  readonly kind: PipelineKind;
-  readonly repository: string;
-  readonly branch: string;
-  readonly commit: string;
-  /** The video of the input for a kind that is of one video; null for a build. */
-  readonly video?: string | null | undefined;
-  /** The email of the person who pushed the commit, or null for a pipeline that no push started
-   * (a publish). */
-  readonly pushedBy?: string | null | undefined;
-}
-
-/** A pipeline row. */
-export interface PipelineRecord {
-  readonly id: string;
-  readonly kind: PipelineKind;
-  readonly repository: string;
-  readonly branch: string;
-  readonly commit: string;
-  readonly video: string | null | undefined;
-  readonly n: number;
-  readonly state: PipelineState;
-  readonly step: string | null | undefined;
-  readonly site: string | null | undefined;
-  readonly error: string | null | undefined;
-  readonly pushed_by: string | null | undefined;
-  /** The time of the row: for a push, the push time. */
-  readonly created_at: string;
-  /** The time its run took it (`accepted` → `queued`), or null. `buildsPerPersonPerHour` counts
-   * only the pipelines that have it. */
-  readonly queued_at: string | null | undefined;
-  readonly ended_at: string | null | undefined;
-}
+/** The input of a pipeline: its kind, its commit and who started it. */
+export type PipelineStart = {
+  readonly [K in PipelineKind]: KindInputs[K] & {
+    readonly kind: K;
+    /** The email of the person who pushed the commit, or null for a pipeline that no push started
+     * (a publish). */
+    readonly pushedBy?: string | null | undefined;
+  };
+}[PipelineKind];
 
 /** An archived repository: who archived it, and when. */
 export interface ArchivedRepository {
@@ -77,7 +52,10 @@ export interface ArchivedRepository {
 /** The lists return this many rows: the newest first. */
 const PAGE = 50;
 
-const PIPELINE_COLUMNS = `id, kind, repository, branch, "commit", video, n, state, step, site, error, pushed_by, created_at, queued_at, ended_at`;
+export type PipelineRecord = PipelineData & { readonly step: StepName | null | undefined };
+
+const CURRENT_STEP = `(SELECT step FROM pipeline_steps WHERE pipeline = pipelines.id AND state IN ('running','failed','stopped') ORDER BY position DESC LIMIT 1) AS step`;
+const PIPELINE_COLUMNS = `id, kind, repository, branch, "commit", n, state, site, error, pushed_by, created_at, queued_at, ended_at, copied_from`;
 
 /** The first line of an error, as the list line of an older pipeline keeps it. */
 const firstLine = (text: string): string => text.split("\n")[0] ?? "";
@@ -93,41 +71,32 @@ const SCHEMA = [
     repository TEXT NOT NULL,
     branch TEXT NOT NULL,
     "commit" TEXT NOT NULL,
-    video TEXT,
     n INTEGER NOT NULL,
     state TEXT NOT NULL,
-    step TEXT,
     site TEXT,
     error TEXT,
     pushed_by TEXT,
     created_at TEXT NOT NULL,
     queued_at TEXT,
-    ended_at TEXT, copied_from TEXT
+    ended_at TEXT,
+    copied_from TEXT
   )`,
+  // One row for each step of the plan of a pipeline (`PLANS` of pipeline-types.ts): the app inserts
+  // them with the pipeline row. No SQL names a step.
   `CREATE TABLE IF NOT EXISTS pipeline_steps (
     pipeline TEXT NOT NULL REFERENCES pipelines(id) ON DELETE CASCADE,
     position INTEGER NOT NULL,
-    name TEXT NOT NULL,
+    step TEXT NOT NULL,
     state TEXT NOT NULL,
     started_at TEXT,
     ended_at TEXT,
     error TEXT,
-    input TEXT NOT NULL,
-    result TEXT,
     copied_from TEXT,
-    PRIMARY KEY (pipeline, name), UNIQUE(pipeline, position)
+    PRIMARY KEY (pipeline, step),
+    UNIQUE (pipeline, position)
   )`,
-  `CREATE UNIQUE INDEX IF NOT EXISTS running_step ON pipeline_steps(pipeline) WHERE state = 'running'`,
-  `CREATE TRIGGER IF NOT EXISTS plan_pipeline AFTER INSERT ON pipelines BEGIN
-     INSERT INTO pipeline_steps (pipeline, position, name, state, input)
-       VALUES (NEW.id, 0, 'site', 'waiting', NEW."commit"),
-              (NEW.id, 1, 'narration', 'waiting', NEW.id || '/site');
-     UPDATE pipeline_steps SET state='passed',started_at=NEW.created_at,ended_at=NEW.ended_at,
-        result=NEW.id || '/' || name,copied_from=NEW.copied_from WHERE pipeline=NEW.id AND NEW.state='passed';
-   END`,
-  // SQLite treats NULLs as different values in a unique index: the coalesce makes the unique
-  // constraint hold for the build kind, whose video is null.
-  `CREATE UNIQUE INDEX IF NOT EXISTS pipelines_input_n ON pipelines (kind, repository, "commit", COALESCE(video, ''), n)`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS pipeline_steps_running ON pipeline_steps (pipeline) WHERE state = 'running'`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS pipelines_input_n ON pipelines (kind, repository, "commit", n)`,
   "CREATE INDEX IF NOT EXISTS pipelines_repository_created_at ON pipelines (repository, created_at)",
   "CREATE INDEX IF NOT EXISTS pipelines_pushed_by_queued_at ON pipelines (pushed_by, queued_at)",
   "CREATE INDEX IF NOT EXISTS pipelines_site ON pipelines (site)",
@@ -178,50 +147,62 @@ export const pipelineIsActive = (row: Pick<PipelineRecord, "state">): boolean =>
 export const pipelineIdOf = (input: Pick<PipelineStart, "kind" | "repository" | "commit">, n: number): string =>
   `${input.repository}@${input.commit}/${input.kind}/${String(n)}`;
 
-/** Inserts the pipeline `n` of an input as `accepted`, only when `n` is the next number of the input
- * and no pipeline of the input is not ended: `n` = 1 for a commit with no pipeline (a push), or one more than
- * the newest, ended pipeline (a retry). Answers whether it inserted the row. */
+/** The insert of the step rows of the pipeline `id` of the kind `kind`, `waiting`, after its row. */
+function insertSteps(database: D1Database, id: string, kind: PipelineKind): D1PreparedStatement[] {
+  return plannedSteps(id, kind).map((row) =>
+    database
+      .prepare(
+        `INSERT INTO pipeline_steps (pipeline, position, step, state)
+         SELECT ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM pipelines WHERE id = ?)
+         ON CONFLICT DO NOTHING`,
+      )
+      .bind(row.pipeline, row.position, row.step, row.state, id),
+  );
+}
+
+/** Inserts the pipeline `n` of an input as `accepted`, with the step rows of its plan, only when `n`
+ * is the next number of the input and no pipeline of the input is not ended: `n` = 1 for a commit with
+ * no pipeline (a push), or one more than the newest, ended pipeline (a retry). Answers whether it
+ * inserted the row. */
 export async function acceptPipeline(
   capabilities: Capabilities<BindingsCapability>,
   input: PipelineStart,
   n: number,
   createdAt: string,
 ): Promise<boolean> {
-  const video = valueOrNull(input.video);
-  const result = await (
-    await tables(capabilities)
-  )
-    .prepare(
-      `INSERT INTO pipelines (id, kind, repository, branch, "commit", video, n, state, pushed_by, created_at)
-       SELECT ?, ?, ?, ?, ?, ?, ?, 'accepted', ?, ?
-       WHERE (SELECT COALESCE(MAX(n), 0) FROM pipelines
-              WHERE kind = ? AND repository = ? AND "commit" = ? AND video IS ?) = ?
-         AND NOT EXISTS (SELECT 1 FROM pipelines
-              WHERE kind = ? AND repository = ? AND "commit" = ? AND video IS ? AND state IN ${ACTIVE})
-       ON CONFLICT DO NOTHING`,
-    )
-    .bind(
-      pipelineIdOf(input, n),
-      input.kind,
-      input.repository,
-      input.branch,
-      input.commit,
-      video,
-      n,
-      valueOrNull(input.pushedBy),
-      createdAt,
-      input.kind,
-      input.repository,
-      input.commit,
-      video,
-      n - 1,
-      input.kind,
-      input.repository,
-      input.commit,
-      video,
-    )
-    .run();
-  return result.meta.changes > 0;
+  const database = await tables(capabilities);
+  const id = pipelineIdOf(input, n);
+  const [inserted] = await database.batch([
+    database
+      .prepare(
+        `INSERT INTO pipelines (id, kind, repository, branch, "commit", n, state, pushed_by, created_at)
+         SELECT ?, ?, ?, ?, ?, ?, 'accepted', ?, ?
+         WHERE (SELECT COALESCE(MAX(n), 0) FROM pipelines
+                WHERE kind = ? AND repository = ? AND "commit" = ?) = ?
+           AND NOT EXISTS (SELECT 1 FROM pipelines
+                WHERE kind = ? AND repository = ? AND "commit" = ? AND state IN ${ACTIVE})
+         ON CONFLICT DO NOTHING`,
+      )
+      .bind(
+        id,
+        input.kind,
+        input.repository,
+        input.branch,
+        input.commit,
+        n,
+        valueOrNull(input.pushedBy),
+        createdAt,
+        input.kind,
+        input.repository,
+        input.commit,
+        n - 1,
+        input.kind,
+        input.repository,
+        input.commit,
+      ),
+    ...insertSteps(database, id, input.kind),
+  ]);
+  return (inserted?.meta.changes ?? 0) > 0;
 }
 
 /** Copies the passed build of the draft to the squash commit. */
@@ -231,30 +212,38 @@ export async function newPublishPipeline(
   at: string,
   end: { readonly site: string; readonly source: string },
 ): Promise<PipelineRecord> {
-  const row = await (
-    await tables(capabilities)
-  )
-    .prepare(
-      `INSERT INTO pipelines (id, kind, repository, branch, "commit", video, n, state, site, pushed_by, created_at, queued_at, ended_at, copied_from)
-       VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?)
-       RETURNING ${PIPELINE_COLUMNS}`,
-    )
-    .bind(
-      pipelineIdOf(input, 1),
-      input.kind,
-      input.repository,
-      input.branch,
-      input.commit,
-      valueOrNull(input.video),
-      "passed",
-      end.site,
-      valueOrNull(input.pushedBy),
-      at,
-      at,
-      at,
-      end.source,
-    )
-    .first<PipelineRecord>();
+  const database = await tables(capabilities);
+  const id = pipelineIdOf(input, 1);
+  await database.batch([
+    database
+      .prepare(
+        `INSERT INTO pipelines (id, kind, repository, branch, "commit", n, state, site, pushed_by, created_at, queued_at, ended_at, copied_from)
+         VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .bind(
+        id,
+        input.kind,
+        input.repository,
+        input.branch,
+        input.commit,
+        "passed",
+        end.site,
+        valueOrNull(input.pushedBy),
+        at,
+        at,
+        at,
+        end.source,
+      ),
+    ...insertSteps(database, id, input.kind),
+
+    database
+      .prepare(
+        `UPDATE pipeline_steps SET state = 'passed', started_at = ?, ended_at = ?, copied_from = ?
+               WHERE pipeline = ?`,
+      )
+      .bind(at, at, end.source, id),
+  ]);
+  const row = await pipelineOf(capabilities, id);
   if (row == null) throw new Error(`could not make the pipeline of ${input.repository}@${input.commit}`);
   return row;
 }
@@ -300,42 +289,28 @@ export async function pipelineRunning(capabilities: Capabilities<BindingsCapabil
   return result.meta.changes > 0;
 }
 
-/** The step now of the pipeline `id`, while it is `running`. */
-export async function setPipelineStep(
-  capabilities: Capabilities<BindingsCapability>,
-  id: string,
-  step: string,
-): Promise<void> {
-  await (
-    await tables(capabilities)
-  )
-    .prepare("UPDATE pipelines SET step = ? WHERE id = ? AND state = 'running'")
-    .bind(step, id)
-    .run();
-}
-
-/** Ends the pipeline `id` with its result `built` (the result in R2): `passed` with its site, or the
- * state of its errors, with the step that failed. Only a pipeline that is not ended changes. Answers
- * whether the row changed. */
+/** Ends the pipeline `id` with the outcome of its pipeline file: `passed` with its site, or the tag
+ * and the first line of the error. Only a pipeline that is not ended changes. Answers whether the row
+ * changed. */
 export async function pipelineEnded(
   capabilities: Capabilities<WallClockCapability | BindingsCapability>,
   id: string,
-  built: Built,
-  step: string | null | undefined,
+  outcome:
+    | { readonly _tag: "passed"; readonly site: string }
+    | { readonly _tag: Exclude<PipelineFile["outcome"]["_tag"], "passed">; readonly error: string },
 ): Promise<boolean> {
-  const failed = "errors" in built;
+  const passed = "site" in outcome;
   const result = await (
     await tables(capabilities)
   )
     .prepare(
-      `UPDATE pipelines SET state = ?, step = ?, site = ?, error = ?, ended_at = ?
+      `UPDATE pipelines SET state = ?, site = ?, error = ?, ended_at = ?
        WHERE id = ? AND state IN ${ACTIVE}`,
     )
     .bind(
-      failed ? built.state : "passed",
-      failed ? valueOrNull(step) : null,
-      failed ? null : built.site,
-      failed ? firstLine(built.errors) : null,
+      outcome._tag,
+      passed ? outcome.site : null,
+      passed ? null : firstLine(outcome.error),
       isoTime(capabilities.clock.wall()),
       id,
     )
@@ -346,17 +321,17 @@ export async function pipelineEnded(
 /** The newest pipeline of an input, whatever its state, or null. */
 export async function newestPipeline(
   capabilities: Capabilities<BindingsCapability>,
-  input: Pick<PipelineStart, "kind" | "repository" | "commit" | "video">,
+  input: Pick<PipelineStart, "kind" | "repository" | "commit">,
 ): Promise<PipelineRecord | null | undefined> {
   const row = await (
     await tables(capabilities)
   )
     .prepare(
-      `SELECT ${PIPELINE_COLUMNS} FROM pipelines
-       WHERE kind = ? AND repository = ? AND "commit" = ? AND video IS ?
+      `SELECT ${PIPELINE_COLUMNS}, ${CURRENT_STEP} FROM pipelines
+       WHERE kind = ? AND repository = ? AND "commit" = ?
        ORDER BY n DESC LIMIT 1`,
     )
-    .bind(input.kind, input.repository, input.commit, valueOrNull(input.video))
+    .bind(input.kind, input.repository, input.commit)
     .first<PipelineRecord>();
   return row;
 }
@@ -367,17 +342,16 @@ export async function currentPipeline(
   kind: PipelineKind,
   repository: string,
   commit: string,
-  video?: string | null | undefined,
 ): Promise<PipelineRecord | null | undefined> {
   const row = await (
     await tables(capabilities)
   )
     .prepare(
-      `SELECT ${PIPELINE_COLUMNS} FROM pipelines
-       WHERE kind = ? AND repository = ? AND "commit" = ? AND video IS ? AND state = 'passed'
+      `SELECT ${PIPELINE_COLUMNS}, ${CURRENT_STEP} FROM pipelines
+       WHERE kind = ? AND repository = ? AND "commit" = ? AND state = 'passed'
        ORDER BY n DESC LIMIT 1`,
     )
-    .bind(kind, repository, commit, valueOrNull(video))
+    .bind(kind, repository, commit)
     .first<PipelineRecord>();
   return row;
 }
@@ -392,7 +366,7 @@ export async function pipelinesOf(
     await tables(capabilities)
   )
     .prepare(
-      `SELECT ${PIPELINE_COLUMNS} FROM pipelines WHERE repository = ? AND "commit" = ? ORDER BY created_at DESC, id DESC`,
+      `SELECT ${PIPELINE_COLUMNS}, ${CURRENT_STEP} FROM pipelines WHERE repository = ? AND "commit" = ? ORDER BY created_at DESC, id DESC`,
     )
     .bind(repository, commit)
     .all<PipelineRecord>();
@@ -428,7 +402,7 @@ export async function pipelines(
     await tables(capabilities)
   )
     .prepare(
-      `SELECT ${PIPELINE_COLUMNS} FROM pipelines${clause} ORDER BY created_at DESC, id DESC LIMIT ${String(PAGE)}`,
+      `SELECT ${PIPELINE_COLUMNS}, ${CURRENT_STEP} FROM pipelines${clause} ORDER BY created_at DESC, id DESC LIMIT ${String(PAGE)}`,
     )
     .bind(...values)
     .all<PipelineRecord>();
@@ -443,7 +417,7 @@ export async function pipelineOf(
   const row = await (
     await tables(capabilities)
   )
-    .prepare(`SELECT ${PIPELINE_COLUMNS} FROM pipelines WHERE id = ?`)
+    .prepare(`SELECT ${PIPELINE_COLUMNS}, ${CURRENT_STEP} FROM pipelines WHERE id = ?`)
     .bind(id)
     .first<PipelineRecord>();
   return row;
@@ -488,68 +462,57 @@ export async function archivedRepositories(capabilities: Capabilities<BindingsCa
   return result.results.map(({ repository }) => repository);
 }
 
-export type Stage = "site" | "narration";
-
-interface StageRow {
-  readonly name: Stage;
-  readonly state: "waiting" | "running" | "passed" | "failed" | "stopped";
-  readonly started_at: string | null | undefined;
-  readonly ended_at: string | null | undefined;
-  readonly error: string | null | undefined;
-  readonly input: string;
-  readonly result: string | null | undefined;
-  readonly copied_from: string | null | undefined;
-}
-
-export async function stagesOf(capabilities: Capabilities<BindingsCapability>, id: string): Promise<StageRow[]> {
+/** The step rows of the pipeline `id`, in the order of its plan. */
+export async function stepsOf(capabilities: Capabilities<BindingsCapability>, id: string): Promise<StepRecord[]> {
   return (
     await (
       await tables(capabilities)
     )
       .prepare("SELECT * FROM pipeline_steps WHERE pipeline = ? ORDER BY position")
       .bind(id)
-      .all<StageRow>()
+      .all<StepRecord>()
   ).results;
 }
 
-export async function beginStage(
+/** `waiting` → `running` for the step `step` of the running pipeline `id`, when each earlier step
+ * passed. Answers whether the row changed. */
+export async function beginStep(
   capabilities: Capabilities<WallClockCapability | BindingsCapability>,
   id: string,
-  name: Stage,
+  step: StepName,
   copiedFrom: string | null | undefined,
 ): Promise<boolean> {
-  const db = await tables(capabilities);
-  const started = await db
-    .prepare(`UPDATE pipeline_steps SET state='running', started_at=?, copied_from=?
-    WHERE pipeline=? AND name=? AND state='waiting'
-    AND EXISTS (SELECT 1 FROM pipelines WHERE id=? AND state='running')
-    AND NOT EXISTS (SELECT 1 FROM pipeline_steps earlier WHERE earlier.pipeline=? AND earlier.position < pipeline_steps.position AND earlier.state <> 'passed')`)
-    .bind(isoTime(capabilities.clock.wall()), valueOrNull(copiedFrom), id, name, id, id)
+  const started = await (
+    await tables(capabilities)
+  )
+    .prepare(`UPDATE pipeline_steps SET state = 'running', started_at = ?, copied_from = ?
+    WHERE pipeline = ? AND step = ? AND state = 'waiting'
+    AND EXISTS (SELECT 1 FROM pipelines WHERE id = ? AND state = 'running')
+    AND NOT EXISTS (SELECT 1 FROM pipeline_steps earlier WHERE earlier.pipeline = ?
+      AND earlier.position < pipeline_steps.position AND earlier.state <> 'passed')`)
+    .bind(isoTime(capabilities.clock.wall()), valueOrNull(copiedFrom), id, step, id, id)
     .run();
-  if (started.meta.changes === 0) return false;
-  await setPipelineStep(capabilities, id, name);
-  return true;
+  return started.meta.changes > 0;
 }
 
-export async function endStage(
+/** `running` → the tag of `outcome` for the step `step` of the pipeline `id`. */
+export async function endStep<N extends StepName>(
   capabilities: Capabilities<WallClockCapability | BindingsCapability>,
   id: string,
-  name: Stage,
-  built: Built,
+  step: N,
+  outcome: StepOutcome<N>,
 ): Promise<void> {
-  const failed = "errors" in built;
   await (
     await tables(capabilities)
   )
-    .prepare(`UPDATE pipeline_steps SET state=?, ended_at=?, error=?, result=?
-    WHERE pipeline=? AND name=? AND state='running'`)
+    .prepare(`UPDATE pipeline_steps SET state = ?, ended_at = ?, error = ?
+    WHERE pipeline = ? AND step = ? AND state = 'running'`)
     .bind(
-      failed ? (built.state === "stopped" ? "stopped" : "failed") : "passed",
+      outcome._tag,
       isoTime(capabilities.clock.wall()),
-      failed ? firstLine(built.errors) : null,
-      id + "/" + name,
+      outcome._tag === "passed" ? null : firstLine(outcome.error),
       id,
-      name,
+      step,
     )
     .run();
 }

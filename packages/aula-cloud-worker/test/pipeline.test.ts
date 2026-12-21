@@ -1,3 +1,11 @@
+import {
+  type SiteRun,
+  type StepOutcome,
+  type StoredFile,
+  type PipelineFile,
+  stepFileKey,
+  pipelineFileKey,
+} from "../src/pipeline-types.ts";
 // The state machine of a pipeline (pipeline.ts, ADR 39): each pipeline that is not ended has one owner, its Pipeline,
 // and one deadline. The tests run the owners of a whole install on fakes: D1 (SQLite), R2, the
 // gate, the storage and the alarm of each Pipeline, and its Container. An instance that stops (a deploy,
@@ -5,25 +13,17 @@
 
 import { expect, test } from "vitest";
 
-import type { Built } from "../src/build.ts";
 import { isoTime } from "../src/capabilities.ts";
 import type { HoldState } from "../src/hold.ts";
 import { ACCEPTED_MS, type PipelineOwner, pipelineOwner, type Ran, QUEUED_MS, RUNNING_MS } from "../src/pipeline.ts";
-import { stagesOf, pipelineOf, type PipelineRecord, type PipelineStart } from "../src/records.ts";
+import { stepsOf, pipelineOf, type PipelineRecord, type PipelineStart } from "../src/records.ts";
 import { Slots } from "../src/slots.ts";
 import { bindingsOf, NOW } from "./capabilities.ts";
 import { memoryD1 } from "./d1.ts";
 
 const MINUTE = 60_000;
-const passNarration = async (): Promise<Built> => PASSED;
-const PASSED: Built = {
-  stage: "narration",
-  initialVoice: "any",
-  site: "site",
-  videos: ["intro"],
-  narrators: {},
-  preparedVoices: [],
-};
+const PASSED: StepOutcome<"narration"> = { _tag: "passed", result: { narrators: {}, preparedVoices: [] } };
+const passNarration = async (): Promise<StepOutcome<"narration">> => PASSED;
 
 const inputOf = (commit: string): PipelineStart => ({
   kind: "build",
@@ -60,7 +60,7 @@ function install(options: {
     ...bindingsOf({ DB: db, BUILDS_PER_PERSON_PER_HOUR: options.perHour, BUILDS_AT_ONCE: options.buildsAtOnce }),
   };
   const snapshots = new Map<string, string>();
-  const r2 = new Map<string, Built>();
+  const r2 = new Map<string, StoredFile>();
   const slots = new Slots(options.buildsAtOnce, []);
   const storage = new Map<string, Storage>();
   const containers = new Set<string>();
@@ -87,14 +87,16 @@ function install(options: {
           return snapshots.get(pipeline);
         },
         write: async (pipeline, built, snapshot) => {
-          if (!("errors" in built) && snapshot != null) {
+          if (built.outcome._tag === "passed" && snapshot != null) {
             await step();
-            if (!snapshots.has(pipeline)) snapshots.set(pipeline, snapshot);
+            const dest = "step" in built ? pipeline + "/" + built.step : pipeline;
+            if (!snapshots.has(dest)) snapshots.set(dest, snapshot);
           }
           await step();
-          const stored = r2.get(pipeline);
+          const key = "step" in built ? stepFileKey(pipeline, built.step) : pipelineFileKey(pipeline);
+          const stored = r2.get(key);
           if (stored != null) return stored;
-          r2.set(pipeline, built);
+          r2.set(key, built);
           return built;
         },
       },
@@ -140,14 +142,14 @@ function install(options: {
 
   /** A build that starts the Container of its Pipeline and waits for `done`. */
   const build =
-    (name: string, done: Promise<Built>) =>
+    (name: string, done: Promise<SiteRun>) =>
     async (_row: PipelineRecord): Promise<Ran> => {
       await step();
       containers.add(name);
       mostContainers = Math.max(mostContainers, containers.size);
       const built = await done;
       containers.delete(name);
-      return { built, step: null, snapshot: "site snapshot" };
+      return { built, snapshot: "site snapshot" };
     };
 
   return {
@@ -162,7 +164,7 @@ function install(options: {
     build,
     mostContainers: () => mostContainers,
     calls: () => calls,
-    stages: async (id: string) => await stagesOf(capabilities, id),
+    stages: async (id: string) => await stepsOf(capabilities, id),
     row: async (id: string) => await pipelineOf(capabilities, id),
     /** Moves the clock by `ms`, one minute at a time, and runs each alarm that is due. */
     wait: async (ms: number): Promise<void> => {
@@ -185,14 +187,25 @@ const settle = async (): Promise<void> => {
   for (let turn = 0; turn < 50; turn += 1) await new Promise((resolve) => setTimeout(resolve, 0));
 };
 
-const SITE: Built = {
-  stage: "site",
+const SITE: SiteRun = {
   initialVoice: "any",
   site: "site",
   videos: ["intro"],
   script: { aula: "1.0.0", videos: [], cues: [] },
 };
-const passed = (): Promise<Built> => Promise.resolve(SITE);
+const final: PipelineFile = {
+  kind: "build",
+  times: [],
+  phases: [],
+  outcome: {
+    _tag: "passed",
+    results: {
+      site: { site: "site", videos: ["intro"], initialVoice: "any", script: { aula: "1.0.0", videos: [], cues: [] } },
+      narration: { narrators: {}, preparedVoices: [] },
+    },
+  },
+};
+const passed = (): Promise<SiteRun> => Promise.resolve(SITE);
 
 /** One slot, ten builds an hour, and no instance that stops. */
 const BASE = { buildsAtOnce: 1, perHour: 10, stopAt: null };
@@ -224,7 +237,7 @@ test("a push whose event never comes ends stopped after 2 minutes, and Retry bui
   await app.owner(first).accept(inputOf("a"), isoTime(NOW));
   await app.owner(first).run(app.build(first, passed()), passNarration);
   expect(await app.row(first)).toMatchObject({ state: "stopped" });
-  expect(app.r2.get(first)).toMatchObject({ state: "stopped" });
+  expect(app.r2.get(pipelineFileKey(first))?.outcome).toMatchObject({ _tag: "stopped" });
 });
 
 test("two push events build one time, and two Retries at once make one pipeline", async () => {
@@ -252,7 +265,7 @@ test("two push events build one time, and two Retries at once make one pipeline"
 test("a pipeline waits queued for a slot, and never more than buildsAtOnce run", async () => {
   const app = install({ ...BASE, buildsAtOnce: 2 });
   const commits = ["a", "b", "c", "d", "e"];
-  const done = new Map(commits.map((commit) => [commit, Promise.withResolvers<Built>()]));
+  const done = new Map(commits.map((commit) => [commit, Promise.withResolvers<SiteRun>()]));
   const runs = commits.map(async (commit) => {
     const id = idOf(commit, 1);
     await app.owner(id).accept(inputOf(commit), isoTime(NOW));
@@ -300,7 +313,7 @@ test("a queued pipeline stops after 60 minutes and leaves the queue of the gate"
 test("a running pipeline stops after 60 minutes, and its run that ends late changes nothing", async () => {
   const app = install(BASE);
   const id = idOf("a", 1);
-  const late = Promise.withResolvers<Built>();
+  const late = Promise.withResolvers<SiteRun>();
   await app.owner(id).accept(inputOf("a"), isoTime(NOW));
   const run = app.owner(id).run(app.build(id, late.promise), passNarration);
   await settle();
@@ -319,14 +332,14 @@ test("a running pipeline stops after 60 minutes, and its run that ends late chan
   late.resolve(SITE);
   await run;
   expect(await app.row(id)).toMatchObject({ state: "stopped", site: null });
-  expect(app.r2.get(id)).toMatchObject({ state: "stopped" });
+  expect(app.r2.get(pipelineFileKey(id))?.outcome).toMatchObject({ _tag: "stopped" });
 });
 
 test("recovery restores the missing snapshot even when the final result already exists", async () => {
   const app = install(BASE);
   const id = idOf("a", 1);
   await app.owner(id).accept(inputOf("a"), isoTime(NOW));
-  app.r2.set(id, PASSED);
+  app.r2.set(pipelineFileKey(id), final);
   app.snapshots.set(id + "/site", "saved");
   await app.wait(ACCEPTED_MS + MINUTE);
   expect(await app.row(id)).toMatchObject({ state: "passed", site: "site" });
@@ -337,11 +350,10 @@ test("recovery stops with a site retry when neither snapshot exists", async () =
   const app = install(BASE);
   const id = idOf("a", 1);
   await app.owner(id).accept(inputOf("a"), isoTime(NOW));
-  app.r2.set(id, PASSED);
+  app.r2.set(pipelineFileKey(id), final);
   await app.wait(ACCEPTED_MS + MINUTE);
   expect(await app.row(id)).toMatchObject({
     state: "stopped",
-    step: "site",
     error: "the site snapshot is missing: retry from site",
   });
   expect(app.slots.activeKeys()).toEqual([]);
@@ -355,7 +367,7 @@ test("buildsPerPersonPerHour refuses the pipeline with its message, and the hold
   }
   expect((await app.row(idOf("a", 1)))?.state).toBe("passed");
   expect(await app.row(idOf("b", 1))).toMatchObject({ state: "refused", queued_at: null });
-  expect(app.r2.get(idOf("b", 1))).toMatchObject({ state: "refused" });
+  expect(app.r2.get(pipelineFileKey(idOf("b", 1)))?.outcome).toMatchObject({ _tag: "refused" });
   expect(app.storage.get(idOf("b", 1))).toEqual({ hold: null, alarm: null });
 });
 
@@ -410,9 +422,9 @@ test("an instance that stops at any step leaves no pipeline that is not ended, a
     expect({
       where,
       snapshot: state === "passed" ? app.snapshots.get(id) : "site snapshot",
-      recovered: app.r2.get(id + "/narration") !== PASSED || state === "passed",
+      recovered: app.r2.get(stepFileKey(id, "narration"))?.outcome._tag !== "passed" || state === "passed",
       ended: state == null || state === "passed" || state === "stopped",
-      result: state === "passed" ? app.r2.get(id) : PASSED,
+      result: state === "passed" ? app.r2.get(pipelineFileKey(id))?.outcome : final.outcome,
       storage: app.storage.get(id),
       slots: app.slots.activeKeys(),
       containers: app.containers.size,
@@ -421,7 +433,7 @@ test("an instance that stops at any step leaves no pipeline that is not ended, a
       snapshot: "site snapshot",
       recovered: true,
       ended: true,
-      result: PASSED,
+      result: final.outcome,
       storage: { hold: null, alarm: null },
       slots: [],
       containers: 0,
@@ -432,11 +444,11 @@ test("an instance that stops at any step leaves no pipeline that is not ended, a
 test("site and narration have separate deadlines and keep one slot until both pass", async () => {
   const app = install(BASE);
   const id = idOf("a", 1);
-  const site = Promise.withResolvers<Built>();
-  const speech = Promise.withResolvers<Built>();
+  const site = Promise.withResolvers<SiteRun>();
+  const speech = Promise.withResolvers<StepOutcome<"narration">>();
   await app.owner(id).accept(inputOf("a"), isoTime(NOW));
   const run = app.owner(id).run(app.build(id, site.promise), async (input) => {
-    expect(input).toEqual(SITE);
+    expect(input).toMatchObject(SITE);
     return await speech.promise;
   });
   await settle();
@@ -444,11 +456,14 @@ test("site and narration have separate deadlines and keep one slot until both pa
   site.resolve(SITE);
   await settle();
   expect(await app.stages(id)).toMatchObject([
-    { name: "site", state: "passed" },
-    { name: "narration", state: "running" },
+    { step: "site", state: "passed" },
+    { step: "narration", state: "running" },
   ]);
-  expect(app.r2.get(id + "/site")).toEqual(SITE);
-  expect(app.r2.has(id)).toBe(false);
+  expect(app.r2.get(stepFileKey(id, "site"))).toMatchObject({
+    step: "site",
+    outcome: { _tag: "passed", result: { site: "site" } },
+  });
+  expect(app.r2.has(pipelineFileKey(id))).toBe(false);
   await app.wait(RUNNING_MS - MINUTE);
   expect(app.slots.activeKeys()).toEqual([id]);
   expect(await app.row(id)).toMatchObject({ state: "running", site: null });
@@ -462,16 +477,20 @@ test("a failed narration leaves a reusable site and no links until the retry pas
   const app = install(BASE);
   const id = idOf("a", 1);
   await app.owner(id).accept(inputOf("a"), isoTime(NOW));
-  await app.owner(id).run(app.build(id, passed()), async () => ({ state: "failed", errors: "provider failed" }));
+  await app.owner(id).run(app.build(id, passed()), async () => ({ _tag: "failed", error: "provider failed" }));
   expect(await app.row(id)).toMatchObject({ state: "failed", site: null, step: "narration", error: "provider failed" });
   expect(await app.stages(id)).toMatchObject([{ state: "passed" }, { state: "failed", error: "provider failed" }]);
   const next = idOf("a", 2);
   await app.owner(next).start(inputOf("a"), 2);
   await app.owner(next).run(
     async () => {
-      const built = app.r2.get(id + "/site");
-      if (built == null) throw new Error("no site");
-      return { built, step: "site", snapshot: app.snapshots.get(id + "/site") };
+      const built = app.r2.get(stepFileKey(id, "site"));
+      if (built == null || !("step" in built) || built.step !== "site" || built.outcome._tag !== "passed")
+        throw new Error("no site");
+      return {
+        built: built.outcome.result,
+        snapshot: app.snapshots.get(id + "/site"),
+      };
     },
     passNarration,
     id,
@@ -481,8 +500,10 @@ test("a failed narration leaves a reusable site and no links until the retry pas
     { state: "passed", copied_from: null },
   ]);
   expect(await app.row(next)).toMatchObject({ state: "passed", site: "site" });
+  expect(app.r2.get(stepFileKey(next, "site"))).toMatchObject({ copiedFrom: id, ms: null });
+  expect(app.r2.get(pipelineFileKey(next))).toMatchObject({ outcome: final.outcome, times: [{ step: "narration" }] });
   expect(app.snapshots.get(next + "/site")).toBe("site snapshot");
   expect(app.snapshots.get(next)).toBe("site snapshot");
   expect(app.snapshots.has(id)).toBe(false);
-  expect(app.r2.get(id)).toMatchObject({ state: "failed" });
+  expect(app.r2.get(pipelineFileKey(id))?.outcome).toMatchObject({ _tag: "failed" });
 });

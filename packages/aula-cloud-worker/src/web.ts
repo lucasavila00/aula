@@ -1,3 +1,4 @@
+import type { BuildView } from "./pipeline-types.ts";
 // The web app of the app's origin: each page and action needs a session, else the browser goes to
 // /login. A signed-in person is a writer: they see the published videos of every project and its
 // series, the drafts, what a draft changes, and publish it. With code mode on they also see
@@ -65,7 +66,7 @@ import { away, createServer, failure, pageAt, redirect, type Reply } from "aula-
 import { barOf, shownRepositories, versionOfBuild } from "./bar.ts";
 import { behindOfBuild } from "./behind.ts";
 import { voices } from "./narration.ts";
-import { type Built, readPipeline, readThumbnail, retryPipeline } from "./build.ts";
+import { readPipeline, readThumbnail, retryPipeline } from "./build.ts";
 import {
   archiveRef,
   draftState,
@@ -96,7 +97,7 @@ import {
   currentPipeline,
   pipelineIsActive,
   pipelineOf,
-  stagesOf,
+  stepsOf,
   pipelines,
   pipelinesOf,
   newestPipeline,
@@ -167,7 +168,7 @@ const stepOfRow = (row: PipelineRecord): string | null | undefined =>
 
 /** The state of a pipeline as the check of a commit, a draft or a version: `none` for a commit with no
  * pipeline. */
-const checkOfRow = (row: PipelineRecord | null | undefined, built?: Built | null | undefined): Check => {
+const checkOfRow = (row: PipelineRecord | null | undefined, built?: BuildView | null | undefined): Check => {
   if (row == null) return { state: "none" };
   if (row.state === "passed") return { state: "passed" };
   if (row.state === "failed" || row.state === "refused" || row.state === "stopped") {
@@ -186,7 +187,7 @@ async function stateOf(
   commit: string,
 ): Promise<{
   readonly check: Check;
-  readonly built: Built | null | undefined;
+  readonly built: BuildView | null | undefined;
   readonly pipeline: PipelineRecord | null | undefined;
 }> {
   const current = await currentPipeline(capabilities, "build", repository, commit);
@@ -202,7 +203,7 @@ async function stateOf(
   return { check: checkOfRow(newest, built), built, pipeline: newest };
 }
 
-const foldersOf = (built: Built | null | undefined): readonly string[] =>
+const foldersOf = (built: BuildView | null | undefined): readonly string[] =>
   built == null || "errors" in built ? [] : built.videos;
 
 /** The videos of the build of a commit of a repository, with the title, the description and the
@@ -211,7 +212,7 @@ const foldersOf = (built: Built | null | undefined): readonly string[] =>
 async function videosOf(
   capabilities: Capabilities<BindingsCapability>,
   repository: string,
-  built: Built | null | undefined,
+  built: BuildView | null | undefined,
   commit: string | null | undefined,
   pipelineId: string | null | undefined,
 ): Promise<Video[]> {
@@ -287,7 +288,7 @@ async function pipelineRowOf(
     project: row.repository,
     branch: row.branch,
     commit: row.commit,
-    video: valueOrNull(row.video),
+    video: null,
     n: row.n,
     state: row.state,
     step: valueOrNull(stepOfRow(row)),
@@ -465,7 +466,7 @@ async function videoLinkPage(
   const build = current == null ? null : await readPipeline(capabilities, current.id);
   if (current == null || build == null) return failure(404, `${at} has no build yet`);
   const choices = async (id: string) => {
-    if ("errors" in build || build.stage !== "narration") return null;
+    if ("errors" in build) return null;
     const pick = build.narrators[id];
     if (pick == null) return null;
     return {
@@ -805,8 +806,8 @@ async function pipelinePage(
   const videos = await videosOf(capabilities, row.repository, built, row.commit, row.id);
   const now = capabilities.clock.wall();
   const pipeline: PipelineDetail = {
-    picks: built == null || "errors" in built || built.stage !== "narration" ? null : built.narrators,
-    stages: await stagesOf(capabilities, row.id),
+    picks: built == null || "errors" in built ? null : built.narrators,
+    stages: (await stepsOf(capabilities, row.id)).map(({ step, ...fields }) => ({ ...fields, name: step })),
     ...(await pipelineRowOf(capabilities, row, now)),
     endedTime: row.ended_at == null ? null : relativeTime(row.ended_at, now),
     errors,

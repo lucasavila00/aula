@@ -1,10 +1,10 @@
+import type { BuildView } from "./pipeline-types.ts";
 // Whether a site was made with an older aula than this app. The build of the Worker writes
 // AULA_VERSION: the version of @beff/aula that this release of @beff/aula-cloud ships with.
 
 import type { Capabilities } from "@beff/diy";
 import { behindListLine, behindWarning } from "aula-cloud-core";
 
-import type { Built } from "./build.ts";
 import type { BindingsCapability } from "./capabilities.ts";
 import { readSite } from "./site.ts";
 
@@ -37,7 +37,7 @@ function behind(site: { readonly aula: string }): boolean {
 /** The warning of a passed build whose site is older than this app, or null. */
 export async function behindOfBuild(
   capabilities: Capabilities<BindingsCapability>,
-  built: Built | null | undefined,
+  built: BuildView | null | undefined,
 ): Promise<string | null | undefined> {
   const aula = await aulaOfBuild(capabilities, built);
   return aula == null ? null : behindWarning(aula, AULA_VERSION);
@@ -46,7 +46,7 @@ export async function behindOfBuild(
 /** The list line of a passed build whose site is older than this app, or null. */
 export async function behindListOfBuild(
   capabilities: Capabilities<BindingsCapability>,
-  built: Built | null | undefined,
+  built: BuildView | null | undefined,
 ): Promise<string | null | undefined> {
   const aula = await aulaOfBuild(capabilities, built);
   return aula == null ? null : behindListLine(aula, AULA_VERSION);
@@ -55,7 +55,7 @@ export async function behindListOfBuild(
 /** The aula of a passed build whose site is older than this app, or null. */
 async function aulaOfBuild(
   capabilities: Capabilities<BindingsCapability>,
-  built: Built | null | undefined,
+  built: BuildView | null | undefined,
 ): Promise<string | null | undefined> {
   if (built == null || "errors" in built) return null;
   const site = await readSite(capabilities, built.site);
