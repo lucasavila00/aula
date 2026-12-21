@@ -169,22 +169,10 @@ export function OpenPlayer(props: OpenVideoProps & { readonly capabilities: Capa
   return <OpenBuild {...props} label="Open player" />;
 }
 
-/** The state of the Open video button of a commit, from its check and the link of its first video. */
-export function openVideoOf(check: Check, link: string | null | undefined): OpenVideoProps {
-  if (check.state === "building") return { state: "loading" };
-  if (check.state === "none") return { state: "none" };
-  if (check.state === "passed" && link != null && link !== "") return { state: "ready", href: link };
-  return { state: "error" };
-}
-
-/** The state of the Open player button of a draft, from its check, the site of its commit and its
- * builds, newest first: Error links to the page of the newest build, with its failed step and its
- * errors. */
-export function openPlayerOf(check: Check, site: string, builds: readonly PipelineRow[]): OpenVideoProps {
-  if (check.state === "building") return { state: "loading" };
-  if (check.state === "none") return { state: "none" };
-  if (check.state === "passed" && site !== "") return { state: "ready", href: site };
-  const newest = builds[0];
+/** The Error state of an open button: a link to the page of the newest of the pipelines of the
+ * commit, with its failed step and its errors. */
+function errorOf(pipelines: readonly PipelineRow[]): OpenVideoProps {
+  const newest = newestPipeline(pipelines);
   return {
     state: "error",
     href:
@@ -195,6 +183,28 @@ export function openPlayerOf(check: Check, site: string, builds: readonly Pipeli
             params: { project: newest.project, commit: newest.commit, kind: newest.kind, n: newest.n },
           }),
   };
+}
+
+/** The state of the Open video button of a commit, from its check, the link of its first video and
+ * its pipelines. */
+export function openVideoOf(
+  check: Check,
+  link: string | null | undefined,
+  pipelines: readonly PipelineRow[],
+): OpenVideoProps {
+  if (check.state === "building") return { state: "loading" };
+  if (check.state === "none") return { state: "none" };
+  if (check.state === "passed" && link != null && link !== "") return { state: "ready", href: link };
+  return errorOf(pipelines);
+}
+
+/** The state of the Open player button of a draft, from its check, the site of its commit and its
+ * builds. */
+export function openPlayerOf(check: Check, site: string, builds: readonly PipelineRow[]): OpenVideoProps {
+  if (check.state === "building") return { state: "loading" };
+  if (check.state === "none") return { state: "none" };
+  if (check.state === "passed" && site !== "") return { state: "ready", href: site };
+  return errorOf(builds);
 }
 
 /** How often a page with a running build reloads its data. */
@@ -1368,7 +1378,10 @@ export function Commit(
         </Text>
         {bar.codeMode && <CheckBadge check={commit.check} />}
         <span className="ml-auto">
-          <OpenVideo capabilities={capabilities} {...openVideoOf(commit.check, commit.videos[0]?.link)} />
+          <OpenVideo
+            capabilities={capabilities}
+            {...openVideoOf(commit.check, commit.videos[0]?.link, commit.pipelines)}
+          />
         </span>
       </div>
       {commit.check.state === "building" && <ReloadWhileBuilding only={["commit", "changes", "behind", "retryable"]} />}

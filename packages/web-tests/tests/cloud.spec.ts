@@ -1800,6 +1800,13 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(loads).toBe(visits);
     await expect(page.getByText("Failed step", { exact: true })).toBeVisible();
     await expect(page.locator("pre").filter({ hasText: "a broken chapter" })).toBeVisible();
+    // The commit page of the failed draft has the same Error link.
+    await page.goto(`${APP}/projects/finance/commit/${brokenCommit}`);
+    const commitError = page.getByRole("link", { name: "Error", exact: true });
+    await expect(commitError).toHaveAttribute("href", `/repositories/finance/pipelines/${brokenCommit}/build/1`);
+    await commitError.click();
+    await page.waitForURL(`${APP}/repositories/finance/pipelines/${brokenCommit}/build/1`);
+    await expect(page.getByText("Failed step", { exact: true })).toBeVisible();
     // The Drafts page is one table: each draft has its name, its id and its state, and no button.
     await page.goto(`${APP}/projects/finance/drafts`);
     await expect(page.getByRole("columnheader")).toHaveText(["Draft", "Id", "Updated"]);
@@ -2646,7 +2653,10 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     );
     await expect(page.locator("pre").filter({ hasText: reached }).first()).toBeVisible();
     await page.goto(`${APP}/projects/finance/commit/${refusedCommit}`);
-    await expect(page.getByRole("button", { name: "Error", exact: true })).toBeDisabled();
+    await expect(page.getByRole("link", { name: "Error", exact: true })).toHaveAttribute(
+      "href",
+      `/repositories/finance/pipelines/${refusedCommit}/build/1`,
+    );
     await expect(page.locator("pre").filter({ hasText: reached }).first()).toBeVisible();
     // A retry counts as a build of its person for buildsPerPersonPerHour: over the limit, it is
     // refused too.
