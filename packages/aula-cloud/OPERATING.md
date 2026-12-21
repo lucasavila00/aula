@@ -236,7 +236,7 @@ Set `narration.providers` in `aula-cloud.jsonc`. Each install needs at least one
 
 The web app and the MCP tool `voices` list the enabled cloud voices and the local voices. Only the narration step calls Cloudflare AI. Changing the list affects new narration requests. Existing recordings keep their audio, names and descriptions.
 
-A cloud build pre-narrates only cloud voices: the narration step and the MCP tool `narrators` refuse a local voice in `preNarrators`, for every repository. A local voice narrates live in the full player. When a repository sets `cloud` in `aula.json`, each video must also start with an enabled cloud voice. For example, set `theme.narration` to `{ narrator: "cloud-aura2/pandora", preNarrators: ["cloud-aura2/pandora"] }` for English.
+aula-cloud builds only a repository that sets `cloud` in `aula.json`: the step `site` refuses another before `aula site` runs. Each video must start with an enabled cloud voice, and it pre-narrates only cloud voices. A local voice narrates live in the full player. For example, set `theme.narration` to `{ narrator: "cloud-aura2/pandora", preNarrators: ["cloud-aura2/pandora"] }` for English.
 
 The video sets the default narrator and the list of voices to prepare. The list must include the default. To change either for a passed build, open **Narrators** on the video or call the MCP tool `narrators` with the repository, commit, video, narrator and preNarrators. The new pipeline reuses the site and makes only the missing cues. Both players read the choices from the host after the pipeline passes. A new commit uses the choices in its source.
 

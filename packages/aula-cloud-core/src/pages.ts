@@ -416,7 +416,6 @@ export type VideoProps = PageProps & {
         readonly n: number;
         readonly narrator: string;
         readonly preNarrators: readonly string[];
-        readonly initialVoice: "any" | "cloud";
         readonly offered: readonly {
           readonly provider: string;
           readonly id: string;

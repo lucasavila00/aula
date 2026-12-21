@@ -175,7 +175,7 @@ export async function retryPipeline(
       return { refused: "select the current passed pipeline" };
     if (!prior.videos.includes(change.video)) return { refused: "the site has no such video" };
     const { narrator, preNarrators } = change;
-    const refused = invalidPick(change.video, change, prior.initialVoice, await voices(capabilities.bindings));
+    const refused = invalidPick(change.video, change, await voices(capabilities.bindings));
     if (refused != null) return { refused };
     overrides = { ...prior.narrators, [change.video]: { narrator, preNarrators: [...new Set(preNarrators)] } };
   }
@@ -521,7 +521,7 @@ export class Pipeline extends DurableObject<Env> {
     const picks = new Map<string, NarratorPick>();
     for (const video of script.videos) {
       const { narrator, preNarrators } = Object.hasOwn(overrides, video.id) ? (overrides[video.id] ?? video) : video;
-      const problem = invalidPick(video.id, { narrator, preNarrators }, site.initialVoice, offered);
+      const problem = invalidPick(video.id, { narrator, preNarrators }, offered);
       if (problem != null) return narrationFailure(problem);
       picks.set(video.id, { narrator, preNarrators });
     }
@@ -696,7 +696,6 @@ ${tail(made.output)}`);
         },
       };
     }
-    let initialVoice: "any" | "cloud" = "any";
     let aulaVersion: string | null | undefined = null;
     for (const [name, command] of STEPS) {
       await steps.next(name);
@@ -706,8 +705,14 @@ ${tail(made.output)}`);
         if (refused != null) return { built: { errors: refused, state: "failed", steps: steps.end() } };
         const file = await containerCat(container, `${SOURCE}/aula.json`);
         const config = parseJson(file.output);
-        initialVoice =
-          config._tag === "Right" && typeof Reflect.get(Object(config.right), "cloud") === "string" ? "cloud" : "any";
+        if (config._tag !== "Right" || typeof Reflect.get(Object(config.right), "cloud") !== "string")
+          return {
+            built: {
+              errors: `aula.json has no cloud: set "cloud": "${settings(this.env).app.origin}"`,
+              state: "failed",
+              steps: steps.end(),
+            },
+          };
         const language: unknown = config._tag === "Right" ? Reflect.get(Object(config.right), "language") : null;
         const expected = settings(this.env).language;
         if (typeof language === "string" && language !== expected)
@@ -804,7 +809,7 @@ ${tail(made.output)}`);
     const kept = await keptSite(this.capabilities, id);
     if (kept != null) {
       return {
-        built: { site: kept.id, videos: kept.videos, initialVoice, script, steps: timedSteps() },
+        built: { site: kept.id, videos: kept.videos, script, steps: timedSteps() },
 
         snapshot: `${JSON.stringify(metadata.snapshot)}\n`,
       };
@@ -844,7 +849,6 @@ ${tail(made.output)}`);
         site: stored.right.id,
         videos: stored.right.videos,
 
-        initialVoice,
         script,
         steps: timedSteps(),
       },
