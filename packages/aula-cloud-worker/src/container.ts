@@ -39,7 +39,7 @@ export async function stopContainer(
   const timer = setTimeout(() => {
     timeout.resolve();
   }, waitMs ?? STOP_MS);
-  using clear = {
+  using _clear = {
     [Symbol.dispose]: () => {
       clearTimeout(timer);
     },
@@ -66,7 +66,7 @@ export async function runCommand(
     controller.abort();
     expired.resolve(null);
   }, options.timeoutMs);
-  using clear = {
+  using _clear = {
     [Symbol.dispose]: () => {
       clearTimeout(timer);
     },

@@ -594,7 +594,7 @@ function exportList(local: string, exported: string, source: FakeNode | null | u
   return {
     type: "ExportNamedDeclaration",
     value: undefined,
-    specifiers: [{ type: "ExportSpecifier", value: undefined, local: id(local) }],
+    specifiers: [{ type: "ExportSpecifier", value: undefined, local: id(local), exported: id(exported) }],
     source,
   };
 }

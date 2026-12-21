@@ -80,7 +80,7 @@ const lines = (text: string, language: NarrationLanguage) =>
     .map((u) => `${u.kind} ${u.word}: ${u.reading}`);
 
 test("an unknown word: no dictionary has it, so eSpeak NG reads it", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   expect(lines("The playhead moves, and Lottie keeps the Kolmogorov file.", "en")).toEqual([
     `unknown playhead: ${phonemize(tested, "playhead", {})}`,
     `unknown Lottie: ${phonemize(tested, "Lottie", {})}`,
@@ -99,7 +99,7 @@ test("an unknown word: no dictionary has it, so eSpeak NG reads it", async () =>
 });
 
 test("a word that a dictionary has is not in the list", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   // misaki's dictionaries, aula's lexicon and its rules, and the symbols that eSpeak NG reads.
   for (const text of [
     "I read the lead, and the lead singer read it.",
@@ -115,7 +115,7 @@ test("a word that a dictionary has is not in the list", async () => {
 });
 
 test("an ambiguous word: the context decides its reading, and the lexicon gives it one", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   expect(lines("The sin of x and cos x. Sin is here.", "en")).toEqual([
     "ambiguous sin: sine",
     "ambiguous cos: koz",
@@ -144,7 +144,7 @@ const plain = () => [paragraph({}, {}), say`Manim's GB and Lottie, with sin and 
 const short = () => [paragraph({}, {}), say`A square.`, show`a hold``25%`];
 
 test("a word that pronounce decides is not in the list", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   // Only the use with no `pronounce`.
   expect(await ofTimeline(withPronounce, {})).toEqual([
     { word: "Manim", kind: "unknown", reading: phonemize(tested, "Manim", {}) },
@@ -152,7 +152,7 @@ test("a word that pronounce decides is not in the list", async () => {
 });
 
 test("a word that the video lexicon decides is not in the list", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   expect((await ofTimeline(plain, {}))?.map((u) => u.word)).toEqual(["Manim", "GB", "Lottie", "sin", "Manim"]);
   const lexicon: Lexicon = {
     Manim: { say: "man im" },
@@ -169,14 +169,14 @@ const titleWords = async (lexicon: Lexicon) =>
   (await ofProject(short, lexicon, say`The lexicon of Manim`, say`Lottie in GB`)).map((cue) => cue.map((u) => u.word));
 
 test("the title and the headings: the video lexicon decides their words too", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   expect(await titleWords({})).toEqual([["Manim"], ["Lottie", "GB"], []]);
   const lexicon: Lexicon = { Manim: { say: "man im" }, Lottie: { say: "lotty" }, GB: { say: "Great Britain" } };
   expect(await titleWords(lexicon)).toEqual([[], [], []]);
 });
 
 test("a localized cue takes the same path, with its own data (#1462)", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   // pt-BR and es have no ambiguous list (the list is English) and no dictionary in their
   // pipe for a word to miss: eSpeak NG reads each word by its rules. So the English list does
   // not read their words — no `GB`/`sin`/`3:00` notes — and `unclearWords` finds none.
@@ -202,7 +202,7 @@ test("a localized cue takes the same path, with its own data (#1462)", async () 
 });
 
 test("the phonemes do not change", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const text = "Manim draws the sin of x in GB at 3:00, and Lottie keeps it.";
   const before = phonemize(tested, text, {});
   getEngine(tested).engine.unclearWords("en", getEngine(tested).engine.words(text));

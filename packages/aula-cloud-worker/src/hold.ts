@@ -16,7 +16,7 @@ export async function locked<T>(lock: Lock, task: () => Promise<T>): Promise<T> 
   const { promise, resolve } = Promise.withResolvers<void>();
   lock.tail = promise;
   await previous;
-  using held = { [Symbol.dispose]: resolve };
+  using _held = { [Symbol.dispose]: resolve };
   return await task();
 }
 
@@ -92,7 +92,7 @@ export class Hold {
   async run<T>(work: () => Promise<T>): Promise<T> {
     this.running = true;
     this.endedLive = false;
-    using busy = {
+    using _busy = {
       [Symbol.dispose]: () => {
         this.running = false;
       },

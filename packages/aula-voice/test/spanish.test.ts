@@ -32,7 +32,7 @@ const phonemize = reader({}, "es");
 // A probe with digits is not here: the spoken step writes the digits as words before eSpeak NG
 // (#1541), so Python's reading of the digits is not the narrator's.
 test("the eight probes give the tokens of Kokoro's es-419 front end", async () => {
-  await using run = await videoRun(engineCapabilities);
+  await using _run = await videoRun(engineCapabilities);
   expect(fixture.probes).toHaveLength(8);
   for (const { text, batches } of fixture.probes) {
     expect(await tokenBatches(text)).toEqual(batches);
@@ -40,14 +40,14 @@ test("the eight probes give the tokens of Kokoro's es-419 front end", async () =
 });
 
 test("cielo, zapato and lluvia have no Castilian sounds: /s/ for c and z, /ʝ/ for ll", async () => {
-  await using run = await videoRun(engineCapabilities);
+  await using _run = await videoRun(engineCapabilities);
   expect(await tokenBatches("cielo")).toEqual([{ phonemes: "sjˈelo", ids: [61, 52, 156, 47, 54, 57] }]);
   expect(await tokenBatches("zapato")).toEqual([{ phonemes: "sapˈato", ids: [61, 43, 58, 156, 43, 62, 57] }]);
   expect(await tokenBatches("lluvia")).toEqual([{ phonemes: "ʝˈuβja", ids: [103, 156, 63, 75, 52, 43] }]);
 });
 
 test("the Spanish rules of the lexicon are said as words, then read by eSpeak NG", async () => {
-  await using run = await videoRun(engineCapabilities);
+  await using _run = await videoRun(engineCapabilities);
   // Each form phonemizes exactly as its words do: the spoken step runs before eSpeak NG
   // (crates/aula-voice-g2p/src/spoken/es.rs, tested there as text).
   const pairs: [string, string][] = [
@@ -76,7 +76,7 @@ test("the Spanish rules of the lexicon are said as words, then read by eSpeak NG
 });
 
 test("the spoken step writes the numbers as words before eSpeak NG: 3,5 and 1.024 are not read digit by digit", async () => {
-  await using run = await videoRun(engineCapabilities);
+  await using _run = await videoRun(engineCapabilities);
   // crates/aula-voice-g2p/src/spoken/es.rs (#1541): no digit gets to eSpeak NG, so misaki's
   // backend has no mark between digits to cut at.
   expect(await phonemize("3,5")).toBe(await phonemize("tres coma cinco"));
@@ -85,14 +85,14 @@ test("the spoken step writes the numbers as words before eSpeak NG: 3,5 and 1.02
 });
 
 test("a word of the project lexicon is read with its Spanish say", async () => {
-  await using run = await videoRun(engineCapabilities);
+  await using _run = await videoRun(engineCapabilities);
   const withLexicon = reader({ Docker: { say: "dóquer" } }, "es");
   expect(await withLexicon("el Docker corre")).toContain("dˈokeɾ");
   expect(await withLexicon("el Docker corre")).not.toBe(await phonemize("el Docker corre"));
 });
 
 test("an es read leaves the British eSpeak voice as it was", async () => {
-  await using run = await videoRun(engineCapabilities);
+  await using _run = await videoRun(engineCapabilities);
   const word = "Kolmogorov"; // a name that the dictionaries do not have: eSpeak NG reads it
   await tokenBatches("cielo");
   // A fresh British read, after the es calls above: the literal is a British-only read.

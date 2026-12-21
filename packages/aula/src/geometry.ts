@@ -201,13 +201,12 @@ export function ArrowCircleTip(opts: TipOptions | null | undefined = {}): ArrowT
     fillOpacity: fillOpacityValue,
     strokeWidth: strokeWidthValue,
     length: lengthValue,
-    startAngle: _Value,
+    startAngle: _startAngle,
     ...style
   } = opts;
   const fillOpacity = fillOpacityValue ?? 0;
   const strokeWidth = strokeWidthValue ?? 3;
   const length = lengthValue ?? 0.35;
-  const _ = _Value ?? PI;
   const t = new ArrowTipMobject(engine().circle(1));
   styled(t, { color: RED, fillOpacity, strokeWidth, ...style });
   return t.stretchToFitWidth(length).stretchToFitHeight(length);
@@ -222,13 +221,12 @@ export function ArrowSquareTip(opts: TipOptions | null | undefined = {}): ArrowT
     fillOpacity: fillOpacityValue,
     strokeWidth: strokeWidthValue,
     length: lengthValue,
-    startAngle: _Value,
+    startAngle: _startAngle,
     ...style
   } = opts;
   const fillOpacity = fillOpacityValue ?? 0;
   const strokeWidth = strokeWidthValue ?? 3;
   const length = lengthValue ?? 0.35;
-  const _ = _Value ?? PI;
   const h = length / 2;
   const vs: Point[] = [
     [h, h],
@@ -249,13 +247,12 @@ export function StealthTip(opts: TipOptions | null | undefined = {}): StealthTip
     fillOpacity: fillOpacityValue,
     strokeWidth: strokeWidthValue,
     length: lengthValue,
-    startAngle: _Value,
+    startAngle: _startAngle,
     ...style
   } = opts;
   const fillOpacity = fillOpacityValue ?? 1;
   const strokeWidth = strokeWidthValue ?? 3;
   const length = lengthValue ?? 0.35 / 2;
-  const _ = _Value ?? PI;
   const vs: Point[] = [
     [2, 0],
     [-1.2, 1.6],
@@ -1371,7 +1368,7 @@ export class BackgroundRectangleMobject extends PolygramMobject {
   }
   /** Sets the fill opacity to `b` times the first one (Manim's `pointwise_become_partial`,
    * which `Create` uses). */
-  override pointwiseBecomePartial(mobject: Mobject, a: number, b: number): this {
+  override pointwiseBecomePartial(_mobject: Mobject, _a: number, b: number): this {
     return this.setFill({ opacity: b * this.originalFillOpacity });
   }
   /** A black fill of `fillOpacity` and no stroke (Manim `set_style`); other options are ignored. */

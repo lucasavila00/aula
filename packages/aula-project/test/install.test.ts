@@ -106,7 +106,7 @@ const linkStep = (skill: string, skillFolder: string, effects: ShownEffect[]): I
 const failures = (failed: readonly Diagnostic[]) => failed.map(({ code, message, hint }) => ({ code, message, hint }));
 
 test("an empty folder: two runs, a tsconfig.json and a wait for the skills", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   await using folder = await temp();
   const planned = await plan(folder.path, "0.40.0");
   expect(planned).toEqual([
@@ -142,7 +142,7 @@ test("an empty folder: two runs, a tsconfig.json and a wait for the skills", asy
 });
 
 test("a folder with the skills and an old link: the link is removed and made again, the tsconfig.json is kept", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   await using folder = await temp();
   await writeSkills(folder.path);
   await fs.writeFile(path.join(folder.path, "tsconfig.json"), "{}\n");
@@ -166,7 +166,7 @@ test("a folder with the skills and an old link: the link is removed and made aga
 });
 
 test("a file or a folder at the path of a link is refused", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   await using folder = await temp();
   await writeSkills(folder.path);
   await fs.mkdir(path.join(folder.path, ".claude/skills/aula-video"), { recursive: true });
@@ -193,7 +193,7 @@ test("a file or a folder at the path of a link is refused", async () => {
 });
 
 test("the lockfile in the folder or a parent folder names the package manager", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   await using folder = await temp();
   const child = path.join(folder.path, "videos");
   await fs.mkdir(child);
@@ -213,7 +213,7 @@ test("the lockfile in the folder or a parent folder names the package manager", 
 });
 
 test("a folder at the path of a link gives the same errors in a dry run and a real run, and a dry run changes nothing", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   await using folder = await temp();
   await using testStorage = memoryStorage();
   await writeSkills(folder.path);

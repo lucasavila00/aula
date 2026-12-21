@@ -9,7 +9,7 @@ const round = (x: number): number => Math.round(x * 1e4) / 1e4;
 const roundAll = (v: unknown): unknown => (typeof v === "number" ? round(v) : Array.isArray(v) ? v.map(roundAll) : v);
 
 test("the CE palette, PURE_YELLOW and the colour modules", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   expect([m.YELLOW, m.PURE_YELLOW, m.BLUE, m.BLUE_E, m.GREY, m.XKCD.AVOCADO, m.X11.ALICEBLUE]).toMatchInlineSnapshot(`
     [
       "#F7D96F",
@@ -25,7 +25,7 @@ test("the CE palette, PURE_YELLOW and the colour modules", async () => {
 });
 
 test("ManimColor parses as CE does and converts", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const c = m.ManimColor("#F00");
   expect([
     c.toHex(),
@@ -100,7 +100,7 @@ test("ManimColor parses as CE does and converts", async () => {
 });
 
 test("HSV keeps hue, saturation and value", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const hsv = m.HSV([0, 1, 1]);
   hsv.hue = 0.5;
   expect([hsv.toHex(), hsv.h, hsv.s, hsv.v, m.ManimColor(m.RED).into(m.HSV).value]).toMatchInlineSnapshot(`
@@ -115,7 +115,7 @@ test("HSV keeps hue, saturation and value", async () => {
 });
 
 test("colour functions give #RRGGBB strings", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   expect([
     m.interpolateColor(m.BLACK, m.WHITE, 0.5),
     m.averageColor(m.PURE_RED, m.PURE_BLUE),
@@ -161,20 +161,20 @@ test("colour functions give #RRGGBB strings", async () => {
 
 /** The first three colours of `randomColor` in a new run. */
 async function randomColors(): Promise<string[]> {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   return [m.randomColor(), m.randomColor(), m.randomColor()];
 }
 
 test("randomColor starts again from seed 0 in each run, as RandomColorGenerator() does", async () => {
   const first = await randomColors();
   expect(await randomColors()).toEqual(first);
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const generator = m.RandomColorGenerator();
   expect([generator.next(), generator.next(), generator.next()]).toEqual(first);
 });
 
 test("rate functions take CE's extra arguments", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const ts = [-0.1, 0, 0.25, 0.5, 0.75, 1, 1.1];
   expect(ts.map((t) => m.smooth(t, 10))).toEqual(ts.map((t) => m.smooth(t)));
   expect(m.smooth(0.25, 9.999999)).toBeCloseTo(m.smooth(0.25), 5);
@@ -216,7 +216,7 @@ test("rate functions take CE's extra arguments", async () => {
 });
 
 test("bezier helpers", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const curve: m.Point[] = [
     [0, 0],
     [1, 2],
@@ -392,7 +392,7 @@ test("bezier helpers", async () => {
 });
 
 test("paths, simple functions and 2D space_ops", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const starts: m.Point[] = [[0, 0]];
   const ends: m.Point[] = [[2, 0]];
   expect(

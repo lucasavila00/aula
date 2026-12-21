@@ -29,7 +29,7 @@ const tokenBatches = async (text: string): Promise<{ phonemes: string; ids: numb
 const phonemize = reader({}, "pt-br");
 
 test("the nine probes give the tokens of Kokoro's pt-br front end", async () => {
-  await using run = await videoRun(engineCapabilities);
+  await using _run = await videoRun(engineCapabilities);
   expect(fixture.probes).toHaveLength(9);
   for (const { text, batches } of fixture.probes) {
     expect(await tokenBatches(text)).toEqual(batches);
@@ -37,14 +37,14 @@ test("the nine probes give the tokens of Kokoro's pt-br front end", async () => 
 });
 
 test("coração keeps its nasal vowel and its tap", async () => {
-  await using run = await videoRun(engineCapabilities);
+  await using _run = await videoRun(engineCapabilities);
   expect(await tokenBatches("coração")).toEqual([
     { phonemes: "kˌoɾasˈɐ̃ʊ̃", ids: [53, 157, 57, 125, 43, 61, 156, 70, 17, 135, 17] },
   ]);
 });
 
 test("the Portuguese rules of the lexicon are said as words, then read by eSpeak NG", async () => {
-  await using run = await videoRun(engineCapabilities);
+  await using _run = await videoRun(engineCapabilities);
   // Each form phonemizes exactly as its words do: the spoken step runs before eSpeak NG
   // (crates/aula-voice-g2p/src/spoken/pt.rs, tested there as text).
   const pairs: [string, string][] = [
@@ -73,7 +73,7 @@ test("the Portuguese rules of the lexicon are said as words, then read by eSpeak
 });
 
 test("the spoken step writes the numbers as words before eSpeak NG: 3,5 and 1.024 are not read digit by digit", async () => {
-  await using run = await videoRun(engineCapabilities);
+  await using _run = await videoRun(engineCapabilities);
   // crates/aula-voice-g2p/src/spoken/pt.rs (#1541): no digit gets to eSpeak NG.
   expect(await phonemize("3,5")).toBe(await phonemize("três vírgula cinco"));
   expect(await phonemize("1.024")).toBe(await phonemize("mil e vinte e quatro"));
@@ -81,14 +81,14 @@ test("the spoken step writes the numbers as words before eSpeak NG: 3,5 and 1.02
 });
 
 test("a word of the project lexicon is read with its Portuguese say", async () => {
-  await using run = await videoRun(engineCapabilities);
+  await using _run = await videoRun(engineCapabilities);
   const withLexicon = reader({ Docker: { say: "dóquer" } }, "pt-br");
   expect(await withLexicon("o Docker roda")).toContain("dˈɔkɛr");
   expect(await withLexicon("o Docker roda")).not.toBe(await phonemize("o Docker roda"));
 });
 
 test("a pt-BR read leaves the British eSpeak voice as it was", async () => {
-  await using run = await videoRun(engineCapabilities);
+  await using _run = await videoRun(engineCapabilities);
   const word = "Kolmogorov"; // a name that the dictionaries do not have: eSpeak NG reads it
   await tokenBatches("coração");
   // A fresh British read, after the pt-BR calls above: the literal is a British-only read.

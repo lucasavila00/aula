@@ -52,7 +52,7 @@ async function writeCache(cache: string, text: string): Promise<void> {
 }
 
 test("a cache file with a higher latest gives the line on each run, with no request when it is new", async () => {
-  await using run = await videoRun(files);
+  await using _run = await videoRun(files);
   const { temp, cache } = await folder();
   await using _ = temp;
   await writeCache(cache, JSON.stringify({ checked: NOW - 1000, latest: "0.35.0" }));
@@ -70,7 +70,7 @@ test("a cache file with a higher latest gives the line on each run, with no requ
 });
 
 test("the same or a lower latest, no file, a file of another shape and a version of another form give no line", async () => {
-  await using run = await videoRun(files);
+  await using _run = await videoRun(files);
   const { temp, cache } = await folder();
   await using _ = temp;
   expect(await notice(cache, "0.33.0")).toBeUndefined();
@@ -88,7 +88,7 @@ test("the same or a lower latest, no file, a file of another shape and a version
 });
 
 test("a cache file that is not JSON is an error with its path", async () => {
-  await using run = await videoRun(files);
+  await using _run = await videoRun(files);
   const { temp, cache } = await folder();
   await using _ = temp;
   await writeCache(cache, "{");
@@ -96,7 +96,7 @@ test("a cache file that is not JSON is an error with its path", async () => {
 });
 
 test("no file, a file a day old and a file of another shape ask one time, and a good answer writes the file", async () => {
-  await using run = await videoRun(files);
+  await using _run = await videoRun(files);
   for (const before of [undefined, { checked: NOW - DAY, latest: "0.33.0" }, { latest: 35 }]) {
     const { temp, cache } = await folder();
     await using _ = temp;
@@ -110,7 +110,7 @@ test("no file, a file a day old and a file of another shape ask one time, and a 
 });
 
 test("a failed request, a 404, an answer with no version and an answer that is not JSON write nothing", async () => {
-  await using run = await videoRun(files);
+  await using _run = await videoRun(files);
   for (const failing of [
     () => Promise.reject(new TypeError("fetch failed")),
     answer({ error: "Not found" }, 404),
@@ -127,7 +127,7 @@ test("a failed request, a 404, an answer with no version and an answer that is n
 });
 
 test("the end of the command ends a request that has no answer yet, and nothing is written", async () => {
-  await using run = await videoRun(files);
+  await using _run = await videoRun(files);
   const { temp, cache } = await folder();
   await using _ = temp;
   // The fake keeps the request open, as `fetch` does, until its signal ends it.

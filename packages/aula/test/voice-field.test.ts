@@ -18,7 +18,7 @@ import { nodeEngine } from "../src/node.ts";
 const tested = await nodeEngine();
 
 test("the default voice is the default voice of the language", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const catalog = await getCatalogMemoized(await nodeEngine());
   const voices = catalog.voices.map((voice) => voice.id);
   expect(
@@ -68,7 +68,7 @@ test("the default voice is the default voice of the language", async () => {
 });
 
 test("the catalog has the facts of each voice", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const catalog = await getCatalogMemoized(await nodeEngine());
   expect(catalogVoice(catalog, "phonon/hugh")).toMatchObject({
     provider: "phonon",
@@ -84,7 +84,7 @@ test("the catalog has the facts of each voice", async () => {
 });
 
 test("every id is <provider>/<voice>, with the provider of its row", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const catalog = await getCatalogMemoized(await nodeEngine());
   for (const voice of catalog.voices) {
     const [provider, name, ...rest] = voice.id.split("/");
@@ -95,7 +95,7 @@ test("every id is <provider>/<voice>, with the provider of its row", async () =>
 });
 
 test("an old id that has no provider is not a voice", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const catalog = await getCatalogMemoized(await nodeEngine());
   expect(catalog.voices.map((voice) => voice.id)).not.toContain("aula-voice");
 });
@@ -106,7 +106,7 @@ test("a theme part with any narrator is written with no run, as a module does at
 });
 
 test("a voice that is not in the list stays the recommendation of the video, for aula check to report", async () => {
-  await using opened = await videoRun(await nodeEngine());
+  await using _opened = await videoRun(await nodeEngine());
   const video = AulaVideo({
     thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
     id: "nope",
@@ -130,7 +130,7 @@ const makeNarratorVideo = (narrator: string, preNarrators?: string[] | null | un
   });
 
 test("checkNarrator reports voice-unknown and voice-language at the AulaVideo call", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const host = {
     frames: (made: Error) => stackFrames(tested, made),
     name: (file: string) => path.basename(file),

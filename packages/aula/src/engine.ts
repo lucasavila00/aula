@@ -650,7 +650,7 @@ export class Mobject {
   }
   /** This node and every descendant, depth first. `recurse` has no effect, as in Manim. */
   // oxlint-disable-next-line no-unused-vars -- Manim's parameter, which has no effect in Manim either
-  getFamily(recurse = true): Mobject[] {
+  getFamily(_recurse = true): Mobject[] {
     return raw(this).family().map(wrapListed);
   }
   /** The family members that have points of their own (Manim `family_members_with_points`). */
@@ -1621,7 +1621,7 @@ export class Mobject {
   /** Keeps a copy as `target` and returns it (Manim `generate_target`). Change the target,
    * then play `m.MoveToTarget(mob)`. A copy is always deep, so `useDeepcopy` has no effect. */
   // oxlint-disable-next-line no-unused-vars -- Manim's parameter: a copy is always deep
-  generateTarget(useDeepcopy = false): Mobject {
+  generateTarget(_useDeepcopy = false): Mobject {
     return wrap(raw(this).generateTarget());
   }
   /** The target of `generateTarget` (Manim `target`). Reading it without a target is an error. */
@@ -1909,7 +1909,7 @@ export class Mobject {
   /** `[start, end)` point indices of each subpath of `points` (Manim
    * `get_subpath_split_indices_from_points`). `nDims` has no effect: points have two numbers. */
   // oxlint-disable-next-line no-unused-vars -- Manim's parameter: points have two numbers
-  getSubpathSplitIndicesFromPoints(points: readonly Point[], nDims = 2): [number, number][] {
+  getSubpathSplitIndicesFromPoints(points: readonly Point[], _nDims = 2): [number, number][] {
     return raw(this).getSubpathSplitIndicesFromPoints([...points], this.toleranceForPointEquality);
   }
   /** The subpaths of the own points (Manim `get_subpaths`). */
@@ -1998,7 +1998,7 @@ export class Mobject {
   /** Each mobject has one fill colour and one stroke colour: nothing to align (Manim
    * `align_rgbas`). */
   // oxlint-disable-next-line no-unused-vars -- Manim's parameter: there is nothing to align
-  alignRgbas(vmobject: Mobject): this {
+  alignRgbas(_vmobject: Mobject): this {
     return this;
   }
   /** A copy whose own path is the part of this path from proportion `a` to `b` (Manim
@@ -2486,7 +2486,7 @@ export class Animation {
   /** Sets one family member at its progress (Manim `interpolate_submobject`). It does nothing
    * here: an animation that you write overrides it. */
   // oxlint-disable-next-line no-unused-vars -- Manim's signature: an animation that you write uses them
-  interpolateSubmobject(submobject: Mobject, startingSubmobject: Mobject, alpha: number): this {
+  interpolateSubmobject(_submobject: Mobject, _startingSubmobject: Mobject, _alpha: number): this {
     return this;
   }
   /** The progress of member `index` of `numSubmobjects`, with `lagRatio` and the rate function
@@ -4320,7 +4320,7 @@ function placed(slot: ChapterSlot): Disposable {
 /** The items of a chapter timeline: a new call of its `timeline`, with the seed of `shuffle` at its start. */
 function timelineOf(chapter: AulaChapter, slot: ChapterSlot): TimelineItemData[] {
   freshSeed();
-  using chapterSlot = placed(slot);
+  using _chapterSlot = placed(slot);
   return chapter.timeline().map((r) => r[ITEM]);
 }
 
@@ -4339,7 +4339,7 @@ function write(
   card?: (() => void) | null | undefined,
   paragraphEnd?: ((index: number) => void) | null | undefined,
 ): Diagnostic[] {
-  using chapterSlot = placed(slot);
+  using _chapterSlot = placed(slot);
   const problems: Diagnostic[] = [];
   // A chapter of plain JavaScript can leave out `camera`, or give another value: the engine
   // says so, with the list of the modes.
@@ -4365,7 +4365,7 @@ function write(
     } else {
       handle.show(at, r.note, r.timing);
       if (scene != null) {
-        using move = inMove();
+        using _move = inMove();
         r.move(scene);
       }
     }
@@ -4407,8 +4407,8 @@ function playCard(
 ): Scene {
   const scene = Scene.of(handle, slot, at, rules);
   const [start, end] = handle.headingCue();
-  using move = inMove();
-  using chapterSlot = placed(slot);
+  using _move = inMove();
+  using _chapterSlot = placed(slot);
   const { picture } = heading.theme;
   const text = noticeValue;
   const notice =

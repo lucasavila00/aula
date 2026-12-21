@@ -32,7 +32,7 @@ test(
   "the optimized build has the parity build's durations, and its audio within the tolerance",
   { timeout: 60_000 },
   async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const optimized = load(tested, new Uint8Array(weights()));
     optimized.setParity(false);
     const parity = load(tested, new Uint8Array(weights()));
@@ -51,7 +51,7 @@ test(
 );
 
 test("the parity build's encoder, logits and durations are ONNX Runtime's bytes (reference copy)", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const file = weights();
   const reference = weightsFrom(file);
   const narrator = load(tested, new Uint8Array(file));
@@ -68,7 +68,7 @@ test("the parity build's encoder, logits and durations are ONNX Runtime's bytes 
 });
 
 test("the model always gets speed 1: the durations are the graph's durations at speed 1", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   // About 8 frames a token, so that another speed changes some durations.
   const file = randomWeights({ durationBias: Math.log1p(8) });
   const reference = weightsFrom(file);

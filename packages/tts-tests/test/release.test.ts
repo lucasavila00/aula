@@ -212,7 +212,7 @@ test(
   "the weight files are the releases' models: the float32 file gives ONNX Runtime's output, the hosted file passes the gates",
   { timeout: 900_000 },
   async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const cases = [
       {
         name: "en",

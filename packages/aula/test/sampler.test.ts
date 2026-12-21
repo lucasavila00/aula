@@ -67,7 +67,7 @@ function fills(frame: FrameCommands): Fill[] {
 }
 
 test("an error in the scope of a sampler frees the sampler", async () => {
-  await using opened = await videoRun(await nodeEngine());
+  await using _opened = await videoRun(await nodeEngine());
   const run = renderScene((s) => {
     s.play(m.FadeIn(m.Circle({ radius: 1, color: m.RED })), { runTime: 1 });
   }, {});
@@ -87,7 +87,7 @@ test("an error in the scope of a sampler frees the sampler", async () => {
 });
 
 test("a slide frame splits in two: its picture scaled into the top, its text in a solid band (#1262, #1311)", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const picture = renderScene((s) => {
     s.play(m.FadeIn(m.Circle({ radius: 1, color: "#FF0000" })), { runTime: 1 });
   }, {});

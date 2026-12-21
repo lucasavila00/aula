@@ -8,7 +8,7 @@ import { rules } from "../src/rules/index.ts";
 import { nodeEngine } from "@beff/aula/node";
 
 test("RULES.md tags each rule of the method with its code", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const text = readFileSync(new URL("../RULES.md", import.meta.url), "utf8");
   expect(Object.keys(rules).filter((id) => !text.includes(`\`${id}\``))).toEqual([]);
 });

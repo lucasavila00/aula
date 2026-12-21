@@ -405,7 +405,7 @@ const START = [...(SCRIPT[0] ?? []), ...(SCRIPT[1] ?? []), ...(SCRIPT[2] ?? [])]
 
 describe("the app's build", () => {
   test("each cue goes to the narrator with the voice that the page picks for the narrator of the project's theme", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const { watch, voices, state } = setup({});
     watch("demo");
     await settle();
@@ -427,7 +427,7 @@ describe("the app's build", () => {
   });
 
   test("an unavailable local narrator fails without running a voice and the viewer can recover", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const { watch, voices, built, state } = setup({ initial: "phonon/maeve", liveVoices: ["aula/emma"] });
     watch("demo");
     await settle();
@@ -439,7 +439,7 @@ describe("the app's build", () => {
   });
 
   test("a host voice without a host fails until the viewer picks a live voice", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const { watch, voices, built, state } = setup({ initial: "cloud-custom/name" });
     watch("demo");
     await settle();
@@ -451,7 +451,7 @@ describe("the app's build", () => {
   });
 
   test("after a change of the voice, each cue of the window is spoken again with the new voice, without resolving the entry again", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const { watch, voices, built, loads } = setup({});
     watch("demo");
     await settle();
@@ -468,7 +468,7 @@ describe("the app's build", () => {
   test.each(["aula/emma", "phonon/maeve"] as const)(
     "with %s, the state counts the cues of each chapter that is not drawn that have their speech",
     async (voice) => {
-      await using run = await videoRun(await nodeEngine());
+      await using _run = await videoRun(await nodeEngine());
       const { watch, built, state, hold, release } = setup({});
       built.voices({ picked: voice }, { chapter: 0, seconds: 0 });
       hold("A two.");
@@ -483,7 +483,7 @@ describe("the app's build", () => {
   );
 
   test("after a change of the voice, the drawings of the old voice keep their picture with no sound until the new voice draws them", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const { watch, built, state, hold, release } = setup({});
     watch("demo");
     await settle();
@@ -511,7 +511,7 @@ describe("the app's build", () => {
   });
 
   test("the script is read once, the first request is the first speech, and each chapter reads its files just before its drawing", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const { watch, events, hold } = setup({});
     hold("A one.");
     watch("demo");
@@ -520,7 +520,7 @@ describe("the app's build", () => {
   });
 
   test("a chapter reads its files once, just before its drawing", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const { watch, events } = setup({});
     watch("demo");
     await settle();
@@ -530,7 +530,7 @@ describe("the app's build", () => {
   });
 
   test("a chapter is published with its drawing when each of its cues has its speech, with the places of its cues", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const { watch, state, hold } = setup({});
     hold("A two.");
     watch("demo");
@@ -545,7 +545,7 @@ describe("the app's build", () => {
   });
 
   test("the sound of a cue comes after its drawing, at its place", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const { watch, state } = setup({});
     watch("demo");
     await settle();
@@ -563,7 +563,7 @@ describe("the app's build", () => {
   });
 
   test("the order: the window [c, c + 1], and in a chapter, the cue at the position to the end, then the earlier cues", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const { watch, seek, state, asked, rendered, hold, release } = setup({});
     hold("Title.");
     watch("demo");
@@ -584,7 +584,7 @@ describe("the app's build", () => {
   });
 
   test("a seek is a place on the page's timeline: the build uses it as it is, after its own timeline moved", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const { watch, seek, state, asked, hold, release } = setup({});
     hold("Title.");
     watch("demo");
@@ -607,7 +607,7 @@ describe("the app's build", () => {
   });
 
   test("a seek during the speeches of a chapter: the build goes on in the new window", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const { watch, seek, state, asked, hold, release } = setup({});
     hold("A one.");
     watch("demo");
@@ -623,7 +623,7 @@ describe("the app's build", () => {
   });
 
   test("the timeline: the narrator gets no request for a chapter outside the window, and its length is its estimate", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const { watch, seek, state, rendered, asked } = setup({});
     watch("demo");
     await settle();
@@ -644,7 +644,7 @@ describe("the app's build", () => {
   });
 
   test("an edit of one cue: one speech, and the other cues keep their samples", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const { built, watch, state, asked, script } = setup({});
     watch("demo");
     await settle();
@@ -667,7 +667,7 @@ describe("the app's build", () => {
   });
 
   test("an edit that changes nothing publishes nothing and asks the narrator nothing", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const { built, watch, state, asked } = setup({});
     watch("demo");
     await settle();
@@ -682,7 +682,7 @@ describe("the app's build", () => {
   });
 
   test("an edit runs the loop from the player's position, and drops the cues that the script no longer has", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const { built, watch, state, script, spoken, hold, release } = setup({});
     watch("demo");
     await settle();
@@ -703,7 +703,7 @@ describe("the app's build", () => {
   });
 
   test("an edit during a request: the next pass starts at the player's position", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const { rendered, built, watch, state, asked, hold, release } = setup({});
     hold("A one.");
     watch("demo");
@@ -721,7 +721,7 @@ describe("the app's build", () => {
   });
 
   test("the projects load one time for each change of the files: a watch, then an edit", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const { loads, built, watch, seek } = setup({});
     watch("demo");
     await settle();
@@ -742,7 +742,7 @@ describe("the app's build", () => {
   });
 
   test("a failing chapter ends the build with its diagnostics", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const { watch, state } = setup({ fail: 1 });
     watch("demo");
     await settle();
@@ -753,7 +753,7 @@ describe("the app's build", () => {
   });
 
   test("an unknown project name is a build error, not a crash", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const { built, watch, state } = setup({});
     watch("gone");
     await expect(Promise.all([built.idle(), settle()])).resolves.toEqual([undefined, undefined]);
@@ -769,7 +769,7 @@ describe("the app's build", () => {
   });
 
   test("before the player gives the rate of its sound (its first play), no chapter has sound; then the chapter at the position has it first; another rate is an error", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const { built, watch, state, drained, history: states } = setup({ soundRate: null });
     watch("demo");
     await drained();
@@ -797,7 +797,7 @@ describe("the app's build", () => {
   });
 
   test("a change of the speed: the sounds go, and the build mixes each chapter again at the speed, the chapter at the position first; at 1× the sound is the same bits (#1151)", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const { built, watch, state, drained, history: states } = setup({ soundRate: 48_000 });
     watch("demo");
     await drained();
@@ -831,7 +831,7 @@ describe("the app's build", () => {
   });
 
   test("a change of the speed with the window ready: no state says that the build stopped while a drawn chapter has no sound (#1219)", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const { built, watch, state, drained, history: states } = setup({ soundRate: 48_000 });
     watch("demo");
     await drained();
@@ -847,7 +847,7 @@ describe("the app's build", () => {
   });
 
   test("a project with music: the chapters have no audio and the assets are not loaded until its stems load", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const stems = Promise.withResolvers<Either<string, Int16Array[]>>();
     const rate = catalog.sampleRate;
     const progress: { report?: ((done: number) => void) | null | undefined } = {};
@@ -901,7 +901,7 @@ describe("the app's build", () => {
   });
 
   test("the music is one download at the start of each build: a video built again loads all its stems again, and no chapter has audio before (#1099)", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const loop = Int16Array.from({ length: 1000 }, (_, i) => ((i * 37) % 2000) - 1000);
     const { built, watch, state, events, drained } = setup({
       music: {
@@ -930,7 +930,7 @@ describe("the app's build", () => {
   });
 
   test("stems that do not load are an error of the build", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const { built, watch, state } = setup({
       music: { seed: "my-video", stems: Promise.resolve({ _tag: "Left", left: "HTTP 404" }) },
     });
@@ -940,7 +940,7 @@ describe("the app's build", () => {
   });
 
   test("a project with no music: its assets are loaded, and its audio is the speech alone, with no tail", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const { built, watch, state, events } = setup({});
     watch("demo");
     await Promise.all([built.idle(), settle()]);
@@ -953,7 +953,7 @@ describe("the app's build", () => {
   });
 
   test("an empty list is a build error for any chosen name", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const states = new Map<string, BuildState>();
     const empty = videoBuild(
       Capabilities.create<AssetsCapability | RunStorageCapability | ClockCapability | TexCapability | VoiceCapability>({
@@ -982,7 +982,7 @@ describe("the app's build", () => {
   });
 
   test("a halt stops the build after its request in progress", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const { built, watch, spoken, hold, release } = setup({});
     hold("A one.");
     watch("demo");
@@ -994,7 +994,7 @@ describe("the app's build", () => {
   });
 
   test("a halt during a request: the build draws no more chapters", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const { built, watch, rendered, hold, release } = setup({});
     hold("A one.");
     watch("demo");
@@ -1007,7 +1007,7 @@ describe("the app's build", () => {
   });
 
   test("another video: the loop stops after the request in progress, and the old video is dropped", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const { watch, state, spoken, asked, hold, release } = setup({});
     hold("A one.");
     watch("demo");
@@ -1027,7 +1027,7 @@ describe("the app's build", () => {
   });
 
   test("a halt drops the loaded projects so the next watch loads fresh ones", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const { built, watch, loads } = setup({});
     watch("demo");
     await settle();
@@ -1039,7 +1039,7 @@ describe("the app's build", () => {
   });
 
   test("a watch of the video that is built keeps its build", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const { watch, state, spoken } = setup({});
     watch("demo");
     await settle();
@@ -1052,7 +1052,7 @@ describe("the app's build", () => {
   });
 
   test("a seek to a later chapter drops the chapters more than 30 s before it, keeps the others without redrawing, and draws the new one", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const { watch, seek, state, rendered, asked } = setup({});
     watch("demo");
     await settle();
@@ -1072,7 +1072,7 @@ describe("the app's build", () => {
   });
 
   test("a place in the same window, one time for each second of play: no new work and no new state", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const { watch, seek, state, asked, published } = setup({});
     watch("demo");
     await settle();
@@ -1089,7 +1089,7 @@ describe("the app's build", () => {
   });
 
   test("a seek back to a dropped chapter draws it at once from its kept speech, and asks the narrator for nothing (#1106)", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const { watch, seek, state, rendered, asked } = setup({ workers: 4 });
     watch("demo");
     await settle();
@@ -1110,7 +1110,7 @@ describe("the app's build", () => {
     expect(state("demo").building).toBe(false);
   });
   test("a seek during a speech does not wait for it: the new chapter is drawn at once, and the speech is kept", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const { watch, seek, state, spoken, rendered, hold, release } = setup({ workers: 4 });
     hold("A one.");
     watch("demo");
@@ -1136,7 +1136,7 @@ describe("the app's build", () => {
     expect(heard(state("demo"), 1)).toEqual([true, true, true]);
   });
   test("a seek while the loop waits for a speech: the loop starts again in the new window (#805)", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const { watch, seek, state, hold, release } = setup({ workers: 4 });
     hold("A one.");
     watch("demo");
@@ -1206,7 +1206,7 @@ const span = (start: number, end: number): WindowSpan => ({ start, end, cues: [{
 
 describe("the window in seconds", () => {
   test("the window: the chapter at the position, the next chapter, and each chapter whose first cue starts before 180 s after it", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     expect(KEEP_SECONDS).toBe(180);
     const spans = Array.from({ length: 10 }, (_, i) => span(i * 60, i * 60 + 60));
     expect(windowChapters(spans, 0, 0)).toEqual([0, 1, 2]);
@@ -1240,7 +1240,7 @@ async function heldFill(): Promise<{ ahead: number; now: number }[]> {
 
 describe("the video on demand", () => {
   test("a player that does not play yet: with 4 workers, 4 requests are in work while less than 20 s are ready", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const steps = await heldFill();
     const filling = steps.filter((step) => step.ahead < 20);
     expect(filling.length).toBeGreaterThan(4);
@@ -1248,7 +1248,7 @@ describe("the video on demand", () => {
   });
 
   test("each stopped state has 2 s ready after its place, also the state of a seek that drops chapters: the player never waits for a stopped build (#1091)", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const video = longVideo(40, 2);
     const { built, seek, drained } = setup({ video, workers: 4 });
     const states: BuildState[] = [];
@@ -1270,7 +1270,7 @@ describe("the video on demand", () => {
   });
 
   test("the build never stops with less than 2 s ready after its place: the player would wait there with no end (#1091, #1092)", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const video = longVideo(40, 2);
     const { watch, seek, state, drained } = setup({ video, workers: 4 });
     watch("demo");
@@ -1289,7 +1289,7 @@ describe("the video on demand", () => {
   });
 
   test("an edit of a cue of a full window: the chapter is not ready until its new speech is in it, and the build makes it", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const video = longVideo(40, 2);
     const { built, watch, state, asked, script, hold, release, drained } = setup({ video, workers: 4 });
     watch("demo");
@@ -1312,7 +1312,7 @@ describe("the video on demand", () => {
   });
 
   test("order: the first request is the cue at the position, then each nearest cue with no speech", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const video = longVideo(40, 2);
     const { watch, seek, asked } = setup({ video, workers: 4 });
     watch("demo");
@@ -1327,7 +1327,7 @@ describe("the video on demand", () => {
   });
 
   test("seek: the next request is the cue at the new position, and the request in progress is not stopped", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const video = longVideo(80, 2);
     const { watch, seek, asked, spoken, hold, release } = setup({ video, workers: 4 });
     const held = video.script[3]?.[0]?.text ?? "";
@@ -1345,7 +1345,7 @@ describe("the video on demand", () => {
   });
 
   test("memory: 5 minutes later, the chapters more than 30 s before have no drawing; a seek back draws them again from their kept speech", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const video = longVideo(80, 2);
     const { watch, seek, state, asked, drained } = setup({ video, workers: 4 });
     watch("demo");
@@ -1370,7 +1370,7 @@ describe("the video on demand", () => {
   });
 
   test("long chapter: each cue of a chapter of 9 minutes from the cue at the position, then the next chapter, which the window always holds (#1097)", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const long = longVideo(4, 120).script;
     const script = [[cue("Title.", "title")], long[1] ?? [], (long[2] ?? []).slice(0, 2), (long[3] ?? []).slice(0, 2)];
     const video = { script, clocks: clocksOf(script) };
@@ -1389,7 +1389,7 @@ describe("the video on demand", () => {
   });
 
   test("more than 180 s ready and the next chapter not ready: the build makes the next chapter with all its workers, then stops (#1097)", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const long = longVideo(4, 120).script;
     const script = [[cue("Title.", "title")], long[1] ?? [], (long[2] ?? []).slice(0, 6), (long[3] ?? []).slice(0, 2)];
     const video = { script, clocks: clocksOf(script) };
@@ -1464,7 +1464,7 @@ function clocked(cost: number, speed: number) {
 
 describe("the requests in work while the player plays (#1172)", () => {
   test("at the start all the workers; while the player plays with the next chapters far, fewer; no chapter is late", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     // One worker makes 1 s of speech in 0.6 s: the build needs about 1 worker to keep up, and the
     // window of 180 s is not full for minutes.
     const { tick, player, work } = clocked(0.6, 1);
@@ -1482,7 +1482,7 @@ describe("the requests in work while the player plays (#1172)", () => {
   });
 
   test.each([1, 2])("at speed %i, no chapter is late: the player never waits for the build", async (speed) => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const { tick, player } = clocked(0.6, speed);
     for (let i = 0; i < 200; i++) await tick();
     expect(player.at).toBeGreaterThan(190 * speed);
@@ -1490,7 +1490,7 @@ describe("the requests in work while the player plays (#1172)", () => {
   });
 
   test("a pause: all the workers at the next step", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const { tick, player, plays, work } = clocked(0.6, 1);
     for (let i = 0; i < 60; i++) await tick();
     expect(work.now).toBeLessThan(4);
@@ -1501,7 +1501,7 @@ describe("the requests in work while the player plays (#1172)", () => {
   });
 
   test("a seek to a chapter that is not ready: all the workers at the next step", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const { tick, player, work, seek, state } = clocked(0.6, 1);
     for (let i = 0; i < 60; i++) await tick();
     expect(work.now).toBeLessThan(4);
@@ -1514,7 +1514,7 @@ describe("the requests in work while the player plays (#1172)", () => {
 });
 
 test("a narration wait of a drawing moves the cue after it, makes the chapter longer, and is a warning", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const { watch, state } = setup({ wait: 30 });
   watch("demo");
   await settle();

@@ -82,14 +82,14 @@ async function chapterLines(folder: string): Promise<string[][]> {
 // Before the verb `guarda`, and before the link `e` or `con`: by length alone, each would break
 // after the first place where both lines fit.
 test("the captions of a pt-BR video break where the tags of the pt-BR tagger say", { timeout: 60_000 }, async () => {
-  await using run = await videoRun(capabilities);
+  await using _run = await videoRun(capabilities);
   const lines = await chapterLines("fixtures/language-pt-br");
   expect(lines).toContainEqual(["Em 2024, o coração da manhã", "guarda cada arquivo com carinho."]);
   expect(lines).toContainEqual(["O filho caminha pela terra", "e sonha com o ferro do carro."]);
 });
 
 test("the captions of an es video break where the tags of the es tagger say", { timeout: 60_000 }, async () => {
-  await using run = await videoRun(capabilities);
+  await using _run = await videoRun(capabilities);
   const lines = await chapterLines("fixtures/language-es");
   expect(lines).toContainEqual(["En 2024, el corazón de la mañana", "guarda cada archivo con cariño."]);
   expect(lines).toContainEqual(["La narración lee cada palabra", "con la voz de su idioma."]);
@@ -99,7 +99,7 @@ test(
   "the build keeps the voice and sets the notice of the run: a non-commercial voice shows its notice, and a voice change redraws without resolving the entry again",
   { timeout: 60_000 },
   async () => {
-    await using run = await videoRun(capabilities);
+    await using _run = await videoRun(capabilities);
     const loaded = await loadFixture(capabilities, path.join(ROOT, "fixtures/language-es"));
     const local = localProject(capabilities, loaded.project, loaded.host);
     let loads = 0;

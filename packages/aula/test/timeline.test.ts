@@ -78,7 +78,7 @@ const failure = async (timeline: () => TimelineItem[]): Promise<string> => {
 };
 
 test("the tags take only a template", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   expectTypeOf(say).parameters.toEqualTypeOf<[TemplateStringsArray, ...Pronounce[]]>();
   expectTypeOf(show).parameters.toEqualTypeOf<[TemplateStringsArray]>();
   expectTypeOf(show`a note``25%`).toEqualTypeOf<OpenMove>();
@@ -99,7 +99,7 @@ test("the tags take only a template", async () => {
 });
 
 test("a line break in the text is an error at the item", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const sayLine = here() + 1;
   expect(await failure(() => [paragraph({}, {}), say`one\ntwo`])).toBe(
     `timeline.test.ts:${String(sayLine)}: video timeline, chapter 1: say: write the text on one line`,
@@ -111,7 +111,7 @@ test("a line break in the text is an error at the item", async () => {
 });
 
 test("reading the text runs no move, and each item has the line of its call", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   let moves = 0;
   const text = (
     await read(() => [
@@ -142,14 +142,14 @@ test("reading the text runs no move, and each item has the line of its call", as
 });
 
 test("a say has one move at most", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   expect(
     await failure(() => [paragraph({}, {}), say`A square.`, show`it fades in``25%`(() => {}), show`it holds``25%`]),
   ).toContain("show: the say above already has a move");
 });
 
 test("timeline gives each item with its line, its second and the notes of each paragraph", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const line = here() + 3;
   // oxlint-disable-next-line unicorn/consistent-function-scoping -- the test reads the lines of its items here
   const chapterItems = (): TimelineItem[] => [
@@ -211,7 +211,7 @@ const errors = async (timeline: () => TimelineItem[]) =>
   (await read(timeline)).diagnostics.map((d) => [d.severity, d.message]);
 
 test("tagText takes only the value of pronounce, and gives the written text", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const gb = pronounce("GB", { say: "gigabytes" });
   expect(tag`The file is 4 ${gb}.`).toBe("The file is 4 GB.");
   expect(tag`${pronounce("Mobject", { phonemes: { aula: "ˈɛm ˈɒbʤɪkt" } })} and ${gb}`).toBe("Mobject and GB");
@@ -228,7 +228,7 @@ test("tagText takes only the value of pronounce, and gives the written text", as
 });
 
 test("pronounce takes one written word and its reading: a say, phonemes or both", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   expect(pronounce("sin", { say: "sine", phonemes: { aula: "sˈIn" } })).toMatchObject({
     written: "sin",
     reading: { say: "sine", phonemes: { aula: "sˈIn" } },
@@ -249,7 +249,7 @@ test("pronounce takes one written word and its reading: a say, phonemes or both"
 });
 
 test("a say keeps the written text and the spoken text", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const text = (
     await read(() => [
       paragraph({}, {}),
@@ -280,7 +280,7 @@ test("a say keeps the written text and the spoken text", async () => {
 });
 
 test("a reading in words becomes phonemes with the front end of the narrator", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const text = (await read(() => [paragraph({}, {}), say`Here ${pronounce("sin", { say: "sine" })} is a function.`]))
     .value;
   const spoken = text?.paragraphs[0]?.says[0]?.spoken;
@@ -289,7 +289,7 @@ test("a reading in words becomes phonemes with the front end of the narrator", a
 });
 
 test("aula check: a written part that is not one word, or a phoneme not in the token table, is an error", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   expect(await errors(() => [paragraph({}, {}), say`It is ${pronounce("two words", { say: "two" })}.`])).toEqual([
     ["error", 'pronounce: the written part must be one word: "two words"'],
   ]);
@@ -302,7 +302,7 @@ test("aula check: a written part that is not one word, or a phoneme not in the t
 });
 
 test("a lead below 0 or not a number is an error at its paragraph", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   for (const lead of [-0.1, Number.NaN, Number.POSITIVE_INFINITY]) {
     const first = async () => await failure(() => [paragraph({}, { lead }), say`A square.`, show`it holds``25%`]);
     expect(await first()).toMatch(
@@ -312,7 +312,7 @@ test("a lead below 0 or not a number is an error at its paragraph", async () => 
 });
 
 test("paragraph with no argument, and with only its notes, is paragraph with the former defaults passed explicitly", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const omitted = await read(() => [paragraph(), say`A square.`]);
   const empty = await read(() => [paragraph({}), say`A square.`]);
   const explicit = await read(() => [paragraph({}, {}), say`A square.`]);

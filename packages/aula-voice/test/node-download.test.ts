@@ -64,7 +64,7 @@ function counted(answer: () => Promise<Response>): { fetch: Http; calls: () => n
 const folderOf = (cache: string): Promise<string[]> => fs.readdir(path.join(cache, FILE.sha256));
 
 test("a download that succeeds keeps the file and writes no line", async () => {
-  await using run = await videoRun(tested);
+  await using _run = await videoRun(tested);
   await using cacheFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-download-"));
   const got = counted(() => Promise.resolve(new Response(BYTES)));
   expect(await hostedBytes(bagOf(got.fetch), cacheFolder.path, null, FILE)).toEqual({ _tag: "Right", right: BYTES });
@@ -76,7 +76,7 @@ test("a download that succeeds keeps the file and writes no line", async () => {
 });
 
 test("a file at its place in the cache is read as it is: no hash and no download", async () => {
-  await using run = await videoRun(tested);
+  await using _run = await videoRun(tested);
   await using cacheFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-download-"));
   const kept = path.join(cacheFolder.path, FILE.sha256, FILE.name);
   await fs.mkdir(path.dirname(kept), { recursive: true });
@@ -96,7 +96,7 @@ const unread = (): never => {
 };
 
 test("checkVoiceFiles: the files at their places are not read and not downloaded", async () => {
-  await using run = await videoRun(tested);
+  await using _run = await videoRun(tested);
   await using cacheFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-download-"));
   await using runStorage = memoryStorage();
   const got = counted(() => Promise.reject(fetchFailed("ECONNRESET")));
@@ -152,7 +152,7 @@ for (const { name, answer, reason } of [
   },
 ]) {
   test(`${name} fails at once with the file, its URL and the reason, and keeps nothing`, async () => {
-    await using run = await videoRun(tested);
+    await using _run = await videoRun(tested);
     await using cacheFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-download-"));
     const got = counted(answer);
     expect(await hostedBytes(bagOf(got.fetch), cacheFolder.path, null, FILE)).toEqual({
@@ -165,14 +165,14 @@ for (const { name, answer, reason } of [
 }
 
 test("a body with an invalid Content-Length is accepted by its SHA-256 (the length is optional in HTTP)", async () => {
-  await using run = await videoRun(tested);
+  await using _run = await videoRun(tested);
   await using cacheFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-download-"));
   const fetch: Http = () => Promise.resolve(new Response(BYTES, { headers: { "Content-Length": "not a number" } }));
   expect(await hostedBytes(bagOf(fetch), cacheFolder.path, null, FILE)).toEqual({ _tag: "Right", right: BYTES });
 });
 
 test("two workers that ask for the same file at once both download it, and one whole file is kept", async () => {
-  await using run = await videoRun(tested);
+  await using _run = await videoRun(tested);
   await using cacheFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-download-"));
   // Each worker has its own bag (as each process of the pool and each test worker has): no
   // shared map. The fetch answers only when both asked, so both writes overlap.
@@ -194,7 +194,7 @@ test("two workers that ask for the same file at once both download it, and one w
 });
 
 test("checkVoiceFiles keeps a failed check: a later voice does not download the file again", async () => {
-  await using run = await videoRun(tested);
+  await using _run = await videoRun(tested);
   await using cacheFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-download-"));
   await using runStorage = memoryStorage();
   const got = counted(() => Promise.reject(fetchFailed("ECONNRESET")));

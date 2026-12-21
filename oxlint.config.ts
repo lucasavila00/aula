@@ -242,7 +242,25 @@ export default defineConfig({
     "no-underscore-dangle": [
       "error",
       {
-        allow: ["_tag"],
+        allow: [
+          "_tag",
+          // A using declaration can hold a resource until scope exit without reading it.
+          "_busy",
+          "_chapterSlot",
+          "_clear",
+          "_cleared",
+          "_close",
+          "_held",
+          "_inner",
+          "_lazies",
+          "_move",
+          "_opened",
+          "_outer",
+          "_pass",
+          "_repo",
+          "_revoke",
+          "_run",
+        ],
       },
     ],
     "no-unused-vars": [

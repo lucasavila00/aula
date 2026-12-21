@@ -29,7 +29,7 @@ const bag = {
   runStorage: memoryStorage(),
   tex: { sync: requireTex },
 };
-await using run = await videoRun(bag);
+await using _run = await videoRun(bag);
 const weights = new Uint8Array(await readFile(weightsPath));
 let loadMs = Infinity;
 for (let r = 0; r < 5; r++) {

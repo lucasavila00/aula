@@ -36,7 +36,7 @@ const theme: m.ThemePart = {
 };
 
 test("shuffle gives the same order in each run of a chapter", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const orders: string[] = [];
   const project = await resolvedVideo(
     AulaVideo({

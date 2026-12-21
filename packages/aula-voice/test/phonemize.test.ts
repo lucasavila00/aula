@@ -18,7 +18,7 @@ const phonemize = async (text: string): Promise<string> =>
   (await tokens(text)).map((batch) => batch.phonemes).join(" ");
 
 test("British English phonemes keep the punctuation and the stress marks", async () => {
-  await using run = await videoRun(engineCapabilities);
+  await using _run = await videoRun(engineCapabilities);
   expect(await phonemize("A bank lends the deposits of savers to borrowers, plus interest.")).toMatchInlineSnapshot(
     `"ɐ bˈaŋk lˈɛndz ðə dɪpˈɒzɪts ɒv sˈAvəz tə bˈɒɹQəz, plˈʌs ˈɪntɹɪst."`,
   );
@@ -28,7 +28,7 @@ test("British English phonemes keep the punctuation and the stress marks", async
 });
 
 test("a number is read whole, with its currency after it", async () => {
-  await using run = await videoRun(engineCapabilities);
+  await using _run = await videoRun(engineCapabilities);
   const cases = ["$250,000", "1,500", "$1.5 million", "3,000.50", "€40,000", "10%", "1, 2, 3", "$1"];
   const readings: Record<string, string> = {};
   for (const text of cases) readings[text] = await phonemize(text);
@@ -47,7 +47,7 @@ test("a number is read whole, with its currency after it", async () => {
 });
 
 test("long text splits into balanced batches at sentences", async () => {
-  await using run = await videoRun(engineCapabilities);
+  await using _run = await videoRun(engineCapabilities);
   const sentence = "The bank keeps a small part of its deposits as reserves, and it lends the rest.";
   const batches = await tokens(Array.from({ length: 8 }, () => sentence).join(" "));
   expect(batches.map(({ phonemes }) => [phonemes.length, phonemes.slice(-3)])).toMatchInlineSnapshot(`
@@ -86,7 +86,7 @@ const LEXICON: Record<string, string> = {
 };
 
 test("each word of the lexicon gives its phonemes, and each phoneme is in Kokoro's token table", async () => {
-  await using run = await videoRun(engineCapabilities);
+  await using _run = await videoRun(engineCapabilities);
   for (const [word, expected] of Object.entries(LEXICON)) {
     // The engine's own output: no phoneme is dropped by the token table.
     expect({ word, phonemes: enginePhonemes(engineCapabilities, word, {}) }).toEqual({ word, phonemes: expected });
@@ -95,7 +95,7 @@ test("each word of the lexicon gives its phonemes, and each phoneme is in Kokoro
 });
 
 test("a file name is said with dot between its parts, and a full stop does not change", async () => {
-  await using run = await videoRun(engineCapabilities);
+  await using _run = await videoRun(engineCapabilities);
   const cases = ["join.wasm", "size.lock", "index.ts", "package.json", "Node.js", "It ends here.", "e.g. this"];
   const readings: Record<string, string> = {};
   for (const text of cases) readings[text] = await phonemize(text);
@@ -115,7 +115,7 @@ test("a file name is said with dot between its parts, and a full stop does not c
 // misaki puts its inline form on the wrong word in some places, and then it says the word twice.
 // The lexicon keeps a word joined to another word (`x(Noether`, `a/Noether`) as misaki reads it.
 test("a word of the lexicon is read once in context: marks, a possessive, a new line", async () => {
-  await using run = await videoRun(engineCapabilities);
+  await using _run = await videoRun(engineCapabilities);
   const cases = [
     "Noether's voice",
     "The JSON's keys.",
@@ -151,7 +151,7 @@ test("a word of the lexicon is read once in context: marks, a possessive, a new 
 
 // The rules of the lexicon (issue #460): symbols, units after a number, maths, times and dates.
 test("symbols, units, maths, times and dates are said as words", async () => {
-  await using run = await videoRun(engineCapabilities);
+  await using _run = await videoRun(engineCapabilities);
   const cases = [
     "a => b",
     "x ≠ y",
@@ -191,7 +191,7 @@ test("symbols, units, maths, times and dates are said as words", async () => {
 });
 
 test("the tokens of a text with the video lexicon are the reading of the narrator (aula tokens --video <id>)", async () => {
-  await using run = await videoRun(engineCapabilities);
+  await using _run = await videoRun(engineCapabilities);
   const lexicon = { aula: { say: "ow la" } };
   const read = async (text: string, withLexicon: boolean): Promise<string[]> =>
     (await textTokens(engineCapabilities, withLexicon ? lexicon : {}, "en")(text)).map((batch) => batch.phonemes);

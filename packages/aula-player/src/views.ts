@@ -5,13 +5,6 @@
 import type { Video, ViewName } from "aula-engine";
 import { VIEWS } from "aula-project";
 
-/** The label of the view `view` for display, as the caller resolved it in the language of its
- * repository (#1459). Display only: no bundle, page or route names a view by its label, and the name
- * and path of a view stay the English machine ids. */
-export function viewLabel(view: ViewName, label: string): string {
-  return label;
-}
-
 /** The view `name`. */
 export function viewOf(name: ViewName): (typeof VIEWS)[number] {
   const view = VIEWS.find((one) => one.name === name);
@@ -32,7 +25,7 @@ export function viewTitle(
 ): string {
   if (video == null) return site;
   if (view === "video") return video.title;
-  return `${video.title} · ${viewLabel(view, label)}`;
+  return `${video.title} · ${label}`;
 }
 
 /** The number of the chapter `index`: the number on its card, and 0 for the title card (`c0`). */

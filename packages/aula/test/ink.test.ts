@@ -35,7 +35,7 @@ const video = await resolvedVideo(
 const inRun = <T>(make: () => T): T => withProjectFonts(video, host, make);
 
 test("a text and a shape that give no colour take the ink of the video", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const [text, tex, line, square, arrow, brace, dot, num] = inRun(() => {
     const sq = m.Square();
     return [m.Text("ink"), m.MathTex("x^2"), m.Line(), sq, m.Arrow(), m.Brace(sq), m.Dot(), m.DecimalNumber(1.5)];
@@ -45,14 +45,14 @@ test("a text and a shape that give no colour take the ink of the video", async (
 });
 
 test("a colour given on the call wins over the ink", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const [text, square] = inRun(() => [m.Text("red", { color: m.RED }), m.Square({ color: m.BLUE })]);
   expect(text.getFillColor()).toBe(m.RED);
   expect(square.getStrokeColor()).toBe(m.BLUE);
 });
 
 test("outside a run, and after it, the ink is white", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   inRun(() => m.Text("ink"));
   expect(m.Text("plain").getFillColor()).toBe(m.WHITE);
   expect(m.Square().getStrokeColor()).toBe(m.WHITE);

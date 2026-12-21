@@ -51,7 +51,7 @@ let loaded: Promise<void> | undefined | null;
 
 /** Opens a temporary run of `bag` to load its G2P data, then closes it. */
 async function loadNodeEngine(): Promise<void> {
-  await using run = await videoRun(bag);
+  await using _run = await videoRun(bag);
   await getG2pMemoized(bag);
 }
 

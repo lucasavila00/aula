@@ -18,7 +18,7 @@ function roundAll(points: readonly m.Point[]): m.Point[] {
 }
 
 test("setPointsSmoothly open and closed match the engine spline", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const open: m.Point[] = [
     [0, 0],
     [1, 1],
@@ -124,7 +124,7 @@ test("setPointsSmoothly open and closed match the engine spline", async () => {
 });
 
 test("plot points stay on the smooth spline", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const axes = m.Axes({ xRange: [0, 2, 1], yRange: [0, 4, 1] });
   const graph = axes.plot((x) => x * x, { xRange: [0, 2] });
   const samples = graph.getPoints();
@@ -139,7 +139,7 @@ test("plot points stay on the smooth spline", async () => {
 });
 
 test("alignPoints and insertCurves match the engine insert", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const a = m.Line([0, 0], [1, 0]);
   const b = m.VMobject().setPointsAsCorners([
     [0, 1],
@@ -160,7 +160,7 @@ test("alignPoints and insertCurves match the engine insert", async () => {
 });
 
 test("becomePartial keeps the curve count; cubic split matches the engine", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const start = m.Square({ sideLength: 2 });
   const n = start.getNumCurves();
   const copy = start.copy();
@@ -198,7 +198,7 @@ test("becomePartial keeps the curve count; cubic split matches the engine", asyn
 });
 
 test("Transform morph alignPoints keeps matching curve counts", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const from = m.Circle({ radius: 1 });
   const to = m.Square({ sideLength: 2 });
   const left = from.copy();

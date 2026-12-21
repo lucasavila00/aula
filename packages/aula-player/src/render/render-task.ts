@@ -597,7 +597,6 @@ function renderWorker(capabilities: Capabilities<AssetsCapability | ClockCapabil
         forgetSlides();
         return { frame: -1 };
     }
-    return { frame: -1 };
   }
 
   return { take: takeMessage, scenePort: listenScenes, slidePort: listenSlides, slide: takeSlide };
