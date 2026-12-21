@@ -1,15 +1,19 @@
 // The writes of the pipeline states (records.ts, ADR 39): each write changes a row only from its own
 // state, so a late write does nothing and an ended pipeline never changes.
 
+import { memoryStorage } from "aula-engine/run-storage";
 import { expect, test } from "vitest";
 
 import { isoTime } from "../src/capabilities.ts";
 import {
   acceptPipeline,
   buildsSince,
+  currentOf,
+  getPipelinesMemoized,
   pipelineEnded,
   pipelineOf,
   pipelineRunning,
+  pipelinesOfCommits,
   newPublishPipeline,
   queuePipeline,
   beginStep,
@@ -114,4 +118,45 @@ test("the pipeline of a publish is made passed in one statement", async () => {
       source: "finance@draft/build/1",
     }),
   ).rejects.toThrow("UNIQUE constraint failed");
+});
+
+test("the builds of many commits come in one batch, and the current build is the newest that passed", async () => {
+  const db = memoryD1(async () => {});
+  await acceptPipeline(bag(db), input("a", ANA), 1, at(0));
+  await pipelineEnded(bag(db), "finance@a/build/1", PASSED);
+  await acceptPipeline(bag(db), input("a", ANA), 2, at(1000));
+  await pipelineEnded(bag(db), "finance@a/build/2", FAILED);
+  await acceptPipeline(bag(db), input("b", ANA), 1, at(2000));
+
+  const commits = ["b", "none", "a"].map((commit) => ({ repository: "finance", commit }));
+  const builds = await pipelinesOfCommits(bag(db), commits);
+  expect(builds.map((rows) => rows.map(({ id }) => id))).toEqual([
+    ["finance@b/build/1"],
+    [],
+    ["finance@a/build/2", "finance@a/build/1"],
+  ]);
+  expect(builds.map((rows) => currentOf(rows)?.id)).toEqual([undefined, undefined, "finance@a/build/1"]);
+  expect(await pipelinesOfCommits(bag(db), [])).toEqual([]);
+});
+
+test("two reads of the builds of a commit in one request send one query, and the next request reads again", async () => {
+  let queries = 0;
+  const db = memoryD1(async () => {
+    queries += 1;
+  });
+  await acceptPipeline(bag(db), input("a", ANA), 1, at(0));
+  queries = 0;
+  for (const state of ["accepted", "passed"]) {
+    await using runStorage = memoryStorage();
+    const capabilities = { ...bag(db), runStorage };
+    const [first, second] = await Promise.all([
+      getPipelinesMemoized(capabilities, "finance", "a"),
+      getPipelinesMemoized(capabilities, "finance", "a"),
+    ]);
+    expect(queries).toBe(1);
+    expect(second).toBe(first);
+    expect(first[0]?.state).toBe(state);
+    await pipelineEnded(bag(db), "finance@a/build/1", PASSED);
+    queries = 0;
+  }
 });

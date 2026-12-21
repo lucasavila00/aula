@@ -1,17 +1,18 @@
 // The top bar of each page of the web app (aula-ui): the path of the page, the other projects,
 // the signed-in user, its email and code mode. A page says where it is (`Where`), and `barOf`
-// makes the bar.
+// makes the bar. `videoBar` adds the level of a video.
 
 import type { Capabilities } from "@beff/diy";
 import { cloudApp } from "aula-cloud-core";
+import type { RunStorageCapability } from "aula-engine/run-storage";
 import type { TopBarData, TopBarLevel } from "aula-ui/data";
 
 import type { BindingsCapability } from "./capabilities.ts";
 import { displayNameOf } from "./names.ts";
 import { codeModeOf } from "./preferences.ts";
-import { archivedRepositories } from "./records.ts";
-import { repositoryIds } from "./repos.ts";
-import { repositoryNames } from "./repository-names.ts";
+import { getArchivedRepositoriesMemoized } from "./records.ts";
+import { getRepositoryIdsMemoized } from "./repos.ts";
+import { getRepositoryNamesMemoized } from "./repository-names.ts";
 import { sessionEmail, sessionUser } from "./session.ts";
 
 /** The draft of a video: its branch and its name. */
@@ -20,62 +21,47 @@ export interface DraftOfVideo {
   readonly name: string;
 }
 
-/** Where a page is: a page of no repository, a page of a repository, or a page of one of its videos. */
+/** Where a page is: a page of no repository, or a page of a repository. */
 export type Where =
   | { readonly page: "home" }
   | { readonly page: "repository"; readonly repository: string }
-  | {
-      readonly page: "video";
-      readonly repository: string;
-      /** The draft of the video, or null for a video of main. */
-      readonly draft: DraftOfVideo | null | undefined;
-      readonly title: string;
-      readonly href: string;
-    }
   | { readonly page: "error" };
 
-/** The ids of the repositories, with no archived repository. */
-export async function shownRepositories(capabilities: Capabilities<BindingsCapability>): Promise<string[]> {
-  const archived = new Set(await archivedRepositories(capabilities));
-  return (await repositoryIds(capabilities)).filter((id) => !archived.has(id));
-}
-
-/** The path of the top bar of a page. The bar shows the last level: the video on a page of a video,
- * and the repository on each other page of a repository. The menu of the bar lists all the levels: a
- * video of a draft has its draft between the project and the video. The home pages have one level,
+/** The path of the top bar of a page. The bar shows the last level. The home pages have one level,
  * "Projects". `names` are the names of the repositories by id. */
 function pathOf(where: Where, names: ReadonlyMap<string, string>): readonly TopBarLevel[] {
   if (where.page === "home") return [{ kind: "projects", name: "Projects", href: "/" }];
   if (where.page === "error") return [{ kind: "projects", name: "Error", href: "/" }];
   const { repository } = where;
-  const project: TopBarLevel = {
-    kind: "project",
-    name: displayNameOf(names, repository),
-    href: cloudApp.href({ to: "/projects/{repository}", params: { repository } }),
-  };
-  if (where.page === "repository") return [project];
-  const video: TopBarLevel = { kind: "video", name: where.title, href: where.href };
-  if (where.draft == null) return [project, video];
-  const { branch, name } = where.draft;
-  const href = cloudApp.href({ to: "/projects/{repository}/drafts/{...branch}", params: { repository, branch } });
-  return [project, { kind: "draft", name, href }, video];
+  return [
+    {
+      kind: "project",
+      name: displayNameOf(names, repository),
+      href: cloudApp.href({ to: "/projects/{repository}", params: { repository } }),
+    },
+  ];
 }
 
 /** The top bar of a page at `where`: its path, the other projects, the signed-in user, its email
  * and code mode. */
 export async function barOf(
-  capabilities: Capabilities<BindingsCapability>,
+  capabilities: Capabilities<BindingsCapability | RunStorageCapability>,
   request: Request,
   where: Where,
 ): Promise<TopBarData> {
   const user = sessionUser(request);
-  const codeMode = user !== "" ? await codeModeOf(capabilities, user) : false;
-  const names = await repositoryNames(capabilities);
+  const [codeMode, names, archived, ids] = await Promise.all([
+    user === "" ? false : codeModeOf(capabilities, user),
+    getRepositoryNamesMemoized(capabilities),
+    getArchivedRepositoriesMemoized(capabilities),
+    getRepositoryIdsMemoized(capabilities),
+  ]);
   const path = pathOf(where, names);
   return {
     home: "/",
     path,
-    projects: (await shownRepositories(capabilities))
+    projects: ids
+      .filter((id) => !archived.includes(id))
       .map((repository) => ({
         name: displayNameOf(names, repository),
         href: cloudApp.href({ to: "/projects/{repository}", params: { repository } }),
@@ -86,4 +72,24 @@ export async function barOf(
     codeMode,
     signIn: null,
   };
+}
+
+/** The top bar of a page of a video, from `bar`, the bar of its repository: the video is the last
+ * level. A video of a draft has its draft between the project and the video. The requests of the
+ * bar thus do not wait for the title of the video. */
+export function videoBar(
+  bar: TopBarData,
+  repository: string,
+  video: {
+    /** The draft of the video, or null for a video of main. */
+    readonly draft: DraftOfVideo | null | undefined;
+    readonly title: string;
+    readonly href: string;
+  },
+): TopBarData {
+  const level: TopBarLevel = { kind: "video", name: video.title, href: video.href };
+  if (video.draft == null) return { ...bar, path: [...bar.path, level] };
+  const { branch, name } = video.draft;
+  const href = cloudApp.href({ to: "/projects/{repository}/drafts/{...branch}", params: { repository, branch } });
+  return { ...bar, path: [...bar.path, { kind: "draft", name, href }, level] };
 }

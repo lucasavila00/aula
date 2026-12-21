@@ -16,6 +16,7 @@
 // its git repository and its sites stay, and deleting the row restores it.
 
 import type { Capabilities } from "@beff/diy";
+import { once, type RunStorageCapability } from "aula-engine/run-storage";
 import { type BindingsCapability, type WallClockCapability, isoTime } from "./capabilities.ts";
 import {
   type KindInputs,
@@ -287,22 +288,8 @@ export async function newestPassedOfBranch(
   return row;
 }
 
-/** The newest pipeline of the input whose state is `passed`, or null. */
-export async function currentPipeline(
-  capabilities: Capabilities<BindingsCapability>,
-  kind: PipelineKind,
-  repository: string,
-  commit: string,
-): Promise<PipelineRecord | null | undefined> {
-  const row = await capabilities.bindings.DB.prepare(
-    `SELECT ${PIPELINE_COLUMNS}, ${CURRENT_STEP} FROM pipelines
-       WHERE kind = ? AND repository = ? AND "commit" = ? AND state = 'passed'
-       ORDER BY n DESC LIMIT 1`,
-  )
-    .bind(kind, repository, commit)
-    .first<PipelineRecord>();
-  return row;
-}
+/** The pipelines of one commit, newest first. */
+const PIPELINES_OF_COMMIT = `SELECT ${PIPELINE_COLUMNS}, ${CURRENT_STEP} FROM pipelines WHERE repository = ? AND "commit" = ? ORDER BY created_at DESC, id DESC`;
 
 /** Every pipeline of the commit, newest first. */
 export async function pipelinesOf(
@@ -310,12 +297,46 @@ export async function pipelinesOf(
   repository: string,
   commit: string,
 ): Promise<PipelineRecord[]> {
-  const result = await capabilities.bindings.DB.prepare(
-    `SELECT ${PIPELINE_COLUMNS}, ${CURRENT_STEP} FROM pipelines WHERE repository = ? AND "commit" = ? ORDER BY created_at DESC, id DESC`,
-  )
+  const result = await capabilities.bindings.DB.prepare(PIPELINES_OF_COMMIT)
     .bind(repository, commit)
     .all<PipelineRecord>();
   return result.results;
+}
+
+/** `pipelinesOf`, one time for each request. */
+export function getPipelinesMemoized(
+  capabilities: Capabilities<BindingsCapability | RunStorageCapability>,
+  repository: string,
+  commit: string,
+): Promise<PipelineRecord[]> {
+  return once(capabilities, `pipelines:${repository}:${commit}`, () => pipelinesOf(capabilities, repository, commit));
+}
+
+/** Every pipeline of each commit of `commits`, in the order of `commits`: one request to D1. */
+export async function pipelinesOfCommits(
+  capabilities: Capabilities<BindingsCapability>,
+  commits: readonly { readonly repository: string; readonly commit: string }[],
+): Promise<PipelineRecord[][]> {
+  if (commits.length === 0) return [];
+  const results = await capabilities.bindings.DB.batch<PipelineRecord>(
+    commits.map(({ repository, commit }) =>
+      capabilities.bindings.DB.prepare(PIPELINES_OF_COMMIT).bind(repository, commit),
+    ),
+  );
+  return results.map((result) => result.results);
+}
+
+/** The newest build that passed, of the pipelines of one commit, or null. */
+export const currentOf = (builds: readonly PipelineRecord[]): PipelineRecord | null | undefined =>
+  builds.filter((row) => row.kind === "build" && row.state === "passed").toSorted((a, b) => b.n - a.n)[0];
+
+/** The newest build of the commit that passed, or null. */
+export async function currentPipeline(
+  capabilities: Capabilities<BindingsCapability>,
+  repository: string,
+  commit: string,
+): Promise<PipelineRecord | null | undefined> {
+  return currentOf(await pipelinesOf(capabilities, repository, commit));
 }
 
 /** The pipelines, newest first: of one repository when `repository` is given, of one branch when `branch` is
@@ -397,6 +418,13 @@ export async function archivedRepositories(capabilities: Capabilities<BindingsCa
     "SELECT repository FROM archived_repositories ORDER BY repository",
   ).all<{ readonly repository: string }>();
   return result.results.map(({ repository }) => repository);
+}
+
+/** `archivedRepositories`, one time for each request. */
+export function getArchivedRepositoriesMemoized(
+  capabilities: Capabilities<BindingsCapability | RunStorageCapability>,
+): Promise<string[]> {
+  return once(capabilities, "archived-repositories", () => archivedRepositories(capabilities));
 }
 
 /** The step rows of the pipeline `id`, in the order of its plan. */

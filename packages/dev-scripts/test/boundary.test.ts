@@ -147,6 +147,7 @@ const WORKER_ENGINE_ENTRIES = [
   "aula-engine/cloud",
   "aula-engine/errors",
   "aula-engine/capability",
+  "aula-engine/run-storage",
   "aula-engine/page-tokens",
   "aula-engine/mark",
 ];
