@@ -430,21 +430,6 @@ export type ErrorProps = PageProps & {
 /** The props of the page of a video link: the app's top bar and the video in a frame of the media
  * origin. */
 export type VideoProps = PageProps & {
-  readonly choices?:
-    | {
-        readonly commit: string;
-        readonly n: number;
-        readonly narrator: string;
-        readonly preNarrators: readonly string[];
-        readonly offered: readonly {
-          readonly provider: string;
-          readonly id: string;
-          readonly name: string;
-          readonly description: string;
-        }[];
-      }
-    | null
-    | undefined;
   readonly repository: string;
   readonly video: string;
   readonly title: string;

@@ -53,11 +53,6 @@ export function preparedVoices(picks: Record<string, NarratorPick>, offered: Hos
   return offered.filter((voice) => used.has(voice.id)).map(({ id, name, description }) => ({ id, name, description }));
 }
 
-export async function getNarrators(env: Env, pipeline: string): Promise<Record<string, NarratorPick>> {
-  const saved = await env.BUNDLES.get(`pipelines/${pipeline}/picks.json`);
-  return saved == null ? {} : await saved.json<Record<string, NarratorPick>>();
-}
-
 export const RATE = 24_000;
 export const CUE_HASH = /^[0-9a-f]{64}$/;
 export const cueKey = (hash: string): string => `aula-cue/${hash}`;

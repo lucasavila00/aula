@@ -19,4 +19,4 @@ Pushes can only advance a draft. Publish and Close retain its ref and record the
 
 The [ref cache](../../packages/aula-cloud-worker/src/cache.ts) reads Git on a miss. A separate history table could disagree with the repository. D1 holds data outside Git work, including draft names, preferences and [pipelines](39-cloud-pipeline-states.md).
 
-Narrator choices for a built site are host data. Changing them does not write a commit. A new commit uses its own narrator defaults.
+The narrators of a video are in its source. A change of them is a commit, like any other change.
