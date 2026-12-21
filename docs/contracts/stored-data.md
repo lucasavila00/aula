@@ -191,8 +191,6 @@ interface SiteResult {
   site: string;
   /** The ids of the videos of the site. */
   videos: string[];
-  /** "cloud": aula.json sets `cloud`, so only a cloud voice can start a video. "any": any voice. */
-  initialVoice: "cloud" | "any";
   /** What the step `narration` reads from the metadata file: the aula version, the videos and the
    * cue keys (docs/contracts/build-play.md). */
   script: Pick<BuildBuilt, "aula" | "videos" | "cues">;

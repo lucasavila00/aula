@@ -2489,7 +2489,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(main()).toBe(merge);
   });
 
-  await test.step("with cloud, an editor must prepare an offered cloud voice as the initial narrator, and only cloud voices", async () => {
+  await test.step("an editor must prepare an offered cloud voice as the initial narrator, and only cloud voices", async () => {
     const change = { repository: "finance", commit: commits["carol/columns"] ?? "", video: "two-columns" };
     const withLocal = ["cloud-aura2/pandora", "aula/emma"];
     const localInitial = await tool(bearer, "narrators", { ...change, narrator: "aula/emma", preNarrators: withLocal });
@@ -2521,29 +2521,14 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(prepared.text).toContain("passed");
   });
 
-  await test.step("a narrator edit refuses a local pre-narrator, reuses the site and pre-narrates a catalog voice without a provider call", async () => {
+  await test.step("a narrator edit of cloud voices with cues reuses the site and calls no provider", async () => {
     const available = await tool(bearer, "voices", {});
     expect(available.refused, available.text).toBe(false);
     expect(available.text).toContain("cloud-gemini/kore");
     expect(available.text).not.toContain("cloud-aura2/aquila");
     const calls = aiCalls().length;
     const change = { repository: "onboarding", commit: firstWeek, video: "two-columns-short" };
-    const rejected = await tool(bearer, "narrators", {
-      ...change,
-      narrator: "aula/emma",
-      preNarrators: ["cloud-aura2/pandora"],
-    });
-    expect(rejected.refused).toBe(true);
-    expect(rejected.text).toContain("include the initial narrator");
-    const localPre = await tool(bearer, "narrators", {
-      ...change,
-      narrator: "aula/emma",
-      preNarrators: ["aula/emma", "cloud-aura2/pandora"],
-    });
-    expect(localPre.refused).toBe(true);
-    expect(localPre.text).toContain(
-      "the video two-columns-short pre-narrates the local voice aula/emma: a local voice narrates live in the full player. Remove it from preNarrators.",
-    );
+    // The refusals of a local voice are in the step "an editor must prepare …".
     const updated = await tool(bearer, "narrators", {
       ...change,
       narrator: "cloud-aura2/pandora",
