@@ -131,7 +131,6 @@ aula-cloud writes each key one time. It never changes or deletes a key.
 | --- | --- | --- |
 | `pipelines/<pipeline id>/steps/<step>.json` | The end of one step of one pipeline. | JSON, `StepFile` |
 | `pipelines/<pipeline id>.json` | The end of a pipeline, written after its last step. | JSON, `PipelineFile` |
-| `pipelines/<pipeline id>/picks.json` | The narrator picks that a person or an agent set for a built commit, by video. Optional. | JSON, `Record<string, NarratorPick>` |
 | `pipelines/<pipeline id>/site.snapshot.json` | The snapshot of the step `site`. A retry of a later step reads it. | JSON, `Snapshot` |
 | `pipelines/<pipeline id>.snapshot.json` | The snapshot of a pipeline that passed. The diffs read it. | JSON, `Snapshot` of `aula-cloud-core/src/diff.ts` |
 | `pipelines/<pipeline id>/<video>/thumbnail.png` | The thumbnail of a video. | PNG |

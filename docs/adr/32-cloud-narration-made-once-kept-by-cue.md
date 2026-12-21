@@ -6,7 +6,7 @@ The site step records the words and timing inputs of each cue. The narration ste
 
 The Worker checks R2 first. A fresh Container runs the CLI of the site for missing cues only. It has no repository. The CLI can speak a local voice or request one sentence at a time from the host. The host chooses the model and speaker by id. A provider failure fails the step.
 
-The install keeps each finished cue at `aula-cue/<hash>` forever. The first write wins. A person who can push can change the narrators of a built video and run only narration. The host serves the last successful picks until the new run passes.
+The install keeps each finished cue at `aula-cue/<hash>` forever. The first write wins. The narrators of a video are in its source (`theme.narration`): a change of them is a new commit.
 
 ## Why
 

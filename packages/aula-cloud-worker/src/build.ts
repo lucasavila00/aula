@@ -66,7 +66,7 @@ import { buildSteps, errorsText, NO_CLI, parseMetadata, tooOldAula } from "./met
 import { type HoldState, type Lock, locked } from "./hold.ts";
 import { hostedHost, mirrorCdn, readCdn } from "./hosted.ts";
 import { readPlayer, storePlayer } from "./player-files.ts";
-import { cueKey, voices, getNarrators, preparedVoices, invalidPick } from "./narration.ts";
+import { cueKey, voices, preparedVoices, invalidPick } from "./narration.ts";
 import { once } from "./r2.ts";
 import { pipelineOwner, type Results } from "./pipeline.ts";
 import {
@@ -150,7 +150,6 @@ export async function retryPipeline(
   id: string,
   by: string,
   from?: StepName | null | undefined,
-  change?: (NarratorPick & { video: string }) | null | undefined,
 ): Promise<Retried> {
   const previous = await pipelineOf(capabilities, id);
   if (previous == null) return { refused: `there is no pipeline ${id}` };
@@ -167,18 +166,6 @@ export async function retryPipeline(
   if (retry === "narration" && !stages.some((stage) => stage.step === "site" && stage.state === "passed")) {
     return { refused: "the site step must pass before retrying narration" };
   }
-  const prior = await readPipeline(capabilities, previous.id);
-  let overrides = await getNarrators(capabilities.bindings, previous.id);
-  if (change != null) {
-    const current = await currentPipeline(capabilities, "build", previous.repository, previous.commit);
-    if (current?.id !== previous.id || prior == null || "errors" in prior)
-      return { refused: "select the current passed pipeline" };
-    if (!prior.videos.includes(change.video)) return { refused: "the site has no such video" };
-    const { narrator, preNarrators } = change;
-    const refused = invalidPick(change.video, change, await voices(capabilities.bindings));
-    if (refused != null) return { refused };
-    overrides = { ...prior.narrators, [change.video]: { narrator, preNarrators: [...new Set(preNarrators)] } };
-  }
   const input: PipelineStart = {
     kind: previous.kind,
     repository: previous.repository,
@@ -192,7 +179,6 @@ export async function retryPipeline(
       input,
       newest.n + 1,
       retry === "narration" ? previous.id : null,
-      overrides,
     ))
   ) {
     return {
@@ -454,15 +440,8 @@ export class Pipeline extends DurableObject<Env> {
 
   /** Starts the pipeline `n` of a Retry and runs it: false when the newest pipeline of the input is not
    * ended or a row has this `n`. */
-  async start(
-    input: PipelineStart,
-    n: number,
-    copy: string | null | undefined,
-    overrides: Record<string, NarratorPick>,
-  ): Promise<boolean> {
+  async start(input: PipelineStart, n: number, copy: string | null | undefined): Promise<boolean> {
     if (!(await this.owner.start(input, n))) return false;
-    if (Object.keys(overrides).length > 0)
-      await this.env.BUNDLES.put(`pipelines/${this.doName()}/picks.json`, JSON.stringify(overrides), once());
     await this.run(copy);
     return true;
   }
@@ -497,33 +476,31 @@ export class Pipeline extends DurableObject<Env> {
           ended(log, attempt.built);
           return { built: attempt.built, snapshot: attempt.snapshot };
         },
-        (site) => this.narrate(id, site),
+        (site) => this.narrate(site),
         copy,
       );
     });
   }
 
   /** Only the site result has the script. Retries reuse it without running the repository. */
-  private async narrate(id: string, site: StepInput<"narration">): Promise<StepOutcome<"narration">> {
-    const result = await settled(this.finishNarration(id, site));
+  private async narrate(site: StepInput<"narration">): Promise<StepOutcome<"narration">> {
+    const result = await settled(this.finishNarration(site));
     if (result._tag === "Right") return result.right;
     const message = result.left instanceof Error ? result.left.message : String(result.left);
     return { _tag: "stopped", error: `the narration stopped:\n${message}` };
   }
 
-  private async finishNarration(id: string, site: StepInput<"narration">): Promise<StepOutcome<"narration">> {
+  private async finishNarration(site: StepInput<"narration">): Promise<StepOutcome<"narration">> {
     const { script } = site;
     const { language } = settings(this.env);
     if (language !== "en" && language !== "es" && language !== "pt-BR")
       return narrationFailure(`unknown language ${language}`);
     const offered = await voices(this.env);
-    const overrides = await getNarrators(this.env, id);
     const picks = new Map<string, NarratorPick>();
-    for (const video of script.videos) {
-      const { narrator, preNarrators } = Object.hasOwn(overrides, video.id) ? (overrides[video.id] ?? video) : video;
-      const problem = invalidPick(video.id, { narrator, preNarrators }, offered);
+    for (const { id, narrator, preNarrators } of script.videos) {
+      const problem = invalidPick(id, { narrator, preNarrators }, offered);
       if (problem != null) return narrationFailure(problem);
-      picks.set(video.id, { narrator, preNarrators });
+      picks.set(id, { narrator, preNarrators });
     }
     const entries = new Map<string, MissingCue>();
     for (const { video, key } of script.cues) {
@@ -610,7 +587,6 @@ ${tail(made.output)}`);
     if (file == null || !("kind" in file) || file.outcome._tag !== "passed")
       throw new Error("the narration result is missing");
     const { results: passed } = file.outcome;
-    await this.env.BUNDLES.put(`pipelines/${id}/picks.json`, JSON.stringify(passed.narration.narrators), once());
     await results.write(
       id,
       { step: "site", outcome: { _tag: "passed", result: passed.site }, ms: null, copiedFrom: source },
