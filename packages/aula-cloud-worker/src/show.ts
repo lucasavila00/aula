@@ -21,6 +21,7 @@ import { mainOf, refsOf } from "./cache.ts";
 import { archivedRepository, currentPipeline, pipelinesOf } from "./records.ts";
 import { cardUrl } from "./media-auth.ts";
 import { validRepository } from "./repos.ts";
+import { displayRepositoryName } from "./repository-names.ts";
 import { readSite } from "./site.ts";
 
 /** The HTML of the view: scripts/build.ts defines it. */
@@ -109,8 +110,10 @@ async function card(
   if ("refused" in inspected) return inspected;
   const { repository: named, commit, video } = inspected;
   const build = inspected.status === "ready" ? inspected.build : null;
-  const title = build == null ? video || named : await titleOf(capabilities, build.site, video, video || named);
-  if (commit == null) return { kind: "main", link, title, repository: named };
+  const repositoryName = await displayRepositoryName(capabilities, named);
+  const fallback = video || repositoryName;
+  const title = build == null ? fallback : await titleOf(capabilities, build.site, video, fallback);
+  if (commit == null) return { kind: "main", link, title, repository: named, repositoryName };
   const heads = ((await refsOf(capabilities, named))?.heads ?? [])
     .filter(({ commit: oid, name: branch }) => oid === commit && branch !== "main")
     .map(({ name: branch }) => branch);
@@ -119,6 +122,7 @@ async function card(
     link,
     title,
     repository: named,
+    repositoryName,
     branches: heads.toSorted(),
     base: await baseCommitOf(capabilities, named, commit),
     behind: build == null ? undefined : await behindOfBuild(capabilities, build),

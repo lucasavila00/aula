@@ -7,6 +7,7 @@
 import type { Capabilities } from "@beff/diy";
 
 import type { BindingsCapability } from "./capabilities.ts";
+import { cleanName } from "./names.ts";
 
 interface DraftRow {
   readonly branch: string;
@@ -29,11 +30,6 @@ function ensureTable(capabilities: Capabilities<BindingsCapability>): Promise<vo
   const created = makeTable(capabilities);
   ready.set(capabilities.bindings.DB, created);
   return created;
-}
-
-/** A name as one line: line breaks become spaces, and the ends are trimmed. */
-export function cleanDraftName(text: string): string {
-  return text.replace(/\s*[\r\n]+\s*/g, " ").trim();
 }
 
 /** The name of the draft `branch` of `repository`, or null when it has no row. */
@@ -72,7 +68,7 @@ export async function nameDraft(
   await capabilities.bindings.DB.prepare(
     "INSERT INTO drafts (repository, branch, name) VALUES (?, ?, ?) ON CONFLICT(repository, branch) DO NOTHING",
   )
-    .bind(repository, branch, cleanDraftName(name))
+    .bind(repository, branch, cleanName(name))
     .run();
 }
 
@@ -87,7 +83,7 @@ export async function renameDraft(
   await capabilities.bindings.DB.prepare(
     "INSERT INTO drafts (repository, branch, name) VALUES (?, ?, ?) ON CONFLICT(repository, branch) DO UPDATE SET name = excluded.name",
   )
-    .bind(repository, branch, cleanDraftName(name))
+    .bind(repository, branch, cleanName(name))
     .run();
 }
 
@@ -101,9 +97,3 @@ export async function displayDraftName(
   const name = await draftName(capabilities, repository, branch);
   return name == null || name === "" ? branch : name;
 }
-
-/** The name that a page, `list` or Publish shows for a draft from the names of its repository. */
-export const displayDraftNameOf = (names: ReadonlyMap<string, string>, branch: string): string => {
-  const name = names.get(branch);
-  return name == null || name === "" ? branch : name;
-};

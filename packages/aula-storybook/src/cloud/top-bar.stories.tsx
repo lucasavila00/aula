@@ -48,6 +48,7 @@ export const ProjectPage: Story = {
       props={{
         ...repositoryTypicalWriter,
         repository: "test123",
+        repositoryName: "test123",
         bar: bar([project]),
         capabilities: storyCapabilities,
       }}

@@ -9,9 +9,11 @@ import type { TopBarData, TopBarLevel } from "aula-ui/data";
 import { versionsOfRepository } from "./cache.ts";
 import type { BindingsCapability } from "./capabilities.ts";
 import { displayDraftName } from "./drafts.ts";
+import { displayNameOf } from "./names.ts";
 import { codeModeOf } from "./preferences.ts";
 import { archivedRepositories, type PipelineRecord } from "./records.ts";
-import { repositoryNames } from "./repos.ts";
+import { repositoryIds } from "./repos.ts";
+import { repositoryNames } from "./repository-names.ts";
 import { sessionEmail, sessionUser } from "./session.ts";
 
 /** Where a page is: what the path of its top bar is made of. */
@@ -38,10 +40,10 @@ export type Where =
   | { readonly page: "video-diff"; readonly repository: string; readonly title: string; readonly href: string }
   | { readonly page: "error" };
 
-/** The repositories, with no archived repository. */
+/** The ids of the repositories, with no archived repository. */
 export async function shownRepositories(capabilities: Capabilities<BindingsCapability>): Promise<string[]> {
   const archived = new Set(await archivedRepositories(capabilities));
-  return (await repositoryNames(capabilities)).filter((name) => !archived.has(name));
+  return (await repositoryIds(capabilities)).filter((id) => !archived.has(id));
 }
 
 /** The version of main that the build of `commit` is, or null. */
@@ -57,9 +59,9 @@ export async function versionOfBuild(
 
 const shortCommit = (commit: string): string => commit.slice(0, 7);
 
-const projectLevel = (repository: string): TopBarLevel => ({
+const projectLevel = (names: ReadonlyMap<string, string>, repository: string): TopBarLevel => ({
   kind: "project",
-  name: repository,
+  name: displayNameOf(names, repository),
   href: cloudApp.href({ to: "/projects/{repository}", params: { repository } }),
 });
 
@@ -91,16 +93,18 @@ async function sourceLevel(
 
 /** The path of the top bar of a page: the project, then the draft or the version, then the page.
  * A video names only the project and the video. With Code mode on, a video pinned to a commit
- * also names the draft or the version. The home pages have one level, "Projects". */
+ * also names the draft or the version. The home pages have one level, "Projects". `names` are the
+ * names of the repositories by id. */
 async function pathOf(
   capabilities: Capabilities<BindingsCapability>,
   where: Where,
+  names: ReadonlyMap<string, string>,
   codeMode: boolean,
 ): Promise<readonly TopBarLevel[]> {
   if (where.page === "home") return [{ kind: "projects", name: "Projects", href: "/" }];
-  if (where.page === "project") return [projectLevel(where.repository)];
+  if (where.page === "project") return [projectLevel(names, where.repository)];
   if (where.page === "draft") {
-    return [projectLevel(where.repository), draftLevel(where.repository, where.branch, where.name)];
+    return [projectLevel(names, where.repository), draftLevel(where.repository, where.branch, where.name)];
   }
   if (where.page === "commit") {
     const href = cloudApp.href({
@@ -108,14 +112,15 @@ async function pathOf(
       params: { repository: where.repository, commit: where.commit },
     });
     return [
-      projectLevel(where.repository),
+      projectLevel(names, where.repository),
       ...(where.pipeline == null ? [] : await sourceLevel(capabilities, where.pipeline)),
       { kind: "commit", name: shortCommit(where.commit), href },
     ];
   }
-  if (where.page === "version") return [projectLevel(where.repository), versionLevel(where.repository, where.version)];
+  if (where.page === "version")
+    return [projectLevel(names, where.repository), versionLevel(where.repository, where.version)];
   if (where.page === "video-diff") {
-    return [projectLevel(where.repository), { kind: "video", name: where.title, href: where.href }];
+    return [projectLevel(names, where.repository), { kind: "video", name: where.title, href: where.href }];
   }
   if (where.page === "error") return [{ kind: "projects", name: "Error", href: "/" }];
   const { pipeline } = where;
@@ -125,14 +130,14 @@ async function pathOf(
       params: { project: pipeline.repository, commit: pipeline.commit, kind: pipeline.kind, n: pipeline.n },
     });
     return [
-      projectLevel(pipeline.repository),
+      projectLevel(names, pipeline.repository),
       ...(await sourceLevel(capabilities, pipeline)),
       { kind: "build", name: `Build ${String(pipeline.n)}`, href },
     ];
   }
   const video: TopBarLevel = { kind: "video", name: where.title, href: where.href };
   const source = codeMode && where.pinned ? await sourceLevel(capabilities, pipeline) : [];
-  return [projectLevel(pipeline.repository), ...source, video];
+  return [projectLevel(names, pipeline.repository), ...source, video];
 }
 
 /** The top bar of a page at `where`: its path, the other projects, the signed-in user, its email
@@ -144,14 +149,17 @@ export async function barOf(
 ): Promise<TopBarData> {
   const user = sessionUser(request);
   const codeMode = user !== "" ? await codeModeOf(capabilities, user) : false;
-  const path = await pathOf(capabilities, where, codeMode);
-  const project = path[0]?.kind === "project" ? path[0].name : null;
+  const names = await repositoryNames(capabilities);
+  const path = await pathOf(capabilities, where, names, codeMode);
   return {
     home: "/",
     path,
     projects: (await shownRepositories(capabilities))
-      .filter((name) => name !== project)
-      .map((name) => ({ name, href: cloudApp.href({ to: "/projects/{repository}", params: { repository: name } }) })),
+      .map((repository) => ({
+        name: displayNameOf(names, repository),
+        href: cloudApp.href({ to: "/projects/{repository}", params: { repository } }),
+      }))
+      .filter(({ href }) => href !== path[0]?.href),
     user: user === "" ? null : user,
     email: sessionEmail(request),
     codeMode,
