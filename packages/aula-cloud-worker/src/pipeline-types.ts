@@ -71,7 +71,7 @@ export type StepName = keyof StepTypes;
 /** The record that the step `N` reads. */
 export type StepInput<N extends StepName> = StepTypes[N]["input"];
 /** The record that the step `N` writes when it passes. */
-type StepResult<N extends StepName> = StepTypes[N]["result"];
+type StepOutput<N extends StepName> = StepTypes[N]["result"];
 
 /** The kind of a pipeline. */
 export type PipelineKind = keyof typeof PLANS;
@@ -86,7 +86,7 @@ type CheckPlan<P extends readonly StepName[]> = P extends readonly [
   infer Second extends StepName,
   ...infer Rest extends readonly StepName[],
 ]
-  ? StepResult<First> extends StepInput<Second>
+  ? StepOutput<First> extends StepInput<Second>
     ? [CheckPlan<readonly [Second, ...Rest]>] extends [never]
       ? never
       : P
@@ -115,7 +115,7 @@ interface Refusal {
 }
 
 /** The end of the step `N`: its result, or why it has none. */
-export type StepOutcome<N extends StepName> = { readonly _tag: "passed"; readonly result: StepResult<N> } | Failure;
+export type StepOutcome<N extends StepName> = { readonly _tag: "passed"; readonly result: StepOutput<N> } | Failure;
 
 /** pipelines/<pipeline id>/steps/<step>.json: the end of one step of one pipeline. Written one time. */
 export type StepFile = {
@@ -131,7 +131,7 @@ export type StepFile = {
 }[StepName];
 
 /** The results of every step of the kind `K`, by step name. */
-type PlanResults<K extends PipelineKind> = { readonly [N in StepOf<K>]: StepResult<N> };
+type PlanResults<K extends PipelineKind> = { readonly [N in StepOf<K>]: StepOutput<N> };
 
 /** pipelines/<pipeline id>.json: the end of a pipeline. Written one time, after its last step. */
 export type PipelineFile = {

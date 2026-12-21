@@ -221,7 +221,7 @@ const PLANS = { build: ["site", "narration"] };
 /** <step> */
 type StepName = keyof StepTypes;
 /** The record that the step N writes when it passes. */
-type StepResult<N extends StepName> = StepTypes[N]["result"];
+type StepOutput<N extends StepName> = StepTypes[N]["result"];
 /** The kind of a pipeline: a key of PLANS. */
 type PipelineKind = keyof typeof PLANS;
 /** The name of a step of the kind K. */
@@ -242,7 +242,7 @@ interface Refusal {
 }
 
 /** The end of the step N: its result, or why it has none. */
-type StepOutcome<N extends StepName> = { _tag: "passed"; result: StepResult<N> } | Failure;
+type StepOutcome<N extends StepName> = { _tag: "passed"; result: StepOutput<N> } | Failure;
 
 /** pipelines/<pipeline id>/steps/<step>.json: one variant for each step. */
 type StepFile = {
@@ -262,7 +262,7 @@ type PipelineFile = {
     kind: K;
     outcome:
       /** The result of each step of the plan, by step name. */
-      | { _tag: "passed"; results: { [N in StepOf<K>]: StepResult<N> } }
+      | { _tag: "passed"; results: { [N in StepOf<K>]: StepOutput<N> } }
       /** step: the step that failed or stopped. Null when no step had started. */
       | (Failure & { step: StepOf<K> | null })
       | Refusal;
