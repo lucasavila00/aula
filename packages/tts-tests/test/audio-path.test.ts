@@ -2,14 +2,12 @@
 // expected changes. For one cue (one model call), against ONNX Runtime Web on the release's ONNX
 // export:
 // - (a) ONNX → (b) the engine's `tts` on the float32 weight file of the release (the ONNX export
-//   has the same weights): the same gain, a residual far under the speech, and no band of the
-//   residual that stands out (a filter, a resample or a ring would make one);
+//   has the same weights): the same durations, and the same spectrum within the log-mel gates (a
+//   filter, a resample or a ring would change it);
 // - (b) the hosted (quantized) weight file → (c) the paced speech (`speakCue`): the same samples, cut with the fixed margins,
 //   and only the outer 10 ms of each margin fade;
 // - (c) → (d) the mixer with no music: each sample times the gain of the mix (`GAIN_DB`, -2 dB),
 //   with nothing else.
-// The limits come from the measured values (#1109): 69.3 dB SNR, -64.6 dB peak and -74 dB in the
-// loudest 1 kHz band of the residual, each with a margin.
 
 import { AULA_VOICE_FILES, AULA_VOICE_RELEASE, speakCue } from "aula-voice";
 import { hostedFiles } from "aula-voice/node";
@@ -20,7 +18,7 @@ import { expect, test } from "vitest";
 import { ASSETS, sharedStorage, voiceBag } from "../../dev-scripts/assets.ts";
 import { AULA_VOICE_ONNX, releaseFile } from "../src/release-files.ts";
 import { load, options } from "../src/narrator.ts";
-import { fit } from "../src/residual.ts";
+import { LOG_MEL_GATES, logMelDifference } from "../src/mel.ts";
 import { nodeEngine } from "@beff/aula/node";
 import { catalogLanguage, catalogVoice, getEngine, getCatalogMemoized } from "aula-engine";
 
@@ -71,9 +69,11 @@ test(
     ort.env.wasm.numThreads = 1;
     const [onnx] = await hostedFiles(capabilities, ASSETS, [releaseFile(tested, AULA_VOICE_ONNX, AULA_VOICE_RELEASE)]);
     if (!onnx) throw new Error("no ONNX export");
+    // With its graph optimizations, ONNX Runtime drifts in phase from its own plain graph on this
+    // cue (log-mel 99th percentile 0.27 dB), so the reference is the plain graph.
     const session = await ort.InferenceSession.create(onnx, {
       executionProviders: ["wasm"],
-      graphOptimizationLevel: "all",
+      graphOptimizationLevel: "disabled",
     });
     const result = await session.run({
       input_ids: new ort.Tensor("int64", BigInt64Array.from(ids, BigInt), [1, ids.length]),
@@ -82,17 +82,19 @@ test(
     });
     await session.release();
     const a = result["audio"]?.data;
-    if (!(a instanceof Float32Array)) throw new Error("the graph has no audio");
+    const durations = result["durations"]?.data;
+    if (!(a instanceof Float32Array) || !(durations instanceof BigInt64Array))
+      throw new Error("the graph has no audio or durations");
 
-    // (b) The engine, on the float32 file.
-    const exact = Float32Array.from(float32.speak(Uint32Array.from(ids), options({})).audio);
-    expect(exact.length).toBe(a.length);
-    const ab = fit(exact, a, RATE, { search: 32 });
-    expect(ab.offset).toBe(0);
-    expect(Math.abs(20 * Math.log10(ab.gain))).toBeLessThan(0.001);
-    expect(ab.snr).toBeGreaterThan(60);
-    expect(ab.peak).toBeLessThan(-55);
-    expect(Math.max(...ab.bands)).toBeLessThan(-65);
+    // (b) The engine, on the float32 file: the durations of ONNX Runtime, and the same spectrum.
+    // The English weights drift in phase, so the gate is the log-mel distance, not the waveform
+    // (test/release.test.ts).
+    const spoken = float32.speak(Uint32Array.from(ids), options({}));
+    expect(Array.from(spoken.durations)).toEqual(Array.from(durations, Number));
+    expect(spoken.audio.length).toBe(a.length);
+    const mel = logMelDifference(spoken.audio, a);
+    expect(mel.mean).toBeLessThanOrEqual(LOG_MEL_GATES.mean);
+    expect(mel.p99).toBeLessThanOrEqual(LOG_MEL_GATES.p99);
 
     // (c) The paced speech of the hosted file: its model output from its place, with the fades
     // at the outer 10 ms only.

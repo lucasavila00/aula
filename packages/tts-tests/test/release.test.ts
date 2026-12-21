@@ -30,6 +30,15 @@
 // An engine bug makes many frames bad, and the median finds it; the 40 dB floor finds a very
 // large error in a few frames.
 //
+// The English weights (v0.0.1-george) turn a rounding difference of one unit in the last place
+// into a drift of the phase at 5.0 to 5.1 kHz: PyTorch on the CPU against PyTorch on the GPU is
+// 18 to 47 dB SNR, with the same spectrum (log-mel mean 0.019 dB or less; the model card of the
+// release). The optimized build rounds differently from ONNX Runtime, so for this release its
+// gate is the log-mel gate of the hosted file: equal durations, log-mel mean ≤ 0.1 dB and 99th
+// percentile ≤ 0.25 dB. The parity build has the same drift on a smaller scale (median frame SNR
+// about 80 dB, log-mel about 0), so for this release its gate is equal durations and log-mel
+// 99th percentile ≤ 0.01 dB.
+//
 // The inputs are the token batches of real cues (the engine's `tokenBatches`: the G2P of the
 // language and Kokoro's token table).
 // It gets the release files (about 70 MB) with the product's download (`hostedFiles`): from the
@@ -56,7 +65,7 @@ import { videoRun } from "@beff/aula";
 import { expect, test } from "vitest";
 
 import { difference, sha256 } from "../src/fixtures.ts";
-import { fft } from "../src/residual.ts";
+import { LOG_MEL_GATES, logMelDifference } from "../src/mel.ts";
 import { ASSETS, sharedStorage, voiceBag } from "../../dev-scripts/assets.ts";
 import { AULA_VOICE_ONNX, AULA_VOICE_ONNX_ES, AULA_VOICE_ONNX_PT, releaseFile } from "../src/release-files.ts";
 import { load, options } from "../src/narrator.ts";
@@ -89,6 +98,8 @@ const CUES_ES: string[] = ["¿Por qué espera la jugada? ¡Empieza en la primera
 
 /** The samples of one frame of the model (its hop). */
 const HOP = 300;
+/** The sample rate of the model. */
+const RATE = 24000;
 /** A frame is silent when its reference energy is less than this part of the mean frame energy of
  * the call (-60 dB). The SNR of a silent frame is noise, so the median does not use it. */
 const SILENT = 1e-6;
@@ -118,76 +129,11 @@ function medianFrameSnr(ours: Float32Array, reference: Float32Array): number {
   const mid = snrs.length >> 1;
   return snrs.length % 2 === 1 ? (snrs[mid] ?? 0) : ((snrs[mid - 1] ?? 0) + (snrs[mid] ?? 0)) / 2;
 }
-/** The window and the hop of the log-mel spectrum, and its bands. */
-const MEL_WINDOW = 1024;
-const MEL_HOP = 300;
-const MEL_BANDS = 80;
-const RATE = 24000;
-
-/** The mel of a frequency (HTK), and back. */
-const toMel = (hz: number): number => 2595 * Math.log10(1 + hz / 700);
-const toHz = (mel: number): number => 700 * (10 ** (mel / 2595) - 1);
-
-/** The triangular mel filters (HTK scale, 0 Hz to half the rate) on the bins of `MEL_WINDOW`. */
-function melFilters(): Float64Array[] {
-  const edges = Array.from({ length: MEL_BANDS + 2 }, (_, i) => toHz((toMel(RATE / 2) * i) / (MEL_BANDS + 1)));
-  return Array.from({ length: MEL_BANDS }, (_band, band) => {
-    const [low, mid, high] = [edges[band] ?? 0, edges[band + 1] ?? 0, edges[band + 2] ?? 0];
-    return Float64Array.from({ length: MEL_WINDOW / 2 + 1 }, (_bin, k) => {
-      const f = (k * RATE) / MEL_WINDOW;
-      return Math.max(0, Math.min((f - low) / (mid - low), (high - f) / (high - mid)));
-    });
-  });
-}
-const MEL_FILTERS = melFilters();
-
-const MEL_HANN = Float64Array.from(
-  { length: MEL_WINDOW },
-  (_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / MEL_WINDOW),
-);
-
-/** The log-mel spectrum (dB) of each frame of `x`: Hann windows of `MEL_WINDOW` at `MEL_HOP`. */
-function logMel(x: ArrayLike<number>): Float64Array[] {
-  const re = new Float64Array(MEL_WINDOW);
-  const im = new Float64Array(MEL_WINDOW);
-  const power = new Float64Array(MEL_WINDOW / 2 + 1);
-  const frames: Float64Array[] = [];
-  for (let start = 0; start + MEL_WINDOW <= x.length; start += MEL_HOP) {
-    for (let i = 0; i < MEL_WINDOW; i++) re[i] = (x[start + i] ?? 0) * (MEL_HANN[i] ?? 0);
-    im.fill(0);
-    fft(re, im);
-    for (let k = 0; k <= MEL_WINDOW / 2; k++) {
-      const r = re[k] ?? 0;
-      const m = im[k] ?? 0;
-      power[k] = r * r + m * m;
-    }
-    const frame = new Float64Array(MEL_BANDS);
-    for (let band = 0; band < MEL_BANDS; band++) {
-      const filter = MEL_FILTERS[band];
-      if (filter == null) continue;
-      let sum = 0;
-      for (let k = 0; k < filter.length; k++) sum += (filter[k] ?? 0) * (power[k] ?? 0);
-      frame[band] = 10 * Math.log10(Math.max(sum, 1e-10));
-    }
-    frames.push(frame);
-  }
-  return frames;
-}
-
-/** The mean difference (dB) over the mel bands of each frame of `ours` against `reference`: its
- * mean and its 99th percentile over the frames. */
-function logMelDifference(ours: ArrayLike<number>, reference: ArrayLike<number>): { mean: number; p99: number } {
-  const [a, b] = [logMel(ours), logMel(reference)];
-  const frames = a.map((frame, f) => frame.reduce((sum, v, i) => sum + Math.abs(v - (b[f]?.[i] ?? 0)), 0) / MEL_BANDS);
-  const sorted = frames.toSorted((x, y) => x - y);
-  return {
-    mean: frames.reduce((sum, v) => sum + v, 0) / Math.max(frames.length, 1),
-    p99: sorted[Math.min(sorted.length - 1, Math.floor(0.99 * sorted.length))] ?? 0,
-  };
-}
+/** The log-mel 99th percentile gate (dB) of the parity build on a release with a phase drift. */
+const PARITY_LOG_MEL_P99 = 0.01;
 
 /** The quality gates of the hosted (quantized) file against the float32 file of the same release. */
-const GATES = { medianFrameSnr: 30, wholeSnr: 25, logMelMean: 0.1, logMelP99: 0.25 };
+const GATES = { medianFrameSnr: 30, wholeSnr: 25, logMelMean: LOG_MEL_GATES.mean, logMelP99: LOG_MEL_GATES.p99 };
 
 /** The first word of each sentence of the words of `text`. */
 function sentenceStarts(words: readonly string[]): number[] {
@@ -217,12 +163,13 @@ test(
       {
         name: "en",
         files: AULA_VOICE_FILES,
-        f32: "3fb9624486fb11a2d82b89f322bece3c34ec4a396f8e3301921a5e8f88652332",
+        f32: "a393ae1eabeafcf95d954aa1b9e33d5cb95bbf67c745ae68a91046f714fcccba",
         language: "en" as const,
         cues: CUES,
         onnxFile: AULA_VOICE_ONNX,
         release: AULA_VOICE_RELEASE,
         full: true,
+        phaseDrift: true,
       },
       {
         name: "pt-BR",
@@ -233,6 +180,7 @@ test(
         onnxFile: AULA_VOICE_ONNX_PT,
         release: AULA_VOICE_RELEASE_PT,
         full: false,
+        phaseDrift: false,
       },
       {
         name: "es",
@@ -243,6 +191,7 @@ test(
         onnxFile: AULA_VOICE_ONNX_ES,
         release: AULA_VOICE_RELEASE_ES,
         full: false,
+        phaseDrift: false,
       },
     ];
     const catalog = await getCatalogMemoized(tested);
@@ -315,15 +264,17 @@ test(
           const equal = Array.from(ours.durations).join() === Array.from(durations, Number).join();
           const snr = equal ? difference(ours.audio, audio).snr : 0;
           const frameSnr = equal ? medianFrameSnr(Float32Array.from(ours.audio), audio) : 0;
-          results.push({
-            build: parity ? "parity" : "optimized",
-            tokens: ids.length,
-            equalDurations: equal,
-            ...(parity ? { medianFrameSnrAtLeast100: frameSnr >= 100 } : { medianFrameSnrAtLeast50: frameSnr >= 50 }),
-            snrAtLeast40: snr >= 40,
-          });
+          const mel = logMelDifference(ours.audio, audio);
+          const gates = parity
+            ? kase.phaseDrift
+              ? { logMelP99: mel.p99 <= PARITY_LOG_MEL_P99 }
+              : { medianFrameSnrAtLeast100: frameSnr >= 100, snrAtLeast40: snr >= 40 }
+            : kase.phaseDrift
+              ? { logMelMean: mel.mean <= GATES.logMelMean, logMelP99: mel.p99 <= GATES.logMelP99 }
+              : { medianFrameSnrAtLeast50: frameSnr >= 50, snrAtLeast40: snr >= 40 };
+          results.push({ build: parity ? "parity" : "optimized", tokens: ids.length, equalDurations: equal, ...gates });
           console.log(
-            `${kase.name} ${parity ? "parity" : "optimized"}, ${String(ids.length)} tokens: median frame SNR ${frameSnr.toFixed(1)} dB, whole SNR ${snr.toFixed(1)} dB` +
+            `${kase.name} ${parity ? "parity" : "optimized"}, ${String(ids.length)} tokens: median frame SNR ${frameSnr.toFixed(1)} dB, whole SNR ${snr.toFixed(1)} dB, log-mel ${mel.mean.toFixed(3)} / p99 ${mel.p99.toFixed(3)} dB` +
               (equal && sha256(ours.audio) === sha256(audio) ? ", same bytes" : ""),
           );
         }
@@ -368,12 +319,11 @@ test(
         };
         expect(clock(hosted)).toEqual(clock(model));
       }
-      for (const result of results) {
-        expect(result).toEqual({
-          ...result,
-          equalDurations: true,
-          snrAtLeast40: true,
-          ...(result.build === "parity" ? { medianFrameSnrAtLeast100: true } : { medianFrameSnrAtLeast50: true }),
+      for (const { build, tokens, ...gates } of results) {
+        expect({ build, tokens, ...gates }).toEqual({
+          build,
+          tokens,
+          ...Object.fromEntries(Object.keys(gates).map((gate) => [gate, true])),
         });
       }
     }

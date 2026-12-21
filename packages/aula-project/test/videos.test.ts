@@ -161,8 +161,8 @@ function setup(options: {
     title: name,
     draft: false,
     music: name === "demo" && options.music ? { seed: options.music.seed, track: "major-125" } : false,
-    narrator: options.initial ?? "aula/emma",
-    preNarrators: [options.initial ?? "aula/emma"],
+    narrator: options.initial ?? "aula/george",
+    preNarrators: [options.initial ?? "aula/george"],
     language: "en",
     captions: { on: true, size: "medium", colors: "white-on-dark" },
     pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
@@ -412,8 +412,8 @@ describe("the app's build", () => {
     // The state gives the player the fields of the theme for the video's value of its settings, and
     // the mode that the video forces, and the colours of the page.
     expect(state("demo").theme).toEqual({
-      narrator: "aula/emma",
-      preNarrators: ["aula/emma"],
+      narrator: "aula/george",
+      preNarrators: ["aula/george"],
       language: "en",
       captions: { on: true, size: "medium", colors: "white-on-dark" },
       pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
@@ -423,19 +423,19 @@ describe("the app's build", () => {
       notice: undefined,
     });
     expect(voices.filter((call) => call.startsWith("speak ")).length).toBeGreaterThan(0);
-    expect(new Set(voices)).toEqual(new Set(["speak aula/emma"]));
+    expect(new Set(voices)).toEqual(new Set(["speak aula/george"]));
   });
 
   test("an unavailable local narrator fails without running a voice and the viewer can recover", async () => {
     await using _run = await videoRun(await nodeEngine());
-    const { watch, voices, built, state } = setup({ initial: "phonon/maeve", liveVoices: ["aula/emma"] });
+    const { watch, voices, built, state } = setup({ initial: "phonon/maeve", liveVoices: ["aula/george"] });
     watch("demo");
     await settle();
     expect(state("demo").errors).toMatchObject([{ code: "voice-unavailable" }]);
     expect(voices).toEqual([]);
-    built.voices({ picked: "aula/emma" }, { chapter: 0, seconds: 0 });
+    built.voices({ picked: "aula/george" }, { chapter: 0, seconds: 0 });
     await settle();
-    expect(voices).toContain("speak aula/emma");
+    expect(voices).toContain("speak aula/george");
   });
 
   test("a host voice without a host fails until the viewer picks a live voice", async () => {
@@ -445,9 +445,9 @@ describe("the app's build", () => {
     await settle();
     expect(state("demo").errors).toMatchObject([{ code: "voice-cloud" }]);
     expect(voices).toEqual([]);
-    built.voices({ picked: "aula/emma" }, { chapter: 0, seconds: 0 });
+    built.voices({ picked: "aula/george" }, { chapter: 0, seconds: 0 });
     await settle();
-    expect(voices).toContain("speak aula/emma");
+    expect(voices).toContain("speak aula/george");
   });
 
   test("after a change of the voice, each cue of the window is spoken again with the new voice, without resolving the entry again", async () => {
@@ -460,12 +460,12 @@ describe("the app's build", () => {
     await settle();
     // The key of a cue has its voice: no speech of aula-voice stands for the new voice.
     expect(voices.filter((call) => call === "speak phonon/maeve")).toHaveLength(START.length);
-    expect(voices.filter((call) => call.endsWith(" aula/emma"))).toEqual([]);
+    expect(voices.filter((call) => call.endsWith(" aula/george"))).toEqual([]);
     // The projects of the workspace stay: the build resolves the entry no more for a new voice.
     expect(loads.count).toBe(1);
   });
 
-  test.each(["aula/emma", "phonon/maeve"] as const)(
+  test.each(["aula/george", "phonon/maeve"] as const)(
     "with %s, the state counts the cues of each chapter that is not drawn that have their speech",
     async (voice) => {
       await using _run = await videoRun(await nodeEngine());

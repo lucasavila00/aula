@@ -29,7 +29,7 @@ pub(crate) const LANGUAGES: [Language; 3] = [
         tag: "en",
         subtitle: "eng",
         locales: &["en-GB", "en-US"],
-        default_voice: "aula/emma",
+        default_voice: "aula/george",
     },
     Language {
         language: NarrationLanguage::PtBr,
@@ -71,21 +71,21 @@ const PHONON_40M_ES: [Pin; 3] = [
 ];
 
 /// The voices, by id `<provider>/<voice>`: the aula voices (aula's own voice of each
-/// language, named after the Kokoro speaker it learns from: `aula/emma`, `aula/dora-pt` and
+/// language, named after the speaker it learns from: `aula/george`, `aula/dora-pt` and
 /// `aula/dora-es`; each has its language's aula-voice weight file), then the English voices of Phonon, its Brazilian
 /// Portuguese voices and its Spanish voices. The license of each is the license of its model: a
 /// `CC-BY-NC-4.0` voice (Phonon 40M) is non-commercial. A Phonon voice's files are the weights,
 /// the tokenizer and the config of its model, then its own file.
 pub(crate) const VOICES: [Voice; 65] = [
     Voice {
-        id: "aula/emma",
+        id: "aula/george",
         provider: Provider::Aula,
         locale: "en-GB",
-        name: "Emma",
-        gender: Gender::Female,
+        name: "George",
+        gender: Gender::Male,
         description: "Fast, and loaded by default. aula's own voice.",
         license: "Apache-2.0",
-        files: &[hosted("1c1077cbeb8b63c356eb7eded3829e568d9b3408d724fa96cb43b54c4fce2e89")],
+        files: &[hosted("70333fed7f103a5e3b0dd474ad38e4feb7676a56c519eb887523e8e4f993acfd")],
     },
     Voice {
         id: "aula/dora-pt",
@@ -95,7 +95,7 @@ pub(crate) const VOICES: [Voice; 65] = [
         gender: Gender::Female,
         description: "Fast, and loaded by default. aula's own voice.",
         license: "Apache-2.0",
-        files: &[hosted("b9ce01b0f64ce783b2b36bdcef521df4c48e45e4d7e47aa7b21ed6c264a4f86e")],
+        files: &[hosted("a0d42b4cbd5385c652565d8df3be044b09cc110114eec2f7e7b2c6c770f63e15")],
     },
     Voice {
         id: "aula/dora-es",
@@ -105,7 +105,7 @@ pub(crate) const VOICES: [Voice; 65] = [
         gender: Gender::Female,
         description: "Fast, and loaded by default. aula's own voice.",
         license: "Apache-2.0",
-        files: &[hosted("5b7fc1a583981923788a02a1e5f8ba47376510d6cca2b0699f55673fcc8452ff")],
+        files: &[hosted("d35a3945f5582f35358e5a36d60582517e4a4f2ec10e5800cdcf9aba6430d8f0")],
     },
     Voice {
         id: "phonon/zoey",

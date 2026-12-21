@@ -25,7 +25,7 @@ test("each input changes the resolved video", async () => {
     resolveVideo(video, { ...EN, repositoryTheme: { narration: { narrator: "phonon/maeve" } } }).theme.narration
       .narrator,
   ).toBe("phonon/maeve");
-  expect(base.theme.narration.narrator).toBe("aula/emma");
+  expect(base.theme.narration.narrator).toBe("aula/george");
   expect(resolveVideo(video, { ...EN, repositoryTheme: { picture: { notice: "Draft" } } }).theme.picture.notice).toBe(
     "Draft",
   );

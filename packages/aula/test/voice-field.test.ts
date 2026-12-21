@@ -33,8 +33,8 @@ test("the default voice is the default voice of the language", async () => {
         }),
       )
     ).theme.narration.narrator,
-  ).toBe("aula/emma");
-  expect(voices).toContain("aula/emma");
+  ).toBe("aula/george");
+  expect(voices).toContain("aula/george");
   expect(
     (
       await resolvedVideo(
@@ -77,7 +77,7 @@ test("the catalog has the facts of each voice", async () => {
     gender: "male",
   });
   expect(catalogVoice(catalog, "phonon/zoey")).toMatchObject({ provider: "phonon", locale: "en-US" });
-  expect(catalogVoice(catalog, "aula/emma")).toMatchObject({ provider: "aula", locale: "en-GB", name: "Emma" });
+  expect(catalogVoice(catalog, "aula/george")).toMatchObject({ provider: "aula", locale: "en-GB", name: "George" });
   expect(catalogVoice(catalog, "aula/dora-pt")).toMatchObject({ provider: "aula", locale: "pt-BR", name: "Dora" });
   expect(catalogVoice(catalog, "aula/dora-es")).toMatchObject({ provider: "aula", locale: "es-419", name: "Dora" });
   expect(catalog.voices.map((voice) => voice.id)).not.toContain("aula/retired");
@@ -139,8 +139,8 @@ test("checkNarrator reports voice-unknown and voice-language at the AulaVideo ca
   const hostVoice = "cloud-custom/name";
   const check = async (ids: string[]) =>
     checkNarrator(await resolvedVideo(makeNarratorVideo(hostVoice, ids)), { host });
-  expect(await check([hostVoice, "aula/emma"])).toEqual([]);
-  expect(await check(["aula/emma"])).toMatchObject([{ code: "narrator-not-pre-narrated" }]);
+  expect(await check([hostVoice, "aula/george"])).toEqual([]);
+  expect(await check(["aula/george"])).toMatchObject([{ code: "narrator-not-pre-narrated" }]);
   expect(await check([hostVoice, "cloud-x/", "phonon/debora"])).toMatchObject([
     { code: "voice-unknown" },
     { code: "voice-language" },
@@ -150,7 +150,7 @@ test("checkNarrator reports voice-unknown and voice-language at the AulaVideo ca
     expect.objectContaining({
       code: "voice-unknown",
       message: 'AulaVideo: theme.narration.narrator: "nope" is not a voice of aula',
-      hint: expect.stringContaining('"aula/emma"'),
+      hint: expect.stringContaining('"aula/george"'),
       location: { file: "voice-field.test.ts", line: expect.any(Number), col: expect.any(Number) },
     }),
   ]);
@@ -163,14 +163,14 @@ test("checkNarrator reports voice-unknown and voice-language at the AulaVideo ca
       location: { file: "voice-field.test.ts", line: expect.any(Number), col: expect.any(Number) },
     }),
   ]);
-  expect(checkNarrator(await resolvedVideo(makeNarratorVideo("aula/emma")), { host })).toEqual([]);
-  const extra = checkNarrator(await resolvedVideo(makeNarratorVideo("aula/emma"), { ...EN, language: "pt-br" }), {
+  expect(checkNarrator(await resolvedVideo(makeNarratorVideo("aula/george")), { host })).toEqual([]);
+  const extra = checkNarrator(await resolvedVideo(makeNarratorVideo("aula/george"), { ...EN, language: "pt-br" }), {
     host,
   });
   expect(extra).toEqual([
     expect.objectContaining({
       code: "voice-language",
-      message: 'AulaVideo: theme.narration.narrator: "aula/emma" cannot speak a pt-BR video',
+      message: 'AulaVideo: theme.narration.narrator: "aula/george" cannot speak a pt-BR video',
       hint: expect.stringContaining('"aula/dora-pt"'),
     }),
   ]);

@@ -1064,7 +1064,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     });
     await branch("local-initial", base, async () => {
       await edit("aula.json", '"language": "en"', `"language": "en", "cloud": "${HOSTED_ORIGIN}"`);
-      await edit("theme.ts", "cloud-aura2/pandora", "aula/emma");
+      await edit("theme.ts", "cloud-aura2/pandora", "aula/george");
     });
     // The dev AI fails a text with the word xyzzy in the narration step.
     await branch("mute", base, () => edit(CHAPTER, "say`it owes deposits.`", "say`it owes xyzzy deposits.`"));
@@ -2504,9 +2504,9 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       repository: "finance",
       commit: commits["carol/columns"] ?? "",
       video: "two-columns",
-      preNarrators: ["cloud-aura2/pandora", "aula/emma"],
+      preNarrators: ["cloud-aura2/pandora", "aula/george"],
     };
-    const localInitial = await tool(bearer, "narrators", { ...change, narrator: "aula/emma" });
+    const localInitial = await tool(bearer, "narrators", { ...change, narrator: "aula/george" });
     expect(localInitial.refused).toBe(true);
     expect(localInitial.text).toContain("choose a cloud voice");
     const unprepared = await tool(bearer, "narrators", { ...change, narrator: "cloud-gemini/kore" });
@@ -2523,11 +2523,14 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(available.text).toContain("cloud-gemini/kore");
     expect(available.text).not.toContain("cloud-aura2/aquila");
     const calls = aiCalls().length;
-    const change = { repository: "onboarding", commit: firstWeek, video: "two-columns-short", narrator: "aula/emma" };
+    const change = { repository: "onboarding", commit: firstWeek, video: "two-columns-short", narrator: "aula/george" };
     const rejected = await tool(bearer, "narrators", { ...change, preNarrators: ["cloud-aura2/pandora"] });
     expect(rejected.refused).toBe(true);
     expect(rejected.text).toContain("include the initial narrator");
-    const updated = await tool(bearer, "narrators", { ...change, preNarrators: ["aula/emma", "cloud-aura2/pandora"] });
+    const updated = await tool(bearer, "narrators", {
+      ...change,
+      preNarrators: ["aula/george", "cloud-aura2/pandora"],
+    });
     expect(updated.refused, updated.text).toBe(false);
     expect(updated.text).toBe(`onboarding@${firstWeek}/build/2 passed`);
     const rows = await local.d1Rows(

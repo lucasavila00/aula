@@ -78,13 +78,16 @@ pub(crate) const SETTINGS: &[(&str, Setting)] = &[
     ("source_fade", Setting::Number(SOURCE_FADE)),
 ];
 
+/// The keys of `student_config` that the exports of the older releases do not have, with the
+/// engine's value. Such a release was made before the setting existed, so its model has that value.
+/// A later export must have the engine's value. `context` is a text encoder that the engine does
+/// not have.
+pub(crate) const ADDED: &[(&str, Setting)] = &[("context", Setting::Flag(false))];
+
 /// The keys of `student_config` that do not change the engine's output: training settings, and settings that the weight file has in another form
 /// (`voiced_vowels` is the vowel table, `n_fft` is the window of the labels, not of the head).
 pub(crate) const NOT_USED: &[&str] = &[
     "aperiodic_bias",
-    // v0.2.12 and v0.2.13 have "time": the engine makes only the noise in time (aula-voice issue
-    // #146). The exports after aula-voice PR #160 have no such key.
-    "aperiodic_noise",
     "dropout",
     "duration_labels",
     "energy_mean",
@@ -110,8 +113,16 @@ pub(crate) fn check(settings: &Value, vocab: usize, head_blocks: usize) -> Resul
     let known = |key: &str| {
         SETTINGS.iter().any(|&(k, _)| k == key)
             || header.iter().any(|&(k, _)| k == key)
+            || ADDED.iter().any(|&(k, _)| k == key)
             || NOT_USED.contains(&key)
     };
+    for &(key, want) in ADDED {
+        if let Some(got) = settings.get(key).filter(|got| !want.matches(got)) {
+            return Err(Error::new(format!(
+                "the model's config.json has {key} {got}; the engine has {want}"
+            )));
+        }
+    }
     if let Some((key, value)) = fields.iter().find(|(key, _)| !known(key)) {
         return Err(Error::new(format!(
             "the model's config.json has {key} {value}, a setting that the engine does not know"
@@ -159,15 +170,10 @@ mod tests {
     fn a_model_with_the_engine_values_loads() {
         check(&json::parse(FITS.as_bytes()).unwrap(), 178, 8).unwrap();
         // aula-voice v0.0.1-pt-br: the same settings with `"language": "pt-BR"` (metadata the
-        // engine does not use) and no `aperiodic_noise`.
+        // engine does not use).
         check(&with("language", Some("\"pt-BR\"")), 178, 8).unwrap();
-        let mut fields = match json::parse(FITS.as_bytes()).unwrap() {
-            Value::Object(fields) => fields,
-            _ => panic!(),
-        };
-        fields.retain(|(k, _)| k != "aperiodic_noise");
-        fields.push(("language".to_string(), json::parse(b"\"pt-BR\"").unwrap()));
-        check(&Value::Object(fields), 178, 8).unwrap();
+        // The exports of the older releases (pt-BR and es) have no `context`.
+        check(&with("context", None), 178, 8).unwrap();
         // 600.0 and 600 are the same number.
         check(&with("head_fft", Some("600.0")), 178, 8).unwrap();
     }
@@ -197,6 +203,14 @@ mod tests {
             let wrong_type = if matches!(want, Setting::Text(_)) { "1" } else { "\"1\"" };
             assert!(message(&with(key, Some(wrong_type))).contains(&format!("has {key} ")));
         }
+    }
+
+    #[test]
+    fn an_added_key_may_be_absent_but_not_other() {
+        assert_eq!(
+            message(&with("context", Some("true"))),
+            "the model's config.json has context true; the engine has false"
+        );
     }
 
     #[test]

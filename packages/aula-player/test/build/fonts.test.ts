@@ -249,7 +249,7 @@ test(
         cues,
         cues.map((cue) => clock(cue.words)),
       );
-      const drawn = renderChapter(project, index, { host: disk, narration, voice: "aula/emma" });
+      const drawn = renderChapter(project, index, { host: disk, narration, voice: "aula/george" });
       if (drawn.value == null) throw new Error(drawn.diagnostics.map((d) => d.message).join("\n"));
       expect(scenes.get(index), `chapter ${String(index)}`).toEqual(new Uint8Array(drawn.value.scene));
     });

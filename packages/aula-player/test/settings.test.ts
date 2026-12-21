@@ -111,7 +111,7 @@ test("each setting kept on one site is not seen on another site of the same orig
   const ptBr = siteStore(origin, "https://example.com/aula/pt-br/");
   const top = siteStore(origin, "https://example.com/");
   const picked: Choices = {
-    narrator: viewer("aula/emma"),
+    narrator: viewer("aula/george"),
     captions: viewer({ on: false, size: "large" }),
     captionColors: viewer("yellow-on-dark"),
     captionWords: viewer(true),
@@ -133,7 +133,7 @@ test("each setting kept on one site is not seen on another site of the same orig
   expect(readSettings(ptBr, pageVoices("pt-br"))).toEqual(none);
   expect(readSettings(top, pageVoices("en"))).toEqual(none);
   // The old keys, with no path before them, are not read.
-  const old = memory({ "aula.mode": '{"mode":"dark"}', "aula.narrator": '{"_tag":"picked","narrator":"aula/emma"}' });
+  const old = memory({ "aula.mode": '{"mode":"dark"}', "aula.narrator": '{"_tag":"picked","narrator":"aula/george"}' });
   expect(readSettings(siteStore(old, "https://example.com/aula/en/"), pageVoices("en"))).toEqual(none);
   // Each key of the origin is the key of the setting after the path of its site.
   expect([...origin.entries.keys()].toSorted()).toEqual(
@@ -286,7 +286,7 @@ test("a setting with no key is the video's value; a pick keeps the viewer's valu
 test("the video's value comes from the theme of the video: its narrator, its captions (with their colours) and its pauses; the speed, the mark of the spoken word and the mix, with no field in the theme, are their defaults; the mode's is the browser's mode", () => {
   const pauses = { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 };
   expect(videoValues(null, "light", CATALOG, null)).toEqual({
-    narrator: "aula/emma",
+    narrator: "aula/george",
     captions: { on: true, size: "medium" },
     captionColors: "white-on-dark",
     captionWords: false,

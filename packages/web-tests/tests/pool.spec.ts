@@ -74,7 +74,7 @@ function appWorker(): string {
 const WORDS = ["The", "same", "cue,", "in", "Node", "and", "in", "the", "browser."];
 
 /** The same cue in a worker thread of the CLI's pool (Node's transport), with `voice`. */
-async function nodeSpeech(voice: "aula/emma" | "phonon/maeve"): Promise<Hashed> {
+async function nodeSpeech(voice: "aula/george" | "phonon/maeve"): Promise<Hashed> {
   // The values of this cue: its pool closes with them.
   await using runStorage = memoryStorage();
   const capabilities = Capabilities.create<

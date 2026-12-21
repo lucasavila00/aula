@@ -126,7 +126,7 @@ test("a pt-BR page with JavaScript off shows its splash in Portuguese, and no En
         sha256: ENGLISH_WEIGHTS.sha256,
       },
       language: "pt-br",
-      voices: ["aula/emma"],
+      voices: ["aula/george"],
     },
   });
   await using context = await browser.newContext({ javaScriptEnabled: false });

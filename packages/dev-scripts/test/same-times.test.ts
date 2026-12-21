@@ -61,7 +61,7 @@ test("aula-voice gives the same word times in the CLI and in the browser", { tim
   };
   const weights = kept(defaultFile("en"));
   await using _lazies = Lazy.scope();
-  const cli = voiceNarrator(voiceBag(sharedStorage), "aula/emma", "en");
+  const cli = voiceNarrator(voiceBag(sharedStorage), "aula/george", "en");
   // The CLI's narrator makes the weight file from the kept raw files; the browser's call reads it.
   await cli.time(["Warm", "up."], { plain: ["Warm", "up."], sentences: [0], sentencePause: 1 });
   const model = aulaVoiceModel(tested, new Uint8Array(readFileSync(weights)));

@@ -91,7 +91,7 @@ const BASE = {
   list: "site-ab.json",
   weights: weightsAt("https://en.example/voice/ensha/aula-voice.avw"),
   language: "en",
-  voices: ["aula/emma"],
+  voices: ["aula/george"],
 };
 
 test("a relative weights URL resolves against the page's base", async () => {

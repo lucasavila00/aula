@@ -102,7 +102,7 @@ test("each field comes from the video, else its series, else the library, else m
       AulaSeries({
         id: "inner",
         title: "Inner",
-        theme: { picture: { card: own }, narration: { narrator: "aula/emma", sentencePauseSeconds: 0.75 } },
+        theme: { picture: { card: own }, narration: { narrator: "aula/george", sentencePauseSeconds: 0.75 } },
         videos: [video("nested", {})],
       }),
     ],
@@ -127,7 +127,7 @@ test("each field comes from the video, else its series, else the library, else m
   const nested = of(entry, "nested", EN).theme;
   expect(nested.picture).toMatchObject({ background: "#101010", card: own });
   expect(nested.narration).toMatchObject({
-    narrator: "aula/emma",
+    narrator: "aula/george",
     paragraphPauseSeconds: 3,
     sentencePauseSeconds: 0.75,
   });

@@ -105,7 +105,7 @@ test("the still of a move is just before the next move", async () => {
     ])[1] ?? [],
     "en",
   );
-  const drawn = renderChapter(project, 1, { narration: estimate, voice: "aula/emma" }).value;
+  const drawn = renderChapter(project, 1, { narration: estimate, voice: "aula/george" }).value;
   if (drawn == null) throw new Error("the chapter did not draw");
   const { stills } = drawn.timeline;
   for (const still of stills) expect(still.name).toMatch(/^L\d{4}$/);
@@ -219,7 +219,7 @@ test("a still has the pixels of the frame of the scene at its move", { timeout: 
   const { value: text } = readChapter(project, 1, {});
   if (text == null) throw new Error("the chapter did not read");
   const narration = estimateNarration(tested, narrationScript(tested, project, [text])[1] ?? [], "en");
-  const drawn = renderChapter(project, 1, { narration, voice: "aula/emma" });
+  const drawn = renderChapter(project, 1, { narration, voice: "aula/george" });
   if (drawn.value == null) throw new Error("the chapter did not draw");
   await using outFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-stills-"));
   const out = outFolder.path;

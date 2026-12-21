@@ -94,7 +94,7 @@ fn model() -> CheckedVideo {
         name: "v".into(),
         title: "Squares".into(),
         storyboard: "  A square doubles.  ".into(),
-        voice: "aula/emma".into(),
+        voice: "aula/george".into(),
         errors: 1,
         warnings: 1,
         open_moves: 0,
@@ -401,7 +401,7 @@ fn snapshot_video() -> SnapshotVideo {
     SnapshotVideo {
         checked: video,
         description: Some("A square doubles.".into()),
-        narrator: "aula/emma".into(),
+        narrator: "aula/george".into(),
         music: None,
         title_card: vec![1, 2, 3],
         thumbnail: vec![4, 5, 6],

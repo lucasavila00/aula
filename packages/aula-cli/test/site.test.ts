@@ -317,7 +317,7 @@ test(
       id: "start-here",
       title: "Start Here",
       chapters: 1,
-      preNarrators: ["aula/emma"],
+      preNarrators: ["aula/george"],
     });
     expect(manifest.aula).toMatch(/^\d+\.\d+\.\d+/);
     // The manifest names each other file of the folder, with its size and its SHA-256.
@@ -1049,7 +1049,7 @@ test(
         list: LIST,
         weights: weightsAt(copyOf(aulaVoiceWeights())),
         language: "en",
-        voices: ["aula/emma"],
+        voices: ["aula/george"],
         host: null,
       });
     }
@@ -1100,7 +1100,7 @@ test("--copy-cdn copies the Phonon files of the voices of bundle.voices, and the
   ].map(copyOf);
   for (const file of files) expect(existsSync(path.join(out, file))).toBe(true);
   expect(pageDataOf(await fs.readFile(path.join(out, "index.html"), "utf8"))).toMatchObject({
-    voices: englishVoices().filter((voice) => ["aula/emma", "phonon/maeve", "phonon/hugh"].includes(voice)),
+    voices: englishVoices().filter((voice) => ["aula/george", "phonon/maeve", "phonon/hugh"].includes(voice)),
   });
   // `"all"` bundles every voice.
   await write(repository, aulaJson({ voices: "all" }));
@@ -1294,7 +1294,7 @@ test(
         const drawn = renderChapter(video, index, {
           host: reading,
           narration: estimateNarration(tested, cues, "en"),
-          voice: "aula/emma",
+          voice: "aula/george",
         });
         expect(drawn.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
       });
@@ -1413,8 +1413,8 @@ test("each file of the built page, and each kind of media file, has a content ty
     article: false,
     slides: false,
     language: "en" as const,
-    narrator: "aula/emma",
-    preNarrators: ["aula/emma"],
+    narrator: "aula/george",
+    preNarrators: ["aula/george"],
     file: "a.ts",
     chapters: [],
   };
@@ -1690,8 +1690,8 @@ test(
           chapters: 1,
           page: "two-columns/",
           thumbnail: thumb,
-          narrator: "aula/emma",
-          preNarrators: ["aula/emma"],
+          narrator: "aula/george",
+          preNarrators: ["aula/george"],
         },
       ],
       snapshot: {
@@ -1756,7 +1756,7 @@ test(
     const list = path.join(folder.path, "missing.json");
     const dir = path.join(folder.path, "speech");
     const entries = await Promise.all(
-      ["cloud-aura2/pandora", "aula/emma"].map(async (voice) => ({
+      ["cloud-aura2/pandora", "aula/george"].map(async (voice) => ({
         hash: await cueHash(voice, first.key),
         voice,
         key: first.key,

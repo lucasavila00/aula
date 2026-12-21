@@ -39,17 +39,17 @@ const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const FIXTURE = "packages/aula-cli/test/fixtures/notes/index.ts";
 
 const cloudVoice = () =>
-  planned(tested, () => getEngine(tested).site.runVoice("cloud-aura2/pandora", "aula/emma", "en"));
+  planned(tested, () => getEngine(tested).site.runVoice("cloud-aura2/pandora", "aula/george", "en"));
 
-const unknownVoice = () => planned(tested, () => getEngine(tested).site.runVoice("nope", "aula/emma", "en"));
+const unknownVoice = () => planned(tested, () => getEngine(tested).site.runVoice("nope", "aula/george", "en"));
 
 test("--voice with a name that is not a voice is voice-unknown, and lists the voices", async () => {
   await using _run = await videoRun(await nodeEngine());
   expect(voiceOption(new Map())).toBeUndefined();
-  expect(voiceOption(new Map([["--voice", "aula/emma"]]))).toBe("aula/emma");
+  expect(voiceOption(new Map([["--voice", "aula/george"]]))).toBe("aula/george");
   // The engine checks the voice of the run (`run-voice`), as `aula export` does.
-  expect(planned(tested, () => getEngine(tested).site.runVoice("aula/emma", "phonon/maeve", "en")).id).toBe(
-    "aula/emma",
+  expect(planned(tested, () => getEngine(tested).site.runVoice("aula/george", "phonon/maeve", "en")).id).toBe(
+    "aula/george",
   );
   expect(unknownVoice).toThrow(Problems);
   expect(unknownVoice).toThrow("--voice nope is not a voice of aula");

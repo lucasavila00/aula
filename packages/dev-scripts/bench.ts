@@ -79,7 +79,7 @@ const failure = (diagnostics: readonly Diagnostic[]): Error =>
   new Error(diagnostics.map((d) => getEngine(effects).engine.renderDiagnostic(d)).join("\n"));
 /** The narrator of the CLI: aula-voice on WebAssembly. */
 const NARRATOR = "aula-voice, WebAssembly";
-const narrator = voiceNarrator(effects, "aula/emma", "en");
+const narrator = voiceNarrator(effects, "aula/george", "en");
 
 /** The names of the folders in `folder`, an absolute path. */
 async function folders(folder: string): Promise<string[]> {

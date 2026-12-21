@@ -92,7 +92,7 @@ test(
     // Chapter 1: the first chapter after the title, with its heading card and its paragraphs.
     const cues = script[1] ?? [];
     expect(cues.length).toBeGreaterThan(2);
-    const narrator = voiceNarrator(voiceBag(sharedStorage), "aula/emma", "en");
+    const narrator = voiceNarrator(voiceBag(sharedStorage), "aula/george", "en");
     const speeches: Speech[] = [];
     for (const cue of cues) speeches.push(await narrator.speak(cue.words, cue));
     const { narration } = narratedChapter(tested, cues, speeches);

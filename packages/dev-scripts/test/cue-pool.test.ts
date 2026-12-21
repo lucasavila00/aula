@@ -126,7 +126,7 @@ const isAnswer = (message: unknown): boolean => kindOf(message) === "result" || 
 /** The narrator of the CLI on the pool of `capabilities`, with the folder of the kept cue times of
  * the CLI: the narration speaks, and a spoken cue is not kept. */
 const voiceOn = (capabilities: PoolBag) =>
-  pooledNarrators(capabilities, ASSETS, path.join(ASSETS, "cues")).of("aula/emma", "en");
+  pooledNarrators(capabilities, ASSETS, path.join(ASSETS, "cues")).of("aula/george", "en");
 
 /** The script of the example: the cues of each chapter. */
 async function script(): Promise<ScriptCue[][]> {
@@ -175,7 +175,7 @@ test(
     expect(chapters.flat().length).toBe(4);
     // The model files are in the models folder before the pools start (the main process makes the
     // weight file once).
-    const here = voiceNarrator(voiceBag(sharedStorage), "aula/emma", "en");
+    const here = voiceNarrator(voiceBag(sharedStorage), "aula/george", "en");
     const one = await narrated(chapters, 1);
     const four = await narrated(chapters, 4);
     // One cue in this process compares the engine of the browser too.

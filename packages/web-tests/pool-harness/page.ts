@@ -100,7 +100,7 @@ const harness = {
     };
     // The same cue as the Node side of the test: one sentence.
     const text = { plain: words, sentences: [0], sentencePause: 1 };
-    const speech = await made.run(task, { words, voice: "aula/emma", language: "en", text }, {});
+    const speech = await made.run(task, { words, voice: "aula/george", language: "en", text }, {});
     const bytes = new Uint8Array(speech.samples.buffer, speech.samples.byteOffset, speech.samples.byteLength);
     return {
       sha256: await sha256(bytes),

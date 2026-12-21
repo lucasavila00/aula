@@ -321,7 +321,7 @@ mod tests {
             };
             assert!(voice.id.starts_with(provider));
         }
-        assert_eq!(voices()[0].id, "aula/emma");
+        assert_eq!(voices()[0].id, "aula/george");
         assert!(voice("aula/legacy").is_none());
     }
 
@@ -336,28 +336,28 @@ mod tests {
             assert_eq!(ids.first(), Some(&default));
             assert!(ids[1].starts_with("phonon/"));
         }
-        assert_eq!(default_voice(NarrationLanguage::En), "aula/emma");
+        assert_eq!(default_voice(NarrationLanguage::En), "aula/george");
         assert_eq!(default_voice(NarrationLanguage::PtBr), "aula/dora-pt");
         assert_eq!(default_voice(NarrationLanguage::Es), "aula/dora-es");
     }
 
     #[test]
     fn an_aula_voice_speaks_only_its_language_with_its_own_file() {
-        let emma = voice_files("aula/emma", NarrationLanguage::En).unwrap();
-        assert_eq!(emma.files.len(), 1);
-        assert_eq!(emma.files[0], pinned_file(&voice("aula/emma").unwrap().files[0]));
-        assert!(emma.key.starts_with("aula/emma:"));
+        let george = voice_files("aula/george", NarrationLanguage::En).unwrap();
+        assert_eq!(george.files.len(), 1);
+        assert_eq!(george.files[0], pinned_file(&voice("aula/george").unwrap().files[0]));
+        assert!(george.key.starts_with("aula/george:"));
         let dora_pt = voice_files("aula/dora-pt", NarrationLanguage::PtBr).unwrap();
         let dora_es = voice_files("aula/dora-es", NarrationLanguage::Es).unwrap();
         assert_eq!(dora_pt.files.len(), 1);
         assert_eq!(dora_es.files.len(), 1);
-        assert_ne!(emma.key, dora_pt.key);
+        assert_ne!(george.key, dora_pt.key);
         assert_ne!(dora_pt.key, dora_es.key);
-        let wrong = voice_files("aula/emma", NarrationLanguage::PtBr).unwrap_err();
+        let wrong = voice_files("aula/george", NarrationLanguage::PtBr).unwrap_err();
         assert_eq!(wrong.code.as_deref(), Some("voice-language"));
-        assert_eq!(wrong.message, "--voice aula/emma cannot speak a pt-BR video");
+        assert_eq!(wrong.message, "--voice aula/george cannot speak a pt-BR video");
         assert!(wrong.hint.unwrap().starts_with("give a voice of pt-BR: aula/dora-pt, phonon/"));
-        let wrong_es = voice_files("aula/emma", NarrationLanguage::Es).unwrap_err();
+        let wrong_es = voice_files("aula/george", NarrationLanguage::Es).unwrap_err();
         assert_eq!(wrong_es.code.as_deref(), Some("voice-language"));
         assert!(wrong_es.hint.unwrap().starts_with("give a voice of es: aula/dora-es, phonon/"));
     }
@@ -378,39 +378,39 @@ mod tests {
         assert_eq!(files.files[0].name, "aula-voice.avw");
         assert_eq!(
             files.files[0],
-            voice_files("aula/emma", NarrationLanguage::En).unwrap().files[0]
+            voice_files("aula/george", NarrationLanguage::En).unwrap().files[0]
         );
         assert!(files.key.starts_with("phonon/hugh:"));
     }
 
     #[test]
     fn the_voice_of_a_run_names_the_wrong_value() {
-        let given = run_voice(Some("nope"), "aula/emma", NarrationLanguage::En).unwrap_err();
+        let given = run_voice(Some("nope"), "aula/george", NarrationLanguage::En).unwrap_err();
         assert_eq!(given.code.as_deref(), Some("voice-unknown"));
         assert_eq!(given.message, "--voice nope is not a voice of aula");
         let wrong =
-            run_voice(Some("phonon/hugh"), "aula/emma", NarrationLanguage::PtBr).unwrap_err();
+            run_voice(Some("phonon/hugh"), "aula/george", NarrationLanguage::PtBr).unwrap_err();
         assert_eq!(wrong.code.as_deref(), Some("voice-language"));
         assert_eq!(wrong.message, "--voice phonon/hugh cannot speak a pt-BR video");
         assert!(wrong.hint.unwrap().starts_with("give a voice of pt-BR: aula/dora-pt, phonon/"));
         let theme = run_voice(None, "phonon/hugh", NarrationLanguage::En).unwrap();
         assert_eq!(theme.id, "phonon/hugh");
         let aula_wrong =
-            run_voice(Some("aula/emma"), "aula/dora-pt", NarrationLanguage::PtBr).unwrap_err();
+            run_voice(Some("aula/george"), "aula/dora-pt", NarrationLanguage::PtBr).unwrap_err();
         assert_eq!(aula_wrong.code.as_deref(), Some("voice-language"));
-        let cloud =
-            run_voice(Some("cloud-gemini/kore"), "aula/emma", NarrationLanguage::PtBr).unwrap_err();
+        let cloud = run_voice(Some("cloud-gemini/kore"), "aula/george", NarrationLanguage::PtBr)
+            .unwrap_err();
         assert_eq!(cloud.code.as_deref(), Some("voice-cloud"));
         assert_eq!(cloud.message, "only aula-cloud speaks cloud-gemini/kore");
     }
 
     #[test]
     fn a_voice_has_notice_from_its_licence_and_run_notice_joins_the_notices() {
-        assert_eq!(voice("aula/emma").unwrap().notice(), None);
+        assert_eq!(voice("aula/george").unwrap().notice(), None);
         assert_eq!(voice("phonon/hugh").unwrap().notice(), None);
         assert_eq!(voice("phonon/debora").unwrap().notice(), Some(VOICE_NOTICE));
-        assert_eq!(run_notice("aula/emma", None), None);
-        assert_eq!(run_notice("aula/emma", Some("Draft")), Some("Draft".to_string()));
+        assert_eq!(run_notice("aula/george", None), None);
+        assert_eq!(run_notice("aula/george", Some("Draft")), Some("Draft".to_string()));
         assert_eq!(run_notice("phonon/debora", None), Some(VOICE_NOTICE.to_string()));
         assert_eq!(
             run_notice("phonon/debora", Some("Draft")),

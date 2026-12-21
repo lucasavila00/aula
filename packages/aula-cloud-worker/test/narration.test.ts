@@ -71,7 +71,7 @@ function dataUrl(bytes: Uint8Array, type: string): string {
 
 test("the install offers local and host voices of its language, including Kore", async () => {
   for (const [language, local] of [
-    ["en", "aula/emma"],
+    ["en", "aula/george"],
     ["es", "aula/dora-es"],
     ["pt-BR", "aula/dora-pt"],
   ] as const) {
@@ -155,7 +155,7 @@ test("two English installs can offer different cloud voices without changing sav
   const second = fakeEnv("en", () => null, kore);
   const offered = await voices(first.capabilities.bindings);
   expect(offered.filter((row) => row.provider === "cloudflare").map((row) => row.id)).toEqual([pandora]);
-  expect(offered).toContainEqual(expect.objectContaining({ id: "aula/emma", provider: "local" }));
+  expect(offered).toContainEqual(expect.objectContaining({ id: "aula/george", provider: "local" }));
   expect(
     (await voices(second.capabilities.bindings)).filter((row) => row.provider === "cloudflare").map((row) => row.id),
   ).toEqual([kore]);
@@ -173,7 +173,7 @@ test("two English installs can offer different cloud voices without changing sav
 
 test("a cloud video requires a prepared cloud initial voice but can also prepare a local voice", async () => {
   const cloud = "cloud-aura2/pandora";
-  const local = "aula/emma";
+  const local = "aula/george";
   const offered = await voices(fakeEnv("en", () => null, cloud).capabilities.bindings);
   const both = [cloud, local];
   const pick = { narrator: local, preNarrators: both };
