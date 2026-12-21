@@ -9,6 +9,6 @@ import { BG, DIM, EQUITY, INK } from "./palette.ts";
  * series gives it as its theme (`AulaVideo({ theme })`), or merges its own part over it
  * (`m.mergeTheme(theme, part)`). */
 export const theme: m.ThemePart = {
-  picture: { background: BG, heading: INK, accent: EQUITY, docked: DIM },
+  picture: { background: BG, ink: INK, heading: INK, accent: EQUITY, docked: DIM },
   narration: { lexicon },
 };

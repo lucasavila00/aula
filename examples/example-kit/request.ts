@@ -5,13 +5,11 @@
 import { m } from "@beff/aula";
 
 import {
-  ACTOR,
   CODE,
   ENGINE,
   ERROR,
   GREY,
   HOST,
-  INK,
   TEXT,
   arrow,
   box,
@@ -26,31 +24,27 @@ import { BG } from "./palette.ts";
 /** The size of the tile names, at every scale of the chain. */
 const NAME_SIZE = 28;
 
-/** The person: a white circle head over a rounded body, `height` tall, centered at `center`.
+/** The person: a circle head in the ink over a rounded body, `height` tall, centered at `center`.
  * `body` and `head` are the parts; `group` is the figure. */
 export function person(center: m.Point, height = 1.5): { group: m.Mobject; head: m.Mobject; body: m.Mobject } {
   const [x, y] = center;
-  const head = m
-    .Circle({ radius: height * 0.19 })
-    .setStroke(ACTOR, { width: 0 })
-    .setFill(ACTOR, { opacity: 1 })
-    .moveTo([x, y + height * 0.31]);
+  const head = m.Dot([x, y + height * 0.31], { radius: height * 0.19 });
   const body = m
     .RoundedRectangle({ width: height * 0.62, height: height * 0.55, cornerRadius: height * 0.2 })
-    .setStroke(ACTOR, { width: 0 })
-    .setFill(ACTOR, { opacity: 1 })
+    .setStroke({ width: 0 })
+    .setFill({ opacity: 1 })
     .moveTo([x, y - height * 0.22]);
   return { group: m.VGroup(head, body), head, body };
 }
 
-/** An agent: a white rounded square with two dark dot eyes, `size` wide, centered at `center`. The reviewer
+/** An agent: a rounded square in the ink with two dark dot eyes, `size` wide, centered at `center`. The reviewer
  * is a second call of the same function. `body` and `eyes` are the parts; `group` is the figure. */
 export function agent(center: m.Point, size = 1.0): { group: m.Mobject; body: m.Mobject; eyes: m.Mobject } {
   const [x, y] = center;
   const body = m
     .RoundedRectangle({ width: size, height: size, cornerRadius: size * 0.22 })
-    .setStroke(ACTOR, { width: 0 })
-    .setFill(ACTOR, { opacity: 1 })
+    .setStroke({ width: 0 })
+    .setFill({ opacity: 1 })
     .moveTo([x, y]);
   const eyes = m.VGroup(
     ...[-1, 1].map((side) =>
@@ -166,7 +160,7 @@ export function chain(opts: {
       .setFill(color, { opacity: 0 })
       .moveTo(center);
     const content = tileContent(i, center, k).setOpacity(0);
-    const lines = name.split("\n").map((line) => label(line, INK, NAME_SIZE));
+    const lines = name.split("\n").map((line) => label(line, undefined, NAME_SIZE));
     const title = m
       .VGroup(...lines)
       .arrange(m.DOWN, { buff: 0.06 })
@@ -265,8 +259,8 @@ export function finding(center: m.Point, radius = 0.14): m.Mobject {
 
 /** The video frame inside the blue browser window, `width` wide, centered at `center`. The window has a title
  * bar with three dots. The video frame is 16:9 with a grey play bar under it. `window` is the blue outline,
- * `screen` the video frame, `bar` the grey play bar, `played` the same bar in white (create it to fill the
- * bar), `playhead` the white dot at the start of the bar. `progress(p)` moves the playhead to a fraction of
+ * `screen` the video frame, `bar` the grey play bar, `played` the same bar in the ink (create it to fill the
+ * bar), `playhead` the dot in the ink at the start of the bar. `progress(p)` moves the playhead to a fraction of
  * the bar (0 to 1). */
 export function browser(
   center: m.Point,
@@ -302,19 +296,15 @@ export function browser(
   );
   const screen = m
     .Rectangle({ width: inner, height: screenH })
-    .setStroke(INK, { width: 2 })
+    .setStroke({ width: 2 })
     .setFill(BG, { opacity: 1 })
     .moveTo([x, top - 0.4 - screenH / 2]);
   const by = top - 0.4 - screenH - 0.25;
   const x0 = x - inner / 2 + 0.2;
   const x1 = x + inner / 2 - 0.1;
   const bar = m.Line([x0, by], [x1, by]).setStroke(GREY, { width: 4 });
-  const played = m.Line([x0, by], [x1, by]).setStroke(INK, { width: 4 });
-  const playhead = m
-    .Circle({ radius: 0.07 })
-    .setStroke(INK, { width: 0 })
-    .setFill(INK, { opacity: 1 })
-    .moveTo([x0, by]);
+  const played = m.Line([x0, by], [x1, by]).setStroke({ width: 4 });
+  const playhead = m.Dot([x0, by], { radius: 0.07 });
   return {
     group: m.VGroup(win, dots, screen, bar, playhead),
     window: win,
@@ -327,7 +317,7 @@ export function browser(
 }
 
 /** The time line of a chapter: a horizontal line from `x0` to `x1` at height `y`, with green spoken bars
- * (`[from, to]` in x), white word ticks (x of each) and amber move bars under the line (`[from, to]`).
+ * (`[from, to]` in x), word ticks in the ink (x of each) and amber move bars under the line (`[from, to]`).
  * `bars`, `ticks` and `moves` are the lists to animate. */
 export function chapterTimeLine(
   x0: number,

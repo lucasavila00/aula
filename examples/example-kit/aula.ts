@@ -21,14 +21,12 @@ export const ERROR = palette.LOSS;
 export const GREY = palette.DIM;
 export const FAINT = palette.FAINT;
 export const INK = palette.INK;
-/** White: an actor (the person, the agents). */
-export const ACTOR = "#FFFFFF";
 
 /** The label size of the video. */
 const LABEL = 28;
 
-/** A label in the house font. */
-export const label = (text: string, color: m.Color = INK, size = LABEL): m.Mobject =>
+/** A label in the house font, in the ink of the theme when it has no `color`. */
+export const label = (text: string, color?: m.Color, size = LABEL): m.Mobject =>
   m.Text(text, { fontSize: size, color });
 
 /** A rounded box with a faint fill of its colour, and its name above it (none when `name` is ""). */
@@ -52,7 +50,7 @@ export const engineBox = (width = 2.6, height = 2.2): ReturnType<typeof box> =>
 
 /** A small grey file-and-line tag, such as `chapter.ts:12`. */
 export function tag(text: string, size = 28): m.Mobject {
-  const words = label(text, INK, size);
+  const words = label(text, undefined, size);
   const frame = m
     .RoundedRectangle({ width: words.width + 0.24, height: words.height + 0.16, cornerRadius: 0.06 })
     .setStroke(GREY, { width: 1.5 })
@@ -166,9 +164,9 @@ export const segment = (x0: number, x1: number, y: number, height = 0.3): m.Mobj
     .setFill(AUDIO, { opacity: 0.35 })
     .moveTo([(x0 + x1) / 2, y + height / 2]);
 
-/** A white word tick at `x` on a time line at height `y`. */
+/** A word tick in the ink at `x` on a time line at height `y`. */
 export const tick = (x: number, y: number, height = 0.22): m.Mobject =>
-  m.Line([x, y - 0.06], [x, y + height]).setStroke(INK, { width: 2.5 });
+  m.Line([x, y - 0.06], [x, y + height]).setStroke({ width: 2.5 });
 
 /** An arrow in a colour. */
 export const arrow = (from: m.Point, to: m.Point, color: m.Color = GREY): m.Mobject =>
