@@ -13,7 +13,7 @@ import { pageLink } from "./links.ts";
 
 /** An id of code mode: a video id, a chapter id or a commit hash. */
 export function CodeId({ children }: { readonly children: string }) {
-  return <code className="font-mono text-[12px] whitespace-nowrap text-kumo-subtle">{children}</code>;
+  return <code className="font-mono text-[12px] wrap-anywhere text-kumo-subtle">{children}</code>;
 }
 
 /** The chevron of a disclosure: it points down when the disclosure is open. */
@@ -100,7 +100,11 @@ function VideoItem({
                   >
                     <span className="w-4 text-kumo-subtle tabular-nums">{at + 1}</span>
                     <span className="min-w-0 flex-auto">{chapter.heading}</span>
-                    {codeMode && <CodeId>{chapter.id}</CodeId>}
+                    {codeMode && (
+                      <span className="flex-none">
+                        <CodeId>{chapter.id}</CodeId>
+                      </span>
+                    )}
                     <span className="text-kumo-subtle tabular-nums">{clockOf(chapter.start)}</span>
                   </Link>
                 </li>
