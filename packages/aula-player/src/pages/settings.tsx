@@ -797,7 +797,7 @@ function InfoDialog({
       </div>
       <p className="made-with m-0 px-aula-4 pt-aula-4 leading-[1.5]">{strings.menu.madeWith}</p>
       <p className="playing-voice m-0 p-aula-4 leading-[1.5]">
-        {voice == null ? null : fill(strings.menu.voiceTag, { voice: shownName(state, voice) })}
+        {voice == null || voice === "" ? null : fill(strings.menu.voiceTag, { voice: shownName(state, voice) })}
       </p>
     </dialog>
   );

@@ -94,8 +94,8 @@ export interface BuildState {
    * stems of its music. Null when every one is loaded (always for a video with no music). The
    * player does not start before. */
   stems: { done: number; total: number } | null | undefined;
-  /** The voice that speaks the video (`VoiceLike.effective`): the build tag of the player names
-   * it. */
+  /** The voice that speaks the video (`VoiceLike.effective`), "" before the build knows it: the
+   * Info dialog of the player names it. */
   voice: string;
   /** The speed of the player that the build mixes the sound at (`localVideos`, #1151): each sound
    * of `chapters` is at it. */
