@@ -6,7 +6,7 @@ import type { BuildView } from "./pipeline-types.ts";
 
 import type { Capabilities } from "@beff/diy";
 import { type CallToolResult, fromJsonSchema, McpServer } from "@modelcontextprotocol/server";
-import { cardLine, type Changes, plural, videoLinks } from "aula-cloud-core";
+import { type Changes, plural, videoLinks } from "aula-cloud-core";
 import { memoryStorage, type RunStorageCapability } from "aula-engine/run-storage";
 
 import { behindListOfSite } from "./behind.ts";
@@ -369,7 +369,7 @@ export function mcpServer(
     "retry",
     {
       description:
-        "Retry makes a new pipeline with the same kind and input. It starts at the first step that did not pass, or at site if all passed. Give from to select a step. Allowed when the newest pipeline of that input is ended: a failed, stopped, refused or passed pipeline can be retried. There are no automatic retries. A new pipeline writes only the R2 objects that R2 does not have, and counts as a start of its kind for the hourly limits of the signed-in person. The links of the commit change only when the new pipeline passes. Give the pipeline id that list and the pipeline page give: <project>@<commit>/<kind>/<n>. The answer gives the new pipeline's id and state, its links when it passed, or its errors; retry a pipeline that stopped or failed because of the install, not one whose video has errors.",
+        "Retry makes a new pipeline with the same kind and input. It starts at the first step that did not pass, or at site if all passed. Give from to select a step. Allowed when the newest pipeline of that input is ended: a failed, stopped, refused or passed pipeline can be retried. There are no automatic retries. A new pipeline writes only the R2 objects that R2 does not have, and counts as a start of its kind for the hourly limits of the signed-in person. The links of the commit change only when the new pipeline passes. Give the pipeline id that list gives: <project>@<commit>/<kind>/<n>. The answer gives the new pipeline's id and state, its links when it passed, or its errors; retry a pipeline that stopped or failed because of the install, not one whose video has errors.",
       inputSchema: fromJsonSchema<{ pipeline: string; from?: "site" | "narration" | null | undefined }>({
         type: "object",
         properties: {
@@ -410,7 +410,7 @@ export function mcpServer(
   server.registerTool(
     "show",
     {
-      description: `Shows a card of each video in the chat: its title, its project and draft (or published), the video, which plays in the card on a click on Play, and its link as Open in the app: <link> (a click opens the link in a new tab). While the build of a link runs, the card shows Loading…; when it failed, it shows Error; when it passed, Play plays the video. The card does not publish. Call publish to publish a commit. Call show when you give the person videos, with 1 to ${String(MOST_CARDS)} links that list or publish gave.`,
+      description: `Shows a card of each video in the chat: its title, its project and draft (or published), the video, which plays in the card on a click on Play, and its link Open in the app (a click opens the link in a new tab). While the build of a link runs, the card shows Loading…; when it failed, it shows Error; when it passed, Play plays the video. The card does not publish. Call publish to publish a commit. Call show when you give the person videos, with 1 to ${String(MOST_CARDS)} links that list or publish gave.`,
       inputSchema: fromJsonSchema<{ links: string[] }>({
         type: "object",
         properties: {
@@ -430,7 +430,7 @@ export function mcpServer(
       const shown = await show(capabilities, links);
       if ("refused" in shown) return answer(`show refused:\n${shown.refused}`, true);
       return {
-        content: [{ type: "text", text: shown.cards.map(cardLine).join("\n") }],
+        content: [{ type: "text", text: shown.text }],
         structuredContent: { cards: shown.cards },
       };
     },
