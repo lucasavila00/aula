@@ -109,6 +109,8 @@ cloud=$(mktemp -d)
 (
   cd "$cloud"
   tar -xzf "$out/aula-cloud.tgz"
+  # The headers of the files of the web app.
+  grep -x '/app/app-.*\.js' package/dist/public/_headers > /dev/null
   if node -e 'process.exit(require("./package/package.json").dependencies ? 0 : 1)'; then exit 1; fi
   node -e 'process.exit(require("./package/package.json").peerDependencies.wrangler ? 0 : 1)'
   cp -r package/example install
