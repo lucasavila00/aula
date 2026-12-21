@@ -438,14 +438,19 @@ async function gateSlot(
  * after it: when R2 had one, the first write wins. */
 const resultsIn = (capabilities: Capabilities<BindingsCapability>): Results => ({
   read: async (pipeline) => await readPipeline(capabilities, pipeline),
+  snapshot: async (pipeline) => {
+    const object = await capabilities.bindings.BUNDLES.get(snapshotKey(pipeline));
+    return await object?.text();
+  },
   write: async (pipeline, built, snapshot) => {
+    // A successful result commits the snapshot. A retry can supply it even if the result already exists.
+    if (!("errors" in built) && snapshot != null) {
+      await capabilities.bindings.BUNDLES.put(snapshotKey(pipeline), snapshot, once());
+    }
     if ((await capabilities.bindings.BUNDLES.put(pipelineKey(pipeline), JSON.stringify(built), once())) == null) {
       const stored = await readPipeline(capabilities, pipeline);
       if (stored == null) throw new Error(`R2 refused the result of ${pipeline} and has none`);
       return stored;
-    }
-    if (!("errors" in built) && snapshot != null) {
-      await capabilities.bindings.BUNDLES.put(snapshotKey(pipeline), snapshot, once());
     }
     return built;
   },
@@ -655,6 +660,7 @@ ${tail(made.output)}`);
     if (built == null || "errors" in built) throw new Error("the site result is missing");
     const bucket = this.capabilities.bindings.BUNDLES;
     const snapshot = await bucket.get(snapshotKey(source + "/site"));
+    if (snapshot == null) throw new Error("the site snapshot is missing: retry from site");
     for (const video of built.videos) {
       const thumbnail = await bucket.get(thumbnailKey(source, video));
       if (thumbnail != null)
@@ -663,7 +669,7 @@ ${tail(made.output)}`);
           ...once(),
         });
     }
-    return { built, step: "site", snapshot: await snapshot?.text() };
+    return { built, step: "site", snapshot: await snapshot.text() };
   }
 
   async publishCopy(input: PipelineStart, source: string): Promise<void> {

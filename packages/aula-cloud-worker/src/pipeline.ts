@@ -47,6 +47,7 @@ export const RUNNING_MS = 60 * 60_000;
 
 /** The results of the pipelines in R2, each written one time (ADR 33). */
 export interface Results {
+  snapshot(pipeline: string): Promise<string | null | undefined>;
   read(pipeline: string): Promise<Built | null | undefined>;
   /** Writes the result of `pipeline` (and on a pass its snapshot) when R2 has none, and gives the result
    * that R2 has after the write: the first write wins. */
@@ -129,7 +130,17 @@ export function pipelineOwner(
     }
     const last = (await stagesOf(capabilities, pipeline)).find((stage) => stage.name === "narration");
     if (last?.state === "passed") outcome = await parts.results.read(pipeline + "/narration");
-    const built = await parts.results.write(pipeline, outcome ?? stopped, null);
+    let snapshot: string | null | undefined;
+    if (outcome != null && !("errors" in outcome)) {
+      snapshot = (await parts.results.snapshot(pipeline)) ?? (await parts.results.snapshot(pipeline + "/site"));
+      if (snapshot == null) {
+        const missing = { state: "stopped", errors: "the site snapshot is missing: retry from site" } as const;
+        await parts.results.write(pipeline, missing, null);
+        await pipelineEnded(capabilities, pipeline, missing, "site");
+        return;
+      }
+    }
+    const built = await parts.results.write(pipeline, outcome ?? stopped, snapshot);
     await pipelineEnded(capabilities, pipeline, built, active?.name ?? row.step);
   };
 

@@ -52,6 +52,7 @@ function install(options: {
     clock: { wall: () => now },
     ...bindingsOf({ DB: db, BUILDS_PER_PERSON_PER_HOUR: options.perHour, BUILDS_AT_ONCE: options.buildsAtOnce }),
   };
+  const snapshots = new Map<string, string>();
   const r2 = new Map<string, Built>();
   const slots = new Slots(options.buildsAtOnce, []);
   const storage = new Map<string, Storage>();
@@ -74,7 +75,15 @@ function install(options: {
           await step();
           return r2.get(pipeline);
         },
-        write: async (pipeline, built) => {
+        snapshot: async (pipeline) => {
+          await step();
+          return snapshots.get(pipeline);
+        },
+        write: async (pipeline, built, snapshot) => {
+          if (!("errors" in built) && snapshot != null) {
+            await step();
+            if (!snapshots.has(pipeline)) snapshots.set(pipeline, snapshot);
+          }
           await step();
           const stored = r2.get(pipeline);
           if (stored != null) return stored;
@@ -131,12 +140,13 @@ function install(options: {
       mostContainers = Math.max(mostContainers, containers.size);
       const built = await done;
       containers.delete(name);
-      return { built, step: null, snapshot: null };
+      return { built, step: null, snapshot: "site snapshot" };
     };
 
   return {
     db,
     r2,
+    snapshots,
     slots,
     storage,
     containers,
@@ -298,13 +308,29 @@ test("a running pipeline stops after 60 minutes, and its run that ends late chan
   expect(app.r2.get(id)).toMatchObject({ state: "stopped" });
 });
 
-test("a result in R2 ends the row with that result, not stopped", async () => {
+test("recovery restores the missing snapshot even when the final result already exists", async () => {
+  const app = install(BASE);
+  const id = idOf("a", 1);
+  await app.owner(id).accept(inputOf("a"), isoTime(NOW));
+  app.r2.set(id, PASSED);
+  app.snapshots.set(id + "/site", "saved");
+  await app.wait(ACCEPTED_MS + MINUTE);
+  expect(await app.row(id)).toMatchObject({ state: "passed", site: "site" });
+  expect(app.snapshots.get(id)).toBe("saved");
+});
+
+test("recovery stops with a site retry when neither snapshot exists", async () => {
   const app = install(BASE);
   const id = idOf("a", 1);
   await app.owner(id).accept(inputOf("a"), isoTime(NOW));
   app.r2.set(id, PASSED);
   await app.wait(ACCEPTED_MS + MINUTE);
-  expect(await app.row(id)).toMatchObject({ state: "passed", site: "site" });
+  expect(await app.row(id)).toMatchObject({
+    state: "stopped",
+    step: "site",
+    error: "the site snapshot is missing: retry from site",
+  });
+  expect(app.slots.activeKeys()).toEqual([]);
 });
 
 test("buildsPerPersonPerHour refuses the pipeline with its message, and the hold ends", async () => {
@@ -367,6 +393,8 @@ test("an instance that stops at any step leaves no pipeline that is not ended, a
     // No row (it stopped before the row), or an ended row whose R2 result agrees; no hold, alarm,
     // slot or Container.
     const state = (await app.row(id))?.state;
+    if (state === "passed") expect(app.snapshots.get(id), where).toBe("site snapshot");
+    if (app.r2.get(id + "/narration") === PASSED) expect(state, where).toBe("passed");
     expect({
       where,
       ended: state == null || state === "passed" || state === "stopped",
@@ -420,7 +448,7 @@ test("a failed narration leaves a reusable site and no links until the retry pas
     async () => {
       const built = app.r2.get(id + "/site");
       if (built == null) throw new Error("no site");
-      return { built, step: "site" };
+      return { built, step: "site", snapshot: app.snapshots.get(id + "/site") };
     },
     passNarration,
     id,
