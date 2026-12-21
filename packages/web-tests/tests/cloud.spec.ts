@@ -2642,7 +2642,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       '"state":"refused"',
     );
     await page.goto(`${APP}/projects/finance/drafts/limits/refused`);
-    await expect(page.getByRole("link", { name: "Error", exact: true })).toHaveAttribute(
+    await expect(page.getByRole("link", { name: "The newest build was refused", exact: true })).toHaveAttribute(
       "href",
       `/repositories/finance/pipelines/${refusedCommit}/build/1`,
     );
