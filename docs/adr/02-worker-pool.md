@@ -1,33 +1,31 @@
 # ADR 02: Worker pool
 
-## Context
+The CLI and the player each use one pool. Both narrate cues. The CLI also renders chapters, and the player builds the video and draws frames while it plays.
 
-aula does slow work in parallel: it narrates cues, renders chapters, and in the web player it builds the video and draws its frames. A worker that narrates holds the engine, the G2P data and the model. WebAssembly memory does not get smaller while its worker lives. The CLI runs in Node. The player runs in a browser page.
+## Dispatch
 
-## Decision
+1. **One queue per pool.** A task names a module, an exported function and one argument. The pool dispatches the first waiting task that has a compatible idle worker. A busy dedicated worker therefore blocks only its own tasks. The caller keeps the results in order.
+2. **One core for both platforms.** The [pool](../../packages/aula-project/src/pool.ts) owns the queue, worker state, protocol and scheduling rules. The [Node transport](../../packages/aula-cli/src/pool-node.ts) uses worker threads. The [browser transport](../../packages/aula-player/src/pool/pool-browser.ts) uses Web Workers.
+3. **A task never waits for another task on the pool.** Otherwise all workers could wait at once. Only the main thread has a pool. Task capabilities exclude the pool and the thread capability. Calling `run` in a worker fails with `task-in-task`. The main thread splits work into tasks such as one cue or one chapter render. In the player the page dispatches the cues that the build needs.
 
-1. **One pool for each process, for any task.** A task names a module and an exported function, and gives one argument. All tasks share one queue, first in, first out. The caller keeps the order of its results.
+## Shared workers
 
-2. **One core, and a transport for each platform.** The core (`aula-project`) has the queue, the state of each worker, the growth rule, the protocol and the rules on errors. It imports no platform. A transport only starts a worker and carries its messages. Node uses worker threads. The browser uses Web Workers. The core also owns the three policies that the transports share (`pool.ts`): the memory of one worker (`WORKER_MEMORY`), the loop of one task at a time with its shutdown (`serveTasks`), and the sizes (`physicalCores`, `browserSize`, `phononWorkers`). A transport reads its platform's values (`/proc/cpuinfo`, `navigator`) and gives its workers and its effects. So the two platforms have the same behavior, and the tests of the core cover both.
+Start workers for waiting tasks up to the pool limit. The [player build](06-player-buffer.md) controls how much work it submits. A worker loads a module on demand. Prefer an idle worker that has already run that module to avoid loading another copy.
 
-3. **A task never waits for a task.** A worker that waits holds its CPU, and when all workers wait, the pool stops. So only the main thread has a pool (`Pool`, a branded type): the CLI and the page each make it from their `thread` capability and keep it in `runStorage` (`getPoolMemoized`, `page-pool.ts`). A task function gets a capability set with no thread and no pool, and the types refuse a task that asks for more. At run time, `run` in a worker throws `task-in-task`. When work needs many tasks, the main thread splits it and joins the results. One coordinator dispatches every task: the main process of the CLI, or the page of the player, owns the one queue, and only it calls `run`. A task is one small unit: one cue, or one chapter render. A worker never runs a queue of work: no loop over cues, chapters or videos. A big task holds its worker until its last part, and it does not let the pool grow (rule 4). So a series check runs the check of each video in the main process, and each cue of each video is a task.
+- The CLI runs at low priority to keep the desktop responsive. It limits the pool by physical cores and memory. It checks free memory again before starting workers and reserves 1 GiB for other work. With a task waiting and no room for even one worker, it checks every 5 seconds for up to 60 seconds before reporting an error.
+- The [page](../../packages/aula-player/src/pool/page-pool.ts) allows one or two shared workers. It reserves a logical CPU for the page and budgets half the reported device memory when available. Phonon also limits concurrent cues because its first worker can itself use several threads.
 
-4. **Grow on counts only, never shrink.** A task that waits is needed now, so the pool starts a worker for each task that waits, up to its size. It is the rule of the player's build (`workersNeeded`, [ADR 06](06-player-buffer.md)) with one due that is needed now. A caller that does not need all its work now puts in the pool only the tasks that it needs now: the player's build does. Counts are the same on every machine. Estimates of time are not. The pool never stops a worker to get smaller. A command that will narrate starts one worker at once (`warm`), so that the load of the narrator overlaps the other work of the command.
+Keep idle workers. Terminate a shared worker that reaches its memory limit after a task. WebAssembly memory can grow during use and only the end of the worker frees it.
 
-5. **Size by physical cores and memory.** The pool has at most one worker for each physical core, because the second thread of a core adds little to this work. It also has no more workers than the free memory holds. There is always at least one worker. In the CLI, the pool reads the free memory again before it starts workers, and starts a worker only when 1 GB stays free after it. It reads it again when a task or a worker ends, so it grows when other programs end. With no worker and no room, the command waits up to 60 s for memory, with a line every 5 s, and then stops with an error: a longer wait could last forever. Other programs, and other `aula` commands, take memory while a command runs: a reading at the start only would let each command plan the whole machine. The CLI also runs at nice 10, so the desktop stays responsive. The browser has no free-memory reading, and it gives the page a fair share of the CPU.
+## Dedicated workers
 
-6. **Load each part lazily, by task kind.** A worker loads the parts of a kind of task (the engine and the model, or the renderer) on its first task of that kind, and keeps them. The pool gives a task to an idle worker that already ran its kind. So a part loads on few workers.
+Tasks with the same affinity run in order on one dedicated worker. It keeps its state, takes no other tasks, and is exempt from the shared worker count and memory recycling.
 
-7. **Recycle by terminate.** When the memory of a worker is too high after a task, the pool stops it. A new worker starts when a task waits. Only the end of a worker frees its WebAssembly memory.
+- The [CLI](../../packages/aula-cli/src/aula-voice.ts) prepares the default voice and predicts cue times on one worker per language. Tasks that produce sound can run in parallel on shared workers.
+- The player keeps the build on one worker and the canvas on another. A canvas cannot move between workers.
 
-8. **Errors.** A task that throws fails only its own promise, and the worker goes on. A worker that stops during a task fails that task. The next task starts a new worker. A worker that cannot start fails the pool, because the next worker would fail the same way.
+## Data and failures
 
-9. **Share compiled code; share data only where the platform permits it.** The main thread compiles the engine one time and posts the compiled modules to each worker. In the browser, read-only data (the G2P data and the model weights) goes in one `SharedArrayBuffer` only when the page is cross-origin isolated. Else each worker gets a copy. The engine still copies the data into its own memory, so the shared buffer saves the copies of the messages, not the memory of each worker. The component model does not permit a shared memory, so each worker holds its own decoded data.
+The main thread compiles the engine modules once and sends them to workers. An isolated browser page can share read-only input bytes through `SharedArrayBuffer`. Each engine still copies the data into its own WebAssembly memory.
 
-10. **Affinity for a task with long-lived state.** In the player, the build lives in its worker, and the render task holds the canvas. A canvas cannot move to another worker. So a task can name an affinity. The tasks of one affinity run in order on one worker of their own. That worker runs no other task, does not count in the size, and is not recycled. The build gets its cues from the page, and the page runs each cue as a task, so the build never waits for a task.
-
-11. **The browser's size and start.** In the browser, the size (`browserSize` of `aula-project`) is the number of logical CPUs less one for the page, and not more workers than half the device memory holds, where the browser gives it. A browser does not say which CPUs are physical cores. The player does not warm a worker: the first cue comes just after the first load of the engine, and a warm worker would make that load slower.
-
-## Consequences
-
-A new kind of slow work is a task module on this pool, not a new worker. The task function gets only the capabilities of a task, so it cannot wait for another task. A part of the work that keeps state in its worker uses an affinity.
+A task error fails that task and leaves the worker available. A worker that stops during a task fails that task. The next task can start a replacement. A startup failure fails the pool because a replacement would face the same problem.

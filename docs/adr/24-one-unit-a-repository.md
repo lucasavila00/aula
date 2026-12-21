@@ -10,7 +10,7 @@ A repository is a folder with `aula.json`, with all its rules: its entry module,
 | Its playlists | Its series: each series of an `AulaLibrary`, or the one `AulaSeries` |
 | A video | A video of a series, or the one `AulaVideo` of the repository |
 
-The web app calls a repository a **project**, and a branch other than `main` a **draft** (ADR 31). It shows a project as its site shows it: its playlists and their videos, in the order of the entry module. The home page lists the repositories.
+The web app calls a repository a **project**, and a branch other than `main` a **draft** ([ADR 31](31-cloud-git-is-the-only-ledger.md)). It shows a project as its site shows it: its playlists and their videos, in the order of the entry module. The home page lists the repositories.
 
 ## Why
 
