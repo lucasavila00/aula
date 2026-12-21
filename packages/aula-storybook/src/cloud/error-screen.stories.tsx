@@ -25,8 +25,8 @@ const meta = {
       place: "http://localhost:8787/app/assets/pages-Dk3a9Q1x.js:1:48213",
       stack: [
         "at Branch (http://localhost:8787/app/assets/pages-Dk3a9Q1x.js:1:48213)",
-        "at renderWithHooks (http://localhost:8787/app/app.js:1:30211)",
-        "at updateFunctionComponent (http://localhost:8787/app/app.js:1:33870)",
+        "at renderWithHooks (http://localhost:8787/app/app-72YY-BIC.js:1:30211)",
+        "at updateFunctionComponent (http://localhost:8787/app/app-72YY-BIC.js:1:33870)",
       ],
     },
     later: [],
@@ -44,7 +44,7 @@ export const CauseAndLaterErrors: Story = {
     crash: {
       message: "the visit of /projects/finance failed\ncaused by: TypeError: Failed to fetch",
       place: null,
-      stack: ["at visit (http://localhost:8787/app/app.js:1:91022)"],
+      stack: ["at visit (http://localhost:8787/app/app-72YY-BIC.js:1:91022)"],
     },
     later: [
       { message: "NotAllowedError: Write permission denied.", place: null, stack: [] },

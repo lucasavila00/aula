@@ -3,7 +3,7 @@
 // `pnpm install` does not build, and reads the player that its prepare script built.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdtempDisposable } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -49,7 +49,7 @@ test("every app ships the one Tailwind stylesheet byte for byte", { timeout: 180
   same(readFileSync(playerCss), playerCss);
 
   // The web app and its MCP card.
-  const cloudCss = join(CLOUD, "app/app.css");
+  const cloudCss = join(CLOUD, "app", readdirSync(join(CLOUD, "app")).find((name) => name.endsWith(".css")) ?? "");
   same(readFileSync(cloudCss), cloudCss);
   const cardHtml = readFileSync(join(CLOUD, "card.html"), "utf8");
   const cardStyle = /<style>([\s\S]*?)<\/style>/.exec(cardHtml)?.[1];

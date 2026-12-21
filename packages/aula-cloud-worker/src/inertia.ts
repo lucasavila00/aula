@@ -13,6 +13,11 @@ import { KUMO_BODY } from "aula-ui/kumo";
  * assets of an install. */
 const APP = "/app";
 
+/** The file names of the script and the style in `APP`, with a hash of their content:
+ * scripts/build.ts defines them. */
+declare const APP_SCRIPT: string;
+declare const APP_STYLE: string;
+
 /** The version of @beff/aula-cloud, from its package.json: scripts/build.ts defines it. */
 declare const AULA_CLOUD_VERSION: string;
 
@@ -34,8 +39,8 @@ export function document(pageJson: string): string {
 <title>aula-cloud</title>
 ${AULA_FAVICON}
 <style id="aula-page-style">${PAGE_STYLE}</style>
-<link rel="stylesheet" href="${APP}/app.css">
-<script type="module" src="${APP}/app.js"></script>
+<link rel="stylesheet" href="${APP}/${APP_STYLE}">
+<script type="module" src="${APP}/${APP_SCRIPT}"></script>
 </head>
 <body class="bg-kumo-base font-app ${KUMO_BODY}">
 <script data-page="app" type="application/json">${json}</script>
