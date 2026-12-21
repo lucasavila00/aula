@@ -171,19 +171,19 @@ test("two English installs can offer different cloud voices without changing sav
   expect(saved).toEqual([{ id: pandora, name: "Pandora", description: "English · Aura 2" }]);
 });
 
-test("a cloud video requires a prepared cloud initial voice but can also prepare a local voice", async () => {
+test("a cloud build requires a prepared cloud initial voice and prepares no local voice", async () => {
   const cloud = "cloud-aura2/pandora";
   const local = "aula/george";
   const offered = await voices(fakeEnv("en", () => null, cloud).capabilities.bindings);
   const both = [cloud, local];
   const pick = { narrator: local, preNarrators: both };
-  expect(invalidPick("intro", pick, "cloud", offered)).toContain("cloud voice");
-  expect(invalidPick("intro", pick, "any", offered)).toBeNull();
-  expect(invalidPick("intro", { narrator: cloud, preNarrators: [local] }, "cloud", offered)).toContain(
-    "include the initial",
+  expect(invalidPick("intro", pick, offered)).toContain("choose a cloud voice");
+  expect(invalidPick("intro", { narrator: cloud, preNarrators: [local] }, offered)).toContain("include the initial");
+  expect(invalidPick("intro", { narrator: cloud, preNarrators: both }, offered)).toBe(
+    "the video intro pre-narrates the local voice aula/george: a local voice narrates live in the full player. Remove it from preNarrators.",
   );
-  expect(invalidPick("intro", { narrator: cloud, preNarrators: both }, "cloud", offered)).toBeNull();
-  expect(
-    invalidPick("intro", { narrator: cloud, preNarrators: [cloud, "cloud-gemini/kore"] }, "cloud", offered),
-  ).toContain("cloud-gemini/kore");
+  expect(invalidPick("intro", { narrator: cloud, preNarrators: [cloud] }, offered)).toBeNull();
+  expect(invalidPick("intro", { narrator: cloud, preNarrators: [cloud, "cloud-gemini/kore"] }, offered)).toContain(
+    "cloud-gemini/kore",
+  );
 });

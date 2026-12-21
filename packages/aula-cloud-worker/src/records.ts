@@ -336,6 +336,27 @@ export async function newestPipeline(
   return row;
 }
 
+/** The newest pipeline of kind `kind` of a draft whose state is `passed`, of any of its commits, or
+ * null. */
+export async function newestPassedOfBranch(
+  capabilities: Capabilities<BindingsCapability>,
+  kind: PipelineKind,
+  repository: string,
+  branch: string,
+): Promise<PipelineRecord | null | undefined> {
+  const row = await (
+    await tables(capabilities)
+  )
+    .prepare(
+      `SELECT ${PIPELINE_COLUMNS}, ${CURRENT_STEP} FROM pipelines
+       WHERE kind = ? AND repository = ? AND branch = ? AND state = 'passed'
+       ORDER BY created_at DESC, n DESC LIMIT 1`,
+    )
+    .bind(kind, repository, branch)
+    .first<PipelineRecord>();
+  return row;
+}
+
 /** The newest pipeline of the input whose state is `passed`, or null. */
 export async function currentPipeline(
   capabilities: Capabilities<BindingsCapability>,

@@ -271,6 +271,22 @@ export const behindWarning = (made: string, app: string): string =>
 /** The line of `list` of a commit that was made with an older aula than the app. */
 export const behindListLine = (made: string, app: string): string => `aula ${made} (the app is on ${app})`;
 
+/** A video of the current state of a draft: its title, the link that plays it, and its chapters,
+ * each with its heading and the link that plays the video from the start of the chapter. */
+export type DraftVideo = {
+  readonly id: string;
+  readonly title: string;
+  readonly link: string;
+  readonly chapters: readonly { readonly id: string; readonly heading: string; readonly link: string }[];
+};
+
+/** The current state of a draft: the videos of its newest passed build, and the commit of that
+ * build (the head, or an older commit when the build of the head did not pass). */
+export type DraftCurrent = {
+  readonly commit: string;
+  readonly videos: readonly DraftVideo[];
+};
+
 /** The props of the page of a draft: its name and branch, its state, who pushed its head and when,
  * the builds of its head, its videos and the links of the same videos on main, what it changes
  * from its base, the commits that Publish squashes, and why Publish refused. The name of the draft
@@ -296,6 +312,8 @@ export type BranchProps = PageProps & {
   /** The commits that Publish squashes, oldest first. */
   readonly commits: readonly Squashed[];
   readonly videos: readonly BranchVideo[];
+  /** The current state of the draft, or null when no build of the draft passed. */
+  readonly current: DraftCurrent | null | undefined;
   readonly changes: Changes | null | undefined;
   /** The heading of Changes: "version 3", or "nothing". */
   readonly changesFrom: string;
@@ -418,7 +436,6 @@ export type VideoProps = PageProps & {
         readonly n: number;
         readonly narrator: string;
         readonly preNarrators: readonly string[];
-        readonly initialVoice: "any" | "cloud";
         readonly offered: readonly {
           readonly provider: string;
           readonly id: string;

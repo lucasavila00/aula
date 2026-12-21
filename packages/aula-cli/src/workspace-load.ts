@@ -362,6 +362,14 @@ export async function withRepository<T>(
         ];
       if (preNarrators != null && !preNarrators.includes(narrator))
         return [error(`Include ${narrator} in preNarrators for ${video.id}.`, { code: "narrator-not-pre-narrated" })];
+      const local = preNarrators?.find((id) => !id.startsWith("cloud-"));
+      if (local != null)
+        return [
+          error(
+            `the video ${video.id} pre-narrates the local voice ${local}: a local voice narrates live in the full player.`,
+            { code: "cloud-local-pre-narrator", hint: "Remove it from preNarrators." },
+          ),
+        ];
       return [];
     });
     if (problems.length > 0) return { _tag: "Left", left: problems };

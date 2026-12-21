@@ -188,7 +188,6 @@ const settle = async (): Promise<void> => {
 };
 
 const SITE: SiteRun = {
-  initialVoice: "any",
   site: "site",
   videos: ["intro"],
   script: { aula: "1.0.0", videos: [], cues: [] },
@@ -200,7 +199,7 @@ const final: PipelineFile = {
   outcome: {
     _tag: "passed",
     results: {
-      site: { site: "site", videos: ["intro"], initialVoice: "any", script: { aula: "1.0.0", videos: [], cues: [] } },
+      site: { site: "site", videos: ["intro"], script: { aula: "1.0.0", videos: [], cues: [] } },
       narration: { narrators: {}, preparedVoices: [] },
     },
   },

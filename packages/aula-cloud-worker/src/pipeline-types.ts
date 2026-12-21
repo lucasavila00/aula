@@ -31,8 +31,6 @@ interface SiteResult {
   readonly site: string;
   /** The ids of the videos of the site. */
   readonly videos: readonly string[];
-  /** `cloud`: aula.json sets `cloud`, so only a cloud voice can start a video. `any`: any voice. */
-  readonly initialVoice: "cloud" | "any";
   /** What the step `narration` reads from the metadata file: the aula version, the videos and the
    * cue keys. */
   readonly script: Pick<BuildBuilt, "aula" | "videos" | "cues">;
@@ -234,10 +232,10 @@ export function buildView(file: PipelineFile): BuildView {
   const { outcome, phases: steps } = file;
   if (outcome._tag !== "passed") return { state: outcome._tag, errors: outcome.error, steps };
   const {
-    site: { site, videos, initialVoice },
+    site: { site, videos },
     narration,
   } = outcome.results;
-  return { site, videos, initialVoice, ...narration, steps };
+  return { site, videos, ...narration, steps };
 }
 
 /** In-memory result of the Container commands before the site file is stored. */

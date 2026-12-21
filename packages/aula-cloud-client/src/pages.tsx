@@ -26,6 +26,7 @@ import {
   LinkButton,
   Loader,
   Table,
+  Tabs as KumoTabs,
   Text,
   Tooltip,
   TooltipProvider,
@@ -85,7 +86,7 @@ import {
 import { ArtifactsProvider as ArtifactsBlockProvider } from "./kumo/artifacts/artifacts-context.tsx";
 import { ArtifactsRepoBrowser } from "./kumo/artifacts/artifacts-repo-browser.tsx";
 import type { CloudInertiaCapability } from "./capabilities.ts";
-import { VideoChapterChanges, VideoChanges, VideoDiffHead } from "./changes.tsx";
+import { DraftVideos, VideoChapterChanges, VideoChanges, VideoDiffHead } from "./changes.tsx";
 import { pageLink, visitHref } from "./links.ts";
 
 /** The namespace of the binding ARTIFACTS, as the handler of the Worker names it. */
@@ -122,28 +123,32 @@ function follow(
   visitHref(capabilities, href);
 }
 
-/** The state of the open button of a build: the build runs, it failed, the commit has no build, or
- * the build is ready. */
+/** The state of the open button of a build: the build runs, it failed (with the link of the page
+ * of its newest pipeline, when there is one), the commit has no build, or the build is ready. */
 export type OpenVideoProps =
   | { readonly state: "loading" }
-  | { readonly state: "error" }
+  | { readonly state: "error"; readonly href?: string | null | undefined }
   | { readonly state: "none" }
   | { readonly state: "ready"; readonly href: string };
 
-/** The one Open video button of a commit: greyed Loading… while its build runs, greyed Error when
- * the build failed or stopped, greyed Not built when the commit has no build, and Open video when
- * it passed. Nothing else. */
-export function OpenVideo(props: OpenVideoProps & { readonly capabilities: Capabilities<CloudInertiaCapability> }) {
+/** The one open button of a build, with its label when the build passed: greyed Loading… while its
+ * build runs, greyed Not built when the commit has no build, Error when the build failed or stopped
+ * (a link to the page of the failed pipeline, when the caller gives one), and the label when it
+ * passed. Nothing else. */
+function OpenBuild(
+  props: OpenVideoProps & { readonly capabilities: Capabilities<CloudInertiaCapability>; readonly label: string },
+) {
   const { capabilities } = props;
-  if (props.state === "ready") {
+  const href = props.state === "ready" || props.state === "error" ? props.href : null;
+  if (href != null && href !== "") {
     return (
       <LinkButton
-        variant="primary"
+        variant={props.state === "ready" ? "primary" : "secondary"}
         size="sm"
-        href={props.href}
-        onClick={(event) => follow(capabilities, event, props.href)}
+        href={href}
+        onClick={(event) => follow(capabilities, event, href)}
       >
-        Open video
+        {props.state === "ready" ? props.label : "Error"}
       </LinkButton>
     );
   }
@@ -152,45 +157,55 @@ export function OpenVideo(props: OpenVideoProps & { readonly capabilities: Capab
       {props.state === "loading" ? "Loading…" : props.state === "none" ? "Not built" : "Error"}
     </Button>
   );
+}
+
+/** The one Open video button of a commit. */
+export function OpenVideo(props: OpenVideoProps & { readonly capabilities: Capabilities<CloudInertiaCapability> }) {
+  return <OpenBuild {...props} label="Open video" />;
 }
 
 /** The one Open player button of a draft: the same states as Open video, and Open player when the
  * build passed. */
 export function OpenPlayer(props: OpenVideoProps & { readonly capabilities: Capabilities<CloudInertiaCapability> }) {
-  const { capabilities } = props;
-  if (props.state === "ready") {
-    return (
-      <LinkButton
-        variant="primary"
-        size="sm"
-        href={props.href}
-        onClick={(event) => follow(capabilities, event, props.href)}
-      >
-        Open player
-      </LinkButton>
-    );
-  }
-  return (
-    <Button variant="secondary" size="sm" disabled>
-      {props.state === "loading" ? "Loading…" : props.state === "none" ? "Not built" : "Error"}
-    </Button>
-  );
+  return <OpenBuild {...props} label="Open player" />;
 }
 
-/** The state of the Open video button of a commit, from its check and the link of its first video. */
-export function openVideoOf(check: Check, link: string | null | undefined): OpenVideoProps {
+/** The Error state of an open button: a link to the page of the newest of the pipelines of the
+ * commit, with its failed step and its errors. */
+function errorOf(pipelines: readonly PipelineRow[]): OpenVideoProps {
+  const newest = newestPipeline(pipelines);
+  return {
+    state: "error",
+    href:
+      newest == null
+        ? null
+        : cloudApp.href({
+            to: "/repositories/{project}/pipelines/{commit}/{kind}/{n}",
+            params: { project: newest.project, commit: newest.commit, kind: newest.kind, n: newest.n },
+          }),
+  };
+}
+
+/** The state of the Open video button of a commit, from its check, the link of its first video and
+ * its pipelines. */
+export function openVideoOf(
+  check: Check,
+  link: string | null | undefined,
+  pipelines: readonly PipelineRow[],
+): OpenVideoProps {
   if (check.state === "building") return { state: "loading" };
   if (check.state === "none") return { state: "none" };
   if (check.state === "passed" && link != null && link !== "") return { state: "ready", href: link };
-  return { state: "error" };
+  return errorOf(pipelines);
 }
 
-/** The state of the Open player button of a draft, from its check and the site of its commit. */
-export function openPlayerOf(check: Check, site: string): OpenVideoProps {
+/** The state of the Open player button of a draft, from its check, the site of its commit and its
+ * builds. */
+export function openPlayerOf(check: Check, site: string, builds: readonly PipelineRow[]): OpenVideoProps {
   if (check.state === "building") return { state: "loading" };
   if (check.state === "none") return { state: "none" };
   if (check.state === "passed" && site !== "") return { state: "ready", href: site };
-  return { state: "error" };
+  return errorOf(builds);
 }
 
 /** How often a page with a running build reloads its data. */
@@ -679,14 +694,6 @@ export function Repository(props: RepositoryProps & { readonly capabilities: Cap
         </Text>
         <span className={SMALL}>{countLine(kind === "library" ? series.length : null, videos.length)}</span>
         <div className="ml-auto flex items-center gap-2">
-          <Link
-            capabilities={capabilities}
-            to="/projects/{repository}/history"
-            params={{ repository }}
-            className="inline-flex min-h-8 items-center rounded-md border border-kumo-line bg-kumo-base px-3 text-sm font-medium text-kumo-strong hover:underline"
-          >
-            History
-          </Link>
           <RepositoryMenu capabilities={capabilities} repository={repository} />
         </div>
       </div>
@@ -974,10 +981,10 @@ function CommitList({
   );
 }
 
-/** The page of a draft, in the order of a review: its name and branch, its build, its videos or
- * its errors, what it changes, Publish, and the commits that Publish squashes. A click on the name
- * in the top bar renames the draft. Code mode adds every build of the head commit and the code
- * diff against its reviewed base. */
+/** The page of a draft, in the order of a review: its name and branch, its build, its errors, its
+ * two views (the draft as it is now, the default, and the Changes from its base), Publish, and the
+ * commits that Publish squashes. A click on the name in the top bar renames the draft. Code mode
+ * adds every build of the head commit and the code diff against its reviewed base. */
 export function Branch(
   props: BranchProps & StoryArtifacts & { readonly capabilities: Capabilities<CloudInertiaCapability> },
 ) {
@@ -995,6 +1002,7 @@ export function Branch(
     check,
     builds,
     commits,
+    current,
     changes,
     changesFrom,
     refused,
@@ -1002,6 +1010,7 @@ export function Branch(
     site,
     artifacts,
   } = props;
+  const [view, setView] = useState<"draft" | "changes">("draft");
   const publish = useAction(capabilities, "/actions/draft/publish");
   const close = useAction(capabilities, "/actions/draft/close");
   return (
@@ -1018,7 +1027,7 @@ export function Branch(
           </Text>
           <StateBadge state={state} />
           <span className="ml-auto flex items-center gap-2">
-            <OpenPlayer capabilities={capabilities} {...openPlayerOf(check, site)} />
+            <OpenPlayer capabilities={capabilities} {...openPlayerOf(check, site, builds)} />
             {state === "open" && (
               <Button
                 variant="secondary"
@@ -1048,20 +1057,36 @@ export function Branch(
       </div>
       {behind != null && behind !== "" && <Banner variant="alert" title="Older aula" description={behind} />}
       {check.state === "building" && (
-        <ReloadWhileBuilding only={["check", "videos", "builds", "retryable", "behind", "changes"]} />
+        <ReloadWhileBuilding only={["check", "videos", "builds", "retryable", "behind", "current", "changes"]} />
       )}
       {bar.codeMode && (check.state === "failed" || check.state === "refused" || check.state === "stopped") && (
         <Part label="Errors" title="Errors">
           <pre className="m-0 overflow-x-auto text-xs whitespace-pre-wrap">{check.errors}</pre>
         </Part>
       )}
-      <VideoChanges
-        capabilities={capabilities}
-        changes={changes}
-        check={check}
-        codeMode={bar.codeMode}
-        base={changesFrom}
-      />
+      <div className="flex flex-col gap-4">
+        <KumoTabs
+          variant="underline"
+          aria-label="Draft views"
+          value={view}
+          onValueChange={(value) => setView(value === "changes" ? "changes" : "draft")}
+          tabs={[
+            { value: "draft", label: "Draft", className: "text-kumo-default" },
+            { value: "changes", label: "Changes", className: "text-kumo-default" },
+          ]}
+        />
+        {view === "draft" ? (
+          <DraftVideos capabilities={capabilities} current={current} head={commit} codeMode={bar.codeMode} />
+        ) : (
+          <VideoChanges
+            capabilities={capabilities}
+            changes={changes}
+            check={check}
+            codeMode={bar.codeMode}
+            base={changesFrom}
+          />
+        )}
+      </div>
       <Part label="Publish" title="Publish">
         {state === "published" ? (
           <p>
@@ -1372,7 +1397,10 @@ export function Commit(
         </Text>
         {bar.codeMode && <CheckBadge check={commit.check} />}
         <span className="ml-auto">
-          <OpenVideo capabilities={capabilities} {...openVideoOf(commit.check, commit.videos[0]?.link)} />
+          <OpenVideo
+            capabilities={capabilities}
+            {...openVideoOf(commit.check, commit.videos[0]?.link, commit.pipelines)}
+          />
         </span>
       </div>
       {commit.check.state === "building" && <ReloadWhileBuilding only={["commit", "changes", "behind", "retryable"]} />}
@@ -1758,14 +1786,12 @@ function NarratorControls({
   video: string;
   choices: NonNullable<VideoProps["choices"]>;
 }) {
-  const initialOptions = choices.offered.filter(
-    (voice) => choices.initialVoice === "any" || voice.provider !== "local",
-  );
+  const options = choices.offered.filter((voice) => voice.provider !== "local");
   const [initial, setInitial] = useState(
-    initialOptions.some((voice) => voice.id === choices.narrator) ? choices.narrator : "",
+    options.some((voice) => voice.id === choices.narrator) ? choices.narrator : "",
   );
   const [selected, setSelected] = useState(
-    choices.preNarrators.filter((id) => choices.offered.some((voice) => voice.id === id)),
+    choices.preNarrators.filter((id) => options.some((voice) => voice.id === id)),
   );
   const retry = useAction(capabilities, "/actions/pipeline/retry");
   const save = () =>
@@ -1798,7 +1824,7 @@ function NarratorControls({
                 Choose an available narrator
               </option>
             )}
-            {initialOptions.map((voice) => (
+            {options.map((voice) => (
               <option key={voice.id} value={voice.id}>
                 {voice.name} ({voice.id}) · {voice.provider}
               </option>
@@ -1807,7 +1833,7 @@ function NarratorControls({
         </label>
         <fieldset className="max-h-48 overflow-auto">
           <legend>Pre-narrators</legend>
-          {choices.offered.map((voice) => (
+          {options.map((voice) => (
             <label key={voice.id} className="flex items-center gap-2 py-1">
               <input
                 type="checkbox"

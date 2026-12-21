@@ -322,9 +322,11 @@ async function testRepository(folder: string, aula: RepositoryAula, name: string
     join(repository, "example-kit/package.json"),
     JSON.stringify({ name: "example-kit", private: true, type: "module", exports: { ".": "./index.ts" } }),
   );
+  // aula-cloud builds only a repository that sets cloud. The build Container routes the HTTPS
+  // origin to the test CDN: it cannot reach the dev app on localhost.
   await writeFile(
     join(repository, "aula.json"),
-    '{\n  "entry": "./index.ts",\n  "theme": "./theme.ts",\n  "language": "en",\n  "bundle": { "voices": ["phonon/maeve"] }\n}\n',
+    `{\n  "entry": "./index.ts",\n  "theme": "./theme.ts",\n  "language": "en",\n  "cloud": "${HOSTED_ORIGIN}",\n  "bundle": { "voices": ["phonon/maeve"] }\n}\n`,
   );
   await writeFile(
     join(repository, "theme.ts"),
@@ -1037,8 +1039,6 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     // the site list names on the app. The track and the seed of a video of the pages fixtures pick
     // its stems, which the asset cache has (build-sites.ts).
     await branch("carol/columns", base, async () => {
-      // The build Container routes the HTTPS origin to the test CDN. It cannot reach the dev app on localhost.
-      await edit("aula.json", '"language": "en"', `"language": "en", "cloud": "${HOSTED_ORIGIN}"`);
       await edit(COLUMNS, "say`Two Columns`", "say`Two Columns by Carol`");
       await edit(COLUMNS, "music: false", 'music: { seed: "a-second-music-video" }');
       await edit(COLUMNS, "  theme,\n", '  theme: { ...theme, music: { track: "major-125" } },\n');
@@ -1062,10 +1062,9 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
         '"private": true,\n  "scripts": { "postinstall": "node npm-id-install.cjs" },',
       );
     });
-    await branch("local-initial", base, async () => {
-      await edit("aula.json", '"language": "en"', `"language": "en", "cloud": "${HOSTED_ORIGIN}"`);
-      await edit("theme.ts", "cloud-aura2/pandora", "aula/george");
-    });
+    await branch("local-initial", base, () => edit("theme.ts", "cloud-aura2/pandora", "aula/george"));
+    // aula-cloud builds only a repository whose aula.json sets cloud.
+    await branch("no-cloud", base, () => edit("aula.json", `\n  "cloud": "${HOSTED_ORIGIN}",`, ""));
     // The dev AI fails a text with the word xyzzy in the narration step.
     await branch("mute", base, () => edit(CHAPTER, "say`it owes deposits.`", "say`it owes xyzzy deposits.`"));
     // Code of the repository: npm ci runs the preinstall script of the repository's package.json.
@@ -1172,6 +1171,9 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       ).status,
     ).toBe(404);
     expect(await listed("finance", "local-initial")).toMatch(/choose a cloud voice/i);
+    const noCloud = await listed("finance", "no-cloud");
+    expect(noCloud).toContain('aula.json has no cloud: set "cloud": "');
+    expect(noCloud).not.toContain("aula site failed");
     const mute = await listed("finance", "mute");
     expect(mute).toContain("aula narrate failed");
     expect(mute).toContain("Cloudflare AI (@cf/deepgram/aura-2-en)");
@@ -1773,6 +1775,22 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await page.goto(`${APP}/projects/finance/drafts/bob/columns`);
     await expect(page.getByRole("region", { name: "Code diff" })).toHaveCount(0);
     await expect(page.getByText("check passed")).toHaveCount(0);
+    // The draft view is the default: each video of the newest passed build, with its title, its
+    // Watch link and its chapters, each of which plays the video from its start.
+    const bobLink = preview("bob/columns", "two-columns").slice(APP.length);
+    await expect(page.getByRole("tab", { name: "Draft", exact: true })).toHaveAttribute("aria-selected", "true");
+    const draftVideos = page.getByRole("region", { name: "Videos", exact: true });
+    const bobVideo = draftVideos.getByRole("listitem").filter({ hasText: "Two Columns by Bob" }).first();
+    await expect(bobVideo.getByRole("link", { name: "Watch", exact: true })).toHaveAttribute("href", bobLink);
+    await expect(bobVideo.getByRole("link", { name: "A bank in two columns", exact: true })).toHaveAttribute(
+      "href",
+      `${bobLink}?t=0`,
+    );
+    await expect(page.getByRole("region", { name: "Changes", exact: true })).toHaveCount(0);
+    // The Changes view is the diff against the base.
+    await page.getByRole("tab", { name: "Changes", exact: true }).click();
+    await expect(page.getByRole("region", { name: "Changes", exact: true })).toContainText("Two Columns by Bob");
+    await expect(draftVideos).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Open player", exact: true })).toHaveAttribute(
       "href",
       siteOf("bob/columns"),
@@ -1787,18 +1805,30 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await expectWhiteText(publish, "--aula-accent");
     await expect(page.getByRole("button", { name: "Close", exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Approve" })).toHaveCount(0);
-    // A failed draft has a greyed Error button, with no pipeline or error details outside code
-    // mode.
+    // A failed draft has no error details outside code mode: its Error link opens the page of its
+    // newest build, with the failed step and its error text.
     await page.goto(`${APP}/projects/finance/drafts/broken`);
-    await expect(page.getByRole("button", { name: "Error", exact: true })).toBeDisabled();
     await expect(page.getByRole("region", { name: "Errors" })).toHaveCount(0);
+    const brokenCommit = commits["broken"] ?? "";
+    const error = page.getByRole("link", { name: "Error", exact: true });
+    await expect(error).toHaveAttribute("href", `/repositories/finance/pipelines/${brokenCommit}/build/1`);
+    const visits = loads;
+    await error.click();
+    await page.waitForURL(`${APP}/repositories/finance/pipelines/${brokenCommit}/build/1`);
+    expect(loads).toBe(visits);
     // Outside code mode a build is one item: its state, its errors and one Retry, with no steps.
-    await page.goto(`${APP}/repositories/finance/pipelines/${commits["broken"] ?? ""}/build/1`);
     await expect(page.locator("pre")).toContainText("a broken chapter");
     await expect(page.getByRole("button", { name: "Retry", exact: true })).toBeEnabled();
     await expect(page.getByRole("region", { name: "Pipeline steps" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: /^Run from/ })).toHaveCount(0);
     await expect(page.locator("dl").getByText("Failed step", { exact: true })).toHaveCount(0);
+    // The commit page of the failed draft has the same Error link.
+    await page.goto(`${APP}/projects/finance/commit/${brokenCommit}`);
+    const commitError = page.getByRole("link", { name: "Error", exact: true });
+    await expect(commitError).toHaveAttribute("href", `/repositories/finance/pipelines/${brokenCommit}/build/1`);
+    await commitError.click();
+    await page.waitForURL(`${APP}/repositories/finance/pipelines/${brokenCommit}/build/1`);
+    await expect(page.locator("pre")).toContainText("a broken chapter");
     // The Drafts page is one table: each draft has its name, its id and its state, and no button.
     await page.goto(`${APP}/projects/finance/drafts`);
     await expect(page.getByRole("columnheader")).toHaveText(["Draft", "Id", "Updated"]);
@@ -2499,37 +2529,50 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(main()).toBe(merge);
   });
 
-  await test.step("with cloud, an editor must prepare an offered cloud voice as the initial narrator", async () => {
-    const change = {
-      repository: "finance",
-      commit: commits["carol/columns"] ?? "",
-      video: "two-columns",
-      preNarrators: ["cloud-aura2/pandora", "aula/george"],
-    };
-    const localInitial = await tool(bearer, "narrators", { ...change, narrator: "aula/george" });
+  await test.step("an editor must prepare an offered cloud voice as the initial narrator, and only cloud voices", async () => {
+    const change = { repository: "finance", commit: commits["carol/columns"] ?? "", video: "two-columns" };
+    const withLocal = ["cloud-aura2/pandora", "aula/george"];
+    const localInitial = await tool(bearer, "narrators", { ...change, narrator: "aula/george", preNarrators: withLocal });
     expect(localInitial.refused).toBe(true);
     expect(localInitial.text).toContain("choose a cloud voice");
-    const unprepared = await tool(bearer, "narrators", { ...change, narrator: "cloud-gemini/kore" });
+    const localPrepared = await tool(bearer, "narrators", {
+      ...change,
+      narrator: "cloud-aura2/pandora",
+      preNarrators: withLocal,
+    });
+    expect(localPrepared.refused).toBe(true);
+    expect(localPrepared.text).toContain(
+      "the video two-columns pre-narrates the local voice aula/george: a local voice narrates live in the full player. Remove it from preNarrators.",
+    );
+    const cloudOnly = ["cloud-aura2/pandora"];
+    const unprepared = await tool(bearer, "narrators", {
+      ...change,
+      narrator: "cloud-gemini/kore",
+      preNarrators: cloudOnly,
+    });
     expect(unprepared.refused).toBe(true);
     expect(unprepared.text).toContain("include the initial narrator");
-    const prepared = await tool(bearer, "narrators", { ...change, narrator: "cloud-aura2/pandora" });
+    const prepared = await tool(bearer, "narrators", {
+      ...change,
+      narrator: "cloud-aura2/pandora",
+      preNarrators: cloudOnly,
+    });
     expect(prepared.refused, prepared.text).toBe(false);
     expect(prepared.text).toContain("passed");
   });
 
-  await test.step("without cloud, a local initial narrator edit reuses the site and pre-narrates a catalog voice without a provider call", async () => {
+  await test.step("a narrator edit of cloud voices with cues reuses the site and calls no provider", async () => {
     const available = await tool(bearer, "voices", {});
     expect(available.refused, available.text).toBe(false);
     expect(available.text).toContain("cloud-gemini/kore");
     expect(available.text).not.toContain("cloud-aura2/aquila");
     const calls = aiCalls().length;
-    const change = { repository: "onboarding", commit: firstWeek, video: "two-columns-short", narrator: "aula/george" };
-    const rejected = await tool(bearer, "narrators", { ...change, preNarrators: ["cloud-aura2/pandora"] });
-    expect(rejected.refused).toBe(true);
-    expect(rejected.text).toContain("include the initial narrator");
+    const change = { repository: "onboarding", commit: firstWeek, video: "two-columns-short" };
+    // The refusals of a local voice are in the step "an editor must prepare …".
     const updated = await tool(bearer, "narrators", {
       ...change,
-      preNarrators: ["aula/george", "cloud-aura2/pandora"],
+      narrator: "cloud-aura2/pandora",
+      preNarrators: ["cloud-aura2/pandora"],
     });
     expect(updated.refused, updated.text).toBe(false);
     expect(updated.text).toBe(`onboarding@${firstWeek}/build/2 passed`);
@@ -2647,10 +2690,16 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       '"state":"refused"',
     );
     await page.goto(`${APP}/projects/finance/drafts/limits/refused`);
-    await expect(page.getByRole("button", { name: "Error", exact: true })).toBeDisabled();
+    await expect(page.getByRole("link", { name: "Error", exact: true })).toHaveAttribute(
+      "href",
+      `/repositories/finance/pipelines/${refusedCommit}/build/1`,
+    );
     await expect(page.locator("pre").filter({ hasText: reached }).first()).toBeVisible();
     await page.goto(`${APP}/projects/finance/commit/${refusedCommit}`);
-    await expect(page.getByRole("button", { name: "Error", exact: true })).toBeDisabled();
+    await expect(page.getByRole("link", { name: "Error", exact: true })).toHaveAttribute(
+      "href",
+      `/repositories/finance/pipelines/${refusedCommit}/build/1`,
+    );
     await expect(page.locator("pre").filter({ hasText: reached }).first()).toBeVisible();
     // A retry counts as a build of its person for buildsPerPersonPerHour: over the limit, it is
     // refused too.

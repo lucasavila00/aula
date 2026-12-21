@@ -66,8 +66,8 @@ The settings are the fields of `aula-cloud.jsonc`, and one secret that the Worke
 | `media`    | `MEDIA_URL`                                                                                                    | A second origin that serves the videos in a frame of the app, for example `https://media.acme.com`. The code of a video runs there, so that it cannot act as the app. A person sees only the domain of the app. | Ask the person.               |
 | `issuer`   | `OIDC_ISSUER`                                                                                                  | The issuer of the tokens, for example `https://keycloak.acme.com/realms/videos`. The app reads its keys from its OIDC discovery.                                                                                | Ask the person.               |
 | `clientId` | `OIDC_CLIENT_ID`                                                                                               | The client of the app at the issuer.                                                                                                                                                                            | The example has `aula-cloud`. |
-| `language` | `AULA_LANGUAGE`                                                                                                | The language of the videos that the app builds: `en`, `pt-BR` or `es`.                                                                                                                                          | Ask the person.               |
-| `narration.providers` | `CLOUD_VOICES` | The enabled cloud voice IDs. See [The cloud voice](#the-cloud-voice). |
+| `language` | `AULA_LANGUAGE`                                                                                                | The language of the videos that the app builds: `en`, `pt-BR` or `es`. It sets the cloud voices that the install can offer ([Voices and providers](#voices-and-providers)).                                                                                                                                          | Ask the person.               |
+| `narration.providers` | `CLOUD_VOICES` | The providers of the install and the cloud voices that it offers. Refer to [Voices and providers](#voices-and-providers). |
 | `limits`   | `BUILDS_PER_PERSON_PER_HOUR`, `BUILDS_AT_ONCE`, `TOKENS_PER_PERSON_PER_HOUR`, `TOOL_CALLS_PER_PERSON_PER_HOUR` | The limits of each person and of the install, each a whole number of 1 or more. Refer to [Limits](#limits).                                                                                                     | Ask the person.               |
 | `traces`   |                                                                                                                | `true` turns on Workers traces. Refer to [A slow page](#a-slow-page). The default is `false`.                                                                                                                   | Leave it out.                 |
 |            | `OIDC_CLIENT_SECRET`                                                                                           | A secret: the secret of the client `clientId`.                                                                                                                                                                  | The issuer (step 4).          |
@@ -163,7 +163,7 @@ Make one Access for SaaS application with OIDC: `POST /accounts/<account>/access
 
 ## The web app
 
-The web app says project and draft. The page of a project is `/projects/<repository>`. The page of a draft is `/projects/<repository>/drafts/<branch>`. The Drafts page is one table of every draft. A draft is a branch with a name: the Drafts page and the draft page show the name, and the branch as the id. A click on the name in the top bar of a draft page renames it. A draft page has the **Open player** button: greyed **Loading…** while the build runs, greyed **Error** when it failed, and **Open player** when it passed. **Open player** opens `/r/<repository>/@<commit>/`. A change page has the **Open video** button. A page with a running build reloads its data until the build ends. The history of a draft is `/projects/<repository>/commits/<branch>`. One change is `/projects/<repository>/commit/<sha>`. The history is the first-parent log, newest first, 30 commits a page (`?offset=`). Each row shows the message, author and time. With code mode on, a row also shows the short hash and the state of the build. A commit page shows its message, the **Open video** button and, with code mode on, the pipelines of the commit newest first with **Retry** and its code diff against its parent. `/builds` lists the build pipelines and `/deployments` lists the publish pipelines (the build pipelines of main), newest first, in the same table (state, project, draft, commit and time); each row opens its pipeline page. Both tabs show only with code mode on. A pipeline page is `/repositories/<project>/pipelines/<commit>/<kind>/<n>`: its state, steps, times, errors and **Retry**. `POST /repositories/<project>/pipelines/<commit>/<kind>/<n>/retry` starts a new pipeline of the same kind and input. A commit has a list of builds; its links are of the newest that passed. The retry is disabled while the newest pipeline of that input is not ended (`accepted`, `queued` or `running`). There are no automatic retries: a failed, stopped, refused or passed pipeline can be retried by hand, and a new pipeline writes only the R2 objects that are missing.
+The web app says project and draft. The page of a project is `/projects/<repository>`. The page of a draft is `/projects/<repository>/drafts/<branch>`. The Drafts page is one table of every draft. A draft is a branch with a name: the Drafts page and the draft page show the name, and the branch as the id. A click on the name in the top bar of a draft page renames it. A draft page has the **Open player** button: greyed **Loading…** while the build runs, greyed **Error** when it failed, and **Open player** when it passed. **Open player** opens `/r/<repository>/@<commit>/`. A change page has the **Open video** button. A page with a running build reloads its data until the build ends. The history of a draft is `/projects/<repository>/commits/<branch>`. One change is `/projects/<repository>/commit/<sha>`. The history is the first-parent log, newest first, 30 commits a page (`?offset=`). Each row shows the message, author and time. With code mode on, a row also shows the short hash and the state of the build. A commit page shows its message, the **Open video** button and, with code mode on, the pipelines of the commit newest first with **Retry** and its code diff against its parent. `/builds` lists the build pipelines and `/deployments` lists the publish pipelines (the build pipelines of main), newest first, in the same table (state, project, draft, commit and time); each row opens its pipeline page. Both tabs show only with code mode on. A pipeline page is `/repositories/<project>/pipelines/<commit>/<kind>/<n>`: its state, errors and **Retry**, which runs again from the first step that did not pass. With code mode on, it also shows each step with its state, its time, its error and **Run from <step>**. `POST /repositories/<project>/pipelines/<commit>/<kind>/<n>/retry` starts a new pipeline of the same kind and input. A commit has a list of builds; its links are of the newest that passed. The retry is disabled while the newest pipeline of that input is not ended (`accepted`, `queued` or `running`). There are no automatic retries: a failed, stopped, refused or passed pipeline can be retried by hand, and a new pipeline writes only the R2 objects that are missing.
 
 The history of a project is `main` in git ([ADR 31](../../docs/adr/31-cloud-git-is-the-only-ledger.md)). A draft is a branch with a name: the branch is its id, and the first push names the draft from the subject of its first new commit. A click on the name in the top bar of a draft page renames it. Each **Publish** adds one commit to `main`: a version whose title is the name of the draft, with its draft branch id, its source commit, who published it and the commits that it squashed. The **History** tab (`/projects/<repository>/history`) lists the versions; each has a page (`/projects/<repository>/history/<n>`) with what it changed.
 
@@ -224,19 +224,62 @@ The API token is an account token with these permissions:
 
 On the Free and Pro plans of Cloudflare, a Worker takes a request body of at most 100 MB. That limits a git push.
 
-## The cloud voice
+## Voices and providers
 
-Set `narration.providers` in `aula-cloud.jsonc`. Each install needs at least one provider with a cloud voice for its language. If you omit `narration`, the install offers all the cloud voices for that language. An empty list is invalid.
+A provider is a service that speaks cloud voices for the install. The install chooses its providers and their voices in `narration` of `aula-cloud.jsonc`.
 
-| Provider ID | Voice ID | Languages |
+### Example
+
+An install of Spanish videos that offers two voices:
+
+```jsonc
+{
+  // The other fields of the install are not shown.
+  "language": "es",
+  "narration": {
+    // The providers of the install. Each provider is in the list one time.
+    "providers": [
+      // The voices of this provider that the install offers. Each voice speaks the language of the install.
+      { "id": "cloudflare", "voices": ["cloud-aura2/aquila", "cloud-gemini/kore"] }
+    ]
+  }
+}
+```
+
+### The providers
+
+| Provider ID | Service | Who pays |
 | --- | --- | --- |
-| `cloudflare` | `cloud-aura2/pandora` | English |
-| `cloudflare` | `cloud-aura2/aquila` | Spanish |
-| `cloudflare` | `cloud-gemini/kore` | English, Spanish, Brazilian Portuguese |
+| `cloudflare` | Cloudflare AI, through the binding `AI` of the Worker | The Cloudflare account of the install |
 
-The web app and the MCP tool `voices` list the enabled cloud voices and the local voices. Only the narration step calls Cloudflare AI. Changing the list affects new narration requests. Existing recordings keep their audio, names and descriptions.
+### The voices
 
-When a repository sets `cloud` in `aula.json`, each video must start with an enabled cloud voice. The video can also prepare local voices. For example, set `theme.narration` to `{ narrator: "cloud-aura2/pandora", preNarrators: ["cloud-aura2/pandora", "aula/george"] }` for English.
+[The cloud narrators](../../docs/contracts/cloud-narrators.md) lists each cloud voice: its ID, its name, its description, its languages and its model. The players and the MCP tool `voices` show the name and the description of that list. The install cannot change them.
+
+| Language of the install | Cloud voices |
+| --- | --- |
+| `en` | `cloud-aura2/pandora`, `cloud-gemini/kore` |
+| `es` | `cloud-aura2/aquila`, `cloud-gemini/kore` |
+| `pt-BR` | `cloud-gemini/kore` |
+
+### The rules
+
+| Rule | What happens |
+| --- | --- |
+| The install has no `narration`. | The install offers each cloud voice of its language. |
+| A provider has no voice, or the list of providers is empty. | `npx aula-cloud wrangler` refuses the settings. |
+| A voice does not speak the language of the install. | `npx aula-cloud wrangler` refuses the settings and names the voice. |
+| A voice is not a voice of its provider, or it is in the list two times. | `npx aula-cloud wrangler` refuses the settings and names the voice. |
+| You remove a voice from the list. | A new build of a video that names the voice fails at the step `narration`, and the error lists the voices of the install. The builds that passed keep their narration, and they play as before. |
+| You add a voice to the list. | The new builds and the MCP tool `narrators` can use the voice. |
+
+### The cost
+
+Only the step `narration` calls the provider. It makes each cue one time for the whole install: the install keeps the cue in R2 at `aula-cue/<hash>`, and each repository, commit and retry that needs the same text in the same voice uses it again. So a retry, a new commit that does not change the text, and a change of the narrators of a passed build call the provider only for the new cues.
+
+### The videos
+
+aula-cloud builds only a repository that sets `cloud` in `aula.json`: the step `site` refuses another before `aula site` runs. Each video must start with a cloud voice of the install, and it pre-narrates only cloud voices. A local voice narrates live in the full player. For example, set `theme.narration` to `{ narrator: "cloud-aura2/pandora", preNarrators: ["cloud-aura2/pandora"] }` for English.
 
 The video sets the default narrator and the list of voices to prepare. The list must include the default. To change either for a passed build, open **Narrators** on the video or call the MCP tool `narrators` with the repository, commit, video, narrator and preNarrators. The new pipeline reuses the site and makes only the missing cues. Both players read the choices from the host after the pipeline passes. A new commit uses the choices in its source.
 
