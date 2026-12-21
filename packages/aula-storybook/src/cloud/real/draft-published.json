@@ -73,6 +73,28 @@
       "main": "https://videos.lucasavila.com/r/test123/what-is-aula-cloud/"
     }
   ],
+  "current": {
+    "commit": "0c5dd18e557c8532c23e8022ab497068cb1a7b55",
+    "videos": [
+      {
+        "id": "what-is-aula-cloud",
+        "title": "What is aula-cloud?",
+        "link": "https://videos.lucasavila.com/r/test123/@0c5dd18e557c8532c23e8022ab497068cb1a7b55/what-is-aula-cloud/",
+        "chapters": [
+          {
+            "id": "one-place",
+            "heading": "One place for the team's videos",
+            "link": "https://videos.lucasavila.com/r/test123/@0c5dd18e557c8532c23e8022ab497068cb1a7b55/what-is-aula-cloud/?t=0"
+          },
+          {
+            "id": "from-request-to-link",
+            "heading": "From a request to a published link",
+            "link": "https://videos.lucasavila.com/r/test123/@0c5dd18e557c8532c23e8022ab497068cb1a7b55/what-is-aula-cloud/?t=3"
+          }
+        ]
+      }
+    ]
+  },
   "changes": {
     "base": null,
     "aula": null,

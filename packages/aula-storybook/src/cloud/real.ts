@@ -25,7 +25,9 @@ const has = <Props extends object>(props: object, fields: readonly (keyof Props)
   fields.every((field) => field in props);
 
 function branch(props: object): BranchProps {
-  if (!has<BranchProps>(props, ["bar", "branch", "name", "author", "builds", "commits", "videos", "changes"])) {
+  if (
+    !has<BranchProps>(props, ["bar", "branch", "name", "author", "builds", "commits", "videos", "current", "changes"])
+  ) {
     throw new Error("a draft page of real/ has an older shape: run cloud-fixtures.ts again");
   }
   if (

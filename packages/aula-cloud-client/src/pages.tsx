@@ -26,6 +26,7 @@ import {
   LinkButton,
   Loader,
   Table,
+  Tabs as KumoTabs,
   Text,
   Tooltip,
   TooltipProvider,
@@ -85,7 +86,7 @@ import {
 import { ArtifactsProvider as ArtifactsBlockProvider } from "./kumo/artifacts/artifacts-context.tsx";
 import { ArtifactsRepoBrowser } from "./kumo/artifacts/artifacts-repo-browser.tsx";
 import type { CloudInertiaCapability } from "./capabilities.ts";
-import { VideoChapterChanges, VideoChanges, VideoDiffHead } from "./changes.tsx";
+import { DraftVideos, VideoChapterChanges, VideoChanges, VideoDiffHead } from "./changes.tsx";
 import { pageLink, visitHref } from "./links.ts";
 
 /** The namespace of the binding ARTIFACTS, as the handler of the Worker names it. */
@@ -980,10 +981,10 @@ function CommitList({
   );
 }
 
-/** The page of a draft, in the order of a review: its name and branch, its build, its videos or
- * its errors, what it changes, Publish, and the commits that Publish squashes. A click on the name
- * in the top bar renames the draft. Code mode adds every build of the head commit and the code
- * diff against its reviewed base. */
+/** The page of a draft, in the order of a review: its name and branch, its build, its errors, its
+ * two views (the draft as it is now, the default, and the Changes from its base), Publish, and the
+ * commits that Publish squashes. A click on the name in the top bar renames the draft. Code mode
+ * adds every build of the head commit and the code diff against its reviewed base. */
 export function Branch(
   props: BranchProps & StoryArtifacts & { readonly capabilities: Capabilities<CloudInertiaCapability> },
 ) {
@@ -1001,6 +1002,7 @@ export function Branch(
     check,
     builds,
     commits,
+    current,
     changes,
     changesFrom,
     refused,
@@ -1008,6 +1010,7 @@ export function Branch(
     site,
     artifacts,
   } = props;
+  const [view, setView] = useState<"draft" | "changes">("draft");
   const publish = useAction(capabilities, "/actions/draft/publish");
   const close = useAction(capabilities, "/actions/draft/close");
   return (
@@ -1054,20 +1057,36 @@ export function Branch(
       </div>
       {behind != null && behind !== "" && <Banner variant="alert" title="Older aula" description={behind} />}
       {check.state === "building" && (
-        <ReloadWhileBuilding only={["check", "videos", "builds", "retryable", "behind", "changes"]} />
+        <ReloadWhileBuilding only={["check", "videos", "builds", "retryable", "behind", "current", "changes"]} />
       )}
       {bar.codeMode && (check.state === "failed" || check.state === "refused" || check.state === "stopped") && (
         <Part label="Errors" title="Errors">
           <pre className="m-0 overflow-x-auto text-xs whitespace-pre-wrap">{check.errors}</pre>
         </Part>
       )}
-      <VideoChanges
-        capabilities={capabilities}
-        changes={changes}
-        check={check}
-        codeMode={bar.codeMode}
-        base={changesFrom}
-      />
+      <div className="flex flex-col gap-4">
+        <KumoTabs
+          variant="underline"
+          aria-label="Draft views"
+          value={view}
+          onValueChange={(value) => setView(value === "changes" ? "changes" : "draft")}
+          tabs={[
+            { value: "draft", label: "Draft", className: "text-kumo-default" },
+            { value: "changes", label: "Changes", className: "text-kumo-default" },
+          ]}
+        />
+        {view === "draft" ? (
+          <DraftVideos capabilities={capabilities} current={current} head={commit} codeMode={bar.codeMode} />
+        ) : (
+          <VideoChanges
+            capabilities={capabilities}
+            changes={changes}
+            check={check}
+            codeMode={bar.codeMode}
+            base={changesFrom}
+          />
+        )}
+      </div>
       <Part label="Publish" title="Publish">
         {state === "published" ? (
           <p>

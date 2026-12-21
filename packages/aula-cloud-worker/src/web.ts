@@ -28,11 +28,13 @@ import {
   siteUrl,
   splitCodePath,
   stillUrl,
+  videoAt,
   videoLinks,
   type BranchesProps,
   type BranchProps,
   type BranchRow,
   type BuildsProps,
+  type DraftCurrent,
   type Check,
   type CodeLocation,
   type CodeProps,
@@ -66,7 +68,7 @@ import { away, createServer, failure, pageAt, redirect, type Reply } from "aula-
 import { barOf, shownRepositories, versionOfBuild } from "./bar.ts";
 import { behindOfBuild } from "./behind.ts";
 import { voices } from "./narration.ts";
-import { readPipeline, readThumbnail, retryPipeline } from "./build.ts";
+import { readPipeline, readSnapshot, readThumbnail, retryPipeline } from "./build.ts";
 import {
   archiveRef,
   draftState,
@@ -95,6 +97,7 @@ import {
   archivedRepositories,
   archivedRepository,
   currentPipeline,
+  newestPassedOfBranch,
   pipelineIsActive,
   pipelineOf,
   stepsOf,
@@ -661,6 +664,45 @@ async function commitPage(
   };
 }
 
+/** The current state of a draft: each video of its newest passed build, from the snapshot of that
+ * build. The build of the head comes first; when it did not pass, the newest passed build of the
+ * draft. Null when no build of the draft passed. */
+async function draftCurrentOf(
+  capabilities: Capabilities<BindingsCapability>,
+  repository: string,
+  branch: string,
+  head: string,
+): Promise<DraftCurrent | null | undefined> {
+  const pipeline =
+    (await currentPipeline(capabilities, "build", repository, head)) ??
+    (await newestPassedOfBranch(capabilities, "build", repository, branch));
+  if (pipeline == null) return null;
+  const snapshot = await readSnapshot(capabilities, pipeline.id);
+  if (snapshot == null) return null;
+  const { app } = settings(capabilities.bindings);
+  const links = videoLinks(
+    app,
+    repository,
+    snapshot.videos.map(({ id }) => id),
+    pipeline.commit,
+  );
+  return {
+    commit: pipeline.commit,
+    videos: snapshot.videos.map((video, at) => {
+      const link = links[at] ?? "";
+      // The start of each chapter: the sum of the lengths of the chapters before it, while each
+      // length is known.
+      let start: number | null | undefined = 0;
+      const chapters = video.chapters.map(({ id, heading, seconds }) => {
+        const from = start;
+        start = start == null || seconds == null ? null : start + seconds;
+        return { id, heading, link: videoAt(link, from) };
+      });
+      return { id: video.id, title: video.title, link, chapters };
+    }),
+  };
+}
+
 /** The page of a draft: its state, who pushed its head and when, the builds of its head, what it
  * changes from the newest version that it has, its videos and the links of the same videos on
  * main, the commits that Publish squashes, and its code diff against the same base (the hooks of the
@@ -718,6 +760,7 @@ async function branchPage(
     retryable: newest == null || !pipelineIsActive(newest),
     commits: squashedOf(history, versions),
     videos,
+    current: await draftCurrentOf(capabilities, repository, branch, commit),
     changes,
     changesFrom: changesFromOf(versions, changes?.base),
     refused,
