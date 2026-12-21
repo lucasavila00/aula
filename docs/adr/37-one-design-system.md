@@ -25,17 +25,7 @@ Kumo puts white text on its brand colour (the primary button has `!text-white`).
 | Light | `#0b57d0` | 6.39:1 | Pass |
 | Dark | `#8ab4f8` | 2.11:1 | Fail |
 
-The cloud app has no dark mode today, so only the light values are in use.
-
-### What a dark mode of the cloud app must do
-
-A dark mode of the cloud app must not bind `--color-kumo-brand` to the dark accent `#8ab4f8`. Kumo's white text on it is 2.11:1.
-
-- In dark mode, bind `--color-kumo-brand` (the fill under white text) to a blue that gives 4.5:1 or more with white. The light accent `#0b57d0` gives 6.39:1.
-- Keep `#8ab4f8` for the accent as text, link and line on the dark page: it gives 8.76:1 on `#121417`.
-- Write the ratio beside each dark token, and add a Storybook story of the cloud pages in dark mode.
-
-Do not change Kumo's components to put dark text on the brand colour: they are Kumo's code, not aula's.
+The cloud app uses the light accent under white text. The dark accent is suitable for text on a dark background, but fails as a fill under white text.
 
 ## Why
 

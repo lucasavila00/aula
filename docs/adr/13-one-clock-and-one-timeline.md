@@ -8,7 +8,7 @@ The engine places the narration: it adds the waits of a chapter and it gives the
 
 1. **A time is an audio sample. A picture is a frame.** `Clock { rate, fps }` (`crates/aula-stage/src/clock.rs`) is the only code that multiplies or divides by the rate or the fps. It rounds to the nearest, with ties to even (`samples`, `frame`, `sample`, `frames`). Only the frames of a clip are rounded up (`cover`), so a file is not cut.
 
-2. **The engine makes the timeline of a chapter and of a video.** `Chapter::timeline()` gives the length of a chapter with every wait, the narration on the clock of the picture, the place of each cue and of each clip. One WIT function, `video-timeline(chapters, fps)`, gives a `timed-video`: the start of each chapter on the frame grid, the frame of the scene for each video frame, and the cues, the clips and the captions in video time. A chapter that is not drawn goes in as its estimate.
+2. **The engine makes the timeline of a chapter and of a video.** `Chapter::timeline()` gives the length of a chapter with every wait, the narration on the clock of the picture, the place of each cue and of each clip. One WIT function, `video-timeline(chapters, fps, language)`, gives a `timed-video`: the start of each chapter on the frame grid, the frame of the scene for each video frame, and the cues, the clips and the captions in video time. A chapter that is not drawn goes in as its estimate.
 
 3. **TypeScript does no time arithmetic.** It gives the engine the audio and the script, and it writes or plays the result. A time that a shell compares with a clock in seconds crosses WIT as `time { sample, seconds }`: Rust makes `seconds`. No wait crosses WIT.
 

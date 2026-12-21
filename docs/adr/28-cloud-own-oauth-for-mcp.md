@@ -33,10 +33,7 @@ Thus a revocation at the issuer cuts a person off within one hour at most: the l
 
 ## Why
 
-- Cloudflare Access has no dynamic client registration. Each person had to give a client ID and a callback port, and the Access app needed the redirect URI of each client.
-- With Access as the authorization server, Claude Code kept no refresh token: the connection needed a new sign-in every hour.
-- With its own tokens, aula-cloud chooses their lives, and each MCP client works with the URL only.
-- The refresh at the issuer keeps the issuer as the one place that decides who can sign in.
+An MCP client can register with the URL alone. The company manages one confidential client at the issuer and retains control over sign-in and revocation. aula-cloud controls consent and the lifetime of the tokens it issues.
 
 ## Consequences
 

@@ -1,6 +1,6 @@
 # Work on aula-cloud
 
-This file is for the contributor to aula-cloud. The [README](README.md) is for the people who install and use it. [OPERATING.md](OPERATING.md) is for the agent that installs and runs it. The agent that makes videos has no doc: it reads the descriptions of the MCP tools (`src/mcp.ts` of the Worker). The [repository instructions](../../AGENTS.md) apply here too. The decisions are [ADR 23](../../docs/adr/23-cloud-builds-ahead.md), [ADR 24](../../docs/adr/24-one-unit-a-repository.md), [ADR 25](../../docs/adr/25-cloud-visibility.md), [ADR 26](../../docs/adr/26-only-people-delete.md), [ADR 27](../../docs/adr/27-cloud-reset-before-v1.md), [ADR 28](../../docs/adr/28-cloud-own-oauth-for-mcp.md) and [ADR 29](../../docs/adr/29-cloud-install-is-a-wrangler-project.md).
+This file is for the contributor to aula-cloud. The [README](README.md) is for the people who install and use it. [OPERATING.md](OPERATING.md) is for the agent that installs and runs it. The agent that makes videos has no doc: it reads the descriptions of the MCP tools (`src/mcp.ts` of the Worker). The [repository instructions](../../AGENTS.md) apply here too. See the [architecture decisions](../../docs/adr/).
 
 Until aula v1, an install is disposable (ADR 27): no migration of data of an older release, no upgrade code. Change any stored format in place; an install of an older release is deleted and deployed again.
 

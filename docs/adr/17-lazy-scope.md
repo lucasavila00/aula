@@ -14,5 +14,3 @@ The TypeScript of aula loads its large resources (the engine, the G2P data, the 
    - The close waits for each pending `make`. Then it closes each made value (`Symbol.asyncDispose`, else `Symbol.dispose`), newest first.
    - A call after the close throws.
 4. **No global state.** A scope holds only what its lazies made.
-5. **DIY does not change.** If other projects use the scope, it can become a library of its own.
-

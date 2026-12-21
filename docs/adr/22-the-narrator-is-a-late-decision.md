@@ -37,27 +37,4 @@ Some checks need the time of a cue: the pace of a chapter, the seconds of `aula 
 
 A threshold of such a check is one value that holds for all the voices of aula. The result is then valid for any narrator that is chosen later.
 
-### An example
-
-```sh
-aula check                                 # No voice: the findings are the same for every voice.
-aula export out.mp4                        # The initial voice speaks.
-aula export out.mp4 --voice phonon/maeve   # Another voice speaks the same video. No check result changes.
-```
-
-## Rejected options
-
-- **The voice as a setting of the video.** It ties a text that any voice can speak to one voice.
-- **A limit for each voice.** A script that passes with one voice fails with another, and the check must know the voice.
-
-## How to apply
-
-- **A check or a text rule takes the language, never the voice.**
-- **A check that needs a time uses the default voice of the language.** Choose its threshold so that it holds for every voice.
-- **A command that runs before the narration step has no `--voice`.**
-- **A new voice with a smaller limit lowers the one constant.** The limit then applies to every voice.
-
-## Consequences
-
-- A fixed limit is stricter than some voices need.
-- The seconds of `aula check` and `aula timeline` are those of the default voice of the language. Another voice has its own clocks, so the length of a video can differ between two runs.
+A host can change the [prepared narrators](32-cloud-narration-made-once-kept-by-cue.md) of a built site without editing the video. The actual length of a performance can differ from the predicted length.

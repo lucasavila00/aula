@@ -14,19 +14,9 @@ The entry makes the bag one time, with one `Capabilities.create`. No other code 
 
 Every other value is a plain function of the bag.
 
-### What is not a capability
+### Values built from I/O
 
-The `Capability<"…">` types are the list of the capabilities. A value that code builds from I/O is a function of the bag, not a capability:
-
-- the parts of the engine: `getEngineModulesMemoized`, `getG2pMemoized`, `getTaggerMemoized`, `getSamplerMemoized`, `getLexiconMemoized`, `getCatalogMemoized`;
-- the pool: `getPoolMemoized` (the cores and the free memory are in `env`);
-- the build: `getBundlerMemoized`, `getSourceMapsMemoized`, `getDeclaredRepositoryMemoized`, `getBuildClientMemoized`, `getCueBuildMemoized`;
-- the narrators and voices: `getAulaVoiceNarratorMemoized`, `getPageNarratorMemoized`, `getPhononNarratorMemoized`, `getPhononModelMemoized`, `getVoiceLoadsMemoized`;
-- the pictures of the page: `getStillsMemoized`, `getSlidesMemoized`.
-
-Plain data (the language, the voices of a site) is a parameter.
-
-A built value is never a parameter. The engine is a function of the bag, as each other built value. Async code calls `await getEngineMemoized(capabilities)`. Sync code calls `getEngine(capabilities)`: it reads the loaded engine from `runStorage`, and it is an error if the entry did not await the load. Only the sync authoring API of `@beff/aula` cannot take the bag: it reads the engine from the private global of the open run ([ADR 18](18-local-video-run.md)).
+Pass plain data such as the language as parameters. Derive services such as the engine, pool and narrator from the bag. Only the synchronous authoring API reads the engine from the [open run](18-local-video-run.md).
 
 ### How a value is kept
 
@@ -54,7 +44,4 @@ expect(await getEngineMemoized(capabilities)).toBe(await getEngineMemoized(capab
 
 A test fakes only I/O. It never fakes a built value.
 
-## Consequences
-
-- DIY does not change. No lint rule and no test checks this rule.
-- [ADR 17](17-lazy-scope.md): a value of the run is kept in `capabilities.runStorage`; `Lazy.scope` is only local.
+For values with a shorter lifetime, use a [local lazy scope](17-lazy-scope.md).
