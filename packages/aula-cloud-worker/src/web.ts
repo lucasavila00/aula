@@ -654,10 +654,6 @@ async function commitPage(
   };
 }
 
-/** The page of a draft: its state, who pushed its head and when, the builds of its head, what it
- * changes from the newest version that it has, its videos and the links of the same videos on
- * main, the commits that Publish squashes, and its code diff against the same base (the hooks of the
- * Artifacts SDK). `refused` is why Publish or Close refused. */
 /** The current state of a draft: each video of its newest passed build, from the snapshot of that
  * build. The build of the head comes first; when it did not pass, the newest passed build of the
  * draft. Null when no build of the draft passed. */
@@ -697,6 +693,10 @@ async function draftCurrentOf(
   };
 }
 
+/** The page of a draft: its state, who pushed its head and when, the builds of its head, what it
+ * changes from the newest version that it has, its videos and the links of the same videos on
+ * main, the commits that Publish squashes, and its code diff against the same base (the hooks of the
+ * Artifacts SDK). `refused` is why Publish or Close refused. */
 async function branchPage(
   capabilities: Capabilities<WallClockCapability | BindingsCapability>,
   request: Request,
