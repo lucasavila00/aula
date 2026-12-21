@@ -574,7 +574,7 @@ function packageOf(specifier: string): { name: string; subpath: string } {
  * throw naming its package.json. */
 async function packageModule(tree: Tree, folder: string, subpath: string): Promise<string | null | undefined> {
   const file = `${folder}/package.json`;
-  const found = manifest(file, await tree.read(file));
+  const found = manifest(await tree.read(file));
   if (!found) return null;
   let target: string | null | undefined = null;
   if (found.exports != null) {
@@ -608,9 +608,8 @@ async function resolveBare(tree: Tree, specifier: string, importer: string): Pro
   }
 }
 
-/** The package.json `file` of text `text`: null when there is none, or when it is not a package
- * manifest. Text that is not JSON throws the `SyntaxError` of `parseJson`. */
-function manifest(file: string, text: string | null | undefined): PackageJson | null | undefined {
+/** Parse package.json. Return null for missing text or a non-manifest. Invalid JSON throws. */
+function manifest(text: string | null | undefined): PackageJson | null | undefined {
   if (text == null) return null;
   const json = parseJson(text);
   if (json._tag === "Left") throw json.left;
@@ -634,7 +633,7 @@ async function workspaceFolders(tree: Tree): Promise<string[]> {
       }
     }
   }
-  patterns.push(...(manifest("package.json", await tree.read("package.json"))?.workspaces ?? []));
+  patterns.push(...(manifest(await tree.read("package.json"))?.workspaces ?? []));
   const folders: string[] = [];
   for (const pattern of patterns) {
     const clean = pattern.replace(/^\.\//, "").replace(/\/$/, "");
@@ -658,7 +657,7 @@ export async function resolvePackage(
   if (installed != null) return installed;
   const { name, subpath } = packageOf(specifier);
   for (const folder of await workspaceFolders(tree)) {
-    if (manifest(`${folder}/package.json`, await tree.read(`${folder}/package.json`))?.name !== name) continue;
+    if (manifest(await tree.read(`${folder}/package.json`))?.name !== name) continue;
     return packageModule(tree, folder, subpath);
   }
   return null;

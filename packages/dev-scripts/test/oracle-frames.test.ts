@@ -448,7 +448,7 @@ function betweenTapeFrames(oracle: Uint8Array): Set<number> {
 }
 
 test("each chapter of the fixtures draws the frames of the oracle", { timeout: 900_000 }, async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   // The videos of fixtures/index.ts, drafts too.
   const loaded = await fixtureVideos(capabilities, ROOT, path.join(ROOT, "fixtures"), true);
   const projects = loaded.videos;

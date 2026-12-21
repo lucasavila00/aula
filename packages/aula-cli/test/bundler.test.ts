@@ -17,7 +17,7 @@ import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
 
 test("the close of a bundler stops its esbuild, also after a build error", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   let stops = 0;
   const esbuild = {
     build: () => Promise.reject(new Error("the build stopped")),
@@ -35,7 +35,7 @@ test("the close of a bundler stops its esbuild, also after a build error", async
 });
 
 test("a nested package is the copy the host loaded, in the tree and in diskPath", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   await using folder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-diskpath-"));
   const repository = folder.path;
   const nested = path.join(repository, "node_modules", "kit-a", "node_modules", "nested-copy-pkg");

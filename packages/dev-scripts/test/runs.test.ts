@@ -40,7 +40,7 @@ const tested = await nodeEngine();
 const host = hostOf(tested);
 
 test("the engine memory after 20 chapters is that after 2", { timeout: 120_000 }, async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const c = caseNamed("many-chapters");
   if (c == null) throw new Error("no case many-chapters");
   const memory: number[] = [];
@@ -58,7 +58,7 @@ test("the engine memory after 20 chapters is that after 2", { timeout: 120_000 }
 });
 
 test("an object of a run that ended is an error", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   let kept: m.Mobject | undefined | null;
   const chapter = (id: string, heading: SayTimelineItem) =>
     AulaChapter({
@@ -99,7 +99,7 @@ test("an object of a run that ended is an error", async () => {
 });
 
 test("a run that an error stops also frees its objects", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   let kept: m.Mobject | undefined | null;
   const chapter = (id: string, heading: SayTimelineItem, fail: boolean) =>
     AulaChapter({
@@ -150,7 +150,7 @@ test("two engine clients one after the other run chapters with objects of their 
   const second = bag(secondStorage);
   let loaded: Awaited<ReturnType<typeof fixtureVideo>>;
   {
-    await using run = await videoRun(first);
+    await using _run = await videoRun(first);
     loaded = await fixtureVideo(first, ROOT, path.join(ROOT, "fixtures"), "two-columns");
     const errors = checkChapter(loaded.video, 1, { host: loaded.host })
       .diagnostics.filter((d) => d.severity === "error")
@@ -158,7 +158,7 @@ test("two engine clients one after the other run chapters with objects of their 
     expect(errors).toEqual([]);
   }
   {
-    await using run = await videoRun(second);
+    await using _run = await videoRun(second);
     const errors = checkChapter(loaded.video, 1, { host: loaded.host })
       .diagnostics.filter((d) => d.severity === "error")
       .map((d) => d.message);

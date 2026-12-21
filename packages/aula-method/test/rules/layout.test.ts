@@ -60,12 +60,12 @@ const shown = async (
 const label = (text: string, fontSize: number): m.Mobject => m.Text(text, { fontSize });
 
 test("a clean frame has no finding", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   expect(await shown(() => [m.Rectangle({ width: 9, height: 4 }), label("label", 28)])).toEqual([]);
 });
 
 test("a tiny text and a text out of the safe area", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   expect(
     await shown(() => [
       m.Rectangle({ width: 9, height: 4 }),
@@ -76,14 +76,14 @@ test("a tiny text and a text out of the safe area", async () => {
 });
 
 test("a missing glyph is an error; the phonetic letters of the house font are not", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   expect(await shown(() => [label("ʃˈɛlf ə→", 28).moveTo([0, 1]), label("ok 日本", 28).moveTo([0, -1])])).toEqual([
     'error layout-glyph: no glyph for "日本" (a box is drawn): "ok 日本"',
   ]);
 });
 
 test("two texts that overlap, and an arrow that crosses a text", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   expect(
     await shown(() => [
       m.Rectangle({ width: 9, height: 4 }),
@@ -125,7 +125,7 @@ async function arrowCodes(part: m.ThemePart): Promise<(string | null | undefined
 }
 
 test("the theme changes the margin of layout-arrow, and a fixture repository sets it", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   expect(await shown(arrowNear)).toEqual([]);
   const sharp = m.mergeTheme(method, { rules: { "layout-arrow": ["warn", { margin: 0.05 }] } });
   expect(await shown(arrowNear, { rules: sharp.rules })).toEqual(['warning layout-arrow: arrow crosses text: "bonds"']);
@@ -134,7 +134,7 @@ test("the theme changes the margin of layout-arrow, and a fixture repository set
 });
 
 test("each layout rule that reads what is on screen takes seenOpacity as an option", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   expect(await shown(() => [label("faint", 10).setOpacity(0.1)])).toEqual([]);
   const dim = m.mergeTheme(method, { rules: { "layout-tiny": ["warn", { seenOpacity: 0.05 }] } });
   expect(await shown(() => [label("faint", 10).setOpacity(0.1)], { rules: dim.rules })).toEqual([
@@ -150,7 +150,7 @@ const touching = () => {
 };
 
 test("a text that crosses the edge of a box warns; a text inside it, clear of it or touching it does not (#618)", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const crossing = await shown(() => [box(), caption(-0.55)]);
   expect(crossing).toContain('warning layout-shape: text overlaps shape: "601 bins · 20 Hz apart · 0–12 kHz"');
   expect(
@@ -172,7 +172,7 @@ const near = async (place: (code: m.Mobject) => m.Mobject) =>
   ).filter((f) => f.includes("layout-overlap"));
 
 test("a label in the empty space of a code line does not overlap it; a label on its characters does", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   expect(await near((code) => label("tag", 18).moveTo([code.getRight()[0] - 0.5, code.getBottom()[1] + 0.45]))).toEqual(
     [],
   );
@@ -184,7 +184,7 @@ test("a label in the empty space of a code line does not overlap it; a label on 
 const dark = () => m.Text("dark", { fontSize: 28, color: m.BLACK });
 
 test("the contrast of a text on its backdrop", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   expect(await shown(() => [dark()])).toEqual([
     'warning layout-contrast: low contrast: "dark" has 1.0:1 on its background',
   ]);
@@ -205,7 +205,7 @@ test("the contrast of a text on its backdrop", async () => {
 });
 
 test("a text whose box leaves is checked again", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   expect(
     await findings((s) => {
       const white = m.Rectangle({ width: 4, height: 2 }).setFill(m.WHITE, { opacity: 1 });
@@ -216,7 +216,7 @@ test("a text whose box leaves is checked again", async () => {
 });
 
 test("a text that leaves in the move that shows it", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   expect(
     await findings((s) => {
       const note = label("cash", 28);
@@ -244,7 +244,7 @@ test("a text that leaves in the move that shows it", async () => {
 });
 
 test("a finding quotes a text as written, with its spaces (#1400)", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const written = "rows never change; old rows stay";
   expect(await shown(() => [label(written, 28).moveTo([0, -2.5])])).toContain(
     `warning caption-overlap: in the caption band: "${written}"`,
@@ -258,7 +258,7 @@ test("a finding quotes a text as written, with its spaces (#1400)", async () => 
 });
 
 test("two animations of one play that change one object; two members of one group are not one object", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   expect(
     (
       await findings((s) => {
@@ -287,7 +287,7 @@ function atEdge(past: number, y: number): m.Mobject {
 }
 
 test("content out of the safe area is a finding in every camera mode, and the mode does not change the findings (#775)", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   for (const camera of ["push-in", "drift", "breathe", "off"] as const) {
     expect(await shown(() => [atEdge(0.02, 0)], { camera })).toEqual([
       'warning layout-frame: out of the safe area: "edge"',
@@ -307,7 +307,7 @@ const at = (bottom: number) => {
 };
 
 test("a text in the caption band; a shape there is no finding (#1356)", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   expect(await shown(() => [at(-2.02)])).toEqual(['warning caption-overlap: in the caption band: "note"']);
   expect(await shown(() => [at(-1.98)])).toEqual([]);
   expect(await shown(() => [m.Rectangle({ width: 1, height: 1 }).moveTo([0, -2.4])])).toEqual([]);
@@ -318,7 +318,7 @@ test("a text in the caption band; a shape there is no finding (#1356)", async ()
 const low = () => label("too low", 28).moveTo([3, -3.6]);
 
 test("content in the reserved notice band, or nearer to it than the margin, is notice-overlap and not also caption-overlap, with or without a notice", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const notice = { notice: "Confidential — do not share" };
   for (const picture of [undefined, notice]) {
     expect(await shown(() => [low()], { picture })).toEqual(['warning notice-overlap: in the notice band: "too low"']);
@@ -344,13 +344,13 @@ const over: m.Card = (s) => {
 };
 
 test("a text over the notice of a card is an overlap that names it", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const found = await findings(() => {}, { picture: { notice: "Confidential — do not share", card: over } });
   expect(found.some((f) => f.includes("layout-overlap") && f.includes("Confidential"))).toBe(true);
   expect((await findings(() => {}, { picture: { card: over } })).some((f) => f.includes("layout-overlap"))).toBe(false);
 });
 
 test("a video whose theme has no rule has no finding of the layout", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   expect(await shown(() => [label("tiny", 10), label("ok 日本", 28).moveTo([7, 0])], { rules: {} })).toEqual([]);
 });

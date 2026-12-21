@@ -23,7 +23,7 @@ const video = await resolvedVideo(
 );
 
 test("an error of the code of a thumbnail has the prefix of the thumbnail", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const module = {
     default: AulaThumbnail(() => {
       throw new Error("no shape");
@@ -34,7 +34,7 @@ test("an error of the code of a thumbnail has the prefix of the thumbnail", asyn
 });
 
 test("a video with no thumbnail function is thumbnail-missing at the AulaVideo call, with the file to write", async () => {
-  await using opened = await videoRun(await nodeEngine());
+  await using _opened = await videoRun(await nodeEngine());
   const run = runUserCode(() =>
     // @ts-expect-error The thumbnail is required.
     AulaVideo({ id: "v", title: say`V`, music: false, chapters: [] }),

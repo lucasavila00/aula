@@ -29,7 +29,7 @@ const narrator = fakeNarrator(36_000);
 beforeAll(async () => {});
 
 test("the clock of a paragraph gives the start of each say from the narrator's word times", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   // The paragraph cue: the two says, as the engine splits them.
   const words = Array.from({ length: 2 }, () => ["Node.js", "reads", "1,024", "GPU", "rows."]).flat();
   const timed = await narrator.predict(words, {

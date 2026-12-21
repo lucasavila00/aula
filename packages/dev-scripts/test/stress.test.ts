@@ -34,7 +34,7 @@ function grid(fn: (n: number) => number, ft: (t: number) => number, seconds: num
 }
 
 test("a growth in a straight line with the size passes", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const v = verdict(
     grid(
       (n) => n / 4,
@@ -49,7 +49,7 @@ test("a growth in a straight line with the size passes", async () => {
 });
 
 test("a growth of n × n fails", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const v = verdict(
     grid(
       (n) => (n * n) / 1000,
@@ -63,7 +63,7 @@ test("a growth of n × n fails", async () => {
 });
 
 test("a flat growth passes where the order is 0, and a linear one fails there", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const flat = verdict(
     grid(
       (n) => n / 4,
@@ -86,7 +86,7 @@ test("a flat growth passes where the order is 0, and a linear one fails there", 
 });
 
 test("a fixed step between ×1 and ×2 is not a growth, and a growth over the last doubling fails", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   // #876: 20.1, 31.1 and 31.2 MiB at t = 4, 8 and 16.
   const step = verdict(
     grid(
@@ -112,7 +112,7 @@ test("a fixed step between ×1 and ×2 is not a growth, and a growth over the la
 });
 
 test("a trap, an exit and a timeout fail", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const failures: Outcome[] = [
     { kind: "trap", message: "wasm trap: out of bounds memory access" },
     { kind: "exit", message: "signal SIGKILL" },
@@ -130,7 +130,7 @@ test("a trap, an exit and a timeout fail", async () => {
 });
 
 test("a point over a budget fails", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const memory = grid(
     (n) => n / 4,
     () => 1,
@@ -155,7 +155,7 @@ test("a point over a budget fails", async () => {
 });
 
 test("small values are not judged", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   // n × n, but under 16 MiB of memory, 1 MiB of scene and 2 s at ×4.
   const v = verdict(
     pointsOf(linear).map((p) =>
@@ -171,7 +171,7 @@ test("small values are not judged", async () => {
 const above = (outcome: Outcome): Point => ({ n: 501, t: 0, above: true, outcome });
 
 test("a point above the limit passes only with the error of the limit", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const limited: Expected = {
     sizes: [125, 250, 500],
     order: { n: 1 },
@@ -186,7 +186,7 @@ test("a point above the limit passes only with the error of the limit", async ()
 });
 
 test("each case renders at a small size with no diagnostic", { timeout: 120_000 }, async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   for (const c of CASES) {
     const drawn = draw(
       tested,

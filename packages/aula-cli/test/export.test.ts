@@ -119,14 +119,14 @@ const noPath = (command: string, args: readonly string[], options: SpawnOptions)
   spawn(command, args, { ...options, env: { PATH: "" } });
 
 test("a missing ffmpeg is one clear error", async () => {
-  await using opened = await videoRun(await nodeEngine());
+  await using _opened = await videoRun(await nodeEngine());
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- run() calls spawn as (command, args, options)
   const empty = Capabilities.create<SpawnCapability>({ spawn: noPath as typeof spawn });
   await expect(ffmpeg(empty, ["-version"])).rejects.toThrow("ffmpeg is not on the PATH");
 });
 
 test("the export format: the default is 1280x720 at 60 fps; --resolution gives the height (the width is the height × 16 / 9)", async () => {
-  await using opened = await videoRun(await nodeEngine());
+  await using _opened = await videoRun(await nodeEngine());
   expect(formatOf([])).toEqual(VIDEO);
   expect(formatOf([["--resolution", 720]])).toEqual({ width: 1280, height: 720, fps: 60 });
   expect(formatOf([["--resolution", 1080]])).toEqual({ width: 1920, height: 1080, fps: 60 });
@@ -282,7 +282,7 @@ test.skipIf(!media && process.env["CI"] == null)(
   "the mixer resamples as the export does: at 48 kHz and 44.1 kHz, the mix is the export's resample of the 24 kHz mix",
   { timeout: 60_000 },
   async () => {
-    await using opened = await videoRun(await nodeEngine());
+    await using _opened = await videoRun(await nodeEngine());
     const capabilities = Capabilities.create<SpawnCapability>({ spawn });
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), "aula-resample-"));
     const sound = cueSound(2);
@@ -355,7 +355,7 @@ const missingFfmpeg = (command: string, args: readonly string[], options: SpawnO
   spawn(command, args, { ...options, cwd: "/aula-no-such-folder-1269" });
 
 test("a missing ffmpeg is the same AulaError with and without a stdin feeder", async () => {
-  await using opened = await videoRun(await nodeEngine());
+  await using _opened = await videoRun(await nodeEngine());
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the fake spawn keeps spawn's shape, with another binary
   const capabilities = Capabilities.create<SpawnCapability>({ spawn: missingFfmpeg as typeof spawn });
   const plain = await settled(ffmpeg(capabilities, ["-version"]));
@@ -370,7 +370,7 @@ test("a missing ffmpeg is the same AulaError with and without a stdin feeder", a
 test.skipIf(!media && process.env["CI"] == null)(
   "when the input of ffmpeg throws, its error comes out and ffmpeg stops",
   async () => {
-    await using opened = await videoRun(await nodeEngine());
+    await using _opened = await videoRun(await nodeEngine());
     const children: ChildProcess[] = [];
     const recording = (command: string, args: readonly string[], options: SpawnOptions): ChildProcess => {
       const child = spawn(command, args, options);
@@ -396,7 +396,7 @@ test.skipIf(!media && process.env["CI"] == null)(
   "export --captions track writes an H.264 and AAC-LC MP4 at 1280x720 and 60 fps, as long as the narration, with the captions as a track",
   { timeout: 120_000 },
   async () => {
-    await using opened = await videoRun(await nodeEngine());
+    await using _opened = await videoRun(await nodeEngine());
     await using tempFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-export-test-"));
     const temp = tempFolder.path;
     const out: string[] = [];
@@ -532,7 +532,7 @@ test.skipIf(!media && process.env["CI"] == null)(
   "export --resolution and --fps: the file has the size and the rate asked for, as ffprobe reports them",
   { timeout: 240_000 },
   async () => {
-    await using opened = await videoRun(await nodeEngine());
+    await using _opened = await videoRun(await nodeEngine());
     await using tempFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-export-format-test-"));
     const temp = tempFolder.path;
     const out: string[] = [];
@@ -652,7 +652,7 @@ test.skipIf(!media && process.env["CI"] == null)(
   "export --captions: track (the default) writes a clean picture and a subtitle track in the MP4, picture draws them in the caption band, srt writes the SRT file next to the MP4, off writes none",
   { timeout: 240_000 },
   async () => {
-    await using opened = await videoRun(await nodeEngine());
+    await using _opened = await videoRun(await nodeEngine());
     await using tempFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-export-captions-test-"));
     const temp = tempFolder.path;
     const capabilities = Capabilities.create<
@@ -764,7 +764,7 @@ test.skipIf(!media && process.env["CI"] == null)(
   "export lays the clips of the embed rows over the picture and into the audio",
   { timeout: 240_000 },
   async () => {
-    await using opened = await videoRun(await nodeEngine());
+    await using _opened = await videoRun(await nodeEngine());
     await using tempFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-export-embed-test-"));
     const temp = tempFolder.path;
     const out: string[] = [];
@@ -818,7 +818,7 @@ test.skipIf(!media && process.env["CI"] == null)(
   "export with a non-commercial voice: the voice notice is in the frames, the log, the comment and copyright tags; with aula/dora-es it is gone, also with picture.notice: false",
   { timeout: 240_000 },
   async () => {
-    await using opened = await videoRun(await nodeEngine());
+    await using _opened = await videoRun(await nodeEngine());
     await using tempFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-export-voice-notice-test-"));
     const temp = tempFolder.path;
     const out: string[] = [];
@@ -903,7 +903,7 @@ test.skipIf(!media && process.env["CI"] == null)(
   "export mixes the sound of an embed clip at 48 kHz: a tone at 16 kHz stays",
   { timeout: 240_000 },
   async () => {
-    await using opened = await videoRun(await nodeEngine());
+    await using _opened = await videoRun(await nodeEngine());
     await using tempFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-export-top-band-test-"));
     const temp = tempFolder.path;
     const out: string[] = [];
@@ -948,7 +948,7 @@ test.skipIf(!media && process.env["CI"] == null)(
 );
 
 test("export stops at check on an open move", async () => {
-  await using opened = await videoRun(await nodeEngine());
+  await using _opened = await videoRun(await nodeEngine());
   const open = AulaChapter({
     id: "open",
     heading: say`Open`,
@@ -1005,7 +1005,7 @@ test("export stops at check on an open move", async () => {
 });
 
 test("export stops at check on an error of a rule of the theme (#1330)", async () => {
-  await using opened = await videoRun(await nodeEngine());
+  await using _opened = await videoRun(await nodeEngine());
   const glyph = AulaChapter({
     id: "missing-glyph",
     heading: say`Missing glyph`,
@@ -1065,7 +1065,7 @@ test("export stops at check on an error of a rule of the theme (#1330)", async (
 });
 
 test("a video path that does not end in .mp4 is an error before the narration", async () => {
-  await using opened = await videoRun(await nodeEngine());
+  await using _opened = await videoRun(await nodeEngine());
   let spoken = 0;
   const silent: Narrator = {
     ...narrator,

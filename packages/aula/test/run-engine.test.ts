@@ -10,24 +10,24 @@ test("the authoring API works only in an open aula run", async () => {
   const outside = "the authoring API (m.*) ran outside an aula run";
   expect(() => m.Circle()).toThrow(outside);
   {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     expect(m.Circle().width).toBeCloseTo(2);
   }
   expect(() => m.Circle()).toThrow(outside);
 });
 
 test("a run inside a run of the same engine keeps the engine until the outer run closes", async () => {
-  await using outer = await videoRun(await nodeEngine());
+  await using _outer = await videoRun(await nodeEngine());
   {
-    await using inner = await videoRun(await nodeEngine());
+    await using _inner = await videoRun(await nodeEngine());
   }
   expect(m.Square().width).toBeCloseTo(2);
 });
 
 test("a run of a second engine while a run is open is a fault", async () => {
   const bag = await nodeEngine();
-  await using run = await videoRun(bag);
-  await using lazies = Lazy.scope();
+  await using _run = await videoRun(bag);
+  await using _lazies = Lazy.scope();
   await using runStorage = memoryStorage();
   const other = Capabilities.create<AssetsCapability | RunStorageCapability | TexCapability>({ ...bag, runStorage });
   await expect(videoRun(other)).rejects.toThrow("a second engine");
@@ -47,7 +47,7 @@ test("a run calls its tex only at a formula, and a sync tex makes MathJax one ti
       },
     },
   });
-  await using run = await videoRun(counted);
+  await using _run = await videoRun(counted);
   m.Circle();
   m.Text("no formula");
   expect(calls).toBe(0);
@@ -69,7 +69,7 @@ test("a run awaits an async tex when it opens, and its formulas use that client"
       },
     },
   });
-  await using run = await videoRun(loaded);
+  await using _run = await videoRun(loaded);
   expect(loads).toBe(1);
   expect(m.MathTex("x^2").width).toBeGreaterThan(0);
   expect(loads).toBe(1);

@@ -118,7 +118,7 @@ const gaps = (cues: readonly { at: number; length: number }[]): number[] =>
   cues.slice(1).map((cue, i) => cue.at - ((cues[i]?.at ?? 0) + (cues[i]?.length ?? 0)));
 
 test("a new pause gives a narration with that pause, from the place that plays", { timeout: 60_000 }, async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const { local, asked, chapter, tune } = await build();
   expect(local.pauses).toEqual({ paragraphPauseSeconds: 2, sentencePauseSeconds: 1 });
   const before = await chapter();
@@ -139,7 +139,7 @@ test("a new pause gives a narration with that pause, from the place that plays",
 });
 
 test("a new mix gives other music; aula's mix again gives the same samples", { timeout: 60_000 }, async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const { chapter, tune } = await build();
   const before = await chapter();
   tune({ pauses: null, mix: { ...MIX, levelDb: MIX.levelDb - 10 } });

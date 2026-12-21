@@ -1066,7 +1066,7 @@ export const server = createServer<Allowed>()(cloudApp, {
       }
       using existing = await openRepository(capabilities, name);
       if (existing == null) {
-        using repo = await makeRepository(capabilities, name);
+        using _repo = await makeRepository(capabilities, name);
         await forgetRepository(capabilities, name);
       }
       return redirect(projectHref(name));

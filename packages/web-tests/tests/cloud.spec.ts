@@ -579,7 +579,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
   // `wrangler dev` starts while the test puts the packed aula and CLI in R2 and makes the
   // repositories.
   const devStart = wranglerDev(app, "wrangler-dev.log", cloud.host.url);
-  await using stopped = {
+  await using _stopped = {
     [Symbol.asyncDispose]: async () => {
       await (await devStart)[Symbol.asyncDispose]();
     },
@@ -699,7 +699,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
 
   // An MCP client of its own browser context: the web app signs in later in `page`.
   const clientBrowser = await browser.newContext();
-  await using closeClientBrowser = { [Symbol.asyncDispose]: () => clientBrowser.close() };
+  await using _closeClientBrowser = { [Symbol.asyncDispose]: () => clientBrowser.close() };
   let bearer = "";
   let session = "";
   let site = "";
@@ -727,7 +727,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     // offline tokens survive a browser sign-out: revoke alice's consent and offline tokens for
     // the app's client at Keycloak, which makes the refresh fail.
     const other = await browser.newContext();
-    await using closeOther = { [Symbol.asyncDispose]: () => other.close() };
+    await using _closeOther = { [Symbol.asyncDispose]: () => other.close() };
     const signed = await signIn(other);
     await endIssuerSession();
     const grant = { grant_type: "refresh_token", refresh_token: signed.refresh, client_id: signed.client };

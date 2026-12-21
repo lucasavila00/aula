@@ -146,7 +146,7 @@ test(
   "the CLI and the browser give the same phonemes for the video lexicon and pronounce",
   { timeout: 30_000 },
   async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const [nodeCues, browserCues] = [await cli(), await browser()];
     const [inNode, inBrowser] = [spoken(nodeCues), spoken(browserCues)];
     expect(inBrowser).toEqual(inNode);

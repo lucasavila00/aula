@@ -1,10 +1,12 @@
 {
-  // Video code: the top-level folders examples/, fixtures/ and projects/. It keeps
-  // the type checks of tsconfig.base.json that catch real bugs (`strict` and the rest), but not
-  // the two flags that only make chapter and kit code longer: an index into a literal array would
-  // need a `!`, and an optional property would need `| undefined` to take `undefined`.
+  // Chapters and kits keep strict type checking, with lighter rules for unused code,
+  // array access and optional properties.
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
+    "noUnusedLocals": false,
+    "noUnusedParameters": false,
+    "allowUnreachableCode": true,
+    "allowUnusedLabels": true,
     "noUncheckedIndexedAccess": false,
     "exactOptionalPropertyTypes": false
   }

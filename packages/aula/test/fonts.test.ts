@@ -164,7 +164,7 @@ const problems = async (fonts: readonly FontFile[], t: ThemePart): Promise<strin
 
 describe("the font of a text", () => {
   test("the same text in two fonts has other glyphs", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const house = await made(() => m.Text("Hamburg", { fontSize: 48 }), SERIF);
     const serif = await made(() => m.Text("Hamburg", { font: "Serif", fontSize: 48 }), SERIF);
     expect(serif.glyphs).toBe(house.glyphs);
@@ -178,7 +178,7 @@ describe("the font of a text", () => {
   });
 
   test("a Monospace text gives each glyph the same advance", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const mono = spans("Monospace");
     for (const s of mono) expect(s).toBeCloseTo(mono[0] ?? 0, 9);
     const house = spans(undefined);
@@ -186,7 +186,7 @@ describe("the font of a text", () => {
   });
 
   test("a family or a weight that has no file is an error at the call", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     expect(check(await project(() => m.Text("Brand", { font: "Poppins" }), SERIF, theme))).toEqual([
       'error unknown-font: video fonts, chapter 1: Text: no font family "Poppins"',
     ]);
@@ -200,14 +200,14 @@ describe("the font of a text", () => {
   });
 
   test("the project fonts are known only while a chapter of the project runs", async () => {
-    await using opened = await videoRun(await nodeEngine());
+    await using _opened = await videoRun(await nodeEngine());
     await made(() => m.Text("Brand", { font: "Serif" }), SERIF);
     // Outside the run, the family is unknown: the engine refuses the text.
     expect(() => m.Text("Brand", { font: "Serif" })).toThrow('Text: no font family "Serif"');
   });
 
   test("after an error in a run, the project fonts are not known", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const p = await project(() => m.Text("x"), SERIF, theme);
     expect(() =>
       withProjectFonts(p, host, () => {
@@ -218,7 +218,7 @@ describe("the font of a text", () => {
   });
 
   test("aula check measures a text in its own font", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     // A line of 60 "i" fits in the safe area in the house font, and not in Monospace at the same
     // size: the facts of the stage that the rules read have the glyphs of the font.
     const line = "i".repeat(60);
@@ -247,7 +247,7 @@ describe("the theme fonts", () => {
   const branded = { picture: { ...theme.picture, headingFont: "Serif", bodyFont: "Serif" } };
 
   test("the body font is the font of a text that gives none", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const body = await made(() => m.Text("Hamburg"), SERIF);
     const p = await project(() => m.Text("Hamburg"), SERIF, branded);
     let width = 0;
@@ -266,7 +266,7 @@ describe("the theme fonts", () => {
   });
 
   test("the mono font draws m.Code and the name Monospace", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const fonts = [...SERIF, { family: "Mono", file: fileAsset("fonts/mono.ttf") }];
     const shapes = async (t: ThemePart): Promise<number[][]> => {
       let sizes: number[][] = [];
@@ -289,7 +289,7 @@ describe("the theme fonts", () => {
   });
 
   test("the heading font draws the cards", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const plain = await scene(theme);
     expect(await scene({ picture: { ...theme.picture, headingFont: "Serif" } })).not.toEqual(plain);
     // The same fonts give the same bytes on each run.
@@ -301,7 +301,7 @@ describe("the theme fonts", () => {
 
 describe("aula check of the font files", () => {
   test("good files and theme fonts give no problem", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     expect(await problems(SERIF, { picture: { ...theme.picture, headingFont: "Serif", bodyFont: "serif" } })).toEqual(
       [],
     );
@@ -309,7 +309,7 @@ describe("aula check of the font files", () => {
   });
 
   test("a missing file, a file that is not a font, two files for one face and a theme font with no file", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     expect(
       await problems(
         [
@@ -330,7 +330,7 @@ describe("aula check of the font files", () => {
   });
 
   test("a list that is not one of fonts is an error of AulaVideo", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     await expect(project(() => m.Text("x"), [{ family: "", file: fileAsset("a.ttf") }], theme)).rejects.toThrow(
       "family must be a name",
     );

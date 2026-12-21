@@ -60,7 +60,7 @@ function attempt<T extends { diagnostics: Diagnostic[] }>(
   where: string,
   f: () => T,
 ): ChapterResult<T> {
-  using pass = openRun();
+  using _pass = openRun();
   const run = runUserCode(f);
   if (run._tag === "Left") {
     const thrown = diagnosticOf(currentRun().capabilities, run.left, file, host);
@@ -201,7 +201,7 @@ const clearedFonts = (): Disposable => ({
 
 /** The problems of the fonts of `project`: it sets them in the engine, and clears them after. */
 function fontProblems(project: FontProject, host: Host): { engine: string[]; files: Diagnostic[] } {
-  using cleared = clearedFonts();
+  using _cleared = clearedFonts();
   return setFonts(project, host);
 }
 
@@ -210,7 +210,7 @@ function fontProblems(project: FontProject, host: Host): { engine: string[]; fil
  * module) has the fonts of no project; the chapter refuses it when the project has fonts. Tests
  * use it to make objects with the fonts of a project outside a chapter. */
 export function withProjectFonts<T>(project: FontProject, host: Host, f: () => T): T {
-  using cleared = clearedFonts();
+  using _cleared = clearedFonts();
   setFonts(project, host);
   return f();
 }

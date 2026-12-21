@@ -34,7 +34,7 @@ const bag = {
   runStorage: memoryStorage(),
   tex: { sync: requireTex },
 };
-await using run = await videoRun(bag);
+await using _run = await videoRun(bag);
 const narrator = load(bag, new Uint8Array(await readFile(weightsPath)));
 narrator.setParity(parity);
 const level = parity ? "disabled" : "all";

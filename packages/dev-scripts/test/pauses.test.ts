@@ -91,8 +91,8 @@ test.each(["aula/emma", PHONON_TEST_VOICE] as const)(
   "%s: the pauses that the viewer hears are the set pauses",
   { timeout: 600_000 },
   async (voice) => {
-    await using run = await videoRun(await nodeEngine());
-    await using lazies = Lazy.scope();
+    await using _run = await videoRun(await nodeEngine());
+    await using _lazies = Lazy.scope();
     const cues = await paragraphs();
     expect(cues.map((cue) => [cue.sentences.length, cue.sentencePause])).toEqual([
       [2, 1],

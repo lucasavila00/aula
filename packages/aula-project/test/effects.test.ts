@@ -72,7 +72,7 @@ const STEPS: InstallStep[] = [
 ];
 
 test("apply does the effects in order; a failed effect skips the rest of its step only", async () => {
-  await using run = await videoRun(tested);
+  await using _run = await videoRun(tested);
   const { calls, capabilities } = recording("/work/.claude", 0);
   const outcomes = [];
   for (const one of STEPS) outcomes.push(await apply(capabilities, one));
@@ -104,7 +104,7 @@ test("apply does the effects in order; a failed effect skips the rest of its ste
 });
 
 test("a run that exits with 2 fails with its exit code", async () => {
-  await using run = await videoRun(tested);
+  await using _run = await videoRun(tested);
   const { capabilities } = recording("/none", 2);
   const outcome = await apply(capabilities, STEPS[0] ?? step([]));
   expect(outcome.lines).toEqual([]);

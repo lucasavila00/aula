@@ -908,7 +908,7 @@ ${tail(made.output)}`);
       if (repo == null) throw new Error(`there is no repository ${repository}`);
       const token = await repo.createToken("read", 3600);
       cleanup = async () => {
-        using close = repo;
+        using _close = repo;
         await repo.revokeToken(token.id);
       };
       const { remote } = await repo.info();
@@ -937,7 +937,7 @@ ${tail(made.output)}`);
     return {
       container,
       [Symbol.asyncDispose]: async () => {
-        await using revoke = {
+        await using _revoke = {
           [Symbol.asyncDispose]: async () => {
             await cleanup?.();
           },
@@ -1020,7 +1020,7 @@ export class Publisher extends DurableObject<Env> {
     if (repo == null) return { refused: `there is no repository ${repository}: call remote, then push a draft` };
     const { remote: url } = await repo.info();
     const token = await repo.createToken("write", PUBLISH_SECONDS);
-    await using revoke = {
+    await using _revoke = {
       [Symbol.asyncDispose]: async () => {
         await repo.revokeToken(token.id);
       },

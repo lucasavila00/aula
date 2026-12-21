@@ -289,7 +289,7 @@ export async function start(early: readonly MessageEvent[], ready: () => void): 
       describe: (error) => workerCrash(capabilities, error),
     },
   );
-  await using aulaRun = await videoRun(capabilities);
+  await using _aulaRun = await videoRun(capabilities);
   opened.resolve();
   ready();
   // The run stays open for the life of the worker.

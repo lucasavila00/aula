@@ -81,7 +81,7 @@ const fade = async (item: (move: (s: m.Scene) => void) => TimelineItem) =>
   ]);
 
 test("a move much slower than its Manim length is a warning", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   // A quarter of 6 s is 1.5 s, for a fade of 0.3 s.
   expect(await fade((move) => show`a square``25%`(move))).toEqual([
     "slow-move: this move runs 1.5 s, 5.0 times its 0.3 s in Manim: it moves slowly",
@@ -169,7 +169,7 @@ const counted = (spokenWords: number | undefined | null) =>
   });
 
 test("a paragraph of more than 45 spoken words; an estimate has no count and no finding", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   expect(findings(longParagraph, counted(46))).toEqual(["3: this paragraph speaks 46 words (14 s) with no pause"]);
   expect(findings(longParagraph, counted(45))).toEqual([]);
   expect(findings(longParagraph, counted(undefined))).toEqual([]);
@@ -191,14 +191,14 @@ async function longParagraphCodes(language: NarrationLanguage): Promise<string[]
 }
 
 test("the language of the repository gives the long-paragraph limit: 42 words is long for pt-BR and es, not for en", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   expect(await longParagraphCodes("en")).toEqual([]);
   expect(await longParagraphCodes("pt-br")).toEqual(["long-paragraph"]);
   expect(await longParagraphCodes("es")).toEqual(["long-paragraph"]);
 });
 
 test("a chapter of more than 185 words a minute", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const chapter = (words: number) =>
     timedChapter(
       [true],
@@ -220,7 +220,7 @@ const held = (wordTimes: boolean, end: number) =>
   timedChapter([true, false], { spokenWords: 4, seconds: end - 2, wordTimes, says: Float64Array.of(2, 10, end) });
 
 test("a picture that holds for more than 14 s of speech over two spoken lines, from the word times", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   expect(findings(heldPictureSpeech, held(true, 18))).toEqual([
     "6: this picture holds for 16 s of speech across 2 spoken lines",
   ]);

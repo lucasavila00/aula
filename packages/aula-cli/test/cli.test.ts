@@ -25,7 +25,7 @@ const exportPath = (cwd: string, out: string): string =>
 
 describe("aula CLI", () => {
   test("export file paths accept good endings and reject bad endings", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     expect(exportPath("/work", "out/video.mp4")).toBe("/work/out/video.mp4");
     expect(exportPath("/work", "/abs/clip.mp4")).toBe("/abs/clip.mp4");
     expect(() => exportPath("/work", "out/video.mov")).toThrow(
@@ -35,7 +35,7 @@ describe("aula CLI", () => {
   });
 
   test("a project: its id and its chapter names", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const chapter = AulaChapter({
       id: "who-absorbs-the-loss",
       heading: say`Who absorbs the loss?`,
@@ -60,7 +60,7 @@ describe("aula CLI", () => {
     "--repository from another folder: the sources of a paragraph are paths from the repository, not from the working directory",
     { timeout: 60_000 },
     async () => {
-      await using run = await videoRun(await nodeEngine());
+      await using _run = await videoRun(await nodeEngine());
       // The sources of the bank fixture are paths from fixtures/; the command runs at the top of the checkout.
       const cli = fileURLToPath(new URL("../src/cli.ts", import.meta.url));
       const argv = ["check", "1", "--video", "bank-funding-and-solvency", "--json"];
@@ -79,7 +79,7 @@ describe("aula CLI", () => {
     "another version of @beff/aula stops each command with version-mismatch; --version still prints",
     { timeout: 60_000 },
     async () => {
-      await using run = await videoRun(await nodeEngine());
+      await using _run = await videoRun(await nodeEngine());
       const cli = fileURLToPath(new URL("../src/cli.ts", import.meta.url));
       await using temp = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-mismatch-"));
       const folder = path.join(temp.path, "node_modules", "@beff", "aula");
@@ -113,7 +113,7 @@ describe("aula CLI", () => {
     "a closed output pipe does not stop a command: it runs to the end, with no error",
     { timeout: 60_000 },
     async () => {
-      await using run = await videoRun(await nodeEngine());
+      await using _run = await videoRun(await nodeEngine());
       // As `aula timeline --video first-video | head -0` in fixtures: the reader closes stdout before the first line.
       const cli = fileURLToPath(new URL("../src/cli.ts", import.meta.url));
       const child = spawn("node", [cli, "timeline", "--video", "first-video"], {

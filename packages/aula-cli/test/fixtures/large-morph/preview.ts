@@ -71,7 +71,7 @@ const capabilities = Capabilities.create<
 });
 // The engine of this bag is its own (its `runStorage` is not the one of `nodeEngine()`): it reads
 // words with its G2P data, and the video resolves in the run of this bag.
-await using run = await videoRun(capabilities);
+await using _run = await videoRun(capabilities);
 await getG2pMemoized(capabilities);
 const video = await resolveChapters(resolveVideo(project, EN));
 const ok = await preview(capabilities, ROOT, ROOT, video, `${work}/out`, ["1"], false);

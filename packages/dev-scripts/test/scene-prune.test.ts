@@ -210,7 +210,7 @@ const folders = ["bank-funding-and-solvency", "image-scene"].map((name) => path.
 const mb = (bytes: number): string => (bytes / 1e6).toFixed(2);
 
 test("the fixture videos play the same from the pruned scene as from the full one", { timeout: 900_000 }, async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   expect(folders.length).toBe(2);
   const rows: string[] = [];
   for (const folder of folders) {

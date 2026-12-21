@@ -6,7 +6,7 @@ import { videoRun } from "../src/index.ts";
 import { aulaFiles, nodeEngine } from "../src/node.ts";
 
 test("the plugin makes the module of each file that aula loads, and leaves every other module", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const plugin = aulaFiles();
   expect(plugin.load("/kit/brand/logo.svg?import")).toContain('file: "/kit/brand/logo.svg"');
   expect(plugin.load("/kit/fonts/Mono.TTF")).toContain('file: "/kit/fonts/Mono.TTF"');

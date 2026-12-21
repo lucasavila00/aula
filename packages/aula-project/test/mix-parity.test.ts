@@ -177,7 +177,7 @@ test.each(FIXTURES)(
   "%s: the web app and aula export give the same samples for each chapter",
   { timeout: 120_000 },
   async (folder, want, chapters) => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const loaded = await loadFixture(
       capabilities,
       path.dirname(path.join(ROOT, folder)),

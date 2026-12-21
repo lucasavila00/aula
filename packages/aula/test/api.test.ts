@@ -5,7 +5,7 @@ import { m, videoRun } from "../src/index.ts";
 import { nodeEngine } from "../src/node.ts";
 
 test("calls: no new, positional arguments, then one options object", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const circle = m.Circle({ radius: 1 }).setFill(m.YELLOW, { opacity: 0.5 });
   const label = m.Text("cash", { fontSize: 24, color: m.WHITE }).nextTo(circle, m.UP, { buff: 0.1 });
   const arrow = m.Arrow([-2, 0], [2, 0], { buff: 0 });
@@ -17,7 +17,7 @@ test("calls: no new, positional arguments, then one options object", async () =>
 });
 
 test("points are pairs, and vector helpers replace operators", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const a: m.Point = [1, 2];
   const b = m.add(a, m.mul(m.RIGHT, 3)); // [4, 2]
   const middle = m.interpolate(a, b, 0.5); // [2.5, 2]
@@ -28,7 +28,7 @@ test("points are pairs, and vector helpers replace operators", async () => {
 });
 
 test("animate, updaters and trackers", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const dot = m.Dot([0, 0]);
   const move = dot.animate.shift(m.RIGHT).setColor(m.YELLOW);
   const slide = dot.animate({ rateFunc: m.linear }).shift(m.UP);
@@ -44,7 +44,7 @@ test("animate, updaters and trackers", async () => {
 });
 
 test("begin and finish play an animation to its end off stage, as in Manim", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const box = m.Square({ sideLength: 1 });
   const move = box.animate.moveTo([2, 0]);
   move.begin();
@@ -53,7 +53,7 @@ test("begin and finish play an animation to its end off stage, as in Manim", asy
 });
 
 test("animate scaleToFitWidth sets the width", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const box = m.Square({ sideLength: 1 });
   const fit = box.animate.scaleToFitWidth(3);
   fit.begin();
@@ -62,7 +62,7 @@ test("animate scaleToFitWidth sets the width", async () => {
 });
 
 test("fades and groups take the options that api.md lists", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const label = m.Text("cash");
   const coin = m.Dot([0, 0]);
   const bars = [m.Rectangle({ width: 0.4, height: 1 }), m.Rectangle({ width: 0.4, height: 2 })];

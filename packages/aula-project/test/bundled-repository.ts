@@ -106,7 +106,7 @@ export async function loadFixture(
       : undefined;
   };
   const host = workspaceHost(await bundleFrames(capabilities, maps.original), media);
-  await using run = await videoRun(capabilities);
+  await using _run = await videoRun(capabilities);
   const loaded = await loadBuiltVideos(capabilities, parts, host, load, true);
   if (loaded._tag === "Left") throw new Problems(loaded.left);
   const video = loaded.right.videos.find((each) => (videoId == null ? true : each.id === videoId));

@@ -9,7 +9,7 @@ const rp = (p: m.Point): m.Point => [r(p[0]), r(p[1])];
 const size = (mob: m.Mobject): [number, number] => [r(mob.width), r(mob.height)];
 
 test("Text options: weight and slant by key, gradient, tabs, spacing and size", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const plain = m.Text("ab cd");
   const bold = m.Text("ab cd", { t2w: { cd: m.BOLD } });
   const slanted = m.Text("H", { slant: "ITALIC" });
@@ -44,7 +44,7 @@ test("Text options: weight and slant by key, gradient, tabs, spacing and size", 
 });
 
 test("MarkupText colours, weights and gradients by tag", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const t = m.MarkupText(
     'a <span foreground="#FF0000">b</span> <b>c</b> <gradient from="#000000" to="#FFFFFF">de</gradient> &lt;',
   );
@@ -73,7 +73,7 @@ test("MarkupText colours, weights and gradients by tag", async () => {
 });
 
 test("Paragraph: one VGroup of glyphs for each line, aligned", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const p = m.Paragraph("a", "bbbb", "cc", { alignment: "right" });
   expect({
     lines: p.submobjects.map((line) => line.length),
@@ -100,7 +100,7 @@ test("Paragraph: one VGroup of glyphs for each line, aligned", async () => {
 });
 
 test("BulletedList finds an item by its text, and an isolated substring inside it", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   // aula keeps the item text as the tex string; Manim CE appends a LaTeX line break.
   const list = m.BulletedList("Item 1", "Item 2", { substringsToIsolate: ["2"] });
   expect(list.texStrings).toEqual(["Item 1", "Item 2"]);
@@ -114,7 +114,7 @@ test("BulletedList finds an item by its text, and an isolated substring inside i
 });
 
 test("BulletedList, Title and SingleStringMathTex", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const list = m.BulletedList("one", "two", "three");
   list.fadeAllBut(1);
   const title = m.Title("Banks");
@@ -153,7 +153,7 @@ test("BulletedList, Title and SingleStringMathTex", async () => {
 });
 
 test("Table: grid, labels, lines, cells and create", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const t = m.Table(
     [
       ["1", "22"],
@@ -223,7 +223,7 @@ test("Table: grid, labels, lines, cells and create", async () => {
 });
 
 test("Matrix, its brackets, rows and columns, and the matrix helpers", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const matrix = m
     .IntegerMatrix([
       [1, 20],
@@ -262,7 +262,7 @@ test("Matrix, its brackets, rows and columns, and the matrix helpers", async () 
 });
 
 test("Brace: Manim's outline in any direction, and its labels", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const square = m.Square({ sideLength: 2 });
   const down = m.Brace(square);
   const diagonal = m.Brace(square, m.DR);
@@ -315,7 +315,7 @@ test("Brace: Manim's outline in any direction, and its labels", async () => {
 });
 
 test("Group, VDict, VectorizedPoint, CurvesAsSubmobjects and DashedVMobject", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const a = m.Square();
   const b = m.Circle();
   const d = m.VDict({ a, b });
@@ -380,7 +380,7 @@ test("Group, VDict, VectorizedPoint, CurvesAsSubmobjects and DashedVMobject", as
 });
 
 test("ScreenRectangle, trackers, Variable, numbers and the debug helpers", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const screen = m.ScreenRectangle();
   screen.aspectRatio = 1;
   const z = m.ComplexValueTracker([1, 2]).incrementValue([1, 1]);

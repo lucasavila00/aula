@@ -50,7 +50,7 @@ test(
   "the narration goes from the model to the mixer with only the cut, the fades and the gain",
   { timeout: 120_000 },
   async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const [rawModel, rawConfig] = await hostedFiles(capabilities, ASSETS, [
       releaseFile(tested, AULA_VOICE_FILES.model, AULA_VOICE_RELEASE),
       releaseFile(tested, AULA_VOICE_FILES.config, AULA_VOICE_RELEASE),

@@ -22,7 +22,7 @@ import type { Video, ViewName } from "aula-engine";
 import { Icon } from "aula-ui/icon";
 import { VIEWS } from "aula-project";
 import { shownAt, titleOf } from "../library.ts";
-import { chapterLabel, chapterNumber, viewLabel, viewOf } from "../views.ts";
+import { chapterLabel, chapterNumber, viewOf } from "../views.ts";
 import { plural, fill, type UiStrings } from "../ui-catalog/index.ts";
 
 import type { Shell } from "../shell.ts";
@@ -190,7 +190,7 @@ function ViewSwitch({ shell, video }: { shell: Pick<Shell, "strings">; video: Vi
           activeOptions={EXACT}
           className={`${SEGMENT} flex-1 px-aula-4`}
         >
-          {viewLabel(name, shell.strings.views[name])}
+          {shell.strings.views[name]}
         </Link>
       ))}
       {video.views.includes("article") ? (

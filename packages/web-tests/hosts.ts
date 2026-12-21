@@ -37,7 +37,7 @@ const bag = {
   },
   tex: { sync: requireTex },
 };
-await using run = await videoRun(bag);
+await using _run = await videoRun(bag);
 
 /** The engine's catalog: the narration languages and the voices. */
 export const CATALOG = getEngine(bag).site.catalog();

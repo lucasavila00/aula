@@ -50,7 +50,7 @@ import { videoRun } from "@beff/aula";
 const root = fileURLToPath(new URL("../..", import.meta.url)).replace(/\/$/, "");
 const out = path.join(root, ".cache/fps-bench");
 const log = { out: console.log, write: (text: string) => process.stdout.write(text), err: console.error };
-await using lazies = Lazy.scope();
+await using _lazies = Lazy.scope();
 await using runStorage = memoryStorage();
 const models = assetCache(process.env, os.homedir());
 const nodeFs = { ...fs, existsSync, statSync, readFileSync };
@@ -78,7 +78,7 @@ const effects = {
   },
   spawn,
 };
-await using aulaRun = await videoRun(effects);
+await using _aulaRun = await videoRun(effects);
 const narrator = voiceNarrator(effects, "aula/emma", "en");
 /** The seconds of playback of each chapter that the browser measures. */
 const WINDOW = 6;

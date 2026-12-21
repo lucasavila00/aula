@@ -414,7 +414,7 @@ async function runCli(): Promise<number> {
   const line = commandLine(argv);
   if (line.kind === "print" || line.kind === "version") return await main(argv);
   const { videoRun } = await import("@beff/aula");
-  await using aulaRun = await videoRun(capabilities);
+  await using _aulaRun = await videoRun(capabilities);
   try {
     return await main(argv);
   } catch (e) {

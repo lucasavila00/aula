@@ -71,7 +71,7 @@ const unanswered = (): Promise<never> => new Promise(() => undefined);
 
 describe("loadVideos", () => {
   test("it tells when the engine is loaded, while the bundle is still in progress", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const loaded = Promise.withResolvers<void>();
     // A bundler that never answers: the load stays at the bundle, after the engine's load.
     void loadVideos(
@@ -93,7 +93,7 @@ describe("loadVideos", () => {
 
 describe("loadBuiltVideos", () => {
   test("loads the entry file of a prebuilt WorkspaceBundle without invoking any bundler", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const bundle = { entry: "course-abc.js" };
     const seen: string[] = [];
     let engineCalled = false;
@@ -147,7 +147,7 @@ describe("loadBuiltVideos", () => {
   });
 
   test("draft: true on AulaVideo is kept on the loaded project", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const bundle = { entry: "course-abc.js" };
     const loaded = await loadBuiltVideos(
       engineCapabilities,
@@ -176,7 +176,7 @@ describe("loadBuiltVideos", () => {
 
 describe("declaredModulesOf", () => {
   test("a bundle with no __aulaJson throws, and the record is read as written", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     expect(() => declaredModulesOf({ default: [] })).toThrow("the bundle's __aulaJson does not have its format:");
     expect(declaredModulesOf({ __aulaJson: record })).toEqual({
       file: "aula.json",
@@ -199,7 +199,7 @@ describe("declaredModulesOf", () => {
   });
 
   test("a record that does not parse throws, naming __aulaJson and each failure", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     expect(() => declaredModulesOf({ __aulaJson: { ...record, entryPath: 3 } })).toThrow(
       "the bundle's __aulaJson does not have its format: (entryPath) expected string, received: 3",
     );
@@ -221,7 +221,7 @@ describe("declaredModulesOf", () => {
   });
 
   test("loadBuiltVideos throws the bundle's __aulaJson fault", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const bundle = { entry: "course-abc.js" };
     await expect(
       loadBuiltVideos(
@@ -261,7 +261,7 @@ const broken = (id: string) =>
 
 describe("localProject", () => {
   test("chapters that throw: the script and the texts give the diagnostics of every one, each with its prefix", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const good = AulaChapter({
       id: "good",
       heading: say`Good`,
@@ -308,7 +308,7 @@ describe("localProject", () => {
 
 describe("loadProject", () => {
   test("a chapter module with no AulaChapter as its default export is an error of that chapter, at the AulaVideo call", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const video = resolveVideo(
       AulaVideo({
         thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),

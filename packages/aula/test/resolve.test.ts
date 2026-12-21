@@ -7,7 +7,7 @@ import { EN } from "./test-inputs.ts";
 import { nodeEngine } from "../src/node.ts";
 
 test("each input changes the resolved video", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const video = AulaVideo({
     thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
     id: "v",

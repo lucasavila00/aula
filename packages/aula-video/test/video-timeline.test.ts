@@ -134,7 +134,7 @@ const warning = (message: string, line: number): Diagnostic => ({
 });
 
 test("the chapter view has its items with their lines and notes, and the count line", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const video = check([chapterOf(sampleText(), "01-a", [], null)], [], {});
   const lines = getEngine(tested).engine.timelineText(video).split("\n");
   const at = lines.indexOf("## 01-a");
@@ -161,7 +161,7 @@ test("the chapter view has its items with their lines and notes, and the count l
 });
 
 test("a finding is under its item with no source block, and with its place only when its line is not the item's", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const video = check(
     [
       chapterOf(
@@ -214,7 +214,7 @@ test("a finding is under its item with no source block, and with its place only 
 });
 
 test("a part of a chapter (<chapter>:<line>) has the items of its paragraph and no pace", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const video = check([chapterOf(sampleText(), "01-a", [], chapterPace("a.ts", 12))], [], {
     targets: [{ chapter: 0, line: 21, cue: 2 }],
   });
@@ -224,7 +224,7 @@ test("a part of a chapter (<chapter>:<line>) has the items of its paragraph and 
 });
 
 test("an embed item has its clip and the name of its still", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const text: ChapterText = {
     heading: "Clip",
     headingSpoken: "Clip",
@@ -302,7 +302,7 @@ function chapterPace(file: string, words: number): Pace {
 }
 
 test("the model has the pace of each chapter and of the video, and --json gives the same numbers", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const text = sampleText();
   const video = check(
     [chapterOf(text, "01-a", [], chapterPace("a.ts", 12)), chapterOf(text, "02-b", [], chapterPace("b.ts", 18))],

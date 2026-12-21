@@ -9,7 +9,7 @@ import { nodeEngine } from "@beff/aula/node";
 
 test("the catalog of the tests of the page is the engine's catalog", async () => {
   const tested = await nodeEngine();
-  await using run = await videoRun(tested);
+  await using _run = await videoRun(tested);
   const catalog = await getCatalogMemoized(tested);
   await expect(`${JSON.stringify(catalog, null, 2)}\n`).toMatchFileSnapshot("./fixtures/catalog.json");
 });

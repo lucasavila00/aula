@@ -5,7 +5,7 @@ import { m, videoRun } from "../src/index.ts";
 import { nodeEngine } from "../src/node.ts";
 
 test("each argument is a part of glyph paths, centred on the origin", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const f = m.MathTex("a^2", "+", "b^2", "=", "c^2");
   expect(f.texStrings).toEqual(["a^2", "+", "b^2", "=", "c^2"]);
   expect(f.texString).toBe("a^2 + b^2 = c^2");
@@ -17,7 +17,7 @@ test("each argument is a part of glyph paths, centred on the origin", async () =
 });
 
 test("the size follows fontSize as in Manim: one em is fontSize / 96 units", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const x = m.MathTex("x");
   expect([x.width, x.height].map((v) => Number(v.toFixed(4)))).toMatchInlineSnapshot(`
     [
@@ -30,7 +30,7 @@ test("the size follows fontSize as in Manim: one em is fontSize / 96 units", asy
 });
 
 test("{{ }} groups become parts; an isolated substring is a group of the glyphs of its part, as in Manim CE", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   expect(m.MathTex("{{a}}^2 + {{b}}^2").texStrings).toEqual(["a", "^2 +", "b", "^2"]);
   expect(m.Tex("Area ", "$\\pi r^2$").texString).toBe("Area $\\pi r^2$");
   const f = m.MathTex("x + y = z", { substringsToIsolate: ["x", "z"] });
@@ -65,7 +65,7 @@ test("{{ }} groups become parts; an isolated substring is a group of the glyphs 
 });
 
 test("parts are found, indexed and coloured by their LaTeX", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const f = m.MathTex("E", "=", "m", "c^2");
   // As in Manim CE: a part matches when its LaTeX is the text, case and all.
   expect(f.getPartByTex("c^2")).toBe(f.submobjects[3]);
@@ -85,7 +85,7 @@ test("parts are found, indexed and coloured by their LaTeX", async () => {
 });
 
 test("every part with the LaTeX changes, and the first one is found, as in Manim CE", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const f = m.MathTex("x", "+", "x", "=", "2x");
   expect(f.getPartByTex("x")).toBe(f.submobjects[0]);
   f.setColorByTex("x", m.YELLOW);
@@ -97,14 +97,14 @@ test("every part with the LaTeX changes, and the first one is found, as in Manim
 });
 
 test("Tex reads text mode, with math between $ signs", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const t = m.Tex("Area is $\\pi r^2$");
   // "Areais" (6 letters), then π, r and 2.
   expect(t.submobjects[0]?.submobjects.length).toBe(9);
 });
 
 test("LaTeX that does not parse, or that the font cannot draw, is a AulaError", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   expect(() => m.MathTex("\\frac{a}{b}", "\\foo")).toThrowErrorMatchingInlineSnapshot(
     `[AulaError: MathTex: part 1, "\\foo", does not parse: Undefined control sequence \\foo]`,
   );
@@ -120,7 +120,7 @@ test("LaTeX that does not parse, or that the font cannot draw, is a AulaError", 
 });
 
 test("TransformMatchingTex morphs the parts with the same LaTeX, then puts the source parts back, as Manim CE", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const a = m.MathTex("x", "+", "y");
   const b = m.MathTex("y", "=", "x").shift(m.UP);
   const left = b.submobjects[2]?.getCenter() ?? m.ORIGIN;
@@ -141,7 +141,7 @@ test("TransformMatchingTex morphs the parts with the same LaTeX, then puts the s
 });
 
 test("TransformMatchingTex fades the parts that keyMap pairs piece by piece, as Manim CE's FadeTransformPieces", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const a = m.MathTex("x", "+", "y");
   const b = m.MathTex("x", "-", "y").shift(m.UP);
   const minus = b.submobjects[1];
@@ -158,7 +158,7 @@ test("TransformMatchingTex fades the parts that keyMap pairs piece by piece, as 
 });
 
 test("TransformMatchingTex morphs all the parts with one LaTeX as one group, and moves the other parts toward the parts with no match, as Manim CE", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   // Two "x" parts become three: Manim's align_submobjects sends the first part and its copy
   // to the first two "x" of the target, and the second part to the third.
   const a = m.MathTex("x", "+", "x");

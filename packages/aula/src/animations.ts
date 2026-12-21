@@ -2300,7 +2300,7 @@ export class TracedPathMobject extends Mobject {
   time: number | undefined | null;
   /** Adds the point of `tracedPointFunc` to the path (Manim `update_path`). */
   // oxlint-disable-next-line no-unused-vars -- Manim's signature: the updater passes the path itself
-  updatePath(mob: Mobject, dt: number): void {
+  updatePath(_mob: Mobject, dt: number): void {
     const p = this.tracedPointFunc();
     const next = engine().tracedPathUpdate(this.getPoints(), p, this.dissipatingTime, this.time, dt);
     if (next.time != null) this.time = next.time;

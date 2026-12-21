@@ -66,7 +66,7 @@ function hugh(
 }
 
 test("one tryTime makes the reference speech once, and Timing.reference is its tryTime", async () => {
-  await using run = await videoRun(bag);
+  await using _run = await videoRun(bag);
   const weights = catalogVoice(await getCatalogMemoized(bag), "phonon/hugh").files[0];
   if (weights == null) throw new Error("phonon/hugh has no weights");
   await using runStorage = memoryStorage();
@@ -110,7 +110,7 @@ test("the runtime language is the voice tag's primary subtag, with `en` as the t
 });
 
 test("a reference no-speech is the Phonon tryTime, with no Phonon sound", async () => {
-  await using run = await videoRun(bag);
+  await using _run = await videoRun(bag);
   const weights = catalogVoice(await getCatalogMemoized(bag), "phonon/hugh").files[0];
   if (weights == null) throw new Error("phonon/hugh has no weights");
   await using runStorage = memoryStorage();
@@ -156,7 +156,7 @@ const CASES: Record<"en" | "pt-br" | "es", [string, string][]> = {
 };
 
 test("Phonon and aula-voice say the same words for each case of the spoken step (no digit gets to a voice)", async () => {
-  await using run = await videoRun(bag);
+  await using _run = await videoRun(bag);
   const weights = catalogVoice(await getCatalogMemoized(bag), "phonon/hugh").files[0];
   if (weights == null) throw new Error("phonon/hugh has no weights");
   for (const language of ["en", "pt-br", "es"] as const) {

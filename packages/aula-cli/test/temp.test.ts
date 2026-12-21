@@ -30,7 +30,7 @@ const tested = await nodeEngine();
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
 test("an error in the scope of a temporary folder removes the folder", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   await using parent = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-temp-"));
   const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
     ...tested,
@@ -49,7 +49,7 @@ test("an error in the scope of a temporary folder removes the folder", async () 
 });
 
 test("a preview that a render error stops removes its work folder", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   await using temp = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-temp-preview-"));
   await using out = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-temp-out-"));
   const chapter = AulaChapter({
@@ -103,7 +103,7 @@ test("a preview that a render error stops removes its work folder", async () => 
 });
 
 test("a project that does not load removes the folder of its loader", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   await using repository = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-temp-repository-"));
   await fs.writeFile(path.join(repository.path, "index.ts"), 'throw new Error("the project stopped");\n');
   await fs.writeFile(

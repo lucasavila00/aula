@@ -97,7 +97,7 @@ const stem = (offset: number): Int16Array =>
   Int16Array.from({ length: LOOP }, (_, i) => ((i * 7 + offset) % 20_000) - 10_000);
 
 test("the stems of a bed load from their WAV files, with the loop length of their track", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   // The engine reads the file and checks it (crates/aula-media): this checks the rate and the
   // loop length that each stem gets.
   const samples = stem(0);
@@ -117,7 +117,7 @@ test("the stems of a bed load from their WAV files, with the loop length of thei
 });
 
 test("a seed picks one take of each instrument of the track, the same each time", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   for (const track of TRACKS) {
     const { instruments } = trackOf(track);
     const picked = pickBed(tested, track, "my-video");
@@ -161,7 +161,7 @@ const oneCue = (narration: Narration, at: number, samples: number): DrawnTimelin
 });
 
 test("the music of a chapter is the same bytes on each run, and the last chapter has no tail", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const narration = narrationOf();
   const stems = trackOf("major-125").instruments.map((_, i) => stem(i * 1000));
   const timeline = plain(narration);
@@ -173,7 +173,7 @@ test("the music of a chapter is the same bytes on each run, and the last chapter
 });
 
 test("the mix of the bed is aula's mix by default, and another mix gives other music", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const narration = narrationOf();
   const stems = trackOf("major-125").instruments.map((_, i) => stem(i * 1000));
   const timeline = plain(narration);
@@ -207,7 +207,7 @@ test("the mix of the bed is aula's mix by default, and another mix gives other m
 });
 
 test("the heading joins its paragraph, and the music goes up only in a long pause", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const stems = trackOf("major-125").instruments.map((_, i) => stem(i * 1000));
   // A pause of 8 s after the second cue: the music is at its full level 6 to 7 s after it.
   const long = timeChapter(
@@ -230,7 +230,7 @@ test("the heading joins its paragraph, and the music goes up only in a long paus
 });
 
 test("the mix of a chapter is its music with each sound at its place", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const narration = narrationOf();
   const stems = trackOf("major-125").instruments.map((_, i) => stem(i * 1000));
   const timeline = oneCue(narration, RATE, RATE);
@@ -256,7 +256,7 @@ test("the mix of a chapter is its music with each sound at its place", async () 
 });
 
 test("a video is its chapters one after the other, each tail on the next chapter", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const out = joinChapters(tested, [
     { samples: new Float32Array([1, 1, 1, 0.5]), length: 3 },
     { samples: new Float32Array([0.25, 0.25]), length: 2 },
@@ -265,7 +265,7 @@ test("a video is its chapters one after the other, each tail on the next chapter
 });
 
 test("an error in the scope of a mixer frees its music in the engine", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const narration = narrationOf();
   const stems = trackOf("major-125").instruments.map((_, i) => stem(i * 1000));
   const timeline = oneCue(narration, 0, 1);

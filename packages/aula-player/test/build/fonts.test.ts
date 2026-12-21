@@ -160,7 +160,7 @@ test(
     timeout: 240_000,
   },
   async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const scratch = await fs.mkdtemp(path.join(os.tmpdir(), "aula-fonts-web-"));
     const asked: string[] = [];
     const scenes = new Map<number, Uint8Array>();

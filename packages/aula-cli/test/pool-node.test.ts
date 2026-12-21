@@ -36,7 +36,7 @@ const PRIORITY = nodeTask<typeof kinds.priority>(tasks("kinds"), "priority");
 
 describe("tasks on worker processes", () => {
   test("4 tasks on a pool of 4 run at the same time", { timeout: 60_000 }, async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     await using folderFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-pool-barrier-"));
     const folder = folderFolder.path;
     const pool = testPool(4, () => undefined);
@@ -47,7 +47,7 @@ describe("tasks on worker processes", () => {
   });
 
   test("a module loads once for each worker, not once for each task", { timeout: 60_000 }, async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const pool = testPool(2, () => undefined);
     const places = await Promise.all(Array.from({ length: 12 }, () => pool.run(WHERE, undefined, {})));
     expect(places.every((p) => p.loads === 1)).toBe(true);
@@ -55,7 +55,7 @@ describe("tasks on worker processes", () => {
   });
 
   test("tasks of two kinds (two modules) share one pool", { timeout: 60_000 }, async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const pool = testPool(1, () => undefined);
     const [where, signal] = await Promise.all([pool.run(WHERE, undefined, {}), pool.run(SIGNAL, 8, {})]);
     expect(where.loads).toBe(1);
@@ -63,7 +63,7 @@ describe("tasks on worker processes", () => {
   });
 
   test("the same tasks give the same results with a pool of 1 and of 4", { timeout: 60_000 }, async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const sizes = [100, 24_000, 48_001, 3];
     const [one, four] = await Promise.all(
       [1, 4].map((size) => {
@@ -80,7 +80,7 @@ describe("tasks on worker processes", () => {
     "an error in a task rejects with its message and stack; the pool runs the next task",
     { timeout: 60_000 },
     async () => {
-      await using run = await videoRun(await nodeEngine());
+      await using _run = await videoRun(await nodeEngine());
       const pool = testPool(1, () => undefined);
       await expect(pool.run(FAIL, "the cue has no sound", {})).rejects.toMatchObject({
         message: "the cue has no sound",
@@ -91,17 +91,17 @@ describe("tasks on worker processes", () => {
   );
 
   test("a worker thread runs at nice 10, below the other programs (#1221)", { timeout: 60_000 }, async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     expect(await testPool(1, () => undefined).run(PRIORITY, undefined, {})).toBe(LOW_PRIORITY);
   });
 
   test("a task that puts a task on the pool gets task-in-task", { timeout: 60_000 }, async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     expect(await testPool(1, () => undefined).run(NESTED, undefined, {})).toBe("task-in-task");
   });
 
   test("after close, no worker thread is alive", { timeout: 60_000 }, async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const { capabilities, ended } = threadsOf(
       (entry, options) => new Worker(entry, options),
       Number.POSITIVE_INFINITY,
@@ -214,7 +214,7 @@ function fakeWorkers(scripts: readonly string[], cores: number): ReturnType<type
 
 describe("the pool with fake worker threads", () => {
   test("a worker whose module is not there: the task fails fast", { timeout: 5_000 }, async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const { capabilities, ended } = threadsOf(
       (_entry, options) => new Worker(new URL("../src/no-such-worker.ts", import.meta.url), options),
       Number.POSITIVE_INFINITY,
@@ -232,7 +232,7 @@ describe("the pool with fake worker threads", () => {
     "a worker that does not start: the error has its output, and no worker starts again",
     { timeout: 10_000 },
     async () => {
-      await using opened = await videoRun(await nodeEngine());
+      await using _opened = await videoRun(await nodeEngine());
       const { capabilities, ended } = fakeWorkers([NO_START], 3);
       const pool = getPoolMemoized(capabilities);
       const runs = [pool.run(ANY, 1, {}), pool.run(ANY, 2, {}), pool.run(ANY, 3, {}), pool.run(ANY, 4, {})];
@@ -248,7 +248,7 @@ describe("the pool with fake worker threads", () => {
   );
 
   test("no worker and no room for 60 s: 12 lines, then the task fails, and no thread starts (#1221)", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const { capabilities, ended, heard } = threadsOf(
       (entry, options) => new Worker(entry, options),
       0.9 * 1024 ** 3,
@@ -268,7 +268,7 @@ describe("the pool with fake worker threads", () => {
   });
 
   test("close during a task: the task fails, and no thread is left or started", { timeout: 10_000 }, async () => {
-    await using opened = await videoRun(await nodeEngine());
+    await using _opened = await videoRun(await nodeEngine());
     const { capabilities, ended, heard } = fakeWorkers([HANG], 1);
     const pool = getPoolMemoized(capabilities);
     const run = pool.run(ANY, 1, {});
@@ -284,7 +284,7 @@ describe("the pool with fake worker threads", () => {
     "a worker that dies during a task fails that task with the reason, and is replaced once",
     { timeout: 10_000 },
     async () => {
-      await using run = await videoRun(await nodeEngine());
+      await using _run = await videoRun(await nodeEngine());
       const { capabilities, ended } = fakeWorkers([CRASH, NO_START], 1);
       const pool = getPoolMemoized(capabilities);
       await expect(pool.run(ANY, 1, {})).rejects.toThrow("the worker stopped (exit 3)");
@@ -298,7 +298,7 @@ describe("the pool with fake worker threads", () => {
     "a worker with high memory after a task is replaced; idle workers stop at close",
     { timeout: 10_000 },
     async () => {
-      await using run = await videoRun(await nodeEngine());
+      await using _run = await videoRun(await nodeEngine());
       const { capabilities, ended } = fakeWorkers([BIG], 1);
       const pool = getPoolMemoized(capabilities);
       await expect(pool.run(ANY, 1, {})).resolves.toBe("ok");
@@ -309,7 +309,7 @@ describe("the pool with fake worker threads", () => {
   );
 
   test("the first worker writes no line to err (#1366)", async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const { capabilities, lines } = threadsOf(
       (_entry, options) => new Worker(BIG, { ...options, eval: true }),
       2 * 1024 ** 3,

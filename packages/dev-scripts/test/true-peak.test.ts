@@ -48,9 +48,9 @@ test(
   "the whole mixed audio of the long music fixture has a true peak of -1 dBTP or lower in each track",
   { timeout: 1_800_000 },
   async () => {
-    await using run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await nodeEngine());
     const MIX = getEngine(tested).site.catalog().mix;
-    await using lazies = Lazy.scope();
+    await using _lazies = Lazy.scope();
     const loaded = await fixtureVideo(capabilities, ROOT, path.dirname(PROJECT), path.basename(PROJECT));
     const project = loaded.video;
     if (project.music === false) throw new Error("the long music fixture has no music");

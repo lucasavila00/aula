@@ -15,7 +15,7 @@ const tested = await nodeEngine();
 const SOURCE = `const x = 1;\n\nfunction f() {\n  return x;\n}`;
 
 test("the parts are the background, the line numbers and the lines of characters", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const code = m.Code({ codeString: SOURCE, language: "typescript" });
   expect(code.submobjects.length).toBe(3);
   expect(code.lineNumbers?.text()).toBe("12345");
@@ -35,7 +35,7 @@ test("the parts are the background, the line numbers and the lines of characters
 });
 
 test("the block sits where Manim's does: left of the origin by its line numbers", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   // Manim CE 0.22.1: centre [-0.6219, 0], width 2.4997, height 0.9385 (a different font).
   const code = m.Code({ codeString: "print(1)", language: "python" });
   const [x, y] = code.getCenter();
@@ -46,7 +46,7 @@ test("the block sits where Manim's does: left of the origin by its line numbers"
 });
 
 test("a line is a part that moves and fades alone", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const code = m.Code({ codeString: SOURCE, language: "ts", addLineNumbers: false });
   expect(code.lineNumbers).toBeUndefined();
   const line = code.codeLines.submobjects[3];
@@ -60,7 +60,7 @@ test("a line is a part that moves and fades alone", async () => {
 });
 
 test("the light style, the window and the options of the panel and the text", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const code = m.Code({
     codeString: "fn main() {}",
     language: "rust",
@@ -76,7 +76,7 @@ test("the light style, the window and the options of the panel and the text", as
 });
 
 test("a language with no grammar is an error at the Code call", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   let call: Error | undefined | null;
   const chapter = AulaChapter({
     id: "code",
@@ -123,7 +123,7 @@ test("a language with no grammar is an error at the Code call", async () => {
 });
 
 test("with no language, the code is plain text", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const line = m.Code({ codeString: "PRINT 1" }).codeLines.submobjects[0];
   const colors = new Set(line?.submobjects.map((c) => c.getFillColor()));
   expect([...colors]).toEqual(["#DCDFE4"]);

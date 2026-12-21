@@ -93,7 +93,7 @@ async function frames(played: Card): Promise<Seen[]> {
 }
 
 test("the number keeps its gap on each frame while a long heading docks", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const seen = await frames(card);
   // The frames of the dock, where the number fades in.
   const docking = seen.filter((f) => f.opacity < 0.999);
@@ -125,7 +125,7 @@ const before: Card = (s: m.Scene, heading: Heading) => {
 };
 
 test("the test sees a number that fades in at its docked place (the card before #333)", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   const gaps = (await frames(before)).map((f) => f.gap);
   expect(Math.min(...gaps)).toBeLessThan(NUMBER_GAP - 0.05);
 });

@@ -40,7 +40,7 @@ async function mismatch(repository: string, cli: string) {
 }
 
 test("the packages in a parent folder of the repository are found", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   await using temp = await installed({ "@beff/aula": "0.32.0" });
   const repository = path.join(temp.path, "videos", "en");
   await fs.mkdir(repository, { recursive: true });
@@ -48,7 +48,7 @@ test("the packages in a parent folder of the repository are found", async () => 
 });
 
 test("a package that is not there is not compared", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await nodeEngine());
   await using temp = await installed({ "@beff/aula": "0.33.0" });
   expect(await mismatch(temp.path, "0.33.0")).toBeUndefined();
   await using none = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-versions-"));
