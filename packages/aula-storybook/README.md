@@ -2,6 +2,24 @@
 
 The Storybook of aula's web UI: the player (`aula-player`) and the aula-cloud web app and MCP card (`aula-cloud-client`). It shows frozen states of their parts, such as the loading splash and each page of aula-cloud, to look at and debug without the timing of a real load or a server.
 
+## The two happy paths
+
+The first two folders of the sidebar show how aula looks. Look at them first:
+
+| Folder                    | What it shows                                                                   |
+| ------------------------- | ------------------------------------------------------------------------------- |
+| **aula-cloud happy path** | One project, from the home page to the published video, one story for each page |
+| **Player happy path**     | The player on its own, from the loading splash to the end of a video            |
+
+The story **Overview** of each folder shows all its steps on one page.
+
+A change that a person can see on a main page updates its happy path story.
+
+- The stories are in `src/happy-path/`. All the aula-cloud pages use the one data set of `data.ts`.
+- `build-player-site.ts` makes the site, the narration and the thumbnails of the fixture videos in `player-site/`. The two commands below run it first. The first run takes about 20 seconds.
+- The player of the stories is the built player. After a change to the player, run `pnpm --filter @beff/aula-player build` and start the Storybook again.
+- The player needs a page that is cross-origin isolated. `pnpm storybook` sends the headers. A server of the static build must send `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`.
+
 ## Work on it
 
 ```bash

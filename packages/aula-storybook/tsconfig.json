@@ -10,6 +10,14 @@
     // `override`: the stories import the pages, so TypeScript checks it here too.
     "noImplicitOverride": false
   },
-  "include": ["src/**/*.ts", "src/**/*.tsx", "test/**/*.ts", ".storybook/*.ts", ".storybook/*.tsx", "vite.config.ts"],
+  "include": [
+    "src/**/*.ts",
+    "src/**/*.tsx",
+    "test/**/*.ts",
+    ".storybook/*.ts",
+    ".storybook/*.tsx",
+    "vite.config.ts",
+    "build-player-site.ts"
+  ],
   "exclude": ["node_modules"]
 }
