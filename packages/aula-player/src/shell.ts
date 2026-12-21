@@ -102,6 +102,6 @@ export interface Shell {
   splash: { settled(): void };
   /** The voice that speaks the video, in the Info dialog (null before its first build). */
   build: { voice: Readable<string | null | undefined> };
-  /** Calls `listener` after each change of the files of the site (`aula web`). */
+  /** Calls `listener` after each change of the files of the site (`aula dev`). */
   changes: { changed(listener: () => void): void };
 }

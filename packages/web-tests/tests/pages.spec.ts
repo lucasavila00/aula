@@ -14,7 +14,7 @@ import { press } from "../controls.ts";
 
 const STEMS = CATALOG.tracks.find((track) => track.id === "major-125")?.instruments.length ?? 0;
 
-// The pages fixture site (`aula site` in fixtures/pages, see sites.ts), served as static files.
+// The pages fixture site (`aula build` in fixtures/pages, see sites.ts), served as static files.
 // The page lists the fixture videos of `fixtures/pages/` from the prebuilt site list
 // (`site-<build id>.json`) that the command wrote, and opens one: it narrates and plays it.
 // The page

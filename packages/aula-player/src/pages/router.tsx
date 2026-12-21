@@ -7,7 +7,7 @@
 //   video: a series and a video share the one namespace of the ids, and the list of the site
 //   tells which one an id is (`useListPage` of library.tsx);
 // - `<root>/<video>/<path>` for each view of `VIEWS` (aula-video, the one list of the views
-//   and their paths, which `aula site` and `aula web` read too): the player at `<video>/`, the
+//   and their paths, which `aula build` and `aula dev` read too): the player at `<video>/`, the
 //   article at `<video>/article/`, the slides at `<video>/slides/`. Each route names its view in its static data. A view reads
 //   the loaded video, as the player does (#1283): no route reads a file of its own.
 //
@@ -20,7 +20,7 @@
 // deeper path, as `<video>/a/b/`) is the router's own "not found", at the root route: it is an
 // error (root.tsx).
 //
-// `aula site` writes the app page at each path (ADR 04), so a path opens cold on any host; a path
+// `aula build` writes the app page at each path (ADR 04), so a path opens cold on any host; a path
 // that the site does not have is the 404 of the host. After the first load, each move is in the
 // browser. The app reads the place of the URL through `appRouter` (route.ts).
 
@@ -272,7 +272,7 @@ function keepRestoredScroll(router: SiteRouter, platform: ScrollPlatform): void 
     if (!event.fromLocation) return;
     const fromKey = keyOf(event.fromLocation);
     // A reload of the very entry a chase is restoring (a change of the site's files in
-    // `aula web` invalidates the route) arrives here with the scroll still clamped short
+    // `aula dev` invalidates the route) arrives here with the scroll still clamped short
     // of its target, or anchored away from it: saving that transient place would overwrite
     // the target, and the new chase would then restore only as far as the transient.
     if (was && was.key === fromKey && keyOf(event.toLocation) === fromKey) return;

@@ -1,4 +1,4 @@
-//! The output folder of `aula site`: the files that an earlier site wrote there and the folders
+//! The output folder of `aula build`: the files that an earlier site wrote there and the folders
 //! to remove when they are empty, the check of the two folders, and the summary line.
 
 use aula_diagnostic::Diagnostic;
@@ -76,7 +76,7 @@ fn depth(path: &str) -> usize {
     path.split('/').count()
 }
 
-/// The files that an earlier `aula site` wrote in `out`, read through `folder` (the engine's
+/// The files that an earlier `aula build` wrote in `out`, read through `folder` (the engine's
 /// `files` import): every file that its site lists name, and the parent folders of those
 /// files, deepest first. An error when a site list is not one of this version, names a file out
 /// of the folder, or cannot be read.
@@ -170,7 +170,7 @@ pub fn site_out(repository: &str, out: &str) -> Result<(), Diagnostic> {
     Ok(())
 }
 
-/// The summary line of `aula site`: `<out>: N videos, N files, N kB`, the kB rounded up.
+/// The summary line of `aula build`: `<out>: N videos, N files, N kB`, the kB rounded up.
 pub fn site_line(out: &str, videos: u32, copied: u32, bytes: u64) -> String {
     format!("{out}: {videos} videos, {copied} files, {} kB", bytes.div_ceil(1024))
 }

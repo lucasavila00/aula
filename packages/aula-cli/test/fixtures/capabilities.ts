@@ -44,8 +44,8 @@ export function collectingLog(lines: string[], errLines: string[] | null | undef
   };
 }
 
-/** A log that collects only `out` in `lines` (`write` is dropped): a test of `aula web` or
- * `aula site` reads the printed lines. `err` goes to `errLines`, in `lines` by default, or
+/** A log that collects only `out` in `lines` (`write` is dropped): a test of `aula dev` or
+ * `aula build` reads the printed lines. `err` goes to `errLines`, in `lines` by default, or
  * dropped when it is `null`. */
 export function lineLog(lines: string[], errLines: string[] | null | undefined) {
   return {

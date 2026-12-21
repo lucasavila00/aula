@@ -11,14 +11,14 @@ use crate::bindings::exports::aula::engine::engine::{
 
 /// The commands that narrate (or time the narration): their first tasks are cues, so the CLI
 /// starts the voice of the language of their repository before it loads the repository.
-const NARRATES: [&str; 5] = ["check", "site", "preview", "export", "timeline"];
+const NARRATES: [&str; 5] = ["check", "build", "preview", "export", "timeline"];
 
 /// The plan of `command` (`plan-command`).
 pub(crate) fn plan_command(command: &str) -> CommandPlan {
     CommandPlan {
         narrates: NARRATES.contains(&command),
         checks_version: command != "install",
-        checks_videos: command == "site",
+        checks_videos: command == "build",
     }
 }
 
@@ -172,18 +172,18 @@ mod tests {
 
     #[test]
     fn command_plan_has_the_narrating_version_and_site_rules() {
-        for command in ["check", "site", "preview", "export", "timeline"] {
+        for command in ["check", "build", "preview", "export", "timeline"] {
             assert!(plan_command(command).narrates, "{command}");
         }
-        for command in ["install", "web", "tokens"] {
+        for command in ["install", "dev", "tokens"] {
             assert!(!plan_command(command).narrates, "{command}");
         }
         assert!(!plan_command("install").checks_version);
-        for command in ["check", "site", "web", "tokens", "preview", "export", "timeline"] {
+        for command in ["check", "build", "dev", "tokens", "preview", "export", "timeline"] {
             assert!(plan_command(command).checks_version, "{command}");
         }
-        assert!(plan_command("site").checks_videos);
-        for command in ["check", "web", "tokens", "install"] {
+        assert!(plan_command("build").checks_videos);
+        for command in ["check", "dev", "tokens", "install"] {
             assert!(!plan_command(command).checks_videos, "{command}");
         }
     }

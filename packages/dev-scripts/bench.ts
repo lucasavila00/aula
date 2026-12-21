@@ -1,7 +1,7 @@
 // `pnpm bench [<folder>]`: one measurement of each, on the folder of one video (default:
 // fixtures/bank-funding-and-solvency, the largest example):
 // - `aula check`;
-// - the scene build of the watch path (`aula web`): the app's project load (the esbuild bundle of
+// - the scene build of the watch path (`aula dev`): the app's project load (the esbuild bundle of
 //   the project module), the script, and `renderChapter` for every chapter, in this
 //   process, with a CPU profile. The chapters are narrated first, as the app narrates them,
 //   outside the timing;
@@ -171,7 +171,7 @@ function previewSteps(run: { seconds: number; lines: [string, number][] }): Reco
   return { "start and check": checked, "scene build and PNG files": run.seconds - checked };
 }
 
-/** The scene build of the watch path, in this process as the page of `aula web` in the parent folder
+/** The scene build of the watch path, in this process as the page of `aula dev` in the parent folder
  * runs it, with the one project `folder` in the listing: the project load (esbuild bundles), the script, then `renderChapter` for every chapter on its narration (made
  * first, outside the timing), with a CPU profile of the renders. Also the script's cues. */
 async function sceneBuild(

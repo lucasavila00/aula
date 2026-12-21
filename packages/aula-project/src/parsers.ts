@@ -25,15 +25,15 @@ export interface PackageJson {
 export type PackageExports = string | null | PackageExports[] | { [key: string]: PackageExports } | undefined;
 
 /** The data of a page of a site, in the element `PAGE_DATA_ID` of the engine of its HTML: `aula
- * site` and `aula web` write it, and the page reads it before its site list. `list` is the
+ * build` and `aula dev` write it, and the page reads it before its site list. `list` is the
  * name of the site list at the site root, `weights` the weight file of aula-voice in the
  * language of the repository: its URL (from the site root, or absolute), which the early script
  * downloads, and its pin.
  * `language` is the language of the repository (#1459). `voices`: the voices of the dialog of the
- * voices: the voices of the site that speak its language (with `aula site --copy-cdn`, only
+ * voices: the voices of the site that speak its language (with `aula build --copy-cdn`, only
  * the voices that it bundles). `host`: the URL of the host data from the site root
- * (`"aula-host.json"` in a site of `aula site`, contract 1), which the player reads when the page
- * opens; null in a site of `aula site` or `aula web`, which has none. */
+ * (`"aula-host.json"` in a site of `aula build`, contract 1), which the player reads when the page
+ * opens; null in a site of `aula build` or `aula dev`, which has none. */
 export interface PageData {
   list: string;
   weights: { url: string; host: string; name: string; bytes: number; sha256: string };

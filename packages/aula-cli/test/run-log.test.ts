@@ -31,9 +31,9 @@ test("flush prints the held notices now, one time", () => {
   const { written, output } = kept();
   output.notice("aula is out of date");
   output.flush();
-  output.log.out("aula web: open");
+  output.log.out("aula dev: open");
   output[Symbol.dispose]();
-  expect(written).toEqual(["err aula is out of date\n", "out aula web: open\n"]);
+  expect(written).toEqual(["err aula is out of date\n", "out aula dev: open\n"]);
 });
 
 test("a terminal replaces one progress line and clears it before a result; a pipe has no progress", () => {

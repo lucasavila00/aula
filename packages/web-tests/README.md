@@ -1,6 +1,6 @@
 # web-tests
 
-Playwright tests of the aula web player in Chromium, Firefox and WebKit (the engine of Safari), on the fixtures of this repository.
+Playwright tests of aula's web player in Chromium, Firefox and WebKit (the engine of Safari), on the fixtures of this repository.
 
 It is a separate package because these tests need a browser and a running server. CI runs them in their own jobs, one for each browser, apart from the unit tests.
 
@@ -39,6 +39,6 @@ Never make the baselines with your own browsers. To add a frame, add it to `fram
 
 ## Rules
 
-- `build-sites.ts` builds the test sites before Playwright starts. The sites use `aula site --copy-cdn`, so Playwright never downloads from the internet.
+- `build-sites.ts` builds the test sites before Playwright starts. The sites use `aula build --copy-cdn`, so Playwright never downloads from the internet.
 - Most tests use a fake narrator (`narrator-swap.ts`, `idle-narrator.ts`), so CI downloads no model.
 - A test never depends on a duration: hold the fake's answers and read the page state.

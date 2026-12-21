@@ -1,5 +1,5 @@
 // The Node-side bundler capability (`Bundler`) and workspace tree (`nodeTree`) shared by
-// `aula site`, `aula web` and `aula check` (series repositories).
+// `aula build`, `aula dev` and `aula check` (series repositories).
 //
 // `getBundlerMemoized` is the bundler of the run, kept in its `runStorage`: it loads esbuild on the
 // first build, and the close of the run stops it, also after an error.

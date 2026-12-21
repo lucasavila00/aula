@@ -1,5 +1,5 @@
 // The Node bundler: the lazy scope stops esbuild when it closes, also after an error.
-// And `nodeTree`: its `diskPath` is the one of aula-project/node, so `aula site`/`web`
+// And `nodeTree`: its `diskPath` is the one of aula-project/node, so `aula build`/`aula dev`
 // and `aula export` read the same copy of a nested package.
 import * as fs from "node:fs/promises";
 import os from "node:os";

@@ -1,5 +1,5 @@
 // A real HTTP server of the test that serves a built site from its folder, with the headers of
-// `aula web`, and lets the test answer some paths itself (downloads.spec.ts, bundles.spec.ts).
+// `aula dev`, and lets the test answer some paths itself (downloads.spec.ts, bundles.spec.ts).
 import { once } from "node:events";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { createServer, type ServerResponse } from "node:http";

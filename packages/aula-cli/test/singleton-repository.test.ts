@@ -25,8 +25,8 @@ test("options of one video: --video and --include-drafts", () => {
   expect(parseArgs("check", ["1", "--video", "intro"]).values.get("--video")).toBe("intro");
 });
 
-test("aula site has no --title and no --voice: the entry module gives them", () => {
-  expect(() => parseArgs("site", ["out", "--voice", "aula/george"])).toThrow("aula site takes no --voice");
+test("aula build has no --title and no --voice: the entry module gives them", () => {
+  expect(() => parseArgs("build", ["out", "--voice", "aula/george"])).toThrow("aula build takes no --voice");
 });
 
 test("--no-guides is an option of preview only (#1308)", () => {

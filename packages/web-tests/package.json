@@ -1,7 +1,7 @@
 {
   "name": "web-tests",
   "private": true,
-  "description": "Playwright tests of the aula web player, against this repository's fixtures.",
+  "description": "Playwright tests of aula's web player, against this repository's fixtures.",
   "type": "module",
   "scripts": {
     "sites": "node build-sites.ts",

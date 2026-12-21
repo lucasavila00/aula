@@ -123,7 +123,6 @@ describe("aula", () => {
     expectFails(["script"], "unknown command script");
     // `aula script` is gone: `aula timeline` is the text view.
     expect(() => commandLine(["script", "."])).toThrow("unknown command script");
-    expectFails(["build"], "unknown command build");
     expectFails(["help", "script"], "unknown command script");
     expectFails(["help", "check", "x"], "unexpected argument x");
     expectFails(["--version", "x"], "unexpected argument x");
@@ -131,9 +130,9 @@ describe("aula", () => {
   });
 
   test("a value: a missing value and a port that is not a number", () => {
-    expectFails(["web", "--port"], "missing <port> after --port");
-    expectFails(["web", "--port", "x"], "--port x is not a number");
-    expect(parseArgs("web", ["--port", "8080", "--host", "0.0.0.0"])).toEqual({
+    expectFails(["dev", "--port"], "missing <port> after --port");
+    expectFails(["dev", "--port", "x"], "--port x is not a number");
+    expect(parseArgs("dev", ["--port", "8080", "--host", "0.0.0.0"])).toEqual({
       positional: [],
       values: new Map<string, number | string>([
         ["--port", 8080],
@@ -153,7 +152,7 @@ describe("aula", () => {
         "fixtures",
       );
     }
-    expectFails(["web", "fixtures"], "unexpected argument fixtures");
+    expectFails(["dev", "fixtures"], "unexpected argument fixtures");
     expect(commandList()).not.toContain("--repository");
   });
 

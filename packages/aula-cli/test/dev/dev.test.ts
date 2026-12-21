@@ -28,8 +28,8 @@ import type { FsCapability } from "aula-voice/node";
 import { stillClock } from "../fixtures/clock.ts";
 import { lineLog, testFs } from "../fixtures/capabilities.ts";
 import { THUMBNAIL_MODULE } from "../fixtures/thumbnail-module.ts";
-import { site } from "../../src/site.ts";
-import { serve } from "../../src/web/server.ts";
+import { buildSite } from "../../src/build.ts";
+import { serve } from "../../src/dev/server.ts";
 import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
 
@@ -46,7 +46,7 @@ const defaultVoiceFile = (language: "en" | "pt-br" | "es") => {
 };
 const aulaVoiceWeights = () => defaultVoiceFile("en");
 
-/** The URL path of the copy of `file` on `aula web` (`site-paths` of the engine). */
+/** The URL path of the copy of `file` on `aula dev` (`site-paths` of the engine). */
 function servedAt(file: PinnedFile): string {
   const options = { build: "", series: [], hosted: [file], localAssets: true };
   return `/${getEngine(tested).site.sitePaths([], options).hosted[0]?.url ?? ""}`;
@@ -102,7 +102,7 @@ async function writeRepository(repository: string, entry: string): Promise<void>
   await fs.writeFile(path.join(repository, "theme.ts"), "export default {};\n");
 }
 
-describe("aula web", () => {
+describe("aula dev", () => {
   test("a URL path is the candidates of a file of the site: a folder is its index.html", async () => {
     await using _run = await videoRun(await nodeEngine());
     const { site: engineSite } = getEngine(tested);
@@ -128,7 +128,7 @@ describe("aula web", () => {
 
   test("serves the files of the site: the pages, the site list and the bundle of each video, and 404 for each other path", async () => {
     await using _run = await videoRun(await nodeEngine());
-    await using repositoryFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-web-"));
+    await using repositoryFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-dev-"));
     const repository = repositoryFolder.path;
     await fs.mkdir(path.join(repository, "01-demo", "pictures"), { recursive: true });
     await fs.writeFile(
@@ -264,7 +264,7 @@ describe("aula web", () => {
 
   test("listens on --host and prints a loopback URL when binding 0.0.0.0", async () => {
     await using _run = await videoRun(await nodeEngine());
-    await using repositoryFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-web-host-"));
+    await using repositoryFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-dev-host-"));
     const repository = repositoryFolder.path;
     await fs.mkdir(path.join(repository, "01-demo"), { recursive: true });
     await fs.writeFile(
@@ -309,7 +309,7 @@ describe("aula web", () => {
 
   test("prints each change that it sees: the files of a video, a video added, a new order, a video removed", async () => {
     await using _run = await videoRun(await nodeEngine());
-    await using repositoryFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-web-changes-"));
+    await using repositoryFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-dev-changes-"));
     const repository = repositoryFolder.path;
     /** Writes the video `id` in the folder `folder`; its `index.ts` imports `intro.ts`. */
     const video = async (folder: string, id: string): Promise<void> => {
@@ -383,26 +383,26 @@ describe("aula web", () => {
     };
     try {
       await fs.writeFile(path.join(repository, "01-one", "intro.ts"), 'export const intro = "one, again";\n');
-      expect(await change("01-one/intro.ts", "01-one/intro.ts")).toEqual(["aula web: one changed: intro.ts"]);
+      expect(await change("01-one/intro.ts", "01-one/intro.ts")).toEqual(["aula dev: one changed: intro.ts"]);
 
       await video("03-three", "three");
       await series(["01-one", "02-two", "03-three"]);
       expect(await change("03-three", "index.ts")).toEqual([
-        "aula web: video added: three",
-        "aula web: changed, no video uses it: index.ts",
+        "aula dev: video added: three",
+        "aula dev: changed, no video uses it: index.ts",
       ]);
 
       await series(["02-two", "01-one", "03-three"]);
       expect(await change("index.ts")).toEqual([
-        "aula web: the list of videos changed: order",
-        "aula web: changed, no video uses it: index.ts",
+        "aula dev: the list of videos changed: order",
+        "aula dev: changed, no video uses it: index.ts",
       ]);
 
       await series(["02-two", "01-one"]);
       await fs.rm(path.join(repository, "03-three"), { recursive: true });
       expect(await change("index.ts", "03-three")).toEqual([
-        "aula web: video removed: three",
-        "aula web: changed, no video uses it: index.ts",
+        "aula dev: video removed: three",
+        "aula dev: changed, no video uses it: index.ts",
       ]);
     } finally {
       stop.abort();
@@ -411,29 +411,29 @@ describe("aula web", () => {
   }, 30_000);
 });
 
-/** The example projects: `aula web` in fixtures. */
+/** The example projects: `aula dev` in fixtures. */
 const FIXTURES = fileURLToPath(new URL("../../../../fixtures", import.meta.url));
 /** The built page of the CLI's npm package (aula-player builds it). */
 const PAGE_ASSETS = fileURLToPath(new URL("../../web/site/aula-npm/assets/", import.meta.url));
 /** The asset cache: the server gets the weight file there, as the CLI does. */
 const CACHE = assetCache(process.env, os.homedir());
-/** The element of the data of a page: the one part of a page that differs from `aula site` (the
+/** The element of the data of a page: the one part of a page that differs from `aula build` (the
  * URL of the weight file). */
 const HOSTS = new RegExp(`<script id="${PAGE_DATA_ID}"[^>]*>[^<]*</script>`);
 
 /** The path of `file` (a path of a site) as a URL path. */
 const urlOf = (file: string): string => `/${file.split("/").map(encodeURIComponent).join("/")}`;
 
-// `aula web` in fixtures, as a browser or `curl` gets it (ADR 04): the routes, the headers, and the
-// files, which are the files of `aula site` in fixtures. The files of the asset cache are real.
-describe("aula web in fixtures", () => {
+// `aula dev` in fixtures, as a browser or `curl` gets it (ADR 04): the routes, the headers, and the
+// files, which are the files of `aula build` in fixtures. The files of the asset cache are real.
+describe("aula dev in fixtures", () => {
   const lines: string[] = [];
   const stop = new AbortController();
   let running: Promise<void> | undefined | null;
   let url = "";
   let written: fs.DisposableTempDir | undefined | null;
   let suiteRun: AsyncDisposable | null | undefined;
-  /** The folder of `aula site` in fixtures. */
+  /** The folder of `aula build` in fixtures. */
   /** The HTTP status of each route, one request at a time (a POST sends a text to speak). */
   const statuses = async (
     routes: readonly string[],
@@ -451,7 +451,7 @@ describe("aula web in fixtures", () => {
     return written.path;
   };
 
-  // It builds the site of fixtures two times (esbuild and the engine), for `aula site` and for the
+  // It builds the site of fixtures two times (esbuild and the engine), for `aula build` and for the
   // server: more than the default 10 seconds of a hook on a CI runner.
   beforeAll(async () => {
     suiteRun = await videoRun(await nodeEngine());
@@ -471,16 +471,16 @@ describe("aula web in fixtures", () => {
         hostedFiles: (files) => hostedFiles(base, CACHE, files),
       }),
     );
-    written = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-web-fixtures-"));
-    if (!(await site(capabilities, { folder: FIXTURES, out: written.path, base: null }))) {
-      throw new Error(`aula site in fixtures failed: ${lines.join("\n")}`);
+    written = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-dev-fixtures-"));
+    if (!(await buildSite(capabilities, { folder: FIXTURES, out: written.path, base: null }))) {
+      throw new Error(`aula build in fixtures failed: ${lines.join("\n")}`);
     }
     running = serve(capabilities, { repository: FIXTURES, port: 0, stop: stop.signal });
     const start = lines.length;
     url = await loopbackUrl(lines, start);
     // The server makes its files once, at its start: the tests wait for them here.
     const bundle = await fetch(`${url}/${await listNameAt(url)}`, { method: "HEAD" });
-    if (!bundle.ok) throw new Error(`aula web: the site list is HTTP ${String(bundle.status)}: ${lines.join("\n")}`);
+    if (!bundle.ok) throw new Error(`aula dev: the site list is HTTP ${String(bundle.status)}: ${lines.join("\n")}`);
   }, 60_000);
 
   afterAll(async () => {
@@ -490,7 +490,7 @@ describe("aula web in fixtures", () => {
     await suiteRun?.[Symbol.asyncDispose]();
   });
 
-  test("each file of the site of fixtures has the same bytes on aula web, apart from the hosts of the pages", async () => {
+  test("each file of the site of fixtures has the same bytes on aula dev, apart from the hosts of the pages", async () => {
     await using _run = await videoRun(await nodeEngine());
     const paths = (await fs.readdir(out(), { recursive: true }))
       .filter((file) => statSync(path.join(out(), file)).isFile())
@@ -512,7 +512,7 @@ describe("aula web in fixtures", () => {
           return {
             ...right,
             paths: { ...right.paths, hosted: right.paths.hosted.map((one) => one.path) },
-            // aula web has the copies of the hosted files; this site does not.
+            // aula dev has the copies of the hosted files; this site does not.
             files: right.files.filter((one) => !one.startsWith("aula-cdn/")),
           };
         };
@@ -530,7 +530,7 @@ describe("aula web in fixtures", () => {
     expect(results).toEqual(Object.fromEntries(paths.map((file) => [file, "same"])));
   });
 
-  // `llms.txt`: the same bytes as `aula site` writes (the test above compares each file), served
+  // `llms.txt`: the same bytes as `aula build` writes (the test above compares each file), served
   // as plain text. A video has no Markdown file (#1941): the article view makes its Markdown.
   test("llms.txt is served as plain text and links the article page; no Markdown file is served", async () => {
     await using _run = await videoRun(await nodeEngine());
@@ -562,7 +562,7 @@ describe("aula web in fixtures", () => {
     expect(await statuses(others, "GET")).toEqual(Object.fromEntries(others.map((route) => [route, 404])));
   });
 
-  test("the app pages of the site are the pages of its paths (`paths` of its list), on aula site and on aula web; each other path of a view of a video is 404 (#1281)", async () => {
+  test("the app pages of the site are the pages of its paths (`paths` of its list), on aula build and on aula dev; each other path of a view of a video is 404 (#1281)", async () => {
     await using _run = await videoRun(await nodeEngine());
     const json: SiteListJson = JSON.parse(await fs.readFile(path.join(out(), await listFileIn(out())), "utf8"));
     const right = rightOf(json);

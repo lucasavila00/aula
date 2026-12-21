@@ -1,4 +1,4 @@
-// The app, the same in `aula web` and on a site: the player and its page, the build of the workspace's videos
+// The app, the same in `aula dev` and on a site: the player and its page, the build of the workspace's videos
 // on the worker pool, and the narrator of the build (cue tasks on the same pool). `pageApp` takes the bag of the
 // page (src/services.ts) and what the page's data says of the site (`Site`).
 //
@@ -76,8 +76,8 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
   const splash = getSplashMemoized(capabilities);
   // The splash stays: the app's markup goes beside it.
   capabilities.document.body.insertAdjacentHTML("afterbegin", markup(strings));
-  // Vite's `appBuild` inlines the version tag and an optional commit SHA (Pages sets
-  // `AULA_COMMIT_SHA`; npm and local builds leave it empty). The bug report names them.
+  // Vite's `appBuild` inlines the version tag and an optional commit SHA (the Pages and the npm
+  // workflows set `AULA_COMMIT_SHA`; a local build leaves it empty). The bug report names them.
   const tagEnv = import.meta.env.AULA_BUILD_TAG;
   const commitEnv = import.meta.env.AULA_COMMIT_SHA;
   const tag = typeof tagEnv === "string" ? tagEnv : "";
