@@ -16,7 +16,6 @@ import {
 import { CardFrame } from "../cloud/card-frame.tsx";
 import { PageStory, storyCapabilities } from "../cloud/inertia.tsx";
 import {
-  artifacts,
   card,
   codeMode,
   draft,
@@ -24,6 +23,7 @@ import {
   draftVideos,
   history,
   home,
+  http,
   newProject,
   project,
   PROJECT_NAME,
@@ -121,5 +121,7 @@ export const VideoCard = {
 } satisfies Story;
 export const CodeMode = {
   name: "Code mode",
-  render: () => <PageStory component={Branch} name="Branch" props={{ ...codeMode, ...bag }} artifacts={artifacts} />,
+  render: () => (
+    <PageStory component={Branch} name="Branch" props={{ ...codeMode, capabilities: { ...storyCapabilities, http } }} />
+  ),
 } satisfies Story;

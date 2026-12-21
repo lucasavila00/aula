@@ -36,9 +36,8 @@ import type {
   VideoProps,
   VideosProps,
 } from "aula-cloud-core";
-import { behindWarning, changesLine, cloudApp } from "aula-cloud-core";
+import { ARTIFACTS_API, behindWarning, changesLine, cloudApp, libraryArtifactsPath } from "aula-cloud-core";
 import type { TopBarLevel } from "aula-ui/data";
-import type { StoryArtifacts } from "../../../aula-cloud-client/src/pages.tsx";
 
 /** The real origin of the fixture links; links are placeholders in Storybook. */
 const APP = "https://videos.example.test";
@@ -233,40 +232,40 @@ const mockRepos: Record<string, MockRepoFixture> = {
   "empty-repo": { branch: "main", commits: [] },
 };
 
-/** The fake `fetch` that ArtifactsProvider uses in the stories: it answers from the mock
+/** The fake `http` of the bag of a story, for the git views: it answers from the mock
  * repositories `repos` and wraps each answer in the HTTP envelope that the proxy transport expects. */
-export function storyArtifactsOf(repos: Record<string, MockRepoFixture>): NonNullable<StoryArtifacts["artifacts"]> {
+export function storyHttpOf(repos: Record<string, MockRepoFixture>): typeof fetch {
   const transport = createMockArtifactsTransport({
     latencyMs: 0,
     includeDefaultData: false,
     repos: { default: repos },
   });
-  return {
-    fetch: async (input) => {
-      const url = new URL(
-        typeof input === "string" ? input : input instanceof URL ? input.href : input.url,
-        "https://storybook.test",
-      );
-      const path = url.pathname.slice("/api/artifacts".length);
-      const query = Object.fromEntries(url.searchParams);
-      const result = await transport.request({ method: "GET", path, query });
-      if (path.includes("/raw/") || path.includes("/blob/") || path.endsWith("/file")) {
-        const body = result.data instanceof Uint8Array ? new TextDecoder().decode(result.data) : String(result.data);
-        return new Response(body, {
-          status: 200,
-          headers: { "content-type": result.contentType ?? "application/octet-stream" },
-        });
-      }
-      return Response.json({
-        success: true,
-        result: result.data,
-        ...(result.resultInfo == null ? {} : { result_info: result.resultInfo }),
+  return async (input) => {
+    const url = new URL(
+      typeof input === "string" ? input : input instanceof URL ? input.href : input.url,
+      "https://storybook.test",
+    );
+    const libraryPath = libraryArtifactsPath(url.pathname);
+    if (libraryPath == null) return new Response("not found", { status: 404 });
+    const path = libraryPath.slice(ARTIFACTS_API.length);
+    const query = Object.fromEntries(url.searchParams);
+    const result = await transport.request({ method: "GET", path, query });
+    if (path.includes("/raw/") || path.includes("/blob/") || path.endsWith("/file")) {
+      const body = result.data instanceof Uint8Array ? new TextDecoder().decode(result.data) : String(result.data);
+      return new Response(body, {
+        status: 200,
+        headers: { "content-type": result.contentType ?? "application/octet-stream" },
       });
-    },
+    }
+    return Response.json({
+      success: true,
+      result: result.data,
+      ...(result.resultInfo == null ? {} : { result_info: result.resultInfo }),
+    });
   };
 }
 
-export const storyArtifacts = storyArtifactsOf(mockRepos);
+export const storyHttp = storyHttpOf(mockRepos);
 
 type PageBase = Pick<PageProps, "bar">;
 

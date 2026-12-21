@@ -21,9 +21,11 @@
 import type { Capabilities } from "@beff/diy";
 import { type AuthorizeRule, createArtifactsHandler } from "@cloudflare/artifacts/server";
 import {
+  ARTIFACTS_API,
   changesLine,
   cloudApp,
   COMMITS_PER_PAGE,
+  libraryArtifactsPath,
   splitCodePath,
   stillUrl,
   videoAt,
@@ -134,7 +136,6 @@ type Allowed = FetchCapability | WallClockCapability | BindingsCapability | RunS
 
 /** The namespace of the binding ARTIFACTS, as the handler and the block name it. */
 const NAMESPACE = "default";
-const API = "/api/artifacts";
 
 /** The handler of the reads of the git views, one for each binding. */
 const handlers = new WeakMap<Artifacts, (request: Request) => Promise<Response>>();
@@ -150,7 +151,7 @@ function artifactsHandler(
       : { allowed: false, status: 401, message: "sign in again" };
   const handler = createArtifactsHandler({
     namespaces: { [NAMESPACE]: capabilities.bindings.ARTIFACTS },
-    basePath: API,
+    basePath: ARTIFACTS_API,
     authorize: {
       namespaces: false,
       namespace: false,
@@ -1472,11 +1473,14 @@ export async function web(capabilities: Capabilities<Allowed>, request: Request)
   const { pathname } = url;
   if (pathname === "/login") return login(capabilities, url);
   if (pathname === "/signed-out") return signedOut(capabilities);
-  if (pathname.startsWith(`${API}/`)) {
+  if (pathname.startsWith(`${ARTIFACTS_API}/`)) {
     const named = /^\/api\/artifacts\/namespaces\/[^/]+\/repos\/([^/]+)/.exec(pathname)?.[1];
     const name = named == null ? null : decodePath(named);
     if (name != null && (await archivedRepository(capabilities, name)) != null) return text(404, "not found");
-    return artifactsHandler(capabilities)(request);
+    const path = libraryArtifactsPath(pathname);
+    if (path == null) return text(404, "not found");
+    url.pathname = path;
+    return artifactsHandler(capabilities)(new Request(url, request));
   }
   // A link of an archived repository is gone for everyone, also with no session. The page of the
   // link decodes its whole path (`/r/finance%2Fvideo/`), so this check does too.
