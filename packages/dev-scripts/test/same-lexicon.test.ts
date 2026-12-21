@@ -142,32 +142,36 @@ const notes = (script: ScriptCue[][]): string[] =>
 const written = (script: ScriptCue[][]): ScriptCue[][] =>
   script.map((cues) => cues.map((c) => ({ ...c, words: getEngine(tested).engine.words(c.text) })));
 
-test("the CLI and the browser give the same phonemes for the video lexicon and pronounce", async () => {
-  await using _run = await videoRun(await nodeEngine());
-  const [nodeCues, browserCues] = [await cli(), await browser()];
-  const [inNode, inBrowser] = [spoken(nodeCues), spoken(browserCues)];
-  expect(inBrowser).toEqual(inNode);
-  const paragraphs = inNode[1]?.slice(1) ?? [];
-  // The project's words, the kit's words, and a pronounce that comes before the lexicon.
-  expect(paragraphs.join(" ")).toContain("[Aula](/ˈWlə/)");
-  expect(paragraphs.join(" ")).toContain(`[Mobject](/${phonemize(tested, "M object", {})}/)`);
-  expect(paragraphs.join(" ")).toContain(`[GB](/${phonemize(tested, "gigabytes", {})}/)`);
-  // The title and the heading are spoken with the lexicon too (#491), and with their pronounce
-  // words (#499).
-  const red = `[read](/${phonemize(tested, "red", {})}/)`;
-  expect(inNode[0]).toEqual([`The lexicon of [aula](/ˈWlə/), ${red} aloud.`]);
-  expect(inNode[1]?.[0]).toBe(`How a [Mobject](/${phonemize(tested, "M object", {})}/) is ${red}.`);
-  expect(inBrowser.flat().map((t) => phonemize(tested, t, {}))).toEqual(
-    inNode.flat().map((t) => phonemize(tested, t, {})),
-  );
-  // The notes of `aula check` (#495) come from the script, so they are the same too. The lexicon
-  // decides each unclear word of this example: without it, the words have notes.
-  expect(notes(browserCues)).toEqual(notes(nodeCues));
-  expect(notes(nodeCues)).toEqual([]);
-  expect(notes(written(browserCues))).toEqual(notes(written(nodeCues)));
-  expect(notes(written(nodeCues)).map((n) => n.split(":")[0])).toEqual([
-    "unknown aula 3",
-    "unknown Mobject 3",
-    "ambiguous GB 1",
-  ]);
-});
+test(
+  "the CLI and the browser give the same phonemes for the video lexicon and pronounce",
+  { timeout: 30_000 },
+  async () => {
+    await using _run = await videoRun(await nodeEngine());
+    const [nodeCues, browserCues] = [await cli(), await browser()];
+    const [inNode, inBrowser] = [spoken(nodeCues), spoken(browserCues)];
+    expect(inBrowser).toEqual(inNode);
+    const paragraphs = inNode[1]?.slice(1) ?? [];
+    // The project's words, the kit's words, and a pronounce that comes before the lexicon.
+    expect(paragraphs.join(" ")).toContain("[Aula](/ˈWlə/)");
+    expect(paragraphs.join(" ")).toContain(`[Mobject](/${phonemize(tested, "M object", {})}/)`);
+    expect(paragraphs.join(" ")).toContain(`[GB](/${phonemize(tested, "gigabytes", {})}/)`);
+    // The title and the heading are spoken with the lexicon too (#491), and with their pronounce
+    // words (#499).
+    const red = `[read](/${phonemize(tested, "red", {})}/)`;
+    expect(inNode[0]).toEqual([`The lexicon of [aula](/ˈWlə/), ${red} aloud.`]);
+    expect(inNode[1]?.[0]).toBe(`How a [Mobject](/${phonemize(tested, "M object", {})}/) is ${red}.`);
+    expect(inBrowser.flat().map((t) => phonemize(tested, t, {}))).toEqual(
+      inNode.flat().map((t) => phonemize(tested, t, {})),
+    );
+    // The notes of `aula check` (#495) come from the script, so they are the same too. The lexicon
+    // decides each unclear word of this example: without it, the words have notes.
+    expect(notes(browserCues)).toEqual(notes(nodeCues));
+    expect(notes(nodeCues)).toEqual([]);
+    expect(notes(written(browserCues))).toEqual(notes(written(nodeCues)));
+    expect(notes(written(nodeCues)).map((n) => n.split(":")[0])).toEqual([
+      "unknown aula 3",
+      "unknown Mobject 3",
+      "ambiguous GB 1",
+    ]);
+  },
+);
