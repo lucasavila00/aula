@@ -261,6 +261,14 @@ type TabItem = {
   readonly icon: IconName;
 };
 
+/** Scrolls a row of tabs that is wider than the screen to its current tab. A ref callback: it runs
+ * when the page opens. */
+const showCurrentTab = (row: HTMLElement | null | undefined): void => {
+  const current = row?.querySelector<HTMLElement>("[aria-current=page]");
+  if (row == null || current == null) return;
+  row.scrollTo({ left: current.offsetLeft + current.offsetWidth - row.clientWidth });
+};
+
 /** The tabs of a page: each is a link of the app (Inertia), the current one marked. Each tab
  * draws its icon before its name. The icon of the selected tab has the colour of its name. */
 function Tabs({
@@ -275,7 +283,7 @@ function Tabs({
   tabs: readonly TabItem[];
 }) {
   return (
-    <nav aria-label={label} className="-mx-3 flex items-center gap-1 overflow-x-auto">
+    <nav ref={showCurrentTab} aria-label={label} className="relative -mx-3 flex items-center gap-1 overflow-x-auto">
       {tabs.map(({ id, link, label: text, icon }) => (
         <Link
           key={id}
@@ -317,8 +325,8 @@ function HomeTabs({
 
 type RepositoryTab = "videos" | "code" | "branches" | "builds" | "deployments" | "history";
 
-/** The tabs of a project: Videos, Drafts, Code, Builds and Deployments with code mode on, and
- * History (the versions of main). */
+/** The tabs of a project: Videos, Drafts and History (the versions of main), then Code, Builds and
+ * Deployments with code mode on. */
 function RepositoryTabs({
   capabilities,
   repository,
@@ -333,6 +341,7 @@ function RepositoryTabs({
   const tabs: TabItem[] = [
     { id: "videos", link: { to: "/projects/{repository}", params }, label: "Videos", icon: "video" },
     { id: "branches", link: { to: "/projects/{repository}/drafts", params }, label: "Drafts", icon: "draft" },
+    { id: "history", link: { to: "/projects/{repository}/history", params }, label: "History", icon: "version" },
   ];
   if (bar.codeMode) {
     tabs.push(
@@ -346,12 +355,6 @@ function RepositoryTabs({
       },
     );
   }
-  tabs.push({
-    id: "history",
-    link: { to: "/projects/{repository}/history", params },
-    label: "History",
-    icon: "version",
-  });
   return <Tabs capabilities={capabilities} label="Project tabs" current={current} tabs={tabs} />;
 }
 
@@ -390,7 +393,7 @@ function Shell({
   );
 }
 
-/** A page of a project (Videos, Drafts, Code, Builds, History): the top bar and the tabs of the
+/** A page of a project (Videos, Drafts, History, Code, Builds): the top bar and the tabs of the
  * project, then the page. */
 function ProjectShell({
   capabilities,
