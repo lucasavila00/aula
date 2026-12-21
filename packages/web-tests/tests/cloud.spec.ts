@@ -1059,6 +1059,10 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
         '"private": true,\n  "scripts": { "postinstall": "node npm-id-install.cjs" },',
       );
     });
+    await branch("local-initial", base, async () => {
+      await edit("aula.json", '"language": "en"', `"language": "en", "cloud": "${APP}"`);
+      await edit("theme.ts", "cloud-aura2/pandora", "aula/emma");
+    });
     // The dev AI fails a text with the word xyzzy in the narration step.
     await branch("mute", base, () => edit(CHAPTER, "say`it owes deposits.`", "say`it owes xyzzy deposits.`"));
     // Code of the repository: npm ci runs the preinstall script of the repository's package.json.
@@ -1164,6 +1168,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
         })
       ).status,
     ).toBe(404);
+    expect(await listed("finance", "local-initial")).toContain("choose a cloud voice");
     const mute = await listed("finance", "mute");
     expect(mute).toContain("aula narrate failed");
     expect(mute).toContain("Cloudflare AI (@cf/deepgram/aura-2-en)");
@@ -1638,15 +1643,6 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
   await test.step("Play of a card plays the video in the card, from the media origin only; the code of the video calls no tool", async () => {
     const link = preview("carol/columns", "two-columns");
     const callsBeforePlay = aiCalls().length;
-    const localInitial = await tool(bearer, "narrators", {
-      repository: "finance",
-      commit: commits["carol/columns"] ?? "",
-      video: "two-columns",
-      narrator: "aula/emma",
-      preNarrators: ["cloud-aura2/pandora", "aula/emma"],
-    });
-    expect(localInitial.refused).toBe(true);
-    expect(localInitial.text).toContain("choose a cloud voice");
     const mainBefore = main();
     await using chat = { page: await page.context().newPage(), [Symbol.asyncDispose]: () => chat.page.close() };
     const { view, log } = await showInHost(chat.page, bearer, [link]);
@@ -2439,7 +2435,25 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(main()).toBe(merge);
   });
 
-  await test.step("a narrator edit reuses the site and pre-narrates a catalog voice without a provider call", async () => {
+  await test.step("with cloud, an editor must prepare an offered cloud voice as the initial narrator", async () => {
+    const change = {
+      repository: "finance",
+      commit: commits["carol/columns"] ?? "",
+      video: "two-columns",
+      preNarrators: ["cloud-aura2/pandora", "aula/emma"],
+    };
+    const localInitial = await tool(bearer, "narrators", { ...change, narrator: "aula/emma" });
+    expect(localInitial.refused).toBe(true);
+    expect(localInitial.text).toContain("choose a cloud voice");
+    const unprepared = await tool(bearer, "narrators", { ...change, narrator: "cloud-gemini/kore" });
+    expect(unprepared.refused).toBe(true);
+    expect(unprepared.text).toContain("include the initial narrator");
+    const prepared = await tool(bearer, "narrators", { ...change, narrator: "cloud-aura2/pandora" });
+    expect(prepared.refused, prepared.text).toBe(false);
+    expect(prepared.text).toContain("passed");
+  });
+
+  await test.step("without cloud, a local initial narrator edit reuses the site and pre-narrates a catalog voice without a provider call", async () => {
     const available = await tool(bearer, "voices", {});
     expect(available.refused, available.text).toBe(false);
     expect(available.text).toContain("cloud-gemini/kore");
