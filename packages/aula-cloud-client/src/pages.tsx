@@ -864,7 +864,8 @@ function StateDot({ state, check }: { readonly state: DraftState; readonly check
   );
 }
 
-/** The Drafts tab: every draft of the project, newest first. A row opens the draft page. */
+/** The Drafts tab: every draft of the project, newest first. A row opens the draft page. Code mode
+ * adds the id of each draft. */
 export function Branches({
   capabilities,
   bar,
@@ -881,7 +882,7 @@ export function Branches({
             <Table.Header>
               <Table.Row>
                 <Table.Head>Draft</Table.Head>
-                <Table.Head className="upto640:hidden">Id</Table.Head>
+                {bar.codeMode && <Table.Head className="upto640:hidden">Id</Table.Head>}
                 <Table.Head>Updated</Table.Head>
               </Table.Row>
             </Table.Header>
@@ -909,13 +910,17 @@ export function Branches({
                           >
                             {draft.name}
                           </Link>
-                          <span className="hidden font-mono text-kumo-subtle upto640:inline">{draft.branch}</span>
+                          {bar.codeMode && (
+                            <span className="hidden font-mono text-kumo-subtle upto640:inline">{draft.branch}</span>
+                          )}
                         </span>
                       </span>
                     </Table.Cell>
-                    <Table.Cell className="upto640:hidden">
-                      <span className="font-mono text-kumo-subtle">{draft.branch}</span>
-                    </Table.Cell>
+                    {bar.codeMode && (
+                      <Table.Cell className="upto640:hidden">
+                        <span className="font-mono text-kumo-subtle">{draft.branch}</span>
+                      </Table.Cell>
+                    )}
                     <Table.Cell>
                       <time className="whitespace-nowrap" dateTime={draft.time} title={shortTime(draft.time)}>
                         {draft.updated}
@@ -950,6 +955,9 @@ function BranchDiff({ repository, base, head }: { repository: string; base: stri
     </div>
   );
 }
+
+/** What a page says while a build runs: Retry is disabled then. */
+const NOT_FINISHED = "The build is not finished yet.";
 
 /** The body of a Retry of a pipeline by hand: a new pipeline of the same kind and input, then the page of the
  * new pipeline or of the commit. */
@@ -1166,7 +1174,7 @@ function HeadBanner({
   );
 }
 
-/** The page of a draft, in the order of a review: its name and branch with Close and Publish, why
+/** The page of a draft, in the order of a review: its name with Close and Publish, why
  * Publish refused, its errors in code mode, its two tabs (Changes from its base, the default, and
  * the Videos of its newest passed build), and in code mode the commits that Publish squashes.
  * Rename draft is in the menu of the top bar. Code mode adds the ids, the commit hash and the code
@@ -1253,8 +1261,12 @@ export function Branch({
             </span>
           </div>
           <p className={`flex flex-wrap items-center gap-2 ${SMALL}`}>
-            <span className="font-mono text-[13px]">{branch}</span>
-            <span aria-hidden="true">·</span>
+            {bar.codeMode && (
+              <>
+                <span className="font-mono text-[13px]">{branch}</span>
+                <span aria-hidden="true">·</span>
+              </>
+            )}
             <span>{author}</span>
             <span aria-hidden="true">·</span>
             <time dateTime={time} title={shortTime(time)}>
@@ -1462,8 +1474,8 @@ const commitBody = (message: string): string => {
 };
 
 /** The history of a draft, newest first: each change with its author and time. Code mode
- * also shows the short hash and the state of the build. The author of a commit of main is who
- * published it. A page has 30 commits. */
+ * also shows the branch, the short hash and the state of the build. The author of a commit of main
+ * is who published it. A page has 30 commits. */
 export function Commits({
   capabilities,
   bar,
@@ -1499,7 +1511,7 @@ export function Commits({
             </>
           )}
         </Text>
-        {!published && <span className="font-mono text-sm text-kumo-subtle">{branch}</span>}
+        {bar.codeMode && !published && <span className="font-mono text-sm text-kumo-subtle">{branch}</span>}
       </div>
       {commits.length === 0 ? (
         <Empty
@@ -1597,7 +1609,8 @@ export function Commit({
   behind,
   retryable,
 }: CommitProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
-  const body = commitBody(commit.message);
+  // The body of a commit of main is the trailers of its version: ids, for code mode.
+  const body = bar.codeMode || branch !== "main" ? commitBody(commit.message) : "";
   const latest = newestPipeline(commit.pipelines);
   const retry = useAction(capabilities, "/actions/pipeline/retry");
   return (
@@ -1621,7 +1634,7 @@ export function Commit({
         </pre>
       )}
       <div className="flex flex-wrap items-center gap-2 text-sm text-kumo-subtle">
-        {branch != null && branch !== "main" && (
+        {branch != null && name != null && branch !== "main" && (
           <>
             <Link
               capabilities={capabilities}
@@ -1629,9 +1642,9 @@ export function Commit({
               params={{ repository, branch }}
               className="text-kumo-link hover:underline"
             >
-              {name ?? branch}
+              {name}
             </Link>
-            <span className="font-mono">{branch}</span>
+            {bar.codeMode && <span className="font-mono">{branch}</span>}
             <span aria-hidden="true">·</span>
           </>
         )}
@@ -1666,7 +1679,7 @@ export function Commit({
                 onClick={() => void retry.submit(retryOf(latest, "commit"))}
                 loading={retry.pending}
                 disabled={!retryable}
-                title={retryable ? undefined : "A pipeline of this commit is not ended."}
+                title={retryable ? undefined : NOT_FINISHED}
               >
                 Retry
               </Button>
@@ -1847,93 +1860,109 @@ export function RepositoryDeployments({
   );
 }
 
-/** The page of one pipeline. For the person, the build is one item: its state, its errors, its video
- * links and its version, and one Retry that runs again from the first step that did not pass. Code
- * mode also shows the steps: each with its state, its time and its error, and "Run from <step>". */
+/** What a build is of: the version that it published, or its draft by its name. */
+function BuildSubject({
+  capabilities,
+  pipeline,
+  name,
+}: {
+  capabilities: Capabilities<CloudInertiaCapability>;
+  pipeline: PipelineRow;
+  name: string;
+}) {
+  const className = "text-kumo-link hover:underline";
+  if (pipeline.version != null) {
+    return (
+      <Link
+        capabilities={capabilities}
+        to="/projects/{repository}/history/{version}"
+        params={{ repository: pipeline.project, version: pipeline.version }}
+        className={className}
+      >
+        version {String(pipeline.version)}
+      </Link>
+    );
+  }
+  if (pipeline.branch === "main") return "the published version";
+  return (
+    <Link
+      capabilities={capabilities}
+      to="/projects/{repository}/drafts/{...branch}"
+      params={{ repository: pipeline.project, branch: pipeline.branch }}
+      className={className}
+    >
+      {name}
+    </Link>
+  );
+}
+
+/** The page of one pipeline. For the person, the build is one item: its draft or its version, its
+ * state, the step that failed, its errors, its video links, and one Retry that runs again from the
+ * first step that did not pass. Code mode adds the ids, the times and the steps: each with its state,
+ * its time and its error, and "Run from <step>". */
 export function Pipeline({
   capabilities,
   bar,
   pipeline,
+  name,
   retryable,
 }: PipelineProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
   const retry = useAction(capabilities, "/actions/pipeline/retry");
+  const active = pipeline.state === "accepted" || pipeline.state === "queued" || pipeline.state === "running";
+  const shownStep = pipeline.step != null && (bar.codeMode || !active) ? pipeline.step : null;
   return (
     <Shell capabilities={capabilities} bar={bar}>
       <div className="flex flex-wrap items-center gap-3">
-        <Text variant="heading" size="lg">
-          {pipeline.kind} <span className="font-mono text-[16px]">{pipeline.commit.slice(0, 7)}</span>{" "}
-          <span className="font-mono text-[16px]">#{String(pipeline.n)}</span>
+        <Text variant="heading" size="lg" as="h1">
+          Build of <BuildSubject capabilities={capabilities} pipeline={pipeline} name={name} />
         </Text>
         <PipelineStateBadge state={pipeline.state} />
+        {bar.codeMode && <CodeId>{`${pipeline.commit.slice(0, 7)} #${String(pipeline.n)}`}</CodeId>}
         <Button
           variant="secondary"
           className="ml-auto"
           onClick={() => void retry.submit(retryOf(pipeline, "pipeline"))}
           loading={retry.pending}
           disabled={!retryable}
-          title={retryable ? undefined : "A pipeline of this commit is not ended."}
+          title={retryable ? undefined : NOT_FINISHED}
         >
           Retry
         </Button>
       </div>
-      <dl className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-2 text-[14px] leading-5">
-        <dt className="text-kumo-subtle">Project</dt>
-        <dd>
-          <Link capabilities={capabilities} to="/projects/{repository}" params={{ repository: pipeline.project }}>
-            {pipeline.projectName}
-          </Link>
-        </dd>
-        <dt className="text-kumo-subtle">Draft</dt>
-        <dd>
-          <Link
-            capabilities={capabilities}
-            to="/projects/{repository}/drafts/{...branch}"
-            params={{ repository: pipeline.project, branch: pipeline.branch }}
-          >
-            {pipeline.branch}
-          </Link>
-        </dd>
-        <dt className="text-kumo-subtle">Commit</dt>
-        <dd>
-          <Text variant="mono-secondary">{pipeline.commit}</Text>
-        </dd>
-        <dt className="text-kumo-subtle">Pipeline</dt>
-        <dd>
-          <Text variant="mono-secondary">{pipeline.id}</Text>
-        </dd>
-        <dt className="text-kumo-subtle">Started</dt>
-        <dd>{pipeline.time}</dd>
-        {pipeline.endedTime != null && (
-          <>
-            <dt className="text-kumo-subtle">Ended</dt>
-            <dd>{pipeline.endedTime}</dd>
-          </>
-        )}
-        {bar.codeMode && pipeline.step != null && (
-          <>
-            <dt className="text-kumo-subtle">
-              {pipeline.state === "accepted" || pipeline.state === "queued" || pipeline.state === "running"
-                ? "Step"
-                : "Failed step"}
-            </dt>
-            <dd>{pipeline.step}</dd>
-          </>
-        )}
-        {pipeline.version != null && (
-          <>
-            <dt className="text-kumo-subtle">Version</dt>
-            <dd>
-              <Link
-                capabilities={capabilities}
-                to="/projects/{repository}/history/{version}"
-                params={{ repository: pipeline.project, version: pipeline.version }}
-              >
-                Version {String(pipeline.version)}
-              </Link>
-            </dd>
-          </>
-        )}
-      </dl>
+      {(bar.codeMode || shownStep != null) && (
+        <dl className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-2 text-[14px] leading-5">
+          {bar.codeMode && (
+            <>
+              <dt className="text-kumo-subtle">Project</dt>
+              <dd>
+                <Link capabilities={capabilities} to="/projects/{repository}" params={{ repository: pipeline.project }}>
+                  {pipeline.projectName}
+                </Link>
+              </dd>
+              <dt className="text-kumo-subtle">Branch</dt>
+              <dd className="font-mono text-[13px] text-kumo-subtle">{pipeline.branch}</dd>
+              <dt className="text-kumo-subtle">Commit</dt>
+              <dd className="font-mono text-[13px] break-all text-kumo-subtle">{pipeline.commit}</dd>
+              <dt className="text-kumo-subtle">Pipeline</dt>
+              <dd className="font-mono text-[13px] break-all text-kumo-subtle">{pipeline.id}</dd>
+              <dt className="text-kumo-subtle">Started</dt>
+              <dd>{pipeline.time}</dd>
+              {pipeline.endedTime != null && (
+                <>
+                  <dt className="text-kumo-subtle">Ended</dt>
+                  <dd>{pipeline.endedTime}</dd>
+                </>
+              )}
+            </>
+          )}
+          {shownStep != null && (
+            <>
+              <dt className="text-kumo-subtle">{active ? "Step" : "Failed step"}</dt>
+              <dd>{shownStep}</dd>
+            </>
+          )}
+        </dl>
+      )}
       {bar.codeMode && (
         <section aria-label="Pipeline steps" className="flex flex-col gap-2">
           <Text variant="heading">Pipeline steps</Text>
@@ -1992,9 +2021,7 @@ export function Pipeline({
           </ul>
         </section>
       )}
-      {(pipeline.state === "accepted" || pipeline.state === "queued" || pipeline.state === "running") && (
-        <p className="text-kumo-subtle">The pipeline is not ended.</p>
-      )}
+      {active && <p className="text-kumo-subtle">{NOT_FINISHED}</p>}
     </Shell>
   );
 }

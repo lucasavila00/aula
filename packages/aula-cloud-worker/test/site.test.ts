@@ -54,7 +54,12 @@ test("readSite keeps the record in memory, and fileBody serves a sub-range of th
   const tar = Uint8Array.from({ length: 500 }, (_, at) => at % 256);
   tar.set(json, 100);
   const file = { offset: 100, size: json.length, type: "application/json" };
-  const record = { aula: "1.2.3", player: "0".repeat(64), lite: "lite.html", files: { "v/aula-bundle.json": file } };
+  const record = {
+    aula: "1.2.3",
+    player: "0".repeat(64),
+    lite: "lite.html",
+    files: { "v/aula-bundle-0a1b2c3d.json": file },
+  };
   const { bucket, getCount } = bucketWith({
     "sites/abc.json": encoder.encode(JSON.stringify(record)),
     "sites/abc.tar": tar,
@@ -69,17 +74,17 @@ test("readSite keeps the record in memory, and fileBody serves a sub-range of th
   expect(getCount()).toBe(1);
   expect(await readSite(capabilities, "missing")).toBeNull();
 
-  const full = await fileBody(capabilities, site, "v/aula-bundle.json", null);
+  const full = await fileBody(capabilities, site, "v/aula-bundle-0a1b2c3d.json", null);
   expect(full?.status).toBe(200);
   expect(await full?.arrayBuffer()).toEqual(tar.subarray(100, 100 + json.length).buffer);
   expect(full?.headers.get("content-type")).toBe("application/json");
 
-  const part = await fileBody(capabilities, site, "v/aula-bundle.json", "bytes=10-19");
+  const part = await fileBody(capabilities, site, "v/aula-bundle-0a1b2c3d.json", "bytes=10-19");
   expect(part?.status).toBe(206);
   expect(part?.headers.get("content-range")).toBe(`bytes 10-19/${String(json.length)}`);
   expect(new Uint8Array((await part?.arrayBuffer()) ?? [])).toEqual(tar.subarray(110, 120));
 
-  const refused = await fileBody(capabilities, site, "v/aula-bundle.json", `bytes=${String(json.length)}-`);
+  const refused = await fileBody(capabilities, site, "v/aula-bundle-0a1b2c3d.json", `bytes=${String(json.length)}-`);
   expect(refused?.status).toBe(416);
   expect(refused?.headers.get("content-range")).toBe(`bytes */${String(json.length)}`);
   expect(await fileBody(capabilities, site, "missing", null)).toBeNull();

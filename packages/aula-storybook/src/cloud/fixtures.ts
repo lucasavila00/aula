@@ -409,6 +409,11 @@ export const branchesTypicalWriter: BranchesProps = {
   repository: "demo-videos",
   branches: typicalBranches,
 };
+export const branchesCodeModeOff: BranchesProps = {
+  ...page(projectPath("demo-videos"), { codeMode: false }),
+  repository: "demo-videos",
+  branches: everyState,
+};
 export const branchesEveryState: BranchesProps = {
   ...page(projectPath("demo-videos")),
   repository: "demo-videos",
@@ -931,6 +936,10 @@ export const commitsTypicalWriter: CommitsProps = {
   offset: 0,
   hasMore: false,
 };
+export const commitsCodeModeOff: CommitsProps = {
+  ...commitsTypicalWriter,
+  ...page(projectPath("demo-videos"), { codeMode: false }),
+};
 export const commitsEmptyWriter: CommitsProps = {
   ...page(projectPath("demo-videos")),
   repository: "demo-videos",
@@ -1358,11 +1367,13 @@ export const repositoryDeploymentsLongNames: RepositoryDeploymentsProps = {
 export const pipelineTypicalWriter: PipelineProps = {
   ...page(projectPath("demo-videos")),
   pipeline: typicalPipelineDetail("passed", "demo-videos"),
+  name: "Add the docs page and its screenshots",
   retryable: true,
 };
 export const pipelineFailedBuild: PipelineProps = {
   ...page(projectPath("demo-videos")),
   pipeline: typicalPipelineDetail("failed", "demo-videos"),
+  name: "Add the docs page and its screenshots",
   retryable: true,
 };
 /** A failed build outside code mode: one item, with its state, its errors and Retry. */
@@ -1371,6 +1382,7 @@ export const pipelineFailedBuildPlain: PipelineProps = {
     codeMode: false,
   }),
   pipeline: typicalPipelineDetail("failed", "demo-videos"),
+  name: "Add the docs page and its screenshots",
   retryable: true,
 };
 export const pipelineStopped: PipelineProps = {
@@ -1382,6 +1394,7 @@ export const pipelineStopped: PipelineProps = {
     error: "the build stopped:",
     errors: "the build stopped:\nthe Container stopped in the middle of the narration",
   },
+  name: "Add the docs page and its screenshots",
   retryable: true,
 };
 export const pipelineNotStarted: PipelineProps = {
@@ -1392,16 +1405,19 @@ export const pipelineNotStarted: PipelineProps = {
     step: "Not started",
     queued_at: null,
   },
+  name: "Add the docs page and its screenshots",
   retryable: false,
 };
 export const pipelineQueued: PipelineProps = {
   ...page(projectPath("demo-videos")),
   pipeline: { ...typicalPipelineDetail("running", "demo-videos"), state: "queued", step: "In the queue" },
+  name: "Add the docs page and its screenshots",
   retryable: false,
 };
 export const pipelineBuilding: PipelineProps = {
   ...page(projectPath("demo-videos")),
   pipeline: typicalPipelineDetail("running", "demo-videos"),
+  name: "Add the docs page and its screenshots",
   retryable: false,
 };
 export const pipelineLongNames: PipelineProps = {
@@ -1415,6 +1431,7 @@ export const pipelineLongNames: PipelineProps = {
     step: "aula check in chapter a-very-long-chapter-name",
     errors: `aula check failed in chapter a-very-long-chapter-name:\n${failed.errors}`,
   },
+  name: "Add the docs page and its screenshots",
   retryable: true,
 };
 
@@ -1551,7 +1568,7 @@ export const errorNotFound: ErrorProps = {
 export const errorConflict: ErrorProps = {
   ...page(errorPath),
   status: 409,
-  message: "a pipeline that is not ended (build 3 is running)",
+  message: "this build cannot run again now: load its page again",
 };
 
 // The MCP card of the tool show.
@@ -1561,8 +1578,7 @@ export const cardDraft: Card = {
   title: "Getting started",
   repository: "demo-videos",
   repositoryName: projectName("demo-videos"),
-  branches: ["feature/add-docs"],
-  base: DEMO_MAIN,
+  drafts: ["Add the docs page and its screenshots"],
 };
 export const cardOlderAula: Card = {
   ...cardDraft,

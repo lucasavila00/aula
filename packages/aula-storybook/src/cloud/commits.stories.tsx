@@ -5,6 +5,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Commits } from "../../../aula-cloud-client/src/pages.tsx";
 
 import {
+  commitsCodeModeOff,
   commitsEmptyWriter,
   commitsLaterPageWriter,
   commitsLongNames,
@@ -29,5 +30,6 @@ export const Empty: Story = { args: commitsEmptyWriter };
 export const Typical: Story = { args: commitsTypicalWriter };
 export const Writer: Story = { args: commitsTypicalWriter };
 export const LongNames: Story = { args: commitsLongNames };
+export const CodeModeOff: Story = { args: commitsCodeModeOff };
 export const More: Story = { args: commitsMoreWriter };
 export const LaterPage: Story = { args: commitsLaterPageWriter };

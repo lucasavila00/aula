@@ -28,10 +28,11 @@ import type { ListedWorkspace } from "./videos.ts";
 import { type LoadFile, type LocalVideo, loadBuiltVideos, loadProject, workspaceHost } from "./workspace.ts";
 
 /** A video of the site list: its id, and the URL of the folder of its bundle from the site root
- * (`<id>/`). */
+ * (`<id>/`), and the name of its manifest in that folder (`aula-bundle-<hash>.json`). */
 export interface ListedBundle {
   id: string;
   bundle: string;
+  manifest: string;
 }
 
 /** The site list as the build reads it: the version of aula of the player, and the videos of the
@@ -43,16 +44,16 @@ export interface SiteBundles {
 
 /** One snapshot of the files of the page: its site list (null when the page has no files; a Left
  * has the diagnostics of the code), and the bytes of a file of the bundle of a video, by its path
- * from the folder of the bundle (`aula-bundle.json`, `media/a.png`). */
+ * from the folder of the bundle (`aula-bundle-<hash>.json`, `media/a-<hash>.png`). */
 export interface WorkspaceFiles {
   videos(): Promise<Either<Diagnostic[], SiteBundles> | null | undefined>;
   file(video: string, path: string): Promise<Uint8Array>;
 }
 
 /** The bundle of the video `id` of `site`, as the engine reads its manifest: the path of its entry
- * file from the site root, and the bytes of a file that a scene imports (a clip of an `embed`, a
- * picture of `m.Image`, a font file), null when the bundle has no such file. A Left is the error
- * of a manifest that this player does not read. */
+ * file from the site root, and the bytes of a file that a scene imports, by its path from the
+ * repository (a clip of an `embed`, a picture of `m.Image`, a font file), null when the bundle has
+ * no such file. A Left is the error of a manifest that this player does not read. */
 export async function openBundle(
   capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
   files: WorkspaceFiles,
@@ -62,15 +63,18 @@ export async function openBundle(
   const listed = site.videos.find((one) => one.id === id);
   if (listed == null) return { _tag: "Left", left: [] };
   const engine = await getEngineMemoized(capabilities);
-  const manifest = new TextDecoder().decode(await files.file(id, "aula-bundle.json"));
+  const manifest = new TextDecoder().decode(await files.file(id, listed.manifest));
   const read = engineCall(capabilities, () => engine.site.readBundle(id, manifest, site.aula));
   if (read._tag === "Left") return { _tag: "Left", left: [read.left] };
-  const inBundle = new Set(read.right.files);
+  const media = new Map(read.right.media);
   return {
     _tag: "Right",
     right: {
       entry: `${listed.bundle}${read.right.entry}`,
-      bytes: async (path) => (inBundle.has(`media/${path}`) ? files.file(id, `media/${path}`) : null),
+      bytes: async (path) => {
+        const file = media.get(path);
+        return file == null ? null : files.file(id, file);
+      },
     },
   };
 }
