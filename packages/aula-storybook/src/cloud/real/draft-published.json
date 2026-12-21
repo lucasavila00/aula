@@ -75,20 +75,26 @@
   ],
   "current": {
     "commit": "0c5dd18e557c8532c23e8022ab497068cb1a7b55",
+    "n": 1,
+    "time": "2026-12-20T02:27:58.013Z",
     "videos": [
       {
         "id": "what-is-aula-cloud",
         "title": "What is aula-cloud?",
         "link": "https://videos.lucasavila.com/r/test123/@0c5dd18e557c8532c23e8022ab497068cb1a7b55/what-is-aula-cloud/",
+        "still": "",
+        "seconds": null,
         "chapters": [
           {
             "id": "one-place",
             "heading": "One place for the team's videos",
+            "start": 0,
             "link": "https://videos.lucasavila.com/r/test123/@0c5dd18e557c8532c23e8022ab497068cb1a7b55/what-is-aula-cloud/?t=0"
           },
           {
             "id": "from-request-to-link",
             "heading": "From a request to a published link",
+            "start": 3,
             "link": "https://videos.lucasavila.com/r/test123/@0c5dd18e557c8532c23e8022ab497068cb1a7b55/what-is-aula-cloud/?t=3"
           }
         ]
@@ -240,5 +246,6 @@
   },
   "refused": null,
   "behind": null,
-  "changesFrom": "nothing"
+  "changesFrom": "nothing",
+  "view": "videos"
 }

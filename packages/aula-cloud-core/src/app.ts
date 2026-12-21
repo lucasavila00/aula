@@ -32,12 +32,16 @@ export const cloudApp = defineApp({
     "/": { component: "Videos" },
     "/projects/{repository}": { component: "Repository" },
     "/projects/{repository}/drafts": { component: "Branches" },
-    "/projects/{repository}/drafts/{...branch}": { component: "Branch" },
+    "/projects/{repository}/drafts/{...branch}": { component: "Branch", search: Parsers.ViewSearch },
     "/projects/{repository}/changes/{video}/{...branch}": { component: "VideoDiff" },
     "/projects/{repository}/commits/{...branch}": { component: "Commits", search: Parsers.CommitsSearch },
     "/projects/{repository}/commit/{commit}": { component: "Commit" },
     "/projects/{repository}/history": { component: "History" },
-    "/projects/{repository}/history/{version}": { component: "Version", params: Parsers.VersionParams },
+    "/projects/{repository}/history/{version}": {
+      component: "Version",
+      params: Parsers.VersionParams,
+      search: Parsers.ViewSearch,
+    },
     "/projects/{repository}/history/{version}/changes/{video}": {
       component: "VideoDiff",
       params: Parsers.VersionVideoParams,

@@ -101,5 +101,6 @@
   "current": null,
   "changes": null,
   "refused": null,
-  "behind": null
+  "behind": null,
+  "view": "videos"
 }

@@ -271,21 +271,36 @@ export const behindWarning = (made: string, app: string): string =>
 /** The line of `list` of a commit that was made with an older aula than the app. */
 export const behindListLine = (made: string, app: string): string => `aula ${made} (the app is on ${app})`;
 
-/** A video of the current state of a draft: its title, the link that plays it, and its chapters,
- * each with its heading and the link that plays the video from the start of the chapter. */
-export type DraftVideo = {
+/** A video of one passed build, as the Videos tab of a draft or a version shows it: its title,
+ * the link that plays it, the URL of its thumbnail, its length in seconds (null when a chapter has
+ * no length), and its chapters. Each chapter has its heading, its start in seconds (null when a
+ * chapter before it has no length) and the link that plays the video from that start. */
+export type TabVideo = {
   readonly id: string;
   readonly title: string;
   readonly link: string;
-  readonly chapters: readonly { readonly id: string; readonly heading: string; readonly link: string }[];
+  readonly still: string;
+  readonly seconds: number | null | undefined;
+  readonly chapters: readonly {
+    readonly id: string;
+    readonly heading: string;
+    readonly start: number | null | undefined;
+    readonly link: string;
+  }[];
 };
 
-/** The current state of a draft: the videos of its newest passed build, and the commit of that
- * build (the head, or an older commit when the build of the head did not pass). */
-export type DraftCurrent = {
+/** The videos of one passed build: its commit, its number, the time that it ended (ISO 8601), and
+ * its videos. On a draft page it is the build of the head, or an older build when the build of the
+ * head did not pass. */
+export type TabVideos = {
   readonly commit: string;
-  readonly videos: readonly DraftVideo[];
+  readonly n: number;
+  readonly time: string;
+  readonly videos: readonly TabVideo[];
 };
+
+/** The tab of a draft page and of a version page: Changes (the default) or Videos. */
+export type PageView = "changes" | "videos";
 
 /** The props of the page of a draft: its name and branch, its state, who pushed its head and when,
  * the builds of its head, its videos and the links of the same videos on main, what it changes
@@ -312,16 +327,16 @@ export type BranchProps = PageProps & {
   /** The commits that Publish squashes, oldest first. */
   readonly commits: readonly Squashed[];
   readonly videos: readonly BranchVideo[];
-  /** The current state of the draft, or null when no build of the draft passed. */
-  readonly current: DraftCurrent | null | undefined;
+  /** The videos of the newest passed build of the draft, or null when no build of the draft passed. */
+  readonly current: TabVideos | null | undefined;
   readonly changes: Changes | null | undefined;
   /** The heading of Changes: "version 3", or "nothing". */
   readonly changesFrom: string;
   readonly refused: string | null | undefined;
   /** The warning when the build used an older aula than the app. Publish stays enabled. */
   readonly behind?: string | null | undefined;
-  /** The site of the head commit: `/r/<repository>/@<commit>/`. */
-  readonly site: string;
+  /** The tab that the page shows. */
+  readonly view: PageView;
 };
 
 /** The props of the history of a branch of a repository. */
@@ -359,13 +374,18 @@ export type HistoryProps = PageProps & {
   readonly versions: readonly VersionRow[];
 };
 
-/** The props of the page of one version: what it changed from the version before it. */
+/** The props of the page of one version: the name of its draft, its videos (null until its build
+ * passes), and what it changed from the version before it. */
 export type VersionProps = PageProps & {
   readonly repository: string;
   readonly version: Version;
+  /** The name of the draft that the version published. */
+  readonly draftName: string;
   readonly check: Check;
-  readonly videos: readonly VideoLink[];
+  readonly current: TabVideos | null | undefined;
   readonly changes: Changes | null | undefined;
+  /** The tab that the page shows. */
+  readonly view: PageView;
 };
 
 /** The props of the page of the diff of one video of a draft or of a version. */
@@ -507,11 +527,6 @@ export const videoLinks = (
 export const videoAt = (link: string, seconds: number | null | undefined): string =>
   seconds == null ? link : `${link}?t=${String(Math.max(0, Math.floor(seconds)))}`;
 
-/** The site of a commit: `/r/<repository>/@<commit>/`. A site with more than one video shows its
- * list of videos at this path. */
-export const siteUrl = (app: URL, repository: string, commit: string): string =>
-  `${app.origin}/r/${repository}/@${commit}/`;
-
 /** A count with its singular or plural noun. */
 export const plural = (count: number, one: string, many: string): string =>
   `${String(count)} ${count === 1 ? one : many}`;
@@ -519,6 +534,12 @@ export const plural = (count: number, one: string, many: string): string =>
 /** What a banner says under the name: "2 series · 4 videos", "1 video". */
 export const countLine = (series: number | null | undefined, videos: number): string =>
   [...(series == null ? [] : [plural(series, "series", "series")]), plural(videos, "video", "videos")].join(" · ");
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** A time (ISO 8601, UTC) as `18 Dec, 14:05`. */
+export const dayTime = (time: string): string =>
+  `${String(Number(time.slice(8, 10)))} ${MONTHS[Number(time.slice(5, 7)) - 1] ?? ""}, ${time.slice(11, 16)}`;
 
 /** A time of git (ISO 8601, UTC) as `2026-12-18 14:05 UTC`. */
 export const shortTime = (time: string): string => `${time.slice(0, 16).replace("T", " ")} UTC`;
