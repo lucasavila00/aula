@@ -1035,7 +1035,8 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     // the site list names on the app. The track and the seed of a video of the pages fixtures pick
     // its stems, which the asset cache has (build-sites.ts).
     await branch("carol/columns", base, async () => {
-      await edit("aula.json", '"language": "en"', `"language": "en", "cloud": "${APP}"`);
+      // The build Container routes the HTTPS origin to the test CDN. It cannot reach the dev app on localhost.
+      await edit("aula.json", '"language": "en"', `"language": "en", "cloud": "${HOSTED_ORIGIN}"`);
       await edit(COLUMNS, "say`Two Columns`", "say`Two Columns by Carol`");
       await edit(COLUMNS, "music: false", 'music: { seed: "a-second-music-video" }');
       await edit(COLUMNS, "  theme,\n", '  theme: { ...theme, music: { track: "major-125" } },\n');
@@ -1060,7 +1061,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       );
     });
     await branch("local-initial", base, async () => {
-      await edit("aula.json", '"language": "en"', `"language": "en", "cloud": "${APP}"`);
+      await edit("aula.json", '"language": "en"', `"language": "en", "cloud": "${HOSTED_ORIGIN}"`);
       await edit("theme.ts", "cloud-aura2/pandora", "aula/emma");
     });
     // The dev AI fails a text with the word xyzzy in the narration step.
