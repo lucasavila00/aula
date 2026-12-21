@@ -4,12 +4,12 @@
   "description": "The Storybook of aula's web UI (aula-player and aula-cloud): frozen states of their parts, such as the loading splash and the pages of aula-cloud, to look at and debug without the timing of a real load or a server.",
   "type": "module",
   "scripts": {
-    "storybook": "storybook dev --port 6006",
-    "build-storybook": "storybook build --output-dir storybook-static",
+    "storybook": "node build-player-site.ts && storybook dev --port 6006",
+    "build-storybook": "node build-player-site.ts && storybook build --output-dir storybook-static",
     "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo"
   },
   "dependencies": {
-    "@beff/diy": "^0.0.38",
+    "@beff/diy": "^0.0.39",
     "@cloudflare/artifacts": "0.1.0",
     "@inertiajs/react": "3.12.0",
     "aula-cloud-core": "workspace:*",

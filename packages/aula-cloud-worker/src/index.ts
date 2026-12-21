@@ -23,8 +23,15 @@
 import type { Capabilities } from "@beff/diy";
 import { createMcpHandler } from "agents/mcp/server";
 import { CDN_FOLDER, CONTRACT, HOST_FILE, type HostData } from "aula-cloud-core";
+import { memoryStorage } from "aula-engine/run-storage";
 
-import { type BindingsCapability, create, type FetchCapability, type WallClockCapability } from "./capabilities.ts";
+import {
+  type BindingsCapability,
+  create,
+  createRequest,
+  type FetchCapability,
+  type WallClockCapability,
+} from "./capabilities.ts";
 import { decodePath, type Env, settings, text } from "./env.ts";
 import { guard } from "./guard.ts";
 import { readCdn } from "./hosted.ts";
@@ -64,13 +71,15 @@ const mcp: ExportedHandlerFetchHandler<Env> = async (request, env, ctx) => {
   );
 };
 
-/** Each request but the OAuth server's own and /mcp. */
+/** Each request but the OAuth server's own and /mcp. A request is an entry (ADR 19): it has its own
+ * `runStorage`, which closes when the answer is ready. */
 const app: ExportedHandlerFetchHandler<Env> = async (request, env) => {
-  const capabilities = create(env);
+  await using runStorage = memoryStorage();
+  const capabilities = createRequest(env, runStorage);
   const config = settings(capabilities.bindings);
   const url = new URL(request.url);
-  if (url.host === config.media.host) return media(capabilities, request, url);
-  if (url.pathname === "/authorize") return authorize(capabilities, request);
+  if (url.host === config.media.host) return await media(capabilities, request, url);
+  if (url.pathname === "/authorize") return await authorize(capabilities, request);
   if (url.pathname === "/callback") {
     const signedIn = webSignIn(request, url)
       ? await callback(capabilities, request, url)
@@ -79,8 +88,8 @@ const app: ExportedHandlerFetchHandler<Env> = async (request, env) => {
   }
   const repository = /^\/git\/([^/]+)\.git(\/.*)$/.exec(url.pathname);
   if (repository?.[1] != null && repository[2] != null)
-    return guard(capabilities, request, repository[1], repository[2]);
-  if (url.pathname.startsWith(`/${CDN_FOLDER}`)) return cdnFile(capabilities, request, url.pathname);
+    return await guard(capabilities, request, repository[1], repository[2]);
+  if (url.pathname.startsWith(`/${CDN_FOLDER}`)) return await cdnFile(capabilities, request, url.pathname);
   // The web app: its pages are isolated too, so that the players in their frames are.
   return isolated((await web(capabilities, request)) ?? text(404, "not found"));
 };

@@ -1,12 +1,9 @@
-import type { BuildView } from "./pipeline-types.ts";
 // Whether a site was made with an older aula than this app. The build of the Worker writes
 // AULA_VERSION: the version of @beff/aula that this release of @beff/aula-cloud ships with.
 
-import type { Capabilities } from "@beff/diy";
 import { behindListLine, behindWarning } from "aula-cloud-core";
 
-import type { BindingsCapability } from "./capabilities.ts";
-import { readSite } from "./site.ts";
+import type { Site } from "./site.ts";
 
 /** The version of @beff/aula, which the build of the Worker writes in (scripts/build.ts). */
 declare const AULA_VERSION: string;
@@ -34,31 +31,10 @@ function behind(site: { readonly aula: string }): boolean {
   return olderVersion(site.aula, AULA_VERSION);
 }
 
-/** The warning of a passed build whose site is older than this app, or null. */
-export async function behindOfBuild(
-  capabilities: Capabilities<BindingsCapability>,
-  built: BuildView | null | undefined,
-): Promise<string | null | undefined> {
-  const aula = await aulaOfBuild(capabilities, built);
-  return aula == null ? null : behindWarning(aula, AULA_VERSION);
-}
+/** The warning of a site that is older than this app, or null. */
+export const behindOfSite = (site: Site | null | undefined): string | null | undefined =>
+  site == null || !behind(site) ? null : behindWarning(site.aula, AULA_VERSION);
 
-/** The list line of a passed build whose site is older than this app, or null. */
-export async function behindListOfBuild(
-  capabilities: Capabilities<BindingsCapability>,
-  built: BuildView | null | undefined,
-): Promise<string | null | undefined> {
-  const aula = await aulaOfBuild(capabilities, built);
-  return aula == null ? null : behindListLine(aula, AULA_VERSION);
-}
-
-/** The aula of a passed build whose site is older than this app, or null. */
-async function aulaOfBuild(
-  capabilities: Capabilities<BindingsCapability>,
-  built: BuildView | null | undefined,
-): Promise<string | null | undefined> {
-  if (built == null || "errors" in built) return null;
-  const site = await readSite(capabilities, built.site);
-  if (site == null || !behind(site)) return null;
-  return site.aula;
-}
+/** The list line of a site that is older than this app, or null. */
+export const behindListOfSite = (site: Site | null | undefined): string | null | undefined =>
+  site == null || !behind(site) ? null : behindListLine(site.aula, AULA_VERSION);

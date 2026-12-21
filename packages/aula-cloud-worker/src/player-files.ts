@@ -15,7 +15,7 @@ import type { BindingsCapability } from "./capabilities.ts";
 
 import { contentType } from "./mime.ts";
 import { concat } from "./pkt.ts";
-import { once } from "./r2.ts";
+import { ifAbsent } from "./r2.ts";
 import { hex } from "./hosted.ts";
 import { readTar, Refusal, type TarMessages } from "./tar.ts";
 
@@ -91,7 +91,7 @@ export async function storePlayer(
       if (bytes.length !== size) return null;
       const sha256 = hex(await crypto.subtle.digest("SHA-256", bytes));
       // A blob never changes: its key is the hash of its bytes.
-      const put = await capabilities.bindings.BUNDLES.put(blobKey(sha256), bytes, { sha256, ...once() });
+      const put = await capabilities.bindings.BUNDLES.put(blobKey(sha256), bytes, { sha256, ...ifAbsent() });
       if (put != null) blobs += 1;
       player[path] = { sha256, size, type: contentType(path) };
       return null;
@@ -105,7 +105,7 @@ export async function storePlayer(
   }
   // Last: a player with no npm/<id>.json is never served. Written one time (ADR 33): a key that R2
   // has is the same player, as its id is the hash of its files.
-  await capabilities.bindings.BUNDLES.put(playerKey(id), JSON.stringify(player), once());
+  await capabilities.bindings.BUNDLES.put(playerKey(id), JSON.stringify(player), ifAbsent());
   // A new player, and how many of its files R2 did not have (`wrangler tail`, the Workers logs).
   console.log(
     JSON.stringify({ message: "aula-cloud store player", player: id, files: Object.keys(player).length, blobs }),

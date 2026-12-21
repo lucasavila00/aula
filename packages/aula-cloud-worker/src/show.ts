@@ -13,12 +13,12 @@ import type { Capabilities } from "@beff/diy";
 import { type Card, CONTRACT, type LiteStart } from "aula-cloud-core";
 
 import { baseCommitOf } from "./changes-for.ts";
-import { behindOfBuild } from "./behind.ts";
+import { behindOfSite } from "./behind.ts";
 import { readPipeline } from "./build.ts";
 import type { BindingsCapability, WallClockCapability } from "./capabilities.ts";
 import { settings } from "./env.ts";
 import { mainOf, refsOf } from "./cache.ts";
-import { archivedRepository, currentPipeline, pipelinesOf } from "./records.ts";
+import { archivedRepository, currentOf, pipelinesOf } from "./records.ts";
 import { cardUrl } from "./media-auth.ts";
 import { validRepository } from "./repos.ts";
 import { displayRepositoryName } from "./repository-names.ts";
@@ -86,7 +86,8 @@ async function inspectLink(capabilities: Capabilities<BindingsCapability>, link:
   const video = built?.[3] ?? "";
   const at = commit ?? (await mainOf(capabilities, named));
   if (at == null) return no(`is no video: ${named} has no published video`);
-  const current = await currentPipeline(capabilities, "build", named, at);
+  const pipelines = await pipelinesOf(capabilities, named, at);
+  const current = currentOf(pipelines);
   if (current != null) {
     const result = await readPipeline(capabilities, current.id);
     if (result == null) return { status: "loading", repository: named, commit, video };
@@ -94,7 +95,7 @@ async function inspectLink(capabilities: Capabilities<BindingsCapability>, link:
     if (!result.videos.includes(video)) return no(`is no video: the build of ${at} has no video ${video}`);
     return { status: "ready", repository: named, commit, video, build: result };
   }
-  const newest = (await pipelinesOf(capabilities, named, at)).find((row) => row.kind === "build");
+  const newest = pipelines.find((row) => row.kind === "build");
   if (newest != null && (newest.state === "failed" || newest.state === "stopped" || newest.state === "refused")) {
     return { status: "error", repository: named, commit, video };
   }
@@ -125,7 +126,7 @@ async function card(
     repositoryName,
     branches: heads.toSorted(),
     base: await baseCommitOf(capabilities, named, commit),
-    behind: build == null ? undefined : await behindOfBuild(capabilities, build),
+    behind: build == null ? undefined : behindOfSite(await readSite(capabilities, build.site)),
   };
 }
 

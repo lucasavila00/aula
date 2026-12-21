@@ -13,7 +13,7 @@
     "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo && tsc --noEmit -p tsconfig.scripts.json"
   },
   "dependencies": {
-    "@beff/diy": "^0.0.38",
+    "@beff/diy": "^0.0.39",
     "@cloudflare/artifacts": "0.1.0",
     "@cloudflare/kumo": "2.22.0",
     "@inertiajs/react": "3.12.0",

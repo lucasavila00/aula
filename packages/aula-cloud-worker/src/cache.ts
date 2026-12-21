@@ -15,6 +15,7 @@ import { listServerRefs } from "isomorphic-git";
 import http from "isomorphic-git/http/web";
 
 import type { Capabilities } from "@beff/diy";
+import { once, type RunStorageCapability } from "aula-engine/run-storage";
 
 import { type BindingsCapability, isoTime, parseTime } from "./capabilities.ts";
 import { password, repository as openRepository } from "./repos.ts";
@@ -128,12 +129,24 @@ export async function refsOf(
   return refsFrom(entries);
 }
 
+/** `refsOf`, one time for each request. */
+export function getRefsMemoized(
+  capabilities: Capabilities<BindingsCapability | RunStorageCapability>,
+  repository: string,
+): Promise<Refs | null | undefined> {
+  return once(capabilities, `refs:${repository}`, () => refsOf(capabilities, repository));
+}
+
+/** The commit of main in the refs of a repository, or null when it has none. */
+export const mainIn = (refs: Refs | null | undefined): string | null | undefined =>
+  refs?.heads.find(({ name }) => name === MAIN)?.commit;
+
 /** The commit of main of a repository, or null when it has none. */
 export async function mainOf(
   capabilities: Capabilities<BindingsCapability>,
   repository: string,
 ): Promise<string | null | undefined> {
-  return (await refsOf(capabilities, repository))?.heads.find(({ name }) => name === MAIN)?.commit;
+  return mainIn(await refsOf(capabilities, repository));
 }
 
 /** A ref moved to `commit` (null: deleted), at `pushed` (ISO 8601). */
@@ -216,6 +229,16 @@ export async function versionsOfRepository(
   repository: string,
 ): Promise<Version[]> {
   return versionsAt(capabilities, repository, await mainOf(capabilities, repository));
+}
+
+/** The versions of a repository, newest first, one time for each request. */
+export function getVersionsMemoized(
+  capabilities: Capabilities<BindingsCapability | RunStorageCapability>,
+  repository: string,
+): Promise<Version[]> {
+  return once(capabilities, `versions:${repository}`, async () =>
+    versionsAt(capabilities, repository, mainIn(await getRefsMemoized(capabilities, repository))),
+  );
 }
 
 /** The versions of a repository, newest first, from git: main and the versions at its commit.
