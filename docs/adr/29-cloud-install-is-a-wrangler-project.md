@@ -17,4 +17,4 @@ An install is a small project of the company: `package.json` and `aula-cloud.jso
 
 ## Why
 
-Wrangler already installs a Worker, its bindings and its domains, and each Cloudflare developer and each CI knows it. So Wrangler does the deploy, and the company can read the generated config. A copy of the config in each install drifts from the release: a new binding needs a manual edit in each install. With the config in the package, an upgrade is a version bump. The command does only one thing: it merges the settings into the config of the release.
+The release owns the bindings that its Worker needs. Keeping the template in the package prevents each install from maintaining its own copy. Operators can inspect the generated configuration before deploying it with Wrangler. See the [installation instructions](../../packages/aula-cloud/README.md).

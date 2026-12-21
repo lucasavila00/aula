@@ -14,11 +14,6 @@ The narrator speaks the rows of a chapter, the heading of each chapter and the t
 
 4. **The rule for a new field of the API.** A field that the narrator speaks is a `SayTimelineItem`. A field that the narrator does not speak is a string. A field never takes both.
 
-## Rejected options
-
-- **A string or a `say` (the old form):** two forms for one kind of text, and a change of form when a word needs a reading.
-- **A string with readings from the video lexicon only:** a reading that depends on the context needs `pronounce`, and `pronounce` goes only in a `say`.
-
 ## Consequences
 
 One form for all of the narration: the narration of a video is the `say` values of its source, and a search for ``say` `` finds each text that the narrator speaks. A text with no reading is a little longer to write (``say`Summary` `` and not `"Summary"`). A test or a tool that makes a spoken text from a value at run time cannot put it in a `say`: a `say` takes no `${…}` other than `pronounce`, so the source shows the words that the narrator speaks.
