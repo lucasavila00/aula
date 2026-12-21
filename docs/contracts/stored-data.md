@@ -266,6 +266,8 @@ type PipelineFile = {
       /** step: the step that failed or stopped. Null when no step had started. */
       | (Failure & { step: StepOf<K> | null })
       | Refusal;
+    /** Command timings for the app and MCP. A copy has no commands. */
+    phases: { step: string; ms: number }[];
     /** The time of each step that ran, in the order of the plan. */
     times: { step: StepOf<K>; ms: number }[];
   };

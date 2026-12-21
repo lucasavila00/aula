@@ -991,6 +991,8 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(await local.r2Has(`npm/${first?.player ?? ""}.json`)).toBe(true);
     // The result of a build is at its pipeline id, and no route writes a running/ object.
     expect(await local.r2Has(`pipelines/finance@${base}/build/1.json`)).toBe(true);
+    for (const step of ["site", "narration"])
+      expect(await local.r2Has(`pipelines/finance@${base}/build/1/steps/${step}.json`)).toBe(true);
     expect(await local.r2Has(`pipelines/finance@${base}/build/1.snapshot.json`)).toBe(true);
     expect(await local.r2Has(`running/finance/${base}.json`)).toBe(false);
   });
@@ -1700,7 +1702,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     const commit = "e".repeat(40);
     const at = new Date().toISOString();
     await local.d1Run(
-      `INSERT INTO pipelines (id, kind, repository, branch, "commit", video, n, state, step, site, error, pushed_by, created_at, queued_at, ended_at) VALUES ('finance@${commit}/build/1', 'build', 'finance', 'waiting-draft', '${commit}', NULL, 1, 'accepted', NULL, NULL, NULL, NULL, '${at}', NULL, NULL)`,
+      `INSERT INTO pipelines (id, kind, repository, branch, "commit", n, state, site, error, pushed_by, created_at, queued_at, ended_at) VALUES ('finance@${commit}/build/1', 'build', 'finance', 'waiting-draft', '${commit}', 1, 'accepted', NULL, NULL, NULL, '${at}', NULL, NULL)`,
     );
     const link = `${APP}/r/finance/@${commit}/two-columns/`;
     await using chat = { page: await page.context().newPage(), [Symbol.asyncDispose]: () => chat.page.close() };
@@ -2017,7 +2019,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     // `stopped`, with no site; the commit has no links until a pipeline passes.
     const stoppedAt = new Date().toISOString();
     await local.d1Run(
-      `UPDATE pipelines SET state = 'stopped', step = 'aula site', site = NULL, error = 'the build failed: the Container stopped', ended_at = '${stoppedAt}' WHERE id = 'finance@${carol}/build/1'`,
+      `UPDATE pipelines SET state = 'stopped', site = NULL, error = 'the build failed: the Container stopped', ended_at = '${stoppedAt}' WHERE id = 'finance@${carol}/build/1'`,
     );
     const stoppedPage = await writerHtml(session, `/repositories/finance/pipelines/${carol}/build/1`);
     expect(stoppedPage).toContain('"state":"stopped"');
@@ -2066,7 +2068,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     // disabled. A request with no session goes to the sign-in page.
     const at = new Date().toISOString();
     await local.d1Run(
-      `INSERT INTO pipelines (id, kind, repository, branch, "commit", video, n, state, step, site, error, pushed_by, created_at, queued_at, ended_at) VALUES ('finance@${carol}/build/3', 'build', 'finance', 'carol/columns', '${carol}', NULL, 3, 'accepted', NULL, NULL, NULL, NULL, '${at}', NULL, NULL)`,
+      `INSERT INTO pipelines (id, kind, repository, branch, "commit", n, state, site, error, pushed_by, created_at, queued_at, ended_at) VALUES ('finance@${carol}/build/3', 'build', 'finance', 'carol/columns', '${carol}', 3, 'accepted', NULL, NULL, NULL, '${at}', NULL, NULL)`,
     );
     for (const pipelineState of ["accepted", "running"]) {
       await local.d1Run(`UPDATE pipelines SET state = '${pipelineState}' WHERE id = 'finance@${carol}/build/3'`);

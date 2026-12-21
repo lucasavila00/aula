@@ -1,3 +1,4 @@
+import type { BuildView } from "./pipeline-types.ts";
 // The MCP server of a request: its instructions (how an agent uses the app), the tools list,
 // remote, publish, retry and show, the view of show and its tool watch (show.ts). /mcp lets in only
 // a request with a token of the app (oauth.ts). An agent learns the use of the app from these texts
@@ -9,7 +10,7 @@ import { cardLine, type Changes, plural, videoLinks } from "aula-cloud-core";
 
 import { behindListOfBuild } from "./behind.ts";
 import { voices } from "./narration.ts";
-import { type Built, ERRORS_LENGTH, readPipeline, retryPipeline, stepLine } from "./build.ts";
+import { ERRORS_LENGTH, readPipeline, retryPipeline, stepLine } from "./build.ts";
 import { draftState, refsOf, versionsAt } from "./cache.ts";
 import { type BindingsCapability, type WallClockCapability, parseTime } from "./capabilities.ts";
 import { changesFor } from "./changes-for.ts";
@@ -90,7 +91,7 @@ const doing = (row: PipelineRecord): string =>
     ? "not started"
     : row.state === "queued"
       ? "in the queue"
-      : row.step == null || row.step === ""
+      : row.step == null
         ? "starting"
         : row.step;
 
@@ -130,7 +131,7 @@ function branchLine(
   rows: readonly PipelineRecord[],
   current: PipelineRecord | null | undefined,
   display: PipelineRecord | null | undefined,
-  built: Built | null | undefined,
+  built: BuildView | null | undefined,
   changes: Changes | null | undefined,
   older: string | null | undefined,
   now: number,

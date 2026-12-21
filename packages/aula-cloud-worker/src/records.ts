@@ -21,7 +21,7 @@ import { type BindingsCapability, type WallClockCapability, isoTime } from "./ca
 import {
   type KindInputs,
   type PipelineKind,
-  type PipelineRecord,
+  type PipelineRecord as PipelineData,
   plannedSteps,
   type StepName,
   type StepOutcome,
@@ -51,6 +51,9 @@ export interface ArchivedRepository {
 /** The lists return this many rows: the newest first. */
 const PAGE = 50;
 
+export type PipelineRecord = PipelineData & { readonly step: StepName | null | undefined };
+
+const CURRENT_STEP = `(SELECT step FROM pipeline_steps WHERE pipeline = pipelines.id AND state IN ('running','failed','stopped') ORDER BY position DESC LIMIT 1) AS step`;
 const PIPELINE_COLUMNS = `id, kind, repository, branch, "commit", n, state, site, error, pushed_by, created_at, queued_at, ended_at, copied_from`;
 
 /** The first line of an error, as the list line of an older pipeline keeps it. */
@@ -214,12 +217,11 @@ export async function newPublishPipeline(
   const passed = end.state === "passed";
   const database = await tables(capabilities);
   const id = pipelineIdOf(input, 1);
-  const [inserted] = await database.batch([
+  await database.batch([
     database
       .prepare(
         `INSERT INTO pipelines (id, kind, repository, branch, "commit", n, state, site, pushed_by, created_at, queued_at, ended_at, copied_from)
-         VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?)
-         RETURNING ${PIPELINE_COLUMNS}`,
+         VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .bind(
         id,
@@ -247,7 +249,7 @@ export async function newPublishPipeline(
         ]
       : []),
   ]);
-  const row = inserted?.results[0] as PipelineRecord | undefined;
+  const row = await pipelineOf(capabilities, id);
   if (row == null) throw new Error(`could not make the pipeline of ${input.repository}@${input.commit}`);
   return row;
 }
@@ -299,7 +301,9 @@ export async function pipelineRunning(capabilities: Capabilities<BindingsCapabil
 export async function pipelineEnded(
   capabilities: Capabilities<WallClockCapability | BindingsCapability>,
   id: string,
-  outcome: { readonly _tag: "passed"; readonly site: string } | { readonly _tag: PipelineRecord["state"]; readonly error: string },
+  outcome:
+    | { readonly _tag: "passed"; readonly site: string }
+    | { readonly _tag: PipelineRecord["state"]; readonly error: string },
 ): Promise<boolean> {
   const passed = "site" in outcome;
   const result = await (
@@ -329,7 +333,7 @@ export async function newestPipeline(
     await tables(capabilities)
   )
     .prepare(
-      `SELECT ${PIPELINE_COLUMNS} FROM pipelines
+      `SELECT ${PIPELINE_COLUMNS}, ${CURRENT_STEP} FROM pipelines
        WHERE kind = ? AND repository = ? AND "commit" = ?
        ORDER BY n DESC LIMIT 1`,
     )
@@ -349,7 +353,7 @@ export async function currentPipeline(
     await tables(capabilities)
   )
     .prepare(
-      `SELECT ${PIPELINE_COLUMNS} FROM pipelines
+      `SELECT ${PIPELINE_COLUMNS}, ${CURRENT_STEP} FROM pipelines
        WHERE kind = ? AND repository = ? AND "commit" = ? AND state = 'passed'
        ORDER BY n DESC LIMIT 1`,
     )
@@ -368,7 +372,7 @@ export async function pipelinesOf(
     await tables(capabilities)
   )
     .prepare(
-      `SELECT ${PIPELINE_COLUMNS} FROM pipelines WHERE repository = ? AND "commit" = ? ORDER BY created_at DESC, id DESC`,
+      `SELECT ${PIPELINE_COLUMNS}, ${CURRENT_STEP} FROM pipelines WHERE repository = ? AND "commit" = ? ORDER BY created_at DESC, id DESC`,
     )
     .bind(repository, commit)
     .all<PipelineRecord>();
@@ -404,7 +408,7 @@ export async function pipelines(
     await tables(capabilities)
   )
     .prepare(
-      `SELECT ${PIPELINE_COLUMNS} FROM pipelines${clause} ORDER BY created_at DESC, id DESC LIMIT ${String(PAGE)}`,
+      `SELECT ${PIPELINE_COLUMNS}, ${CURRENT_STEP} FROM pipelines${clause} ORDER BY created_at DESC, id DESC LIMIT ${String(PAGE)}`,
     )
     .bind(...values)
     .all<PipelineRecord>();
@@ -419,7 +423,7 @@ export async function pipelineOf(
   const row = await (
     await tables(capabilities)
   )
-    .prepare(`SELECT ${PIPELINE_COLUMNS} FROM pipelines WHERE id = ?`)
+    .prepare(`SELECT ${PIPELINE_COLUMNS}, ${CURRENT_STEP} FROM pipelines WHERE id = ?`)
     .bind(id)
     .first<PipelineRecord>();
   return row;

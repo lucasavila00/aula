@@ -1,3 +1,4 @@
+import type { BuildView } from "./pipeline-types.ts";
 // The tool show and its view: a card of each video in the chat of Claude (MCP Apps). The view is
 // one HTML file (src/card.ts and src/card.html of aula-cloud-client, which its scripts/build.ts
 // puts into dist/card.html). Its CSP lets it load and fetch the files of the media origin. A click
@@ -12,7 +13,7 @@ import type { Capabilities } from "@beff/diy";
 import { type Card, CONTRACT, type LiteStart } from "aula-cloud-core";
 
 import { behindOfBuild } from "./behind.ts";
-import { type Built, readPipeline } from "./build.ts";
+import { readPipeline } from "./build.ts";
 import type { BindingsCapability, WallClockCapability } from "./capabilities.ts";
 import { settings } from "./env.ts";
 import { mainOf, refsOf } from "./cache.ts";
@@ -54,7 +55,7 @@ type Inspected =
       /** The video in the site; "" for the video at the top. */
       readonly video: string;
       /** The passed build of the commit. */
-      readonly build: Extract<Built, { readonly site: string }>;
+      readonly build: Extract<BuildView, { readonly site: string }>;
     }
   | {
       readonly status: "loading" | "error";

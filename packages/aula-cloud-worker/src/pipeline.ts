@@ -1,3 +1,17 @@
+import {
+  type BuildView,
+  type StepInput,
+  type StepOutcome,
+  type SiteRun,
+  type StoredFile,
+  type PipelineFile,
+  type StepFile,
+  type PhaseTime,
+  type Failure,
+  pipelineFileKey,
+  stepFileKey,
+  buildView,
+} from "./pipeline-types.ts";
 // The owner of one pipeline (ADR 39): the Durable Object `Pipeline` whose name is the pipeline id writes the row
 // of its pipeline, with its hold (hold.ts) first. The states are `accepted` → `queued` → `running` →
 // `passed`, `failed`, `refused` or `stopped`, and each state that is not ended has a deadline:
@@ -16,7 +30,6 @@
 
 import type { Capabilities } from "@beff/diy";
 
-import type { Built } from "./build.ts";
 import { type BindingsCapability, type WallClockCapability, isoTime, parseTime } from "./capabilities.ts";
 import { settings } from "./env.ts";
 import { Hold, type HoldCause, type HoldStore } from "./hold.ts";
@@ -26,7 +39,6 @@ import {
   beginStep,
   endStep,
   stepsOf,
-  type StepName,
   buildsSince,
   pipelineEnded,
   pipelineIdOf,
@@ -48,10 +60,10 @@ export const RUNNING_MS = 60 * 60_000;
 /** The results of the pipelines in R2, each written one time (ADR 33). */
 export interface Results {
   snapshot(pipeline: string): Promise<string | null | undefined>;
-  read(pipeline: string): Promise<Built | null | undefined>;
+  read(key: string): Promise<StoredFile | null | undefined>;
   /** Writes the result of `pipeline` (and on a pass its snapshot) when R2 has none, and gives the result
    * that R2 has after the write: the first write wins. */
-  write(pipeline: string, built: Built, snapshot: string | null | undefined): Promise<Built>;
+  write(pipeline: string, built: StoredFile, snapshot: string | null | undefined): Promise<StoredFile>;
 }
 
 /** The gate of `buildsAtOnce` (gate.ts). */
@@ -63,7 +75,8 @@ interface Gate {
 
 /** What the run of a pipeline gives: its result, the step that failed, and its snapshot on a pass. */
 export interface Ran {
-  readonly built: Built;
+  readonly built: SiteRun;
+  readonly copiedFrom?: string | null | undefined;
   readonly step: string | null | undefined;
   readonly snapshot?: string | null | undefined;
 }
@@ -92,7 +105,7 @@ function stoppedError(state: PipelineRecord["state"], cause: HoldCause): string 
 }
 
 /** The owner of the pipeline of one Pipeline Durable Object. */
-type Narrate = (site: Extract<Built, { stage: "site" }>) => Promise<Built>;
+type Narrate = (site: StepInput<"narration">) => Promise<StepOutcome<"narration">>;
 export interface PipelineOwner {
   readonly hold: Hold;
   /** The first pipeline of a commit (`n` = 1), from the push or its push event: `accepted`, with a hold
@@ -104,8 +117,29 @@ export interface PipelineOwner {
   /** Runs the `accepted` pipeline: `queued` (or `refused` over `buildsPerPersonPerHour`), then `running`
    * when the gate gives a slot, then `work` and its end. A pipeline in another state does nothing. */
   run(work: (row: PipelineRecord) => Promise<Ran>, narrate: Narrate, copy?: string | null | undefined): Promise<void>;
-  finish(id: string, site: Ran, narrate: Narrate): Promise<Built>;
+  finish(id: string, site: Ran, narrate: Narrate): Promise<BuildView>;
 }
+
+// Reconstruct the final file from committed step files if the owner stopped between writes.
+const assemble = (
+  site: StoredFile | null | undefined,
+  speech: StoredFile | null | undefined,
+  fallback: Failure,
+  phases: readonly PhaseTime[],
+): PipelineFile => {
+  const first = site != null && "step" in site && site.step === "site" ? site : null;
+  const last = speech != null && "step" in speech && speech.step === "narration" ? speech : null;
+  const times = [first, last].flatMap((file) => (file?.ms == null ? [] : [{ step: file.step, ms: file.ms }]));
+  const base = { kind: "build" as const, times, phases };
+  if (first == null) return { ...base, outcome: { ...fallback, step: null } };
+  if (first.outcome._tag !== "passed") return { ...base, outcome: { ...first.outcome, step: first.step } };
+  if (last == null) return { ...base, outcome: { ...fallback, step: "narration" } };
+  if (last.outcome._tag !== "passed") return { ...base, outcome: { ...last.outcome, step: last.step } };
+  return {
+    ...base,
+    outcome: { _tag: "passed", results: { site: first.outcome.result, narration: last.outcome.result } },
+  };
+};
 
 /** The owner of the pipeline of the Pipeline `parts.name`. */
 export function pipelineOwner(
@@ -117,31 +151,62 @@ export function pipelineOwner(
   const perHour = settings(capabilities.bindings).limits.buildsPerPersonPerHour;
 
   /** Ends the pipeline `pipeline` when it is not ended: with its result when R2 has one, else `stopped`. */
+  const save = async (key: string, file: StepFile, snapshot?: string | null | undefined) => {
+    const stored = await parts.results.write(key, file, snapshot);
+    if (!("step" in stored) || stored.step !== file.step) throw new Error("unexpected step file");
+    await endStep(capabilities, key, stored.step, stored.outcome);
+    return stored;
+  };
+
+  const complete = async (key: string, file: PipelineFile, snapshot?: string | null | undefined) => {
+    const stored = await parts.results.write(key, file, snapshot);
+    if (!("kind" in stored)) throw new Error("expected a pipeline file");
+    const { outcome } = stored;
+    await pipelineEnded(
+      capabilities,
+      key,
+      outcome._tag === "passed" ? { _tag: "passed", site: outcome.results.site.site } : outcome,
+    );
+    return buildView(stored);
+  };
+
   const stopPipeline = async (pipeline: string, cause: HoldCause): Promise<void> => {
     const row = await pipelineOf(capabilities, pipeline);
     if (row == null || !pipelineIsActive(row)) return;
-    const active = (await stepsOf(capabilities, pipeline)).find((stage) => stage.state === "running");
-    const stopped: Built = { errors: stoppedError(row.state, cause), state: "stopped" };
-    let outcome = await parts.results.read(pipeline);
-    if (active != null) {
-      const stored = await parts.results.write(pipeline + "/" + active.name, stopped, null);
-      await endStep(capabilities, pipeline, active.name, stored);
-      if (active.name === "narration" || "errors" in stored) outcome = stored;
-    }
-    const last = (await stepsOf(capabilities, pipeline)).find((stage) => stage.name === "narration");
-    if (last?.state === "passed") outcome = await parts.results.read(pipeline + "/narration");
+    const active = (await stepsOf(capabilities, pipeline)).find((step) => step.state === "running");
+    const stopped: Failure = { _tag: "stopped", error: stoppedError(row.state, cause) };
+    if (active != null)
+      await save(pipeline, {
+        step: active.step,
+        outcome: stopped,
+        ms: active.started_at == null || active.copied_from != null ? null : now() - parseTime(active.started_at),
+        copiedFrom: active.copied_from,
+      });
+    const final = await parts.results.read(pipelineFileKey(pipeline));
+    const file =
+      final != null && "kind" in final
+        ? final
+        : assemble(
+            await parts.results.read(stepFileKey(pipeline, "site")),
+            await parts.results.read(stepFileKey(pipeline, "narration")),
+            stopped,
+            [],
+          );
     let snapshot: string | null | undefined;
-    if (outcome != null && !("errors" in outcome)) {
+    if (file.outcome._tag === "passed") {
       snapshot = (await parts.results.snapshot(pipeline)) ?? (await parts.results.snapshot(pipeline + "/site"));
       if (snapshot == null) {
-        const missing = { state: "stopped", errors: "the site snapshot is missing: retry from site" } as const;
-        await parts.results.write(pipeline, missing, null);
-        await pipelineEnded(capabilities, pipeline, missing, "site");
+        const missing = {
+          _tag: "stopped",
+          error: "the site snapshot is missing: retry from site",
+          step: "site",
+        } as const;
+        await parts.results.write(pipeline, { ...file, outcome: missing }, null);
+        await pipelineEnded(capabilities, pipeline, missing);
         return;
       }
     }
-    const built = await parts.results.write(pipeline, outcome ?? stopped, snapshot);
-    await pipelineEnded(capabilities, pipeline, built, active?.name ?? row.step);
+    await complete(pipeline, file, snapshot);
   };
 
   const hold = new Hold(
@@ -182,8 +247,7 @@ export function pipelineOwner(
       commit: row.commit,
       after,
     });
-    const built = await parts.results.write(row.id, { errors: message, state: "refused" }, null);
-    await pipelineEnded(capabilities, row.id, built, null);
+    await complete(row.id, { kind: row.kind, outcome: { _tag: "refused", error: message }, times: [], phases: [] });
     console.log(
       JSON.stringify({
         message: "aula-cloud build refused",
@@ -194,36 +258,43 @@ export function pipelineOwner(
     );
   };
 
-  const save = async (key: string, name: StepName, ran: Ran): Promise<Built> => {
-    const stored = await parts.results.write(key + "/" + name, ran.built, ran.snapshot);
-    await endStep(capabilities, key, name, stored);
-    return stored;
-  };
-
   const finish: PipelineOwner["finish"] = async (key, site, narrate) => {
-    const first = await save(key, "site", site);
-    let result: Built = first;
-    let failed: StepName = "site";
-    if (!("errors" in first)) {
-      if (first.stage !== "site") throw new Error("expected a site result");
-      const ready = await hold.locked(async () => {
-        if (hold.ended()) return false;
-        await hold.set({ pipeline: key, until: now() + RUNNING_MS, taken: true });
-        return await beginStep(capabilities, key, "narration", null);
-      });
-      if (ready) {
-        failed = "narration";
-        const built = await narrate(first);
-        result = await save(key, "narration", { built, step: "narration" });
-      } else {
-        const stopped = await parts.results.read(key);
-        if (stopped == null) throw new Error("the narration step could not start");
-        return stopped;
-      }
+    const { built } = site;
+    const { steps: phases = [], ...result } = built;
+    const copiedFrom = site.copiedFrom == null ? null : site.copiedFrom;
+    const ms = copiedFrom == null ? (phases ?? []).reduce((sum, phase) => sum + phase.ms, 0) : null;
+    const first = await save(
+      key,
+      {
+        step: "site",
+        ms,
+        copiedFrom,
+        outcome: "errors" in result ? { _tag: result.state, error: result.errors } : { _tag: "passed", result },
+      },
+      site.snapshot,
+    );
+    const stopped = { _tag: "stopped", error: "the narration step could not start" } as const;
+    if (first.step !== "site" || first.outcome._tag !== "passed")
+      return await complete(key, assemble(first, null, stopped, phases ?? []));
+    const ready = await hold.locked(async () => {
+      if (hold.ended()) return false;
+      await hold.set({ pipeline: key, until: now() + RUNNING_MS, taken: true });
+      return await beginStep(capabilities, key, "narration", null);
+    });
+    if (!ready) {
+      const ended = await parts.results.read(pipelineFileKey(key));
+      if (ended == null || !("kind" in ended)) throw new Error(stopped.error);
+      return buildView(ended);
     }
-    const published = await parts.results.write(key, result, site.snapshot);
-    await pipelineEnded(capabilities, key, published, failed);
-    return published;
+    const start = now();
+    const outcome = await narrate(first.outcome.result);
+    const duration = now() - start;
+    const last = await save(key, { step: "narration", ms: duration, copiedFrom: null, outcome });
+    return await complete(
+      key,
+      assemble(first, last, stopped, [...(phases ?? []), { step: "narration", ms: duration }]),
+      site.snapshot,
+    );
   };
 
   return {
@@ -271,7 +342,7 @@ export function pipelineOwner(
         }
         if (await beginStep(capabilities, id, "site", copy)) {
           const ran = await work(row);
-          await finish(id, ran, narrate);
+          await finish(id, { ...ran, copiedFrom: copy }, narrate);
         }
         await parts.gate.release(id);
         await hold.clear();

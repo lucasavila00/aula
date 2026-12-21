@@ -19,14 +19,14 @@ import type { BuildBuilt, HostData, NarratorPick } from "aula-cloud-core";
 // The instances: the steps of aula-cloud and their records.
 
 /** The input of a pipeline: the commit that it builds. */
-export interface CommitInput {
+interface CommitInput {
   readonly repository: string;
   readonly branch: string;
   readonly commit: string;
 }
 
 /** The result of the step `site`: the site that `aula site` made, with no audio. */
-export interface SiteResult {
+interface SiteResult {
   /** `<site id>`. */
   readonly site: string;
   /** The ids of the videos of the site. */
@@ -39,7 +39,7 @@ export interface SiteResult {
 }
 
 /** The result of the step `narration`: the narrators of each video, with their cues in R2. */
-export interface NarrationResult {
+interface NarrationResult {
   /** The narrator pick of each video, by video id. */
   readonly narrators: Readonly<Record<string, NarratorPick>>;
   /** The voices that have cues: their names and descriptions stay even when the install no longer
@@ -48,13 +48,13 @@ export interface NarrationResult {
 }
 
 /** Each step: the record that it reads and the record that it writes. */
-export interface StepTypes {
+interface StepTypes {
   readonly site: { readonly input: CommitInput; readonly result: SiteResult };
   readonly narration: { readonly input: SiteResult; readonly result: NarrationResult };
 }
 
 /** Each kind of pipeline, and its steps in order. */
-export const PLANS = definePlans({
+const PLANS = definePlans({
   build: ["site", "narration"],
 } as const);
 
@@ -71,17 +71,17 @@ export type StepName = keyof StepTypes;
 /** The record that the step `N` reads. */
 export type StepInput<N extends StepName> = StepTypes[N]["input"];
 /** The record that the step `N` writes when it passes. */
-export type StepResult<N extends StepName> = StepTypes[N]["result"];
+type StepResult<N extends StepName> = StepTypes[N]["result"];
 
 /** The kind of a pipeline. */
 export type PipelineKind = keyof typeof PLANS;
 /** The steps of the kind `K`, in order. */
-export type Plan<K extends PipelineKind> = (typeof PLANS)[K];
+type Plan<K extends PipelineKind> = (typeof PLANS)[K];
 /** The name of a step of the kind `K`. */
-export type StepOf<K extends PipelineKind> = Plan<K>[number];
+type StepOf<K extends PipelineKind> = Plan<K>[number];
 
 /** `P` when each step reads the result of the step before it; `never` when one does not. */
-export type CheckPlan<P extends readonly StepName[]> = P extends readonly [
+type CheckPlan<P extends readonly StepName[]> = P extends readonly [
   infer First extends StepName,
   infer Second extends StepName,
   ...infer Rest extends readonly StepName[],
@@ -108,7 +108,7 @@ export type Failure =
   | { readonly _tag: "stopped"; readonly error: string };
 
 /** Why a pipeline did not start. Only a pipeline is refused, never a step. */
-export interface Refusal {
+interface Refusal {
   /** Over `buildsPerPersonPerHour`: the error says when the person can push again. */
   readonly _tag: "refused";
   readonly error: string;
@@ -123,15 +123,15 @@ export type StepFile = {
     readonly step: N;
     readonly outcome: StepOutcome<N>;
     /** How long the step ran, in milliseconds; null for a step that a pipeline copied. */
-    readonly ms: number | null;
+    readonly ms: number | null | undefined;
     /** `<pipeline id>` of the pipeline whose result this step reuses (a retry or a publish of the same
      * tree); null when this pipeline ran the step. */
-    readonly copiedFrom: string | null;
+    readonly copiedFrom: string | null | undefined;
   };
 }[StepName];
 
 /** The results of every step of the kind `K`, by step name. */
-export type PlanResults<K extends PipelineKind> = { readonly [N in StepOf<K>]: StepResult<N> };
+type PlanResults<K extends PipelineKind> = { readonly [N in StepOf<K>]: StepResult<N> };
 
 /** pipelines/<pipeline id>.json: the end of a pipeline. Written one time, after its last step. */
 export type PipelineFile = {
@@ -140,8 +140,10 @@ export type PipelineFile = {
     readonly outcome:
       | { readonly _tag: "passed"; readonly results: PlanResults<K> }
       /** `step`: the step that failed or stopped; null when no step had started. */
-      | (Failure & { readonly step: StepOf<K> | null })
+      | (Failure & { readonly step: StepOf<K> | null | undefined })
       | Refusal;
+    /** Command timings for the app and MCP. */
+    readonly phases: readonly PhaseTime[];
     /** The time of each step that ran, in the order of the plan. */
     readonly times: readonly { readonly step: StepOf<K>; readonly ms: number }[];
   };
@@ -150,11 +152,11 @@ export type PipelineFile = {
 /** The state of a pipeline row in D1 (ADR 39). `accepted`: the app wrote its row, and no run has it.
  * `queued`: its run waits for a slot of `buildsAtOnce`. `running`: it has a slot. The others are
  * ended: they are the tags of `PipelineFile["outcome"]`. */
-export type PipelineState = "accepted" | "queued" | "running" | PipelineFile["outcome"]["_tag"];
+type PipelineState = "accepted" | "queued" | "running" | PipelineFile["outcome"]["_tag"];
 
 /** The state of a step row in D1. `waiting`: an earlier step did not pass yet. The ended states are
  * the tags of `StepOutcome`. */
-export type StepState = "waiting" | "running" | StepOutcome<StepName>["_tag"];
+type StepState = "waiting" | "running" | StepOutcome<StepName>["_tag"];
 
 /** A row of `pipelines` in D1. */
 export interface PipelineRecord {
@@ -167,16 +169,16 @@ export interface PipelineRecord {
   readonly n: number;
   readonly state: PipelineState;
   /** `<site id>` of a passed pipeline: the link of the commit. */
-  readonly site: string | null;
+  readonly site: string | null | undefined;
   /** The first line of the error of a pipeline that did not pass. */
-  readonly error: string | null;
+  readonly error: string | null | undefined;
   /** The email of the person who pushed or retried; null for a publish. */
-  readonly pushed_by: string | null;
+  readonly pushed_by: string | null | undefined;
   readonly created_at: string;
-  readonly queued_at: string | null;
-  readonly ended_at: string | null;
+  readonly queued_at: string | null | undefined;
+  readonly ended_at: string | null | undefined;
   /** `<pipeline id>` that a publish of the same tree copied; null when the pipeline ran. */
-  readonly copied_from: string | null;
+  readonly copied_from: string | null | undefined;
 }
 
 /** A row of `pipeline_steps` in D1: one for each step of the plan of the pipeline. */
@@ -187,12 +189,12 @@ export type StepRecord = {
     readonly position: number;
     readonly step: N;
     readonly state: StepState;
-    readonly started_at: string | null;
-    readonly ended_at: string | null;
+    readonly started_at: string | null | undefined;
+    readonly ended_at: string | null | undefined;
     /** The first line of the error of a step that failed or stopped. */
-    readonly error: string | null;
+    readonly error: string | null | undefined;
     /** `<pipeline id>` whose step file this step reuses; null when this pipeline ran it. */
-    readonly copied_from: string | null;
+    readonly copied_from: string | null | undefined;
   };
 }[StepName];
 
@@ -214,3 +216,31 @@ export const plannedSteps = (pipeline: string, kind: PipelineKind): readonly Ste
     error: null,
     copied_from: null,
   }));
+
+/** Durations of the commands within a build, shown in list and on the pipeline page. */
+export interface PhaseTime {
+  readonly step: string;
+  readonly ms: number;
+}
+export type StoredFile = StepFile | PipelineFile;
+
+/** The build view for the app, MCP and the publish command. The script stays with the site step. */
+export type BuildView = (
+  | (Omit<SiteResult, "script"> & NarrationResult)
+  | { readonly state: Failure["_tag"] | Refusal["_tag"]; readonly errors: string }
+) & { readonly steps?: readonly PhaseTime[] | null | undefined };
+
+export function buildView(file: PipelineFile): BuildView {
+  const { outcome, phases: steps } = file;
+  if (outcome._tag !== "passed") return { state: outcome._tag, errors: outcome.error, steps };
+  const {
+    site: { site, videos, initialVoice },
+    narration,
+  } = outcome.results;
+  return { site, videos, initialVoice, ...narration, steps };
+}
+
+/** In-memory result of the Container commands before the site file is stored. */
+export type SiteRun = (SiteResult | { readonly errors: string; readonly state: Failure["_tag"] }) & {
+  readonly steps?: readonly PhaseTime[] | null | undefined;
+};
