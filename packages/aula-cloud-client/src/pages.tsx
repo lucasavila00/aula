@@ -264,6 +264,14 @@ type TabItem = {
   readonly icon: IconName;
 };
 
+/** Scrolls a row of tabs that is wider than the screen to its current tab. A ref callback: it runs
+ * when the page opens. */
+const showCurrentTab = (row: HTMLElement | null | undefined): void => {
+  const current = row?.querySelector<HTMLElement>("[aria-current=page]");
+  if (row == null || current == null) return;
+  row.scrollTo({ left: current.offsetLeft + current.offsetWidth - row.clientWidth });
+};
+
 /** The tabs of a page: each is a link of the app (Inertia), the current one marked. Each tab
  * draws its icon before its name. The icon of the selected tab has the colour of its name. */
 function Tabs({
@@ -278,7 +286,7 @@ function Tabs({
   tabs: readonly TabItem[];
 }) {
   return (
-    <nav aria-label={label} className="-mx-3 flex items-center gap-1 overflow-x-auto">
+    <nav ref={showCurrentTab} aria-label={label} className="relative -mx-3 flex items-center gap-1 overflow-x-auto">
       {tabs.map(({ id, link, label: text, icon }) => (
         <Link
           key={id}
@@ -320,8 +328,8 @@ function HomeTabs({
 
 type RepositoryTab = "videos" | "code" | "branches" | "builds" | "deployments" | "history";
 
-/** The tabs of a project: Videos, Drafts, Code, Builds and Deployments with code mode on, and
- * History (the versions of main). */
+/** The tabs of a project: Videos, Drafts and History (the versions of main), then Code, Builds and
+ * Deployments with code mode on. */
 function RepositoryTabs({
   capabilities,
   repository,
@@ -336,6 +344,7 @@ function RepositoryTabs({
   const tabs: TabItem[] = [
     { id: "videos", link: { to: "/projects/{repository}", params }, label: "Videos", icon: "video" },
     { id: "branches", link: { to: "/projects/{repository}/drafts", params }, label: "Drafts", icon: "draft" },
+    { id: "history", link: { to: "/projects/{repository}/history", params }, label: "History", icon: "version" },
   ];
   if (bar.codeMode) {
     tabs.push(
@@ -349,12 +358,6 @@ function RepositoryTabs({
       },
     );
   }
-  tabs.push({
-    id: "history",
-    link: { to: "/projects/{repository}/history", params },
-    label: "History",
-    icon: "version",
-  });
   return <Tabs capabilities={capabilities} label="Project tabs" current={current} tabs={tabs} />;
 }
 
@@ -394,7 +397,7 @@ function Shell({
   );
 }
 
-/** A page of a project (Videos, Drafts, Code, Builds, History): the top bar and the tabs of the
+/** A page of a project (Videos, Drafts, History, Code, Builds): the top bar and the tabs of the
  * project, then the page. */
 function ProjectShell({
   capabilities,
@@ -623,6 +626,39 @@ function CreateProject({
   );
 }
 
+/** The heading of a project, on its card of the home page and on its own page: its title (the
+ * children), its id with code mode on and its count of videos, which wrap, and its menu at the end
+ * of the first line. */
+function ProjectHeading({
+  capabilities,
+  codeMode,
+  repository,
+  name,
+  kind,
+  series,
+  children,
+}: {
+  readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly codeMode: boolean;
+  readonly repository: string;
+  readonly name: string;
+  readonly kind: RepositoryRow["kind"];
+  readonly series: RepositoryRow["series"];
+  readonly children: ReactNode;
+}) {
+  const videos = series.flatMap((one) => one.videos);
+  return (
+    <div className="flex w-full items-start gap-3">
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 py-1">
+        {children}
+        {codeMode && <CodeId>{repository}</CodeId>}
+        <span className={SMALL}>{countLine(kind === "library" ? series.length : null, videos.length)}</span>
+      </div>
+      <RepositoryMenu capabilities={capabilities} repository={repository} name={name} />
+    </div>
+  );
+}
+
 /** The published videos of a project, on its card of the home page and on its own page: a library
  * shows each series title; a project of one video or one series does not. With no video, it says
  * how to publish one. */
@@ -691,32 +727,35 @@ export function Videos({
         <ul className="flex flex-col gap-8 pb-12 upto640:gap-6">
           {repositories.map((row) => {
             const { repository, name, kind, series } = row;
-            const videos = series.flatMap((one) => one.videos);
             return (
               <li key={repository} aria-label={`Project ${name}`}>
                 <LayerCard>
-                  <LayerCard.Secondary className="flex flex-wrap items-center gap-3">
-                    <Icon name="project" className="size-5 text-kumo-default" />
-                    <Text
-                      variant="heading"
-                      size="lg"
-                      as="h2"
-                      DANGEROUS_className="text-[18px] leading-6 font-semibold text-kumo-strong"
+                  <LayerCard.Secondary>
+                    <ProjectHeading
+                      capabilities={capabilities}
+                      codeMode={bar.codeMode}
+                      repository={repository}
+                      name={name}
+                      kind={kind}
+                      series={series}
                     >
-                      <Link
-                        capabilities={capabilities}
-                        to="/projects/{repository}"
-                        params={{ repository }}
-                        className="hover:underline"
+                      <Icon name="project" className="size-5 text-kumo-default" />
+                      <Text
+                        variant="heading"
+                        size="lg"
+                        as="h2"
+                        DANGEROUS_className="min-w-0 text-[18px] leading-6 font-semibold text-kumo-strong"
                       >
-                        {name}
-                      </Link>
-                    </Text>
-                    {bar.codeMode && <CodeId>{repository}</CodeId>}
-                    <span className={SMALL}>{countLine(kind === "library" ? series.length : null, videos.length)}</span>
-                    <span className="ml-auto">
-                      <RepositoryMenu capabilities={capabilities} repository={repository} name={name} />
-                    </span>
+                        <Link
+                          capabilities={capabilities}
+                          to="/projects/{repository}"
+                          params={{ repository }}
+                          className="hover:underline"
+                        >
+                          {name}
+                        </Link>
+                      </Text>
+                    </ProjectHeading>
                   </LayerCard.Secondary>
                   <LayerCard.Primary>
                     <ProjectVideos capabilities={capabilities} {...row} headingLevel={3} />
@@ -758,19 +797,20 @@ export function Repository({
   kind,
   series,
 }: RepositoryProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
-  const videos = series.flatMap((one) => one.videos);
   return (
     <ProjectShell capabilities={capabilities} bar={bar} repository={repository} tab="videos">
-      <div className="flex flex-wrap items-center gap-3">
+      <ProjectHeading
+        capabilities={capabilities}
+        codeMode={bar.codeMode}
+        repository={repository}
+        name={repositoryName}
+        kind={kind}
+        series={series}
+      >
         <Text variant="heading" size="lg" as="h1">
           {repositoryName}
         </Text>
-        {bar.codeMode && <CodeId>{repository}</CodeId>}
-        <span className={SMALL}>{countLine(kind === "library" ? series.length : null, videos.length)}</span>
-        <div className="ml-auto">
-          <RepositoryMenu capabilities={capabilities} repository={repository} name={repositoryName} />
-        </div>
-      </div>
+      </ProjectHeading>
       <div className="pb-12">
         <ProjectVideos
           capabilities={capabilities}
