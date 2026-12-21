@@ -6,7 +6,9 @@
 // the version of the Inertia pages (src/inertia.ts), and the favicon of those pages, from aula's mark, as
 // AULA_FAVICON. It embeds the view of
 // the tool show (../aula-cloud-client/dist/card.html) as the constant CARD_HTML (src/show.ts). It copies the web app (../aula-cloud-client/dist/app/) into
-// dist/public/app/: the static assets of an install, served at /app/. The license file of each
+// dist/public/app/: the static assets of an install, served at /app/. The names of the script and
+// the style have a hash of their content: Vite's manifest gives them, for the constants APP_SCRIPT
+// and APP_STYLE (src/inertia.ts), and stays out of dist/. The license file of each
 // package that the bundles inline goes into dist/licenses/: the client's licenses are copied, and
 // the license of each package that the Worker inlines is written. A package with no license file
 // gets a note of its license field; a package with neither stops the build.
@@ -32,6 +34,13 @@ const mark = readFileSync(fileURLToPath(import.meta.resolve("aula-engine/mark.sv
 
 rmSync(DIST, { recursive: true, force: true });
 const card = readFileSync(join(CLIENT, "card.html"), "utf8");
+const appManifest: unknown = JSON.parse(readFileSync(join(CLIENT, "app/.vite/manifest.json"), "utf8"));
+/** The name of the built file of `source` in dist/app/, from Vite's manifest. */
+function builtName(source: string): string {
+  const file: unknown = Reflect.get(Object(Reflect.get(Object(appManifest), source)), "file");
+  if (typeof file !== "string") throw new Error(`the manifest of the web app has no ${source}`);
+  return file;
+}
 const worker = await esbuild.build({
   absWorkingDir: PACKAGE,
   entryPoints: ["src/index.ts"],
@@ -50,6 +59,8 @@ const worker = await esbuild.build({
     CARD_HTML: JSON.stringify(card),
     AULA_VERSION: JSON.stringify(aulaVersion),
     AULA_CLOUD_VERSION: JSON.stringify(cloudVersion),
+    APP_SCRIPT: JSON.stringify(builtName("src/main.tsx")),
+    APP_STYLE: JSON.stringify(builtName("app.css")),
     AULA_FAVICON: JSON.stringify(faviconLink(mark)),
   },
   logLevel: "warning",
@@ -64,6 +75,7 @@ cpSync(join(PACKAGE, "../aula-engine/src/cloud/generated", CLOUD_WASM), join(DIS
 
 // The web app and the licenses of the packages that it inlines, from aula-cloud-client.
 cpSync(join(CLIENT, "app"), join(DIST, "public/app"), { recursive: true });
+rmSync(join(DIST, "public/app/.vite"), { recursive: true });
 cpSync(join(CLIENT, "licenses"), join(DIST, "licenses"), { recursive: true });
 mkdirSync(join(DIST, "licenses"), { recursive: true });
 // The licenses of the Rust crates in the wasm of the cloud component that the Worker ships: it
