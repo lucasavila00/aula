@@ -29,7 +29,7 @@ import {
   type LanguageInput,
 } from "@cloudflare/kumo/code";
 import { Badge, Button, DropdownMenu, cn } from "@cloudflare/kumo";
-import { codeLanguage, MAX_LINES } from "./artifacts-code";
+import { codeLanguage, MAX_LINES, SHIKI_DARK } from "./artifacts-code";
 import { ArtifactsFileIcon } from "./artifacts-file-icon";
 import { FileTree } from "./file-tree";
 import { useLabels, type ArtifactsLabels } from "./artifacts-labels";
@@ -1567,7 +1567,7 @@ function LineCode({
       {cue && <span className="sr-only">{`${cue} `}</span>}
       {html !== null ? (
         <span
-          className="kumo-shiki"
+          className={cn("kumo-shiki", SHIKI_DARK)}
           dangerouslySetInnerHTML={{
             __html: ranges.length ? markHtml(html, ranges, mark) : html,
           }}
@@ -2454,11 +2454,16 @@ const DiffFileCard = memo(function DiffFileCard({
   );
 });
 
+/** The layout that a diff starts in: a phone has no room for two columns of code. */
+export function startDiffMode(): ArtifactsDiffMode {
+  return window.matchMedia("(max-width: 640px)").matches ? "unified" : "split";
+}
+
 export interface ArtifactsDiffListProps {
   files: readonly ArtifactsDiffFile[];
   /** Controlled layout. */
   mode?: ArtifactsDiffMode | undefined;
-  /** Uncontrolled starting layout. Default `"split"`. */
+  /** Uncontrolled starting layout. Default `startDiffMode()`. */
   defaultMode?: ArtifactsDiffMode | undefined;
   onModeChange?: ((mode: ArtifactsDiffMode) => void) | undefined;
   /** Totals from the loader; summed from `files` when left out. */
@@ -2495,7 +2500,7 @@ export const ArtifactsDiffList = forwardRef<
   {
     files,
     mode: controlledMode,
-    defaultMode = "split",
+    defaultMode,
     onModeChange,
     stats,
     truncated,
@@ -2509,7 +2514,7 @@ export const ArtifactsDiffList = forwardRef<
 ) {
   const labels = useLabels();
   const Lines = useContext(DiffView);
-  const [ownMode, setOwnMode] = useState(defaultMode);
+  const [ownMode, setOwnMode] = useState(() => defaultMode ?? startDiffMode());
   const mode = controlledMode ?? ownMode;
   const modeChange = useRef(onModeChange);
   modeChange.current = onModeChange;
