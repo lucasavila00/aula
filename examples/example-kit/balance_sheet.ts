@@ -15,7 +15,7 @@ import { m } from "@beff/aula";
 
 import { follower } from "./follow.ts";
 import { ruler } from "./glyphs.ts";
-import { DIM, EQUITY, INK, LOSS, LOSS_FILL, VIOLET } from "./palette.ts";
+import { DIM, EQUITY, LOSS, LOSS_FILL, VIOLET } from "./palette.ts";
 
 /** How a block is drawn (see the file comment). "hidden" is for the equity cap only. */
 export type Style = "solid" | "hole" | "wiped" | "outline" | "hidden";
@@ -107,7 +107,7 @@ function makeBlock(
     .moveTo(rect);
   const text = name.replace(/^_+/, "");
   const content = st.values ? `${text}  ${fmtG(value)}` : text;
-  const label = m.Text(content, { fontSize: st.labelSize, color: filled ? INK : edge });
+  const label = m.Text(content, { fontSize: st.labelSize, color: filled ? undefined : edge });
   if (label.width > st.colW - 0.2) label.scaleToFitWidth(st.colW - 0.2);
   label.moveTo(rect);
   if (h < label.height + 0.12 || name.startsWith("_") || value <= 0.0) {

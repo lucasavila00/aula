@@ -1,7 +1,7 @@
 /** Figures and props: figure, actor, padlock, ruler, document. */
 import { m } from "@beff/aula";
 
-import { INK, VIOLET } from "./palette.ts";
+import { VIOLET } from "./palette.ts";
 
 export interface FigureOptions {
   color: m.Color;
@@ -45,7 +45,7 @@ export function figure(given: Partial<FigureOptions> = {}): m.Mobject {
 /** An institution that acts on the picture (regulator, central bank, court): a solid box
  * with its name, marked as a node. `width` fixes the box width (null: fit the name). */
 export function actor(name: string, color: m.Color, width: number | null, size: number): m.Mobject {
-  const label = m.Text(name, { fontSize: size, color: INK, weight: m.BOLD });
+  const label = m.Text(name, { fontSize: size, weight: m.BOLD });
   const frame = m
     .RoundedRectangle({
       width: width === null ? label.width + 0.4 : width,

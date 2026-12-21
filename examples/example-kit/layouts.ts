@@ -1,7 +1,7 @@
 /** Layouts and small pieces: houseArrow, pill, card, box, chip, erased, Ladder. */
 import { m } from "@beff/aula";
 
-import { INK, LOSS, LOSS_FILL } from "./palette.ts";
+import { LOSS, LOSS_FILL } from "./palette.ts";
 
 /** An arrow with the kit's proportions: gap 0.1, tip 0.2, tip at most 0.25 of the length.
  * `width` is the stroke width. */
@@ -39,11 +39,11 @@ export function card(width: number, height: number, color: m.Color, fill: number
     .setFill(color, { opacity: fill });
 }
 
-/** A card with centred INK text: a bank, an instrument. Usual values: 5.4 x 1.3, size 28.
+/** A card with centred text in the ink: a bank, an instrument. Usual values: 5.4 x 1.3, size 28.
  * The text shrinks to fit `width - 0.4`. */
 export function box(text: string, color: m.Color, width: number, height: number, size: number): m.Mobject {
   const frame = card(width, height, color, 0.08, 0.14);
-  const label = m.Text(text, { fontSize: size, color: INK });
+  const label = m.Text(text, { fontSize: size });
   if (label.width > width - 0.4) label.scaleToFitWidth(width - 0.4);
   label.moveTo(frame);
   return m.VGroup(frame, label);
@@ -67,7 +67,7 @@ const CHIP: ChipOptions = {
 };
 
 /** A loose amount being carried: a filled rectangle `height` high (child 0), with an
- * optional INK label (child 1). */
+ * optional label in the ink (child 1). */
 export function chip(height: number, color: m.Color, given: Partial<ChipOptions> = {}): m.Mobject {
   const o = { ...CHIP, ...given };
   const rect = m
@@ -76,7 +76,7 @@ export function chip(height: number, color: m.Color, given: Partial<ChipOptions>
     .setFill(color, { opacity: o.opacity });
   const group = m.VGroup(rect);
   if (o.label !== null) {
-    group.add(m.Text(o.label, { fontSize: o.size, color: INK }).moveTo(rect));
+    group.add(m.Text(o.label, { fontSize: o.size }).moveTo(rect));
   }
   return group;
 }
@@ -121,7 +121,7 @@ export function Ladder(rows: readonly (readonly [string, m.Color])[], given: Par
           .Rectangle({ width: o.width, height: o.height })
           .setStroke(color, { width: 4.0, opacity: 1.0 })
           .setFill(color, { opacity: 0.3 });
-        const label = m.Text(name, { fontSize: o.size, color: INK }).moveTo(rect);
+        const label = m.Text(name, { fontSize: o.size }).moveTo(rect);
         if (!o.labels) {
           label.setOpacity(0.0);
         }
