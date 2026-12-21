@@ -292,7 +292,7 @@ export default AulaChapter({
         sources: [RENDER, RENDER_TASK, COMMANDS, STILLS, PREVIEW],
       }),
       say`Preview draws only the frames that a review needs, one at each move and one each half second.`,
-      show`in each lane only the frame at a move and the frames each half second fill white; the other outlines fade, never drawn``50%`(
+      show`in each lane only the frame at a move and the frames each half second fill white; the other outlines fade, never drawn``40%`(
         (s) => {
           s.play(
             ...kept.map((f) => f.animate.setFill(INK, { opacity: 0.35 })),
