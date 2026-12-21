@@ -190,7 +190,7 @@ const ISOLATION = "isolation.js";
 /** The service worker of cross-origin isolation (src/isolation/isolation-worker.ts), at the root of
  * the output, so its scope is the whole site (#933). It is an entry chunk with no import and no export: a classic script. Its headers come from the engine
  * (`isolationHeaders` of its `site` interface) at build time, as the constant
- * `AULA_ISOLATION_HEADERS` (`appBuild`). `aula web` sends the headers itself, so its page never
+ * `AULA_ISOLATION_HEADERS` (`appBuild`). `aula dev` sends the headers itself, so its page never
  * registers it. */
 function isolationWorker(): Plugin {
   return {
@@ -254,7 +254,7 @@ const LICENSES = "third-party-licenses.md";
 const NOTICES = "third-party-licenses";
 
 /** The names of the files of the player that the CLI looks for (`PlayerFiles` of
- * packages/aula-cli/src/parsers.ts). `aula site` copies no hidden file into a site. */
+ * packages/aula-cli/src/parsers.ts). `aula build` copies no hidden file into a site. */
 const PLAYER_FILES = ".player.json";
 
 /** Puts the hash of its bytes in the name of the file `name` of `folder` (`lite.html`:
@@ -307,7 +307,7 @@ function npmFolder(): Plugin {
 const PROVIDED_CHUNKS: Readonly<Record<string, string>> = { "@beff/aula": "aula", "@beff/aula-method": "aula-method" };
 
 /** Writes `assets/<id>/provided.json`: for each package that the player provides, the file of its
- * entry chunk in the build's folder and the names that it exports. `aula site` writes a module of
+ * entry chunk in the build's folder and the names that it exports. `aula build` writes a module of
  * each video bundle from it, and the build worker puts each module on `globalThis` from it. */
 function providedModules(): Plugin {
   return {
@@ -418,10 +418,10 @@ export async function appBuild(options: { root: string; outDir: string }): Promi
       target: [...BROWSER_TARGETS],
       chunkSizeWarningLimit: 4096,
       // `.vite/manifest.json`: the chunks of each page and their imports. test/vite.test.ts reads it
-      // (the player lite has no chunk of src/narrator/weights.ts). `aula site` copies no hidden
+      // (the player lite has no chunk of src/narrator/weights.ts). `aula build` copies no hidden
       // file, and the CLI package leaves it out (packages/aula-cli/scripts/bundle.ts).
       manifest: true,
-      // The license texts of the packages that the build inlines (MathJax, React, …): `aula site`
+      // The license texts of the packages that the build inlines (MathJax, React, …): `aula build`
       // copies them into each site with the page, and `thirdPartyNotices` the rest (#1603).
       license: { fileName: LICENSES },
       modulePreload: {

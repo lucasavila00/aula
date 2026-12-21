@@ -138,12 +138,12 @@ export default AulaChapter({
         },
       ),
 
-      paragraph`aula web and aula export run the same narrator, so the page and the exported file have the same times.`(
+      paragraph`aula dev and aula export run the same narrator, so the page and the exported file have the same times.`(
         {
           sources: [SHARE, METHOD],
         },
       ),
-      say`aula web and aula export run the same narrator.`,
+      say`aula dev and aula export run the same narrator.`,
       show`the time line shrinks into the play bar of a video frame inside the blue browser window, and the playhead runs along it``60%`(
         (s) => {
           const parts = web.group.submobjects;

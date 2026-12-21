@@ -2,7 +2,7 @@
 // one row for each series), a series (its page) or a video (its player). A library has a page for
 // each series at `<site>/<series>/`. A video is at `<site>/<video>/` in each repository. The number of a
 // video is its place in its series. "Next" is the next video of its series, then the first video
-// of the next series. Pure functions of the `Listing`: `aula site` and the app read the same.
+// of the next series. Pure functions of the `Listing`: `aula build` and the app read the same.
 
 import type { Listing, Series, Video } from "aula-engine";
 

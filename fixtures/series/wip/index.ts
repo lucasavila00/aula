@@ -7,7 +7,7 @@ export default AulaVideo({
   title: say`WIP Draft`,
   theme,
   draft: true,
-  storyboard: `A draft video in the series fixture: AulaVideo({ id: "wip", draft: true }). aula check, aula web and aula site skip it unless you pass --include-drafts.`,
+  storyboard: `A draft video in the series fixture: AulaVideo({ id: "wip", draft: true }). aula check, aula dev and aula build skip it unless you pass --include-drafts.`,
   thumbnail: () => import("./thumbnail.ts"),
   chapters: [() => import("./a-dot-appears.ts")],
 });

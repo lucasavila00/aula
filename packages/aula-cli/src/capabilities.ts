@@ -46,8 +46,8 @@ export interface Clip {
 }
 
 /** The bytes of hosted files of aula's hosts (`hosted` of the paths of a site), from the asset
- * cache: the first call downloads each missing file and checks its SHA-256. `aula site
- * --copy-cdn` copies them into the site, and `aula web` serves them. */
+ * cache: the first call downloads each missing file and checks its SHA-256. `aula build
+ * --copy-cdn` copies them into the site, and `aula dev` serves them. */
 export type HostedFilesCapability = Capability<"hostedFiles", (files: readonly HostedFile[]) => Promise<Uint8Array[]>>;
 
 /** The process environment that child processes inherit, the system's temporary folder (the

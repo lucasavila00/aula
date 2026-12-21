@@ -1,4 +1,4 @@
-// The app, the same in `aula web` and on a site: the player and its page, the build of the workspace's videos
+// The app, the same in `aula dev` and on a site: the player and its page, the build of the workspace's videos
 // on the worker pool, and the narrator of the build (cue tasks on the same pool). `pageApp` takes the bag of the
 // page (src/services.ts) and what the page's data says of the site (`Site`).
 //

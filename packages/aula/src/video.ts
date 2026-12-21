@@ -75,7 +75,7 @@ export interface AulaVideoFields {
    * puts the one mobject on `theme.picture.background` in the 16:9 frame of a chapter and draws
    * one frame, in the browser, when its card shows. Required. */
   thumbnail: Lazy<AulaThumbnail>;
-  /** A project that is not complete. `aula check`, `aula web` and `aula site` skip it unless
+  /** A project that is not complete. `aula check`, `aula dev` and `aula build` skip it unless
    * you pass `--include-drafts`. The default is false. */
   draft?: boolean | null | undefined;
   /** The music bed under the narration: `false` for no music, or `{ seed: "…" }` for aula's bed.

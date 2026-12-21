@@ -5,7 +5,7 @@
 // dependency or a file before it, and writes the list of removed files in `web/shared.json`: the
 // path of each one, to the path of the copy that stays. A copy in a dependency is
 // `node_modules/<name>/<path>`: the name of the dependency and the path in its folder. `siteFiles`
-// (src/site.ts) reads a removed file from that copy (`packageFile` in src/package.ts). A license
+// (src/build.ts) reads a removed file from that copy (`packageFile` in src/package.ts). A license
 // text belongs to its component: a notice that aula ships (licenses/, web/site/aula-npm/third-party-licenses/)
 // is never shared with a file of a dependency, even with the same bytes.
 import { createHash } from "node:crypto";

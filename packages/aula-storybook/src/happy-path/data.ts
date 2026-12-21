@@ -1,6 +1,6 @@
 // The one data set of the aula-cloud happy path: one project, one draft that changes one video, and
 // its publish as version 3. The videos are the series "Basics" of `fixtures/`, with the thumbnails
-// that `aula site` draws (build-player-site.ts), so each page shows the video that the player plays.
+// that `aula build` draws (build-player-site.ts), so each page shows the video that the player plays.
 // The people and the rest are made up.
 import type {
   BranchesProps,

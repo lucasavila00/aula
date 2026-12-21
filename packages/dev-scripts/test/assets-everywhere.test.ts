@@ -1,9 +1,9 @@
 // Each consumer loads the same file (#922). The video `talk` of fixtures/kit-logo/index.ts uses the kit
 // logo-kit, which ships its logo and its font: the series gives them. The test draws the title card and the chapter on the host of Node
-// (`aula check`, `aula preview` and `aula export` draw there), and from the bundle of `aula web`
+// (`aula check`, `aula preview` and `aula export` draw there), and from the bundle of `aula dev`
 // as the web app loads it (the prebuilt bundle, and the files that the server reads). The scenes
 // are the same bytes, and their picture is the kit's file. The still of the title card has the logo. The site and the
-// web player are in packages/aula-cli/test/site.test.ts and packages/web-tests.
+// web player are in packages/aula-cli/test/build.test.ts and packages/web-tests.
 
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, statSync } from "node:fs";
@@ -100,7 +100,7 @@ test(
     using without = render.Player.load(plain.value?.scene ?? new Uint8Array()).still(end, true);
     expect(withLogo.png()).not.toEqual(without.png());
 
-    // `aula web`: the bundle of the series folder, made on the disk.
+    // `aula dev`: the bundle of the series folder, made on the disk.
     const tree = nodeTree(capabilities, path.join(ROOT, FIXTURES));
     await using bundler = nodeBundler(() => import("esbuild-wasm"));
     // Its entry module as its aula.json declares it (`./index.ts`, `./theme.ts`).

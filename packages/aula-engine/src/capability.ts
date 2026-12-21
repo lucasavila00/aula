@@ -30,7 +30,7 @@ export interface Log {
 export type LogCapability = Capability<"log", Log>;
 
 /** The network: the part of `fetch` that aula uses. A request with a `method` and a `body` is the
- * narration of `aula site --narration` on aula-cloud: only the CLI sends one. */
+ * request of `aula narrate` to the narration service of the host: only the CLI sends one. */
 export type Http = (
   url: string,
   init?:

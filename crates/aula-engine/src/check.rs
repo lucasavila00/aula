@@ -854,7 +854,7 @@ pub(crate) fn render_diagnostics_text(diagnostics: &[Diagnostic]) -> String {
 /// The report of a check run of `videos` (the checked videos, in order), `skipped` drafts and the
 /// findings of the series checks. In a run of more than one video, a clean video prints no line
 /// and the last line gives the totals. A run that is not clean ends with one `next:` line, unless
-/// it is the report of `aula site`.
+/// it is the report of `aula build`.
 pub(crate) fn check_report(
     label: &str,
     videos: &[CheckedVideo],

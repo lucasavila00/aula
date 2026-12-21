@@ -1,5 +1,5 @@
 // A chapter with a slow move: the warning of a rule of the clock appears in `aula check`, and the
-// page markup has no `.warnings` box (#612). Timing warnings are not reported through `aula web`.
+// page markup has no `.warnings` box (#612). Timing warnings are not reported through `aula dev`.
 
 import type { ClockCapability, LogCapability } from "aula-engine/capability";
 import * as fs from "node:fs/promises";

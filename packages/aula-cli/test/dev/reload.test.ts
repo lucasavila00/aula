@@ -3,7 +3,7 @@ import { Capabilities } from "@beff/diy";
 import { describe, expect, test } from "vitest";
 
 import type { WatchCapability } from "../../src/capabilities.ts";
-import { QUIET, watcher } from "../../src/web/reload.ts";
+import { QUIET, watcher } from "../../src/dev/reload.ts";
 import { stillClock } from "../fixtures/clock.ts";
 
 /** A clock whose timeouts fire when the test calls `pass()`, and a watcher that the test drives
@@ -50,7 +50,7 @@ function setup() {
   };
 }
 
-describe("aula web reloads", () => {
+describe("aula dev reloads", () => {
   test("a burst of changes gives one reload after the quiet time", () => {
     const { files, reloads, folders, touch, pass, timers } = setup();
     files.follow(["/w/videos"]);

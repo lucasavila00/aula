@@ -30,7 +30,7 @@ export type ContractAula = { readonly first: string; readonly last: string };
  * released aula writes yet has no entry. */
 export const CONTRACT_AULA: Readonly<Partial<Record<string, ContractAula>>> = { ...table };
 
-/** The metadata file that `aula site --json-metadata` writes, in the repository folder. */
+/** The metadata file that `aula build --json-metadata` writes, in the repository folder. */
 export const METADATA_FILE = "aula-build.json";
 
 /** The file of the host data, at the site root. */
@@ -90,7 +90,7 @@ function parsed<T>(value: unknown, parser: Parser<T>, notOfType: (error: string)
 
 /** The line of a metadata file that is missing, is not JSON or is not of its type. */
 export const noMetadata = (why: string): string =>
-  `aula site wrote no metadata file of contract ${String(CONTRACT)} (${METADATA_FILE}): ${why}`;
+  `aula build wrote no metadata file of contract ${String(CONTRACT)} (${METADATA_FILE}): ${why}`;
 
 /** The metadata file `value` of the aula `version` (the version that the Worker read before the
  * build, for a file with no `aula`): its contract, then its type and the rules that Beff cannot

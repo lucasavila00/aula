@@ -21,7 +21,7 @@ A run can change its voice with no change to the video and no change to a check 
 | The video | `theme.narration.narrator` sets the initial voice, by default the voice of the language. `theme.narration.preNarrators` lists the voices a host prepares, by default only the initial voice. |
 | `aula check`, `aula timeline`, `aula preview` | None. They have no `--voice`. |
 | `aula export` | `--voice <id>`, else the initial voice. |
-| The player (`aula web`, `aula site`) | The Narrator row offers "Use initial" and the voices available on the page. |
+| The player (`aula dev`, `aula build`) | The Narrator row offers "Use initial" and the voices available on the page. |
 
 The [play contract](../contracts/build-play.md#play) defines which voices each player offers. A host prepares the [pre-narrators](32-cloud-narration-made-once-kept-by-cue.md) that the source names. See [ADR 03](03-voices.md) for voice ids and word times.
 

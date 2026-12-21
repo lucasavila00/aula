@@ -19,7 +19,7 @@ type RepositoryPageProps = PageProps & {
   readonly repositoryName: string;
 };
 
-/** The result of the check of a commit: its build (npm ci, aula check, aula site). `none`: the
+/** The result of the check of a commit: its build (npm ci, aula check, aula build). `none`: the
  * commit has no pipeline. `building`: its pipeline is not ended, and `step` says what it does. A build over
  * `buildsPerPersonPerHour` is refused, with its message. A build whose cause is the install (it
  * did not start, its run stopped, or it passed its deadline) is stopped: retry it. */

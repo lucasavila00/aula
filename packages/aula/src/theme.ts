@@ -168,10 +168,10 @@ export interface Theme {
      * (`accent-contrast`). */
     accent: ColorPair;
     /** Whether the video has an article: a page with all its text, beside the
-     * player. `aula site` writes it, and the view switch of the player links to it. */
+     * player. `aula build` writes it, and the view switch of the player links to it. */
     article: boolean;
     /** Whether the video has slides: a page with one slide for the title, one
-     * for each chapter and one for each paragraph, beside the player. `aula site` writes it,
+     * for each chapter and one for each paragraph, beside the player. `aula build` writes it,
      * and the view switch links to it. With it off, `aula check` gives no `slide-empty`. */
     slides: boolean;
   };
