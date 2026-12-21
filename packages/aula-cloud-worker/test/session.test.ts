@@ -46,13 +46,14 @@ test("levelOf: a request with no session gives no level, so the app sends the br
   expect(await levelOf(capabilities, null)).toBeNull();
 });
 
+const pending = async (next: string) => {
+  const url = new URL("https://videos.example.com/login");
+  url.searchParams.set("next", next);
+  const response = await login(capabilities, url);
+  return response.headers.get("Set-Cookie")?.split(";")[0]?.split(".").slice(2).join(".");
+};
+
 test("login keeps local queries in the pending cookie and rejects external destinations", async () => {
-  const pending = async (next: string) => {
-    const url = new URL("https://videos.example.com/login");
-    url.searchParams.set("next", next);
-    const response = await login(capabilities, url);
-    return response.headers.get("Set-Cookie")?.split(";")[0]?.split(".").slice(2).join(".");
-  };
   expect(await pending("/r/finance/demo/?t=95")).toBe("/r/finance/demo/?t=95");
   expect(await pending("/tree?tab=commits&file=a;b")).toBe("/tree?tab=commits&file=a%3Bb");
   expect(await pending("//elsewhere.example/?t=1")).toBe("/");
