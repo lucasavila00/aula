@@ -146,7 +146,7 @@ const times =
  * - `aula.speed`: `{ "speed": 1.5 }` (#1151).
  * - `aula.pauses`: `{ "paragraphPauseSeconds": 2, "sentencePauseSeconds": 1 }` (#1115). A pause
  *   under 0 is not valid here.
- * - `aula.mix`: `MusicMix` of `aula-voice`, as the catalog's mix: `{ "underVoiceLu": 24,
+ * - `aula.mix`: `MusicMix` of `aula-voice`, as the catalog's mix: `{ "underVoiceLu": 26,
  *   "ducksDb": { "pulse": -14, "piano": -12, "pad": -11, "bass": -6 }, "cardDuckDb": -6,
  *   "holdSeconds": 4, "duckLeadSeconds": 1, "releaseDelaySeconds": 0.5, "duckReleaseSeconds": 5 }`
  *   (#1115). A distance or a time under 0 is not valid here.

@@ -135,7 +135,7 @@ const captionsText = (strings: UiStrings, { on, size }: KeptCaptions): string =>
 const pausesText = ({ paragraphPauseSeconds, sentencePauseSeconds }: Pauses): string =>
   `${String(paragraphPauseSeconds)} s · ${String(sentencePauseSeconds)} s`;
 
-/** The text of the mix: its distance under the voice, "24 LU under the voice", in the
+/** The text of the mix: its distance under the voice, "26 LU under the voice", in the
  * language of `text` (#1459). */
 const mixText = (strings: UiStrings, { underVoiceLu }: MusicMix): string =>
   fill(strings.menu.level, { value: underVoiceLu });

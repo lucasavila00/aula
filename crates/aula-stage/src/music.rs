@@ -82,7 +82,7 @@ use crate::loudness::{Biquad, Filter, loudness};
 pub const RATE: f64 = 24_000.0;
 /// The distance of the bed under the voice while the narrator speaks, in LU: it is over the 20 dB
 /// that WCAG 2.2 (1.4.7) asks for, so the voice stays clear.
-pub const UNDER_VOICE: f64 = 24.0;
+pub const UNDER_VOICE: f64 = 26.0;
 /// The loudness that a quieter cue counts as, in LUFS.
 pub const QUIETEST_CUE: f64 = -32.0;
 /// The loudness that a louder cue counts as, in LUFS.
@@ -1020,7 +1020,7 @@ mod tests {
         // A chapter of each set of the arc: 1 of 8 is the pad and the bass, 2 of 8 adds the pulse,
         // and 4 of 8 is all four.
         for (index, want) in
-            [(1, 0x5d6a_ea8d_a958_5d22), (2, 0x6679_a28b_9012_0f6d), (4, 0xd0ba_db1c_1e9b_e707)]
+            [(1, 0x7bae_9ded_577a_7bfe), (2, 0xa4d9_8b3e_7454_968c), (4, 0x6f5b_5682_d52b_2efc)]
         {
             let voices = voices.clone();
             let chapter = Chapter { voices, ..chapter(at(12.0), index, 8, spans.clone()) };

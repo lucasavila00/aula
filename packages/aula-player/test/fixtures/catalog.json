@@ -2729,7 +2729,7 @@
     }
   ],
   "mix": {
-    "underVoiceLu": 24,
+    "underVoiceLu": 26,
     "ducksDb": {
       "pulse": -14,
       "piano": -12,
