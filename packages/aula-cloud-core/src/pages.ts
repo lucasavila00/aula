@@ -521,9 +521,10 @@ export const splitCodePath = (decoded: string, branchNames: readonly string[]): 
     : { ref: decoded.slice(0, slash), path: decoded.slice(slash + 1) };
 };
 
-/** The thumbnail of a video of a pipeline: the Worker serves the PNG that the build stored. */
-export const stillUrl = (pipelineId: string, video: string): string =>
-  `/stills/${encodeURIComponent(pipelineId)}/${encodeURIComponent(video)}`;
+/** The URL of the thumbnail `name` of a repository: the Worker serves the PNG that a build stored.
+ * `name` is `<video>-<hash>.png`, with a hash of the bytes, so the content of the URL never changes. */
+export const stillUrl = (repository: string, name: string): string =>
+  `/stills/${encodeURIComponent(repository)}/${encodeURIComponent(name)}`;
 
 /** The link of each video of a build: of the commit (`@<commit>`), or of main (published). */
 export const videoLinks = (
