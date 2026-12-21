@@ -486,7 +486,6 @@ async function videoLinkPage(
       commit: at,
       n: current.n,
       ...pick,
-      initialVoice: build.initialVoice,
       offered: await voices(capabilities.bindings),
     };
   };

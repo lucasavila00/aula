@@ -1786,14 +1786,12 @@ function NarratorControls({
   video: string;
   choices: NonNullable<VideoProps["choices"]>;
 }) {
-  const initialOptions = choices.offered.filter(
-    (voice) => choices.initialVoice === "any" || voice.provider !== "local",
-  );
+  const options = choices.offered.filter((voice) => voice.provider !== "local");
   const [initial, setInitial] = useState(
-    initialOptions.some((voice) => voice.id === choices.narrator) ? choices.narrator : "",
+    options.some((voice) => voice.id === choices.narrator) ? choices.narrator : "",
   );
   const [selected, setSelected] = useState(
-    choices.preNarrators.filter((id) => choices.offered.some((voice) => voice.id === id)),
+    choices.preNarrators.filter((id) => options.some((voice) => voice.id === id)),
   );
   const retry = useAction(capabilities, "/actions/pipeline/retry");
   const save = () =>
@@ -1826,7 +1824,7 @@ function NarratorControls({
                 Choose an available narrator
               </option>
             )}
-            {initialOptions.map((voice) => (
+            {options.map((voice) => (
               <option key={voice.id} value={voice.id}>
                 {voice.name} ({voice.id}) · {voice.provider}
               </option>
@@ -1835,7 +1833,7 @@ function NarratorControls({
         </label>
         <fieldset className="max-h-48 overflow-auto">
           <legend>Pre-narrators</legend>
-          {choices.offered.map((voice) => (
+          {options.map((voice) => (
             <label key={voice.id} className="flex items-center gap-2 py-1">
               <input
                 type="checkbox"

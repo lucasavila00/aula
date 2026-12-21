@@ -451,7 +451,7 @@ const checks = (mode: unknown): { readonly [G in ThemeGroup]: { readonly [F in k
     narrator,
     preNarrators: (at, value, call) => {
       if (!Array.isArray(value))
-        fault(`${at} must be a list of voice ids`, 'narration: { preNarrators: ["aula/emma"] }');
+        fault(`${at} must be a list of voice ids`, 'narration: { preNarrators: ["cloud-aura2/pandora"] }');
       for (const [index, id] of value.entries()) narrator(`${at}[${index}]`, id, call);
     },
     paragraphPauseSeconds: pause,

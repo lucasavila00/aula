@@ -322,9 +322,11 @@ async function testRepository(folder: string, aula: RepositoryAula, name: string
     join(repository, "example-kit/package.json"),
     JSON.stringify({ name: "example-kit", private: true, type: "module", exports: { ".": "./index.ts" } }),
   );
+  // aula-cloud builds only a repository that sets cloud. The build Container routes the HTTPS
+  // origin to the test CDN: it cannot reach the dev app on localhost.
   await writeFile(
     join(repository, "aula.json"),
-    '{\n  "entry": "./index.ts",\n  "theme": "./theme.ts",\n  "language": "en",\n  "bundle": { "voices": ["phonon/maeve"] }\n}\n',
+    `{\n  "entry": "./index.ts",\n  "theme": "./theme.ts",\n  "language": "en",\n  "cloud": "${HOSTED_ORIGIN}",\n  "bundle": { "voices": ["phonon/maeve"] }\n}\n`,
   );
   await writeFile(
     join(repository, "theme.ts"),
@@ -1037,8 +1039,6 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     // the site list names on the app. The track and the seed of a video of the pages fixtures pick
     // its stems, which the asset cache has (build-sites.ts).
     await branch("carol/columns", base, async () => {
-      // The build Container routes the HTTPS origin to the test CDN. It cannot reach the dev app on localhost.
-      await edit("aula.json", '"language": "en"', `"language": "en", "cloud": "${HOSTED_ORIGIN}"`);
       await edit(COLUMNS, "say`Two Columns`", "say`Two Columns by Carol`");
       await edit(COLUMNS, "music: false", 'music: { seed: "a-second-music-video" }');
       await edit(COLUMNS, "  theme,\n", '  theme: { ...theme, music: { track: "major-125" } },\n');
@@ -1062,10 +1062,9 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
         '"private": true,\n  "scripts": { "postinstall": "node npm-id-install.cjs" },',
       );
     });
-    await branch("local-initial", base, async () => {
-      await edit("aula.json", '"language": "en"', `"language": "en", "cloud": "${HOSTED_ORIGIN}"`);
-      await edit("theme.ts", "cloud-aura2/pandora", "aula/emma");
-    });
+    await branch("local-initial", base, () => edit("theme.ts", "cloud-aura2/pandora", "aula/emma"));
+    // aula-cloud builds only a repository whose aula.json sets cloud.
+    await branch("no-cloud", base, () => edit("aula.json", `\n  "cloud": "${HOSTED_ORIGIN}",`, ""));
     // The dev AI fails a text with the word xyzzy in the narration step.
     await branch("mute", base, () => edit(CHAPTER, "say`it owes deposits.`", "say`it owes xyzzy deposits.`"));
     // Code of the repository: npm ci runs the preinstall script of the repository's package.json.
@@ -1172,6 +1171,9 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       ).status,
     ).toBe(404);
     expect(await listed("finance", "local-initial")).toMatch(/choose a cloud voice/i);
+    const noCloud = await listed("finance", "no-cloud");
+    expect(noCloud).toContain('aula.json has no cloud: set "cloud": "');
+    expect(noCloud).not.toContain("aula site failed");
     const mute = await listed("finance", "mute");
     expect(mute).toContain("aula narrate failed");
     expect(mute).toContain("Cloudflare AI (@cf/deepgram/aura-2-en)");
@@ -2527,35 +2529,51 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(main()).toBe(merge);
   });
 
-  await test.step("with cloud, an editor must prepare an offered cloud voice as the initial narrator", async () => {
-    const change = {
-      repository: "finance",
-      commit: commits["carol/columns"] ?? "",
-      video: "two-columns",
-      preNarrators: ["cloud-aura2/pandora", "aula/emma"],
-    };
-    const localInitial = await tool(bearer, "narrators", { ...change, narrator: "aula/emma" });
+  await test.step("an editor must prepare an offered cloud voice as the initial narrator, and only cloud voices", async () => {
+    const change = { repository: "finance", commit: commits["carol/columns"] ?? "", video: "two-columns" };
+    const withLocal = ["cloud-aura2/pandora", "aula/emma"];
+    const localInitial = await tool(bearer, "narrators", { ...change, narrator: "aula/emma", preNarrators: withLocal });
     expect(localInitial.refused).toBe(true);
     expect(localInitial.text).toContain("choose a cloud voice");
-    const unprepared = await tool(bearer, "narrators", { ...change, narrator: "cloud-gemini/kore" });
+    const localPrepared = await tool(bearer, "narrators", {
+      ...change,
+      narrator: "cloud-aura2/pandora",
+      preNarrators: withLocal,
+    });
+    expect(localPrepared.refused).toBe(true);
+    expect(localPrepared.text).toContain(
+      "the video two-columns pre-narrates the local voice aula/emma: a local voice narrates live in the full player. Remove it from preNarrators.",
+    );
+    const cloudOnly = ["cloud-aura2/pandora"];
+    const unprepared = await tool(bearer, "narrators", {
+      ...change,
+      narrator: "cloud-gemini/kore",
+      preNarrators: cloudOnly,
+    });
     expect(unprepared.refused).toBe(true);
     expect(unprepared.text).toContain("include the initial narrator");
-    const prepared = await tool(bearer, "narrators", { ...change, narrator: "cloud-aura2/pandora" });
+    const prepared = await tool(bearer, "narrators", {
+      ...change,
+      narrator: "cloud-aura2/pandora",
+      preNarrators: cloudOnly,
+    });
     expect(prepared.refused, prepared.text).toBe(false);
     expect(prepared.text).toContain("passed");
   });
 
-  await test.step("without cloud, a local initial narrator edit reuses the site and pre-narrates a catalog voice without a provider call", async () => {
+  await test.step("a narrator edit of cloud voices with cues reuses the site and calls no provider", async () => {
     const available = await tool(bearer, "voices", {});
     expect(available.refused, available.text).toBe(false);
     expect(available.text).toContain("cloud-gemini/kore");
     expect(available.text).not.toContain("cloud-aura2/aquila");
     const calls = aiCalls().length;
-    const change = { repository: "onboarding", commit: firstWeek, video: "two-columns-short", narrator: "aula/emma" };
-    const rejected = await tool(bearer, "narrators", { ...change, preNarrators: ["cloud-aura2/pandora"] });
-    expect(rejected.refused).toBe(true);
-    expect(rejected.text).toContain("include the initial narrator");
-    const updated = await tool(bearer, "narrators", { ...change, preNarrators: ["aula/emma", "cloud-aura2/pandora"] });
+    const change = { repository: "onboarding", commit: firstWeek, video: "two-columns-short" };
+    // The refusals of a local voice are in the step "an editor must prepare …".
+    const updated = await tool(bearer, "narrators", {
+      ...change,
+      narrator: "cloud-aura2/pandora",
+      preNarrators: ["cloud-aura2/pandora"],
+    });
     expect(updated.refused, updated.text).toBe(false);
     expect(updated.text).toBe(`onboarding@${firstWeek}/build/2 passed`);
     const rows = await local.d1Rows(
