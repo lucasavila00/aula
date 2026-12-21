@@ -4,7 +4,7 @@
 // a click plays the video from that start. A list of one video starts open. Code mode adds the ids.
 import type { Capabilities } from "@beff/diy";
 import { Collapsible } from "@cloudflare/kumo";
-import { clockOf, type ListedVideo, type ListedVideos, plural } from "aula-cloud-core";
+import { clockOf, type TabVideo, type TabVideos, plural } from "aula-cloud-core";
 import { Link } from "aula-inertia/react";
 import { useState } from "react";
 
@@ -37,13 +37,7 @@ export function Chevron({ open }: { readonly open: boolean }) {
 }
 
 /** The thumbnail of a video: a click plays it. The play mark and the length are on the picture. */
-function Thumbnail({
-  capabilities,
-  video,
-}: {
-  capabilities: Capabilities<CloudInertiaCapability>;
-  video: ListedVideo;
-}) {
+function Thumbnail({ capabilities, video }: { capabilities: Capabilities<CloudInertiaCapability>; video: TabVideo }) {
   const length = clockOf(video.seconds);
   return (
     <Link
@@ -75,7 +69,7 @@ function VideoItem({
   startOpen,
 }: {
   capabilities: Capabilities<CloudInertiaCapability>;
-  video: ListedVideo;
+  video: TabVideo;
   codeMode: boolean;
   startOpen: boolean;
 }) {
@@ -120,7 +114,7 @@ function VideoItem({
 }
 
 /** The sum of the lengths of the videos, or "" when a length is not known. */
-const totalOf = (videos: readonly ListedVideo[]): string =>
+const totalOf = (videos: readonly TabVideo[]): string =>
   videos.every((video) => video.seconds != null)
     ? clockOf(videos.reduce((sum, video) => sum + (video.seconds ?? 0), 0))
     : "";
@@ -135,7 +129,7 @@ export function VideoList({
   build,
 }: {
   capabilities: Capabilities<CloudInertiaCapability>;
-  current: ListedVideos | null | undefined;
+  current: TabVideos | null | undefined;
   codeMode: boolean;
   build: boolean;
 }) {

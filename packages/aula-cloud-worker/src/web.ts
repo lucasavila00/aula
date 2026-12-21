@@ -33,8 +33,8 @@ import {
   type BranchProps,
   type BranchRow,
   type BuildsProps,
-  type ListedVideo,
-  type ListedVideos,
+  type TabVideo,
+  type TabVideos,
   type Check,
   type CodeLocation,
   type CodeProps,
@@ -670,7 +670,7 @@ async function buildVideosOf(
   capabilities: Capabilities<BindingsCapability>,
   repository: string,
   pipeline: PipelineRecord,
-): Promise<ListedVideos | null | undefined> {
+): Promise<TabVideos | null | undefined> {
   const snapshot = await readSnapshot(capabilities, pipeline.id);
   if (snapshot == null) return null;
   const { app } = settings(capabilities.bindings);
@@ -684,7 +684,7 @@ async function buildVideosOf(
     commit: pipeline.commit,
     n: pipeline.n,
     time: pipeline.ended_at ?? pipeline.created_at,
-    videos: snapshot.videos.map((video, at): ListedVideo => {
+    videos: snapshot.videos.map((video, at): TabVideo => {
       const link = links[at] ?? "";
       // The start of each chapter: the sum of the lengths of the chapters before it, while each
       // length is known. The length of the video is the start after its last chapter.
@@ -713,7 +713,7 @@ async function draftVideosOf(
   repository: string,
   branch: string,
   head: string,
-): Promise<ListedVideos | null | undefined> {
+): Promise<TabVideos | null | undefined> {
   const pipeline =
     (await currentPipeline(capabilities, "build", repository, head)) ??
     (await newestPassedOfBranch(capabilities, "build", repository, branch));

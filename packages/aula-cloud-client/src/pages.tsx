@@ -57,7 +57,7 @@ import {
   type DraftState,
   type ErrorProps,
   type HistoryProps,
-  type ListedVideos,
+  type TabVideos,
   type PageView,
   type PipelineProps,
   type PipelineRow,
@@ -1048,7 +1048,7 @@ function HeadBanner({
   capabilities: Capabilities<CloudInertiaCapability>;
   check: Check;
   builds: readonly PipelineRow[];
-  current: ListedVideos | null | undefined;
+  current: TabVideos | null | undefined;
   videos: boolean;
   codeMode: boolean;
 }) {

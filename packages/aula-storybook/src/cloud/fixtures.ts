@@ -20,7 +20,7 @@ import type {
   DraftState,
   ErrorProps,
   HistoryProps,
-  ListedVideos,
+  TabVideos,
   PipelineDetail,
   PipelineProps,
   PipelineRow,
@@ -509,7 +509,7 @@ const branchVideos = [
 const draftCurrent = (
   commit: string,
   videos: readonly { readonly id: string; readonly title: string; readonly chapters: readonly string[] }[],
-): ListedVideos => ({
+): TabVideos => ({
   commit,
   n: 1,
   time: "2026-12-18T14:07:00Z",
@@ -1656,7 +1656,7 @@ const LIQUIDITY_VIDEOS = [
     ],
   },
 ] as const;
-const liquidityVideos = (commit: string, count: number, time: string): ListedVideos => ({
+const liquidityVideos = (commit: string, count: number, time: string): TabVideos => ({
   commit,
   n: 1,
   time,

@@ -275,7 +275,7 @@ export const behindListLine = (made: string, app: string): string => `aula ${mad
  * the link that plays it, the URL of its thumbnail, its length in seconds (null when a chapter has
  * no length), and its chapters. Each chapter has its heading, its start in seconds (null when a
  * chapter before it has no length) and the link that plays the video from that start. */
-export type ListedVideo = {
+export type TabVideo = {
   readonly id: string;
   readonly title: string;
   readonly link: string;
@@ -292,11 +292,11 @@ export type ListedVideo = {
 /** The videos of one passed build: its commit, its number, the time that it ended (ISO 8601), and
  * its videos. On a draft page it is the build of the head, or an older build when the build of the
  * head did not pass. */
-export type ListedVideos = {
+export type TabVideos = {
   readonly commit: string;
   readonly n: number;
   readonly time: string;
-  readonly videos: readonly ListedVideo[];
+  readonly videos: readonly TabVideo[];
 };
 
 /** The tab of a draft page and of a version page: Changes (the default) or Videos. */
@@ -328,7 +328,7 @@ export type BranchProps = PageProps & {
   readonly commits: readonly Squashed[];
   readonly videos: readonly BranchVideo[];
   /** The videos of the newest passed build of the draft, or null when no build of the draft passed. */
-  readonly current: ListedVideos | null | undefined;
+  readonly current: TabVideos | null | undefined;
   readonly changes: Changes | null | undefined;
   /** The heading of Changes: "version 3", or "nothing". */
   readonly changesFrom: string;
@@ -382,7 +382,7 @@ export type VersionProps = PageProps & {
   /** The name of the draft that the version published. */
   readonly draftName: string;
   readonly check: Check;
-  readonly current: ListedVideos | null | undefined;
+  readonly current: TabVideos | null | undefined;
   readonly changes: Changes | null | undefined;
   /** The tab that the page shows. */
   readonly view: PageView;
