@@ -22,7 +22,7 @@ import { videoRun } from "../aula/src/run-engine.ts";
 /** Where a site with copies and `aula dev` serve `file`, from the site root (`site-paths` of the
  * engine): `aula-cdn/<key>`. */
 async function siteUrlOf(capabilities: Capabilities<RunStorageCapability>, file: PinnedFile): Promise<string> {
-  const options = { build: "", series: [], hosted: [file], localAssets: true };
+  const options = { series: [], hosted: [file], localAssets: true };
   const [hosted] = getEngine(capabilities).site.sitePaths([], options).hosted;
   if (hosted == null) throw new Error(`no place for ${file.name}`);
   return hosted.url;

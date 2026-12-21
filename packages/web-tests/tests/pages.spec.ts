@@ -16,7 +16,7 @@ const STEMS = CATALOG.tracks.find((track) => track.id === "major-125")?.instrume
 
 // The pages fixture site (`aula build` in fixtures/pages, see sites.ts), served as static files.
 // The page lists the fixture videos of `fixtures/pages/` from the prebuilt site list
-// (`site-<build id>.json`) that the command wrote, and opens one: it narrates and plays it.
+// (`site-<hash>.json`) that the command wrote, and opens one: it narrates and plays it.
 // The page
 // narrates with aula-voice. The test puts a fake in place of the narrator worker: CI downloads no model. It answers each speech with silence and even word
 // times, or with an error that stops the app. It answers each clock (`time`) at once, with the
@@ -1167,8 +1167,8 @@ test("one held load: the splash paints before any script, the voice downloads fr
     timeout: 60_000,
   });
   expect(weights).toHaveLength(1);
-  // The one site list request is at the build's name, from the entry chunk's folder (#1314).
-  expect(requests.filter((p) => p === `/site-${id}.json`)).toHaveLength(1);
+  // The one site list request is at the name that the page gives (#1314).
+  expect(requests.filter((p) => /^\/site-[0-9a-f]{8}\.json$/.test(p))).toHaveLength(1);
   expect(requests).not.toContain("/site.json");
   expect(requests.filter((p) => /esbuild/i.test(p))).toEqual([]);
   expect(requests.filter((p) => p.endsWith(".ts"))).toEqual([]);

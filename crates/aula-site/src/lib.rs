@@ -1,10 +1,9 @@
 //! The files of a site of `aula build` and `aula dev`: every file of a site, its media type and
 //! where its bytes come from, the HTML of each page (its title, its head, its language and its
-//! data), the site list (`site-<build>.json`) and `llms.txt` as text, the bundle of each video
-//! (`<video>/`: its manifest `aula-bundle.json`, its code and its media files), the paths of the
-//! site (the page of each view of each video and of each series, the folder of each video
-//! bundle, the name of the site list), the
-//! hosted files that a site has and the place of each, and the headers of cross-origin isolation. It also has the one registry of the narration languages and
+//! data), the site list (`site-<hash>.json`) and `llms.txt` as text, the bundle of each video
+//! (`<video>/`: its manifest `aula-bundle-<hash>.json`, its code and its media files), the paths
+//! of the site (the page of each view of each video and of each series, the folder of each video
+//! bundle, the name of its manifest), the hosted files that a site has and the place of each, and the headers of cross-origin isolation. It also has the one registry of the narration languages and
 //! of the voices (`catalog`), the tagger files (`taggers`) and the music stem library (`stems`):
 //! a site lists them, and each hosted file is pinned there. It reads and checks `aula.json`
 //! (`aula_json`) with that catalog, and writes its diagnostics. It diffs two snapshots
@@ -27,6 +26,7 @@
 
 pub mod aula_json;
 pub mod catalog;
+mod code;
 mod files;
 pub mod out;
 pub mod snapshot;
@@ -37,12 +37,12 @@ mod voices;
 pub mod changes;
 pub use changes::{ChangeVideo, change_lines};
 pub use files::{
-    BundleFile, BundleRead, CodeFile, CodeOutput, CopyFile, FileRepository, ManifestFile, PageData,
-    PlayerPage, SiteCode, SiteContent, SiteFile, SiteFiles, SiteFilesOptions, SiteRoot, SiteSource,
-    SiteSourceSeries, SiteSourceVideo, VIDEO_PAGE_MARK, bundle_manifest, content_type,
-    earlier_files, link_bundle, player_page, read_bundle, site_files,
+    BundleRead, CodeOutput, CopyFile, FileRepository, PageData, PlayerPage, SiteCode, SiteContent,
+    SiteFile, SiteFiles, SiteFilesOptions, SiteRoot, SiteSource, SiteSourceSeries, SiteSourceVideo,
+    VIDEO_PAGE_MARK, content_type, earlier_files, link_bundle, player_page, read_bundle,
+    site_files,
 };
-pub use out::{SiteRemoval, list_name};
+pub use out::SiteRemoval;
 
 /// The folder of the player in a site: each file of the npm package of the CLI.
 pub const SITE_NPM: &str = "aula-npm/";
@@ -195,22 +195,22 @@ fn hex_digit(byte: u8) -> Option<u8> {
 }
 
 /// A video of a site: its id, the path of each of its views below its folder (`""` for the
-/// player, `"article/"`).
+/// player, `"article/"`) and the name of the manifest of its bundle.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SiteVideo {
     /// The id of the video.
     pub id: String,
     /// The path of each view that is on, below the folder of the video.
     pub views: Vec<String>,
+    /// The name of the manifest of its bundle, in the folder of the video.
+    pub manifest: String,
 }
 
-/// What a site is made with besides its videos: the id of the page's build, the ids of the
+/// What a site is made with besides its videos: the ids of the
 /// series that have a page, the hosted files that the page can load, and whether the page loads
 /// them from the site (`aula-cdn/`) or from their hosts.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SiteOptions {
-    /// The id of the build of the page (the folder of its entry chunk).
-    pub build: String,
     /// The ids of the series with a page of their own (in a library).
     pub series: Vec<String>,
     /// The hosted files that the page can load.
@@ -245,6 +245,8 @@ pub struct VideoPaths {
     pub views: Vec<PagePath>,
     /// The URL of the folder of its bundle from the site root: `<id>/`, the id percent-encoded.
     pub bundle: String,
+    /// The name of the manifest of its bundle, in that folder.
+    pub manifest: String,
 }
 
 /// The page of a series.
@@ -259,8 +261,6 @@ pub struct SeriesPaths {
 /// The paths of a site.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SitePaths {
-    /// The name of the site list at the site root: `site-<build>.json`.
-    pub list: String,
     /// The page of each series.
     pub series: Vec<SeriesPaths>,
     /// The paths of each video.
@@ -302,7 +302,6 @@ fn page(id: &str, folder: &str) -> PagePath {
 /// The paths of the site of `videos`.
 pub fn site_paths(videos: &[SiteVideo], options: &SiteOptions) -> SitePaths {
     SitePaths {
-        list: crate::out::list_name(&options.build),
         series: options
             .series
             .iter()
@@ -314,6 +313,7 @@ pub fn site_paths(videos: &[SiteVideo], options: &SiteOptions) -> SitePaths {
                 id: video.id.clone(),
                 views: video.views.iter().map(|view| page(&video.id, view)).collect(),
                 bundle: format!("{}/", encode_component(&video.id)),
+                manifest: video.manifest.clone(),
             })
             .collect(),
         hosted: options
@@ -355,13 +355,16 @@ mod tests {
     }
 
     fn video(id: &str) -> SiteVideo {
-        SiteVideo { id: id.into(), views: vec!["".into(), "article/".into()] }
+        SiteVideo {
+            id: id.into(),
+            views: vec!["".into(), "article/".into()],
+            manifest: String::new(),
+        }
     }
 
     #[test]
     fn an_id_with_a_space_and_a_hash_is_encoded_in_a_url_only() {
         let options = SiteOptions {
-            build: "1".into(),
             series: vec!["a b#c".into()],
             hosted: vec![],
             local_assets: false,
@@ -390,7 +393,6 @@ mod tests {
             pinned("https://models.example/aula-cdn/spacy/", "tagger_pt.bin"),
         ];
         let public = SiteOptions {
-            build: "1".into(),
             series: vec![],
             hosted: hosted.clone(),
             local_assets: false,

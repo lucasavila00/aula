@@ -8,7 +8,7 @@ import { appRouter, siteRouter } from "./pages/router.tsx";
 import { createBrowserHistory } from "@beff/aula-player";
 import { mountPages } from "./pages/mount.tsx";
 import { pageHost } from "./host-data.ts";
-import { pageData } from "./page-data.ts";
+import { pageData, pageDataOf } from "./page-data.ts";
 import { siteFiles } from "./site-bundle.ts";
 import { siteRoot } from "./route.ts";
 import { createApp, type Platform } from "./services.ts";
@@ -30,13 +30,16 @@ const data = pageData(document);
 const files = siteFiles(
   async (url) => new Uint8Array(await (await download(new URL(url, root))).arrayBuffer()),
   // The site of a host (aula-cloud) never changes: it has no `changes`. Another static host has none
-  // too: the stream fails there, and the browser does not open it again.
-  (url, message) => {
+  // too: the stream fails there, and the browser does not open it again. After a change the site
+  // list has a new name: the root page, which has a fixed name, gives it.
+  (url, changed) => {
     if (data.host != null) return;
-    new EventSource(new URL(url, root)).addEventListener("message", () => void message());
+    new EventSource(new URL(url, root)).addEventListener(
+      "message",
+      () => void changed(async () => pageDataOf(document, await (await download(root)).text(), root).list),
+    );
   },
-  // The name of the site list, from the page's data: it carries this build's id, so a new entry
-  // script never reads a list of another build by a fixed name (#1314).
+  // The name of the site list, from the page's data.
   data.list,
   // The version of aula of this page (vite.ts): it plays a video bundle of this version only.
   typeof import.meta.env.AULA_VERSION === "string" ? import.meta.env.AULA_VERSION : "",

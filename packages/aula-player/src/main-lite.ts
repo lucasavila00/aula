@@ -35,7 +35,7 @@ import { fault, PAGE_DATA_ID } from "aula-engine";
 import { crashOf, placeText } from "aula-ui/crash";
 
 import { showCrash } from "./crash.ts";
-import { pageData } from "./page-data.ts";
+import { pageDataOf } from "./page-data.ts";
 import { mountDialogs } from "./pages/mount.tsx";
 import { bugReport } from "./report.ts";
 import type { Place } from "./route.ts";
@@ -95,13 +95,7 @@ const download = async (url: URL): Promise<Response> => {
   }
   return got;
 };
-// The page is read as the content of a `<template>`, not with DOMParser: a document of DOMParser
-// keeps the CSP of the card (`base-uri 'self'` of Claude), and the `<base href>` of the page then
-// violates that CSP. The content of a template sets no base URL.
-const template = document.createElement("template");
-template.innerHTML = await (await download(new URL(start.page, root))).text();
-const sitePage = template.content;
-const data = pageData({ baseURI: root.href, getElementById: (id) => sitePage.getElementById(id) });
+const data = pageDataOf(document, await (await download(new URL(start.page, root))).text(), root);
 const host = pageHost(async (url) => (await download(url)).text(), data.host, root);
 if ((await host) == null) fault("the card needs host data", "open a video on aula-cloud");
 document.documentElement.lang = data.language;
