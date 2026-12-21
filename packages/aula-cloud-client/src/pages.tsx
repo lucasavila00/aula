@@ -849,8 +849,7 @@ export function Branches(props: BranchesProps & { readonly capabilities: Capabil
   );
 }
 
-/** The code diff of a draft against main, tip against tip: main and a draft share no commit, as
- * each publish is a squash commit with the old main as its only parent. */
+/** Compare the exact trees of the reviewed pair. */
 function BranchDiff({ repository, base, head }: { repository: string; base: string; head: string }) {
   const compare = useCompareCommits({ repo: repository, base, head });
   if (compare.data == null) {
@@ -878,13 +877,20 @@ function draftActions(
   commit: string,
   state: DraftState,
   check: Check,
+  changes: BranchProps["changes"],
 ): TopBarAction[] {
   const actions: TopBarAction[] = [];
   if (state !== "published") {
     actions.push({
       label: "Publish",
-      disabled: check.state !== "passed",
-      onSelect: () => void capabilities.inertia.post("/actions/draft/publish", { repository, branch, commit }),
+      disabled: check.state !== "passed" || changes == null,
+      onSelect: () =>
+        void capabilities.inertia.post("/actions/draft/publish", {
+          repository,
+          branch,
+          commit,
+          base: changes?.base ?? "none",
+        }),
     });
   }
   if (state === "open") {
@@ -971,7 +977,7 @@ function CommitList({
 /** The page of a draft, in the order of a review: its name and branch, its build, its videos or
  * its errors, what it changes, Publish, and the commits that Publish squashes. A click on the name
  * in the top bar renames the draft. Code mode adds every build of the head commit and the code
- * diff against main. */
+ * diff against its reviewed base. */
 export function Branch(
   props: BranchProps & StoryArtifacts & { readonly capabilities: Capabilities<CloudInertiaCapability> },
 ) {
@@ -984,7 +990,6 @@ export function Branch(
     commit,
     author,
     time,
-    main,
     state,
     version,
     check,
@@ -1003,7 +1008,7 @@ export function Branch(
     <Shell
       capabilities={capabilities}
       bar={bar}
-      actions={draftActions(capabilities, repository, branch, commit, state, check)}
+      actions={draftActions(capabilities, repository, branch, commit, state, check, changes)}
       onRename={(next) => renameDraft(capabilities, repository, branch, next)}
     >
       <div className="flex flex-col gap-2">
@@ -1081,9 +1086,9 @@ export function Branch(
           <div className="flex flex-wrap items-center gap-2">
             <Button
               variant="primary"
-              disabled={check.state !== "passed"}
+              disabled={check.state !== "passed" || changes == null}
               loading={publish.pending}
-              onClick={() => void publish.submit({ repository, branch, commit })}
+              onClick={() => void publish.submit({ repository, branch, commit, base: changes?.base ?? "none" })}
             >
               Publish
             </Button>
@@ -1130,12 +1135,12 @@ export function Branch(
       )}
       {bar.codeMode && (
         <section aria-label="Code diff" className="flex flex-col gap-2">
-          <Text variant="heading">Code diff against main</Text>
-          {main == null ? (
-            <Empty title="main has no commit yet" description="Publish makes main." />
+          <Text variant="heading">Code diff against {changesFrom}</Text>
+          {changes?.base == null ? (
+            <Empty title="No base commit" description="The draft has no earlier version." />
           ) : (
             <ArtifactsScope artifacts={artifacts}>
-              <BranchDiff repository={repository} base={main} head={commit} />
+              <BranchDiff repository={repository} base={changes.base} head={commit} />
             </ArtifactsScope>
           )}
         </section>
@@ -1990,11 +1995,11 @@ export function Version(
           </dd>
         </dl>
       )}
-      {bar.codeMode && version.number > 1 && (
+      {bar.codeMode && version.base != null && (
         <section aria-label="Code diff" className="flex flex-col gap-2">
           <Text variant="heading">Code diff against version {String(version.number - 1)}</Text>
           <ArtifactsScope artifacts={artifacts}>
-            <CommitDiff repository={repository} hash={version.commit} />
+            <BranchDiff repository={repository} base={version.base} head={version.source} />
           </ArtifactsScope>
         </section>
       )}

@@ -67,7 +67,7 @@ A video in a repository:
 5. If the build failed, fix the errors, commit, push, and go to step 4.
    When list says that a commit was made with an older aula, update @beff/aula-cli to the version of the app. A project with an aula older than the first release of contract 1 is refused with one line that names that release.
 6. Call show with the links, so that the person watches the videos in the chat. The card does not publish.
-7. When the person wants the video published, call publish with the draft and its commit. Publish adds one commit to main: a new version, where the title of the version is the draft's name, with the draft, the commit, who published it and the commits that it squashed. Only publish moves main: a push to main is refused. The person can also rename, publish or close the draft on its page in the web app.
+7. When the person wants the video published, call publish with the draft and its commit and base from the reviewed changes in list. Publish adds one commit to main: a new version, where the title of the version is the draft's name, with the draft, the commit, who published it and the commits that it squashed. Only publish moves main: a push to main is refused. The person can also rename, publish or close the draft on its page in the web app.
 
 What a repository must have for its build. The build runs npm ci and aula site at the top of the repository:
 - aula.json at the top of the repository.
@@ -154,7 +154,7 @@ function branchLine(
             changes.videos.flatMap((video) => video.chapters.filter(({ state }) => state !== "same")).length,
             "chapter",
             "chapters",
-          )}`;
+          )} · base ${changes.base ?? "none"}`;
     const times = built.steps == null ? "" : `\n    ${stepLine(built.steps)}`;
     const aula = older == null || older === "" ? "" : `\n    ${older}`;
     if ("errors" in built) {
@@ -228,7 +228,7 @@ export function mcpServer(
   server.registerTool(
     "list",
     {
-      description: `Lists the repositories (the folders with aula.json) that the app keeps in git: the latest version of each (its number and title), main, and the last commit of each open draft: the links of its videos when its newest build that passed (npm ci, aula site) passed, its errors when it failed, then the time of each step of the build; or, while it has not ended, "building: <step>, <seconds since the push> s" (the step is "not started" until the push event starts the build, and "in the queue" while it waits for a free slot). A draft is shown as "<name> (<branch>) @<commit>": the name is what people read (the subject of its first commit, or the name a person gave it), and the branch is the id in git. A build that did not start in 2 minutes, or that ran for more than 60 minutes, or whose run stopped shows "the build stopped: retry the pipeline <pipeline id>": call retry with that pipeline id. A commit with no build shows "not built". A commit has a list of builds; its links are of the newest that passed. The line of the commit gives the pipeline id of the pipeline that it shows, in parentheses: <project>@<commit>/<kind>/<n>. Each other pipeline of the commit is one line with its pipeline id, for example "build 1 failed: <first error line> (finance@<commit>/build/1)". A failed build shows the step that failed ("npm ci failed:" or "aula site failed:") and the last ${ERRORS} characters of the output of that step. A build with a check error shows the errors from the metadata file of aula site. A project pinned to an aula older than the first release with aula site fails with one line that names that release. A build refused by a limit shows "the build was refused" and the message with the time to push a new commit. When a passed build used an older aula than this app, the line of the commit says aula <version> (the app is on <version>). The links of main are the published links (/r/<repository>/<video>/); the links of each draft are of its commit (/r/<repository>/@<commit>/<video>/). A published or closed draft is not listed; a push of new commits opens it again.`,
+      description: `Lists the repositories (the folders with aula.json) that the app keeps in git: the latest version of each (its number and title), main, and the last commit of each open draft: the links of its videos when its newest build that passed (npm ci, aula site) passed, its errors when it failed, then the time of each step of the build; or, while it has not ended, "building: <step>, <seconds since the push> s" (the step is "not started" until the push event starts the build, and "in the queue" while it waits for a free slot). The changes line gives the base commit for publish, or none before the first version. A draft is shown as "<name> (<branch>) @<commit>": the name is what people read (the subject of its first commit, or the name a person gave it), and the branch is the id in git. A build that did not start in 2 minutes, or that ran for more than 60 minutes, or whose run stopped shows "the build stopped: retry the pipeline <pipeline id>": call retry with that pipeline id. A commit with no build shows "not built". A commit has a list of builds; its links are of the newest that passed. The line of the commit gives the pipeline id of the pipeline that it shows, in parentheses: <project>@<commit>/<kind>/<n>. Each other pipeline of the commit is one line with its pipeline id, for example "build 1 failed: <first error line> (finance@<commit>/build/1)". A failed build shows the step that failed ("npm ci failed:" or "aula site failed:") and the last ${ERRORS} characters of the output of that step. A build with a check error shows the errors from the metadata file of aula site. A project pinned to an aula older than the first release with aula site fails with one line that names that release. A build refused by a limit shows "the build was refused" and the message with the time to push a new commit. When a passed build used an older aula than this app, the line of the commit says aula <version> (the app is on <version>). The links of main are the published links (/r/<repository>/<video>/); the links of each draft are of its commit (/r/<repository>/@<commit>/<video>/). A published or closed draft is not listed; a push of new commits opens it again.`,
     },
     async () => {
       const archived = new Set(await archivedRepositories(capabilities));
@@ -307,7 +307,7 @@ export function mcpServer(
           "Clone it with the write token in the Authorization header for the app's /git/ paths only (the token works for one hour):",
           cloneCommand(config.app, git),
           "The clone command sets git user.name and user.email to the signed-in person. Each commit must have this email as its committer: a push with another committer email is refused before it changes the repository, and the refusal gives the command to amend it. The author may be another person or the agent.",
-          "Work on a draft (git switch -c <person>-<what>-<MMDD>, for example lucas-video-01-edit-1219) and push it. Push one draft at a time. A push to main is refused: call publish with the draft and its commit. Merge main into a draft, never rebase: a force push is refused.",
+          "Work on a draft (git switch -c <person>-<what>-<MMDD>, for example lucas-video-01-edit-1219) and push it. Push one draft at a time. A push to main is refused: call publish with the draft and its commit and base from the reviewed changes in list. Merge main into a draft, never rebase: a force push is refused.",
           `When the token expires: call remote again, then run git config ${headerKey(config.app)} "Authorization: Bearer <the new token>".`,
           "One token per clone: in a clone that already has a token, use git config (it replaces the token), not git -c (git then sends two tokens, and the app refuses the request).",
           `In aula.json of the repository, set "cloud": "${config.app.origin}": aula then downloads its files from this app.`,
@@ -320,25 +320,30 @@ export function mcpServer(
     "publish",
     {
       description:
-        "Publishes the head commit of a draft whose build passed (list gives its links): main of the repository gets one new commit, a new version, whose title is the draft's name, with the draft, the commit, who published it (the person of this connector, who so accepts the draft) and the commits that it squashed. The draft keeps its commits and its links. If main moved since the draft started, the app merges the draft into main, builds the merge and publishes it; a conflict or a failing build refuses, with the files or the errors. A later publish of the same draft adds only what is new since its last publish. The answer has the version and the published links.",
+        "Publishes the head commit of a draft whose build passed (list gives its links): main of the repository gets one new commit, a new version, whose title is the draft's name, with the draft, the commit, who published it (the person of this connector, who so accepts the draft) and the commits that it squashed. The draft keeps its commits and its links. Give the commit and base of the reviewed changes from list. If main moved, merge main into the draft, push and review the new diff before publishing. A later publish of the same draft adds only what is new since its last publish. The answer has the version and the published links.",
       inputSchema: fromJsonSchema<{
         repository: string;
         draft: string;
         commit: string;
+        base: string;
       }>({
         type: "object",
         properties: {
           repository: { type: "string", description: REPOSITORY },
+          base: {
+            type: "string",
+            description: "The base commit of the changes in list, or none for the first version.",
+          },
           draft: { type: "string", description: "The draft: its branch id, as list gives it in parentheses." },
           commit: {
             type: "string",
             description: "The whole commit id of the head of the draft (git rev-parse HEAD), as list gives it.",
           },
         },
-        required: ["repository", "draft", "commit"],
+        required: ["repository", "draft", "commit", "base"],
       }),
     },
-    async ({ repository, draft, commit }) => {
+    async ({ repository, draft, commit, base }) => {
       if (!validRepository(repository)) return answer(REPOSITORY_RULE, true);
       if ((await archivedRepository(capabilities, repository)) != null) {
         return answer(`publish refused: the repository ${repository} is archived`, true);
@@ -353,6 +358,7 @@ export function mcpServer(
         repository,
         draft,
         commit,
+        base,
         user,
       );
       if ("refused" in result) return answer(`publish refused: ${result.refused}`, true);
@@ -360,7 +366,7 @@ export function mcpServer(
       const { version } = result;
       return answer(
         [
-          `version ${String(version.number)} of ${repository}: "${version.title}", main is ${version.commit} (the squash of ${plural(version.squashed.length, "commit", "commits")} of ${draft}${result.merged ? ", merged with main" : ""})`,
+          `version ${String(version.number)} of ${repository}: "${version.title}", main is ${version.commit} (the squash of ${plural(version.squashed.length, "commit", "commits")} of ${draft})`,
           ...videoLinks(config.app, repository, videos, null),
         ].join("\n"),
         false,

@@ -1,9 +1,7 @@
 // What a commit changes, for the pages and list: the snapshot of the current pipeline of the commit
 // and the snapshot of the current pipeline of its base, diffed on demand with the cloud component of
-// aula (the Rust `diff-snapshots` that the Worker bundles, `aula-engine/cloud`); no diff is stored in R2. The
-// base is the version before it for a commit of main, and for a draft commit the newest version
-// whose commit of main or whose source is in its history (the same base that publish uses,
-// `publishBase`); null when it has none.
+// aula (the Rust `diff-snapshots` that the Worker bundles, `aula-engine/cloud`); no diff is stored in R2.
+// A published review keeps its source and base in Git.
 
 import type { Capabilities } from "@beff/diy";
 import { type Changes, Parsers, videoLinks } from "aula-cloud-core";
@@ -19,25 +17,20 @@ import { currentPipeline } from "./records.ts";
 import { historyOf, repository as openRepository } from "./repos.ts";
 import { publishBase } from "./squash.ts";
 
-/** The commit that the changes of `commit` compare with: for a version of main, the version
- * before it; for a draft commit, the newest version whose commit of main or whose source is in
- * its history; null when it has no version before it. */
-async function baseCommitOf(
+/** The reviewed base of a version or its source, or the latest version in a draft’s history. */
+export async function baseCommitOf(
   capabilities: Capabilities<BindingsCapability>,
   repository: string,
   commit: string,
 ): Promise<string | null | undefined> {
   const versions = await versionsOfRepository(capabilities, repository);
-  const versionAt = versions.findIndex((version) => version.commit === commit);
-  if (versionAt >= 0) return versions[versionAt + 1]?.commit;
+  const version = versions.find((item) => item.commit === commit || item.source === commit);
+  if (version != null) return version.base;
   if (versions.length === 0) return null;
   using repo = await openRepository(capabilities, repository);
   if (repo == null) return null;
   const history = await historyOf(repo, commit);
-  // A commit that was published is the source of its own version: compare it with the version
-  // before that one, as its build did, not with itself.
-  const before = versions.filter((version) => version.source !== commit && version.commit !== commit);
-  return publishBase(before, history)?.commit;
+  return publishBase(versions, history)?.commit;
 }
 
 /** The snapshot of the newest passed build pipeline of `commit`, or null when it has none. */
@@ -54,11 +47,12 @@ export async function changesFor(
   repository: string,
   commit: string,
   href: (video: string) => string | null | undefined,
+  review?: { readonly source: string; readonly base: string | null | undefined } | null | undefined,
 ): Promise<Changes | null | undefined> {
   const { app } = settings(capabilities.bindings);
-  const head = await snapshotOf(capabilities, repository, commit);
+  const head = await snapshotOf(capabilities, repository, review?.source ?? commit);
   if (head == null) return null;
-  const baseCommit = await baseCommitOf(capabilities, repository, commit);
+  const baseCommit = review == null ? await baseCommitOf(capabilities, repository, commit) : review.base;
   const base = baseCommit == null ? null : await snapshotOf(capabilities, repository, baseCommit);
   if (baseCommit != null && base == null) return null;
   const baseText = base == null ? null : JSON.stringify(base);

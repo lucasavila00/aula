@@ -224,18 +224,13 @@ export async function acceptPipeline(
   return result.meta.changes > 0;
 }
 
-/** Inserts the pipeline 1 of the squash commit of a publish: `running` when the merge of the publish
- * builds it (its run has the slot and the Container), or `passed` with `site` when it is a copy of
- * the draft's pipeline (same tree, no run). The squash commit is new, so it has no pipeline. */
+/** Copies the passed build of the draft to the squash commit. */
 export async function newPublishPipeline(
   capabilities: Capabilities<BindingsCapability>,
   input: PipelineStart,
   at: string,
-  end:
-    | { readonly state: "running" }
-    | { readonly state: "passed"; readonly site: string; readonly source?: string | null | undefined },
+  end: { readonly site: string; readonly source: string },
 ): Promise<PipelineRecord> {
-  const passed = end.state === "passed";
   const row = await (
     await tables(capabilities)
   )
@@ -251,13 +246,13 @@ export async function newPublishPipeline(
       input.branch,
       input.commit,
       valueOrNull(input.video),
-      end.state,
-      passed ? end.site : null,
+      "passed",
+      end.site,
       valueOrNull(input.pushedBy),
       at,
       at,
-      passed ? at : null,
-      passed ? valueOrNull(end.source) : null,
+      at,
+      end.source,
     )
     .first<PipelineRecord>();
   if (row == null) throw new Error(`could not make the pipeline of ${input.repository}@${input.commit}`);

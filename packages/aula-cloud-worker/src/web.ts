@@ -114,7 +114,7 @@ import {
 import { setCodeMode } from "./preferences.ts";
 import { levelOf, login, logout, sessionUser, signedOut } from "./session.ts";
 import { readSite } from "./site.ts";
-import { publishBase, squashedOf } from "./squash.ts";
+import { squashedOf } from "./squash.ts";
 
 /** The capabilities of the web app. */
 type Allowed = FetchCapability | WallClockCapability | BindingsCapability;
@@ -314,9 +314,9 @@ async function deploymentRowOf(
 
 /** The heading of Changes of a draft: "version 3", or "nothing" when the draft has no published
  * base. */
-function changesFromOf(versions: readonly Version[], history: Awaited<ReturnType<typeof historyOf>>): string {
-  const base = publishBase(versions, history);
-  return base == null ? "nothing" : `version ${String(base.version.number)}`;
+function changesFromOf(versions: readonly Version[], commit: string | null | undefined): string {
+  const base = versions.find((version) => version.commit === commit);
+  return base == null ? "nothing" : `version ${String(base.number)}`;
 }
 
 /** Closes a draft: the archive ref `refs/archive/<draft>/closed-<unix seconds>` at its head. Its
@@ -652,7 +652,7 @@ async function commitPage(
 
 /** The page of a draft: its state, who pushed its head and when, the builds of its head, what it
  * changes from the newest version that it has, its videos and the links of the same videos on
- * main, the commits that Publish squashes, and its code diff against main (the hooks of the
+ * main, the commits that Publish squashes, and its code diff against the same base (the hooks of the
  * Artifacts SDK). `refused` is why Publish or Close refused. */
 async function branchPage(
   capabilities: Capabilities<WallClockCapability | BindingsCapability>,
@@ -689,6 +689,9 @@ async function branchPage(
   );
   const now = capabilities.clock.wall();
   const name = await displayDraftName(capabilities, repository, branch);
+  const changes = await changesFor(capabilities, repository, commit, (video) =>
+    draftChangesHref(repository, branch, video),
+  );
   return {
     bar: await barOf(capabilities, request, { page: "draft", repository, branch, name }),
     repository,
@@ -697,16 +700,15 @@ async function branchPage(
     commit,
     author: read?.author.name ?? "",
     time: read == null ? "" : isoTime(read.authoredAt * 1000),
-    main,
     state: draftState(head, refs, versions),
     version: versions.find((version) => version.draft === branch && version.source === commit)?.number,
     check: state.check,
     builds: await Promise.all(rows.map((row) => pipelineRowOf(capabilities, row, now))),
     retryable: newest == null || !pipelineIsActive(newest),
-    commits: squashedOf(history, publishBase(versions, history)?.commit, versions),
+    commits: squashedOf(history, versions),
     videos,
-    changes: await changesFor(capabilities, repository, commit, (video) => draftChangesHref(repository, branch, video)),
-    changesFrom: changesFromOf(versions, history),
+    changes,
+    changesFrom: changesFromOf(versions, changes?.base),
     refused,
     behind: await behindOfBuild(capabilities, built),
     site: siteUrl(config.app, repository, commit),
@@ -830,7 +832,7 @@ async function historyPage(
   const versions = await versionsAt(capabilities, repository, refs.find(({ name }) => name === "main")?.commit);
   const rows: VersionRow[] = await Promise.all(
     versions.map(async (version) => {
-      const changes = await changesFor(capabilities, repository, version.commit, () => null);
+      const changes = await changesFor(capabilities, repository, version.commit, () => null, version);
       return { ...version, summary: changes == null ? null : changesLine(changes) };
     }),
   );
@@ -869,8 +871,12 @@ async function versionPage(
     version,
     check: state.check,
     videos: videos.map(({ video, title, link }): VideoLink => ({ video, title, link })),
-    changes: await changesFor(capabilities, repository, version.commit, (video) =>
-      versionChangesHref(repository, version.number, video),
+    changes: await changesFor(
+      capabilities,
+      repository,
+      version.commit,
+      (video) => versionChangesHref(repository, version.number, video),
+      version,
     ),
   };
 }
@@ -890,11 +896,7 @@ async function draftVideoDiffPage(
   if (refs == null) return failure(404, `there is no repository ${repository}`);
   const head = refs.heads.find(({ name }) => name === branch);
   if (head == null) return failure(404, `${repository} has no draft ${branch}`);
-  using repo = await openRepository(capabilities, repository);
-  if (repo == null) return failure(404, `there is no repository ${repository}`);
-  const history = await historyOf(repo, head.commit);
   const versions = await versionsAt(capabilities, repository, refs.heads.find(({ name }) => name === "main")?.commit);
-  const published = publishBase(versions, history);
   const changes = await changesFor(capabilities, repository, head.commit, (video) =>
     draftChangesHref(repository, branch, video),
   );
@@ -911,7 +913,7 @@ async function draftVideoDiffPage(
     changes,
     check: state.check,
     from: { label: "In the draft", name, href: draftHref(repository, branch) },
-    base: published == null ? "nothing" : `version ${String(published.version.number)}`,
+    base: changesFromOf(versions, changes.base),
   };
 }
 
@@ -927,8 +929,12 @@ async function versionVideoDiffPage(
   if (refused != null) return refused;
   const version = await versionOf(capabilities, repository, number);
   if (version == null) return failure(404, `${repository} has no version ${String(number)}`);
-  const changes = await changesFor(capabilities, repository, version.commit, (video) =>
-    versionChangesHref(repository, version.number, video),
+  const changes = await changesFor(
+    capabilities,
+    repository,
+    version.commit,
+    (video) => versionChangesHref(repository, version.number, video),
+    version,
   );
   if (changes == null) return failure(404, "the changes show when the build passes");
   const video = changes.videos.find(({ id }) => id === videoId);
@@ -1085,12 +1091,12 @@ export const server = createServer<Allowed>()(cloudApp, {
     },
     // Publish accepts the draft, and gives the version the name of the draft. Only Publish moves
     // main (the MCP tool publish too).
-    "/actions/draft/publish": async (capabilities, request, { repository, branch, commit }) => {
+    "/actions/draft/publish": async (capabilities, request, { repository, branch, commit, base }) => {
       const refused = await refusedDraftAction(capabilities, repository, branch);
       if (refused != null) return refused;
       if (!/^[0-9a-f]{40}$/.test(commit)) return failure(400, "Publish needs the whole commit id");
       const publisher = capabilities.bindings.PUBLISHER.getByName(`publish:${repository}`);
-      const result = await publisher.publish(repository, branch, commit, sessionUser(request));
+      const result = await publisher.publish(repository, branch, commit, base, sessionUser(request));
       if ("refused" in result) {
         return refusedDraft(capabilities, request, repository, branch, `publish refused: ${result.refused}`);
       }

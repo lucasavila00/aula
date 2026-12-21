@@ -18,6 +18,7 @@ export type Version = {
   readonly title: string;
   readonly draft: string;
   readonly source: string;
+  readonly base: string | null | undefined;
   readonly publishedBy: string;
   readonly aula: string;
   readonly squashed: readonly Squashed[];
@@ -38,7 +39,7 @@ export type MainCommit = {
 
 const COMMIT = /^[0-9a-f]{40}$/;
 /** The trailers that each version has once, in this order. */
-const ONCE = ["Draft", "Source", "Published-by", "Aula"] as const;
+const ONCE = ["Draft", "Source", "Base", "Published-by", "Aula"] as const;
 const SQUASHED = "Squashed";
 
 /** One line of a trailer value: line ends become spaces. */
@@ -51,6 +52,7 @@ export function versionMessage(version: VersionMessage): string {
     "",
     `Draft: ${oneLine(version.draft)}`,
     `Source: ${version.source}`,
+    `Base: ${version.base ?? "none"}`,
     `Published-by: ${oneLine(version.publishedBy)}`,
     `Aula: ${oneLine(version.aula)}`,
     ...version.squashed.map(({ commit, subject }) => `${SQUASHED}: ${[commit, oneLine(subject)].join(" ").trim()}`),
@@ -84,18 +86,21 @@ export function parseVersion(commit: MainCommit, number: number): Version | { re
     if (squashed.length > 0 || once.has(key)) return no(`the trailer ${key} is out of place`);
     once.set(key, value);
   }
-  const [draft, source, publishedBy, aula] = ONCE.map((key) => once.get(key));
-  if (draft == null || source == null || publishedBy == null || aula == null) {
+  const [draft, source, base, publishedBy, aula] = ONCE.map((key) => once.get(key));
+  if (draft == null || source == null || base == null || publishedBy == null || aula == null) {
     return no(`it needs the trailers ${ONCE.join(", ")}`);
   }
   if ([...once.keys()].join() !== ONCE.join()) return no(`its trailers are not in the order ${ONCE.join(", ")}`);
   if (!COMMIT.test(source)) return no("Source is not a commit id");
+  if (number === 1 ? base !== "none" : !COMMIT.test(base))
+    return no("Base must be none for the first version and a commit id for later versions");
   if (squashed.length === 0) return no(`it has no ${SQUASHED} trailer`);
   return {
     number,
     title,
     draft,
     source,
+    base: base === "none" ? null : base,
     publishedBy,
     aula,
     squashed,

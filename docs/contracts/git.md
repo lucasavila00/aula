@@ -55,12 +55,14 @@ The server reports a refused ref with `ng` and a token error with `ERR`. The tab
 
 ## A publish
 
+A publish takes the reviewed draft head (`commit`) and the commit of `main` used for the diff (`base`, or `none` before the first publish). The base is the newest version whose commit or source is in the history of the draft. Both heads must still match. If `main` moved, merge it into the draft, push and review the new diff.
+
 A publish adds one commit to `main`. Only aula-cloud makes this commit. Nobody pushes it.
 
 | Part of the commit | Value |
 | --- | --- |
 | Parent | The first publish has no parent. Each later publish has one parent, the previous head of `main`. |
-| Tree | The tree of the draft. If `main` moved after the draft started, the tree of the merge of the draft and `main`. |
+| Tree | The tree of the reviewed draft commit. |
 | Author | The person who published. |
 | Committer | aula-cloud. |
 | Message | See below. |
@@ -74,6 +76,7 @@ A publish also makes the ref `refs/archive/<draft>/published-<version>`.
 
 Draft: <draft>
 Source: <commit>
+Base: <commit> or none
 Published-by: <identity>
 Aula: <aula version>
 Squashed: <commit> <subject>
@@ -86,13 +89,14 @@ Squashed: <commit> <subject>
 | empty line | | 1 |
 | `Draft:` | The draft that was published. | 1 |
 | `Source:` | The commit of the draft that was built and reviewed. | 1 |
+| `Base:` | The other side of the reviewed diff. The first version has `none`. Each later version has the previous commit of `main`. | 1 |
 | `Published-by:` | The signed-in publisher’s email, or the subject of the session if it has no email. | 1 |
 | `Aula:` | The version of aula that built `Source`. | 1 |
 | `Squashed:` | One commit of the draft, and its subject. The subject can be empty. Oldest first. | 1 or more |
 
 The lines are in this order. A line break inside a value becomes a space.
 
-Use full commit IDs for `Source` and `Squashed`. Each ID has 40 lowercase hexadecimal characters. Use one space after each colon. When a commit has no subject, end its `Squashed` line immediately after its ID.
+Use full commit IDs for `Source`, `Base` (after version 1) and `Squashed`. Each ID has 40 lowercase hexadecimal characters. Use one space after each colon. When a commit has no subject, end its `Squashed` line immediately after its ID.
 
 The title must be nonempty and have no leading or trailing whitespace. Each trailer must have a value. Reject missing, unknown or out-of-order trailers. Only `Squashed` can occur more than once. The writer ends the message with a newline. A reader ignores trailing newlines.
 
@@ -112,6 +116,8 @@ interface Version {
   draft: string;
   /** The `Source:` line: a commit of the draft. */
   source: string;
+  /** The `Base:` line, null for the first version. */
+  base: string | null | undefined;
   /** The `Published-by:` line. */
   publishedBy: string;
   /** The `Aula:` line. */
