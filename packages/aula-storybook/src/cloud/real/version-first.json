@@ -7,11 +7,6 @@
         "kind": "project",
         "name": "test123",
         "href": "/projects/test123"
-      },
-      {
-        "kind": "version",
-        "name": "v1",
-        "href": "/projects/test123/history/1"
       }
     ],
     "projects": [

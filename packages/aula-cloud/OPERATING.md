@@ -174,7 +174,7 @@ Git only grows. No ref is deleted or moved back: a force push, a deletion and a 
 
 A draft branch stays taken forever. Tell each person to name a branch with their name, what it changes and the date: `lucas-video-01-edit-1219`. Two people who pick the same branch collide: the second push is refused, and that person pushes to a new branch. The draft name comes from the subject of its first commit; rename it on the draft page.
 
-A video link stays on the app: the address bar keeps `/r/<repository>/<video>/`, `/r/<repository>/@<commit>/<video>/` or `/r/<repository>/@<commit>/`, the app's top bar fills the window above the video, and the media domain is only the frame. The path of a video names the project, then the video. With Code mode on, a video pinned to a commit also names the draft or the version. The top bar works for every video, including videos made with an older aula.
+A video link stays on the app: the address bar keeps `/r/<repository>/<video>/`, `/r/<repository>/@<commit>/<video>/` or `/r/<repository>/@<commit>/`, the app's top bar fills the window above the video, and the media domain is only the frame. The top bar shows the name of the video, and its options menu has the link of the project and, for a video of a draft, the link of the draft. The top bar works for every video, including videos made with an older aula.
 
 ## Archive a repository
 

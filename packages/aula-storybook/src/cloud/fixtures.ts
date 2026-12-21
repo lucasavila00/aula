@@ -293,68 +293,9 @@ const errorPath: TopBarLevel[] = [{ kind: "projects", name: "Error", href: "/" }
 const projectPath = (repository: string): TopBarLevel[] => [
   { kind: "project", name: projectName(repository), href: repositoryUrl(repository) },
 ];
-const draftPath = (repository: string, branch: string, name?: string | null | undefined): TopBarLevel[] =>
-  branch === "main"
-    ? projectPath(repository)
-    : [
-        ...projectPath(repository),
-        {
-          kind: "draft",
-          name: name ?? branch,
-          href: cloudApp.href({ to: "/projects/{repository}/drafts/{...branch}", params: { repository, branch } }),
-        },
-      ];
-const commitPath = (
-  repository: string,
-  branch: string,
-  commit: string,
-  name?: string | null | undefined,
-): TopBarLevel[] => [
-  ...draftPath(repository, branch, name),
-  {
-    kind: "commit",
-    name: commit.slice(0, 7),
-    href: cloudApp.href({ to: "/projects/{repository}/commit/{commit}", params: { repository, commit } }),
-  },
-];
-const buildPath = (
-  repository: string,
-  branch: string,
-  commit: string,
-  n: number,
-  name?: string | null | undefined,
-): TopBarLevel[] => [
-  ...draftPath(repository, branch, name),
-  {
-    kind: "build",
-    name: `Build ${String(n)}`,
-    href: cloudApp.href({
-      to: "/repositories/{project}/pipelines/{commit}/{kind}/{n}",
-      params: { project: repository, commit, kind: "build", n },
-    }),
-  },
-];
-const versionPath = (repository: string, version: number): TopBarLevel[] => [
-  ...projectPath(repository),
-  {
-    kind: "version",
-    name: `v${String(version)}`,
-    href: cloudApp.href({ to: "/projects/{repository}/history/{version}", params: { repository, version } }),
-  },
-];
-/** The path of a published video, and of a pinned video with Code mode off. */
+/** The path of a video. */
 const videoPath = (repository: string, title: string): TopBarLevel[] => [
   ...projectPath(repository),
-  { kind: "video", name: title, href: "/r/demo-videos/first-video/" },
-];
-/** The path of a pinned draft video with Code mode on. */
-const pinnedDraftVideoPath = (
-  repository: string,
-  branch: string,
-  title: string,
-  name?: string | null | undefined,
-): TopBarLevel[] => [
-  ...draftPath(repository, branch, name),
   { kind: "video", name: title, href: "/r/demo-videos/first-video/" },
 ];
 
@@ -580,7 +521,7 @@ const draftHead = (repository: string, branch: string, commit: string) => ({
   view: "videos" as const,
 });
 export const branchEmptyWriter: BranchProps = {
-  ...page(draftPath("demo-videos", "feature/add-docs", "Add the docs page and its screenshots")),
+  ...page(projectPath("demo-videos")),
   ...draftHead("demo-videos", "feature/add-docs", DEMO_FEATURE),
   repository: "demo-videos",
   branch: "feature/add-docs",
@@ -595,7 +536,7 @@ export const branchEmptyWriter: BranchProps = {
   refused: null,
 };
 const branchTypicalWriter: BranchProps = {
-  ...page(draftPath("demo-videos", "feature/add-docs", "Add the docs page and its screenshots")),
+  ...page(projectPath("demo-videos")),
   ...draftHead("demo-videos", "feature/add-docs", DEMO_FEATURE),
   repository: "demo-videos",
   branch: "feature/add-docs",
@@ -610,7 +551,7 @@ const branchTypicalWriter: BranchProps = {
   refused: null,
 };
 export const branchLongNames: BranchProps = {
-  ...page(draftPath(longRepository, longBranchName, "Add the docs page and its screenshots"), { user: LONG_AUTHOR }),
+  ...page(projectPath(longRepository), { user: LONG_AUTHOR }),
   ...draftHead(longRepository, longBranchName, LONG_FEATURE),
   repository: longRepository,
   branch: longBranchName,
@@ -664,7 +605,7 @@ export const branchNotBuilt: BranchProps = {
   current: null,
 };
 export const branchPublishRefused: BranchProps = {
-  ...page(draftPath("demo-videos", "feature/add-docs", "Add the docs page and its screenshots")),
+  ...page(projectPath("demo-videos")),
   ...draftHead("demo-videos", "feature/add-docs", DEMO_FEATURE),
   repository: "demo-videos",
   branch: "feature/add-docs",
@@ -928,7 +869,7 @@ export const branchFirstVersion: BranchProps = {
 };
 export const branchChangesCodeMode: BranchProps = {
   ...branchTypicalWriter,
-  ...page(draftPath("demo-videos", "feature/add-docs", "Add the docs page and its screenshots"), { codeMode: true }),
+  ...page(projectPath("demo-videos"), { codeMode: true }),
   changes: scriptChanges,
   view: "changes",
 };
@@ -982,7 +923,7 @@ const mainCommits: CommitRow[] = [
 ];
 
 export const commitsTypicalWriter: CommitsProps = {
-  ...page(draftPath("demo-videos", "feature/add-docs", "Add the docs page and its screenshots")),
+  ...page(projectPath("demo-videos")),
   repository: "demo-videos",
   repositoryName: projectName("demo-videos"),
   name: "Add the docs page and its screenshots",
@@ -992,7 +933,7 @@ export const commitsTypicalWriter: CommitsProps = {
   hasMore: false,
 };
 export const commitsEmptyWriter: CommitsProps = {
-  ...page(draftPath("demo-videos", "feature/add-docs", "Add the docs page and its screenshots")),
+  ...page(projectPath("demo-videos")),
   repository: "demo-videos",
   repositoryName: projectName("demo-videos"),
   name: "Add the docs page and its screenshots",
@@ -1002,7 +943,7 @@ export const commitsEmptyWriter: CommitsProps = {
   hasMore: false,
 };
 export const commitsMoreWriter: CommitsProps = {
-  ...page(draftPath("demo-videos", "main")),
+  ...page(projectPath("demo-videos")),
   repository: "demo-videos",
   repositoryName: projectName("demo-videos"),
   name: "main",
@@ -1012,7 +953,7 @@ export const commitsMoreWriter: CommitsProps = {
   hasMore: true,
 };
 export const commitsLaterPageWriter: CommitsProps = {
-  ...page(draftPath("demo-videos", "main")),
+  ...page(projectPath("demo-videos")),
   repository: "demo-videos",
   repositoryName: projectName("demo-videos"),
   name: "main",
@@ -1022,7 +963,7 @@ export const commitsLaterPageWriter: CommitsProps = {
   hasMore: false,
 };
 export const commitsLongNames: CommitsProps = {
-  ...page(draftPath(longRepository, longBranchName, "Add the docs page and its screenshots"), { user: LONG_AUTHOR }),
+  ...page(projectPath(longRepository), { user: LONG_AUTHOR }),
   repository: longRepository,
   repositoryName: projectName(longRepository),
   name: "Add the docs page and its screenshots",
@@ -1058,7 +999,7 @@ const typicalCommitPipeline = pipelineRow(
 );
 
 export const commitTypicalWriter: CommitProps = {
-  ...page(commitPath("demo-videos", "feature/add-docs", DEMO_FEATURE, "Add the docs page and its screenshots")),
+  ...page(projectPath("demo-videos")),
   repository: "demo-videos",
   name: "Add the docs page and its screenshots",
   branch: "feature/add-docs",
@@ -1075,7 +1016,7 @@ export const commitTypicalWriter: CommitProps = {
   },
 };
 export const commitFailedWriter: CommitProps = {
-  ...page(commitPath("demo-videos", "feature/add-docs", DEMO_FEATURE, "Add the docs page and its screenshots")),
+  ...page(projectPath("demo-videos")),
   repository: "demo-videos",
   name: "Add the docs page and its screenshots",
   branch: "feature/add-docs",
@@ -1104,7 +1045,7 @@ export const commitFailedWriter: CommitProps = {
   },
 };
 export const commitBuildingWriter: CommitProps = {
-  ...page(commitPath("demo-videos", "feature/add-docs", DEMO_FEATURE, "Add the docs page and its screenshots")),
+  ...page(projectPath("demo-videos")),
   repository: "demo-videos",
   name: "Add the docs page and its screenshots",
   branch: "feature/add-docs",
@@ -1125,7 +1066,7 @@ export const commitOlderAula: CommitProps = {
   behind: behindWarning("0.38.0", "0.41.0"),
 };
 export const commitCodeModeOff: CommitProps = {
-  ...page(commitPath("demo-videos", "feature/add-docs", DEMO_FEATURE, "Add the docs page and its screenshots"), {
+  ...page(projectPath("demo-videos"), {
     codeMode: false,
   }),
   repository: "demo-videos",
@@ -1145,7 +1086,7 @@ export const commitCodeModeOff: CommitProps = {
 };
 export const commitChanges: CommitProps = { ...commitTypicalWriter, changes: scriptChanges };
 export const commitLongNames: CommitProps = {
-  ...page(commitPath(longRepository, longBranchName, LONG_FEATURE, "Add the docs page and its screenshots"), {
+  ...page(projectPath(longRepository), {
     user: LONG_AUTHOR,
   }),
   repository: longRepository,
@@ -1420,25 +1361,25 @@ export const repositoryDeploymentsLongNames: RepositoryDeploymentsProps = {
   deployments: [deploymentRow(longRepository, longBranchName, LONG_MAIN, "passed", "1 h ago", 2)],
 };
 export const pipelineTypicalWriter: PipelineProps = {
-  ...page(buildPath("demo-videos", "feature/add-docs", DEMO_FEATURE, 1, "Add the docs page and its screenshots")),
+  ...page(projectPath("demo-videos")),
   pipeline: typicalPipelineDetail("passed", "demo-videos"),
   retryable: true,
 };
 export const pipelineFailedBuild: PipelineProps = {
-  ...page(buildPath("demo-videos", "feature/add-docs", DEMO_FEATURE, 1, "Add the docs page and its screenshots")),
+  ...page(projectPath("demo-videos")),
   pipeline: typicalPipelineDetail("failed", "demo-videos"),
   retryable: true,
 };
 /** A failed build outside code mode: one item, with its state, its errors and Retry. */
 export const pipelineFailedBuildPlain: PipelineProps = {
-  ...page(buildPath("demo-videos", "feature/add-docs", DEMO_FEATURE, 1, "Add the docs page and its screenshots"), {
+  ...page(projectPath("demo-videos"), {
     codeMode: false,
   }),
   pipeline: typicalPipelineDetail("failed", "demo-videos"),
   retryable: true,
 };
 export const pipelineStopped: PipelineProps = {
-  ...page(buildPath("demo-videos", "feature/add-docs", DEMO_FEATURE, 1, "Add the docs page and its screenshots")),
+  ...page(projectPath("demo-videos")),
   pipeline: {
     ...typicalPipelineDetail("failed", "demo-videos"),
     state: "stopped",
@@ -1449,7 +1390,7 @@ export const pipelineStopped: PipelineProps = {
   retryable: true,
 };
 export const pipelineNotStarted: PipelineProps = {
-  ...page(buildPath("demo-videos", "feature/add-docs", DEMO_FEATURE, 1, "Add the docs page and its screenshots")),
+  ...page(projectPath("demo-videos")),
   pipeline: {
     ...typicalPipelineDetail("running", "demo-videos"),
     state: "accepted",
@@ -1459,17 +1400,17 @@ export const pipelineNotStarted: PipelineProps = {
   retryable: false,
 };
 export const pipelineQueued: PipelineProps = {
-  ...page(buildPath("demo-videos", "feature/add-docs", DEMO_FEATURE, 1, "Add the docs page and its screenshots")),
+  ...page(projectPath("demo-videos")),
   pipeline: { ...typicalPipelineDetail("running", "demo-videos"), state: "queued", step: "In the queue" },
   retryable: false,
 };
 export const pipelineBuilding: PipelineProps = {
-  ...page(buildPath("demo-videos", "feature/add-docs", DEMO_FEATURE, 1, "Add the docs page and its screenshots")),
+  ...page(projectPath("demo-videos")),
   pipeline: typicalPipelineDetail("running", "demo-videos"),
   retryable: false,
 };
 export const pipelineLongNames: PipelineProps = {
-  ...page(buildPath(longRepository, longBranchName, LONG_FEATURE, 1, "Add the docs page and its screenshots"), {
+  ...page(projectPath(longRepository), {
     user: LONG_AUTHOR,
   }),
   pipeline: {
@@ -1530,7 +1471,7 @@ export const historyCodeMode: HistoryProps = {
 };
 
 export const versionTypicalWriter: VersionProps = {
-  ...page(versionPath("demo-videos", 4)),
+  ...page(projectPath("demo-videos")),
   repository: "demo-videos",
   version: version(4, "Add the doubling example", "ana@acme.test", "2026-12-19T10:00:00Z", 2),
   draftName: "Add the doubling example",
@@ -1574,28 +1515,22 @@ export const videoTypical: VideoProps = {
   title: "Introducing the video catalog",
   frame: "about:blank",
 };
-export const videoPublishedCodeModeOn: VideoProps = {
-  ...videoTypical,
-  ...page(videoPath("demo-videos", "Introducing the video catalog"), { codeMode: true }),
-};
-export const videoDraftCodeModeOff: VideoProps = {
-  ...page(videoPath("demo-videos", "Review a branch before publishing"), { codeMode: false }),
-  repository: "demo-videos",
-  video: "branch-review",
-  title: "Review a branch before publishing",
-  frame: "about:blank",
-};
-export const videoDraftCodeModeOn: VideoProps = {
+/** A video of a draft: its draft is between the project and the video in the options menu. */
+export const videoOfDraft: VideoProps = {
   ...page(
-    pinnedDraftVideoPath(
-      "demo-videos",
-      "maya-add-docs-1218",
-      "Review a branch before publishing",
-      "Add the docs page and its screenshots",
-    ),
-    {
-      codeMode: true,
-    },
+    [
+      ...projectPath("demo-videos"),
+      {
+        kind: "draft",
+        name: "Add the docs page and its screenshots",
+        href: cloudApp.href({
+          to: "/projects/{repository}/drafts/{...branch}",
+          params: { repository: "demo-videos", branch: "feature/add-docs" },
+        }),
+      },
+      { kind: "video", name: "Review a branch before publishing", href: "/r/demo-videos/first-video/" },
+    ],
+    { codeMode: false },
   ),
   repository: "demo-videos",
   video: "branch-review",
@@ -1603,7 +1538,7 @@ export const videoDraftCodeModeOn: VideoProps = {
   frame: "about:blank",
 };
 export const videoLongNames: VideoProps = {
-  ...page(pinnedDraftVideoPath(longRepository, longBranchName, longTitle, "Add the docs page and its screenshots"), {
+  ...page(videoPath(longRepository, longTitle), {
     user: LONG_AUTHOR,
   }),
   repository: longRepository,
@@ -1726,7 +1661,7 @@ const liquidityCommits = [
   ["3f9c2ab", "aula 0.46.0"],
 ].map(([hash, subject]) => ({ commit: `${hash ?? ""}${"0".repeat(33)}`, subject: subject ?? "" }));
 const liquidityDraft = (count: number, codeMode: boolean): BranchProps => ({
-  ...page(draftPath("finance", LIQUIDITY_BRANCH, LIQUIDITY), { codeMode, user: "ana@acme.com" }),
+  ...page(projectPath("finance"), { codeMode, user: "ana@acme.com" }),
   repository: "finance",
   name: LIQUIDITY,
   branch: LIQUIDITY_BRANCH,
@@ -1772,7 +1707,7 @@ export const designBuilding: BranchProps = {
 export const designCodeMode: BranchProps = liquidityDraft(3, true);
 export const designCodeModeFailed: BranchProps = liquidityFailed(true);
 export const designVersion: VersionProps = {
-  ...page(versionPath("finance", 3), { codeMode: false, user: "ana@acme.com" }),
+  ...page(projectPath("finance"), { codeMode: false, user: "ana@acme.com" }),
   repository: "finance",
   version: {
     number: 3,

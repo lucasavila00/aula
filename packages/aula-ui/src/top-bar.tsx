@@ -1,6 +1,6 @@
-// The top bar of the aula-cloud web app, as the bar of the Claude artifact viewer: at the left aula's
-// mark as the home button, the icon of the type of the page, the name of the page and one options button; at
-// the right the avatar. It draws only the data that it gets.
+// The top bar of the aula-cloud web app, as the bar of the Claude artifact viewer: at the left
+// aula's mark as the home button, the icon and the name of the page (its video, else its project)
+// and one options button; at the right the avatar. It draws only the data that it gets.
 //
 // The options button opens the path of the page (each level a link), the actions of the page and
 // the other projects. At 640 px or more it is Kumo's `DropdownMenu` below the button; below 640 px
@@ -41,9 +41,6 @@ const KIND_LABEL: { readonly [Kind in TopBarKind]: string } = {
   projects: "Projects",
   project: "Project",
   draft: "Draft",
-  commit: "Commit",
-  build: "Build",
-  version: "Version",
   video: "Video",
 };
 
@@ -98,7 +95,7 @@ function OptionsMenu({ path, actions, data, onNavigate }: MenuContent) {
                     key={level.href}
                     href={level.href}
                     onClick={(event) => follow(event, level.href, onNavigate)}
-                    aria-current={at === last ? "page" : undefined}
+                    aria-current={at === last ? "true" : undefined}
                     className={MENU_ROW}
                   >
                     <Icon name={level.kind} className="size-4 text-kumo-subtle" />
@@ -190,7 +187,7 @@ function OptionsSheet({
                 key={level.href}
                 href={level.href}
                 onClick={(event) => go(event, level.href)}
-                aria-current={at === last ? "page" : undefined}
+                aria-current={at === last ? "true" : undefined}
                 className={`${SHEET_ROW} text-kumo-default`}
               >
                 <Icon name={level.kind} className="size-[18px] text-kumo-subtle" />
@@ -348,7 +345,7 @@ export function TopBar(props: TopBarProps): ReactNode {
             <span role="img" aria-label={KIND_LABEL[page.kind]} className="inline-flex flex-none text-kumo-default">
               <Icon name={page.kind} className="size-4" />
             </span>
-            <span className="min-w-0 truncate text-[14px] leading-5 font-semibold text-kumo-strong" aria-current="page">
+            <span className="min-w-0 truncate text-[14px] leading-5 font-semibold text-kumo-strong" aria-current="true">
               {page.name}
             </span>
             <OptionsMenu {...content} />

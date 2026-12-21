@@ -12,11 +12,6 @@ import { PageStory, storyCapabilities } from "./inertia.tsx";
 import { realDraftPassed, realVersionFirst } from "./real.ts";
 
 const project: TopBarLevel = { kind: "project", name: "test123", href: "/projects/test123" };
-const draft: TopBarLevel = {
-  kind: "draft",
-  name: "A first video: what aula-cloud is for",
-  href: "/projects/test123/drafts/lucas-aula-0-43-0-1220",
-};
 /** The bar of the live install: the user and the other projects stay; the path is the page's. */
 const bar = (path: readonly TopBarLevel[]): TopBarData => ({ ...realDraftPassed.bar, path });
 
@@ -75,15 +70,7 @@ export const BuildPage: Story = {
       props={{
         ...pipelineTypicalWriter,
         capabilities: storyCapabilities,
-        bar: bar([
-          project,
-          draft,
-          {
-            kind: "build",
-            name: "Build 2",
-            href: "/repositories/test123/pipelines/0c5dd18e557c8532c23e8022ab497068cb1a7b55/build/2",
-          },
-        ]),
+        bar: bar([project]),
       }}
     />
   ),
