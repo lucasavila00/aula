@@ -16,9 +16,9 @@ test("options of one video: --video and --include-drafts", () => {
     expect(COMMANDS[command].options).not.toContain("--voice");
   }
   expect(COMMANDS.check.options).not.toContain("--voice");
-  expect(() => parseArgs("check", ["--voice", "aula/emma"])).toThrow("aula check takes no --voice");
-  expect(() => parseArgs("timeline", ["--voice", "aula/emma"])).toThrow("aula timeline takes no --voice");
-  expect(() => parseArgs("preview", ["out", "--voice", "aula/emma"])).toThrow("aula preview takes no --voice");
+  expect(() => parseArgs("check", ["--voice", "aula/george"])).toThrow("aula check takes no --voice");
+  expect(() => parseArgs("timeline", ["--voice", "aula/george"])).toThrow("aula timeline takes no --voice");
+  expect(() => parseArgs("preview", ["out", "--voice", "aula/george"])).toThrow("aula preview takes no --voice");
   expect(parseArgs("export", ["out.mp4", "--video", "talk"]).values.get("--video")).toBe("talk");
   // `check` takes --video too (#1426): with it, it checks only that video of the series.
   expect(COMMANDS.check.options).toContain("--video");
@@ -26,7 +26,7 @@ test("options of one video: --video and --include-drafts", () => {
 });
 
 test("aula site has no --title and no --voice: the entry module gives them", () => {
-  expect(() => parseArgs("site", ["out", "--voice", "aula/emma"])).toThrow("aula site takes no --voice");
+  expect(() => parseArgs("site", ["out", "--voice", "aula/george"])).toThrow("aula site takes no --voice");
 });
 
 test("--no-guides is an option of preview only (#1308)", () => {

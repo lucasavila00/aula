@@ -75,15 +75,11 @@ bank-funding-and-solvency/how-a-run-feeds-itself.ts
   339 note[unknown]: "Générale": no dictionary has it, and eSpeak NG says /ɡˈAnAɹˌAl./
 bank-funding-and-solvency: 0 errors, 1 warnings, 0 open moves, 3 notes
 first-video-draft: 0 errors, 0 warnings, 3 open moves, 0 notes
-light-theme/ink-on-paper.ts
-  5:12 warning[fast-chapter]: this chapter speaks 191 words a minute (33 words in 10 s)
-       fix: cut words, not pauses: remove words, or split a long paragraph; at most 185 words a minute
-light-theme: 0 errors, 1 warnings, 0 open moves, 0 notes
 two-columns-draft: 0 errors, 0 warnings, 3 open moves, 0 notes
 voice-phonon/two-voices.ts
   21 note[unknown]: "aula": no dictionary has it, and eSpeak NG says /ˈɔːlə/
 voice-phonon: 0 errors, 0 warnings, 0 open moves, 1 notes
-fixtures: 24 videos, 0 errors, 2 warnings, 6 open moves, 4 notes, 1 draft skipped
+fixtures: 24 videos, 0 errors, 1 warnings, 6 open moves, 4 notes, 1 draft skipped
 next: aula timeline --video bank-funding-and-solvency
 `,
     stderr: "",
@@ -107,23 +103,23 @@ A tiny example project for tests: one balance sheet, a few seconds of video. Col
 ## a-bank-in-two-columns
 Metaphor: the bank as a two-column balance sheet.
 Camera: drift
-A bank in two columns (10.7 s)  two-columns/a-bank-in-two-columns.ts
-   22    2.7s paragraph
-   23    2.9s   say  A bank owns loans. On the other side,
-   24    2.9s   show the loans block rises on the left, matched by gold equity on the right (25%)
-   28    5.9s   say  it owes deposits.
-   29    5.9s   show a deposits block slides under the equity, which shrinks to the gap above it (25%)
-   33    8.6s paragraph
-   34    8.8s   say  So
-   35    9.0s   say  the gap between them is equity.
-   36    9.0s   show the gold equity block pulses (25%)
+A bank in two columns (12.0 s)  two-columns/a-bank-in-two-columns.ts
+   22    2.9s paragraph
+   23    3.0s   say  A bank owns loans. On the other side,
+   24    3.0s   show the loans block rises on the left, matched by gold equity on the right (25%)
+   28    6.7s   say  it owes deposits.
+   29    6.7s   show a deposits block slides under the equity, which shrinks to the gap above it (25%)
+   33    9.6s paragraph
+   34    9.8s   say  So
+   35   10.1s   say  the gap between them is equity.
+   36   10.1s   show the gold equity block pulses (25%)
 
-Pace: 129 words a minute (23 words in 10.7 s)
-  Longest paragraph: 11 words, 4.3 s  two-columns/a-bank-in-two-columns.ts:22
-  Silence: 30% (3.3 s)
-  Longest silence: 1.8 s at 7.0 s  two-columns/a-bank-in-two-columns.ts:22
-  Longest still picture: 3.1 s at 5.9 s  two-columns/a-bank-in-two-columns.ts:29
-  Mean shot length: 3.0 s (2 shots)
+Pace: 115 words a minute (23 words in 12.0 s)
+  Longest paragraph: 11 words, 5.1 s  two-columns/a-bank-in-two-columns.ts:22
+  Silence: 27% (3.3 s)
+  Longest silence: 1.8 s at 8.0 s  two-columns/a-bank-in-two-columns.ts:22
+  Longest still picture: 3.6 s at 3.0 s  two-columns/a-bank-in-two-columns.ts:24
+  Mean shot length: 3.5 s (2 shots)
   Waits: 0 (0.0 s)
 
 two-columns: 0 errors, 0 warnings, 0 open moves, 0 notes
@@ -137,7 +133,6 @@ two-columns: 0 errors, 0 warnings, 0 open moves, 0 notes
     stdout: `${out}/title: stills/sheet-00.png, motion/sheet-00.png
 ${out}/ink-on-paper: stills/sheet-00.png, motion/sheet-00..01.png
 ${out}/thumbnail.png
-light-theme: 0 errors, 1 warnings, 0 open moves, 0 notes
 `,
     stderr: "",
   });

@@ -25,8 +25,8 @@ const metadata: BuildBuilt = {
   videos: [
     {
       id: "v",
-      narrator: "aula/emma",
-      preNarrators: ["aula/emma"],
+      narrator: "aula/george",
+      preNarrators: ["aula/george"],
       title: "V",
       description: null,
       chapters: 1,

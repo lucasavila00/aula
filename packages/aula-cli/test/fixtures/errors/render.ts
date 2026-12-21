@@ -76,7 +76,7 @@ for (const chapter of errors.chapters) {
             "en",
           ),
           lint: true,
-          voice: "aula/emma",
+          voice: "aula/george",
         });
   out.push(await text(result.diagnostics));
 }

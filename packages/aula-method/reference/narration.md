@@ -8,7 +8,7 @@ A voice id is `<provider>/<voice>`.
 
 | Voice | Model | Language | License |
 | --- | --- | --- | --- |
-| `aula/emma` (the default for en) | [aula-voice](https://github.com/lucasavila00/aula-voice) | en | Apache-2.0 |
+| `aula/george` (the default for en) | [aula-voice](https://github.com/lucasavila00/aula-voice) | en | Apache-2.0 |
 | `aula/dora-pt` (the default for pt-BR) | [aula-voice](https://github.com/lucasavila00/aula-voice) | pt-BR | Apache-2.0 |
 | `aula/dora-es` (the default for es) | [aula-voice](https://github.com/lucasavila00/aula-voice) | es | Apache-2.0 |
 | `phonon/<name>` (25 voices, e.g. `phonon/maeve`) | [Phonon 31M](https://huggingface.co/gradium/phonon-31m-en) | en | Apache-2.0 |

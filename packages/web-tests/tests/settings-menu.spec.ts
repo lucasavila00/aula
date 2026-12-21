@@ -8,7 +8,7 @@ import { press } from "../controls.ts";
 // The settings menu of the player keeps each row on one line (#1026), on the isolated page of
 // `aula web` in fixtures, which runs every voice. The narrator is a fake that answers at once, so CI
 // downloads no model. The page opens on its first video, whose project recommends no voice: the
-// player uses the default aula voice, Emma. The
+// player uses the default aula voice, George. The
 // values of the rows come from a kept setting: the values, their names and their tooltips are
 // tested with no browser (src/ui/ of aula-player, #1049). Only the layout needs a browser.
 
@@ -115,7 +115,7 @@ test.afterAll(async () => {
 test("each row of the settings menu is one line at each width, and a value too long for its row ends with an ellipsis", async () => {
   await ready(page);
   // "Use initial": "Auto · <name>".
-  await eachWidth(page, "Auto · Emma");
+  await eachWidth(page, "Auto · George");
   await test.step("the name of each voice in the dialog of the voices is one line; its description can wrap", async () => {
     const menu = await openMenu(page);
     await narrator(menu).click();
@@ -131,14 +131,14 @@ test("each row of the settings menu is one line at each width, and a value too l
     const menu = await openMenu(page);
     const row = narrator(menu);
     const value = row.locator(".value");
-    await expect(value).toHaveText("Auto · Emma");
+    await expect(value).toHaveText("Auto · George");
     expect(
       await value.evaluate((element) => ({
         cut: element.scrollWidth > element.clientWidth,
         overflow: getComputedStyle(element).textOverflow,
       })),
     ).toEqual({ cut: true, overflow: "ellipsis" });
-    await expect(row).toHaveAccessibleName("Narrator: Auto · Emma");
+    await expect(row).toHaveAccessibleName("Narrator: Auto · George");
     await oneLine(page, menu, "main");
   });
   // A kept voice: its name.

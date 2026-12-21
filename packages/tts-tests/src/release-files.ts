@@ -13,7 +13,7 @@ import { aulaVoiceUrl, type ModelFile } from "aula-voice";
 export const AULA_VOICE_ONNX: ModelFile = {
   name: "model.onnx",
   bytes: 34_576_910,
-  sha256: "0b57a5bf9b3280101efd6adfe454b626b92b2cdde2cbfc6a33db34d6c190258a",
+  sha256: "599ccdecbb1c6add1a586c07e7bf0e3bc7d879ab82b6a073d4e3b443906689f0",
 };
 
 /** The pt-BR release's ONNX export (#1429, `AULA_VOICE_RELEASE_PT`). */

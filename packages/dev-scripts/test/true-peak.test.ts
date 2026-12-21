@@ -56,7 +56,7 @@ test(
     if (project.music === false) throw new Error("the long music fixture has no music");
     const hosted = loaded.host;
     const script = narrationScript(tested, project, texts(project, hosted));
-    const narrator = voiceNarrator(voiceBag(sharedStorage), "aula/emma", "en");
+    const narrator = voiceNarrator(voiceBag(sharedStorage), "aula/george", "en");
     // The title and the first three chapters cover each set of the arc of the instruments (pad and
     // bass, pulse, all four): the later chapters repeat the same set.
     const chapters = [];
@@ -64,7 +64,11 @@ test(
       const speeches: Speech[] = [];
       for (const cue of cues) speeches.push(await narrator.speak(cue.words, cue));
       const narrated = narratedChapter(tested, cues, speeches);
-      const drawn = renderChapter(project, index, { voice: "aula/emma", host: hosted, narration: narrated.narration });
+      const drawn = renderChapter(project, index, {
+        voice: "aula/george",
+        host: hosted,
+        narration: narrated.narration,
+      });
       if (!drawn.ok || !drawn.value) throw new Error(`chapter ${String(index)} did not draw`);
       chapters.push({ timeline: drawn.value.timeline, speeches });
     }

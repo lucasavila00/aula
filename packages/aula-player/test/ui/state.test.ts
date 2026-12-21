@@ -127,7 +127,7 @@ test("the start state: the menu closed, each setting at the video's value (the c
     page: "full",
     catalog: CATALOG,
     videoValues: {
-      narrator: "aula/emma",
+      narrator: "aula/george",
       captions: { on: true, size: "medium" },
       captionColors: "white-on-dark",
       captionWords: false,
@@ -368,11 +368,11 @@ test("each setting with no kept key is the video's value: the captions of the th
   expect(setting(state, "speed")).toBe(1);
   expect(setting(state, "narrator")).toBe("phonon/maeve");
   // The next video gives its own value; the viewer's value holds for each video.
-  const next = reduce(state, { type: "video", name: "loud", theme: themeOf("aula/emma") }).state;
+  const next = reduce(state, { type: "video", name: "loud", theme: themeOf("aula/george") }).state;
   expect(setting(next, "captions")).toEqual({ on: true, size: "medium" });
   const picked = reduce(state, { type: "menu click", item: "size:small" }).state;
   expect(
-    setting(reduce(picked, { type: "video", name: "loud", theme: themeOf("aula/emma") }).state, "captions"),
+    setting(reduce(picked, { type: "video", name: "loud", theme: themeOf("aula/george") }).state, "captions"),
   ).toEqual({
     on: true,
     size: "small",
@@ -381,7 +381,7 @@ test("each setting with no kept key is the video's value: the captions of the th
 
 test("'Auto: the video's value' of the Captions and the Speed submenus sets the video's value, and keeps it (its key goes)", () => {
   const theme: VideoTheme = {
-    narrator: "aula/emma",
+    narrator: "aula/george",
     captions: { on: false, size: "small", colors: "white-on-dark" },
     pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
     mode: "viewer",
@@ -454,23 +454,23 @@ test("the Narrator row shows on a page with a voice to pick: at the start, and a
   expect(items(reduce(twoVoices(), { type: "settings click" }).state)).toContain("narrator");
 });
 
-/** The video two-columns of aula/emma on the player `page`, with the voices aula/emma and
+/** The video two-columns of aula/george on the player `page`, with the voices aula/george and
  * cloud-aura2/pandora, and cloud-aura2/pandora picked. */
 const onCloudVoice = (page: "full" | "lite"): UiState =>
   after(
-    startOn("en", ["aula/emma", "cloud-aura2/pandora"], page, CATALOG, null),
+    startOn("en", ["aula/george", "cloud-aura2/pandora"], page, CATALOG, null),
     kept(viewer("cloud-aura2/pandora"), VIDEO),
     {
       type: "video",
       name: "two-columns",
-      theme: themeOf("aula/emma"),
+      theme: themeOf("aula/george"),
     },
   ).state;
 
 test("the narrator of the host starts the player and is 'Use initial' for every video; a kept voice wins; with none, the video's voice", () => {
   const cloud = (narrator: Choice<string>, hostNarrator: string | null | undefined): UiState =>
     after(
-      startOn("en", ["aula/emma", "cloud-aura2/pandora", "phonon/maeve"], "full", CATALOG, hostNarrator),
+      startOn("en", ["aula/george", "cloud-aura2/pandora", "phonon/maeve"], "full", CATALOG, hostNarrator),
       kept(narrator, VIDEO),
       { type: "video", name: "voice-phonon", theme: themeOf("phonon/maeve") },
     ).state;
@@ -479,7 +479,7 @@ test("the narrator of the host starts the player and is 'Use initial' for every 
   expect(voiceChoice(first)).toEqual({ picked: "cloud-aura2/pandora" });
   expect(banner(first)).toBeNull();
   // "Use initial" changes at once: no download of the video's Phonon voice.
-  const used = after(cloud(viewer("aula/emma"), "cloud-aura2/pandora"), { type: "voice click", picked: null });
+  const used = after(cloud(viewer("aula/george"), "cloud-aura2/pandora"), { type: "voice click", picked: null });
   expect(used.effects[0]).toContainEqual({ kind: "expect", voice: "cloud-aura2/pandora" });
   expect(used.effects[0]).toContainEqual({ kind: "use voice", choice: { picked: "cloud-aura2/pandora" } });
   expect(used.state.settings.narrator).toEqual(VIDEO);
@@ -496,7 +496,7 @@ test("the narrator of the host starts the player and is 'Use initial' for every 
 test("the player lite has a Narrator row and no banner, even with the video's voice on the page", () => {
   const full = onCloudVoice("full");
   expect(rowShown(full, "narrator")).toBe(true);
-  expect(banner(full)).toEqual({ initial: "aula/emma", picked: "cloud-aura2/pandora" });
+  expect(banner(full)).toEqual({ initial: "aula/george", picked: "cloud-aura2/pandora" });
   const lite = onCloudVoice("lite");
   expect(voiceChoice(lite)).toEqual({ picked: "cloud-aura2/pandora" });
   expect(rowShown(lite, "narrator")).toBe(true);
@@ -505,7 +505,7 @@ test("the player lite has a Narrator row and no banner, even with the video's vo
 });
 
 test("'Use initial' of a Phonon initial voice downloads it, then keeps the default setting", () => {
-  const picked = after(onMaeve(viewer("aula/emma")), { type: "voice click", picked: null });
+  const picked = after(onMaeve(viewer("aula/george")), { type: "voice click", picked: null });
   const id = pickId(picked.state);
   expect(picked.effects[0]).toContainEqual({ kind: "prepare", id, voice: "phonon/maeve" });
   const ready = reduce(picked.state, { type: "prepared", id });
@@ -525,12 +525,12 @@ test("Cancel during a pick stops it, and keeps the voice that played; its result
 
 test("Cancel during the load of the initial voice plays the video with aula-voice, and keeps no setting", () => {
   const { state, effects } = after(onMaeve(), { type: "cancel click" });
-  expect(voiceChoice(state).picked).toBe("aula/emma");
+  expect(voiceChoice(state).picked).toBe("aula/george");
   expect(effects).toEqual([
     [
       { kind: "cancel load" },
-      { kind: "expect", voice: "aula/emma" },
-      { kind: "use voice", choice: { picked: "aula/emma" } },
+      { kind: "expect", voice: "aula/george" },
+      { kind: "use voice", choice: { picked: "aula/george" } },
     ],
   ]);
   // No `keep`: the stored setting stays "Use initial", so a reload is back on it.
@@ -538,48 +538,48 @@ test("Cancel during the load of the initial voice plays the video with aula-voic
 });
 
 test("the banner shows a picked voice that is not the initial voice, until the viewer answers for the video", () => {
-  const state = onMaeve(viewer("aula/emma"));
-  expect(banner(state)).toEqual({ initial: "phonon/maeve", picked: "aula/emma" });
+  const state = onMaeve(viewer("aula/george"));
+  expect(banner(state)).toEqual({ initial: "phonon/maeve", picked: "aula/george" });
   // "Keep" hides it for this video, and keeps the setting as it is.
   const keep = reduce(state, { type: "banner keep click" });
   expect(banner(keep.state)).toBeNull();
   expect(keep.effects).toEqual([]);
   expect(voiceChoice(keep.state)).toEqual(voiceChoice(state));
   // A reload (a new state) shows it again, and so does another video.
-  expect(banner(onMaeve(viewer("aula/emma")))).not.toBeNull();
+  expect(banner(onMaeve(viewer("aula/george")))).not.toBeNull();
   const other = reduce(keep.state, { type: "video", name: "another", theme: themeOf("phonon/maeve") }).state;
-  expect(banner(other)).toEqual({ initial: "phonon/maeve", picked: "aula/emma" });
+  expect(banner(other)).toEqual({ initial: "phonon/maeve", picked: "aula/george" });
 });
 
 test("'Use <initial>' of the banner sets 'Use initial', and the video plays the initial voice", () => {
   const state = after(start("en"), kept(viewer("phonon/hugh"), VIDEO), {
     type: "video",
     name: "start-here",
-    theme: themeOf("aula/emma"),
+    theme: themeOf("aula/george"),
   }).state;
-  expect(banner(state)).toEqual({ initial: "aula/emma", picked: "phonon/hugh" });
+  expect(banner(state)).toEqual({ initial: "aula/george", picked: "phonon/hugh" });
   const use = reduce(state, { type: "banner use click" });
   expect(banner(use.state)).toBeNull();
   expect(use.state.settings.narrator).toEqual(VIDEO);
   expect(use.effects).toEqual([
-    { kind: "expect", voice: "aula/emma" },
+    { kind: "expect", voice: "aula/george" },
     KEEP_NARRATOR,
     { kind: "use voice", choice: { picked: null } },
   ]);
   // The next video has no banner: the setting is "Use initial".
   expect(
-    banner(reduce(use.state, { type: "video", name: "next-steps", theme: themeOf("aula/emma") }).state),
+    banner(reduce(use.state, { type: "video", name: "next-steps", theme: themeOf("aula/george") }).state),
   ).toBeNull();
 });
 
 test("'Use aula-voice' under the indicator is the pick of aula-voice in the dialog, and answers the banner", () => {
   const use = reduce(onMaeve(viewer("phonon/hugh")), { type: "slow click" });
   expect(use.effects).toEqual([
-    { kind: "expect", voice: "aula/emma" },
+    { kind: "expect", voice: "aula/george" },
     KEEP_NARRATOR,
-    { kind: "use voice", choice: { picked: "aula/emma" } },
+    { kind: "use voice", choice: { picked: "aula/george" } },
   ]);
-  expect(voiceChoice(use.state).picked).toBe("aula/emma");
+  expect(voiceChoice(use.state).picked).toBe("aula/george");
   // The banner of #1038 does not show for this video: the viewer answered.
   expect(banner(use.state)).toBeNull();
 });
@@ -587,7 +587,7 @@ test("'Use aula-voice' under the indicator is the pick of aula-voice in the dial
 test("no banner for the initial voice, or for a project with none", () => {
   expect(banner(onMaeve(viewer("phonon/maeve")))).toBeNull();
   expect(banner(onMaeve())).toBeNull();
-  const none = after(start("en"), kept(viewer("aula/emma"), VIDEO), {
+  const none = after(start("en"), kept(viewer("aula/george"), VIDEO), {
     type: "video",
     name: "x",
     theme: themeOf(null),
@@ -599,7 +599,7 @@ test("no banner for the initial voice, or for a project with none", () => {
     {
       type: "kept",
       settings: {
-        narrator: viewer("aula/emma"),
+        narrator: viewer("aula/george"),
         captions: VIDEO,
         captionColors: VIDEO,
         captionWords: VIDEO,
@@ -611,8 +611,8 @@ test("no banner for the initial voice, or for a project with none", () => {
     },
     { type: "video", name: "voice-phonon", theme: themeOf("phonon/maeve") },
   );
-  expect(banner(site.state)).toEqual({ initial: "phonon/maeve", picked: "aula/emma" });
-  expect(voiceChoice(site.state).picked).toBe("aula/emma");
+  expect(banner(site.state)).toEqual({ initial: "phonon/maeve", picked: "aula/george" });
+  expect(voiceChoice(site.state).picked).toBe("aula/george");
   expect(site.effects.flat()).toEqual([]);
 });
 
@@ -845,7 +845,7 @@ test("the Appearance row (#1214): Auto follows the browser's mode; a pick keeps 
   expect(pageMode(state)).toBe("dark");
   expect(pageMode(reduce(state, { type: "scheme", mode: "light" }).state)).toBe("light");
   // A video keeps the browser's mode as the Auto of the mode.
-  const loaded = reduce(state, { type: "video", name: "v", theme: themeOf("aula/emma") }).state;
+  const loaded = reduce(state, { type: "video", name: "v", theme: themeOf("aula/george") }).state;
   expect(pageMode(loaded)).toBe("dark");
   const open = reduce(reduce(loaded, { type: "settings click" }).state, { type: "menu click", item: "mode" });
   expect(open.effects).toEqual(focus("mode:dark"));
@@ -863,7 +863,7 @@ test("the Appearance row (#1214): Auto follows the browser's mode; a pick keeps 
 
 test("a video that forces a mode wins over the viewer's mode, and the menu has no Appearance row", () => {
   const dark = after(start("en"), kept(VIDEO, VIDEO), { type: "menu click", item: "mode:dark" }).state;
-  const theme = themeOf("aula/emma");
+  const theme = themeOf("aula/george");
   const forced = reduce(dark, { type: "video", name: "paper", theme: theme && { ...theme, mode: "light" } }).state;
   expect(pageMode(forced)).toBe("light");
   expect(forced.settings.mode).toEqual(viewer("dark"));
@@ -880,7 +880,7 @@ test("a video that forces a mode wins over the viewer's mode, and the menu has n
 test("the colours of the page follow the theme of the video: the accent of its mode, and the background of its picture (#1157)", () => {
   const loaded = after(start("en"), kept(VIDEO, VIDEO));
   expect(pageColors(loaded.state)).toBeNull();
-  const base = themeOf("aula/emma");
+  const base = themeOf("aula/george");
   if (base == null) throw new Error("no theme");
   const paper: VideoTheme = {
     ...base,

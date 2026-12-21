@@ -267,7 +267,7 @@ pub fn narration(lines: &[Line], spoken: &[Spoken], sample_rate: f64) -> Result<
 /// Characters per second of the sound of the aula-voice narrator: its clock (`time`) on the
 /// paragraphs of `projects/`, with no pause between sentences. `packages/dev-scripts/test/estimate-rate.test.ts`
 /// measures it again on each run, and fails when the estimate is more than 2 % from the narrator.
-pub(crate) const CHARS_PER_SECOND: f64 = 19.5;
+pub(crate) const CHARS_PER_SECOND: f64 = 17.6;
 
 /// Characters a second of the pt-BR aula-voice on the paragraphs of `fixtures/language-pt-br/`
 /// (#1429): 637 characters over 40.58 s of sound (46.68 s measured, less 4 s of pauses between

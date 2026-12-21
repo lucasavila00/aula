@@ -18,8 +18,8 @@ test("the catalog has the languages, the voices and the shared numbers", { timeo
     ["es", "es"],
   ]);
   expect(catalogLanguage(catalog, "es").locales).toEqual(["es-419", "es-MX", "es-ES"]);
-  expect(catalog.voices[0]?.id).toBe("aula/emma");
-  expect(catalog.languages.map((row) => row.defaultVoice)).toEqual(["aula/emma", "aula/dora-pt", "aula/dora-es"]);
+  expect(catalog.voices[0]?.id).toBe("aula/george");
+  expect(catalog.languages.map((row) => row.defaultVoice)).toEqual(["aula/george", "aula/dora-pt", "aula/dora-es"]);
   expect(getEngine(bag).site.defaultVoice("pt-br")).toBe("aula/dora-pt");
   expect(catalog.voices.map((voice) => voice.id)).toContain("phonon/hugh");
   expect({ rate: catalog.sampleRate, fps: catalog.fps, words: catalog.sentenceWords }).toEqual({
@@ -27,7 +27,7 @@ test("the catalog has the languages, the voices and the shared numbers", { timeo
     fps: 60,
     words: 22,
   });
-  expect(catalogVoice(catalog, "aula/emma").notice).toBeUndefined();
+  expect(catalogVoice(catalog, "aula/george").notice).toBeUndefined();
   expect(catalogVoice(catalog, "phonon/hugh").notice).toBeUndefined();
   expect(catalogVoice(catalog, "phonon/debora").notice).toBe(
     "Voice: Phonon 40M by Gradium (CC BY-NC 4.0). Not for commercial use.",
@@ -52,9 +52,9 @@ test(
     expect(hugh.key.startsWith("phonon/hugh:")).toBe(true);
     for (const file of hugh.files) expect(hugh.key).toContain(file.sha256.slice(0, 12));
     // The default aula voice of the language comes first in the files of a Phonon voice.
-    const emma = site.voiceFiles("aula/emma", "en");
-    expect(emma.files).toEqual(catalogVoice(catalog, "aula/emma").files);
-    expect(hugh.files[0]).toEqual(emma.files[0]);
+    const george = site.voiceFiles("aula/george", "en");
+    expect(george.files).toEqual(catalogVoice(catalog, "aula/george").files);
+    expect(hugh.files[0]).toEqual(george.files[0]);
     // Each aula voice has its language's weights and refuses another language.
     const portuguese = site.voiceFiles("aula/dora-pt", "pt-br");
     expect(portuguese.files).toEqual(catalogVoice(catalog, "aula/dora-pt").files);
@@ -62,7 +62,7 @@ test(
       [`${site.hostedOrigin()}/aula-cdn/aula-voice/models/aula-voice-pt-br/`, "aula-voice.avw"],
     ]);
     expect(portuguese.key).not.toBe(site.voiceFiles("aula/dora-es", "es").key);
-    expect(() => site.voiceFiles("aula/emma", "pt-br")).toThrow("--voice aula/emma cannot speak a pt-BR video");
+    expect(() => site.voiceFiles("aula/george", "pt-br")).toThrow("--voice aula/george cannot speak a pt-BR video");
     // A Phonon voice speaks only its language.
     expect(() => site.voiceFiles("phonon/hugh", "pt-br")).toThrow("--voice phonon/hugh cannot speak a pt-BR video");
   },

@@ -1062,7 +1062,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
         '"private": true,\n  "scripts": { "postinstall": "node npm-id-install.cjs" },',
       );
     });
-    await branch("local-initial", base, () => edit("theme.ts", "cloud-aura2/pandora", "aula/emma"));
+    await branch("local-initial", base, () => edit("theme.ts", "cloud-aura2/pandora", "aula/george"));
     // aula-cloud builds only a repository whose aula.json sets cloud.
     await branch("no-cloud", base, () => edit("aula.json", `\n  "cloud": "${HOSTED_ORIGIN}",`, ""));
     // The dev AI fails a text with the word xyzzy in the narration step.

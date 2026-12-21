@@ -7,7 +7,7 @@
         "en-GB",
         "en-US"
       ],
-      "defaultVoice": "aula/emma"
+      "defaultVoice": "aula/george"
     },
     {
       "language": "pt-br",
@@ -30,19 +30,19 @@
   ],
   "voices": [
     {
-      "id": "aula/emma",
+      "id": "aula/george",
       "provider": "aula",
       "locale": "en-GB",
-      "name": "Emma",
-      "gender": "female",
+      "name": "George",
+      "gender": "male",
       "description": "Fast, and loaded by default. aula's own voice.",
       "license": "Apache-2.0",
       "files": [
         {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-voice/models/aula-voice/",
+          "host": "https://aula.lucasavila.com/aula-cdn/aula-voice/models/aula-voice-george/",
           "name": "aula-voice.avw",
-          "bytes": 17204864,
-          "sha256": "1c1077cbeb8b63c356eb7eded3829e568d9b3408d724fa96cb43b54c4fce2e89"
+          "bytes": 20317840,
+          "sha256": "70333fed7f103a5e3b0dd474ad38e4feb7676a56c519eb887523e8e4f993acfd"
         }
       ]
     },
@@ -58,8 +58,8 @@
         {
           "host": "https://aula.lucasavila.com/aula-cdn/aula-voice/models/aula-voice-pt-br/",
           "name": "aula-voice.avw",
-          "bytes": 17204864,
-          "sha256": "b9ce01b0f64ce783b2b36bdcef521df4c48e45e4d7e47aa7b21ed6c264a4f86e"
+          "bytes": 20317840,
+          "sha256": "a0d42b4cbd5385c652565d8df3be044b09cc110114eec2f7e7b2c6c770f63e15"
         }
       ]
     },
@@ -75,8 +75,8 @@
         {
           "host": "https://aula.lucasavila.com/aula-cdn/aula-voice/models/aula-voice-es-419/",
           "name": "aula-voice.avw",
-          "bytes": 17204864,
-          "sha256": "5b7fc1a583981923788a02a1e5f8ba47376510d6cca2b0699f55673fcc8452ff"
+          "bytes": 20317840,
+          "sha256": "d35a3945f5582f35358e5a36d60582517e4a4f2ec10e5800cdcf9aba6430d8f0"
         }
       ]
     },

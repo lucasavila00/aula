@@ -608,7 +608,7 @@ const rules: FieldCheck = (at, value) => {
  * the part in the messages (`"theme"` for a `theme`, `"base"` for a `base`). */
 export function checkThemePart(name: string, part: unknown, call: Error, field: string): void {
   if (part == null) return;
-  const usage = `${field}: { picture: { background: "#0F1318" }, narration: { narrator: "aula/emma" } }`;
+  const usage = `${field}: { picture: { background: "#0F1318" }, narration: { narrator: "aula/george" } }`;
   if (!isObject(part)) fault(`${name}: the ${field} must be an object of groups`, usage);
   const mode: unknown = Reflect.get(part, "mode");
   const table: Readonly<Record<string, Readonly<Record<string, FieldCheck>>>> = checks(mode);

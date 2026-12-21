@@ -312,7 +312,7 @@ test("the captions with no key are the video's value: the captions of its theme,
     type: "video",
     name: "quiet",
     theme: {
-      narrator: "aula/emma",
+      narrator: "aula/george",
       captions: { on: false, size: "large", colors: "white-on-dark" },
       pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
       mode: "viewer",
@@ -330,7 +330,7 @@ test("the captions with no key are the video's value: the captions of its theme,
     type: "video",
     name: "quiet",
     theme: {
-      narrator: "aula/emma",
+      narrator: "aula/george",
       captions: { on: false, size: "large", colors: "white-on-dark" },
       pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
       mode: "viewer",
@@ -351,7 +351,7 @@ test("the caption colours (#1159): the theme's with no key; a pick keeps the vie
     type: "video",
     name: "credits",
     theme: {
-      narrator: "aula/emma",
+      narrator: "aula/george",
       captions: { on: true, size: "medium", colors: "yellow-on-dark" },
       pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
       mode: "viewer",
@@ -422,33 +422,33 @@ test("a pick keeps the voice; a new page on the same store builds with it, and s
   const fake = fakeEdge(store);
   const { calls } = fake;
   open(fake, null);
-  voiceRow("Emma (female)").click();
+  voiceRow("George (male)").click();
   menuItem("size:small").click();
   expect(JSON.parse(store.entries.get(SETTINGS.narrator.key) ?? "null")).toEqual({
     _tag: "picked",
-    narrator: "aula/emma",
+    narrator: "aula/george",
   });
-  // Emma downloads nothing.
-  expect(calls).toEqual(["expect aula/emma", "use aula/emma"]);
+  // George downloads nothing.
+  expect(calls).toEqual(["expect aula/george", "use aula/george"]);
   const again = fakeEdge(store);
   const ui = open(again, null);
   // The first build of the new page uses the kept voice: the app gives it `voiceChoice(ui.state)`.
-  expect(voiceChoice(ui.state)).toEqual({ picked: "aula/emma" });
+  expect(voiceChoice(ui.state)).toEqual({ picked: "aula/george" });
   expect(again.calls).toEqual([]);
-  expect(currentVoice()).toBe("Emma (female)");
-  expect(document.body.querySelector("[data-open=narrator] .value")?.textContent).toBe("Emma");
+  expect(currentVoice()).toBe("George (male)");
+  expect(document.body.querySelector("[data-open=narrator] .value")?.textContent).toBe("George");
   expect(rowValue()).toBe("On · Small");
   // Back to the video's values: each key goes.
-  voiceRow("Use initial (Emma)").click();
+  voiceRow("Use initial (George)").click();
   menuItem("reset:captions").click();
   expect(store.entries.size).toBe(0);
-  expect(document.body.querySelector("[data-open=narrator] .value")?.textContent).toBe("Auto · Emma");
+  expect(document.body.querySelector("[data-open=narrator] .value")?.textContent).toBe("Auto · George");
   expect(rowValue()).toBe("Auto · On · Medium");
 });
 
 test("a pick whose download fails asks the app to crash with what failed: no toast, and no fallback voice", async () => {
   const store = memory();
-  store.setItem(SETTINGS.narrator.key, '{"_tag":"picked","narrator":"aula/emma"}');
+  store.setItem(SETTINGS.narrator.key, '{"_tag":"picked","narrator":"aula/george"}');
   const fake = fakeEdge(store);
   const { calls, downloads, timers } = fake;
   open(fake, null);
@@ -462,7 +462,7 @@ test("a pick whose download fails asks the app to crash with what failed: no toa
     "expect null",
     "crash The voice Hugh did not load: abc/voice.bin: HTTP 404",
   ]);
-  expect(store.entries.get(SETTINGS.narrator.key)).toBe('{"_tag":"picked","narrator":"aula/emma"}');
+  expect(store.entries.get(SETTINGS.narrator.key)).toBe('{"_tag":"picked","narrator":"aula/george"}');
   expect(timers.map(({ ms }) => ms)).toEqual([]);
 });
 
@@ -520,12 +520,12 @@ test("a kept Phonon voice stays: no toast, its key stays, and the menu has a Nar
 
 test("a kept aula voice beside a video that recommends Maeve: no toast, the banner shows, and the key stays", () => {
   const store = memory();
-  store.setItem(SETTINGS.narrator.key, '{"_tag":"picked","narrator":"aula/emma"}');
+  store.setItem(SETTINGS.narrator.key, '{"_tag":"picked","narrator":"aula/george"}');
   const ui = open(fakeEdge(store), null);
   ui.send({ type: "video", name: "voice-phonon", theme: themeOf("phonon/maeve") });
   expect(toast()).toBe("");
   expect(document.body.querySelector<HTMLElement>(".recommend")?.hidden).toBe(false);
-  expect(store.entries.get(SETTINGS.narrator.key)).toBe('{"_tag":"picked","narrator":"aula/emma"}');
+  expect(store.entries.get(SETTINGS.narrator.key)).toBe('{"_tag":"picked","narrator":"aula/george"}');
 });
 
 test("kept values that do not parse here: each setting is its default, with no toast, and the keys stay", () => {
@@ -552,13 +552,13 @@ test("kept values that do not parse here: each setting is its default, with no t
 
 test("the banner: 'Keep' hides it and keeps the setting; a new page shows it again; 'Use' sets 'Use initial'", async () => {
   const store = memory();
-  store.setItem(SETTINGS.narrator.key, '{"_tag":"picked","narrator":"aula/emma"}');
+  store.setItem(SETTINGS.narrator.key, '{"_tag":"picked","narrator":"aula/george"}');
   const ui = open(fakeEdge(store), null);
   ui.send({ type: "video", name: "voice-phonon", theme: themeOf("phonon/maeve") });
   expect(banner().hidden).toBe(false);
   banner().querySelector<HTMLElement>(".recommend-keep")?.click();
   expect(banner().hidden).toBe(true);
-  expect(store.entries.get(SETTINGS.narrator.key)).toBe('{"_tag":"picked","narrator":"aula/emma"}');
+  expect(store.entries.get(SETTINGS.narrator.key)).toBe('{"_tag":"picked","narrator":"aula/george"}');
   const fake = fakeEdge(store);
   const { calls, downloads } = fake;
   const again = open(fake, null);
@@ -612,7 +612,7 @@ test("the keys: Down from the Captions row is the Narrator row; it opens the dia
   expect(document.activeElement).toBe(page.settings);
   // A pick closes the dialog, and gives the focus back to the settings button.
   row?.click();
-  voiceRow("Emma (female)").click();
+  voiceRow("George (male)").click();
   expect(dialog?.open).toBe(false);
   expect(document.activeElement).toBe(page.settings);
 });
@@ -688,7 +688,7 @@ test("the indicator names the load of a voice, with its share, and 'Cancel' show
   expect(cancel?.hidden).toBe(true);
 });
 
-test("'Use Emma' shows under the indicator while the player waits for a slow voice, and its click picks Emma", () => {
+test("'Use George' shows under the indicator while the player waits for a slow voice, and its click picks George", () => {
   const store = memory();
   const page = pageOn(store);
   const moment = {
@@ -710,12 +710,12 @@ test("'Use Emma' shows under the indicator while the player waits for a slow voi
   expect(slow?.hidden).toBe(true);
   page.render({ ...moment, slow: "phonon/zoey" });
   expect(slow?.hidden).toBe(false);
-  expect(slow?.textContent).toBe("Use Emma");
-  expect(slow?.title).toBe("Zoey is too slow on this device. Emma plays without pauses.");
+  expect(slow?.textContent).toBe("Use George");
+  expect(slow?.title).toBe("Zoey is too slow on this device. George plays without pauses.");
   slow?.click();
   expect(JSON.parse(store.entries.get(SETTINGS.narrator.key) ?? "null")).toEqual({
     _tag: "picked",
-    narrator: "aula/emma",
+    narrator: "aula/george",
   });
   // The wait ends: the button goes.
   page.render({ ...moment, waiting: false, loading: false, wait: null, slow: null });
@@ -827,22 +827,22 @@ const rows = (): (string | null | undefined)[] =>
   [...document.body.querySelectorAll(".voices-list [data-voice]")].map((row) => row.getAttribute("data-voice"));
 
 test("without a host the Narrator dialog opens for a live voice", () => {
-  const ui = open(fakeEdge(memory()), null, ["aula/emma"]);
+  const ui = open(fakeEdge(memory()), null, ["aula/george"]);
   ui.send({ type: "video", name: "host", theme: themeOf("cloud-custom/name") });
   expect(document.body.querySelector<HTMLDialogElement>("dialog.voices")?.open).toBe(true);
-  expect(rows()).toEqual(["aula/emma"]);
-  voiceRow("Emma (female)").click();
+  expect(rows()).toEqual(["aula/george"]);
+  voiceRow("George (male)").click();
   expect(ui.state.dialog).toBe(false);
-  expect(ui.state.settings.narrator).toEqual({ _tag: "viewer", value: "aula/emma" });
+  expect(ui.state.settings.narrator).toEqual({ _tag: "viewer", value: "aula/george" });
 });
 
 test("a site of aula site --copy-cdn lists only the voices it bundles in the dialog (#1560); another site lists every voice", () => {
-  open(fakeEdge(memory()), null, ["aula/emma", "phonon/hugh"]);
+  open(fakeEdge(memory()), null, ["aula/george", "phonon/hugh"]);
   settingsButton().click();
   menuItem("narrator").click();
-  expect(rows()).toEqual(["", "aula/emma", "phonon/hugh"]);
+  expect(rows()).toEqual(["", "aula/george", "phonon/hugh"]);
   // On aula-cloud, the voice of the build is the narrator of the host, and it is first.
-  const voices = ["aula/emma", "cloud-aura2/pandora", "phonon/hugh"];
+  const voices = ["aula/george", "cloud-aura2/pandora", "phonon/hugh"];
   const ui = open(fakeEdge(memory()), null, voices);
   ui.send({
     type: "offer narrators",
@@ -853,7 +853,7 @@ test("a site of aula site --copy-cdn lists only the voices it bundles in the dia
   });
   settingsButton().click();
   menuItem("narrator").click();
-  expect(rows()).toEqual(["", "cloud-aura2/pandora", "aula/emma", "phonon/hugh"]);
+  expect(rows()).toEqual(["", "cloud-aura2/pandora", "aula/george", "phonon/hugh"]);
   expect(voiceRow("Use initial (Pandora)").getAttribute("data-voice")).toBe("");
   open(fakeEdge(memory()), null);
   settingsButton().click();
@@ -1048,7 +1048,7 @@ test("the Pauses row: 'Auto · <value>', a typed pause keeps the viewer's value 
   ui.send({
     type: "video",
     name: "slow",
-    theme: { ...themeOf("aula/emma"), pauses: { paragraphPauseSeconds: 3, sentencePauseSeconds: 0.5 } },
+    theme: { ...themeOf("aula/george"), pauses: { paragraphPauseSeconds: 3, sentencePauseSeconds: 0.5 } },
   });
   const row = menuItem("pauses");
   expect(row.querySelector(".value")?.textContent).toBe("Auto · 3 s · 0.5 s");

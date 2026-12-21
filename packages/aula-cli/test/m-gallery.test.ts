@@ -44,7 +44,7 @@ test("each chapter of m-gallery draws the pixels of its still", { timeout: 300_0
   const changed: string[] = [];
   for (const [i, chapter] of project.chapters.entries()) {
     const narration = estimateNarration(tested, script[i + 1] ?? [], "en");
-    const drawn = renderChapter(project, i + 1, { voice: "aula/emma", host: disk, narration });
+    const drawn = renderChapter(project, i + 1, { voice: "aula/george", host: disk, narration });
     if (drawn.value == null) throw new Error(drawn.diagnostics.map((d) => d.message).join("\n"));
     const [still, ...more] = drawn.value.timeline.stills;
     if (still == null || more.length > 0) throw new Error(`${chapter.id} has not one still`);

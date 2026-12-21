@@ -102,13 +102,13 @@ test("checkVoiceFiles: the files at their places are not read and not downloaded
   const got = counted(() => Promise.reject(fetchFailed("ECONNRESET")));
   const bag = { ...bagOf(got.fetch), runStorage };
   const { site } = getEngine(tested);
-  for (const file of await placed(tested, site.voiceFiles("aula/emma", "en").files, null)) {
+  for (const file of await placed(tested, site.voiceFiles("aula/george", "en").files, null)) {
     const at = cachedAsset(cacheFolder.path, file);
     await fs.mkdir(path.dirname(at), { recursive: true });
     await fs.writeFile(at, "");
   }
   const noReads = { ...bag, fs: { ...bag.fs, readFile: unread, readFileSync: unread } };
-  expect(await checkVoiceFiles(noReads, cacheFolder.path, null, "aula/emma", "en")).toEqual({
+  expect(await checkVoiceFiles(noReads, cacheFolder.path, null, "aula/george", "en")).toEqual({
     _tag: "Right",
     right: undefined,
   });
@@ -199,8 +199,8 @@ test("checkVoiceFiles keeps a failed check: a later voice does not download the 
   await using runStorage = memoryStorage();
   const got = counted(() => Promise.reject(fetchFailed("ECONNRESET")));
   const bag = { ...bagOf(got.fetch), runStorage };
-  const first = await checkVoiceFiles(bag, cacheFolder.path, null, "aula/emma", "en");
-  const second = await checkVoiceFiles(bag, cacheFolder.path, null, "aula/emma", "en");
+  const first = await checkVoiceFiles(bag, cacheFolder.path, null, "aula/george", "en");
+  const second = await checkVoiceFiles(bag, cacheFolder.path, null, "aula/george", "en");
   expect(first).toEqual({
     _tag: "Left",
     left: { url: expect.stringContaining("/aula-voice.avw"), status: null, reason: "ECONNRESET" },

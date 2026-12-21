@@ -56,7 +56,7 @@ The player has eight settings: narrator, captions, caption colours, spoken word,
 
 | Setting | Theme field | Default |
 | --- | --- | --- |
-| Narrator | `theme.narration.narrator` | the initial voice (the default voice of the language by default: `aula/emma`, `aula/dora-pt` or `aula/dora-es`) |
+| Narrator | `theme.narration.narrator` | the initial voice (the default voice of the language by default: `aula/george`, `aula/dora-pt` or `aula/dora-es`) |
 | Captions | `theme.captions` (`on`, `size`, `colors`) | on, medium, white on dark |
 | Pauses | `theme.narration.paragraphPauseSeconds`, `sentencePauseSeconds` | [Pauses](./narration.md#pauses) |
 | Mode | `theme.mode` (forces the mode) | the browser's mode |

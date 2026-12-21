@@ -7,7 +7,7 @@
 // Spanish voices (locales es-mx and es-es), on Phonon 40M es (CC BY-NC 4.0, #1440). The Rust file
 // has the narration languages (their tags, the locales of their voices and the default voice of
 // each), the files of the Phonon models, and each voice: the speaker-named aula voices
-// (`aula/emma`, `aula/dora-pt`, `aula/dora-es`), then the Phonon voices,
+// (`aula/george`, `aula/dora-pt`, `aula/dora-es`), then the Phonon voices,
 // `phonon/<name in lower case, with no accent>`, with their provider, their locale, their name,
 // their gender, their description, the license of their model and their files. It names each file
 // by its SHA-256 (`hosted("…")`); the manifest has the rest. The engine gives it through WIT
@@ -27,6 +27,7 @@ interface Row {
   sha256: string;
   file: string;
   source: string;
+  role: string;
 }
 
 const CDN = "aula-cdn/";
@@ -35,9 +36,9 @@ const rows: Row[] = readFileSync(`${ROOT}/crates/aula-cdn/hosted.tsv`, "utf8")
   .slice(1)
   .filter((line) => line.startsWith(CDN))
   .map((line) => {
-    const [full = "", sha256 = "", , , , source = ""] = line.split("\t");
+    const [full = "", sha256 = "", , , , source = "", role = ""] = line.split("\t");
     const key = full.slice(CDN.length);
-    return { key, sha256, file: key.slice(key.lastIndexOf("/") + 1), source };
+    return { key, sha256, file: key.slice(key.lastIndexOf("/") + 1), source, role };
   })
   .filter((r) => r.key.endsWith(`/${r.sha256}/${r.file}`));
 /** The row of the Phonon file `file`: of the Hugging Face repository `repo` when one is given. */
@@ -119,18 +120,18 @@ const ids = catalogueVoices.map(id);
 const modelOf = (v: Entry): string => localeOf(v).model;
 if (new Set(ids).size !== ids.length) throw new Error("two voices have the same id");
 
-/** The aula voices: aula's own voice of each language, named after the Kokoro speaker it learns
+/** The aula voices: aula's own voice of each language, named after the speaker it learns
  * from. Each is the default voice of its language. A speaker keeps its weights under its own id. */
 const AULA_VOICES = [
   {
-    id: "aula/emma",
+    id: "aula/george",
     language: "En",
     locale: "en-GB",
-    name: "Emma",
-    gender: "female",
+    name: "George",
+    gender: "male",
     description: "Fast, and loaded by default. aula's own voice.",
     license: "Apache-2.0",
-    prefix: "aula-voice/models/aula-voice/",
+    prefix: "aula-voice/models/aula-voice-george/",
   },
   {
     id: "aula/dora-pt",
@@ -166,7 +167,7 @@ const LANGUAGES = [
     tag: "en",
     subtitle: "eng",
     locales: ["en-GB", "en-US"],
-    defaultVoice: "aula/emma",
+    defaultVoice: "aula/george",
   },
   {
     variant: "PtBr",
@@ -186,9 +187,11 @@ const LANGUAGES = [
   },
 ] as const;
 
-/** The weight file of aula-voice at `prefix` of the manifest. */
+/** The weight file of aula-voice at `prefix` of the manifest: its row of the role `engine`. */
 const aulaVoice = (prefix: string): Row => {
-  const found = rows.find((r) => r.key.startsWith(prefix) && r.key.split("/").length === prefix.split("/").length + 1);
+  const found = rows.find(
+    (r) => r.role === "engine" && r.key.startsWith(prefix) && r.key.split("/").length === prefix.split("/").length + 1,
+  );
   if (found == null) throw new Error(`hosted.tsv has no weight file at ${prefix}`);
   return found;
 };
@@ -263,7 +266,7 @@ ${model("PHONON_40M_PT", "phonon-40m-pt", "Phonon 40M, Portuguese (CC BY-NC 4.0:
 ${model("PHONON_40M_ES", "phonon-40m-es", "Phonon 40M, Spanish (CC BY-NC 4.0: no commercial use).")}
 
 /// The voices, by id \`<provider>/<voice>\`: the aula voices (aula's own voice of each
-/// language, named after the Kokoro speaker it learns from: \`aula/emma\`, \`aula/dora-pt\` and
+/// language, named after the speaker it learns from: \`aula/george\`, \`aula/dora-pt\` and
 /// \`aula/dora-es\`; each has its language's aula-voice weight file), then the English voices of Phonon, its Brazilian
 /// Portuguese voices and its Spanish voices. The license of each is the license of its model: a
 /// \`CC-BY-NC-4.0\` voice (Phonon 40M) is non-commercial. A Phonon voice's files are the weights,

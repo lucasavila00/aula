@@ -1685,8 +1685,8 @@ mod tests {
             slides: false,
             notice: None,
             language: NarrationLanguage::En,
-            narrator: "aula/emma".into(),
-            pre_narrators: vec!["aula/emma".into()],
+            narrator: "aula/george".into(),
+            pre_narrators: vec!["aula/george".into()],
             music: article.then(|| ("major-125".into(), "seed".into())),
             file: format!("{id}/index.ts"),
         }
@@ -1809,7 +1809,7 @@ mod tests {
             site_voices(&every, NarrationLanguage::En).iter().map(|voice| voice.id).collect();
         assert_eq!(ids.len(), catalog::voices().len());
         assert!(!ids.contains(&"cloud-aura2/pandora"));
-        assert_eq!(ids.first(), Some(&"aula/emma"));
+        assert_eq!(ids.first(), Some(&"aula/george"));
     }
 
     #[test]
@@ -1914,10 +1914,10 @@ mod tests {
                 "next/code/next/one-4.js.map | application/json | source map next/one-4.js\n",
                 "llms.txt | text/plain; charset=utf-8 | text\n",
                 "aula-cdn/aula-ost/stems/<sha256>/major-125-pulse-0.wav | audio/wav | hosted <origin>/aula-cdn/aula-ost/stems/<sha256>/major-125-pulse-0.wav\n",
-                "aula-cdn/aula-voice/models/aula-voice/<sha256>/aula-voice.avw | application/octet-stream | hosted <origin>/aula-cdn/aula-voice/models/aula-voice/<sha256>/aula-voice.avw\n",
                 "aula-cdn/aula-models/phonon/<sha256>/6PWnV0Nq4wu7RVBT.safetensors | application/octet-stream | hosted <origin>/aula-cdn/aula-models/phonon/<sha256>/6PWnV0Nq4wu7RVBT.safetensors\n",
                 "aula-cdn/aula-ost/stems/<sha256>/major-125-pad-0.wav | audio/wav | hosted <origin>/aula-cdn/aula-ost/stems/<sha256>/major-125-pad-0.wav\n",
                 "aula-cdn/aula-models/phonon/<sha256>/tokenizer.json | application/json | hosted <origin>/aula-cdn/aula-models/phonon/<sha256>/tokenizer.json\n",
+                "aula-cdn/aula-voice/models/aula-voice-george/<sha256>/aula-voice.avw | application/octet-stream | hosted <origin>/aula-cdn/aula-voice/models/aula-voice-george/<sha256>/aula-voice.avw\n",
                 "aula-cdn/aula-ost/stems/<sha256>/major-125-piano-1.wav | audio/wav | hosted <origin>/aula-cdn/aula-ost/stems/<sha256>/major-125-piano-1.wav\n",
                 "aula-cdn/aula-models/phonon/<sha256>/model.q8.gguf | application/octet-stream | hosted <origin>/aula-cdn/aula-models/phonon/<sha256>/model.q8.gguf\n",
                 "aula-cdn/aula-models/phonon/<sha256>/config.json | application/json | hosted <origin>/aula-cdn/aula-models/phonon/<sha256>/config.json\n",
@@ -1929,7 +1929,7 @@ mod tests {
             concat!(
                 "<!DOCTYPE html>\n<html data-aula-video lang=\"en\">\n  <head>\n    <base href=\"../../\" />\n",
                 "    <script id=\"aula-page\" type=\"application/json\">{\"list\":\"site-0a1b2c3d.json\",",
-                "\"weights\":{\"url\":\"aula-cdn/aula-voice/models/aula-voice/<sha256>/aula-voice.avw\",\"host\":\"<origin>/aula-cdn/aula-voice/models/aula-voice/\",\"name\":\"aula-voice.avw\",\"bytes\":17204864,\"sha256\":\"<sha256>\"},\"language\":\"en\",\"voices\":[\"aula/emma\",\"phonon/maeve\"],\"host\":null}</script>\n",
+                "\"weights\":{\"url\":\"aula-cdn/aula-voice/models/aula-voice-george/<sha256>/aula-voice.avw\",\"host\":\"<origin>/aula-cdn/aula-voice/models/aula-voice-george/\",\"name\":\"aula-voice.avw\",\"bytes\":20317840,\"sha256\":\"<sha256>\"},\"language\":\"en\",\"voices\":[\"aula/george\",\"phonon/maeve\"],\"host\":null}</script>\n",
                 "    <title>The start-here</title>\n",
                 "    <meta property=\"og:title\" content=\"The start-here\" />\n",
                 "    <meta property=\"og:description\" content=\"A dot &amp; a &quot;line&quot;.\" />\n  </head>\n",
@@ -1964,7 +1964,7 @@ mod tests {
             text,
             concat!(
                 "{\"format\":1,\"aula\":\"0.34.0\",\"id\":\"start-here\",\"title\":\"The start-here\",",
-                "\"description\":\"A dot & a \\\"line\\\".\",\"language\":\"en\",\"narrator\":\"aula/emma\",\"preNarrators\":[\"aula/emma\"],",
+                "\"description\":\"A dot & a \\\"line\\\".\",\"language\":\"en\",\"narrator\":\"aula/george\",\"preNarrators\":[\"aula/george\"],",
                 "\"music\":{\"track\":\"major-125\",\"seed\":\"seed\"},\"views\":[\"video\",\"article\"],",
                 "\"chapters\":1,\"entry\":\"code/index-1.js\",\"files\":[{\"path\":\"code/index-1.js\",",
                 "\"sha256\":\"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad\",\"bytes\":3}]}",
@@ -2027,7 +2027,7 @@ mod tests {
                 weights_url: "https://host.example/w".into(),
                 weights: pinned("w", "ab"),
                 language: NarrationLanguage::En,
-                voices: vec!["aula/emma".into()],
+                voices: vec!["aula/george".into()],
                 host: None,
             },
         };

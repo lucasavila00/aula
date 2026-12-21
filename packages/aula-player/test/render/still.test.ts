@@ -133,7 +133,7 @@ async function photoScenes(): Promise<{ good: Uint8Array; bad: Uint8Array<ArrayB
   const read = readChapter(project, 1, { host: photoHost });
   if (read.value == null) throw new Error("chapter 1 did not read");
   const drawn = renderChapter(project, 1, {
-    voice: "aula/emma",
+    voice: "aula/george",
     host: photoHost,
     narration: estimateNarration(tested, narrationScript(tested, project, [read.value])[1] ?? [], "en"),
   });
@@ -198,7 +198,7 @@ test("a still has no docked heading: the title and its chapter number do not pai
   const read = readChapter(project, 1, {});
   if (read.value == null) throw new Error("chapter 1 did not read");
   const drawn = renderChapter(project, 1, {
-    voice: "aula/emma",
+    voice: "aula/george",
     narration: estimateNarration(tested, narrationScript(tested, project, [read.value])[1] ?? [], "en"),
   });
   expect(drawn.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
@@ -248,7 +248,7 @@ async function dotScene(notice: boolean): Promise<Uint8Array> {
   const read = readChapter(project, 1, {});
   if (read.value == null) throw new Error("chapter 1 did not read");
   const drawn = renderChapter(project, 1, {
-    voice: "aula/emma",
+    voice: "aula/george",
     narration: estimateNarration(tested, narrationScript(tested, project, [read.value])[1] ?? [], "en"),
   });
   const scene = drawn.value?.scene;
@@ -338,7 +338,7 @@ test("a slide paints its paragraph's text in a solid band in the same frame as i
   const read = readChapter(project, 1, {});
   if (read.value == null) throw new Error("chapter 1 did not read");
   const drawn = renderChapter(project, 1, {
-    voice: "aula/emma",
+    voice: "aula/george",
     narration: estimateNarration(tested, narrationScript(tested, project, [read.value])[1] ?? [], "en"),
   });
   const scene = drawn.value?.scene;

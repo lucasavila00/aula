@@ -244,7 +244,7 @@ function setup() {
       duration: at,
       soundStarts: chapters.map(({ start }) => Math.round((MIX * start) / speed)),
       errors: [],
-      voice: "aula/emma",
+      voice: "aula/george",
       speed,
       theme: null,
       stems,

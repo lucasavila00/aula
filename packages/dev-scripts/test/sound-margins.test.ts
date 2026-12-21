@@ -98,9 +98,9 @@ function soundSpan(audio: Float32Array): { start: number; end: number } | null |
  * Phonon's sound. */
 async function rawSound(
   capabilities: Capabilities<AssetsCapability | PhononCapability | RunStorageCapability>,
-  voice: "aula/emma" | typeof PHONON_TEST_VOICE,
+  voice: "aula/george" | typeof PHONON_TEST_VOICE,
 ): Promise<(text: string) => Promise<Float32Array>> {
-  if (voice === "aula/emma") {
+  if (voice === "aula/george") {
     const catalog = await getCatalogMemoized(capabilities);
     const english = catalogVoice(catalog, catalogLanguage(catalog, "en").defaultVoice).files[0];
     if (english == null) throw new Error("the English default voice has no weight file");
@@ -128,7 +128,7 @@ async function rawSound(
   return (text) => model.sound(id, text, voice);
 }
 
-test.each(["aula/emma", PHONON_TEST_VOICE] as const)(
+test.each(["aula/george", PHONON_TEST_VOICE] as const)(
   "%s: the cut keeps the quiet sound around each sentence and changes no sample of its sound",
   { timeout: 600_000 },
   async (voice) => {
@@ -136,7 +136,7 @@ test.each(["aula/emma", PHONON_TEST_VOICE] as const)(
     const bag = voiceBag(sharedStorage);
     /** The model sound of each sentence, from a narrator (Phonon) or the raw model call (aula). */
     let audioOf: (sentence: string) => Promise<Float32Array>;
-    if (voice === "aula/emma") {
+    if (voice === "aula/george") {
       audioOf = await rawSound(bag, voice);
     } else {
       const entry = catalogVoice(await getCatalogMemoized(bag), voice);
@@ -205,7 +205,7 @@ test.each(["aula/emma", PHONON_TEST_VOICE] as const)(
   },
 );
 
-test.each(["aula/emma", PHONON_TEST_VOICE] as const)(
+test.each(["aula/george", PHONON_TEST_VOICE] as const)(
   "%s: a wait at the first word of a later sentence comes before the margin of that sentence",
   { timeout: 600_000 },
   async (voice) => {

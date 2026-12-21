@@ -136,7 +136,7 @@ describe("buildHost", () => {
   });
 
   test.each([
-    ["aula/emma", 3],
+    ["aula/george", 3],
     ["phonon/maeve", 2],
   ] as const)("with %s, the build has as many requests in work as the voice has workers", async (voice, count) => {
     await using _run = await videoRun(await nodeEngine());

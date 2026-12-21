@@ -451,18 +451,18 @@ test("the Narrator row shows the setting: 'Auto · <initial>', or the name of th
       type: "kept",
       settings: { ...page.ui.state.settings, narrator: VIDEO },
     });
-    page.send({ type: "video", name: "start-here", theme: { ...maeveTheme, narrator: "aula/emma" } });
+    page.send({ type: "video", name: "start-here", theme: { ...maeveTheme, narrator: "aula/george" } });
   });
-  expect(item("narrator").getAttribute("aria-label")).toBe("Narrator: Auto · Emma");
+  expect(item("narrator").getAttribute("aria-label")).toBe("Narrator: Auto · George");
 });
 
 test("Use initial is absent when the site does not offer the video's local voice", async () => {
-  const { page } = await settingsPage(memory(), ["aula/emma"]);
+  const { page } = await settingsPage(memory(), ["aula/george"]);
   onMaeve(page);
-  expect(voiceRows().map((row) => row.dataset["voice"])).toEqual(["aula/emma"]);
+  expect(voiceRows().map((row) => row.dataset["voice"])).toEqual(["aula/george"]);
 });
 
-test("the dialog lists 'Use initial', then British English with Emma first, then American English", async () => {
+test("the dialog lists 'Use initial', then British English with George first, then American English", async () => {
   const { page } = await settingsPage(memory(), pageVoices("en"));
   onMaeve(page);
   const list = dialog("voices").querySelector(".voices-list");
@@ -471,7 +471,7 @@ test("the dialog lists 'Use initial', then British English with Emma first, then
   const sections = [...list.querySelectorAll("section")];
   expect(sections.map(heading)).toEqual(["British English", "American English"]);
   const first = sections[0]?.querySelector("button");
-  expect(first?.getAttribute("aria-label")).toBe("Emma (female)");
+  expect(first?.getAttribute("aria-label")).toBe("George (male)");
   // Each voice has its name, its gender and its description.
   const maeve = voiceRow("Maeve (female)");
   const description = document.getElementById(maeve.getAttribute("aria-describedby") ?? "");
@@ -480,7 +480,7 @@ test("the dialog lists 'Use initial', then British English with Emma first, then
   expect(voiceRow("Hugh (male)").dataset["voice"]).toBe("phonon/hugh");
   // Each voice shows its id after its name; "Use initial" has no id.
   expect(maeve.querySelector(".voice-name")?.textContent).toBe("Maeve (female) phonon/maeve");
-  expect(voiceRow("Emma (female)").querySelector(".voice-id")?.textContent).toBe(" aula/emma");
+  expect(voiceRow("George (male)").querySelector(".voice-id")?.textContent).toBe(" aula/george");
   expect(voiceRows()[0]?.querySelector(".voice-id")).toBeNull();
   // Each voice of English has its row, after "Use initial" (#1438: the pt-BR voices are not).
   const english = pageVoices("en");
@@ -530,10 +530,10 @@ test("the row of the setting is the current one", async () => {
   shown(() => {
     page.send({
       type: "kept",
-      settings: { ...page.ui.state.settings, narrator: viewer("aula/emma") },
+      settings: { ...page.ui.state.settings, narrator: viewer("aula/george") },
     });
   });
-  expect(currentVoices()).toEqual(["Emma (female)"]);
+  expect(currentVoices()).toEqual(["George (male)"]);
   shown(() => {
     page.send({
       type: "kept",

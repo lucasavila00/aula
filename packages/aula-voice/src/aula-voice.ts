@@ -1,10 +1,11 @@
-// The aula-voice narrator (https://github.com/lucasavila00/aula-voice): Kokoro v1.0's British
-// voice bf_emma, distilled into a small model (about 8.5M parameters, v0.2.13, head convnext-src)
-// that gives a duration for each token, with one model for each narration language. The engine
-// speaks a cue in one call (`speakCue` and `timeCue` of `aula-voice-tts.ts`): the G2P of the
-// language, the token batches, the model, the word times from the frames of the tokens, and the
-// pace. This module has the raw files of each release and the clock of a cue. The weight file of
-// each aula voice is pinned in the registry of the engine (`Voice.files` of the catalog).
+// The aula-voice narrator (https://github.com/lucasavila00/aula-voice): the British voice
+// UK_George of Ming-3.0-tts, distilled into a small model (about 8.5M parameters, v0.0.1-george,
+// head convnext-src) that gives a duration for each token, with one model for each narration
+// language. The engine speaks a cue in one call (`speakCue` and `timeCue` of `aula-voice-tts.ts`):
+// the G2P of the language, the token batches, the model, the word times from the frames of the
+// tokens, and the pace. This module has the raw files of each release and the clock of a cue. The
+// weight file of each aula voice is pinned in the registry of the engine (`Voice.files` of the
+// catalog).
 
 import type { KeptClock, KeptTiming as GeneratedTiming, NoSpeech } from "aula-engine";
 
@@ -23,21 +24,19 @@ export interface ModelFile {
 }
 
 /** The release of aula-voice with the raw model (its model card is MODEL_CARD.md there). */
-export const AULA_VOICE_RELEASE = "v0.2.13";
+export const AULA_VOICE_RELEASE = "v0.0.1-george";
 
-/** The raw model of the release: the float32 weights (`model.safetensors`), and the settings.
- * The release also has an f16 file, but its audio is far from that of the float32 model (about
- * 20 dB SNR median), so aula uses the float32 file. */
+/** The raw model of the release: the float32 weights (`model.safetensors`), and the settings. */
 export const AULA_VOICE_FILES = {
   model: {
     name: "model.safetensors",
     bytes: 34_108_276,
-    sha256: "5cd8dfa5950c5224dc0cf44ee6563ec51f4b82fb91460563182ef6412b7f8a5f",
+    sha256: "2dbc4687d52fda252850ed18615e60cb6384375f833c57d02a80011b401754a5",
   },
   config: {
     name: "config.json",
-    bytes: 2319,
-    sha256: "aafcc3885a3679c9c2de5530cca3af5407492bc77ef29b81e0ccf655097ce01a",
+    bytes: 2314,
+    sha256: "32c6d3f2e5f9310db83330b3c82037d1e6228857c022a74c325e91b460e46420",
   },
 } as const satisfies Record<string, ModelFile>;
 

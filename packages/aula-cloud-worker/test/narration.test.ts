@@ -71,7 +71,7 @@ function dataUrl(bytes: Uint8Array, type: string): string {
 
 test("the install offers local and host voices of its language, including Kore", async () => {
   for (const [language, local] of [
-    ["en", "aula/emma"],
+    ["en", "aula/george"],
     ["es", "aula/dora-es"],
     ["pt-BR", "aula/dora-pt"],
   ] as const) {
@@ -155,7 +155,7 @@ test("two English installs can offer different cloud voices without changing sav
   const second = fakeEnv("en", () => null, kore);
   const offered = await voices(first.capabilities.bindings);
   expect(offered.filter((row) => row.provider === "cloudflare").map((row) => row.id)).toEqual([pandora]);
-  expect(offered).toContainEqual(expect.objectContaining({ id: "aula/emma", provider: "local" }));
+  expect(offered).toContainEqual(expect.objectContaining({ id: "aula/george", provider: "local" }));
   expect(
     (await voices(second.capabilities.bindings)).filter((row) => row.provider === "cloudflare").map((row) => row.id),
   ).toEqual([kore]);
@@ -173,14 +173,14 @@ test("two English installs can offer different cloud voices without changing sav
 
 test("a cloud build requires a prepared cloud initial voice and prepares no local voice", async () => {
   const cloud = "cloud-aura2/pandora";
-  const local = "aula/emma";
+  const local = "aula/george";
   const offered = await voices(fakeEnv("en", () => null, cloud).capabilities.bindings);
   const both = [cloud, local];
   const pick = { narrator: local, preNarrators: both };
   expect(invalidPick("intro", pick, offered)).toContain("choose a cloud voice");
   expect(invalidPick("intro", { narrator: cloud, preNarrators: [local] }, offered)).toContain("include the initial");
   expect(invalidPick("intro", { narrator: cloud, preNarrators: both }, offered)).toBe(
-    "the video intro pre-narrates the local voice aula/emma: a local voice narrates live in the full player. Remove it from preNarrators.",
+    "the video intro pre-narrates the local voice aula/george: a local voice narrates live in the full player. Remove it from preNarrators.",
   );
   expect(invalidPick("intro", { narrator: cloud, preNarrators: [cloud] }, offered)).toBeNull();
   expect(invalidPick("intro", { narrator: cloud, preNarrators: [cloud, "cloud-gemini/kore"] }, offered)).toContain(

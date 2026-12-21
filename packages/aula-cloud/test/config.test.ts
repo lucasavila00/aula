@@ -109,7 +109,7 @@ test.each([
   { providers: [{ id: "cloudflare", voices: [] }], problem: "at least one cloud voice" },
   { providers: [{ id: "unknown", voices: ["cloud-aura2/pandora"] }], problem: "providers" },
   { providers: [pandora, pandora], problem: "duplicate provider" },
-  { providers: [{ id: "cloudflare", voices: ["aula/emma"] }], problem: "unknown voice" },
+  { providers: [{ id: "cloudflare", voices: ["aula/george"] }], problem: "unknown voice" },
   { providers: [{ id: "cloudflare", voices: ["cloud-aura2/aquila"] }], problem: "does not support en" },
   { providers: [{ id: "cloudflare", voices: ["cloud-gemini/kore", "cloud-gemini/kore"] }], problem: "duplicate voice" },
 ])("reject invalid speech settings: $problem", ({ providers, problem }) => {

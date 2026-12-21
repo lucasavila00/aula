@@ -682,8 +682,12 @@ function VoicesDialog({
         group.include(voice) && state.voices.includes(voice.id) && !state.pre?.some((row) => row.id === voice.id),
     );
     if (shown.length === 0) continue;
-    const others = shown;
-    const sorted = [...others.filter((v) => v.gender === "female"), ...others.filter((v) => v.gender !== "female")];
+    const others = shown.filter((v) => v.provider !== "aula");
+    const sorted = [
+      ...shown.filter((v) => v.provider === "aula"),
+      ...others.filter((v) => v.gender === "female"),
+      ...others.filter((v) => v.gender !== "female"),
+    ];
     sections.push(
       <section key={group.language} aria-labelledby={`voices-group-${String(index)}`}>
         <h3

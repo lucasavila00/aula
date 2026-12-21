@@ -462,8 +462,8 @@ test("each chapter of the fixtures draws the frames of the oracle", { timeout: 9
     const script = narrationScript(tested, project, texts(project, h));
     for (const [index, cues] of script.entries()) {
       const narration = estimateNarration(tested, cues, "en");
-      const drawn = renderChapter(project, index, { voice: "aula/emma", host: h, narration })?.value?.scene;
-      const kept = renderChapter(project, index, { voice: "aula/emma", host: h, narration, oracle: true })?.value
+      const drawn = renderChapter(project, index, { voice: "aula/george", host: h, narration })?.value?.scene;
+      const kept = renderChapter(project, index, { voice: "aula/george", host: h, narration, oracle: true })?.value
         ?.scene;
       if (drawn == null || kept == null) throw new Error(`${project.id} chapter ${String(index)} did not draw`);
       using one = sampler.load(drawn);

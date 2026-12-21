@@ -70,17 +70,17 @@ uv run --frozen --project tools python -I tools/export_tagger.py es_core_news_sm
 
 `tools/uv.lock` pins the models. `LICENSE` and `LICENSES_SOURCES` are the files of the same name in the folder of the model package that uv installs (`<model>/<model>-3.8.0/`). The `NOTICE` of each model is `crates/aula-voice-g2p/NOTICE-<model>`.
 
-#### aula-voice (`aula-voice/models/<release>/`)
+#### aula-voice (`aula-voice/models/<family>/`)
 
-The weight file `aula-voice.avw` (AVW2, 17,204,864 bytes) of each aula voice, with its `LICENSE` and `NOTICE` (Apache-2.0). Each is an asset of a release of [aula-voice](https://github.com/lucasavila00/aula-voice) with the same bytes:
+The weight file `aula-voice.avw` (AVW2, 20,317,840 bytes) of each aula voice, with its `LICENSE` and `NOTICE`. Each is an asset of the model release of [aula-voice](https://github.com/lucasavila00/aula-voice) with the same bytes:
 
-| Voice | Language | Release | Made from |
+| Voice | Language | Family | Release |
 | --- | --- | --- | --- |
-| `aula/emma` | en | `models-avw2-1c1077cb` | `v0.2.13` |
-| `aula/dora-pt` | pt-BR | `models-avw2-b9ce01b0` | `v0.0.1-pt-br` |
-| `aula/dora-es` | es | `models-avw2-5b7fc1a5` | `v0.0.2-es-419` |
+| `aula/george` | en | `aula-voice-george` | `v0.0.1-george` |
+| `aula/dora-pt` | pt-BR | `aula-voice-pt-br` | `v0.0.1-pt-br` |
+| `aula/dora-es` | es | `aula-voice-es-419` | `v0.0.2-es-419` |
 
-To make it again: give `model.safetensors` and `config.json` of the source release to `weight-file` of the engine (the float32 AVW2 file), then in aula-voice run `uv run --frozen python -m aula_voice.avw2 IN OUT` (`src/aula_voice/avw2.py`).
+To make it again: give `model.safetensors` and `config.json` of the release to `weight-file` of the engine (the float32 AVW2 file), then in aula-voice run `uv run --frozen python -m aula_voice.avw2 IN OUT` (`src/aula_voice/avw2.py`).
 
 #### The music stems (`aula-ost/stems/`)
 

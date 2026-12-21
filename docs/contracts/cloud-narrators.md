@@ -12,7 +12,7 @@ A cloud narrator is a voice that only aula-cloud speaks. A video names it by its
 | `<language>` | The language of an install: the setting `language` of `aula-cloud.jsonc`. | `en` |
 | narrator | The voice that a video plays when it starts: `theme.narration.narrator`. | `cloud-aura2/pandora` |
 | pre-narrators | The voices whose narration aula-cloud makes before a person watches: `theme.narration.preNarrators`. | `["cloud-aura2/pandora"]` |
-| local voice | A voice that aula speaks in the browser, with no server. Its id does not start with `cloud-`. | `aula/emma` |
+| local voice | A voice that aula speaks in the browser, with no server. Its id does not start with `cloud-`. | `aula/george` |
 
 ## The voice id
 

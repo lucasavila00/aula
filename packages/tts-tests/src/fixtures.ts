@@ -70,13 +70,13 @@ export interface WeightOptions {
   durationBias?: number | null | undefined;
 }
 
-/** The `student_config` of a model that fits the engine: that of aula-voice v0.2.13's config.json
- * without `aperiodic_noise`, which the engine ignores (`STUDENT_CONFIG` of
- * crates/aula-voice-tts/src/weights.rs). */
+/** The `student_config` of a model that fits the engine: that of aula-voice v0.0.1-george's
+ * config.json (`STUDENT_CONFIG` of crates/aula-voice-tts/src/weights.rs). */
 export const STUDENT_CONFIG: Readonly<Record<string, unknown>> = {
   acoustic_layers: 5,
   aperiodic_bias: -3.0,
   channels: 192,
+  context: false,
   dropout: 0.1,
   duration_labels: "own-sound",
   encoder_layers: 4,
@@ -106,7 +106,7 @@ export const STUDENT_CONFIG: Readonly<Record<string, unknown>> = {
   source_aperiodic: true,
   source_fade: 1.0,
   source_phase: "seeded",
-  speakers: ["bf_emma"],
+  speakers: ["UK_George"],
   vocab_size: 178,
   voiced_vowels: false,
 };
