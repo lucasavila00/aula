@@ -1,6 +1,6 @@
 # Contract: aula-cloud stored data
 
-An aula-cloud install stores its data in Cloudflare D1, R2, KV and Artifacts. A new version of aula-cloud reads the data that an older version stored. This document gives each place and the shape of each record.
+From v1, each new release must read or migrate the durable records of earlier releases. Before v1, an install can reset its data under [ADR 27](../adr/27-cloud-reset-before-v1.md).
 
 ## Terms
 
@@ -24,7 +24,13 @@ An aula-cloud install stores its data in Cloudflare D1, R2, KV and Artifacts. A 
 | `BUNDLES` | R2 | The results of the pipelines, the sites, the players, the copies of CDN files, and the narration cues. | No. |
 | `ARTIFACTS` | Artifacts | One git repository for each repository. | No. |
 | `CACHE` | KV | A cache of the refs and versions of git. aula-cloud fills it again from `ARTIFACTS`. | Yes, at any time. |
-| `OAUTH_KV` | KV | The clients, grants and tokens of the OAuth server of the MCP clients. The library `@cloudflare/workers-oauth-provider` owns the shape. | Yes. Every MCP client must then sign in again. |
+| `OAUTH_KV` | KV | OAuth clients, grants and tokens, Git token associations and pending media grants. | Clearing it requires clients to sign in again, breaks active Git token associations and invalidates pending media grants. |
+
+Git token associations last one hour. A browser can exchange a media grant once within 60 seconds. Keep both across a deploy until they expire. The OAuth library manages its own records.
+
+### Work in progress
+
+A Pipeline holds its deadline and alarm while a build is active. The BuildGate tracks occupied slots. After a deploy, the Worker must finish or stop interrupted work and release its slot. See [ADR 39](../adr/39-cloud-pipeline-states.md).
 
 ## D1
 
@@ -42,21 +48,16 @@ One row for each pipeline.
 | `video` | `TEXT` | Yes | The video of a pipeline of one video. Null for a build. |
 | `n` | `INTEGER` | No | `<n>` of the pipeline id. |
 | `state` | `TEXT` | No | One of `accepted`, `queued`, `running`, `passed`, `failed`, `refused`, `stopped`. |
-| `step` | `TEXT` | Yes | The step of a running pipeline. |
+| `step` | `TEXT` | Yes | The current step or the step where a pipeline failed or stopped. |
 | `site` | `TEXT` | Yes | `<site id>` of a passed pipeline. |
 | `error` | `TEXT` | Yes | The first error line of a pipeline that did not pass. |
-| `pushed_by` | `TEXT` | Yes | The email of the person who pushed. Null when no push started the pipeline (a publish). |
+| `pushed_by` | `TEXT` | Yes | The identity of the person who pushed or retried. A publish can leave it null. |
 | `created_at` | `TEXT` | No | The time of the row, ISO 8601. For a push, the push time. |
 | `queued_at` | `TEXT` | Yes | The time when the pipeline got its run, ISO 8601. |
 | `ended_at` | `TEXT` | Yes | The time when the pipeline ended, ISO 8601. |
 | `copied_from` | `TEXT` | Yes | Source of a copied publish. |
 
-| Index | Columns | Unique |
-| --- | --- | --- |
-| `pipelines_input_n` | `kind`, `repository`, `"commit"`, `COALESCE(video, '')`, `n` | Yes |
-| `pipelines_repository_created_at` | `repository`, `created_at` | No |
-| `pipelines_pushed_by_queued_at` | `pushed_by`, `queued_at` | No |
-| `pipelines_site` | `site` | No |
+The attempt number `n` is unique for each combination of kind, repository, commit and video. A missing video and the empty string identify the same input.
 
 ### `pipeline_steps`
 
@@ -88,7 +89,7 @@ The primary key is (`repository`, `branch`).
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
-| `"user"` | `TEXT`, primary key | No | The email of the person. |
+| `"user"` | `TEXT`, primary key | No | The email of the person or the subject from the identity provider. |
 | `code_mode` | `INTEGER` | No | `1`: the person turned on code mode in the web app. `0`: off. |
 
 ### `starts`
@@ -101,9 +102,13 @@ The starts of the hourly limits. aula-cloud deletes a row when it is older than 
 | `person` | `TEXT` | No | The email of the person. |
 | `at` | `INTEGER` | No | The time, in milliseconds since 1970-01-01 UTC. |
 
-Index `starts_kind_person_at` on (`kind`, `person`, `at`).
-
 ## R2
+
+The pipeline that first creates a site determines its ID. A narration retry or a publish of the same tree can reuse that site from a different pipeline.
+
+- The site result contains the `script` with the aula version, videos and cue keys. The site [snapshot](../../packages/aula-cloud-core/src/diff.ts) lets a retry reuse the site after narration fails.
+- Optional `picks.json` entries override the theme for individual videos. The passed narration result records the effective [NarratorPick](../../packages/aula-cloud-core/src/parsers.ts) for each video. The host reads the latest passed result for the site while another attempt is pending or has failed.
+- The passed pipeline has its own snapshot for comparisons and publishing. A copied publish keeps the site, the narrator choices and a copy of the snapshot.
 
 aula-cloud writes each key one time. It never changes or deletes a key.
 
@@ -171,14 +176,4 @@ type Player = Record<string, { sha256: string; size: number; type: string }>;
 
 ## Artifacts
 
-Each repository is one git repository with the same name. Its refs are in `docs/contracts/git.md`.
-
-## KV `CACHE`
-
-This is a cache. aula-cloud can empty it at any time and fill it again from git.
-
-| Key | Value | Metadata |
-| --- | --- | --- |
-| `ref:<repository>:<ref>` | Empty | The commit of the ref and the time of the push. |
-| `filled:<repository>` | Empty | None. The key tells that the refs of the repository are in the cache. |
-| `versions:<repository>:<commit of main>` | JSON: the list of `Version` (`docs/contracts/git.md`) | None. |
+Each repository is one git repository with the same name. Preserve the [refs and published commits](git.md). The Worker can rebuild the ref and version cache from this history.
