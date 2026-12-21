@@ -3,7 +3,8 @@
 // and its dependencies) into one ES module, dist/worker.js, with node:* and cloudflare:* external:
 // the Wrangler of an install bundles it again from node_modules. It writes in the version of
 // @beff/aula as AULA_VERSION (behind.ts) and the version of @beff/aula-cloud as AULA_CLOUD_VERSION:
-// the version of the Inertia pages (src/inertia.ts). It embeds the view of
+// the version of the Inertia pages (src/inertia.ts), and the favicon of those pages, from aula's mark, as
+// AULA_FAVICON. It embeds the view of
 // the tool show (../aula-cloud-client/dist/card.html) as the constant CARD_HTML (src/show.ts). It copies the web app (../aula-cloud-client/dist/app/) into
 // dist/public/app/: the static assets of an install, served at /app/. The license file of each
 // package that the bundles inline goes into dist/licenses/: the client's licenses are copied, and
@@ -13,6 +14,7 @@ import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } f
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { faviconLink } from "aula-engine/mark";
 import * as esbuild from "esbuild-wasm";
 
 const PACKAGE = fileURLToPath(new URL("..", import.meta.url));
@@ -25,6 +27,8 @@ if (typeof aulaVersion !== "string") throw new Error("the package.json of @beff/
 const cloudManifest: unknown = JSON.parse(readFileSync(join(PUBLISHED, "package.json"), "utf8"));
 const cloudVersion: unknown = Reflect.get(Object(cloudManifest), "version");
 if (typeof cloudVersion !== "string") throw new Error("the package.json of @beff/aula-cloud has no version");
+
+const mark = readFileSync(fileURLToPath(import.meta.resolve("aula-engine/mark.svg")), "utf8");
 
 rmSync(DIST, { recursive: true, force: true });
 const card = readFileSync(join(CLIENT, "card.html"), "utf8");
@@ -46,6 +50,7 @@ const worker = await esbuild.build({
     CARD_HTML: JSON.stringify(card),
     AULA_VERSION: JSON.stringify(aulaVersion),
     AULA_CLOUD_VERSION: JSON.stringify(cloudVersion),
+    AULA_FAVICON: JSON.stringify(faviconLink(mark)),
   },
   logLevel: "warning",
   metafile: true,

@@ -1,5 +1,5 @@
-// The top bar of the aula-cloud web app, as the bar of the Claude artifact viewer: at the left a
-// home icon, the icon of the type of the page, the name of the page and one options button; at
+// The top bar of the aula-cloud web app, as the bar of the Claude artifact viewer: at the left aula's
+// mark as the home button, the icon of the type of the page, the name of the page and one options button; at
 // the right the avatar. It draws only the data that it gets.
 //
 // The options button opens the path of the page (each level a link), the actions of the page and
@@ -49,7 +49,7 @@ const KIND_LABEL: { readonly [Kind in TopBarKind]: string } = {
 
 const FOCUS =
   "[:where(&)_:focus-visible]:outline-2 [:where(&)_:focus-visible]:outline-solid [:where(&)_:focus-visible]:outline-offset-2 [:where(&)_:focus-visible]:outline-kumo-brand";
-/** A square button of the bar: the home icon and the options button. */
+/** A square button of the bar: the home button and the options button. */
 const ICON_BUTTON =
   "inline-flex size-8 flex-none cursor-pointer items-center justify-center rounded-md border-0 bg-transparent p-0 text-kumo-default no-underline hover:bg-kumo-tint data-popup-open:bg-kumo-tint";
 /** A row of the menu: the classes that are added to Kumo's row. */
@@ -339,10 +339,11 @@ export function TopBar(props: TopBarProps): ReactNode {
             <a
               className={`${ICON_BUTTON} mr-1`}
               href={data.home}
-              aria-label="Projects"
+              aria-label="Home"
               onClick={(event) => follow(event, data.home, onNavigate)}
             >
-              <Icon name="home" className="size-[18px]" />
+              {/* The ink of the mark is below the centre of its box: move it up to the centre of the row. */}
+              <Icon name="aula" className="size-5 -translate-y-0.5" />
             </a>
             <span role="img" aria-label={KIND_LABEL[page.kind]} className="inline-flex flex-none text-kumo-default">
               <Icon name={page.kind} className="size-4" />
