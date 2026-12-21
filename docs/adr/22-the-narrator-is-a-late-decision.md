@@ -23,7 +23,7 @@ A run can change its voice with no change to the video and no change to a check 
 | `aula export` | `--voice <id>`, else the initial voice. |
 | The player (`aula web`, `aula site`) | The Narrator row offers "Use initial" and the voices available on the page. |
 
-The [play contract](../contracts/build-play.md#play) defines which voices each player offers. A host can change the [prepared narrators](32-cloud-narration-made-once-kept-by-cue.md) of a built video without editing its source. See [ADR 03](03-voices.md) for voice ids and word times.
+The [play contract](../contracts/build-play.md#play) defines which voices each player offers. A host prepares the [pre-narrators](32-cloud-narration-made-once-kept-by-cue.md) that the source names. See [ADR 03](03-voices.md) for voice ids and word times.
 
 ### One limit for all voices
 

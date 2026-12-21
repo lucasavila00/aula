@@ -9,7 +9,7 @@ With aula-cloud, your whole team makes videos with Claude and keeps them in one 
 | A reviewer                           | A page for each change: its build, the links of its new videos and of the published videos, what changed in the script, and the code diff. A person publishes the change or closes it there. |
 | The IT admin                         | A small project with one settings file. Each deploy, the first one too, is `npx aula-cloud wrangler`, then `npx wrangler deploy`.                                                            |
 
-Each pipeline builds the site and then makes audio for the voices each video requests. Use the MCP tool `voices` to list the voices of the install. Use `narrators` to change the default and the voices to prepare for one video.
+Each pipeline builds the site and then makes audio for the voices each video requests. Use the MCP tool `voices` to list the voices of the install. To change the narrators of a video, edit `theme.narration` and push.
 
 An old video continues to play after an upgrade: each build stores the player files that its own aula wrote, and R2 keeps one copy of each file.
 
