@@ -14,7 +14,7 @@ import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } f
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { faviconLink } from "aula-engine";
+import { faviconLink } from "aula-engine/mark";
 import * as esbuild from "esbuild-wasm";
 
 const PACKAGE = fileURLToPath(new URL("..", import.meta.url));

@@ -10,7 +10,7 @@ import { readFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { faviconLink } from "aula-engine";
+import { faviconLink } from "aula-engine/mark";
 import * as esbuild from "esbuild-wasm";
 import { build } from "vite";
 

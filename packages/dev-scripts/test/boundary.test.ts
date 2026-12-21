@@ -148,6 +148,7 @@ const WORKER_ENGINE_ENTRIES = [
   "aula-engine/errors",
   "aula-engine/capability",
   "aula-engine/page-tokens",
+  "aula-engine/mark",
 ];
 
 test("the aula-cloud Worker loads the cloud component, never the whole engine", () => {
