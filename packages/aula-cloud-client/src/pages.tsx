@@ -358,14 +358,12 @@ function Shell({
   bar,
   actions,
   tabs,
-  onRename,
   children,
 }: {
   capabilities: Capabilities<CloudInertiaCapability>;
   bar: TopBarData;
   actions?: readonly TopBarAction[] | null | undefined;
   tabs?: ReactNode | null | undefined;
-  onRename?: ((name: string) => void) | null | undefined;
   children: ReactNode;
 }) {
   const { url } = usePage();
@@ -374,7 +372,6 @@ function Shell({
       <TopBar
         data={bar}
         actions={actions}
-        onRename={onRename}
         onNavigate={(href) => visitHref(capabilities, href)}
         onSignOut={() => signOut(capabilities)}
         onCodeModeChange={(on) => changeCodeMode(capabilities, on, url)}
@@ -485,14 +482,16 @@ function ProjectDialogs({
   dialog: ProjectDialog | null | undefined;
   onDialogChange: (dialog: ProjectDialog | null | undefined) => void;
 }) {
+  const { url } = usePage();
+  const rename = useAction(capabilities, "/actions/project/rename");
   return (
     <>
       <RenameDialog
-        capabilities={capabilities}
-        repository={repository}
         name={name}
+        pending={rename.pending}
         open={dialog === "rename"}
         onOpenChange={(open) => onDialogChange(open ? "rename" : null)}
+        onRename={(next) => rename.submit({ repository, name: next, back: url }, { preserveScroll: true })}
       />
       <DeleteDialog
         open={dialog === "archive"}
@@ -504,32 +503,29 @@ function ProjectDialogs({
   );
 }
 
-/** The dialog that renames a project. The page stays; only the name changes, not the id. */
+/** The dialog that renames a project or a draft. Only the name changes: the id and the links stay. */
 function RenameDialog({
-  capabilities,
-  repository,
   name,
+  pending,
   open,
   onOpenChange,
+  onRename,
 }: {
-  capabilities: Capabilities<CloudInertiaCapability>;
-  repository: string;
   name: string;
+  /** True while the rename runs. */
+  pending: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onRename: (name: string) => Promise<void>;
 }) {
-  const { url } = usePage();
   const form = useId();
-  const rename = useAction(capabilities, "/actions/project/rename");
   const submit = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
     const next = nameOf(event);
-    if (next !== "" && next !== name) {
-      await rename.submit({ repository, name: next, back: url }, { preserveScroll: true });
-    }
+    if (next !== "" && next !== name) await onRename(next);
     onOpenChange(false);
   };
   return (
-    <LayerDialog open={open} onOpenChange={onOpenChange} dismissDisabled={rename.pending}>
+    <LayerDialog open={open} onOpenChange={onOpenChange} dismissDisabled={pending}>
       <LayerDialog.Content size="sm">
         <LayerDialog.Title>Rename {name}</LayerDialog.Title>
         <LayerDialog.Description>The links do not change.</LayerDialog.Description>
@@ -539,7 +535,7 @@ function RenameDialog({
           </form>
         </LayerDialog.Body>
         <LayerDialog.Actions dismissLabel="Cancel">
-          <LayerDialog.Action type="submit" form={form} variant="primary" loading={rename.pending}>
+          <LayerDialog.Action type="submit" form={form} variant="primary" loading={pending}>
             Rename
           </LayerDialog.Action>
         </LayerDialog.Actions>
@@ -856,16 +852,6 @@ const closeDraft = (
   void capabilities.inertia.post("/actions/draft/close", { repository, branch, commit });
 };
 
-/** Renames a draft: its branch stays its id in git (ADR 31). */
-const renameDraft = (
-  capabilities: Capabilities<CloudInertiaCapability>,
-  repository: string,
-  branch: string,
-  name: string,
-): void => {
-  void capabilities.inertia.post("/actions/draft/rename", { repository, branch, name });
-};
-
 /** The look and the label of the state dot of a draft. */
 const draftDot = (state: DraftState, check: Check): { readonly label: string; readonly className: string } => {
   if (state === "published") return { label: "Published", className: "bg-kumo-info" };
@@ -986,8 +972,8 @@ function BranchDiff({ repository, base, head }: { repository: string; base: stri
   );
 }
 
-/** The actions of a draft in the menu of the top bar: Publish when it is not published, and Close
- * draft when it is open. The page keeps its own Publish button and its Close button. Publish gives
+/** The actions of a draft in the menu of the top bar: Rename draft, Publish when it is not published,
+ * and Close draft when it is open. The page keeps its own Publish button and its Close button. Publish gives
  * the new version of main the name of the draft as its title. */
 function draftActions(
   capabilities: Capabilities<CloudInertiaCapability>,
@@ -997,8 +983,9 @@ function draftActions(
   state: DraftState,
   check: Check,
   changes: BranchProps["changes"],
+  onRename: () => void,
 ): TopBarAction[] {
-  const actions: TopBarAction[] = [];
+  const actions: TopBarAction[] = [{ label: "Rename draft", onSelect: onRename }];
   if (state !== "published") {
     actions.push({
       label: "Publish",
@@ -1239,9 +1226,9 @@ function HeadBanner({
 
 /** The page of a draft, in the order of a review: its name and branch with Close and Publish, why
  * Publish refused, its errors in code mode, its two tabs (Changes from its base, the default, and
- * the Videos of its newest passed build), and in code mode the commits that Publish squashes. A
- * click on the name in the top bar renames the draft. Code mode adds the ids, the commit hash and
- * the code diff against its reviewed base. */
+ * the Videos of its newest passed build), and in code mode the commits that Publish squashes.
+ * Rename draft is in the menu of the top bar. Code mode adds the ids, the commit hash and the code
+ * diff against its reviewed base. */
 export function Branch(
   props: BranchProps & StoryArtifacts & { readonly capabilities: Capabilities<CloudInertiaCapability> },
 ) {
@@ -1269,6 +1256,8 @@ export function Branch(
   const [view, setView] = useState(props.view);
   const publish = useAction(capabilities, "/actions/draft/publish");
   const close = useAction(capabilities, "/actions/draft/close");
+  const rename = useAction(capabilities, "/actions/draft/rename");
+  const [renaming, setRenaming] = useState(false);
   const showView = (next: PageView): void => {
     setView(next);
     navigate(
@@ -1281,9 +1270,15 @@ export function Branch(
     <Shell
       capabilities={capabilities}
       bar={bar}
-      actions={draftActions(capabilities, repository, branch, commit, state, check, changes)}
-      onRename={(next) => renameDraft(capabilities, repository, branch, next)}
+      actions={draftActions(capabilities, repository, branch, commit, state, check, changes, () => setRenaming(true))}
     >
+      <RenameDialog
+        name={name}
+        pending={rename.pending}
+        open={renaming}
+        onOpenChange={setRenaming}
+        onRename={(next) => rename.submit({ repository, branch, name: next }, { preserveScroll: true })}
+      />
       <div className={REVIEW}>
         <div className="flex flex-col gap-2">
           <div className="flex flex-wrap items-center gap-3">

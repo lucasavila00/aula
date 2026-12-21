@@ -9,7 +9,7 @@
 // mode switch and, when the host has it, sign out.
 
 import { DropdownMenu, LayerDialog, Switch } from "@cloudflare/kumo";
-import { type KeyboardEvent, type MouseEvent, type ReactNode, useState } from "react";
+import { type MouseEvent, type ReactNode, useState } from "react";
 
 import { Icon } from "./icon.tsx";
 import type { TopBarData, TopBarKind, TopBarLevel } from "./parsers.ts";
@@ -23,13 +23,11 @@ export interface TopBarAction {
   readonly disabled?: boolean | null | undefined;
 }
 
-/** What the bar shows, and what it does on a link, a rename, a sign-out or a code mode change. */
+/** What the bar shows, and what it does on a link, a sign-out or a code mode change. */
 export interface TopBarProps {
   readonly data: TopBarData;
   /** The actions of the page, in the order of the menu. */
   readonly actions?: readonly TopBarAction[] | null | undefined;
-  /** When the page can rename its name: a click on the name gives a text field. */
-  readonly onRename?: ((name: string) => void) | null | undefined;
   /** Follows a link of the bar in the app (an Inertia visit). With no handler, a link loads the page. */
   readonly onNavigate?: ((href: string) => void) | null | undefined;
   readonly onSignOut?: (() => void) | null | undefined;
@@ -69,54 +67,6 @@ function follow(event: MouseEvent, href: string, onNavigate: TopBarProps["onNavi
   }
   event.preventDefault();
   onNavigate(href);
-}
-
-/** The name of the page: text, or a button that gives a text field when the page can rename it.
- * Enter saves the field, and Escape or a click out of it cancels. */
-function Name({ name, onRename }: { name: string; onRename: TopBarProps["onRename"] }) {
-  const [editing, setEditing] = useState(false);
-  const text = "min-w-0 truncate text-[14px] leading-5 font-semibold text-kumo-strong";
-  if (onRename == null) {
-    return (
-      <span className={text} aria-current="page">
-        {name}
-      </span>
-    );
-  }
-  if (!editing) {
-    return (
-      <button
-        type="button"
-        className={`${text} -mx-1 cursor-text rounded-md border-0 bg-transparent px-1 py-0.5 [font:inherit] hover:bg-kumo-tint`}
-        aria-current="page"
-        aria-label={`Rename ${name}`}
-        onClick={() => setEditing(true)}
-      >
-        {name}
-      </button>
-    );
-  }
-  const keys = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === "Enter") {
-      const next = event.currentTarget.value.trim();
-      setEditing(false);
-      if (next !== "" && next !== name) onRename(next);
-    } else if (event.key === "Escape") {
-      setEditing(false);
-    }
-  };
-  return (
-    <input
-      aria-label="Name"
-      defaultValue={name}
-      // The field shows on a click of the name: the person types the new name at once.
-      ref={(field) => field?.focus()}
-      onKeyDown={keys}
-      onBlur={() => setEditing(false)}
-      size={Math.max(4, name.length + 1)}
-      className="h-8 max-w-80 min-w-0 rounded-md border border-kumo-brand bg-kumo-base px-2 text-[14px] leading-5 font-semibold text-kumo-strong focus-visible:outline-none"
-    />
-  );
 }
 
 /** The content of the menu: the path rows, the actions and the other projects. */
@@ -367,7 +317,7 @@ function Profile({ data, onSignOut, onCodeModeChange }: TopBarProps) {
 }
 
 export function TopBar(props: TopBarProps): ReactNode {
-  const { data, actions, onRename, onNavigate, full } = props;
+  const { data, actions, onNavigate, full } = props;
   const page = data.path.at(-1);
   if (page == null) throw new Error("the top bar has no page: its path is empty");
   // The home pages have no path in the menu: they are the list of the projects.
@@ -397,7 +347,9 @@ export function TopBar(props: TopBarProps): ReactNode {
             <span role="img" aria-label={KIND_LABEL[page.kind]} className="inline-flex flex-none text-kumo-default">
               <Icon name={page.kind} className="size-4" />
             </span>
-            <Name key={page.name} name={page.name} onRename={onRename} />
+            <span className="min-w-0 truncate text-[14px] leading-5 font-semibold text-kumo-strong" aria-current="page">
+              {page.name}
+            </span>
             <OptionsMenu {...content} />
             <OptionsSheet {...content} portal={portal} />
           </nav>

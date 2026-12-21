@@ -1,13 +1,11 @@
 // The top bar of the aula-cloud web app on each type of page (#2237), with the pages of the app:
-// the project (with its tabs), a draft, a build, a version and a video, a long name, the rename
-// field, and the options menu open. Look at each at 1280 px and at 375 px: below 640 px the menu
+// the project (with its tabs), a draft, a build, a version and a video, a long name, and
+// the options menu open. Look at each at 1280 px and at 375 px: below 640 px the menu
 // is a bottom sheet. The draft and the version are pages of the live install (real.ts).
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { TopBarData, TopBarLevel } from "aula-ui/data";
-import type { ComponentProps } from "react";
 
 import { Pipeline, Repository, Video, Version, Branch } from "../../../aula-cloud-client/src/pages.tsx";
-import { TopBar } from "../../../aula-ui/src/top-bar.tsx";
 
 import { pipelineTypicalWriter, repositoryTypicalWriter, storyArtifacts, videoTypical } from "./fixtures.ts";
 import { PageStory, storyCapabilities } from "./inertia.tsx";
@@ -120,15 +118,3 @@ const videoPage = (title: string) => (
 export const VideoPage: Story = { render: () => videoPage("What is aula-cloud?") };
 
 export const VideoLongTitle: Story = { render: () => videoPage("How aula-cloud builds each commit of a draft") };
-
-/** A page that can rename its name: a click on the name gives the field. The draft page wires
- * `onRename`; this story renders the bar alone with the field open. */
-export const Rename: Story = {
-  render: () => {
-    const props: ComponentProps<typeof TopBar> = { data: bar([project]), onRename: () => undefined };
-    return <TopBar {...props} />;
-  },
-  play: async ({ canvasElement }) => {
-    canvasElement.querySelector<HTMLButtonElement>("button[aria-label='Rename test123']")?.click();
-  },
-};

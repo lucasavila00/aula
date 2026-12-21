@@ -2431,14 +2431,17 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
   await test.step("Publish in the web app requires a new review after main moves, and the version page shows what it changed", async () => {
     const original = commits["bob/columns"] ?? "";
     const previous = main();
-    // The name of the draft is the subject of its first commit. Rename it in the top bar: a click
-    // on the name gives the field, and Enter saves it.
+    // The name of the draft is the subject of its first commit. Rename it in the menu of
+    // the top bar, with the dialog that renames a project.
     const draftBar = page.locator(".aula-top-bar");
     await expect(draftBar.locator('[aria-current="page"]')).toHaveText("bob/columns");
-    await draftBar.getByRole("button", { name: "Rename bob/columns" }).click();
-    const nameField = draftBar.getByRole("textbox", { name: "Name" });
+    await draftBar.getByRole("button", { name: "Options" }).click();
+    await page.getByRole("menuitem", { name: "Rename draft" }).click();
+    const renameDialog = page.getByRole("dialog", { name: "Rename bob/columns" });
+    const nameField = renameDialog.getByRole("textbox", { name: "Name" });
     await nameField.fill("Bob's title");
     await nameField.press("Enter");
+    await expect(renameDialog).toBeHidden();
     await expect(draftBar.locator('[aria-current="page"]')).toHaveText("Bob's title");
     await expect(page.getByRole("heading", { level: 1, name: "Bob's title" })).toBeVisible();
     expect((await listed("finance", "bob/columns")).split("\n")[0]).toContain("Bob's title (bob/columns)");
