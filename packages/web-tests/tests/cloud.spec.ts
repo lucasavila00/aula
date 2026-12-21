@@ -1787,11 +1787,19 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await expectWhiteText(publish, "--aula-accent");
     await expect(page.getByRole("button", { name: "Close", exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Approve" })).toHaveCount(0);
-    // A failed draft has a greyed Error button, with no pipeline or error details outside code
-    // mode.
+    // A failed draft has no error details outside code mode: its Error link opens the page of its
+    // newest build, with the failed step and its error text.
     await page.goto(`${APP}/projects/finance/drafts/broken`);
-    await expect(page.getByRole("button", { name: "Error", exact: true })).toBeDisabled();
     await expect(page.getByRole("region", { name: "Errors" })).toHaveCount(0);
+    const brokenCommit = commits["broken"] ?? "";
+    const error = page.getByRole("link", { name: "Error", exact: true });
+    await expect(error).toHaveAttribute("href", `/repositories/finance/pipelines/${brokenCommit}/build/1`);
+    const visits = loads;
+    await error.click();
+    await page.waitForURL(`${APP}/repositories/finance/pipelines/${brokenCommit}/build/1`);
+    expect(loads).toBe(visits);
+    await expect(page.getByText("Failed step", { exact: true })).toBeVisible();
+    await expect(page.locator("pre").filter({ hasText: "a broken chapter" })).toBeVisible();
     // The Drafts page is one table: each draft has its name, its id and its state, and no button.
     await page.goto(`${APP}/projects/finance/drafts`);
     await expect(page.getByRole("columnheader")).toHaveText(["Draft", "Id", "Updated"]);
@@ -2632,7 +2640,10 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       '"state":"refused"',
     );
     await page.goto(`${APP}/projects/finance/drafts/limits/refused`);
-    await expect(page.getByRole("button", { name: "Error", exact: true })).toBeDisabled();
+    await expect(page.getByRole("link", { name: "Error", exact: true })).toHaveAttribute(
+      "href",
+      `/repositories/finance/pipelines/${refusedCommit}/build/1`,
+    );
     await expect(page.locator("pre").filter({ hasText: reached }).first()).toBeVisible();
     await page.goto(`${APP}/projects/finance/commit/${refusedCommit}`);
     await expect(page.getByRole("button", { name: "Error", exact: true })).toBeDisabled();
