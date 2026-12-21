@@ -1,6 +1,6 @@
 // The Pipeline page of the aula-cloud web app: a passed, failed (with its errors, steps and failed
 // step), stopped, not started, queued and running pipeline (Retry disabled), long names, with a
-// signed-in user.
+// signed-in user in code mode; and a failed build outside code mode, as one item with no steps.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import { Pipeline } from "../../../aula-cloud-client/src/pages.tsx";
@@ -8,6 +8,7 @@ import { Pipeline } from "../../../aula-cloud-client/src/pages.tsx";
 import {
   pipelineBuilding,
   pipelineFailedBuild,
+  pipelineFailedBuildPlain,
   pipelineLongNames,
   pipelineNotStarted,
   pipelineQueued,
@@ -31,6 +32,7 @@ type Story = StoryObj<typeof meta>;
 export const Typical: Story = { args: pipelineTypicalWriter };
 export const Writer: Story = { args: pipelineTypicalWriter };
 export const FailedBuild: Story = { args: pipelineFailedBuild };
+export const FailedBuildPlain: Story = { args: pipelineFailedBuildPlain };
 export const StoppedBuild: Story = { args: pipelineStopped };
 export const NotStarted: Story = { args: pipelineNotStarted };
 export const Queued: Story = { args: pipelineQueued };

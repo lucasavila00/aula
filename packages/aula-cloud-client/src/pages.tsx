@@ -1591,8 +1591,9 @@ export function RepositoryDeployments(
   );
 }
 
-/** The page of one pipeline: its kind, state, steps and times, the failed step and its errors, its
- * video links and its version. */
+/** The page of one pipeline. For the person, the build is one item: its state, its errors, its video
+ * links and its version, and one Retry that runs again from the first step that did not pass. Code
+ * mode also shows the steps: each with its state, its time and its error, and "Run from <step>". */
 export function Pipeline(props: PipelineProps & { readonly capabilities: Capabilities<CloudInertiaCapability> }) {
   const { capabilities, bar, pipeline, retryable } = props;
   const retry = useAction(capabilities, "/actions/pipeline/retry");
@@ -1654,7 +1655,7 @@ export function Pipeline(props: PipelineProps & { readonly capabilities: Capabil
             <dd>{pipeline.endedTime}</dd>
           </>
         )}
-        {pipeline.step != null && (
+        {bar.codeMode && pipeline.step != null && (
           <>
             <dt className="text-kumo-subtle">
               {pipeline.state === "accepted" || pipeline.state === "queued" || pipeline.state === "running"
@@ -1679,26 +1680,29 @@ export function Pipeline(props: PipelineProps & { readonly capabilities: Capabil
           </>
         )}
       </dl>
-      <section aria-label="Pipeline steps" className="flex flex-col gap-2">
-        <Text variant="heading">Pipeline steps</Text>
-        {pipeline.stages.map((stage, index) => (
-          <div key={stage.name} className="flex flex-wrap items-center gap-3">
-            <strong>{stage.name}</strong>
-            <span>{stage.state}</span>
-            {stage.copied_from != null && <span>Copied from {stage.copied_from}</span>}
-            {stage.error != null && <span>{stage.error}</span>}
-            <Button
-              variant="secondary"
-              className="ml-auto"
-              disabled={!retryable || pipeline.stages.slice(0, index).some((before) => before.state !== "passed")}
-              onClick={() => void retry.submit({ ...retryOf(pipeline, "pipeline"), from: stage.name })}
-            >
-              Run from {stage.name}
-            </Button>
-          </div>
-        ))}
-      </section>
-      {pipeline.steps != null && pipeline.steps.length > 0 && (
+      {bar.codeMode && (
+        <section aria-label="Pipeline steps" className="flex flex-col gap-2">
+          <Text variant="heading">Pipeline steps</Text>
+          {pipeline.stages.map((stage, index) => (
+            <div key={stage.name} className="flex flex-wrap items-center gap-3">
+              <strong>{stage.name}</strong>
+              <span>{stage.state}</span>
+              {stage.seconds != null && <span className="text-kumo-subtle">{String(stage.seconds)} s</span>}
+              {stage.copied_from != null && <span>Copied from {stage.copied_from}</span>}
+              {stage.error != null && <span>{stage.error}</span>}
+              <Button
+                variant="secondary"
+                className="ml-auto"
+                disabled={!retryable || pipeline.stages.slice(0, index).some((before) => before.state !== "passed")}
+                onClick={() => void retry.submit({ ...retryOf(pipeline, "pipeline"), from: stage.name })}
+              >
+                Run from {stage.name}
+              </Button>
+            </div>
+          ))}
+        </section>
+      )}
+      {bar.codeMode && pipeline.steps != null && pipeline.steps.length > 0 && (
         <section aria-label="Steps" className="flex flex-col gap-2">
           <Text variant="heading">Steps</Text>
           <ul className="flex flex-col gap-1">

@@ -1792,6 +1792,13 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await page.goto(`${APP}/projects/finance/drafts/broken`);
     await expect(page.getByRole("button", { name: "Error", exact: true })).toBeDisabled();
     await expect(page.getByRole("region", { name: "Errors" })).toHaveCount(0);
+    // Outside code mode a build is one item: its state, its errors and one Retry, with no steps.
+    await page.goto(`${APP}/repositories/finance/pipelines/${commits["broken"] ?? ""}/build/1`);
+    await expect(page.locator("pre")).toContainText("a broken chapter");
+    await expect(page.getByRole("button", { name: "Retry", exact: true })).toBeEnabled();
+    await expect(page.getByRole("region", { name: "Pipeline steps" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^Run from/ })).toHaveCount(0);
+    await expect(page.locator("dl").getByText("Failed step", { exact: true })).toHaveCount(0);
     // The Drafts page is one table: each draft has its name, its id and its state, and no button.
     await page.goto(`${APP}/projects/finance/drafts`);
     await expect(page.getByRole("columnheader")).toHaveText(["Draft", "Id", "Updated"]);
@@ -1958,12 +1965,17 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await expect(failedRow).toContainText("failed");
     await expect(failedRow).not.toContainText("aula site");
 
-    // The page of a failing build shows its step and its errors from R2.
+    // In code mode, the page of a failing build shows its step and its errors from R2, and each
+    // step of the pipeline with its state, its time and a "Run from" button.
     await failedRow.getByRole("link", { name: broken.slice(0, 7) }).click();
     await page.waitForURL(`${APP}/repositories/finance/pipelines/${broken}/build/1`);
     await expect(page.getByText("failed", { exact: true }).first()).toBeVisible();
     await expect(page.locator("dl").getByText("site", { exact: true })).toBeVisible();
     await expect(page.locator("pre")).toContainText("a broken chapter");
+    const pipelineSteps = page.getByRole("region", { name: "Pipeline steps" });
+    await expect(pipelineSteps).toContainText(/site\s*failed\s*\d+ s/);
+    await expect(pipelineSteps.getByRole("button", { name: "Run from site" })).toBeEnabled();
+    await expect(pipelineSteps.getByRole("button", { name: "Run from narration" })).toBeDisabled();
     await expect(page.locator("dl").getByRole("link", { name: "finance", exact: true })).toHaveAttribute(
       "href",
       "/projects/finance",

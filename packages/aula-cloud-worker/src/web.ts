@@ -274,6 +274,16 @@ const relativeTime = (time: string, now: number): string => {
   return `${String(Math.floor(hours / 24))} d ago`;
 };
 
+/** The whole seconds from `started` to `ended`, or null when the step has not both. */
+const stageSeconds = (
+  started: string | null | undefined,
+  ended: string | null | undefined,
+): number | null | undefined => {
+  if (started == null || ended == null) return null;
+  const ms = parseTime(ended) - parseTime(started);
+  return Number.isNaN(ms) ? null : Math.round(ms / 1000);
+};
+
 const valueOrNull = <T>(value: T | null | undefined): T | null | undefined => (value == null ? null : value);
 
 /** A pipeline row of a list or a detail page: its row and its time and version. */
@@ -807,7 +817,11 @@ async function pipelinePage(
   const now = capabilities.clock.wall();
   const pipeline: PipelineDetail = {
     picks: built == null || "errors" in built ? null : built.narrators,
-    stages: (await stepsOf(capabilities, row.id)).map(({ step, ...fields }) => ({ ...fields, name: step })),
+    stages: (await stepsOf(capabilities, row.id)).map(({ step, ...fields }) => ({
+      ...fields,
+      name: step,
+      seconds: stageSeconds(fields.started_at, fields.ended_at),
+    })),
     ...(await pipelineRowOf(capabilities, row, now)),
     endedTime: row.ended_at == null ? null : relativeTime(row.ended_at, now),
     errors,
