@@ -1168,7 +1168,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
         })
       ).status,
     ).toBe(404);
-    expect(await listed("finance", "local-initial")).toContain("choose a cloud voice");
+    expect(await listed("finance", "local-initial")).toMatch(/choose a cloud voice/i);
     const mute = await listed("finance", "mute");
     expect(mute).toContain("aula narrate failed");
     expect(mute).toContain("Cloudflare AI (@cf/deepgram/aura-2-en)");
