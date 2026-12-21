@@ -97,7 +97,7 @@
     },
     "packages/aula-player": {
       // The service worker of cross-origin isolation: vite.ts builds it by its path as
-      // isolation.js, and the page registers it by URL. The head script's request for the weight
+      // isolation-<hash>.js, and the page registers it by URL. The head script's request for the weight
       // file: early.ts bundles it by its path into the page's head.
       "entry": ["src/isolation/isolation-worker.ts", "src/narrator/voice-request.ts"],
       // The module `virtual:polyfills` of vite.ts imports the modules of core-js by their paths.

@@ -15,8 +15,10 @@
 // - the picture, from a real video: the second argument is the folder where
 //   `aula preview <posters>/<lang> <number> --video <video> --no-guides` in projects/<lang> wrote
 //   its stills in the folder of the chapter id. A picture is the still of one move of its chapter, by the number of the move in
-//   the chapter (`still`, from 1): a still is named by the line of its move.
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+//   the chapter (`still`, from 1): a still is named by the line of its move. Its name in the site has the
+//   hash of its bytes, and `{{<name>}}` in the shell and in a fragment becomes that name.
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -24,10 +26,10 @@ import { faviconLink, inlineMark, PAGE_STYLE_MEDIA } from "aula-engine";
 
 /** The video that the pictures come from: the first video of each language. */
 const VIDEO = "from-request-to-video";
-/** Each picture of the homepage: its file in the site, and the language, chapter (its id and its
+/** Each picture of the homepage: its slot, which is the start of its file name, and the language, chapter (its id and its
  * number) and move that draw it. The hero is the person, the agent and the video in the browser, under the chain. */
-const PICTURES: readonly { file: string; lang: string; chapter: string; number: number; still: number }[] = [
-  { file: "hero.png", lang: "en", chapter: "watch-then-ask", number: 6, still: 6 },
+const PICTURES: readonly { name: string; lang: string; chapter: string; number: number; still: number }[] = [
+  { name: "hero", lang: "en", chapter: "watch-then-ask", number: 6, still: 6 },
 ];
 /** The homepage: its fragment and its title. */
 const HOME = {
@@ -67,16 +69,53 @@ const shell = forms.reduce((text, [place, form]) => {
   return text.replace(place, () => form);
 }, read("./shell.html"));
 
+/** The still of move `still` (from 1) of a chapter that `aula preview` drew, or an error with the
+ * command to run. */
+function stillOf({ lang, chapter, number, still }: (typeof PICTURES)[number]): string {
+  const stills = join(postersFolder, lang, chapter, "stills");
+  const names = existsSync(stills)
+    ? readdirSync(stills)
+        .filter((name) => /^L\d+\.png$/.test(name))
+        .toSorted()
+    : [];
+  const name = names[still - 1];
+  if (name == null) {
+    throw new Error(
+      `no still ${still} in ${stills} (it has ${names.length}): run \`cd projects/${lang} && pnpm aula preview ${join(postersFolder, lang)} ${String(number)} --video ${VIDEO} --no-guides\` first`,
+    );
+  }
+  return join(stills, name);
+}
+
+mkdirSync(folder, { recursive: true });
+/** The file name of each picture in the site, by its slot: the name has the hash of the bytes. */
+const pictures = Object.fromEntries(
+  PICTURES.map((picture) => {
+    const bytes = readFileSync(stillOf(picture));
+    const file = `${picture.name}-${createHash("sha256").update(bytes).digest("hex").slice(0, 8)}.png`;
+    writeFileSync(join(folder, file), bytes);
+    return [picture.name, file];
+  }),
+);
+
 /** A page in the shell. `path` is its folder in the site ("" for the root): each `{{root}}` of
- * the shell and of the fragment becomes the relative path back to the root. */
+ * the shell and of the fragment becomes the relative path back to the root, and each
+ * `{{<picture>}}` the file name of the picture. */
 function page(path: string, slots: { title: string; description: string; nav: string; main: string }): string {
   const depth = path.split("/").length - 1;
-  const values: Record<string, string> = { ...slots, path, root: depth === 0 ? "./" : "../".repeat(depth) };
-  return shell.replace(/{{(\w+)}}/g, (slot, name: string) => {
-    const value = values[name];
-    if (value == null) throw new Error(`shell.html has the unknown slot ${slot}`);
-    return value.replaceAll("{{root}}", values.root ?? "");
-  });
+  const values: Record<string, string> = {
+    ...pictures,
+    ...slots,
+    path,
+    root: depth === 0 ? "./" : "../".repeat(depth),
+  };
+  const fill = (text: string): string =>
+    text.replace(/{{(\w+)}}/g, (slot, name: string) => {
+      const value = values[name];
+      if (value == null) throw new Error(`the page "${path}" has the unknown slot ${slot}`);
+      return fill(value);
+    });
+  return fill(shell);
 }
 
 const docs = DOCS.map((doc) => {
@@ -110,27 +149,4 @@ docs.forEach((doc, i) => {
   write(doc.path, page(doc.path, { title: `${doc.name} · aula docs`, description: doc.description, nav, main }));
 });
 
-/** The still of move `still` (from 1) of a chapter that `aula preview` drew, or an error with the
- * command to run. */
-function stillOf({ lang, chapter, number, still }: (typeof PICTURES)[number]): string {
-  const stills = join(postersFolder, lang, chapter, "stills");
-  const names = existsSync(stills)
-    ? readdirSync(stills)
-        .filter((name) => /^L\d+\.png$/.test(name))
-        .toSorted()
-    : [];
-  const name = names[still - 1];
-  if (name == null) {
-    throw new Error(
-      `no still ${still} in ${stills} (it has ${names.length}): run \`cd projects/${lang} && pnpm aula preview ${join(postersFolder, lang)} ${String(number)} --video ${VIDEO} --no-guides\` first`,
-    );
-  }
-  return join(stills, name);
-}
-
-for (const picture of PICTURES) {
-  const { file } = picture;
-  if (!home.includes(`"${file}"`)) throw new Error(`${HOME.file} does not show ${file}`);
-  copyFileSync(stillOf(picture), join(folder, file));
-}
 process.stdout.write(`homepage: ${join(folder, "index.html")}, docs: ${join(folder, "docs")}\n`);

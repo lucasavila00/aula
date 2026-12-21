@@ -1749,7 +1749,11 @@ mod tests {
     }
 
     fn page_files() -> Vec<String> {
-        vec!["index.html".into(), "aula-npm/assets/0a1b2c3d/index.js".into(), "isolation.js".into()]
+        vec![
+            "index.html".into(),
+            "aula-npm/assets/0a1b2c3d/index.js".into(),
+            "isolation-0a1b2c3d.js".into(),
+        ]
     }
 
     fn text<'a>(files: &'a [SiteFile], path: &str) -> &'a str {
@@ -1889,7 +1893,7 @@ mod tests {
             masked(&listing(&files)),
             concat!(
                 "aula-npm/assets/0a1b2c3d/index.js | text/javascript | copy Page aula-npm/assets/0a1b2c3d/index.js\n",
-                "isolation.js | text/javascript | copy Page isolation.js\n",
+                "isolation-0a1b2c3d.js | text/javascript | copy Page isolation-0a1b2c3d.js\n",
                 "index.html | text/html; charset=utf-8 | text\n",
                 "site-0a1b2c3d.json | application/json | text\n",
                 "start-here/index.html | text/html; charset=utf-8 | text\n",

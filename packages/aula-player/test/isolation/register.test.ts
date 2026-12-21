@@ -45,7 +45,7 @@ class FakeContainer implements IsolationContainer {
 
 /** A page with `container`, and what it did: its loads again, its downloads and its failures. Its
  * document's baseURI is the site root, as a real video page's `<base href="../">` pins it there,
- * so `isolation.js` registers at the site root. */
+ * so the worker registers at the site root. */
 function fakePage(
   container: FakeContainer | undefined | null,
   options: { isolated?: boolean | null | undefined; frame?: boolean | null | undefined },
@@ -95,60 +95,74 @@ async function settled(): Promise<void> {
 }
 
 test("after one load again, the page never loads again: not isolated, it fails", () => {
-  const container = new FakeContainer({ installing: null, waiting: null });
+  const container = new FakeContainer({ active: null, installing: null, waiting: null });
   container.controller = {};
   const { page, done, download, failed, storage } = fakePage(container, {});
   storage.set("/videos/aula-isolation-reload", "1");
-  registerIsolation(page, download, failed);
+  registerIsolation(page, "isolation-3f9a1c2b.js", download, failed);
   expect(done).toEqual({ reloads: 0, downloads: 0, failed: 1 });
 });
 
 test("a failed registration, a worker that fails, or one that never controls the page: the page fails and does not load again", async () => {
   {
     const { page, done, download, failed } = fakePage(new FakeContainer(null), {});
-    registerIsolation(page, download, failed);
+    registerIsolation(page, "isolation-3f9a1c2b.js", download, failed);
     await settled();
     expect(done).toEqual({ reloads: 0, downloads: 0, failed: 1 });
   }
   {
     const worker = new FakeWorker();
-    const { page, done, download, failed } = fakePage(new FakeContainer({ installing: worker, waiting: null }), {});
-    registerIsolation(page, download, failed);
+    const { page, done, download, failed } = fakePage(
+      new FakeContainer({ active: null, installing: worker, waiting: null }),
+      {},
+    );
+    registerIsolation(page, "isolation-3f9a1c2b.js", download, failed);
     await settled();
     worker.move("redundant");
     expect(done).toEqual({ reloads: 0, downloads: 0, failed: 1 });
   }
   {
     const worker = new FakeWorker();
-    const { page, done, download, failed } = fakePage(new FakeContainer({ installing: worker, waiting: null }), {});
-    registerIsolation(page, download, failed);
+    const { page, done, download, failed } = fakePage(
+      new FakeContainer({ active: null, installing: worker, waiting: null }),
+      {},
+    );
+    registerIsolation(page, "isolation-3f9a1c2b.js", download, failed);
     await settled();
     worker.move("activated");
+    expect(done).toEqual({ reloads: 0, downloads: 0, failed: 1 });
+  }
+  {
+    // A hard reload of a site whose worker is of an earlier build: the new worker waits.
+    const registration = { active: {}, installing: new FakeWorker(), waiting: null };
+    const { page, done, download, failed } = fakePage(new FakeContainer(registration), {});
+    registerIsolation(page, "isolation-3f9a1c2b.js", download, failed);
+    await settled();
     expect(done).toEqual({ reloads: 0, downloads: 0, failed: 1 });
   }
 });
 
 test("a page that a worker controls but that is not isolated loads again one time, without downloading or failing", () => {
-  const container = new FakeContainer({ installing: null, waiting: null });
+  const container = new FakeContainer({ active: null, installing: null, waiting: null });
   container.controller = {};
   const { page, done, download, failed } = fakePage(container, {});
-  registerIsolation(page, download, failed);
+  registerIsolation(page, "isolation-3f9a1c2b.js", download, failed);
   expect(done).toEqual({ reloads: 1, downloads: 0, failed: 0 });
 });
 
 test("a register that gives no registration (service workers blocked by a tool) fails and does not load again", async () => {
   const { page, done, download, failed } = fakePage(new FakeContainer(undefined), {});
-  registerIsolation(page, download, failed);
+  registerIsolation(page, "isolation-3f9a1c2b.js", download, failed);
   await settled();
   expect(done).toEqual({ reloads: 0, downloads: 0, failed: 1 });
 });
 
 test("the flag of another site of the origin in the tab does not stop this site's load again (#1528)", () => {
-  const container = new FakeContainer({ installing: null, waiting: null });
+  const container = new FakeContainer({ active: null, installing: null, waiting: null });
   container.controller = {};
   const { page, done, download, failed, storage } = fakePage(container, {});
   storage.set("/other/aula-isolation-reload", "1");
-  registerIsolation(page, download, failed);
+  registerIsolation(page, "isolation-3f9a1c2b.js", download, failed);
   expect(done).toEqual({ reloads: 1, downloads: 0, failed: 0 });
   expect(storage.get("/videos/aula-isolation-reload")).toBe("1");
 });

@@ -20,13 +20,15 @@ import { ASSET_CACHE } from "./src/asset-cache.ts";
 import type { VoiceRequestConfig } from "./src/narrator/voice-request.ts";
 
 /** The script for the head: voice-request.ts, bundled with esbuild into one classic script that
- * runs `startVoiceRequest` on `window`, with the message of a page that is not cross-origin
+ * runs `startVoiceRequest` on `window`, with the file name of the service worker of isolation at the
+ * site root (`isolationWorker`) and the message of a page that is not cross-origin
  * isolated in each language (`isolationError`, by tag). */
-export function voiceScript(isolationError: Record<string, string>): string {
+export function voiceScript(isolationWorker: string, isolationError: Record<string, string>): string {
   const config: VoiceRequestConfig = {
     pageDataId: PAGE_DATA_ID,
     cache: ASSET_CACHE,
     videoMark: VIDEO_PAGE_MARK,
+    isolationWorker,
     isolationError,
   };
   const entry = `import { startVoiceRequest } from "./src/narrator/voice-request.ts";\nstartVoiceRequest(window, ${JSON.stringify(config)});\n`;

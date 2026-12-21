@@ -1,4 +1,4 @@
-// The entry file of the player lite, `lite.html` (#2144, #2184): the player of one video of
+// The entry file of the player lite, `lite-<hash>.html` (#2144, #2184): the player of one video of
 // aula-cloud in the card of the tool show, in a sandboxed frame that a page of any origin makes
 // from a `blob:` document. The card makes each URL of the lite page absolute at the folder of the
 // player (`/aula-npm/<player id>/`), with no `<base>` (the CSP of Claude has `base-uri

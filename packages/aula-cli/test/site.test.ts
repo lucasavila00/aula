@@ -368,8 +368,9 @@ test(
     expect(existsSync(path.join(out, COPIES))).toBe(false);
     expect(existsSync(path.join(out, "aula-npm"))).toBe(true);
     expect(existsSync(path.join(out, "assets"))).toBe(false);
-    expect(existsSync(path.join(out, "lite.html"))).toBe(false);
-    expect(existsSync(path.join(out, "isolation.js"))).toBe(true);
+    // The page names the service worker of isolation, which is at the site root.
+    const worker = /"(isolation-[0-9a-f]{8}\.js)"/.exec(html)?.[1] ?? "";
+    expect(await fs.readdir(out)).toContain(worker);
     expect(existsSync(path.join(out, "videos"))).toBe(false);
     // The site list at the build's name: `site-<id>.json`, `<id>` the folder of the entry chunk
     // the page names.
@@ -1728,13 +1729,13 @@ test(
     expect(description == null || typeof description === "string").toBe(true);
     expect(isPng(await fs.readFile(thumb))).toBe(true);
     // The npm id: the SHA-256 of the `sha256sum` lines of the files of `aula-npm/`, sorted by path.
-    expect(metadata.npm.lite).toBe("lite.html");
     const npm = path.join(out, "aula-npm");
     const paths = (await fs.readdir(npm, { recursive: true, withFileTypes: true }))
       .filter((entry) => entry.isFile())
       .map((entry) => path.relative(npm, path.join(entry.parentPath, entry.name)).split(path.sep).join("/"))
       .toSorted((a, b) => (a < b ? -1 : 1));
-    expect(paths).toContain("lite.html");
+    expect(metadata.npm.lite).toMatch(/^lite-[0-9a-f]{8}\.html$/);
+    expect(paths).toContain(metadata.npm.lite);
     let sums = "";
     for (const file of paths) {
       const sha256 = createHash("sha256")
@@ -1908,24 +1909,21 @@ test("each file of a site is in aula-npm/, in aula-cdn/ with --copy-cdn, or is u
     "a/index.ts": emptyProject("a", "A", false),
   });
   await site(capabilities([]), { folder: repository, out, base: null });
-  const user = new Set(["index.html", "isolation.js", "llms.txt"]);
+  const user = /^(index\.html|isolation-[0-9a-f]{8}\.js|llms\.txt|site-[0-9a-f]+\.json)$/;
   for (const file of (await filesIn(out)).files) {
     if (file.startsWith("aula-npm/")) continue;
     if (file.startsWith("aula-cdn/")) throw new Error(`${file} is a CDN copy with no --copy-cdn`);
-    if (user.has(file) || /^site-[0-9a-f]+\.json$/.test(file) || file.startsWith("a/") || file.startsWith("s/"))
-      continue;
+    if (user.test(file) || file.startsWith("a/") || file.startsWith("s/")) continue;
     throw new Error(`${file} is not aula-npm/, aula-cdn/ or user content`);
   }
   expect((await filesIn(out)).files.some((file) => file.startsWith("aula-npm/"))).toBe(true);
-  expect(existsSync(path.join(out, "aula-npm", "lite.html"))).toBe(true);
 
   await site(capabilities([]), { folder: repository, out, base: null, copyCdn: true });
   const copied = (await filesIn(out)).files.filter((file) => file.startsWith("aula-cdn/"));
   expect(copied.length).toBeGreaterThan(0);
   for (const file of (await filesIn(out)).files) {
     if (file.startsWith("aula-npm/") || file.startsWith("aula-cdn/")) continue;
-    if (user.has(file) || /^site-[0-9a-f]+\.json$/.test(file) || file.startsWith("a/") || file.startsWith("s/"))
-      continue;
+    if (user.test(file) || file.startsWith("a/") || file.startsWith("s/")) continue;
     throw new Error(`${file} is not aula-npm/, aula-cdn/ or user content`);
   }
   const list = await listJson(out);

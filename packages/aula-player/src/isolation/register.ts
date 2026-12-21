@@ -2,13 +2,15 @@
 // bundle of src/narrator/voice-request.ts) calls `registerIsolation` before the early download of
 // the weight file. A page that its server sends with the isolation headers (`aula web`) is
 // isolated at once, and this does nothing. On a static host (GitHub Pages), it registers the
-// service worker `isolation.js` (isolation-worker.ts), which adds the headers, and loads the page
+// service worker `isolation-<hash>.js` (isolation-worker.ts), which adds the headers, and loads the page
 // again one time when the worker controls it. When the page cannot be isolated and will not load
 // again, it calls `failed` instead of `download`: there is no voice fallback (#1315), so the app
 // shows its error screen and plays nothing.
 //
-// esbuild bundles this module into that inline script: it imports nothing, so the script stays
-// small.
+// esbuild bundles this module into that inline script: it imports only a leaf module, so the script
+// stays small.
+
+import { settled } from "aula-engine/errors";
 
 /** The browser globals that `registerIsolation` reads: the page passes `window`. */
 export interface IsolationPage {
@@ -54,6 +56,8 @@ export interface IsolationContainer {
 
 /** The parts of `ServiceWorkerRegistration` that `registerIsolation` uses. */
 export interface IsolationRegistration {
+  /** The worker that serves the pages now: the pages of a first visit have none. */
+  readonly active: unknown;
   readonly installing: IsolationWorker | null | undefined;
   readonly waiting: IsolationWorker | null | undefined;
 }
@@ -64,24 +68,32 @@ export interface IsolationWorker {
   addEventListener(type: "statechange", listener: () => void): void;
 }
 
-/** Makes `page` cross-origin isolated, if it can. It calls exactly one of `download` and `failed`
- * when the page will not load again, and neither while a load again is still to come:
+/** Makes `page` cross-origin isolated, if it can, with the service worker `worker` (its file name at
+ * the site root). It calls exactly one of `download` and `failed` when the page will not load again, and neither while a load again is still to come:
  * `download` (one time) so the weight file downloads one time on the first visit, `failed` when
  * the page stays not isolated (#1315). While the worker is on its way, neither: the page loads
  * again and decides there.
  *
- * - Isolated already: it downloads. It cannot be — no secure context, no service workers, or the
- *   page is in a frame (a frame of another site cannot be isolated unless that site is): it fails.
+ * - Isolated already: it downloads. A worker that controls the page can be the worker of an earlier
+ *   build, whose file has another name, so the page registers `worker`. The folder gives the scope:
+ *   `worker` waits in the same registration, and replaces the earlier one when no page of the site
+ *   is open.
+ * - It cannot be isolated: no secure context, no service workers, or the page is in a frame (a frame
+ *   of another site cannot be isolated unless that site is): it fails.
  * - The flag `aula-isolation-reload` of the site (after the path of its root) of `sessionStorage`
  *   is set: a page of this site loaded again one time in this tab. It never loads again, isolated or not (no loop): not isolated, it fails.
  * - The worker controls the page, and the page is not isolated: it loads the page again.
- * - Else it registers `isolation.js` at the root of the site (`document.baseURI`, so the page of a
+ * - Else it registers `worker` at the root of the site (`document.baseURI`, so the page of a
  *   video, with its `<base>`, is in its scope), and loads the page again when the worker controls
- *   it. When the registration fails, or no worker comes to control the page (the worker was
+ *   it. When the registration fails, or no worker comes to control the page (a worker was
  *   active before: a hard reload skips it), it fails. */
-export function registerIsolation(page: IsolationPage, download: () => void, failed: () => void): void {
+export function registerIsolation(page: IsolationPage, worker: string, download: () => void, failed: () => void): void {
   const container = page.navigator.serviceWorker;
+  const url = new URL(worker, page.document.baseURI).href;
   if (page.crossOriginIsolated) {
+    // The page needs nothing of `worker`: when its file does not load, the earlier worker still adds
+    // the headers, and the next load of a page registers `worker` again.
+    if (container?.controller) void settled(container.register(url));
     download();
     return;
   }
@@ -108,16 +120,16 @@ export function registerIsolation(page: IsolationPage, download: () => void, fai
     return;
   }
   container.addEventListener("controllerchange", reload);
-  container.register(new URL("isolation.js", page.document.baseURI).href).then(
+  container.register(url).then(
     (registration) => {
-      const worker = registration?.installing ?? registration?.waiting;
-      if (worker == null) {
+      const installed = registration?.installing ?? registration?.waiting;
+      if (installed == null || registration?.active != null) {
         failed();
         return;
       }
-      worker.addEventListener("statechange", () => {
+      installed.addEventListener("statechange", () => {
         // `activated` comes after `clients.claim()`: with no controller, none will come.
-        if (worker.state === "redundant" || (worker.state === "activated" && !container.controller)) failed();
+        if (installed.state === "redundant" || (installed.state === "activated" && !container.controller)) failed();
       });
     },
     () => {
