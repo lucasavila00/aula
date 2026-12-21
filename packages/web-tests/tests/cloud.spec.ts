@@ -1635,8 +1635,10 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await expect(cards).toHaveCount(2);
     const draft = cards.nth(0);
     await expect(draft.getByRole("heading")).toHaveText("Two Columns");
-    await expect(draft).toContainText("finance · draft maria/two-columns");
-    const open = draft.getByRole("link", { name: `Open in the app: ${link}` });
+    // The card shows the name of the draft and no id: no branch, no commit.
+    await expect(draft.locator("p").first()).toHaveText("finance · draft two columns");
+    await expect(draft).not.toContainText(base.slice(0, 7));
+    const open = draft.getByRole("link", { name: "Open in the app", exact: true });
     await expect(open).toHaveAttribute("href", link);
     await expect(draft.getByRole("button", { name: "Play" })).toBeVisible();
     await open.click();
@@ -1645,7 +1647,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     const publishedCard = cards.nth(1);
     await expect(publishedCard.getByRole("heading")).toHaveText("Two Columns");
     await expect(publishedCard).toContainText("finance · published");
-    const openPublished = publishedCard.getByRole("link", { name: `Open in the app: ${publishedLink}` });
+    const openPublished = publishedCard.getByRole("link", { name: "Open in the app", exact: true });
     await expect(openPublished).toHaveAttribute("href", publishedLink);
     await expect(publishedCard.getByRole("button", { name: "Play" })).toBeVisible();
     await openPublished.click();
@@ -1686,7 +1688,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await expect(frame.locator(".voices-list section button")).toHaveAttribute("data-voice", "cloud-aura2/pandora");
     await frame.locator(".voices-close").click();
     // The link stays.
-    await card.getByRole("link", { name: `Open in the app: ${link}` }).click();
+    await card.getByRole("link", { name: "Open in the app", exact: true }).click();
     await expect.poll(() => log.opened, { timeout: 30_000 }).toEqual([link]);
     // The host got the call of watch only: the code of the video posted a call of publish to each
     // window above it, and main did not move.
@@ -1732,7 +1734,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     );
     await expect(card.getByText("Error", { exact: true })).toBeVisible({ timeout: 10_000 });
     await expect(card.locator("iframe")).toHaveCount(0);
-    await expect(card.getByRole("link", { name: `Open in the app: ${link}` })).toBeVisible();
+    await expect(card.getByRole("link", { name: "Open in the app", exact: true })).toBeVisible();
     await local.d1Run(`DELETE FROM pipelines WHERE id = 'finance@${commit}/build/1'`);
   });
 
@@ -1856,12 +1858,23 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await error.click();
     await page.waitForURL(`${APP}/repositories/finance/pipelines/${brokenCommit}/build/1`);
     expect(loads).toBe(visits);
-    // Outside code mode a build is one item: its state, its errors and one Retry, with no steps.
+    // Outside code mode a build is one item: its draft, its state, its failed step, its errors and one
+    // Retry, with no steps and no id.
     await expect(page.locator("pre")).toContainText("a broken chapter");
     await expect(page.getByRole("button", { name: "Retry", exact: true })).toBeEnabled();
     await expect(page.getByRole("region", { name: "Pipeline steps" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: /^Run from/ })).toHaveCount(0);
-    await expect(page.locator("dl").getByText("Failed step", { exact: true })).toHaveCount(0);
+    await expect(page.locator("dl")).toHaveText(/^Failed step\s*site$/);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Build of broken");
+    await expect(page.getByRole("main")).not.toContainText(brokenCommit.slice(0, 7));
+    await expect(page.getByRole("main")).not.toContainText("/build/1");
+    // The page of a draft shows its name, its author and its time: no branch and no commit.
+    await page.goto(`${APP}/projects/finance/drafts/maria/two-columns`);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("two columns");
+    await expect(page.getByRole("region", { name: "Changes", exact: true })).toBeVisible();
+    await expect(page.getByRole("main")).not.toContainText("maria/two-columns");
+    await expect(page.getByRole("main")).not.toContainText(base.slice(0, 7));
+    await expect(page.getByRole("main")).not.toContainText("/build/1");
     // The commit page of the failed draft has the same Error link.
     await page.goto(`${APP}/projects/finance/commit/${brokenCommit}`);
     const commitError = page.getByRole("link", { name: "Error", exact: true });
@@ -1869,9 +1882,10 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await commitError.click();
     await page.waitForURL(`${APP}/repositories/finance/pipelines/${brokenCommit}/build/1`);
     await expect(page.locator("pre")).toContainText("a broken chapter");
-    // The Drafts page is one table: each draft has its name, its id and its state, and no button.
+    // The Drafts page is one table: each draft has its name and its state, and no id and no button.
     await page.goto(`${APP}/projects/finance/drafts`);
-    await expect(page.getByRole("columnheader")).toHaveText(["Draft", "Id", "Updated"]);
+    await expect(page.getByRole("columnheader")).toHaveText(["Draft", "Updated"]);
+    await expect(page.getByRole("table")).not.toContainText("maria/two-columns");
     await expect(page.getByRole("heading", { name: /Drafts of/ })).toHaveCount(0);
     await expect(page.getByRole("navigation", { name: "Draft states" })).toHaveCount(0);
     const bobRow = page.getByRole("row").filter({ hasText: "bob/columns" });
@@ -1948,8 +1962,10 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
   });
 
   await test.step("a published draft keeps its ref; a new push opens it again, and the next publish squashes only what is new", async () => {
-    // The Drafts page lists every draft. The published draft is there, and the archive keeps its head.
+    // The Drafts page lists every draft, in code mode with its id. The published draft is there, and the
+    // archive keeps its head.
     await page.goto(`${APP}/projects/finance/drafts`);
+    await expect(page.getByRole("columnheader")).toHaveText(["Draft", "Id", "Updated"]);
     await expect(
       page.getByRole("row").filter({ hasText: "maria/two-columns" }).getByRole("img", { name: "Published" }),
     ).toBeVisible();
@@ -2190,7 +2206,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     const retry = { project: "finance", commit: carol, kind: "build", n: 2, redirect: "pipeline" };
     const webRefused = await actionAs(session, "/actions/pipeline/retry", "POST", retry);
     expect(webRefused.status).toBe(409);
-    expect(await webRefused.text()).toContain("a pipeline that is not ended");
+    expect(await webRefused.text()).toContain("this build cannot run again now: load its page again");
     const signedOut = await actionAs(null, "/actions/pipeline/retry", "POST", retry);
     expect(signedOut.status).toBe(302);
     expect(signedOut.headers.get("location")).toContain("/login?next=");

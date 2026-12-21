@@ -346,8 +346,11 @@ interface Kind {
   readonly run: (pipeline: Pipeline, row: PipelineRecord, steps: Steps) => Promise<Attempt>;
 }
 
-/** What publish did: the new version, or why it refused. */
-export type Published = { readonly version: Version; readonly built: BuildView } | { readonly refused: string };
+/** What publish did: the new version, or why it refused, with the ids that the agent needs. `moved`: the
+ * draft has another head than the commit. */
+export type Published =
+  | { readonly version: Version; readonly built: BuildView }
+  | { readonly refused: string; readonly moved?: boolean | null | undefined };
 
 /** The version of the installed aula CLI of the repository (`version` of
  * node_modules/@beff/aula-cli/package.json), or null when the Container has none: the one fact that
@@ -989,7 +992,10 @@ export class Publisher extends DurableObject<Env> {
     const head = refs.find(({ ref }) => ref === `refs/heads/${draft}`)?.oid;
     if (head == null) return { refused: `${repository} has no draft ${draft}: push it first` };
     if (head !== commit) {
-      return { refused: `the draft ${draft} is at ${head}, not ${commit}: review its newest commit, then publish it` };
+      return {
+        refused: `the draft ${draft} is at ${head}, not ${commit}: review its newest commit, then publish it`,
+        moved: true,
+      };
     }
     const main = refs.find(({ ref }) => ref === MAIN)?.oid;
     const versions = await versionsAt(this.capabilities, repository, main);
@@ -999,7 +1005,7 @@ export class Publisher extends DurableObject<Env> {
     const squashed = squashedOf(history, versions);
     if (squashed.length === 0) {
       return {
-        refused: `${commit} has nothing new to publish${base == null ? "" : `: version ${String(base.number)} has it`}`,
+        refused: `the draft has nothing new to publish${base == null ? "" : `: version ${String(base.number)} has it`}`,
       };
     }
     const number = versions.length + 1;

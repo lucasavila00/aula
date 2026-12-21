@@ -445,6 +445,8 @@ export type RepositoryDeploymentsProps = RepositoryPageProps & {
 /** The props of the page of one pipeline. */
 export type PipelineProps = PageProps & {
   readonly pipeline: PipelineDetail;
+  /** The name of the draft of the pipeline, or `main`. */
+  readonly name: string;
   /** Whether the newest pipeline of the input is ended: Retry is enabled then. */
   readonly retryable: boolean;
 };

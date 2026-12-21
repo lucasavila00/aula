@@ -369,8 +369,8 @@ async function closeDraft(
 ): Promise<string | null | undefined> {
   const refs = await refsOf(capabilities, repository);
   const head = refs?.heads.find(({ name }) => name === draft);
-  if (refs == null || head == null) return `${repository} has no draft ${draft}`;
-  if (head.commit !== commit) return `the draft ${draft} moved: load its page again`;
+  if (refs == null || head == null) return "the project has no such draft";
+  if (head.commit !== commit) return "the draft moved: load its page again";
   const versions = await versionsAt(capabilities, repository, refs.heads.find(({ name }) => name === "main")?.commit);
   if (draftState(head, refs, versions) === "closed") return null;
   using repo = await openRepository(capabilities, repository);
@@ -386,7 +386,7 @@ async function closeDraft(
     null,
   );
   await repo.revokeToken(token.id);
-  if (refused.length > 0) return `the draft ${draft} could not be closed: close it again`;
+  if (refused.length > 0) return "the draft could not be closed: close it again";
   await refMoved(capabilities, repository, ref, commit, isoTime(seconds * 1000));
   return null;
 }
@@ -549,13 +549,13 @@ async function videoLinkPage(
   const at = commit ?? (await mainOf(capabilities, repository));
   if (at == null) return failure(404, `${repository} has no published video`);
   const current = await currentPipeline(capabilities, repository, at);
-  if (current == null) return failure(404, `${at} has no build yet`);
+  if (current == null) return failure(404, "the video has no build yet");
   const [build, site, draft] = await Promise.all([
     readPipeline(capabilities, current.id),
     current.site == null ? null : readSite(capabilities, current.site),
     commit == null ? null : draftOfVideo(capabilities, current),
   ]);
-  if (build == null) return failure(404, `${at} has no build yet`);
+  if (build == null) return failure(404, "the video has no build yet");
   const user = sessionUser(request);
   const href = new URL(request.url).pathname;
   const videoFrame = async (page: string) => {
@@ -685,7 +685,7 @@ async function commitsPage(
   ]);
   if (archived != null) return archived;
   if (refs == null) return failure(404, `there is no repository ${repository}`);
-  if (!refs.heads.some((head) => head.name === branch)) return failure(404, `${repository} has no branch ${branch}`);
+  if (!refs.heads.some((head) => head.name === branch)) return failure(404, "no draft at this link");
   if (repo == null) return failure(404, `there is no repository ${repository}`);
   const offset = start != null && Number.isSafeInteger(start) && start >= 0 ? start : 0;
   const log = await repo.log({ ref: branch, limit: COMMITS_PER_PAGE + 1, offset });
@@ -737,7 +737,7 @@ async function commitPage(
   ]);
   if (archived != null) return archived;
   if (repo == null) return failure(404, `there is no repository ${repository}`);
-  if (commit == null) return failure(404, `there is no commit ${sha} in ${repository}`);
+  if (commit == null) return failure(404, "no commit at this link");
   const newest = rows.reduce<PipelineRecord | null | undefined>(
     (latest, row) => (latest == null || row.n > latest.n ? row : latest),
     null,
@@ -865,7 +865,7 @@ async function branchPage(
   if (archived != null) return archived;
   if (refs == null) return failure(404, `there is no repository ${repository}`);
   const head = refs.heads.find((one) => one.name === branch);
-  if (head == null) return failure(404, `${repository} has no draft ${branch}`);
+  if (head == null) return failure(404, "no draft at this link");
   if (repo == null) return failure(404, `there is no repository ${repository}`);
   const { commit } = head;
   const main = mainIn(refs);
@@ -1011,8 +1011,8 @@ async function repositoryDeploymentsPage(
   return { bar, repository, repositoryName: displayNameOf(names, repository), deployments };
 }
 
-/** The page of one pipeline: its state, its steps and times, the step that failed and the errors (R2),
- * its video links, and its version if it is one. */
+/** The page of one pipeline: the name of its draft, its state, its steps and times, the step that
+ * failed and the errors (R2), its video links, and its version if it is one. */
 async function pipelinePage(
   capabilities: Capabilities<WallClockCapability | BindingsCapability | RunStorageCapability>,
   request: Request,
@@ -1032,9 +1032,10 @@ async function pipelinePage(
   ]);
   if (row == null || archived != null) return failure(404, "not found");
   const now = capabilities.clock.wall();
-  const [videos, pipelineRow] = await Promise.all([
+  const [videos, pipelineRow, name] = await Promise.all([
     videosOf(capabilities, repository, row, commit),
     pipelineRowOf(capabilities, row, names, now),
+    branchName(capabilities, repository, row.branch),
   ]);
   const pipeline: PipelineDetail = {
     picks: built == null || "errors" in built ? null : built.narrators,
@@ -1049,7 +1050,7 @@ async function pipelinePage(
     videos: videos.map(({ video, title, link }): VideoLink => ({ video, title, link })),
     steps: built != null && built.steps != null ? built.steps : null,
   };
-  return { bar, pipeline, retryable: newest == null || !pipelineIsActive(newest) };
+  return { bar, pipeline, name, retryable: newest == null || !pipelineIsActive(newest) };
 }
 
 /** The History tab of a repository: its versions, newest first, each with what it changed in one
@@ -1152,7 +1153,7 @@ async function draftVideoDiffPage(
   if (archived != null) return archived;
   if (refs == null) return failure(404, `there is no repository ${repository}`);
   const head = refs.heads.find((one) => one.name === branch);
-  if (head == null) return failure(404, `${repository} has no draft ${branch}`);
+  if (head == null) return failure(404, "no draft at this link");
   const [changes, check] = await Promise.all([
     changesFor(capabilities, repository, head.commit, (video) => draftChangesHref(repository, branch, video)),
     checkOfCommit(capabilities, repository, head.commit),
@@ -1235,7 +1236,7 @@ async function codePage(
     tail,
     refs.heads.map(({ name }) => name),
   );
-  if (kind === "blob" && path === "") return failure(404, `${repository} has no file at ${ref}`);
+  if (kind === "blob" && path === "") return failure(404, "no file at this link");
   const commits = kind === "tree" && search.tab === "commits";
   const commit = commits ? search.commit : null;
   const slash = path.lastIndexOf("/");
@@ -1249,6 +1250,9 @@ async function codePage(
 
 /** The page of a draft. */
 const DRAFT = "/projects/{repository}/drafts/{...branch}";
+
+/** Why Publish refuses a draft with a newer head than the page showed. */
+const DRAFT_MOVED = "the draft moved: review its new changes, then publish it";
 
 /** The answer of a refused Publish or Close: the page of the draft, with why. */
 async function refusedDraft(
@@ -1376,7 +1380,7 @@ export const server = createServer<Allowed>()(cloudApp, {
       if (next === "") return failure(400, "a draft needs a name");
       const refs = await refsOf(capabilities, repository);
       if (refs == null || !refs.heads.some((head) => head.name === branch)) {
-        return failure(404, `${repository} has no draft ${branch}`);
+        return failure(404, "the project has no such draft");
       }
       await renameDraft(capabilities, repository, branch, next);
       return redirect(draftHref(repository, branch));
@@ -1390,7 +1394,8 @@ export const server = createServer<Allowed>()(cloudApp, {
       const publisher = capabilities.bindings.PUBLISHER.getByName(`publish:${repository}`);
       const result = await publisher.publish(repository, branch, commit, base, sessionUser(request));
       if ("refused" in result) {
-        return refusedDraft(capabilities, request, repository, branch, `publish refused: ${result.refused}`);
+        const why = result.moved === true ? DRAFT_MOVED : result.refused;
+        return refusedDraft(capabilities, request, repository, branch, `publish refused: ${why}`);
       }
       return redirect(draftHref(repository, branch));
     },
@@ -1408,7 +1413,9 @@ export const server = createServer<Allowed>()(cloudApp, {
         return failure(404, "not found");
       }
       const result = await retryPipeline(capabilities, existing.id, sessionUser(request), body.from);
-      if ("refused" in result) return failure(409, result.refused);
+      // The refusal has the ids that the agent needs. The page offers Retry only when it is possible, so
+      // its data is old.
+      if ("refused" in result) return failure(409, "this build cannot run again now: load its page again");
       const { repository: project, commit, kind, n } = result.pipeline;
       if (body.redirect === "commit") {
         return redirect(
