@@ -619,6 +619,39 @@ function CreateProject({
   );
 }
 
+/** The heading of a project, on its card of the home page and on its own page: its title (the
+ * children), its id with code mode on and its count of videos, which wrap, and its menu at the end
+ * of the first line. */
+function ProjectHeading({
+  capabilities,
+  codeMode,
+  repository,
+  name,
+  kind,
+  series,
+  children,
+}: {
+  readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly codeMode: boolean;
+  readonly repository: string;
+  readonly name: string;
+  readonly kind: RepositoryRow["kind"];
+  readonly series: RepositoryRow["series"];
+  readonly children: ReactNode;
+}) {
+  const videos = series.flatMap((one) => one.videos);
+  return (
+    <div className="flex w-full items-start gap-3">
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 py-1">
+        {children}
+        {codeMode && <CodeId>{repository}</CodeId>}
+        <span className={SMALL}>{countLine(kind === "library" ? series.length : null, videos.length)}</span>
+      </div>
+      <RepositoryMenu capabilities={capabilities} repository={repository} name={name} />
+    </div>
+  );
+}
+
 /** The published videos of a project, on its card of the home page and on its own page: a library
  * shows each series title; a project of one video or one series does not. With no video, it says
  * how to publish one. */
@@ -687,32 +720,35 @@ export function Videos({
         <ul className="flex flex-col gap-8 pb-12 upto640:gap-6">
           {repositories.map((row) => {
             const { repository, name, kind, series } = row;
-            const videos = series.flatMap((one) => one.videos);
             return (
               <li key={repository} aria-label={`Project ${name}`}>
                 <LayerCard>
-                  <LayerCard.Secondary className="flex flex-wrap items-center gap-3">
-                    <Icon name="project" className="size-5 text-kumo-default" />
-                    <Text
-                      variant="heading"
-                      size="lg"
-                      as="h2"
-                      DANGEROUS_className="text-[18px] leading-6 font-semibold text-kumo-strong"
+                  <LayerCard.Secondary>
+                    <ProjectHeading
+                      capabilities={capabilities}
+                      codeMode={bar.codeMode}
+                      repository={repository}
+                      name={name}
+                      kind={kind}
+                      series={series}
                     >
-                      <Link
-                        capabilities={capabilities}
-                        to="/projects/{repository}"
-                        params={{ repository }}
-                        className="hover:underline"
+                      <Icon name="project" className="size-5 text-kumo-default" />
+                      <Text
+                        variant="heading"
+                        size="lg"
+                        as="h2"
+                        DANGEROUS_className="min-w-0 text-[18px] leading-6 font-semibold text-kumo-strong"
                       >
-                        {name}
-                      </Link>
-                    </Text>
-                    {bar.codeMode && <CodeId>{repository}</CodeId>}
-                    <span className={SMALL}>{countLine(kind === "library" ? series.length : null, videos.length)}</span>
-                    <span className="ml-auto">
-                      <RepositoryMenu capabilities={capabilities} repository={repository} name={name} />
-                    </span>
+                        <Link
+                          capabilities={capabilities}
+                          to="/projects/{repository}"
+                          params={{ repository }}
+                          className="hover:underline"
+                        >
+                          {name}
+                        </Link>
+                      </Text>
+                    </ProjectHeading>
                   </LayerCard.Secondary>
                   <LayerCard.Primary>
                     <ProjectVideos capabilities={capabilities} {...row} headingLevel={3} />
@@ -754,19 +790,20 @@ export function Repository({
   kind,
   series,
 }: RepositoryProps & { readonly capabilities: Capabilities<CloudInertiaCapability> }) {
-  const videos = series.flatMap((one) => one.videos);
   return (
     <ProjectShell capabilities={capabilities} bar={bar} repository={repository} tab="videos">
-      <div className="flex flex-wrap items-center gap-3">
+      <ProjectHeading
+        capabilities={capabilities}
+        codeMode={bar.codeMode}
+        repository={repository}
+        name={repositoryName}
+        kind={kind}
+        series={series}
+      >
         <Text variant="heading" size="lg" as="h1">
           {repositoryName}
         </Text>
-        {bar.codeMode && <CodeId>{repository}</CodeId>}
-        <span className={SMALL}>{countLine(kind === "library" ? series.length : null, videos.length)}</span>
-        <div className="ml-auto">
-          <RepositoryMenu capabilities={capabilities} repository={repository} name={repositoryName} />
-        </div>
-      </div>
+      </ProjectHeading>
       <div className="pb-12">
         <ProjectVideos
           capabilities={capabilities}
