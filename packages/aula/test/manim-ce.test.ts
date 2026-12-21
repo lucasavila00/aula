@@ -80,12 +80,15 @@ function optionTypes(p: ts.Symbol): ts.Type[] {
 }
 
 /** True when some signature has a parameter `name`, or a parameter type with property `name`.
+ * A leading underscore marks an unused positional parameter.
  * A reserved word at place `index` of the CE options is covered by a parameter at that place. */
 function hasOption(t: ts.Type, name: string, index: number): boolean {
   return signatures(t).some((sig) =>
     reserved.has(name)
       ? sig.parameters.length > index
-      : sig.parameters.some((p) => p.name === name || optionTypes(p).some((x) => x.getProperty(name) != null)),
+      : sig.parameters.some(
+          (p) => p.name === name || p.name === `_${name}` || optionTypes(p).some((x) => x.getProperty(name) != null),
+        ),
   );
 }
 
