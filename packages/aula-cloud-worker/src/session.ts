@@ -91,10 +91,16 @@ export async function logout(
   return { url, cookie: setCookie(capabilities, SESSION, "", "/", 0) };
 }
 
-/** The path of the app that a sign-in goes back to, or "/": a path of the app's pages, which
- * has no character that a cookie value may not have. */
-const backTo = (next: string | null | undefined): string =>
-  next != null && /^\/(?!\/)[A-Za-z0-9/_.~@%+-]*$/.test(next) ? next : "/";
+/** Only app paths can be return destinations. Serialize the query so a value cannot add a cookie attribute. */
+const backTo = (next: string | null | undefined): string => {
+  if (next == null) return "/";
+  const at = next.indexOf("?");
+  const path = at < 0 ? next : next.slice(0, at);
+  if (!/^\/(?!\/)[A-Za-z0-9/_.~@%+-]*$/.test(path)) return "/";
+  if (at < 0) return path;
+  const query = new URLSearchParams(next.slice(at + 1)).toString();
+  return query === "" ? path : `${path}?${query}`;
+};
 
 /** The URL of the sign-in at the issuer, for the client of the app, with `state` and the PKCE
  * challenge of `verifier`. The web app (/login) and the OAuth server of the MCP clients (oauth.ts)
