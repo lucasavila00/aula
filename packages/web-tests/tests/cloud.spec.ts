@@ -8,6 +8,7 @@ import process from "node:process";
 
 import { expect, type Locator } from "@playwright/test";
 import { CDN_FOLDER, CONTRACT_AULA } from "aula-cloud-core";
+import { faviconHref } from "aula-engine";
 
 import {
   APP,
@@ -62,6 +63,9 @@ import { FIXTURES_SITE } from "../sites.ts";
 // diff of two snapshots, the refusal of an old aula, the limit messages), the Storybook the pages,
 // and the player tests the playback. Only in Chromium: the other browsers play the same player in
 // player-package.spec.ts.
+
+/** The source of aula's mark: the favicon of the app. */
+const MARK = readFileSync(join(ROOT, "packages/aula-engine/src/mark.svg"), "utf8");
 
 /** The version of aula of this checkout: the app is on it. */
 const VERSION = String(
@@ -1744,6 +1748,10 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
   await test.step("a project shows its series", async () => {
     await page.goto(`${APP}/`);
     await expect(page.getByRole("button", { name: "alice@example.com" })).toBeVisible();
+    // aula's mark is the favicon, and the home button of the top bar (its box is that of mark.svg).
+    await expect(page.locator('head link[rel="icon"]')).toHaveAttribute("href", faviconHref(MARK));
+    const home = page.locator(".aula-top-bar").getByRole("link", { name: "Home", exact: true });
+    await expect(home.locator("svg")).toHaveAttribute("viewBox", "0 0 32 32");
     const loaded = loads;
     const homeTabs = page.getByRole("navigation", { name: "Home tabs" });
     await expect(homeTabs.getByRole("link", { name: "Projects", exact: true })).toHaveAttribute("aria-current", "page");
@@ -1907,7 +1915,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await expect(tabs.getByRole("link", { name: "Code", exact: true })).toBeVisible();
     await expect(tabs.getByRole("link", { name: "Builds", exact: true })).toBeVisible();
     await expect(tabs.getByRole("link", { name: "Deployments", exact: true })).toBeVisible();
-    await bar.getByRole("link", { name: "Projects", exact: true }).click();
+    await bar.getByRole("link", { name: "Home", exact: true }).click();
     await page.waitForURL(`${APP}/`);
     const homeTabs = page.getByRole("navigation", { name: "Home tabs" });
     await expect(homeTabs.getByRole("link", { name: "Builds", exact: true })).toBeVisible();
@@ -2180,7 +2188,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await expect(bar).toBeVisible();
     await expect(bar.getByRole("button", { name: "alice@example.com" })).toBeVisible();
     await expect(page.frameLocator("iframe").locator(".aula-top-bar")).toHaveCount(0);
-    await expect(bar.getByRole("link", { name: "Projects", exact: true })).toHaveAttribute("href", "/");
+    await expect(bar.getByRole("link", { name: "Home", exact: true })).toHaveAttribute("href", "/");
     await expect(bar.locator('[aria-current="true"]')).toHaveText("Two Columns by Bob");
     // With code mode on, the menu is the same: the project, the draft, then the video.
     await bar.getByRole("button", { name: "Options" }).click();
@@ -2793,7 +2801,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await writeFile(workerFile, code.replace(versionInWorker(old), versionInWorker(deployed)));
     await expect.poll(async () => (await pageDataOf(`${APP}/`, session)).version, { timeout: 30_000 }).toBe(deployed);
     const loaded = loads;
-    await page.locator(".aula-top-bar").getByRole("link", { name: "Projects", exact: true }).click();
+    await page.locator(".aula-top-bar").getByRole("link", { name: "Home", exact: true }).click();
     await page.waitForURL(`${APP}/`);
     await expect.poll(() => loads).toBe(loaded + 1);
     const data: unknown = JSON.parse((await page.locator('script[data-page="app"]').textContent()) ?? "null");
