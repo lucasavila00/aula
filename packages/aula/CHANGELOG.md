@@ -1,5 +1,16 @@
 # @beff/aula
 
+## 0.45.0
+
+### Minor Changes
+
+- 3c2425f: Set the initial narrator with `theme.narration.narrator`. List the voices a host prepares in `theme.narration.preNarrators`. The list defaults to the initial narrator alone. `aula check` reports `narrator-not-pre-narrated` if the list omits the initial narrator.
+- 518e8b4: Build sites without audio. Use aula narrate to make missing cues and choose the initial narrator and pre-narrators for each hosted video. The full player also offers live voices.
+
+### Patch Changes
+
+- b3caca7: Check for unused and unreachable code in the TypeScript packages. Video and kit code keep the same checks.
+
 ## 0.44.0
 
 ### Patch Changes
