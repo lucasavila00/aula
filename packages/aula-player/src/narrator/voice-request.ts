@@ -11,13 +11,15 @@ import { ISOLATION_FAIL_MARK, type IsolationPage, registerIsolation } from "../i
 
 /** What the build gives the head script: the names of the page's data element (`PAGE_DATA_ID` of
  * aula-engine), of the page's Cache Storage (`ASSET_CACHE`) and of the mark of a page that plays a
- * video (`VIDEO_PAGE_MARK` of aula-engine), and the message of a page that is not cross-origin
+ * video (`VIDEO_PAGE_MARK` of aula-engine), the file name of the service worker of isolation at the
+ * site root (it has the hash of the file), and the message of a page that is not cross-origin
  * isolated in each language (`app.isolationError` of the UI strings, by tag): the script throws
  * the one of the page's `lang`. */
 export interface VoiceRequestConfig {
   pageDataId: string;
   cache: string;
   videoMark: string;
+  isolationWorker: string;
   isolationError: Record<string, string>;
 }
 
@@ -85,7 +87,7 @@ export function startVoiceRequest(page: VoicePage, config: VoiceRequestConfig): 
   const data = read();
   const narrated = typeof data === "object" && data != null && typeof Reflect.get(data, "host") === "string";
   if (page.document.documentElement.hasAttribute(config.videoMark) && !narrated) void settled(page.aulaVoice());
-  registerIsolation(page, isolated.resolve, () => {
+  registerIsolation(page, config.isolationWorker, isolated.resolve, () => {
     page.document.documentElement.setAttribute(ISOLATION_FAIL_MARK, "");
     const messages = config.isolationError;
     throw new Error(messages[page.document.documentElement.lang] ?? messages["en"]);

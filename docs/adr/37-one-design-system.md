@@ -8,7 +8,7 @@ aula has one shared component library, `aula-ui`, and one stylesheet, its `app.c
 | --- | --- | --- |
 | The aula-cloud web app (`packages/aula-cloud-client`) | Yes | It is a set of pages with forms, tables and menus. Kumo gives these with their keyboard and focus behavior. |
 | The top bar of `aula-ui` (the `.` entry) | Yes | Only the cloud app imports it. Kumo's `DropdownMenu` gives its profile menu the arrow keys, the close on an outside click and the return of the focus. |
-| The playlist and the dialog of `aula-ui` (the `./playlist` and `./dialog` entries) | No Kumo JavaScript | The player imports them. |
+| The playlist of `aula-ui` (the `./playlist` entry) | No Kumo JavaScript | The player imports it. |
 | The player (full and lite) | No Kumo JavaScript | See [Why](#why). |
 | The MCP card | No Kumo JavaScript | It uses the style variables of its host. |
 
@@ -45,7 +45,7 @@ The cloud app uses the light accent under white text. The dark accent is suitabl
 ## Consequences
 
 - A new component of the cloud app uses Kumo when Kumo has it. A component that the player also shows goes in `aula-ui`, with no Kumo import.
-- A test of `packages/dev-scripts/test/boundary.test.ts` must fail on an import of `@cloudflare/kumo` in `packages/aula-player/src` or in `playlist.tsx` or `dialog.tsx` of `packages/aula-ui/src`.
+- A test of `packages/dev-scripts/test/boundary.test.ts` must fail on an import of `@cloudflare/kumo` in `packages/aula-player/src` or in `packages/aula-ui/src/playlist.tsx`.
 - The vendored Kumo blocks of `packages/aula-cloud-client/src/kumo/` are `kumo add` copies with aula's patches on top ([ADR 35](35-one-react-approach.md)).
 - The MCP card keeps the style variables of its host.
 - A new colour of the cloud app is a page token or a `kumo-*` token bound to one, not a new token.

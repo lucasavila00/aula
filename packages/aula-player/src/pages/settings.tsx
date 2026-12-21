@@ -15,7 +15,6 @@ import { createPortal } from "react-dom";
 
 import { catalogLanguage, type NarrationCatalog, type NarrationLanguage, type Voice } from "@beff/aula";
 import type { MusicMix } from "aula-music";
-import { Dialog } from "aula-ui/dialog";
 import { Icon } from "aula-ui/icon";
 
 import type { KeptCaptions } from "../parsers.ts";
@@ -49,6 +48,9 @@ import { fill, type UiStrings } from "../ui-catalog/index.ts";
 /** The classes of a row of the settings menu. */
 const MENU_BUTTON =
   "relative flex h-auto min-h-control w-full cursor-default items-center gap-aula-3 whitespace-nowrap rounded-none border-0 bg-transparent px-aula-4 py-0 text-left text-inherit hover:bg-menu-hover focus-visible:bg-menu-hover focus-visible:-outline-offset-2";
+/** The classes of a dialog of the player (the voices and Info): modal, in the colors of the menu. */
+const DIALOG =
+  "m-auto w-[min(480px,calc(100vw_-_var(--aula-space-4)*2))] max-h-[min(640px,calc(100vh_-_var(--aula-space-4)*2))] rounded-lg border-0 bg-menu p-0 text-[14px] text-fg backdrop:bg-caption-bg [&[open]]:flex [&[open]]:flex-col sheet:box-border sheet:h-dvh sheet:max-h-dvh sheet:w-screen sheet:max-w-screen sheet:rounded-none sheet:pt-[env(safe-area-inset-top,0px)] sheet:pr-[var(--aula-inset-right)] sheet:pb-[var(--aula-inset-bottom)] sheet:pl-[var(--aula-inset-left)]";
 /** The mark of the current choice before a value or a row of the voices dialog. */
 const CURRENT_MARK = "before:absolute before:left-aula-4 before:text-focus before:[content:'✓'_/_'']";
 
@@ -174,6 +176,9 @@ const Chevron = () => <Icon name="caret-right" className="chevron size-[18px]" /
 
 /** The chevron of the Back row. */
 const ChevronBack = () => <Icon name="caret-left" className="chevron size-[18px]" />;
+
+/** The close cross of a dialog. */
+const Close = () => <Icon name="close" className="size-5" />;
 
 /** Shows the setting `name` in its row of a panel of the menu: "Auto · <value>" for the video's
  * value, else the viewer's value alone, with a mark (`data-choice="viewer"`). The row
@@ -619,6 +624,16 @@ function VoiceRow({
   );
 }
 
+/** The React props of a native `dialog` that call `closed` when the browser closes it (Escape,
+ * or a programmatic close from the state, which the state then ignores) and on a click on the
+ * dialog itself (its backdrop). */
+const closing = (closed: () => void) => ({
+  onClose: closed,
+  onClick: (event: { target: EventTarget; currentTarget: EventTarget }) => {
+    if (event.target === event.currentTarget) closed();
+  },
+});
+
 /** The dialog of the voices that the Narrator row opens: "Use initial (<name>)", then a
  * section for each group (British English with aula-voice first, then American English), with
  * each voice of the table: its name, its gender ("non-commercial" too for a Phonon 40M voice,
@@ -705,15 +720,29 @@ function VoicesDialog({
     );
   }
   return (
-    <Dialog
+    <dialog
       ref={ref}
-      name="voices"
-      title={strings.menu.narrator}
-      close={strings.menu.close}
-      onClosed={() => {
+      className={`voices ${DIALOG}`}
+      aria-labelledby="voices-title"
+      {...closing(() => {
         send({ type: "dialog closed" });
-      }}
+      })}
     >
+      <div className="voices-head flex items-center border-b border-b-menu-hover py-aula-2 pr-aula-2 pl-aula-4">
+        <h2 id="voices-title" className="m-0 flex-1 text-[16px] font-semibold">
+          {strings.menu.narrator}
+        </h2>
+        <button
+          type="button"
+          className="voices-close grid size-control min-h-control cursor-pointer place-items-center rounded-m border-0 bg-transparent p-0 text-inherit hover:bg-menu-hover focus-visible:bg-menu-hover"
+          aria-label={strings.menu.close}
+          onClick={() => {
+            send({ type: "dialog closed" });
+          }}
+        >
+          <Close />
+        </button>
+      </div>
       <div className="voices-list overflow-y-auto pb-aula-2">
         {state.voices.includes(initial) && (
           <VoiceRow
@@ -728,7 +757,7 @@ function VoicesDialog({
         )}
         {sections}
       </div>
-    </Dialog>
+    </dialog>
   );
 }
 
@@ -749,20 +778,34 @@ function InfoDialog({
   const ref = useRef<HTMLDialogElement>(null);
   useDialog(ref, state.info);
   return (
-    <Dialog
+    <dialog
       ref={ref}
-      name="info"
-      title={strings.menu.info}
-      close={strings.menu.close}
-      onClosed={() => {
+      className={`info ${DIALOG}`}
+      aria-labelledby="info-title"
+      {...closing(() => {
         send({ type: "info closed" });
-      }}
+      })}
     >
+      <div className="info-head flex items-center border-b border-b-menu-hover py-aula-2 pr-aula-2 pl-aula-4">
+        <h2 id="info-title" className="m-0 flex-1 text-[16px] font-semibold">
+          {strings.menu.info}
+        </h2>
+        <button
+          type="button"
+          className="info-close grid size-control min-h-control cursor-pointer place-items-center rounded-m border-0 bg-transparent p-0 text-inherit hover:bg-menu-hover focus-visible:bg-menu-hover"
+          aria-label={strings.menu.close}
+          onClick={() => {
+            send({ type: "info closed" });
+          }}
+        >
+          <Close />
+        </button>
+      </div>
       <p className="made-with m-0 px-aula-4 pt-aula-4 leading-[1.5]">{strings.menu.madeWith}</p>
       <p className="playing-voice m-0 p-aula-4 leading-[1.5]">
         {voice == null || voice === "" ? null : fill(strings.menu.voiceTag, { voice: shownName(state, voice) })}
       </p>
-    </Dialog>
+    </dialog>
   );
 }
 

@@ -29,8 +29,10 @@ const data = pageData(document);
 
 const files = siteFiles(
   async (url) => new Uint8Array(await (await download(new URL(url, root))).arrayBuffer()),
-  // A static host has no `changes`: the stream fails, and the browser does not open it again.
+  // The site of a host (aula-cloud) never changes: it has no `changes`. Another static host has none
+  // too: the stream fails there, and the browser does not open it again.
   (url, message) => {
+    if (data.host != null) return;
     new EventSource(new URL(url, root)).addEventListener("message", () => void message());
   },
   // The name of the site list, from the page's data: it carries this build's id, so a new entry

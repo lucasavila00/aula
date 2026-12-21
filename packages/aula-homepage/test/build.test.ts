@@ -1,6 +1,7 @@
 // build.ts writes the homepage and the docs pages in the shell, and copies one still of
 // `aula preview` for each picture (#1533).
 import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import { mkdtempDisposable, mkdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -45,8 +46,12 @@ test("the picture is the still of its move, counted in the order of the lines", 
   await stills(posters, "en", "watch-then-ask", 9);
   const site = join(temp.path, "site");
   expect(await build(site, posters)).toEqual({ code: 0, stderr: "" });
-  expect(await readFile(join(site, "hero.png"), "utf8")).toBe("L0060.png");
+  // The name has the hash of the bytes, and the page and its Open Graph tag have the name.
+  const hero = `hero-${createHash("sha256").update("L0060.png").digest("hex").slice(0, 8)}.png`;
+  expect(await readFile(join(site, hero), "utf8")).toBe("L0060.png");
   const html = await readFile(join(site, "index.html"), "utf8");
+  expect(html).toContain(` src="${hero}"`);
+  expect(html).toContain(`<meta property="og:image" content="https://lucasavila00.github.io/aula/${hero}" />`);
   expect(html).not.toMatch(/<!-- aula:|\/\* aula:|{{/);
 });
 

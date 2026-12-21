@@ -297,9 +297,9 @@ function hostedPathsOfVoice(id: string): string[] {
   });
 }
 
-/** The player id of the URL of `watch`'s lite page (`/aula-npm/<id>/lite.html`). */
+/** The player id of the URL of `watch`'s lite page (`/aula-npm/<id>/lite-<hash>.html`). */
 const playerIdOf = (player: string): string =>
-  new RegExp(`^${MEDIA}/aula-npm/([0-9a-f]{64})/lite\\.html$`).exec(player)?.[1] ?? "";
+  new RegExp(`^${MEDIA}/aula-npm/([0-9a-f]{64})/lite-[0-9a-f]{8}\\.html$`).exec(player)?.[1] ?? "";
 
 /** The aula and CLI of a test repository: a version on npm, or the packed ones of this checkout
  * at their hosted URLs (hostPacked). */

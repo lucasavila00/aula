@@ -14,7 +14,7 @@
   "dependencies": {
     "@beff/aula": "workspace:*",
     "aula-engine": "workspace:*",
-    "@beff/diy": "^0.0.38",
+    "@beff/diy": "^0.0.39",
     "phonon-tts": "0.8.5"
   }
 }

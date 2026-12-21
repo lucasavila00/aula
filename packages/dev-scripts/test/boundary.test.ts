@@ -17,7 +17,7 @@
 //   `@import "tailwindcss"`, and the entry holds only `@import`, `@source`, `@theme` and
 //   `@custom-variant`, with no selector rules;
 // - the cloud app has one palette, Kumo's: no `app-` colour class or colour token;
-// - the player, and the playlist and the dialog of aula-ui, import no `@cloudflare/kumo` (ADR 37).
+// - the player and the playlist of aula-ui import no `@cloudflare/kumo` (ADR 37).
 // - the aula-cloud Worker imports the cloud component of aula-engine (`aula-engine/cloud`) and
 //   its helpers that load no engine, never the whole engine (#2261).
 import { execFileSync, spawnSync } from "node:child_process";
@@ -147,6 +147,7 @@ const WORKER_ENGINE_ENTRIES = [
   "aula-engine/cloud",
   "aula-engine/errors",
   "aula-engine/capability",
+  "aula-engine/run-storage",
   "aula-engine/page-tokens",
   "aula-engine/mark",
 ];
@@ -263,19 +264,10 @@ test("the cloud app has one palette: no app- colour class or token in packages/"
   expect(run.status).toBe(1);
 });
 
-test("the player, the playlist and the dialog import no Kumo (ADR 37)", () => {
+test("the player and the playlist import no Kumo (ADR 37)", () => {
   const run = spawnSync(
     "git",
-    [
-      "grep",
-      "-n",
-      "-F",
-      "@cloudflare/kumo",
-      "--",
-      "packages/aula-player/src",
-      "packages/aula-ui/src/playlist.tsx",
-      "packages/aula-ui/src/dialog.tsx",
-    ],
+    ["grep", "-n", "-F", "@cloudflare/kumo", "--", "packages/aula-player/src", "packages/aula-ui/src/playlist.tsx"],
     { cwd: ROOT, encoding: "utf8" },
   );
   expect(run.error).toBeUndefined();

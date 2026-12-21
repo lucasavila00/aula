@@ -141,33 +141,37 @@ export type OpenVideoProps =
  * build runs, greyed Not built when the commit has no build, Error when the build failed or stopped
  * (a link to the page of the failed pipeline, when the caller gives one), and the label when it
  * passed. Nothing else. */
-function OpenBuild(
-  props: OpenVideoProps & { readonly capabilities: Capabilities<CloudInertiaCapability>; readonly label: string },
-) {
-  const { capabilities } = props;
-  const href = props.state === "ready" || props.state === "error" ? props.href : null;
+function OpenBuild({
+  capabilities,
+  label,
+  ...open
+}: OpenVideoProps & { readonly capabilities: Capabilities<CloudInertiaCapability>; readonly label: string }) {
+  const href = open.state === "ready" || open.state === "error" ? open.href : null;
   if (href != null && href !== "") {
     return (
       <LinkButton
-        variant={props.state === "ready" ? "primary" : "secondary"}
+        variant={open.state === "ready" ? "primary" : "secondary"}
         size="sm"
         href={href}
         onClick={(event) => follow(capabilities, event, href)}
       >
-        {props.state === "ready" ? props.label : "Error"}
+        {open.state === "ready" ? label : "Error"}
       </LinkButton>
     );
   }
   return (
     <Button variant="secondary" size="sm" disabled>
-      {props.state === "loading" ? "Loading…" : props.state === "none" ? "Not built" : "Error"}
+      {open.state === "loading" ? "Loading…" : open.state === "none" ? "Not built" : "Error"}
     </Button>
   );
 }
 
 /** The one Open video button of a commit. */
-export function OpenVideo(props: OpenVideoProps & { readonly capabilities: Capabilities<CloudInertiaCapability> }) {
-  return <OpenBuild {...props} label="Open video" />;
+export function OpenVideo({
+  capabilities,
+  ...open
+}: OpenVideoProps & { readonly capabilities: Capabilities<CloudInertiaCapability> }) {
+  return <OpenBuild {...open} capabilities={capabilities} label="Open video" />;
 }
 
 /** The Error state of an open button: a link to the page of the newest of the pipelines of the
@@ -665,8 +669,12 @@ function ProjectVideos({
   );
 }
 
-export function Videos(props: VideosProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
-  const { capabilities, bar, repositories, errors } = props;
+export function Videos({
+  capabilities,
+  bar,
+  repositories,
+  errors,
+}: VideosProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
   const [creating, setCreating] = useState(errors.name != null || errors.id != null);
   return (
     <Shell capabilities={capabilities} bar={bar} tabs={<HomeTabs capabilities={capabilities} current="repositories" />}>
@@ -739,8 +747,14 @@ export function Videos(props: VideosProps & { readonly capabilities: Capabilitie
 }
 
 /** The page of a project: its heading line with its menu, then its published videos. */
-export function Repository(props: RepositoryProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
-  const { capabilities, bar, repository, repositoryName, kind, series } = props;
+export function Repository({
+  capabilities,
+  bar,
+  repository,
+  repositoryName,
+  kind,
+  series,
+}: RepositoryProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
   const videos = series.flatMap((one) => one.videos);
   return (
     <ProjectShell capabilities={capabilities} bar={bar} repository={repository} tab="videos">
@@ -815,8 +829,12 @@ function StateDot({ state, check }: { readonly state: DraftState; readonly check
 }
 
 /** The Drafts tab: every draft of the project, newest first. A row opens the draft page. */
-export function Branches(props: BranchesProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
-  const { capabilities, bar, repository, branches } = props;
+export function Branches({
+  capabilities,
+  bar,
+  repository,
+  branches,
+}: BranchesProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
   return (
     <ProjectShell capabilities={capabilities} bar={bar} repository={repository} tab="branches">
       {branches.length === 0 ? (
@@ -1117,31 +1135,29 @@ function HeadBanner({
  * the Videos of its newest passed build), and in code mode the commits that Publish squashes.
  * Rename draft is in the menu of the top bar. Code mode adds the ids, the commit hash and the code
  * diff against its reviewed base. */
-export function Branch(
-  props: BranchProps & StoryArtifacts & { readonly capabilities: Capabilities<CloudAppCapability> },
-) {
-  const {
-    capabilities,
-    bar,
-    repository,
-    name,
-    branch,
-    commit,
-    author,
-    time,
-    state,
-    version,
-    check,
-    builds,
-    commits,
-    current,
-    changes,
-    changesFrom,
-    refused,
-    behind,
-    artifacts,
-  } = props;
-  const [view, setView] = useState(props.view);
+export function Branch({
+  capabilities,
+  bar,
+  repository,
+  name,
+  branch,
+  commit,
+  author,
+  time,
+  state,
+  version,
+  check,
+  builds,
+  commits,
+  current,
+  changes,
+  changesFrom,
+  refused,
+  behind,
+  artifacts,
+  view: initialView,
+}: BranchProps & StoryArtifacts & { readonly capabilities: Capabilities<CloudAppCapability> }) {
+  const [view, setView] = useState(initialView);
   const publish = useAction(capabilities, "/actions/draft/publish");
   const close = useAction(capabilities, "/actions/draft/close");
   const rename = useAction(capabilities, "/actions/draft/rename");
@@ -1382,8 +1398,13 @@ function CodeBlock({
 }
 
 /** The page of the code of a project: its files, a file, its README, and its commits. */
-export function Code(props: CodeProps & StoryArtifacts & { readonly capabilities: Capabilities<CloudAppCapability> }) {
-  const { capabilities, bar, repository, location, artifacts } = props;
+export function Code({
+  capabilities,
+  bar,
+  repository,
+  location,
+  artifacts,
+}: CodeProps & StoryArtifacts & { readonly capabilities: Capabilities<CloudAppCapability> }) {
   return (
     <ProjectShell capabilities={capabilities} bar={bar} repository={repository} tab="code">
       <CodeBrowser
@@ -1408,8 +1429,17 @@ const commitBody = (message: string): string => {
 /** The history of a draft, newest first: each change with its author and time. Code mode
  * also shows the short hash and the state of the build. The author of a commit of main is who
  * published it. A page has 30 commits. */
-export function Commits(props: CommitsProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
-  const { capabilities, bar, repository, repositoryName, name, branch, commits, offset, hasMore } = props;
+export function Commits({
+  capabilities,
+  bar,
+  repository,
+  repositoryName,
+  name,
+  branch,
+  commits,
+  offset,
+  hasMore,
+}: CommitsProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
   const newer = offset > 0 ? Math.max(0, offset - COMMITS_PER_PAGE) : null;
   const older = hasMore ? offset + COMMITS_PER_PAGE : null;
   const published = branch === "main";
@@ -1521,10 +1551,18 @@ function CommitDiff({ repository, hash }: { repository: string; hash: string }) 
 
 /** One commit: its message, author and time, the state of its build, its videos when the build
  * passed, and, with code mode on, the code diff against its parent. */
-export function Commit(
-  props: CommitProps & StoryArtifacts & { readonly capabilities: Capabilities<CloudAppCapability> },
-) {
-  const { capabilities, bar, repository, name, branch, commit, changes, behind, retryable, artifacts } = props;
+export function Commit({
+  capabilities,
+  bar,
+  repository,
+  name,
+  branch,
+  commit,
+  changes,
+  behind,
+  retryable,
+  artifacts,
+}: CommitProps & StoryArtifacts & { readonly capabilities: Capabilities<CloudAppCapability> }) {
   const body = commitBody(commit.message);
   const latest = newestPipeline(commit.pipelines);
   const retry = useAction(capabilities, "/actions/pipeline/retry");
@@ -1691,8 +1729,11 @@ function PipelinesTable({
 }
 
 /** The global page of the builds: every build pipeline, newest first. */
-export function Builds(props: BuildsProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
-  const { capabilities, bar, builds } = props;
+export function Builds({
+  capabilities,
+  bar,
+  builds,
+}: BuildsProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
   return (
     <Shell capabilities={capabilities} bar={bar} tabs={<HomeTabs capabilities={capabilities} current="builds" />}>
       <Text variant="heading" size="lg">
@@ -1708,10 +1749,13 @@ export function Builds(props: BuildsProps & { readonly capabilities: Capabilitie
 }
 
 /** The page of the builds of one repository. */
-export function RepositoryBuilds(
-  props: RepositoryBuildsProps & { readonly capabilities: Capabilities<CloudAppCapability> },
-) {
-  const { capabilities, bar, repository, repositoryName, builds } = props;
+export function RepositoryBuilds({
+  capabilities,
+  bar,
+  repository,
+  repositoryName,
+  builds,
+}: RepositoryBuildsProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
   return (
     <ProjectShell capabilities={capabilities} bar={bar} repository={repository} tab="builds">
       <Text variant="heading" size="lg">
@@ -1728,10 +1772,11 @@ export function RepositoryBuilds(
 
 /** The global page of the deployments: the build pipelines of main (one for each publish), newest
  * first. */
-export function Deployments(
-  props: DeploymentsProps & { readonly capabilities: Capabilities<CloudAppCapability> },
-): ReactNode {
-  const { capabilities, bar, deployments } = props;
+export function Deployments({
+  capabilities,
+  bar,
+  deployments,
+}: DeploymentsProps & { readonly capabilities: Capabilities<CloudAppCapability> }): ReactNode {
   return (
     <Shell capabilities={capabilities} bar={bar} tabs={<HomeTabs capabilities={capabilities} current="deployments" />}>
       <Text variant="heading" size="lg">
@@ -1747,10 +1792,13 @@ export function Deployments(
 }
 
 /** The page of the deployments of one repository. */
-export function RepositoryDeployments(
-  props: RepositoryDeploymentsProps & { readonly capabilities: Capabilities<CloudAppCapability> },
-) {
-  const { capabilities, bar, repository, repositoryName, deployments } = props;
+export function RepositoryDeployments({
+  capabilities,
+  bar,
+  repository,
+  repositoryName,
+  deployments,
+}: RepositoryDeploymentsProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
   return (
     <ProjectShell capabilities={capabilities} bar={bar} repository={repository} tab="deployments">
       <Text variant="heading" size="lg">
@@ -1768,8 +1816,12 @@ export function RepositoryDeployments(
 /** The page of one pipeline. For the person, the build is one item: its state, its errors, its video
  * links and its version, and one Retry that runs again from the first step that did not pass. Code
  * mode also shows the steps: each with its state, its time and its error, and "Run from <step>". */
-export function Pipeline(props: PipelineProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
-  const { capabilities, bar, pipeline, retryable } = props;
+export function Pipeline({
+  capabilities,
+  bar,
+  pipeline,
+  retryable,
+}: PipelineProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
   const retry = useAction(capabilities, "/actions/pipeline/retry");
   return (
     <Shell capabilities={capabilities} bar={bar}>
@@ -1915,8 +1967,12 @@ export function Pipeline(props: PipelineProps & { readonly capabilities: Capabil
 
 /** The page of a video link: the app's top bar, then the video in a frame of the media origin.
  * The address bar keeps the app's URL. */
-export function Video(props: VideoProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
-  const { capabilities, bar, title, frame } = props;
+export function Video({
+  capabilities,
+  bar,
+  title,
+  frame,
+}: VideoProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
   const { url } = usePage();
   return (
     <div className={`flex h-dvh flex-col ${PAGE}`}>
@@ -1942,8 +1998,13 @@ const versionDate = (date: string): string =>
   `${String(Number(date.slice(8, 10)))} ${MONTHS[Number(date.slice(5, 7)) - 1] ?? ""} ${date.slice(0, 4)}`;
 
 /** The History tab: the versions of main, newest first. Each opens what it changed. */
-export function History(props: HistoryProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
-  const { capabilities, bar, repository, repositoryName, versions } = props;
+export function History({
+  capabilities,
+  bar,
+  repository,
+  repositoryName,
+  versions,
+}: HistoryProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
   return (
     <ProjectShell capabilities={capabilities} bar={bar} repository={repository} tab="history">
       <Text variant="heading" size="lg" as="h1">
@@ -1989,11 +2050,19 @@ export function History(props: HistoryProps & { readonly capabilities: Capabilit
  * the page of a draft (Changes from the version before it, the default, and its Videos). A version
  * is read-only: it has no Publish and no Close. Code mode adds the ids, the commits that it
  * squashed, its aula, its commits, and the code diff against the version before it. */
-export function Version(
-  props: VersionProps & StoryArtifacts & { readonly capabilities: Capabilities<CloudAppCapability> },
-) {
-  const { capabilities, bar, repository, version, draftName, check, current, changes, artifacts } = props;
-  const [view, setView] = useState(props.view);
+export function Version({
+  capabilities,
+  bar,
+  repository,
+  version,
+  draftName,
+  check,
+  current,
+  changes,
+  artifacts,
+  view: initialView,
+}: VersionProps & StoryArtifacts & { readonly capabilities: Capabilities<CloudAppCapability> }) {
+  const [view, setView] = useState(initialView);
   const showView = (next: PageView): void => {
     setView(next);
     navigate(
@@ -2097,8 +2166,12 @@ export function Version(
 }
 
 /** An error answer of the web app: the shell, the top bar, the HTTP status and the message. */
-export function Error(props: ErrorProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
-  const { capabilities, bar, status, message } = props;
+export function Error({
+  capabilities,
+  bar,
+  status,
+  message,
+}: ErrorProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
   return (
     <Shell capabilities={capabilities} bar={bar}>
       <Text variant="heading" size="lg" as="h1">
@@ -2143,8 +2216,15 @@ function Authorize({ client, redirectHost, local, handle }: AuthorizeProps) {
 }
 
 /** The page of the diff of one video of a draft or of a version. */
-export function VideoDiff(props: VideoDiffProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
-  const { capabilities, bar, video, changes, check, from, base } = props;
+export function VideoDiff({
+  capabilities,
+  bar,
+  video,
+  changes,
+  check,
+  from,
+  base,
+}: VideoDiffProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
   return (
     <Shell capabilities={capabilities} bar={bar}>
       <div className="flex flex-col gap-2">

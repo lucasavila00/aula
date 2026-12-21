@@ -27,6 +27,7 @@ export function d1Of(sqlite: DatabaseSync, before: () => Promise<void>): D1Datab
   const statement = (sql: string, values: readonly unknown[]) => {
     const args = (): unknown[] => values.map((value) => (value == null ? null : value));
     const one = {
+      reads: sql.startsWith("SELECT"),
       bind: (...next: unknown[]) => statement(sql, next),
       first: async () => {
         await before();
@@ -46,9 +47,9 @@ export function d1Of(sqlite: DatabaseSync, before: () => Promise<void>): D1Datab
   };
   const fake = {
     prepare: (sql: string) => statement(sql, []),
-    batch: async (statements: readonly { run(): Promise<unknown> }[]) => {
+    batch: async (statements: readonly ReturnType<typeof statement>[]) => {
       const results: unknown[] = [];
-      for (const one of statements) results.push(await one.run());
+      for (const one of statements) results.push(await (one.reads ? one.all() : one.run()));
       return results;
     },
   };

@@ -233,37 +233,40 @@ const mockRepos: Record<string, MockRepoFixture> = {
   "empty-repo": { branch: "main", commits: [] },
 };
 
-const transport = createMockArtifactsTransport({
-  latencyMs: 0,
-  includeDefaultData: false,
-  repos: { default: mockRepos },
-});
-
 /** The fake `fetch` that ArtifactsProvider uses in the stories: it answers from the mock
- * repository and wraps each answer in the HTTP envelope that the proxy transport expects. */
-const artifactsFetch: NonNullable<StoryArtifacts["artifacts"]>["fetch"] = async (input) => {
-  const url = new URL(
-    typeof input === "string" ? input : input instanceof URL ? input.href : input.url,
-    "https://storybook.test",
-  );
-  const path = url.pathname.slice("/api/artifacts".length);
-  const query = Object.fromEntries(url.searchParams);
-  const result = await transport.request({ method: "GET", path, query });
-  if (path.includes("/raw/") || path.includes("/blob/") || path.endsWith("/file")) {
-    const body = result.data instanceof Uint8Array ? new TextDecoder().decode(result.data) : String(result.data);
-    return new Response(body, {
-      status: 200,
-      headers: { "content-type": result.contentType ?? "application/octet-stream" },
-    });
-  }
-  return Response.json({
-    success: true,
-    result: result.data,
-    ...(result.resultInfo == null ? {} : { result_info: result.resultInfo }),
+ * repositories `repos` and wraps each answer in the HTTP envelope that the proxy transport expects. */
+export function storyArtifactsOf(repos: Record<string, MockRepoFixture>): NonNullable<StoryArtifacts["artifacts"]> {
+  const transport = createMockArtifactsTransport({
+    latencyMs: 0,
+    includeDefaultData: false,
+    repos: { default: repos },
   });
-};
+  return {
+    fetch: async (input) => {
+      const url = new URL(
+        typeof input === "string" ? input : input instanceof URL ? input.href : input.url,
+        "https://storybook.test",
+      );
+      const path = url.pathname.slice("/api/artifacts".length);
+      const query = Object.fromEntries(url.searchParams);
+      const result = await transport.request({ method: "GET", path, query });
+      if (path.includes("/raw/") || path.includes("/blob/") || path.endsWith("/file")) {
+        const body = result.data instanceof Uint8Array ? new TextDecoder().decode(result.data) : String(result.data);
+        return new Response(body, {
+          status: 200,
+          headers: { "content-type": result.contentType ?? "application/octet-stream" },
+        });
+      }
+      return Response.json({
+        success: true,
+        result: result.data,
+        ...(result.resultInfo == null ? {} : { result_info: result.resultInfo }),
+      });
+    },
+  };
+}
 
-export const storyArtifacts = { fetch: artifactsFetch };
+export const storyArtifacts = storyArtifactsOf(mockRepos);
 
 type PageBase = Pick<PageProps, "bar">;
 
