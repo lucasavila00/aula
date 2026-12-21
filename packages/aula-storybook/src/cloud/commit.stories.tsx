@@ -13,7 +13,6 @@ import {
   commitLongNames,
   commitOlderAula,
   commitTypicalWriter,
-  storyArtifacts,
 } from "./fixtures.ts";
 import { PageStory, storyCapabilities } from "./inertia.tsx";
 
@@ -22,7 +21,7 @@ const meta = {
   component: Commit,
   parameters: { layout: "fullscreen" },
   args: { capabilities: storyCapabilities },
-  render: (args) => <PageStory component={Commit} name="Commit" props={args} artifacts={storyArtifacts} />,
+  render: (args) => <PageStory component={Commit} name="Commit" props={args} />,
 } satisfies Meta<typeof Commit>;
 
 export default meta;

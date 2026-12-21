@@ -20,7 +20,7 @@ import type {
 } from "aula-cloud-core";
 import { changesLine, cloudApp, videoAt } from "aula-cloud-core";
 
-import { storyArtifactsOf } from "../cloud/fixtures.ts";
+import { storyHttpOf } from "../cloud/fixtures.ts";
 
 /** The URL of a file of `player-site/`, which the Storybook serves at `player-site/`. It is read
  * when the story loads: a page of Inertia changes the URL of the document. */
@@ -122,7 +122,7 @@ ${last}  ],
 const FILE = `${VIDEO}/insured-up-to-a-line.ts`;
 
 /** The repository of the code diff: version 2 on main, and the draft. */
-export const artifacts = storyArtifactsOf({
+export const http = storyHttpOf({
   [REPOSITORY]: {
     branch: "main",
     commits: [

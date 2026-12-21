@@ -8,7 +8,6 @@ import { Version } from "../../../aula-cloud-client/src/pages.tsx";
 
 import {
   designVersion,
-  storyArtifacts,
   versionBuilding,
   versionNoChange,
   versionTypicalWriter,
@@ -22,7 +21,7 @@ const meta = {
   component: Version,
   parameters: { layout: "fullscreen" },
   args: { capabilities: storyCapabilities },
-  render: (args) => <PageStory component={Version} name="Version" props={args} artifacts={storyArtifacts} />,
+  render: (args) => <PageStory component={Version} name="Version" props={args} />,
 } satisfies Meta<typeof Version>;
 
 export default meta;

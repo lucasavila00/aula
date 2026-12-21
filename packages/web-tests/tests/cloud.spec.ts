@@ -2510,6 +2510,31 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     );
   });
 
+  await test.step("the Code tab shows the files and the commits in a browser with an ad blocker", async () => {
+    // EasyPrivacy has the rule `/log?ref=`, the URL of the library for the commits of a ref (#2477).
+    const blocked: string[] = [];
+    const tracker = /\/log\?ref=/;
+    await page.route(tracker, async (route) => {
+      blocked.push(route.request().url());
+      await route.abort("blockedbyclient");
+    });
+    await page.goto(`${APP}/projects/finance`);
+    await page
+      .getByRole("navigation", { name: "Project tabs" })
+      .getByRole("link", { name: "Code", exact: true })
+      .click();
+    await page.waitForURL((url) => url.pathname.startsWith("/projects/finance/tree"));
+    await expect(page.getByRole("main").getByRole("link", { name: "aula.json", exact: true })).toBeVisible();
+    await page.getByRole("tab", { name: "Commits", exact: true }).click();
+    await page.waitForURL((url) => url.searchParams.get("tab") === "commits");
+    await expect(page.getByRole("main").getByRole("link", { name: "two columns", exact: true }).first()).toBeVisible();
+    await page.unroute(tracker);
+    expect(blocked).toEqual([]);
+    // The route of the library is not a route of the app.
+    const log = await page.request.get(`${APP}/api/artifacts/namespaces/default/repos/finance/log?ref=main`);
+    expect(log.status()).toBe(404);
+  });
+
   await test.step("Publish in the web app requires a new review after main moves, and the version page shows what it changed", async () => {
     const original = commits["bob/columns"] ?? "";
     const previous = main();
