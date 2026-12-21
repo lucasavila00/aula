@@ -31,7 +31,7 @@
   "devDependencies": {
     "@beff/aula-cli": "workspace:*",
     "@beff/cli": "^1.0.1",
-    "@beff/diy-cli": "^0.0.38",
+    "@beff/diy-cli": "^0.0.39",
     "@bytecodealliance/jco": "^1.43.0",
     "@bytecodealliance/jco-transpile": "^0.26.0",
     "@changesets/cli": "^2.29.0",
