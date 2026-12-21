@@ -8,6 +8,7 @@ import { fastNarrators } from "../fast-narrator.ts";
 import { idleNarrators } from "../idle-narrator.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
 import { profileContext } from "../profile.ts";
+import { siteServer } from "../site-server.ts";
 import { PAGES_SITE } from "../sites.ts";
 
 const STEMS = CATALOG.tracks.find((track) => track.id === "major-125")?.instruments.length ?? 0;
@@ -119,4 +120,25 @@ test("the page keeps aula-voice's weight file and the stems in Cache Storage, an
   expect(asked).toEqual([weights]);
   expect(stems).toHaveLength(STEMS);
   await expect(later.getByRole("alert")).toHaveCount(0);
+});
+
+// A deploy removes the files of the build before it, so an open page can ask for a file that is not
+// there (#2456). A worker has no `window`: the error must be the one of the import.
+test("a task module that is not on the server any more shows its URL and says to reload the page", async ({ page }) => {
+  let gone = "";
+  await using site = await siteServer(PAGES_SITE, (path, response) => {
+    if (!path.endsWith("/build-task.js")) return false;
+    gone = path;
+    response.writeHead(404);
+    response.end();
+    return true;
+  });
+  await fakeNarrator(page, idleNarrators, 0);
+  await page.goto(`${site.url}a-late-video/`);
+  const message = page.getByRole("alert").locator(".message");
+  await expect(message).toContainText(
+    "A file of the player did not load. The site can have a new version: reload the page.",
+  );
+  await expect(message).toContainText(`${new URL(gone, site.url).href} did not load\ncaused by: TypeError`);
+  await expect(page.getByRole("alert")).not.toContainText("window");
 });

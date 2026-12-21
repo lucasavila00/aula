@@ -62,7 +62,8 @@ export interface CrashActions {
   copy(text: string): Promise<void>;
 }
 
-/** Puts the error screen of `crash` in place of the whole page. Gives the function that writes
+/** Puts the error screen of `crash` in place of the whole page. When a file of the player did not
+ * load, the message starts with what the person can do. Gives the function that writes
  * the report of the block again (after an error that came later). */
 export function showCrash(document: Document, crash: Crash, actions: CrashActions, strings: UiStrings): () => void {
   // A box with no box of its own (`contents`): the screen lays out in the body, as before.
@@ -74,7 +75,10 @@ export function showCrash(document: Document, crash: Crash, actions: CrashAction
     flushSync(() => {
       root.render(
         createElement(CrashScreen, {
-          crash,
+          crash:
+            crash.fileMissing === true
+              ? { ...crash, message: `${strings.crash.fileDidNotLoad}\n${crash.message}` }
+              : crash,
           report: actions.report(),
           strings: {
             ...strings.crash,

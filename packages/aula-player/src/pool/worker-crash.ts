@@ -15,7 +15,7 @@ import {
   settled,
 } from "aula-engine";
 import { plainFrames } from "aula-video";
-import { type Crash, crashOf } from "aula-ui/crash";
+import { type Crash, crashOf, FileError } from "aula-ui/crash";
 
 const at = (place: Location): string => `${place.file}:${String(place.line)}:${String(place.col)}`;
 
@@ -35,6 +35,8 @@ export async function workerCrash(
   capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
   error: unknown,
 ): Promise<Crash> {
+  // A file of the player that did not load: the page needs its class, and it has no frame of aula.
+  if (error instanceof FileError) return crashOf(error, null);
   const loaded = await settled(Promise.resolve().then(() => getEngineMemoized(capabilities)));
   if (loaded._tag === "Left") return crashOf(error, null);
   // The host of the worker's scripts: each frame named by its URL.

@@ -9,7 +9,7 @@
 // parameter. `createApp` is the whole app.
 
 import { Capabilities } from "@beff/diy";
-import { type FileUrl, getEngineModulesMemoized, memoryStorage, once } from "aula-engine";
+import { getEngineModulesMemoized, memoryStorage, once } from "aula-engine";
 import { crashOf, ForeignError, placeStack, placeText } from "aula-ui/crash";
 
 import { type App, pageApp } from "./app.ts";
@@ -18,6 +18,7 @@ import { RELOAD_MARK } from "./isolation/register.ts";
 import { getPageNarratorMemoized } from "./narrator/page-narrator.ts";
 import { pageData, readSite } from "./page-data.ts";
 import type { PageData } from "aula-project";
+import { fetchPlayerFile } from "./player-file.ts";
 import { compileWasm } from "./pool/phonon-wasm.ts";
 import type { SettingStore } from "./settings.ts";
 import { StaleListError } from "./site-bundle.ts";
@@ -115,12 +116,6 @@ export async function createApp(platform: Platform, entry: PageEntry): Promise<A
   // The values of the page: they live as long as the page.
   const runStorage = memoryStorage();
   const cache = { caches: entry.caches, subtle: platform.crypto.subtle };
-  /** The download of the file of aula's packages at `url`, which succeeded. */
-  const fetched = async (url: FileUrl): Promise<Response> => {
-    const response = await platform.fetch(url.href);
-    if (!response.ok) throw new Error(`${url.href}: HTTP ${String(response.status)}`);
-    return response;
-  };
   /** The weights of the language of the repository: the page's data has their URL, their length
    * and their SHA-256. */
   const pageWeights = data.weights;
@@ -139,7 +134,10 @@ export async function createApp(platform: Platform, entry: PageEntry): Promise<A
       },
     },
     assets: {
-      packaged: async (url) => new Uint8Array(await (await fetched(url)).arrayBuffer()),
+      packaged: async (url) => {
+        const response = await fetchPlayerFile(url.href, (at) => platform.fetch(at));
+        return new Uint8Array(await response.arrayBuffer());
+      },
       wasm: (url) => compileWasm(url.href, (at) => platform.fetch(at)),
       // The page reads only aula-voice's weight file, one time: a worker asks for the other hosted
       // files. The player lite downloads no voice.

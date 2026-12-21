@@ -162,6 +162,22 @@ function phononSimdOnly(): Plugin {
   };
 }
 
+/** Puts `playerFile` (src/player-file.ts) in place of Vite's preload helper, which Vite puts around
+ * each `import()` of a chunk. The helper needs a `window` when the import fails, and the workers have
+ * none. `files` has the chunk (`resolveDependencies` of `appBuild`), from the URL `importer`. */
+function importHelper(): Plugin {
+  return {
+    name: "aula-import-helper",
+    apply: "build",
+    enforce: "pre",
+    load: (id) =>
+      id === "\0vite/preload-helper.js"
+        ? `import { playerFile } from ${JSON.stringify(here("src/player-file.ts"))};
+export const __vitePreload = (load, files, importer) => playerFile(new URL(files[0], importer).href, load);`
+        : null,
+  };
+}
+
 /** The module `virtual:polyfills`: an import of each core-js module of the language (`es.*`) that a
  * supported browser needs (`BROWSERS`, #1051), as Babel's `useBuiltIns: "entry"` does. It has no
  * module of the web APIs (`web.*`): they replace the browser's own (`structuredClone`), and they
@@ -400,6 +416,7 @@ export async function appBuild(options: { root: string; outDir: string }): Promi
       stylesheet(),
       splash(html),
       polyfills(),
+      importHelper(),
       isolationWorker(),
       phononSimdOnly(),
       providedModules(),
@@ -426,9 +443,9 @@ export async function appBuild(options: { root: string; outDir: string }): Promi
       license: { fileName: LICENSES },
       modulePreload: {
         polyfill: false,
-        // `pool-worker.js` is an entry chunk that runs in a Web Worker (no `document`): keep
-        // `<link rel="modulepreload">` in HTML while skipping Vite's DOM preload helper for JS dynamic imports.
-        resolveDependencies: (_filename, deps, { hostType }) => (hostType === "html" ? deps : []),
+        // The HTML has a `<link rel="modulepreload">` for each file. An `import()` gives its own file
+        // to `importHelper`, which names it in the error.
+        resolveDependencies: (filename, deps, { hostType }) => (hostType === "html" ? deps : [filename]),
       },
       rollupOptions: {
         input: {

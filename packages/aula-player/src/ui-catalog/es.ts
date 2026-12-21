@@ -76,6 +76,7 @@ export const SPANISH_CATALOG: UiCatalog = {
     copyBugReport: "Copiar un informe de error",
     copied: "Copiado",
     atPlace: "en {place}",
+    fileDidNotLoad: "Un archivo del reproductor no cargó. El sitio puede tener una versión nueva: recarga la página.",
     staleTitle: "Esta página cambió.",
     staleMessage: "Los archivos de esta página no coinciden. Recarga para obtener la página nueva.",
   },

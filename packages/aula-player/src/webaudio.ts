@@ -19,6 +19,7 @@
 // `check` reads is the change, and a wait for the end of an interruption does not wait for ever.
 
 import type { AudioLike } from "./capabilities.ts";
+import { playerFile } from "./player-file.ts";
 import { type FromProcessor, PROCESSOR, type ToProcessor } from "./worklet.ts";
 
 /** The time constant of a change of the output level, in seconds. */
@@ -80,7 +81,7 @@ export function webAudio(
   let gate: Promise<void> | null | undefined = null;
   /** Loads the worklet's module, then makes the node and sends it the messages that wait. */
   const load = async (context: AudioContext, audioWorklet: AudioWorklet, gain: GainNode): Promise<void> => {
-    await audioWorklet.addModule(worklet.url);
+    await playerFile(worklet.url, () => audioWorklet.addModule(worklet.url));
     const player = worklet.node(context, PROCESSOR, {
       numberOfInputs: 0,
       numberOfOutputs: 1,

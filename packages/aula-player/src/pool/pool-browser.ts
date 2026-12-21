@@ -25,7 +25,7 @@ import type { Capabilities, Capability } from "@beff/diy";
 import type { Narrators } from "aula-voice";
 import { Lazy } from "aula-engine";
 import { createPool, type Pool, type WorkerMessage } from "aula-project";
-import { type Crash, placeText } from "aula-ui/crash";
+import { type Crash, crashOf, FileError, ForeignError, placeStack } from "aula-ui/crash";
 
 import type { BuildTaskIo } from "../build/build-task.ts";
 import type { FromWorker, ToWorker } from "./messages.ts";
@@ -58,6 +58,8 @@ interface PoolWorker {
 export interface BrowserPoolOptions {
   /** Starts one worker of the pool. */
   worker(): PoolWorker;
+  /** The URL of the script of a worker. */
+  script: string;
   /** The most workers for the tasks with no affinity (`browserSize`). */
   size: number;
   /** The values that a worker can ask for, by name: each is made once, on the first question. */
@@ -84,6 +86,8 @@ export function browserPool(options: BrowserPoolOptions): Pool {
       start(listener) {
         const worker = options.worker();
         let ended = false;
+        /** The code of the worker loaded: from now, its own handler takes its errors (serve.ts). */
+        let loaded = false;
         /** The worker ends: the pool hears it one time, after the call that ends it. */
         const end = (event: Parameters<typeof listener.end>[0]): void => {
           if (ended) return;
@@ -111,6 +115,9 @@ export function browserPool(options: BrowserPoolOptions): Pool {
               options.crashed(message.crash);
               return;
             case "ready":
+              loaded = true;
+              listener.message(message);
+              return;
             case "result":
             case "fail":
               listener.message(message satisfies WorkerMessage);
@@ -123,9 +130,13 @@ export function browserPool(options: BrowserPoolOptions): Pool {
         worker.addEventListener("error", (event) => {
           event.preventDefault();
           const message = event.message || "the worker did not load";
-          const place = placeText(event.filename, event.lineno, event.colno);
           end({ type: "error", message });
-          options.crashed({ message, place, stack: place == null ? [] : [`at ${place}`] });
+          // The event of a script that is not there has no message and no place.
+          const error =
+            event.message === "" || event.message == null
+              ? null
+              : new ForeignError(message, placeStack(event.filename, event.lineno, event.colno));
+          options.crashed(crashOf(loaded ? (error ?? message) : new FileError(options.script, error), null));
         });
         return {
           send(message) {

@@ -34,6 +34,7 @@ test("a shared value is made one time and copied to each worker that asks, never
       if (next == null) throw new Error("no more workers");
       return next.worker;
     },
+    script: "pool-worker.js",
     size: 2,
     shared: {
       weights: () => {
@@ -71,6 +72,7 @@ test("a shared value is made one time for the asks of two workers, also after it
       if (next == null) throw new Error("no more workers");
       return next.worker;
     },
+    script: "pool-worker.js",
     size: 2,
     shared: {
       engine: () => {

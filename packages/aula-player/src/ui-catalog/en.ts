@@ -80,6 +80,7 @@ export const ENGLISH_CATALOG = {
     copyBugReport: "Copy a bug report",
     copied: "Copied",
     atPlace: "at {place}",
+    fileDidNotLoad: "A file of the player did not load. The site can have a new version: reload the page.",
     staleTitle: "This page changed.",
     staleMessage: "The files of this page do not match. Reload to get the new page.",
   },
