@@ -11,7 +11,9 @@ import { PAGE_DATA_ID, VIDEO_PAGE_MARK } from "aula-engine";
 
 import { voiceScript } from "../early.ts";
 
-const SCRIPT = voiceScript({ en: "This page is not cross-origin isolated, so the voices cannot run." });
+const SCRIPT = voiceScript("isolation-3f9a1c2b.js", {
+  en: "This page is not cross-origin isolated, so the voices cannot run.",
+});
 
 /** The fake page of a run: an isolated window (so the download can start at once) and the
  * request. */

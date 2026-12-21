@@ -72,7 +72,7 @@ import { nodeTree } from "./bundler.ts";
 import { type CheckError, checkRepository } from "./commands.ts";
 import { listCues } from "./cloud-narration.ts";
 import { cliVersion, PACKAGE, packageFile, sharedFiles } from "./package.ts";
-import { Parsers, type ProvidedModules } from "./parsers.ts";
+import { Parsers, type PlayerFiles, type ProvidedModules } from "./parsers.ts";
 import { stillPng } from "./still-png.ts";
 import { tempFolder } from "./temp.ts";
 import { resolveRepositoryProjects } from "./workspace-load.ts";
@@ -456,8 +456,15 @@ type SiteCommandCapabilities = Capabilities<
   | RunStorageCapability
 >;
 
-/** The page of the lite player, among the files of the player (a path in `aula-npm/`). */
-const LITE = "lite.html";
+/** The names of the files of the player that the build of the page wrote (`.player.json`). */
+async function playerNames(capabilities: Capabilities<FsCapability>): Promise<PlayerFiles> {
+  const at = new URL(".player.json", PAGE);
+  const json = parseJson(await capabilities.fs.readFile(at, "utf8"));
+  if (json._tag === "Left") throw json.left;
+  const parsed = Parsers.PlayerFiles.safeParse(json.right);
+  if (!parsed.success) throw new Error(`${at.href}: ${printErrors(parsed.errors)}`);
+  return parsed.data;
+}
 
 /** Reads the JSON snapshot file that the check wrote, or gives a defect of aula. */
 async function readSnapshot(capabilities: Capabilities<FsCapability>, file: string): Promise<Snapshot> {
@@ -571,7 +578,8 @@ export async function runSite(
 
   if (jsonMetadata != null) {
     const { built, npm } = written;
-    if (!npm.some((file) => file.path === LITE)) fault(`the player has no ${NPM_FOLDER}${LITE}`, "report it");
+    const { lite } = await playerNames(capabilities);
+    if (!npm.some((file) => file.path === lite)) fault(`the player has no ${NPM_FOLDER}${lite}`, "report it");
     const snapshot = await readSnapshot(capabilities, headSnapshot ?? fault("no snapshot of the check", "report it"));
     const { cues, picks } = await listCues(capabilities, cwd, options.folder, includeDrafts);
     const metadata: BuildMetadata = {
@@ -595,7 +603,7 @@ export async function runSite(
         ...(picks.get(id) ?? fault(`no narrator of ${id}`)),
         thumbnail: thumbnailPaths.get(id) == null ? null : thumbnailPaths.get(id),
       })),
-      npm: { id: await npmId(npm), lite: LITE },
+      npm: { id: await npmId(npm), lite },
       cdn: built.hosted.map(({ key, sha256, bytes }) => ({ key, sha256, bytes })),
       cues,
       snapshot,

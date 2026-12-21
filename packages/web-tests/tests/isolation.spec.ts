@@ -1,6 +1,7 @@
 import type { Frame, Page, Request } from "@playwright/test";
 
 import { once } from "node:events";
+import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { join } from "node:path";
@@ -9,12 +10,13 @@ import { videosTab, waitForPage } from "../test.ts";
 import { expect, test } from "@playwright/test";
 import { isSiteWeights, SITE_WEIGHTS } from "../hosts.ts";
 import { fastNarrators } from "../fast-narrator.ts";
+import { fileHeaders, siteServer } from "../site-server.ts";
 import { FIXTURES_SITE, ISOLATION_SITE } from "../sites.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
 
 // Cross-origin isolation (#933) on the site of the fixtures, served with no isolation headers, as
 // GitHub Pages does (ISOLATION_SITE, playwright.config.ts): the other preview servers send the
-// headers, as `aula web` does. The page registers the service worker `isolation.js`, which adds
+// headers, as `aula web` does. The page registers the service worker `isolation-<hash>.js`, which adds
 // the headers, and loads again one time. When the page cannot be isolated, it shows the error
 // screen and plays nothing (#1315): there is no fallback voice. A fake narrator speaks silence at
 // once (fast-narrator.ts). The weight
@@ -243,6 +245,62 @@ test("after a hard reload, which skips the service worker, the page is not isola
   await isolationError(page);
   expect(await isolated(page)).toBe(false);
   expect(documents.count).toBe(1);
+});
+
+/** The files of the active and of the waiting worker of each registration that `opened` sees. */
+const workers = (opened: Page): Promise<unknown> =>
+  opened.evaluate(async () =>
+    (await navigator.serviceWorker.getRegistrations()).map(({ active, waiting }) =>
+      [active, waiting].map((one) => (one == null ? null : new URL(one.scriptURL).pathname)),
+    ),
+  );
+
+test("a visitor with the service worker of an earlier build keeps it while the page is open, and has only the new worker at the next visit", async ({
+  page,
+  context,
+}) => {
+  const html = await readFile(join(FIXTURES_SITE, "index.html"), "utf8");
+  const worker = /"(isolation-[0-9a-f]{8}\.js)"/.exec(html)?.[1];
+  if (worker == null) throw new Error("the page names no service worker");
+  const script = await readFile(join(FIXTURES_SITE, worker));
+  // The host sends no isolation headers. Its first deploy has the worker at another name and a page
+  // that registers it. The second deploy is the site: the old worker is not there.
+  let deployed = false;
+  await using host = await siteServer(FIXTURES_SITE, (path, response) => {
+    const send = (type: string, body: Uint8Array | string): boolean => {
+      response.writeHead(200, { "Content-Type": type, "Cache-Control": "no-cache" });
+      response.end(body);
+      return true;
+    };
+    if (!deployed && path === "/isolation.js") return send("text/javascript", script);
+    if (!deployed) return send("text/html", "<!DOCTYPE html><title>the first deploy</title>");
+    const file = join(FIXTURES_SITE, path.endsWith("/") ? `${path}index.html` : path);
+    if (!existsSync(file)) return false;
+    const type = fileHeaders(file)["Content-Type"] ?? "";
+    void readFile(file).then((bytes) => send(type, bytes));
+    return true;
+  });
+  await page.goto(host.url);
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.register("/isolation.js");
+    await navigator.serviceWorker.ready;
+  });
+  deployed = true;
+  const documents = loads(page, () => true);
+  await page.goto(`${host.url}first-video/`);
+  expect(await isolated(page)).toBe(true);
+  // The old worker serves the open page to its end: its files load, and it plays.
+  await expect.poll(() => workers(page)).toEqual([["/isolation.js", `/${worker}`]]);
+  await plays(page);
+  expect(documents.count).toBe(1);
+  await page.close();
+  // No page is open: the next visit has the new worker, and only it.
+  await expect(async () => {
+    await using next = await context.newPage();
+    await next.goto(`${host.url}first-video/`);
+    expect(await workers(next)).toEqual([[`/${worker}`, null]]);
+    expect(await isolated(next)).toBe(true);
+  }).toPass();
 });
 
 /** Opens `video` and waits until the worker makes the page isolated. */

@@ -96,11 +96,13 @@ A series that wants one look for its site gives `page` in the repository theme.
 
 | Path | What it has |
 | --- | --- |
-| `aula-npm/` | The player, `lite.html` and the license texts. The same files for each repository. |
+| `aula-npm/` | The player, `lite-<hash>.html` and the license texts: `third-party-licenses-<hash>.md` and the folder `third-party-licenses/`. The same files for each repository. |
 | `aula-cdn/<key>` | A copy of a CDN file. Only with `--copy-cdn`. The path is the key of aula's CDN. |
-| `isolation.js`, the pages, `site-<build>.json`, `<video>/`, `llms.txt` | Always. |
+| `isolation-<hash>.js`, the pages, `site-<build>.json`, `<video>/`, `llms.txt` | Always. |
 
-`isolation.js` stays at the site root: a service worker controls only the pages below its own folder.
+A `<hash>` is of the content of its file: new content has a new name.
+
+`isolation-<hash>.js` stays at the site root: a service worker controls only the pages below its own folder.
 
 The bundle of a video has these files:
 
@@ -118,13 +120,14 @@ The bundle of a video has these files:
 
 | Files | `Cache-Control` |
 | --- | --- |
-| `index.html`, `site-<build>.json`, `<video>/aula-bundle.json`, `<video>/code/`, `<video>/media/`, `llms.txt`, `isolation.js` | `no-cache` |
+| `index.html`, `site-<build>.json`, `<video>/aula-bundle.json`, `<video>/code/`, `<video>/media/`, `llms.txt` | `no-cache` |
+| `isolation-<hash>.js` | a long `max-age`, with `immutable` |
 | `aula-npm/` | a long `max-age`, with `immutable` |
 | `aula-cdn/` | a long `max-age`, with `immutable` |
 
 ### Phonon voices on a static host
 
-A Phonon voice needs a cross-origin isolated page. A static host cannot send the headers, so a service worker (`isolation.js`) adds them, and the page reloads once. When the page cannot be isolated, it shows an error screen and plays nothing.
+A Phonon voice needs a cross-origin isolated page. A static host cannot send the headers, so a service worker (`isolation-<hash>.js`) adds them, and the page reloads once. When the page cannot be isolated, it shows an error screen and plays nothing.
 
 ## The model file
 

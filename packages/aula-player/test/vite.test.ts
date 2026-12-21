@@ -1,22 +1,26 @@
 // The chunks of the player build (vite.ts), from its manifest (`.vite/manifest.json` in
 // packages/aula-cli/web/site/, which `pnpm install` builds): the player lite (`lite.html`) has no
 // chunk of the page side of aula-voice (src/narrator/weights.ts, the read of the weight file). Only
-// the player full (`index.html`) reaches it, with a dynamic import.
-import { readFileSync } from "node:fs";
+// the player full (`index.html`) reaches it, with a dynamic import. And the names of the built files:
+// the player lite, the licenses and the service worker have the hash of their bytes.
+import { createHash } from "node:crypto";
+import { readdirSync, readFileSync } from "node:fs";
+import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { expect, test } from "vitest";
 
 /** One chunk of the manifest: the manifest keys of its static and dynamic imports. */
 interface Chunk {
+  file: string;
   imports?: readonly string[] | null | undefined;
   dynamicImports?: readonly string[] | null | undefined;
 }
 
-const MANIFEST = fileURLToPath(new URL("../../aula-cli/web/site/.vite/manifest.json", import.meta.url));
+const SITE = fileURLToPath(new URL("../../aula-cli/web/site/", import.meta.url));
 
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the manifest of the build of this package
-const manifest = JSON.parse(readFileSync(MANIFEST, "utf8")) as Record<string, Chunk>;
+const manifest = JSON.parse(readFileSync(join(SITE, ".vite/manifest.json"), "utf8")) as Record<string, Chunk>;
 
 /** The manifest keys of each chunk that the page `page` can load: its entry, and each static or
  * dynamic import of a chunk that it loads. */
@@ -39,4 +43,32 @@ test("only the player full reaches the read of aula-voice's weight file, with a 
   expect(manifest["index.html"]?.dynamicImports).toContain(WEIGHTS);
   expect(manifest["index.html"]?.imports).not.toContain(WEIGHTS);
   expect(reached("lite.html")).not.toContain(WEIGHTS);
+});
+
+test("the player lite, the licenses and the service worker have the hash of their bytes in their names, and the build gives the names", () => {
+  const files = readdirSync(SITE, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => relative(SITE, join(entry.parentPath, entry.name)))
+    .filter((file) => !file.startsWith("aula-npm/assets/") && !file.startsWith("."));
+  const named = files.filter((file) => file !== "index.html");
+  for (const file of named) {
+    const hash = createHash("sha256")
+      .update(readFileSync(join(SITE, file)))
+      .digest("hex")
+      .slice(0, 8);
+    expect(file).toContain(`-${hash}.`);
+  }
+  const names = named.map((file) => file.replace(/-[0-9a-f]{8}(\.\w+)$/, "$1")).toSorted();
+  expect(names.filter((name) => !name.startsWith("aula-npm/third-party-licenses/"))).toEqual([
+    "aula-npm/lite.html",
+    "aula-npm/third-party-licenses.md",
+    "isolation.js",
+  ]);
+  expect(names).toContain("aula-npm/third-party-licenses/espeak-ng-COPYING.txt");
+  // The page registers the worker by its name, and the CLI reads the name of the player lite.
+  const worker = manifest["src/isolation/isolation-worker.ts"]?.file;
+  expect(named).toContain(worker);
+  expect(readFileSync(join(SITE, "index.html"), "utf8")).toContain(`"${String(worker)}"`);
+  const player: unknown = JSON.parse(readFileSync(join(SITE, ".player.json"), "utf8"));
+  expect(named).toContain(`aula-npm/${String(Reflect.get(Object(player), "lite"))}`);
 });

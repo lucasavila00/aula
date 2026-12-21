@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import { createRequire } from "node:module";
-import { dirname, join } from "node:path";
+import { dirname, join, parse } from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 
@@ -40,6 +40,9 @@ function commitSha(): string {
   return typeof value === "string" ? value : "";
 }
 
+/** The hash of `bytes` in the name of a file: 8 hex digits of its SHA-256. */
+const contentHash = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex").slice(0, 8);
+
 /** The name of the build's folder in `assets/` while Rollup writes the chunks. The
  * `aula-build-folder` plugin replaces it with the build's id. */
 const FOLDER = "aula-build-folder-id";
@@ -51,8 +54,7 @@ const MARK = readFileSync(createRequire(import.meta.url).resolve("aula-engine/ma
  * byte as an asset of its own, named by the hash of its content; no app runs Tailwind itself. */
 const STYLESHEET = here("../aula-ui/generated/app.css");
 const stylesheetBytes = (): Buffer => readFileSync(STYLESHEET);
-const stylesheetName = (): string =>
-  `assets/app-${createHash("sha256").update(stylesheetBytes()).digest("hex").slice(0, 8)}.css`;
+const stylesheetName = (): string => `assets/app-${contentHash(stylesheetBytes())}.css`;
 
 /** Copies the one stylesheet of the repository into the site and links it from the page. */
 function stylesheet(): Plugin {
@@ -115,7 +117,10 @@ function splash(html: string): Plugin {
         : [
             {
               tag: "script",
-              children: voiceScript(byLanguage((strings) => strings.app.isolationError)),
+              children: voiceScript(
+                ISOLATION,
+                byLanguage((strings) => strings.app.isolationError),
+              ),
               injectTo: "head-prepend" as const,
             },
           ]),
@@ -178,9 +183,12 @@ function polyfills(): Plugin {
   };
 }
 
-/** The service worker of cross-origin isolation (src/isolation/isolation-worker.ts), as
- * `isolation.js` at the root of the output, so its scope is the whole site (#933). It is an entry
- * chunk with no import and no export: a classic script. Its headers come from the engine
+/** The name of the service worker of cross-origin isolation while Rollup writes the chunks. The
+ * page and the manifest name it: `npmFolder` replaces it with `isolation-<hash>.js`. */
+const ISOLATION = "isolation.js";
+
+/** The service worker of cross-origin isolation (src/isolation/isolation-worker.ts), at the root of
+ * the output, so its scope is the whole site (#933). It is an entry chunk with no import and no export: a classic script. Its headers come from the engine
  * (`isolationHeaders` of its `site` interface) at build time, as the constant
  * `AULA_ISOLATION_HEADERS` (`appBuild`). `aula web` sends the headers itself, so its page never
  * registers it. */
@@ -189,7 +197,7 @@ function isolationWorker(): Plugin {
     name: "aula-isolation-worker",
     apply: "build",
     buildStart() {
-      this.emitFile({ type: "chunk", id: here("src/isolation/isolation-worker.ts"), fileName: "isolation.js" });
+      this.emitFile({ type: "chunk", id: here("src/isolation/isolation-worker.ts"), fileName: ISOLATION });
     },
   };
 }
@@ -239,9 +247,32 @@ function buildFolder(): Plugin {
   };
 }
 
-/** Puts the player in `aula-npm/`. The page template (`index.html`) and `isolation.js` stay at
- * the root: the service worker of isolation controls only the pages below its own folder. The
- * root page names the files of `aula-npm/`. */
+/** The license texts of the packages that the build inlines (`build.license`). */
+const LICENSES = "third-party-licenses.md";
+
+/** The folder of the notices of the third-party code and data (`thirdPartyNotices`). */
+const NOTICES = "third-party-licenses";
+
+/** The names of the files of the player that the CLI looks for (`PlayerFiles` of
+ * packages/aula-cli/src/parsers.ts). `aula site` copies no hidden file into a site. */
+const PLAYER_FILES = ".player.json";
+
+/** Puts the hash of its bytes in the name of the file `name` of `folder` (`lite.html`:
+ * `lite-3f9a1c2b.html`), and gives the new name. */
+async function hashName(folder: string, name: string): Promise<string> {
+  const { name: stem, ext } = parse(name);
+  const hashed = `${stem}-${contentHash(await fs.readFile(join(folder, name)))}${ext}`;
+  await fs.rename(join(folder, name), join(folder, hashed));
+  return hashed;
+}
+
+/** Puts the player in `aula-npm/`. The page template (`index.html`) and the service worker of
+ * isolation stay at the root: the worker controls only the pages below its own folder. The
+ * root page names the files of `aula-npm/`.
+ *
+ * Then no file of the player changes, so the player lite, the licenses and the worker get the hash
+ * of their bytes in their names. The page and the manifest name the worker, and `PLAYER_FILES`
+ * names the player lite. */
 function npmFolder(): Plugin {
   return {
     name: "aula-npm-folder",
@@ -249,16 +280,24 @@ function npmFolder(): Plugin {
     enforce: "post",
     async writeBundle(output) {
       if (output.dir == null) this.error("the build has no output folder");
-      const keep = new Set(["index.html", "isolation.js", "aula-npm"]);
+      const keep = new Set(["index.html", ISOLATION, "aula-npm"]);
       const npm = join(output.dir, "aula-npm");
       await fs.mkdir(npm, { recursive: true });
       for (const name of await fs.readdir(output.dir)) {
         if (keep.has(name) || name.startsWith(".")) continue;
         await fs.rename(join(output.dir, name), join(npm, name));
       }
-      const page = join(output.dir, "index.html");
-      const html = await fs.readFile(page, "utf8");
-      await fs.writeFile(page, html.replaceAll("./assets/", "./aula-npm/assets/"));
+      const lite = await hashName(npm, "lite.html");
+      await fs.writeFile(join(output.dir, PLAYER_FILES), JSON.stringify({ lite }));
+      await hashName(npm, LICENSES);
+      for (const name of await fs.readdir(join(npm, NOTICES))) await hashName(join(npm, NOTICES), name);
+      const isolation = await hashName(output.dir, ISOLATION);
+      for (const name of ["index.html", MANIFEST]) {
+        const file = join(output.dir, name);
+        const text = await fs.readFile(file, "utf8");
+        if (!text.includes(ISOLATION)) this.error(`${name} does not name ${ISOLATION}`);
+        await fs.writeFile(file, text.replaceAll(ISOLATION, isolation).replaceAll("./assets/", "./aula-npm/assets/"));
+      }
     },
   };
 }
@@ -288,11 +327,10 @@ function providedModules(): Plugin {
 }
 
 /** The notices of the third-party code and data in the wasm and data files that the page copies
- * (#1603), next to `third-party-licenses.md` (the packages that the build inlines), in
- * `third-party-licenses/`: the engine component (Skia PathOps, eSpeak NG and its data, the fonts),
- * the G2P data (misaki, spaCy), the Rust crates of the wasm and the Phonon runtime's own
- * third-party code. The same sources and
- * names as `dist/licenses/` of the npm packages. */
+ * (#1603), next to `LICENSES` (the packages that the build inlines), in the folder `NOTICES`: the
+ * engine component (Skia PathOps, eSpeak NG and its data, the fonts), the G2P data (misaki, spaCy), the Rust crates of the wasm and the Phonon runtime's own
+ * third-party code. The same sources as `dist/licenses/` of the npm packages, and the same names
+ * with a hash (`npmFolder`). */
 function thirdPartyNotices(): Plugin {
   const notices: Record<string, string> = {
     "aula-voice-g2p-NOTICE.txt": here("../../crates/aula-voice-g2p/NOTICE"),
@@ -313,7 +351,7 @@ function thirdPartyNotices(): Plugin {
     apply: "build",
     generateBundle() {
       for (const [name, from] of Object.entries(notices)) {
-        this.emitFile({ type: "asset", fileName: `third-party-licenses/${name}`, source: readFileSync(from) });
+        this.emitFile({ type: "asset", fileName: `${NOTICES}/${name}`, source: readFileSync(from) });
       }
     },
   };
@@ -329,9 +367,9 @@ function thirdPartyNotices(): Plugin {
  * (`lite.html`, src/main-lite.ts) is `assets/<id>/lite.js`.
  *
  * `<id>` is the build's id (`buildFolder`). The other chunks and assets have a hash of their
- * content in their names, in `assets/`. Thus the pages are the only files with a fixed name, and
- * a browser that has an old copy of a file in its cache never mixes it with the files of a new
- * build (#504). The build copies the one Tailwind CSS file of the repository (#2156). The React
+ * content in their names, in `assets/`. The player lite, the licenses and the service worker of
+ * isolation have one too (`npmFolder`). Thus a browser that has an old copy of a file in its cache
+ * never mixes it with the files of a new build (#504). The build copies the one Tailwind CSS file of the repository (#2156). The React
  * part of the page (src/pages/, #1281) goes through the React Compiler (Babel, before Oxc strips
  * the types and makes the JSX calls of the automatic runtime). The base is `./`: each page of a site
  * has a `<base href>` at the site root, so the build works at each path. The site has a page for
@@ -385,7 +423,7 @@ export async function appBuild(options: { root: string; outDir: string }): Promi
       manifest: true,
       // The license texts of the packages that the build inlines (MathJax, React, …): `aula site`
       // copies them into each site with the page, and `thirdPartyNotices` the rest (#1603).
-      license: { fileName: "third-party-licenses.md" },
+      license: { fileName: LICENSES },
       modulePreload: {
         polyfill: false,
         // `pool-worker.js` is an entry chunk that runs in a Web Worker (no `document`): keep
