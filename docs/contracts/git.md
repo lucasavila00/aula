@@ -40,17 +40,18 @@ Publish and Close keep the draft branch and archive its head. A later push to th
 
 aula-cloud checks each push before it changes the repository. If one check fails, aula-cloud refuses the whole push and changes nothing.
 
-| Reason for refusal | How to proceed |
-| --- | --- |
-| The push changes several refs. | Push one draft at a time. |
-| The destination is `main`, a tag or another ref outside the draft branches. | Push a draft under `refs/heads/`. Publish the draft to update `main`. |
-| The push deletes a branch. | Close the draft in the app. |
-| The new commit omits the current draft head from its history. | Merge the current head to permit a fast-forward, or use a new draft name. |
-| A new commit has a committer email different from the token's email. | Set the committer email to match the token and correct the affected commits. The author can differ. |
-| The request has several authorization headers. | Send one header with one token. |
-| The token is invalid or expired. | Obtain a new token. |
+The server reports a refused ref with `ng` and a token error with `ERR`. The table gives examples of the messages. Clients must use the status and reason. The wording can change.
 
-The server reports a refused ref with `ng` and a token error with `ERR`. Clients can display these errors differently.
+| Check | A push passes when | A push is refused when | Example message |
+| --- | --- | --- | --- |
+| One draft | It changes one ref. | It changes two or more refs. | `push one draft at a time: git push origin <draft>` |
+| Not main | The ref is not `refs/heads/main`. | The ref is `refs/heads/main`. | `main is protected: push a draft, then publish` |
+| A branch | The ref starts with `refs/heads/`. | The ref is a tag or another kind of ref. | `push a draft: a ref of refs/heads/` |
+| No delete | The push gives the draft a new commit. | The push deletes the draft. | `a draft is never deleted: close it in the app` |
+| Forward only | The new commit has the old head of the draft in its history. | The new commit does not have the old head. This is a force push, or a new draft with a name that is already used. | `the draft <draft> has commits that this push does not have: merge them (git pull --no-rebase) and push again, or push to a new name, for example <draft>-2` |
+| Committer | The committer email of each new commit is the email of the token. The author is not checked. | A new commit has another committer email. | `commit <commit> has the committer <other>, but this token is for <email>. Run: git config user.email <email>, then amend the commit and push again.` |
+| One token | The request has one `Authorization` header. | The request has two `Authorization` headers. | `this request has two Authorization headers. A clone keeps one token: …` |
+| Token | The token is valid. | The token is expired or wrong. | `the aula-cloud token of this clone expired. Call the tool remote of aula-cloud …` |
 
 ## A publish
 
@@ -91,4 +92,35 @@ Squashed: <commit> <subject>
 
 The lines are in this order. A line break inside a value becomes a space.
 
-The [version parser](../../packages/aula-cloud-core/src/version.ts) reads these lines from the published commit. Use the full 40-character commit IDs for `Source` and `Squashed`.
+Use full commit IDs for `Source` and `Squashed`. Each ID has 40 lowercase hexadecimal characters. Use one space after each colon. When a commit has no subject, end its `Squashed` line immediately after its ID.
+
+The title must be nonempty and have no leading or trailing whitespace. Each trailer must have a value. Reject missing, unknown or out-of-order trailers. Only `Squashed` can occur more than once. The writer ends the message with a newline. A reader ignores trailing newlines.
+
+### The version, as data
+
+Each published commit must produce the record below. Number the first commit 1. Increase the number by one for each subsequent commit on the first-parent history of `main`. Return the newest version first.
+
+The [writer and parser](../../packages/aula-cloud-core/src/version.ts) must conform to this definition.
+
+```ts
+interface Version {
+  /** `<version>`: 1 for the first commit of main. */
+  number: number;
+  /** The first line of the message. */
+  title: string;
+  /** The `Draft:` line. */
+  draft: string;
+  /** The `Source:` line: a commit of the draft. */
+  source: string;
+  /** The `Published-by:` line. */
+  publishedBy: string;
+  /** The `Aula:` line. */
+  aula: string;
+  /** The `Squashed:` lines, oldest first. */
+  squashed: { commit: string; subject: string }[];
+  /** The committer time of the commit, ISO 8601. */
+  date: string;
+  /** The commit of main. */
+  commit: string;
+}
+```
