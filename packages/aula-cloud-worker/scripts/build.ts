@@ -8,16 +8,19 @@
 // the tool show (../aula-cloud-client/dist/card.html) as the constant CARD_HTML (src/show.ts). It copies the web app (../aula-cloud-client/dist/app/) into
 // dist/public/app/: the static assets of an install, served at /app/. The names of the script and
 // the style have a hash of their content: Vite's manifest gives them, for the constants APP_SCRIPT
-// and APP_STYLE (src/inertia.ts), and stays out of dist/. The license file of each
+// and APP_STYLE (src/inertia.ts), and stays out of dist/. It writes dist/public/_headers, with which
+// Cloudflare sets the headers of these files. The license file of each
 // package that the bundles inline goes into dist/licenses/: the client's licenses are copied, and
 // the license of each package that the Worker inlines is written. A package with no license file
 // gets a note of its license field; a package with neither stops the build.
 import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { faviconLink } from "aula-engine/mark";
 import * as esbuild from "esbuild-wasm";
+
+import { ISOLATION } from "../src/isolation.ts";
 
 const PACKAGE = fileURLToPath(new URL("..", import.meta.url));
 const CLIENT = join(PACKAGE, "../aula-cloud-client/dist");
@@ -76,6 +79,17 @@ cpSync(join(PACKAGE, "../aula-engine/src/cloud/generated", CLOUD_WASM), join(DIS
 // The web app and the licenses of the packages that it inlines, from aula-cloud-client.
 cpSync(join(CLIENT, "app"), join(DIST, "public/app"), { recursive: true });
 rmSync(join(DIST, "public/app/.vite"), { recursive: true });
+// Cloudflare serves these files with no run of the Worker, with the headers of _headers. The name of
+// each file has a hash of its content, so a browser keeps it. Each file has its own rule: a rule for
+// `/app/*` also sets its headers on the 404 of an unknown file, which a browser must not keep.
+// Cloudflare reads 100 rules at most.
+const headers = [["Cache-Control", "public, max-age=31536000, immutable"], ...ISOLATION]
+  .map(([name, value]) => `  ${name}: ${value}\n`)
+  .join("");
+const appFiles = readdirSync(join(DIST, "public/app"), { recursive: true, withFileTypes: true })
+  .filter((entry) => entry.isFile())
+  .map((entry) => relative(join(DIST, "public"), join(entry.parentPath, entry.name)));
+writeFileSync(join(DIST, "public/_headers"), appFiles.map((file) => `/${file}\n${headers}`).join(""));
 cpSync(join(CLIENT, "licenses"), join(DIST, "licenses"), { recursive: true });
 mkdirSync(join(DIST, "licenses"), { recursive: true });
 // The licenses of the Rust crates in the wasm of the cloud component that the Worker ships: it

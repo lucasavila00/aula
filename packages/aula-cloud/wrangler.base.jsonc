@@ -13,11 +13,11 @@
   "observability": { "enabled": true },
   // A deploy stops when the Worker does not have this secret.
   "secrets": { "required": ["OIDC_CLIENT_SECRET"] },
-  // The web app.
+  // The files of the web app. Cloudflare serves them, with the headers of dist/public/_headers: the
+  // Worker runs for each other path.
   "assets": {
     "directory": "../node_modules/@beff/aula-cloud/dist/public",
-    "binding": "ASSETS",
-    "run_worker_first": true,
+    "run_worker_first": ["/*", "!/app/*"],
   },
   // With no name and no ID, the first deploy makes the bucket, the database and the namespace.
   "r2_buckets": [{ "binding": "BUNDLES" }],

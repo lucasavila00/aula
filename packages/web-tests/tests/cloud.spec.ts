@@ -1753,6 +1753,26 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     // The names of the script and the style have a hash of their content.
     await expect(page.locator('head link[rel="stylesheet"]')).toHaveAttribute("href", /^\/app\/app-[\w-]{8}\.css$/);
     await expect(page.locator("head script[src]")).toHaveAttribute("src", /^\/app\/app-[\w-]{8}\.js$/);
+    // Cloudflare serves them with no session, and the browser keeps them for one year.
+    const files = await page
+      .locator('head link[rel="stylesheet"], head script[src]')
+      .evaluateAll((all) => all.map((one) => one.getAttribute("href") ?? one.getAttribute("src") ?? ""));
+    expect(files).toHaveLength(2);
+    for (const file of files) {
+      const answer = await fetch(`${APP}${file}`);
+      expect(answer.status, file).toBe(200);
+      expect(Object.fromEntries(answer.headers), file).toMatchObject({
+        "cache-control": "public, max-age=31536000, immutable",
+        "cross-origin-opener-policy": "same-origin",
+        "cross-origin-embedder-policy": "require-corp",
+        "cross-origin-resource-policy": "same-origin",
+      });
+    }
+    // The browser does not keep the 404 of an unknown file, and it is not a page.
+    const unknown = await fetch(`${APP}/app/app-00000000.js`);
+    expect(unknown.status).toBe(404);
+    expect(unknown.headers.get("cache-control")).toBeNull();
+    expect(await unknown.text()).toBe("");
     const home = page.locator(".aula-top-bar").getByRole("link", { name: "Home", exact: true });
     await expect(home.locator("svg")).toHaveAttribute("viewBox", "0 0 32 32");
     const loaded = loads;

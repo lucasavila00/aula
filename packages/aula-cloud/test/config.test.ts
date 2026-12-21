@@ -11,6 +11,12 @@ import { wranglerConfig } from "../src/config.ts";
 const BASE = readFileSync(new URL("../wrangler.base.jsonc", import.meta.url), "utf8");
 const EXAMPLE = readFileSync(new URL("../example/aula-cloud.jsonc", import.meta.url), "utf8");
 
+/** The files of the web app, which Cloudflare serves with no run of the Worker. */
+const ASSETS = {
+  directory: "../node_modules/@beff/aula-cloud/dist/public",
+  run_worker_first: ["/*", "!/app/*"],
+};
+
 const LIMITS = {
   buildsPerPersonPerHour: 20,
   buildsAtOnce: 4,
@@ -47,6 +53,7 @@ test("the example gives the routes and the vars, and keeps the base config", () 
   });
   expect(Reflect.get(Object(config), "ratelimits")).toBeUndefined();
   expect(Reflect.get(Object(config), "main")).toBe("../node_modules/@beff/aula-cloud/dist/worker.js");
+  expect(Reflect.get(Object(config), "assets")).toEqual(ASSETS);
   expect(Reflect.get(Object(config), "observability")).toEqual({ enabled: true });
   expect(config).not.toHaveProperty("placement");
   expect(Reflect.get(Object(config), "ai")).toEqual({ binding: "AI" });
@@ -58,6 +65,7 @@ test("--dev binds AI to the entrypoint DevAI of the Worker", () => {
   expect(Reflect.get(Object(config), "services")).toEqual([
     { binding: "AI", service: "aula-cloud", entrypoint: "DevAI" },
   ]);
+  expect(Reflect.get(Object(config), "assets")).toEqual(ASSETS);
 });
 
 test("traces: true turns on the traces", () => {
