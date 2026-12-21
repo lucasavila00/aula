@@ -113,6 +113,8 @@ export type PipelineDetail = PipelineRow & {
     readonly state: "waiting" | "running" | "passed" | "failed" | "stopped";
     readonly started_at: string | null | undefined;
     readonly ended_at: string | null | undefined;
+    /** The seconds from its start to its end, when it ended. */
+    readonly seconds: number | null | undefined;
     readonly error: string | null | undefined;
     readonly copied_from: string | null | undefined;
   }[];
