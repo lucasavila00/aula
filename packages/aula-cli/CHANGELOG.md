@@ -1,5 +1,15 @@
 # @beff/aula-cli
 
+## 0.47.0
+
+### Minor Changes
+
+- e707b79: The English aula voice is now `aula/george`, a British male voice (aula-voice v0.0.1-george, taught by Ming-3.0-tts, MIT). It is the default voice of `en`. `aula/emma` is removed: change `aula/emma` to `aula/george` in your themes. The weight files of the three aula voices are new (20.3 MB each): aula downloads them again one time.
+
+### Patch Changes
+
+- 121c449: The Info dialog of the player shows the name of the voice that speaks the video, as the Narrator row shows it. It does not show the versions of aula and aula-voice, the commit or the voice id. The bug report still has them.
+
 ## 0.46.0
 
 ### Minor Changes

@@ -1,5 +1,26 @@
 # @beff/aula-cloud
 
+## 0.47.0
+
+### Minor Changes
+
+- b8dc302: `aula-cloud.jsonc` has the optional field `placement`: the cloud region that is nearest to the D1 database of the install, for example `"gcp:us-south1"`. The Worker then runs near its database, and the pages of an install whose database is far from its people load faster. `OPERATING.md` shows how to find the region.
+- 996fd8a: The draft page and the version page have the same two tabs: **Changes**, the default, and **Videos**. The Videos tab has its own URL (`?view=videos`). It shows each video with its thumbnail, its length and its numbered chapters with their start times. A click on the thumbnail plays the video, and a click on a chapter plays it from that chapter. **Publish** and **Close** are in the header of the draft page. When the newest build failed or runs, a banner links to its build page, and Publish is disabled. Outside code mode, the pages show no commits. The version page links to its draft by the name of the draft.
+- e707b79: The English aula voice is now `aula/george`, a British male voice (aula-voice v0.0.1-george, taught by Ming-3.0-tts, MIT). It is the default voice of `en`. `aula/emma` is removed: change `aula/emma` to `aula/george` in your themes. The weight files of the three aula voices are new (20.3 MB each): aula downloads them again one time.
+- 9185645: The narrators of a video are in its source (`theme.narration`) and the voices of the install. To change them, edit `theme.narration` and push. The watch page has no narrator panel, the MCP tool `narrators` is removed, and a pipeline no longer changes the narrators of a built commit. The viewer picks any pre-narrator in the voice menu of the player.
+- 6516106: A project has a name and an ID. **New project** asks for both, and the ID follows the name until the person edits it. The pages, the top bar and the cards of `show` show the name. The git URL, the links and `aula.json` have the ID, which never changes. The menu of a project has **Rename**, which changes only the name. The MCP tool `remote` has the optional argument `name` for a new repository, and `list` shows each repository as `<name> (<id>)`. A project with no name shows its ID.
+
+  A draft is renamed in the same way: **Rename draft** in the menu of the top bar opens the same dialog. The name in the top bar is plain text.
+
+  On a desktop, the dialogs of **Rename** and **Archive** are a centred box, not a sheet as wide as the window.
+
+- eaf5a69: The top bar has one rule. On the page of a video, it shows the name of the video. On every other page of a project (a draft, a version, a commit, a build), it shows the name of the project. The heading of the page says which draft, version, commit or build it is. The options menu of a video of a draft has a link to the draft.
+
+### Patch Changes
+
+- fe40545: The web app has aula's mark as its favicon and as the home button of the top bar.
+- 1096594: Publish in the web app now stays on the draft page, which shows Published and the version that it made. It does not open the new version page.
+
 ## 0.46.0
 
 ### Minor Changes
