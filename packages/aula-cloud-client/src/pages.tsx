@@ -1775,90 +1775,6 @@ export function Pipeline(props: PipelineProps & { readonly capabilities: Capabil
 
 /** The page of a video link: the app's top bar, then the video in a frame of the media origin.
  * The address bar keeps the app's URL. */
-function NarratorControls({
-  capabilities,
-  repository,
-  video,
-  choices,
-}: {
-  capabilities: Capabilities<CloudInertiaCapability>;
-  repository: string;
-  video: string;
-  choices: NonNullable<VideoProps["choices"]>;
-}) {
-  const options = choices.offered.filter((voice) => voice.provider !== "local");
-  const [initial, setInitial] = useState(
-    options.some((voice) => voice.id === choices.narrator) ? choices.narrator : "",
-  );
-  const [selected, setSelected] = useState(
-    choices.preNarrators.filter((id) => options.some((voice) => voice.id === id)),
-  );
-  const retry = useAction(capabilities, "/actions/pipeline/retry");
-  const save = () =>
-    void retry.submit({
-      project: repository,
-      commit: choices.commit,
-      kind: "build",
-      n: choices.n,
-      redirect: "pipeline",
-      from: "narration",
-      change: { video, narrator: initial, preNarrators: selected },
-    });
-  return (
-    <details className="border-b border-kumo-hairline px-4 py-2 text-sm">
-      <summary className="cursor-pointer">Narrators · {choices.narrator}</summary>
-      <div className="flex flex-col gap-3 py-3">
-        <label>
-          Initial narrator{" "}
-          <select
-            className="bg-kumo-base p-1"
-            value={initial}
-            onChange={(event) => {
-              const id = event.currentTarget.value;
-              setInitial(id);
-              if (!selected.includes(id)) setSelected([...selected, id]);
-            }}
-          >
-            {initial === "" && (
-              <option value="" disabled>
-                Choose an available narrator
-              </option>
-            )}
-            {options.map((voice) => (
-              <option key={voice.id} value={voice.id}>
-                {voice.name} ({voice.id}) · {voice.provider}
-              </option>
-            ))}
-          </select>
-        </label>
-        <fieldset className="max-h-48 overflow-auto">
-          <legend>Pre-narrators</legend>
-          {options.map((voice) => (
-            <label key={voice.id} className="flex items-center gap-2 py-1">
-              <input
-                type="checkbox"
-                checked={selected.includes(voice.id)}
-                disabled={initial === voice.id}
-                onChange={(event) =>
-                  setSelected(
-                    event.currentTarget.checked ? [...selected, voice.id] : selected.filter((id) => id !== voice.id),
-                  )
-                }
-              />
-              {voice.name} · {voice.id} · {voice.provider} · {voice.description}
-            </label>
-          ))}
-        </fieldset>
-        <div>
-          <Button variant="primary" disabled={initial === ""} loading={retry.pending} onClick={save}>
-            Update narration for this commit
-          </Button>
-        </div>
-      </div>
-    </details>
-  );
-}
-
 export function Video(props: VideoProps & { readonly capabilities: Capabilities<CloudInertiaCapability> }) {
   const { capabilities, bar, title, frame } = props;
   const { url } = usePage();
@@ -1871,15 +1787,6 @@ export function Video(props: VideoProps & { readonly capabilities: Capabilities<
         onSignOut={() => signOut(capabilities)}
         onCodeModeChange={(on) => changeCodeMode(capabilities, on, url)}
       />
-      {props.choices != null && (
-        <NarratorControls
-          key={props.choices.commit + ":" + String(props.choices.n) + ":" + props.video}
-          choices={props.choices}
-          capabilities={capabilities}
-          repository={props.repository}
-          video={props.video}
-        />
-      )}
       <main className="min-h-0 flex-1">
         <VideoFrame title={title} src={frame} full />
       </main>
