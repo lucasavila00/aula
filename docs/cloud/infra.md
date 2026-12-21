@@ -14,7 +14,7 @@ An install of aula-cloud runs on one Cloudflare account. This document lists eac
 
 | Product | Binding | Resource name | What the install keeps or does with it |
 | --- | --- | --- | --- |
-| Workers | | `aula-cloud` | The Worker: the web app, the MCP server, the git server, the media origin and the API of the pipelines. It has two custom domains, the hosts of `app` and `media`. |
+| Workers | | `aula-cloud` | The Worker: the web app, the MCP server, the git server, the media origin and the API of the pipelines. It has two custom domains, the hosts of `app` and `media`. It runs near each person, or near the region that `placement` of `aula-cloud.jsonc` names. |
 | Workers Static Assets | `ASSETS` | (in the Worker) | The files of the web app. |
 | Workers Logs | | (in the Worker) | The logs of the Worker, its Durable Objects and its Workflow. The traces too, when `aula-cloud.jsonc` sets `traces`. |
 | R2 | `BUNDLES` | `aula-cloud-bundles` | The sites of the builds, the players, the pipeline files, the narration cues and the copies of aula's CDN files. |
