@@ -1,5 +1,52 @@
 # @beff/aula-method
 
+## 0.45.0
+
+### Minor Changes
+
+- 020624f: aula-cloud stores and serves each file of a site by the first folder of its path. The player in `aula-npm/` is public at `/aula-npm/<id>/` and at `aula-npm/` of each site. aula's CDN files are public at `/aula-cdn/<key>` on the app and the media origin. Every other path is behind sign-in. In R2, the player is at `npm/blobs/<sha256>` and `npm/<id>.json`, and a CDN file at `cdn/<key>`.
+
+  The metadata file of `aula site --json-metadata` (contract 1) names the player as `npm` (`id` and `lite`) and the CDN files as `cdn`. The host data `aula-host.json` names the base URL of the CDN files as `cdn`. A build sends `aula-npm/` only when the install does not have the player `npm.id`, and the Worker refuses a player whose files do not have that id. With `cloud` in `aula.json`, the CLI and the pages load the CDN files from `<cloud>/aula-cdn/<key>`.
+
+- 3c2425f: Set the initial narrator with `theme.narration.narrator`. List the voices a host prepares in `theme.narration.preNarrators`. The list defaults to the initial narrator alone. `aula check` reports `narrator-not-pre-narrated` if the list omits the initial narrator.
+- 6503725: A CDN file now has one URL shape: `<origin>/aula-cdn/<key>`. The origin is aula's host, or the `cloud` of `aula.json`. This is a breaking change: old URLs of aula's host at `/<key>` are not used. The old files stay in R2 and in the manifest, and nothing reads them.
+- 518e8b4: Build sites without audio. Use aula narrate to make missing cues and choose the initial narrator and pre-narrators for each hosted video. The full player also offers live voices.
+- c546cdf: `aula build` is removed. `aula site <out>` is the only command that makes a site.
+
+  `aula site` takes optional cloud arguments. Each is independent of the others. `--narration <url>` narrates with the voice of that aula-cloud install. `--json-metadata <file>` writes the metadata file of contract 1, with the snapshot. A check error is then not a failed command. `--thumbnails <folder>` writes a PNG of each video into `<folder>/<id>.png`, and the metadata file names each path.
+
+  A plain `aula site` works as before. It draws no picture.
+
+  The cloud build runs `npm ci` and one `aula site` command:
+
+  ```sh
+  aula site dist --narration http://narration --json-metadata aula-build.json --thumbnails /tmp/aula-thumbnails
+  ```
+
+  The Worker reads each thumbnail from the metadata file. It stores each PNG at the same R2 key as before.
+
+- 115d26b: Contract 1 makes `thumbnail`, `times.narration` and `narration` required. A field with no value is `null`. It is never absent.
+
+  `aula site --json-metadata` writes each of the three fields. Without `--thumbnails`, `thumbnail` is `null`. Without `--narration`, `times.narration` and `narration` are `null`.
+
+- 29f6f70: `aula site <out>` writes each kind of file into its own folder. The player goes into `aula-npm/`. CDN copies go into `aula-cdn/<key>` only with `--copy-cdn`. User content stays in every other path.
+
+  `aula web` serves the CDN files at `aula-cdn/<key>`. With `--json-metadata`, `player.files` lists the `aula-npm/` paths.
+
+### Patch Changes
+
+- 43883c7: Remove `reference/build.md`. The contract between aula and aula-cloud is now `docs/contracts/build-play.md` in the aula repository.
+- 64cd073: Select cloud voices for builds in `aula-cloud.jsonc`. When `aula.json` sets `cloud`, choose an enabled cloud voice as the initial narrator and include it in the prepared voices. Both players use the saved audio.
+- fc975e3: The method docs keep only what the agent that makes a video uses.
+
+  `reference/cli.md` no longer documents `--snapshot` or `aula diff`. aula-cloud uses those.
+
+  `reference/cli.md` and `reference/site.md` no longer document `--narration`, `--json-metadata` and `--thumbnails`. A host uses those options.
+
+  `reference/site.md` no longer gives the kind of each site file, the CDN URL rule, or the fields of `aula-bundle.json`. A host uses those facts.
+
+  `METHOD.md` no longer names the source files of a checkout of aula.
+
 ## 0.44.0
 
 ### Patch Changes

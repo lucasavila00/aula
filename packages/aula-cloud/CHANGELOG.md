@@ -1,5 +1,70 @@
 # @beff/aula-cloud
 
+## 0.45.0
+
+### Minor Changes
+
+- 1adccdc: The aula-cloud web app has one typed declaration of its pages and actions (`aula-inertia`). The Worker checks each action body and each page query, and the web app checks the props of each page: props of the wrong type show the error screen with the name of the page and of the prop. The actions moved to `/actions/…` paths with a JSON body (for example `/actions/draft/publish` with `repository`, `branch` and `commit`); `POST /projects`, `DELETE /projects/<repository>`, the actions on a draft page, `/repositories/…/retry`, `/preferences` and `/logout` are gone. The diff of a video of a draft is at `/projects/<repository>/changes/<video>/<draft>`, and the diff of a video of a version at `/projects/<repository>/history/<n>/changes/<video>`.
+- 020624f: aula-cloud stores and serves each file of a site by the first folder of its path. The player in `aula-npm/` is public at `/aula-npm/<id>/` and at `aula-npm/` of each site. aula's CDN files are public at `/aula-cdn/<key>` on the app and the media origin. Every other path is behind sign-in. In R2, the player is at `npm/blobs/<sha256>` and `npm/<id>.json`, and a CDN file at `cdn/<key>`.
+
+  The metadata file of `aula site --json-metadata` (contract 1) names the player as `npm` (`id` and `lite`) and the CDN files as `cdn`. The host data `aula-host.json` names the base URL of the CDN files as `cdn`. A build sends `aula-npm/` only when the install does not have the player `npm.id`, and the Worker refuses a player whose files do not have that id. With `cloud` in `aula.json`, the CLI and the pages load the CDN files from `<cloud>/aula-cdn/<key>`.
+
+- 961e8fa: Each build has a pipeline with site and narration steps. Retry resumes at the first step that did not pass. Use the pipeline page or give the retry tool a pipeline id and an optional starting step. Reset the install before deploying this release.
+- f50fd1b: Publish keeps the draft commit and the base of the reviewed changes in each version. Give the MCP tool `publish` the `commit` and `base` from `list` (`none` for the first base). If `main` moved, merge it into the draft, push and review the new changes before you publish.
+- c564695: A draft of aula-cloud is a branch with a name. The branch is its id in git, and the name is what people read. The first push of a branch names the draft from the subject of its first new commit. A person renames the draft on its page in the web app, with a click on the name in the top bar. The name lives in the D1 table `drafts`, which is made on first use; a draft with no row shows its branch.
+
+  The MCP tool `publish` takes no title: the title of the new version is the name of the draft at publish time. The web app has one **Publish** button, with no title field. The MCP tool `list` shows each draft as `<name> (<branch>) @<commit>`.
+
+- 64cd073: Select cloud voices for builds in `aula-cloud.jsonc`. When `aula.json` sets `cloud`, choose an enabled cloud voice as the initial narrator and include it in the prepared voices. Both players use the saved audio.
+- 6503725: A CDN file now has one URL shape: `<origin>/aula-cdn/<key>`. The origin is aula's host, or the `cloud` of `aula.json`. This is a breaking change: old URLs of aula's host at `/<key>` are not used. The old files stay in R2 and in the manifest, and nothing reads them.
+- 40b0cf3: aula-cloud stores its pipelines with generic types: each step is one entry of `StepTypes` and one name in a plan of `PLANS`. The step rows, the step files (`pipelines/<pipeline id>/steps/<step>.json`), the pipeline file and the states follow from them. An install resets its pipeline data.
+- 518e8b4: Build sites without audio. Use aula narrate to make missing cues and choose the initial narrator and pre-narrators for each hosted video. The full player also offers live voices.
+- c546cdf: `aula build` is removed. `aula site <out>` is the only command that makes a site.
+
+  `aula site` takes optional cloud arguments. Each is independent of the others. `--narration <url>` narrates with the voice of that aula-cloud install. `--json-metadata <file>` writes the metadata file of contract 1, with the snapshot. A check error is then not a failed command. `--thumbnails <folder>` writes a PNG of each video into `<folder>/<id>.png`, and the metadata file names each path.
+
+  A plain `aula site` works as before. It draws no picture.
+
+  The cloud build runs `npm ci` and one `aula site` command:
+
+  ```sh
+  aula site dist --narration http://narration --json-metadata aula-build.json --thumbnails /tmp/aula-thumbnails
+  ```
+
+  The Worker reads each thumbnail from the metadata file. It stores each PNG at the same R2 key as before.
+
+- 115d26b: Contract 1 makes `thumbnail`, `times.narration` and `narration` required. A field with no value is `null`. It is never absent.
+
+  `aula site --json-metadata` writes each of the three fields. Without `--thumbnails`, `thumbnail` is `null`. Without `--narration`, `times.narration` and `narration` are `null`.
+
+- 1fb50bc: `aula site --narration` now only turns narration on. It takes no URL.
+
+  `--narrator-url <url>` is the base URL of the narration service of the host. It needs `--narration`. `--narrator-url` without `--narration` is a wrong argument.
+
+  The host command is:
+
+  ```sh
+  aula site dist --narration --narrator-url <url> --json-metadata aula-build.json --thumbnails <folder>
+  ```
+
+### Patch Changes
+
+- b3caca7: Check for unused and unreachable code in the TypeScript packages. Video and kit code keep the same checks.
+- 6516c73: The profile menu of aula-cloud now says Code mode. The page data, the `POST /preferences` body and the D1 column use the names `codeMode` and `code_mode`. The project is v0. There is no migration. After a deploy, a person turns Code mode on again.
+- e41fc4c: The D1 tables of aula-cloud use one name for each thing. The `jobs` table names the repository `repository`. The archive time is `archived_at`. The project is v0. There is no migration. Reset the install of aula-cloud after the deploy (ADR 27).
+- f08f5dd: The Drafts page of aula-cloud is one table. The columns are Draft, Id and Updated. A state dot sits before the name. A row opens the draft page. The draft page has an Open player button. That button opens the site of the draft. A site with more than one video shows its list of videos at `/r/<repository>/@<commit>/`.
+- 7f65083: An error answer of the aula-cloud web app to a visit inside the app is now an Error page with the top bar and the message, and the same HTTP status. A request outside the app keeps the plain text answer.
+- 5c8bcc4: Keep the start time of a video and the selected app tab through sign-in. A link to a single-video commit also starts at the requested time.
+- 2366a54: Recover the site snapshot after a pipeline restart so a passed build remains available for publishing.
+- 49bbd00: The player, the playlist and the pages of aula-cloud draw each icon from one `Icon` of aula-ui. A name that is not in the list is a type error. Each icon is an inline SVG.
+- 306b6c8: Show each prepared voice once. When a site lacks the initial voice, show an error and let the viewer choose an available narrator.
+- b50ee9c: The Changes section of a draft and of a version reads as text: the narration with its changed words, and a Picture changed mark. The snapshot has a picture hash, and `aula diff` gives paragraphs.
+- 699bb6f: Every tab of the aula-cloud web app has an icon. The shared Tabs component requires an icon on each tab. The Code tab uses a code icon.
+- c0e43a2: The version page now reads the versions of main from git when its cache does not have the version yet, for example right after the first publish.
+- 6c5ced5: The top bar of a video link of aula-cloud now fills the window. The home icon lines up with the left edge of the player. The avatar lines up with the right edge of the playlist. The other pages of the app keep the centred bar.
+- 62e7ba5: The top bar of a published video names the project and the video. A video pinned to a commit names the project and the video. With Code mode on, that pinned video also names the draft or the version. The build pages, the version pages and the History tab keep their path.
+- 5368a08: The Worker of aula-cloud has one capabilities bag: the clock, the network, and the bindings of workerd. Each function that needs I/O takes that bag and reads from it.
+
 ## 0.44.0
 
 ### Minor Changes
