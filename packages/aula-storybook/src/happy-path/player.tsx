@@ -1,4 +1,4 @@
-// The real player, stopped at a fixed moment: the page of a fixture video that `aula site` wrote
+// The real player, stopped at a fixed moment: the page of a fixture video that `aula build` wrote
 // (build-player-site.ts), in a frame. The frame is of the same origin, so the story does what a
 // viewer does: it moves the seek bar and clicks the buttons of the player. The player has no code
 // for the stories.

@@ -28,7 +28,7 @@ const BROWSERS_OF: Readonly<Record<string, readonly Browser[]>> = {
 export const runsIn = (file: string, browser: Browser): boolean =>
   (BROWSERS_OF[file] ?? ["chromium"]).includes(browser);
 
-/** The packages of the player groups: they serve the fixtures with `aula web` or `aula site` of the
+/** The packages of the player groups: they serve the fixtures with `aula dev` or `aula build` of the
  * CLI, which bundles the player. */
 const PLAYER = ["packages/aula-cli", "fixtures"];
 

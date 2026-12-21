@@ -4,7 +4,7 @@
 // tests replace only the I/O with plain fakes.
 //
 // `files` is the site that the entry injects: the site list (`site-<build id>.json`) and the
-// bundle of each video (`<video>/`), as `aula site` writes them and `aula web` serves them
+// bundle of each video (`<video>/`), as `aula build` writes them and `aula dev` serves them
 // (src/site-bundle.ts). The browser never bundles code.
 
 import type { Capabilities, Capability } from "@beff/diy";
@@ -29,7 +29,7 @@ import type { PageVoice } from "./narrator/serve.ts";
 import type { SettingStore } from "./settings.ts";
 import type { FromProcessor, ToProcessor } from "./worklet.ts";
 
-/** The site for the app (`aula site` and `aula web`): its list, and a prebuilt bundle for each
+/** The site for the app (`aula build` and `aula dev`): its list, and a prebuilt bundle for each
  * video. */
 export interface FilesLike {
   /** The URL of the site root: the code of each video bundle and the cues of the voice of
@@ -46,7 +46,7 @@ export interface FilesLike {
    * list shows before the engine loads; null when the bundle has diagnostics, and the build
    * worker lists them. */
   listing(): Promise<Either<Diagnostic[], Listing>>;
-  /** The host data of the page (`aula-host.json` of a site of `aula site`), read one time when the
+  /** The host data of the page (`aula-host.json` of a site of `aula build`), read one time when the
    * page opens; null on a page that has none. Another contract rejects with its one line. */
   host(): Promise<PageHost | null | undefined>;
   /** The absolute URL of the hosted file `file`, found by its SHA-256 in the hosted files of the

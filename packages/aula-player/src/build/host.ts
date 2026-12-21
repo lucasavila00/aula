@@ -2,7 +2,7 @@
 // aula-video (`localVideos`) over the page's workspace and the narrator, with its state
 // posted to the page.
 //
-// `aula site` and `aula web` supply a prebuilt bundle for each video: the build worker loads the
+// `aula build` and `aula dev` supply a prebuilt bundle for each video: the build worker loads the
 // engine and runs the bundle of the video. The browser never bundles code.
 //
 // The page gets a state after each change of the build, with only what changed: the animation of

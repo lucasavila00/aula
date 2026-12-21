@@ -301,7 +301,7 @@ async function checkTimelineOf(
 
 /** The model of `aula check` of `project` for the targets `given` (every chapter when none):
  * `videoTimeline`, with each warning as an error when the repository's `warningsAreErrors` is true.
- * `aula check` prints it, and every command that builds output (`site`, `export`) runs it first
+ * `aula check` prints it, and every command that builds output (`build`, `export`) runs it first
  * and stops on an error (ADR 10): `aula export` with `openMovesAreErrors`. */
 export function checkModel(
   capabilities: TimelineCapabilities,

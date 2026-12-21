@@ -138,12 +138,12 @@ export default AulaChapter({
         },
       ),
 
-      paragraph`aula web e aula export usam o mesmo narrador, então a página e o arquivo exportado têm os mesmos tempos.`(
+      paragraph`aula dev e aula export usam o mesmo narrador, então a página e o arquivo exportado têm os mesmos tempos.`(
         {
           sources: [SHARE, METHOD],
         },
       ),
-      say`O aula web e o aula export usam o mesmo narrador.`,
+      say`O aula dev e o aula export usam o mesmo narrador.`,
       show`a linha de tempo encolhe até virar a barra de reprodução de um quadro de vídeo dentro da janela azul do navegador, e o cursor corre por ela``60%`(
         (s) => {
           const parts = web.group.submobjects;

@@ -35,7 +35,7 @@ const input = (commit: string, pushedBy: string): PipelineStart => ({
 });
 const ANA = "ana@example.com";
 const PASSED = { _tag: "passed", site: "site" } as const;
-const FAILED = { _tag: "failed", error: "aula site failed" } as const;
+const FAILED = { _tag: "failed", error: "aula build failed" } as const;
 
 test("a commit gets one first pipeline, and a retry gets the next n only when the newest pipeline is ended", async () => {
   const db = memoryD1(async () => {});

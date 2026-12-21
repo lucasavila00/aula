@@ -114,7 +114,7 @@
         "test/fixtures/pool-tasks/*.ts",
         "test/fixtures/check-series/index.ts",
         "test/fixtures/check-series/04-unlisted/index.ts",
-        // The fixture of chapter-static-import: check-series.test.ts and site.test.ts run it by its path.
+        // The fixture of chapter-static-import: check-series.test.ts and build.test.ts run it by its path.
         "test/fixtures/static-chapter/index.ts",
         // The isolation fixture: check-series.test.ts checks the folder by its path.
         "test/fixtures/isolated/index.ts",
@@ -123,7 +123,7 @@
         "test/fixtures/assets/*/index.ts",
         "test/fixtures/assets/kit-src/card.js",
         "test/fixtures/assets/kit-src/missing.js",
-        // The site of the web tests' offline.spec.ts: `aula site` builds it by its folder path.
+        // The site of the web tests' offline.spec.ts: `aula build` makes it by its folder path.
         "test/fixtures/offline-site/index.ts",
         // The embed-items fixture: export.test.ts encodes the folder by its path.
         "test/fixtures/embed-items/index.ts",

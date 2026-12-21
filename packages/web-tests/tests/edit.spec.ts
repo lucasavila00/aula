@@ -7,8 +7,8 @@ import { FIXTURES } from "../fixtures.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
 import { press, twiceSpeed } from "../controls.ts";
 
-// The live edits of `aula web` (ADR 04): the tests of node.spec.ts that write files. They write a
-// broken chapter or kit file into fixtures/ (and the example kit) while the same `aula web
+// The live edits of `aula dev` (ADR 04): the tests of node.spec.ts that write files. They write a
+// broken chapter or kit file into fixtures/ (and the example kit) while the same `aula dev
 // fixtures` server serves them, so they run in their own group ("edit", playwright.config.ts),
 // after the node group of their browser (#1304): nothing reads that server while a file is broken.
 // The other groups read built sites, not those files, and can run next to them.

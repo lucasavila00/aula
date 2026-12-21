@@ -671,7 +671,7 @@ export const CASES: readonly StressCase[] = [
   {
     name: "many-chapters",
     builds:
-      "A project of n chapters of 4 paragraphs. One process renders them all, as `aula export` and `aula web` do.",
+      "A project of n chapters of 4 paragraphs. One process renders them all, as `aula export` and `aula dev` do.",
     sizes: [10, 20, 40],
     order: { n: 0 },
     sceneBudget: 32 * MIB,

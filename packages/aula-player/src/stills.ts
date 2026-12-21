@@ -2,7 +2,7 @@
 // a chapter on the estimated clock of its script and gives its scene and the frame of each
 // paragraph's still (build/host.ts); the render task paints them (render/still.ts). So the page has
 // one engine and one sampler, and paints no still two times: the pictures of each chapter are kept
-// for the life of the page, until the files of the site change (`aula web`).
+// for the life of the page, until the files of the site change (`aula dev`).
 //
 // The article asks for each still in the order of the page, and each chapter is asked for one time:
 // the first stills show when their chapter is drawn, before the chapters after them.

@@ -1160,9 +1160,9 @@ const typicalBuilds: PipelineRow[] = [
     1,
     "failed",
     "1 h ago",
-    "aula site",
+    "aula build",
     null,
-    "aula site failed:",
+    "aula build failed:",
   ),
 ];
 
@@ -1174,9 +1174,9 @@ const typicalPipelineDetail = (state: "passed" | "failed" | "running", project: 
     1,
     state,
     "2 min ago",
-    state === "failed" ? "aula site" : state === "running" ? "npm ci" : null,
+    state === "failed" ? "aula build" : state === "running" ? "npm ci" : null,
     state === "passed" ? 4 : null,
-    state === "failed" ? "aula site failed:" : null,
+    state === "failed" ? "aula build failed:" : null,
   );
   return {
     ...row,
@@ -1187,7 +1187,7 @@ const typicalPipelineDetail = (state: "passed" | "failed" | "running", project: 
         started_at: null,
         ended_at: null,
         seconds: state === "running" ? null : 37,
-        error: state === "failed" ? "aula site failed:" : null,
+        error: state === "failed" ? "aula build failed:" : null,
         copied_from: null,
       },
       {
@@ -1210,14 +1210,14 @@ const typicalPipelineDetail = (state: "passed" | "failed" | "running", project: 
           ? [
               { step: "wait", ms: 2000 },
               { step: "npm ci", ms: 31_000 },
-              { step: "aula site", ms: 4000 },
+              { step: "aula build", ms: 4000 },
             ]
           : [
               { step: "wait", ms: 2000 },
               { step: "npm ci", ms: 31_000 },
               { step: "aula check", ms: 6000 },
               { step: "narration", ms: 5000 },
-              { step: "aula site", ms: 4000 },
+              { step: "aula build", ms: 4000 },
             ],
   };
 };

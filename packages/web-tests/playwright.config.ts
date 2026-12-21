@@ -18,25 +18,25 @@ const base = 8768;
 const offline = 8769;
 const isolation = new URL(ISOLATION_SITE).port;
 /** The Vite config of the preview servers of the built sites: it sends the isolation headers, as
- * `aula web` does (vite-preview.config.ts). The isolation server below has none. */
+ * `aula dev` does (vite-preview.config.ts). The isolation server below has none. */
 const previewConfig = fileURLToPath(new URL("vite-preview.config.ts", import.meta.url));
 
-// The web app in Chromium, Firefox and WebKit (the engine of Safari). `aula web` and `aula site`
-// serve the same files (ADR 04): shared.spec.ts runs on `aula web` (the node group); the files of
-// the site are checked by site.test.ts of @beff/aula-cli and isolation.spec.ts plays its videos.
-// - "node": `aula web` in fixtures. shared.spec.ts, and what only `aula web` does: the files of its
+// The web app in Chromium, Firefox and WebKit (the engine of Safari). `aula dev` and `aula build`
+// serve the same files (ADR 04): shared.spec.ts runs on `aula dev` (the node group); the files of
+// the site are checked by build.test.ts of @beff/aula-cli and isolation.spec.ts plays its videos.
+// - "node": `aula dev` in fixtures. shared.spec.ts, and what only `aula dev` does: the files of its
 //   asset cache (node.spec.ts: the page narrates with the real aula-voice worker, with the weight
 //   file from the server; voices.spec.ts and settings-menu.spec.ts; pool.spec.ts;
 //   responsive.spec.ts: the layout of the page on a phone, a tablet and a desktop).
-//   The HTTP answers of `aula web` (its routes, headers and files) need no browser: web.test.ts of
+//   The HTTP answers of `aula dev` (its routes, headers and files) need no browser: dev.test.ts of
 //   @beff/aula-cli checks them.
-// - "edit": the same server as "node" (`aula web` in fixtures, its port), after the node project of
+// - "edit": the same server as "node" (`aula dev` in fixtures, its port), after the node project of
 //   its browser. Its tests (edit.spec.ts) write broken chapter and kit files into fixtures/ while
 //   that server serves them (#1304), so nothing may read it while a file is broken. The other
 //   groups read built sites, not those files, so they can run next to it.
 // - "pages": the site of fixtures/pages/. Its tests put a fake narrator in
 //   place of the narrator worker (aula-voice), so CI downloads no model.
-// - "site": the site of the fixtures, made by `aula site` in fixtures.
+// - "site": the site of the fixtures, made by `aula build` in fixtures.
 //   playback.spec.ts plays one example on it through each path of the player, with a fake
 //   narrator that the test controls; isolation.spec.ts (on its own server, with no isolation
 //   headers) the service worker of a static host and the error screen of a page that is not
@@ -56,7 +56,7 @@ const previewConfig = fileURLToPath(new URL("vite-preview.config.ts", import.met
 // - "base": the site of fixtures/series, served under a base path (`--base`). routes.spec.ts
 //   opens the URL of each video, and moves back and forward between the list and the videos;
 //   deep-links.spec.ts opens the links to a chapter and a time.
-// - "offline": the site of a project with music, made with `aula site --copy-cdn`.
+// - "offline": the site of a project with music, made with `aula build --copy-cdn`.
 //   offline.spec.ts plays it with the real narrator and the hosts of aula blocked (#958).
 //
 // build-sites.ts builds the sites that the selected groups read, all at the same time, before
@@ -210,7 +210,7 @@ export default defineConfig({
     ...(usesServerOf("node", "edit")
       ? [
           {
-            command: `pnpm aula web --port ${String(node)}`,
+            command: `pnpm aula dev --port ${String(node)}`,
             cwd: "../../fixtures",
             url: `http://127.0.0.1:${String(node)}/`,
             reuseExistingServer: false,
@@ -218,7 +218,7 @@ export default defineConfig({
             timeout: 120_000,
           },
           {
-            command: `pnpm aula web --port ${String(spanish)}`,
+            command: `pnpm aula dev --port ${String(spanish)}`,
             cwd: "../../fixtures/language-es",
             url: `http://127.0.0.1:${String(spanish)}/`,
             reuseExistingServer: false,

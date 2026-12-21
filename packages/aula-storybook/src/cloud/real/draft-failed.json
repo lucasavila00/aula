@@ -34,7 +34,7 @@
   "version": null,
   "check": {
     "state": "failed",
-    "errors": "aula site failed:\nwhat-is-aula-cloud chapter 2: the scene names the clip push.mp4, and the folder has no such file.\n  Add push.mp4 to what-is-aula-cloud/clips/, or remove the clip from the scene."
+    "errors": "aula build failed:\nwhat-is-aula-cloud chapter 2: the scene names the clip push.mp4, and the folder has no such file.\n  Add push.mp4 to what-is-aula-cloud/clips/, or remove the clip from the scene."
   },
   "builds": [
     {
@@ -47,9 +47,9 @@
       "video": null,
       "n": 1,
       "state": "failed",
-      "step": "aula site",
+      "step": "aula build",
       "site": null,
-      "error": "aula site failed:",
+      "error": "aula build failed:",
       "created_at": "2026-12-20T02:24:56.298Z",
       "queued_at": "2026-12-20T02:24:56.298Z",
       "ended_at": "2026-12-20T02:27:58.013Z",
