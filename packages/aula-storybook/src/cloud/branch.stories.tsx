@@ -11,7 +11,6 @@ import { screen } from "storybook/test";
 import { Branch } from "../../../aula-cloud-client/src/pages.tsx";
 
 import {
-  storyArtifacts,
   branchEmptyWriter,
   branchLongNames,
   branchChanges,
@@ -38,7 +37,7 @@ const meta = {
   component: Branch,
   parameters: { layout: "fullscreen" },
   args: { capabilities: storyCapabilities },
-  render: (args) => <PageStory component={Branch} name="Branch" props={args} artifacts={storyArtifacts} />,
+  render: (args) => <PageStory component={Branch} name="Branch" props={args} />,
 } satisfies Meta<typeof Branch>;
 
 export default meta;

@@ -36,6 +36,8 @@ import {
 import { ArtifactsProvider, useArtifactsLoaders, useCommitDiff, useCompareCommits } from "@cloudflare/artifacts/react";
 import { usePage, usePoll } from "@inertiajs/react";
 import {
+  appArtifactsUrl,
+  ARTIFACTS_API,
   type AuthorizeProps,
   cloudApp,
   type CloudDecl,
@@ -90,22 +92,18 @@ import {
 } from "./kumo/artifacts/artifacts.tsx";
 import { ArtifactsProvider as ArtifactsBlockProvider } from "./kumo/artifacts/artifacts-context.tsx";
 import { ArtifactsRepoBrowser } from "./kumo/artifacts/artifacts-repo-browser.tsx";
-import type { CloudAppCapability, CloudInertiaCapability } from "./capabilities.ts";
+import type {
+  CloudAppCapability,
+  CloudInertiaCapability,
+  CloudShellCapability,
+  HttpCapability,
+} from "./capabilities.ts";
 import { VideoChapterChanges, VideoChanges, VideoDiffHead } from "./changes.tsx";
 import { pageLink, visitHref } from "./links.ts";
 import { Chevron, CodeId, VideoList } from "./videos.tsx";
 
 /** The namespace of the binding ARTIFACTS, as the handler of the Worker names it. */
 const NAMESPACE = "default";
-
-/** A fetch for the Artifacts blocks: the Storybook fixtures give one that answers from a fixture
- * repository. The Worker sends no such field. */
-export type StoryArtifacts = {
-  readonly artifacts?:
-    | { readonly fetch: (input: RequestInfo | URL, init?: RequestInit | null | undefined) => Promise<Response> }
-    | null
-    | undefined;
-};
 
 /** The look of every page of the app: the mockup's 14 px/20 px text on Kumo's light tokens. */
 const PAGE = "font-app text-[14px] leading-5 text-kumo-default";
@@ -374,7 +372,7 @@ function Shell({
   tabs,
   children,
 }: {
-  capabilities: Capabilities<CloudAppCapability>;
+  capabilities: Capabilities<CloudShellCapability>;
   bar: TopBarData;
   actions?: readonly TopBarAction[] | null | undefined;
   tabs?: ReactNode | null | undefined;
@@ -410,7 +408,7 @@ function ProjectShell({
   tab,
   children,
 }: {
-  capabilities: Capabilities<CloudAppCapability>;
+  capabilities: Capabilities<CloudShellCapability>;
   bar: TopBarData;
   repository: string;
   tab: RepositoryTab;
@@ -717,7 +715,7 @@ export function Videos({
   bar,
   repositories,
   errors,
-}: VideosProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
+}: VideosProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   const [creating, setCreating] = useState(errors.name != null || errors.id != null);
   return (
     <Shell capabilities={capabilities} bar={bar} tabs={<HomeTabs capabilities={capabilities} current="repositories" />}>
@@ -800,7 +798,7 @@ export function Repository({
   repositoryName,
   kind,
   series,
-}: RepositoryProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
+}: RepositoryProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   return (
     <ProjectShell capabilities={capabilities} bar={bar} repository={repository} tab="videos">
       <ProjectHeading
@@ -882,7 +880,7 @@ export function Branches({
   bar,
   repository,
   branches,
-}: BranchesProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
+}: BranchesProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   return (
     <ProjectShell capabilities={capabilities} bar={bar} repository={repository} tab="branches">
       {branches.length === 0 ? (
@@ -1209,9 +1207,8 @@ export function Branch({
   changesFrom,
   refused,
   behind,
-  artifacts,
   view: initialView,
-}: BranchProps & StoryArtifacts & { readonly capabilities: Capabilities<CloudAppCapability> }) {
+}: BranchProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
   const [view, setView] = useState(initialView);
   const publish = useAction(capabilities, "/actions/draft/publish");
   const close = useAction(capabilities, "/actions/draft/close");
@@ -1352,7 +1349,7 @@ export function Branch({
                   {changes?.base == null ? (
                     <Empty title="No base commit" description="The draft has no earlier version." />
                   ) : (
-                    <ArtifactsScope artifacts={artifacts}>
+                    <ArtifactsScope capabilities={capabilities}>
                       <BranchDiff repository={repository} base={changes.base} head={commit} />
                     </ArtifactsScope>
                   )}
@@ -1388,15 +1385,23 @@ function artifactsLocation(location: CodeLocation): ArtifactsRepoLocation {
   };
 }
 
-/** The Artifacts provider of a page: the Worker's `/api/artifacts` endpoint, or the fake `fetch`
- * that a Storybook story passes in its fixture props. */
-function ArtifactsScope({ artifacts, children }: StoryArtifacts & { readonly children: ReactNode }) {
-  return artifacts == null ? (
-    <ArtifactsProvider baseUrl="/api/artifacts" namespace={NAMESPACE}>
-      {children}
-    </ArtifactsProvider>
-  ) : (
-    <ArtifactsProvider config={{ baseUrl: "/api/artifacts", fetch: artifacts.fetch }} namespace={NAMESPACE}>
+/** The Artifacts provider of a page: it reads the git views of the Worker. The library gives each
+ * URL to `fetch` as a string. */
+function ArtifactsScope({
+  capabilities,
+  children,
+}: {
+  readonly capabilities: Capabilities<HttpCapability>;
+  readonly children: ReactNode;
+}) {
+  return (
+    <ArtifactsProvider
+      config={{
+        baseUrl: ARTIFACTS_API,
+        fetch: (input, init) => capabilities.http(typeof input === "string" ? appArtifactsUrl(input) : input, init),
+      }}
+      namespace={NAMESPACE}
+    >
       {children}
     </ArtifactsProvider>
   );
@@ -1408,15 +1413,13 @@ function CodeBrowser({
   capabilities,
   repository,
   location,
-  artifacts,
 }: {
-  capabilities: Capabilities<CloudInertiaCapability>;
+  capabilities: Capabilities<CloudInertiaCapability | HttpCapability>;
   repository: string;
   location: ArtifactsRepoLocation;
-  artifacts?: StoryArtifacts["artifacts"] | null | undefined;
 }) {
   return (
-    <ArtifactsScope artifacts={artifacts}>
+    <ArtifactsScope capabilities={capabilities}>
       <CodeBlock capabilities={capabilities} repository={repository} location={location} />
     </ArtifactsScope>
   );
@@ -1462,16 +1465,10 @@ export function Code({
   bar,
   repository,
   location,
-  artifacts,
-}: CodeProps & StoryArtifacts & { readonly capabilities: Capabilities<CloudAppCapability> }) {
+}: CodeProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
   return (
     <ProjectShell capabilities={capabilities} bar={bar} repository={repository} tab="code">
-      <CodeBrowser
-        capabilities={capabilities}
-        repository={repository}
-        location={artifactsLocation(location)}
-        artifacts={artifacts}
-      />
+      <CodeBrowser capabilities={capabilities} repository={repository} location={artifactsLocation(location)} />
     </ProjectShell>
   );
 }
@@ -1498,7 +1495,7 @@ export function Commits({
   commits,
   offset,
   hasMore,
-}: CommitsProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
+}: CommitsProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   const newer = offset > 0 ? Math.max(0, offset - COMMITS_PER_PAGE) : null;
   const older = hasMore ? offset + COMMITS_PER_PAGE : null;
   const published = branch === "main";
@@ -1620,8 +1617,7 @@ export function Commit({
   changes,
   behind,
   retryable,
-  artifacts,
-}: CommitProps & StoryArtifacts & { readonly capabilities: Capabilities<CloudAppCapability> }) {
+}: CommitProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
   // The body of a commit of main is the trailers of its version: ids, for code mode.
   const body = bar.codeMode || branch !== "main" ? commitBody(commit.message) : "";
   const latest = newestPipeline(commit.pipelines);
@@ -1722,7 +1718,7 @@ export function Commit({
       {bar.codeMode && (
         <section aria-label="Code diff" className="flex flex-col gap-2">
           <Text variant="heading">Code diff against parent</Text>
-          <ArtifactsScope artifacts={artifacts}>
+          <ArtifactsScope capabilities={capabilities}>
             <CommitDiff repository={repository} hash={commit.hash} />
           </ArtifactsScope>
         </section>
@@ -1805,7 +1801,7 @@ export function Builds({
   capabilities,
   bar,
   builds,
-}: BuildsProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
+}: BuildsProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   return (
     <Shell capabilities={capabilities} bar={bar} tabs={<HomeTabs capabilities={capabilities} current="builds" />}>
       <Text variant="heading" size="lg">
@@ -1828,7 +1824,7 @@ export function RepositoryBuilds({
   repository,
   repositoryName,
   builds,
-}: RepositoryBuildsProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
+}: RepositoryBuildsProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   return (
     <ProjectShell capabilities={capabilities} bar={bar} repository={repository} tab="builds">
       <Text variant="heading" size="lg">
@@ -1850,7 +1846,7 @@ export function Deployments({
   capabilities,
   bar,
   deployments,
-}: DeploymentsProps & { readonly capabilities: Capabilities<CloudAppCapability> }): ReactNode {
+}: DeploymentsProps & { readonly capabilities: Capabilities<CloudShellCapability> }): ReactNode {
   return (
     <Shell capabilities={capabilities} bar={bar} tabs={<HomeTabs capabilities={capabilities} current="deployments" />}>
       <Text variant="heading" size="lg">
@@ -1873,7 +1869,7 @@ export function RepositoryDeployments({
   repository,
   repositoryName,
   deployments,
-}: RepositoryDeploymentsProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
+}: RepositoryDeploymentsProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   return (
     <ProjectShell capabilities={capabilities} bar={bar} repository={repository} tab="deployments">
       <Text variant="heading" size="lg">
@@ -1934,7 +1930,7 @@ export function Pipeline({
   pipeline,
   name,
   retryable,
-}: PipelineProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
+}: PipelineProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   const retry = useAction(capabilities, "/actions/pipeline/retry");
   const active = pipeline.state === "accepted" || pipeline.state === "queued" || pipeline.state === "running";
   const shownStep = pipeline.step != null && (bar.codeMode || !active) ? pipeline.step : null;
@@ -2066,7 +2062,7 @@ export function Video({
   bar,
   title,
   frame,
-}: VideoProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
+}: VideoProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   const { url } = usePage();
   return (
     <div className={`flex h-dvh flex-col ${PAGE}`}>
@@ -2098,7 +2094,7 @@ export function History({
   repository,
   repositoryName,
   versions,
-}: HistoryProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
+}: HistoryProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   return (
     <ProjectShell capabilities={capabilities} bar={bar} repository={repository} tab="history">
       <Text variant="heading" size="lg" as="h1">
@@ -2153,9 +2149,8 @@ export function Version({
   check,
   current,
   changes,
-  artifacts,
   view: initialView,
-}: VersionProps & StoryArtifacts & { readonly capabilities: Capabilities<CloudAppCapability> }) {
+}: VersionProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
   const [view, setView] = useState(initialView);
   const showView = (next: PageView): void => {
     setView(next);
@@ -2218,7 +2213,7 @@ export function Version({
               {bar.codeMode && version.base != null && (
                 <section aria-label="Code diff" className="flex flex-col gap-2">
                   <Text variant="heading">Code diff against version {String(version.number - 1)}</Text>
-                  <ArtifactsScope artifacts={artifacts}>
+                  <ArtifactsScope capabilities={capabilities}>
                     <BranchDiff repository={repository} base={version.base} head={version.source} />
                   </ArtifactsScope>
                 </section>
@@ -2266,7 +2261,7 @@ export function Error({
   bar,
   status,
   message,
-}: ErrorProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
+}: ErrorProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   return (
     <Shell capabilities={capabilities} bar={bar}>
       <Text variant="heading" size="lg" as="h1">
@@ -2319,7 +2314,7 @@ export function VideoDiff({
   check,
   from,
   base,
-}: VideoDiffProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
+}: VideoDiffProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   return (
     <Shell capabilities={capabilities} bar={bar}>
       <div className="flex flex-col gap-2">

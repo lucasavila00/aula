@@ -7,7 +7,7 @@ import type { TopBarData, TopBarLevel } from "aula-ui/data";
 
 import { Pipeline, Repository, Video, Version, Branch } from "../../../aula-cloud-client/src/pages.tsx";
 
-import { pipelineTypicalWriter, repositoryTypicalWriter, storyArtifacts, videoTypical } from "./fixtures.ts";
+import { pipelineTypicalWriter, repositoryTypicalWriter, videoTypical } from "./fixtures.ts";
 import { PageStory, storyCapabilities } from "./inertia.tsx";
 import { realDraftPassed, realVersionFirst } from "./real.ts";
 
@@ -51,12 +51,7 @@ export const ProjectPage: Story = {
 
 export const DraftPage: Story = {
   render: () => (
-    <PageStory
-      component={Branch}
-      name="Branch"
-      props={{ ...realDraftPassed, capabilities: storyCapabilities }}
-      artifacts={storyArtifacts}
-    />
+    <PageStory component={Branch} name="Branch" props={{ ...realDraftPassed, capabilities: storyCapabilities }} />
   ),
 };
 
@@ -80,12 +75,7 @@ export const BuildMenuOpen: Story = { ...BuildPage, play: openOptions };
 
 export const VersionPage: Story = {
   render: () => (
-    <PageStory
-      component={Version}
-      name="Version"
-      props={{ ...realVersionFirst, capabilities: storyCapabilities }}
-      artifacts={storyArtifacts}
-    />
+    <PageStory component={Version} name="Version" props={{ ...realVersionFirst, capabilities: storyCapabilities }} />
   ),
 };
 

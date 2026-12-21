@@ -6,6 +6,9 @@ import type { ArtifactsRenderCodeInput } from "./artifacts-types";
 /** The viewer initially shows this many lines and highlights at most that many. */
 export const MAX_LINES = 5000;
 
+/** Shiki writes the light colour of each token in `color` and its dark colour in `--shiki-dark`. */
+export const SHIKI_DARK = "[[data-mode=dark]_&_span]:text-(--shiki-dark)!";
+
 /** The fallback for unknown formats and the full view of very long files. */
 export function ArtifactsPlainCode({
   lines,
@@ -73,7 +76,10 @@ function ArtifactsCode({ path, contents, lines }: ArtifactsRenderCodeInput) {
         lang={lang}
         code={contents.replace(/\r?\n$/, "")}
         showLineNumbers
-        className="pl-1 [&_.kumo-line-numbers]:text-xs [&_.kumo-line-numbers]:text-kumo-subtle [&_.kumo-line-numbers]:opacity-100 [&_.kumo-line-numbers>div]:leading-5 [&_pre]:text-xs! [&_pre]:leading-5!"
+        className={cn(
+          "pl-1 [&_.kumo-line-numbers]:text-xs [&_.kumo-line-numbers]:text-kumo-subtle [&_.kumo-line-numbers]:opacity-100 [&_.kumo-line-numbers>div]:leading-5 [&_pre]:text-xs! [&_pre]:leading-5!",
+          SHIKI_DARK,
+        )}
       />
     </ShikiProvider>
   );

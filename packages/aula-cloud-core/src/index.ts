@@ -21,6 +21,7 @@ export type {
   VideoSearch,
   ViewSearch,
 } from "./actions.ts";
+export { appArtifactsUrl, ARTIFACTS_API, libraryArtifactsPath } from "./artifacts.ts";
 export { cardLine } from "./card.ts";
 export {
   CONTRACT,

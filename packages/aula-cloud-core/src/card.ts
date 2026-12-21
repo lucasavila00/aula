@@ -11,7 +11,7 @@ export type Card =
       readonly repository: string;
       /** The name of the repository: what people read. */
       readonly repositoryName: string;
-      /** The names of the drafts at the commit, when one is. */
+      /** The names of the drafts at the commit, each one time: two drafts can have one name. */
       readonly drafts: readonly string[];
       /** The warning when the build used an older aula than the app. */
       readonly behind?: string | null | undefined;

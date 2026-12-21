@@ -10,6 +10,7 @@ import {
 import {
   ArtifactsDiffBrowser,
   ArtifactsDiffToolbar,
+  startDiffMode,
   type ArtifactsDiffListHandle,
 } from "./artifacts-diff";
 import { ArtifactsRefPicker } from "./artifacts-repo-browser";
@@ -25,7 +26,7 @@ import {
   staleError,
   statusOf,
 } from "./artifacts-shared";
-import type { ArtifactsDiffMode, ArtifactsError } from "./artifacts-types";
+import type { ArtifactsError } from "./artifacts-types";
 
 /**
  * What the SDK's `compare` rejects with when there is nothing to compare,
@@ -91,7 +92,7 @@ export function ArtifactsCompare({ className }: ArtifactsCompareProps) {
   const { location, labels, navigate, repoState } = useArtifactsView();
   const compare = useArtifactsCompare();
   const [view, setView] = useState<"files" | "commits">("files");
-  const [mode, setMode] = useState<ArtifactsDiffMode>("split");
+  const [mode, setMode] = useState(startDiffMode);
   const [anyExpanded, setAnyExpanded] = useState(true);
   const diffs = useRef<ArtifactsDiffListHandle>(null);
   const status = statusOf(compare);
