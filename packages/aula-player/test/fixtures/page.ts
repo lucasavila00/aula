@@ -184,19 +184,16 @@ export function pageShell(
   page.wire(fakePlayer, () => undefined);
   const stills = getStillsMemoized(capabilities);
   const slides = getSlidesMemoized(capabilities);
-  const shell = page.shell(
-    {
-      stills: () => stills,
-      slides: () => slides,
-      splash: {
-        settled: () => {
-          settled.count += 1;
-        },
+  const shell = page.shell({
+    stills: () => stills,
+    slides: () => slides,
+    splash: {
+      settled: () => {
+        settled.count += 1;
       },
-      changes: { changed: () => undefined },
     },
-    { tag: "test-tag", commit: "" },
-  );
+    changes: { changed: () => undefined },
+  });
   return {
     page,
     shell,

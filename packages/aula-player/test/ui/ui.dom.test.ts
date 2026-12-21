@@ -218,7 +218,7 @@ const open = (
     shell: {
       mounts: { main, player: dom.player },
       strings: uiStrings("en"),
-      build: { tag: "test-tag", commit: "", voice: createStore<string | null | undefined>(null) },
+      build: { voice: createStore<string | null | undefined>("aula/emma") },
       ui: { state: ui.store, send },
     },
   });
@@ -881,7 +881,7 @@ test("the dialog of the voices stays open when its opening moves the focus into 
   expect(ui.state.dialog).toBe(true);
 });
 
-test("the Info row of the settings menu and Info of the player's context menu open the Info dialog with the build tag; Close and Escape close it", () => {
+test("the Info row of the settings menu and Info of the player's context menu open the Info dialog with the name of the voice; Close and Escape close it", () => {
   const ui = open(fakeEdge(memory()), null);
   const info = document.body.querySelector<HTMLDialogElement>("dialog.info");
   if (!info) throw new Error("no Info dialog");
@@ -890,7 +890,8 @@ test("the Info row of the settings menu and Info of the player's context menu op
   menuItem("info").click();
   expect(info.open).toBe(true);
   expect(settingsButton().getAttribute("aria-expanded")).toBe("false");
-  expect(info.querySelector(".build-tag")).not.toBeNull();
+  // The name of the voice, as the Narrator row shows it: no versions, commit or voice id (#2422).
+  expect(info.querySelector(".playing-voice")?.textContent).toBe("voice Emma");
   expect(info.querySelector(".made-with")?.textContent).toBe("Made with aula.");
   expect(info.querySelectorAll("a")).toHaveLength(0);
   info.querySelector<HTMLElement>(".info-close")?.click();

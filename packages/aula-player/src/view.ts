@@ -246,7 +246,7 @@ export class Page implements View {
    * the voice setting and its dialog, the banner and the toast, and the tab and the playlist box
    * of the side column. Its store is the one copy of the state. */
   readonly ui: Ui;
-  /** The voice that speaks the video, in the build tag of the Info dialog (pages/settings.tsx):
+  /** The voice that speaks the video, in the Info dialog (pages/settings.tsx):
    * null before its first build. */
   readonly voiceInUse = createStore<string | null | undefined>(null);
   /** The chapters of the transcript, with their caption blocks. */
@@ -354,8 +354,8 @@ export class Page implements View {
     this.onChapter(seconds);
   }
 
-  /** The shell of the page: this island, and what the app gives in `app` and `tag`. */
-  shell(app: Pick<Shell, "changes" | "slides" | "splash" | "stills">, tag: { tag: string; commit: string }): Shell {
+  /** The shell of the page: this island, and what the app gives in `app`. */
+  shell(app: Pick<Shell, "changes" | "slides" | "splash" | "stills">): Shell {
     return {
       mounts: { main: this.main, player: this.box },
       strings: this.strings,
@@ -377,7 +377,7 @@ export class Page implements View {
       stills: app.stills,
       slides: app.slides,
       splash: app.splash,
-      build: { tag: tag.tag, commit: tag.commit, voice: this.voiceInUse },
+      build: { voice: this.voiceInUse },
       changes: app.changes,
     };
   }
@@ -388,7 +388,7 @@ export class Page implements View {
     return playback === "playing" || playback === "starting";
   }
 
-  /** Names the voice that speaks the video in the build tag of the Info dialog. */
+  /** Names the voice that speaks the video in the Info dialog. */
   playingVoice(voice: string): void {
     if (this.voiceInUse.state !== voice) this.voiceInUse.setState(() => voice);
   }

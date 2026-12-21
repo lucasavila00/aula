@@ -100,10 +100,8 @@ export interface Shell {
   slides: () => Slides;
   /** The view of the URL shows its content: the loading splash goes. */
   splash: { settled(): void };
-  /** The build tag of the Info dialog: the aula and aula-voice versions of the page, the commit of
-   * a Pages build ("" outside one), and the voice that speaks the video (null before its first
-   * build). */
-  build: { tag: string; commit: string; voice: Readable<string | null | undefined> };
+  /** The voice that speaks the video, in the Info dialog (null before its first build). */
+  build: { voice: Readable<string | null | undefined> };
   /** Calls `listener` after each change of the files of the site (`aula web`). */
   changes: { changed(listener: () => void): void };
 }

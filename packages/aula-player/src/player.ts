@@ -213,7 +213,7 @@ export interface View {
   /** Shows the text of each paragraph of each chapter, by chapter index (the title card first,
    * with none), and the text of the video as Markdown: the article of the video (#1283). */
   article(paragraphs: readonly string[][], markdown: string): void;
-  /** The build of the video `name` is at `state`: the page names its voice in the build tag, and
+  /** The build of the video `name` is at `state`: the page names its voice in the Info dialog, and
    * shows its theme and its notice. */
   watched(name: string, state: BuildState): void;
   /** The default voice of the catalog, or null before the page reads it. */
