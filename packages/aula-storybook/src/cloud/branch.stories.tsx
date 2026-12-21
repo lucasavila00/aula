@@ -6,7 +6,7 @@
 // changes section. The page opens on the Changes tab; most stories show the Videos tab. The Design
 // stories are the frames of the design of #2410.
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { screen, userEvent } from "storybook/test";
+import { screen } from "storybook/test";
 
 import { Branch } from "../../../aula-cloud-client/src/pages.tsx";
 
@@ -59,7 +59,7 @@ export const DerivedPassed: Story = { args: realDraftPassed };
 /** The dialog of Rename draft, from the options menu (a sheet below 640 px). */
 export const RenameOpen: Story = {
   args: realDraftPassed,
-  play: async ({ canvasElement }) => {
+  play: async ({ canvasElement, userEvent }) => {
     const buttons = [...canvasElement.querySelectorAll<HTMLButtonElement>("button[aria-label='Options']")];
     buttons.find((button) => button.checkVisibility())?.click();
     await userEvent.click(await screen.findByText("Rename draft"));
