@@ -51,6 +51,9 @@
     "Publisher": { "type": "durable-object", "storage": "sqlite" },
     "BuildGate": { "type": "durable-object", "storage": "sqlite" },
     "Build": { "type": "workflow", "name": "aula-cloud-build" },
+    // The Durable Object class of the jobs before the pipelines. An install of an older release has
+    // its namespace: the deploy retires it.
+    "Job": { "type": "durable-object", "state": "deleted" },
   },
   "triggers": {
     "events": [
