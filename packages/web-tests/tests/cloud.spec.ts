@@ -1784,14 +1784,15 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       .getByRole("link", { name: /^finance/ })
       .click();
     await page.waitForURL(`${APP}/projects/finance`);
-    // The repository of finance is a series of two videos, and its main is published.
+    // The repository of finance is one series of two videos, and its main is published. Only a
+    // library shows its series titles.
     const series = page.getByRole("region", { name: "Finance", exact: true });
-    await expect(series.getByRole("heading", { name: "Finance" })).toBeVisible();
     await expect(series.getByRole("link", { name: /Two Columns(?! Short)/ })).toHaveAttribute(
       "href",
       published("two-columns"),
     );
-    await expect(series).toContainText("2 videos");
+    await expect(series.getByRole("heading")).toHaveCount(0);
+    await expect(page.getByRole("main")).toContainText("2 videos");
     expect(loads).toBe(loaded);
     // The reads of the git views need a session: a request with no session gets 401.
     expect((await fetch(`${APP}/api/artifacts/namespaces/default/repos`)).status).toBe(401);

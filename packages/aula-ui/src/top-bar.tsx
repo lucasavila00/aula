@@ -14,13 +14,10 @@ import { type MouseEvent, type ReactNode, useState } from "react";
 import { Icon } from "./icon.tsx";
 import type { TopBarData, TopBarKind, TopBarLevel } from "./parsers.ts";
 
-/** An action of the page in the menu: its label, what it does, and whether it is destructive or
- * not possible now. */
+/** An action of the page in the menu: its label and what it does. */
 export interface TopBarAction {
   readonly label: string;
   readonly onSelect: () => void;
-  readonly danger?: boolean | null | undefined;
-  readonly disabled?: boolean | null | undefined;
 }
 
 /** What the bar shows, and what it does on a link, a sign-out or a code mode change. */
@@ -53,7 +50,7 @@ const ICON_BUTTON =
 const MENU_ROW = "min-h-9 gap-3 px-3 text-[14px] leading-5";
 /** A row of the sheet: 48 px, the full width of the sheet. */
 const SHEET_ROW =
-  "flex min-h-12 w-full cursor-pointer items-center gap-3 border-0 bg-transparent p-0 text-left text-[16px] leading-6 no-underline [font:inherit] disabled:cursor-default disabled:opacity-50";
+  "flex min-h-12 w-full cursor-pointer items-center gap-3 border-0 bg-transparent p-0 text-left text-[16px] leading-6 no-underline [font:inherit]";
 /** The text of the "Switch project" label, in the menu and in the sheet. */
 const GROUP_LABEL = "text-[12px] leading-4 font-medium text-kumo-subtle";
 
@@ -114,13 +111,7 @@ function OptionsMenu({ path, actions, data, onNavigate }: MenuContent) {
                 {path.length > 0 && <DropdownMenu.Separator className="-mx-1.5 my-1.5" />}
                 <DropdownMenu.Group>
                   {actions.map((action) => (
-                    <DropdownMenu.Item
-                      key={action.label}
-                      variant={action.danger === true ? "danger" : "default"}
-                      disabled={action.disabled === true}
-                      onClick={action.onSelect}
-                      className={MENU_ROW}
-                    >
+                    <DropdownMenu.Item key={action.label} onClick={action.onSelect} className={MENU_ROW}>
                       {action.label}
                     </DropdownMenu.Item>
                   ))}
@@ -181,7 +172,9 @@ function OptionsSheet({
       <LayerDialog.Content {...(portal == null ? {} : { container: portal })}>
         <LayerDialog.Title>Options</LayerDialog.Title>
         <LayerDialog.Body>
-          <nav aria-label="Options" className="flex flex-col pt-1 font-app">
+          {/* Kumo's scroll area grows to the longest row. With no inline size of its own, the list has
+              the width of the sheet: a long name is cut, and the right side keeps its space. */}
+          <nav aria-label="Options" className="flex flex-col pt-1 font-app contain-inline-size">
             {path.map((level, at) => (
               <a
                 key={level.href}
@@ -204,12 +197,11 @@ function OptionsSheet({
                   <button
                     key={action.label}
                     type="button"
-                    disabled={action.disabled === true}
                     onClick={() => {
                       setOpen(false);
                       action.onSelect();
                     }}
-                    className={`${SHEET_ROW} ${action.danger === true ? "text-kumo-danger" : "text-kumo-default"}`}
+                    className={`${SHEET_ROW} text-kumo-default`}
                   >
                     {action.label}
                   </button>

@@ -386,42 +386,28 @@ function Shell({
   );
 }
 
-/** A page of a project (Videos, Drafts, Code, Builds, History): the tabs of the project, and
- * Rename project and Archive project in the menu of the top bar. */
+/** A page of a project (Videos, Drafts, Code, Builds, History): the top bar and the tabs of the
+ * project, then the page. */
 function ProjectShell({
   capabilities,
   bar,
   repository,
-  repositoryName,
   tab,
   children,
 }: {
   capabilities: Capabilities<CloudInertiaCapability>;
   bar: TopBarData;
   repository: string;
-  repositoryName: string;
   tab: RepositoryTab;
   children: ReactNode;
 }) {
-  const [dialog, setDialog] = useState<ProjectDialog | null | undefined>(null);
   return (
     <Shell
       capabilities={capabilities}
       bar={bar}
-      actions={[
-        { label: "Rename project", onSelect: () => setDialog("rename") },
-        { label: "Archive project", danger: true, onSelect: () => setDialog("archive") },
-      ]}
       tabs={<RepositoryTabs capabilities={capabilities} repository={repository} current={tab} />}
     >
       {children}
-      <ProjectDialogs
-        capabilities={capabilities}
-        repository={repository}
-        name={repositoryName}
-        dialog={dialog}
-        onDialogChange={setDialog}
-      />
     </Shell>
   );
 }
@@ -462,44 +448,6 @@ function VideoFrame({ title, src, full }: { title: string; src: string; full?: b
       className={full ? "block h-full w-full border-0" : "w-full rounded-lg border border-kumo-hairline"}
       {...(full ? {} : { style: { height: 480 } })}
     />
-  );
-}
-
-/** An open dialog of a project. */
-type ProjectDialog = "rename" | "archive";
-
-/** The dialogs of a project, for each menu that has Rename and Archive. */
-function ProjectDialogs({
-  capabilities,
-  repository,
-  name,
-  dialog,
-  onDialogChange,
-}: {
-  capabilities: Capabilities<CloudInertiaCapability>;
-  repository: string;
-  name: string;
-  dialog: ProjectDialog | null | undefined;
-  onDialogChange: (dialog: ProjectDialog | null | undefined) => void;
-}) {
-  const { url } = usePage();
-  const rename = useAction(capabilities, "/actions/project/rename");
-  return (
-    <>
-      <RenameDialog
-        name={name}
-        pending={rename.pending}
-        open={dialog === "rename"}
-        onOpenChange={(open) => onDialogChange(open ? "rename" : null)}
-        onRename={(next) => rename.submit({ repository, name: next, back: url }, { preserveScroll: true })}
-      />
-      <DeleteDialog
-        open={dialog === "archive"}
-        onOpenChange={(open) => onDialogChange(open ? "archive" : null)}
-        repo={name}
-        onDelete={() => capabilities.inertia.post("/actions/project/archive", { repository })}
-      />
-    </>
   );
 }
 
@@ -544,7 +492,7 @@ function RenameDialog({
   );
 }
 
-/** The menu of a project: Rename, then Archive. */
+/** The menu of a project: Rename, then Archive, each with its dialog. */
 function RepositoryMenu({
   capabilities,
   repository,
@@ -554,44 +502,43 @@ function RepositoryMenu({
   repository: string;
   name: string;
 }) {
-  const [dialog, setDialog] = useState<ProjectDialog | null | undefined>(null);
+  const { url } = usePage();
+  const rename = useAction(capabilities, "/actions/project/rename");
+  const [dialog, setDialog] = useState<"rename" | "archive" | null | undefined>(null);
   return (
-    <div className="flex-none">
+    <>
       <DropdownMenu>
         <DropdownMenu.Trigger
           render={
             <Button
               variant="ghost"
               shape="square"
-              size="sm"
-              className="inline-flex size-9 justify-center rounded-md p-0 whitespace-nowrap text-kumo-default! hover:bg-kumo-base"
+              icon={<Icon name="dots" className="size-5" />}
               aria-label={`More about ${name}`}
             />
           }
-        >
-          <Icon name="dots" className="size-5" />
-        </DropdownMenu.Trigger>
-        <DropdownMenu.Content
-          align="end"
-          sideOffset={4}
-          className="absolute top-[calc(100%_+_4px)] right-0 z-5 flex min-w-[140px] flex-col rounded-lg bg-kumo-base p-1 text-kumo-default ring-0 [box-shadow:0_0_0_1px_var(--color-page-line),0_8px_24px_oklch(0%_0_0/0.12)]!"
-        >
-          <DropdownMenu.Item className="min-h-0 leading-5" onClick={() => setDialog("rename")}>
-            Rename
-          </DropdownMenu.Item>
-          <DropdownMenu.Item variant="danger" className="min-h-0 leading-5" onClick={() => setDialog("archive")}>
+        />
+        <DropdownMenu.Content align="end" sideOffset={6}>
+          <DropdownMenu.Item onClick={() => setDialog("rename")}>Rename</DropdownMenu.Item>
+          <DropdownMenu.Item variant="danger" onClick={() => setDialog("archive")}>
             Archive
           </DropdownMenu.Item>
         </DropdownMenu.Content>
       </DropdownMenu>
-      <ProjectDialogs
-        capabilities={capabilities}
-        repository={repository}
+      <RenameDialog
         name={name}
-        dialog={dialog}
-        onDialogChange={setDialog}
+        pending={rename.pending}
+        open={dialog === "rename"}
+        onOpenChange={(open) => setDialog(open ? "rename" : null)}
+        onRename={(next) => rename.submit({ repository, name: next, back: url }, { preserveScroll: true })}
       />
-    </div>
+      <DeleteDialog
+        open={dialog === "archive"}
+        onOpenChange={(open) => setDialog(open ? "archive" : null)}
+        repo={name}
+        onDelete={() => capabilities.inertia.post("/actions/project/archive", { repository })}
+      />
+    </>
   );
 }
 
@@ -668,12 +615,40 @@ function CreateProject({
   );
 }
 
-/** The published videos of a project as the playlist of the home page: a library shows each
- * series title; a project of one video or one series does not. */
-function projectPlaylist(
-  capabilities: Capabilities<CloudInertiaCapability>,
-  { repository, name, kind, series }: RepositoryRow,
-) {
+/** The published videos of a project, on its card of the home page and on its own page: a library
+ * shows each series title; a project of one video or one series does not. With no video, it says
+ * how to publish one. */
+function ProjectVideos({
+  capabilities,
+  repository,
+  name,
+  kind,
+  series,
+  headingLevel,
+}: {
+  readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly repository: string;
+  readonly name: string;
+  readonly kind: RepositoryRow["kind"];
+  readonly series: RepositoryRow["series"];
+  /** The level of the series titles: one below the heading of the project. */
+  readonly headingLevel: 2 | 3;
+}) {
+  if (series.every((one) => one.videos.length === 0)) {
+    return (
+      <p className="text-lg leading-6 text-kumo-subtle">
+        Nothing is published yet. A draft becomes the published version when you publish it.{" "}
+        <Link
+          capabilities={capabilities}
+          to="/projects/{repository}/drafts"
+          params={{ repository }}
+          className="underline"
+        >
+          Drafts
+        </Link>
+      </p>
+    );
+  }
   return (
     <Playlist
       series={series.map((one, at): PlaylistSeries => ({
@@ -683,7 +658,7 @@ function projectPlaylist(
       }))}
       strings={PLAYLIST_STRINGS}
       showSeriesTitles={kind === "library"}
-      headingLevel={3}
+      headingLevel={headingLevel}
       onPlay={(video) => visitHref(capabilities, video.href)}
     />
   );
@@ -732,21 +707,7 @@ export function Videos(props: VideosProps & { readonly capabilities: Capabilitie
                     </span>
                   </LayerCard.Secondary>
                   <LayerCard.Primary>
-                    {videos.length === 0 ? (
-                      <p className="text-lg leading-6 text-kumo-subtle">
-                        Nothing is published yet. A draft becomes the published version when you publish it.{" "}
-                        <Link
-                          capabilities={capabilities}
-                          to="/projects/{repository}/drafts"
-                          params={{ repository }}
-                          className="underline"
-                        >
-                          Drafts
-                        </Link>
-                      </p>
-                    ) : (
-                      projectPlaylist(capabilities, row)
-                    )}
+                    <ProjectVideos capabilities={capabilities} {...row} headingLevel={3} />
                   </LayerCard.Primary>
                 </LayerCard>
               </li>
@@ -776,53 +737,32 @@ export function Videos(props: VideosProps & { readonly capabilities: Capabilitie
   );
 }
 
-/** The page of a project: its heading line, then its series, each with the cards of its videos.
- * A project of one video has no series heading. */
+/** The page of a project: its heading line with its menu, then its published videos. */
 export function Repository(props: RepositoryProps & { readonly capabilities: Capabilities<CloudInertiaCapability> }) {
   const { capabilities, bar, repository, repositoryName, kind, series } = props;
   const videos = series.flatMap((one) => one.videos);
   return (
-    <ProjectShell
-      capabilities={capabilities}
-      bar={bar}
-      repository={repository}
-      repositoryName={repositoryName}
-      tab="videos"
-    >
+    <ProjectShell capabilities={capabilities} bar={bar} repository={repository} tab="videos">
       <div className="flex flex-wrap items-center gap-3">
         <Text variant="heading" size="lg" as="h1">
           {repositoryName}
         </Text>
         {bar.codeMode && <CodeId>{repository}</CodeId>}
         <span className={SMALL}>{countLine(kind === "library" ? series.length : null, videos.length)}</span>
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto">
           <RepositoryMenu capabilities={capabilities} repository={repository} name={repositoryName} />
         </div>
       </div>
-      {videos.length === 0 && (
-        <p className="text-lg leading-6 text-kumo-subtle">
-          Nothing is published yet. A draft becomes the published version when you publish it.{" "}
-          <Link
-            capabilities={capabilities}
-            to="/projects/{repository}/drafts"
-            params={{ repository }}
-            className="underline"
-          >
-            Drafts
-          </Link>
-        </p>
-      )}
-      <Playlist
-        series={series.map((one, at): PlaylistSeries => ({
-          id: String(at),
-          title: kind === "video" ? repositoryName : one.title,
-          videos: one.videos.map(playlistVideo),
-        }))}
-        strings={PLAYLIST_STRINGS}
-        showSeriesTitles={kind !== "video"}
-        onPlay={(video) => visitHref(capabilities, video.href)}
-        className="pb-12"
-      />
+      <div className="pb-12">
+        <ProjectVideos
+          capabilities={capabilities}
+          repository={repository}
+          name={repositoryName}
+          kind={kind}
+          series={series}
+          headingLevel={2}
+        />
+      </div>
     </ProjectShell>
   );
 }
@@ -841,16 +781,6 @@ function StateBadge({ state }: { state: DraftState }) {
     </Badge>
   );
 }
-
-/** Closes a draft: its archive keeps it, and a push of new commits opens it again. */
-const closeDraft = (
-  capabilities: Capabilities<CloudInertiaCapability>,
-  repository: string,
-  branch: string,
-  commit: string,
-): void => {
-  void capabilities.inertia.post("/actions/draft/close", { repository, branch, commit });
-};
 
 /** The look and the label of the state dot of a draft. */
 const draftDot = (state: DraftState, check: Check): { readonly label: string; readonly className: string } => {
@@ -885,15 +815,9 @@ function StateDot({ state, check }: { readonly state: DraftState; readonly check
 
 /** The Drafts tab: every draft of the project, newest first. A row opens the draft page. */
 export function Branches(props: BranchesProps & { readonly capabilities: Capabilities<CloudInertiaCapability> }) {
-  const { capabilities, bar, repository, repositoryName, branches } = props;
+  const { capabilities, bar, repository, branches } = props;
   return (
-    <ProjectShell
-      capabilities={capabilities}
-      bar={bar}
-      repository={repository}
-      repositoryName={repositoryName}
-      tab="branches"
-    >
+    <ProjectShell capabilities={capabilities} bar={bar} repository={repository} tab="branches">
       {branches.length === 0 ? (
         <Empty title="No draft yet" description="An agent pushes its work to a draft." />
       ) : (
@@ -970,43 +894,6 @@ function BranchDiff({ repository, base, head }: { repository: string; base: stri
       />
     </div>
   );
-}
-
-/** The actions of a draft in the menu of the top bar: Rename draft, Publish when it is not published,
- * and Close draft when it is open. The page keeps its own Publish button and its Close button. Publish gives
- * the new version of main the name of the draft as its title. */
-function draftActions(
-  capabilities: Capabilities<CloudInertiaCapability>,
-  repository: string,
-  branch: string,
-  commit: string,
-  state: DraftState,
-  check: Check,
-  changes: BranchProps["changes"],
-  onRename: () => void,
-): TopBarAction[] {
-  const actions: TopBarAction[] = [{ label: "Rename draft", onSelect: onRename }];
-  if (state !== "published") {
-    actions.push({
-      label: "Publish",
-      disabled: check.state !== "passed" || changes == null,
-      onSelect: () =>
-        void capabilities.inertia.post("/actions/draft/publish", {
-          repository,
-          branch,
-          commit,
-          base: changes?.base ?? "none",
-        }),
-    });
-  }
-  if (state === "open") {
-    actions.push({
-      label: "Close draft",
-      danger: true,
-      onSelect: () => closeDraft(capabilities, repository, branch, commit),
-    });
-  }
-  return actions;
 }
 
 /** The body of a Retry of a pipeline by hand: a new pipeline of the same kind and input, then the page of the
@@ -1270,7 +1157,7 @@ export function Branch(
     <Shell
       capabilities={capabilities}
       bar={bar}
-      actions={draftActions(capabilities, repository, branch, commit, state, check, changes, () => setRenaming(true))}
+      actions={[{ label: "Rename draft", onSelect: () => setRenaming(true) }]}
     >
       <RenameDialog
         name={name}
@@ -1497,15 +1384,9 @@ function CodeBlock({
 export function Code(
   props: CodeProps & StoryArtifacts & { readonly capabilities: Capabilities<CloudInertiaCapability> },
 ) {
-  const { capabilities, bar, repository, repositoryName, location, artifacts } = props;
+  const { capabilities, bar, repository, location, artifacts } = props;
   return (
-    <ProjectShell
-      capabilities={capabilities}
-      bar={bar}
-      repository={repository}
-      repositoryName={repositoryName}
-      tab="code"
-    >
+    <ProjectShell capabilities={capabilities} bar={bar} repository={repository} tab="code">
       <CodeBrowser
         capabilities={capabilities}
         repository={repository}
@@ -1833,13 +1714,7 @@ export function RepositoryBuilds(
 ) {
   const { capabilities, bar, repository, repositoryName, builds } = props;
   return (
-    <ProjectShell
-      capabilities={capabilities}
-      bar={bar}
-      repository={repository}
-      repositoryName={repositoryName}
-      tab="builds"
-    >
+    <ProjectShell capabilities={capabilities} bar={bar} repository={repository} tab="builds">
       <Text variant="heading" size="lg">
         Builds of {repositoryName}
       </Text>
@@ -1878,13 +1753,7 @@ export function RepositoryDeployments(
 ) {
   const { capabilities, bar, repository, repositoryName, deployments } = props;
   return (
-    <ProjectShell
-      capabilities={capabilities}
-      bar={bar}
-      repository={repository}
-      repositoryName={repositoryName}
-      tab="deployments"
-    >
+    <ProjectShell capabilities={capabilities} bar={bar} repository={repository} tab="deployments">
       <Text variant="heading" size="lg">
         Deployments of {repositoryName}
       </Text>
@@ -1904,13 +1773,7 @@ export function Pipeline(props: PipelineProps & { readonly capabilities: Capabil
   const { capabilities, bar, pipeline, retryable } = props;
   const retry = useAction(capabilities, "/actions/pipeline/retry");
   return (
-    <Shell
-      capabilities={capabilities}
-      bar={bar}
-      actions={
-        retryable ? [{ label: "Retry build", onSelect: () => void retry.submit(retryOf(pipeline, "pipeline")) }] : []
-      }
-    >
+    <Shell capabilities={capabilities} bar={bar}>
       <div className="flex flex-wrap items-center gap-3">
         <Text variant="heading" size="lg">
           {pipeline.kind} <span className="font-mono text-[16px]">{pipeline.commit.slice(0, 7)}</span>{" "}
@@ -2082,13 +1945,7 @@ const versionDate = (date: string): string =>
 export function History(props: HistoryProps & { readonly capabilities: Capabilities<CloudInertiaCapability> }) {
   const { capabilities, bar, repository, repositoryName, versions } = props;
   return (
-    <ProjectShell
-      capabilities={capabilities}
-      bar={bar}
-      repository={repository}
-      repositoryName={repositoryName}
-      tab="history"
-    >
+    <ProjectShell capabilities={capabilities} bar={bar} repository={repository} tab="history">
       <Text variant="heading" size="lg" as="h1">
         History of {repositoryName}
       </Text>

@@ -617,12 +617,11 @@ async function branchesPage(
   repository: string,
 ): Promise<BranchesProps | Reply> {
   if (!validRepository(repository)) return failure(404, REPOSITORY_RULE);
-  const [archived, refs, versions, repo, names, draftNames, bar] = await Promise.all([
+  const [archived, refs, versions, repo, draftNames, bar] = await Promise.all([
     archivedPage(capabilities, repository),
     getRefsMemoized(capabilities, repository),
     getVersionsMemoized(capabilities, repository),
     getRepositoryMemoized(capabilities, repository),
-    getRepositoryNamesMemoized(capabilities),
     draftNamesOf(capabilities, repository),
     barOf(capabilities, request, { page: "repository", repository }),
   ]);
@@ -653,7 +652,6 @@ async function branchesPage(
   return {
     bar,
     repository,
-    repositoryName: displayNameOf(names, repository),
     branches: rows.toSorted((a, b) => b.time.localeCompare(a.time) || a.branch.localeCompare(b.branch)),
   };
 }
@@ -1226,10 +1224,9 @@ async function codePage(
   search: { readonly tab?: "files" | "commits" | null | undefined; readonly commit?: string | null | undefined },
 ): Promise<CodeProps | Reply> {
   if (!validRepository(repository)) return failure(404, REPOSITORY_RULE);
-  const [archived, refs, names, bar] = await Promise.all([
+  const [archived, refs, bar] = await Promise.all([
     archivedPage(capabilities, repository),
     getRefsMemoized(capabilities, repository),
-    getRepositoryNamesMemoized(capabilities),
     barOf(capabilities, request, { page: "repository", repository }),
   ]);
   if (archived != null) return archived;
@@ -1247,7 +1244,7 @@ async function codePage(
     : kind === "blob"
       ? { repo: repository, ref, tab: "files", path: slash < 0 ? "" : path.slice(0, slash), file: path }
       : { repo: repository, ref, tab: "files", path, file: null };
-  return { bar, repository, repositoryName: displayNameOf(names, repository), location };
+  return { bar, repository, location };
 }
 
 /** The page of a draft. */
