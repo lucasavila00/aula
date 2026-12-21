@@ -122,28 +122,32 @@ function follow(
   visitHref(capabilities, href);
 }
 
-/** The state of the open button of a build: the build runs, it failed, the commit has no build, or
- * the build is ready. */
+/** The state of the open button of a build: the build runs, it failed (with the link of the page
+ * of its newest pipeline, when there is one), the commit has no build, or the build is ready. */
 export type OpenVideoProps =
   | { readonly state: "loading" }
-  | { readonly state: "error" }
+  | { readonly state: "error"; readonly href?: string | null | undefined }
   | { readonly state: "none" }
   | { readonly state: "ready"; readonly href: string };
 
-/** The one Open video button of a commit: greyed Loading… while its build runs, greyed Error when
- * the build failed or stopped, greyed Not built when the commit has no build, and Open video when
- * it passed. Nothing else. */
-export function OpenVideo(props: OpenVideoProps & { readonly capabilities: Capabilities<CloudInertiaCapability> }) {
+/** The one open button of a build, with its label when the build passed: greyed Loading… while its
+ * build runs, greyed Not built when the commit has no build, Error when the build failed or stopped
+ * (a link to the page of the failed pipeline, when the caller gives one), and the label when it
+ * passed. Nothing else. */
+function OpenBuild(
+  props: OpenVideoProps & { readonly capabilities: Capabilities<CloudInertiaCapability>; readonly label: string },
+) {
   const { capabilities } = props;
-  if (props.state === "ready") {
+  const href = props.state === "ready" || props.state === "error" ? props.href : null;
+  if (href != null && href !== "") {
     return (
       <LinkButton
-        variant="primary"
+        variant={props.state === "ready" ? "primary" : "secondary"}
         size="sm"
-        href={props.href}
-        onClick={(event) => follow(capabilities, event, props.href)}
+        href={href}
+        onClick={(event) => follow(capabilities, event, href)}
       >
-        Open video
+        {props.state === "ready" ? props.label : "Error"}
       </LinkButton>
     );
   }
@@ -152,45 +156,55 @@ export function OpenVideo(props: OpenVideoProps & { readonly capabilities: Capab
       {props.state === "loading" ? "Loading…" : props.state === "none" ? "Not built" : "Error"}
     </Button>
   );
+}
+
+/** The one Open video button of a commit. */
+export function OpenVideo(props: OpenVideoProps & { readonly capabilities: Capabilities<CloudInertiaCapability> }) {
+  return <OpenBuild {...props} label="Open video" />;
 }
 
 /** The one Open player button of a draft: the same states as Open video, and Open player when the
  * build passed. */
 export function OpenPlayer(props: OpenVideoProps & { readonly capabilities: Capabilities<CloudInertiaCapability> }) {
-  const { capabilities } = props;
-  if (props.state === "ready") {
-    return (
-      <LinkButton
-        variant="primary"
-        size="sm"
-        href={props.href}
-        onClick={(event) => follow(capabilities, event, props.href)}
-      >
-        Open player
-      </LinkButton>
-    );
-  }
-  return (
-    <Button variant="secondary" size="sm" disabled>
-      {props.state === "loading" ? "Loading…" : props.state === "none" ? "Not built" : "Error"}
-    </Button>
-  );
+  return <OpenBuild {...props} label="Open player" />;
 }
 
-/** The state of the Open video button of a commit, from its check and the link of its first video. */
-export function openVideoOf(check: Check, link: string | null | undefined): OpenVideoProps {
+/** The Error state of an open button: a link to the page of the newest of the pipelines of the
+ * commit, with its failed step and its errors. */
+function errorOf(pipelines: readonly PipelineRow[]): OpenVideoProps {
+  const newest = newestPipeline(pipelines);
+  return {
+    state: "error",
+    href:
+      newest == null
+        ? null
+        : cloudApp.href({
+            to: "/repositories/{project}/pipelines/{commit}/{kind}/{n}",
+            params: { project: newest.project, commit: newest.commit, kind: newest.kind, n: newest.n },
+          }),
+  };
+}
+
+/** The state of the Open video button of a commit, from its check, the link of its first video and
+ * its pipelines. */
+export function openVideoOf(
+  check: Check,
+  link: string | null | undefined,
+  pipelines: readonly PipelineRow[],
+): OpenVideoProps {
   if (check.state === "building") return { state: "loading" };
   if (check.state === "none") return { state: "none" };
   if (check.state === "passed" && link != null && link !== "") return { state: "ready", href: link };
-  return { state: "error" };
+  return errorOf(pipelines);
 }
 
-/** The state of the Open player button of a draft, from its check and the site of its commit. */
-export function openPlayerOf(check: Check, site: string): OpenVideoProps {
+/** The state of the Open player button of a draft, from its check, the site of its commit and its
+ * builds. */
+export function openPlayerOf(check: Check, site: string, builds: readonly PipelineRow[]): OpenVideoProps {
   if (check.state === "building") return { state: "loading" };
   if (check.state === "none") return { state: "none" };
   if (check.state === "passed" && site !== "") return { state: "ready", href: site };
-  return { state: "error" };
+  return errorOf(builds);
 }
 
 /** How often a page with a running build reloads its data. */
@@ -679,14 +693,6 @@ export function Repository(props: RepositoryProps & { readonly capabilities: Cap
         </Text>
         <span className={SMALL}>{countLine(kind === "library" ? series.length : null, videos.length)}</span>
         <div className="ml-auto flex items-center gap-2">
-          <Link
-            capabilities={capabilities}
-            to="/projects/{repository}/history"
-            params={{ repository }}
-            className="inline-flex min-h-8 items-center rounded-md border border-kumo-line bg-kumo-base px-3 text-sm font-medium text-kumo-strong hover:underline"
-          >
-            History
-          </Link>
           <RepositoryMenu capabilities={capabilities} repository={repository} />
         </div>
       </div>
@@ -1018,7 +1024,7 @@ export function Branch(
           </Text>
           <StateBadge state={state} />
           <span className="ml-auto flex items-center gap-2">
-            <OpenPlayer capabilities={capabilities} {...openPlayerOf(check, site)} />
+            <OpenPlayer capabilities={capabilities} {...openPlayerOf(check, site, builds)} />
             {state === "open" && (
               <Button
                 variant="secondary"
@@ -1372,7 +1378,10 @@ export function Commit(
         </Text>
         {bar.codeMode && <CheckBadge check={commit.check} />}
         <span className="ml-auto">
-          <OpenVideo capabilities={capabilities} {...openVideoOf(commit.check, commit.videos[0]?.link)} />
+          <OpenVideo
+            capabilities={capabilities}
+            {...openVideoOf(commit.check, commit.videos[0]?.link, commit.pipelines)}
+          />
         </span>
       </div>
       {commit.check.state === "building" && <ReloadWhileBuilding only={["commit", "changes", "behind", "retryable"]} />}
