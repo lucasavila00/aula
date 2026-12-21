@@ -14,8 +14,9 @@ import { ERRORS_LENGTH, readPipeline, retryPipeline, stepLine } from "./build.ts
 import { draftState, refsOf, versionsAt } from "./cache.ts";
 import { type BindingsCapability, type WallClockCapability, parseTime } from "./capabilities.ts";
 import { changesFor } from "./changes-for.ts";
-import { displayDraftNameOf, draftNamesOf } from "./drafts.ts";
+import { draftNamesOf } from "./drafts.ts";
 import { settings, type Settings } from "./env.ts";
+import { cleanName, displayNameOf } from "./names.ts";
 import {
   archivedRepositories,
   archivedRepository,
@@ -24,7 +25,16 @@ import {
   pipelinesOf,
   type PipelineRecord,
 } from "./records.ts";
-import { cloneCommand, headerKey, remote, repositoryNames, REPOSITORY_RULE, validRepository } from "./repos.ts";
+import {
+  cloneCommand,
+  headerKey,
+  remote,
+  repository as openRepository,
+  REPOSITORY_RULE,
+  repositoryIds,
+  validRepository,
+} from "./repos.ts";
+import { nameRepository, repositoryNames } from "./repository-names.ts";
 import { CARD_TYPE, CARD_URI, cardHtml, MOST_CARDS, show, watch } from "./show.ts";
 
 /** The answer of a tool: its text, an error when refused. */
@@ -44,7 +54,7 @@ function strings<K extends string>(properties: Record<K, string>) {
   });
 }
 
-const REPOSITORY = "The repository: its name, as list gives it, or a new name.";
+const REPOSITORY = "The repository: its id, as list gives it in parentheses.";
 
 /** The most characters of the errors of a failed build, as text: "20,000". */
 const ERRORS = ERRORS_LENGTH.toLocaleString("en-US");
@@ -56,14 +66,14 @@ const instructions = ({ app, language }: Settings): string =>
 Call voices before choosing a narrator. The app builds only a repository whose aula.json sets cloud. Select a cloud voice as the initial narrator and include it in preNarrators. Pre-narrate only cloud voices. To change the narrators of a video, edit theme.narration and push.
 
 A video in a repository:
-1. Call remote with the name of the repository. The answer has its plain git URL and a clone command that puts a write token of one hour in the Authorization header for the app's /git/ paths only.
+1. Call remote with the id of the repository. The first call makes the repository: give the name that people read too ("Finance course" for the id finance). The id is in the git URL, the links and git, and never changes; the name is only what people read, and a person can rename the repository in the web app. The answer has its plain git URL and a clone command that puts a write token of one hour in the Authorization header for the app's /git/ paths only.
 2. Clone it with that command (git clone -c http.${app.origin}/git/.extraHeader="Authorization: Bearer <token>" -c user.name="<the person's name>" -c user.email=<the person's email> ${app.origin}/git/<repository>.git), or add it to a folder that has the source (git remote add origin ${app.origin}/git/<repository>.git, then git config http.${app.origin}/git/.extraHeader "Authorization: Bearer <token>", git config user.name "<the person's name>" and git config user.email <the person's email>). The clone command sets the git name and email of the signed-in person.
 3. Work on a draft: a branch (git switch -c <branch>). Commit, and push it (git push origin <branch>). Push one draft at a time. Each commit must have the email of the signed-in person as its committer: a push with another committer email is refused before it changes the repository, and the refusal gives the git config command to fix it. The author is not checked: it may be another person or the agent. The app builds each pushed commit of a draft.
    A draft is a branch with a name: the branch is its id, and the name is what people read. The first push of a branch names the draft from the subject of its first new commit, so make the first commit message short and descriptive. A person can rename the draft on its page in the web app. A draft branch stays taken forever: git here is append-only, and no ref is deleted. Choose the branch id with the person's name, what it changes and the date (month and day): lucas-video-01-edit-1219. Two people who pick the same branch id collide: the second push is refused, and that person pushes to a new branch id.
    Never rebase or force push: a force push is refused. To take new commits of main, merge main into the draft (git pull origin main, or git merge origin/main) and push.
    If git says that the token expired, call remote again and run the git config command that it gives.
    One token per clone: in a clone that already has a token, set a new token with git config (it replaces the old one), not with git -c (a request with two tokens is refused).
-4. Call list again until the commit shows links (the build passed) or errors (the build failed). list shows each draft as "<name> (<branch>) @<commit>", where the branch is the id of git. While it shows "building", the build has not ended: list gives its step and the seconds since the push ("building: npm ci, 20 s"). A build usually takes about a minute: call list again after about 15 seconds. Each other pipeline of the commit is one line, for example "build 1 failed: <first error line> (<pipeline id>)".
+4. Call list again until the commit shows links (the build passed) or errors (the build failed). list shows each repository as "<name> (<id>)": the tools, the links and git take the id. It shows each draft as "<name> (<branch>) @<commit>", where the branch is the id of git. While it shows "building", the build has not ended: list gives its step and the seconds since the push ("building: npm ci, 20 s"). A build usually takes about a minute: call list again after about 15 seconds. Each other pipeline of the commit is one line, for example "build 1 failed: <first error line> (<pipeline id>)".
    To retry a pipeline that stopped or failed because of the install, not one whose video has errors, call retry with its pipeline id. There are no automatic retries.
 5. If the build failed, fix the errors, commit, push, and go to step 4.
    When list says that a commit was made with an older aula, update @beff/aula-cli to the version of the app. A project with an aula older than the first release of contract 1 is refused with one line that names that release.
@@ -192,23 +202,24 @@ export function mcpServer(
   server.registerTool(
     "list",
     {
-      description: `Lists the repositories (the folders with aula.json) that the app keeps in git: the latest version of each (its number and title), main, and the last commit of each open draft: the links of its videos when its newest build that passed (npm ci, aula site) passed, its errors when it failed, then the time of each step of the build; or, while it has not ended, "building: <step>, <seconds since the push> s" (the step is "not started" until the push event starts the build, and "in the queue" while it waits for a free slot). The changes line gives the base commit for publish, or none before the first version. A draft is shown as "<name> (<branch>) @<commit>": the name is what people read (the subject of its first commit, or the name a person gave it), and the branch is the id in git. A build that did not start in 2 minutes, or that ran for more than 60 minutes, or whose run stopped shows "the build stopped: retry the pipeline <pipeline id>": call retry with that pipeline id. A commit with no build shows "not built". A commit has a list of builds; its links are of the newest that passed. The line of the commit gives the pipeline id of the pipeline that it shows, in parentheses: <project>@<commit>/<kind>/<n>. Each other pipeline of the commit is one line with its pipeline id, for example "build 1 failed: <first error line> (finance@<commit>/build/1)". A failed build shows the step that failed ("npm ci failed:" or "aula site failed:") and the last ${ERRORS} characters of the output of that step. A build with a check error shows the errors from the metadata file of aula site. A project pinned to an aula older than the first release with aula site fails with one line that names that release. A build refused by a limit shows "the build was refused" and the message with the time to push a new commit. When a passed build used an older aula than this app, the line of the commit says aula <version> (the app is on <version>). The links of main are the published links (/r/<repository>/<video>/); the links of each draft are of its commit (/r/<repository>/@<commit>/<video>/). A published or closed draft is not listed; a push of new commits opens it again.`,
+      description: `Lists the repositories (the folders with aula.json) that the app keeps in git: each as "<name> (<id>)" (the name is what people read; the tools, the links and git take the id) with its latest version (its number and title), main, and the last commit of each open draft: the links of its videos when its newest build that passed (npm ci, aula site) passed, its errors when it failed, then the time of each step of the build; or, while it has not ended, "building: <step>, <seconds since the push> s" (the step is "not started" until the push event starts the build, and "in the queue" while it waits for a free slot). The changes line gives the base commit for publish, or none before the first version. A draft is shown as "<name> (<branch>) @<commit>": the name is what people read (the subject of its first commit, or the name a person gave it), and the branch is the id in git. A build that did not start in 2 minutes, or that ran for more than 60 minutes, or whose run stopped shows "the build stopped: retry the pipeline <pipeline id>": call retry with that pipeline id. A commit with no build shows "not built". A commit has a list of builds; its links are of the newest that passed. The line of the commit gives the pipeline id of the pipeline that it shows, in parentheses: <project>@<commit>/<kind>/<n>. Each other pipeline of the commit is one line with its pipeline id, for example "build 1 failed: <first error line> (finance@<commit>/build/1)". A failed build shows the step that failed ("npm ci failed:" or "aula site failed:") and the last ${ERRORS} characters of the output of that step. A build with a check error shows the errors from the metadata file of aula site. A project pinned to an aula older than the first release with aula site fails with one line that names that release. A build refused by a limit shows "the build was refused" and the message with the time to push a new commit. When a passed build used an older aula than this app, the line of the commit says aula <version> (the app is on <version>). The links of main are the published links (/r/<repository>/<video>/); the links of each draft are of its commit (/r/<repository>/@<commit>/<video>/). A published or closed draft is not listed; a push of new commits opens it again.`,
     },
     async () => {
       const archived = new Set(await archivedRepositories(capabilities));
-      const names = (await repositoryNames(capabilities)).filter((name) => !archived.has(name));
-      if (names.length === 0)
-        return answer("The app keeps no repository yet. Call remote with a new repository name to make one.", false);
+      const ids = (await repositoryIds(capabilities)).filter((id) => !archived.has(id));
+      if (ids.length === 0)
+        return answer("The app keeps no repository yet. Call remote with a new repository id to make one.", false);
       const lines: string[] = [];
       const now = capabilities.clock.wall();
-      for (const repository of names) {
+      const names = await repositoryNames(capabilities);
+      for (const repository of ids) {
         const refs = await refsOf(capabilities, repository);
         const heads = refs?.heads ?? [];
         const main = heads.find(({ name }) => name === "main");
         const versions = await versionsAt(capabilities, repository, main?.commit);
         const latest = versions[0];
         lines.push(
-          `${repository}: ${latest == null ? "no version yet" : `version ${String(latest.number)}, "${latest.title}"`}`,
+          `${displayNameOf(names, repository)} (${repository}): ${latest == null ? "no version yet" : `version ${String(latest.number)}, "${latest.title}"`}`,
         );
         const ended =
           refs == null
@@ -226,7 +237,7 @@ export function mcpServer(
               ? null
               : await changesFor(capabilities, repository, commit, () => null);
           const older = current == null ? null : await behindListOfBuild(capabilities, built);
-          const draftName = name === "main" ? name : displayDraftNameOf(draftNames, name);
+          const draftName = name === "main" ? name : displayNameOf(draftNames, name);
           lines.push(
             branchLine(
               config.app,
@@ -253,18 +264,40 @@ export function mcpServer(
     "remote",
     {
       description:
-        'Gives the plain git URL of a repository and a command that clones it with a write token of one hour in an Authorization header for the app\'s /git/ paths only. The clone command also sets git user.name and user.email to the signed-in person. The first call makes the repository. Push drafts (branches): a draft is a branch with a name; the first push names it from the subject of its first new commit, and a person can rename it on its page in the web app. main is the published history, and only publish moves it; Publish uses the name of the draft as the title of the version. Each pushed commit must have the email of the signed-in person as its committer: a push with another committer email is refused before it changes the repository, with the command to amend it. The author is not checked. Push one draft at a time: a push of more than one ref is refused as a whole. A push that names main is refused. Git is append-only: a force push, a push that deletes a ref, and a push of other history to a taken draft branch are refused. When the token expires in a clone, call remote again, then run git config http.<APP_URL>/git/.extraHeader "Authorization: Bearer <the new token>". One token per clone: in a clone that already has a token, use git config, not git -c (a request with two tokens is refused). The token is not in the URL: do not give it to the person, and do not write it into a commit or a file of the repository.',
-      inputSchema: strings({ repository: REPOSITORY }),
+        'Gives the plain git URL of a repository and a command that clones it with a write token of one hour in an Authorization header for the app\'s /git/ paths only. The clone command also sets git user.name and user.email to the signed-in person. The first call makes the repository, with the name of the argument name, or its id as its name. A person can rename it in the web app; the id never changes. Push drafts (branches): a draft is a branch with a name; the first push names it from the subject of its first new commit, and a person can rename it on its page in the web app. main is the published history, and only publish moves it; Publish uses the name of the draft as the title of the version. Each pushed commit must have the email of the signed-in person as its committer: a push with another committer email is refused before it changes the repository, with the command to amend it. The author is not checked. Push one draft at a time: a push of more than one ref is refused as a whole. A push that names main is refused. Git is append-only: a force push, a push that deletes a ref, and a push of other history to a taken draft branch are refused. When the token expires in a clone, call remote again, then run git config http.<APP_URL>/git/.extraHeader "Authorization: Bearer <the new token>". One token per clone: in a clone that already has a token, use git config, not git -c (a request with two tokens is refused). The token is not in the URL: do not give it to the person, and do not write it into a commit or a file of the repository.',
+      inputSchema: fromJsonSchema<{ repository: string; name?: string | null | undefined }>({
+        type: "object",
+        properties: {
+          repository: { type: "string", description: "The repository: its id, as list gives it, or a new id." },
+          name: {
+            type: "string",
+            description:
+              "The name that people read, for a new repository only, for example Finance course. With no name, the name is the id.",
+          },
+        },
+        required: ["repository"],
+      }),
     },
-    async ({ repository }) => {
+    async ({ repository, name }) => {
       if (!validRepository(repository)) return answer(REPOSITORY_RULE, true);
       if ((await archivedRepository(capabilities, repository)) != null) {
         return answer(`the repository ${repository} is archived`, true);
+      }
+      if (name != null) {
+        if (cleanName(name) === "") return answer("a repository needs a name: give one, or leave out name", true);
+        using existing = await openRepository(capabilities, repository);
+        if (existing != null) {
+          return answer(
+            `the repository ${repository} exists already: call remote with no name. A person renames it in the web app, with Rename in the menu of the project`,
+            true,
+          );
+        }
       }
       const git = await remote(capabilities, repository, {
         name: personName === "" ? user : personName,
         email: user,
       });
+      if (name != null) await nameRepository(capabilities, repository, name);
       return answer(
         [
           `Git URL: ${git.url}`,

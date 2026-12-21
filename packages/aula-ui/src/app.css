@@ -132,6 +132,12 @@
   --breakpoint-compact: 420px;
   --breakpoint-medium: 600px;
   --breakpoint-wide: 1100px;
+  /* The breakpoints of the classes of Kumo's components, with Tailwind's default values: at `sm` a
+   * Kumo dialog is a centred box, not a sheet. The code of aula uses its own names above. */
+  --breakpoint-sm: 40rem;
+  --breakpoint-md: 48rem;
+  --breakpoint-lg: 64rem;
+  --breakpoint-xl: 80rem;
   --text-note: 0.75rem;
   --text-small: 0.8rem;
   --text-meta: 0.85rem;

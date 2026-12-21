@@ -31,10 +31,10 @@ export function element<K extends keyof HTMLElementTagNameMap>(
 
 /** The line under the title of a card: its project and draft, or published. */
 function lineOf(card: Card): string {
-  if (card.kind === "main") return `${card.repository} · published`;
+  if (card.kind === "main") return `${card.repositoryName} · published`;
   const state =
     card.branches.length === 0 ? "not published" : card.branches.map((branch) => `draft ${branch}`).join(" · ");
-  return `${card.repository} · ${state} · base ${card.base?.slice(0, 7) ?? "none"}`;
+  return `${card.repositoryName} · ${state} · base ${card.base?.slice(0, 7) ?? "none"}`;
 }
 
 /** The classes of the root of the card view: the host's style variables, with a fallback for

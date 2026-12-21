@@ -21,7 +21,7 @@ for (const [id, css] of [
 // `prepend` puts each one first: the page tokens must come before the splash's style.
 const tokens = document.getElementById("aula-page-style");
 if (tokens) document.head.prepend(tokens);
-document.body.classList.add("bg-kumo-base", "font-ui", "text-page-fg", ...KUMO_BODY.split(" "));
+document.body.classList.add("bg-kumo-base", "text-page-fg", ...KUMO_BODY.split(" "));
 
 const preview: Preview = {
   globalTypes: {
@@ -45,6 +45,10 @@ const preview: Preview = {
   decorators: [
     (Story, context) => {
       document.documentElement.setAttribute("data-mode", context.globals["mode"] === "dark" ? "dark" : "light");
+      // The font of the body of each app: the menus and dialogs of Kumo are children of the body.
+      const cloud = context.title.startsWith("Cloud/");
+      document.body.classList.toggle("font-app", cloud);
+      document.body.classList.toggle("font-ui", !cloud);
       return <Story />;
     },
   ],

@@ -823,7 +823,8 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       "the step that failed",
       "the last 20,000 characters",
       "building: <step>",
-      "the latest version of each",
+      `each as "<name> (<id>)"`,
+      "with its latest version (its number and title)",
       "A published or closed draft is not listed",
       "older aula than this app",
     ]) {
@@ -869,7 +870,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
   const listed = async (repository: string, name: string): Promise<string> => {
     const { text } = await tool(bearer, "list", {});
     const all = text.split("\n");
-    const start = all.findIndex((line) => line.startsWith(`${repository}: `));
+    const start = all.findIndex((line) => line.includes(` (${repository}): `) && !line.startsWith(" "));
     if (start === -1) return "";
     // The lines of the repository: up to the next line that is not indented (the next repository).
     const next = all.slice(start + 1).findIndex((line) => !line.startsWith(" "));
@@ -2193,14 +2194,26 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
   await test.step("the front page lists the published videos of each repository", async () => {
     await page.goto(`${APP}/`);
     await page.getByRole("button", { name: "New project", exact: true }).click();
-    await page.getByLabel("Project name").fill("bad name");
+    // The ID follows the name until the person edits it.
+    const name = page.getByRole("textbox", { name: "Name", exact: true });
+    const id = page.getByRole("textbox", { name: "ID", exact: true });
+    await name.fill("Segurança: training");
+    await expect(id).toHaveValue("seguranca-training");
+    await id.fill("bad id");
+    await name.fill("Safety training");
+    await expect(id).toHaveValue("bad id");
     await page.getByRole("button", { name: "Create project" }).click();
     await expect(
-      page.getByText("a repository name has 1 to 63 letters, digits, - and _, and starts with a letter or a digit"),
+      page.getByText("An ID has 1 to 63 letters, digits, - and _, and starts with a letter or a digit"),
     ).toBeVisible();
-    await page.getByLabel("Project name").fill("safety");
+    await id.fill("finance");
+    await page.getByRole("button", { name: "Create project" }).click();
+    await expect(page.getByText("The ID finance is taken by another project")).toBeVisible();
+    await id.fill("safety");
     await page.getByRole("button", { name: "Create project" }).click();
     await page.waitForURL(`${APP}/projects/safety`);
+    await expect(page.getByRole("heading", { level: 1, name: "Safety training", exact: true })).toBeVisible();
+    await expect(page.locator(".aula-top-bar").locator('[aria-current="page"]')).toHaveText("Safety training");
     const empty = page.getByText(
       "Nothing is published yet. A draft becomes the published version when you publish it.",
     );
@@ -2209,7 +2222,9 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       "href",
       "/projects/safety/drafts",
     );
-    expect((await tool(bearer, "list", {})).text).toContain("safety: no version yet");
+    expect((await tool(bearer, "list", {})).text).toContain("Safety training (safety): no version yet");
+    const noName = await actionAs(session, "/actions/project/create", "POST", { repository: "nameless", name: " " });
+    expect(await noName.text()).toContain("A project needs a name");
 
     await page.goto(`${APP}/`);
     const finance = section("finance");
@@ -2225,10 +2240,28 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await expect(firstWeekLink).toHaveAttribute("href", `${APP}/r/onboarding/two-columns-short/`);
     await expect(section("finance")).toContainText("2 videos");
     await expect(section("onboarding")).toContainText("1 video");
-    await expect(section("safety")).toContainText("Nothing is published yet");
+    await expect(section("Safety training")).toContainText("Nothing is published yet");
     const thumb = finance.getByRole("link", { name: videoCard("Two Columns") }).locator("img");
     await expect(thumb).toBeVisible();
     expect(await thumb.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
+
+    // Rename in the menu of the project changes its name on the page that shows it. Its ID and its
+    // links stay.
+    await page.getByRole("button", { name: "More about Safety training" }).click();
+    await page.getByRole("menuitem", { name: "Rename" }).click();
+    const rename = page.getByRole("dialog", { name: "Rename Safety training" });
+    // On a desktop the dialog is a box, not a sheet as wide as the window.
+    expect((await rename.boundingBox())?.width).toBeLessThan(500);
+    await rename.getByRole("textbox", { name: "Name" }).fill("Safety 2027");
+    await rename.getByRole("button", { name: "Rename" }).click();
+    await expect(rename).toBeHidden();
+    await expect(section("Safety training")).toHaveCount(0);
+    expect(page.url()).toBe(`${APP}/`);
+    await expect(section("Safety 2027").getByRole("link", { name: "Safety 2027", exact: true })).toHaveAttribute(
+      "href",
+      "/projects/safety",
+    );
+    expect((await tool(bearer, "list", {})).text).toContain("Safety 2027 (safety): no version yet");
 
     // A page that throws in its render stops the web app with the error screen of the player and
     // its bug report (#2266). Here the front page gets the component of another page: the check of
@@ -2296,6 +2329,13 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(plain.status).toBe(404);
     expect(plain.headers.get("content-type")).toBe("text/plain; charset=utf-8");
     expect(await plain.text()).toBe("there is no repository safety");
+
+    // An archived project has no rename, and a restored one keeps its name.
+    const rename = { repository: "safety", name: "Closed", back: "/" };
+    expect((await actionAs(session, "/actions/project/rename", "POST", rename)).status).toBe(404);
+    await local.d1Run("DELETE FROM archived_repositories WHERE repository = 'safety'");
+    expect((await tool(bearer, "list", {})).text).toContain("Safety 2027 (safety): ");
+    expect((await actionAs(session, "/actions/project/archive", "POST", { repository: "safety" })).status).toBe(303);
   });
 
   await test.step("a push that names main is refused as a whole", async () => {
@@ -2391,14 +2431,17 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
   await test.step("Publish in the web app requires a new review after main moves, and the version page shows what it changed", async () => {
     const original = commits["bob/columns"] ?? "";
     const previous = main();
-    // The name of the draft is the subject of its first commit. Rename it in the top bar: a click
-    // on the name gives the field, and Enter saves it.
+    // The name of the draft is the subject of its first commit. Rename it in the menu of
+    // the top bar, with the dialog that renames a project.
     const draftBar = page.locator(".aula-top-bar");
     await expect(draftBar.locator('[aria-current="page"]')).toHaveText("bob/columns");
-    await draftBar.getByRole("button", { name: "Rename bob/columns" }).click();
-    const nameField = draftBar.getByRole("textbox", { name: "Name" });
+    await draftBar.getByRole("button", { name: "Options" }).click();
+    await page.getByRole("menuitem", { name: "Rename draft" }).click();
+    const renameDialog = page.getByRole("dialog", { name: "Rename bob/columns" });
+    const nameField = renameDialog.getByRole("textbox", { name: "Name" });
     await nameField.fill("Bob's title");
     await nameField.press("Enter");
+    await expect(renameDialog).toBeHidden();
     await expect(draftBar.locator('[aria-current="page"]')).toHaveText("Bob's title");
     await expect(page.getByRole("heading", { level: 1, name: "Bob's title" })).toBeVisible();
     expect((await listed("finance", "bob/columns")).split("\n")[0]).toContain("Bob's title (bob/columns)");
@@ -2528,6 +2571,19 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await page.keyboard.press("Escape");
   });
 
+  await test.step("remote names a new repository, and refuses a name for one that exists", async () => {
+    const named = { repository: "handbook", name: "Team handbook" };
+    const made = await tool(bearer, "remote", named);
+    expect(made.refused, made.text).toBe(false);
+    expect(made.text).toContain(`Git URL: ${APP}/git/handbook.git`);
+    expect((await tool(bearer, "list", {})).text).toContain("Team handbook (handbook): no version yet");
+    const again = await tool(bearer, "remote", { ...named, name: "Another name" });
+    expect(again.refused).toBe(true);
+    expect(again.text).toContain("the repository handbook exists already: call remote with no name");
+    await remoteGit(bearer, "handbook");
+    expect((await tool(bearer, "list", {})).text).toContain("Team handbook (handbook): ");
+  });
+
   await test.step("MCP refuses an old base", async () => {
     const merge = main();
     const carol = await tool(bearer, "publish", {
@@ -2598,9 +2654,12 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     const push = git(onboarding, "push", "origin", "first-week");
     expect(push.status).not.toBe(0);
     expect(push.output).toContain("the repository onboarding is archived");
-    const duplicate = await actionAs(session, "/actions/project/create", "POST", { name: "onboarding" });
+    const duplicate = await actionAs(session, "/actions/project/create", "POST", {
+      repository: "onboarding",
+      name: "Onboarding",
+    });
     expect(duplicate.status).toBe(200);
-    expect(await duplicate.text()).toContain("the repository onboarding is archived");
+    expect(await duplicate.text()).toContain("The ID onboarding is taken by an archived project");
     expect((await tool(bearer, "list", {})).text).not.toContain("onboarding");
   });
 

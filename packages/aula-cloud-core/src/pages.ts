@@ -12,6 +12,13 @@ export type PageProps = {
   readonly bar: TopBarData;
 };
 
+/** What each page of a repository gets: the top bar, the id of the repository (git and the links
+ * have it) and its name (what people read). */
+type RepositoryPageProps = PageProps & {
+  readonly repository: string;
+  readonly repositoryName: string;
+};
+
 /** The result of the check of a commit: its build (npm ci, aula check, aula site). `none`: the
  * commit has no pipeline. `building`: its pipeline is not ended, and `step` says what it does. A build over
  * `buildsPerPersonPerHour` is refused, with its message. A build whose cause is the install (it
@@ -41,9 +48,12 @@ export type Series = {
   readonly videos: readonly Video[];
 };
 
-/** A repository on the front page: its kind, and its published series with their videos. */
+/** A repository on the front page: its id, its name, its kind, and its published series with their
+ * videos. */
 export type RepositoryRow = {
   readonly repository: string;
+  /** The name of the repository: what people read. */
+  readonly name: string;
   readonly kind: Published["kind"];
   readonly series: readonly Series[];
 };
@@ -80,6 +90,8 @@ export type PipelineRow = {
   readonly id: string;
   readonly kind: PipelineKind;
   readonly project: string;
+  /** The name of the project: what people read. */
+  readonly projectName: string;
   readonly branch: string;
   readonly commit: string;
   readonly video: string | null | undefined;
@@ -248,19 +260,18 @@ export type AuthorizeProps = {
 /** The props of the page of the published videos of each repository. */
 export type VideosProps = PageProps & {
   readonly repositories: readonly RepositoryRow[];
-  readonly errors: { readonly name?: string | null | undefined };
+  /** Why the form refused the name or the id of a new project. */
+  readonly errors: { readonly name?: string | null | undefined; readonly id?: string | null | undefined };
 };
 
 /** The props of the page of a repository. */
-export type RepositoryProps = PageProps & {
-  readonly repository: string;
+export type RepositoryProps = RepositoryPageProps & {
   readonly kind: Published["kind"];
   readonly series: readonly Series[];
 };
 
 /** The props of the Drafts tab of a repository: every draft, newest first. */
-export type BranchesProps = PageProps & {
-  readonly repository: string;
+export type BranchesProps = RepositoryPageProps & {
   readonly branches: readonly BranchRow[];
 };
 
@@ -340,8 +351,7 @@ export type BranchProps = PageProps & {
 };
 
 /** The props of the history of a branch of a repository. */
-export type CommitsProps = PageProps & {
-  readonly repository: string;
+export type CommitsProps = RepositoryPageProps & {
   /** The name of the draft, or `main`. */
   readonly name: string;
   /** The branch of git: the id of the draft, or `main`. */
@@ -369,8 +379,7 @@ export type CommitProps = PageProps & {
 };
 
 /** The props of the History tab: the versions of main, newest first. */
-export type HistoryProps = PageProps & {
-  readonly repository: string;
+export type HistoryProps = RepositoryPageProps & {
   readonly versions: readonly VersionRow[];
 };
 
@@ -405,8 +414,7 @@ export type VideoDiffProps = PageProps & {
 };
 
 /** The props of the page of the code browser of a repository. */
-export type CodeProps = PageProps & {
-  readonly repository: string;
+export type CodeProps = RepositoryPageProps & {
   readonly location: CodeLocation;
 };
 
@@ -417,8 +425,7 @@ export type BuildsProps = PageProps & {
 };
 
 /** The props of the page of the builds of one repository. */
-export type RepositoryBuildsProps = PageProps & {
-  readonly repository: string;
+export type RepositoryBuildsProps = RepositoryPageProps & {
   readonly builds: readonly PipelineRow[];
 };
 
@@ -429,8 +436,7 @@ export type DeploymentsProps = PageProps & {
 };
 
 /** The props of the page of the deployments of one repository. */
-export type RepositoryDeploymentsProps = PageProps & {
-  readonly repository: string;
+export type RepositoryDeploymentsProps = RepositoryPageProps & {
   readonly deployments: readonly DeploymentRow[];
 };
 
