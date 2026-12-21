@@ -19,6 +19,20 @@ export interface TopBarProject {
   readonly href: string;
 }
 
+/** The commit that an app was built from: its full hash and its link. */
+export interface TopBarCommit {
+  readonly hash: string;
+  readonly href: string;
+}
+
+/** The app of the bar, for the About dialog of the profile menu. */
+export interface TopBarAbout {
+  readonly name: string;
+  readonly version: string;
+  /** The commit, or null for a local build. */
+  readonly commit: TopBarCommit | null | undefined;
+}
+
 /** What a top bar shows. A host makes it; the bar adds nothing. */
 export interface TopBarData {
   /** The link of the home button and of "All projects": the list of the projects. */
@@ -34,6 +48,7 @@ export interface TopBarData {
   readonly email: string | null | undefined;
   /** Whether the signed-in person sees the code of the videos: off by default. */
   readonly codeMode: boolean;
+  readonly about: TopBarAbout;
   /** The link to sign in, when there is no user and the host has a sign-in. */
   readonly signIn: string | null | undefined;
 }
