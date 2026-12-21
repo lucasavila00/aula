@@ -2346,8 +2346,8 @@ interface tts {
 }
 
 /// The music bed (crates/aula-stage/src/music.rs): looped stems under the narration, with
-/// levels from the narration timeline. Only additions, multiplications, divisions and square
-/// roots: the same bits on every machine.
+/// its level from the loudness of the narration and its ducks from the timeline. Only additions,
+/// multiplications, divisions and square roots: the same bits on every machine.
 interface music {
   use types.{diagnostic};
   use engine.{drawn-timeline};
@@ -2364,13 +2364,14 @@ interface music {
     /// is not one stem for each instrument, when a stem is empty, or when the loops have different
     /// lengths.
     load: static func(track: string, stems: list<list<s16>>, mix: bed-mix) -> result<music-bed, diagnostic>;
-    /// The music of one chapter: its length in samples, and 1 second more (the crossfade into
-    /// the next chapter) when it is not the last chapter.
-    chapter: func(chapter: drawn-timeline, index: u32, count: u32) -> result<list<f32>, diagnostic>;
+    /// The music of one chapter: its length in samples, and 2 seconds more (the crossfade into
+    /// the next chapter) when it is not the last chapter. Its level comes from the loudness of
+    /// `speeches`, the speech of each cue as `chapter-mix.mix` takes them.
+    chapter: func(chapter: drawn-timeline, speeches: list<option<list<f32>>>, index: u32, count: u32) -> result<list<f32>, diagnostic>;
     /// The mixer of chapter `index` of `count` (0 is the title card) with the music of this bed
-    /// (crates/aula-stage/src/mix.rs). It gives the audio at `rate` samples per second. An error
-    /// when it cannot resample to `rate`.
-    mixer: func(chapter: drawn-timeline, index: u32, count: u32, rate: u32) -> result<chapter-mix, diagnostic>;
+    /// under `speeches` (crates/aula-stage/src/mix.rs). It gives the audio at `rate` samples per
+    /// second. An error when it cannot resample to `rate`.
+    mixer: func(chapter: drawn-timeline, speeches: list<option<list<f32>>>, index: u32, count: u32, rate: u32) -> result<chapter-mix, diagnostic>;
   }
 
   /// One chapter of a video: its audio (with its tail) and its length without the tail.
@@ -2428,13 +2429,13 @@ interface site {
   record pinned-file { host: string, name: string, bytes: u32, sha256: string }
   /// The duck of each instrument of a bed under speech and clips, in decibels.
   record bed-ducks { pulse: f64, piano: f64, pad: f64, bass: f64 }
-  /// The mix of a bed (#1115): the level of every stem in decibels, the duck of each instrument
-  /// under speech and clips in decibels, the duck of every stem under a card with no speech near
-  /// it in decibels, and the times of the duck in seconds: the shortest pause in which the duck
+  /// The mix of a bed (#1115): the distance of the bed under the voice while the narrator
+  /// speaks in LU, the duck of each instrument under speech and clips in decibels, the duck of
+  /// every stem under a card with no speech near it in decibels, and the times of the duck in seconds: the shortest pause in which the duck
   /// ends (`hold`), the start before the speech (`duck-lead`), the full duck after the speech
   /// (`release-delay`) and the end (`duck-release`).
   record bed-mix {
-    level-db: f64,
+    under-voice-lu: f64,
     ducks-db: bed-ducks,
     card-duck-db: f64,
     hold-seconds: f64,

@@ -142,7 +142,7 @@ test("a new mix gives other music; aula's mix again gives the same samples", { t
   await using _run = await videoRun(await nodeEngine());
   const { chapter, tune } = await build();
   const before = await chapter();
-  tune({ pauses: null, mix: { ...MIX, levelDb: MIX.levelDb - 10 } });
+  tune({ pauses: null, mix: { ...MIX, underVoiceLu: MIX.underVoiceLu + 10 } });
   const quiet = await chapter();
   expect(quiet.cues).toEqual(before.cues);
   expect(quiet.sound.length).toBe(before.sound.length);

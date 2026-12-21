@@ -1472,8 +1472,8 @@ fn push_catalog(out: &mut String) {
     let mix = aula_stage::music::Mix::DEFAULT;
     let ducks = aula_stage::music::Ducks::DEFAULT;
     out.push_str(&format!(
-        "],\"mix\":{{\"levelDb\":{},\"ducksDb\":{{\"pulse\":{},\"piano\":{},\"pad\":{},\"bass\":{}}},\"cardDuckDb\":{},\"holdSeconds\":{},\"duckLeadSeconds\":{},\"releaseDelaySeconds\":{},\"duckReleaseSeconds\":{}}}}}",
-        mix.level,
+        "],\"mix\":{{\"underVoiceLu\":{},\"ducksDb\":{{\"pulse\":{},\"piano\":{},\"pad\":{},\"bass\":{}}},\"cardDuckDb\":{},\"holdSeconds\":{},\"duckLeadSeconds\":{},\"releaseDelaySeconds\":{},\"duckReleaseSeconds\":{}}}}}",
+        mix.under_voice,
         ducks.pulse,
         ducks.piano,
         ducks.pad,

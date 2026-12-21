@@ -2,10 +2,10 @@
 //! export (the CLI) and the web app call it, so both give the same samples.
 //!
 //! The audio of a chapter is its music ([`crate::music::Bed::chapter`]), or silence when the
-//! project has no music, with the sound of each cue added at its place. A [`ChapterMix`] makes the
-//! music of a chapter one time, and [`ChapterMix::mix`] adds the sounds: the web app gets the
-//! sounds one at a time (the narrator speaks one cue after the other), and mixes the chapter again
-//! when a sound comes. The samples before the first new sound do not change.
+//! project has no music, with the sound of each cue added at its place. The level of the music
+//! comes from the loudness of the speech of each cue, so a [`ChapterMix`] is made when each cue of
+//! the chapter has its speech: the web app draws a chapter only then. It makes the music of the
+//! chapter one time, and [`ChapterMix::mix`] adds the sounds.
 //!
 //! The mixer gives the audio at the rate that its caller asks for (issue #1110). The export asks
 //! for the rate of the narration (24 kHz), and resamples the video's audio once. The web app asks
@@ -35,7 +35,7 @@
 //! sound stretches the sounds again only from the first output sample that it changes.
 //!
 //! The mix is at [`GAIN_DB`]: the music and the sounds go down by the same amount, so the
-//! balance of the music under the narration does not change.
+//! distance of the music under the narration does not change.
 //!
 //! Each sample is a sum of `f32` values in a fixed order, times the gain, so every machine gives
 //! the same bits.
@@ -46,9 +46,9 @@ use crate::music::{Bed, Chapter, RATE, decibels};
 use crate::resample::Resampler;
 use crate::stretch::{Progress, Stretch};
 
-/// The gain of the mix, in decibels. The narrator (aula-voice) speaks at about -20 LUFS, and the
-/// loud vowels of its speech have a true peak of up to +0.4 dBTP. At this gain, the true peak of
-/// a video is -1 dBTP or lower (ITU-R BS.1770) and its loudness is about -22 LUFS (issue #824).
+/// The gain of the mix, in decibels. The loud vowels of a voice of aula, with the music under them,
+/// have a true peak over 0 dBTP. At this gain, the true peak of a video is -1 dBTP or lower (ITU-R
+/// BS.1770, issue #824): `packages/dev-scripts/test/true-peak.test.ts`.
 pub const GAIN_DB: f64 = -2.0;
 
 /// The sound of one cue: its first sample in the chapter, and its samples, at the rate of the
@@ -501,13 +501,19 @@ mod tests {
     use crate::resample::Resampler;
 
     fn chapter(length: u32, index: u32, count: u32, spans: Vec<Span>) -> Chapter {
-        Chapter { sample_rate: RATE, length, index, count, spans }
+        Chapter { sample_rate: RATE, length, index, count, spans, voices: vec![] }
     }
 
     fn bed() -> Bed {
         let values: Vec<i16> = (0..97).map(|i| ((i * 7919) % 65536 - 32768) as i16).collect();
         Bed::new(
-            vec![Stem { samples: values, gain_db: 0.0, duck_db: -10.0, enter: 0.0 }],
+            vec![Stem {
+                samples: values,
+                gain_db: 0.0,
+                duck_db: -10.0,
+                duck_reference_db: -10.0,
+                enter: 0.0,
+            }],
             RATE,
             Mix::DEFAULT,
         )
@@ -551,8 +557,7 @@ mod tests {
 
     #[test]
     fn a_new_sound_changes_only_its_samples() {
-        // The web app mixes a chapter again when a sound comes: the samples before it are the
-        // same bits, so the player can change the mix with no click. At another rate too: the
+        // The samples outside the new sound are the same bits, at another rate too: the
         // mixer resamples each sound into the output samples of its own place.
         let bed = bed();
         let timeline = chapter(4000, 0, 2, vec![]);

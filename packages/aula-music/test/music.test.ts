@@ -64,6 +64,10 @@ const timings: Timing[] = CUES.map(() => ({
   sentences: undefined,
   words: Uint32Array.of(0, RATE / 2),
 }));
+/** The speech of each cue: a tone of 200 Hz. */
+const SPEECHES = CUES.map(() =>
+  Float32Array.from({ length: RATE }, (_, n) => 0.1 * Math.sin((2 * Math.PI * 200 * n) / RATE)),
+);
 const narrationOf = (): Narration => timeChapter(tested, CUES, timings);
 
 /** A WAV file of `samples` (mono, 16-bit) at `rate`: its header as words (the tests run on a
@@ -165,11 +169,13 @@ test("the music of a chapter is the same bytes on each run, and the last chapter
   const narration = narrationOf();
   const stems = trackOf("major-125").instruments.map((_, i) => stem(i * 1000));
   const timeline = plain(narration);
-  const a = loadMusicBed(tested, "major-125", stems, MIX).chapter(timeline, 1, 3);
-  const b = loadMusicBed(tested, "major-125", stems, MIX).chapter(timeline, 1, 3);
+  const a = loadMusicBed(tested, "major-125", stems, MIX).chapter(timeline, SPEECHES, 1, 3);
+  const b = loadMusicBed(tested, "major-125", stems, MIX).chapter(timeline, SPEECHES, 1, 3);
   expect(hash(a)).toBe(hash(b));
   expect(a.length).toBe(narration.endFrame + 2 * RATE);
-  expect(loadMusicBed(tested, "major-125", stems, MIX).chapter(timeline, 2, 3).length).toBe(narration.endFrame);
+  expect(loadMusicBed(tested, "major-125", stems, MIX).chapter(timeline, SPEECHES, 2, 3).length).toBe(
+    narration.endFrame,
+  );
 });
 
 test("the mix of the bed is aula's mix by default, and another mix gives other music", async () => {
@@ -177,12 +183,17 @@ test("the mix of the bed is aula's mix by default, and another mix gives other m
   const narration = narrationOf();
   const stems = trackOf("major-125").instruments.map((_, i) => stem(i * 1000));
   const timeline = plain(narration);
-  const of = (bed: ReturnType<typeof loadMusicBed>): string => hash(bed.chapter(timeline, 1, 3));
+  const of = (bed: ReturnType<typeof loadMusicBed>): string => hash(bed.chapter(timeline, SPEECHES, 1, 3));
   const aula = of(loadMusicBed(tested, "major-125", stems, MIX));
   expect(of(loadMusicBed(tested, "major-125", stems, MIX))).toBe(aula);
-  // The level of the bed: every sample 6 dB up.
-  const level = loadMusicBed(tested, "major-125", stems, { ...MIX, levelDb: MIX.levelDb + 6 }).chapter(timeline, 1, 3);
-  const base = loadMusicBed(tested, "major-125", stems, MIX).chapter(timeline, 1, 3);
+  // The bed 6 LU nearer to the voice: every sample 6 dB up.
+  const level = loadMusicBed(tested, "major-125", stems, { ...MIX, underVoiceLu: MIX.underVoiceLu - 6 }).chapter(
+    timeline,
+    SPEECHES,
+    1,
+    3,
+  );
+  const base = loadMusicBed(tested, "major-125", stems, MIX).chapter(timeline, SPEECHES, 1, 3);
   const at = 3 * RATE;
   expect((level[at] ?? 0) / (base[at] ?? 1)).toBeCloseTo(10 ** (6 / 20), 5);
   // The duck of one instrument, and each time of the duck.
@@ -215,7 +226,7 @@ test("the heading joins its paragraph, and the music goes up only in a long paus
     CUES.map((cue, i) => (i === 1 ? { ...cue, pause: 8 } : cue)),
     timings,
   );
-  const a = loadMusicBed(tested, "major-125", stems, MIX).chapter(plain(long), 1, 3);
+  const a = loadMusicBed(tested, "major-125", stems, MIX).chapter(plain(long), SPEECHES, 1, 3);
   const level = (from: number, to: number): number =>
     Math.sqrt(a.subarray(from, to).reduce((sum, x) => sum + x * x, 0) / (to - from));
   const heading = long.cues[0];
@@ -235,12 +246,13 @@ test("the mix of a chapter is its music with each sound at its place", async () 
   const stems = trackOf("major-125").instruments.map((_, i) => stem(i * 1000));
   const timeline = oneCue(narration, RATE, RATE);
   const bed = loadMusicBed(tested, "major-125", stems, MIX);
-  const music = bed.chapter(timeline, 1, 3);
-  using mixer = chapterMixer(tested, bed, timeline, 1, 3, 24_000);
   const sound = new Float32Array(RATE).fill(0.25);
+  const music = bed.chapter(timeline, [sound], 1, 3);
+  using mixer = chapterMixer(tested, bed, timeline, [sound], 1, 3, 24_000);
   const out = mixer.mix([sound], 1);
   // With no music: the sounds in silence, at the gain of the mix, and no tail.
-  const silent = chapterMixer(tested, null, oneCue(narration, 1, 2), 1, 3, 24_000).mix([new Float32Array([0.5, 1])], 1);
+  const two = [new Float32Array([0.5, 1])];
+  const silent = chapterMixer(tested, null, oneCue(narration, 1, 2), two, 1, 3, 24_000).mix(two, 1);
   expect(silent.length).toBe(narration.endFrame);
   const gain = silent[2] ?? 0;
   // The gain of the mix is -2 dB (crates/aula-stage/src/mix.rs).
@@ -273,7 +285,7 @@ test("an error in the scope of a mixer frees its music in the engine", async () 
   for (const bed of [loadMusicBed(tested, "major-125", stems, MIX), null]) {
     let kept: ChapterMixer | undefined | null;
     expect(() => {
-      using mixer = chapterMixer(tested, bed, timeline, 1, 3, 24_000);
+      using mixer = chapterMixer(tested, bed, timeline, sound, 1, 3, 24_000);
       kept = mixer;
       mixer.mix(sound, 1);
       throw new Error("stopped");

@@ -135,8 +135,10 @@ const captionsText = (strings: UiStrings, { on, size }: KeptCaptions): string =>
 const pausesText = ({ paragraphPauseSeconds, sentencePauseSeconds }: Pauses): string =>
   `${String(paragraphPauseSeconds)} s · ${String(sentencePauseSeconds)} s`;
 
-/** The text of the mix: its level, "Level -12.6 dB", in the language of `text` (#1459). */
-const mixText = (strings: UiStrings, { levelDb }: MusicMix): string => fill(strings.menu.level, { value: levelDb });
+/** The text of the mix: its distance under the voice, "26 LU under the voice", in the
+ * language of `text` (#1459). */
+const mixText = (strings: UiStrings, { underVoiceLu }: MusicMix): string =>
+  fill(strings.menu.level, { value: underVoiceLu });
 
 /** The name of the voice `id` in the menu and in the dialog of the voices: none before the app
  * reads the catalog of the site list, which comes with the list of the videos. */
@@ -429,7 +431,7 @@ function MixPanel({
       <Note id="mix" strings={strings} />
       <Reset state={state} id="mix" strings={strings} />
       <div role="group" aria-label={strings.menu.levelGroup} className="flex flex-col">
-        <NumberField state={state} send={send} id="mix:level" label={strings.menu.levelField} />
+        <NumberField state={state} send={send} id="mix:level" label={strings.menu.levelField} min={0} />
       </div>
       <div role="group" aria-label={strings.menu.duckGroup} className="flex flex-col">
         <span

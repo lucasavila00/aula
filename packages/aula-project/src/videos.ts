@@ -19,14 +19,12 @@
 //
 // The audio of a chapter is one buffer, mixed by the engine (`chapterMixer` of
 // aula-music, the mixer of `aula export` too): the music of the chapter and the speech
-// of each spoken cue, which the engine places by the pieces of its cue. After the build draws a chapter, it makes its mixer (`scored`):
-// the mixer keeps the music, which needs only the timeline. Its first mix resamples the whole
-// chapter at the rate of the player, so it goes in steps of `MIX_STEP` seconds, and the worker
-// takes the messages of the page between two steps. Each time a cue of the chapter is spoken,
-// the build mixes the chapter again and publishes the new audio. The samples before the new cue
-// are the same bits, so the player changes the old audio for the new one with a short
-// cross-fade at the position and no click. A cue that is not spoken yet is silence in the audio,
-// and the player does not play past its start.
+// of each spoken cue, which the engine places by the pieces of its cue. After the build draws a
+// chapter, it makes its mixer (`scored`): the mixer keeps the music, whose level comes from the
+// loudness of each speech. A drawn chapter has the speech of each of its cues, so the export and
+// the page give the mixer the same speeches. The first mix resamples the whole chapter at the rate
+// of the player, so it goes in steps of `MIX_STEP` seconds, and the worker takes the messages of
+// the page between two steps.
 //
 // The mix is at the player's speed (#1151): at speed `k` the engine stretches it to `1 / k` of its
 // length with the same pitch, so the player plays it `k` times faster on its clock. A change of the
@@ -743,17 +741,18 @@ class Build {
         // The mixer of the drawing (after a change of the speed) is the drawing's: `mixed` does not
         // mix a drawing with no sound, and a drop or a hold of the drawing frees it.
         const kept = drawing.mixer;
+        const { cues, speeches } = this.spokenOf(drawing);
         const mixer =
           kept ??
           chapterMixer(
             capabilities,
             bed._tag === "ready" ? bed.bed : null,
             drawing.timeline,
+            speeches,
             index,
             this.script.length,
             rate,
           );
-        const { cues, speeches } = this.spokenOf(drawing);
         const speed = this.speed;
         mixer.start(speeches, speed);
         for (;;) {
