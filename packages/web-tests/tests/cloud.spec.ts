@@ -2532,7 +2532,11 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
   await test.step("an editor must prepare an offered cloud voice as the initial narrator, and only cloud voices", async () => {
     const change = { repository: "finance", commit: commits["carol/columns"] ?? "", video: "two-columns" };
     const withLocal = ["cloud-aura2/pandora", "aula/george"];
-    const localInitial = await tool(bearer, "narrators", { ...change, narrator: "aula/george", preNarrators: withLocal });
+    const localInitial = await tool(bearer, "narrators", {
+      ...change,
+      narrator: "aula/george",
+      preNarrators: withLocal,
+    });
     expect(localInitial.refused).toBe(true);
     expect(localInitial.text).toContain("choose a cloud voice");
     const localPrepared = await tool(bearer, "narrators", {
