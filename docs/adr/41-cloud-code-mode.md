@@ -1,14 +1,14 @@
-# ADR 41: Code mode shows the code; the regular mode shows videos
+# ADR 41: Code mode shows the infrastructure; the regular mode shows videos
 
 ## Decision
 
-The aula-cloud web app has two modes. The **regular mode** is for a person who watches, reviews and publishes videos. **Code mode** is for a person who also works on the code or finds out why a build failed. It adds git, ids and builds to the same pages.
+The aula-cloud web app has two modes. The **regular mode** is for a person who watches, reviews and publishes videos. **Code mode** is for whoever wants to see the infrastructure below the videos: git, the commits, the raw code, and why something happens at the deepest level. It adds these to the same pages.
 
 One rule decides what a page shows:
 
 > The regular mode shows names, videos, words, people and times. It shows no commit, no internal id and no pipeline detail.
 
-Code mode is off by default. Each person turns it on in the profile menu, and the app keeps the setting for that person.
+Code mode is off by default, and it usually stays off. A person turns it on in the profile menu, and the app keeps the setting for that person.
 
 ## What each mode shows
 
@@ -42,6 +42,6 @@ Code mode is off by default. Each person turns it on in the profile menu, and th
 
 ## Why
 
-Most people open the app to watch a video and decide if it is ready. A hash or a branch id does not help them decide, and it takes the place of the name that does. The person who works on the code needs those ids to find the same commit in git, so the app keeps them one switch away.
+Most people open the app to watch a video and decide if it is ready. A hash or a branch id does not help them decide, and it takes the place of the name that does. Sometimes a person wants to look below the videos, at the git history, the code or the steps of a build. The app keeps all of that one switch away.
 
 One rule for all pages also decides each new page: if a value is an id, a commit or a pipeline detail, it goes in code mode.
