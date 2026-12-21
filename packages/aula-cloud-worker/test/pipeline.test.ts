@@ -393,16 +393,25 @@ test("an instance that stops at any step leaves no pipeline that is not ended, a
     // No row (it stopped before the row), or an ended row whose R2 result agrees; no hold, alarm,
     // slot or Container.
     const state = (await app.row(id))?.state;
-    if (state === "passed") expect(app.snapshots.get(id), where).toBe("site snapshot");
-    if (app.r2.get(id + "/narration") === PASSED) expect(state, where).toBe("passed");
     expect({
       where,
+      snapshot: state === "passed" ? app.snapshots.get(id) : "site snapshot",
+      recovered: app.r2.get(id + "/narration") !== PASSED || state === "passed",
       ended: state == null || state === "passed" || state === "stopped",
       result: state === "passed" ? app.r2.get(id) : PASSED,
       storage: app.storage.get(id),
       slots: app.slots.activeKeys(),
       containers: app.containers.size,
-    }).toEqual({ where, ended: true, result: PASSED, storage: { hold: null, alarm: null }, slots: [], containers: 0 });
+    }).toEqual({
+      where,
+      snapshot: "site snapshot",
+      recovered: true,
+      ended: true,
+      result: PASSED,
+      storage: { hold: null, alarm: null },
+      slots: [],
+      containers: 0,
+    });
   }
 });
 
