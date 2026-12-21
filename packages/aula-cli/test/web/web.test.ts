@@ -48,7 +48,7 @@ const aulaVoiceWeights = () => defaultVoiceFile("en");
 
 /** The URL path of the copy of `file` on `aula web` (`site-paths` of the engine). */
 function servedAt(file: PinnedFile): string {
-  const options = { build: "", series: [], hosted: [file], localAssets: true };
+  const options = { series: [], hosted: [file], localAssets: true };
   return `/${getEngine(tested).site.sitePaths([], options).hosted[0]?.url ?? ""}`;
 }
 
@@ -70,22 +70,34 @@ async function loopbackUrl(lines: string[], start: number): Promise<string> {
   }
 }
 
-/** The manifest of a video bundle (`aula-bundle.json`): its entry file and its files. */
+/** The manifest of a video bundle (`aula-bundle-<hash>.json`): its entry file, the file of each path
+ * that a scene imports, and its files. */
 interface Manifest {
   entry: string;
+  media: Record<string, string>;
   files: { path: string }[];
 }
 
-/** The name of the site list served at `url`: `site-<id>.json`, `<id>` the folder of the entry
- * chunk the list page names (#1314). */
+/** The name of the site list served at `url`, from the data of the root page. */
 async function listNameAt(url: string): Promise<string> {
   const html = await (await fetch(`${url}/`)).text();
-  const id = /<script type="module"[^>]*src="[^"]*aula-npm\/assets\/([^/]+)\/index\.js"/.exec(html)?.[1];
-  if (id == null) throw new Error("the list page has no entry chunk under aula-npm/assets/<id>/");
-  return `site-${id}.json`;
+  const name = /"list":"(site-[0-9a-f]{8}\.json)"/.exec(html)?.[1];
+  if (name == null) throw new Error("the root page names no site list");
+  return name;
 }
 
-/** The name of the site list written in `folder`: its one `site-<id>.json` (#1314). */
+/** The site list served at `url`. */
+async function listAt(url: string): Promise<SiteList> {
+  return rightOf(JSON.parse(await (await fetch(`${url}/${await listNameAt(url)}`)).text()));
+}
+
+/** The URL of the manifest of the bundle of the video `id` served at `url`. */
+async function manifestAt(url: string, id: string): Promise<string> {
+  const video = (await listAt(url)).paths.videos.find((one) => one.id === id);
+  return `${url}/${id}/${video?.manifest ?? ""}`;
+}
+
+/** The name of the site list written in `folder`: its one `site-<hash>.json`. */
 async function listFileIn(folder: string): Promise<string> {
   const names = (await fs.readdir(folder)).filter((name) => /^site-[0-9a-f]+\.json$/.test(name));
   const [name] = names;
@@ -193,17 +205,19 @@ describe("aula web", () => {
       expect(rightOf(bundled).paths.videos.map((video) => video.bundle)).toEqual(["demo/"]);
       expect(watched).toContain(path.join(repository, "01-demo"));
       // The manifest of the bundle of the video: its entry file and its media file.
-      const manifestRes = await fetch(`${url}/demo/aula-bundle.json`);
+      const manifestRes = await fetch(await manifestAt(url, "demo"));
       expect(manifestRes.headers.get("content-type")).toBe("application/json");
       const manifest: Manifest = JSON.parse(await manifestRes.text());
       const { entry } = manifest;
       const listed = manifest.files.map((file) => file.path);
-      expect(listed).toContain("media/01-demo/pictures/a.png");
+      const picture = manifest.media["01-demo/pictures/a.png"] ?? "";
+      expect(picture).toMatch(/^media\/01-demo\/pictures\/a-[0-9a-f]{8}\.png$/);
+      expect(listed).toContain(picture);
       // The entry file of the code, which imports the packages of this build.
       const code = await fetch(`${url}/demo/${entry}`);
       expect(code.headers.get("content-type")).toBe("text/javascript");
       const text = await code.text();
-      expect(text).toContain('from "./aula-provide-beff-aula.js"');
+      expect(text).toMatch(/from "\.\/aula-provide-beff-aula-[0-9a-f]{8}\.js"/);
       expect(text).not.toContain("assets/");
       expect(text).not.toContain(PROVIDED_IMPORTS["@beff/aula"]);
 
@@ -216,12 +230,13 @@ describe("aula web", () => {
       expect((await fetch(`${url}/site/`)).status).toBe(404);
 
       // The media files of the bundle, and no other file of the folder.
-      const mediaRes = await fetch(`${url}/demo/media/01-demo/pictures/a.png`);
+      const mediaRes = await fetch(`${url}/demo/${picture}`);
       expect(mediaRes.status).toBe(200);
       expect(mediaRes.headers.get("content-type")).toBe("image/png");
       expect(await mediaRes.text()).toBe("png-bytes");
       for (const other of [
         "/media/01-demo/pictures/a.png",
+        "/demo/media/01-demo/pictures/a.png",
         "/demo/media/01-demo/index.ts",
         "/demo/media/.git/config",
         "/demo/media/..%2Fsecret",
@@ -368,17 +383,19 @@ describe("aula web", () => {
 
     const running = serve(capabilities, { repository, port: 0, stop: stop.signal });
     const url = await loopbackUrl(lines, 0);
-    const bundle = await listNameAt(url);
+    /** The name of the site list before each change. */
+    const names: string[] = [];
     /** The files `files` change, the quiet time passes, and the server makes its files again: the
      * lines that it printed. */
     const change = async (...files: string[]): Promise<string[]> => {
-      expect((await fetch(`${url}/${bundle}`, { method: "HEAD" })).status).toBe(200);
+      names.push(await listNameAt(url));
       const start = lines.length;
       for (const file of files) changed?.(path.join(repository, file));
       const due = timers;
       timers = [];
       for (const controller of due) controller.abort();
-      expect((await fetch(`${url}/${bundle}`, { method: "HEAD" })).status).toBe(200);
+      // The root page names the new list.
+      expect((await listAt(url)).root).toBe("series");
       return lines.slice(start);
     };
     try {
@@ -404,6 +421,12 @@ describe("aula web", () => {
         "aula web: video removed: three",
         "aula web: changed, no video uses it: index.ts",
       ]);
+      // The bundler drops the text that no code uses, so the first change gives the same site. Each
+      // other change gives the list a new name, and the server has no list of before.
+      names.push(await listNameAt(url));
+      expect(names[1]).toBe(names[0]);
+      expect(new Set(names).size).toBe(4);
+      expect((await fetch(`${url}/${names[0] ?? ""}`)).status).toBe(404);
     } finally {
       stop.abort();
       await running;
@@ -496,17 +519,18 @@ describe("aula web in fixtures", () => {
       .filter((file) => statSync(path.join(out(), file)).isFile())
       .map((file) => file.split(path.sep).join("/"));
     expect(paths).toContain("index.html");
-    expect(paths.filter((name) => /^site-[0-9a-f]+\.json$/.test(name))).toEqual([await listFileIn(out())]);
+    const list = await listFileIn(out());
     // The bundle of each video, in its folder.
-    expect(paths).toContain("two-columns/aula-bundle.json");
+    expect(paths.filter((file) => /^two-columns\/aula-bundle-[0-9a-f]{8}\.json$/.test(file))).toHaveLength(1);
     /** How the served file compares with the written file. */
     const compare = async (file: string): Promise<string> => {
-      const response = await fetch(`${url}${urlOf(file)}`);
+      // The site list has another name on aula web: it says where the page loads the hosted files.
+      const response = await fetch(`${url}${urlOf(file === list ? await listNameAt(url) : file)}`);
       if (response.status !== 200) return `HTTP ${String(response.status)}`;
       const served = Buffer.from(await response.arrayBuffer());
       const own = await fs.readFile(path.join(out(), ...file.split("/")));
       // The site list: the same, apart from where the page loads the hosted files.
-      if (/^site-[0-9a-f]+\.json$/.test(file)) {
+      if (file === list) {
         const sameSite = (bytes: Buffer): unknown => {
           const right = rightOf(JSON.parse(bytes.toString("utf8")));
           return {
@@ -548,13 +572,14 @@ describe("aula web in fixtures", () => {
     const json: SiteListJson = JSON.parse(await response.text());
     if (json._tag === "Left") throw new Error("the site list of fixtures has diagnostics");
     expect(json.right.title).toBe("Aula fixtures");
-    const manifest: Manifest = JSON.parse(await (await fetch(`${url}/embed-clip/aula-bundle.json`)).text());
+    const manifest: Manifest = JSON.parse(await (await fetch(await manifestAt(url, "embed-clip"))).text());
     const files = manifest.files.map((file) => file.path);
-    expect(files).toContain("media/embed-clip/clips/demo.mp4");
+    expect(files).toContain(manifest.media["embed-clip/clips/demo.mp4"]);
     const listed = files.map((file) => urlOf(`embed-clip/${file}`));
     expect(await statuses(listed, "HEAD")).toEqual(Object.fromEntries(listed.map((route) => [route, 200])));
     const others = [
       "/embed-clip/media/embed-clip/index.ts",
+      "/embed-clip/media/embed-clip/clips/demo.mp4",
       "/embed-clip/media/.git/config",
       "/embed-clip/media/..%2Fexamples%2Fpackage.json",
       "/media/embed-clip/clips/demo.mp4",
@@ -603,7 +628,7 @@ describe("aula web in fixtures", () => {
       "/aula-npm/assets/00000000/index.js",
       "/isolation.jsx",
       "/a/b/c",
-      // The site list has no fixed name (#1314): only `site-<id>.json`, from the entry chunk.
+      // The site list has no fixed name (#1314): only `site-<hash>.json`.
       "/site.json",
     ];
     expect(await statuses(others, "GET")).toEqual(Object.fromEntries(others.map((route) => [route, 404])));

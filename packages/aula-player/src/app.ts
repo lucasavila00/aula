@@ -149,7 +149,7 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
   page.reads(async (path) => {
     const files = current();
     const chosen = state.kind === "open" && state.chosen.kind === "chosen" ? state.chosen.name : null;
-    return files == null || chosen == null ? { _tag: "Right", right: null } : await files.file(chosen, `media/${path}`);
+    return files == null || chosen == null ? { _tag: "Right", right: null } : await files.media(chosen, path);
   });
   const player = createPlayer(capabilities, page, strings);
   /** The player and the build play at `speed` (#1151): the player waits at its place until the

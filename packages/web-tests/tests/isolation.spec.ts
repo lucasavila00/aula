@@ -11,6 +11,7 @@ import { expect, test } from "@playwright/test";
 import { isSiteWeights, SITE_WEIGHTS } from "../hosts.ts";
 import { fastNarrators } from "../fast-narrator.ts";
 import { fileHeaders, siteServer } from "../site-server.ts";
+import { fixtureManifest } from "../site-names.ts";
 import { FIXTURES_SITE, ISOLATION_SITE } from "../sites.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
 
@@ -322,7 +323,8 @@ test("while videos with an embed clip and an m.Image play, each request of the p
   await openIsolated(page, "embed-clip/");
   await plays(page);
   await test.step("a range request for a media file through the worker gives 206 and the asked bytes", async () => {
-    const file = "embed-clip/media/embed-clip/clips/demo.mp4";
+    const { media } = (await fixtureManifest("embed-clip")).json;
+    const file = `embed-clip/${media["embed-clip/clips/demo.mp4"] ?? ""}`;
     expect(await page.evaluate(() => navigator.serviceWorker.controller != null)).toBe(true);
     const answer = await page.evaluate(async (path) => {
       const response = await fetch(new URL(path, document.baseURI), { headers: { Range: "bytes=100-199" } });

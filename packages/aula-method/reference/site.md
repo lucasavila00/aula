@@ -98,9 +98,11 @@ A series that wants one look for its site gives `page` in the repository theme.
 | --- | --- |
 | `aula-npm/` | The player, `lite-<hash>.html` and the license texts: `third-party-licenses-<hash>.md` and the folder `third-party-licenses/`. The same files for each repository. |
 | `aula-cdn/<key>` | A copy of a CDN file. Only with `--copy-cdn`. The path is the key of aula's CDN. |
-| `isolation-<hash>.js`, the pages, `site-<build>.json`, `<video>/`, `llms.txt` | Always. |
+| `isolation-<hash>.js`, the pages, `site-<hash>.json`, `<video>/`, `llms.txt` | Always. |
 
-A `<hash>` is of the content of its file: new content has a new name.
+A `<hash>` is of the content of its file: new content has a new name, and the content of a name never changes. Only the pages and `llms.txt` have a fixed name.
+
+Files of `code/` that import each other in a circle are an exception: the hash of each is of the content of all of them. New content in one gives each of them a new name.
 
 `isolation-<hash>.js` stays at the site root: a service worker controls only the pages below its own folder.
 
@@ -108,9 +110,10 @@ The bundle of a video has these files:
 
 | Path | What it has |
 | --- | --- |
-| `<video>/aula-bundle.json` | The manifest of the video. |
-| `<video>/code/` | The code of the video, its source maps, and a module for each package that the player gives it. |
-| `<video>/media/` | The files that the code of the video imports: pictures, clips and fonts. |
+| `<video>/aula-bundle-<hash>.json` | The manifest of the video. The site list gives its name. |
+| `<video>/code/<name>-<hash>.js` | The code of the video, and a module for each package that the player gives it. |
+| `<video>/code/<name>.js-<hash>.map` | The source map of a code file. |
+| `<video>/media/<path>-<hash>.<ext>` | The files that the code of the video imports: pictures, clips and fonts. `<path>` is the path in the repository. The manifest gives the file of each path. |
 
 - A bundle folder has the same bytes at every URL. Its code names no path of the site: the player gives it its packages. The site list gives the URL of each bundle folder, so a bundle can be at any path or on another host. A bundle on another host needs the CORS and `Cross-Origin-Resource-Policy: cross-origin` headers.
 - The player reads only a manifest of its format and its aula version. Another format or another version is an error: make the site again with the same aula.
@@ -120,8 +123,8 @@ The bundle of a video has these files:
 
 | Files | `Cache-Control` |
 | --- | --- |
-| `index.html`, `site-<build>.json`, `<video>/aula-bundle.json`, `<video>/code/`, `<video>/media/`, `llms.txt` | `no-cache` |
-| `isolation-<hash>.js` | a long `max-age`, with `immutable` |
+| The pages (`index.html`) and `llms.txt` | `no-cache` |
+| Each file with a `<hash>` in its name | a long `max-age`, with `immutable` |
 | `aula-npm/` | a long `max-age`, with `immutable` |
 | `aula-cdn/` | a long `max-age`, with `immutable` |
 

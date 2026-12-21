@@ -33,6 +33,7 @@ import { press } from "../controls.ts";
 import { HOSTED_ORIGIN } from "../hosts.ts";
 import { plays } from "../host-page.ts";
 import { rpc, showInHost } from "../mcp-host.ts";
+import { manifestUrl } from "../site-names.ts";
 import { FIXTURES_SITE } from "../sites.ts";
 
 // aula-cloud end to end, as a company runs it (../cloud-setup.ts): a copy of example/ of
@@ -197,10 +198,10 @@ async function title(video: string, session: string): Promise<string> {
   expect(moved.status).toBe(302);
   const media = /^aula-media=([^;]+)/.exec(moved.headers.get("set-cookie") ?? "")?.[1] ?? "";
   expect(media).not.toBe("");
-  const bundle = await fetch(new URL("aula-bundle.json", frame), {
-    headers: { Cookie: `aula-media=${media}` },
-  });
-  return String(Reflect.get(Object(await bundle.json()), "title"));
+  const get = async (url: string): Promise<string> =>
+    await (await fetch(url, { headers: { Cookie: `aula-media=${media}` } })).text();
+  const manifest: unknown = JSON.parse(await get(await manifestUrl(frame.replace(/\?.*$/, ""), get)));
+  return String(Reflect.get(Object(manifest), "title"));
 }
 
 /** The files of the repository in git, in the work tree of a clone. */
@@ -1348,10 +1349,11 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     const id = /\/s\/([a-z2-7]+)\//.exec(frame)?.[1] ?? "";
     expect(id).not.toBe("");
     site = id;
-    const path = `${MEDIA}/s/${id}/two-columns/aula-bundle.json`;
-    const mediaCookie = (await page.context().cookies(path)).find((one) => one.name === "aula-media")?.value ?? "";
+    const videoPage = `${MEDIA}/s/${id}/two-columns/`;
+    const mediaCookie = (await page.context().cookies(videoPage)).find((one) => one.name === "aula-media")?.value ?? "";
     expect(mediaCookie).not.toBe("");
     const headers = { Cookie: `aula-media=${mediaCookie}` };
+    const path = await manifestUrl(videoPage, async (url) => (await fetch(url, { headers })).text());
     const ranged = await fetch(path, { headers: { ...headers, Range: "bytes=0-99" } });
     expect(ranged.status).toBe(206);
     const full = Buffer.from(await (await fetch(path, { headers })).arrayBuffer());
@@ -1445,7 +1447,9 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     const assetUrl = new URL(asset, new URL(baseHref ?? "", card)).href;
     expect(assetUrl.startsWith(`${MEDIA}/card/${token}/s/${site}/aula-npm/assets/`), assetUrl).toBe(true);
     const assetBytes = Buffer.from(await (await openFile(assetUrl)).arrayBuffer());
-    const bundle: unknown = await (await openFile(`${card}aula-bundle.json`)).json();
+    const manifest = await manifestUrl(card, async (url) => (await openFile(url)).text());
+    const manifestName = manifest.slice(card.length);
+    const bundle: unknown = await (await openFile(manifest)).json();
     expect(Reflect.get(Object(bundle), "title")).toBe("Two Columns");
     expect(await (await openFile(`${MEDIA}/card/${token}/s/${site}/aula-host.json`)).json()).toEqual(HOST_DATA);
     expect(cue).toMatch(/^[0-9a-f]{64}$/);
@@ -1484,7 +1488,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     const otherSite = signedToken({ kind: "media-card", site: "nosuchlinkxx", exp: now + 3600 });
     const grantKind = signedToken({ kind: "media-session", site, exp: now + 3600 });
     for (const bad of [changed, expired, otherSite, grantKind]) {
-      const answer = await fetch(`${MEDIA}/card/${bad}/s/${site}/two-columns/aula-bundle.json`, {
+      const answer = await fetch(`${MEDIA}/card/${bad}/s/${site}/two-columns/${manifestName}`, {
         headers: { Origin: "null" },
       });
       expect(answer.status).toBe(403);
@@ -1493,12 +1497,12 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(
       (
         await fetch(
-          `${MEDIA}/card/${signedToken({ kind: "media-card", site, exp: now + 3600 })}/s/${site}/two-columns/aula-bundle.json`,
+          `${MEDIA}/card/${signedToken({ kind: "media-card", site, exp: now + 3600 })}/s/${site}/two-columns/${manifestName}`,
         )
       ).status,
     ).toBe(200);
     // /s/<id>/ still needs the grant or the cookie, but its player at /s/<id>/aula-npm/ is public.
-    expect((await fetch(`${MEDIA}/s/${site}/two-columns/aula-bundle.json`)).status).toBe(403);
+    expect((await fetch(`${MEDIA}/s/${site}/two-columns/${manifestName}`)).status).toBe(403);
     const sitePlayer = await fetch(`${MEDIA}/s/${site}/aula-npm/${npmPath}`);
     expect(sitePlayer.status).toBe(200);
     expect(Buffer.from(await sitePlayer.arrayBuffer()).equals(assetBytes)).toBe(true);
@@ -2862,7 +2866,11 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(series.headers.get("location")).toBe(`/login?next=${encodeURIComponent("/r/finance/")}`);
     // The media origin checks the sign-in before it reads the site: no grant or cookie gets 403,
     // also for a site that does not exist.
-    for (const path of [`/s/${site}/two-columns/`, `/s/${site}/two-columns/aula-bundle.json`, "/s/nosuchlinkxx/"]) {
+    for (const path of [
+      `/s/${site}/two-columns/`,
+      `/s/${site}/two-columns/aula-bundle-0a1b2c3d.json`,
+      "/s/nosuchlinkxx/",
+    ]) {
       expect((await fetch(`${MEDIA}${path}`)).status, path).toBe(403);
     }
   });

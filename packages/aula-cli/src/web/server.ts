@@ -4,7 +4,7 @@
 // on the engine and narrates with aula-voice.
 //
 // The differences with `aula site` (ADR 04):
-// - The site list (`site-<build id>.json`) carries the diagnostics of the code when it has
+// - The site list (`site-<hash>.json`) carries the diagnostics of the code when it has
 //   some (`aula site` stops on them).
 // - The page loads the hosted files from `aula-cdn/<key>` (`copyCdn` of `siteFiles`), and
 //   the server serves them from the CLI's asset cache, so the page works with no network: the
@@ -12,7 +12,8 @@
 //   tagger of the language and the stems of the beds of the videos, each at its URL in the site.
 //   The first request downloads the file from its host and checks its SHA-256, as the first
 //   narration does. The CLI's npm package has no copy.
-// - `GET /changes`: server-sent events, one `changed` event each time watched files change. The
+// - `GET /changes`: server-sent events, one `changed` event each time watched files change. The page
+//   then reads the root page, which names the new site list. The
 //   server watches the workspace folders and the folders of the inputs of the bundle (the modules,
 //   the kits, and the imported files of the scenes), and waits until no file changed for 0.1
 //   seconds (reload.ts).

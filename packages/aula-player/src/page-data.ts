@@ -35,6 +35,16 @@ export function pageData(document: {
   return { ...data, weights: { ...data.weights, url: new URL(data.weights.url, document.baseURI).href } };
 }
 
+/** The data of the page with the HTML `html` of the site at `root`. The HTML is read as the content
+ * of a `<template>`, not with DOMParser: a document of DOMParser keeps the CSP of this page
+ * (`base-uri 'self'` in the card of Claude), which the `<base href>` of the HTML can violate. The
+ * content of a template sets no base URL. `page` is the document of this page. */
+export function pageDataOf(page: Pick<Document, "createElement">, html: string, root: URL): PageData {
+  const template = page.createElement("template");
+  template.innerHTML = html;
+  return pageData({ baseURI: root.href, getElementById: (id) => template.content.getElementById(id) });
+}
+
 /** The language of the repository, from the page's data. */
 export const pageLanguage = (capabilities: Capabilities<DocumentCapability>): NarrationLanguage =>
   pageData(capabilities.document).language;

@@ -3,24 +3,25 @@
 // (web/server.ts). So the two have the same pages, the same site list and the same video bundles,
 // by construction.
 //
-// The engine makes the list (`site-files` of its `site` interface, crates/aula-site): every path
-// of the site, its media type, the HTML of each page (its title, its head and its language) and
-// which hosted files the site has. This file reads the
-// built page and what the repository gives, calls the engine once, and reads the bytes of each file of
-// the list:
-// - a page: its HTML, from the engine (`player-page`: the built page with its slots filled);
+// The engine makes the list (`site-files` of its `site` interface, crates/aula-site): every path of
+// the site, its media type, the HTML of each page (its title, its head and its language), the text of
+// each file of the code and which hosted files the site has. This file reads the built page, the
+// imported files of the scenes and what the repository gives, calls the engine once, and gives the
+// bytes of each file of the list:
+// - a text: a page (`player-page`: the built page with its slots filled), the site list
+//   (`site-<hash>.json`), the manifest of the bundle of a video (`<video>/aula-bundle-<hash>.json`) and
+//   `llms.txt`;
 // - a copy: a file of the web app (packages/aula-player, built into web/site/, with the license
 //   texts of the packages that its build inlines and the notices of its wasm and data files), or
-//   an imported file of a scene (`media/`: clips, pictures and fonts, `import logo from
-//   "./logo.svg"`, in the `media/` of the bundle of each video that imports it);
+//   an imported file of a scene (`<video>/media/<path>-<hash>.<ext>`: clips, pictures and fonts,
+//   `import logo from "./logo.svg"`, in the bundle of each video that imports it);
 // - a hosted file (`aula-cdn/<key>`, only with `--copy-cdn` and in `aula web`):
 //   the files of the voices of the site, of the tagger of the language and the stems of the music
 //   beds, from the CLI's asset cache;
-// - a file of the bundle of a video (`<video>/`): a file of the code of the `WorkspaceBundle`
-//   that the video loads (split at each `import()`, ADR 16, linked by `link-bundle` of the engine
-//   to the module of each package that the player provides, a text file of the same bundle) and
-//   its source map, and the manifest `aula-bundle.json`, which the engine makes from the bytes of the other files of the bundle (`bundle-manifest`). The engine
-//   writes the site list (`site-<build id>.json`) and `llms.txt` as text.
+// - a file of the code of a video (`<video>/code/`): the text that the engine made from the files of
+//   the `WorkspaceBundle` that the video loads (split at each `import()`, ADR 16): each file, its
+//   source map, and the module of each package that the player provides.
+// The name of each file that the engine makes, and of each imported file, has the hash of its bytes.
 // A site with diagnostics (`aula web`) has the page and a site list that carries them.
 
 import { createHash } from "node:crypto";
@@ -42,22 +43,19 @@ import {
 } from "aula-cloud-core";
 import type { NarrationLanguage } from "@beff/aula";
 import {
-  type BundleFile,
   type Either,
   fault,
+  isAssetFile,
   parseJson,
   type Diagnostic,
-  getEngine,
   getEngineMemoized,
   planned,
   Problems,
-  type ManifestFile,
-  type SiteContent,
-  type SiteFile as EngineSiteFile,
   type SiteFilesOptions,
   type SiteSource,
   type SiteSourceVideo,
   type SiteBuilt,
+  type SiteFilesResult,
   wrongArgument,
   type AssetsCapability,
   type RunStorageCapability,
@@ -203,7 +201,7 @@ async function providedModules(
 const text = (content: string) => (): Promise<Uint8Array> => Promise.resolve(new TextEncoder().encode(content));
 
 /** The files of the site of `folder` (ADR 04), as the engine lists them (`site-files`): the page, a
- * page for each video, the site list (`site-<id>.json`), the bundle of each video and, with the
+ * page for each video, the site list (`site-<hash>.json`), the bundle of each video and, with the
  * hosted files in the site (`copyCdn`), their copies. With diagnostics, the site has only
  * the page and the site list, which carries them. */
 export async function siteFiles(
@@ -230,10 +228,7 @@ export async function siteFiles(
     );
   if (resolved._tag === "Left") {
     const listed = list([], undefined, { diagnostics: resolved.left });
-    return filesOf(capabilities, listed, page, {
-      repository: (file) => fault(`a site with diagnostics has no file ${file}`),
-      bundle: (file) => fault(`no ${file.tag}`),
-    });
+    return filesOf(capabilities, listed, page, new Map());
   }
   const { projects, bundle, language } = resolved.right;
   const tree = nodeTree(capabilities, folder);
@@ -276,74 +271,59 @@ export async function siteFiles(
         : { tag: "ids" as const, val: Array.from(resolved.right.bundled) }
       : undefined;
   const { cloud } = resolved.right;
+  // The files that the scenes import. A file of a package out of the folder
+  // (`node_modules/<name>/…`) is read where the tree finds the package.
+  const media = new Map(
+    await Promise.all(
+      resolved.right.inputs
+        .filter((file) => isAssetFile(file))
+        .map(async (file): Promise<[string, Uint8Array]> => [
+          file,
+          await capabilities.fs.readFile(tree.diskPath(file)),
+        ]),
+    ),
+  );
   const listed = list(videos, source, {
-    code: siteCode(bundle.metafile, bundle.entry, await providedModules(capabilities, page)),
+    code: siteCode(bundle, await providedModules(capabilities, page), media),
     ...(bundled == null ? {} : { bundled }),
     ...(cloud == null ? {} : { cloud }),
     ...(options.host == null ? {} : { host: options.host }),
   });
-  const code = new Map(bundle.files.map((file) => [file.path, file]));
-  const codeOf = (file: string) => code.get(file) ?? fault(`no file ${file} in the bundle`);
-  return filesOf(capabilities, listed, page, {
-    // A file of a package out of the folder (`node_modules/<name>/…`) is read where the tree finds
-    // the package.
-    repository: (file) => tree.diskPath(file),
-    bundle: async (file) => {
-      // Each file of the bundle, linked to the module of each provided package in its bundle.
-      if (file.tag === "code") return engine.site.linkBundle(codeOf(file.val.path).code, file.val.links);
-      if (file.tag === "source-map") return codeOf(file.val).map;
-      return fault("no file of the bundle");
-    },
-  });
+  return filesOf(capabilities, listed, page, media);
 }
 
-/** The bytes of each file of `listed`: a page is its text, a copy is read from the page (`page`)
- * or from the repository (`make.repository`, the path on disk of a file of the repository), a hosted file from its
- * host through the asset cache, the manifest of a video bundle from the bytes of the other files
- * of its folder (`bundle-manifest` of the engine), and another file of the bundle is made by
- * `make.bundle`. */
+/** The bytes of each file of `listed`: a text and a file of the code are texts of the engine, a copy
+ * is a file of the page (`page`) or of the repository (`media`, the bytes that gave its name), and a
+ * hosted file comes from its host through the asset cache. */
 function filesOf(
-  capabilities: Capabilities<FsCapability | HostedFilesCapability | RunStorageCapability>,
-  { files: listed, copied, built }: { files: readonly EngineSiteFile[]; copied: number; built: SiteBuilt },
+  capabilities: Capabilities<FsCapability | HostedFilesCapability>,
+  { files: listed, code, copied, built }: SiteFilesResult,
   page: ReadonlyMap<string, URL>,
-  make: {
-    repository: (file: string) => string;
-    bundle: (file: Exclude<BundleFile, { tag: "manifest" }>) => string | Promise<string>;
-  },
+  media: ReadonlyMap<string, Uint8Array>,
 ): Site {
-  const manifest =
-    (at: string, { head, files: inBundle }: ManifestFile) =>
-    async (): Promise<Uint8Array> => {
-      const folder = at.slice(0, at.lastIndexOf("/") + 1);
-      const bytes = await Promise.all(
-        inBundle.map(async (file) => {
-          const one = files.get(`${folder}${file}`) ?? fault(`no file ${folder}${file} in the site`);
-          return { path: file, bytes: await one.read() };
-        }),
-      );
-      return new TextEncoder().encode(getEngine(capabilities).site.bundleManifest(head, bytes));
-    };
-  const read = (at: string, content: SiteContent): (() => Promise<Uint8Array>) => {
+  const codeOf = new Map(code.map((file) => [file.path, file.text]));
+  const read = (content: SiteFilesResult["files"][number]["content"]): (() => Promise<Uint8Array>) => {
     if (content.tag === "text") return text(content.val);
+    if (content.tag === "code") {
+      return text(codeOf.get(content.val) ?? fault(`no file ${content.val} in the code`));
+    }
     if (content.tag === "copy") {
       const { source, file } = content.val;
-      const from =
-        source === "page" ? (page.get(file) ?? fault(`no file ${file} in the site page`)) : make.repository(file);
+      if (source === "repository") {
+        const bytes = media.get(file) ?? fault(`no bytes of ${file}`);
+        return () => Promise.resolve(bytes);
+      }
+      const from = page.get(file) ?? fault(`no file ${file} in the site page`);
       return () => capabilities.fs.readFile(from);
     }
-    if (content.tag === "hosted") {
-      const hosted = content.val;
-      return async () => {
-        const [bytes] = await capabilities.hostedFiles([hosted]);
-        return bytes ?? fault(`no bytes of ${hosted.url}`);
-      };
-    }
-    const made = content.val;
-    if (made.tag === "manifest") return manifest(at, made.val);
-    return async () => text(await make.bundle(made))();
+    const hosted = content.val;
+    return async () => {
+      const [bytes] = await capabilities.hostedFiles([hosted]);
+      return bytes ?? fault(`no bytes of ${hosted.url}`);
+    };
   };
   const files: Map<string, SiteFileBytes> = new Map(
-    listed.map((file) => [file.path, { contentType: file.contentType, read: read(file.path, file.content) }]),
+    listed.map((file) => [file.path, { contentType: file.contentType, read: read(file.content) }]),
   );
   // The files of the player: the copies of the built page in `aula-npm/`.
   const player = new Set(listed.flatMap((file) => (file.path.startsWith(NPM_FOLDER) ? [file.path] : [])));

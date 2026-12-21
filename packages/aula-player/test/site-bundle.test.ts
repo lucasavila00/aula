@@ -8,8 +8,11 @@ import { siteFiles, StaleListError } from "../src/site-bundle.ts";
 /** The version of aula of the page. */
 const AULA = "0.34.0";
 
-/** The list's URL from the site root: `site-<build id>.json`, as the page's data names it. */
+/** The list's URL from the site root: `site-<hash>.json`, as the page's data names it. */
 const LIST_URL = "site-0123abcd.json";
+
+/** The URL of the site list after a change. */
+const NEXT_LIST_URL = "site-4567cdef.json";
 
 /** The site root. */
 const ROOT = new URL("https://example.org/site/");
@@ -18,17 +21,16 @@ const ROOT = new URL("https://example.org/site/");
 const BUNDLES = {
   aula: AULA,
   videos: [
-    { id: "a", bundle: "a/" },
-    { id: "b c", bundle: "b%20c/" },
+    { id: "a", bundle: "a/", manifest: "aula-bundle-0a1b2c3d.json" },
+    { id: "b c", bundle: "b%20c/", manifest: "aula-bundle-4e5f6a7b.json" },
   ],
 };
 
 /** The paths of the site: the folder of the bundle of each video, and two hosted files: one from
  * the site root, one on its host. */
 const PATHS: SitePaths = {
-  list: LIST_URL,
   series: [],
-  videos: BUNDLES.videos.map(({ id, bundle }) => ({ id, views: [], bundle })),
+  videos: BUNDLES.videos.map((video) => ({ ...video, views: [] })),
   hosted: [
     {
       path: "aaa/voice.bin",
@@ -112,11 +114,12 @@ function site(list: SiteListJson | string, host: Promise<PageHost | null | undef
   const text = new TextEncoder();
   const served: Record<string, string> = {
     [LIST_URL]: typeof list === "string" ? list : JSON.stringify(list),
+    "a/aula-bundle-0a1b2c3d.json": JSON.stringify({ media: { "clips/demo.mp4": "media/clips/demo.mp4" } }),
     "a/media/clips/demo.mp4": "mp4-bytes",
     "b%20c/media/my%20photo.png": "png-bytes",
   };
   const asked: string[] = [];
-  const listeners: (() => Promise<void>)[] = [];
+  const listeners: ((list: () => Promise<string>) => Promise<void>)[] = [];
   const files = siteFiles(
     (url) => {
       asked.push(url);
@@ -133,7 +136,7 @@ function site(list: SiteListJson | string, host: Promise<PageHost | null | undef
     host,
   );
   const change = async (): Promise<void> => {
-    await Promise.all(listeners.map((listener) => listener()));
+    await Promise.all(listeners.map((listener) => listener(() => Promise.resolve(NEXT_LIST_URL))));
   };
   return { files, asked, served, change };
 }
@@ -147,6 +150,17 @@ test("the videos and the folder of each bundle come from the site list, and a fi
   expect(await files.file("b c", "media/my photo.png")).toEqual({ _tag: "Right", right: bytes("png-bytes") });
   // The code is not downloaded here: the build worker imports its files.
   expect(asked).toEqual([LIST_URL, "a/media/clips/demo.mp4", "b%20c/media/my%20photo.png"]);
+});
+
+test("a file that a scene imports is the file that the manifest of the bundle names", async () => {
+  const { files, asked } = site(RIGHT, Promise.resolve(null));
+  expect(await files.media("a", "clips/demo.mp4")).toEqual({ _tag: "Right", right: bytes("mp4-bytes") });
+  expect(asked).toEqual([LIST_URL, "a/aula-bundle-0a1b2c3d.json", "a/media/clips/demo.mp4"]);
+  // The error names the path of the author.
+  const missing = await files.media("a", "clips/other.mp4");
+  expect(missing._tag === "Left" ? String(missing.left) : missing).toBe(
+    "Error: the bundle of the video a has no file clips/other.mp4",
+  );
 });
 
 test("repeated and concurrent reads download each file one time", async () => {
@@ -165,7 +179,7 @@ test("repeated and concurrent reads download each file one time", async () => {
 
 test("a file of a video that the site does not have, or that its folder does not have, is a Left", async () => {
   const { files } = site(RIGHT, Promise.resolve(null));
-  const other = await files.file("z", "aula-bundle.json");
+  const other = await files.file("z", "code/a.js");
   expect(other._tag === "Left" ? String(other.left) : other).toBe("Error: the site has no video z");
   const missing = await files.file("a", "media/missing.mp4");
   expect(missing._tag === "Left" ? String(missing.left) : missing).toBe("Error: 404 a/media/missing.mp4");
@@ -220,18 +234,19 @@ test("with host data, a hosted file's URL is the cdn of the host data and its ke
   );
 });
 
-test("after a change event, the files download again", async () => {
+test("after a change event, the files of the new site list download", async () => {
   const { files, asked, served, change } = site(RIGHT, Promise.resolve(null));
   let changes = 0;
   files.watch(() => {
     changes += 1;
   });
   expect(await files.file("a", "media/clips/demo.mp4")).toEqual({ _tag: "Right", right: bytes("mp4-bytes") });
+  served[NEXT_LIST_URL] = JSON.stringify(RIGHT);
   served["a/media/clips/demo.mp4"] = "new-bytes";
   await change();
   expect(changes).toBe(1);
   expect(await files.file("a", "media/clips/demo.mp4")).toEqual({ _tag: "Right", right: bytes("new-bytes") });
-  expect(asked).toEqual([LIST_URL, "a/media/clips/demo.mp4", LIST_URL, "a/media/clips/demo.mp4"]);
+  expect(asked).toEqual([LIST_URL, "a/media/clips/demo.mp4", NEXT_LIST_URL, "a/media/clips/demo.mp4"]);
 });
 
 test("closing the files closes their downloads", async () => {

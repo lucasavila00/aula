@@ -104,20 +104,26 @@ const tree = declaredEntryTree(files, {
   warningsAreErrors: false,
 });
 
+/** The name of the manifest of the bundle. */
+const MANIFEST = "aula-bundle-0a1b2c3d.json";
+
 /** The page's files: the site list with the one video of the example, its bundle at the site
  * root (its manifest names the entry file of the prebuilt bundle and each input as a media file,
  * as `aula web` serves it), and the bytes of a media file from the disk. `asked` gets the path of
  * each media file read. */
 const pageFiles = (bundle: WorkspaceBundle, inputs: readonly string[], asked: string[]): WorkspaceFiles => ({
-  videos: () => Promise.resolve({ _tag: "Right", right: { aula: "0.34.0", videos: [{ id: NAME, bundle: "" }] } }),
+  videos: () =>
+    Promise.resolve({
+      _tag: "Right",
+      right: { aula: "0.34.0", videos: [{ id: NAME, bundle: "", manifest: MANIFEST }] },
+    }),
   file: async (_video, file) => {
-    if (file === "aula-bundle.json") {
-      const listed = [bundle.entry, ...inputs.map((input) => `media/${input}`)];
+    if (file === MANIFEST) {
       const manifest = {
-        format: 1,
+        format: 2,
         aula: "0.34.0",
         entry: bundle.entry,
-        files: listed.map((one) => ({ path: one, sha256: "", bytes: 0 })),
+        media: Object.fromEntries(inputs.map((input) => [input, `media/${input}`])),
       };
       return new TextEncoder().encode(JSON.stringify(manifest));
     }

@@ -4,6 +4,7 @@ import { press } from "../controls.ts";
 import { fastNarrators } from "../fast-narrator.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
 import { isSiteWeights } from "../hosts.ts";
+import { manifestUrl } from "../site-names.ts";
 
 // The pages of the list of a library (#1642), on the site that `aula site` made of fixtures/ (an
 // AulaLibrary, see sites.ts): the page of a series at `<site>/<series>/`, and the link "All
@@ -27,7 +28,9 @@ const isThumbnail = (text: string): boolean => /\bAulaThumbnail\d*\(/.test(text)
 
 /** The modules of the tree in the code file at `path`, from its source map. */
 async function modulesIn(page: Page, path: string): Promise<string[]> {
-  const map: unknown = await (await page.request.get(`${path}.map`)).json();
+  const name = /^\/\/# sourceMappingURL=(.*)$/m.exec(await codeText(page, path))?.[1];
+  if (name == null) return [];
+  const map: unknown = await (await page.request.get(path.replace(/[^/]*$/, name))).json();
   const sources: unknown = Reflect.get(Object(map), "sources");
   if (!Array.isArray(sources)) return [];
   return sources.flatMap((source) =>
@@ -50,7 +53,8 @@ async function codeFiles(page: Page, requests: readonly string[]): Promise<strin
 /** The path of the entry file of the code of the video `id` (`/<id>/code/<name>-<hash>.js`), from
  * the manifest of its bundle. */
 async function codeOf(page: Page, id: string): Promise<string> {
-  const manifest: unknown = await (await page.request.get(`/${id}/aula-bundle.json`)).json();
+  const get = (url: string): Promise<string> => codeText(page, url);
+  const manifest: unknown = JSON.parse(await get(await manifestUrl(new URL(`/${id}/`, page.url()).href, get)));
   const entry: unknown = Reflect.get(Object(manifest), "entry");
   if (typeof entry !== "string") throw new Error(`the bundle of ${id} names no entry`);
   return `/${id}/${entry}`;
