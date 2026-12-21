@@ -11,13 +11,13 @@ import { bindingsOf } from "./capabilities.ts";
 
 // The discovery of the issuer, which the fake network answers.
 const discovery = {
-  issuer: "https://issuer.example.com",
-  authorization_endpoint: "https://issuer.example.com/authorization",
-  token_endpoint: "https://issuer.example.com/token",
-  jwks_uri: "https://issuer.example.com/jwks",
+  issuer: "https://session-issuer.example.com",
+  authorization_endpoint: "https://session-issuer.example.com/authorization",
+  token_endpoint: "https://session-issuer.example.com/token",
+  jwks_uri: "https://session-issuer.example.com/jwks",
 };
 
-const ISSUER = "https://issuer.example.com";
+const ISSUER = "https://session-issuer.example.com";
 
 const capabilities = {
   ...Capabilities.create<FetchCapability>({
@@ -27,7 +27,7 @@ const capabilities = {
       return Response.json(discovery);
     },
   }),
-  ...bindingsOf({}),
+  ...bindingsOf({ OIDC_ISSUER: ISSUER }),
 };
 
 test("Sign out at an issuer with no sign-out ends the session and goes to /signed-out", async () => {
