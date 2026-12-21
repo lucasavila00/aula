@@ -1156,12 +1156,21 @@ const typicalPipelineDetail = (state: "passed" | "failed" | "running", project: 
   return {
     ...row,
     stages: [
-      { name: "site", state, started_at: null, ended_at: null, error: null, copied_from: null },
+      {
+        name: "site",
+        state,
+        started_at: null,
+        ended_at: null,
+        seconds: state === "running" ? null : 37,
+        error: state === "failed" ? "aula site failed:" : null,
+        copied_from: null,
+      },
       {
         name: "narration",
         state: state === "passed" ? "passed" : "waiting",
         started_at: null,
         ended_at: null,
+        seconds: state === "passed" ? 12 : null,
         error: null,
         copied_from: null,
       },
@@ -1320,6 +1329,14 @@ export const pipelineTypicalWriter: PipelineProps = {
 };
 export const pipelineFailedBuild: PipelineProps = {
   ...page(buildPath("demo-videos", "feature/add-docs", DEMO_FEATURE, 1, "Add the docs page and its screenshots")),
+  pipeline: typicalPipelineDetail("failed", "demo-videos"),
+  retryable: true,
+};
+/** A failed build outside code mode: one item, with its state, its errors and Retry. */
+export const pipelineFailedBuildPlain: PipelineProps = {
+  ...page(buildPath("demo-videos", "feature/add-docs", DEMO_FEATURE, 1, "Add the docs page and its screenshots"), {
+    codeMode: false,
+  }),
   pipeline: typicalPipelineDetail("failed", "demo-videos"),
   retryable: true,
 };
