@@ -425,7 +425,7 @@ function CheckBadge({ check }: { check: Pick<Check, "state"> & { readonly step?:
   if (check.state === "failed") return <Badge variant="error">check failed</Badge>;
   if (check.state === "refused") return <Badge variant="error">refused</Badge>;
   if (check.state === "stopped") return <Badge variant="error">stopped</Badge>;
-  if (check.state === "none") return <Badge variant="neutral">not built</Badge>;
+  if (check.state === "none") return <Badge variant="secondary">not built</Badge>;
   const step = check.step;
   return (
     <span {...(step == null || step === "" ? {} : { title: step })}>
@@ -794,7 +794,7 @@ const STATE_LABEL: { readonly [State in DraftState]: string } = {
 
 function StateBadge({ state }: { state: DraftState }) {
   return (
-    <Badge variant={state === "open" ? "success" : state === "published" ? "info" : "neutral"}>
+    <Badge variant={state === "open" ? "success" : state === "published" ? "info" : "secondary"}>
       {STATE_LABEL[state]}
     </Badge>
   );
