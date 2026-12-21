@@ -4,7 +4,7 @@
 // heading (#491). The title and the heading of the example are a `say` with `pronounce` (#499).
 // This test loads one example as each one does:
 // - the CLI: the repository's bundle and `checkTimed`;
-// - the browser (`aula web`, the Pages build): `loadVideos` with the esbuild bundles of the app,
+// - the browser (`aula dev`, the Pages build): `loadVideos` with the esbuild bundles of the app,
 //   then the project's `script`.
 // The spoken text of each cue, and so its phonemes, must be the same.
 

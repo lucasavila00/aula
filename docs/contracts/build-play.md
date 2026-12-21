@@ -26,12 +26,12 @@ Each reader accepts only its own contract number (`CONTRACT`, currently `1`). Th
 
 ### The command
 
-After installing the locked dependencies, the host reads `version` from `node_modules/@beff/aula-cli/package.json`. The host also reads `language` from the repository's `aula.json`. If this field is a string, it must match the language of the install. For Brazilian Portuguese, the configuration uses `pt-BR` and cue keys use `pt-br`. The host also reads the `cloud` URL. A repository without it is refused before `aula site`. Each video must start with a cloud voice that the install offers, and every pre-narrator must be a cloud voice. The initial voice must be a pre-narrator. The pinned CLI interprets the rest of the repository.
+After installing the locked dependencies, the host reads `version` from `node_modules/@beff/aula-cli/package.json`. The host also reads `language` from the repository's `aula.json`. If this field is a string, it must match the language of the install. For Brazilian Portuguese, the configuration uses `pt-BR` and cue keys use `pt-br`. The host also reads the `cloud` URL. A repository without it is refused before `aula build`. Each video must start with a cloud voice that the install offers, and every pre-narrator must be a cloud voice. The initial voice must be a pre-narrator. The pinned CLI interprets the rest of the repository.
 
 The host runs this command in the repository.
 
 ```sh
-aula site dist --json-metadata aula-build.json --thumbnails <folder>
+aula build dist --json-metadata aula-build.json --thumbnails <folder>
 ```
 
 | Argument | Meaning |

@@ -2,7 +2,7 @@
   "name": "@beff/aula-player",
   "version": "0.42.0",
   "private": true,
-  "description": "The web player of aula: the page that plays the video bundles of `aula site`, as a template with no video in it. A host fills its index.html with a list of videos and serves the files.",
+  "description": "The web player of aula: the page that plays the video bundles that `aula build` writes, as a template with no video in it. A host fills its index.html with a list of videos and serves the files.",
   "license": "MIT AND GPL-3.0-or-later",
   "keywords": [
     "manim",

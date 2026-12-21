@@ -71,7 +71,7 @@ test("the data is parsed with `Parsers.PageData`: a missing or wrong-typed field
   );
 });
 
-test("the page data names the host data of a site of aula site, and none in another site", () => {
+test("the page data names the host data of a site of aula build, and none in another site", () => {
   const at = "https://example.org/site/";
   const built = { list: "site-ab.json", weights: WEIGHTS, language: "en", voices: [] };
   expect(pageData(page(at, JSON.stringify({ ...built, host: "aula-host.json" }))).host).toBe("aula-host.json");

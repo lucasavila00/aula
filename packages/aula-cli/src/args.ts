@@ -32,12 +32,12 @@ export const OPTIONS = {
   },
   "--include-drafts": {
     about:
-      "keep the videos with draft: true (default: skip them; site only hides them, so remove its import from the entry module of aula.json to leave a video out)",
+      "keep the videos with draft: true (default: skip them; build only hides them, so remove its import from the entry module of aula.json to leave a video out)",
   },
   "--json": { about: "print the result as one JSON object" },
   "--json-metadata": {
     value: "<file>",
-    about: "site: write the metadata file of contract 1, with the snapshot, to <file>",
+    about: "build: write the metadata file of contract 1, with the snapshot, to <file>",
   },
   "--narrator-url": {
     value: "<url>",
@@ -45,7 +45,7 @@ export const OPTIONS = {
   },
   "--thumbnails": {
     value: "<folder>",
-    about: "site: write a PNG of each video into <folder>/<id>.png",
+    about: "build: write a PNG of each video into <folder>/<id>.png",
   },
   "--snapshot": {
     value: "<file>",
@@ -166,9 +166,9 @@ export const COMMANDS = {
     options: ["--video", "--include-drafts", "--captions", "--resolution", "--fps", "--voice"],
     summary: "The video file to send to a person, never a check: narrated in this run.",
     description:
-      "The video file to send to a person: narrated in this run, H.264 at 1280x720 and 60 fps by default (--resolution <720|1080|1440|2160> gives the height in pixels, and the width is the height × 16 / 9; --fps <30|60> gives the frame rate) and AAC-LC at 48 kHz, with the captions as a subtitle track in the MP4 by default (--captions draws them in the picture, writes an SRT file or removes them). It prints the report of check, then one line with the file, its duration and its music. It needs ffmpeg. It is only to give a file to a person, never a check: use check, timeline, preview or web. A person who cannot open the address of aula web (Claude chat, a cloud session) watches this file. It needs one video: on a series, give --video <id>.",
+      "The video file to send to a person: narrated in this run, H.264 at 1280x720 and 60 fps by default (--resolution <720|1080|1440|2160> gives the height in pixels, and the width is the height × 16 / 9; --fps <30|60> gives the frame rate) and AAC-LC at 48 kHz, with the captions as a subtitle track in the MP4 by default (--captions draws them in the picture, writes an SRT file or removes them). It prints the report of check, then one line with the file, its duration and its music. It needs ffmpeg. It is only to give a file to a person, never a check: use check, timeline, preview or dev. A person who cannot open the address of aula dev (Claude chat, a cloud session) watches this file. It needs one video: on a series, give --video <id>.",
   },
-  web: {
+  dev: {
     arguments: [],
     options: ["--include-drafts", "--port", "--host"],
     summary: "The web app of the videos: the page narrates in the browser.",
@@ -185,12 +185,12 @@ export const COMMANDS = {
     description:
       "Check each cue hash and write one finished cue per hash. Give --narrator-url <url> for the host speech service. This command needs no repository.",
   },
-  site: {
+  build: {
     arguments: [{ name: "<out>", about: "the folder of the website" }],
     options: ["--include-drafts", "--json-metadata", "--thumbnails", "--base", "--copy-cdn"],
     summary: "A website of the videos, as plain files for any static host.",
     description:
-      "A website of the videos (as aula web): the files that the entry module imports with their packages, and the web app, as plain files in <out> for any static host. The title is the title of the entry module. With --json-metadata <file>, it writes the metadata file of contract 1, with the snapshot. A check error is then not a failed command: the file has the errors, and the exit code is 0. With --thumbnails <folder>, it draws a PNG of each video into <folder>/<id>.png. A thumbnail that cannot be drawn gives result failed in the metadata file.",
+      "A website of the videos, with the same page as aula dev: the files that the entry module imports with their packages, and the web app, as plain files in <out> for any static host. The title is the title of the entry module. With --json-metadata <file>, it writes the metadata file of contract 1, with the snapshot. A check error is then not a failed command: the file has the errors, and the exit code is 0. With --thumbnails <folder>, it draws a PNG of each video into <folder>/<id>.png. A thumbnail that cannot be drawn gives result failed in the metadata file.",
   },
   diff: {
     arguments: [

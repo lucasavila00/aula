@@ -37,7 +37,7 @@ The cloud app uses the light accent under white text. The dark accent is suitabl
 
 1. **State and focus have one owner in the player.** The settings menu and the dialogs read one store and send `UiEvent`s. The shell moves the focus after React commits (`packages/aula-player/src/pages/settings.tsx`). A Kumo menu or dialog (Base UI) keeps its own open state and moves the focus itself. Two owners would break this rule.
 2. **The player has its own checked palette.** It is dark over the picture in both modes, with a WCAG ratio for each token. The theme of the video sets `--aula-accent` at run time. Kumo's tokens are static `light-dark()` pairs.
-3. **The player ships in every `aula site` and in a sandboxed `blob:` frame.** Its React part is small: one menu, two native dialogs and one tab list. Kumo adds `@base-ui/react` and `motion` for little gain.
+3. **The player ships in every site of `aula build` and in a sandboxed `blob:` frame.** Its React part is small: one menu, two native dialogs and one tab list. Kumo adds `@base-ui/react` and `motion` for little gain.
 4. **Kumo needs React context for portals and strings** (`KumoPortalProvider`, `KumoLocaleProvider`). The player's menu must stay inside `.player` for full screen, and the player has three languages. This is possible, but it is more code than the menu itself.
 
 **One palette.** Kumo's default colours are close to aula's, but not equal: Kumo's brand blue is not aula's accent. Two palettes would give the player and the cloud app two blues for one meaning. When Kumo reads aula's tokens, a change of a page token changes both apps.

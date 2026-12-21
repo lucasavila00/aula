@@ -118,12 +118,12 @@ test("the still of a move is just before the next move", async () => {
   `);
 });
 
-// `aula site` and the page load a workspace with the real `@beff/aula-method` and no rules, so the
+// `aula build` and the page load a workspace with the real `@beff/aula-method` and no rules, so the
 // timeline and still frames computed by the CLI are the page's. The fixture gives a method
-// paragraph: its chapter 1 has the same moves and the same stills when loaded as `aula site` loads
+// paragraph: its chapter 1 has the same moves and the same stills when loaded as `aula build` loads
 // it and as the page loads it from the source import map.
 test(
-  "aula site and the page give the same timeline and stills with the real method",
+  "aula build and the page give the same timeline and stills with the real method",
   { timeout: 180_000 },
   async () => {
     await using _opened = await videoRun(await nodeEngine());

@@ -137,7 +137,7 @@ const times =
  * site at `/aula/en/`.
  *
  * - `aula.narrator`: `{ "_tag": "picked", "narrator": "phonon/hugh" }` (#1040). The id of a voice
- *   that is not a voice of the page (`PageData.voices`: a voice of another repository that `aula web`
+ *   that is not a voice of the page (`PageData.voices`: a voice of another repository that `aula dev`
  *   served at the same origin and path, of another language) is not valid here: the video uses its
  *   initial voice. `{ "_tag": "recommended" }` is the video's value.
  * - `aula.captions`: `{ "on": false, "size": "large" }`.

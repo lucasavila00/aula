@@ -53,7 +53,7 @@ test("the worker of the pool reads a task posted when it starts", async ({ page 
 });
 
 // The page downloads aula-voice's weight file and the stems of the first video's music from the
-// site's copy (`aula site --copy-cdn`), one time, and checks their SHA-256. It keeps them in
+// site's copy (`aula build --copy-cdn`), one time, and checks their SHA-256. It keeps them in
 // Cache Storage by their URL (#961, #1101). A later visit takes the kept copies, with no request.
 // The test runs in a browser profile on disk (profile.ts), as a viewer's browser does, and opens
 // it again for the later visit.

@@ -91,7 +91,7 @@ type Draw =
   | RunStorageCapability
   | ThreadCapability;
 
-/** One error of the check of a repository, as `aula site --json-metadata` writes it to its metadata file: its video,
+/** One error of the check of a repository, as `aula build --json-metadata` writes it to its metadata file: its video,
  * its chapter (null for the video or the repository), the message and the fix. */
 export interface CheckError {
   readonly video: string;
@@ -328,7 +328,7 @@ async function checkProjectLines(
  * In a series a cue that fails fails only its video, and the other videos give their results. A pool that fails stops the check. The
  * results print at the end in the order of the repository, and a progress line on stderr
  * (`checking N/M <id>`, when stderr is a terminal) follows the start of each video. With `site`
- * (the checks of a plain `aula site`), it draws no thumbnail: the page draws them. With `snapshot`,
+ * (the checks of a plain `aula build`), it draws no thumbnail: the page draws them. With `snapshot`,
  * it writes one JSON snapshot of the checked videos to that file after a running check with no
  * error: a draft is not in it, and no file is written when an error stops the check. With
  * `thumbnails`, it keeps the thumbnail scene of each checked video in that map. */
@@ -397,9 +397,9 @@ export async function checkRepository(
           return { _tag: "Left", left: error };
         }
       });
-      // A check of whole videos reads the lazy parts from the bundle of the repository, as `aula site`
+      // A check of whole videos reads the lazy parts from the bundle of the repository, as `aula build`
       // does (ADR 16): the one bundle of the repository. `aula check` also draws each thumbnail, so it
-      // finds a thumbnail that throws; the checks of `aula site` (`site`) draw none: the page draws
+      // finds a thumbnail that throws; the checks of `aula build` (`site`) draw none: the page draws
       // them. A video whose chapters do not resolve fails in its own check.
       const parts =
         only.length > 0

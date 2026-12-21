@@ -1,6 +1,6 @@
 # Changesets
 
-Add a changeset with `pnpm changeset` in each PR that changes a published package. The published packages (`@beff/aula`, `@beff/aula-cli`, `@beff/aula-method` and `@beff/aula-cloud`) are one fixed version group: they always release together with the same version. The CLI holds the web player of its version. `@beff/aula-cloud` depends on no player: each build sends the player files that its `aula site` wrote.
+Add a changeset with `pnpm changeset` in each PR that changes a published package. The published packages (`@beff/aula`, `@beff/aula-cli`, `@beff/aula-method` and `@beff/aula-cloud`) are one fixed version group: they always release together with the same version. The CLI holds the web player of its version. `@beff/aula-cloud` depends on no player: each build sends the player files that its `aula build` wrote.
 
 Each command of the CLI stops when the three installed versions are different (ADR 15). A change to a private package that the CLI bundles is a change to `@beff/aula-cli`. Write each changeset for the user, in STE100.
 

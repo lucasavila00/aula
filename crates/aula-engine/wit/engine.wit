@@ -1952,7 +1952,7 @@ interface engine {
   record check-end { lines: check-lines, ok: bool }
   /// What a check report needs: the label of the repository, the checked videos in order, the
   /// number of skipped drafts, the findings of the series checks and whether it is the report of
-  /// `aula site` (no `next:` line).
+  /// `aula build` (no `next:` line).
   record check-report-input {
     label: string,
     videos: list<checked-video>,
@@ -1965,9 +1965,9 @@ interface engine {
     /// A check of `videos` (the result of `run-videos`) with the repository `label`: their ids,
     /// in order, and whether each is a draft. With `json`, each result is one JSON object; with
     /// `warnings-are-errors`, each warning of the series checks becomes an error. With `site`,
-    /// these are the checks of `aula site`: they draw no thumbnail.
+    /// these are the checks of `aula build`: they draw no thumbnail.
     constructor(label: string, videos: list<run-video>, json: bool, warnings-are-errors: bool, site: bool);
-    /// True when the run draws the thumbnail of each video: false for `aula site`.
+    /// True when the run draws the thumbnail of each video: false for `aula build`.
     thumbnails: func() -> bool;
     /// True when the run found no error so far.
     ok: func() -> bool;
@@ -2118,7 +2118,7 @@ interface engine {
     /// (`aula install` puts them at one version, so it skips the check).
     checks-version: bool,
     /// True when the command checks every video of its repository before its own step
-    /// (`aula site`).
+    /// (`aula build`).
     checks-videos: bool,
   }
   /// The plan of `command`.
@@ -2418,7 +2418,7 @@ interface music {
   wav-file: func(samples: list<f32>, rate: u32) -> list<u8>;
 }
 
-/// The files of a site of `aula site` and `aula web` (crates/aula-site): every file and every path
+/// The files of a site of `aula build` and `aula dev` (crates/aula-site): every file and every path
 /// of a site, and the HTML of each page, are made here. The CLI reads the built page, writes or
 /// serves the files, and writes the paths into the site list; the page reads them and never
 /// calls this interface.
@@ -2573,7 +2573,7 @@ interface site {
   /// names it. `diagnostics` are the diagnostics of a site that has them: the site list carries
   /// them. `cloud` is the aula-cloud install of the root (`cloud` of `aula.json`): the page loads
   /// the hosted files that are not in the site from it, and the copies come from it. `host`
-  /// is the URL of the host data from the site root (`aula site --json-metadata` gives `aula-host.json`).
+  /// is the URL of the host data from the site root (`aula build --json-metadata` gives `aula-host.json`).
   /// A site with no host omits it.
   record site-files-options {
     base: option<string>,
@@ -2666,7 +2666,7 @@ interface site {
   /// module. The bundler writes the import of such a package as `aula-provide:<name>`. The lines
   /// stay where they are, for the source map.
   link-bundle: func(code: string, player: list<tuple<string, string>>) -> string;
-  /// The files that an earlier `aula site` wrote in the folder `out` and their parent folders,
+  /// The files that an earlier `aula build` wrote in the folder `out` and their parent folders,
   /// deepest first. The folders to remove are those that hold removed files; a folder is removed
   /// only when it is empty. The folder is read through the `files` import. An error when a site
   /// bundle is not one of this version or names a file out of the folder.
@@ -2674,16 +2674,16 @@ interface site {
   /// The files to remove before a site is written, and their parent folders, deepest first.
   record site-removal { files: list<string>, folders: list<string> }
   /// An error when the output folder and the repository folder hold each other (`site-out` of the
-  /// engine). `aula site` checks its two folders with it, and `aula web` too.
+  /// engine). `aula build` checks its two folders with it, and `aula dev` too.
   site-out: func(repository: string, out: string) -> result<_, diagnostic>;
-  /// The line that prints after `aula site` wrote the site: `<out>: N videos, N files, N kB`.
+  /// The line that prints after `aula build` wrote the site: `<out>: N videos, N files, N kB`.
   site-line: func(out: string, videos: u32, copied: u32, bytes: u64) -> string;
   /// The message and hint of a failed download of `url`: `cannot download <file> from <url>:
   /// <reason>`, where `<file>` is the last part of the URL path.
   record download-failure { message: string, hint: string }
   /// The message and hint of a failed download of `url` with the reason `reason`.
   download-error: func(url: string, reason: string) -> download-failure;
-  /// The host that `aula web` listens on when `--host` is not given: `127.0.0.1`.
+  /// The host that `aula dev` listens on when `--host` is not given: `127.0.0.1`.
   default-host: func() -> string;
   /// The origin of aula's host (`https://` and a host name, with no `/` at the end): every URL of
   /// a hosted file is this origin, or the `cloud` of `aula.json`, and a key of its manifest.
@@ -2696,15 +2696,15 @@ interface site {
   /// another path is the path itself and then its `index.html`, as a static host serves a bare
   /// folder path. None when a percent-escape is malformed or not UTF-8.
   url-files: func(path: string) -> option<list<string>>;
-  /// One video in the list that `aula web` compares from one change to the next: its id, title
+  /// One video in the list that `aula dev` compares from one change to the next: its id, title
   /// and the folder of the file of its `AulaVideo` call, on disk.
   record change-video { id: string, title: string, folder: string }
-  /// The lines that `aula web` prints after a change, one for each fact: videos added and
+  /// The lines that `aula dev` prints after a change, one for each fact: videos added and
   /// removed, a change of order or titles, the changed files of each video
   /// (`<id> changed: ...`) and each changed file in no video folder
   /// (`changed, no video uses it: ...`).
   change-lines: func(repository: string, before: list<change-video>, after: list<change-video>, paths: list<string>) -> list<string>;
-  /// The headers of a cross-origin isolated page: `aula web` sends them, and the service worker
+  /// The headers of a cross-origin isolated page: `aula dev` sends them, and the service worker
   /// of a static site adds them to each response.
   isolation-headers: func() -> list<tuple<string, string>>;
 

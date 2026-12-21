@@ -20,7 +20,7 @@ The Cloudflare Worker of aula-cloud, as TypeScript with the Workers types. It is
 | `src/mcp.ts` | The MCP server and its tools `list` (the latest version, the open drafts as `<name> (<branch>) @<commit>`, the diff line of a draft, the older-aula line, and the pipeline ids), `remote`, `publish` (no title: the version takes the draft name), `retry` and `show`. |
 | `src/behind.ts` | Whether a site was made with an older aula than this app, and the warning and the list line of that build. |
 | `src/show.ts` | The tool `show`: the cards of the links that it reads, with the title, project, draft or published, and link, from `aula-cloud-core`; and the tool `watch`, which gives the card URL and player of a ready build or the state `loading` or `error` of its build. The card view itself is in `aula-cloud-client`. |
-| `src/upload.ts` | The store of a site of `aula site` from a build: one multipart upload of its tar into R2 and the checks of the site. The id of a site comes from the id of its pipeline (`siteId`). |
+| `src/upload.ts` | The store of the site that `aula build` writes in a pipeline: one multipart upload of its tar into R2 and the checks of the site. The id of a site comes from the id of its pipeline (`siteId`). |
 | `src/r2.ts` | The put options of every R2 write (`ifAbsent`, `If-None-Match: *`): R2 is immutable (ADR 33). |
 | `src/tar.ts` | Reads a tar stream one file at a time, with the offset of each file's data in the archive. |
 | `src/site.ts` | The record of a site in R2 (`sites/<id>.json`: what the metadata file said, the player id and the index of the files): `readSite`, `fileBody` (a ranged get of `sites/<id>.tar`) and `byteRange`. |
@@ -31,7 +31,7 @@ The Cloudflare Worker of aula-cloud, as TypeScript with the Workers types. It is
 | `src/squash.ts` | The squash commit of a publish: its bytes, its one-object pack, its base version and the commits that it squashes. |
 | `src/changes.ts` | What a commit changes, for the pages: the diff of the two snapshots joined with their items (no diff is stored). |
 | `src/changes-for.ts` | The two snapshots of a commit and its base, diffed on demand with the cloud component of aula (`aula-engine/cloud`, the Rust `diff-snapshots`); the base is the version before a version of main, or the newest version in the history of a draft commit. |
-| `src/metadata.ts` | The metadata file of `aula site` (contract 1, `aula-cloud-core` Beff types): the one-line refusals of no CLI, a too-old aula, another contract or a file not of its type, the errors of the check and the phase times. |
+| `src/metadata.ts` | The metadata file of `aula build` (contract 1, `aula-cloud-core` Beff types): the one-line refusals of no CLI, a too-old aula, another contract or a file not of its type, the errors of the check and the phase times. |
 | `src/build.ts` | Runs site and narration in separate Containers. A retry can reuse the site and its script. |
 | `src/limits.ts` | The clock of the messages and the messages of a build, a write token or an MCP tool call over a limit. The names of the limits, the var of each and the check of a limit are in `aula-cloud-core`. |
 | `src/gate.ts`, `src/slots.ts` | The Durable Object `BuildGate` and the FIFO slots of `buildsAtOnce`: a pipeline waits `queued` for a free slot, keyed by its pipeline id, before it starts a Container. A pipeline that stopped leaves the queue with no slot. |

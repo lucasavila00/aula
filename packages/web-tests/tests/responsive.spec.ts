@@ -4,7 +4,7 @@ import { expect, test } from "@playwright/test";
 import { clickBrowser } from "../click-browser.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
 
-// The layout of the page on a phone, a tablet and a desktop (#1039), on `aula web` in fixtures with a
+// The layout of the page on a phone, a tablet and a desktop (#1039), on `aula dev` in fixtures with a
 // fake narrator that answers at once (narrator-swap.ts), so CI downloads no model. Only what needs
 // the layout of a real browser is here: the four layouts at their sizes, the controls over
 // the picture, the place of the settings menu and of the voice dialog, and the safe areas. The rules

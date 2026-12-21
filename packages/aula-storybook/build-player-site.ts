@@ -1,7 +1,7 @@
 // Builds what the happy path stories show of a real video, into `player-site/` (Git ignores it),
 // before the Storybook starts or builds:
 //
-// - `site/`: the site of `fixtures/` as `aula site` writes it, with the built player, and its host
+// - `site/`: the site of `fixtures/` as `aula build` writes it, with the built player, and its host
 //   data (`aula-host.json`), as aula-cloud gives it (docs/contracts/build-play.md);
 // - `cues/`: the finished cues of `SERIES`, from `aula narrate`. The player then downloads no
 //   voice. A cue is named by its hash, so a later run makes only the cues that changed;
@@ -34,7 +34,7 @@ ${stdout}${stderr}`);
 }
 
 mkdirSync(CUES, { recursive: true });
-aula("site", SITE, "--json-metadata", METADATA, "--thumbnails", path.join(OUT, "thumbnails"));
+aula("build", SITE, "--json-metadata", METADATA, "--thumbnails", path.join(OUT, "thumbnails"));
 const json = parseJson(readFileSync(METADATA, "utf8"));
 if (json._tag === "Left") throw json.left;
 const read = readMetadata(json.right, "of this repository");
