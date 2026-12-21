@@ -882,7 +882,6 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     return [lines[at], ...rest.slice(0, end === -1 ? rest.length : end)].join("\n");
   };
   const preview = (name: string, video: string) => `${APP}/r/finance/@${commits[name] ?? ""}/${video}/`;
-  const siteOf = (name: string) => `${APP}/r/finance/@${commits[name] ?? ""}/`;
   /** The second repository, of one video, and the commit of its branch. */
   const onboarding = join(temp.path, "onboarding");
   let firstWeek = "";
@@ -1775,26 +1774,33 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await page.goto(`${APP}/projects/finance/drafts/bob/columns`);
     await expect(page.getByRole("region", { name: "Code diff" })).toHaveCount(0);
     await expect(page.getByText("check passed")).toHaveCount(0);
-    // The draft view is the default: each video of the newest passed build, with its title, its
-    // Watch link and its chapters, each of which plays the video from its start.
+    // Changes is the first tab and the default: the diff against the base. Outside code mode the
+    // page shows no commits.
+    await expect(page.getByRole("tab", { name: "Changes", exact: true })).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("region", { name: "Changes", exact: true })).toContainText("Two Columns by Bob");
+    await expect(page.getByRole("region", { name: "Commits", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Open player", exact: true })).toHaveCount(0);
+    // The Videos tab has its own URL: each video of the newest passed build, with its thumbnail
+    // (a click plays it) and its chapters, each of which plays the video from its start.
     const bobLink = preview("bob/columns", "two-columns").slice(APP.length);
-    await expect(page.getByRole("tab", { name: "Draft", exact: true })).toHaveAttribute("aria-selected", "true");
+    await page.getByRole("tab", { name: "Videos", exact: true }).click();
+    await page.waitForURL(`${APP}/projects/finance/drafts/bob/columns?view=videos`);
     const draftVideos = page.getByRole("region", { name: "Videos", exact: true });
+    await expect(page.getByRole("region", { name: "Changes", exact: true })).toHaveCount(0);
     const bobVideo = draftVideos.getByRole("listitem").filter({ hasText: "Two Columns by Bob" }).first();
-    await expect(bobVideo.getByRole("link", { name: "Watch", exact: true })).toHaveAttribute("href", bobLink);
-    await expect(bobVideo.getByRole("link", { name: "A bank in two columns", exact: true })).toHaveAttribute(
+    await expect(bobVideo.getByRole("link", { name: "Watch Two Columns by Bob", exact: true })).toHaveAttribute(
+      "href",
+      bobLink,
+    );
+    const bobChapters = bobVideo.getByRole("button", { name: /^\d+ chapters?$/ });
+    if ((await bobChapters.getAttribute("aria-expanded")) !== "true") await bobChapters.click();
+    await expect(bobVideo.getByRole("link", { name: /A bank in two columns/ })).toHaveAttribute(
       "href",
       `${bobLink}?t=0`,
     );
-    await expect(page.getByRole("region", { name: "Changes", exact: true })).toHaveCount(0);
-    // The Changes view is the diff against the base.
-    await page.getByRole("tab", { name: "Changes", exact: true }).click();
-    await expect(page.getByRole("region", { name: "Changes", exact: true })).toContainText("Two Columns by Bob");
-    await expect(draftVideos).toHaveCount(0);
-    await expect(page.getByRole("link", { name: "Open player", exact: true })).toHaveAttribute(
-      "href",
-      siteOf("bob/columns"),
-    );
+    await page.reload();
+    await expect(page.getByRole("tab", { name: "Videos", exact: true })).toHaveAttribute("aria-selected", "true");
+    await page.goto(`${APP}/projects/finance/drafts/bob/columns`);
     const bob = commits["bob/columns"] ?? "";
     // A writer publishes or closes an open draft: no approval step.
     await expect(page.getByText("Open", { exact: true })).toBeVisible();
@@ -1805,12 +1811,13 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await expectWhiteText(publish, "--aula-accent");
     await expect(page.getByRole("button", { name: "Close", exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Approve" })).toHaveCount(0);
-    // A failed draft has no error details outside code mode: its Error link opens the page of its
-    // newest build, with the failed step and its error text.
+    // A failed draft has no error details outside code mode: its banner links to the page of its
+    // newest build, with the failed step and its error text, and Publish is disabled.
     await page.goto(`${APP}/projects/finance/drafts/broken`);
     await expect(page.getByRole("region", { name: "Errors" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Publish" })).toBeDisabled();
     const brokenCommit = commits["broken"] ?? "";
-    const error = page.getByRole("link", { name: "Error", exact: true });
+    const error = page.getByRole("link", { name: "The newest build failed", exact: true });
     await expect(error).toHaveAttribute("href", `/repositories/finance/pipelines/${brokenCommit}/build/1`);
     const visits = loads;
     await error.click();
@@ -1917,18 +1924,16 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     gitOk(work, "commit", "-m", "a newer version");
     gitOk(work, "push", "origin", "maria/two-columns");
     const newer = gitOk(work, "rev-parse", "HEAD");
-    // The draft page shows Loading… while the build runs, reloads its data, and turns into the
-    // Open player link that opens the site of the draft.
+    // The draft page shows its banner while the build runs, with Publish disabled, and reloads its
+    // data until the build passes. The site of the draft lists its videos.
     await page.goto(`${APP}/projects/finance/drafts/maria/two-columns`);
-    const loading = page.getByRole("button", { name: "Loading…", exact: true });
-    await expect(loading).toBeVisible();
-    await expect(loading).toBeDisabled();
+    const building = page.getByRole("link", { name: "Building the newest push", exact: true });
+    await expect(building).toBeVisible();
+    await expect(page.getByRole("button", { name: "Publish" })).toBeDisabled();
+    await expect(building).toHaveCount(0, { timeout: 180_000 });
+    await expect(page.getByRole("button", { name: "Publish" })).toBeEnabled();
     const newerSite = `${APP}/r/finance/@${newer}/`;
-    const openPlayer = page.getByRole("link", { name: "Open player", exact: true });
-    await expect(openPlayer).toBeVisible({ timeout: 180_000 });
-    await expect(openPlayer).toHaveAttribute("href", newerSite);
-    await openPlayer.click();
-    await page.waitForURL(newerSite);
+    await page.goto(newerSite);
     await expect(page.locator("iframe")).toBeVisible();
     const draftSite = page.frameLocator("iframe");
     await expect(draftSite.getByRole("link", { name: /Two Columns(?! Short)/ })).toBeVisible();
@@ -2360,7 +2365,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(gitOk(work, "ls-remote", "origin", "refs/heads/erin/two")).toBe("");
   });
 
-  await test.step("a branch shows its Open player button, its code diff, its commits, and its build links", async () => {
+  await test.step("a branch in code mode shows its commit, its code diff and its commits", async () => {
     const bob = commits["bob/columns"] ?? "";
     await page.goto(`${APP}/projects/finance/drafts`);
     const row = page.getByRole("row").filter({ hasText: "bob/columns" });
@@ -2372,16 +2377,6 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await row.click();
     await page.waitForURL(`${APP}/projects/finance/drafts/bob/columns`);
     await expect(page.getByRole("main").locator("p").getByText(bob.slice(0, 7))).toBeVisible();
-    await expect(page.getByRole("link", { name: "Open player", exact: true })).toHaveAttribute(
-      "href",
-      siteOf("bob/columns"),
-    );
-    await expect(page.getByRole("region", { name: "Build", exact: true })).toHaveCount(0);
-    await expect(page.getByRole("region", { name: "Builds", exact: true })).toContainText("passed");
-    await expect(page.getByRole("region", { name: "Builds", exact: true }).getByRole("link").first()).toHaveAttribute(
-      "href",
-      new RegExp(`^/repositories/finance/pipelines/${bob}/build/\\d+$`),
-    );
     const diff = page.getByRole("region", { name: "Code diff" });
     await expect(diff).toContainText(COLUMNS);
     await expect(diff).toContainText("Two Columns by Bob");
@@ -2444,6 +2439,18 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await page.waitForURL(`${APP}/projects/finance/history/3`, { timeout: 240_000 });
     await expect(page.getByRole("heading", { name: /Version 3/ })).toBeVisible();
     await expect(page.getByRole("region", { name: "Changes", exact: true })).toBeVisible();
+    // The version page has the tabs of the draft page, and links to the draft by its name.
+    await expect(page.getByRole("main").getByRole("link", { name: "Bob's title", exact: true })).toHaveAttribute(
+      "href",
+      "/projects/finance/drafts/bob/columns",
+    );
+    await page.getByRole("tab", { name: "Videos", exact: true }).click();
+    await page.waitForURL(`${APP}/projects/finance/history/3?view=videos`);
+    await expect(
+      page
+        .getByRole("region", { name: "Videos", exact: true })
+        .getByRole("link", { name: "Watch Two Columns by Bob", exact: true }),
+    ).toBeVisible();
     const third = mainVersion(work);
     const copiedPipelines = await local.d1Rows(
       `SELECT id, state, site, branch FROM pipelines WHERE repository = 'finance' AND "commit" = '${third.commit}'`,

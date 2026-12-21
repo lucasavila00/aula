@@ -67,6 +67,11 @@ export interface CommitsSearch {
   readonly offset?: number | null | undefined;
 }
 
+/** The query of a draft page and of a version page: the tab that it shows. */
+export interface ViewSearch {
+  readonly view?: "changes" | "videos" | null | undefined;
+}
+
 /** The query of the code browser: the tab, and the commit of the commits tab. */
 export interface CodeSearch {
   readonly tab?: "files" | "commits" | null | undefined;

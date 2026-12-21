@@ -2,8 +2,7 @@
 // and the narration of each changed chapter as prose, with the changed words marked. A reviewer
 // who reads no code reads this section; it names videos and chapters by their titles and
 // headings. Code mode adds the ids and the hashes. The Worker gives the paragraphs (changes.ts
-// of aula-cloud-worker); this file only shows them. The current state of a draft (its videos and
-// their chapters) uses the same list of videos.
+// of aula-cloud-worker); this file only shows them.
 import type { Capabilities } from "@beff/diy";
 import { Badge, Collapsible, LinkButton, Text } from "@cloudflare/kumo";
 import {
@@ -12,7 +11,6 @@ import {
   type ChapterChange,
   type Changes,
   type Check,
-  type DraftCurrent,
   type ParagraphChange,
   plural,
   videoRowLine,
@@ -41,7 +39,7 @@ const BADGE: { readonly [State in VideoChange["state"]]: "success" | "error" | "
 
 const short = (hash: string | null | undefined): string => (hash == null ? "—" : hash.slice(0, 7));
 
-/** The list of videos of the changes and of the current state of a draft. */
+/** The list of videos of the changes. */
 const VIDEO_LIST = "flex flex-col overflow-hidden rounded-lg border border-kumo-hairline";
 /** One video of that list. */
 const VIDEO_ROW = "border-b border-kumo-hairline last:border-b-0";
@@ -422,71 +420,6 @@ export function VideoChanges({
       <ul className={VIDEO_LIST}>
         {changes.videos.map((video) => (
           <VideoRow key={video.id} capabilities={capabilities} video={video} codeMode={codeMode} many={changes.many} />
-        ))}
-      </ul>
-    </section>
-  );
-}
-
-/** The current state of a draft: each video of its newest passed build, with its title, its Watch
- * link and its chapters. A chapter heading plays the video from the start of the chapter. */
-export function DraftVideos({
-  capabilities,
-  current,
-  head,
-  codeMode,
-}: {
-  capabilities: Capabilities<CloudInertiaCapability>;
-  current: DraftCurrent | null | undefined;
-  /** The head commit of the draft. */
-  head: string;
-  codeMode: boolean;
-}) {
-  if (current == null) {
-    return (
-      <section aria-label="Videos" className="flex flex-col gap-2">
-        <p className="text-kumo-subtle">The videos show when a build of the draft passes.</p>
-      </section>
-    );
-  }
-  return (
-    <section aria-label="Videos" className="flex flex-col gap-4">
-      {current.commit !== head && (
-        <p className="text-kumo-subtle">
-          The newest build did not pass. These are the videos of the last build that passed
-          {codeMode ? (
-            <>
-              , <code>{short(current.commit)}</code>
-            </>
-          ) : null}
-          .
-        </p>
-      )}
-      <ul className={VIDEO_LIST}>
-        {current.videos.map((video) => (
-          <li key={video.id} className={VIDEO_ROW}>
-            <div className={VIDEO_HEAD}>
-              <span className="font-medium text-kumo-strong">{video.title}</span>
-              {codeMode && <code className="text-[12px] text-kumo-subtle">{video.id}</code>}
-              <span className="min-w-0 flex-1" />
-              <span className="text-sm text-kumo-subtle">{plural(video.chapters.length, "chapter", "chapters")}</span>
-              <Watch capabilities={capabilities} link={video.link} />
-            </div>
-            <ol className="flex flex-col px-4 pb-3">
-              {video.chapters.map((chapter) => (
-                <li key={chapter.id} className={CHAPTER_ROW} aria-label={`Chapter ${chapter.heading}`}>
-                  <Link
-                    capabilities={capabilities}
-                    {...pageLink(chapter.link)}
-                    className="text-kumo-link hover:underline"
-                  >
-                    {chapter.heading}
-                  </Link>
-                  {codeMode && <code className="ml-2 text-[12px] text-kumo-subtle">{chapter.id}</code>}
-                </li>
-              ))}
-            </ol>
-          </li>
         ))}
       </ul>
     </section>

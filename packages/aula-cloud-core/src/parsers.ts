@@ -22,6 +22,7 @@ import type {
   VersionParams,
   VersionVideoParams,
   VideoSearch,
+  ViewSearch,
 } from "./actions.ts";
 import type { Diff, Snapshot } from "./diff.ts";
 import type {
@@ -200,6 +201,7 @@ export const Parsers = parse.buildParsers<{
   CodeSearch: CodeSearch;
   PipelinesSearch: PipelinesSearch;
   VideoSearch: VideoSearch;
+  ViewSearch: ViewSearch;
   VersionParams: VersionParams;
   VersionVideoParams: VersionVideoParams;
   PipelineParams: PipelineParams;

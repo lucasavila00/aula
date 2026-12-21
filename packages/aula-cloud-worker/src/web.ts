@@ -25,7 +25,6 @@ import {
   changesLine,
   cloudApp,
   COMMITS_PER_PAGE,
-  siteUrl,
   splitCodePath,
   stillUrl,
   videoAt,
@@ -34,7 +33,8 @@ import {
   type BranchProps,
   type BranchRow,
   type BuildsProps,
-  type DraftCurrent,
+  type ListedVideo,
+  type ListedVideos,
   type Check,
   type CodeLocation,
   type CodeProps,
@@ -45,6 +45,7 @@ import {
   type DeploymentRow,
   type DeploymentsProps,
   type HistoryProps,
+  type PageView,
   type PipelineDetail,
   type PipelineKind,
   type PipelineProps,
@@ -663,19 +664,13 @@ async function commitPage(
   };
 }
 
-/** The current state of a draft: each video of its newest passed build, from the snapshot of that
- * build. The build of the head comes first; when it did not pass, the newest passed build of the
- * draft. Null when no build of the draft passed. */
-async function draftCurrentOf(
+/** The videos of a passed pipeline, from its snapshot: each with its thumbnail, its length, and
+ * the start and the link of each chapter. Null when the pipeline has no snapshot. */
+async function buildVideosOf(
   capabilities: Capabilities<BindingsCapability>,
   repository: string,
-  branch: string,
-  head: string,
-): Promise<DraftCurrent | null | undefined> {
-  const pipeline =
-    (await currentPipeline(capabilities, "build", repository, head)) ??
-    (await newestPassedOfBranch(capabilities, "build", repository, branch));
-  if (pipeline == null) return null;
+  pipeline: PipelineRecord,
+): Promise<ListedVideos | null | undefined> {
   const snapshot = await readSnapshot(capabilities, pipeline.id);
   if (snapshot == null) return null;
   const { app } = settings(capabilities.bindings);
@@ -687,19 +682,42 @@ async function draftCurrentOf(
   );
   return {
     commit: pipeline.commit,
-    videos: snapshot.videos.map((video, at) => {
+    n: pipeline.n,
+    time: pipeline.ended_at ?? pipeline.created_at,
+    videos: snapshot.videos.map((video, at): ListedVideo => {
       const link = links[at] ?? "";
       // The start of each chapter: the sum of the lengths of the chapters before it, while each
-      // length is known.
+      // length is known. The length of the video is the start after its last chapter.
       let start: number | null | undefined = 0;
       const chapters = video.chapters.map(({ id, heading, seconds }) => {
         const from = start;
         start = start == null || seconds == null ? null : start + seconds;
-        return { id, heading, link: videoAt(link, from) };
+        return { id, heading, start: from, link: videoAt(link, from) };
       });
-      return { id: video.id, title: video.title, link, chapters };
+      return {
+        id: video.id,
+        title: video.title,
+        link,
+        still: stillUrl(pipeline.id, video.id),
+        seconds: start,
+        chapters,
+      };
     }),
   };
+}
+
+/** The videos of the newest passed build of a draft: the build of the head comes first; when it
+ * did not pass, the newest passed build of the draft. Null when no build of the draft passed. */
+async function draftVideosOf(
+  capabilities: Capabilities<BindingsCapability>,
+  repository: string,
+  branch: string,
+  head: string,
+): Promise<ListedVideos | null | undefined> {
+  const pipeline =
+    (await currentPipeline(capabilities, "build", repository, head)) ??
+    (await newestPassedOfBranch(capabilities, "build", repository, branch));
+  return pipeline == null ? null : buildVideosOf(capabilities, repository, pipeline);
 }
 
 /** The page of a draft: its state, who pushed its head and when, the builds of its head, what it
@@ -712,6 +730,7 @@ async function branchPage(
   repository: string,
   branch: string,
   refused: string | null | undefined,
+  view: PageView,
 ): Promise<BranchProps | Reply> {
   const config = settings(capabilities.bindings);
   const refs = await cachedRefs(capabilities, repository);
@@ -759,12 +778,12 @@ async function branchPage(
     retryable: newest == null || !pipelineIsActive(newest),
     commits: squashedOf(history, versions),
     videos,
-    current: await draftCurrentOf(capabilities, repository, branch, commit),
+    current: await draftVideosOf(capabilities, repository, branch, commit),
     changes,
     changesFrom: changesFromOf(versions, changes?.base),
     refused,
     behind: await behindOfBuild(capabilities, built),
-    site: siteUrl(config.app, repository, commit),
+    view,
   };
 }
 
@@ -915,19 +934,23 @@ async function versionPage(
   request: Request,
   repository: string,
   number: number,
+  view: PageView,
 ): Promise<VersionProps | Reply> {
   const refused = await refusedRepository(capabilities, repository);
   if (refused != null) return refused;
   const version = await versionOf(capabilities, repository, number);
   if (version == null) return failure(404, `${repository} has no version ${String(number)}`);
   const state = await stateOf(capabilities, repository, version.commit);
-  const videos = await videosOf(capabilities, repository, state.built, version.commit, state.pipeline?.id);
   return {
     bar: await barOf(capabilities, request, { page: "version", repository, version: version.number }),
     repository,
     version,
+    draftName: await displayDraftName(capabilities, repository, version.draft),
     check: state.check,
-    videos: videos.map(({ video, title, link }): VideoLink => ({ video, title, link })),
+    current:
+      state.check.state === "passed" && state.pipeline != null
+        ? await buildVideosOf(capabilities, repository, state.pipeline)
+        : null,
     changes: await changesFor(
       capabilities,
       repository,
@@ -935,6 +958,7 @@ async function versionPage(
       (video) => versionChangesHref(repository, version.number, video),
       version,
     ),
+    view,
   };
 }
 
@@ -1050,7 +1074,7 @@ async function refusedDraft(
   branch: string,
   refused: string,
 ): Promise<Reply> {
-  const props = await branchPage(capabilities, request, repository, branch, refused);
+  const props = await branchPage(capabilities, request, repository, branch, refused, "changes");
   if ("bar" in props) return pageAt(cloudApp, { to: DRAFT, params: { repository, branch } }, props);
   return props;
 }
@@ -1077,11 +1101,11 @@ export const server = createServer<Allowed>()(cloudApp, {
     "/projects/{repository}": (capabilities, request, { params }) => mainPage(capabilities, request, params.repository),
     "/projects/{repository}/drafts": (capabilities, request, { params }) =>
       branchesPage(capabilities, request, params.repository),
-    [DRAFT]: async (capabilities, request, { params }) => {
+    [DRAFT]: async (capabilities, request, { params, search }) => {
       const refused = await refusedRepository(capabilities, params.repository);
       if (refused != null) return refused;
       if (params.branch === "main") return redirect(projectHref(params.repository));
-      return branchPage(capabilities, request, params.repository, params.branch, null);
+      return branchPage(capabilities, request, params.repository, params.branch, null, search.view ?? "changes");
     },
     "/projects/{repository}/changes/{video}/{...branch}": (capabilities, request, { params }) =>
       draftVideoDiffPage(capabilities, request, params.repository, params.branch, params.video),
@@ -1091,8 +1115,8 @@ export const server = createServer<Allowed>()(cloudApp, {
       commitPage(capabilities, request, params.repository, params.commit),
     "/projects/{repository}/history": (capabilities, request, { params }) =>
       historyPage(capabilities, request, params.repository),
-    "/projects/{repository}/history/{version}": (capabilities, request, { params }) =>
-      versionPage(capabilities, request, params.repository, params.version),
+    "/projects/{repository}/history/{version}": (capabilities, request, { params, search }) =>
+      versionPage(capabilities, request, params.repository, params.version, search.view ?? "changes"),
     "/projects/{repository}/history/{version}/changes/{video}": (capabilities, request, { params }) =>
       versionVideoDiffPage(capabilities, request, params.repository, params.version, params.video),
     "/projects/{repository}/tree": (capabilities, request, { params, search }) =>

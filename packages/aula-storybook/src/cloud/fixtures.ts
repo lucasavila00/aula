@@ -17,10 +17,10 @@ import type {
   CommitsProps,
   DeploymentRow,
   DeploymentsProps,
-  DraftCurrent,
   DraftState,
   ErrorProps,
   HistoryProps,
+  ListedVideos,
   PipelineDetail,
   PipelineProps,
   PipelineRow,
@@ -504,20 +504,25 @@ const branchVideos = [
     main: "about:blank",
   },
 ];
-/** The current state of a draft: the videos of the passed build of `commit`, each with its chapter
- * headings. Each chapter plays from a start 30 s after the one before. */
+/** The videos of the passed build 1 of `commit`, each with its chapter headings. Each chapter
+ * plays from a start 30 s after the one before. */
 const draftCurrent = (
   commit: string,
   videos: readonly { readonly id: string; readonly title: string; readonly chapters: readonly string[] }[],
-): DraftCurrent => ({
+): ListedVideos => ({
   commit,
+  n: 1,
+  time: "2026-12-18T14:07:00Z",
   videos: videos.map(({ id, title, chapters }) => ({
     id,
     title,
     link: "/r/demo-videos/first-video/",
+    still: still(title),
+    seconds: chapters.length * 30,
     chapters: chapters.map((heading, at) => ({
       id: `chapter-${String(at + 1)}`,
       heading,
+      start: at * 30,
       link: `/r/demo-videos/first-video/?t=${String(at * 30)}`,
     })),
   })),
@@ -550,7 +555,7 @@ const draftHead = (repository: string, branch: string, commit: string) => ({
     { commit: "7c9d46d5a9f0e5d0c3b2a1f0e9d8c7b6a5f4e3d2", subject: "Retitle the first video" },
     { commit, subject: "Add the docs page and its screenshots" },
   ],
-  site: `${APP}/r/${repository}/@${commit}/`,
+  view: "videos" as const,
 });
 export const branchEmptyWriter: BranchProps = {
   ...page(draftPath("demo-videos", "feature/add-docs", "Add the docs page and its screenshots")),
@@ -892,9 +897,10 @@ const noChanges: Changes = {
   videos: scriptChanges.videos.filter((video) => video.state === "same"),
 };
 
-export const branchChanges: BranchProps = { ...branchTypicalWriter, changes: scriptChanges };
+export const branchChanges: BranchProps = { ...branchTypicalWriter, changes: scriptChanges, view: "changes" };
 export const branchFirstVersion: BranchProps = {
   ...branchTypicalWriter,
+  view: "changes",
   changesFrom: "nothing",
   changes: firstVersionChanges,
 };
@@ -902,9 +908,14 @@ export const branchChangesCodeMode: BranchProps = {
   ...branchTypicalWriter,
   ...page(draftPath("demo-videos", "feature/add-docs", "Add the docs page and its screenshots"), { codeMode: true }),
   changes: scriptChanges,
+  view: "changes",
 };
-export const branchChangesWholeAndRemoved: BranchProps = { ...branchTypicalWriter, changes: otherChanges };
-export const branchNoChange: BranchProps = { ...branchTypicalWriter, changes: noChanges };
+export const branchChangesWholeAndRemoved: BranchProps = {
+  ...branchTypicalWriter,
+  changes: otherChanges,
+  view: "changes",
+};
+export const branchNoChange: BranchProps = { ...branchTypicalWriter, changes: noChanges, view: "changes" };
 export const branchOlderAula: BranchProps = {
   ...branchTypicalWriter,
   behind: behindWarning("0.38.0", "0.41.0"),
@@ -1480,9 +1491,13 @@ export const versionTypicalWriter: VersionProps = {
   ...page(versionPath("demo-videos", 4)),
   repository: "demo-videos",
   version: version(4, "Add the doubling example", "ana@acme.test", "2026-12-19T10:00:00Z", 2),
+  draftName: "Add the doubling example",
   check: passed,
-  videos: [videoLink("compound-interest", "Compound interest")],
+  current: draftCurrent(DEMO_MAIN, [
+    { id: "compound-interest", title: "Compound interest", chapters: ["The doubling example", "The formula"] },
+  ]),
   changes: scriptChanges,
+  view: "changes",
 };
 export const versionWholeAndRemoved: VersionProps = {
   ...versionTypicalWriter,
@@ -1490,7 +1505,12 @@ export const versionWholeAndRemoved: VersionProps = {
   changes: otherChanges,
 };
 export const versionNoChange: VersionProps = { ...versionTypicalWriter, changes: noChanges };
-export const versionBuilding: VersionProps = { ...versionTypicalWriter, check: building, changes: null };
+export const versionBuilding: VersionProps = {
+  ...versionTypicalWriter,
+  check: building,
+  current: null,
+  changes: null,
+};
 
 // The profile menu's code mode off: the repository tabs leave out Code.
 export const repositoryCodeModeOff: RepositoryProps = {
@@ -1579,4 +1599,151 @@ export const cardPublished: Card = {
   link: `${APP}/r/demo-videos/intro/`,
   title: "Getting started",
   repository: "demo-videos",
+};
+
+// The draft page and the version page of the design of #2410: the draft "Liquidity: add the bank
+// run chapter" of the project finance, with one or three videos.
+const LIQUIDITY = "Liquidity: add the bank run chapter";
+const LIQUIDITY_BRANCH = "ana-liquidity-bank-run-1220";
+const LIQUIDITY_HEAD = "3f9c2ab8d1e04f5a6b7c8d9e0f1a2b3c4d5e6f70";
+const LIQUIDITY_OLDER = "b27f913c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f50";
+/** A thumbnail of the design: a dark frame with a chart. */
+const chartStill = (art: string): string =>
+  `data:image/svg+xml,${encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 224 126"><rect width="224" height="126" fill="#14171f"/>${art}</svg>`,
+  )}`;
+const ART = {
+  bars: '<rect x="58" y="24" width="50" height="58" rx="3" fill="#5b8def"/><rect x="58" y="86" width="50" height="16" rx="3" fill="#9db9f5"/><rect x="116" y="24" width="50" height="44" rx="3" fill="#f0a35e"/><rect x="116" y="72" width="50" height="30" rx="3" fill="#f6c9a0"/>',
+  line: '<path d="M34 34 C74 36 94 44 116 62 S154 98 196 102" fill="none" stroke="#f0a35e" stroke-width="3" stroke-linecap="round"/><path d="M34 102 H196" stroke="#4b5563" stroke-width="1.5"/><path d="M34 22 V102" stroke="#4b5563" stroke-width="1.5"/>',
+  stack:
+    '<rect x="46" y="22" width="60" height="20" rx="3" fill="#6fcf97"/><rect x="46" y="46" width="60" height="56" rx="3" fill="#5b8def"/><rect x="118" y="22" width="60" height="80" rx="3" fill="none" stroke="#9ca3af" stroke-width="1.5" stroke-dasharray="4 4"/>',
+};
+const LIQUIDITY_VIDEOS = [
+  {
+    id: "bank-funding",
+    title: "How a bank funds itself",
+    seconds: 372,
+    art: ART.bars,
+    chapters: [
+      ["01-deposits", "Deposits and loans", 0],
+      ["02-balance-sheet", "The balance sheet", 84],
+      ["03-margin", "Where the margin comes from", 185],
+      ["04-risks", "What can go wrong", 288],
+    ],
+  },
+  {
+    id: "liquidity-runs",
+    title: "Liquidity and bank runs",
+    seconds: 520,
+    art: ART.line,
+    chapters: [
+      ["01-maturity", "Short deposits, long loans", 0],
+      ["02-reserves", "The liquid reserve", 112],
+      ["03-run", "How a run starts", 210],
+      ["04-lender", "The lender of last resort", 341],
+      ["05-insurance", "Deposit insurance", 435],
+    ],
+  },
+  {
+    id: "solvency-capital",
+    title: "Solvency and capital",
+    seconds: 327,
+    art: ART.stack,
+    chapters: [
+      ["01-equity", "Equity absorbs losses", 0],
+      ["02-ratio", "The capital ratio", 108],
+      ["03-insolvent", "When a bank is insolvent", 219],
+    ],
+  },
+] as const;
+const liquidityVideos = (commit: string, count: number, time: string): ListedVideos => ({
+  commit,
+  n: 1,
+  time,
+  videos: LIQUIDITY_VIDEOS.slice(0, count).map(({ id, title, seconds, art, chapters }) => ({
+    id,
+    title,
+    link: `/r/finance/@${commit}/${id}/`,
+    still: chartStill(art),
+    seconds,
+    chapters: chapters.map(([chapter, heading, start]) => ({
+      id: chapter,
+      heading,
+      start,
+      link: `/r/finance/@${commit}/${id}/?t=${String(start)}`,
+    })),
+  })),
+});
+const liquidityCommits = [
+  ["8a1c0de", LIQUIDITY],
+  ["b27f913", "Liquidity: shorter narration of the reserve"],
+  ["5d0e6a4", "Solvency: fix the capital ratio label"],
+  ["3f9c2ab", "aula 0.46.0"],
+].map(([hash, subject]) => ({ commit: `${hash ?? ""}${"0".repeat(33)}`, subject: subject ?? "" }));
+const liquidityDraft = (count: number, codeMode: boolean): BranchProps => ({
+  ...page(draftPath("finance", LIQUIDITY_BRANCH, LIQUIDITY), { codeMode, user: "ana@acme.com" }),
+  repository: "finance",
+  name: LIQUIDITY,
+  branch: LIQUIDITY_BRANCH,
+  commit: LIQUIDITY_HEAD,
+  author: "ana@acme.com",
+  time: "2026-12-21T14:02:00Z",
+  state: "open",
+  version: null,
+  check: passed,
+  builds: [pipelineRow("finance", LIQUIDITY_BRANCH, LIQUIDITY_HEAD, 1, "passed", "2 min ago")],
+  retryable: true,
+  commits: liquidityCommits,
+  videos: [],
+  current: liquidityVideos(LIQUIDITY_HEAD, count, "2026-12-21T14:04:00Z"),
+  changes: scriptChanges,
+  changesFrom: "version 2",
+  refused: null,
+  view: "videos",
+});
+const liquidityFailed = (codeMode: boolean): BranchProps => ({
+  ...liquidityDraft(3, codeMode),
+  check: {
+    state: "failed",
+    errors: [
+      'liquidity-runs/03-run.ts:41  The narration names "reserve", but no object on screen has that label.',
+      "  Fix: add the label to the reserve bar, or change the sentence.",
+    ].join("\n"),
+  },
+  builds: [pipelineRow("finance", LIQUIDITY_BRANCH, LIQUIDITY_HEAD, 1, "failed", "2 min ago")],
+  current: liquidityVideos(LIQUIDITY_OLDER, 3, "2026-12-20T16:40:00Z"),
+  changes: null,
+});
+export const designMain: BranchProps = liquidityDraft(1, false);
+export const designSeveral: BranchProps = liquidityDraft(3, false);
+export const designFailed: BranchProps = liquidityFailed(false);
+export const designBuilding: BranchProps = {
+  ...liquidityDraft(3, false),
+  check: building,
+  builds: [pipelineRow("finance", LIQUIDITY_BRANCH, LIQUIDITY_HEAD, 1, "running", "just now")],
+  current: liquidityVideos(LIQUIDITY_OLDER, 3, "2026-12-20T16:40:00Z"),
+  changes: null,
+};
+export const designCodeMode: BranchProps = liquidityDraft(3, true);
+export const designCodeModeFailed: BranchProps = liquidityFailed(true);
+export const designVersion: VersionProps = {
+  ...page(versionPath("finance", 3), { codeMode: false, user: "ana@acme.com" }),
+  repository: "finance",
+  version: {
+    number: 3,
+    title: LIQUIDITY,
+    draft: LIQUIDITY_BRANCH,
+    source: LIQUIDITY_HEAD,
+    base: DEMO_MAIN,
+    publishedBy: "ana@acme.com",
+    aula: "0.46.0",
+    squashed: liquidityCommits,
+    date: "2026-12-21T15:00:00Z",
+    commit: DEMO_MAIN,
+  },
+  draftName: LIQUIDITY,
+  check: passed,
+  current: liquidityVideos(DEMO_MAIN, 3, "2026-12-21T15:02:00Z"),
+  changes: scriptChanges,
+  view: "videos",
 };
