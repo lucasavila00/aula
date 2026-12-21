@@ -10,7 +10,7 @@
     "@beff/aula": "workspace:*",
     "aula-engine": "workspace:*",
     "aula-voice": "workspace:*",
-    "@beff/diy": "^0.0.38"
+    "@beff/diy": "^0.0.39"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo"
