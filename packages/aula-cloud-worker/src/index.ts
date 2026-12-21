@@ -31,7 +31,9 @@ import { authorize, clientCallback, grantName, grantUser, oauthServer } from "./
 import { callback, webSignIn } from "./session.ts";
 import { limitMcpRequest } from "./rate.ts";
 import { CUE_FOLDER, fileBody, readSite, siteFile } from "./site.ts";
-import { CUE_HASH, cueKey } from "./narration.ts";
+import { sitePipeline } from "./records.ts";
+import { readPipeline } from "./build.ts";
+import { CUE_HASH, cueKey, voices } from "./narration.ts";
 import { web } from "./web.ts";
 import { blobKey, readPlayer } from "./player-files.ts";
 
@@ -203,15 +205,23 @@ async function siteResponse(
   };
   if (path === HOST_FILE) {
     // The CDN files are in the CDN folder of this origin, the cues in the folder of the site.
-    const { narrator, cueVoice, cueBuild } = site.narration;
+    const pipeline = await sitePipeline(capabilities, id);
+    const result = pipeline == null ? null : await readPipeline(capabilities, pipeline);
+    if (result == null || "errors" in result || result.narrators == null)
+      return text(404, "this site has no passed narration");
+    const videos = result.narrators;
+    const used = new Set(Object.values(videos).flatMap((pick) => pick.preNarrators));
+    const narrators = (await voices(settings(capabilities.bindings).language))
+      .filter((voice) => used.has(voice.id))
+      .map(({ id: voiceId, name, description }) => ({ id: voiceId, name, description }));
     const host: HostData = {
       contract: CONTRACT,
       cdn: `/${CDN_FOLDER}`,
-      narration: { narrator, cueVoice, cueBuild, cueFolder: `${CUE_FOLDER}/` },
+      narration: { narrators, videos, cueFolder: `${CUE_FOLDER}/` },
     };
     const headers = new Headers({
       "Content-Type": "application/json",
-      "Cache-Control": "private, max-age=31536000, immutable",
+      "Cache-Control": "private, no-store",
       "Cross-Origin-Resource-Policy": "same-origin",
     });
     return respond(JSON.stringify(host), headers, 200);

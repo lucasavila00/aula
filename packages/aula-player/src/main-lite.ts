@@ -12,9 +12,8 @@
 // `sessionStorage` and no Cache Storage, and has no history. So:
 //
 // - The page's data comes from the page of the video on the site: the entry puts it in this page
-//   (the `PAGE_DATA_ID` element), with the narrator of the host data (`aula-host.json` at the site
-//   root) as its one voice. The player lite plays only the cues of its build: it downloads no voice, and it has
-//   no Narrator row, no dialog of the voices and no "Use initial" banner. The code that reads
+//   (the `PAGE_DATA_ID` element). Only the pre-narrators of the video are available.
+//   They read the finished cues of the host. The code that reads
 //   aula-voice's weight file is not in its chunks (src/narrator/weights.ts, test/vite.test.ts).
 // - The settings are in memory (a card keeps no setting): the player starts with the narrator.
 // - Each worker of the pool starts from a classic `blob:` script that imports the worker of the
@@ -104,17 +103,11 @@ template.innerHTML = await (await download(new URL(start.page, root))).text();
 const sitePage = template.content;
 const data = pageData({ baseURI: root.href, getElementById: (id) => sitePage.getElementById(id) });
 const host = pageHost(async (url) => (await download(url)).text(), data.host, root);
-/** The voice of the cues of the build: the one voice of the card. */
-const hosted = await host;
-const narrator =
-  hosted?.narration.narrator ??
-  fault("the page of the video names no host data: it is no build of aula-cloud", "report it");
-
-// The page's data of the card: the site's, with the narrator of the build as its one voice.
+if ((await host) == null) fault("the card needs host data", "open a video on aula-cloud");
 document.documentElement.lang = data.language;
 const element =
   document.getElementById(PAGE_DATA_ID) ?? fault(`the lite page has no element #${PAGE_DATA_ID}`, "report it");
-element.textContent = JSON.stringify({ ...data, voices: [narrator], narrator });
+element.textContent = JSON.stringify({ ...data, voices: [] });
 
 const files = siteFiles(
   async (url) => new Uint8Array(await (await download(new URL(url, root))).arrayBuffer()),

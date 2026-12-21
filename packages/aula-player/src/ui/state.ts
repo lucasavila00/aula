@@ -1,3 +1,4 @@
+import type { offeredNarrators } from "../host-data.ts";
 // The UI state of the player (#1049): what the controls show, with no DOM, no browser and no time.
 // `reduce` is the one place that changes it: an event in, the new state and the effects out. The
 // render (render.ts) shows a state, and the loop (ui.ts) runs the effects through the edge
@@ -121,12 +122,10 @@ export interface UiState {
   /** The voices of the page (`PageData.voices`): the voices of the site that speak its language.
    * The dialog of the voices lists only these. */
   voices: readonly string[];
-  /** The voice whose cues the host of the page made (`PageData.narrator`, aula-cloud): the player
-   * starts with it, and "Use initial" gives it for every video. Null: each video's
-   * initial voice. */
+  /** The host pick for the current video, if any. */
   hostNarrator: string | null | undefined;
-  /** The player of the page: the player lite has no Narrator row, no dialog of the voices and no
-   * "Use initial" banner. */
+  pre?: ReturnType<typeof offeredNarrators>["pre"] | null | undefined;
+  /** The player of the page. */
   page: PlayerPage;
   /** The engine's catalog, from the site list: the names, the groups and the files of the voices.
    * Null before the app reads the site list. */
@@ -407,6 +406,7 @@ export type UiEvent =
   /** The browser's mode (`prefers-color-scheme`), at the start and at each change. */
   | { type: "scheme"; mode: Mode }
   /** The kept settings, read one time at the start. */
+  | ({ type: "offer narrators"; narrator: Choice<string> } & ReturnType<typeof offeredNarrators>)
   | { type: "kept"; settings: Choices }
   /** The engine's catalog, from the site list. */
   | { type: "catalog"; catalog: NarrationCatalog }
@@ -610,7 +610,10 @@ export const choiceOf = (narrator: Choice<string>, hostNarrator: string | null |
 });
 
 /** The player's setting of the voice in `state`, as the build takes it. */
-export const voiceChoice = (state: UiState): VoiceChoice => choiceOf(state.settings.narrator, state.hostNarrator);
+export const voiceChoice = (state: UiState): VoiceChoice => ({
+  ...choiceOf(state.settings.narrator, state.hostNarrator),
+  ...(state.pre == null ? {} : { preNarrators: state.pre.map((row) => row.id) }),
+});
 
 /** The player's pauses and mix in `state`, as the build takes them (#1115): the video's pauses
  * are null, so the build uses the pauses of the theme of each video. */
@@ -641,7 +644,7 @@ export function banner({
  * of the voices has a choice (two voices of the page, or the video's voice is one), the Appearance
  * row when the video does not force a mode. */
 export function rowShown(state: UiState, item: ItemId): boolean {
-  if (item === "narrator") return state.page === "full" && state.voices.length > 0;
+  if (item === "narrator") return state.voices.length > 0;
   return item !== "mode" || forcedMode(state) == null;
 }
 
@@ -1070,7 +1073,7 @@ export function defaultVoice(state: UiState): string {
 
 /** The name of the voice `id` (`voiceOf`). */
 export const voiceName = (state: UiState, id: string): string =>
-  id.startsWith("cloud-") && !state.voices.includes(id) ? id : voiceOf(state, id).name;
+  state.pre?.find((row) => row.id === id)?.name ?? (id.startsWith("cloud-") ? id : voiceOf(state, id).name);
 
 /** The setting is `picked` now: the browser keeps it, and the build uses it. */
 const choose = (state: UiState, picked: Choice<string>): Step => {
@@ -1092,7 +1095,11 @@ function pick(state: UiState, picked: Choice<string>): Step {
   const before: UiEffect[] = state.picking ? [{ kind: "cancel load" }] : [];
   const voice = effectiveVoice(state.videoValues.narrator, choiceOf(picked, state.hostNarrator));
   before.push({ kind: "expect", voice });
-  if (voiceOf(state, voice).provider !== "phonon") {
+  if (
+    voice.startsWith("cloud-") ||
+    state.pre?.some((row) => row.id === voice) === true ||
+    voiceOf(state, voice).provider !== "phonon"
+  ) {
     const chosen = choose(state, picked);
     return { state: chosen.state, effects: [...before, ...chosen.effects] };
   }
@@ -1210,6 +1217,15 @@ export function reduce(state: UiState, event: UiEvent): Step {
       return pick(answer(state), viewer(defaultVoice(state)));
     case "cancel click":
       return cancel(state);
+    case "offer narrators":
+      return same({
+        ...state,
+        pre: event.pre,
+        voices: event.voices,
+        hostNarrator: event.initial,
+        settings: { ...state.settings, narrator: event.narrator },
+        videoValues: { ...state.videoValues, narrator: event.initial },
+      });
     case "kept":
       return kept(state, event);
     case "catalog":

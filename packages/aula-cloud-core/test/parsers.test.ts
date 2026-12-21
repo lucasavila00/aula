@@ -5,7 +5,6 @@
 import { expect, test } from "vitest";
 
 import { contractMismatch, readHostData, readLiteStart, readMetadata } from "../src/contract.ts";
-import { Parsers } from "../src/parsers.ts";
 
 const snapshot = {
   aula: "0.44.0",
@@ -31,7 +30,7 @@ const built = {
   contract: 1,
   aula: "0.44.0",
   result: "built",
-  times: { check: 5120, narration: 20_400, site: 3100 },
+  times: { check: 5120, site: 3100 },
   site: { root: "series", series: [{ title: "Onboarding", videos: ["first-week"] }] },
   videos: [
     {
@@ -41,16 +40,13 @@ const built = {
       chapters: 4,
       page: "first-week/",
       thumbnail: null,
+      narrator: "aula/emma",
+      preNarrators: ["aula/emma"],
     },
   ],
   npm: { id: "9".repeat(64), lite: "lite.html" },
   cdn: [{ key: `aula-ost/stems/${"4".repeat(64)}/pad-1.opus`, sha256: "4".repeat(64), bytes: 512_000 }],
-  narration: {
-    narrator: "cloud-aura2/pandora",
-    cueVoice: "cloud-aura2/pandora:@cf/deepgram/aura-2-en:pandora",
-    cueBuild: "7d1c",
-    cueHashes: ["0".repeat(64)],
-  },
+  cues: [],
   snapshot,
 };
 
@@ -101,47 +97,24 @@ test("a metadata file that is not of its type is refused with the first error of
   });
 });
 
-test("a built metadata file with no thumbnail, times.narration or narration is refused", () => {
+test("a built metadata file with no thumbnail, or cues is refused", () => {
   const { thumbnail: _thumbnail, ...noThumbnail } = built.videos[0] ?? {};
-  const { narration: _narration, ...noNarration } = built;
-  const refusals = [
-    readMetadata({ ...built, videos: [noThumbnail] }, "0.44.0"),
-    readMetadata({ ...built, times: { check: 5120, site: 3100 } }, "0.44.0"),
-    readMetadata(noNarration, "0.44.0"),
-  ];
+  const { cues: _cues, ...noNarration } = built;
+  const refusals = [readMetadata({ ...built, videos: [noThumbnail] }, "0.44.0"), readMetadata(noNarration, "0.44.0")];
   for (const refusal of refusals) {
     expect(refusal).toEqual({
       refused: expect.stringMatching(/^aula site wrote no metadata file of contract 1 \(aula-build\.json\): \S/),
     });
     expect("refused" in refusal && refusal.refused.includes("\n")).toBe(false);
   }
-  const local = {
-    ...built,
-    times: { check: 5120, narration: null, site: 3100 },
-    narration: null,
-  };
-  expect(readMetadata(local, "0.44.0")).toEqual({ value: local });
-});
-
-test("the narration bodies parse: the start, the voice, the cues and the missing answer", () => {
-  expect(Parsers.NarrationStart.safeParse({ contract: 1, aula: "0.44.0", language: "pt-BR" }).success).toBe(true);
-  expect(Parsers.NarrationStart.safeParse({ contract: 1, aula: "0.44.0", language: "fr" }).success).toBe(false);
-  expect(Parsers.NarrationStart.safeParse({ contract: 1, language: "en" }).success).toBe(false);
-  expect(Parsers.NarrationVoice.safeParse({ narrator: "cloud-aura2/pandora", cueVoice: "v" }).success).toBe(true);
-  expect(Parsers.NarrationVoice.safeParse({ narrator: "cloud-aura2/pandora" }).success).toBe(false);
-  expect(Parsers.NarrationCuesRequest.safeParse({ cues: ["a".repeat(64)] }).success).toBe(true);
-  expect(Parsers.NarrationCuesRequest.safeParse({ cues: [1] }).success).toBe(false);
-  expect(Parsers.NarrationCuesAnswer.safeParse({ missing: ["b".repeat(64)] }).success).toBe(true);
-  expect(Parsers.NarrationCuesAnswer.safeParse({ missing: "no" }).success).toBe(false);
 });
 
 const host = {
   contract: 1,
   cdn: "/aula-cdn/",
   narration: {
-    narrator: "cloud-aura2/pandora",
-    cueVoice: "cloud-aura2/pandora:@cf/deepgram/aura-2-en:pandora",
-    cueBuild: "7d1c",
+    narrators: [],
+    videos: {},
     cueFolder: "aula-cue/",
   },
 };

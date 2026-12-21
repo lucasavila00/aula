@@ -1,13 +1,13 @@
 // A site in R2: its tar at sites/<id>.tar and its record at sites/<id>.json. The record keeps what
 // the metadata file of its build said (contract 1: the aula, the site, the videos, the page of the
-// lite player and the cloud voice), the id of its player (`npm.id`, player-files.ts), and each file
+// lite player), the id of its player (`npm.id`, player-files.ts), and each file
 // of the site but `aula-npm/` and `aula-cdn/` with its offset and size in the tar and its content
 // type. The files of a
 // site never change, so readSite keeps the record in memory once it has read it. A file of a site
 // is a ranged get of the tar, and a browser's Range request is a sub-range of that file.
 
 import type { Capabilities } from "@beff/diy";
-import type { BuildNarration, BuildSite, BuildVideo } from "aula-cloud-core";
+import type { BuildSite, BuildVideo } from "aula-cloud-core";
 
 import type { BindingsCapability } from "./capabilities.ts";
 
@@ -19,7 +19,7 @@ export interface SiteTarFile {
 }
 
 /** What sites/<id>.json keeps: the contract and the aula of its build, what the site lists, its
- * videos, the id of its player (npm/<id>.json) and the path of its lite page in it, its cloud voice,
+ * videos, the id of its player (npm/<id>.json) and the path of its lite page in it,
  * and its files. */
 export interface SiteRecord {
   readonly contract: number;
@@ -28,7 +28,6 @@ export interface SiteRecord {
   readonly videos: readonly BuildVideo[];
   readonly player: string;
   readonly lite: string;
-  readonly narration: BuildNarration;
   readonly files: Readonly<Record<string, SiteTarFile>>;
 }
 

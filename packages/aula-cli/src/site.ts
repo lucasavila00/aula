@@ -33,10 +33,8 @@ import type { Capabilities } from "@beff/diy";
 import {
   type BuildError,
   type BuildMetadata,
-  type CloudLanguage,
   CONTRACT,
   HOST_FILE,
-  type NarrationVoice,
   NPM_FOLDER,
   npmId,
   Parsers as CloudParsers,
@@ -49,12 +47,10 @@ import {
   fault,
   parseJson,
   type Diagnostic,
-  getCatalogMemoized,
   getEngine,
   getEngineMemoized,
   planned,
   Problems,
-  settled,
   type ManifestFile,
   type SiteContent,
   type SiteFile as EngineSiteFile,
@@ -67,15 +63,14 @@ import {
   type RunStorageCapability,
 } from "aula-engine";
 import { firstParagraph, type LoadedWorkspace, siteCode, type WorkspaceBundle, type LocalVideo } from "aula-project";
-import { getDeclaredRepositoryMemoized } from "aula-project/node";
 import type { NarratorCapability } from "aula-voice";
 
 import type { EnvCapability, HostedFilesCapability } from "./capabilities.ts";
-import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
+import type { ClockCapability, LogCapability } from "aula-engine/capability";
 import type { FsCapability } from "aula-voice/node";
 import { nodeTree } from "./bundler.ts";
 import { type CheckError, checkRepository } from "./commands.ts";
-import { narrateCloudCues, startNarration } from "./cloud-narration.ts";
+import { listCues } from "./cloud-narration.ts";
 import { cliVersion, PACKAGE, packageFile, sharedFiles } from "./package.ts";
 import { Parsers, type ProvidedModules } from "./parsers.ts";
 import { stillPng } from "./still-png.ts";
@@ -93,12 +88,7 @@ export interface SiteArguments {
   /** True when `aula site --json-metadata` writes its site into the current folder, which may be
    * the repository. */
   insideRepository?: boolean | null | undefined;
-  /** The voice whose cues `aula site --narration --narrator-url` made: the page data names it,
-   * and the player starts with it. None: each video's initial voice. */
-  narrator?: string | null | undefined;
-  /** The URL of the host data of the host of the site, from the site root
-   * (`aula site --narration --narrator-url`: `aula-host.json`): the page data names it. The site
-   * then bundles only the voices of `bundle.voices`, as the host has only those. None: no host data. */
+  /** The host data file for a site with metadata. */
   host?: string | null | undefined;
   /** True when `runSite` needs the SHA-256 of each player file (`--json-metadata`). */
   hashPlayer?: boolean | null | undefined;
@@ -143,7 +133,6 @@ export interface SiteBuildOptions {
   base: string | null | undefined;
   copyCdn: boolean;
   bundleVoices: boolean;
-  narrator?: string | null | undefined;
   host?: string | null | undefined;
 }
 
@@ -291,7 +280,6 @@ export async function siteFiles(
     code: siteCode(bundle.metafile, bundle.entry, await providedModules(capabilities, page)),
     ...(bundled == null ? {} : { bundled }),
     ...(cloud == null ? {} : { cloud }),
-    ...(options.narrator == null ? {} : { narrator: options.narrator }),
     ...(options.host == null ? {} : { host: options.host }),
   });
   const code = new Map(bundle.files.map((file) => [file.path, file]));
@@ -410,7 +398,6 @@ async function writeSite(
     base,
     copyCdn,
     bundleVoices: copyCdn,
-    narrator: options.narrator,
     host: options.host,
   });
   // The bytes of each file, before the old site goes: a file that cannot be read stops the command
@@ -453,7 +440,6 @@ async function writeSite(
 /** The options of `aula site <out>` from the command line: the site, and the optional cloud
  * options. Each cloud option is independent of the others. */
 export interface SiteCommandOptions extends SiteArguments {
-  readonly narration?: string | null | undefined;
   readonly jsonMetadata?: string | null | undefined;
   readonly thumbnails?: string | null | undefined;
 }
@@ -465,7 +451,6 @@ type SiteCommandCapabilities = Capabilities<
   | EnvCapability
   | FsCapability
   | HostedFilesCapability
-  | HttpCapability
   | LogCapability
   | NarratorCapability
   | RunStorageCapability
@@ -481,27 +466,6 @@ async function readSnapshot(capabilities: Capabilities<FsCapability>, file: stri
   const parsed = CloudParsers.Snapshot.safeParse(json.right);
   if (!parsed.success) fault(`the snapshot of the check is not one: ${printErrors(parsed.errors)}`, "report it");
   return parsed.data;
-}
-
-/** Whether `tag` is a language that aula-cloud narrates. */
-const isCloudLanguage = (tag: string): tag is CloudLanguage => tag === "en" || tag === "es" || tag === "pt-BR";
-
-/** The voice of the install at `url` for the repository in `folder` (`POST /start`), or null when
- * the repository has no `aula.json` that reads: then the check fails and says why. */
-async function startOf(
-  capabilities: Capabilities<AssetsCapability | FsCapability | HttpCapability | RunStorageCapability>,
-  cwd: string,
-  folder: string,
-  url: string,
-  aula: string,
-): Promise<NarrationVoice | null | undefined> {
-  const declared = await settled(getDeclaredRepositoryMemoized(capabilities, cwd, folder));
-  if (declared._tag === "Left" || declared.right == null) return null;
-  const { language } = declared.right;
-  const { languages } = await getCatalogMemoized(capabilities);
-  const tag = languages.find((row) => row.language === language)?.tag;
-  if (tag == null || !isCloudLanguage(tag)) return fault(`aula-cloud narrates no ${tag ?? language}`, "report it");
-  return startNarration(capabilities, url, { contract: CONTRACT, aula, language: tag });
 }
 
 /** The errors of the check as the metadata file writes them. */
@@ -533,11 +497,9 @@ export async function runSite(
 ): Promise<boolean> {
   const aula = await cliVersion(capabilities, PACKAGE);
   const jsonMetadata = options.jsonMetadata;
-  const narrationUrl = options.narration;
   const thumbnails = options.thumbnails;
   const includeDrafts = options.includeDrafts ?? false;
   const wantScenes = jsonMetadata != null || thumbnails != null;
-  const voice = narrationUrl == null ? null : await startOf(capabilities, cwd, options.folder, narrationUrl, aula);
   await using work = await tempFolder(capabilities, path.join(capabilities.env.temp, "aula-site-"));
   const headSnapshot = wantScenes && jsonMetadata != null ? path.join(work.path, "snapshot.json") : null;
   const scenes = new Map<string, Uint8Array>();
@@ -572,36 +534,12 @@ export async function runSite(
   };
   if (!ok) return fail(asBuildErrors(errors));
 
-  let narration:
-    | {
-        narrator: string;
-        cueVoice: string;
-        cueBuild: string;
-        cueHashes: readonly string[];
-      }
-    | null
-    | undefined = null;
-  let narrated = 0;
-  if (narrationUrl != null) {
-    if (voice == null) return fault("the check passed, and the narration did not start", "report it");
-    start = capabilities.clock.now();
-    const made = await narrateCloudCues(capabilities, cwd, options.folder, narrationUrl, voice.cueVoice);
-    narrated = elapsed(start);
-    narration = {
-      narrator: voice.narrator,
-      cueVoice: voice.cueVoice,
-      cueBuild: made.cueBuild,
-      cueHashes: made.cueHashes,
-    };
-  }
-
   start = capabilities.clock.now();
   const written = await writeSite(capabilities, {
     ...options,
     includeDrafts,
     insideRepository: jsonMetadata != null,
-    narrator: voice?.narrator,
-    host: narrationUrl == null ? undefined : HOST_FILE,
+    host: jsonMetadata == null ? undefined : HOST_FILE,
     hashPlayer: jsonMetadata != null,
   });
   if (written == null) {
@@ -635,13 +573,13 @@ export async function runSite(
     const { built, npm } = written;
     if (!npm.some((file) => file.path === LITE)) fault(`the player has no ${NPM_FOLDER}${LITE}`, "report it");
     const snapshot = await readSnapshot(capabilities, headSnapshot ?? fault("no snapshot of the check", "report it"));
+    const { cues, picks } = await listCues(capabilities, cwd, options.folder, includeDrafts);
     const metadata: BuildMetadata = {
       contract: CONTRACT,
       aula,
       result: "built",
       times: {
         check,
-        narration: narrationUrl == null ? null : narrated,
         site: elapsed(start),
       },
       site: {
@@ -654,11 +592,12 @@ export async function runSite(
         description: description == null ? null : description,
         chapters,
         page,
+        ...(picks.get(id) ?? fault(`no narrator of ${id}`)),
         thumbnail: thumbnailPaths.get(id) == null ? null : thumbnailPaths.get(id),
       })),
       npm: { id: await npmId(npm), lite: LITE },
       cdn: built.hosted.map(({ key, sha256, bytes }) => ({ key, sha256, bytes })),
-      narration,
+      cues,
       snapshot,
     };
     await writeMetadata(capabilities, jsonMetadata, metadata);

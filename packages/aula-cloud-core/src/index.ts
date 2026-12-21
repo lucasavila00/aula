@@ -31,6 +31,7 @@ export {
   noMetadata,
   NPM_FOLDER,
   npmId,
+  cueHash,
   readHostData,
   readLiteStart,
   readMetadata,
@@ -43,17 +44,15 @@ export type {
   BuildFailed,
   BuildCdn,
   BuildMetadata,
-  BuildNarration,
+  BuildCueKey,
+  MissingCue,
+  NarratorPick,
   BuildNpm,
   BuildSite,
   BuildVideo,
   CloudLanguage,
   HostData,
   LiteStart,
-  NarrationCuesAnswer,
-  NarrationCuesRequest,
-  NarrationStart,
-  NarrationVoice,
 } from "./parsers.ts";
 export { isLimit, LIMIT_VARS, limitsOf } from "./limits.ts";
 export type { Limits, LimitsOf, LimitVar } from "./limits.ts";

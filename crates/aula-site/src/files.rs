@@ -293,10 +293,7 @@ pub struct SiteFilesOptions {
     /// The aula-cloud install of the root (the `cloud` field of `aula.json`): the page loads the
     /// hosted files from it, and the copies come from it. None: their hosts.
     pub cloud: Option<String>,
-    /// The voice whose cues the host made (aula-cloud: the voice of its build): the player starts
-    /// with it, and offers it. None: each video speaks with its own initial voice.
-    pub narrator: Option<String>,
-    /// The URL of the host data of the host of the site, from the site root (`aula site --narration`:
+    /// The URL of the host data of the host of the site, from the site root (`aula site --json-metadata`:
     /// `aula-host.json`): the page data has it. None: the site has no host data.
     pub host: Option<String>,
     /// The diagnostics of a site that has them: the site list carries them.
@@ -522,15 +519,13 @@ fn video_head(title: &str, description: Option<&str>) -> String {
 }
 
 /// The voices of a site, the default voice of `language` first, then each voice of `bundled`
-/// (every voice with no `bundled`). A site never has a voice of aula-cloud: only the narrator of
-/// the host (`SiteFilesOptions.narrator`) adds it to the voices of a page.
+/// (every voice with no `bundled`).
 fn site_voices(options: &SiteFilesOptions, language: NarrationLanguage) -> Vec<&'static Voice> {
     let default = catalog::default_voice(language);
     let first = catalog::voice(default).into_iter();
     first
         .chain(catalog::voices().iter().filter(move |voice| {
             voice.id != default
-                && voice.provider != catalog::Provider::Cloud
                 && options
                     .bundled
                     .as_ref()
@@ -598,9 +593,6 @@ pub struct PageData {
     pub language: NarrationLanguage,
     /// The voices that the page offers.
     pub voices: Vec<String>,
-    /// The voice that the player starts with, which "Use initial" gives: the voice whose cues
-    /// the host made. None: each video's initial voice.
-    pub narrator: Option<String>,
     /// The URL of the host data, from the site root. None: the site has no host data.
     pub host: Option<String>,
 }
@@ -620,9 +612,8 @@ fn page_data(data: &PageData) -> String {
     );
     let list: Vec<String> = data.voices.iter().map(|voice| json_string(voice)).collect();
     out.push_str(&format!(",\"voices\":[{}]", list.join(",")));
-    let narrator = data.narrator.as_deref().map_or_else(|| "null".to_owned(), json_string);
     let host = data.host.as_deref().map_or_else(|| "null".to_owned(), json_string);
-    out.push_str(&format!(",\"narrator\":{narrator},\"host\":{host}}}"));
+    out.push_str(&format!(",\"host\":{host}}}"));
     out
 }
 
@@ -841,24 +832,10 @@ pub fn site_files(
         .find(|(file, _)| file.sha256 == weights.sha256)
         .map_or("", |(_, at)| at.url.as_str());
     // The voices of the dialog of the voices: the voices of the site that speak its language,
-    // the default voice first, then the narrator of the host.
-    let narrator = match options.narrator.as_deref() {
-        None => None,
-        Some(id) => match catalog::voice(id) {
-            Some(voice) if voice.speaks(language) => Some(voice),
-            _ => {
-                return Err(Diagnostic::error(format!(
-                    "the narrator {id} is not a voice of aula that speaks {}",
-                    language.tag()
-                ))
-                .code("wrong-argument"));
-            }
-        },
-    };
+    // the default voice first.
     let voices = site_voices(options, language)
         .into_iter()
         .filter(|voice| voice.speaks(language))
-        .chain(narrator)
         .map(|voice| voice.id.to_owned())
         .collect();
     let data = PageData {
@@ -867,7 +844,6 @@ pub fn site_files(
         weights,
         language,
         voices,
-        narrator: narrator.map(|voice| voice.id.to_owned()),
         host: options.host.clone(),
     };
     let base = options.base.as_deref();
@@ -1414,7 +1390,6 @@ fn push_catalog(out: &mut String) {
             match voice.provider {
                 catalog::Provider::Aula => "aula",
                 catalog::Provider::Phonon => "phonon",
-                catalog::Provider::Cloud => "cloud",
             },
         );
         out.push_str(",\"locale\":");
@@ -1768,7 +1743,6 @@ mod tests {
             bundled: Some(vec!["phonon/maeve".into()]),
             local_assets: true,
             cloud: None,
-            narrator: None,
             host: None,
             diagnostics: vec![],
         }
@@ -1833,9 +1807,7 @@ mod tests {
         let every = SiteFilesOptions { bundled: None, ..options() };
         let ids: Vec<&str> =
             site_voices(&every, NarrationLanguage::En).iter().map(|voice| voice.id).collect();
-        let cloud =
-            catalog::voices().iter().filter(|voice| voice.provider == catalog::Provider::Cloud);
-        assert_eq!(ids.len(), catalog::voices().len() - cloud.count());
+        assert_eq!(ids.len(), catalog::voices().len());
         assert!(!ids.contains(&"cloud-aura2/pandora"));
         assert_eq!(ids.first(), Some(&"aula/emma"));
     }
@@ -1869,29 +1841,6 @@ mod tests {
     }
 
     #[test]
-    fn the_narrator_of_the_host_is_in_the_page_data_and_the_voices_of_the_page() {
-        let videos = [video("start-here", true)];
-        let files =
-            site_files(&videos, Some(&source()), PAGE, &page_files(), &options()).unwrap().files;
-        assert!(text(&files, "index.html").contains("\"narrator\":null"));
-        let narrated =
-            SiteFilesOptions { narrator: Some("cloud-aura2/pandora".into()), ..options() };
-        let files =
-            site_files(&videos, Some(&source()), PAGE, &page_files(), &narrated).unwrap().files;
-        let html = text(&files, "start-here/index.html");
-        assert!(
-            html.contains("\"cloud-aura2/pandora\"],\"narrator\":\"cloud-aura2/pandora\""),
-            "{html}"
-        );
-        let wrong = SiteFilesOptions { narrator: Some("cloud-gemini/kore".into()), ..options() };
-        let error = site_files(&videos, Some(&source()), PAGE, &page_files(), &wrong).unwrap_err();
-        assert_eq!(
-            error.message,
-            "the narrator cloud-gemini/kore is not a voice of aula that speaks en"
-        );
-    }
-
-    #[test]
     fn the_built_site_gives_each_video_with_its_page_the_series_and_the_hosted_keys() {
         let videos = [video("start-here", true), video("next", false)];
         let options = SiteFilesOptions {
@@ -1900,10 +1849,7 @@ mod tests {
             ..options()
         };
         let site = site_files(&videos, Some(&source()), PAGE, &page_files(), &options).unwrap();
-        assert!(
-            text(&site.files, "index.html")
-                .contains("\"narrator\":null,\"host\":\"aula-host.json\"")
-        );
+        assert!(text(&site.files, "index.html").contains("\"host\":\"aula-host.json\""));
         // The site list gives the key of each hosted file: the player finds it on the host by it.
         let list = text(&site.files, "site-0a1b2c3d.json");
         for file in &site.built.hosted {
@@ -1983,7 +1929,7 @@ mod tests {
             concat!(
                 "<!DOCTYPE html>\n<html data-aula-video lang=\"en\">\n  <head>\n    <base href=\"../../\" />\n",
                 "    <script id=\"aula-page\" type=\"application/json\">{\"list\":\"site-0a1b2c3d.json\",",
-                "\"weights\":{\"url\":\"aula-cdn/aula-voice/models/aula-voice/<sha256>/aula-voice.avw\",\"host\":\"<origin>/aula-cdn/aula-voice/models/aula-voice/\",\"name\":\"aula-voice.avw\",\"bytes\":17204864,\"sha256\":\"<sha256>\"},\"language\":\"en\",\"voices\":[\"aula/emma\",\"phonon/maeve\"],\"narrator\":null,\"host\":null}</script>\n",
+                "\"weights\":{\"url\":\"aula-cdn/aula-voice/models/aula-voice/<sha256>/aula-voice.avw\",\"host\":\"<origin>/aula-cdn/aula-voice/models/aula-voice/\",\"name\":\"aula-voice.avw\",\"bytes\":17204864,\"sha256\":\"<sha256>\"},\"language\":\"en\",\"voices\":[\"aula/emma\",\"phonon/maeve\"],\"host\":null}</script>\n",
                 "    <title>The start-here</title>\n",
                 "    <meta property=\"og:title\" content=\"The start-here\" />\n",
                 "    <meta property=\"og:description\" content=\"A dot &amp; a &quot;line&quot;.\" />\n  </head>\n",
@@ -2082,7 +2028,6 @@ mod tests {
                 weights: pinned("w", "ab"),
                 language: NarrationLanguage::En,
                 voices: vec!["aula/emma".into()],
-                narrator: None,
                 host: None,
             },
         };

@@ -38,6 +38,10 @@ export interface CloseDraft {
 /** `/actions/pipeline/retry`: starts a new pipeline of the input of a pipeline, then shows the new pipeline or the
  * commit. */
 export interface RetryPipeline {
+  readonly change?:
+    | { readonly video: string; readonly narrator: string; readonly preNarrators: readonly string[] }
+    | null
+    | undefined;
   readonly from?: "site" | "narration" | null | undefined;
   readonly project: string;
   readonly commit: string;

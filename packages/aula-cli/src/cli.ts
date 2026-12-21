@@ -41,7 +41,7 @@ import type { FsCapability } from "aula-voice/node";
 import type { SpawnCapability } from "aula-project/node";
 
 import type { EnvCapability, HostedFilesCapability, ThreadCapability, WatchCapability } from "./capabilities.ts";
-import type { Args, CommandName } from "./args.ts";
+import { argumentAt, type Args, type CommandName } from "./args.ts";
 import { PACKAGE } from "./package.ts";
 
 // Node's compile cache (its code cache, and the code of the TypeScript files without their
@@ -236,6 +236,11 @@ async function main(argv: readonly string[]): Promise<number> {
  * exit code. */
 async function start(command: CommandName, args: Args): Promise<number> {
   const engine = await getEngineMemoized(capabilities);
+  if (command === "narrate") {
+    const { narrate } = await import("./cloud-narration.ts");
+    await narrate(capabilities, argumentAt(args, 0), argumentAt(args, 1), args.values.get("--narrator-url"));
+    return 0;
+  }
   const plan = engine.engine.planCommand(command);
   const version = await cliVersion(capabilities, PACKAGE);
   const { oneVersion, refreshLatest } = await import("aula-project/node");

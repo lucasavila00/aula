@@ -2293,9 +2293,7 @@ interface tts {
   kept-cue: func(cues: string, build: string, key: cue-key) -> result<option<kept-timing>, diagnostic>;
   /// Writes the kept cue time of `key` in the folder `cues`, for the build `build`, atomically.
   keep-cue: func(cues: string, build: string, key: cue-key, timing: kept-timing) -> result<_, diagnostic>;
-  /// The hash of the cue `key` for the build `build`: the SHA-256 of `<build>\n<key>`, in hex. It
-  /// names the file of a kept cue time (`kept-cue`) and the finished cue of the cloud voice on
-  /// aula-cloud (`cues/<hash>` in R2, `/cue/<hash>` on the media origin).
+  /// The SHA-256 of canonical JSON {key, voice} (contract 1). The key includes the build.
   cue-hash: func(build: string, key: cue-key) -> string;
   /// The bytes of a finished cue of the cloud voice: its samples (16-bit) and its clock.
   finished-cue: func(speech: cue-speech) -> list<u8>;
@@ -2573,18 +2571,15 @@ interface site {
   /// catalog (`catalog`). `aula` is the version of aula that makes the site: each video bundle
   /// names it. `diagnostics` are the diagnostics of a site that has them: the site list carries
   /// them. `cloud` is the aula-cloud install of the root (`cloud` of `aula.json`): the page loads
-  /// the hosted files that are not in the site from it, and the copies come from it. `narrator` is
-  /// the voice whose cues the host made (aula-cloud: the voice of its build): the page data has
-  /// it, the player starts with it, and offers it (none: each video's initial voice). `host`
-  /// is the URL of the host data of the host, from the site root (`aula build`: `aula-host.json`):
-  /// the page data has it (none: the site has no host data).
+  /// the hosted files that are not in the site from it, and the copies come from it. `host`
+  /// is the URL of the host data from the site root (`aula site --json-metadata` gives `aula-host.json`).
+  /// A site with no host omits it.
   record site-files-options {
     base: option<string>,
     code: option<site-code>,
     bundled: option<bundled-voices>,
     local-assets: bool,
     cloud: option<string>,
-    narrator: option<string>,
     host: option<string>,
     aula: string,
     diagnostics: option<list<diagnostic>>,
@@ -2630,8 +2625,7 @@ interface site {
   site-files: func(videos: list<site-source-video>, source: option<site-source>, page: string, page-files: list<string>, options: site-files-options) -> result<site-files-result, diagnostic>;
   /// The data of a page (`PageData` of aula-project): the URL of its site list and of its weight
   /// file (from the site root, or absolute), the pin of the weight file (the file of the
-  /// language's default voice), its language, the voices that it offers, the voice that the
-  /// player starts with (none: each video's initial voice), and the URL of the host data from
+  /// language's default voice), its language, the live voices, and the URL of the host data from
   /// the site root (none: the site has no host data).
   record player-page-data {
     %list: string,
@@ -2639,7 +2633,6 @@ interface site {
     weights: pinned-file,
     language: narration-language,
     voices: list<string>,
-    narrator: option<string>,
     host: option<string>,
   }
   /// A page of a player: its title, whether it plays a video, its `<base href>` (the site root;
@@ -2798,7 +2791,7 @@ interface site {
   repository-theme-error: func(errors: list<diagnostic>, shown: string, theme-written: string, theme-specifier: option<string>) -> option<diagnostic>;
 
   /// The provider of a voice: the narrator code that runs it, and the first part of its id.
-  enum provider { aula, phonon, cloud }
+  enum provider { aula, phonon }
   /// The gender of a voice, for the dialog of the voices.
   enum gender { female, male }
   /// A narration language: its tag (BCP 47, as the `language` of `aula.json` gives it), the
@@ -2874,6 +2867,8 @@ world aula {
 /// engine, and nothing else. It calls the same Rust as the engine. A new need of the Worker is a
 /// new function here.
 world cloud {
+  /// The local voices of a language tag, as id, name and description.
+  export local-voices: func(tag: string) -> list<tuple<string, string, string>>;
   use types.{diagnostic};
   /// The `diff-snapshots` of `engine` (`aula diff`).
   export diff-snapshots: func(base: option<string>, head: string) -> result<string, diagnostic>;

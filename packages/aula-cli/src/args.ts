@@ -39,12 +39,9 @@ export const OPTIONS = {
     value: "<file>",
     about: "site: write the metadata file of contract 1, with the snapshot, to <file>",
   },
-  "--narration": {
-    about: "site: narrate the site in this build (contract 1)",
-  },
   "--narrator-url": {
     value: "<url>",
-    about: "site: the base URL of the narration service of the host (needs --narration)",
+    about: "narrate: the base URL of the narration service of the host",
   },
   "--thumbnails": {
     value: "<folder>",
@@ -106,7 +103,8 @@ export type OptionName = keyof typeof OPTIONS;
 
 /** The options that every command takes. Only the help of each command lists them, not its
  * usage line. */
-const EVERY_COMMAND: readonly OptionName[] = ["--repository"];
+const repositoryOptions = (command: CommandName): readonly OptionName[] =>
+  command === "narrate" ? [] : ["--repository"];
 
 /** A command: its arguments and options in the order of its usage line, the options that it
  * needs (`required`), a one-line summary for the list of the commands, and the description of its
@@ -177,20 +175,22 @@ export const COMMANDS = {
     description:
       "The web app of the videos, in the order of the series. The page narrates in the browser. When a file changes, it builds the video again. Its address opens only on this machine: for a person in Claude chat or a cloud session, use export.",
   },
+  narrate: {
+    arguments: [
+      { name: "<list.json>", about: "the missing cues of contract 1" },
+      { name: "<folder>", about: "the output folder" },
+    ],
+    options: ["--narrator-url"],
+    summary: "Make the missing cues of a site.",
+    description:
+      "Check each cue hash and write one finished cue per hash. Give --narrator-url <url> for the host speech service. This command needs no repository.",
+  },
   site: {
     arguments: [{ name: "<out>", about: "the folder of the website" }],
-    options: [
-      "--include-drafts",
-      "--json-metadata",
-      "--narration",
-      "--narrator-url",
-      "--thumbnails",
-      "--base",
-      "--copy-cdn",
-    ],
+    options: ["--include-drafts", "--json-metadata", "--thumbnails", "--base", "--copy-cdn"],
     summary: "A website of the videos, as plain files for any static host.",
     description:
-      "A website of the videos (as aula web): the files that the entry module imports with their packages, and the web app, as plain files in <out> for any static host. The title is the title of the entry module. With --narration, it narrates the site in this build. --narrator-url <url> is the base URL of the narration service of the host. It needs --narration. With --json-metadata <file>, it writes the metadata file of contract 1, with the snapshot. A check error is then not a failed command: the file has the errors, and the exit code is 0. With --thumbnails <folder>, it draws a PNG of each video into <folder>/<id>.png. A thumbnail that cannot be drawn gives result failed in the metadata file.",
+      "A website of the videos (as aula web): the files that the entry module imports with their packages, and the web app, as plain files in <out> for any static host. The title is the title of the entry module. With --json-metadata <file>, it writes the metadata file of contract 1, with the snapshot. A check error is then not a failed command: the file has the errors, and the exit code is 0. With --thumbnails <folder>, it draws a PNG of each video into <folder>/<id>.png. A thumbnail that cannot be drawn gives result failed in the metadata file.",
   },
   diff: {
     arguments: [
@@ -282,7 +282,7 @@ const EXIT = "Errors make the exit code 1. Warnings do not change it.";
  * arguments and its options. */
 export function commandHelp(command: CommandName): string {
   const { arguments: args, description } = COMMANDS[command];
-  const options = [...COMMANDS[command].options, ...EVERY_COMMAND];
+  const options = [...COMMANDS[command].options, ...repositoryOptions(command)];
   return [
     usageLine(command),
     "",
@@ -307,7 +307,7 @@ export function commandList(): string {
     "aula: storyboard-first narrated aula videos.",
     "",
     ...wrap(
-      "Each command reads the entry module that aula.json names: one video or a series of videos. <chapter> is the number of a chapter in the chapter list of the page: 1 is the first, 0 the title card. Messages name the lines of the chapter modules (file:line:col).",
+      "Repository commands read the entry module that aula.json names: one video or a series of videos. <chapter> is the number of a chapter in the chapter list of the page: 1 is the first, 0 the title card. Messages name the lines of the chapter modules (file:line:col).",
       WIDTH,
       "",
     ),
@@ -339,7 +339,7 @@ export function parseArgs(command: CommandName, argv: readonly string[]): Args {
       continue;
     }
     if (!isOption(arg)) throw argumentError(command, `unknown option ${arg}`);
-    if (!row.options.includes(arg) && !EVERY_COMMAND.includes(arg))
+    if (!row.options.includes(arg) && !repositoryOptions(command).includes(arg))
       throw argumentError(command, `aula ${command} takes no ${arg}`);
     if (args.flags.has(arg) || args.values.has(arg)) throw argumentError(command, `${arg} is given two times`);
     const option: Option = OPTIONS[arg];

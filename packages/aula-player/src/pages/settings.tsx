@@ -653,6 +653,24 @@ function VoicesDialog({
   const initial = state.videoValues.narrator;
   const current = state.settings.narrator._tag === "video" ? "" : state.settings.narrator.value;
   const sections: ReactNode[] = [];
+  if (state.pre != null)
+    sections.push(
+      <section key="host">
+        {state.pre.map(({ id, name, description }) => (
+          <VoiceRow
+            key={id}
+            picked={id}
+            label={name}
+            description={description}
+            current={id === current}
+            onPick={(picked) => {
+              send({ type: "voice click", picked });
+            }}
+          />
+        ))}
+      </section>,
+    );
+
   // A video shows the voices of its language (#1429, #1438): the aula voices and the Phonon
   // voices of that language.
   // The catalog comes with the list of the videos: before it, the dialog lists no voice.
@@ -661,17 +679,12 @@ function VoicesDialog({
     // The voices of the page (`PageData.voices`): with `aula site --copy-cdn`, only the voices
     // that the site bundles (#1560).
     const shown = (state.catalog?.voices ?? []).filter(
-      (voice) => group.include(voice) && state.voices.includes(voice.id),
+      (voice) =>
+        group.include(voice) && state.voices.includes(voice.id) && !state.pre?.some((row) => row.id === voice.id),
     );
     if (shown.length === 0) continue;
-    // The voice of the host first (the voice of the build on aula-cloud), then the female voices,
-    // as the demo of Phonon lists them.
-    const others = shown.filter((v) => v.id !== state.hostNarrator);
-    const sorted = [
-      ...shown.filter((v) => v.id === state.hostNarrator),
-      ...others.filter((v) => v.gender === "female"),
-      ...others.filter((v) => v.gender !== "female"),
-    ];
+    const others = shown;
+    const sorted = [...others.filter((v) => v.gender === "female"), ...others.filter((v) => v.gender !== "female")];
     sections.push(
       <section key={group.language} aria-labelledby={`voices-group-${String(index)}`}>
         <h3

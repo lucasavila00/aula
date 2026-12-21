@@ -8,6 +8,7 @@ import { type CallToolResult, fromJsonSchema, McpServer } from "@modelcontextpro
 import { cardLine, type Changes, plural, videoLinks } from "aula-cloud-core";
 
 import { behindListOfBuild } from "./behind.ts";
+import { voices } from "./narration.ts";
 import { type Built, ERRORS_LENGTH, readPipeline, retryPipeline, stepLine } from "./build.ts";
 import { draftState, refsOf, versionsAt } from "./cache.ts";
 import { type BindingsCapability, type WallClockCapability, parseTime } from "./capabilities.ts";
@@ -50,6 +51,8 @@ const ERRORS = ERRORS_LENGTH.toLocaleString("en-US");
 /** How an agent uses the app: the `instructions` of the `initialize` result. */
 const instructions = ({ app, language }: Settings): string =>
   `aula-cloud keeps the videos of aula: the source of each repository in git, the builds of each pushed commit, and the links that play the videos. A commit has a list of builds; its links are of the newest that passed.
+
+Call voices before choosing a narrator. To change one built video without a commit, call narrators with its repository, commit, video, narrator and preNarrators. To keep the choice for future commits, set the theme.
 
 A video in a repository:
 1. Call remote with the name of the repository. The answer has its plain git URL and a clone command that puts a write token of one hour in the Authorization header for the app's /git/ paths only.
@@ -180,6 +183,48 @@ export function mcpServer(
 ): McpServer {
   const config = settings(capabilities.bindings);
   const server = new McpServer({ name: "aula-cloud", version: "1.0.0" }, { instructions: instructions(config) });
+  server.registerTool(
+    "voices",
+    { description: "List the narrator ids, names, descriptions and languages available on this install." },
+    async () => answer(JSON.stringify(await voices(config.language)), false),
+  );
+  server.registerTool(
+    "narrators",
+    {
+      description:
+        "Change the initial narrator and pre-narrators of one built video. Only narration runs. The next commit uses the theme.",
+      inputSchema: fromJsonSchema<{
+        repository: string;
+        commit: string;
+        video: string;
+        narrator: string;
+        preNarrators: string[];
+      }>({
+        type: "object",
+        properties: {
+          repository: { type: "string" },
+          commit: { type: "string", pattern: "^[0-9a-f]{40}$" },
+          video: { type: "string" },
+          narrator: { type: "string" },
+          preNarrators: { type: "array", items: { type: "string" }, minItems: 1 },
+        },
+        required: ["repository", "commit", "video", "narrator", "preNarrators"],
+        additionalProperties: false,
+      }),
+    },
+    async ({ repository, commit, video, narrator, preNarrators }) => {
+      const current = await currentPipeline(capabilities, "build", repository, commit);
+      if (current == null) return answer("this commit has no passed build", true);
+      const result = await retryPipeline(capabilities, current.id, user, "narration", {
+        video,
+        narrator,
+        preNarrators,
+      });
+      if ("refused" in result) return answer(result.refused, true);
+      const row = result.pipeline;
+      return answer(`${row.id} ${row.state} ${row.error ?? ""}`.trim(), row.state !== "passed");
+    },
+  );
   server.registerTool(
     "list",
     {

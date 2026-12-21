@@ -251,5 +251,5 @@ export async function createApp(platform: Platform, entry: PageEntry): Promise<A
   // own threads): the first worker that asks for it waits less. The page never runs the engine and
   // calls no video code: each pool worker opens its run (pool/pool-worker-main.ts).
   void getEngineModulesMemoized(capabilities);
-  return pageApp(capabilities, readSite(capabilities));
+  return pageApp(capabilities, { ...readSite(capabilities), host: await entry.files.files()?.host() });
 }

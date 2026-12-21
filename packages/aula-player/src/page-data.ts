@@ -48,7 +48,6 @@ export function readSite(capabilities: Capabilities<DocumentCapability | PageCap
   return {
     language: data.language,
     voices: data.voices,
-    narrator: data.narrator,
     weights: data.weights,
     isolationFailed:
       !capabilities.page.isolated && capabilities.document.documentElement.hasAttribute(ISOLATION_FAIL_MARK),

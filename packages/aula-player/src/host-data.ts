@@ -1,27 +1,19 @@
 // The host data of a page (`aula-host.json`, contract 1: the player API of docs/contracts/build-play.md): what the host of a site of `aula site` gives its built player. The page data
 // names it (`PageData.host`); the player reads it one time when the page opens, checks `contract`
 // first and parses it with the Beff type of aula-cloud-core. It gives the base URL of the CDN
-// files and the cloud voice of the site: its narrator, the voice and the build of its cues, and the
-// folder of its cues. A page of `aula site` or `aula web` has no host data.
+// files, the cue folder and the host picks for each video.
 //
 // The lite start data (the `aula-lite` element of the card) is read here too: the lite player
 // learns its site, its video and its page from it.
 
-import { type LiteStart, readHostData, readLiteStart } from "aula-cloud-core";
+import { type HostData, type LiteStart, readHostData, readLiteStart } from "aula-cloud-core";
 import { parseJson } from "aula-engine";
 
 /** The host data of a page, with each URL absolute. */
 export interface PageHost {
   /** The base URL of the CDN files: the URL of a file is this and then its key. */
   readonly cdn: string;
-  readonly narration: {
-    /** The voice id of the cues: the player uses the cues only for this voice. */
-    readonly narrator: string;
-    readonly cueVoice: string;
-    readonly cueBuild: string;
-    /** The base URL of the finished cues: the URL of a cue is this and then its hash. */
-    readonly cueFolder: string;
-  };
+  readonly narration: HostData["narration"];
 }
 
 /** The host data at `host` from `siteRoot` (`PageData.host`), with `download` the text at a URL,
@@ -56,4 +48,18 @@ export function liteStart(document: {
   const read = readLiteStart(json._tag === "Left" ? null : json.right);
   if ("refused" in read) throw new Error(read.refused);
   return read.value;
+}
+
+/** The host names the initial voice and the pre-narrators of this video. */
+export function offeredNarrators(host: PageHost, video: string, live: readonly string[]) {
+  const pick = Object.hasOwn(host.narration.videos, video) ? host.narration.videos[video] : null;
+  if (pick == null || !pick.preNarrators.includes(pick.narrator))
+    throw new Error(`the host has no initial pre-narrator of ${video}`);
+  const byId = new Map(host.narration.narrators.map((entry) => [entry.id, entry]));
+  const pre = pick.preNarrators.map((id) => {
+    const row = byId.get(id);
+    if (row == null) throw new Error(`the host has no narrator ${id}`);
+    return row;
+  });
+  return { initial: pick.narrator, pre, voices: Array.from(new Set([...pick.preNarrators, ...live])) };
 }

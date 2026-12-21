@@ -12,9 +12,8 @@ const HOST = {
   contract: 1,
   cdn: "/aula-cdn/",
   narration: {
-    narrator: "cloud-aura2/pandora",
-    cueVoice: "cloud-aura2/pandora:@cf/deepgram/aura-2-en:pandora",
-    cueBuild: "7d1c",
+    narrators: [{ id: "cloud-aura2/pandora", name: "Pandora", description: "Host" }],
+    videos: { "two-columns": { narrator: "cloud-aura2/pandora", preNarrators: ["cloud-aura2/pandora"] } },
     cueFolder: "aula-cue/",
   },
 };

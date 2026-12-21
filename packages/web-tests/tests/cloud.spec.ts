@@ -83,9 +83,10 @@ const HOST_DATA = {
   contract: 1,
   cdn: "/aula-cdn/",
   narration: {
-    narrator: "cloud-aura2/pandora",
-    cueVoice: "cloud-aura2/pandora:@cf/deepgram/aura-2-en:pandora",
-    cueBuild: expect.any(String),
+    narrators: expect.arrayContaining([expect.objectContaining({ id: "cloud-aura2/pandora", name: "Pandora" })]),
+    videos: expect.objectContaining({
+      "two-columns": { narrator: "cloud-aura2/pandora", preNarrators: ["cloud-aura2/pandora"] },
+    }),
     cueFolder: "aula-cue/",
   },
 };
@@ -233,6 +234,7 @@ async function hostPacked(local: LocalState, origin: string, packed: { aula: str
   ] as const) {
     const bytes = await readFile(path);
     const sha256 = createHash("sha256").update(bytes).digest("hex");
+    if (name === "aula-cli") await local.r2Put(`dev/@beff/aula-cli/-/aula-cli-${VERSION}.tgz`, bytes);
     await local.r2Put(`cdn/npm/${sha256}/${name}.tgz`, bytes);
     hosted[name] = { path, url: `${origin}/${CDN_FOLDER}npm/${sha256}/${name}.tgz` };
   }
@@ -324,7 +326,10 @@ async function testRepository(folder: string, aula: RepositoryAula, name: string
     join(repository, "aula.json"),
     '{\n  "entry": "./index.ts",\n  "theme": "./theme.ts",\n  "language": "en",\n  "bundle": { "voices": ["phonon/maeve"] }\n}\n',
   );
-  await writeFile(join(repository, "theme.ts"), "const theme = {};\nexport default theme;\n");
+  await writeFile(
+    join(repository, "theme.ts"),
+    'const theme = {narration:{narrator:"cloud-aura2/pandora"}};\nexport default theme;\n',
+  );
   await writeFile(join(repository, "index.ts"), entry);
   const manifest = {
     name,
@@ -792,6 +797,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     const tools: unknown = Reflect.get(await rpc(bearer, "tools/list", {}), "tools");
     const names: string[] = Array.isArray(tools) ? tools.map((one) => String(Reflect.get(Object(one), "name"))) : [];
     expect(names).not.toContain("upload");
+    expect(names).toEqual(expect.arrayContaining(["voices", "narrators"]));
     for (const name of names) expect(name).not.toMatch(/approve|verdict/i);
     const description = (name: string): string => {
       const found: unknown = Array.isArray(tools)
@@ -1052,7 +1058,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
         '"private": true,\n  "scripts": { "postinstall": "node npm-id-install.cjs" },',
       );
     });
-    // The dev AI fails a text with the word xyzzy: the build fails at the narration phase of aula site.
+    // The dev AI fails a text with the word xyzzy in the narration step.
     await branch("mute", base, () => edit(CHAPTER, "say`it owes deposits.`", "say`it owes xyzzy deposits.`"));
     // Code of the repository: npm ci runs the preinstall script of the repository's package.json.
     // The branch has no package, so its Container installs nothing.
@@ -1118,7 +1124,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     for (const line of building) expect(line).toMatch(/: building(: [a-zA-Z: ]+(, \d+\/\d+ cues)?, \d+ s)?$/);
     // After the build, the time of each step, from the push to the store of the site.
     const times =
-      /^ {4}wait \d+ s · Container start \d+ s · git checkout \d+ s · npm ci \d+ s · aula check \d+ s · narration \d+ s · aula site \d+ s · hosted files \d+ s · store \d+ s \(total \d+ s\)$/;
+      /^ {4}wait \d+ s · Container start \d+ s · git checkout \d+ s · npm ci \d+ s · aula check \d+ s · aula site \d+ s · hosted files \d+ s · store \d+ s · narration \d+ s \(total \d+ s\)$/;
     const changes = /^ {4}changes \d+ videos?, \d+ chapters?$/;
     for (const name of ["maria/two-columns", "bob/columns", "carol/columns"]) {
       const [line, changesLine, steps] = (await listed("finance", name)).split("\n");
@@ -1158,7 +1164,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       ).status,
     ).toBe(404);
     const mute = await listed("finance", "mute");
-    expect(mute).toContain("aula site failed");
+    expect(mute).toContain("aula narrate failed");
     expect(mute).toContain("Cloudflare AI (@cf/deepgram/aura-2-en)");
     expect(mute).toMatch(/the dev AI fails the text "[^"]*it owes xyzzy deposits\."/);
     expect(mute).not.toContain(APP);
@@ -1171,7 +1177,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       expect(call.speaker).toBe("pandora");
       expect(call.input).toMatchObject({ encoding: "linear16", container: "wav" });
     }
-    // A repository of another language: POST /start refuses it before the check, in one line.
+    // The host refuses another language before the check.
     const portuguese = await listed("finance", "portuguese");
     expect(portuguese).toContain("the repository is in pt-BR: this install builds repositories in en");
     expect(portuguese).not.toContain("aula site failed");
@@ -1218,7 +1224,10 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       join(root, "aula.json"),
       JSON.stringify({ entry: "./index.ts", theme: "./theme.ts", language: "en", cloud: APP }),
     );
-    await writeFile(join(root, "theme.ts"), "const theme = {};\nexport default theme;\n");
+    await writeFile(
+      join(root, "theme.ts"),
+      'const theme = {narration:{narrator:"cloud-aura2/pandora"}};\nexport default theme;\n',
+    );
     await writeFile(join(root, "index.ts"), 'export { default } from "./two-columns/index.ts";\n');
     const cache = join(temp.path, "cloud-cache");
     const env = { ...OFFLINE, AULA_CACHE: cache };
@@ -1638,9 +1647,12 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await frame.locator("main .play").click();
     await expect(frame.locator("main .caption-text")).toHaveText(/\S/u, { timeout: 60_000 });
     await expect(frame.getByRole("alert")).toBeHidden();
-    // The card plays the player lite: no Narrator row.
+    // The card offers the pre-narrators of the video.
     await press(frame.getByRole("button", { name: "Settings" }), frame);
-    await expect(frame.getByRole("menuitem", { name: /^Narrator/ })).toBeHidden();
+    await frame.getByRole("menuitem", { name: /^Narrator/ }).click();
+    await expect(frame.locator(".voices-list [data-voice]")).toHaveCount(2);
+    await expect(frame.locator(".voices-list section button")).toHaveAttribute("data-voice", "cloud-aura2/pandora");
+    await frame.locator(".voices-close").click();
     // The link stays.
     await card.getByRole("link", { name: `Open in the app: ${link}` }).click();
     await expect.poll(() => log.opened, { timeout: 30_000 }).toEqual([link]);
@@ -2408,6 +2420,27 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(carol.refused).toBe(true);
     expect(carol.text).toContain(`conflicts with main (${merge}) in ${COLUMNS}`);
     expect(main()).toBe(merge);
+  });
+
+  await test.step("a narrator edit reuses the site and pre-narrates a catalog voice without a provider call", async () => {
+    const available = await tool(bearer, "voices", {});
+    expect(available.refused, available.text).toBe(false);
+    expect(available.text).toContain("cloud-gemini/kore");
+    expect(available.text).not.toContain("cloud-aura2/aquila");
+    const calls = aiCalls().length;
+    const change = { repository: "onboarding", commit: firstWeek, video: "two-columns-short", narrator: "aula/emma" };
+    const rejected = await tool(bearer, "narrators", { ...change, preNarrators: ["cloud-aura2/pandora"] });
+    expect(rejected.refused).toBe(true);
+    expect(rejected.text).toContain("include the initial narrator");
+    const updated = await tool(bearer, "narrators", { ...change, preNarrators: ["aula/emma", "cloud-aura2/pandora"] });
+    expect(updated.refused, updated.text).toBe(false);
+    expect(updated.text).toBe(`onboarding@${firstWeek}/build/2 passed`);
+    const rows = await local.d1Rows(
+      `SELECT site FROM pipelines WHERE repository='onboarding' AND "commit"='${firstWeek}' ORDER BY n`,
+    );
+    expect(rows).toHaveLength(2);
+    expect(rows[1]?.site).toBe(rows[0]?.site);
+    expect(aiCalls()).toHaveLength(calls);
   });
 
   await test.step("the web app archives a repository", async () => {

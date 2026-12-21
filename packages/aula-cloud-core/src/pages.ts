@@ -104,6 +104,10 @@ export type DeploymentRow = PipelineRow & {
 
 /** One pipeline: its record and what its pipeline JSON in R2 gives. */
 export type PipelineDetail = PipelineRow & {
+  readonly picks?:
+    | Record<string, { readonly narrator: string; readonly preNarrators: readonly string[] }>
+    | null
+    | undefined;
   readonly stages: readonly {
     readonly name: "site" | "narration";
     readonly state: "waiting" | "running" | "passed" | "failed" | "stopped";
@@ -407,6 +411,16 @@ export type ErrorProps = PageProps & {
 /** The props of the page of a video link: the app's top bar and the video in a frame of the media
  * origin. */
 export type VideoProps = PageProps & {
+  readonly choices?:
+    | {
+        readonly commit: string;
+        readonly n: number;
+        readonly narrator: string;
+        readonly preNarrators: readonly string[];
+        readonly offered: readonly { readonly id: string; readonly name: string; readonly description: string }[];
+      }
+    | null
+    | undefined;
   readonly repository: string;
   readonly video: string;
   readonly title: string;

@@ -1,93 +1,70 @@
-// The voice of aula-cloud (ADR 03, ADR 32): one voice for each language, in the voice registry of
-// aula (`cloud-aura2/pandora`, `cloud-aura2/aquila`, `cloud-gemini/kore`). Cloudflare AI speaks it
-// through the `AI` binding of the install, and the build of a commit makes each finished cue that
-// R2 does not have.
-//
-// The phase `narration` of `aula site --narration --narrator-url http://narration` runs in the Container. The
-// Container has no Internet: the Worker answers http://narration/ (`Narration` of
-// narration-worker.ts):
-//
-// | Request | Answer |
-// | --- | --- |
-// | `POST /start` with `{ contract, aula, language }` | `{ narrator, cueVoice }`: the voice id of the language of the install (the page data and the host data name it) and the voice of the cue keys (the voice id, the model and the speaker). 409 with one line for another contract or another language. |
-// | `POST /cues` with `{ cues }` | `{ missing }`: the hashes whose cue R2 does not have. |
-// | `POST /speech` with a sentence | Its speech from Cloudflare AI, a WAV file at the rate of the model. 502 with the error of a failed call. |
-// | `PUT /cue/<hash>` | Stores the finished cue at `cues/<hash>` in R2: only a hash of `missing`. |
-//
-// The Worker gives the speech as the model gives it; it only frames a raw PCM answer (`audio/l16`)
-// as a WAV file. The engine in the Container reads the WAV file and resamples it to the rate of the
-// voices (`speech-wav` of the engine, ADR 21): the Worker keeps no second copy of that logic.
-//
-// R2 keeps each finished cue at `cues/<hash>` for every commit, video and project of the install:
-// a cue is made one time. The player reads it at `/s/<site>/aula-cue/<hash>` on the media origin
-// (`cueFolder` of the host data).
-// The model and the speaker are in the voice string, so a new pick in the table changes the keys.
-//
-// `aula-cloud wrangler --dev` binds `AI` to `DevAI`, an entrypoint of this Worker
-// (narration-worker.ts): it answers a tone (60 ms for each character), logs each call, and fails a
-// text with the word `xyzzy`. The code of the Worker is the same in dev and in a deploy.
-
+// The install offers local voices from the engine and host voices from this table.
 import type { Capabilities } from "@beff/diy";
+import type { NarratorPick } from "aula-cloud-core";
+import { cloud } from "aula-engine/cloud";
 import type { BindingsCapability, FetchCapability } from "./capabilities.ts";
+import type { Env } from "./env.ts";
 
-/** The voice of one language: its id in the voice registry of aula, a model of Cloudflare AI and
- * a speaker of that model. */
-export interface CloudVoice {
+interface CloudVoice {
   readonly id: string;
+  readonly name: string;
+  readonly description: string;
+  readonly languages: readonly string[];
+  readonly provider: "cloudflare";
   readonly model: string;
   readonly speaker: string;
 }
 
-/** The language of an install, as `language` of `aula-cloud.jsonc` gives it. */
-export type CloudLanguage = "en" | "es" | "pt-BR";
+const VOICE_TABLE: readonly CloudVoice[] = [
+  {
+    id: "cloud-aura2/pandora",
+    name: "Pandora",
+    description: "English · Aura 2",
+    languages: ["en"],
+    provider: "cloudflare",
+    model: "@cf/deepgram/aura-2-en",
+    speaker: "pandora",
+  },
+  {
+    id: "cloud-aura2/aquila",
+    name: "Aquila",
+    description: "Spanish · Aura 2",
+    languages: ["es"],
+    provider: "cloudflare",
+    model: "@cf/deepgram/aura-2-es",
+    speaker: "aquila",
+  },
+  {
+    id: "cloud-gemini/kore",
+    name: "Kore",
+    description: "Multilingual · Gemini",
+    languages: ["en", "es", "pt-BR"],
+    provider: "cloudflare",
+    model: "google/gemini-3.8-flash-tts",
+    speaker: "Kore",
+  },
+];
 
-/** The hard-wired table `language → { id, model, speaker }`: the same for every install. A new
- * pick (a better model or another speaker) is a one-row change, and a new speaker is a new voice
- * of the registry of aula (crates/aula-site/src/voices.rs). The id, the model and the speaker are
- * in the cue key, so a new pick makes new cues at the next build of each commit. */
-export const VOICE_TABLE: Readonly<Record<CloudLanguage, CloudVoice>> = {
-  en: { id: "cloud-aura2/pandora", model: "@cf/deepgram/aura-2-en", speaker: "pandora" },
-  es: { id: "cloud-aura2/aquila", model: "@cf/deepgram/aura-2-es", speaker: "aquila" },
-  "pt-BR": { id: "cloud-gemini/kore", model: "google/gemini-3.8-flash-tts", speaker: "Kore" },
-};
+export async function voices(language: string) {
+  const local = (await cloud())
+    .localVoices(language)
+    .map(([id, name, description]) => ({ id, name, description, languages: [language] }));
+  return [
+    ...local,
+    ...VOICE_TABLE.filter((voice) => voice.languages.includes(language)).map(
+      ({ id, name, description, languages }) => ({ id, name, description, languages }),
+    ),
+  ];
+}
 
-/** The samples a second of the voices of aula, and of a raw PCM speech with no rate. */
+export async function getNarrators(env: Env, pipeline: string): Promise<Record<string, NarratorPick>> {
+  const saved = await env.BUNDLES.get(`pipelines/${pipeline}/picks.json`);
+  return saved == null ? {} : await saved.json<Record<string, NarratorPick>>();
+}
+
 export const RATE = 24_000;
-/** The hash of a cue key. */
 export const CUE_HASH = /^[0-9a-f]{64}$/;
-
-/** Whether `language` is one of the languages of `VOICE_TABLE`. */
-function isCloudLanguage(language: string): language is CloudLanguage {
-  return Object.hasOwn(VOICE_TABLE, language);
-}
-
-/** The model and the speaker of `language`, or an error when the table has no row for it. */
-function voiceForLanguage(language: string | null | undefined): CloudVoice {
-  if (language == null || !isCloudLanguage(language)) {
-    throw new Error(
-      `the language ${JSON.stringify(language)} has no voice of aula-cloud: give en, es or pt-BR in aula-cloud.jsonc`,
-    );
-  }
-  return VOICE_TABLE[language];
-}
-
-/** The model and the speaker of the language of the install. */
-function voiceOf(capabilities: Capabilities<BindingsCapability>): CloudVoice {
-  return voiceForLanguage(capabilities.bindings.AULA_LANGUAGE);
-}
-
-/** The voice of the cue keys of the install: the voice id, the model and the speaker of its
- * language. */
-export const cueVoice = (capabilities: Capabilities<BindingsCapability>): string => {
-  const { id, model, speaker } = voiceOf(capabilities);
-  return `${id}:${model}:${speaker}`;
-};
-
-/** The voice id of the install: the voice of its language in the registry of aula. */
-export const narratorId = (capabilities: Capabilities<BindingsCapability>): string => voiceOf(capabilities).id;
-
-/** The key of a finished cue in R2. */
-export const cueKey = (hash: string): string => `cues/${hash}`;
+export const cueKey = (hash: string): string => `aula-cue/${hash}`;
 
 /** The input of an Aura-2 model: WAV at the rate the model gives. */
 const aura2Input = (text: string, speaker: string): Readonly<Record<string, string>> => ({
@@ -198,15 +175,19 @@ async function answerBytes(
   throw new Error(`${model} gave no audio`);
 }
 
-/** The speech of `text` from the `AI` binding, with the model and speaker of the language of the
+/** The speech of `text` from the `AI` binding, with the model and speaker selected for the
  * install, as the WAV file of the model, or the error of the call. */
 export async function speak(
   capabilities: Capabilities<FetchCapability | BindingsCapability>,
+  voice: string,
   text: string,
 ): Promise<{ readonly wav: Uint8Array<ArrayBuffer> } | { readonly failed: string }> {
   let pick: CloudVoice | null | undefined = undefined;
   try {
-    pick = voiceOf(capabilities);
+    pick = VOICE_TABLE.find(
+      (row) => row.id === voice && row.languages.includes(capabilities.bindings.AULA_LANGUAGE ?? ""),
+    );
+    if (pick == null) return { failed: `the install does not offer ${voice}` };
     const adapter = MODEL_ADAPTERS[pick.model];
     if (adapter == null) throw new Error(`there is no adapter for the model ${pick.model}`);
     const input = adapter.input(text, pick.speaker);

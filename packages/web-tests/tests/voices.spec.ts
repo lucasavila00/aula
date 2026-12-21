@@ -61,7 +61,7 @@ test("the recommended Phonon voice downloads, plays and seeks; a pick of a secon
     // voice of aula-cloud: this page is not of aula-cloud.
     const english = catalogLanguage(CATALOG, "en").locales;
     await expect(dialog.locator(".voices-list button")).toHaveCount(
-      CATALOG.voices.filter((voice) => voice.provider !== "cloud" && english.includes(voice.locale)).length + 1,
+      CATALOG.voices.filter((voice) => english.includes(voice.locale)).length + 1,
     );
     await dialog.getByRole("button", { name: "Close" }).click();
     await expect(dialog).toBeHidden();

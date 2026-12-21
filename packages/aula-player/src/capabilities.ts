@@ -147,7 +147,7 @@ export type PageAssetsCapability = Capability<
 
 /** The two pages of the player, from one code (packages/aula-player/README.md): the player full
  * is the page of a site (`index.html`, every feature); the player lite is the page of the card of
- * aula-cloud (`lite.html`): only the voice of its build, no narrator setting, no voice model, no isolation
+ * aula-cloud (`lite.html`): only the pre-narrators of the video, no voice model, no isolation
  * and no service worker. */
 export type PlayerPage = "full" | "lite";
 
@@ -208,9 +208,7 @@ export interface Site {
   /** The voices of the site that speak its language (`PageData.voices`): the dialog of the voices
    * lists only these, and a kept narrator is one of them. */
   voices: readonly string[];
-  /** The voice whose cues the host made (`PageData.narrator`, aula-cloud): the player starts with
-   * it. Null: each video's initial voice. */
-  narrator: string | null | undefined;
+  host?: PageHost | null | undefined;
   /** The weight file of aula-voice in the language of the repository (`PageData.weights`): the app
    * reads
    * it when it opens a video. */

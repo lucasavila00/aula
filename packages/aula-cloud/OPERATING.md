@@ -225,20 +225,9 @@ On the Free and Pro plans of Cloudflare, a Worker takes a request body of at mos
 
 ## The cloud voice
 
-The cloud voice is the voice of the install. Cloudflare AI speaks it, through the `AI` binding of the Worker. The table picks the voice, the model and the speaker of each language, the same for every install. There is no setting. The player of a video starts with this voice; a viewer can pick another voice. A plain `aula site`, `aula web` and `aula export` do not have it. The cloud build uses `aula site --narration`.
+The MCP tool `voices` lists the local voices of the engine and the cloud voices for the language of the install. Cloudflare AI offers Pandora for English, Aquila for Spanish and Kore for English, Spanish and Brazilian Portuguese.
 
-| Language | Voice                 | Model                         | Speaker   | Billing                                                    |
-| -------- | --------------------- | ----------------------------- | --------- | ---------------------------------------------------------- |
-| `en`     | `cloud-aura2/pandora` | `@cf/deepgram/aura-2-en`      | `pandora` | Workers AI (10,000 free Neurons each day)                  |
-| `es`     | `cloud-aura2/aquila`  | `@cf/deepgram/aura-2-es`      | `aquila`  | Workers AI (10,000 free Neurons each day)                  |
-| `pt-BR`  | `cloud-gemini/kore`   | `google/gemini-3.8-flash-tts` | `Kore`    | AI Gateway credits (no Workers AI model speaks Portuguese) |
-
-| Item          | What                                                                                                                                                                                                                                   |
-| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The cost      | An `en` or `es` install uses Workers AI: its calls are part of the 10,000 free Neurons each day, and it needs no credits. A `pt-BR` install uses AI Gateway credits: load AI credits on the Cloudflare account before the first build. |
-| When          | The narration phase of `aula site --narration` of each build, after the check. It makes each cue of the videos that R2 does not have, at `cues/<sha256>`. A changed cue is a new call; an unchanged cue is not. A play makes no call. |
-| A failed call | The build fails at the step `aula site`, with the error of Cloudflare AI. Retry the pipeline, or push again.                                                                                                                               |
-| A new pick    | The model and the speaker are in the key of each cue. A new model or speaker in the table makes new cues at the next build of each commit.                                                                                             |
+The video sets the default narrator and the list of voices to prepare. The list must include the default. To change either for a passed build, open **Narrators** on the video or call the MCP tool `narrators` with the repository, commit, video, narrator and preNarrators. The new pipeline reuses the site and makes only the missing cues. Both players read the choices from the host after the pipeline passes. A new commit uses the choices in its source.
 
 ## The CDN files
 
@@ -354,7 +343,7 @@ A trace gives the time of each binding call and subrequest of one request: D1, R
 | The logs of the Worker     | `npx wrangler tail aula-cloud`, with the two Cloudflare settings in the environment.                                                                                                                                                                                                |
 | The logs of `wrangler dev` | Its output.                                                                                                                                                                                                                                                                         |
 
-For each pushed commit, the app runs a build in a new Container: `npm ci`, then `aula site dist --narration --narrator-url http://narration --json-metadata aula-build.json --thumbnails /tmp/aula-thumbnails` (which checks, narrates, makes the site and draws the thumbnails), then the Worker gets the CDN files of the site (`hosted files`) and stores it (`store`). The Worker reads only the metadata file for the videos, the errors of the check and the times of the phases. It reads each thumbnail from the path in that file. The Worker logs the time of each step:
+For each pushed commit, the site Container runs `npm ci` and `aula site`. The narration step reads the script and checks the cue cache. If cues are missing, a separate Container runs `aula narrate` without the repository.
 
 ```
 aula-cloud build finance@1a2b3c4: Container start 2.1 s
@@ -365,7 +354,7 @@ aula-cloud build finance@1a2b3c4: hosted files 0.3 s
 aula-cloud build finance@1a2b3c4: store 0.8 s
 ```
 
-The line of `list` shows the phases of `aula site` from its metadata: `aula check`, `narration` and `aula site`.
+The pipeline shows the time and result of each step. Retry from narration to reuse a passed site.
 
 The build of a publish that merges has `with main` after the commit, and a step `merge`.
 
@@ -374,7 +363,7 @@ The build of a publish that merges has `with main` after the commit, and a step 
 | `the repository is in <language>: this app builds repositories in <language> (language <language> of aula-cloud.jsonc)` | A repository of another language.                                                                    | None in the install: an install has one language.                                              |
 | `hosted files failed: <url> gave <status>` or `… does not have its SHA-256`                                             | aula's CDN does not have a CDN file of the site, or gave other bytes.                            | Check that the Worker can reach aula's CDN, then run the build again.                         |
 | `npm ci failed` or `aula site failed`                                                                                  | The repository or the build.                                                                         | None in the install: the agent that makes the video fixes it.                                  |
-| `aula site failed: … Cloudflare AI …`                                                                                  | A call of Cloudflare AI failed.                                                                      | Load AI credits for `pt-BR`, or check the language of the install, then run the build again.   |
+| `aula narrate failed: … Cloudflare AI …`                                                                                  | A call of Cloudflare AI failed.                                                                      | Check AI credits, or check the language of the install, then run the build again.   |
 | `aula <version> does not write contract 1: use @beff/aula-cli <first> or later`                                        | The repository pins an aula older than `<first>`, the first release that writes contract 1.        | Update `@beff/aula-cli` (and `@beff/aula`) in the repository to `<first>` or later, then push. |
 | `aula <version> writes contract <n>: this install reads up to <m>: update aula-cloud`                                   | The repository pins an aula with a newer contract.                                                   | Update `@beff/aula-cloud` to a release that reads that contract, then deploy.                  |
 
@@ -390,7 +379,7 @@ A build has the deadlines of [Limits](#limits), and the app does not start it ag
 | `cdn/<key>` | A file of aula's CDN, at its key, with its SHA-256. | The Worker gets it from aula's CDN again the next time it needs it. |
 | `npm/blobs/<sha256>` | One file of a player (`aula-npm/`), by the SHA-256 of its bytes. Each site with the same file uses it. | Each video whose player has the file stops. |
 | `npm/<player id>.json` | The paths of the files of one player in `aula-npm/`, each with its SHA-256. Each site with the same player bytes uses it. | Each video of that player stops. |
-| `cues/<sha256>`                     | A finished cue of the cloud voice: its sound and its word times. A cue never changes.                                                                                                    | The cloud voice stops at that cue, until the next build of the commit makes it again.                  |
+| `aula-cue/<sha256>` | The sound and word times for one cue and voice. |
 
 ## Never do this
 

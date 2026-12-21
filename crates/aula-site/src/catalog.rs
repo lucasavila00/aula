@@ -35,9 +35,6 @@ pub enum Provider {
     Aula,
     /// A voice of Phonon (Gradium), on the runtime `phonon-tts`: it reads text.
     Phonon,
-    /// Cloudflare AI on aula-cloud: the build of a commit makes each cue, and the player reads it.
-    /// It reads text. No other place speaks it.
-    Cloud,
 }
 
 /// The gender of a voice, for the dialog of the voices.
@@ -144,23 +141,14 @@ impl Voice {
     }
 
     /// The files of the voice speaking `language`: the files of the voice when it speaks
-    /// `language`, and none otherwise. The voices of aula-cloud have no files.
+    /// `language`, and none otherwise.
     pub fn files_in(&self, language: NarrationLanguage) -> Vec<PinnedFile> {
-        match self.provider {
-            Provider::Cloud => Vec::new(),
-            Provider::Aula | Provider::Phonon if self.speaks(language) => {
-                self.files.iter().map(pinned_file).collect()
-            }
-            Provider::Aula | Provider::Phonon => Vec::new(),
-        }
+        if self.speaks(language) { self.all_files() } else { Vec::new() }
     }
 
-    /// Every file of the voice: its files, or none for the voices of aula-cloud.
+    /// Every file of the voice.
     pub fn all_files(&self) -> Vec<PinnedFile> {
-        match self.provider {
-            Provider::Cloud => Vec::new(),
-            Provider::Aula | Provider::Phonon => self.files.iter().map(pinned_file).collect(),
-        }
+        self.files.iter().map(pinned_file).collect()
     }
 
     /// The notice of a video that this voice speaks, when its licence needs one: a non-commercial
@@ -214,9 +202,9 @@ fn wrong_language(voice: &Voice, language: NarrationLanguage) -> Diagnostic {
 fn run_voices(language: NarrationLanguage) -> impl Iterator<Item = &'static Voice> {
     let default = default_voice(language);
     let first = VOICES.iter().find(move |voice| voice.id == default);
-    first.into_iter().chain(VOICES.iter().filter(move |voice| {
-        voice.id != default && voice.provider != Provider::Cloud && voice.speaks(language)
-    }))
+    first
+        .into_iter()
+        .chain(VOICES.iter().filter(move |voice| voice.id != default && voice.speaks(language)))
 }
 
 /// The files of the voice `id` speaking `language` and of the default voice in that language,
@@ -330,7 +318,6 @@ mod tests {
             let provider = match voice.provider {
                 Provider::Aula => "aula/",
                 Provider::Phonon => "phonon/",
-                Provider::Cloud => "cloud-",
             };
             assert!(voice.id.starts_with(provider));
         }
@@ -415,8 +402,6 @@ mod tests {
             run_voice(Some("cloud-gemini/kore"), "aula/emma", NarrationLanguage::PtBr).unwrap_err();
         assert_eq!(cloud.code.as_deref(), Some("voice-cloud"));
         assert_eq!(cloud.message, "only aula-cloud speaks cloud-gemini/kore");
-        assert!(voice("cloud-gemini/kore").unwrap().speaks(NarrationLanguage::PtBr));
-        assert!(!voice("cloud-aura2/pandora").unwrap().speaks(NarrationLanguage::Es));
     }
 
     #[test]

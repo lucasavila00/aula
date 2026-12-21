@@ -44,7 +44,7 @@ export interface VoicePage extends IsolationPage {
  * The lazy waits, before it starts the request, until the page will not load again for
  * cross-origin isolation (`registerIsolation`), so the first visit downloads the file one time. On a
  * page with `videoMark` the script calls it at once, but not when the page's data names the
- * narrator of the host (aula-cloud: the cues of its build speak, and aula-voice may never run).
+ * URL of the host data (aula-cloud: the cues of its build speak, and aula-voice may never run).
  * When the page will not be isolated,
  * `failed` marks the root element (`ISOLATION_FAIL_MARK`, which the app reads at its start) and
  * throws `config.isolationError`, which reaches the app's error handler (#1315). */
@@ -83,7 +83,7 @@ export function startVoiceRequest(page: VoicePage, config: VoiceRequestConfig): 
   });
   // Marks the request handled before the app reads it: the app awaits the same promise and shows the failure.
   const data = read();
-  const narrated = typeof data === "object" && data != null && typeof Reflect.get(data, "narrator") === "string";
+  const narrated = typeof data === "object" && data != null && typeof Reflect.get(data, "host") === "string";
   if (page.document.documentElement.hasAttribute(config.videoMark) && !narrated) void settled(page.aulaVoice());
   registerIsolation(page, isolated.resolve, () => {
     page.document.documentElement.setAttribute(ISOLATION_FAIL_MARK, "");

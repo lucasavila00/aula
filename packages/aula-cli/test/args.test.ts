@@ -144,7 +144,9 @@ describe("aula", () => {
   });
 
   test("no command takes a folder: --repository <folder> names the repository", () => {
-    for (const command of NAMES) {
+    expect(commandHelp("narrate")).not.toContain("--repository");
+    expectFails(["narrate", ...required("narrate"), "--repository", "fixtures"], "takes no --repository");
+    for (const command of NAMES.filter((name) => name !== "narrate")) {
       expect(usageLine(command).replace("[--thumbnails <folder>]", "")).not.toContain("<folder>");
       expect(commandHelp(command)).toContain("  --repository <folder>");
       expect(parseArgs(command, [...required(command), "--repository", "fixtures"]).values.get("--repository")).toBe(

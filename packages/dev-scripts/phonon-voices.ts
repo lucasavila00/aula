@@ -7,7 +7,7 @@
 // Spanish voices (locales es-mx and es-es), on Phonon 40M es (CC BY-NC 4.0, #1440). The Rust file
 // has the narration languages (their tags, the locales of their voices and the default voice of
 // each), the files of the Phonon models, and each voice: the speaker-named aula voices
-// (`aula/emma`, `aula/dora-pt`, `aula/dora-es`), the voices of aula-cloud, then the Phonon voices,
+// (`aula/emma`, `aula/dora-pt`, `aula/dora-es`), then the Phonon voices,
 // `phonon/<name in lower case, with no accent>`, with their provider, their locale, their name,
 // their gender, their description, the license of their model and their files. It names each file
 // by its SHA-256 (`hosted("…")`); the manifest has the rest. The engine gives it through WIT
@@ -264,13 +264,11 @@ ${model("PHONON_40M_ES", "phonon-40m-es", "Phonon 40M, Spanish (CC BY-NC 4.0: no
 
 /// The voices, by id \`<provider>/<voice>\`: the aula voices (aula's own voice of each
 /// language, named after the Kokoro speaker it learns from: \`aula/emma\`, \`aula/dora-pt\` and
-/// \`aula/dora-es\`; each has its language's aula-voice weight file), the voices of Cloudflare AI
-/// on aula-cloud (\`cloud-aura2/pandora\`, \`cloud-aura2/aquila\` and \`cloud-gemini/kore\`: each
-/// speaks one language, and has no files), then the English voices of Phonon, its Brazilian
+/// \`aula/dora-es\`; each has its language's aula-voice weight file), then the English voices of Phonon, its Brazilian
 /// Portuguese voices and its Spanish voices. The license of each is the license of its model: a
 /// \`CC-BY-NC-4.0\` voice (Phonon 40M) is non-commercial. A Phonon voice's files are the weights,
 /// the tokenizer and the config of its model, then its own file.
-pub(crate) const VOICES: [Voice; ${catalogueVoices.length + AULA_VOICES.length + 3}] = [
+pub(crate) const VOICES: [Voice; ${catalogueVoices.length + AULA_VOICES.length}] = [
 ${[
   ...AULA_VOICES.map((v) =>
     voice({
@@ -284,36 +282,6 @@ ${[
       files: `&[${pinned(aulaVoice(v.prefix))}]`,
     }),
   ),
-  voice({
-    id: "cloud-aura2/pandora",
-    provider: "Cloud",
-    locale: "en-GB",
-    name: "Pandora",
-    gender: "female",
-    description: "Deepgram Aura-2 on Cloudflare AI. Only aula-cloud has it.",
-    license: "Cloudflare AI",
-    files: "&[]",
-  }),
-  voice({
-    id: "cloud-aura2/aquila",
-    provider: "Cloud",
-    locale: "es-MX",
-    name: "Aquila",
-    gender: "male",
-    description: "Deepgram Aura-2 on Cloudflare AI. Only aula-cloud has it.",
-    license: "Cloudflare AI",
-    files: "&[]",
-  }),
-  voice({
-    id: "cloud-gemini/kore",
-    provider: "Cloud",
-    locale: "pt-BR",
-    name: "Kore",
-    gender: "female",
-    description: "Gemini TTS on Cloudflare AI. Only aula-cloud has it.",
-    license: "Cloudflare AI",
-    files: "&[]",
-  }),
   ...catalogueVoices.map((v) => {
     const [weights, tokenizer, config] = ["0", "1", "2"].map((i) => `${modelOf(v)}[${i}]`);
     const file = row(v.filename.replace(/^voices\//, ""), "phonon-voices");

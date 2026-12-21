@@ -24,6 +24,18 @@ use bindings::aula::engine::types::{Diagnostic, Frame, Location, Related, Severi
 struct Component;
 
 impl bindings::Guest for Component {
+    fn local_voices(tag: String) -> Vec<(String, String, String)> {
+        use aula_site::catalog;
+        let Some(language) = catalog::languages().iter().find(|row| row.tag == tag) else {
+            return Vec::new();
+        };
+        catalog::voices()
+            .iter()
+            .filter(|voice| voice.speaks(language.language) && !voice.id.starts_with("cloud-"))
+            .map(|voice| (voice.id.to_owned(), voice.name.to_owned(), voice.description.to_owned()))
+            .collect()
+    }
+
     fn diff_snapshots(base: Option<String>, head: String) -> Result<String, Diagnostic> {
         aula_site::snapshot::diff_snapshots(base.as_deref(), &head).map_err(diagnostic)
     }

@@ -57,7 +57,6 @@ export function buildSteps(metadata: BuildMetadata): readonly { readonly step: s
   if (metadata.result === "failed") return [{ step: "aula check", ms: metadata.times.check }];
   return [
     { step: "aula check", ms: metadata.times.check },
-    ...(metadata.times.narration == null ? [] : [{ step: "narration", ms: metadata.times.narration }]),
     { step: "aula site", ms: metadata.times.site },
   ];
 }

@@ -31,9 +31,7 @@ export type PackageExports = string | null | PackageExports[] | { [key: string]:
  * downloads, and its pin.
  * `language` is the language of the repository (#1459). `voices`: the voices of the dialog of the
  * voices: the voices of the site that speak its language (with `aula site --copy-cdn`, only
- * the voices that it bundles), and the narrator. `narrator`: the voice whose cues the host made
- * (aula-cloud: the voice of its build), which the player starts with and which "Use initial"
- * gives; null: each video's initial voice. `host`: the URL of the host data from the site root
+ * the voices that it bundles). `host`: the URL of the host data from the site root
  * (`"aula-host.json"` in a site of `aula site`, contract 1), which the player reads when the page
  * opens; null in a site of `aula site` or `aula web`, which has none. */
 export interface PageData {
@@ -41,7 +39,6 @@ export interface PageData {
   weights: { url: string; host: string; name: string; bytes: number; sha256: string };
   language: NarrationLanguage;
   voices: string[];
-  narrator: string | null | undefined;
   host: string | null | undefined;
 }
 

@@ -36,7 +36,8 @@ import {
   type AssetsCapability,
   once,
 } from "aula-engine";
-import { CORE, type HttpCapability } from "aula-engine/capability";
+import { getCueBuildMemoized } from "./cloud.ts";
+import type { HttpCapability } from "aula-engine/capability";
 
 import type { SpeechTiming } from "./aula-voice.ts";
 import { cueKeyOf, type TextCue, type VoiceDownload } from "./narrator.ts";
@@ -301,19 +302,6 @@ export async function checkVoiceFiles(
 /** The module of the cue task (cue-task.ts) for aula's worker pool: the source in a checkout, the
  * compiled file next to the chunk of this module in the CLI's bundle. */
 export const CUE_TASK = new URL(import.meta.url.endsWith(".ts") ? "cue-task.ts" : "cue-task.js", import.meta.url);
-
-/** The build of aula that times the cues, kept in `runStorage`: the SHA-256 of the core modules of
- * the engine (aula-voice runs in it) and of the pinned weight files of aula-voice. An update of aula,
- * or a new build of the engine in a checkout, times each cue again. */
-export function getCueBuildMemoized(
-  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
-): Promise<string> {
-  return once(capabilities, "cueBuild", async () => {
-    const { tts } = await getEngineMemoized(capabilities);
-    const core = await Promise.all(Object.values(CORE).map((url) => capabilities.assets.packaged(url)));
-    return tts.cueBuild(core);
-  });
-}
 
 /** What the kept cue times use: aula's files (the build) and the values of the run. The file cache
  * of the cues is read and written by the engine, with the `fs` of the bag when it has one. */

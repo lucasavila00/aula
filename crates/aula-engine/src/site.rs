@@ -36,7 +36,6 @@ fn voice(voice: &catalog::Voice) -> Voice {
         provider: match voice.provider {
             catalog::Provider::Aula => Provider::Aula,
             catalog::Provider::Phonon => Provider::Phonon,
-            catalog::Provider::Cloud => Provider::Cloud,
         },
         locale: voice.locale.to_string(),
         name: voice.name.to_string(),
@@ -136,7 +135,6 @@ fn files_options(options: SiteFilesOptions) -> aula_site::SiteFilesOptions {
         bundled,
         local_assets: options.local_assets,
         cloud: options.cloud,
-        narrator: options.narrator,
         host: options.host,
         diagnostics: options
             .diagnostics
@@ -288,8 +286,7 @@ impl Guest for Component {
     }
 
     fn player_page(template: String, options: PlayerPageOptions) -> Result<String, Diagnostic> {
-        let PlayerPageData { list, weights_url, weights, language, voices, narrator, host } =
-            options.data;
+        let PlayerPageData { list, weights_url, weights, language, voices, host } = options.data;
         let page = aula_site::PlayerPage {
             title: options.title,
             video: options.video,
@@ -301,7 +298,6 @@ impl Guest for Component {
                 weights: pinned(weights),
                 language: language.into(),
                 voices,
-                narrator,
                 host,
             },
         };

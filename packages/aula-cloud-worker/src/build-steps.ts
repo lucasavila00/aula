@@ -6,35 +6,18 @@ import type { BuildVideo } from "aula-cloud-core";
 /** The folder in the Container where `aula site --thumbnails` writes each PNG. */
 export const THUMBNAILS = "/tmp/aula-thumbnails";
 
-/** The host name of the narration of the voice of aula-cloud in the Container. */
-const NARRATION_HOST = "narration";
-
 /** The metadata file of the build, in the repository folder. */
 const METADATA = "aula-build.json";
 
 /** The steps of a build, in the repository: each must pass. */
 export const STEPS: readonly (readonly [string, readonly string[]])[] = [
   ["npm ci", ["npm", "ci"]],
-  [
-    "aula site",
-    [
-      "./node_modules/.bin/aula",
-      "site",
-      "dist",
-      "--narration",
-      "--narrator-url",
-      `http://${NARRATION_HOST}`,
-      "--json-metadata",
-      METADATA,
-      "--thumbnails",
-      THUMBNAILS,
-    ],
-  ],
+  ["aula site", ["./node_modules/.bin/aula", "site", "dist", "--json-metadata", METADATA, "--thumbnails", THUMBNAILS]],
 ];
 
 /** The PNG of each video of the metadata, or the refusal of a missing path or file. */
 export async function readVideoThumbnails(
-  videos: readonly BuildVideo[],
+  videos: readonly Pick<BuildVideo, "id" | "thumbnail">[],
   read: (path: string) => Promise<Uint8Array | null | undefined>,
 ): Promise<
   { readonly refused: string } | { readonly files: readonly { readonly id: string; readonly png: Uint8Array }[] }

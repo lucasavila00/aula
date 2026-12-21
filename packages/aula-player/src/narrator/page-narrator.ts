@@ -3,8 +3,7 @@
 // build (`cue-threads`), so its first sentence plays sooner; the other cues run on the pool with the
 // one-thread build. A page that is not cross-origin isolated after its one isolation reload shows
 // the error screen and plays nothing (#1315); there is no fallback voice. The player lite (the card
-// of aula-cloud) speaks only the voice of its build: a cue of another provider is an error that
-// names it.
+// of aula-cloud) reads only the finished cues of its pre-narrators.
 
 import type { Capabilities } from "@beff/diy";
 import { catalogVoice, type Either, once, type RunStorageCapability, type Voice } from "aula-engine";
@@ -57,9 +56,10 @@ function pageNarrator(capabilities: PoolCapabilities): PageVoice {
   };
   return {
     speak: async (words, id, language, text, signal) => {
+      if (text.preNarrated === true)
+        return getPoolMemoized(capabilities).run(SPEAK, { words, voice: id, language, text }, { signal });
+      if (capabilities.page.player === "lite") throw new Error(`no finished cues for ${id}`);
       const spoken = catalogVoice(await pageCatalog(capabilities), id);
-      if (capabilities.page.player === "lite" && spoken.provider !== "cloud")
-        throw new Error(`the player lite speaks only the voice of its build, not ${id}: open the video on its site`);
       const loads = getVoiceLoadsMemoized(capabilities);
       loads.asked(spoken);
       try {

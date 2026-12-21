@@ -22,6 +22,7 @@
 
 import type { Capabilities } from "@beff/diy";
 
+import { offeredNarrators } from "./host-data.ts";
 import { getBuildClientMemoized } from "./build/page-build.ts";
 import type { PageIo, Site } from "./capabilities.ts";
 import { showCrash, showStale } from "./crash.ts";
@@ -121,7 +122,7 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
     strings,
     site.language,
     site.voices,
-    site.narrator,
+    null,
     capabilities.page.player,
   );
   page.showView("video");
@@ -179,7 +180,12 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
         // The player full reads aula-voice's weight file now, but not on a page whose host
         // narrated (aula-cloud: the cues of its build speak): a voice reads it when it needs it. A
         // failed download goes up to the page's handler. The player lite downloads no voice.
-        if (capabilities.page.player === "full" && site.narrator == null) void capabilities.assets.hosted(site.weights);
+        if (site.host != null) {
+          const offered = offeredNarrators(site.host, effect.name, site.voices);
+          const { narrator } = readSettings(capabilities.settings, offered.voices);
+          page.send({ type: "offer narrators", ...offered, narrator });
+          built.voices(voiceChoice(page.ui.state), player.place());
+        } else if (capabilities.page.player === "full") void capabilities.assets.hosted(site.weights);
         page.pick(effect.name);
         player.choose(effect.name, effect.play);
         if (startAt != null && !startedAt) {
