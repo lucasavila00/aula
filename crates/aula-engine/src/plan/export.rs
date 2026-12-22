@@ -1,6 +1,7 @@
 //! The steps and the ffmpeg arguments of `aula export`.
 
 use aula_diagnostic as d;
+use sha2::{Digest, Sha256};
 
 use crate::bindings::aula::engine::types::{Diagnostic, EmbedKind, NarrationLanguage};
 use crate::bindings::exports::aula::engine::engine::{
@@ -8,6 +9,7 @@ use crate::bindings::exports::aula::engine::engine::{
     ExportClip, ExportDrawn, ExportEvent, ExportNarrating, ExportOptions, ExportSteps, Overlay,
     TimedVideo, VideoClip, VideoFormat,
 };
+use crate::check::{digest_hex, hash_bytes, hash_str, hash_u32};
 
 /// The one resample of the audio to 48 kHz, with a long filter (swresample, in every ffmpeg). A
 /// filter of 64 taps with the cutoff at 0.97 makes a tone at 11 kHz 0.12 dB weaker; 256 taps with
@@ -236,6 +238,41 @@ pub(crate) fn export_plan(
     }
     args.push(options.out.clone());
     Ok(ExportSteps { chapters, audio, concat, captions, ffmpeg: args, srt })
+}
+
+/// The hash of a chapter video (`export-chapter-hash`, contract 1): the SHA-256 of all that makes
+/// its file. Two chapter videos of one hash are the same picture, encoded in the same way, so a
+/// host can keep one and `aula export` can join it with the others without a new encode.
+pub(crate) fn export_chapter_hash(
+    chapter: &ExportChapter,
+    scene: &[u8],
+    renderer: &[u8],
+    ffmpeg: &str,
+) -> String {
+    let mut hash = Sha256::new();
+    hash_bytes(&mut hash, scene);
+    hash_u32(&mut hash, chapter.frames.len() as u32);
+    for frame in &chapter.frames {
+        hash_u32(&mut hash, *frame);
+    }
+    hash_u32(&mut hash, chapter.captions.len() as u32);
+    for caption in &chapter.captions {
+        hash_u32(&mut hash, caption.from);
+        hash_u32(&mut hash, caption.to);
+        for words in [&caption.over.commands, &caption.over.geometry] {
+            hash_u32(&mut hash, words.len() as u32);
+            for word in words {
+                hash_u32(&mut hash, *word);
+            }
+        }
+    }
+    // The path of the file is not in the file: it is a new folder in each run.
+    for argument in chapter.ffmpeg.iter().filter(|argument| **argument != chapter.video) {
+        hash_str(&mut hash, argument);
+    }
+    hash_bytes(&mut hash, renderer);
+    hash_str(&mut hash, ffmpeg);
+    digest_hex(&hash.finalize())
 }
 
 /// The sync check of `aula export` (`export-sync`): the video must be as long as the narration,
@@ -620,6 +657,33 @@ mod tests {
         assert_eq!(captions.len(), 1);
         assert_eq!((captions[0].from, captions[0].to), (0, 89));
         assert!(!captions[0].over.commands.is_empty());
+    }
+
+    #[test]
+    fn the_hash_of_a_chapter_has_all_that_makes_its_file_and_not_its_path() {
+        let plan = |work: &str, height, captions| {
+            let mut options = options(captions, Vec::new());
+            options.work = work.into();
+            options.format = export_format(height, None);
+            export_plan(video(Vec::new()), options).unwrap().chapters.remove(0)
+        };
+        let base = plan("/w", None, CaptionsMode::Track);
+        let hash = |chapter: &ExportChapter| export_chapter_hash(chapter, b"scene", b"wasm", "6.1");
+        let same = hash(&base);
+        assert_eq!(same.len(), 64);
+        assert_eq!(hash(&plan("/other", None, CaptionsMode::Track)), same);
+        let mut frames = base.clone();
+        frames.frames.push(3);
+        for changed in [
+            hash(&frames),
+            hash(&plan("/w", Some(1080), CaptionsMode::Track)),
+            hash(&plan("/w", None, CaptionsMode::Picture)),
+            export_chapter_hash(&base, b"other", b"wasm", "6.1"),
+            export_chapter_hash(&base, b"scene", b"other", "6.1"),
+            export_chapter_hash(&base, b"scene", b"wasm", "7.0"),
+        ] {
+            assert_ne!(changed, same);
+        }
     }
 
     #[test]

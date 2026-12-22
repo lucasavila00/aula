@@ -8,7 +8,7 @@ import type { Capabilities } from "@beff/diy";
 import type { SpawnCapability } from "aula-project/node";
 import { run } from "./process.ts";
 
-/** Runs ffmpeg quietly with `args` (with `input` writing its stdin, when given, through
+/** Runs ffmpeg quietly with `args` and gives its stdout (with `input` writing its stdin, when given, through
  * `run` of process.ts); the error has ffmpeg's message. A missing ffmpeg is the same error on
  * both paths: `ffmpeg is not on the PATH`, with the hint to install it. When `input` throws,
  * ffmpeg stops and the error of `input` comes out. */
@@ -16,7 +16,7 @@ async function ffmpegRun(
   capabilities: Capabilities<SpawnCapability>,
   args: readonly string[],
   input?: ((stdin: Writable) => Promise<void>) | null | undefined,
-): Promise<void> {
+): Promise<string> {
   const options = input == null ? {} : { feed: input };
   const ran = await run(
     capabilities,
@@ -28,10 +28,11 @@ async function ffmpegRun(
     const why = ran.stderr.trim() || ran.signal || `exit status: ${String(ran.code)}`;
     throw new Error(`ffmpeg failed: ${why}`);
   }
+  return ran.stdout;
 }
 
-/** Runs ffmpeg quietly with `args`; the error has ffmpeg's message. */
-export const ffmpeg: (capabilities: Capabilities<SpawnCapability>, args: readonly string[]) => Promise<void> =
+/** Runs ffmpeg quietly with `args` and gives its stdout; the error has ffmpeg's message. */
+export const ffmpeg: (capabilities: Capabilities<SpawnCapability>, args: readonly string[]) => Promise<string> =
   ffmpegRun;
 
 /** Runs ffmpeg quietly with `args`, writing `input` to its stdin; the error has ffmpeg's message.
@@ -40,7 +41,7 @@ export const ffmpegFed: (
   capabilities: Capabilities<SpawnCapability>,
   args: readonly string[],
   input: (stdin: Writable) => Promise<void>,
-) => Promise<void> = ffmpegRun;
+) => Promise<unknown> = ffmpegRun;
 
 /** The length of a media file in seconds, as ffmpeg reports it. */
 export async function duration(capabilities: Capabilities<SpawnCapability>, file: string): Promise<number> {

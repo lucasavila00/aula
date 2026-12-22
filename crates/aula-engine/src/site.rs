@@ -13,7 +13,7 @@ use crate::bindings::exports::aula::engine::site::{
     PinnedFile, PlayerPageData, PlayerPageOptions, Provider, RepositoryInput, RepositoryPlan,
     SeriesPaths, SiteBuilt, SiteContent, SiteFile, SiteFilesOptions, SiteFilesResult, SiteHost,
     SiteOptions, SiteRemoval as WitSiteRemoval, SiteRoot as WitSiteRoot, SiteSource,
-    SiteSourceVideo, SiteVideo, VideoPaths, Voice, VoicePins,
+    SiteSourceVideo, SiteVideo, SpokenVoice, VideoPaths, Voice, VoicePins,
 };
 use aula_site::catalog;
 
@@ -571,9 +571,10 @@ impl Guest for Component {
         given: Option<String>,
         recommended: String,
         language: NarrationLanguage,
-    ) -> Result<Voice, Diagnostic> {
-        catalog::run_voice(given.as_deref(), &recommended, language.into())
-            .map(voice)
+        hosted: bool,
+    ) -> Result<SpokenVoice, Diagnostic> {
+        catalog::run_voice(given.as_deref(), &recommended, language.into(), hosted)
+            .map(|(id, notice)| SpokenVoice { id, notice: notice.map(str::to_string) })
             .map_err(|error| crate::convert::diagnostic(&error))
     }
 

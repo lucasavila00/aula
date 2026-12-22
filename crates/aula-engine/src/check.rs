@@ -18,7 +18,7 @@ use crate::bindings::exports::aula::engine::engine::{
     TimelineEntry, UnclearKind, UnclearWord, WordNote,
 };
 use aula_diagnostic as d;
-use aula_scene::SceneView;
+use aula_scene::{SceneView, binary};
 
 // --- the findings ---------------------------------------------------------------------------
 
@@ -1617,7 +1617,7 @@ pub(crate) fn quoted(s: &str) -> String {
 // --- the snapshot ---------------------------------------------------------------------------
 
 /// `bytes` in lowercase hexadecimal.
-fn digest_hex(bytes: &[u8]) -> String {
+pub(crate) fn digest_hex(bytes: &[u8]) -> String {
     const DIGITS: &[u8; 16] = b"0123456789abcdef";
     let mut out = String::with_capacity(bytes.len() * 2);
     for &byte in bytes {
@@ -1628,12 +1628,12 @@ fn digest_hex(bytes: &[u8]) -> String {
 }
 
 /// Adds `bytes` to `hash`, with their length so that two lists of parts cannot collide.
-fn hash_bytes(hash: &mut Sha256, bytes: &[u8]) {
+pub(crate) fn hash_bytes(hash: &mut Sha256, bytes: &[u8]) {
     hash.update((bytes.len() as u64).to_le_bytes());
     hash.update(bytes);
 }
 
-fn hash_str(hash: &mut Sha256, text: &str) {
+pub(crate) fn hash_str(hash: &mut Sha256, text: &str) {
     hash_bytes(hash, text.as_bytes());
 }
 
@@ -1647,7 +1647,7 @@ fn hash_opt_str(hash: &mut Sha256, text: Option<&str>) {
     }
 }
 
-fn hash_u32(hash: &mut Sha256, n: u32) {
+pub(crate) fn hash_u32(hash: &mut Sha256, n: u32) {
     hash.update(n.to_le_bytes());
 }
 
@@ -1707,22 +1707,44 @@ fn hash_files(hash: &mut Sha256, files: &[Vec<u8>]) {
     }
 }
 
-/// The fingerprint of a chapter: the SHA-256 of its scene, its narration script and the SHA-256 of
-/// each file that it shows (the pictures and the clips).
-fn chapter_fingerprint(scene: &[u8], cues: &[ScriptCue], files: &[Vec<u8>]) -> String {
+/// The fingerprint of a chapter: the SHA-256 of its scene, its narration script, the place of its
+/// clips and the SHA-256 of each file that it shows (the pictures and the clips).
+fn chapter_fingerprint(chapter: &SnapshotChapter) -> String {
     let mut hash = Sha256::new();
     hash_bytes(&mut hash, b"chapter");
-    hash_bytes(&mut hash, scene);
-    hash_script(&mut hash, cues);
-    hash_files(&mut hash, files);
+    hash_bytes(&mut hash, &chapter.scene);
+    hash_script(&mut hash, &chapter.script);
+    hash_u32(&mut hash, chapter.clips.len() as u32);
+    for clip in &chapter.clips {
+        hash_str(&mut hash, &clip.path);
+        hash_opt_str(&mut hash, clip.image.as_deref());
+        hash_u32(&mut hash, clip.at);
+        hash_u32(&mut hash, clip.samples);
+    }
+    hash_files(&mut hash, &chapter.files);
     digest_hex(&hash.finalize())
 }
 
-/// Adds the picture of a scene to `hash`, without the times that come from the narration.
+/// The words of a paint in the data of a segment.
+const PAINT_WORDS: u32 = (size_of::<aula_scene::scene::Paint>() / size_of::<f32>()) as u32;
+
+/// The words of a value of each track of a `raw` segment ([`binary::slot`]): of a shape, and of a
+/// picture.
+const SHAPE_VALUES: [u32; binary::TRACKS] = [3, 2, 2, 3, 1, 3, 1, 1, 2];
+const PICTURE_VALUES: [u32; binary::TRACKS] = [0, 2, 2, 1, 1, 0, 0, 0, 0];
+
+/// Adds the picture of a scene to `hash`, without the times that come from the narration. A `raw`
+/// segment has one key for each frame that changes it, so only the last value of each of its tracks
+/// counts.
 fn hash_picture_scene(hash: &mut Sha256, scene: &[u8]) {
     let Ok(view) = SceneView::new(scene) else {
         hash_bytes(hash, scene);
         return;
+    };
+    let words = |hash: &mut Sha256, first: u32, count: u32| {
+        for at in first..first + count {
+            hash_u32(hash, view.word(at));
+        }
     };
     hash_u32(hash, view.width());
     hash_u32(hash, view.height());
@@ -1735,22 +1757,37 @@ fn hash_picture_scene(hash: &mut Sha256, scene: &[u8]) {
         hash_u32(hash, layer.flags);
         hash_u32(hash, layer.extra);
         hash_u32(hash, layer.segments);
+        let values = if layer.flags & binary::PICTURE == 0 { SHAPE_VALUES } else { PICTURE_VALUES };
         for at in 0..layer.segments {
             let segment = view.segment(layer.first + at);
             hash_u32(hash, segment.kind);
-            hash_u32(hash, segment.data);
             hash_u32(hash, segment.clock);
             hash_u32(hash, segment.rate);
+            // The data of an animation ends with its paints: two when it changes its paint.
+            if let Some(paint) = binary::kind::paint_at(segment.kind) {
+                let paints = match segment.kind {
+                    binary::kind::TRANSFORM | binary::kind::MORPH | binary::kind::BORDER_FILL => 2,
+                    _ => 1,
+                };
+                words(hash, segment.data, paint + paints * PAINT_WORDS);
+                continue;
+            }
+            let (flags, tracks) = view.tracks(segment.data);
+            hash_u32(hash, flags);
+            for (track, count) in tracks.iter().zip(values) {
+                hash_bool(hash, track.count > 0);
+                if track.count > 0 {
+                    words(hash, view.key(track.first + track.count - 1).value, count);
+                }
+            }
         }
     }
-    hash_u32(hash, view.camera_keys() as u32);
-    for index in 0..view.camera_keys() {
-        let key = view.camera_key(index);
-        for value in key.iter().skip(1) {
+    // The first two keys of the camera give its mode: a longer chapter only repeats them.
+    for index in 0..view.camera_keys().min(2) {
+        for value in view.camera_key(index).iter().skip(1) {
             hash_f64(hash, *value);
         }
     }
-    hash_bytes(hash, view.words_bytes());
     hash_u32(hash, view.pictures() as u32);
     for index in 0..view.pictures() {
         let picture = view.picture(index);
@@ -1765,6 +1802,10 @@ fn hash_picture_scene(hash: &mut Sha256, scene: &[u8]) {
         hash_u32(hash, clock.rate);
     }
     hash_u32(hash, view.outlines());
+    for index in 0..view.outlines() {
+        let at = view.outline(index);
+        words(hash, at, view.outline_words(at));
+    }
 }
 
 /// The picture hash of a chapter: the SHA-256 of its scene and of each file that it shows,
@@ -1777,14 +1818,19 @@ fn chapter_picture(scene: &[u8], files: &[Vec<u8>]) -> String {
     digest_hex(&hash.finalize())
 }
 
-/// The head of a video: the SHA-256 of its manifest data (its title, description, narrator and
-/// music), the scene of its title card and the scene of its thumbnail.
+/// The head of a video: the SHA-256 of its manifest data (its title, description, narrator,
+/// language, notice, captions and music), the scene and the narration script of its title card and
+/// the scene of its thumbnail.
 fn head_fingerprint(v: &SnapshotVideo) -> String {
     let mut hash = Sha256::new();
     hash_bytes(&mut hash, b"head");
     hash_str(&mut hash, &v.checked.title);
     hash_opt_str(&mut hash, v.description.as_deref());
     hash_str(&mut hash, &v.narrator);
+    hash_str(&mut hash, aula_site::catalog::NarrationLanguage::from(v.language).tag());
+    hash_opt_str(&mut hash, v.notice.as_deref());
+    hash_bool(&mut hash, v.captions.on);
+    hash.update([v.captions.size as u8, v.captions.colors as u8]);
     match &v.music {
         Some(music) => {
             hash.update([1]);
@@ -1794,6 +1840,7 @@ fn head_fingerprint(v: &SnapshotVideo) -> String {
         None => hash.update([0]),
     }
     hash_bytes(&mut hash, &v.title_card);
+    hash_script(&mut hash, &v.title_script);
     hash_bytes(&mut hash, &v.thumbnail);
     digest_hex(&hash.finalize())
 }
@@ -1819,14 +1866,10 @@ fn snapshot_item_json(item: &CheckedItem) -> J {
 /// One chapter of a snapshot: its id (`name` of the checked chapter), heading, fingerprint,
 /// picture hash, seconds and items.
 fn snapshot_chapter_json(c: &ChapterCheck, extra: Option<&SnapshotChapter>) -> J {
-    let fingerprint = extra.map_or_else(
-        || chapter_fingerprint(&[], &[], &[]),
-        |extra| chapter_fingerprint(&extra.scene, &extra.script, &extra.files),
-    );
-    let picture = extra.map_or_else(
-        || chapter_picture(&[], &[]),
-        |extra| chapter_picture(&extra.scene, &extra.files),
-    );
+    let none = SnapshotChapter { scene: vec![], script: vec![], clips: vec![], files: vec![] };
+    let extra = extra.unwrap_or(&none);
+    let fingerprint = chapter_fingerprint(extra);
+    let picture = chapter_picture(&extra.scene, &extra.files);
     obj(vec![
         ("id", Some(s(&c.name))),
         ("heading", Some(s(&c.heading))),
