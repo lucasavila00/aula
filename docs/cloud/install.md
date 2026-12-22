@@ -123,6 +123,10 @@ A video must start with a cloud voice, so the first build of each video needs th
 | `data` | The database and the git repositories of the projects. Nobody can make them again. | Each day, for example. |
 | `builds` | The sites, the players, the audio and the `aula` programs. A build makes them again. | Not necessary. |
 
+The server runs as the user 1000. A Docker volume has the correct owner. If you use a folder of the computer in its place, give the folder to the user 1000.
+
+Only one server can use the volumes.
+
 To make a backup, stop the server, copy the volume, and start the server:
 
 ```bash
@@ -154,10 +158,6 @@ No video plays until its commit is built again. The home page and the page of a 
 2. Open `<app>/projects/<project>/tree/<commit>`, turn on **Code mode** in the profile menu, and click **Retry**.
 
 Do the same for the commit of each draft that you want to watch.
-
-The server runs as the user 1000. A Docker volume has the correct owner. If you use a folder of the computer in its place, give the folder to the user 1000.
-
-Only one server can use the volumes.
 
 ## Update to a new version
 
