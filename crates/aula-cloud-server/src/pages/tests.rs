@@ -349,8 +349,10 @@ async fn a_project_with_a_version_and_a_draft() {
 
     // The video links.
     let (_, props) = install.page("/r/finance/bonds/?t=5").await;
-    let frame = format!("http://media.test/s/{}/bonds/?t=5", &main[..8]);
-    assert_eq!((&props["title"], &props["frame"]), (&json!("Bonds"), &json!(frame)));
+    assert_eq!(props["title"], "Bonds");
+    let frame = props["frame"].as_str().unwrap();
+    let start = format!("http://media.test/s/{}/bonds/?grant=", &main[..8]);
+    assert!(frame.starts_with(&start) && frame.ends_with("&t=5"), "{frame}");
     let (_, props) = install.page(&format!("/r/finance/@{second}/")).await;
     assert_eq!((&props["video"], &props["title"]), (&json!(""), &json!("Finance course")));
     assert_eq!(install.get("/r/finance/").await.0, StatusCode::SEE_OTHER);

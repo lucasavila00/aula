@@ -208,7 +208,7 @@ async fn a_push_gives_a_video_that_a_person_with_a_grant_watches() {
     let media = install.server.settings.media.url.clone();
     let page = format!("{media}/s/{site}/");
     let (status, _, body) = install.get(&page, &[]).await;
-    assert_eq!((status, &*body), (StatusCode::FORBIDDEN, &b"sign in to watch this video"[..]));
+    assert_eq!((status, &*body), (StatusCode::FORBIDDEN, &b"sign in to watch this video\n"[..]));
     let other = "a".repeat(52);
     let grant = frame_url(&install.server, &other, "").await.unwrap();
     let grant = grant.split_once('?').unwrap().1;

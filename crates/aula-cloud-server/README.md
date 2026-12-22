@@ -36,7 +36,13 @@ needs no backup.
 | `data` | `aula-cloud.sqlite` | The database. |
 | `data` | `repositories/<project>.git` | The git repository of each project. |
 | `builds` | `files/<key>` | The files that never change. The keys are those of `docs/contracts/stored-data.md`. |
-| `builds` | `tmp/` | The files that are being written. |
+| `builds` | `programs/aula-<version>` | The aula program of each version that a repository pins. |
+| `builds` | `tmp/` | The files that are being written, and the work folder of each build. |
+
+## The builds
+
+`src/builds.rs` is the queue, `src/making.rs` makes one build, and `src/media.rs` serves it. The
+server that speaks the cloud voices is another program: `speech` of the settings has its URL.
 
 ## Change a query or a table
 
@@ -54,6 +60,9 @@ cargo sqlx prepare
 
 `src/pages/tests.rs` sends the requests of the web app to a project with a version and a draft. It also
 compares the pages with those that the web app declares (`packages/aula-cloud-core/src/app.ts`).
+
+`src/builds/tests.rs` builds a repository from the push to the player. It starts `target/aula`: run
+`pnpm build:aula` first, then `pnpm test cloud-build`.
 
 The browser tests run the image: the Playwright project `cloud-server-chromium`
 (`packages/web-tests`). `cloud.spec.ts` is one spec for the Worker and for this server. It stops
