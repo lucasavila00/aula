@@ -211,6 +211,7 @@ export const ENGLISH_CATALOG = {
     play: "Play",
     seeSeries: "See the series",
     nextSeries: "Next series",
+    previousVideos: "Previous videos of {series}",
     moreVideos: "Next videos of {series}",
     trail: "Trail",
     seriesCount: { one: "{count} series", other: "{count} series" },

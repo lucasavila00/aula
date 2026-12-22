@@ -10,7 +10,8 @@
 // The component is from the landing page of the player (#1642): its look, its stills and its
 // strings win. `aula-cloud-client` draws the home page and the project page with it too.
 
-import { type MouseEvent, type ReactNode, type RefCallback, useRef, useState } from "react";
+import { type MouseEvent, type ReactNode, type Ref, type RefCallback, type RefObject, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 
 import { Icon } from "./icon.tsx";
 
@@ -41,6 +42,8 @@ export interface PlaylistStrings {
   readonly playFirst: string;
   readonly seeSeries: string;
   readonly nextSeries: string;
+  /** The names of the two arrows of a row. */
+  readonly previousVideos: (series: string) => string;
   readonly moreVideos: (series: string) => string;
   readonly seriesCount: (count: number) => string;
   readonly videosCount: (count: number) => string;
@@ -209,6 +212,41 @@ function Card({
   );
 }
 
+/** An arrow of a row: it moves the cards by most of the width of the row. It shows only when there
+ * are cards past its side. A phone has no arrows: the row moves with the finger. */
+function Arrow({
+  side,
+  ref,
+  small,
+  label,
+  shown,
+  list,
+}: {
+  readonly side: "left" | "right";
+  readonly ref: Ref<HTMLButtonElement>;
+  readonly small: boolean;
+  readonly label: string;
+  readonly shown: boolean;
+  readonly list: RefObject<HTMLOListElement | null | undefined>;
+}) {
+  return (
+    <button
+      ref={ref}
+      type="button"
+      className={`${side === "left" ? "previous left-aula-2" : "more right-aula-2"} absolute ${small ? "top-[46px]" : "top-[59px]"} flex size-11 cursor-pointer items-center justify-center rounded-round border border-page-line bg-page-bg p-0 text-page-fg hover:bg-page-hover max-medium:hidden`}
+      aria-label={label}
+      hidden={!shown}
+      onClick={() => {
+        const row = list.current;
+        const by = (row?.clientWidth ?? 0) * 0.8;
+        row?.scrollBy({ left: side === "left" ? -by : by, behavior: "smooth" });
+      }}
+    >
+      <Icon name={`caret-${side}`} className="size-5" />
+    </button>
+  );
+}
+
 /** The row of a series: its title (a link to its page), its count of videos and "See the series",
  * then its cards in one line that scrolls sideways when they do not fit. */
 function Row({
@@ -231,21 +269,47 @@ function Row({
   readonly onSeries?: PlaylistProps["onSeries"] | null | undefined;
 }) {
   const list = useRef<HTMLOListElement | null | undefined>(null);
-  /** True when the row has cards past its right edge: the arrow shows. */
-  const [more, setMore] = useState(false);
+  const left = useRef<HTMLButtonElement>(null);
+  const right = useRef<HTMLButtonElement>(null);
+  /** True when the row has cards past that edge: the arrow of that side shows. */
+  const [pastLeft, setPastLeft] = useState(false);
+  const [pastRight, setPastRight] = useState(false);
   // A plain ref callback (#1554): it follows the size and the scroll of the row while it is on
   // the page, and stops when React takes the row away.
   const track = (row: HTMLOListElement | null | undefined): (() => void) => {
     list.current = row;
     const view = row?.ownerDocument.defaultView;
     if (row == null || view == null) return () => undefined;
+    const edges = () => ({
+      left: row.scrollLeft > 1,
+      right: row.scrollLeft + row.clientWidth < row.scrollWidth - 1,
+    });
+    const show = (past: ReturnType<typeof edges>): void => {
+      setPastLeft(past.left);
+      setPastRight(past.right);
+    };
+    let last = edges();
     const update = (): void => {
-      setMore(row.scrollLeft + row.clientWidth < row.scrollWidth - 1);
+      const next = edges();
+      if (next.left === last.left && next.right === last.right) return;
+      last = next;
+      // An arrow with the focus that goes away gives the focus to the other arrow.
+      const focused = row.ownerDocument.activeElement;
+      const other =
+        !next.right && focused != null && focused === right.current
+          ? left
+          : !next.left && focused != null && focused === left.current
+            ? right
+            : null;
+      flushSync(() => {
+        show(next);
+      });
+      other?.current?.focus();
     };
     const observer = new view.ResizeObserver(update);
     observer.observe(row);
     row.addEventListener("scroll", update, { passive: true });
-    update();
+    show(last);
     return () => {
       observer.disconnect();
       row.removeEventListener("scroll", update);
@@ -312,18 +376,22 @@ function Row({
             />
           ))}
         </ol>
-        <button
-          type="button"
-          className={`more absolute ${small ? "top-[46px]" : "top-[59px]"} right-aula-2 flex size-11 cursor-pointer items-center justify-center rounded-round border border-page-line bg-page-bg p-0 text-page-fg hover:bg-page-hover max-medium:hidden`}
-          aria-label={strings.moreVideos(series.title)}
-          hidden={!more}
-          onClick={() => {
-            const row = list.current;
-            row?.scrollBy({ left: row.clientWidth * 0.8, behavior: "smooth" });
-          }}
-        >
-          <Icon name="caret-right" className="size-5" />
-        </button>
+        <Arrow
+          side="left"
+          ref={left}
+          small={small}
+          label={strings.previousVideos(series.title)}
+          shown={pastLeft}
+          list={list}
+        />
+        <Arrow
+          side="right"
+          ref={right}
+          small={small}
+          label={strings.moreVideos(series.title)}
+          shown={pastRight}
+          list={list}
+        />
       </div>
     </section>
   );

@@ -22,6 +22,7 @@ const STRINGS: PlaylistStrings = {
   playFirst: "Play the first video",
   seeSeries: "See the playlist",
   nextSeries: "Next playlist",
+  previousVideos: (playlist) => `Previous videos of ${playlist}`,
   moreVideos: (playlist) => `Next videos of ${playlist}`,
   seriesCount: (count) => plural(count, "playlist", "playlists"),
   videosCount: (count) => plural(count, "video", "videos"),
