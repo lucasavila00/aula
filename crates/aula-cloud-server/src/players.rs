@@ -7,7 +7,7 @@
 
 use std::collections::BTreeMap;
 use std::fs::File;
-use std::io::{BufReader, Read as _};
+use std::io::{self, BufReader, Read as _};
 use std::path::Path;
 
 use aula_cloud_build::{Failure, REGISTRY, download};
@@ -62,6 +62,18 @@ fn record(version: &str) -> String {
 /// The key of the file `path` of the player of aula `version`.
 pub fn key(version: &str, path: &str) -> String {
     format!("npm/{version}/{path}")
+}
+
+/// The path of the page of the lite player of aula `version`. A build that passed kept its player.
+pub fn lite(files: &Files, version: &str) -> io::Result<String> {
+    #[derive(Deserialize)]
+    struct Record {
+        lite: String,
+    }
+    let record = files.read(&record(version))?;
+    let record = record.ok_or_else(|| io::Error::other(format!("no player of aula {version}")))?;
+    let Record { lite } = serde_json::from_reader(BufReader::new(record))?;
+    Ok(lite)
 }
 
 /// Makes sure that the store has the player of aula `version`.

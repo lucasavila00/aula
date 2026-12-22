@@ -15,6 +15,10 @@
     "buildsPerPersonPerHour": 30,
     // The builds that run at the same time. Each one can use 4 GiB of memory.
     "buildsAtOnce": 2,
+    // The write tokens of git that the tool remote gives one person in one hour.
+    "tokensPerPersonPerHour": 30,
+    // The MCP tool calls of one person in one hour.
+    "toolCallsPerPersonPerHour": 600,
   },
   // The two volumes. `data` has the database and the git repositories: back it up.
   // `builds` has the files and the programs that a build can make again: it needs no backup.

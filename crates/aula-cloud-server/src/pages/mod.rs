@@ -1,8 +1,9 @@
-//! The web app: its pages, and the pictures of its videos. `aula-cloud-contract` declares the pages, and
-//! the browser renders them.
+//! The web app: its pages, its actions, and the pictures of its videos. `aula-cloud-contract` declares the
+//! pages and the actions, and the browser renders them.
 //!
 //! Each page reads git, the database and the stored files again: nothing is kept between two requests.
 
+mod actions;
 mod builds;
 pub mod changes;
 mod code;
@@ -58,6 +59,14 @@ pub static PAGES: LazyLock<Inertia<WebApp>> = LazyLock::new(|| {
         .page(aula_cloud_contract::DEPLOYMENTS, builds::deployments)
         .page(aula_cloud_contract::BUILD, builds::build)
         .page(aula_cloud_contract::VIDEO, video::video)
+        .action(aula_cloud_contract::CREATE_PROJECT, actions::create)
+        .action(aula_cloud_contract::RENAME_PROJECT, actions::rename)
+        .action(aula_cloud_contract::ARCHIVE_PROJECT, actions::archive)
+        .action(aula_cloud_contract::RENAME_DRAFT, actions::rename_draft)
+        .action(aula_cloud_contract::CLOSE_DRAFT, actions::close)
+        .action(aula_cloud_contract::PUBLISH_DRAFT, actions::publish)
+        .action(aula_cloud_contract::RETRY_BUILD, actions::retry)
+        .action(aula_cloud_contract::SET_CODE_MODE, actions::code_mode)
         .action(aula_cloud_contract::SIGN_OUT, session::sign_out)
 });
 

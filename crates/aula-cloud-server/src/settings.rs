@@ -38,6 +38,10 @@ pub struct Limits {
     pub builds_per_person_per_hour: NonZeroU32,
     /// The builds that run at the same time. The next one waits.
     pub builds_at_once: NonZeroU32,
+    /// The write tokens of git that the tool `remote` gives one person in one hour.
+    pub tokens_per_person_per_hour: NonZeroU32,
+    /// The MCP tool calls of one person in one hour.
+    pub tool_calls_per_person_per_hour: NonZeroU32,
 }
 
 /// The servers of other people that a build downloads from. The tests have their own.

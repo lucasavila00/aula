@@ -13,7 +13,9 @@ use axum::http::request::Parts;
 use chrono::{DateTime, Utc};
 use rmcp::model::{
     CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, Implementation,
-    ListToolsResult, PaginatedRequestParams, ServerCapabilities, ServerConfig, Tool,
+    ListResourcesResult, ListToolsResult, MetaObject, PaginatedRequestParams,
+    ReadResourceRequestParams, ReadResourceResponse, ReadResourceResult, Resource,
+    ResourceContents, ServerCapabilities, ServerConfig, Tool,
 };
 use rmcp::service::RequestContext;
 use rmcp::transport::streamable_http_server::session::never::NeverSessionManager;
@@ -31,7 +33,7 @@ use crate::pages::view::{Project, is_behind, reading};
 use crate::records::{Build, clean_name, current, name_of};
 use crate::server::Server;
 use crate::stored::{BuildResult, End};
-use crate::{builds, speech};
+use crate::{builds, card, speech};
 
 const REPOSITORY_RULE: &str =
     "An ID has 1 to 63 letters, digits, - and _, and starts with a letter or a digit";
@@ -45,6 +47,10 @@ pub fn service(server: Arc<Server>) -> StreamableHttpService<Tools, NeverSession
     StreamableHttpService::new(move || Ok(tools.clone()), Arc::default(), config)
 }
 
+/// The view of the cards of `show`: the host of the chat reads it and gives it their data.
+const CARD_URI: &str = "ui://aula-cloud/videos.html";
+const CARD_TYPE: &str = "text/html;profile=mcp-app";
+
 /// The tools of an install.
 #[derive(Clone)]
 pub struct Tools {
@@ -52,12 +58,22 @@ pub struct Tools {
 }
 
 /// The text of a tool, or why it refuses the call. The agent reads the two.
-type Answer = Result<Result<String, String>, Failure>;
+type Answer<T = String> = Result<Result<T, String>, Failure>;
 
 #[derive(Deserialize)]
 struct RemoteInput {
     repository: String,
     name: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct ShowInput {
+    links: Vec<String>,
+}
+
+#[derive(Deserialize)]
+struct WatchInput {
+    link: String,
 }
 
 #[derive(Deserialize)]
@@ -72,7 +88,7 @@ impl ServerHandler for Tools {
             .trim_end()
             .replace("{app}", &settings.app.url)
             .replace("{language}", &settings.language);
-        ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
+        ServerConfig::new(ServerCapabilities::builder().enable_tools().enable_resources().build())
             .with_server_info(Implementation::new("aula-cloud", "1.0.0"))
             .with_instructions(instructions)
     }
@@ -105,7 +121,56 @@ impl ServerHandler for Tools {
                 json!({ "build": text("The build id from list.") }),
                 &["build"],
             ),
+            tool(
+                "show",
+                include_str!("mcp/show.txt"),
+                json!({ "links": {
+                    "type": "array",
+                    "items": { "type": "string" },
+                    "minItems": 1,
+                    "maxItems": card::MOST,
+                    "description": "The links of the videos, as list gave them.",
+                } }),
+                &["links"],
+            )
+            .with_meta(meta(json!({ "ui": { "resourceUri": CARD_URI } }))),
+            // Only a card calls it: the model never sees its token.
+            tool(
+                "watch",
+                "Gives the URL of the files of the video of a link, with a token of one hour, and the URL of its player; or says that the build of the link is loading or failed. Only the card of show calls it, on a click on Play.",
+                json!({ "link": text("The link of the video, as the card shows it.") }),
+                &["link"],
+            )
+            .with_meta(meta(json!({ "ui": { "resourceUri": CARD_URI, "visibility": ["app"] } }))),
         ]))
+    }
+
+    async fn list_resources(
+        &self,
+        _: Option<PaginatedRequestParams>,
+        _: RequestContext<RoleServer>,
+    ) -> Result<ListResourcesResult, ErrorData> {
+        let view = Resource::new(CARD_URI, "videos").with_title("The videos");
+        Ok(ListResourcesResult::with_all_items(vec![view.with_mime_type(CARD_TYPE)]))
+    }
+
+    async fn read_resource(
+        &self,
+        request: ReadResourceRequestParams,
+        _: RequestContext<RoleServer>,
+    ) -> Result<ReadResourceResponse, ErrorData> {
+        if request.uri != CARD_URI {
+            let message = format!("Resource {} not found", request.uri);
+            return Err(ErrorData::resource_not_found(message, None));
+        }
+        let Server { web_app, settings, .. } = &*self.server;
+        // A card loads the player and the video from the media origin only.
+        let media = [&settings.media.url];
+        let csp = json!({ "resourceDomains": media, "connectDomains": media });
+        let view = ResourceContents::text(&web_app.card, CARD_URI)
+            .with_mime_type(CARD_TYPE)
+            .with_meta(meta(json!({ "ui": { "csp": csp } })));
+        Ok(ReadResourceResult::new(vec![view]).into())
     }
 
     async fn call_tool(
@@ -117,6 +182,7 @@ impl ServerHandler for Tools {
         let person: &Person =
             person.ok_or_else(|| ErrorData::internal_error("the call has no person", None))?;
         let input = call.arguments.unwrap_or_default();
+        let mut data = None;
         let answer = match &*call.name {
             "voices" => self.voices(),
             "list" => self.list().await,
@@ -126,6 +192,14 @@ impl ServerHandler for Tools {
             },
             "retry" => match read(input) {
                 Ok(input) => self.retry(person, input).await,
+                Err(reason) => Ok(Err(reason)),
+            },
+            "show" => match read::<ShowInput>(input) {
+                Ok(input) => keep(card::show(&self.server, &input.links).await, "show", &mut data),
+                Err(reason) => Ok(Err(reason)),
+            },
+            "watch" => match read::<WatchInput>(input) {
+                Ok(input) => keep(card::watch(&self.server, &input.link).await, "watch", &mut data),
                 Err(reason) => Ok(Err(reason)),
             },
             other => {
@@ -138,11 +212,32 @@ impl ServerHandler for Tools {
         })?;
         let text = |text: String| vec![ContentBlock::text(text)];
         Ok(match answer {
-            Ok(message) => CallToolResult::success(text(message)),
+            Ok(message) => {
+                let mut result = CallToolResult::success(text(message));
+                result.structured_content = data;
+                result
+            }
             Err(reason) => CallToolResult::error(text(reason)),
         }
         .into())
     }
+}
+
+/// The text of a tool of the cards. Its data goes to `data`.
+fn keep(answer: Answer<card::Told>, tool: &str, data: &mut Option<Value>) -> Answer {
+    Ok(match answer? {
+        Ok(told) => {
+            *data = Some(told.data);
+            Ok(told.text)
+        }
+        Err(why) => Err(format!("{tool} refused:\n{why}")),
+    })
+}
+
+/// The `_meta` of a tool or a resource.
+fn meta(value: Value) -> MetaObject {
+    let Value::Object(fields) = value else { unreachable!("each `_meta` here is an object") };
+    MetaObject(fields)
 }
 
 fn tool(name: &'static str, description: &'static str, fields: Value, required: &[&str]) -> Tool {

@@ -5,8 +5,8 @@ use std::collections::HashMap;
 
 use aula_cloud_contract::{
     BranchPath, BranchProps, BranchRow, BranchVideo, BranchVideoPath, BranchesProps, CommitDetail,
-    CommitPath, CommitProps, CommitRow, CommitsProps, CommitsQuery, DiffFrom, RepositoryPath,
-    VideoDiffProps, ViewQuery,
+    CommitPath, CommitProps, CommitRow, CommitsProps, CommitsQuery, DiffFrom, PageView,
+    RepositoryPath, VideoDiffProps, ViewQuery,
 };
 use aula_git_server::{CommitId, DraftState, Version};
 use aula_inertia::{Reply, Request, redirect};
@@ -92,22 +92,32 @@ pub async fn draft(
     query: ViewQuery,
 ) -> Result<BranchProps, Reply> {
     let view = View::of(&app, &request).await?;
-    let server = &app.server;
+    draft_page(&view, &path, query.view.unwrap_or_default(), None).await
+}
+
+/// The page of a draft. `refused` says why its action was refused.
+pub async fn draft_page(
+    view: &View,
+    path: &BranchPath,
+    shown: PageView,
+    refused: Option<String>,
+) -> Result<BranchProps, Reply> {
+    let server = &view.server;
     let project = view.project(&path.repository)?;
-    let (repository, branch) = (&project.id, path.branch);
+    let (repository, branch) = (&project.id, path.branch.as_str());
     if branch == "main" {
         return Err(redirect(project_href(repository)));
     }
-    let head = project.refs.branch(&branch).ok_or_else(|| missing("no draft at this link"))?;
+    let head = project.refs.branch(branch).ok_or_else(|| missing("no draft at this link"))?;
     let commit = head.as_str();
     let versions = project.versions()?;
     let builds = server.builds_of(repository, commit).await?;
     let passed = current(&builds);
-    let shown = match passed {
+    let older = match passed {
         Some(_) => None,
-        None => server.newest_passed(repository, &branch).await?,
+        None => server.newest_passed(repository, branch).await?,
     };
-    let current_videos = match passed.or(shown.as_ref()) {
+    let current_videos = match passed.or(older.as_ref()) {
         Some(build) => server.tab_videos(build)?,
         None => None,
     };
@@ -121,7 +131,7 @@ pub async fn draft(
         .map(|video| (video.video, video.link))
         .collect();
     let videos = server.videos(passed, Some(commit))?.into_iter();
-    let href = |video: &str| Some(video_href(repository, &branch, video));
+    let href = |video: &str| Some(video_href(repository, branch, video));
     let changes = server.changes(&project, &versions, commit, None, href).await?;
     let author = reading(|| project.commit(head))?.map(|commit| commit.author);
     let squashed = reading(|| project.squashed(head, &versions))?;
@@ -132,11 +142,11 @@ pub async fn draft(
     Ok(BranchProps {
         bar: view.bar_of_project(repository),
         repository: repository.clone(),
-        name: server.branch_name(repository, &branch).await?,
+        name: server.branch_name(repository, branch).await?,
         commit: commit.to_owned(),
         time: author.as_ref().map(|author| iso_time(author.time)).unwrap_or_default(),
         author: author.map(|author| author.name).unwrap_or_default(),
-        state: state_of(&project, &versions, &branch, head),
+        state: state_of(&project, &versions, branch, head),
         version: version.map(|version| version.number),
         check: server.check(&builds)?,
         retryable: retryable(&builds),
@@ -151,10 +161,10 @@ pub async fn draft(
             changes.as_ref().and_then(|changes| changes.base.as_deref()),
         ),
         changes,
-        refused: None,
+        refused,
         behind: behind(server, site.as_ref()),
-        view: query.view.unwrap_or_default(),
-        branch,
+        view: shown,
+        branch: branch.to_owned(),
     })
 }
 

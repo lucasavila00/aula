@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO builds (id, repository, branch, \"commit\", n, state, site, created_at, queued_at, ended_at)\n           SELECT ?1, ?2, 'main', ?3, 1, 'passed', ?4, now.at, now.at, now.at\n           FROM (SELECT strftime('%Y-%m-%dT%H:%M:%fZ', 'now') AS at) AS now\n           WHERE TRUE ON CONFLICT DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "1ff29ba338f1929d87218d5fd60dc4bf95ef70efd91d1dc73315455deb50e1df"
+}

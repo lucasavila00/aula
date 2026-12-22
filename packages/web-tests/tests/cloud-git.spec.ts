@@ -16,10 +16,12 @@ import {
   signIn,
   test,
   tool,
+  webSession,
 } from "../cloud-setup.ts";
 
-// The git remote of the Docker image of aula-cloud (crates/aula-cloud-server), with the tools of MCP: what
-// cloud.spec.ts checks on the Worker after the steps that this server can do. When LAST_STEP is after the
+// The git remote of the Docker image of aula-cloud (crates/aula-cloud-server), with the tools of MCP, and
+// the actions of the web app that need no build: what cloud.spec.ts checks on the Worker after the steps
+// that this server can do. When LAST_STEP is after the
 // pushes of cloud.spec.ts, that spec checks it on the two servers: delete this file.
 
 /** The line of `list` with the page of a draft. */
@@ -28,7 +30,8 @@ const draftPage = (branch: string) => `    draft page: ${APP}/projects/finance/d
 test("a person makes a repository with the tool remote, and pushes drafts to it", async ({ context, cloud }) => {
   test.setTimeout(120_000);
   await using temp = await mkdtempDisposable(join(tmpdir(), "aula-cloud-git-"));
-  await using installed = await installImage(temp.path, ISSUER, LOW_LIMITS, null);
+  const limits = { ...LOW_LIMITS, tokensPerPersonPerHour: 20, toolCallsPerPersonPerHour: 1000 };
+  await using installed = await installImage(temp.path, ISSUER, limits, null);
   await cloud.issuer;
   const work = join(temp.path, "finance");
   const header = `http.${APP}/git/.extraHeader`;
@@ -108,6 +111,27 @@ test("a person makes a repository with the tool remote, and pushes drafts to it"
       "this request has two Authorization headers",
     );
     gitOk(work, "fetch", "origin");
+
+    // The web app: a new project, and Close of a draft.
+    await webSession(context);
+    const page = await context.newPage();
+    await page.goto(`${APP}/`);
+    await page.getByRole("button", { name: "New project", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "New project" });
+    const name = dialog.getByRole("textbox", { name: "Name", exact: true });
+    await name.fill("Finance");
+    await dialog.getByRole("button", { name: "Create project" }).click();
+    const address = dialog.getByRole("textbox", { name: "Address", exact: true });
+    await expect(address).toHaveAccessibleDescription("Another project has this address. Change it.");
+    await address.fill("safety");
+    await name.fill("Safety training");
+    await dialog.getByRole("button", { name: "Create project" }).click();
+    await page.waitForURL(`${APP}/projects/safety`);
+    await expect(page.getByRole("heading", { level: 1, name: "Safety training", exact: true })).toBeVisible();
+    await page.goto(`${APP}/projects/finance/drafts/second`);
+    await page.getByRole("button", { name: "Close", exact: true }).click();
+    await page.waitForURL(`${APP}/projects/finance/drafts`);
+    await expect.poll(list).toContain("  1 draft published or closed");
   }
 
   // A stop and a start of the server keep the repositories and the tokens.
@@ -118,9 +142,9 @@ test("a person makes a repository with the tool remote, and pushes drafts to it"
       "Finance course (finance): no version yet",
       `  two columns (maria/two-columns) @${first}`,
       draftPage("maria/two-columns"),
-      `  a second draft (second) @${second}`,
-      draftPage("second"),
+      "  1 draft published or closed",
       "other (other): no version yet",
+      "Safety training (safety): no version yet",
     ].join("\n"),
   );
 });

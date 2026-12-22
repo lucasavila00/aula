@@ -58,7 +58,7 @@ impl End {
 /// What each chapter of a build says and shows. The diff of two of them is what a version changes.
 #[derive(Deserialize, Serialize)]
 pub struct Snapshot {
-    aula: String,
+    pub aula: String,
     pub videos: Vec<SnapshotVideo>,
 }
 

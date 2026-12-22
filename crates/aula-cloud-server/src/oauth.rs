@@ -26,17 +26,19 @@ use serde_json::{Value, json};
 
 pub use self::authorize::{authorize, callback};
 use crate::answer::Failure;
+use crate::limits::limited;
 use crate::mcp;
 use crate::server::Server;
 use crate::session::{id_of, now};
 
 /// The most bytes of a request of a client.
-const MOST_BYTES: usize = 1024 * 1024;
+pub const MOST_BYTES: usize = 1024 * 1024;
 
 /// The routes of the clients: the OAuth server, and the MCP server behind it.
 pub fn router(server: &Arc<Server>) -> Router {
     let tools = Router::new()
         .route_service("/mcp", mcp::service(server.clone()))
+        .route_layer(middleware::from_fn_with_state(server.clone(), limited))
         .route_layer(middleware::from_fn_with_state(server.clone(), signed_in));
     // A client in a browser reads these from its own origin.
     let open = Router::new()

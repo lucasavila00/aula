@@ -114,7 +114,91 @@ pages! {
 }
 
 actions! {
+    CREATE_PROJECT: "/actions/project/create" (CreateProject),
+    RENAME_PROJECT: "/actions/project/rename" (RenameProject),
+    ARCHIVE_PROJECT: "/actions/project/archive" (ArchiveProject),
+    RENAME_DRAFT: "/actions/draft/rename" (RenameDraft),
+    PUBLISH_DRAFT: "/actions/draft/publish" (PublishDraft),
+    CLOSE_DRAFT: "/actions/draft/close" (CloseDraft),
+    RETRY_BUILD: "/actions/build/retry" (RetryBuild),
+    SET_CODE_MODE: "/actions/code-mode" (SetCodeMode),
     SIGN_OUT: "/actions/sign-out" (SignOut),
+}
+
+/// Makes the repository with the id `repository` and the name `name`.
+#[derive(Deserialize, TS)]
+pub struct CreateProject {
+    pub repository: String,
+    pub name: String,
+}
+
+/// Gives the repository the name `name`. Its id never changes.
+#[derive(Deserialize, TS)]
+pub struct RenameProject {
+    pub repository: String,
+    pub name: String,
+    /// The page to show again.
+    pub back: String,
+}
+
+/// Archives the repository.
+#[derive(Deserialize, TS)]
+pub struct ArchiveProject {
+    pub repository: String,
+}
+
+/// Gives the draft `branch` the name `name`.
+#[derive(Deserialize, TS)]
+pub struct RenameDraft {
+    pub repository: String,
+    pub branch: String,
+    pub name: String,
+}
+
+/// Publishes the draft.
+#[derive(Deserialize, TS)]
+pub struct PublishDraft {
+    pub repository: String,
+    pub branch: String,
+    /// The head of the draft that the page showed.
+    pub commit: String,
+    /// The commit of `main` that the changes of the page are from, or `none`.
+    pub base: String,
+}
+
+/// Closes the draft.
+#[derive(Deserialize, TS)]
+pub struct CloseDraft {
+    pub repository: String,
+    pub branch: String,
+    /// The head of the draft that the page showed.
+    pub commit: String,
+}
+
+/// Starts a new build of the commit of a build.
+#[derive(Deserialize, TS)]
+pub struct RetryBuild {
+    pub repository: String,
+    pub commit: String,
+    pub n: f64,
+    pub redirect: AfterRetry,
+}
+
+/// The page to show after a retry.
+#[derive(Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum AfterRetry {
+    Build,
+    Commit,
+}
+
+/// Turns code mode on or off.
+#[derive(Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct SetCodeMode {
+    pub code_mode: bool,
+    /// The page to show again.
+    pub back: String,
 }
 
 /// The action **Sign out**: ends the session in the app and at the issuer. It has no fields.

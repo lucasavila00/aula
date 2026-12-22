@@ -106,7 +106,7 @@ impl Server {
 
 /// The commit that the changes of `commit` are from: the base of its version, or the newest version in
 /// the history of a draft.
-fn base_of(
+pub fn base_of(
     project: &Project,
     versions: &[Version],
     commit: &str,
