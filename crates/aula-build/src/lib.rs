@@ -42,16 +42,9 @@
 //!
 //! ### `fs`
 //!
-//! The caller gives one of two values:
-//!
-//! | Value | What the code reaches |
-//! | --- | --- |
-//! | `Disk` | The disk, as a program of the person: for the `aula` command |
-//! | `Folders` | The files in some folders: for the code of other people |
-//!
-//! With `Folders`, a path is absolute. A path that leaves the folders, through `..` or a link, is an
-//! error ([cap-std](https://docs.rs/cap-std) resolves each path). A link is followed only when it is
-//! relative and stays in its folder.
+//! The caller gives `Disk`, the whole disk, or `Folders`, some folders and nothing else.
+//! [ADR 45](../../docs/adr/45-files-of-the-cli-and-the-cloud.md) says which program gives which, and
+//! what a link does in each. [cap-std](https://docs.rs/cap-std) resolves the paths of `Folders`.
 //!
 //! An error has the path in its message, and the `code` that Node gives (`ENOENT`).
 //!

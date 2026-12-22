@@ -1,0 +1,29 @@
+# ADR 45: The CLI reads the disk; aula-cloud reads only its folders
+
+The code of aula and of the videos runs in a V8 isolate of the build host ([`crates/aula-build`](../../crates/aula-build)). The isolate has no global that reaches a file. Only the function `run(args, host)` of aula gets `host`, and `host.fs` reads and writes the files. aula does not give `host` to the code of a video.
+
+The program that starts the isolate chooses the files:
+
+| Program | Files | Value |
+| --- | --- | --- |
+| The `aula` command | All the files of the disk that the person can read or write | `Disk` |
+| aula-cloud | Only the folders that the server gives | `Folders` |
+
+## The CLI
+
+Links that leave the repository work: `npm link`, the store of pnpm and absolute links.
+
+Why: the person trusts their own repository, and a command must work in each folder where Node and the package managers work.
+
+## aula-cloud
+
+A path that leaves the folders is an error. This is also so for a link: its target must be a relative path, and must stay in the same folder of the server. An absolute link is an error, also when its target is in the folder.
+
+Why: the repositories come from other people, and the server holds the files of all the projects.
+
+The rule of `host` is not sufficient for this. The code of a video and the code of aula are in one isolate, so the code of a video can change the JavaScript functions that aula uses. `Folders` is outside the isolate: the code cannot change it.
+
+## What follows
+
+- The two values have the same functions, and an error has the same code: the code that Node gives, for example `ENOENT`. A path that leaves the folders has the code `EACCES`.
+- A repository that has a link to a folder outside its checkout builds on a computer. It does not build in aula-cloud if the build reads that link. The error names the path.
