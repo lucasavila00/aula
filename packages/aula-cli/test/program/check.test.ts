@@ -165,7 +165,8 @@ test(
       "not-entry/theme.ts": NO_THEME,
       "not-entry/index.ts": 'export default { title: "Not a video" };\n',
     });
-    const lines = async (...args: string[]): Promise<string> => `$ aula ${args.join(" ")}\n${said(await wrong.run(args))}`;
+    const lines = async (...args: string[]): Promise<string> =>
+      `$ aula ${args.join(" ")}\n${said(await wrong.run(args))}`;
     const inFindings = ["--repository", path.relative(wrong.cwd, FINDINGS)];
     const texts: string[] = [];
     for (const folder of ["none", "no-entry", "no-theme", "language", "extra", "cloud", "not-entry"])
@@ -190,7 +191,9 @@ test(
         "<fixtures>",
       ),
     );
-    await expect(texts.join("\n").replaceAll(wrong.cwd, "<repository>")).toMatchFileSnapshot("__snapshots__/wrong-commands.txt");
+    await expect(texts.join("\n").replaceAll(wrong.cwd, "<repository>")).toMatchFileSnapshot(
+      "__snapshots__/wrong-commands.txt",
+    );
   },
 );
 

@@ -91,35 +91,30 @@ const postBuild = (build: BuildStart, message: FromBuild, transfer: Transferable
 /** The questions about the page's files that wait for their answer, by their id. */
 let asked = 0;
 const answers = new Map<number, (answer: FilesAnswer) => void>();
-const ask = (tree: number, question: FilesQuestion): Promise<FilesAnswer> => {
+const ask = (question: FilesQuestion): Promise<FilesAnswer> => {
   const send = (build: BuildStart): Promise<FilesAnswer> => {
     const id = asked++;
     const { promise, resolve } = Promise.withResolvers<FilesAnswer>();
     answers.set(id, resolve);
-    postBuild(build, { kind: "files", id, tree, question }, []);
+    postBuild(build, { kind: "files", id, question }, []);
     return promise;
   };
   return openBuild == null ? buildPorts.promise.then(send) : send(openBuild);
 };
 
-/** The snapshots of the page's files: the page answers each question from the files of its
- * snapshot. */
-let trees = 0;
-const files = (): WorkspaceFiles => {
-  const tree = trees++;
-  return {
-    videos: async () => {
-      const answer = await ask(tree, { kind: "videos" });
-      if (answer.kind !== "videos") throw new Error(`the page answered ${answer.kind} to a question of the site list`);
-      return answer.result;
-    },
-    file: async (video, path) => {
-      const answer = await ask(tree, { kind: "file", video, path });
-      if (answer.kind !== "file")
-        throw new Error(`the page answered ${answer.kind} to a read of ${path} of the video ${video}`);
-      return answer.bytes;
-    },
-  };
+/** The page's files: the page answers each question. */
+const files: WorkspaceFiles = {
+  videos: async () => {
+    const answer = await ask({ kind: "videos" });
+    if (answer.kind !== "videos") throw new Error(`the page answered ${answer.kind} to a question of the site list`);
+    return answer.result;
+  },
+  file: async (video, path) => {
+    const answer = await ask({ kind: "file", video, path });
+    if (answer.kind !== "file")
+      throw new Error(`the page answered ${answer.kind} to a read of ${path} of the video ${video}`);
+    return answer.bytes;
+  },
 };
 
 /** The ports of the build, or the slot when the build has not opened yet. */
@@ -211,7 +206,7 @@ const capabilities: Capabilities<BuildTaskIo | CloudCuesCapability | NarratorCap
         return voiceOf(openBuild).workers(provider);
       },
     },
-    workspace: { open: files },
+    workspace: files,
     modules,
     stage: (stage) => {
       const send = (build: BuildStart): void => {

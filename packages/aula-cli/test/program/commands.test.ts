@@ -75,15 +75,19 @@ two-columns: 1 errors, 0 warnings, 0 open moves, 0 notes
 // #861: a transform of a group of many objects into a path of many points stored the outline of each object
 // on each frame of the move, and the preview stopped. The fixture changes 301 lines into one polyline of 600
 // points over 6 s, then the same lines into 257 lines.
-test("preview draws 301 lines that become a polyline of 600 points", { tags: ["program"], timeout: 60_000 }, async () => {
-  await using temp = await temporary();
-  const out = temp.at("out");
-  const cwd = path.join(ROOT, "packages/aula-cli/test/fixtures/large-morph");
-  const drawn = await aula(["preview", out, "1"], { cwd, out, input: "", env: NO_PROGRAMS });
-  expect(drawn).toMatchObject({ code: 0, stderr: "" });
-  const sheets = ["stills/sheet-00.png", "motion/sheet-00.png", "motion/sheet-01.png", "motion/sheet-02.png"];
-  expect([...drawn.files.keys()]).toEqual(expect.arrayContaining(sheets.map((file) => `lines-into-a-wave/${file}`)));
-});
+test(
+  "preview draws 301 lines that become a polyline of 600 points",
+  { tags: ["program"], timeout: 60_000 },
+  async () => {
+    await using temp = await temporary();
+    const out = temp.at("out");
+    const cwd = path.join(ROOT, "packages/aula-cli/test/fixtures/large-morph");
+    const drawn = await aula(["preview", out, "1"], { cwd, out, input: "", env: NO_PROGRAMS });
+    expect(drawn).toMatchObject({ code: 0, stderr: "" });
+    const sheets = ["stills/sheet-00.png", "motion/sheet-00.png", "motion/sheet-01.png", "motion/sheet-02.png"];
+    expect([...drawn.files.keys()]).toEqual(expect.arrayContaining(sheets.map((file) => `lines-into-a-wave/${file}`)));
+  },
+);
 
 // Each chapter of fixtures/m-gallery draws one area of `m` and has one still, and `stills/` has its picture.
 // After an intended change, run `pnpm aula preview <out> --video m-gallery --no-guides` in fixtures/ and

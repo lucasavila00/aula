@@ -41,7 +41,6 @@
 //! | `draw` | Draws the frames of a scene to PNG files and videos, in native code |
 //! | `ffmpeg(args)` | Runs ffmpeg, and gives a promise of its exit code and its output |
 //! | `fetch(url, { method, headers, body })` | Sends a request to a URL that the caller permits |
-//! | `listen`, `watch`, `stopped` | A server, the changes of a folder, and the signal that stops the program, for `aula dev`: the caller does them, or refuses |
 //! | `importModule(url, source)` | Runs a module that the code made, and gives a promise of its exports |
 //!
 //! ### `fs`
@@ -151,12 +150,9 @@ mod proxy;
 mod run;
 mod web;
 
-use std::any::Any;
 use std::collections::BTreeMap;
 use std::fmt;
 use std::io;
-use std::net::SocketAddr;
-use std::path::Path;
 use std::process::Command;
 use std::sync::Arc;
 use std::time::Duration;
@@ -165,7 +161,6 @@ pub use files::{Disk, Files, Folders, Kind};
 pub use host::error_text;
 
 use aula_install::StepResult;
-use tokio::sync::{mpsc, oneshot};
 
 /// A program: its code, and the limits of a run.
 #[derive(Clone, Copy, Debug)]
@@ -242,27 +237,6 @@ pub trait Host {
     fn files(&self) -> Arc<dyn Files>;
     /// The URLs that the code can send a request to.
     fn may_fetch(&self) -> MayFetch;
-    /// Serves HTTP at the address (port 0 picks a free port) until the drop of `running`, and gives each
-    /// request to `requests`.
-    ///
-    /// # Errors
-    ///
-    /// The port cannot be had, or this host does not serve.
-    fn listen(&mut self, at: SocketAddr, requests: Requests) -> io::Result<Server>;
-    /// Watches the files directly in `folder` until the drop of the value: calls `changed` with the path of
-    /// a file that is written, made, removed or renamed, or with `folder` when the change has no file or the
-    /// folder went away. `None`: the folder is not there.
-    ///
-    /// # Errors
-    ///
-    /// The folder cannot be watched, or this host does not watch.
-    fn watch(&mut self, folder: &Path, changed: Changed) -> io::Result<Option<Box<dyn Any>>>;
-    /// Calls `then` one time when the person stops the program.
-    ///
-    /// # Errors
-    ///
-    /// No person can stop this host.
-    fn stopped(&mut self, then: Box<dyn FnOnce() + Send>) -> io::Result<()>;
     /// The command that starts ffmpeg, with no argument: `Command::new("ffmpeg")` for the one on the
     /// PATH. The code gives the arguments, and with them ffmpeg reads and writes each file that this
     /// process can. So a server that builds code of other people gives an error.
@@ -276,51 +250,6 @@ pub trait Host {
 /// Whether the code can send a request to a URL, which has its scheme and its host in lower case. It is
 /// asked for the URL of each redirect too.
 pub type MayFetch = Arc<dyn Fn(&str) -> bool + Send + Sync>;
-
-/// Gives a request to the code.
-pub type Requests = Box<dyn Fn(Request) + Send + Sync>;
-
-/// Gives the path of a change to the code.
-pub type Changed = Box<dyn Fn(&Path) + Send>;
-
-/// A server that listens.
-pub struct Server {
-    /// The port that it has.
-    pub port: u16,
-    /// The drop closes the port, and each connection.
-    pub running: Box<dyn Any>,
-}
-
-/// A request to a server.
-#[derive(Debug)]
-pub struct Request {
-    /// `GET`.
-    pub method: String,
-    /// The path and the query.
-    pub target: String,
-    /// Takes the answer. The drop of its receiver says that the client went away.
-    pub answer: oneshot::Sender<Answer>,
-}
-
-/// The answer to a request.
-#[derive(Debug)]
-pub struct Answer {
-    /// The status code.
-    pub status: u16,
-    /// The headers, by name.
-    pub headers: Vec<(String, String)>,
-    /// The body.
-    pub body: Body,
-}
-
-/// The body of an answer.
-#[derive(Debug)]
-pub enum Body {
-    /// All the bytes.
-    All(Vec<u8>),
-    /// The parts, as the code writes them. The drop of the receiver says that the client went away.
-    Open(mpsc::UnboundedReceiver<String>),
-}
 
 /// The environment of a run.
 #[derive(Clone, Debug, Default)]

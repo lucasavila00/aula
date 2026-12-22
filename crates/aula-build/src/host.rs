@@ -33,9 +33,6 @@ pub fn object<'s>(scope: &mut v8::PinScope<'s, '_>) -> v8::Local<'s, v8::Object>
     method(scope, host, "importModule", import_module);
     method(scope, host, "install", install);
     method(scope, host, "fetch", outside::fetch);
-    method(scope, host, "listen", outside::listen);
-    method(scope, host, "watch", outside::watch);
-    method(scope, host, "stopped", outside::stopped);
 
     let fs = v8::Object::new(scope);
     method(scope, fs, "readFile", read_file);
@@ -146,9 +143,8 @@ pub fn error_text(error: &io::Error, call: &str) -> String {
 }
 
 /// The text of Node for `code`. It is the text of the system in lower case, but for some codes.
-pub fn message_of(code: Errno) -> String {
+fn message_of(code: Errno) -> String {
     match code {
-        Errno::EADDRNOTAVAIL => "address not available",
         Errno::EBUSY => "resource busy or locked",
         Errno::EEXIST => "file already exists",
         Errno::EISDIR => "illegal operation on a directory",

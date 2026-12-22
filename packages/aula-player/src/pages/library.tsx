@@ -105,11 +105,9 @@ function PaintedThumbnail({
   className: string;
 }) {
   const stills = shell.stills();
-  const revision = useSelector(stills.revision, (now) => now);
-  const [shown, setShown] = useState<{ key: string; image: ThumbnailImage } | null | undefined>(null);
-  const key = JSON.stringify([revision, video]);
-  const image = shown?.key === key ? shown.image : undefined;
-  // The React Compiler keeps the same callback while the video and the files stay: a picture that
+  const [shown, setShown] = useState<{ video: string; image: ThumbnailImage } | null | undefined>(null);
+  const image = shown?.video === video ? shown.image : undefined;
+  // The React Compiler keeps the same callback while the video stays: a picture that
   // shows does not start the observer again.
   const watched = (box: HTMLElement | null | undefined): (() => void) => {
     const view = box?.ownerDocument.defaultView;
@@ -118,10 +116,10 @@ function PaintedThumbnail({
     const near = new view.IntersectionObserver(
       ([entry]) => {
         if (entry?.isIntersecting === true && ask == null) {
-          const asked = stills.thumbnail(video, revision);
+          const asked = stills.thumbnail(video);
           ask = asked;
           void asked.image.then((painted) => {
-            if (ask === asked) setShown({ key, image: painted });
+            if (ask === asked) setShown({ video, image: painted });
           });
         } else if (entry?.isIntersecting === false && ask != null) {
           ask.leave();

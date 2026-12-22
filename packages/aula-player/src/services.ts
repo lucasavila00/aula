@@ -239,9 +239,6 @@ export async function createApp(platform: Platform, entry: PageEntry): Promise<A
         await image.decode();
         return url;
       },
-      dropUrl: (url) => {
-        platform.URL.revokeObjectURL(url);
-      },
       channel: () => new MessageChannel(),
       userAgent: platform.navigator.userAgent,
       isolated: entry.isolated,

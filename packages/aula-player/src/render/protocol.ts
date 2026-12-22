@@ -73,9 +73,7 @@ export type ToSlide =
       camera: number;
       chrome: boolean;
       textKey: string | null | undefined;
-    }
-  /** The files changed: the kept chapter bytes go, and the next chapter loads afresh. */
-  | { kind: "forget" };
+    };
 
 /** A chapter's bytes from the build worker straight to the render worker (#1324), over the
  * `MessagePort` between the two (installed by the slide port task of render-task.ts): its

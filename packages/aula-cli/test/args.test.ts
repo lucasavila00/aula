@@ -130,14 +130,14 @@ describe("aula", () => {
     expectFails(["-j"], "unknown option -j");
   });
 
-  test("a value: a missing value and a port that is not a number", () => {
-    expectFails(["dev", "--port"], "missing <port> after --port");
-    expectFails(["dev", "--port", "x"], "--port x is not a number");
-    expect(parseArgs("dev", ["--port", "8080", "--host", "0.0.0.0"])).toEqual({
+  test("a value: a missing value and a number that is not one", () => {
+    expectFails(["export", "--fps"], "missing <fps> after --fps");
+    expectFails(["export", "--fps", "x"], "--fps x is not a number");
+    expect(parseArgs("export", ["--fps", "30", "--voice", "aula/george"])).toEqual({
       positional: [],
       values: new Map<string, number | string>([
-        ["--port", 8080],
-        ["--host", "0.0.0.0"],
+        ["--fps", 30],
+        ["--voice", "aula/george"],
       ]),
       flags: new Set(),
     });
@@ -153,7 +153,7 @@ describe("aula", () => {
         "fixtures",
       );
     }
-    expectFails(["dev", "fixtures"], "unexpected argument fixtures");
+    expectFails(["tokens", "fixtures"], "unexpected argument fixtures");
     expect(commandList()).not.toContain("--repository");
   });
 

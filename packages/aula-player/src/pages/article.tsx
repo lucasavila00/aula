@@ -40,8 +40,6 @@ function Still({
   paragraph: number;
 }) {
   const stills = shell.stills();
-  // A change of the files renders the still again, from the new files.
-  useSelector(stills.revision, (now) => now);
   const still = use(stills.still(video, chapter, paragraph));
   // The picture has the size of the still (1280×720): its box is the figure's from its first frame.
   return still == null ? null : (

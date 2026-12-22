@@ -106,7 +106,9 @@ export default AulaLibrary({
     expect((await build("--base", "/videos/")).own).toEqual(library.own);
     await written.write({ "kit/brand/logo.svg": LOGO.replace('width="1"', 'width="2"') });
     const picture = await build("--base", "/videos/");
-    expect(picture.own.filter((name) => !library.own.includes(name)).map((name) => name.replace(/-[0-9a-f]{8}/, ""))).toMatchInlineSnapshot();
+    expect(
+      picture.own.filter((name) => !library.own.includes(name)).map((name) => name.replace(/-[0-9a-f]{8}/, "")),
+    ).toMatchInlineSnapshot();
 
     // A series has no page of its own: it is the root page. No file of the library stays.
     await written.write({ "index.ts": series(["one", "wip"]) });
@@ -115,45 +117,57 @@ export default AulaLibrary({
     expect(String(one.files.get("index.html"))).toContain("<title>A &amp; &quot;B&quot; &lt;c&gt;</title>");
     expect(String(one.files.get("one/index.html"))).toContain('<base href="../" />');
     const folders = (await fs.readdir(out, { recursive: true, withFileTypes: true })).filter((f) => f.isDirectory());
-    for (const folder of folders)
-      expect(await fs.readdir(path.join(folder.parentPath, folder.name))).not.toEqual([]);
+    for (const folder of folders) expect(await fs.readdir(path.join(folder.parentPath, folder.name))).not.toEqual([]);
   },
 );
 
-test("a site that aula cannot build is an error, and the old site stays", { tags: ["program"], timeout: 60_000 }, async () => {
-  await using written = await writtenRepository({
-    "aula.json": aulaJson({ bundle: { voices: ["phonon/maeve"] } }),
-    "theme.ts": NO_THEME,
-    "index.ts": series(["one", "two"]),
-    "one/index.ts": videoModule("one", NONE),
-    "two/index.ts": videoModule("one", NONE),
-  });
-  const out = written.at("site");
-  await fs.mkdir(path.join(out, "old"), { recursive: true });
-  await fs.writeFile(path.join(out, "old/index.html"), "an old page");
-  const errors: string[] = [];
-  const build = async (folder: string, ...args: string[]): Promise<void> => {
-    const { code, stdout, stderr } = await written.run(["build", folder, ...args]);
-    errors.push(`${stdout}${stderr}exit ${String(code)}`.replaceAll(written.cwd, "<repository>").replaceAll(out, "<site>"));
-  };
-  // Two videos with one id.
-  await build(out);
-  await written.write({ "two/index.ts": videoModule("two", { ...NONE, fields: 'theme: { narration: { narrator: "phonon/hugh" } },' }) });
-  // A folder in the repository.
-  await build(path.join(written.cwd, "site"));
-  // A voice that the site does not copy.
-  await build(out, "--copy-cdn");
-  // Only a draft.
-  await written.write({ "index.ts": series(["wip"]), "wip/index.ts": videoModule("wip", { ...NONE, fields: "draft: true," }) });
-  await build(out);
-  // A cloud repository with a local narrator.
-  await written.write({ "aula.json": aulaJson({ cloud: "https://videos.example.com" }), "index.ts": series(["one"]) });
-  await build(out);
-  // A site list that names no files.
-  await written.write({ "aula.json": aulaJson({}) });
-  await fs.writeFile(path.join(out, "site-deadbeef.json"), JSON.stringify({ _tag: "Right", right: { videos: [] } }));
-  await build(out);
-  expect(errors.join("\n\n")).toMatchInlineSnapshot(`
+test(
+  "a site that aula cannot build is an error, and the old site stays",
+  { tags: ["program"], timeout: 60_000 },
+  async () => {
+    await using written = await writtenRepository({
+      "aula.json": aulaJson({ bundle: { voices: ["phonon/maeve"] } }),
+      "theme.ts": NO_THEME,
+      "index.ts": series(["one", "two"]),
+      "one/index.ts": videoModule("one", NONE),
+      "two/index.ts": videoModule("one", NONE),
+    });
+    const out = written.at("site");
+    await fs.mkdir(path.join(out, "old"), { recursive: true });
+    await fs.writeFile(path.join(out, "old/index.html"), "an old page");
+    const errors: string[] = [];
+    const build = async (folder: string, ...args: string[]): Promise<void> => {
+      const { code, stdout, stderr } = await written.run(["build", folder, ...args]);
+      errors.push(
+        `${stdout}${stderr}exit ${String(code)}`.replaceAll(written.cwd, "<repository>").replaceAll(out, "<site>"),
+      );
+    };
+    // Two videos with one id.
+    await build(out);
+    await written.write({
+      "two/index.ts": videoModule("two", { ...NONE, fields: 'theme: { narration: { narrator: "phonon/hugh" } },' }),
+    });
+    // A folder in the repository.
+    await build(path.join(written.cwd, "site"));
+    // A voice that the site does not copy.
+    await build(out, "--copy-cdn");
+    // Only a draft.
+    await written.write({
+      "index.ts": series(["wip"]),
+      "wip/index.ts": videoModule("wip", { ...NONE, fields: "draft: true," }),
+    });
+    await build(out);
+    // A cloud repository with a local narrator.
+    await written.write({
+      "aula.json": aulaJson({ cloud: "https://videos.example.com" }),
+      "index.ts": series(["one"]),
+    });
+    await build(out);
+    // A site list that names no files.
+    await written.write({ "aula.json": aulaJson({}) });
+    await fs.writeFile(path.join(out, "site-deadbeef.json"), JSON.stringify({ _tag: "Right", right: { videos: [] } }));
+    await build(out);
+    expect(errors.join("\n\n")).toMatchInlineSnapshot(`
     "two/index.ts
       3:16 error[id-duplicate]: two parts of the site have the id "one": the video "The video one" and the video "The video one"
            fix: list each video and each series one time, and give each one its own id: the id is its URL
@@ -179,5 +193,6 @@ test("a site that aula cannot build is an error, and the old site stays", { tags
     fix: remove the output folder, then run \`aula build\` again
     exit 1"
   `);
-  expect(await fs.readdir(out)).toEqual(["old", "site-deadbeef.json"]);
-});
+    expect(await fs.readdir(out)).toEqual(["old", "site-deadbeef.json"]);
+  },
+);

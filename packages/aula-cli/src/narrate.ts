@@ -1,7 +1,7 @@
 // Narration of a video's script (the engine's `narrationScript`: the cues of each chapter) for one
 // `aula export`: aula-voice narrates it with the CLI's narrator, and this
 // module prints each cue. It gives the audio and the narration of each chapter; the caller puts
-// the waits of the drawing into the audio and writes it. It is the narration of `aula dev`: each
+// the waits of the drawing into the audio and writes it. It is the narration of the player: each
 // cue is spoken alone, and `joinChapter` places it.
 
 import type { LogCapability } from "aula-engine/capability";

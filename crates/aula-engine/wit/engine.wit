@@ -2371,9 +2371,9 @@ interface music {
   wav-file: func(samples: list<f32>, rate: u32) -> list<u8>;
 }
 
-/// The files of a site of `aula build` and `aula dev` (crates/aula-site): every file and every path
-/// of a site, and the HTML of each page, are made here. The CLI reads the built page, writes or
-/// serves the files, and writes the paths into the site list; the page reads them and never
+/// The files of a site of `aula build` (crates/aula-site): every file and every path
+/// of a site, and the HTML of each page, are made here. The CLI reads the built page, writes
+/// the files, and writes the paths into the site list; the page reads them and never
 /// calls this interface.
 interface site {
   use types.{diagnostic, narration-language};
@@ -2522,27 +2522,25 @@ interface site {
   record site-code { entry: string, files: list<code-output>, lazy: list<lazy-imports>, provided: list<provided-package>, media: list<media-file> }
   /// The program that serves a site: a static host (`aula build`), a host that follows the contract
   /// of aula-cloud (`aula build --json-metadata`), with the URL of its host data from the site root
-  /// (`aula-host.json`), or `aula dev`.
-  variant site-host { static-host, cloud(string), dev }
+  /// (`aula-host.json`).
+  variant site-host { static-host, cloud(string) }
   /// What a site is made with besides its videos and its page: its base path (none: each page
-  /// has its own), the code of its repository (none: a site of diagnostics), the voices of
+  /// has its own), the code of its repository, the voices of
   /// `bundle.voices` of `aula.json` (none: every voice of the catalog; the default voice of the
   /// language is in every site, and its file is the page's weight file), and whether the
   /// page loads the hosted files from the site's copies. The taggers and the stems are in the
   /// catalog (`catalog`). `aula` is the version of aula that makes the site: each video bundle
-  /// names it. `diagnostics` are the diagnostics of a site that has them: the site list carries
-  /// them. `cloud` is the aula-cloud install of the root (`cloud` of `aula.json`): the page loads
+  /// names it. `cloud` is the aula-cloud install of the root (`cloud` of `aula.json`): the page loads
   /// the hosted files that are not in the site from it, and the copies come from it. `host`
   /// is the program that serves the site.
   record site-files-options {
     base: option<string>,
-    code: option<site-code>,
+    code: site-code,
     bundled: option<bundled-voices>,
     local-assets: bool,
     cloud: option<string>,
     host: site-host,
     aula: string,
-    diagnostics: option<list<diagnostic>>,
   }
   /// Where a copied file comes from: the built page, or the repository (an imported file of a scene).
   enum file-repository { page, repository }
@@ -2558,12 +2556,11 @@ interface site {
   /// The text of a file of the code of the bundles: its path in the folder `code/`, and its text.
   record code-text { path: string, text: string }
 
-  /// The files of the site of the raw `videos` of its repository and `source` (none for a site of
-  /// diagnostics), with the built page `page` (its `index.html`, a template with the slots
+  /// The files of the site of the raw `videos` of its repository and `source`, with the built page `page` (its `index.html`, a template with the slots
   /// `{{aula:lang}}`, `{{aula:title}}` and `{{aula:data}}`), whose files are `page-files`. Each
   /// page is a `player-page`. The name of each file but a page, `llms.txt` and a copy of the page's or
-  /// of a host has the start of the SHA-256 of its bytes: `<name>-<hash>.<ext>`. The site list and `llms.txt` are text of this call. With no videos
-  /// and no diagnostics, the site has no files. An error when the page is not the template of
+  /// of a host has the start of the SHA-256 of its bytes: `<name>-<hash>.<ext>`. The site list and `llms.txt` are text of this call. With no videos,
+  /// the site has no files. An error when the page is not the template of
   /// this version, when `--base` does not start and end with `/`, when a video needs a voice
   /// that the site does not bundle, or when `narrator` is not a voice of the language of the site.
   /// `built` is what the site is: `aula build` writes it in its metadata file.
@@ -2577,7 +2574,7 @@ interface site {
   /// the site, and each hosted file that a player of the site can load (the voices of the site in
   /// the language of each video, the taggers and the stems).
   record site-built { root: site-root, series: list<built-series>, videos: list<built-video>, hosted: list<hosted-file> }
-  site-files: func(videos: list<site-source-video>, source: option<site-source>, page: string, page-files: list<string>, options: site-files-options) -> result<site-files-result, diagnostic>;
+  site-files: func(videos: list<site-source-video>, source: site-source, page: string, page-files: list<string>, options: site-files-options) -> result<site-files-result, diagnostic>;
   /// The data of a page (`PageData` of aula-project): the URL of its site list and of its weight
   /// file (from the site root, or absolute), the pin of the weight file (the file of the
   /// language's default voice), its language, the live voices, and the program that serves
@@ -2624,7 +2621,7 @@ interface site {
   /// The files to remove before a site is written, and their parent folders, deepest first.
   record site-removal { files: list<string>, folders: list<string> }
   /// An error when the output folder and the repository folder hold each other (`site-out` of the
-  /// engine). `aula build` checks its two folders with it, and `aula dev` too.
+  /// engine). `aula build` checks its two folders with it.
   site-out: func(repository: string, out: string) -> result<_, diagnostic>;
   /// The line that prints after `aula build` wrote the site: `<out>: N videos, N files, N kB`.
   site-line: func(out: string, videos: u32, copied: u32, bytes: u64) -> string;
@@ -2633,29 +2630,11 @@ interface site {
   record download-failure { message: string, hint: string }
   /// The message and hint of a failed download of `url` with the reason `reason`.
   download-error: func(url: string, reason: string) -> download-failure;
-  /// The host that `aula dev` listens on when `--host` is not given: `127.0.0.1`.
-  default-host: func() -> string;
   /// The origin of aula's host (`https://` and a host name, with no `/` at the end): every URL of
   /// a hosted file is this origin, or the `cloud` of `aula.json`, and a key of its manifest.
   hosted-origin: func() -> string;
-  /// The URL host to open in a browser for the listen host `host`: `0.0.0.0` and `::` map to
-  /// loopback so the printed address is clickable.
-  open-host: func(host: string) -> string;
-  /// The candidates of a file of a site for the URL path `path` (a pathname that starts with
-  /// `/`), in the order to try them: a path that ends with `/` (or is `/`) is its `index.html`;
-  /// another path is the path itself and then its `index.html`, as a static host serves a bare
-  /// folder path. None when a percent-escape is malformed or not UTF-8.
-  url-files: func(path: string) -> option<list<string>>;
-  /// One video in the list that `aula dev` compares from one change to the next: its id, title
-  /// and the folder of the file of its `AulaVideo` call, on disk.
-  record change-video { id: string, title: string, folder: string }
-  /// The lines that `aula dev` prints after a change, one for each fact: videos added and
-  /// removed, a change of order or titles, the changed files of each video
-  /// (`<id> changed: ...`) and each changed file in no video folder
-  /// (`changed, no video uses it: ...`).
-  change-lines: func(repository: string, before: list<change-video>, after: list<change-video>, paths: list<string>) -> list<string>;
-  /// The headers of a cross-origin isolated page: `aula dev` sends them, and the service worker
-  /// of a static site adds them to each response.
+  /// The headers of a cross-origin isolated page: the service worker of a static site
+  /// adds them to each response.
   isolation-headers: func() -> list<tuple<string, string>>;
   /// The `Cache-Control` of the answer at `path`: a file whose name has a hash of its content is
   /// immutable (`private` when a person must sign in to get it), and the browser asks the server

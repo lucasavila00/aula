@@ -2,7 +2,7 @@
 // a chapter on the estimated clock of its script and gives its scene and the frame of each
 // paragraph's still (build/host.ts); the render task paints them (render/still.ts). So the page has
 // one engine and one sampler, and paints no still two times: the pictures of each chapter are kept
-// for the life of the page, until the files of the site change (`aula dev`).
+// for the life of the page.
 //
 // The article asks for each still in the order of the page, and each chapter is asked for one time:
 // the first stills show when their chapter is drawn, before the chapters after them.
@@ -69,17 +69,13 @@ export interface ThumbnailAsk {
 
 /** The stills of the articles of the site. */
 export interface Stills {
-  /** The number of the files: it grows at each change of the files of the site. */
-  revision: Readable<number>;
   /** The still of paragraph `paragraph` of chapter `chapter` (0: the first after the title card)
-   * of the video `name`, with the files as they are now; null when the chapter is not drawn. The
-   * same request gives the same promise, until the files change. */
+   * of the video `name`; null when the chapter is not drawn. The same request gives the same
+   * promise. */
   still(name: string, chapter: number, paragraph: number): Promise<StillImage | null | undefined>;
-  /** The thumbnail of the video `name` with the files of `revision`: a bitmap of its own, from
-   * one scene for the same request, until the files change. */
-  thumbnail(name: string, revision: number): ThumbnailAsk;
-  /** The files changed: the kept stills go, and `revision` grows. */
-  forget(): void;
+  /** The thumbnail of the video `name`: a bitmap of its own, from one scene for the same
+   * request. */
+  thumbnail(name: string): ThumbnailAsk;
 }
 
 /** The stills of the articles, made on their first use: the build draws them, and the
@@ -90,51 +86,29 @@ export function getStillsMemoized(capabilities: StillsCapabilities): Stills {
 }
 
 function articleStills(capabilities: StillsCapabilities): Stills {
-  const revision = createStore(0);
-  /** The stills of the files as they are now, by video and chapter, and by paragraph: a change
-   * of the files makes new ones (a lazy does not forget), and the close of the ones before drops
-   * the URLs of their pictures. */
-  const kept = () => {
-    const lazies = Lazy.scope();
-    // A key is `<chapter>/<name>` or `<chapter>/<paragraph>/<name>`: the name is last, so it may
-    // have a `/`.
-    const chapters = lazies.keyed(async (key: string) => {
-      const [chapter = "", ...name] = key.split("/");
-      const found = await getBuildClientMemoized(capabilities).stills(name.join("/"), Number(chapter));
-      const blobs = found == null ? [] : await paintStills(capabilities, found.scene, found.frames);
-      const urls = await Promise.all(blobs.map((blob) => capabilities.page.blobUrl(blob)));
-      return {
-        images: found == null ? null : urls.map((src, at) => ({ src, alt: found.alts[at] ?? "" })),
-        [Symbol.dispose]: () => {
-          for (const url of urls) capabilities.page.dropUrl(url);
-        },
-      };
-    });
-    const paragraphs = lazies.keyed(async (key: string) => {
-      const [chapter = "", paragraph = "", ...name] = key.split("/");
-      return (await chapters(`${chapter}/${name.join("/")}`)).images?.[Number(paragraph)];
-    });
-    return { lazies, paragraphs };
-  };
-  let now = kept();
-  const thumbnails = thumbnailQueue(capabilities);
+  const lazies = Lazy.scope();
+  // A key is `<chapter>/<name>` or `<chapter>/<paragraph>/<name>`: the name is last, so it may
+  // have a `/`.
+  const chapters = lazies.keyed(async (key: string) => {
+    const [chapter = "", ...name] = key.split("/");
+    const found = await getBuildClientMemoized(capabilities).stills(name.join("/"), Number(chapter));
+    if (found == null) return null;
+    const blobs = await paintStills(capabilities, found.scene, found.frames);
+    const urls = await Promise.all(blobs.map((blob) => capabilities.page.blobUrl(blob)));
+    return urls.map((src, at) => ({ src, alt: found.alts[at] ?? "" }));
+  });
+  const paragraphs = lazies.keyed(async (key: string) => {
+    const [chapter = "", paragraph = "", ...name] = key.split("/");
+    return (await chapters(`${chapter}/${name.join("/")}`))?.[Number(paragraph)];
+  });
   return {
-    revision,
-    thumbnail: (name, at) => thumbnails.ask(name, at),
-    still: (name, chapter, paragraph) => now.paragraphs(`${String(chapter)}/${String(paragraph)}/${name}`),
-    forget: () => {
-      const before = now;
-      now = kept();
-      thumbnails.forget();
-      revision.setState((count) => count + 1);
-      void before.lazies[Symbol.asyncDispose]();
-    },
+    thumbnail: thumbnailQueue(capabilities),
+    still: (name, chapter, paragraph) => paragraphs(`${String(chapter)}/${String(paragraph)}/${name}`),
   };
 }
 
 /** One thumbnail of the queue: its scene, the boxes that wait for it, and its state. */
 interface Pending {
-  name: string;
   scene: Promise<Thumbnailed>;
   resolve: (scene: Thumbnailed) => void;
   waiters: number;
@@ -147,12 +121,9 @@ interface Pending {
 const THUMBNAILS_IN_FLIGHT = 8;
 
 /** The thumbnails, asked of the build in the order of the asks, `THUMBNAILS_IN_FLIGHT` at a time.
- * The scenes are kept by revision and video; the bitmaps are not: each ask has its own, painted
+ * The scenes are kept by video; the bitmaps are not: each ask has its own, painted
  * when the scene comes back and closed when its box leaves the view. */
-function thumbnailQueue(capabilities: StillsCapabilities): {
-  ask(name: string, at: number): ThumbnailAsk;
-  forget(): void;
-} {
+function thumbnailQueue(capabilities: StillsCapabilities): (name: string) => ThumbnailAsk {
   const kept = new Map<string, Pending>();
   const queue: string[] = [];
   let inFlight = 0;
@@ -165,13 +136,13 @@ function thumbnailQueue(capabilities: StillsCapabilities): {
   };
   const next = (): void => {
     if (inFlight >= THUMBNAILS_IN_FLIGHT) return;
-    const key = queue.shift();
-    const pending = key == null ? undefined : kept.get(key);
-    if (key == null || pending == null) return;
+    const name = queue.shift();
+    const pending = name == null ? undefined : kept.get(name);
+    if (name == null || pending == null) return;
     inFlight++;
     pending.drawing = true;
     // The thumbnail of a video comes from the entry file of the bundle (ADR 16): no chapter loads.
-    const built = getBuildClientMemoized(capabilities).thumbnail(pending.name);
+    const built = getBuildClientMemoized(capabilities).thumbnail(name);
     void built.finally(() => {
       inFlight--;
       next();
@@ -179,40 +150,33 @@ function thumbnailQueue(capabilities: StillsCapabilities): {
     void built.then(pending.resolve);
     next();
   };
-  return {
-    ask: (name, at) => {
-      const key = JSON.stringify([at, name]);
-      let pending = kept.get(key);
-      if (pending == null) {
-        const { promise, resolve } = Promise.withResolvers<Thumbnailed>();
-        pending = { name, scene: promise, resolve, waiters: 0, drawing: false };
-        kept.set(key, pending);
-        queue.push(key);
-      }
-      const asked = pending;
-      asked.waiters++;
-      next();
-      let left = false;
-      const image = asked.scene.then(paint);
-      return {
-        image,
-        leave: () => {
-          if (left) return;
-          left = true;
-          // The bitmap goes with the box: now, or when it is painted.
-          void image.then((painted) => {
-            painted.picture?.close();
-          });
-          asked.waiters--;
-          if (asked.waiters > 0 || asked.drawing || kept.get(key) !== asked) return;
-          queue.splice(queue.indexOf(key), 1);
-          kept.delete(key);
-        },
-      };
-    },
-    forget: () => {
-      kept.clear();
-      queue.length = 0;
-    },
+  return (name) => {
+    let pending = kept.get(name);
+    if (pending == null) {
+      const { promise, resolve } = Promise.withResolvers<Thumbnailed>();
+      pending = { scene: promise, resolve, waiters: 0, drawing: false };
+      kept.set(name, pending);
+      queue.push(name);
+    }
+    const asked = pending;
+    asked.waiters++;
+    next();
+    let left = false;
+    const image = asked.scene.then(paint);
+    return {
+      image,
+      leave: () => {
+        if (left) return;
+        left = true;
+        // The bitmap goes with the box: now, or when it is painted.
+        void image.then((painted) => {
+          painted.picture?.close();
+        });
+        asked.waiters--;
+        if (asked.waiters > 0 || asked.drawing || kept.get(name) !== asked) return;
+        queue.splice(queue.indexOf(name), 1);
+        kept.delete(name);
+      },
+    };
   };
 }

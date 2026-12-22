@@ -66,7 +66,7 @@ test("the program is the process of the command: it gets each signal", async () 
   await using aula = await installed({
     "aula-1.2.3": `${isCommit}\ntrap 'echo stopped; exit 5' TERM\necho $$\nwhile :; do sleep 0.05; done`,
   });
-  const child = aula.start("dev");
+  const child = aula.start("export");
   let stdout = "";
   child.stdout.on("data", (chunk: Buffer) => {
     if (stdout === "") child.kill("SIGTERM");

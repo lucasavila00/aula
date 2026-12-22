@@ -197,7 +197,8 @@ fn settle<'s>(
     }
 }
 
-/// Calls the function of the timer `key`.
+/// Calls the function of the timer `key`. No code calls it: an error of it is an error that no code
+/// caught.
 fn fire(scope: &mut v8::PinScope<'_, '_>, key: (Instant, u32)) {
     let Some(Timer { call, args }) = State::of(scope).timers.remove(&key) else {
         return;
@@ -205,23 +206,12 @@ fn fire(scope: &mut v8::PinScope<'_, '_>, key: (Instant, u32)) {
     v8::scope!(let scope, scope);
     let call = v8::Local::new(scope, call);
     let args: Vec<_> = args.iter().map(|arg| v8::Local::new(scope, arg)).collect();
-    call_function(scope, call, &args);
-}
-
-/// Calls `call`, which the host calls and no code: an error of it is an error that no code caught.
-pub fn call_function<'s>(
-    scope: &mut v8::PinScope<'s, '_>,
-    call: v8::Local<'_, v8::Function>,
-    args: &[v8::Local<'_, v8::Value>],
-) -> Option<v8::Local<'s, v8::Value>> {
     v8::tc_scope!(let tc, scope);
     let nothing = v8::undefined(tc).into();
-    let result = call.call(tc, nothing, args);
-    if result.is_none() {
+    if call.call(tc, nothing, &args).is_none() {
         let error = thrown!(tc);
         State::of(tc).uncaught.get_or_insert(error);
     }
-    result
 }
 
 /// The text of a thrown value: the stack of an error, which starts with its message. It is empty when

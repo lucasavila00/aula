@@ -29,14 +29,7 @@ import {
   getTaggerMemoized,
   type RunStorageCapability,
 } from "aula-engine";
-import {
-  checkedChapter,
-  checkTimed,
-  type Clocked,
-  clockPredicted,
-  narrationAt,
-  NO_FINDINGS,
-} from "./check.ts";
+import { checkedChapter, checkTimed, type Clocked, clockPredicted, narrationAt, NO_FINDINGS } from "./check.ts";
 
 import { type NarratorCapability, projectNarrator } from "aula-voice";
 
@@ -201,16 +194,7 @@ export async function videoTimeline(
   openMovesAreErrors: boolean,
 ): Promise<VideoTimeline> {
   return (
-    await checkTimelineOf(
-      capabilities,
-      project,
-      host,
-      given,
-      parts,
-      warningsAreErrors,
-      openMovesAreErrors,
-      false,
-    )
+    await checkTimelineOf(capabilities, project, host, given, parts, warningsAreErrors, openMovesAreErrors, false)
   ).model;
 }
 

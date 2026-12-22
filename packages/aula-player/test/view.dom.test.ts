@@ -611,9 +611,8 @@ const stubMedia = (media: HTMLMediaElement): { paused: boolean; currentTime: num
 /** The error the side column shows, or null. */
 const shownError = (): string | null | undefined => page.side.state.error?.message;
 
-test("a clip whose file is missing shows an error naming its path, never a silent poster; when the files change and the file arrives, the error goes and the clip reads again", async () => {
-  let present = false;
-  page.reads(() => readBytes(present ? new Uint8Array([1]) : null));
+test("a clip whose file is missing shows an error naming its path, never a silent poster", async () => {
+  page.reads(() => readBytes(null));
   shown(() => {
     page.embed(aClip({ path: "clips/missing.mp4" }));
   });
@@ -625,18 +624,6 @@ test("a clip whose file is missing shows an error naming its path, never a silen
   });
   expect(query(".error").hidden).toBe(false);
   expect(query(".error").textContent).toContain("clips/missing.mp4");
-  // The files change (the app calls `forgetClips` then) and the file has arrived.
-  present = true;
-  shown(() => {
-    page.forgetClips();
-  });
-  expect(shownError()).toBeUndefined();
-  shown(() => {
-    page.embed(aClip({ path: "clips/missing.mp4" }));
-  });
-  await flushClip();
-  expect(shownError()).toBeUndefined();
-  expect(clipMedia().src).toContain("blob:");
 });
 
 test("a clip whose play() keeps rejecting surfaces once with its reason, and embed asks play() no more for it", async () => {

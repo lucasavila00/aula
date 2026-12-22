@@ -67,7 +67,10 @@ const peakMemory = (pid: number): number => {
 async function measure(c: StressCase, place: Place): Promise<Measured> {
   await using folder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-stress-"));
   const count = c.chapters === true ? place.n : 1;
-  await writeStress(folder.path, Array.from({ length: count }, () => ({ name: c.name, place })));
+  await writeStress(
+    folder.path,
+    Array.from({ length: count }, () => ({ name: c.name, place })),
+  );
   const start = performance.now();
   const child = spawn(PROGRAM, ["preview", "out"], {
     cwd: folder.path,
@@ -171,10 +174,7 @@ async function run(names: readonly string[]): Promise<boolean> {
   const markdown = table(baseline, results);
   await fs.mkdir(OUT, { recursive: true });
   await fs.writeFile(path.join(OUT, "stress.md"), markdown);
-  await fs.writeFile(
-    path.join(OUT, "stress.json"),
-    `${JSON.stringify({ baseline, cases: results }, null, 2)}\n`,
-  );
+  await fs.writeFile(path.join(OUT, "stress.json"), `${JSON.stringify({ baseline, cases: results }, null, 2)}\n`);
   console.log(`\n${markdown}`);
   const summary = process.env["GITHUB_STEP_SUMMARY"];
   if (summary != null) await fs.appendFile(summary, `## Stress\n\n${markdown}`);

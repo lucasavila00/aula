@@ -158,9 +158,7 @@ test("two engine clients one after the other run chapters with objects of their 
   await using firstStorage = memoryStorage();
   await using secondStorage = memoryStorage();
   const bag = (runStorage: typeof firstStorage) =>
-    Capabilities.create<
-      AssetsCapability | FsCapability | RunStorageCapability | TexCapability
-    >({
+    Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
       ...tested,
       fs: { ...fs, existsSync, statSync, readFileSync },
       runStorage,

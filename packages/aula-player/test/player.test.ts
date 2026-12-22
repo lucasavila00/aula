@@ -404,7 +404,6 @@ function setup() {
       onServer: unused,
       onError: unused,
       blobUrl: unused,
-      dropUrl: unused,
       userAgent: "test",
       isolated: true,
       player: "full",

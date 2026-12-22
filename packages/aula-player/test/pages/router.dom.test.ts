@@ -266,32 +266,6 @@ test("Back to the article restores a fractional scroll exactly (#1481), and a wh
   expect(fake.y).toBe(120);
 });
 
-test("a reload of the entry being restored (#1481) does not overwrite its scroll with the clamped transient", async () => {
-  const fake = fakePlatform();
-  open = await articleOn(fake);
-  const { router } = open;
-  fake.y = 354;
-  await clickView(router, "/site/intro/");
-  fake.y = 0;
-  fake.setHeight(802);
-  let rendered = nextRendered(router);
-  router.history.back();
-  await rendered;
-  fake.frame();
-  fake.frame();
-  expect(fake.y).toBe(302);
-  // The route reloads (as a change of the site's files makes it reload in `aula dev`) while
-  // the scroll is still clamped short: the target the new chase restores is still 354.
-  rendered = nextRendered(router);
-  void router.invalidate();
-  await rendered;
-  fake.frame();
-  fake.frame();
-  expect(fake.y).toBe(302);
-  fake.resize(919);
-  expect(fake.y).toBe(354);
-});
-
 /** A page of a site at `href` from its root, as the engine's `sitePaths` makes it. */
 const pagePath = (href: string, file: string, root: string): PagePath => ({ href, file, root });
 

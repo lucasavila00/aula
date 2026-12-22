@@ -80,10 +80,7 @@ export type EngineModules = Readonly<Record<string, unknown>>;
 /** A new instance of the engine from its compiled core modules (`getEngineModulesMemoized`) and its
  * `files` import. It keeps no state outside the client.
  */
-export async function engineClient(
-  modules: EngineModules,
-  files: EngineFiles,
-): Promise<EngineClient> {
+export async function engineClient(modules: EngineModules, files: EngineFiles): Promise<EngineClient> {
   const memories = new Set<CoreMemory>();
   const coreModule = (name: string): CoreModule => {
     const module = modules[CORE[name]?.href ?? name];

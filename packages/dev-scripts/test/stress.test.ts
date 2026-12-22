@@ -29,9 +29,7 @@ const at = (n: number, t: number, memory: number, seconds: number, outcome: Outc
 
 /** The points of `linear` where the memory grows as `fn(n)` and `ft(t)`. */
 function grid(fn: (n: number) => number, ft: (t: number) => number, seconds: number): Point[] {
-  return pointsOf(linear).map((p) =>
-    at(p.n, p.t, fn(p.n) * ft(p.t) * MIB, seconds, { kind: "ok" }),
-  );
+  return pointsOf(linear).map((p) => at(p.n, p.t, fn(p.n) * ft(p.t) * MIB, seconds, { kind: "ok" }));
 }
 
 test("a growth in a straight line with the size passes", () => {
@@ -109,10 +107,7 @@ test("a fixed step between ×1 and ×2 is not a growth, and a growth over the la
 });
 
 test("an exit and a timeout fail", () => {
-  const failures: Outcome[] = [
-    { kind: "exit", message: "signal SIGKILL" },
-    { kind: "timeout" },
-  ];
+  const failures: Outcome[] = [{ kind: "exit", message: "signal SIGKILL" }, { kind: "timeout" }];
   for (const outcome of failures) {
     const points = grid(
       (n) => n / 4,
@@ -144,9 +139,7 @@ test("a point over a budget fails", () => {
 test("small values are not judged", () => {
   // n × n, but under 16 MiB of memory and 2 s at ×4.
   const v = verdict(
-    pointsOf(linear).map((p) =>
-      at(p.n, p.t, (p.n * p.n) / 100_000, (p.n * p.n) / 100_000, { kind: "ok" }),
-    ),
+    pointsOf(linear).map((p) => at(p.n, p.t, (p.n * p.n) / 100_000, (p.n * p.n) / 100_000, { kind: "ok" })),
     linear,
   );
   expect(v.n.memory?.judged).toBe(false);

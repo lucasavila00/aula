@@ -6,7 +6,8 @@
 // download, and the page loads each file with its own code.
 
 import type { Capabilities } from "@beff/diy";
-import { importTex,
+import {
+  importTex,
   catalogLanguage,
   catalogVoice,
   getEngine,

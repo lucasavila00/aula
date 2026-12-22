@@ -81,21 +81,19 @@ function buildBag(
     ...tested,
     clock: stillClock,
     workspace: {
-      open: () => ({
-        videos: () => {
-          asked.questions.push("videos");
-          return Promise.resolve({
-            _tag: "Right",
-            right: { aula: "0.34.0", videos: [{ id: "demo", bundle: "demo/", manifest: "aula-bundle-0a1b2c3d.json" }] },
-          });
-        },
-        file: (_video, path) => {
-          asked.questions.push(path);
-          return path === "aula-bundle-0a1b2c3d.json"
-            ? Promise.resolve(new TextEncoder().encode(MANIFEST))
-            : Promise.reject(new Error(`no ${path}`));
-        },
-      }),
+      videos: () => {
+        asked.questions.push("videos");
+        return Promise.resolve({
+          aula: "0.34.0",
+          videos: [{ id: "demo", bundle: "demo/", manifest: "aula-bundle-0a1b2c3d.json" }],
+        });
+      },
+      file: (_video, path) => {
+        asked.questions.push(path);
+        return path === "aula-bundle-0a1b2c3d.json"
+          ? Promise.resolve(new TextEncoder().encode(MANIFEST))
+          : Promise.reject(new Error(`no ${path}`));
+      },
     },
     modules,
     stage: (stage) => {
@@ -106,35 +104,6 @@ function buildBag(
 }
 
 describe("buildHost", () => {
-  test("the diagnostics of a site list that is a Left get their texts, and the build reads no file", async () => {
-    await using _run = await videoRun(await pageEngine());
-    const posted: string[] = [];
-    const asked = nothingAsked();
-    const shown = Promise.withResolvers<Extract<FromBuild, { kind: "shown" }>>();
-    const send = buildHost(
-      buildBag(
-        () => Promise.reject(new Error("no module loads to show diagnostics")),
-        asked,
-        new MessageChannel().port1,
-        ONE_WORKER,
-      ),
-      (message) => {
-        posted.push(message.kind);
-        if (message.kind === "shown") shown.resolve(message);
-      },
-      () => undefined,
-      { picked: null },
-    );
-
-    send({ kind: "show", id: 1, diagnostics: [error("the entry does not load", { code: "test" })] });
-    const result = await shown.promise;
-    expect(result.id).toBe(1);
-    expect(result.diagnostics.map((d) => d.message)).toEqual(["the entry does not load"]);
-    expect(result.diagnostics[0]?.text).toContain("the entry does not load");
-    expect(posted).toEqual(["shown"]);
-    expect(asked).toEqual(nothingAsked());
-  });
-
   test.each([
     ["aula/george", 3],
     ["phonon/maeve", 2],

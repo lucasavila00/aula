@@ -37,8 +37,7 @@ function aulaPackageVersion(): string {
 /** The git commit of the checkout, for the bug report. It is in the hash of the files: the player in the
  * aula program and the player of the npm package are two builds of one commit, and aula-cloud serves the
  * files of the second to a page of the first. */
-const commitSha = (): string =>
-  execFileSync("git", ["rev-parse", "HEAD"], { cwd: here("."), encoding: "utf8" }).trim();
+const commitSha = (): string => execFileSync("git", ["rev-parse", "HEAD"], { cwd: here("."), encoding: "utf8" }).trim();
 
 /** The hash of `bytes` in the name of a file: 8 hex digits of its SHA-256. */
 const contentHash = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex").slice(0, 8);
@@ -197,8 +196,7 @@ const ISOLATION = "isolation.js";
 /** The service worker of cross-origin isolation (src/isolation/isolation-worker.ts), at the root of
  * the output, so its scope is the whole site (#933). It is an entry chunk with no import and no export: a classic script. Its headers come from the engine
  * (`isolationHeaders` of its `site` interface) at build time, as the constant
- * `AULA_ISOLATION_HEADERS` (`appBuild`). `aula dev` sends the headers itself, so its page never
- * registers it. */
+ * `AULA_ISOLATION_HEADERS` (`appBuild`). */
 function isolationWorker(): Plugin {
   return {
     name: "aula-isolation-worker",

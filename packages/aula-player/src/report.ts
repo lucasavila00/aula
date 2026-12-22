@@ -28,10 +28,7 @@ export interface ReportFacts {
 export function bugReport(facts: ReportFacts): string {
   return report({
     facts: [
-      [
-        "aula",
-        `${facts.tag === "" ? "no build tag" : facts.tag}, commit ${facts.commit}`,
-      ],
+      ["aula", `${facts.tag === "" ? "no build tag" : facts.tag}, commit ${facts.commit}`],
       ["page", facts.url],
       ["voice", facts.voice],
       ["browser", facts.browser],

@@ -1,16 +1,13 @@
 //! The host of the tests: its output is in memory.
 
-use std::any::Any;
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::io;
-use std::net::SocketAddr;
-use std::path::Path;
 use std::process::Command;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use aula_build::{Changed, Env, Files, Host, MayFetch, Requests, Server};
+use aula_build::{Env, Files, Host, MayFetch};
 use aula_diagnostic::Diagnostic;
 use aula_install::StepResult;
 
@@ -85,14 +82,5 @@ impl Host for TestHost {
     }
     fn may_fetch(&self) -> MayFetch {
         Arc::new(|url| !url.contains("refused"))
-    }
-    fn listen(&mut self, _: SocketAddr, _: Requests) -> io::Result<Server> {
-        Err(io::Error::other("this host does not serve"))
-    }
-    fn watch(&mut self, _: &Path, _: Changed) -> io::Result<Option<Box<dyn Any>>> {
-        Err(io::Error::other("this host does not watch"))
-    }
-    fn stopped(&mut self, _: Box<dyn FnOnce() + Send>) -> io::Result<()> {
-        Err(io::Error::other("no person stops this host"))
     }
 }

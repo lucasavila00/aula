@@ -2,7 +2,6 @@ import type { Listing, Series, Video, ViewName } from "aula-engine";
 import { uiStrings } from "../src/ui-catalog/index.ts";
 import { describe, expect, test } from "vitest";
 
-import type { ShownDiagnostic } from "../src/build/protocol.ts";
 import type { Crash } from "aula-ui/crash";
 import {
   type WorkspaceEffect,
@@ -36,25 +35,14 @@ const ONE = listing("video", series("a", [video("a")]));
 /** A library of two series: `s` (`a`, `b`) and `t` (`d`). */
 const LIBRARY = listing("library", series("s", [video("a"), video("b")]), series("t", [video("d")]));
 const EMPTY = listing("series");
-const BROKE: ShownDiagnostic[] = [
-  {
-    severity: "error",
-    message: "broke",
-    location: { file: "index.ts", line: 1, col: 1 },
-    stack: [],
-    related: [],
-    text: "error broke",
-  },
-];
 const CRASH: Crash = { message: "boom", place: null, stack: [] };
 const EN_LABELS = (view: ViewName): string => uiStrings("en").views[view];
 
-const listed = (right: Listing, site: string | null | undefined): WorkspaceEvent => ({
+const listed = (all: Listing, site: string | null | undefined): WorkspaceEvent => ({
   type: "listed",
-  result: { _tag: "Right", right },
+  listing: all,
   site,
 });
-const FAILED: WorkspaceEvent = { type: "listed", result: { _tag: "Left", left: BROKE }, site: null };
 
 /** The state after each event, from `state`. */
 const run = (state: Workspace, ...events: WorkspaceEvent[]): Workspace =>
@@ -76,13 +64,7 @@ const chosenB = (): Open => open(run(start(null, "video"), listed(LIBRARY, SITE)
 /** One state of each kind of list and choice, and the crashed state. */
 const states = (): Workspace[] => {
   const opening = start(null, "video");
-  return [
-    opening,
-    start("b", "video"),
-    chosenB(),
-    { ...opening, list: { kind: "failed", errors: BROKE } },
-    { kind: "crashed" },
-  ];
+  return [opening, start("b", "video"), chosenB(), { kind: "crashed" }];
 };
 
 /** The open states of `states`. */
@@ -90,12 +72,10 @@ const opens = (): Open[] => states().filter((state): state is Open => state.kind
 
 /** Every kind of event. */
 const EVENTS: WorkspaceEvent[] = [
-  { type: "module changed" },
   listed(TWO, SITE),
   listed(ONE, SITE),
   listed(LIBRARY, SITE),
   listed(EMPTY, SITE),
-  FAILED,
   { type: "chose", name: "a" },
   { type: "url changed", name: "b", view: "video" },
   { type: "url changed", name: null, view: "video" },
@@ -118,12 +98,6 @@ describe("the rules, for each state and each event", () => {
         state: { kind: "crashed" },
         effects: [{ kind: "stop", crash: CRASH }],
       });
-    }
-  });
-
-  test("a change of the module's files keeps the state: the build makes its chapters again", () => {
-    for (const state of opens()) {
-      expect(next(state, { type: "module changed" }, EN_LABELS)).toEqual({ state, effects: [{ kind: "refresh" }] });
     }
   });
 
@@ -154,16 +128,13 @@ describe("the choice when the list comes", () => {
     expect(step.effects).toContainEqual({ kind: "choose", name: "c", play: false });
   });
 
-  test("an empty list at the root, or a list that failed, chooses no video", () => {
+  test("an empty list at the root chooses no video", () => {
     const empty = next(start(null, "video"), listed(EMPTY, SITE), EN_LABELS);
     expect(empty.state).toMatchObject({ list: { kind: "listed", listing: EMPTY }, chosen: { kind: "none" } });
     expect(empty.effects).toEqual([
-      { kind: "show", list: { kind: "listed", listing: EMPTY } },
+      { kind: "show", listing: EMPTY },
       { kind: "title", text: SITE },
     ]);
-    const failed = next(start("b", "video"), FAILED, EN_LABELS);
-    expect(failed.state).toMatchObject({ list: { kind: "failed", errors: BROKE }, chosen: { kind: "none" } });
-    expect(failed.effects).toEqual([{ kind: "show", list: { kind: "failed", errors: BROKE } }]);
   });
 });
 
@@ -218,9 +189,8 @@ describe("the title of the page", () => {
     expect(title(run(start("c", "video"), listed(LIBRARY, SITE)), EN_LABELS)).toBe(SITE);
   });
 
-  test("is not known while the list loads, after a list that failed, and after a crash", () => {
+  test("is not known while the list loads, and after a crash", () => {
     expect(title(start("b", "video"), EN_LABELS)).toBeNull();
-    expect(title(run(start("b", "video"), FAILED), EN_LABELS)).toBeNull();
     expect(title({ kind: "crashed" }, EN_LABELS)).toBeNull();
   });
 });

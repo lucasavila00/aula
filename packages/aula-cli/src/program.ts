@@ -37,16 +37,14 @@ import type {
   EnvCapability,
   FfmpegCapability,
   HostedFilesCapability,
-  ListenCapability,
   RepositoryModulesCapability,
-  WatchCapability,
 } from "./capabilities.ts";
 import { startCloud } from "./cloud.ts";
 import { checkRepository, diffSnapshots, tokens } from "./commands.ts";
 import { cliVersion } from "./package.ts";
 import { runJson } from "./problems.ts";
 import type { RunLog } from "./run-log.ts";
-import { buildOptions, checkOptions, devOptions, diffOptions, repositoryOf, run } from "./run.ts";
+import { buildOptions, checkOptions, diffOptions, repositoryOf, run } from "./run.ts";
 import { tokensFor } from "./tokens.ts";
 import { host } from "./video.ts";
 import { selectVideo, withRepository } from "./workspace-load.ts";
@@ -61,12 +59,10 @@ type CommandCapability =
   | FsCapability
   | HostedFilesCapability
   | HttpCapability
-  | ListenCapability
   | LogCapability
   | NarratorCapability
   | RepositoryModulesCapability
-  | RunStorageCapability
-  | WatchCapability;
+  | RunStorageCapability;
 
 /** Runs `task` in the aula run of `capabilities`. An error that stops it goes to the log, and the
  * exit code is 1. */
@@ -199,8 +195,6 @@ export async function startCommand(
   if (outdated != null) output.notice(outdated);
   await prepare(capabilities, cwd, command, args, version);
   if (latest == null) return runHere();
-  // `dev` runs until it is stopped: its notice prints before it serves.
-  if (command === "dev") output.flush();
   // The request of the latest version runs next to the command, and ends when the command ends.
   const { promise: ended, resolve: end } = Promise.withResolvers<void>();
   const [code] = await Promise.all([
@@ -210,29 +204,16 @@ export async function startCommand(
   return code;
 }
 
-/** What a command gets from the person who runs it. */
-export interface Person {
-  /** The lines of stdin (`tokens`). */
-  readonly lines: () => AsyncIterable<string>;
-  /** Resolves when the person stops the command: SIGINT or SIGTERM (`dev`). From this call on, the
-   * first signal does not end the program. */
-  readonly stopped: () => Promise<void>;
-}
-
-/** Runs the command `command` with its arguments `args`: the exit code. `install` is the entry's. */
+/** Runs the command `command` with its arguments `args`: the exit code. `lines` gives the lines of
+ * stdin (`tokens`). `install` is the entry's. */
 export async function runCommand(
   capabilities: Capabilities<CommandCapability>,
   cwd: string,
   command: CommandName,
   args: Args,
-  { lines, stopped }: Person,
+  lines: () => AsyncIterable<string>,
 ): Promise<number> {
   const engine = await getEngineMemoized(capabilities);
-  if (command === "dev") {
-    const { serve } = await import("./dev/server.ts");
-    await serve(capabilities, { ...devOptions(cwd, args), stopped: stopped() });
-    return 0;
-  }
   if (command === "build") {
     const { runBuild } = await import("./build.ts");
     const options = buildOptions(cwd, args);

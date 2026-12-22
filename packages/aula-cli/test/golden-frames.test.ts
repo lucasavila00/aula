@@ -115,23 +115,27 @@ test.skipIf(UPDATE)("frames.json lists each golden file, and each golden file is
   expect(files).toEqual(FRAMES.map((g) => `${g.name}.png`).toSorted());
 });
 
-test.each(FRAMES)("the export draws the golden frame $name: $shows", { tags: ["rust"], timeout: 120_000 }, async (golden) => {
-  await using _run = await videoRun(await pageEngine());
-  const file = path.join(GOLDEN, `${golden.name}.png`);
-  const actual = await draw(golden);
-  if (UPDATE) {
-    await fs.writeFile(file, encodePng(actual));
-    return;
-  }
-  const expected = decodePng(await fs.readFile(file));
-  expect([expected.width, expected.height]).toEqual([WIDTH, HEIGHT]);
-  // The export is the same on every run: no pixel may change.
-  const { image, count } = diff(actual, expected, 0);
-  if (count > 0) {
-    await fs.mkdir(RESULTS, { recursive: true });
-    await fs.writeFile(path.join(RESULTS, `${golden.name}-actual.png`), encodePng(actual));
-    await fs.writeFile(path.join(RESULTS, `${golden.name}-expected.png`), encodePng(expected));
-    await fs.writeFile(path.join(RESULTS, `${golden.name}-diff.png`), encodePng(image));
-  }
-  expect(count, `pixels that changed (see ${path.relative(ROOT, RESULTS)}/${golden.name}-diff.png)`).toBe(0);
-});
+test.each(FRAMES)(
+  "the export draws the golden frame $name: $shows",
+  { tags: ["rust"], timeout: 120_000 },
+  async (golden) => {
+    await using _run = await videoRun(await pageEngine());
+    const file = path.join(GOLDEN, `${golden.name}.png`);
+    const actual = await draw(golden);
+    if (UPDATE) {
+      await fs.writeFile(file, encodePng(actual));
+      return;
+    }
+    const expected = decodePng(await fs.readFile(file));
+    expect([expected.width, expected.height]).toEqual([WIDTH, HEIGHT]);
+    // The export is the same on every run: no pixel may change.
+    const { image, count } = diff(actual, expected, 0);
+    if (count > 0) {
+      await fs.mkdir(RESULTS, { recursive: true });
+      await fs.writeFile(path.join(RESULTS, `${golden.name}-actual.png`), encodePng(actual));
+      await fs.writeFile(path.join(RESULTS, `${golden.name}-expected.png`), encodePng(expected));
+      await fs.writeFile(path.join(RESULTS, `${golden.name}-diff.png`), encodePng(image));
+    }
+    expect(count, `pixels that changed (see ${path.relative(ROOT, RESULTS)}/${golden.name}-diff.png)`).toBe(0);
+  },
+);

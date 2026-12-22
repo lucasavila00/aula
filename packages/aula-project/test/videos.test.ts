@@ -286,10 +286,7 @@ function setup(options: {
     { picked: null, liveVoices: options.liveVoices },
     () => {
       loads.count++;
-      return Promise.resolve({
-        _tag: "Right",
-        right: listedOf(projects),
-      });
+      return Promise.resolve(listedOf(projects));
     },
     loadStems,
   );
@@ -643,86 +640,9 @@ describe("the app's build", () => {
     expect(state("demo").duration).toBe(318);
   });
 
-  test("an edit of one cue: one speech, and the other cues keep their samples", async () => {
+  test("the projects load one time", async () => {
     await using _run = await videoRun(await pageEngine());
-    const { built, watch, state, asked, script } = setup({});
-    watch("demo");
-    await settle();
-    const before = state("demo").chapters;
-    asked.length = 0;
-    (script[1] ?? [])[2] = cue("A three.", "paragraph");
-    built.refresh({ chapter: 0, seconds: 0 });
-    await settle();
-    const after = state("demo");
-    expect(asked).toEqual(["A three."]);
-    expect(after.chapters.map((c, i) => c === before[i])).toEqual([true, false, true, true]);
-    // The audio of the chapter is mixed again: the speech of the new cue is at its place.
-    expect(places(after, 1)).toEqual([
-      [0, 10],
-      [10, 20],
-      [30, 10],
-    ]);
-    expect(heard(after, 1)).toEqual([true, true, true]);
-    expect(after.chapters[1]?.sound?.subarray(0, 30)).toEqual(before[1]?.sound?.subarray(0, 30));
-  });
-
-  test("an edit that changes nothing publishes nothing and asks the narrator nothing", async () => {
-    await using _run = await videoRun(await pageEngine());
-    const { built, watch, state, asked } = setup({});
-    watch("demo");
-    await settle();
-    const before = state("demo").chapters;
-    asked.length = 0;
-    built.refresh({ chapter: 0, seconds: 0 });
-    await settle();
-    const after = state("demo");
-    expect(after.building).toBe(false);
-    expect(asked).toEqual([]);
-    expect(after.chapters.map((c, i) => c === before[i])).toEqual([true, true, true, true]);
-  });
-
-  test("an edit runs the loop from the player's position, and drops the cues that the script no longer has", async () => {
-    await using _run = await videoRun(await pageEngine());
-    const { built, watch, state, script, spoken, hold, release } = setup({});
-    watch("demo");
-    await settle();
-    (script[1] ?? [])[2] = cue("A three.", "paragraph");
-    built.refresh({ chapter: 0, seconds: 0 });
-    await settle();
-    // "A two." is gone: an edit back speaks it again when chapter 1 is in the active window.
-    (script[1] ?? [])[2] = cue("A two.", "paragraph");
-    spoken.length = 0;
-    hold("A two.");
-    built.refresh({ chapter: 1, seconds: 0 });
-    await settle();
-    expect(spoken).toEqual([]);
-    release("A two.");
-    await settle();
-    expect(spoken).toEqual(["A two."]);
-    expect(state("demo").building).toBe(false);
-  });
-
-  test("an edit during a request: the next pass starts at the player's position", async () => {
-    await using _run = await videoRun(await pageEngine());
-    const { rendered, built, watch, state, asked, hold, release } = setup({});
-    hold("A one.");
-    watch("demo");
-    await settle();
-    expect(rendered.map(([index]) => index)).toEqual([0]);
-    rendered.length = 0;
-    // The player is in chapter 2: the window is chapter 2 and the next chapter, and chapter 0 is in
-    // the kept part.
-    built.refresh({ chapter: 2, seconds: 1 });
-    release("A one.");
-    await settle();
-    expect(rendered.map(([index]) => index)).toEqual([0, 2, 3]);
-    expect(asked).toEqual(["Title.", "One.", "A one.", "Two.", "Three.", "B one.", "B two."]);
-    expect(state("demo").building).toBe(false);
-  });
-
-  test("the projects load one time for each change of the files: a watch, then an edit", async () => {
-    await using _run = await videoRun(await pageEngine());
-    const { loads, built, watch, seek } = setup({});
+    const { loads, watch, seek } = setup({});
     watch("demo");
     await settle();
     expect(loads.count).toBe(1);
@@ -732,13 +652,6 @@ describe("the app's build", () => {
     seek("demo", { chapter: 1, seconds: 1 });
     await settle();
     expect(loads.count).toBe(1);
-    built.refresh({ chapter: 0, seconds: 0 });
-    await settle();
-    expect(loads.count).toBe(2);
-    // After the edit, the next watch uses the load of the edit.
-    watch("other");
-    await settle();
-    expect(loads.count).toBe(2);
   });
 
   test("a failing chapter ends the build with its diagnostics", async () => {
@@ -965,7 +878,7 @@ describe("the app's build", () => {
         },
       }),
       { picked: null },
-      () => Promise.resolve({ _tag: "Right", right: listedOf([]) }),
+      () => Promise.resolve(listedOf([])),
       () => Promise.reject(new Error("no music")),
     );
     empty.rate(24_000);
@@ -979,31 +892,6 @@ describe("the app's build", () => {
         message: "This video is not in the list (any).",
       },
     ]);
-  });
-
-  test("a halt stops the build after its request in progress", async () => {
-    await using _run = await videoRun(await pageEngine());
-    const { built, watch, spoken, hold, release } = setup({});
-    hold("A one.");
-    watch("demo");
-    await settle();
-    built.halt();
-    release("A one.");
-    await settle();
-    expect(spoken).toEqual(["Title.", "One.", "A one."]);
-  });
-
-  test("a halt during a request: the build draws no more chapters", async () => {
-    await using _run = await videoRun(await pageEngine());
-    const { built, watch, rendered, hold, release } = setup({});
-    hold("A one.");
-    watch("demo");
-    await settle();
-    expect(rendered).toEqual([[0, 1]]);
-    built.halt();
-    release("A one.");
-    await settle();
-    expect(rendered).toEqual([[0, 1]]);
   });
 
   test("another video: the loop stops after the request in progress, and the old video is dropped", async () => {
@@ -1024,18 +912,6 @@ describe("the app's build", () => {
     watch("demo");
     await settle();
     expect(asked).toEqual(START);
-  });
-
-  test("a halt drops the loaded projects so the next watch loads fresh ones", async () => {
-    await using _run = await videoRun(await pageEngine());
-    const { built, watch, loads } = setup({});
-    watch("demo");
-    await settle();
-    expect(loads.count).toBe(1);
-    built.halt();
-    watch("demo");
-    await settle();
-    expect(loads.count).toBe(2);
   });
 
   test("a watch of the video that is built keeps its build", async () => {
@@ -1286,29 +1162,6 @@ describe("the video on demand", () => {
       const from = start + place.seconds;
       expect(readyAt(done, from)).toBeGreaterThanOrEqual(Math.min(2, done.duration - from));
     }
-  });
-
-  test("an edit of a cue of a full window: the chapter is not ready until its new speech is in it, and the build makes it", async () => {
-    await using _run = await videoRun(await pageEngine());
-    const video = longVideo(40, 2);
-    const { built, watch, state, asked, script, hold, release, drained } = setup({ video, workers: 4 });
-    watch("demo");
-    await drained();
-    expect(readyAt(state("demo"), 0)).toBeGreaterThanOrEqual(KEEP_SECONDS);
-    asked.length = 0;
-    const edited = "C1 cue 1 has other words that take a few seconds to say.";
-    hold(edited);
-    (script[1] ?? [])[1] = cue(edited, "paragraph");
-    built.refresh({ chapter: 0, seconds: 0 });
-    await settle();
-    // The old drawing plays the old speech: the player and the build see that it is not ready.
-    expect(state("demo").chapters[1]?.sound).toBeUndefined();
-    expect(readyAt(state("demo"), 0)).toBeLessThan(20);
-    expect(asked).toEqual([edited]);
-    release(edited);
-    await drained();
-    expect(heard(state("demo"), 1)).toEqual([true, true]);
-    expect(readyAt(state("demo"), 0)).toBeGreaterThanOrEqual(KEEP_SECONDS);
   });
 
   test("order: the first request is the cue at the position, then each nearest cue with no speech", async () => {

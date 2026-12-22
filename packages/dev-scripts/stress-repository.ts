@@ -25,7 +25,10 @@ export async function writeStress(folder: string, chapters: readonly StressChapt
   await write("aula.json", JSON.stringify({ entry: "./index.ts", theme: "./theme.ts", language: "en" }));
   // The cases are drawn for the engine, not watched: several end with no picture.
   await write("theme.ts", "export default { page: { slides: false } };\n");
-  await write("thumbnail.ts", 'import { AulaThumbnail, m } from "@beff/aula";\nexport default AulaThumbnail(() => m.Circle());\n');
+  await write(
+    "thumbnail.ts",
+    'import { AulaThumbnail, m } from "@beff/aula";\nexport default AulaThumbnail(() => m.Circle());\n',
+  );
   await write(
     "index.ts",
     `import { AulaVideo, say } from "@beff/aula";

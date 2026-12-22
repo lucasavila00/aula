@@ -5,7 +5,7 @@
 // it does not know.
 
 import type { Captions } from "@beff/aula";
-import type { SiteListJson } from "aula-engine";
+import type { SiteList } from "aula-engine";
 
 import parse from "../generated/parser.js";
 
@@ -57,11 +57,6 @@ export interface KeptMode {
   mode: "light" | "dark";
 }
 
-/** The site list (`SiteListJson` of aula-engine), as `decode` of src/site-bundle.ts reads
- * it: the diagnostics of its `Left`, or its `Right`: the site's `title`, its series and their
- * videos (each `views` among `VIEWS`), and its `paths` (the bundle of each video). */
-export type KeptSiteListJson = SiteListJson;
-
 /** What the page reads of the manifest of a video bundle (`aula-bundle-<hash>.json`): the file of
  * each path that a scene imports, from the folder of the bundle. */
 export interface BundleMedia {
@@ -77,6 +72,6 @@ export const Parsers = parse.buildParsers<{
   KeptPauses: KeptPauses;
   KeptMix: KeptMix;
   KeptMode: KeptMode;
-  KeptSiteListJson: KeptSiteListJson;
+  SiteList: SiteList;
   BundleMedia: BundleMedia;
 }>();

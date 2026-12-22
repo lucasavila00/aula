@@ -22,6 +22,7 @@ export function drawFrame(scene: Uint8Array, frame: number, width: number, heigh
     env: { ...process.env, ...cargoEnv(ROOT, process.env) },
     maxBuffer: width * height * 4 + 1024,
   });
-  if (run.status !== 0) throw new Error(`the binary frame failed: ${run.stderr.toString("utf8")}`, { cause: run.error });
+  if (run.status !== 0)
+    throw new Error(`the binary frame failed: ${run.stderr.toString("utf8")}`, { cause: run.error });
   return { width, height, rgba: new Uint8Array(run.stdout) };
 }

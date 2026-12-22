@@ -224,7 +224,7 @@ impl fmt::Display for Unresolved {
 impl Error for Unresolved {}
 
 /// The addresses of `host`, in the order of the system.
-pub fn addresses(host: &str) -> Result<Vec<IpAddr>, Failure> {
+fn addresses(host: &str) -> Result<Vec<IpAddr>, Failure> {
     let hints = AddrInfoHints { socktype: SockType::Stream.into(), ..AddrInfoHints::default() };
     let found = getaddrinfo(Some(host), None, Some(hints)).map_err(|error| {
         let code = match error.kind() {

@@ -91,8 +91,7 @@ export function pointFailure(point: Point, expected: Expected): string | undefin
     return `${at} above the limit: ${describe(outcome)}, not the error of the limit`;
   }
   if (outcome.kind !== "ok") return `${at}: ${describe(outcome)}`;
-  if ((point.memory ?? 0) > BUDGET.memory)
-    return `${at}: memory ${mib(point.memory ?? 0)} > ${mib(BUDGET.memory)}`;
+  if ((point.memory ?? 0) > BUDGET.memory) return `${at}: memory ${mib(point.memory ?? 0)} > ${mib(BUDGET.memory)}`;
   if ((point.seconds ?? 0) > BUDGET.seconds)
     return `${at}: ${(point.seconds ?? 0).toFixed(1)} s > ${String(BUDGET.seconds)} s`;
   return undefined;

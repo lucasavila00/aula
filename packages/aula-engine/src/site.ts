@@ -1,19 +1,12 @@
 // The data of a site that `crates/aula-site` writes and the page reads (ADR 04): the element of
 // a page's HTML that holds its `PageData`, the site list (`site-<hash>.json`, #1314), and the
-// shapes of the list that `aula build` writes and `aula dev` serves.
+// shapes of the list that `aula build` writes.
 
-import type { Either } from "./errors.ts";
-import type { Diagnostic } from "./generated/interfaces/aula-engine-types.js";
 import type { SiteList, SiteListSeries, SiteListVideo } from "./generated/interfaces/aula-engine-site.js";
 
 /** The id of the element of a page's HTML that holds its `PageData` as JSON:
- * `<script id="aula-page" type="application/json">`. `aula build` and `aula dev` write it. */
+ * `<script id="aula-page" type="application/json">`. `aula build` writes it. */
 export const PAGE_DATA_ID = "aula-page";
-
-/** The site list (`site-<hash>.json`): the site's videos and the bundle of
- * each, or the diagnostics of its code. `aula build` stops on diagnostics, so a site always has a `Right`; `aula dev` shows a
- * `Left` in the page. */
-export type SiteListJson = Either<Diagnostic[], SiteList>;
 
 /** One video the site lists: a project. */
 export type Video = SiteListVideo;

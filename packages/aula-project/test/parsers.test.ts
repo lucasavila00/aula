@@ -47,7 +47,7 @@ test("the data of a page needs its language, its weight file and the voices of i
     weights,
     language: "pt-br",
     voices: ["aula/george"],
-    host: { kind: "dev" },
+    host: { kind: "static", version: "ab" },
   };
   const parsed = Parsers.PageData.safeParse(required);
   expect(parsed.success).toBe(true);

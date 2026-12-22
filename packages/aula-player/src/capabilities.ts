@@ -4,7 +4,7 @@
 // tests replace only the I/O with plain fakes.
 //
 // `files` is the site that the entry injects: the site list (`site-<hash>.json`) and the
-// bundle of each video (`<video>/`), as `aula build` writes them and `aula dev` serves them
+// bundle of each video (`<video>/`), as `aula build` writes them
 // (src/site-bundle.ts). The browser never bundles code.
 
 import type { Capabilities, Capability } from "@beff/diy";
@@ -13,7 +13,6 @@ import type {
   Assets,
   Either,
   FileUrl,
-  Diagnostic,
   Listing,
   NarrationCatalog,
   PinnedFile,
@@ -30,7 +29,7 @@ import type { PlayerEventHandler } from "./player-events.ts";
 import type { SettingStore } from "./settings.ts";
 import type { FromProcessor, ToProcessor } from "./worklet.ts";
 
-/** The site for the app (`aula build` and `aula dev`): its list, and a prebuilt bundle for each
+/** The site for the app (`aula build`): its list, and a prebuilt bundle for each
  * video. */
 export interface FilesLike {
   /** The URL of the site root: the code of each video bundle and the cues of the voice of
@@ -38,8 +37,8 @@ export interface FilesLike {
   root: string;
   /** The videos of the site list, each with the folder of its bundle, and the version of aula of
    * this page: the build worker reads the manifest of a bundle and plays a bundle of this version
-   * only. A Left has the diagnostics of the code. */
-  videos(): Promise<Either<Diagnostic[], SiteBundles>>;
+   * only. */
+  videos(): Promise<SiteBundles>;
   /** The bytes of `path` of the bundle of the video `video` (a path from the folder of the bundle:
    * `aula-bundle-<hash>.json`, `code/…`, `media/a-<hash>.mp4`). A read that fails (no such file) is
    * a Left. */
@@ -50,9 +49,8 @@ export interface FilesLike {
   /** The URL of the manifest of the bundle of the video `video`. */
   manifestUrl(video: string): Promise<string>;
   /** What the site lists (its title, its series and their videos), from the site list, so the
-   * list shows before the engine loads; null when the bundle has diagnostics, and the build
-   * worker lists them. */
-  listing(): Promise<Either<Diagnostic[], Listing>>;
+   * list shows before the engine loads. */
+  listing(): Promise<Listing>;
   /** The host data of the page (`aula-host.json` of a site of `aula build`), read one time when the
    * page opens; null on a page that has none. Another contract rejects with its one line. */
   host(): Promise<PageHost | null | undefined>;
@@ -61,11 +59,8 @@ export interface FilesLike {
    * list rejects with an error that names it. */
   hostedUrl(file: Pick<PinnedFile, "name" | "sha256">): Promise<string>;
   /** The engine's catalog (`SiteList.catalog` of aula-engine): the voices and the narration
-   * languages, for the page, which has no engine on its main thread. It rejects when the bundle
-   * has diagnostics. */
+   * languages, for the page, which has no engine on its main thread. */
   catalog(): Promise<NarrationCatalog>;
-  /** Calls `changed` each time the workspace changes. */
-  watch(changed: () => void): void;
 }
 
 /** The module of an entry that provides `files`. */
@@ -169,7 +164,7 @@ interface PageLike {
   /** Loads the page again. */
   reload: () => void;
   /** The handler of the events of the player (src/player-events.ts), from the host of the page: null
-   * when the host has none (`aula dev`). */
+   * when the host has none. */
   events: PlayerEventHandler | null | undefined;
   /** Asks the server if it has the file at `url`, not the caches of the browser. */
   onServer: (url: string) => Promise<boolean>;
@@ -178,8 +173,6 @@ interface PageLike {
   onError: (crash: (crash: Crash) => void) => void;
   /** A URL of `blob` (`URL.createObjectURL`) once its picture is decoded. */
   blobUrl: (blob: Blob) => Promise<string>;
-  /** The end of a URL of `blobUrl`. */
-  dropUrl: (url: string) => void;
   /** A pair of ports that talk to each other (`MessageChannel`): one end stays on the page, the
    * other goes to a worker. */
   channel: () => MessageChannel;

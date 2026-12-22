@@ -11,7 +11,8 @@ import os from "node:os";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
-import { importTex,
+import {
+  importTex,
   memoryStorage,
   type AssetsCapability,
   type RunStorage,
