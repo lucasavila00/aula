@@ -2,39 +2,24 @@
 
 # aula
 
-Narrated explainer videos, made by your AI agent. You ask the agent for a video. You watch it, and ask for changes in plain words. You write no code.
+Narrated explainer videos, made by your AI agent.
 
-[![The aula player on "From Request to Video": a picture of the chapter "Words and pictures together", the captions, and the chapters in the side column](./docs/player.png)](https://lucasavila00.github.io/aula/en/from-request-to-video/)
+<a href="https://lucasavila00.github.io/aula/en/from-request-to-video/">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="packages/aula-homepage/pictures/player-dark.webp">
+    <img src="packages/aula-homepage/pictures/player-light.webp" alt="Play the video: From Request to Video. The picture shows the aula player: a video with captions, and the list of its chapters.">
+  </picture>
+</a>
 
-Watch the videos made with aula at https://lucasavila00.github.io/aula/, in [English](https://lucasavila00.github.io/aula/en/), [Português](https://lucasavila00.github.io/aula/pt-br/) and [Español](https://lucasavila00.github.io/aula/es/).
+You ask for a video. You watch it, and ask for changes in plain words. You write no code.
 
-## Install
-
-Tell your agent (for example Claude Code on your computer, or Claude in a chat):
+To start, tell your agent:
 
 ```text
 Install aula: npx -y @beff/aula-cli@latest install
 ```
 
-The agent installs the packages and the tools that aula needs.
-
-## Make a video
-
-Ask your agent for a video, for example:
-
-```text
-Research the 2008 financial crisis and make a 5-minute aula video that
-explains it to someone with no finance background.
-Use the aula-video skill.
-```
-
-Then you get the video. On your computer, the agent gives you a link (`aula dev`), and the video plays in your browser. In a chat, the agent gives you an MP4 file with captions (`aula export`).
-
-Watch it, and tell the agent what to change. [The docs](https://lucasavila00.github.io/aula/docs/) have the ways to ask, to change and to share.
-
-## For a team
-
-With [aula-cloud](./packages/aula-cloud/README.md), your whole team makes videos with Claude and keeps them in one place: each video has a link to share, and the team sees each change before it is published. It is free, open source and self-hosted.
+For example Claude Code, Codex or Cursor on your computer, or Claude in a chat.
 
 ## Languages and licenses
 
