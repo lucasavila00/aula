@@ -43,9 +43,6 @@ pub use files::{
 };
 pub use out::SiteRemoval;
 
-/// The folder of the player in a site: each file of the npm package of the CLI.
-pub const SITE_NPM: &str = "aula-npm/";
-
 /// The folder of the copies of the CDN files in a site (`aula build --copy-cdn`). A copy is at
 /// `aula-cdn/<key>`.
 pub const SITE_CDN: &str = "aula-cdn/";

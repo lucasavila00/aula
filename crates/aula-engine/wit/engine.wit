@@ -634,8 +634,6 @@ interface engine {
   /// `polylabel`). The first ring is the outline; the others are holes.
   /// The precision defaults to 0.01.
   label-point: func(rings: list<list<point>>, precision: option<f64>) -> result<point, diagnostic>;
-  /// The real roots of the polynomial of `coefficients`, the lowest power first (Durand-Kerner).
-  real-roots: func(coefficients: list<f64>) -> list<f64>;
   /// The plain text of Pango markup (Manim `MarkupText`) and what its tags set, by the slice
   /// `"[start:end]"` of the text that each tag covers, in the order in which the tags open.
   markup: func(text: string) -> result<marked-text, diagnostic>;
@@ -1770,9 +1768,6 @@ interface engine {
   /// of one word. The engine's one word splitter (`narration-script` gives the words of each
   /// cue); for a text that is not a cue of a script.
   words: func(text: string) -> list<string>;
-  paragraph-at: func(text: chapter-text, line: u32) -> option<u32>;
-  /// The one-line form of a diagnostic: `<line>[:<col>] <severity>[<code>]: <message>`.
-  render-diagnostic: func(d: diagnostic) -> string;
   /// The findings `findings` as a report: each file under its path, each finding one line, and
   /// each fix once below the first finding that has it.
   render-diagnostics: func(findings: list<diagnostic>) -> string;
@@ -1956,16 +1951,6 @@ interface engine {
   record check-lines { out: list<string>, err: list<string> }
   /// The lines at the end of a check, and whether it found no error.
   record check-end { lines: check-lines, ok: bool }
-  /// What a check report needs: the label of the repository, the checked videos in order, the
-  /// number of skipped drafts, the findings of the series checks and whether it is the report of
-  /// `aula build` (no `next:` line).
-  record check-report-input {
-    label: string,
-    videos: list<checked-video>,
-    skipped: u32,
-    series: list<diagnostic>,
-    site: bool,
-  }
   /// The result of a check run: its videos, the lines of each step, its counts and its exit sense.
   resource check-run {
     /// A check of `videos` (the result of `run-videos`) with the repository `label`: their ids,
@@ -2027,8 +2012,6 @@ interface engine {
   /// (paths from `host-repository`), all names from the folder `folder` of `aula.json`. The
   /// thumbnail findings come before `parts`: the module's when they are there, else the scene's.
   part-findings: func(parts: list<diagnostic>, module: list<diagnostic>, scene: list<diagnostic>, tree-root: string, host-repository: string, folder: string) -> list<diagnostic>;
-  /// The findings of a check, in the order of the timeline.
-  check-findings: func(v: checked-video) -> list<diagnostic>;
   /// The findings of a check with no model (`aula preview`, whose drawing of a chapter is its
   /// `timing`) and their counts: `video`, the title card, then each chapter of `chapters`, each
   /// joined as `video-check` joins it.
@@ -2038,11 +2021,6 @@ interface engine {
   /// The error `cue-no-spoken` of `cue` of chapter `chapter` (0 is the title card): its text has
   /// no word that the narrator can say. At the line of the cue.
   cue-no-spoken: func(cue: script-cue, chapter: u32) -> diagnostic;
-  /// The text of a check run from its checked videos: the findings of each file under its path,
-  /// each fix once, at most 5 lines of each code of a video with the rest in one line, the count
-  /// line of each video that is not clean, the total line of a run of more than one video, and
-  /// the `next:` line when it is not clean (unless `site`).
-  check-report: func(report: check-report-input) -> string;
   /// The notes of the words of `script` in `scope`: the word notes and the reader notes, as
   /// `video-check` gives them. `unclear` is the unclear words of each cue.
   word-notes: func(
@@ -2051,8 +2029,6 @@ interface engine {
     scope: option<list<u32>>,
     unclear: list<list<list<unclear-word>>>,
   ) -> list<word-note>;
-  /// `aula check --json`: the counts, the findings and the notes.
-  check-json: func(v: checked-video) -> string;
   /// `aula check --json` for an error that stops the command: one JSON object with the finding
   /// `findings` of the video `name`, as a check with no chapters prints it.
   check-error-json: func(name: string, findings: list<diagnostic>) -> string;
@@ -2659,21 +2635,12 @@ interface site {
     warnings-are-errors: bool,
     cloud: option<string>,
   }
-  /// The module that an `aula.json` names: its entry module or its theme module.
-  enum module-kind { entry, theme }
 
   /// The `aula.json` `shown` from its text (`text` is none when the file cannot be read): its
   /// fields, or the `bad-aula-json` diagnostic of the first problem in this order: the text is
   /// JSON, it has the six fields with their types, `language` is a tag of the catalog, each id
   /// of `bundle.voices` is a voice of the catalog, and `cloud` is an http or https URL.
   aula-json: func(shown: string, text: option<string>) -> result<aula-json-fields, diagnostic>;
-  /// The `bad-entry` diagnostic of the module `written` that `aula.json` `shown` names as `kind`:
-  /// it does not exist. `module` is the display path of the module, none for a `theme` package
-  /// specifier.
-  missing-module: func(shown: string, kind: module-kind, written: string, module: option<string>) -> diagnostic;
-  /// The `bad-entry` diagnostic of a theme package specifier (#1444) that no resolver resolves
-  /// from `folder`; both paths are display paths.
-  unresolved-theme: func(shown: string, folder: string, specifier: string) -> diagnostic;
 
   /// What the repository of a folder declares, as `withRepository` reads its `aula.json`.
   record repository-input {

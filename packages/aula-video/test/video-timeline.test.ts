@@ -197,17 +197,6 @@ test("a finding is under its item with no source block, and with its place only 
   // With no timing there is no pace.
   expect(text).not.toContain("Pace");
   expect(text.endsWith("\nv: 2 errors, 3 warnings, 0 open moves, 0 notes\n")).toBe(true);
-  expect(
-    getEngine(tested)
-      .engine.checkFindings(video)
-      .map((d) => d.message),
-  ).toEqual([
-    "the fonts are missing",
-    "AulaChapter: no metaphor",
-    "on the show line",
-    "inside the move function",
-    "a line after the show",
-  ]);
   expect(getEngine(tested).engine.countLine(video.name, video.errors, video.warnings, video.openMoves, 0)).toBe(
     "v: 2 errors, 3 warnings, 0 open moves, 0 notes",
   );

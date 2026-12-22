@@ -7,12 +7,11 @@ use crate::bindings::aula::engine::types::NarrationLanguage;
 use crate::bindings::exports::aula::engine::site::{
     AulaJsonFields as WitAulaJsonFields, BedDucks, BedMix, BuiltSeries, BuiltVideo, BundleRead,
     BundledVoices as WitBundledVoices, CodeText, CopyFile, DownloadFailure, FileRepository, Gender,
-    Guest, HostedFile, LanguageFiles, LanguageInfo, ModuleKind as WitModuleKind, MusicInstrument,
-    MusicTrack, NarrationCatalog, PagePath, Paths, PinnedFile, PlayerPageData, PlayerPageOptions,
-    Provider, RepositoryInput, RepositoryPlan, SeriesPaths, SiteBuilt, SiteContent, SiteFile,
-    SiteFilesOptions, SiteFilesResult, SiteHost, SiteOptions, SiteRemoval as WitSiteRemoval,
-    SiteRoot as WitSiteRoot, SiteSource, SiteSourceVideo, SiteVideo, SpokenVoice, VideoPaths,
-    Voice, VoicePins,
+    Guest, HostedFile, LanguageFiles, LanguageInfo, MusicInstrument, MusicTrack, NarrationCatalog,
+    PagePath, Paths, PinnedFile, PlayerPageData, PlayerPageOptions, Provider, RepositoryInput,
+    RepositoryPlan, SeriesPaths, SiteBuilt, SiteContent, SiteFile, SiteFilesOptions,
+    SiteFilesResult, SiteHost, SiteOptions, SiteRemoval as WitSiteRemoval, SiteRoot as WitSiteRoot,
+    SiteSource, SiteSourceVideo, SiteVideo, SpokenVoice, VideoPaths, Voice, VoicePins,
 };
 use aula_site::catalog;
 
@@ -373,25 +372,6 @@ impl Guest for Component {
             warnings_are_errors: parsed.warnings_are_errors,
             cloud: parsed.cloud,
         })
-    }
-
-    fn missing_module(
-        shown: String,
-        kind: WitModuleKind,
-        written: String,
-        module: Option<String>,
-    ) -> Diagnostic {
-        let kind = match kind {
-            WitModuleKind::Entry => aula_site::aula_json::ModuleKind::Entry,
-            WitModuleKind::Theme => aula_site::aula_json::ModuleKind::Theme,
-        };
-        let error = aula_site::aula_json::missing_module(&shown, kind, &written, module.as_deref());
-        crate::convert::diagnostic(&error)
-    }
-
-    fn unresolved_theme(shown: String, folder: String, specifier: String) -> Diagnostic {
-        let error = aula_site::aula_json::unresolved_theme(&shown, &folder, &specifier);
-        crate::convert::diagnostic(&error)
     }
 
     fn plan_repository(input: RepositoryInput) -> RepositoryPlan {
