@@ -17,6 +17,8 @@
 //! and the signals. The first SIGINT or SIGTERM ends `aula dev` in order, and the next one ends the program
 //! at once.
 //!
+//! `aula export` starts the `ffmpeg` on `PATH`. The program has no ffmpeg in it.
+//!
 //! `aula --commit` prints the hash of the commit that the program is made from. It is the only argument
 //! that this crate reads.
 //!

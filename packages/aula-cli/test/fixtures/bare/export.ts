@@ -1,13 +1,18 @@
 // `aula export` of `run(args, host)`: this exports videos on a host and in Node, and compares the output, the
-// exit code, the captions, the sound and the frames. commands.ts says who gives the host.
+// exit code, the captions, the sound and the frames. commands.ts says who gives the host. Only
+// the tests of the aula program compare `--host-url` too.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import * as fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { buffer } from "node:stream/consumers";
+
+import { type BuildBuilt, cueHash } from "aula-cloud-core";
 
 import { type Command, NODE_CLI } from "../../program.ts";
-import { compareFiles, linkCache, type Ran, ran, ROOT, ROUNDING } from "./ways.ts";
+import { startServer } from "./server.ts";
+import { compareFiles, linkCache, type Ran, ran, repositoryIn, ROOT, ROUNDING } from "./ways.ts";
 
 /** An ffmpeg that encodes with no loss, with the next one on the PATH: the encoder can make a difference
  * of 1 in a frame a difference of 40 in the video. */
@@ -67,6 +72,29 @@ function videoDifference(one: string, other: string): number {
  * it loads the model of Phonon, and the Node CLI of a checkout names the source line of an error. */
 const linesOf = (text: string): string[] => [...new Set(text.slice(Math.max(0, text.indexOf("error["))).split("\n"))];
 
+/** The files of an export but its video. */
+const others = ({ files }: Ran): Map<string, Buffer> => new Map([...files].filter(([file]) => file !== "a.mp4"));
+
+/** Compares what the export `name` gave on a host with what it gave in the Node CLI. */
+async function compareExport(name: string, actual: Ran, expected: Ran): Promise<void> {
+  const { code, stdout } = expected;
+  assert.deepEqual(
+    { name, code: actual.code, stdout: actual.stdout, stderr: linesOf(actual.stderr) },
+    { name, code, stdout, stderr: linesOf(expected.stderr) },
+  );
+  compareFiles(name, others(actual), others(expected));
+  const video = expected.files.get("a.mp4");
+  assert.equal(actual.files.has("a.mp4"), video != null, `the video of ${name}`);
+  if (video == null) return;
+  await using work = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-videos-"));
+  const [own, node] = [path.join(work.path, "own.mp4"), path.join(work.path, "node.mp4")];
+  await fs.writeFile(own, actual.files.get("a.mp4") ?? "");
+  await fs.writeFile(node, video);
+  assert.deepEqual(videoOf(own), videoOf(node), `the video of ${name}`);
+  const difference = videoDifference(own, node);
+  assert.ok(difference <= ROUNDING, `the frames of ${name} differ by ${String(difference)}`);
+}
+
 /** Compares `aula export` on `host` with that of the Node CLI. It throws at the first difference. */
 export async function compareExports(host: Command): Promise<void> {
   await using work = await fs.mkdtempDisposable(path.join(await fs.realpath(os.tmpdir()), "aula-bare-"));
@@ -113,29 +141,74 @@ export async function compareExports(host: Command): Promise<void> {
     assert.deepEqual([...wanted.files.keys()].toSorted(), files);
     if (error != null) assert.match(wanted.stderr, error);
     const actual = await ran(host, args, { ...given, env: { AULA_CACHE: at("cache"), ...env } });
-    const { code, stdout } = wanted;
-    assert.deepEqual(
-      { name, code: actual.code, stdout: actual.stdout, stderr: linesOf(actual.stderr) },
-      { name, code, stdout, stderr: linesOf(wanted.stderr) },
-    );
-    const video = wanted.files.get("a.mp4");
-    if (video != null) {
-      const [own, node] = [at("own.mp4"), at("node.mp4")];
-      await fs.writeFile(own, actual.files.get("a.mp4") ?? "");
-      await fs.writeFile(node, video);
-      assert.deepEqual(videoOf(own), videoOf(node), `the video of ${name}`);
-      const difference = videoDifference(own, node);
-      assert.ok(difference <= ROUNDING, `the frames of ${name} differ by ${String(difference)}`);
-      actual.files.delete("a.mp4");
-      wanted.files.delete("a.mp4");
-    }
-    compareFiles(name, actual.files, wanted.files);
+    await compareExport(name, actual, wanted);
   }
+}
+
+/** Compares `aula export --host-url` on `host` with that of the Node CLI. The host of the URL has the finished
+ * cues, which `aula narrate` writes, and it keeps the chapter videos. */
+async function compareHosted(host: Command): Promise<void> {
+  await using work = await fs.mkdtempDisposable(path.join(await fs.realpath(os.tmpdir()), "aula-bare-"));
+  const at = (name: string): string => path.join(work.path, name);
+  const chapters = new Map<string, Buffer>();
+  let requests: string[] = [];
+  await using server = await startServer(async (request, response) => {
+    const [, kind = "", hash = ""] = (request.url ?? "").split("/");
+    const body = await buffer(request);
+    // The hash of a chapter is not the same for two renderers.
+    requests.push(`${request.method ?? ""} ${kind}`);
+    if (request.method === "PUT") {
+      chapters.set(hash, body);
+      response.writeHead(204).end();
+      return;
+    }
+    const found = kind === "aula-cue" ? await fs.readFile(at(`aula-cue/${hash}`)) : chapters.get(hash);
+    if (found == null) response.writeHead(404).end("not found");
+    else response.end(found);
+  });
+  /** The requests since the last call, sorted: the order of parallel requests is not fixed. */
+  const taken = (): string[] => {
+    const sorted = requests.toSorted();
+    requests = [];
+    return sorted;
+  };
+
+  await fs.mkdir(at("lossless"));
+  await fs.writeFile(at("lossless/ffmpeg"), LOSSLESS, { mode: 0o755 });
+  const env = { PATH: `${at("lossless")}:${process.env["PATH"] ?? ""}` };
+  const given = { cwd: await repositoryIn(at("short"), "short"), out: at("out"), input: "", env };
+  const prepare = async (args: readonly string[]): Promise<void> => {
+    const { code, stderr } = await ran(NODE_CLI, args, given);
+    assert.equal(code, 0, `aula ${args.join(" ")}: ${stderr}`);
+  };
+  await prepare(["build", at("site"), "--json-metadata", at("aula-build.json")]);
+  const { cues }: BuildBuilt = JSON.parse(await fs.readFile(at("aula-build.json"), "utf8"));
+  const voice = "aula/george";
+  const missing = await Promise.all(cues.map(async ({ key }) => ({ hash: await cueHash(voice, key), voice, key })));
+  await fs.writeFile(at("missing.json"), JSON.stringify(missing));
+  // A voice of aula asks nothing of the narrator.
+  await prepare(["narrate", at("missing.json"), at("aula-cue"), "--narrator-url", server.url]);
+  assert.deepEqual(taken(), []);
+
+  const args = ["export", path.join(given.out, "a.mp4"), "--fps", "30", "--host-url", server.url];
+  const name = `aula ${args.join(" ")}`;
+  const expected = await ran(NODE_CLI, args, given);
+  assert.equal(expected.code, 0, `${name}: ${expected.stderr}`);
+  const first = taken();
+  assert.ok(first.includes("GET aula-cue") && first.includes("PUT chapter"), first.join());
+  chapters.clear();
+  await compareExport(name, await ran(host, args, given), expected);
+  assert.deepEqual(taken(), first, "the requests of the first export");
+  // The host has the chapters now: none is drawn or sent again.
+  await compareExport(name, await ran(host, args, given), expected);
+  const second = first.filter((request) => request !== "PUT chapter");
+  assert.deepEqual(taken(), second, "the requests of the second export");
 }
 
 if (import.meta.main) {
   const [host] = process.argv.slice(2);
   if (host == null) throw new Error("usage: node export.ts <program>");
   await compareExports([host]);
+  await compareHosted([host]);
   console.log("aula export is that of the Node CLI");
 }
