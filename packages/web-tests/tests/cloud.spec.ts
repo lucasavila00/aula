@@ -2767,11 +2767,10 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       `Squashed: ${bob} Merge main`,
     ]);
     expect(await title("two-columns", session)).toBe("Two Columns by Bob");
-    const [mainLine, mainSteps] = (await listed("finance", "main")).split("\n");
-    expect(mainLine).toBe(
+    // A publish runs no step, so list has no line of times.
+    expect(await listed("finance", "main")).toBe(
       `  main @${third.commit}: ${published("two-columns")} ${published("two-columns-short")} (finance@${third.commit}/1)`,
     );
-    expect(mainSteps).not.toContain("merge");
     expect(copiedBuilds[0]?.["site"]).toMatch(/^[a-z2-7]{52}$/);
     await page.goto(`${APP}/`);
     await expect(section("finance").getByRole("link", { name: videoCard("Two Columns by Bob") })).toHaveAttribute(

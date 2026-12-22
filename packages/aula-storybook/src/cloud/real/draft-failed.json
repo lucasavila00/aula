@@ -39,13 +39,11 @@
   },
   "builds": [
     {
-      "id": "test123@0c5dd18e557c8532c23e8022ab497068cb1a7b55/build/1",
-      "kind": "build",
+      "id": "test123@0c5dd18e557c8532c23e8022ab497068cb1a7b55/1",
       "project": "test123",
       "projectName": "test123",
       "branch": "lucas-aula-0-43-0-1220",
       "commit": "0c5dd18e557c8532c23e8022ab497068cb1a7b55",
-      "video": null,
       "n": 1,
       "state": "failed",
       "step": "aula build",

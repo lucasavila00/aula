@@ -100,7 +100,7 @@ import { siteId, type StoredSite, storeSite } from "./upload.ts";
 declare const AULA_VERSION: string;
 
 /** The narrators of a site whose cues are in R2. */
-type Narration = Pick<Passed, "narrators" | "preparedVoices">;
+type Voices = Pick<Passed, "narrators" | "preparedVoices">;
 
 const failure = (errors: string): Failure => ({ state: "failed", errors });
 
@@ -437,7 +437,7 @@ export class Builder extends DurableObject<Env> {
 
   /** The audio of the site: `aula narrate` of the repository makes the cues that R2 does not have, in the
    * Container that made the site. */
-  private async narrate({ videos, cues }: BuildBuilt): Promise<Narration | Failure> {
+  private async narrate({ videos, cues }: BuildBuilt): Promise<Voices | Failure> {
     const { language } = settings(this.env);
     if (language !== "en" && language !== "es" && language !== "pt-BR") return failure(`unknown language ${language}`);
     const offered = await voices(this.env);
