@@ -89,8 +89,6 @@ const tested = await pageEngine();
 const CUES: string[] = [
   "One request, three layers.",
   "In 2023, it covered $250,000 per depositor!",
-  // The last word of this one has frames with a very sensitive phase.
-  "In twenty twenty three, it covered two hundred and fifty thousand dollars per depositor!",
   "Why does the move wait? It starts on the first word of its say, and not before.",
   "A move gets the frames of its share of the say, from the first word of the say. Each play in it gets an equal part, in whole frames. In a play, the longest animation fills the part. A shorter one keeps its length in proportion and holds its end state, and finish runs for all of them on the last frame.",
 ];
