@@ -326,6 +326,8 @@ export default defineConfig({
           "packages/aula-player/src/fill-screen.ts",
           "packages/aula-player/src/view.ts#embed",
           "packages/aula-player/src/narrator/voice-request.ts#startVoiceRequest",
+          // The long test of aula-cloud ends in the middle on the server that cannot do the rest.
+          "packages/web-tests/cloud-setup.ts#inSteps",
           "packages/web-tests/pool-harness/tasks.ts",
           "packages/web-tests/pool-harness/page.ts",
           // The Worker of aula-cloud: Cloudflare's and jose's errors that a caller handles, and an
@@ -610,6 +612,7 @@ export default defineConfig({
         "packages/web-tests/tests/pool.spec.ts",
         "packages/web-tests/tests/isolation.spec.ts",
         "packages/web-tests/tests/cloud.spec.ts",
+        "packages/web-tests/tests/cloud-sign-in.spec.ts",
         "packages/web-tests/cloud-setup.ts",
         "packages/web-tests/cloud-dev.ts",
         "packages/web-tests/pool-harness/page.ts",

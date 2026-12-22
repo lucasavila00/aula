@@ -46,6 +46,12 @@ impl CommitId {
     }
 }
 
+impl From<gix::ObjectId> for CommitId {
+    fn from(id: gix::ObjectId) -> Self {
+        Self(id.to_string())
+    }
+}
+
 impl fmt::Display for CommitId {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.0)

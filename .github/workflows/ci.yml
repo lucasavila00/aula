@@ -18,16 +18,17 @@ concurrency:
 # A failed job shows as "failure", and the other jobs run to their end: nothing cancels the run
 # (#966), the other shards of the web matrix too.
 # Jobs in parallel: the Rust tests, the tests of the build host, the aula program, the Vitest tests (the narration
-# tests too), the lint and `aula check` with the npm packages from their tarballs, and the web player in Chromium in 3
-# shards and in Firefox and WebKit in 1 job each. Each job pays a fixed cost before its work
+# tests too), the static checks of Rust, the lint and `aula check` with the npm packages from their tarballs,
+# the web player in Chromium in 3 shards and in Firefox and WebKit in 1 job each, and the Docker image of
+# aula-cloud. Each job pays a fixed cost before its work
 # (the runner, the setup, the browser), and the account runs at most 20 jobs at once, so a short
 # suite is a step of a job, not a job of its own (#1177). The Rust tests and Vitest are 2 jobs:
 # each uses the 4 cores of its runner for minutes (a Rust build with no cache takes about 4
 # minutes), so one after the other they went over the limit of 10 minutes.
-# Each job sets up the checkout with .github/actions/setup, and the rust job only Rust and Node.
+# Each job sets up the checkout with .github/actions/setup, and the jobs `rust` and `phonon-native` only Rust and Node.
 # The WebAssembly components come from a cache, under a key from their inputs
 # (packages/aula-engine/scripts/components.ts). `changes` looks the key up; on a miss, the job
-# `engine` builds the components once and saves them, and `build-host`, `program`, `vitest`, `lint` and
+# `engine` builds the components once and saves them, and `build-host`, `program`, `vitest`, `rust-lint`, `lint` and
 # `web` wait for it and restore them. On a hit, `engine` is skipped. If its save fails, the setup of each job
 # builds the components itself.
 # The aula program (`target/aula`) is built once for the run, in the job `program`. `build-host`, `vitest`, `lint`
@@ -40,14 +41,14 @@ concurrency:
 # A pull request runs only the jobs that its changed paths can affect. The first job, `changes`,
 # gives them (packages/dev-scripts/ci-jobs.ts):
 # - only the docs (docs/, .changeset/, a *.md at the root): no job;
-# - a workspace package: `lint`, Vitest of the package and of each package that uses it, to any
+# - a workspace package: `lint` and `rust-lint`, Vitest of the package and of each package that uses it, to any
 #   depth, the `aula check` of each root among them, and the groups of the web tests that test
 #   one of them (packages/web-tests/groups.ts). A change of aula-cloud alone runs only the `cloud`
 #   group, in one Chromium job. A change that reaches the fixtures or the example kit runs all of
 #   Vitest;
 # - the engine (the inputs of the components), .github/, .githooks/, packages/dev-scripts/, a
-#   root file that is not *.md, or a path with no rule: all the jobs. Only these run `rust`
-#   and `build-host`.
+#   root file that is not *.md, or a path with no rule: all the jobs. Only these run `rust`,
+#   `build-host` and `phonon-native`.
 # On main, all the jobs run. `checks` is the one result of the run.
 jobs:
   # The jobs that this run runs, from the changed paths of the pull request: `git diff` of the
@@ -195,6 +196,32 @@ jobs:
           path: test-results/golden-frames/
           if-no-files-found: ignore
 
+  # `pnpm test phonon-native`: the speech server, with real requests. Its own job: it has its own flags of the
+  # compiler. It needs no Node packages and no engine components.
+  phonon-native:
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      CARGO_PROFILE_DEV_DEBUG: "0"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: ./.github/actions/rust
+        timeout-minutes: 3
+      - uses: ./.github/actions/musl
+        timeout-minutes: 2
+      - uses: ./.github/actions/asset-cache
+        with:
+          files: phonon-native
+      # pnpm's version comes from packageManager in the root package.json.
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "26"
+      - run: pnpm test phonon-native
+        timeout-minutes: 8
+
   # `pnpm test vitest`: the Vitest projects (node, dom, the narration tests and the kit) in one
   # run, so the long narration files share the workers with the other files. When the change
   # does not reach the fixtures, only the test files of the affected folders run: the folders are
@@ -227,7 +254,7 @@ jobs:
   # was cancelled. A job that the change does not affect is skipped, and a skipped job passes.
   checks:
     if: always()
-    needs: [changes, engine, program, rust, build-host, vitest, lint, web]
+    needs: [changes, engine, program, rust, build-host, phonon-native, vitest, rust-lint, lint, web, cloud-server]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
@@ -242,11 +269,12 @@ jobs:
             case "$result" in success | skipped) ;; *) exit 1 ;; esac
           done
 
-  # The formatting, the lint, the crate READMEs, `aula check` and the npm packages. The benchmark
-  # is bench.yml. `aula check` runs on the affected roots only, and the bundle, Storybook, pack
-  # and stylesheet checks when the change reaches a package of packages/.
-  lint:
-    needs: [changes, program]
+  # `pnpm check:static rust`: the static checks of Rust (packages/dev-scripts/check-static.ts): the formatting,
+  # clippy, the docs, cargo shear and the crate READMEs. Its own job: a change of Cargo.lock has no cache of
+  # its new crates, and clippy then takes minutes. aula-cli needs the files of `build:bare`, and they need the
+  # Node packages and the engine components.
+  rust-lint:
+    needs: [changes, engine]
     if: ${{ !cancelled() && !failure() && needs.changes.outputs.lint == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -258,6 +286,24 @@ jobs:
           rust: "true"
       - uses: ./.github/actions/v8
         timeout-minutes: 2
+      - uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
+        with:
+          tool: cargo-shear@1.14.1,cargo-rdme@2.2.3
+      - run: pnpm check:static rust
+        timeout-minutes: 8
+
+  # The formatting, the lint, `aula check` and the npm packages. The benchmark
+  # is bench.yml. `aula check` runs on the affected roots only, and the bundle, Storybook, pack
+  # and stylesheet checks when the change reaches a package of packages/.
+  lint:
+    needs: [changes, program]
+    if: ${{ !cancelled() && !failure() && needs.changes.outputs.lint == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: ./.github/actions/setup
+        timeout-minutes: 7
       - uses: ./.github/actions/program
         timeout-minutes: 2
       # `aula check` and `aula timeline` narrate, and narration downloads aula-voice's weight file
@@ -265,9 +311,6 @@ jobs:
       - uses: ./.github/actions/asset-cache
         with:
           files: lint
-      - uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
-        with:
-          tool: cargo-shear@1.14.1,cargo-rdme@2.2.3
 
       # What `tsc --incremental` writes for each package (less than 1 MB in all): the type check then
       # checks only the files that a change affects. An old cache is safe: tsc compares the hash of
@@ -282,11 +325,10 @@ jobs:
           key: typecheck-${{ github.sha }}
           restore-keys: typecheck-
 
-      # The static checks (packages/dev-scripts/check-static.ts): the formatting, clippy, the docs,
-      # cargo shear, the crate READMEs, the types, the lint, DIY and knip. The git pre-push hook
-      # runs the same command.
+      # The static checks of all but Rust (packages/dev-scripts/check-static.ts): the formatting, the
+      # types, the lint, DIY and knip.
       - name: Static checks
-        run: pnpm check:static
+        run: pnpm check:static js
         timeout-minutes: 6
       # No file of the web app's build uses a feature above the supported browsers
       # (packages/dev-scripts/check-bundles.ts). `pnpm install` built the site.
@@ -349,7 +391,7 @@ jobs:
   web:
     name: web (${{ matrix.browser }} ${{ matrix.shard }}/${{ matrix.shards }})
     needs: [changes, program]
-    if: ${{ !cancelled() && !failure() && needs.changes.outputs.web != '' }}
+    if: ${{ !cancelled() && !failure() && needs.changes.outputs.webJobs != '[]' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     strategy:
@@ -403,6 +445,47 @@ jobs:
           name: web-results-${{ matrix.browser }}-${{ matrix.shard }}
           path: |
             packages/web-tests/test-results/**/*.png
+            packages/web-tests/test-results/**/trace.zip
+            packages/web-tests/test-results/**/error-context.md
+          if-no-files-found: ignore
+
+  # The Docker image of the server of aula-cloud (crates/aula-cloud-server), built once here, and the
+  # aula-cloud tests on it: the group `cloud-server` of packages/web-tests/groups.ts.
+  cloud-server:
+    needs: [changes, program]
+    if: ${{ !cancelled() && !failure() && contains(needs.changes.outputs.web, 'cloud-server') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      SELECT: --project=cloud-server-chromium
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: ./.github/actions/setup
+        timeout-minutes: 7
+        with:
+          rust: "true"
+      # musl-gcc: the server has C code (SQLite and aws-lc-rs).
+      - uses: ./.github/actions/v8
+        timeout-minutes: 2
+      - uses: ./.github/actions/program
+        timeout-minutes: 2
+      - uses: ./.github/actions/playwright
+        timeout-minutes: 4
+        with:
+          browser: chromium
+      - run: pnpm build:cloud-image
+        timeout-minutes: 6
+      # Two sites of the fixtures, and the hosted files that the fake host of the tests serves.
+      - run: pnpm --filter web-tests sites
+        timeout-minutes: 4
+      - run: pnpm --filter web-tests exec playwright test $SELECT
+        timeout-minutes: 6
+      - if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: cloud-server-results
+          path: |
+            packages/web-tests/test-results/**/*.log
             packages/web-tests/test-results/**/trace.zip
             packages/web-tests/test-results/**/error-context.md
           if-no-files-found: ignore

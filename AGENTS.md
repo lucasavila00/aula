@@ -52,7 +52,7 @@ An error is one of two kinds:
 ## Tests and checks
 
 ```bash
-pnpm check:static     # CI's lint job and the pre-push hook
+pnpm check:static     # CI's lint and rust-lint jobs, and the pre-push hook
 pnpm test             # cargo test, Vitest, narration tests
 pnpm test:web         # Playwright
 ```

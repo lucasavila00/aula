@@ -1,0 +1,156 @@
+//! What the pages read of the database: the builds, the archived projects, the names and the
+//! preferences. `docs/contracts/stored-data.md` says what each column means.
+//!
+//! The newest build that passed is the current build of its commit: its site is the link of the commit.
+
+use std::collections::{HashMap, HashSet};
+
+use sqlx::Result;
+
+use crate::pages::props::BuildState;
+use crate::server::Server;
+
+/// A row of `builds`.
+pub struct Build {
+    /// `<repository>@<commit>/<n>`.
+    pub id: String,
+    pub repository: String,
+    pub branch: String,
+    pub commit: String,
+    /// 1 for the first build of the commit, then one more for each retry.
+    pub n: i64,
+    pub state: BuildState,
+    pub step: Option<String>,
+    pub site: Option<String>,
+    pub error: Option<String>,
+    pub created_at: String,
+    pub queued_at: Option<String>,
+    pub ended_at: Option<String>,
+}
+
+impl Build {
+    /// Whether it is not ended.
+    pub const fn is_active(&self) -> bool {
+        matches!(self.state, BuildState::Accepted | BuildState::Queued | BuildState::Running)
+    }
+}
+
+/// The newest build of a commit, whatever its state.
+pub fn newest(builds: &[Build]) -> Option<&Build> {
+    builds.iter().max_by_key(|build| build.n)
+}
+
+/// The newest build of a commit that passed.
+pub fn current(builds: &[Build]) -> Option<&Build> {
+    builds.iter().filter(|build| build.state == BuildState::Passed).max_by_key(|build| build.n)
+}
+
+/// The rows of `builds` of the end of a query.
+macro_rules! builds {
+    ($end:literal, $($value:expr),+ $(,)?) => {
+        sqlx::query_as!(
+            Build,
+            r#"SELECT id, repository, branch, "commit", n, state AS "state: BuildState", step, site,
+                 error, created_at, queued_at, ended_at FROM builds "# + $end,
+            $($value),+
+        )
+    };
+}
+
+impl Server {
+    /// The builds of a commit, newest first.
+    pub async fn builds_of(&self, repository: &str, commit: &str) -> Result<Vec<Build>> {
+        builds!(
+            r#"WHERE repository = ? AND "commit" = ? ORDER BY created_at DESC, id DESC"#,
+            repository,
+            commit,
+        )
+        .fetch_all(&self.database)
+        .await
+    }
+
+    /// The newest build of a draft that passed, of any of its commits.
+    pub async fn newest_passed(&self, repository: &str, branch: &str) -> Result<Option<Build>> {
+        builds!(
+            "WHERE repository = ? AND branch = ? AND state = 'passed'
+             ORDER BY created_at DESC, n DESC LIMIT 1",
+            repository,
+            branch,
+        )
+        .fetch_optional(&self.database)
+        .await
+    }
+
+    /// The build with this id.
+    pub async fn build(&self, id: &str) -> Result<Option<Build>> {
+        builds!("WHERE id = ?", id).fetch_optional(&self.database).await
+    }
+
+    /// The 50 newest builds: of one repository, of one branch and before a time, when these are given.
+    pub async fn builds(
+        &self,
+        repository: Option<&str>,
+        branch: Option<&str>,
+        before: Option<&str>,
+    ) -> Result<Vec<Build>> {
+        builds!(
+            "WHERE (?1 IS NULL OR repository = ?1) AND (?2 IS NULL OR branch = ?2)
+             AND (?3 IS NULL OR created_at < ?3) ORDER BY created_at DESC, id DESC LIMIT 50",
+            repository,
+            branch,
+            before,
+        )
+        .fetch_all(&self.database)
+        .await
+    }
+
+    /// The archived repositories.
+    pub async fn archived(&self) -> Result<HashSet<String>> {
+        let ids = sqlx::query_scalar!("SELECT repository FROM archived_repositories")
+            .fetch_all(&self.database)
+            .await?;
+        Ok(ids.into_iter().collect())
+    }
+
+    /// The names of the repositories, by id.
+    pub async fn repository_names(&self) -> Result<HashMap<String, String>> {
+        let rows = sqlx::query!("SELECT repository, name FROM repository_names")
+            .fetch_all(&self.database)
+            .await?;
+        Ok(rows.into_iter().map(|row| (row.repository, row.name)).collect())
+    }
+
+    /// The names of the drafts of a repository, by branch.
+    pub async fn draft_names(&self, repository: &str) -> Result<HashMap<String, String>> {
+        let rows = sqlx::query!("SELECT branch, name FROM drafts WHERE repository = ?", repository)
+            .fetch_all(&self.database)
+            .await?;
+        Ok(rows.into_iter().map(|row| (row.branch, row.name)).collect())
+    }
+
+    /// The name of a branch: that of its draft, or the branch when the draft has none.
+    pub async fn branch_name(&self, repository: &str, branch: &str) -> Result<String> {
+        let name = sqlx::query_scalar!(
+            "SELECT name FROM drafts WHERE repository = ? AND branch = ?",
+            repository,
+            branch,
+        )
+        .fetch_optional(&self.database)
+        .await?;
+        Ok(name.filter(|name| !name.is_empty()).unwrap_or_else(|| branch.to_owned()))
+    }
+
+    /// Whether a person turned on code mode.
+    pub async fn code_mode(&self, user: &str) -> Result<bool> {
+        let mode =
+            sqlx::query_scalar!(r#"SELECT code_mode FROM preferences WHERE "user" = ?"#, user)
+                .fetch_optional(&self.database)
+                .await?;
+        Ok(mode == Some(1))
+    }
+}
+
+/// The name to show for `id`: the one of `names`, or the id when it has none.
+pub fn name_of(names: &HashMap<String, String>, id: &str) -> String {
+    names.get(id).filter(|name| !name.is_empty()).map_or(id, String::as_str).to_owned()
+}

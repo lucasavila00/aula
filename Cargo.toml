@@ -14,7 +14,9 @@
 # aula-cli (the aula program: the commands and the files of a release in one executable file),
 # aula-git-server (the git server of aula-cloud, a native library), aula-cloud-build (the build runner of
 # aula-cloud: the packages, the program and the limits of one build),
-# aula-inertia (the server half of Inertia for axum: the pages and the actions of a web app).
+# aula-inertia (the server half of Inertia for axum: the pages and the actions of a web app),
+# aula-cloud-server (the server of aula-cloud outside Cloudflare),
+# phonon-native (the speech server: a program of its own, that no other crate uses).
 [workspace]
 resolver = "3"
 members = ["crates/*"]
@@ -34,6 +36,8 @@ aula-mobject = { path = "crates/aula-mobject" }
 aula-diagnostic = { path = "crates/aula-diagnostic" }
 aula-stage = { path = "crates/aula-stage" }
 aula-voice-g2p = { path = "crates/aula-voice-g2p" }
+aula-inertia = { path = "crates/aula-inertia" }
+aula-git-server = { path = "crates/aula-git-server" }
 aula-highlight = { path = "crates/aula-highlight" }
 aula-install = { path = "crates/aula-install" }
 aula-kernels = { path = "crates/aula-kernels" }

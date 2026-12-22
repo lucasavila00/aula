@@ -9,6 +9,7 @@
     "aula": "aula",
     "build:bare": "pnpm --filter @beff/aula-cli build:bare",
     "build:aula": "node packages/dev-scripts/build-aula.ts",
+    "build:cloud-image": "node packages/dev-scripts/build-cloud-image.ts",
     "build:engine": "pnpm --filter aula-engine build:engine",
     "test": "node packages/dev-scripts/test.ts",
     "bench": "node packages/dev-scripts/bench.ts",

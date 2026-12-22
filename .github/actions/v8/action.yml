@@ -2,17 +2,14 @@ name: Get what the aula program links
 description: >
   The prebuilt library of V8, which crates/aula-build links, from the Actions cache or
   from the release of rusty_v8, with its SHA-256 checked. The version is that of the `v8` crate in
-  crates/aula-build/Cargo.toml: change the version and the hashes together. Also musl with its
-  C compiler `musl-gcc`: aws-lc-rs has C code.
+  crates/aula-build/Cargo.toml: change the version and the hashes together. Also musl.
 
 runs:
   using: composite
   steps:
     - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
       with:
-        path: |
-          ~/.cache/aula/v8
-          ~/.cache/aula/musl
+        path: ~/.cache/aula/v8
         key: v8-${{ hashFiles('.github/actions/v8/action.yml') }}
     # The build script of the `v8` crate reads the files from the folder RUSTY_V8_ARCHIVE, and then it
     # never downloads. Clippy and rustdoc (packages/dev-scripts/check-static.ts) use the glibc target:
@@ -32,22 +29,7 @@ runs:
           sha256sum --check SHA256SUMS
         fi
         echo "RUSTY_V8_ARCHIVE=$HOME/.cache/aula/v8" >> "$GITHUB_ENV"
-    # musl 1.2.5, from its source: apt-get took about 15 minutes at times. A mirror on GitHub has it,
-    # because musl.libc.org took up to 9 minutes to send this 1 MB.
-    - shell: bash
-      run: |
-        musl=~/.cache/aula/musl
-        if [ ! -x "$musl/bin/musl-gcc" ]; then
-          cd "$RUNNER_TEMP"
-          commit=0784374d561435f7c787a555aeab8ede699ed298
-          curl -sSfL --retry 3 --connect-timeout 10 --max-time 60 --output musl.tar.gz "https://github.com/kraj/musl/archive/$commit.tar.gz"
-          echo "6ad0ee58d5be7b0d8c0f1d8e9773e1d83c761f87c1f527a3e8cdf77128696964  musl.tar.gz" | sha256sum --check
-          tar -xzf musl.tar.gz && cd "musl-$commit"
-          ./configure --prefix="$musl" --disable-shared > /dev/null
-          make -j4 > /dev/null
-          make install > /dev/null
-        fi
-        echo "$musl/bin" >> "$GITHUB_PATH"
+    - uses: ./.github/actions/musl
     # The build script writes the library next to the folder of its crate (`build_dir` of its
     # build.rs), and rust-cache does not keep that folder: it keeps only the folders of the crates
     # (`cleanProfileTarget` of its cleanup.ts). Cargo then sees that the script ran, and does not run
