@@ -1,8 +1,8 @@
 name: Get what the aula program links
 description: >
-  The prebuilt library of V8 for this system, which crates/aula-build links, from the Actions cache or
+  The prebuilt library of V8, which crates/aula-build links, from the Actions cache or
   from the release of rusty_v8, with its SHA-256 checked. The version is that of the `v8` crate in
-  crates/aula-build/Cargo.toml: change the version and the hashes together. On Linux, also musl with its
+  crates/aula-build/Cargo.toml: change the version and the hashes together. Also musl with its
   C compiler `musl-gcc`: aws-lc-rs has C code.
 
 runs:
@@ -13,7 +13,7 @@ runs:
         path: |
           ~/.cache/aula/v8
           ~/.cache/aula/musl
-        key: v8-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.github/actions/v8/action.yml') }}
+        key: v8-${{ hashFiles('.github/actions/v8/action.yml') }}
     # The build script of the `v8` crate reads the two files from the folder RUSTY_V8_ARCHIVE, and
     # then it never downloads.
     - shell: bash
@@ -21,25 +21,18 @@ runs:
         RELEASE: https://github.com/denoland/rusty_v8/releases/download/v158.1.0
       run: |
         mkdir -p ~/.cache/aula/v8 && cd ~/.cache/aula/v8
-        # The target of the program (packages/dev-scripts/program-target.ts).
-        target=$(rustc --print host-tuple | sed s/linux-gnu/linux-musl/)
-        grep -F "_$target." > SHA256SUMS <<'SUMS'
+        cat > SHA256SUMS <<'SUMS'
         80d8a1159d7e95d917fc43207cf15e1887f1d383e53310092d95bd7c7b3d04c2  librusty_v8_release_x86_64-unknown-linux-musl.a.gz
         b983a214c4ae807bb3cf733ac77f252c2c21f00ec32fd145036dc429db21021f  src_binding_release_x86_64-unknown-linux-musl.rs
-        7ce87b62fb255d922c232852517847ee990b8f7d232299f54b45c854306e4edf  librusty_v8_release_aarch64-unknown-linux-musl.a.gz
-        b983a214c4ae807bb3cf733ac77f252c2c21f00ec32fd145036dc429db21021f  src_binding_release_aarch64-unknown-linux-musl.rs
-        f122dc10a7007ed2f7473c3f99abef18d728f78b12bbc110ebf3254bd5d21985  librusty_v8_release_aarch64-apple-darwin.a.gz
-        9dc8fb82f9bc3b815396f4a0a59755aa3600192df0602167de801cad2c007506  src_binding_release_aarch64-apple-darwin.rs
         SUMS
-        if ! shasum -a 256 --check --quiet SHA256SUMS; then
+        if ! sha256sum --check --quiet SHA256SUMS; then
           while read -r _ file; do curl -sSfL --retry 3 --remote-name "$RELEASE/$file"; done < SHA256SUMS
-          shasum -a 256 --check SHA256SUMS
+          sha256sum --check SHA256SUMS
         fi
         echo "RUSTY_V8_ARCHIVE=$HOME/.cache/aula/v8" >> "$GITHUB_ENV"
     # musl 1.2.5, from its source: apt-get took about 15 minutes at times. A mirror on GitHub has it,
     # because musl.libc.org took up to 9 minutes to send this 1 MB.
-    - if: runner.os == 'Linux'
-      shell: bash
+    - shell: bash
       run: |
         musl=~/.cache/aula/musl
         if [ ! -x "$musl/bin/musl-gcc" ]; then
@@ -59,7 +52,4 @@ runs:
     # it again. When a change of Cargo.lock makes cargo compile `v8` again, the library is not there.
     # So cargo always builds this one crate here. It takes about 10 seconds.
     - shell: bash
-      run: |
-        args=(clean --package v8 --locked)
-        if [ "$RUNNER_OS" = Linux ]; then args+=(--target "$(uname -m)-unknown-linux-musl"); fi
-        cargo "${args[@]}"
+      run: cargo clean --package v8 --locked --target x86_64-unknown-linux-musl

@@ -21,23 +21,16 @@ runs:
     # that it cannot use. The paths must be those of rust-cache ("Cache Paths" in its log), or the
     # cache is not found and the step fails. With a new toolchain there is no older cache, so no
     # target folder and no step.
-    # The start of the key has the names that Node gives to the system and the CPU, as in rust-cache.
-    - id: older
-      if: steps.rust-cache.outputs.cache-hit != 'true' && hashFiles('target/CACHEDIR.TAG') != ''
-      shell: bash
-      run: |
-        echo "cargo=$HOME/.cargo" >> "$GITHUB_OUTPUT"
-        echo "key=v0-rust-$GITHUB_JOB-$(node -p 'os.type() + "-" + os.arch()')-" >> "$GITHUB_OUTPUT"
-    - if: steps.older.outputs.key != ''
+    - if: steps.rust-cache.outputs.cache-hit != 'true' && hashFiles('target/CACHEDIR.TAG') != ''
       uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
       with:
         path: |
-          ${{ steps.older.outputs.cargo }}/bin
-          ${{ steps.older.outputs.cargo }}/.crates.toml
-          ${{ steps.older.outputs.cargo }}/.crates2.json
-          ${{ steps.older.outputs.cargo }}/registry
-          ${{ steps.older.outputs.cargo }}/git
+          /home/runner/.cargo/bin
+          /home/runner/.cargo/.crates.toml
+          /home/runner/.cargo/.crates2.json
+          /home/runner/.cargo/registry
+          /home/runner/.cargo/git
           ${{ github.workspace }}/target
-        key: ${{ steps.older.outputs.key }}
-        restore-keys: ${{ steps.older.outputs.key }}
+        key: v0-rust-${{ github.job }}-Linux-x64-
+        restore-keys: v0-rust-${{ github.job }}-Linux-x64-
         fail-on-cache-miss: true

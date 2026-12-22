@@ -18,29 +18,17 @@ const published: Published = JSON.parse(readFileSync(new URL("../package.json", 
 const { version, aulaProgram } = published;
 const program = `aula-${version}`;
 
-/** The systems that have a program: the end of the name of its file. */
-const SYSTEMS = new Map([
-  ["linux-x64", "linux-x64"],
-  ["linux-arm64", "linux-arm64"],
-  ["darwin-arm64", "macos-arm64"],
-]);
-
-const system = SYSTEMS.get(`${process.platform}-${process.arch}`);
-if (system == null) {
-  console.error(
-    process.platform === "win32"
-      ? "aula has no program for Windows: use aula in WSL."
-      : "aula has no program for this computer: it runs on Linux (x64 and arm64) and on a Mac with Apple silicon.",
-  );
+if (process.platform !== "linux" || process.arch !== "x64") {
+  console.error("aula has no program for this computer yet: it runs on Linux x64, and on Windows in WSL.");
   process.exit(1);
 }
 
 /** Stops with the text that says how to get the program. */
 function missing(): never {
-  console.error(`aula is a native program. Download it for your system from
+  console.error(`aula is a native program. Download it from
 https://github.com/lucasavila00/aula/releases/tag/v${version}
 check its SHA-256, put it on PATH as \`${program}\`, then run your command again.
-The file for this system is ${program}-${system}.tar.gz. Its SHA-256 is in SHA256SUMS.`);
+The file is ${program}-linux-x64.tar.gz. Its SHA-256 is in SHA256SUMS.`);
   process.exit(1);
 }
 

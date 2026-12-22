@@ -11,12 +11,7 @@ import { cargoEnv } from "../aula-engine/scripts/cargo-env.ts";
 import { PROGRAM_TARGET, TARGET_ARGS } from "./program-target.ts";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
-const env = {
-  ...process.env,
-  ...cargoEnv(root, process.env),
-  // The oldest macOS of the program. Linux does not read it.
-  MACOSX_DEPLOYMENT_TARGET: "15.0",
-};
+const env = { ...process.env, ...cargoEnv(root, process.env) };
 for (const [command, args] of [
   ["pnpm", ["--silent", "build:bare"]],
   ["cargo", ["build", "--release", "--locked", "-p", "aula-cli", ...TARGET_ARGS]],
@@ -27,4 +22,4 @@ for (const [command, args] of [
 }
 // A new file: the old one can be running.
 rmSync(PROGRAM, { force: true });
-copyFileSync(path.join(root, "target", PROGRAM_TARGET ?? "", "release/aula"), PROGRAM);
+copyFileSync(path.join(root, "target", PROGRAM_TARGET, "release/aula"), PROGRAM);
