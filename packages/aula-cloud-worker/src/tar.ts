@@ -127,7 +127,7 @@ function paxPath(bytes: Uint8Array): string | null | undefined {
 
 /** The path of an entry from the folder (null for the folder itself), or `Left` when it is out of
  * the folder. */
-function clean(name: string, messages: TarMessages): Either<Refusal, string | null | undefined> {
+export function cleanPath(name: string, messages: TarMessages): Either<Refusal, string | null | undefined> {
   let path = name;
   while (path.startsWith("./")) path = path.slice(2);
   if (path === "" || path === ".") return { _tag: "Right", right: null };
@@ -198,7 +198,7 @@ export async function readTar(
       remaining = 0;
       longName = type === "L" ? field(bytes) : paxPath(bytes);
     } else if (type === "0" || type === "\0" || type === "7") {
-      const path = clean(name, refuse);
+      const path = cleanPath(name, refuse);
       if (path._tag === "Left") return path;
       if (path.right != null) {
         const refusal = await onFile(path.right, size, input.at, data());

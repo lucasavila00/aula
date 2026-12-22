@@ -627,8 +627,8 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
   // Keycloak's own start time, for the log of CI.
   console.log(/Keycloak .* started in [\d.]+s/.exec(keycloakServer.output)?.[0]);
   const dev = await devStart;
-  /** The players that the Worker stored so far: the id and the number of new blobs of each. */
-  const storedPlayers = (): { player: string; blobs: number }[] =>
+  /** The players that the Worker stored so far: the id and the number of sent files of each. */
+  const storedPlayers = (): { player: string; sent: number }[] =>
     dev
       .log()
       .split("\n")
@@ -637,7 +637,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
         const logged: unknown = JSON.parse(line.slice(line.indexOf("{")));
         return {
           player: String(Reflect.get(Object(logged), "player")),
-          blobs: Number(Reflect.get(Object(logged), "blobs")),
+          sent: Number(Reflect.get(Object(logged), "sent")),
         };
       });
   /** How many times the Worker asked the fake host for `path`. */
@@ -1017,7 +1017,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     // The player is in R2 by its id (`npm.id`), its files by their SHA-256, not by an aula version.
     const [first, ...more] = storedPlayers();
     expect(more).toEqual([]);
-    expect(first?.blobs).toBeGreaterThan(0);
+    expect(first?.sent).toBeGreaterThan(0);
     expect(await local.r2Has(`npm/${first?.player ?? ""}.json`)).toBe(true);
     // The result of a build is at its pipeline id, and no route writes a running/ object.
     expect(await local.r2Has(`pipelines/finance@${base}/build/1.json`)).toBe(true);

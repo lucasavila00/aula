@@ -769,9 +769,11 @@ ${tail(made.output)}`);
     }
     await steps.next("hosted files");
     // Each CDN file of the site is in R2 with the SHA-256 of its row before the build passes: a
-    // viewer never waits for aula's CDN.
-    for (const file of metadata.cdn) {
-      const got = await mirrorCdn(this.capabilities, file.key, file.sha256);
+    // viewer never waits for aula's CDN. The files stream, so all of them can go at the same time.
+    const mirrored = await Promise.all(
+      metadata.cdn.map(({ key, sha256 }) => mirrorCdn(this.capabilities, key, sha256)),
+    );
+    for (const got of mirrored) {
       if ("refused" in got) {
         return {
           built: { errors: `hosted files failed:\n${got.refused.message}`, state: "failed", steps: timedSteps() },
@@ -779,15 +781,12 @@ ${tail(made.output)}`);
       }
     }
     await steps.next("store");
-    // The player: one copy of each file in R2, by the SHA-256 of its bytes. The Container sends
-    // `aula-npm/` only when R2 does not have the player `npm.id`.
+    // The player: one copy of each file in R2, by the SHA-256 of its bytes. When R2 does not have the
+    // player `npm.id`, the Container sends the files that R2 does not have.
     const player = metadata.npm.id;
     if ((await readPlayer(this.capabilities, player)) == null) {
-      const files = await container.exec(["tar", "-C", `${OUT}/${NPM_FOLDER}`, "-c", "."], { stderr: "ignore" });
-      if (files.stdout == null) throw new Error("the Container gave no output for the tar of aula-npm/");
-      const stored = await storePlayer(this.capabilities, files.stdout, player);
+      const stored = await storePlayer(this.capabilities, container, `${OUT}/${NPM_FOLDER}`, player);
       if (stored._tag === "Left") return refuse(stored.left.message);
-      if ((await files.exitCode) !== 0) return refuse(`the tar of ${NPM_FOLDER} failed in the Container`);
     }
     const npm = await readPlayer(this.capabilities, player);
     if (npm == null || !Object.hasOwn(npm, metadata.npm.lite)) {
