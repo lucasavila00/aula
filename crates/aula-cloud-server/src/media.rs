@@ -1,0 +1,367 @@
+//! The media origin: the sites, their players and their audio. The code of a video runs here, so it
+//! cannot act as the app. `docs/contracts/public-urls.md` has the URLs and who can open each one.
+
+use std::fs::File;
+use std::sync::Arc;
+
+use aula_cloud_build::CONTRACT;
+use axum::body::Body;
+use axum::extract::State;
+use axum::http::{HeaderMap, HeaderName, HeaderValue, StatusCode, Uri, header};
+use axum::response::{IntoResponse as _, Response};
+use percent_encoding::{AsciiSet, CONTROLS, percent_decode_str, utf8_percent_encode};
+use serde_json::json;
+use tokio::io::AsyncReadExt as _;
+use tokio_util::io::ReaderStream;
+
+use crate::answer::{Failure, ISOLATION, text};
+use crate::files::Files;
+use crate::grants::{self, Access};
+use crate::making::cue_key;
+use crate::players;
+use crate::results::{self, Outcome};
+use crate::server::Server;
+use crate::sites::{self, SiteRecord};
+
+/// The headers of a file for anyone: a page of another origin can read it.
+pub const OPEN: [(HeaderName, HeaderValue); 2] = [
+    (header::ACCESS_CONTROL_ALLOW_ORIGIN, HeaderValue::from_static("*")),
+    (
+        HeaderName::from_static("cross-origin-resource-policy"),
+        HeaderValue::from_static("cross-origin"),
+    ),
+];
+const PLAYER: &str = "aula-npm/";
+const CUES: &str = "aula-cue/";
+/// The bytes that an ETag cannot have.
+const QUOTED: &AsciiSet = &CONTROLS.add(b'"');
+
+/// Each path of the media origin but the CDN files.
+pub async fn answer(
+    State(server): State<Arc<Server>>,
+    uri: Uri,
+    headers: HeaderMap,
+) -> Result<Response, Failure> {
+    let missing = || Ok(text(StatusCode::NOT_FOUND, "not found"));
+    let path = uri.path().trim_start_matches('/');
+    if let Some((version, file)) = path.strip_prefix(PLAYER).and_then(|rest| rest.split_once('/')) {
+        let mut answer = player(&server, &headers, version, file)?;
+        put(&mut answer, OPEN);
+        return Ok(answer);
+    }
+    let (card, path) = match path.strip_prefix("card/").and_then(|rest| rest.split_once('/')) {
+        Some((token, path)) => (Some(token), path),
+        None => (None, path),
+    };
+    let Some((id, file)) = path.strip_prefix("s/").and_then(|rest| rest.split_once('/')) else {
+        return missing();
+    };
+    let mut answer = if let Some(file) = file.strip_prefix(PLAYER) {
+        match sites::read(&server.files, id)? {
+            Some(site) => player(&server, &headers, &site.aula, file)?,
+            None => no_site(),
+        }
+    } else if let Some(token) = card {
+        if grants::card(&server, token, id)? {
+            site(&server, &headers, id, file).await?
+        } else {
+            text(StatusCode::FORBIDDEN, "this card link is not valid or has expired")
+        }
+    } else {
+        match grants::authorize(&server, &uri, &headers, id).await? {
+            Access::Open => site(&server, &headers, id, file).await?,
+            Access::Granted(redirect) => redirect,
+            Access::Denied => text(StatusCode::FORBIDDEN, "sign in to watch this video"),
+        }
+    };
+    if card.is_some() {
+        put(&mut answer, OPEN);
+    }
+    Ok(answer)
+}
+
+fn no_site() -> Response {
+    text(StatusCode::NOT_FOUND, "no video at this link")
+}
+
+/// A file of the player of aula `version`, for anyone.
+fn player(
+    server: &Server,
+    headers: &HeaderMap,
+    version: &str,
+    path: &str,
+) -> Result<Response, Failure> {
+    let path = percent_decode_str(path).decode_utf8_lossy();
+    let Some(mut answer) = whole(&server.files, headers, &players::key(version, &path))? else {
+        return Ok(text(StatusCode::NOT_FOUND, "not found"));
+    };
+    put(&mut answer, ISOLATION);
+    put(
+        &mut answer,
+        [
+            (header::CONTENT_TYPE, HeaderValue::from_static(content_type(&path))),
+            (
+                header::CACHE_CONTROL,
+                HeaderValue::from_static(aula_cdn::cache_control(&path, false)),
+            ),
+        ],
+    );
+    Ok(answer)
+}
+
+/// A file of the site `id`, its host data or its audio, for a browser that has access.
+async fn site(
+    server: &Server,
+    headers: &HeaderMap,
+    id: &str,
+    path: &str,
+) -> Result<Response, Failure> {
+    let Some(site) = sites::read(&server.files, id)? else { return Ok(no_site()) };
+    let path = percent_decode_str(path).decode_utf8_lossy();
+    if path == "aula-host.json" {
+        return host_data(server, id).await;
+    }
+    let same_origin = (OPEN[1].0.clone(), HeaderValue::from_static("same-origin"));
+    let kept = HeaderValue::from_static(aula_cdn::cache_control(&path, true));
+    if let Some(hash) = path.strip_prefix(CUES) {
+        // The build made each cue that its player asks for.
+        let Some(mut answer) = whole(&server.files, headers, &cue_key(hash))? else {
+            return Ok(text(StatusCode::NOT_FOUND, "aula-cloud has no such cue"));
+        };
+        let kind = HeaderValue::from_static("application/octet-stream");
+        put(
+            &mut answer,
+            [(header::CONTENT_TYPE, kind), (header::CACHE_CONTROL, kept), same_origin],
+        );
+        return Ok(answer);
+    }
+    let index = if path.is_empty() || path.ends_with('/') { "index.html" } else { "" };
+    let path = format!("{path}{index}");
+    let kept = HeaderValue::from_static(aula_cdn::cache_control(&path, true));
+    let Some(mut answer) = file(&server.files, headers, &site, id, &path)? else {
+        return Ok(text(StatusCode::NOT_FOUND, "not found"));
+    };
+    put(&mut answer, ISOLATION);
+    if path.ends_with(".html") {
+        // The page of a video plays in a frame of the web app.
+        put(&mut answer, [OPEN[1].clone()]);
+    }
+    if answer.status() != StatusCode::RANGE_NOT_SATISFIABLE {
+        put(&mut answer, [(header::CACHE_CONTROL, kept)]);
+    }
+    Ok(answer)
+}
+
+/// `aula-host.json`: what the player needs of its host (`HostData` of `docs/contracts/build-play.md`).
+async fn host_data(server: &Server, id: &str) -> Result<Response, Failure> {
+    // A publish shares the site of its draft. The two results are the same.
+    let build = sqlx::query_scalar!(
+        "SELECT id FROM builds WHERE site = ? AND state = 'passed' LIMIT 1",
+        id
+    )
+    .fetch_optional(&server.database)
+    .await?;
+    let result = match build {
+        Some(build) => results::read(&server.files, &build)?,
+        None => None,
+    };
+    let Some(Outcome::Passed(passed)) = result.map(|result| result.outcome) else {
+        return Ok(text(StatusCode::NOT_FOUND, "this site has no passed narration"));
+    };
+    let data = json!({
+        "contract": CONTRACT,
+        "app": server.settings.app.url,
+        "cdn": "/aula-cdn/",
+        "narration": {
+            "narrators": passed.prepared_voices,
+            "videos": passed.narrators,
+            "cueFolder": CUES,
+        },
+    });
+    let mut answer = data.to_string().into_response();
+    put(
+        &mut answer,
+        [
+            (header::CONTENT_TYPE, HeaderValue::from_static("application/json")),
+            (header::CACHE_CONTROL, HeaderValue::from_static("no-store")),
+            (OPEN[1].0.clone(), HeaderValue::from_static("same-origin")),
+        ],
+    );
+    Ok(answer)
+}
+
+/// Sets each header of `headers`.
+pub fn put(answer: &mut Response, headers: impl IntoIterator<Item = (HeaderName, HeaderValue)>) {
+    for (name, value) in headers {
+        answer.headers_mut().insert(name, value);
+    }
+}
+
+/// The answer of the file `key` of the store, or `None` when there is none.
+pub fn whole(files: &Files, request: &HeaderMap, key: &str) -> Result<Option<Response>, Failure> {
+    let Some(file) = files.read(key)? else { return Ok(None) };
+    let size = file.metadata()?.len();
+    Ok(Some(match known(request, key)? {
+        Tag::Known(answer) => answer,
+        Tag::New(tag) => {
+            let mut answer = body(file, size);
+            answer.headers_mut().insert(header::ETAG, tag);
+            answer
+        }
+    }))
+}
+
+/// The answer of the file `path` of a site, or of the part of it that the request asks for.
+fn file(
+    files: &Files,
+    request: &HeaderMap,
+    site: &SiteRecord,
+    id: &str,
+    path: &str,
+) -> Result<Option<Response>, Failure> {
+    let Some(place) = site.file(path) else { return Ok(None) };
+    let tag = match known(request, &format!("{id}:{path}"))? {
+        Tag::Known(answer) => return Ok(Some(answer)),
+        Tag::New(tag) => tag,
+    };
+    let asked = request.get(header::RANGE).and_then(|range| range.to_str().ok());
+    let size = place.size;
+    let mut answer = match range(asked, size) {
+        Range::Whole => body(place.open(files, id, 0)?, size),
+        Range::Part { first, last } => {
+            let mut answer = body(place.open(files, id, first)?, last - first + 1);
+            *answer.status_mut() = StatusCode::PARTIAL_CONTENT;
+            let part = HeaderValue::from_str(&format!("bytes {first}-{last}/{size}"))?;
+            answer.headers_mut().insert(header::CONTENT_RANGE, part);
+            answer
+        }
+        Range::None => {
+            let part = HeaderValue::from_str(&format!("bytes */{size}"))?;
+            (StatusCode::RANGE_NOT_SATISFIABLE, [(header::CONTENT_RANGE, part)]).into_response()
+        }
+    };
+    put(
+        &mut answer,
+        [
+            (header::ETAG, tag),
+            (header::CONTENT_TYPE, HeaderValue::from_str(&place.kind)?),
+            (header::ACCEPT_RANGES, HeaderValue::from_static("bytes")),
+        ],
+    );
+    Ok(Some(answer))
+}
+
+/// The next `size` bytes of `file` as an answer.
+fn body(file: File, size: u64) -> Response {
+    let bytes = tokio::fs::File::from_std(file).take(size);
+    let mut answer = Body::from_stream(ReaderStream::new(bytes)).into_response();
+    answer.headers_mut().insert(header::CONTENT_LENGTH, HeaderValue::from(size));
+    answer
+}
+
+/// The ETag of a file, and whether the browser has the file.
+enum Tag {
+    /// The browser has it: the answer 304.
+    Known(Response),
+    New(HeaderValue),
+}
+
+/// The ETag of the file with the name `name`. A name of the store never gets other bytes.
+fn known(request: &HeaderMap, name: &str) -> Result<Tag, Failure> {
+    let name = utf8_percent_encode(name, QUOTED).to_string();
+    let tag = format!("\"{name}\"");
+    let asked = request.get(header::IF_NONE_MATCH).and_then(|asked| asked.to_str().ok());
+    let known = asked
+        .unwrap_or_default()
+        .split(',')
+        .map(str::trim)
+        .any(|asked| asked == "*" || asked.strip_prefix("W/").unwrap_or(asked) == tag);
+    let tag = HeaderValue::from_str(&tag)?;
+    Ok(if known {
+        Tag::Known((StatusCode::NOT_MODIFIED, [(header::ETAG, tag)]).into_response())
+    } else {
+        Tag::New(tag)
+    })
+}
+
+/// The bytes of a file that a request asks for.
+#[derive(Debug, PartialEq)]
+enum Range {
+    Whole,
+    Part {
+        first: u64,
+        last: u64,
+    },
+    /// The file has none of them.
+    None,
+}
+
+/// The range of the header `Range` of a file of `size` bytes. A header with another unit or with more
+/// than one range gives the whole file.
+fn range(asked: Option<&str>, size: u64) -> Range {
+    let parts = asked.and_then(|asked| asked.trim().strip_prefix("bytes=")?.split_once('-'));
+    let Some((first, last)) = parts else { return Range::Whole };
+    let number = |text: &str| (!text.is_empty()).then(|| text.parse::<u64>());
+    let (first, last) = match (number(first), number(last)) {
+        (None, None) | (Some(Err(_)), _) | (_, Some(Err(_))) => return Range::Whole,
+        (Some(Ok(first)), None) => (first, size.saturating_sub(1)),
+        (Some(Ok(first)), Some(Ok(last))) => (first, last.min(size.saturating_sub(1))),
+        (None, Some(Ok(0))) => return Range::None,
+        (None, Some(Ok(end))) => (size.saturating_sub(end), size.saturating_sub(1)),
+    };
+    if first >= size || last < first { Range::None } else { Range::Part { first, last } }
+}
+
+/// The type of a file of a site or of a player, from its extension.
+pub fn content_type(path: &str) -> &'static str {
+    let name = path.rsplit('/').next().unwrap_or(path);
+    let extension = name.rsplit_once('.').filter(|(stem, _)| !stem.is_empty());
+    match extension.map(|(_, extension)| extension.to_ascii_lowercase()).as_deref() {
+        Some("html") => "text/html; charset=utf-8",
+        Some("js") => "text/javascript",
+        Some("css") => "text/css",
+        Some("json" | "map") => "application/json",
+        Some("md") => "text/markdown; charset=utf-8",
+        Some("txt") => "text/plain; charset=utf-8",
+        Some("wasm") => "application/wasm",
+        Some("svg") => "image/svg+xml",
+        Some("png") => "image/png",
+        Some("jpg" | "jpeg") => "image/jpeg",
+        Some("webp") => "image/webp",
+        Some("gif") => "image/gif",
+        Some("mp4") => "video/mp4",
+        Some("webm") => "video/webm",
+        Some("wav") => "audio/wav",
+        Some("mp3") => "audio/mpeg",
+        Some("ttf") => "font/ttf",
+        Some("otf") => "font/otf",
+        Some("woff") => "font/woff",
+        Some("woff2") => "font/woff2",
+        _ => "application/octet-stream",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_range_is_in_the_file() {
+        for (asked, expected) in [
+            (None, Range::Whole),
+            (Some("items=0-1"), Range::Whole),
+            (Some("bytes=0-1,4-5"), Range::Whole),
+            (Some("bytes=-"), Range::Whole),
+            (Some("bytes=0-99"), Range::Part { first: 0, last: 9 }),
+            (Some("bytes=4-"), Range::Part { first: 4, last: 9 }),
+            (Some("bytes=-3"), Range::Part { first: 7, last: 9 }),
+            (Some("bytes=-30"), Range::Part { first: 0, last: 9 }),
+            (Some("bytes=10-"), Range::None),
+            (Some("bytes=5-4"), Range::None),
+            (Some("bytes=-0"), Range::None),
+        ] {
+            assert_eq!(range(asked, 10), expected, "{asked:?}");
+        }
+        assert_eq!(range(Some("bytes=0-"), 0), Range::None);
+    }
+}

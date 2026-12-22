@@ -1,8 +1,11 @@
 //! The routes of the two origins.
 
+use std::fs;
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::time::Duration;
 
+use aula_cloud_build::{Install, Limits};
 use axum::Router;
 use axum::extract::{Request, State};
 use axum::http::{HeaderValue, StatusCode, Uri, header};
@@ -10,24 +13,62 @@ use axum::middleware::{self, Next};
 use axum::response::Response;
 use axum::routing::any;
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
+use reqwest::Client;
+use reqwest::redirect::Policy;
 use sqlx::SqlitePool;
+use tokio::sync::Semaphore;
 use tower::ServiceExt as _;
 
 use crate::answer::{Failure, ISOLATION, away, plain, text};
 use crate::files::Files;
 use crate::settings::Settings;
-use crate::{session, web_app};
+use crate::{builds, cdn, database, media, session, web_app};
 
 /// What a route needs of the install.
 pub struct Server {
     pub settings: Settings,
     pub database: SqlitePool,
-    #[expect(dead_code, reason = "the stored sites, players and narration use it")]
     pub files: Files,
     /// The network.
     pub http: reqwest::Client,
     /// The folder of the built web app.
     pub web_app: PathBuf,
+    /// What is the same for each build.
+    pub install: Install,
+    /// The slots of `buildsAtOnce`.
+    pub slots: Arc<Semaphore>,
+}
+
+/// The most memory of a run of the aula program.
+const MEMORY: u64 = 4 << 30;
+/// The most time of a run of the aula program.
+const TIME: Duration = Duration::from_secs(15 * 60);
+
+impl Server {
+    /// The server of `settings`, with the built web app in the folder `web_app`. The builds that ran when
+    /// it stopped are ended.
+    pub async fn open(settings: Settings, web_app: PathBuf) -> Result<Arc<Self>, Failure> {
+        fs::create_dir_all(&settings.data)?;
+        let database = database::open(&settings.data).await?;
+        let files = Files::open(&settings.builds)?;
+        let programs = settings.builds.join("programs");
+        fs::create_dir_all(&programs)?;
+        let http = Client::builder().redirect(Policy::none()).build()?;
+        let install = Install {
+            // The release of a program redirects.
+            http: Client::new(),
+            registry: settings.sources.npm.clone(),
+            releases: settings.sources.releases.clone(),
+            programs,
+            app: settings.app.url.parse()?,
+            language: settings.language.tag.to_owned(),
+            limits: Limits { memory: MEMORY, time: TIME },
+        };
+        let slots = Arc::new(Semaphore::new(settings.limits.builds_at_once.get() as usize));
+        let server = Self { settings, database, files, http, web_app, install, slots };
+        builds::stop_interrupted(&server).await?;
+        Ok(Arc::new(server))
+    }
 }
 
 /// All the routes.
@@ -44,10 +85,12 @@ pub fn router(server: Arc<Server>) -> Router {
         .fallback_service(pages)
         .layer(middleware::map_response(isolated))
         .with_state(server.clone());
-    let media = Router::new().fallback(missing);
+    let media = Router::new().fallback(media::answer).with_state(server.clone());
     // The two origins are one server: the `Host` header tells them apart.
     let host = server.settings.media.host.clone();
     let origins = Router::new()
+        .route("/aula-cdn/{*key}", any(cdn::file))
+        .with_state(server.clone())
         .fallback(async move |request: Request| {
             let asked = request.headers().get(header::HOST);
             let origin =

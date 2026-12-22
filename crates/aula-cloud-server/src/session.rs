@@ -153,29 +153,29 @@ impl Server {
 }
 
 /// The id of a session in the database.
-fn id_of(session: &str) -> String {
+pub fn id_of(session: &str) -> String {
     format!("{:x}", Sha256::digest(session))
 }
 
-fn random() -> Result<String, Failure> {
+pub fn random() -> Result<String, Failure> {
     let mut bytes = [0; 32];
     getrandom::fill(&mut bytes)?;
     Ok(BASE64_URL_SAFE_NO_PAD.encode(bytes))
 }
 
-fn now() -> Result<i64, Failure> {
+pub fn now() -> Result<i64, Failure> {
     Ok(SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs().try_into()?)
 }
 
 /// The value of `name` in the query of a URL.
-fn parameter(query: Option<&str>, name: &str) -> Option<String> {
+pub fn parameter(query: Option<&str>, name: &str) -> Option<String> {
     form_urlencoded::parse(query?.as_bytes())
         .find(|(key, _)| key == name)
         .map(|(_, value)| value.into_owned())
 }
 
 /// The value of the cookie `name` of a request.
-fn cookie<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
+pub fn cookie<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
     let cookies = headers.get_all(header::COOKIE).iter().filter_map(|value| value.to_str().ok());
     cookies
         .flat_map(|value| value.split(';'))

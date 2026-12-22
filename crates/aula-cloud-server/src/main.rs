@@ -51,24 +51,31 @@
 //! after the step `LAST_STEP` of `cloud-setup.ts` here.
 
 mod answer;
+mod builds;
+mod cdn;
 mod database;
 mod files;
+mod grants;
 mod issuer;
+mod making;
+mod media;
+mod players;
+mod results;
 mod server;
 mod session;
 mod settings;
+mod sites;
+mod speech;
 mod web_app;
 
+use std::env;
 use std::path::PathBuf;
 use std::process::ExitCode;
-use std::sync::Arc;
-use std::{env, fs};
 
 use tokio::net::TcpListener;
 use tokio::signal::unix::{SignalKind, signal};
 
 use crate::answer::Failure;
-use crate::files::Files;
 use crate::server::{Server, router};
 use crate::settings::Settings;
 
@@ -91,13 +98,8 @@ fn main() -> ExitCode {
 async fn run() -> Result<(), Failure> {
     let path = env::args_os().nth(1).ok_or("usage: aula-cloud-server <settings file>")?;
     let settings = Settings::read(&PathBuf::from(path))?;
-    fs::create_dir_all(&settings.data)?;
-    let database = database::open(&settings.data).await?;
-    let files = Files::open(&settings.builds)?;
-    let http = reqwest::Client::builder().redirect(reqwest::redirect::Policy::none()).build()?;
     // The image has the web app next to the program.
-    let web_app = env::current_exe()?.with_file_name("app");
-    let server = Arc::new(Server { settings, database, files, http, web_app });
+    let server = Server::open(settings, env::current_exe()?.with_file_name("app")).await?;
     let mut stop = signal(SignalKind::terminate())?;
     let mut interrupt = signal(SignalKind::interrupt())?;
     let listener = TcpListener::bind(("0.0.0.0", PORT)).await?;

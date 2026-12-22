@@ -9,10 +9,15 @@ license.workspace = true
 
 [dependencies]
 aula-cdn.workspace = true
+aula-cloud-build.workspace = true
 aula-git-server.workspace = true
+aula-site.workspace = true
 axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
 base64 = "0.23"
+flate2 = "1"
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
 getrandom = "0.4"
+hmac = "0.12"
 jsonc-parser = { version = "0.34", features = ["serde"] }
 openidconnect = { version = "4", default-features = false }
 percent-encoding = "2"
@@ -21,8 +26,10 @@ serde = { version = "1", features = ["derive"] }
 serde_json.workspace = true
 sha2.workspace = true
 sqlx = { version = "0.9", default-features = false, features = ["macros", "migrate", "runtime-tokio", "sqlite"] }
+tar = { version = "0.4", default-features = false }
 tempfile = "3"
-tokio = { version = "1", features = ["fs", "macros", "net", "rt-multi-thread", "signal"] }
+tokio = { version = "1", features = ["fs", "macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+tokio-util = { version = "0.7", features = ["io"] }
 tower = { version = "0.5", default-features = false, features = ["util"] }
 url = { version = "2", features = ["serde"] }
 

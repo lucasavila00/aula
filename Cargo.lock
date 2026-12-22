@@ -286,10 +286,15 @@ name = "aula-cloud-server"
 version = "0.1.0"
 dependencies = [
  "aula-cdn",
+ "aula-cloud-build",
  "aula-git-server",
+ "aula-site",
  "axum",
  "base64 0.23.1",
+ "flate2",
+ "futures-util",
  "getrandom 0.4.4",
+ "hmac 0.12.1",
  "jsonc-parser",
  "openidconnect",
  "percent-encoding",
@@ -298,8 +303,10 @@ dependencies = [
  "serde_json",
  "sha2 0.10.9",
  "sqlx",
+ "tar",
  "tempfile",
  "tokio",
+ "tokio-util",
  "tower",
  "url",
 ]

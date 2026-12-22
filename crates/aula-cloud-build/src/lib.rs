@@ -83,8 +83,9 @@ use reqwest::Client;
 use url::Url;
 
 pub use metadata::{
-    Cdn, CueKey, CueOfVideo, Metadata, MissingCue, Root, Series, SiteList, Times, Video,
+    CONTRACT, Cdn, CueKey, CueOfVideo, Metadata, MissingCue, Root, Series, SiteList, Times, Video,
 };
+pub use program::download;
 pub use steps::{Failure, Report, State, Step, StepTime};
 
 use steps::Steps;

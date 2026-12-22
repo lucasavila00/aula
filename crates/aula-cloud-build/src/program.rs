@@ -79,6 +79,11 @@ fn unpack(archive: &Path, program: &Path) -> io::Result<()> {
 }
 
 /// Writes the answer of `url` to the new file `to`, and gives its bytes to `see`.
+///
+/// # Errors
+///
+/// The failure is of the repository when `url` gives 404. Another status or an error of the network stops
+/// the build.
 pub async fn download(
     http: &Client,
     url: &Url,

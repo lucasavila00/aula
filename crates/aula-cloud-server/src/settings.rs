@@ -1,8 +1,10 @@
 //! The settings of an install: the file `aula-cloud.jsonc`, and the secret from the environment.
 
+use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
 use std::{env, fs};
 
+use aula_site::catalog::{self, Language};
 use jsonc_parser::ParseOptions;
 use serde::Deserialize;
 use url::Url;
@@ -21,6 +23,62 @@ struct File {
     client_id: String,
     data: PathBuf,
     builds: PathBuf,
+    language: String,
+    narration: Narration,
+    limits: Limits,
+    #[serde(default)]
+    sources: Sources,
+}
+
+/// The server that speaks the cloud voices.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Narration {
+    /// What the server is: it says which voices the install offers.
+    pub provider: Provider,
+    /// The URL of the server.
+    pub url: Url,
+}
+
+/// A server that speaks cloud voices.
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Provider {
+    /// `crates/phonon-native`: the voices of Phonon.
+    PhononNative,
+}
+
+/// The limits of the install.
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Limits {
+    /// The builds that one person starts in one hour.
+    pub builds_per_person_per_hour: NonZeroU32,
+    /// The builds that run at the same time. The next one waits.
+    pub builds_at_once: NonZeroU32,
+}
+
+/// The servers of other people that a build downloads from. The tests have their own.
+#[derive(Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Sources {
+    /// npm's registry. It ends with `/`.
+    pub npm: Url,
+    /// The releases of aula. It ends with `/`.
+    pub releases: Url,
+    /// The origin of aula's CDN.
+    pub cdn: Url,
+}
+
+impl Default for Sources {
+    fn default() -> Self {
+        let url = |text| Url::parse(text).expect("a constant is a URL");
+        Self {
+            npm: url(aula_cloud_build::REGISTRY),
+            releases: url(aula_cloud_build::RELEASES),
+            cdn: url(aula_cdn::HOSTED_ORIGIN),
+        }
+    }
 }
 
 /// One of the two origins of an install.
@@ -59,8 +117,13 @@ pub struct Settings {
     pub client_secret: String,
     /// The volume of what nobody can make again: the database and the git repositories.
     pub data: PathBuf,
-    /// The volume of what a build can make again: the stored files.
+    /// The volume of what a build can make again: the stored files and the aula programs.
     pub builds: PathBuf,
+    /// The language of the repositories that the install builds.
+    pub language: &'static Language,
+    pub narration: Narration,
+    pub limits: Limits,
+    pub sources: Sources,
 }
 
 impl Settings {
@@ -74,6 +137,11 @@ impl Settings {
         if app.host == media.host {
             return Err(wrong(path, "app and media must be two origins"));
         }
+        let languages = catalog::languages();
+        let Some(language) = languages.iter().find(|language| language.tag == file.language) else {
+            let tags: Vec<_> = languages.iter().map(|language| language.tag).collect();
+            return Err(wrong(path, format!("language must be one of {}", tags.join(", "))));
+        };
         let client_secret = env::var(SECRET).unwrap_or_default();
         if client_secret.is_empty() {
             return Err(format!("the environment variable {SECRET} is not set").into());
@@ -86,6 +154,10 @@ impl Settings {
             client_secret,
             data: file.data,
             builds: file.builds,
+            language,
+            narration: file.narration,
+            limits: file.limits,
+            sources: file.sources,
         })
     }
 }
