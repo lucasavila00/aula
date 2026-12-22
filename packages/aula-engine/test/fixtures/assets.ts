@@ -1,5 +1,6 @@
 // The `assets` of the tests: the files of this package, and the hosted files of the pt-BR and es
-// taggers from the data of their crate. Each read goes into `reads`, by its file name.
+// taggers from the data of their crate. Each read goes into `reads`, by its file name
+// (with no hash).
 import { readFile } from "node:fs/promises";
 
 import type { Assets } from "../../src/files.ts";
@@ -26,8 +27,9 @@ export function countingAssets(): Assets & { readonly reads: string[] } {
       return files.wasm(url);
     },
     hosted: (file) => {
-      reads.push(file.name);
-      return readFile(new URL(file.name, TAGGERS)).then((bytes) => ({ _tag: "Right" as const, right: bytes }));
+      const name = file.name.replace(/-[0-9a-f]{8}(?=\.)/, "");
+      reads.push(name);
+      return readFile(new URL(name, TAGGERS)).then((bytes) => ({ _tag: "Right" as const, right: bytes }));
     },
   };
 }

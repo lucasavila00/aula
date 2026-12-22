@@ -837,7 +837,9 @@ test.skipIf(!media && process.env["CI"] == null)(
       assets: {
         ...tested.assets,
         hosted: (file: PinnedFile) =>
-          fs.readFile(new URL(file.name, taggerData)).then((bytes) => ({ _tag: "Right" as const, right: bytes })),
+          fs
+            .readFile(new URL(file.name.replace(/-[0-9a-f]{8}(?=\.)/, ""), taggerData))
+            .then((bytes) => ({ _tag: "Right" as const, right: bytes })),
       },
       clock: stillClock,
       env: { variables: {}, temp, cores: 2, freeMemory: () => Number.POSITIVE_INFINITY },
