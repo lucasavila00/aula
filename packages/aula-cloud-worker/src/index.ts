@@ -32,6 +32,7 @@ import {
   type FetchCapability,
   type WallClockCapability,
 } from "./capabilities.ts";
+import { cacheControl, withCacheControl } from "./cache-control.ts";
 import { decodePath, type Env, settings, text } from "./env.ts";
 import { guard } from "./guard.ts";
 import { readCdn } from "./hosted.ts";
@@ -95,7 +96,8 @@ const app: ExportedHandlerFetchHandler<Env> = async (request, env) => {
 };
 
 export default {
-  fetch: (request, env, ctx) => oauthServer(create(env), { mcp, app }).fetch(request, env, ctx),
+  fetch: async (request, env, ctx) =>
+    withCacheControl(await oauthServer(create(env), { mcp, app }).fetch(request, env, ctx)),
 } satisfies ExportedHandler<Env>;
 
 /** The headers of a file of the card URL (`/card/<token>/s/<id>/`) and of the player
@@ -179,11 +181,11 @@ async function playerFile(
 ): Promise<Response> {
   const path = decodePath(raw);
   const blob = path == null ? null : await playerBlob(capabilities, id, path);
-  if (blob == null) return text(404, "not found");
-  // A player never changes.
-  blob.headers.set("Cache-Control", "public, max-age=31536000, immutable");
-  for (const [name, value] of extra) blob.headers.set(name, value);
-  return new Response(request.method === "HEAD" ? null : blob.body, { headers: blob.headers });
+  if (path == null || blob == null) return text(404, "not found");
+  const { body, headers } = blob;
+  headers.set("Cache-Control", await cacheControl(path, false));
+  for (const [name, value] of extra) headers.set(name, value);
+  return whole(request, body, headers);
 }
 
 /** A file of the site `id` after its access check: a file of its tar, its host data
@@ -222,7 +224,7 @@ async function siteResponse(
     };
     const headers = new Headers({
       "Content-Type": "application/json",
-      "Cache-Control": "private, no-store",
+      "Cache-Control": "no-store",
       "Cross-Origin-Resource-Policy": "same-origin",
     });
     return respond(JSON.stringify(host), headers, 200);
@@ -235,8 +237,7 @@ async function siteResponse(
     const headers = new Headers({
       "Content-Type": "application/octet-stream",
       ETag: object.httpEtag,
-      // A cue is named by the hash of its key: it never changes.
-      "Cache-Control": "private, max-age=31536000, immutable",
+      "Cache-Control": await cacheControl(path, true),
       "Cross-Origin-Resource-Policy": "same-origin",
     });
     return respond(object.body, headers, 200);
@@ -246,8 +247,7 @@ async function siteResponse(
   const etag = JSON.stringify(`${id}:${path}`);
   const headers = new Headers();
   headers.set("ETag", etag);
-  // A link never changes what it plays. An install is private: keep it out of shared caches.
-  headers.set("Cache-Control", "private, max-age=31536000, immutable");
+  headers.set("Cache-Control", await cacheControl(path, true));
   for (const [name, value] of ISOLATION) headers.set(name, value);
   // The page of a video plays in a frame of the web app, on the app's origin.
   if (path.endsWith(".html")) headers.set("Cross-Origin-Resource-Policy", "cross-origin");
@@ -255,11 +255,22 @@ async function siteResponse(
   const fetched = await fileBody(capabilities, site, path, request.headers.get("Range"));
   if (fetched == null) return text(404, "not found");
   for (const [name, value] of fetched.headers) headers.set(name, value);
+  // A range that the file does not have is an error: its answer is no part of the file.
+  if (!fetched.ok) headers.delete("Cache-Control");
   if (request.method === "HEAD") {
     await fetched.body?.cancel();
     return respond(null, headers, fetched.status);
   }
   return respond(fetched.body, headers, fetched.status);
+}
+
+/** The answer of `body` with `headers`: 304 when the request has the `ETag` of `headers`. */
+async function whole(request: Request, body: ReadableStream, headers: Headers): Promise<Response> {
+  const etag = headers.get("ETag");
+  const known = etag != null && etagMatches(request.headers.get("If-None-Match"), etag);
+  if (!known && request.method !== "HEAD") return new Response(body, { headers });
+  await body.cancel();
+  return new Response(null, { status: known ? 304 : 200, headers });
 }
 
 /** Whether an If-None-Match header names the ETag `etag`: the tag, a weak tag, or `*`. */
@@ -282,19 +293,16 @@ async function cdnFile(
   if (request.method !== "GET" && request.method !== "HEAD") return text(405, "get a CDN file with GET");
   const key = decodePath(raw.slice(CDN_FOLDER.length + 1));
   const hosted = key == null ? null : await readCdn(capabilities, key);
-  if (hosted == null) return text(404, "not found");
+  if (key == null || hosted == null) return text(404, "not found");
   if ("refused" in hosted) return text(404, `this app cannot get this CDN file: ${hosted.refused.message}`);
   const { body, etag } = hosted.file;
   const headers = new Headers({
     ...(etag == null ? {} : { ETag: etag }),
-    // aula's CDN is append-only: a key never gets other bytes.
-    "Cache-Control": "public, max-age=31536000, immutable",
+    "Cache-Control": await cacheControl(key, false),
     "Access-Control-Allow-Origin": "*",
     "Cross-Origin-Resource-Policy": "cross-origin",
   });
-  if (request.method !== "HEAD") return new Response(body, { headers });
-  await body.cancel();
-  return new Response(null, { headers });
+  return whole(request, body, headers);
 }
 
 function isolated(page: Response): Response {

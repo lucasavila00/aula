@@ -30,9 +30,6 @@ export interface BuildStart {
   voices: VoiceChoice;
   /** The workers of the page that speak the cues of each family of voices. */
   workers: NarratorWorkers;
-  /** The URL of the build's folder, `assets/<id>/`: the entry chunks `aula.js` and
-   * `aula-method.js` are in it. */
-  folder: string;
 }
 
 /** The I/O of the worker that fills the build's slot of ports (`BuildStart`) in its bag. */

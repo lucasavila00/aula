@@ -8,6 +8,7 @@ key is `<prefix><name>-<hash>.<ext>`, where the hash is the first 8 hex digits o
 the file. A registry of `aula-site` (the voices, the taggers, the stems) names a file by its
 SHA-256 with `hosted`: a file that is not in the manifest with such a key and the role `engine`
 does not compile. `hosted_sha256` gives the full SHA-256 of a key, to check a download.
+`cache_control` gives the `Cache-Control` of each server of aula, and of each upload.
 
 The binary of the crate is the tool of the host: `cargo run -p aula-cdn -- <command>`.
 

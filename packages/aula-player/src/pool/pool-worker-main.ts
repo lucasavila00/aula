@@ -1,6 +1,6 @@
 // The code of a worker of the player's pool (pool-worker.ts imports it). The entry chunk
-// `assets/<id>/pool-worker.js` of the app's build (vite.ts), so the build task shares the modules
-// of `@beff/aula` with `assets/<id>/aula.js`, which the workspace's bundles import.
+// `pool-worker-main` of the app's build (vite.ts), so the build task shares the modules
+// of `@beff/aula` with the entry chunk `aula`, which the workspace's bundles import.
 //
 // It runs the task modules of the player (`TaskModules`): the cues of the narration (cue-task.ts of
 // aula-voice, the module of the CLI's pool), the build (build-task.ts) and the frames
@@ -125,22 +125,22 @@ const files = (): WorkspaceFiles => {
 /** The ports of the build, or the slot when the build has not opened yet. */
 const whenOpened = async (): Promise<BuildStart> => openBuild ?? (await buildPorts.promise);
 
-/** Puts the module of each package that the player provides (`provided.json` of the build's
- * folder, vite.ts) at `globalThis[Symbol.for("aula-provide:<package>")]`, one time: the module of
+/** Puts the module of each package that the player provides (`provided-<hash>.json`, vite.ts) at `globalThis[Symbol.for("aula-provide:<package>")]`, one time: the module of
  * the package in each video bundle reads it there. */
-async function putProvided(folder: string): Promise<void> {
-  const response = await fetchPlayerFile(new URL("provided.json", folder).href, (url) => fetch(url));
+async function putProvided(): Promise<void> {
+  const list = new URL(/* @vite-ignore */ AULA_FILE_PROVIDED, import.meta.url).href;
+  const response = await fetchPlayerFile(list, (url) => fetch(url));
   const json = parseJson(await response.text());
   if (json._tag === "Left") throw json.left;
   const modules: Readonly<Record<string, { file: string }>> = Object(json.right);
   for (const [name, key] of Object.entries(PROVIDED_IMPORTS)) {
-    const file = modules[name]?.file ?? fault(`the player's provided.json has no ${name}`);
-    const url = new URL(file, folder).href;
+    const file = modules[name]?.file ?? fault(`the player's list of provided modules has no ${name}`);
+    const url = new URL(file, list).href;
     Reflect.set(globalThis, Symbol.for(key), await playerFile(url, () => import(/* @vite-ignore */ url)));
   }
 }
 let provided: Promise<void> | null | undefined = null;
-const provide = (folder: string): Promise<void> => (provided ??= putProvided(folder));
+const provide = (): Promise<void> => (provided ??= putProvided());
 
 // The files of the bundle of a video, by their URLs from the site root (`<video>/code/…`, ADR
 // 16), which the page gives (`siteRoot`): the site list can give a bundle at any path or origin.
@@ -148,8 +148,7 @@ const provide = (folder: string): Promise<void> => (provided ??= putProvided(fol
 // the module that `provide` put on `globalThis` (a worker reads no import map), so it shares this
 // worker's engine.
 const modules: LoadFile = async (path) => {
-  const build = await whenOpened();
-  await provide(build.folder);
+  await provide();
   const url = new URL(path, await siteRoot()).href;
   return { url, exports: (await import(/* @vite-ignore */ url)) as unknown };
 };

@@ -77,7 +77,7 @@ The origin returns the following response for a file.
 | Server | Response headers |
 | --- | --- |
 | Origin | The manifest specifies the file's `Content-Type`. Engine files use `Cache-Control: public, max-age=31536000, immutable`. |
-| Cloud mirror | The mirror permits cross-origin reads and serves immutable files. Clients cannot depend on the mirror sending the manifest's MIME type. See [public URLs](public-urls.md). |
+| Cloud mirror | The mirror permits cross-origin reads. A key with a `<hash>` has the same `Cache-Control` as on the origin. Clients cannot depend on the mirror sending the manifest's MIME type. See [public URLs](public-urls.md). |
 | Site with copied files | The site supplies the bytes. Its web server sets the headers. |
 
 [ADR 38](../adr/38-asset-host.md) describes the manifest, checks and upload procedure.

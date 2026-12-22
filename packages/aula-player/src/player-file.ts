@@ -1,6 +1,6 @@
 // The load of a file of the player (its code, its WebAssembly, its data), in the page and in a
-// worker. Each name of a file has the hash of the build, and a deploy removes the files of the
-// build before it, so an open page can ask for a file that is not there. The failure is a
+// worker. Each name of a file has a hash of its content, and a deploy removes the files of the
+// version before it, so an open page can ask for a file that is not there. The failure is a
 // `FileError`: the page then compares its version with the server (ADR 43, app.ts).
 
 import { settled } from "aula-engine/errors";

@@ -529,7 +529,7 @@ describe("aula dev in fixtures", () => {
     await suiteRun?.[Symbol.asyncDispose]();
   });
 
-  test("each file of the site of fixtures has the same bytes on aula dev, apart from the hosts of the pages", async () => {
+  test("each file of the site of fixtures has the same bytes on aula dev, apart from the hosts of the pages, and only the pages and llms.txt are asked for again", async () => {
     await using _run = await videoRun(await nodeEngine());
     const paths = (await fs.readdir(out(), { recursive: true }))
       .filter((file) => statSync(path.join(out(), file)).isFile())
@@ -543,6 +543,10 @@ describe("aula dev in fixtures", () => {
       // The site list has another name on aula dev: it says where the page loads the hosted files.
       const response = await fetch(`${url}${urlOf(file === list ? await listNameAt(url) : file)}`);
       if (response.status !== 200) return `HTTP ${String(response.status)}`;
+      // The two cache rules (ADR 44): the pages and `llms.txt` have a fixed name.
+      const cache = response.headers.get("cache-control");
+      if (cache !== (/^llms\.txt$|(^|\/)index\.html$/.test(file) ? "no-cache" : "public, max-age=31536000, immutable"))
+        return `Cache-Control: ${cache ?? "none"}`;
       const served = Buffer.from(await response.arrayBuffer());
       const own = await fs.readFile(path.join(out(), ...file.split("/")));
       // The site list: the same, apart from where the page loads the hosted files.
@@ -642,7 +646,7 @@ describe("aula dev in fixtures", () => {
       "/nothing/",
       "/nothing",
       "/x.png",
-      "/aula-npm/assets/00000000/index.js",
+      "/aula-npm/assets/index-00000000.js",
       "/isolation.jsx",
       "/a/b/c",
       // The site list has no fixed name (#1314): only `site-<hash>.json`.

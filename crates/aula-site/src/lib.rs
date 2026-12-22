@@ -36,6 +36,7 @@ mod voices;
 
 pub mod changes;
 pub use changes::{ChangeVideo, change_lines};
+pub use code::{BundledContent, BundledFile, NamedFile, named_files};
 pub use files::{
     BundleRead, CodeOutput, CopyFile, FileRepository, PageData, PlayerPage, SiteCode, SiteContent,
     SiteFile, SiteFiles, SiteFilesOptions, SiteHost, SiteRoot, SiteSource, SiteSourceSeries,

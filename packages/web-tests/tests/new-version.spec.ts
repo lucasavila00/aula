@@ -1,11 +1,11 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { expect, type Page, test } from "@playwright/test";
 
 import { fastNarrators } from "../fast-narrator.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
-import { manifestUrl } from "../site-names.ts";
+import { manifestUrl, playerChunk } from "../site-names.ts";
 import { fileHeaders, sendFile, siteServer } from "../site-server.ts";
 import { PAGES_SITE } from "../sites.ts";
 import { videosTab } from "../test.ts";
@@ -24,9 +24,11 @@ type Change = "player" | "video";
 async function newNames(change: Change): Promise<[string, string][]> {
   const html = readFileSync(join(PAGES_SITE, "index.html"), "utf8");
   if (change === "player") {
-    const id = /\.\/aula-npm\/assets\/([\da-f]{8})\//.exec(html)?.[1] ?? "";
-    // The folder of the player, and its audio worklet, which loads after the entry script.
-    return [[`assets/${id}/`, "assets/ffffffff/"]];
+    // Each script of the player, with the digits of its hash in the other order.
+    return readdirSync(join(PAGES_SITE, "aula-npm/assets")).flatMap((file): [string, string][] => {
+      const hash = /-([\da-f]{8})\.js(?:on)?$/.exec(file)?.[1];
+      return hash == null ? [] : [[file, file.replace(hash, hash.split("").toReversed().join(""))]];
+    });
   }
   const list = /"list":"([^"]+)"/.exec(html)?.[1] ?? "";
   const manifest = await manifestUrl(`http://site/${VIDEO}/`, (url) =>
@@ -40,8 +42,8 @@ async function newNames(change: Change): Promise<[string, string][]> {
   ];
 }
 
-/** A server of the site of `PAGES_SITE`. `deploy` puts the new version on it: each page and the site
- * list name the new files, and the old names answer 404. A path that `missing` takes answers 404
+/** A server of the site of `PAGES_SITE`. `deploy` puts the new version on it: each page, script and
+ * site list names the new files, and the old names answer 404. A path that `missing` takes answers 404
  * in the old version. `at` runs before the answer of each path. */
 async function versions(
   change: Change,
@@ -68,7 +70,7 @@ async function versions(
     }
     const old = names.reduce((name, [from, to]) => name.replace(to, from), path);
     const file = join(PAGES_SITE, old.endsWith("/") ? `${old}index.html` : old);
-    if (!/(?:\/|site-[\da-f]+\.json)$/.test(old)) {
+    if (!/(?:\/|\.js|\.json)$/.test(old)) {
       sendFile(response, file);
       return true;
     }
@@ -180,7 +182,7 @@ test("a new version of a video: a file of it that the page needs loads the page 
 test("a new version of the player: a file that a worker needs loads the page again", async ({ page }) => {
   let tasks = 0;
   await using site = await versions("player", noFile, (path, deploy) => {
-    if (path.endsWith("/build-task.js") && tasks++ === 0) deploy();
+    if (path.endsWith(playerChunk("build-task")) && tasks++ === 0) deploy();
   });
   const loads = countLoads(page);
   await page.goto(`${site.url}${VIDEO}/`);
@@ -210,12 +212,12 @@ test("a video that is paused stays paused at its time when the page loads again"
 test("a file that is missing in the same version: the error screen names it, and the page does not load again", async ({
   page,
 }) => {
-  await using site = await versions("player", (path) => path.endsWith("/build-task.js"));
+  await using site = await versions("player", (path) => path.endsWith(playerChunk("build-task")));
   const loads = countLoads(page);
   await page.goto(`${site.url}${VIDEO}/`);
   const alert = page.getByRole("alert");
   await expect(alert.locator(".message")).toContainText(
-    /^http:\/\/\S+\/aula-npm\/assets\/[\da-f]{8}\/build-task\.js did not load\ncaused by: /,
+    `${site.url}${playerChunk("build-task")} did not load\ncaused by: `,
   );
   await expect(alert).not.toContainText("window");
   expect(loads()).toBe(1);
@@ -224,7 +226,7 @@ test("a file that is missing in the same version: the error screen names it, and
 test("a cache that gives the old page again: the page loads again one time, then shows the error", async ({ page }) => {
   // A load of the page always gets the old page, and the question of the page the new one.
   await using site = await siteServer(PAGES_SITE, (path, response, request) => {
-    if (path.endsWith("/build-task.js")) {
+    if (path.endsWith(playerChunk("build-task"))) {
       response.writeHead(404);
       response.end();
       return true;
@@ -237,6 +239,8 @@ test("a cache that gives the old page again: the page loads again one time, then
   });
   const loads = countLoads(page);
   await page.goto(`${site.url}${VIDEO}/`);
-  await expect(page.getByRole("alert")).toContainText("build-task.js did not load", { timeout: 30_000 });
+  await expect(page.getByRole("alert")).toContainText(`/${playerChunk("build-task")} did not load`, {
+    timeout: 30_000,
+  });
   expect(loads()).toBe(2);
 });

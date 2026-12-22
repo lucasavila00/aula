@@ -397,6 +397,10 @@ impl Guest for Component {
         aula_site::change_lines(&repository, &listed(before), &listed(after), &paths)
     }
 
+    fn cache_control(path: String, signed_in: bool) -> String {
+        aula_cdn::cache_control(&path, signed_in).to_owned()
+    }
+
     fn isolation_headers() -> Vec<(String, String)> {
         aula_site::isolation_headers()
     }
