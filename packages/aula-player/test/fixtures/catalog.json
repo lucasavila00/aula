@@ -2614,25 +2614,25 @@
           "takes": [
             {
               "host": "https://aula.lucasavila.com/aula-cdn/aula-ost/stems/",
-              "name": "pulse-0-8d89078f.wav",
+              "name": "major-107-pulse-0-8d89078f.wav",
               "bytes": 1720364,
               "sha256": "8d89078f818d6fceff387af13521e3bee6b21d0681fdb93a04949a390e5c256e"
             },
             {
               "host": "https://aula.lucasavila.com/aula-cdn/aula-ost/stems/",
-              "name": "pulse-1-29cf9dff.wav",
+              "name": "major-107-pulse-1-29cf9dff.wav",
               "bytes": 1720364,
               "sha256": "29cf9dffa8c4c15be170cd532ef7e402d40312dc69613b273dbb3be50cccf722"
             },
             {
               "host": "https://aula.lucasavila.com/aula-cdn/aula-ost/stems/",
-              "name": "pulse-2-73a8f0fd.wav",
+              "name": "major-107-pulse-2-73a8f0fd.wav",
               "bytes": 1720364,
               "sha256": "73a8f0fd86332efb9e7eb91043d9e1494c71d09d2bb54169d36f2774ac26b0cd"
             },
             {
               "host": "https://aula.lucasavila.com/aula-cdn/aula-ost/stems/",
-              "name": "pulse-3-2644db09.wav",
+              "name": "major-107-pulse-3-2644db09.wav",
               "bytes": 1720364,
               "sha256": "2644db092ec09764b4f6dc5359893ec71b8810140990cb1d3ceb0c3f039961e1"
             }
@@ -2643,25 +2643,25 @@
           "takes": [
             {
               "host": "https://aula.lucasavila.com/aula-cdn/aula-ost/stems/",
-              "name": "piano-0-6fff0708.wav",
+              "name": "major-107-piano-0-6fff0708.wav",
               "bytes": 1720364,
               "sha256": "6fff0708ef9506e3fcb1577228e28d811abc58369d161eafbd578c0d13e5c2a1"
             },
             {
               "host": "https://aula.lucasavila.com/aula-cdn/aula-ost/stems/",
-              "name": "piano-1-d1c28d17.wav",
+              "name": "major-107-piano-1-d1c28d17.wav",
               "bytes": 1720364,
               "sha256": "d1c28d17025b68555da9ef1ad06ed32557d78fb774434bdedb0367170206a825"
             },
             {
               "host": "https://aula.lucasavila.com/aula-cdn/aula-ost/stems/",
-              "name": "piano-2-344cd18b.wav",
+              "name": "major-107-piano-2-344cd18b.wav",
               "bytes": 1720364,
               "sha256": "344cd18b342eb740f15230eff83a3b29dd32c96f86c30959f0040c7bf0d7f9d9"
             },
             {
               "host": "https://aula.lucasavila.com/aula-cdn/aula-ost/stems/",
-              "name": "piano-3-8749f0f0.wav",
+              "name": "major-107-piano-3-8749f0f0.wav",
               "bytes": 1720364,
               "sha256": "8749f0f0366e37a4f0be288581f57fa6b935c5485dedad6aff1b0c8824412c0c"
             }
@@ -2672,25 +2672,25 @@
           "takes": [
             {
               "host": "https://aula.lucasavila.com/aula-cdn/aula-ost/stems/",
-              "name": "pad-0-1d37f97e.wav",
+              "name": "major-107-pad-0-1d37f97e.wav",
               "bytes": 1720364,
               "sha256": "1d37f97e907e11f40fc8bd67f5d891346dc9f838c309b44cc66dbf08877e8336"
             },
             {
               "host": "https://aula.lucasavila.com/aula-cdn/aula-ost/stems/",
-              "name": "pad-1-5d46a16b.wav",
+              "name": "major-107-pad-1-5d46a16b.wav",
               "bytes": 1720364,
               "sha256": "5d46a16bd15ca2de76ef2ad1f97e56017608061696b7aa72286d69295c4e6dec"
             },
             {
               "host": "https://aula.lucasavila.com/aula-cdn/aula-ost/stems/",
-              "name": "pad-2-d321cd5f.wav",
+              "name": "major-107-pad-2-d321cd5f.wav",
               "bytes": 1720364,
               "sha256": "d321cd5fc3b36c9b9121d18808b3212fa5289e78a16a6669aced59eb699a4e52"
             },
             {
               "host": "https://aula.lucasavila.com/aula-cdn/aula-ost/stems/",
-              "name": "pad-3-22b7d6d4.wav",
+              "name": "major-107-pad-3-22b7d6d4.wav",
               "bytes": 1720364,
               "sha256": "22b7d6d4ceb358eebc06de42590df4eaa321be88fa21d8488830723f77f569e2"
             }
@@ -2701,25 +2701,25 @@
           "takes": [
             {
               "host": "https://aula.lucasavila.com/aula-cdn/aula-ost/stems/",
-              "name": "bass-0-fdfb2062.wav",
+              "name": "major-107-bass-0-fdfb2062.wav",
               "bytes": 1720364,
               "sha256": "fdfb20623627955a7f20735539b8ef2a18c61a3fd43c573506b0180a0b605550"
             },
             {
               "host": "https://aula.lucasavila.com/aula-cdn/aula-ost/stems/",
-              "name": "bass-1-0ccd9cac.wav",
+              "name": "major-107-bass-1-0ccd9cac.wav",
               "bytes": 1720364,
               "sha256": "0ccd9cacf0ba0a76df09bd70d26809a028c4a354f28f7c45a7a831a66720db46"
             },
             {
               "host": "https://aula.lucasavila.com/aula-cdn/aula-ost/stems/",
-              "name": "bass-2-32183dde.wav",
+              "name": "major-107-bass-2-32183dde.wav",
               "bytes": 1720364,
               "sha256": "32183dde8272bde6ad6bd29b8494bdfff5539a11b537c3eaf1b9b35c846f690a"
             },
             {
               "host": "https://aula.lucasavila.com/aula-cdn/aula-ost/stems/",
-              "name": "bass-3-81de70d7.wav",
+              "name": "major-107-bass-3-81de70d7.wav",
               "bytes": 1720364,
               "sha256": "81de70d7db3eff4a2e1b8bdd4d1b908271cbea5276d703d7553970e1857c1fe0"
             }

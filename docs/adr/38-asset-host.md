@@ -73,7 +73,7 @@ The [asset tool](../../crates/aula-cdn/README.md) checks both the bucket invento
 
 #### Phonon (`aula-models/phonon/`)
 
-The weights, the tokenizer and the config of Phonon 31M (English, Apache-2.0) and of Phonon 40M (Portuguese and Spanish, CC BY-NC 4.0), the file of each voice, and `voices.jsonl`, the catalogue of the voices. Each row has a Hugging Face URL that is pinned by commit. The license files and the notices are the Apache-2.0 license of Phonon 31M, `packages/dev-scripts/phonon/LICENSE-CC-BY-NC-4.0`, `packages/dev-scripts/phonon/NOTICE` and `packages/dev-scripts/phonon/NOTICE-CC-BY-NC-4.0`.
+The weights, the tokenizer and the config of Phonon 31M (English, Apache-2.0) and of Phonon 40M (Portuguese and Spanish, CC BY-NC 4.0), the file of each voice, and `voices.jsonl`, the catalogue of the voices. Each row has a Hugging Face URL that is pinned by commit. The license files and the notices are the Apache-2.0 license of Phonon 31M, `packages/dev-scripts/phonon/LICENSE-CC-BY-NC-4.0`, and the two notices `NOTICE-<hash>` and `NOTICE-CC-BY-NC-4.0-<hash>` of `packages/dev-scripts/phonon/`. A notice gives the name of its license file, so a new license file needs a new notice.
 
 #### The taggers (`aula-models/spacy/<model>-3.8.0/`)
 
@@ -100,4 +100,4 @@ To make it again: give `model.safetensors` and `config.json` of the release to `
 
 #### The music stems (`aula-ost/stems/`)
 
-The 48 stems of the 3 tracks, with `LICENSE` and `NOTICE` (Apache-2.0). Each is an asset of the release [`v0.2.0` of aula-ost](https://github.com/lucasavila00/aula-ost/releases/tag/v0.2.0), with the same bytes. `python -m aula_ost.build` at the commit of that release made them. The generator does not give the same bytes each time, so the release is the record.
+The 48 stems of the 3 tracks, with `LICENSE` and `NOTICE` (Apache-2.0). Each is an asset of the release [`v0.2.0` of aula-ost](https://github.com/lucasavila00/aula-ost/releases/tag/v0.2.0), with the same bytes. The name of a stem on the host starts with its track; the release has the stems of `major-107` with no track in the name (`pad-0.wav`). `python -m aula_ost.build` at the commit of that release made them. The generator does not give the same bytes each time, so the release is the record.
