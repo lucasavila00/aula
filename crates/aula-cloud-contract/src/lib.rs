@@ -349,7 +349,7 @@ data! {
     }
     /// The state of a build (ADR 39): `accepted`, `queued` and `running` are not ended; `passed`,
     /// `failed`, `refused` and `stopped` are ended.
-    #[derive(Copy, Deserialize, PartialEq)]
+    #[derive(Copy, Debug, Deserialize, PartialEq)]
     pub enum BuildState { Accepted, Queued, Running, Passed, Failed, Refused, Stopped }
     /// The time of one step of a build.
     #[derive(Deserialize)]

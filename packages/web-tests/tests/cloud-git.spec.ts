@@ -4,7 +4,19 @@ import { join } from "node:path";
 
 import { expect } from "@playwright/test";
 
-import { APP, git, gitOk, gitShellOk, installImage, ISSUER, remoteGit, signIn, test, tool } from "../cloud-setup.ts";
+import {
+  APP,
+  git,
+  gitOk,
+  gitShellOk,
+  installImage,
+  ISSUER,
+  LOW_LIMITS,
+  remoteGit,
+  signIn,
+  test,
+  tool,
+} from "../cloud-setup.ts";
 
 // The git remote of the Docker image of aula-cloud (crates/aula-cloud-server), with the tools of MCP: what
 // cloud.spec.ts checks on the Worker after the steps that this server can do. When LAST_STEP is after the
@@ -16,12 +28,19 @@ const draftPage = (branch: string) => `    draft page: ${APP}/projects/finance/d
 test("a person makes a repository with the tool remote, and pushes drafts to it", async ({ context, cloud }) => {
   test.setTimeout(120_000);
   await using temp = await mkdtempDisposable(join(tmpdir(), "aula-cloud-git-"));
-  await using installed = await installImage(temp.path, ISSUER);
+  await using installed = await installImage(temp.path, ISSUER, LOW_LIMITS, null);
   await cloud.issuer;
   const work = join(temp.path, "finance");
   const header = `http.${APP}/git/.extraHeader`;
   let bearer = "";
   const list = async () => (await tool(bearer, "list", {})).text;
+  /** `list` with no state of the builds. */
+  const drafts = async () =>
+    (await list())
+      .split("\n")
+      .filter((line) => !line.startsWith("    ") || line.startsWith("    draft page"))
+      .map((line) => line.replace(/( @[0-9a-f]{40}): .*/, "$1"))
+      .join("\n");
   const commit = async (file: string, message: string) => {
     await writeFile(join(work, file), message);
     gitOk(work, "add", ".");
@@ -48,17 +67,23 @@ test("a person makes a repository with the tool remote, and pushes drafts to it"
     await commit("a.txt", "two columns\nof text\n\nThe body.");
     first = await commit("b.txt", "a second commit");
     gitOk(work, "push", "origin", "maria/two-columns");
-    expect(await list()).toBe(
+    expect(await drafts()).toBe(
       [
         "Finance course (finance): no version yet",
-        `  two columns (maria/two-columns) @${first}: not built`,
+        `  two columns (maria/two-columns) @${first}`,
         draftPage("maria/two-columns"),
       ].join("\n"),
     );
+    // Each push starts a build. This repository has no video, and a person has one build in an hour.
+    const failed = `@${first}: the build failed (finance@${first}/1)`;
+    await expect.poll(list, { timeout: 30_000 }).toContain(failed);
     // A draft from another draft has the name of its own first commit.
     gitOk(work, "switch", "-c", "second");
     second = await commit("c.txt", "a second draft");
     gitOk(work, "push", "origin", "second");
+    const refused = `@${second}: the build was refused (finance@${second}/1)`;
+    await expect.poll(list, { timeout: 30_000 }).toContain(refused);
+    expect(await list()).toContain("Build limit reached: 1 build in one hour");
 
     for (const [refs, reason] of [
       [["HEAD:refs/heads/main"], "main is protected"],
@@ -88,12 +113,12 @@ test("a person makes a repository with the tool remote, and pushes drafts to it"
   // A stop and a start of the server keep the repositories and the tokens.
   await using _stopped = await installed.start();
   gitOk(work, "fetch", "origin");
-  expect(await list()).toBe(
+  expect(await drafts()).toBe(
     [
       "Finance course (finance): no version yet",
-      `  two columns (maria/two-columns) @${first}: not built`,
+      `  two columns (maria/two-columns) @${first}`,
       draftPage("maria/two-columns"),
-      `  a second draft (second) @${second}: not built`,
+      `  a second draft (second) @${second}`,
       draftPage("second"),
       "other (other): no version yet",
     ].join("\n"),

@@ -8,6 +8,7 @@ use aula_git_server::{Access, Host, Permission, Push, RepositoryId};
 use axum::Router;
 
 use crate::answer::Failure;
+use crate::builds::{self, Pushed};
 use crate::pages::view::reading;
 use crate::server::Server;
 use crate::session::{id_of, now, random};
@@ -35,7 +36,7 @@ impl Host for Git {
     }
 
     async fn pushed(&self, push: Push) {
-        // Git has the commit: the push passed. The start of the server names what this did not.
+        // Git has the commit: the push passed. The start of the server does what this did not.
         if let Err(failure) = self.0.pushed(&push).await {
             eprintln!("aula-cloud error: the push to {}: {failure}", push.repository);
         }
@@ -86,27 +87,47 @@ impl Server {
         }))
     }
 
-    /// Git moved a draft: a new one gets its name.
-    async fn pushed(&self, push: &Push) -> Result<(), Failure> {
+    /// Git moved a draft: a new one gets its name, and its commit gets a build.
+    async fn pushed(self: &Arc<Self>, push: &Push) -> Result<(), Failure> {
         let Some(draft) = push.reference.strip_prefix(BRANCH) else { return Ok(()) };
         if push.old.is_none() {
             self.name_draft(&push.repository, draft).await?;
         }
-        Ok(())
+        let pushed = Pushed {
+            repository: push.repository.clone(),
+            branch: draft.to_owned(),
+            commit: push.new.clone(),
+            person: push.by.clone(),
+        };
+        builds::accept(self, pushed).await
     }
 
-    /// Names each draft that has no name: a crash can lose what follows a push. Call it at the start.
-    pub async fn name_new_drafts(&self) -> Result<(), Failure> {
+    /// Does what follows a push for each draft that misses it: a crash can lose it. Call it at the start.
+    pub async fn take_lost_pushes(self: &Arc<Self>) -> Result<(), Failure> {
+        let archived = self.archived().await?;
         for repository in reading(|| self.repositories.ids())? {
+            if archived.contains(repository.as_str()) {
+                continue;
+            }
             let names = self.draft_names(repository.as_str()).await?;
-            let refs = reading(|| {
-                let read = self.repositories.read(&repository)?;
-                read.map_or(Ok(None), |read| read.refs().map(Some))
-            })?;
-            for (branch, _) in refs.iter().flat_map(|refs| refs.branches()) {
-                if branch != "main" && !names.contains_key(branch) {
+            let Some(project) = self.project(&repository, String::new())? else { continue };
+            for (branch, commit) in project.refs.branches().filter(|(branch, _)| *branch != "main")
+            {
+                if !names.contains_key(branch) {
                     self.name_draft(&repository, branch).await?;
                 }
+                if !self.builds_of(repository.as_str(), commit.as_str()).await?.is_empty() {
+                    continue;
+                }
+                // The committer of a pushed commit is the person who pushed it.
+                let Some(head) = reading(|| project.commit(commit))? else { continue };
+                let pushed = Pushed {
+                    repository: repository.clone(),
+                    branch: branch.to_owned(),
+                    commit: commit.clone(),
+                    person: head.committer.email,
+                };
+                builds::accept(self, pushed).await?;
             }
         }
         Ok(())

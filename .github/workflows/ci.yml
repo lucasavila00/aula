@@ -116,8 +116,8 @@ jobs:
           path: ${{ steps.components-cache.outputs.paths }}
           key: ${{ steps.components-cache.outputs.key }}
 
-  # `pnpm test rust`: `cargo test --workspace` without aula-build, aula-cli and aula-cloud-build. It needs no Node packages and no
-  # engine components, so it sets up only Rust and Node. No debug info: the tests build about 10% faster,
+  # `pnpm test rust`: `cargo test --workspace` without aula-build, aula-cli, aula-cloud-build and
+  # aula-cloud-server. It needs no Node packages and no engine components, so it sets up only Rust and Node. No debug info: the tests build about 10% faster,
   # and the target folder (the Rust cache) is 4 times smaller. A failed test still names its file
   # and line.
   # No link-time optimization inside each crate (Cargo does it by default for an optimized crate):
@@ -152,7 +152,7 @@ jobs:
 
   # `pnpm test build-host`: the tests of crates/aula-build and crates/aula-cli. Its own job: they link
   # V8, and they need the Node packages and the engine components. Then `pnpm test cloud-build`: the tests of
-  # crates/aula-cloud-build, which start the aula program. The tests of the commands of the
+  # crates/aula-cloud-build and crates/aula-cloud-server, which start the aula program. The tests of the commands of the
   # program are in Vitest (the tag `program`). The golden frames need a scene of the engine and a binary
   # of crates/, so the job runs also for a change that only `vitest` sees.
   build-host:
@@ -182,7 +182,7 @@ jobs:
       - uses: ./.github/actions/program
         timeout-minutes: 2
       - run: pnpm test cloud-build
-        timeout-minutes: 4
+        timeout-minutes: 7
       # The test that draws with a binary of crates/ (the tag `rust`): the golden frames of the export. By its
       # file: the other test files are of the job `vitest`.
       - run: pnpm exec vitest run packages/dev-scripts/test/golden-frames.test.ts

@@ -4,7 +4,7 @@
 //! Each page reads git, the database and the stored files again: nothing is kept between two requests.
 
 mod builds;
-mod changes;
+pub mod changes;
 mod code;
 pub mod drafts;
 mod history;
