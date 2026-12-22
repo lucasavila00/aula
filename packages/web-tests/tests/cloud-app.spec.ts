@@ -9,6 +9,7 @@ import { expect, type Page, test } from "@playwright/test";
 
 import type { Card, CodeProps, HostData, VideoProps, Watched } from "aula-cloud-core";
 
+import { playerChunk } from "../site-names.ts";
 import { fileHeaders, sendFile, siteServer } from "../site-server.ts";
 import { PAGES_SITE } from "../sites.ts";
 
@@ -202,7 +203,7 @@ for (const deploys of [true, false]) {
     await using media = await mediaServer(
       () => appUrl,
       (path) => {
-        const gone = path.endsWith("/build-task.js");
+        const gone = path === `/${playerChunk("build-task")}`;
         if (gone && deploys) app.version = "1.0.1";
         return !gone;
       },
@@ -227,7 +228,9 @@ for (const deploys of [true, false]) {
       await expect.poll(loads).toBe(2);
     }
     // The file is missing again after the load: the frame shows its error, and nothing loads again.
-    await expect(page.frameLocator("iframe").getByRole("alert")).toContainText("build-task.js did not load");
+    await expect(page.frameLocator("iframe").getByRole("alert")).toContainText(
+      `${playerChunk("build-task")} did not load`,
+    );
     await expect.poll(() => app.visits.length).toBe(deploys ? 2 : 1);
     expect(loads()).toBe(deploys ? 2 : 1);
     expect(frames()).toBe(deploys ? 2 : 1);
@@ -323,7 +326,7 @@ for (const again of [false, true]) {
     let asked = 0;
     await using media = await mediaServer(
       () => "http://127.0.0.1/",
-      (path) => !path.endsWith("/build-task.js") || (++asked > 1 && !again),
+      (path) => path !== `/${playerChunk("build-task")}` || (++asked > 1 && !again),
     );
     const { card, watches } = await openChat(page, media.url, () => watched(media.url));
     await expect.poll(watches).toBe(2);

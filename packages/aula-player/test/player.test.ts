@@ -386,7 +386,7 @@ function setup() {
     document: dataDocument("en"),
     files: { files: () => null },
     settings: { getItem: () => null, setItem: () => undefined, removeItem: () => undefined },
-    thread: { start: silentWorker, folder: "https://host.example/site/assets/test/", cores: 2, memory: null },
+    thread: { start: silentWorker, script: "https://host.example/site/assets/pool-worker.js", cores: 2, memory: null },
     narrator: { speak: unused },
     http: unused,
     log: { out: () => undefined, write: () => undefined, err: () => undefined },

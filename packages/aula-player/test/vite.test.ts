@@ -2,9 +2,10 @@
 // packages/aula-cli/web/site/, which `pnpm install` builds): the player lite (`lite.html`) has no
 // chunk of the page side of aula-voice (src/narrator/weights.ts, the read of the weight file). Only
 // the player full (`index.html`) reaches it, with a dynamic import. And the names of the built files:
-// the player lite, the licenses and the service worker have the hash of their bytes.
+// the player lite, the licenses and the service worker have the hash of their bytes. The files of
+// `aula-npm/assets/` are in the test of the names of a site (packages/aula-cli/test/build.test.ts).
 import { createHash } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -71,4 +72,9 @@ test("the player lite, the licenses and the service worker have the hash of thei
   expect(readFileSync(join(SITE, "index.html"), "utf8")).toContain(`"${String(worker)}"`);
   const player: unknown = JSON.parse(readFileSync(join(SITE, ".player.json"), "utf8"));
   expect(named).toContain(`aula-npm/${String(Reflect.get(Object(player), "lite"))}`);
+  // `aula build` reads the list of the modules that the player provides: each is a file beside it.
+  const list = join(SITE, "aula-npm", String(Reflect.get(Object(player), "provided")));
+  const provided: Record<string, { file: string }> = JSON.parse(readFileSync(list, "utf8"));
+  expect(Object.keys(provided)).toEqual(["@beff/aula", "@beff/aula-method"]);
+  expect(Object.values(provided).filter(({ file }) => !existsSync(join(list, "..", file)))).toEqual([]);
 });

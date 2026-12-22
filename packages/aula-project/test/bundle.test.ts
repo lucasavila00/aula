@@ -361,10 +361,10 @@ describe("bundleWorkspace & linkBundle", () => {
     expect(out.right.inputs).toContain("01-demo/index.ts");
 
     const linked = getEngine(tested).site.linkBundle(code, [
-      ["@beff/aula", "https://pages.test/assets/1234abcd/aula.js"],
-      ["@beff/aula-method", "https://pages.test/assets/1234abcd/aula-method.js"],
+      ["@beff/aula", "https://pages.test/assets/aula-1234abcd.js"],
+      ["@beff/aula-method", "https://pages.test/assets/aula-method-1234abcd.js"],
     ]);
-    expect(linked).toContain(`from "https://pages.test/assets/1234abcd/aula.js"`);
+    expect(linked).toContain(`from "https://pages.test/assets/aula-1234abcd.js"`);
     expect(linked).not.toContain(JSON.stringify(PROVIDED_IMPORTS["@beff/aula"]));
     // User string literal mentioning "@beff/aula" stays untouched.
     expect(linked).toContain('import { AulaVideo } from "@beff/aula"');

@@ -40,6 +40,7 @@ import type { SpawnCapability } from "aula-project/node";
 
 import { collectingLog, fakeNarrator, lineLog, oneNarrator, testFs } from "./fixtures/capabilities.ts";
 import { stillClock } from "./fixtures/clock.ts";
+import { wrongHashes } from "./fixtures/hashed-names.ts";
 import { withThumbnails } from "./fixtures/thumbnail-module.ts";
 import { parseArgs } from "../src/args.ts";
 import { narrate } from "../src/cloud-narration.ts";
@@ -202,18 +203,18 @@ const beside = (from: string, to: string): string => path.posix.join(path.posix.
 const pageFile = (href: string): string => (href === "" || href.endsWith("/") ? `${href}index.html` : href);
 
 /** The names in the site in `out` that break its rules, each with its problem. The name of each file
- * but the pages, `llms.txt` and the files of the player and of the CDN has the hash of the bytes of
- * the file, and each file that a page or another file names is in the site. */
+ * but the pages and `llms.txt` has the hash of the content of the file, and each file that a page or
+ * another file of a video names is in the site. */
 async function wrongNames(out: string): Promise<string[]> {
   const files = await siteBytes(out);
   const wrong: string[] = [];
+  const hashed = new Map<string, Buffer>();
   const named = (by: string, file: string): void => {
     if (!files.has(file)) wrong.push(`${by} names ${file}, which is not in the site`);
   };
   for (const [file, bytes] of files) {
-    if (/^aula-(npm|cdn)\//.test(file)) continue;
     const text = bytes.toString("utf8");
-    if (file.endsWith(".html")) {
+    if (/(^|\/)index\.html$/.test(file)) {
       named(file, String(Reflect.get(Object(pageDataOf(text)), "list")));
       named(file, /"(isolation-[^"]+)"/.exec(text)?.[1] ?? "an isolation worker");
       for (const [, href = ""] of text.matchAll(/ (?:src|href)="(?!data:|https?:|\.\.\/|\.\/?")([^"]*)"/g)) {
@@ -225,8 +226,7 @@ async function wrongNames(out: string): Promise<string[]> {
       for (const [, href = ""] of text.matchAll(/\]\(([^)]*)\)/g)) named(file, pageFile(href));
       continue;
     }
-    const hash = createHash("sha256").update(bytes).digest("hex").slice(0, 8);
-    if (/-([0-9a-f]{8})\.[^./]+$/.exec(file)?.[1] !== hash) wrong.push(`${file} has the hash ${hash}`);
+    hashed.set(file, bytes);
     if (/^[^/]+\/code\/.*\.js$/.test(file)) {
       const map = /^\/\/# sourceMappingURL=(.*)$/m.exec(text)?.[1];
       if (map != null) named(file, beside(file, map));
@@ -248,7 +248,7 @@ async function wrongNames(out: string): Promise<string[]> {
   const list = await listFile(out);
   for (const file of listed) named(list, file);
   for (const video of paths.videos) named(list, `${video.id}/${video.manifest}`);
-  return wrong;
+  return [...wrong, ...(await wrongHashes(hashed))];
 }
 
 /** The files that the videos of the site in `out` import, by their paths from the repository, each
@@ -684,7 +684,7 @@ test(
       "nothing/index.html",
       "nothing",
       "x.png",
-      "aula-npm/assets/00000000/index.js",
+      "aula-npm/assets/index-00000000.js",
       "isolation.jsx",
       "a/b/c",
     ];

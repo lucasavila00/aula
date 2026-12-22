@@ -79,8 +79,8 @@ export interface Bundle {
   }[];
 }
 
-/** The module of a package that the player provides, in `provided.json` of the player's build
- * (`aula-npm/assets/<build>/`): its file there, and the names that it exports. */
+/** The module of a package that the player provides, in the list of the player's build
+ * (`aula-npm/assets/provided-<hash>.json`): its file beside the list, and the names that it exports. */
 interface PlayerModule {
   file: string;
   exports: string[];
@@ -435,7 +435,7 @@ export function lazyOutputs(metafile: Metafile, entry: string): Map<string, stri
  * map, the module whose `import()` it is the entry of, the files that it imports with an `import`
  * statement and the modules of the tree in it; and the modules that each module of the
  * tree imports with `import()`; and each package that the player provides with the names that
- * it exports (`provided`, by package: `provided.json` of the player's build); and the bytes of each
+ * it exports (`provided`, by package: the list of the player's build); and the bytes of each
  * file that a scene imports (`media`). The engine finds the files of the bundle of each video, gives
  * each its name, and writes a module of its own for each provided package. */
 export function siteCode(

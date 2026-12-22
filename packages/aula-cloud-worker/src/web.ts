@@ -71,6 +71,7 @@ import { away, createServer, failure, pageAt, redirect, type Reply } from "aula-
 import { barOf, type DraftOfVideo, videoBar } from "./bar.ts";
 import { behindOfSite } from "./behind.ts";
 import { getPipelineFileMemoized, getSnapshotMemoized, readPipeline, readThumbnail, retryPipeline } from "./build.ts";
+import { cacheControl } from "./cache-control.ts";
 import {
   archiveRef,
   draftState,
@@ -1470,7 +1471,7 @@ async function stillPage(
   const object = await readThumbnail(capabilities, repository, name);
   if (object == null) return server.error(capabilities, request, 404, "not found");
   return new Response(object.body, {
-    headers: { "Content-Type": "image/png", "Cache-Control": "private, max-age=31536000, immutable" },
+    headers: { "Content-Type": "image/png", "Cache-Control": await cacheControl(name, true) },
   });
 }
 

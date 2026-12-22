@@ -1,6 +1,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import type { Page } from "@playwright/test";
 
+import { playerChunk } from "../site-names.ts";
 import { chaptersTab, videosTab } from "../test.ts";
 import { expect, test } from "@playwright/test";
 import { FIXTURES } from "../fixtures.ts";
@@ -228,10 +229,12 @@ test("a file that is missing: the page of aula dev shows the error, does not loa
   await using context = await browser.newContext();
   const other = await context.newPage();
   await fakeNarrator(other, recordSpeech, 0);
-  await other.route("**/build-task.js", (route) => route.fulfill({ status: 404 }));
+  await other.route(`**/${playerChunk("build-task")}`, (route) => route.fulfill({ status: 404 }));
   const asked = pageRequests(other);
   await other.goto("/two-columns/");
-  await expect(other.getByRole("alert")).toContainText("build-task.js did not load", { timeout: 60_000 });
+  await expect(other.getByRole("alert")).toContainText(`${playerChunk("build-task")} did not load`, {
+    timeout: 60_000,
+  });
   expect(await other.locator("script[data-aula-host]").count()).toBe(0);
   expect(asked.map((url) => new URL(url).pathname)).toEqual(["/two-columns/"]);
 });

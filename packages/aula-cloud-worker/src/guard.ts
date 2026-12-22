@@ -82,7 +82,6 @@ function gitError(request: Request, path: string, message: string): Response {
   return new Response(pkt(`ERR ${message}\n`), {
     headers: {
       "Content-Type": `application/x-git-${service}-${kind}`,
-      "Cache-Control": "no-cache",
     },
   });
 }
@@ -144,7 +143,7 @@ function pushError(features: readonly string[], message: string): Response {
     body = concat([...parts, FLUSH]);
   }
   return new Response(body, {
-    headers: { "Content-Type": "application/x-git-receive-pack-result", "Cache-Control": "no-cache" },
+    headers: { "Content-Type": "application/x-git-receive-pack-result" },
   });
 }
 
@@ -486,6 +485,6 @@ function refuse({ commands, features }: PushStart, refused: ReadonlyMap<string, 
     body = concat([...parts, FLUSH]);
   }
   return new Response(body, {
-    headers: { "Content-Type": "application/x-git-receive-pack-result", "Cache-Control": "no-cache" },
+    headers: { "Content-Type": "application/x-git-receive-pack-result" },
   });
 }

@@ -62,29 +62,70 @@ pub struct NamedCode {
     pub files: Vec<(NamedText, NamedText)>,
 }
 
-/// The path `path` of a file of the bundler, `<name>-<hash>.js`, as `<name>.js` and its hash.
-fn bundled_path(path: &str) -> Result<(String, &str), Diagnostic> {
-    path.strip_suffix(".js")
-        .and_then(|name| name.rsplit_once('-'))
-        .filter(|(_, hash)| hash.len() == HASH && hash.is_ascii())
-        .map(|(name, hash)| (format!("{name}.js"), hash))
+/// The content of a file of a bundler, for its name.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum BundledContent {
+    /// A text, which can name other files of the bundler.
+    Text(String),
+    /// The SHA-256 of the bytes of a file that names no file, in hex.
+    Sha256(String),
+}
+
+/// A file that a bundler wrote: its path, `<name>-<hash>.<ext>` with a hash of the bundler, and its
+/// content.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BundledFile {
+    /// The path from the folder of the bundle.
+    pub path: String,
+    /// The content.
+    pub content: BundledContent,
+}
+
+/// A file of a bundler with its last name: its path, and its text with the last names of the files
+/// that it names (none: a file with no text).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NamedFile {
+    /// The path from the folder of the bundle.
+    pub path: String,
+    /// The text.
+    pub text: Option<String>,
+}
+
+/// The hash in the names of the files of a circle, while their text is hashed.
+const CIRCLE: &str = "00000000";
+
+/// The path of a file of the bundler, `<name>-<hash>.<ext>`: the place of its hash.
+fn hash_at(path: &str) -> Result<usize, Diagnostic> {
+    path.rfind('.')
+        .and_then(|dot| dot.checked_sub(HASH))
+        .filter(|at| path.is_char_boundary(*at) && path[..*at].ends_with('-'))
         .ok_or_else(|| {
             Diagnostic::error(format!("the file {path} of the bundle has no hash in its name"))
                 .code("site-page")
         })
 }
 
-/// Each place in `text` that names a file of the bundler (`-<hash>.js`), and the file of `files`
-/// (by its hash) that it names.
-fn named_files(text: &str, files: &BTreeMap<&str, usize>) -> Vec<(usize, usize)> {
-    text.match_indices(".js")
+/// Each place in `text` that names a file of the bundler (`<name>-<hash>.<ext>`), and the file of
+/// `files` that it names. `files` has the files of each hash: files with the same content can have
+/// the same hash and other names.
+fn places_in(
+    text: &str,
+    paths: &[(&str, usize)],
+    files: &BTreeMap<&str, Vec<usize>>,
+) -> Vec<(usize, usize)> {
+    text.match_indices('.')
         .filter_map(|(end, _)| {
             let start = end.checked_sub(HASH)?;
-            let dash = start.checked_sub(1)?;
-            if text.as_bytes()[dash] != b'-' {
-                return None;
-            }
-            files.get(text.get(start..end)?).map(|file| (start, *file))
+            let named = files.get(text.get(start..end)?)?;
+            let found = named.iter().find(|file| {
+                let (path, at) = paths[**file];
+                let name = path[..at].rfind('/').map_or(0, |slash| slash + 1);
+                // The bundler can write a letter of the name as an escape.
+                (named.len() == 1 || text[..start].ends_with(&path[name..at]))
+                    && text[..start].ends_with('-')
+                    && text[end..].starts_with(&path[at + HASH..])
+            })?;
+            Some((start, *found))
         })
         .collect()
 }
@@ -121,14 +162,81 @@ fn waiting_for(
     found
 }
 
-/// The files of `code` with their names: each file imports the packages that the player provides
-/// from their modules, names its source map and the other files by their new names, and has the
-/// hash of its text in its own name.
+/// The files `files` of a bundler with the hash of their content in their names, in the same order.
+/// A file gets its name after each file that it names, so its text has the last names.
 ///
-/// Files that import each other in a circle (a chapter imports the module of its video, which
-/// loads the chapter) cannot each have the hash of the text that names the others. The hash of such
-/// a file is of its text and of the texts of the circle, with the names of the bundler in the
-/// circle: new content in one of them still gives each of them a new name.
+/// Files that name each other in a circle (a chapter imports the module of its video, which loads
+/// the chapter), and a file that names itself, cannot have the hash of a text that has that hash.
+/// The hash of such a file is of its text and of the texts of the circle, with `CIRCLE` as each
+/// hash of the circle: new content in one of them still gives each of them a new name. The names
+/// come from the content only, so the files that this function gives keep their names in it.
+pub fn named_files(files: &[BundledFile]) -> Result<Vec<NamedFile>, Diagnostic> {
+    let paths: Vec<(&str, usize)> = files
+        .iter()
+        .map(|file| hash_at(&file.path).map(|at| (file.path.as_str(), at)))
+        .collect::<Result<_, _>>()?;
+    let mut by_hash: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
+    for (index, (path, at)) in paths.iter().enumerate() {
+        by_hash.entry(&path[*at..*at + HASH]).or_default().push(index);
+    }
+    let mut hashes: Vec<Option<String>> = vec![None; files.len()];
+    let mut texts: Vec<&str> = Vec::new();
+    for (file, hash) in files.iter().zip(&mut hashes) {
+        match &file.content {
+            BundledContent::Text(text) => texts.push(text),
+            BundledContent::Sha256(sha256) => {
+                texts.push("");
+                *hash = Some(sha256.clone());
+            }
+        }
+    }
+    let places: Vec<Vec<(usize, usize)>> =
+        texts.iter().map(|text| places_in(text, &paths, &by_hash)).collect();
+    // The files that wait for the fewest files are next: one file that names none without a hash,
+    // or a circle, whose files all wait for the same files.
+    while let Some(next) = (0..texts.len())
+        .filter(|file| hashes[*file].is_none())
+        .map(|file| waiting_for(file, &places, &hashes))
+        .min_by_key(Vec::len)
+    {
+        let circle = places[next[0]].iter().any(|(_, named)| next.contains(named));
+        if !circle {
+            let file = next[0];
+            hashes[file] = Some(sha256(renamed(texts[file], &places[file], &hashes).as_bytes()));
+            continue;
+        }
+        for file in &next {
+            hashes[*file] = Some(CIRCLE.to_owned());
+        }
+        let own: Vec<String> =
+            next.iter().map(|file| renamed(texts[*file], &places[*file], &hashes)).collect();
+        let mut all: Vec<&str> = own.iter().map(String::as_str).collect();
+        all.sort_unstable();
+        let all = all.concat();
+        for (file, text) in next.iter().zip(&own) {
+            hashes[*file] = Some(sha256(format!("{text}{all}").as_bytes()));
+        }
+    }
+    Ok(files
+        .iter()
+        .enumerate()
+        .map(|(index, file)| {
+            let (path, at) = paths[index];
+            let hash = hashes[index].as_deref().unwrap_or_default();
+            NamedFile {
+                path: format!("{}{}{}", &path[..at], &hash[..HASH], &path[at + HASH..]),
+                text: match &file.content {
+                    BundledContent::Text(text) => Some(renamed(text, &places[index], &hashes)),
+                    BundledContent::Sha256(_) => None,
+                },
+            }
+        })
+        .collect())
+}
+
+/// The files of `code` with their names (`named_files`): each file imports the packages that the
+/// player provides from their modules, and names its source map and the other files by their last
+/// names.
 pub fn named_code(code: &SiteCode) -> Result<NamedCode, Diagnostic> {
     let provided: Vec<NamedText> = code
         .provided
@@ -137,15 +245,13 @@ pub fn named_code(code: &SiteCode) -> Result<NamedCode, Diagnostic> {
             NamedText::new(&provided_file(package), provided_module(package, exports))
         })
         .collect();
-    let paths: Vec<(String, &str)> =
-        code.files.iter().map(|one| bundled_path(&one.path)).collect::<Result<_, _>>()?;
-    let by_hash: BTreeMap<&str, usize> =
-        paths.iter().enumerate().map(|(index, (_, hash))| (*hash, index)).collect();
     let mut maps: Vec<NamedText> = Vec::new();
-    let mut texts: Vec<String> = Vec::new();
-    for (one, (path, hash)) in code.files.iter().zip(&paths) {
-        let map = NamedText::new(&format!("{path}.map"), one.map.clone());
-        let up = match path.matches('/').count() {
+    let mut files: Vec<BundledFile> = Vec::new();
+    for one in &code.files {
+        let at = hash_at(&one.path)?;
+        let (name, rest) = (&one.path[..at - 1], &one.path[at + HASH..]);
+        let map = NamedText::new(&format!("{name}{rest}.map"), one.map.clone());
+        let up = match one.path.matches('/').count() {
             0 => "./".to_owned(),
             depth => "../".repeat(depth),
         };
@@ -155,47 +261,20 @@ pub fn named_code(code: &SiteCode) -> Result<NamedCode, Diagnostic> {
             .zip(&provided)
             .map(|((package, _), module)| (package.clone(), format!("{up}{}", module.path)))
             .collect();
-        texts.push(
-            link_bundle(&one.code, &links)
-                .replace(&format!("-{hash}.js.map"), &format!(".js-{}.map", &map.sha256[..HASH])),
+        let text = link_bundle(&one.code, &links).replace(
+            &format!("{}{rest}.map", &one.path[at - 1..at + HASH]),
+            &format!("{rest}-{}.map", &map.sha256[..HASH]),
         );
+        files.push(BundledFile { path: one.path.clone(), content: BundledContent::Text(text) });
         maps.push(map);
     }
-    let places: Vec<Vec<(usize, usize)>> =
-        texts.iter().map(|text| named_files(text, &by_hash)).collect();
-    let mut hashes: Vec<Option<String>> = vec![None; texts.len()];
-    // The files that wait for the fewest files are next: one file that names none without a hash,
-    // or a circle, whose files all wait for the same files.
-    while let Some(next) = (0..texts.len())
-        .filter(|file| hashes[*file].is_none())
-        .map(|file| waiting_for(file, &places, &hashes))
-        .min_by_key(Vec::len)
-    {
-        let own: Vec<String> =
-            next.iter().map(|file| renamed(&texts[*file], &places[*file], &hashes)).collect();
-        let circle = places[next[0]].iter().any(|(_, named)| next.contains(named));
-        let found: Vec<String> = own
-            .iter()
-            .map(|text| {
-                if circle {
-                    sha256(format!("{text}{}", own.concat()).as_bytes())
-                } else {
-                    sha256(text.as_bytes())
-                }
-            })
-            .collect();
-        for (file, hash) in next.iter().zip(found) {
-            hashes[*file] = Some(hash);
-        }
-    }
-    let files = maps
+    let files = named_files(&files)?
         .into_iter()
-        .enumerate()
-        .map(|(index, map)| {
-            let text = renamed(&texts[index], &places[index], &hashes);
-            let hash = hashes[index].clone().unwrap_or_default();
+        .zip(maps)
+        .map(|(NamedFile { path, text }, map)| {
+            let text = text.unwrap_or_default();
             let sha256 = sha256(text.as_bytes());
-            (NamedText { path: with_hash(&paths[index].0, &hash), text, sha256 }, map)
+            (NamedText { path, text, sha256 }, map)
         })
         .collect();
     Ok(NamedCode { provided, files })
@@ -266,6 +345,18 @@ mod tests {
         }
         assert_eq!(after[1].0.text, format!("() => import(\"./{}\");\n", after[2].0.path));
         assert_eq!(after[2].0.text, format!("import \"../{}\";//\n", after[1].0.path));
+        // The names come from the content: the files with their last names keep them.
+        let last: Vec<BundledFile> = after
+            .iter()
+            .map(|(file, _)| BundledFile {
+                path: file.path.clone(),
+                content: BundledContent::Text(file.text.clone()),
+            })
+            .collect();
+        for (file, again) in after.iter().zip(named_files(&last).unwrap()) {
+            assert_eq!(file.0.path, again.path);
+            assert_eq!(Some(&file.0.text), again.text.as_ref());
+        }
         // The entry is not in the circle: its name has the hash of its text.
         assert!(after[0].0.path.contains(&after[0].0.sha256[..8]), "{after:?}");
     }

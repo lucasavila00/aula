@@ -10,7 +10,7 @@ This host is not the storage of an aula-cloud install, which has its own rule ([
 - **A key names its content.** The `<hash>` is the first 8 hex digits of the SHA-256 of the file. A new version of a file (new weights, new stems) is a new file with a new key.
 - **A write never replaces.** An upload fails when the key exists.
 - **Nothing deletes.** No script, workflow or person deletes a file of the host. A file that no aula names any more stays.
-- **Served as immutable.** Each file is served with `Cache-Control: public, max-age=31536000, immutable`.
+- **Served as immutable.** Each file is served with `Cache-Control: public, max-age=31536000, immutable` ([ADR 44](44-each-name-has-a-hash.md)).
 
 - **One manifest.** `crates/aula-cdn/hosted.tsv` lists every file of the host, with its source and the way to make it again. The sections below say how it is read, checked and changed.
 

@@ -1,6 +1,3 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-
 import { type BrowserContext, expect, type Page, test } from "@playwright/test";
 import { CATALOG, ENGLISH_WEIGHTS, SITE_WEIGHTS } from "../hosts.ts";
 import { press } from "../controls.ts";
@@ -8,23 +5,18 @@ import { fastNarrators } from "../fast-narrator.ts";
 import { idleNarrators } from "../idle-narrator.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
 import { profileContext } from "../profile.ts";
-import { PAGES_SITE } from "../sites.ts";
+import { playerChunk } from "../site-names.ts";
 
 const STEMS = CATALOG.tracks.find((track) => track.id === "major-125")?.instruments.length ?? 0;
 
-// The worker of the pool of the Pages build: the entry chunk `aula-npm/assets/<id>/pool-worker.js`. The
+// The worker of the pool of the Pages build: the entry chunk `aula-npm/assets/pool-worker-<hash>.js`. The
 // pool posts a task as soon as the worker says that it is ready, but a page or a test can post
 // before. A worker that is not ready to take a message when its module starts (a top-level await
 // under its imports, #384) loses it, and the page waits for ever. The test posts a task at once,
 // of a task module that the pool does not have: the worker must answer that its task failed.
 
-/** The worker of the pool: the entry chunk in the build's folder, which index.html names. */
-function poolWorker(): string {
-  const page = readFileSync(join(PAGES_SITE, "index.html"), "utf8");
-  const id = /src="\.\/aula-npm\/assets\/([\da-f]{8})\/index\.js"/.exec(page)?.[1];
-  if (id == null) throw new Error("index.html has no entry script in aula-npm/assets/<id>/");
-  return `/aula-npm/assets/${id}/pool-worker.js`;
-}
+/** The worker of the pool. */
+const poolWorker = (): string => `/${playerChunk("pool-worker")}`;
 
 test("the worker of the pool reads a task posted when it starts", async ({ page }) => {
   // Only the origin matters here: the worker module comes from the site, not from the app.

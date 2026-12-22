@@ -1812,7 +1812,7 @@ mod tests {
     fn page_files() -> Vec<String> {
         vec![
             "index.html".into(),
-            "aula-npm/assets/0a1b2c3d/index.js".into(),
+            "aula-npm/assets/index-0a1b2c3d.js".into(),
             "isolation-0a1b2c3d.js".into(),
         ]
     }
@@ -1955,7 +1955,7 @@ mod tests {
         assert_eq!(
             masked(&listing(&files)),
             concat!(
-                "aula-npm/assets/0a1b2c3d/index.js | text/javascript | copy Page aula-npm/assets/0a1b2c3d/index.js\n",
+                "aula-npm/assets/index-<hash>.js | text/javascript | copy Page aula-npm/assets/index-<hash>.js\n",
                 "isolation-<hash>.js | text/javascript | copy Page isolation-<hash>.js\n",
                 "start-here/aula-bundle-<hash>.json | application/json | text\n",
                 "start-here/code/aula-provide-beff-aula-<hash>.js | text/javascript | code aula-provide-beff-aula-<hash>.js\n",
