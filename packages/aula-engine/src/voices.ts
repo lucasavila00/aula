@@ -34,8 +34,3 @@ export function catalogLanguage(catalog: NarrationCatalog, language: NarrationLa
   if (found == null) throw new Error(`the catalog has no language ${language}`);
   return found;
 }
-
-/** The language whose tag (the `language` of `aula.json`) is `tag`, or undefined for a tag that
- * `catalog` does not have. */
-export const taggedLanguage = (catalog: NarrationCatalog, tag: string): NarrationLanguage | undefined | null =>
-  catalog.languages.find((row) => row.tag === tag)?.language;

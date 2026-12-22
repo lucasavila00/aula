@@ -1,7 +1,6 @@
 // The videos of a tree of files, as the web app runs them: the entry module of its repository, a video
-// (`AulaVideo`) or a series (`AulaSeries`), in the order of `videos`. Each load bundles the
-// modules afresh from the files (aula-project), imports the bundle with the caller's
-// `LoadFile`, and runs the chapters on the engine with the same functions as the CLI.
+// (`AulaVideo`) or a series (`AulaSeries`), in the order of `videos`. Each load imports the built
+// bundle with the caller's `LoadFile`, and runs the chapters on the engine with the same functions as the CLI.
 
 import { printErrors } from "@beff/client";
 import type { Capabilities } from "@beff/diy";
@@ -28,12 +27,11 @@ import {
   narrationScript,
   type ScriptCue,
   textEngine,
-  engineCall,
   type AssetsCapability,
   type RunStorageCapability,
 } from "aula-engine";
 import { withProjectFonts } from "@beff/aula";
-import { type Bundler, bundleWorkspace, ENTRY_HINT, noAulaJson, type Tree, type WorkspaceBundle } from "./bundle.ts";
+import { ENTRY_HINT, type Tree, type WorkspaceBundle } from "./bundle.ts";
 
 import type { Pauses, PlayerTheme } from "./video-types.ts";
 import { Parsers } from "./parsers.ts";
@@ -42,10 +40,6 @@ import { placeOf, thumbnailModule, thumbnailScene } from "./thumbnail.ts";
 /** True for the error of a title, heading or paragraph that is longer than the narrator reads at
  * one time. */
 const isNarrationLimit = (d: Diagnostic): boolean => d.code === "limit-narration-text";
-/** The files of a workspace: a tree, and its name (the opened zip or folder). */
-export interface WorkspaceFiles extends Tree {
-  name(): Promise<string>;
-}
 
 /** Imports an output file of a bundle: the host has written them (`link-bundle` of the engine gives each its
  * URLs of the provided packages). It imports the file `path` (a path from the folder of the
@@ -265,19 +259,16 @@ function themePartOf(
 
 /** Loads the videos of an already-built `WorkspaceBundle` without touching any bundler: gets the
  * engine (`getEngineMemoized(capabilities)`), then the videos of its entry file (`entryVideos`)
- * and the text data of their language (`textEngine`). `engineLoaded` is called once the engine is
- * ready. With `rules`, the theme `rules` of each video stays (`aula check`); without it, the
- * site and the page check nothing. */
+ * and the text data of their language (`textEngine`). With `rules`, the theme `rules` of each video
+ * stays (`aula check`); without it, the site and the page check nothing. */
 export async function loadBuiltVideos(
   capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
   bundled: Pick<WorkspaceBundle, "entry">,
   host: Host,
   load: LoadFile,
   rules?: boolean | null | undefined,
-  engineLoaded?: (() => void) | null | undefined,
 ): Promise<Either<Diagnostic[], LoadedWorkspace>> {
   await getEngineMemoized(capabilities);
-  engineLoaded?.();
   const loaded = await entryVideos(capabilities, bundled, host, load);
   if (loaded._tag === "Left") return loaded;
   const videos =
@@ -340,55 +331,6 @@ export async function entryVideos(
       videos: tree.videos,
     },
   };
-}
-
-/** A path of `aula.json` (`./video.ts`) as a path from the root of the tree (`video.ts`). */
-const relative = (written: string): string => written.replace(/^\.\//, "");
-
-/** Bundles `files` with `bundler` into a `WorkspaceBundle` from the entry module that its
- * `aula.json` names, and loads its projects on the engine (`load` imports the files of the
- * bundle). The engine checks the text of `aula.json` (`aula-json`). A tree with no `aula.json` is
- * `no-aula-json`. `engineLoaded` is called when the engine is loaded, before the projects run. */
-export async function loadVideos(
-  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
-  files: WorkspaceFiles,
-  host: Host,
-  load: (bundle: WorkspaceBundle) => Promise<LoadFile>,
-  bundler: Bundler,
-  engineLoaded?: (() => void) | null | undefined,
-): Promise<Either<Diagnostic[], LoadedWorkspace>> {
-  const name = await files.name();
-  const text = await files.read("aula.json");
-  if (text == null) return { _tag: "Left", left: [noAulaJson(name)] };
-  const engine = await getEngineMemoized(capabilities);
-  const parsed = engineCall(capabilities, () => engine.site.aulaJson("aula.json", text));
-  if (parsed._tag === "Left") return { _tag: "Left", left: [parsed.left] };
-  const { entry, theme, themeIsPackage, language, warningsAreErrors } = parsed.right;
-  const declared: DeclaredModules = {
-    file: "aula.json",
-    entryWritten: entry,
-    themeWritten: theme,
-    entryPath: relative(entry),
-    themePath: themeIsPackage ? theme : relative(theme),
-    themeIsPackage,
-    language,
-    warningsAreErrors,
-  };
-  const [bundled] = await Promise.all([
-    bundleWorkspace(bundler, declaredEntryTree(files, declared), name, REPOSITORY_ENTRY),
-    textEngine(capabilities, language).then(() => {
-      engineLoaded?.();
-    }),
-  ]);
-  if (bundled._tag === "Left") return bundled;
-  return loadBuiltVideos(
-    capabilities,
-    bundled.right.bundle,
-    host,
-    await load(bundled.right.bundle),
-    undefined,
-    engineLoaded,
-  );
 }
 
 /** The text of the first paragraph of `project`, or null when it has none (or its text does not

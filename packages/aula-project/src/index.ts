@@ -15,8 +15,8 @@ export { partFindings, repositoryWarnings } from "./parts.ts";
 export { thumbnailModule, thumbnailScene } from "./thumbnail.ts";
 export { Parsers } from "./parsers.ts";
 export type { PageData } from "./parsers.ts";
-export { PoolFailure, browserSize, createPool, phononWorkers, serveTasks, taskRef, transferables } from "./pool.ts";
-export type { ParentMessage, Pool, RunOptions, TaskRef, TaskRequest, WorkerListener, WorkerMessage } from "./pool.ts";
+export { PoolFailure, browserSize, createPool, phononWorkers, serveTasks, transferables } from "./pool.ts";
+export type { ParentMessage, Pool, RunOptions, TaskRef, WorkerMessage } from "./pool.ts";
 export { readyEnd, readyParts } from "./ready.ts";
 export type { ReadyChapter, Span } from "./ready.ts";
 export { NOT_LISTED_CODE, localVideos, videoBuild } from "./videos.ts";
@@ -37,7 +37,6 @@ export {
   loadBuiltVideos,
   loadedVideo,
   loadProject,
-  loadVideos,
   REPOSITORY_ENTRY,
   workspaceHost,
 } from "./workspace.ts";

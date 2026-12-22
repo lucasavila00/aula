@@ -21,7 +21,7 @@ export const diskFiles: Pick<Assets, "packaged" | "wasm"> = {
 };
 
 /** The bag of a page. */
-export type PageBag = Capabilities<AssetsCapability | RunStorageCapability | TexCapability>;
+type PageBag = Capabilities<AssetsCapability | RunStorageCapability | TexCapability>;
 
 const bag: PageBag = Capabilities.create<AssetsCapability | RunStorageCapability | TexCapability>({
   runStorage: memoryStorage(),

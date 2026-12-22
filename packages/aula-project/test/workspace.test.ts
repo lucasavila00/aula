@@ -23,15 +23,7 @@ import {
 } from "@beff/aula";
 import { host } from "../src/program.ts";
 
-import {
-  declaredModulesOf,
-  loadBuiltVideos,
-  loadProject,
-  localProject,
-  loadVideos,
-  workspaceHost,
-  type WorkspaceFiles,
-} from "../src/workspace.ts";
+import { declaredModulesOf, loadBuiltVideos, loadProject, localProject, workspaceHost } from "../src/workspace.ts";
 import { pageEngine } from "aula-engine/test";
 
 /** The root bag of a test. */
@@ -39,13 +31,6 @@ const tested = await pageEngine();
 
 /** The engine as a capability. */
 const engineCapabilities = await pageEngine();
-
-/** A workspace in memory: the files `files`, by their paths. */
-const workspace = (files: Record<string, string>): WorkspaceFiles => ({
-  name: () => Promise.resolve("course"),
-  read: (path) => Promise.resolve(files[path]),
-  list: () => Promise.resolve([]),
-});
 
 /** The record of the repository's `aula.json` that a bundle exports (`__aulaJson`). */
 const record = {
@@ -61,42 +46,11 @@ const record = {
 /** The exports of a bundle of a repository whose entry module exports `value`. */
 const rooted = (value: unknown) => ({ default: value, __aulaJson: record, __aulaTheme: {} });
 
-/** A step that the test must not reach. */
-const unreached = (): never => {
-  throw new Error("the load went past the list of the projects");
-};
-
-/** A bundler's build that never answers. */
-const unanswered = (): Promise<never> => new Promise(() => undefined);
-
-describe("loadVideos", () => {
-  test("it tells when the engine is loaded, while the bundle is still in progress", async () => {
-    await using _run = await videoRun(await pageEngine());
-    const loaded = Promise.withResolvers<void>();
-    // A bundler that never answers: the load stays at the bundle, after the engine's load.
-    void loadVideos(
-      engineCapabilities,
-      workspace({
-        "aula.json": JSON.stringify({ entry: "./video.ts", theme: "./theme.ts", language: "en" }),
-        "video.ts": "",
-      }),
-      workspaceHost(() => []),
-      () => Promise.resolve(unreached),
-      { build: unanswered },
-      () => {
-        loaded.resolve();
-      },
-    );
-    await expect(loaded.promise).resolves.toBeUndefined();
-  });
-});
-
 describe("loadBuiltVideos", () => {
   test("loads the entry file of a prebuilt WorkspaceBundle without invoking any bundler", async () => {
     await using _run = await videoRun(await pageEngine());
     const bundle = { entry: "course-abc.js" };
     const seen: string[] = [];
-    let engineCalled = false;
     const loaded = await loadBuiltVideos(
       engineCapabilities,
       bundle,
@@ -129,12 +83,7 @@ describe("loadBuiltVideos", () => {
           ),
         });
       },
-      undefined,
-      () => {
-        engineCalled = true;
-      },
     );
-    expect(engineCalled).toBe(true);
     expect(seen).toEqual(["course-abc.js"]);
     expect(loaded._tag).toBe("Right");
     if (loaded._tag !== "Right") return;

@@ -23,7 +23,6 @@ export { getPhononModelMemoized, phononLanguage } from "./phonon.ts";
 export type { PhononCapability, PhononRuntime } from "./phonon.ts";
 export { inScriptOrder, narrateScript, narratedChapter, spokenCue, timeChapter } from "./script.ts";
 export type { NarratedChapter } from "./script.ts";
-export { speechNarrator, timingOf } from "./speech-narrator.ts";
 export { effectiveVoice, projectNarrator } from "./voice.ts";
 export type { VoiceChoice } from "./voice.ts";
 export type { PinnedFile } from "aula-engine";

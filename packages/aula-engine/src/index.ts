@@ -6,7 +6,6 @@ export {
   assetModule,
   assetName,
   fileAsset,
-  importError,
   isAsset,
   isAssetFile,
   isDiagnostic,
@@ -136,11 +135,10 @@ export {
   getEngineMemoized,
   engineClient,
   getEngineModulesMemoized,
-  getG2pMemoized,
   getTaggerMemoized,
   textEngine,
 } from "./load.ts";
-export type { CoreModule, EngineClient, EngineModules, TaggerLanguage } from "./load.ts";
+export type { CoreModule, EngineClient, TaggerLanguage } from "./load.ts";
 export type { Assets, AssetsCapability, EngineFiles, EngineFilesCapability, FileUrl } from "./files.ts";
 export type { BedPick } from "./generated/interfaces/aula-engine-music.js";
 export type {
@@ -244,7 +242,7 @@ export {
   videoPace,
 } from "./text.ts";
 export { importUserModule, runUserCode } from "./user-code.ts";
-export { catalogLanguage, catalogVoice, getCatalogMemoized, taggedLanguage } from "./voices.ts";
+export { catalogLanguage, catalogVoice, getCatalogMemoized } from "./voices.ts";
 export type { NarrationLanguage } from "./generated/interfaces/aula-engine-types.js";
 export type {
   Gender,

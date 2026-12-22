@@ -17,7 +17,7 @@
 
 import type { Capabilities } from "@beff/diy";
 
-import { AulaError, fault } from "./errors.ts";
+import { fault } from "./errors.ts";
 import { getEngine } from "./load.ts";
 import type { RunStorageCapability } from "./run-storage.ts";
 import type { Diagnostic, Location } from "./generated/interfaces/aula-engine-types.js";
@@ -107,33 +107,6 @@ export function unknownFile(specifier: string): ImportProblem {
     message: `${JSON.stringify(specifier)} is not a module or a file that aula loads`,
     hint: `import a module (${MODULE_EXTENSIONS.map((e) => `.${e}`).join(", ")}) or a file with one of these extensions: ${ASSET_EXTENSIONS.join(", ")}`,
   };
-}
-
-/** The place of the import of `specifier` in the module text `source`: the first line that has
- * the specifier in quotes (line and column from 1), or undefined. */
-function importAt(source: string, specifier: string): { line: number; col: number } | undefined | null {
-  for (const [index, line] of source.split("\n").entries()) {
-    const col = Math.max(line.indexOf(`"${specifier}"`), line.indexOf(`'${specifier}'`));
-    if (col >= 0) return { line: index + 1, col: col + 1 };
-  }
-  return undefined;
-}
-
-/** The error of the import of `specifier` in the module `importer` (a file as the stack frames
- * name it), whose text is `source`: at the line of the import, for a module loader to throw. */
-export function importError(
-  problem: ImportProblem,
-  importer: string,
-  source: string | undefined | null,
-  specifier: string,
-): AulaError {
-  const { code, message, hint } = problem;
-  const place = source == null ? undefined : importAt(source, specifier);
-  return new AulaError({ severity: "error", code, message, hint, stack: [], related: [] }, undefined, {
-    file: importer,
-    line: place?.line ?? 1,
-    col: place?.col ?? 1,
-  });
 }
 
 /** What takes a file: `m.Image`, the clip of an `embed`, the `image` of an `embed`, or a font of
