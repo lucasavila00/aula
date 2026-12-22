@@ -17,7 +17,7 @@ import {
 } from "aula-engine";
 import type { DrawCapability, EnvCapability, FfmpegCapability } from "./capabilities.ts";
 import type { NarratorCapability } from "aula-voice";
-import type { FsCapability } from "aula-voice/node";
+import type { FsCapability } from "aula-voice/program";
 import { argumentAt, type Args } from "./args.ts";
 import * as commands from "./commands.ts";
 

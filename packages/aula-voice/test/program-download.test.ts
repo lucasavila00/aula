@@ -22,7 +22,7 @@ import type { Http, HttpCapability } from "aula-engine/capability";
 import { videoRun } from "@beff/aula";
 import { pageEngine } from "aula-engine/test";
 
-import { type FsCapability, cachedAsset, checkVoiceFiles, hostedBytes, placed } from "../src/node.ts";
+import { type FsCapability, cachedAsset, checkVoiceFiles, hostedBytes, placed } from "../src/program.ts";
 
 /** The root bag of a test. */
 const tested = await pageEngine();

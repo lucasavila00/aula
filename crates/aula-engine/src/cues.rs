@@ -32,7 +32,7 @@ fn hex(bytes: &[u8]) -> String {
 }
 
 /// The build key of a cue time: the SHA-256 of the core wasm bytes, then of the weight pins of
-/// the catalog (`getCueBuildMemoized` of `aula-voice/node.ts`).
+/// the catalog (`getCueBuildMemoized` of `aula-voice/program.ts`).
 pub(crate) fn build(core: &[Vec<u8>]) -> String {
     let mut hash = Sha256::new();
     for bytes in core {
@@ -203,7 +203,7 @@ fn reference_json(reference: &KeptReference) -> Value {
     Value::Object(map)
 }
 
-/// A kept cue time as the `Either` JSON of `aula-voice/node.ts`.
+/// A kept cue time as the `Either` JSON of `aula-voice/program.ts`.
 fn timing_json(timing: &KeptTiming) -> Value {
     match timing {
         KeptTiming::Timing(clock) => json!({"_tag": "Right", "right": clock_json(clock)}),

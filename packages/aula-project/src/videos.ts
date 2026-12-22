@@ -4,7 +4,7 @@
 // The build loads the workspace's projects (the project modules, bundled from the files) one time
 // for each change of the files, and keeps them: an edit (`refresh`) drops them. A pass uses the
 // kept projects, and loads them only when there are none. A video loads its chapters only when it
-// is built. The page lists the videos from the site list, which Node writes: the build lists
+// is built. The page lists the videos from the site list, which `aula build` writes: the build lists
 // nothing.
 //
 // The clock of a cue is its speech: the narrator gives the length and the word times of a cue

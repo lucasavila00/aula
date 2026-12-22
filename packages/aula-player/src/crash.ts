@@ -5,7 +5,7 @@
 // the page, in the language of the page. The app does not go on in a broken state.
 //
 // A worker with the engine (the build, the cues, the frames) makes the diagnostic of its error
-// with the engine, as Node does (pool/worker-crash.ts), and posts the crash to the page
+// with the engine, as a command does (pool/worker-crash.ts), and posts the crash to the page
 // (`CrashError` of aula-ui). The page has no engine: an error of its own has the place that the
 // browser's `error` event gives, and the stack as the browser wrote it. This file is of the page
 // only: a worker does not import it (it has React).

@@ -6,7 +6,7 @@
 
 import type { Capabilities } from "@beff/diy";
 import { type AssetsCapability, once, type RunStorageCapability, settled } from "aula-engine";
-import type { FsCapability } from "aula-voice/node";
+import type { FsCapability } from "aula-voice/program";
 
 const KEY = "cloud";
 
@@ -19,7 +19,7 @@ export function startCloud(
   folder: string,
 ): Promise<string | null | undefined> {
   return once(capabilities, KEY, async () => {
-    const { getDeclaredRepositoryMemoized } = await import("aula-project/node");
+    const { getDeclaredRepositoryMemoized } = await import("aula-project/program");
     const declared = await settled(getDeclaredRepositoryMemoized(capabilities, cwd, folder));
     return declared._tag === "Right" ? declared.right?.cloud : null;
   });

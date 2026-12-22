@@ -17,7 +17,7 @@ import { Capabilities } from "@beff/diy";
 import { type AssetsCapability, memoryStorage, type PinnedFile, type RunStorageCapability } from "aula-engine";
 import type { HttpCapability } from "aula-engine/capability";
 import { diskFiles } from "aula-engine/test";
-import { assetCache, type FsCapability, hostedBytes } from "aula-voice/node";
+import { assetCache, type FsCapability, hostedBytes } from "aula-voice/program";
 
 import { AULA } from "../aula-cli/test/program.ts";
 import { selectedGroups } from "./groups.ts";

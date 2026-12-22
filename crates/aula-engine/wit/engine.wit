@@ -2156,14 +2156,14 @@ interface engine {
   /// with `node_modules/`, else the last `node_modules` folder of an absolute path (`/`
   /// separators). None when there is no package there or no name after it.
   package-path: func(path: string) -> option<package-parts>;
-  /// The package whose folder a host of Node remembers, and its folder.
+  /// The package whose folder a host remembers, and its folder.
   record host-package { name: string, folder: string }
-  /// How the host of Node names a file for diagnostics: `name` is none for a file that is not
+  /// How the host over the disk names a file for diagnostics: `name` is none for a file that is not
   /// an absolute path, for a file of `glue`, or for a file of an `@beff/aula` package;
   /// otherwise `node_modules/<name>/<inside>` for a file of a package, or its path from
   /// `repository`. `package` is the package to remember when the file is of a package.
   record host-name { name: option<string>, %package: option<host-package> }
-  /// The name of `file` as the host of Node gives it from `repository`, with `glue` its glue
+  /// The name of `file` as the host over the disk gives it from `repository`, with `glue` its glue
   /// paths.
   host-file-name: func(repository: string, file: string, glue: list<string>) -> host-name;
 }

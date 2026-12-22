@@ -19,7 +19,7 @@ import {
 } from "aula-engine";
 import type { BundleOutput, ImportMap } from "./bundle.ts";
 import type { LoadFile } from "./workspace.ts";
-import type { FsCapability } from "aula-voice/node";
+import type { FsCapability } from "aula-voice/program";
 
 import { declaredRepository, type DeclaredRepository } from "./repository.ts";
 

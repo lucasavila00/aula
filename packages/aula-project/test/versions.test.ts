@@ -11,7 +11,7 @@ import { expect, test } from "vitest";
 import { type AssetsCapability, Problems, type RunStorageCapability, settled } from "aula-engine";
 import { videoRun } from "@beff/aula";
 import { pageEngine } from "aula-engine/test";
-import type { FsCapability } from "aula-voice/node";
+import type { FsCapability } from "aula-voice/program";
 import { oneVersion } from "../src/versions.ts";
 
 const tested = await pageEngine();

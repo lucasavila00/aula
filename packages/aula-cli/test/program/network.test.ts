@@ -7,7 +7,7 @@ import path from "node:path";
 import { buffer } from "node:stream/consumers";
 
 import { type BuildBuilt, cueHash } from "aula-cloud-core";
-import { assetCache } from "aula-voice/node";
+import { assetCache } from "aula-voice/program";
 import { expect, test } from "vitest";
 
 import { speechWav } from "../fixtures/speech-wav.ts";

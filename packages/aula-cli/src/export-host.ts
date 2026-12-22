@@ -9,7 +9,7 @@ import type { NarrationLanguage } from "@beff/aula";
 import { type AssetsCapability, fault, type RunStorageCapability } from "aula-engine";
 import type { HttpCapability } from "aula-engine/capability";
 import { finishedSpeech, type Narrator } from "aula-voice";
-import type { FsCapability } from "aula-voice/node";
+import type { FsCapability } from "aula-voice/program";
 
 /** The requests to the host at the same time: a long video has more than a thousand cues. */
 const AT_ONCE = 8;

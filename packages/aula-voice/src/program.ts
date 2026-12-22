@@ -2,7 +2,7 @@
 // - The asset cache: the first use downloads each pinned file from its host into the cache
 //   (`<cache>/<sha256>/<file>`, with the full SHA-256) and checks its SHA-256. A file gets its
 //   place only after that check, so a file at its place is not hashed again. `hostedBytes` is the
-//   `assets.hosted` of each Node entry. With `cloud` (the `cloud` field of the root's aula.json),
+//   `assets.hosted` of the command. With `cloud` (the `cloud` field of the root's aula.json),
 //   each file comes from that aula-cloud install, at the same key.
 // - The token path of `aula tokens` (`tokenBatches` of the engine).
 // - The checks of the files of a voice (`checkVoiceFiles`): `aula` reports a file that cannot be had
@@ -203,7 +203,7 @@ export async function placed(
 
 /** The bytes of the pinned file `file` in the asset cache `cache`: a missing file is downloaded
  * from its host (or from the aula-cloud install `cloud`) and checked by its SHA-256. A file that
- * cannot be had is a Left that names the URL and the reason. Each Node entry gives it as
+ * cannot be had is a Left that names the URL and the reason. The command gives it as
  * `assets.hosted`. */
 export async function hostedBytes(
   capabilities: Capabilities<AssetsCapability | FsCapability | HttpCapability | RunStorageCapability>,

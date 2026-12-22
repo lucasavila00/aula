@@ -18,7 +18,7 @@ import { expect, test } from "vitest";
 import { getPhononNarratorMemoized, phononLanguage, type PhononModel } from "../src/phonon.ts";
 import { speechNarrator, timingOf } from "../src/speech-narrator.ts";
 import type { Narrator, Speech } from "../src/narrator.ts";
-import { textTokens } from "../src/node.ts";
+import { textTokens } from "../src/program.ts";
 import { pageEngine } from "aula-engine/test";
 
 /** The engine of the tests. */

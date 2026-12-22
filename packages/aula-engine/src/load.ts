@@ -26,8 +26,8 @@ type Root = Awaited<ReturnType<typeof instantiate>>;
 export interface CoreModule {
   // The fields of the wasm module are the generated glue's business; aula only passes it on.
 }
-/** The part of the WebAssembly API that the load uses: the lib of this package (es2024, Node)
- * has no WebAssembly types, and it runs in Node and in the browser. */
+/** The part of the WebAssembly API that the load uses: the lib of this package (es2024)
+ * has no WebAssembly types. */
 declare const WebAssembly: {
   instantiate(module: CoreModule, imports?: Record<string, unknown> | null | undefined): Promise<CoreInstance>;
   Memory: abstract new (...args: never[]) => CoreMemory;

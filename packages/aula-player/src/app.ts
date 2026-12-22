@@ -311,7 +311,7 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
     if (moment) page.render(moment);
   };
   capabilities.page.frame(tick);
-  /** Lists the videos: from the site list, which Node writes, so the list shows at once and no
+  /** Lists the videos: from the site list, which `aula build` writes, so the list shows at once and no
    * chapter loads. When it has diagnostics, the build worker writes their texts. With no files,
    * the list is empty. A list that does not decode (#1314) goes up to the page's one handler. */
   async function list(): Promise<void> {

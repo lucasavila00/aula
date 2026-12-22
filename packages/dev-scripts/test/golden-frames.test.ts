@@ -24,7 +24,7 @@ import { renderChapter, videoRun } from "@beff/aula";
 import { narrationScript, type AssetsCapability, type RunStorageCapability, type TexCapability } from "aula-engine";
 import { timeChapter, type Timing } from "aula-voice";
 import { texts } from "aula-video";
-import type { FsCapability } from "aula-voice/node";
+import type { FsCapability } from "aula-voice/program";
 import { loadFixture } from "../../aula-project/test/bundled-repository.ts";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";

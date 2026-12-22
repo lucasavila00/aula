@@ -1,4 +1,4 @@
-// The Phonon voices in Node (#934): the narrator of the CLI on the voice phonon/maeve. It gets the
+// The Phonon voices (#934): the narrator of the CLI on the voice phonon/maeve. It gets the
 // files as the CLI does (assets.ts: the asset cache, downloaded on first use). It runs the model. `pnpm test` runs it with the narration tests.
 
 import { createHash } from "node:crypto";

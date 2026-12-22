@@ -13,7 +13,7 @@ import type { ClockCapability } from "aula-engine/capability";
 import type { Speech } from "aula-voice";
 import { expect, test } from "vitest";
 
-import type { FsCapability } from "aula-voice/node";
+import type { FsCapability } from "aula-voice/program";
 import type { BuildState, VoiceCapability } from "../src/video-types.ts";
 import { loadFixture } from "./bundled-repository.ts";
 import { videoBuild } from "../src/videos.ts";

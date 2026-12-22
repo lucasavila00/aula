@@ -35,7 +35,7 @@ import { expect, test } from "vitest";
 
 import { narratedChapter, type Speech, voiceNarrator } from "aula-voice";
 import { loadMusicBed, pickBed, musicStems } from "aula-music";
-import { type FsCapability } from "aula-voice/node";
+import { type FsCapability } from "aula-voice/program";
 import { sharedStorage, voiceBag } from "../assets.ts";
 import { texts } from "../../aula-video/src/chapters.ts";
 import { loadFixture } from "../../aula-project/test/bundled-repository.ts";

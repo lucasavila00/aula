@@ -25,7 +25,7 @@ import {
 } from "aula-engine";
 import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
 import { type NarratorCapability, type Narrators, type PhononCapability } from "aula-voice";
-import { assetCache, type FsCapability, hostedBytes, hostedFiles } from "aula-voice/node";
+import { assetCache, type FsCapability, hostedBytes, hostedFiles } from "aula-voice/program";
 
 import { commandLine, type Args, type CommandName } from "../args.ts";
 import { keptNarrators } from "../aula-voice.ts";

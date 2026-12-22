@@ -12,10 +12,10 @@ import { expect, test } from "vitest";
 import { videoRun } from "@beff/aula";
 import { type AssetsCapability, type Diagnostic, memoryStorage, type RunStorageCapability } from "aula-engine";
 import { bundleFrames, getSourceMapsMemoized } from "aula-video";
-import type { FsCapability } from "aula-voice/node";
+import type { FsCapability } from "aula-voice/program";
 
 import { SOURCE_PREFIX } from "../src/bundle.ts";
-import { writtenBundle } from "../src/node.ts";
+import { writtenBundle } from "../src/program.ts";
 import { partFindings } from "../src/parts.ts";
 import { loadBuiltVideos, loadProject, workspaceHost } from "../src/workspace.ts";
 import { bundled, chapter, thumbnail, video } from "./repository-tree.ts";

@@ -34,8 +34,8 @@ import {
 } from "aula-project";
 import { timeChapter, type Timing } from "aula-voice";
 import { plainFrames, texts } from "aula-video";
-import type { FsCapability } from "aula-voice/node";
-import { writtenBundle } from "aula-project/node";
+import type { FsCapability } from "aula-voice/program";
+import { writtenBundle } from "aula-project/program";
 
 import type { NarratorAnswer } from "../../src/narrator/protocol.ts";
 import { type BuildWorkerIo, buildHost } from "../../src/build/host.ts";

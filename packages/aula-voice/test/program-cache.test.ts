@@ -12,7 +12,7 @@ import { pageEngine } from "aula-engine/test";
 import type { AssetsCapability, PinnedFile, RunStorageCapability } from "aula-engine";
 import type { Http, HttpCapability, LogCapability } from "aula-engine/capability";
 
-import { assetCache, type FsCapability, hostedBytes } from "../src/node.ts";
+import { assetCache, type FsCapability, hostedBytes } from "../src/program.ts";
 
 /** The root bag of a test. */
 const tested = await pageEngine();
@@ -26,7 +26,7 @@ const FILE: PinnedFile = {
 };
 
 /** The files of the tests. */
-const nodeFs: Capabilities<FsCapability>["fs"] = { ...fs, existsSync, statSync, readFileSync };
+const diskFs: Capabilities<FsCapability>["fs"] = { ...fs, existsSync, statSync, readFileSync };
 
 /** The bag of a download from `fetch`, on the files `files`. */
 const bagOf = (fetch: Http, files: Capabilities<FsCapability>["fs"]) =>
@@ -51,7 +51,7 @@ test("a stem downloads from the host of the stems one time, and then comes from 
   await using cacheFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-music-"));
   const cache = cacheFolder.path;
   const urls: string[] = [];
-  const bag = bagOf(fetcher(BYTES, urls), nodeFs);
+  const bag = bagOf(fetcher(BYTES, urls), diskFs);
   expect(await hostedBytes(bag, cache, null, FILE)).toEqual({ _tag: "Right", right: BYTES });
   expect(await hostedBytes(bag, cache, null, FILE)).toEqual({ _tag: "Right", right: BYTES });
   expect(urls).toEqual([`https://assets.example/aula-cdn/aula-ost/stems/${FILE.name}`]);
@@ -68,7 +68,7 @@ test("a stem with the wrong SHA-256 is an error, and is not kept", async () => {
   await using cacheFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-music-"));
   const cache = cacheFolder.path;
   const wrong = new TextEncoder().encode("other bytes of a stem");
-  const bag = bagOf(fetcher(wrong, []), nodeFs);
+  const bag = bagOf(fetcher(wrong, []), diskFs);
   expect(await hostedBytes(bag, cache, null, FILE)).toEqual({
     _tag: "Left",
     left: expect.stringContaining("has the wrong SHA-256"),
@@ -84,7 +84,7 @@ test("a compressed download is checked by its SHA-256, not by its Content-Length
   // the bytes of the file.
   const fetch = (): Promise<Response> =>
     Promise.resolve(new Response(BYTES, { headers: { "Content-Encoding": "gzip", "Content-Length": "7" } }));
-  const bag = bagOf(fetch, nodeFs);
+  const bag = bagOf(fetch, diskFs);
   expect(await hostedBytes(bag, cache, null, FILE)).toEqual({ _tag: "Right", right: BYTES });
 });
 

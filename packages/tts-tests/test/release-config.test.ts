@@ -6,7 +6,7 @@
 // (`hostedFiles`: the asset cache, downloaded on first use and checked by its SHA-256).
 
 import { AULA_VOICE_FILES, AULA_VOICE_RELEASE } from "aula-voice";
-import { hostedFiles } from "aula-voice/node";
+import { hostedFiles } from "aula-voice/program";
 import { videoRun } from "@beff/aula";
 import { expect, test } from "vitest";
 

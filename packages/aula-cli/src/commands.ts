@@ -65,8 +65,8 @@ import {
   videoTimeline,
 } from "aula-video";
 import { thumbnailModule, thumbnailScene } from "aula-project";
-import { diskPath } from "aula-project/node";
-import type { FsCapability } from "aula-voice/node";
+import { diskPath } from "aula-project/program";
+import type { FsCapability } from "aula-voice/program";
 import type { DrawCapability, EnvCapability, FfmpegCapability, RepositoryModulesCapability } from "./capabilities.ts";
 
 import { duration, ffmpeg, hasAudio, quiet, succeeded } from "./media.ts";
@@ -417,8 +417,7 @@ export async function checkRepository(
         }
       };
 
-      // Every video starts now, in the order of the series, so its cues go into the queue of the
-      // pool in that order.
+      // Every video starts now, in the order of the series.
       await Promise.all(
         loaded.map(async (entry, index) => {
           showProgress(capabilities, checks.started(index));
@@ -627,7 +626,7 @@ export async function preview(
       );
       timing.set(job.chapter, [...(timing.get(job.chapter) ?? []), ...chapter.findings]);
       if (!chapter.ok) continue;
-      // One task for each contact sheet, so that the idle workers of the pool draw too.
+      // One job for each contact sheet, so that each thread that draws has work.
       const pages = onDisk(capabilities, repository, engine.engine.previewPlan(chapter.timeline, job.cue));
       drawn.push({ job, scene, pages });
     }

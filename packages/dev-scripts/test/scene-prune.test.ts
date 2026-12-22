@@ -28,7 +28,7 @@ import {
 import { expect, test } from "vitest";
 
 import { KIND, LAYER, SLOT } from "./scene.ts";
-import type { FsCapability } from "aula-voice/node";
+import type { FsCapability } from "aula-voice/program";
 import { texts } from "../../aula-video/src/chapters.ts";
 import { loadFixture } from "../../aula-project/test/bundled-repository.ts";
 import { pageEngine } from "aula-engine/test";

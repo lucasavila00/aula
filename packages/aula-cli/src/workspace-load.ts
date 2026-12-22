@@ -5,7 +5,7 @@
 // its scratch files for the run in `runStorage`.
 //
 // The host reads the files of the repository for `exists` and `media`, and names each file of the
-// bundle from the working directory, as Node's own host did; its stack frames map back to the
+// bundle from the working directory; its stack frames map back to the
 // files of the tree through the source map of the bundle. One resolver turns a repository folder into
 // the list of videos; the engine's `run-videos` filters drafts.
 
@@ -31,8 +31,8 @@ import {
   loadProject,
   type LocalVideo,
 } from "aula-project";
-import { type DeclaredRepository, declaredRepository, writtenBundle } from "aula-project/node";
-import type { FsCapability } from "aula-voice/node";
+import { type DeclaredRepository, declaredRepository, writtenBundle } from "aula-project/program";
+import type { FsCapability } from "aula-voice/program";
 import { bundleFrames, getSourceMapsMemoized } from "aula-video";
 import {
   definedAt,

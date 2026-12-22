@@ -31,7 +31,7 @@ import { loadMusicBed } from "aula-music";
 import { expect, test } from "vitest";
 
 import { texts, exportAudio } from "aula-video";
-import type { FsCapability } from "aula-voice/node";
+import type { FsCapability } from "aula-voice/program";
 import { loadFixture } from "./bundled-repository.ts";
 import type { BuildState, VoiceCapability } from "../src/video-types.ts";
 import { videoBuild } from "../src/videos.ts";

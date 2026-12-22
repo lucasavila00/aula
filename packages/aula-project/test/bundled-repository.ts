@@ -21,9 +21,9 @@ import {
 } from "aula-engine";
 import { bundleFrames, getSourceMapsMemoized } from "aula-video";
 import { bundleWorkspace, noAulaJson, SOURCE_PREFIX, type Tree, type WorkspaceBundle } from "../src/bundle.ts";
-import { declaredRepository, writtenBundle } from "../src/node.ts";
+import { declaredRepository, writtenBundle } from "../src/program.ts";
 import { declaredEntryTree, loadBuiltVideos, REPOSITORY_ENTRY, workspaceHost } from "../src/workspace.ts";
-import type { FsCapability } from "aula-voice/node";
+import type { FsCapability } from "aula-voice/program";
 
 const ROOT = path.resolve(fileURLToPath(new URL("../../..", import.meta.url)));
 

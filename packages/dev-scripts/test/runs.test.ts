@@ -27,7 +27,7 @@ import {
   type TexCapability,
 } from "@beff/aula";
 
-import type { FsCapability } from "aula-voice/node";
+import type { FsCapability } from "aula-voice/program";
 
 import { loadFixture } from "../../aula-project/test/bundled-repository.ts";
 import { drawChapters, lazy, resolvedVideo } from "./test-inputs.ts";

@@ -5,7 +5,7 @@ import { printErrors } from "@beff/client";
 import type { Capabilities } from "@beff/diy";
 
 import { parseJson } from "aula-engine";
-import type { FsCapability } from "aula-voice/node";
+import type { FsCapability } from "aula-voice/program";
 import { Parsers } from "./parsers.ts";
 
 /** `dist/`. */

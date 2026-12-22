@@ -67,7 +67,7 @@ import type {
   RepositoryModulesCapability,
 } from "./capabilities.ts";
 import type { ClockCapability, LogCapability } from "aula-engine/capability";
-import type { FsCapability } from "aula-voice/node";
+import type { FsCapability } from "aula-voice/program";
 import { diskTree } from "./bundler.ts";
 import { type CheckError, checkRepository } from "./commands.ts";
 import { listCues } from "./cloud-narration.ts";

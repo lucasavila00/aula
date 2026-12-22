@@ -7,8 +7,7 @@
 // file, in a video and in a kit. Each module loader of aula has one rule for an import of a file
 // with an extension of `ASSET_EXTENSIONS`: its module is `assetModule`, whose default export is an
 // `Asset`, the file as the loader names it (the name of a stack frame of that file). The loaders
-// are the hooks of the CLI in Node (`aula check`, `preview`, `export`), the plugin of the bundler
-// (`aula dev`, `aula build`), and the plugin of the tests. The same functions give their errors: a
+// are the plugin of the bundler (the commands) and the plugin of the tests. The same functions give their errors: a
 // file that is not there (`missingFile`) and a file that is neither a module nor an asset
 // (`unknownFile`), at the line of the import.
 //
@@ -31,8 +30,8 @@ const MARK = "aula.asset";
 /** A file of the video or of a kit: the default export of an import of the file (`import logo
  * from "./brand/logo.svg"`). `m.Image`, `embed` and the fonts of a theme take it. */
 export interface Asset {
-  /** The file, as the module loader names it: an absolute path in Node, a path from the root of
-   * the bundle in the web app. */
+  /** The file, as the module loader names it: an absolute path in a command, a path from the
+   * root of the bundle in the web app. */
   readonly file: string;
 }
 

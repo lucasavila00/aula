@@ -5,7 +5,7 @@
 // first build, and the close of the run stops it, also after an error.
 // `diskTree` reads workspace files relative to `folder` (so source maps stay
 // workspace-relative and never leak local disk paths); its `diskPath` is that of
-// aula-project/node, the one `aula export` uses, so a package in `node_modules` is the
+// aula-project/program, the one `aula export` uses, so a package in `node_modules` is the
 // copy the host really loaded in every command. A package that is a link to a folder in
 // `folder` has the real path of that folder (`real`, #1072).
 
@@ -15,8 +15,8 @@ import type { Capabilities } from "@beff/diy";
 import { once, type RunStorageCapability } from "aula-engine";
 
 import type { Bundler, Tree } from "aula-project";
-import { diskPath } from "aula-project/node";
-import type { FsCapability } from "aula-voice/node";
+import { diskPath } from "aula-project/program";
+import type { FsCapability } from "aula-voice/program";
 
 import type { Esbuild, RepositoryModulesCapability } from "./capabilities.ts";
 
@@ -37,7 +37,7 @@ export function getBundlerMemoized(
 }
 
 /** A `Tree` backed by `folder` on disk, plus `diskPath` to map workspace-relative paths (the
- * `diskPath` of aula-project/node) to their absolute paths. */
+ * `diskPath` of aula-project/program) to their absolute paths. */
 export interface DiskTree extends Tree {
   diskPath(virtualPath: string): string;
 }

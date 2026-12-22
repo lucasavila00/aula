@@ -1,5 +1,5 @@
 // The thumbnail of a video as a lazy part (ADR 16): `AulaVideo({ thumbnail: () => import("./t.ts") })`.
-// Node and the page call the thunk, and draw the module that it gives with the theme and the
+// A command and the page call the thunk, and draw the module that it gives with the theme and the
 // language of the video.
 
 import * as Engine from "@beff/aula";

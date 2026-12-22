@@ -7,7 +7,7 @@ import type { Capability } from "@beff/diy";
 
 import type { HostedFile, Overlay, Sheet } from "aula-engine";
 import type { ImportMap } from "aula-project";
-import type { LoadModule } from "aula-project/node";
+import type { LoadModule } from "aula-project/program";
 
 /** Watches the files directly in `folder`, not in its subfolders (`node:fs` `watch`): calls `changed` with
  * the path of the file each time a file is written, made, removed or renamed (a read is no change),

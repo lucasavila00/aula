@@ -10,7 +10,7 @@ import path from "node:path";
 import type { Capabilities } from "@beff/diy";
 
 import type { NarrationLanguage } from "@beff/aula";
-import type { FsCapability } from "aula-voice/node";
+import type { FsCapability } from "aula-voice/program";
 
 import {
   type AssetsCapability,

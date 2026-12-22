@@ -1,4 +1,4 @@
-// Running a project's chapters on the engine, for the CLI's runner (in Node) and the web app's
+// Running a project's chapters on the engine, for the commands and the web app's
 // in-browser build alike: reading one chapter and drawing it, with every failure turned into a
 // diagnostic at its chapter line (`run.ts` of aula-engine).
 import { currentEngine, currentRun, engine, runLexicon } from "./run-engine.ts";
@@ -37,7 +37,7 @@ import {
   error,
   type Host,
   isError,
-  nodeHost,
+  stackHost,
   type StackFrame,
   type Diagnostic,
   type Location,
@@ -221,7 +221,7 @@ export function withProjectFonts<T>(project: FontProject, host: Host, f: () => T
  * gives them once for the project. A text in a family or a weight that has no file is an error
  * at the text. */
 export function checkFonts(project: FontProject, options: ReadOptions): Diagnostic[] {
-  const host = options.host ?? nodeHost(currentRun().capabilities);
+  const host = options.host ?? stackHost(currentRun().capabilities);
   const location = placeOf(project, host);
   const problems = fontProblems(project, host);
   return [
@@ -262,9 +262,9 @@ function projectSlot(
 
 /** Draws `draw` as a Manim construct. `s.play` and `s.wait` run from t = 0 at 60 frames a
  * second, on a black background. There is no project, no narration and no heading. The host
- * reads the files of `m.Image` (by default, the file system of Node). */
+ * reads the files of `m.Image`. */
 export function renderScene(draw: (s: Scene) => void, options: ReadOptions): SceneRun {
-  const host = options.host ?? nodeHost(currentRun().capabilities);
+  const host = options.host ?? stackHost(currentRun().capabilities);
   const place: AssetPlace = { host, related: [], fallback: undefined };
   return drawScene(draw, {
     number: 0,
@@ -287,7 +287,7 @@ export function readChapter(
   index: number,
   options: ReadOptions,
 ): ChapterResult<ChapterText> {
-  const host = options.host ?? nodeHost(currentRun().capabilities);
+  const host = options.host ?? stackHost(currentRun().capabilities);
   const chapter = chapterOf(project, index);
   if (!("call" in chapter)) return { ok: false, diagnostics: [chapter] };
   const slot = projectSlot(project, index, host);
@@ -313,7 +313,7 @@ export function checkChapter(
   index: number,
   options: ChapterCheckOptions,
 ): ChapterResult<{ diagnostics: Diagnostic[] }> {
-  const host = options.host ?? nodeHost(currentRun().capabilities);
+  const host = options.host ?? stackHost(currentRun().capabilities);
   const { theme } = project;
   if (index === 0) {
     const slot = projectSlot(project, 0, host);
@@ -341,7 +341,7 @@ export function checkLexicon(
   project: Pick<ResolvedVideo, "theme" | "call" | "language">,
   options: ReadOptions,
 ): Diagnostic[] {
-  const host = options.host ?? nodeHost(currentRun().capabilities);
+  const host = options.host ?? stackHost(currentRun().capabilities);
   const frame = definedAt(project, host);
   const location = { file: host.name(frame.file) ?? frame.file, line: frame.line, col: frame.col };
   const { lexicon } = project.theme.narration;
@@ -359,7 +359,7 @@ export function checkTitle(
   project: Pick<ResolvedVideo, "titleParts" | "titleCall" | "call" | "language">,
   options: ReadOptions,
 ): Diagnostic[] {
-  const host = options.host ?? nodeHost(currentRun().capabilities);
+  const host = options.host ?? stackHost(currentRun().capabilities);
   const at = definedAt(project, host);
   const frame = host.frames(project.titleCall).find((f) => f.file === at.file) ?? at;
   const location = { file: host.name(frame.file) ?? frame.file, line: frame.line, col: frame.col };
@@ -371,7 +371,7 @@ export function checkNarrator(
   project: Pick<ResolvedVideo, "theme" | "language" | "call">,
   options: ReadOptions,
 ): Diagnostic[] {
-  const host = options.host ?? nodeHost(currentRun().capabilities);
+  const host = options.host ?? stackHost(currentRun().capabilities);
   const location = placeOf(project, host);
   const catalog = currentEngine().site.catalog();
   const { voices } = catalog;
@@ -433,7 +433,7 @@ export function renderThumbnail(
   module: unknown,
   options: ReadOptions,
 ): ChapterResult<SceneRun> {
-  const host = options.host ?? nodeHost(currentRun().capabilities);
+  const host = options.host ?? stackHost(currentRun().capabilities);
   const thumbnail: unknown = typeof module === "object" && module != null ? Reflect.get(module, "default") : undefined;
   if (!isAulaThumbnail(thumbnail)) {
     const { diagnostic } = invalidThumbnail(null);
@@ -480,7 +480,7 @@ export function renderChapter(
   index: number,
   options: RenderOptions,
 ): ChapterResult<ChapterRun> {
-  const host = options.host ?? nodeHost(currentRun().capabilities);
+  const host = options.host ?? stackHost(currentRun().capabilities);
   const { theme } = project;
   const notice = currentEngine().site.runNotice(options.voice, noticeText(theme.picture.notice));
   const drawing = {

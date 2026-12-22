@@ -1,5 +1,5 @@
 // The catalog of the tests of the page (test/fixtures/catalog.json) is the engine's catalog: the
-// page reads it from the site list, and its tests run in happy-dom, with no Node engine. Run
+// page reads it from the site list, and its tests run in happy-dom, with no engine. Run
 // `pnpm vitest run packages/aula-player/test/catalog.test.ts -u` after a change of the voices.
 import { expect, test } from "vitest";
 

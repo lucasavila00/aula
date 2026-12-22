@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
 import type { TexCapability, AssetsCapability, RunStorageCapability } from "aula-engine";
-import type { FsCapability } from "aula-voice/node";
+import type { FsCapability } from "aula-voice/program";
 import { describe, expect, test } from "vitest";
 
 import {
@@ -21,7 +21,7 @@ import {
   resolveChapters,
   videoRun,
 } from "@beff/aula";
-import { host } from "../src/node.ts";
+import { host } from "../src/program.ts";
 
 import {
   declaredModulesOf,

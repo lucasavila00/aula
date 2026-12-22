@@ -6,7 +6,7 @@ import type { Capabilities } from "@beff/diy";
 import type { NarrationLanguage } from "@beff/aula";
 import { type AssetsCapability, fault, getEngineMemoized, type RunStorageCapability } from "aula-engine";
 import { type Narrator, type Narrators, type PhononCapability, voiceNarrator } from "aula-voice";
-import { checkVoiceFiles, keptPredict, keptTryTime, type FsCapability } from "aula-voice/node";
+import { checkVoiceFiles, keptPredict, keptTryTime, type FsCapability } from "aula-voice/program";
 
 import { getCloud } from "./cloud.ts";
 

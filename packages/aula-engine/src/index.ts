@@ -190,7 +190,7 @@ export { faviconHref, faviconLink, inlineMark } from "./mark.ts";
 export { PAGE_STYLE, PAGE_STYLE_MEDIA, PAGE_TOKENS } from "./page-tokens.ts";
 export {
   FPS,
-  nodeHost,
+  stackHost,
   TITLE,
   chapterNames,
   definedAt,

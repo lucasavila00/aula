@@ -25,10 +25,10 @@ import {
   latestFile,
   oneVersion,
   refreshLatest,
-} from "aula-project/node";
+} from "aula-project/program";
 import { targetChapters } from "aula-video";
 import type { NarratorCapability } from "aula-voice";
-import type { FsCapability } from "aula-voice/node";
+import type { FsCapability } from "aula-voice/program";
 
 import { argumentAt, type Args, type CommandLine, type CommandName } from "./args.ts";
 import type {

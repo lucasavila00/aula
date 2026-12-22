@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 
 import { videoRun } from "@beff/aula";
-import { textTokens } from "../src/node.ts";
+import { textTokens } from "../src/program.ts";
 import { pageEngine } from "aula-engine/test";
 
 /** The engine of the tests, as a capability. */

@@ -1,7 +1,7 @@
 // aula-voice: the narration glue around the engine: the narrators of the voices (the engine speaks
 // a cue of aula-voice in one call; the Phonon runtime speaks the others), the join of a chapter and
-// of a script, the cue task. `./node` has the parts that need
-// Node: the asset cache and the download, aula-voice in Node.
+// of a script, the cue task. `./program` has the parts that only
+// the command uses: the asset cache and the download.
 export { aulaVoiceModel, speakCue } from "./aula-voice-tts.ts";
 export type { AulaVoiceModel } from "./aula-voice-tts.ts";
 export {

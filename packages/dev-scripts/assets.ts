@@ -22,7 +22,7 @@ import {
 import type { HttpCapability, LogCapability } from "aula-engine/capability";
 import { diskFiles } from "aula-engine/test";
 import type { PhononCapability } from "aula-voice";
-import { assetCache, type FsCapability, hostedBytes } from "aula-voice/node";
+import { assetCache, type FsCapability, hostedBytes } from "aula-voice/program";
 
 /** aula's asset cache: the CLI and the tests keep the pinned files here. */
 export const ASSETS = assetCache(process.env, os.homedir());

@@ -32,7 +32,7 @@ import {
 } from "aula-engine";
 import { expect, test } from "vitest";
 
-import { type FsCapability } from "aula-voice/node";
+import { type FsCapability } from "aula-voice/program";
 import { voiceNarrator } from "aula-voice";
 import { sharedStorage, voiceBag } from "../assets.ts";
 import { texts } from "../../aula-video/src/chapters.ts";

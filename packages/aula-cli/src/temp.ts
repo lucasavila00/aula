@@ -3,7 +3,7 @@
 
 import type { Capabilities } from "@beff/diy";
 
-import type { FsCapability } from "aula-voice/node";
+import type { FsCapability } from "aula-voice/program";
 
 /** A temporary folder at `path`. */
 export interface TempFolder extends AsyncDisposable {

@@ -4,7 +4,7 @@ import { videoRun } from "@beff/aula";
 import { phonemize as enginePhonemes } from "aula-engine";
 import { expect, test } from "vitest";
 
-import { textTokens } from "../src/node.ts";
+import { textTokens } from "../src/program.ts";
 import { pageEngine } from "aula-engine/test";
 
 /** The engine as a capability. */

@@ -4,7 +4,7 @@ import type { LogCapability } from "aula-engine/capability";
 import type { Capabilities } from "@beff/diy";
 
 import { type AssetsCapability, diagnosticsOf, getEngineMemoized, type RunStorageCapability } from "aula-engine";
-import type { FsCapability } from "aula-voice/node";
+import type { FsCapability } from "aula-voice/program";
 
 import { host } from "./video.ts";
 

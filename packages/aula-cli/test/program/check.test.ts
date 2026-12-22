@@ -4,7 +4,7 @@ import * as fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
-import { assetCache } from "aula-voice/node";
+import { assetCache } from "aula-voice/program";
 import { expect, test } from "vitest";
 
 import { aula, NO_PROGRAMS, type Ran, ROOT, temporary, writeFiles } from "./run.ts";

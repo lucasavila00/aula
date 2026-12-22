@@ -13,7 +13,7 @@ import { expect, test } from "vitest";
 import { type AssetsCapability, type RunStorageCapability, memoryStorage } from "aula-engine";
 import type { HttpCapability, LogCapability } from "aula-engine/capability";
 
-import { type FsCapability, checkVoiceFiles } from "../src/node.ts";
+import { type FsCapability, checkVoiceFiles } from "../src/program.ts";
 import { pageEngine } from "aula-engine/test";
 
 /** The root bag of a test. */

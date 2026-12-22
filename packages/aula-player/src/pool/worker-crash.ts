@@ -1,5 +1,5 @@
 // The crash of a worker of the pool, for the page (`describe` of the worker side): the engine's
-// diagnostic of the error (`diagnosticOf`, as in Node), at the place of its first frame, with its
+// diagnostic of the error (`diagnosticOf`, as in a command), at the place of its first frame, with its
 // causes. The worker makes its engine for it when no task has made it yet. When the engine
 // cannot load (that is often the crash itself), the crash has the stack as the browser wrote it.
 

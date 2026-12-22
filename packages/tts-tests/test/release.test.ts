@@ -58,7 +58,7 @@ import {
   type ModelFile,
   speakCue,
 } from "aula-voice";
-import { hostedBytes, hostedFiles } from "aula-voice/node";
+import { hostedBytes, hostedFiles } from "aula-voice/program";
 import * as ort from "onnxruntime-web";
 import { videoRun } from "@beff/aula";
 import { expect, test } from "vitest";

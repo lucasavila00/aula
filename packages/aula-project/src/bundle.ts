@@ -7,10 +7,6 @@
 //
 // A workspace is the entry module that the `aula.json` of a folder names, and the modules that
 // it imports: a video (`AulaVideo`) or a series (`AulaSeries`). No folder is scanned.
-//
-// esbuild strips types a little more permissively than Node's type stripping (it accepts
-// enums and parameter properties, for example). The CLI under Node, and CI, stay the
-// authority on what a chapter may contain.
 
 import type { BuildOptions, BuildResult, Metafile, Plugin } from "esbuild-wasm";
 
@@ -47,7 +43,7 @@ export interface Tree {
   real?: ((folder: string) => Promise<string | null | undefined>) | null | undefined;
 }
 
-/** Host-provided bundler capability (esbuild-wasm in Node). */
+/** Host-provided bundler capability (esbuild-wasm). */
 export interface Bundler {
   build(options: BuildOptions & { write: false }): Promise<BuildResult<BuildOptions & { write: false }>>;
 }
@@ -97,7 +93,7 @@ const PROVIDED: readonly string[] = ["@beff/aula", "@beff/aula-method"];
 export const PROVIDED_IMPORTS: ImportMap = Object.fromEntries(PROVIDED.map((name) => [name, `aula-provide:${name}`]));
 
 /** The canonical prebuilt bundle of a workspace, consumed identically by `aula dev`, `aula build`
- * and Node: its files, with the canonical `PROVIDED_IMPORTS` externals, which each host links to
+ * and the other commands: its files, with the canonical `PROVIDED_IMPORTS` externals, which each host links to
  * its own URLs (`link-bundle` of the engine) when it writes them. */
 export interface WorkspaceBundle extends Omit<Bundle, "inputs"> {
   /** The workspace folder or zip name. */

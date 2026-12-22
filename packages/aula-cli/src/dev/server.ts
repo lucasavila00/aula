@@ -52,7 +52,7 @@ import type {
   ServerRequest,
   WatchCapability,
 } from "../capabilities.ts";
-import type { FsCapability } from "aula-voice/node";
+import type { FsCapability } from "aula-voice/program";
 import { exists, host as repositoryFiles } from "../video.ts";
 import { type Resolved, type Site, siteFiles } from "../build.ts";
 

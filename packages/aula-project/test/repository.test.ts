@@ -1,7 +1,7 @@
 // The `aula.json` of a repository (#1427, #1435, #1433): the lookup (the folder given only, #1589), its
 // two fields (`entry` and `theme`, paths relative to the file), and the theme package specifier
 // (#1444), which stays as written for the bundler. Each test builds its folders in a temporary
-// folder, with the file capability of Node.
+// folder, with the file system.
 import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import os from "node:os";
@@ -13,8 +13,8 @@ import { expect, test } from "vitest";
 import { videoRun } from "@beff/aula";
 
 import { getCatalogMemoized, Problems, settled, type AssetsCapability, type RunStorageCapability } from "aula-engine";
-import { declaredRepository } from "../src/node.ts";
-import type { FsCapability } from "aula-voice/node";
+import { declaredRepository } from "../src/program.ts";
+import type { FsCapability } from "aula-voice/program";
 import { pageEngine } from "aula-engine/test";
 
 /** The root bag of a test. */

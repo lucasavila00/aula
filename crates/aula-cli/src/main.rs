@@ -43,9 +43,9 @@
 //! It writes the files of the release into `crates/aula-cli/dist` (`pnpm build:bare`), and then it builds
 //! this crate. The build of the crate stops when `dist` is not there, or when git does not give the commit.
 //!
-//! `pnpm test build-host` makes the files and runs the tests: they compare each command with the Node
-//! CLI, and run the tests of the CLI that start it (the tag `program` of Vitest) with this program. No
-//! test uses the internet.
+//! `pnpm test build-host` runs the tests of `aula-build`. The tests of the commands (the tag `program` of
+//! Vitest, `packages/aula-cli/test/program/`) start `target/aula`: run `pnpm build:aula` first. No test
+//! uses the internet.
 
 mod install;
 mod release;

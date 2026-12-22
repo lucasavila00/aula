@@ -11,7 +11,7 @@ import { Capabilities } from "@beff/diy";
 import type { Speech } from "aula-voice";
 import { expect, test } from "vitest";
 
-import type { FsCapability } from "aula-voice/node";
+import type { FsCapability } from "aula-voice/program";
 import { loadFixture } from "./bundled-repository.ts";
 import type { BuildState, Tuning, VoiceCapability } from "../src/video-types.ts";
 import { getEngine, type TexCapability, type AssetsCapability, type RunStorageCapability } from "aula-engine";

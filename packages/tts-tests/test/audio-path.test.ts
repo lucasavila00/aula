@@ -10,7 +10,7 @@
 //   with nothing else.
 
 import { AULA_VOICE_FILES, AULA_VOICE_RELEASE, speakCue } from "aula-voice";
-import { hostedFiles } from "aula-voice/node";
+import { hostedFiles } from "aula-voice/program";
 import * as ort from "onnxruntime-web";
 import { videoRun } from "@beff/aula";
 import { expect, test } from "vitest";
