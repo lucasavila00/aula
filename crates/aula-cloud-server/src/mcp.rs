@@ -264,7 +264,7 @@ impl Tools {
         }
         let settings = &self.server.settings;
         let languages = [&*settings.language];
-        let cloud = speech::voices(settings);
+        let cloud = speech::voices();
         let local = catalog::local_voices(&settings.language).map(|voice| Offered {
             id: voice.id,
             name: voice.name,

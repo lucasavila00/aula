@@ -12,6 +12,7 @@ An install is one Docker image, one settings file, one secret and two volumes, o
 | Database | SQLite, in the volume `data`. The program has the migrations in it, and applies them when it starts. |
 | Files | A folder of the volume `builds`. A file is written under a temporary name, then moved to its key. It never changes ([ADR 33](33-cloud-r2-is-immutable.md)). |
 | Git | The program `/usr/bin/git` of the image, on repositories in the volume `data`. |
+| OAuth server of the MCP clients | Our own code ([ADR 28](28-cloud-own-oauth-for-mcp.md)). The core of `oxide-auth` has had no release since June 2024, and the newer crates have almost no users. |
 | Image | Alpine with `git`, `tini`, the static server and the built web app. The base image has a fixed digest; `git` and `tini` have a fixed minor version and take its security fixes. The server does not run as root. |
 
 | Volume | What it has | Backup |
@@ -27,7 +28,7 @@ A stop of the server ends its builds. The next start writes `stopped` for each b
 
 ## The speech is another server
 
-The setting `speech` has the URL of [`crates/phonon-native-en`](../../crates/phonon-native-en), which speaks the cloud voices. It is not in the image, because it can need another computer. Its voices are English: an install in another language has no cloud voice.
+The setting `speech` has the URL of [`crates/phonon-native-en`](../../crates/phonon-native-en), which speaks the cloud voices. It is not in the image, because it can need another computer. Its voices are English, so aula-cloud supports only English for now ([#2589](https://github.com/lucasavila00/aula/issues/2589)): the server does not start when its setting `language` is not `en`. An install has one language, and the build of a repository in another language fails before its packages are installed.
 
 ## The clients are the spec
 

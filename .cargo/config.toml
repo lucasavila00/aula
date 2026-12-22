@@ -1,3 +1,7 @@
+# The compile cache that all the worktrees of a computer share. `pnpm install` writes the file when sccache is
+# installed; CI has no such file (packages/aula-engine/scripts/sccache-config.ts).
+include = [{ path = "sccache.toml", optional = true }]
+
 # WebAssembly SIMD for the two components: vello_cpu draws the frames about 3 times faster
 # with it (lucasavila00/aula#14). Node 26 and current browsers support it.
 [target.wasm32-unknown-unknown]

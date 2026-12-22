@@ -4,7 +4,7 @@ use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
 use std::{env, fs};
 
-use aula_site::catalog;
+use aula_site::catalog::NarrationLanguage;
 use jsonc_parser::ParseOptions;
 use serde::Deserialize;
 use url::Url;
@@ -126,9 +126,12 @@ impl Settings {
         if app.host == media.host {
             return Err(wrong(path, "app and media must be two origins"));
         }
-        let languages: Vec<_> = catalog::languages().iter().map(|language| language.tag).collect();
-        if !languages.contains(&&*file.language) {
-            return Err(wrong(path, format!("language must be one of {}", languages.join(", "))));
+        let (language, english) = (&file.language, NarrationLanguage::En.tag());
+        if language != english {
+            let reason = format!(
+                "language is \"{language}\", but aula-cloud supports only English for now: set \"language\": \"{english}\""
+            );
+            return Err(wrong(path, reason));
         }
         let client_secret = env::var(SECRET).unwrap_or_default();
         if client_secret.is_empty() {

@@ -83,6 +83,8 @@ lto = "thin"
 # Frames are rasterized in debug test runs too: optimize dependencies.
 [profile.dev.package."*"]
 opt-level = 3
+# No debug information of the dependencies: it is most of the size of each test program.
+debug = false
 # The narrator's engine runs whole utterances in its tests: optimize it too.
 [profile.dev.package.aula-kernels]
 opt-level = 3

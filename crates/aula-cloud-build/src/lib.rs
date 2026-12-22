@@ -177,9 +177,10 @@ async fn site(
     let repository = work.join("repository");
     steps.start(Step::GitCheckout);
     source::checkout(commit, &work, &repository).await?;
+    source::check(install, &repository)?;
     steps.start(Step::NpmCi);
     packages::install(install, &work, &repository).await?;
-    let version = source::version(install, &repository)?;
+    let version = source::version(&repository)?;
     steps.start(Step::AulaProgram);
     let program = program::program(install, &version, &work).await?;
     steps.start(Step::AulaBuild);

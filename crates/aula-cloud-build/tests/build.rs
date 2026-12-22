@@ -102,6 +102,16 @@ async fn a_package_that_is_not_as_npm_has_it_is_refused() {
     let mut server = Server::start().await;
     server.files.insert("package.json".into(), r#"{ "dependencies": { "b": "2" } }"#.into());
     assert!(server.errors().await.contains("package-lock.json does not have b 2 of package.json"));
+
+    // Another language fails before the packages are looked at.
+    let mut server = Server::start().await;
+    server.files.insert("package.json".into(), r#"{ "dependencies": { "b": "2" } }"#.into());
+    let config = server.files["aula.json"].replace(r#""language":"en""#, r#""language":"pt-BR""#);
+    server.files.insert("aula.json".into(), config);
+    assert_eq!(
+        server.errors().await,
+        r#"the repository is in pt-BR: this install builds repositories in en. Set "language": "en" in aula.json"#
+    );
 }
 
 #[tokio::test(flavor = "multi_thread")]

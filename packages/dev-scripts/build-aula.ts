@@ -7,16 +7,14 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { PROGRAM } from "../aula-cli/scripts/program-file.ts";
-import { cargoEnv } from "../aula-engine/scripts/cargo-env.ts";
 import { PROGRAM_TARGET, TARGET_ARGS } from "./program-target.ts";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
-const env = { ...process.env, ...cargoEnv(root, process.env) };
 for (const [command, args] of [
   ["pnpm", ["--silent", "build:bare"]],
   ["cargo", ["build", "--release", "--locked", "-p", "aula-cli", ...TARGET_ARGS]],
 ] as const) {
-  const { status, error } = spawnSync(command, args, { cwd: root, stdio: "inherit", env });
+  const { status, error } = spawnSync(command, args, { cwd: root, stdio: "inherit" });
   if (error != null) throw error;
   if (status !== 0) process.exit(status ?? 1);
 }
