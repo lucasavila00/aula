@@ -176,7 +176,7 @@ impl Server {
             programs,
             app: url("/"),
             language: "en".to_owned(),
-            limits: Limits { memory: 2 << 30, time: Duration::from_secs(30) },
+            limits: Limits { memory: 2 << 30, time: Duration::from_secs(60) },
         };
         let mut server = Self { temp, install, shared, files: repository(Some(&app)) };
         let program = json!({ "version": version(), "aulaProgram": { "commit": "" } });

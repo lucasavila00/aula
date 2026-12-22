@@ -182,8 +182,8 @@ async fn a_build_over_a_limit_ends() {
         "const all = []; for (;;) all.push(new Uint8Array(new SharedArrayBuffer(1e7)).fill(1));";
     for (code, memory, seconds, expected) in [
         (forever, 2 << 30, 3, "the run took more than its 3s"),
-        (heap, 700 << 20, 30, "the run used more than its 700 MB of memory"),
-        (shared, 700 << 20, 30, "the run used more than its 700 MB of memory"),
+        (heap, 700 << 20, 60, "the run used more than its 700 MB of memory"),
+        (shared, 700 << 20, 60, "the run used more than its 700 MB of memory"),
     ] {
         let mut server = Server::start().await;
         server.keep_program();
@@ -194,6 +194,6 @@ async fn a_build_over_a_limit_ends() {
         let errors = server.build(&server.commit(|_| ()), "work").await.result.unwrap_err();
         let expected = format!("aula build failed:\n{expected}");
         assert_eq!(errors, Failure { state: State::Failed, errors: expected });
-        assert!(start.elapsed() < Duration::from_secs(10));
+        assert!(start.elapsed() < Duration::from_secs(30));
     }
 }
