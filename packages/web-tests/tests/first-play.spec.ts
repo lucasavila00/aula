@@ -9,22 +9,10 @@ import { playerChunk } from "../site-names.ts";
 import { twiceSpeed } from "../controls.ts";
 import { SITE_WEIGHTS } from "../hosts.ts";
 
-// What only `aula dev` does (ADR 04): its offline assets. One build of the first example project,
-// from scratch, in the page, which narrates with the aula-voice worker, with its weight file from
-// the server (`GET /aula-cdn/<key>`, from the CLI's asset cache, which CI
-// keeps). dev.test.ts of @beff/aula-cli checks the routes and the files of the server over HTTP.
-// shared.spec.ts tests what `aula dev` and `aula build` share in a browser. The live edits are in
-// edit.spec.ts, after this group (#1304).
-/** The path of the weight file on the server of `aula dev`. */
+// The first play of a video, on the site of the fixtures: the page builds the video from scratch and
+// narrates with the real aula-voice worker, with its weight file from the site.
+/** The path of the weight file on the site. */
 const SERVER_WEIGHTS_PATH = `/${SITE_WEIGHTS}`;
-
-declare global {
-  interface Window {
-    /** The text of each request of the build worker to the narrator worker (its words, joined
-     * with one space), in order. */
-    spokenTexts: string[];
-  }
-}
 
 test.describe.configure({ mode: "serial" });
 
@@ -41,34 +29,11 @@ const weightRequests: string[] = [];
  * and the seek comes before the narration. */
 const weightsHeld = Promise.withResolvers<void>();
 
-/** An init script (with `narratorSwap`, narrator-swap.ts): a relay between the build and the
- * page's real narrator, which runs each cue on the worker pool. The relay keeps the words of each
- * request (each one is a speech) in `window.spokenTexts` and passes every message on. Playwright
- * serializes the function into the page: it uses nothing from this module. */
-function recordSpeech(): void {
-  window.spokenTexts = [];
-  window.aulaNarrator = (build, real) => {
-    build.addEventListener("message", (event: MessageEvent<{ words: string[] }>) => {
-      window.spokenTexts.push(event.data.words.join(" "));
-      // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a port's postMessage has no target origin
-      real.postMessage(event.data);
-    });
-    real.addEventListener("message", (event: MessageEvent<{ samples?: Float32Array | null | undefined }>) => {
-      // A speech has its samples (transferred); an error has none.
-      const { samples } = event.data;
-      build.postMessage(event.data, samples ? [samples.buffer] : []);
-    });
-    build.start();
-    real.start();
-  };
-}
-
 test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();
   page.on("request", (request) => {
     requestedPaths.push(new URL(request.url()).pathname);
   });
-  await fakeNarrator(page, recordSpeech, 0);
   await page.route(`**${SERVER_WEIGHTS_PATH}`, async (route: Route) => {
     weightRequests.push(new URL(route.request().url()).pathname);
     await weightsHeld.promise;
@@ -90,7 +55,7 @@ const shownIndex = () => page.locator(".stage > canvas:not([hidden])").getAttrib
 const chapters = () => page.getByRole("navigation", { name: "Chapters" }).getByRole("button");
 
 test("one click plays; a seek into an unbuilt chapter builds and plays it", async () => {
-  await test.step("the page narrates with the aula-voice worker, and gets its weight file from the server", async () => {
+  await test.step("the page narrates with the aula-voice worker, and gets its weight file from the site", async () => {
     // The build waits for the narrator, which waits for its download (33.5 MB). The weight file is
     // held: the splash covers the page, and says so, until it comes.
     await expect.poll(() => weightRequests, { timeout: 60_000 }).toEqual([SERVER_WEIGHTS_PATH]);
@@ -193,10 +158,9 @@ test("an error thrown in a build step stops the app with the error screen and it
   await expect(playlistItems(other).filter({ hasText: title })).toBeVisible();
 });
 
-test("cold load, playback, and live edits never fetch esbuild or raw .ts sources", () => {
+test("cold load and playback never fetch esbuild or raw .ts sources", () => {
   expect(requestedPaths.some((p) => /^\/site-[0-9a-f]+\.json$/.test(p))).toBe(true);
   expect(requestedPaths).not.toContain("/site.json");
   expect(requestedPaths.filter((p) => /esbuild/i.test(p))).toEqual([]);
   expect(requestedPaths.filter((p) => p.endsWith(".ts"))).toEqual([]);
-  expect(requestedPaths.filter((p) => p === "/name" || p.startsWith("/folders"))).toEqual([]);
 });

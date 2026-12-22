@@ -1,5 +1,8 @@
 {
   "entry": "./index.ts",
   "theme": "./theme.ts",
-  "language": "es"
+  "language": "es",
+  "bundle": {
+    "voices": ["phonon/noa"]
+  }
 }

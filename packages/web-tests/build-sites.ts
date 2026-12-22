@@ -22,16 +22,17 @@ import { assetCache, type FsCapability, hostedBytes } from "aula-voice/node";
 import { AULA } from "../aula-cli/test/program.ts";
 import { selectedGroups } from "./groups.ts";
 import { HOSTED_ORIGIN } from "./hosts.ts";
-import { BASE_PATH, BASE_SITE, FIXTURES_SITE, OFFLINE_SITE, PAGES_SITE } from "./sites.ts";
+import { BASE_PATH, BASE_SITE, FIXTURES_SITE, OFFLINE_SITE, PAGES_SITE, SPANISH_SITE } from "./sites.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 
-type Site = "pages" | "fixtures" | "base" | "offline";
+type Site = "pages" | "fixtures" | "spanish" | "base" | "offline";
 
 /** The repository of each site, and the arguments of `aula build` in it. */
 const BUILDS: readonly (readonly [Site, string, readonly string[]])[] = [
   ["pages", "fixtures/pages", [PAGES_SITE, "--copy-cdn"]],
   ["fixtures", "fixtures", [FIXTURES_SITE, "--copy-cdn"]],
+  ["spanish", "fixtures/language-es", [SPANISH_SITE, "--copy-cdn"]],
   ["base", "fixtures/series", [BASE_SITE, "--base", BASE_PATH, "--copy-cdn"]],
   ["offline", "packages/aula-cli/test/fixtures/offline-site", [OFFLINE_SITE, "--copy-cdn"]],
 ];
@@ -40,6 +41,7 @@ const BUILDS: readonly (readonly [Site, string, readonly string[]])[] = [
 const SITE_OF_GROUP: Readonly<Record<string, readonly Site[]>> = {
   pages: ["pages"],
   site: ["fixtures"],
+  player: ["fixtures", "spanish"],
   base: ["base"],
   offline: ["offline"],
   // The pages site puts the music stems in the asset cache: the fake aula host of the cloud tests serves them.

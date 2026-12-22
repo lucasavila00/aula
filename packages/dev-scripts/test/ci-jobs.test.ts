@@ -10,14 +10,14 @@ import { edges, FOLDERS, testFolders } from "../workspace-graph.ts";
 const EDGES = edges();
 const WITH_TESTS = testFolders();
 const NONE: CiJobs = { rust: false, lint: false, pack: false, roots: "", vitest: "", web: "", webJobs: [] };
-const PLAYER_GROUPS = "node edit pages site base offline";
+const PLAYER_GROUPS = "player pages site base offline";
 /** The player groups in the 3 browsers: all the web jobs but the aula-cloud tests. */
 const PLAYER_JOBS = [
   {
     browser: "chromium",
     shard: 1,
     shards: 2,
-    select: "--project=node-chromium --project=edit-chromium --project=pages-chromium --workers=2",
+    select: "--project=player-chromium --project=pages-chromium --workers=2",
   },
   {
     browser: "chromium",
@@ -30,13 +30,13 @@ const PLAYER_JOBS = [
     shard: 1,
     shards: 1,
     select:
-      "--project=node-firefox --project=pages-firefox --project=site-firefox --project=offline-firefox --workers=2",
+      "--project=player-firefox --project=pages-firefox --project=site-firefox --project=offline-firefox --workers=2",
   },
   {
     browser: "webkit",
     shard: 1,
     shards: 1,
-    select: "--project=node-webkit --project=pages-webkit --project=site-webkit --project=offline-webkit --workers=1",
+    select: "--project=player-webkit --project=pages-webkit --project=site-webkit --project=offline-webkit --workers=1",
   },
 ] as const;
 /** The cloud group: one Chromium job. */
@@ -165,8 +165,8 @@ test("each spec file of web-tests is in one group, and each group in one Chromiu
 
 test("selectedGroups reads the groups of --project, or null for all groups", () => {
   expect(selectedGroups([])).toBeNull();
-  expect(selectedGroups(["--project=node-chromium", "--project=edit-chromium", "--workers=2"])).toEqual(
-    new Set(["node", "edit"]),
+  expect(selectedGroups(["--project=player-chromium", "--project=pages-chromium", "--workers=2"])).toEqual(
+    new Set(["player", "pages"]),
   );
   expect(selectedGroups(["--project", "cloud-chromium"])).toEqual(new Set(["cloud"]));
   expect(selectedGroups(["--project=*-firefox"])).toBeNull();

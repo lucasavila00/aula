@@ -17,7 +17,7 @@ import { fakeNarrator } from "../narrator-swap.ts";
 
 // Cross-origin isolation (#933) on the site of the fixtures, served with no isolation headers, as
 // GitHub Pages does (ISOLATION_SITE, playwright.config.ts): the other preview servers send the
-// headers, as `aula dev` does. The page registers the service worker `isolation-<hash>.js`, which adds
+// headers. The page registers the service worker `isolation-<hash>.js`, which adds
 // the headers, and loads again one time. When the page cannot be isolated, it shows the error
 // screen and plays nothing (#1315): there is no fallback voice. A fake narrator speaks silence at
 // once (fast-narrator.ts). The weight
@@ -105,7 +105,7 @@ test("on a host with no isolation headers, the page is isolated after one load a
   const weights = await weightFetches(page);
   await page.goto(`${ISOLATION_SITE}first-video/`);
   await waitForPage(page, () => crossOriginIsolated, undefined, { timeout: 30_000 });
-  // The list shows on the isolated page (this check was in shared.spec.ts for the static site).
+  // The list shows on the isolated page.
   await openPlaylist(page);
   await expect(playlistItems(page).first()).toBeVisible({ timeout: 60_000 });
   await page.goBack();

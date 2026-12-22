@@ -4,8 +4,7 @@ import { fakeNarrator } from "../narrator-swap.ts";
 import { press, twiceSpeed } from "../controls.ts";
 
 // A site that `aula build` made of fixtures/ (see sites.ts), served as static files, with the real
-// narrator: the weight file comes from the site's copy (`--copy-cdn`). shared.spec.ts tests what the site shares with
-// `aula dev` in fixtures.
+// narrator: the weight file comes from the site's copy (`--copy-cdn`).
 
 test.describe.configure({ mode: "serial" });
 

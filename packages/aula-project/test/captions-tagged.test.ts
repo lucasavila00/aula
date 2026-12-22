@@ -65,7 +65,7 @@ async function chapterLines(folder: string): Promise<string[][]> {
       voice: { speak: (cue) => Promise.resolve(speak(cue.words)), workers: () => 1 },
     }),
     { picked: null },
-    () => Promise.resolve({ _tag: "Right", right: listedOf([local]) }),
+    () => Promise.resolve(listedOf([local])),
     () => Promise.reject(new Error("the video has no music")),
   );
   built.rate(RATE);
@@ -114,7 +114,7 @@ test(
       { picked: null },
       () => {
         loads++;
-        return Promise.resolve({ _tag: "Right", right: listedOf([local]) });
+        return Promise.resolve(listedOf([local]));
       },
       () => Promise.reject(new Error("the video has no music")),
     );

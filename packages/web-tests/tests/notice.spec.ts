@@ -6,15 +6,15 @@ import { press } from "../controls.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
 import { fastNarrators } from "../fast-narrator.ts";
 import { CATALOG } from "../hosts.ts";
+import { SPANISH_PORT } from "../sites.ts";
 
-// The notice of a non-commercial voice in the player, on the Spanish fixture of `aula dev`:
+// The notice of a non-commercial voice in the player, on the site of the Spanish fixture:
 // picking a Phonon 40M voice shows its notice on the picture (the reserved band at the bottom)
 // and in the side column; picking the default aula voice removes both. The video has no notice of its own.
 // A fake narrator answers each speech at once, so the model never runs. A pick still prepares
-// the voice's files through `aula dev`'s server and rebuilds the video, so a cold asset cache
-// needs time: the waits allow a minute.
+// the voice's files and rebuilds the video: the waits allow a minute.
 
-const SITE = "http://127.0.0.1:8771/";
+const SITE = `http://127.0.0.1:${SPANISH_PORT}/`;
 const VOICE = "phonon/noa";
 
 /** Waits until the canvas has the backing size of the stage and no texture is being made. */

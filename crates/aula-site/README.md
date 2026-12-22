@@ -2,7 +2,7 @@
 
 <!-- cargo-rdme start -->
 
-The files of a site of `aula build` and `aula dev`: every file of a site, its media type and
+The files of a site of `aula build`: every file of a site, its media type and
 where its bytes come from, the HTML of each page (its title, its head, its language and its
 data), the site list (`site-<hash>.json`) and `llms.txt` as text, the bundle of each video
 (`<video>/`: its manifest `aula-bundle-<hash>.json`, its code and its media files), the paths
@@ -15,7 +15,7 @@ of `aula check --snapshot` (`snapshot`), for `aula diff` and the aula-cloud Work
 
 It is a separate crate because every file and every path of a site is made here and only here.
 The CLI reads the built page, gives it here with what its repository says (`site_files`), and writes
-or serves each file of the list; the page reads the paths from the site list and builds
+each file of the list; the page reads the paths from the site list and builds
 none. A video bundle has the same bytes at every URL: its code imports each package that the
 player provides from a module of its own bundle, which reads it from the page. A player of the
 same version of aula reads its manifest, checks its format and its version, and imports its

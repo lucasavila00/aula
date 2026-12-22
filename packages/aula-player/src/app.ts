@@ -47,7 +47,6 @@ import { setting, tuning, voiceChoice } from "./ui/state.ts";
 import { Page } from "./view.ts";
 import {
   type WorkspaceEffect,
-  type List,
   next,
   pageView,
   start as startWorkspace,

@@ -241,7 +241,7 @@ export async function openPage(
   document.addEventListener("keydown", (event) => {
     slides.key(event);
   });
-  const root = flushSync(() => mountPages(shell, document, router));
+  const root = flushSync(() => mountPages(document, router));
   return {
     page,
     shell,

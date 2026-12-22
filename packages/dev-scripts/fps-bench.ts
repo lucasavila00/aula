@@ -51,7 +51,7 @@ async function serve(folder: string): Promise<{ url: string } & AsyncDisposable>
       return;
     }
     void fs.readFile(file).then((body) => {
-      // The isolation headers of `aula dev`: the page is cross-origin isolated at once and does not
+      // The isolation headers: the page is cross-origin isolated at once and does not
       // load again through the service worker.
       response.writeHead(200, {
         "content-type": types[path.extname(file)] ?? "application/octet-stream",

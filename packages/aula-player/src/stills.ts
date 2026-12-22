@@ -16,8 +16,6 @@
 // back. A box that leaves before its turn leaves the queue. The scene of each is kept until the
 // files change; its bitmap only while its box is near the view: a box that comes back paints again.
 
-import { createStore, type Readable } from "@tanstack/store";
-
 import type { Capabilities } from "@beff/diy";
 import { Lazy, once, type RunStorageCapability } from "aula-engine";
 import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";

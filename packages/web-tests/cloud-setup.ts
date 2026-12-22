@@ -420,7 +420,7 @@ async function packCloud(folder: string, out: string): Promise<void> {
 
 /** Builds and packs the packages that an install needs into `folder`: aula-cloud. The aula
  * package and its CLI are built and packed only when a test needs a root in git (aulaCli), while
- * the app installs. No step changes a package.json of the workspace: the node group runs next to
+ * the app installs. No step changes a package.json of the workspace: the other groups run next to
  * the cloud tests. */
 async function pack(folder: string): Promise<Packed> {
   const cloud = join(folder, "aula-cloud.tgz");

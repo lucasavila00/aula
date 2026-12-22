@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 
 import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, say, show, videoRun } from "@beff/aula";
-import { error, getSamplerMemoized } from "aula-engine";
+import { getSamplerMemoized } from "aula-engine";
 
 import { Capabilities } from "@beff/diy";
 import type { LoadFile } from "aula-project";

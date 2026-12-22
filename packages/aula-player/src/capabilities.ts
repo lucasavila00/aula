@@ -9,15 +9,7 @@
 
 import type { Capabilities, Capability } from "@beff/diy";
 import type { NarrationLanguage } from "@beff/aula";
-import type {
-  Assets,
-  Either,
-  FileUrl,
-  Listing,
-  NarrationCatalog,
-  PinnedFile,
-  RunStorageCapability,
-} from "aula-engine";
+import type { Assets, Either, FileUrl, Listing, NarrationCatalog, PinnedFile, RunStorageCapability } from "aula-engine";
 import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
 import type { SiteBundles } from "aula-project";
 import type { Speech as NarrationSpeech } from "aula-voice";

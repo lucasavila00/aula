@@ -7,7 +7,7 @@
 //! inline form `[word](/phonemes/)`. The match is the whole word. A plural of a word that ends in
 //! a capital letter (`IDEs`) gets the phonemes of the word and `s`. misaki's data does not change,
 //! so the parity tests of aula-voice-g2p stay as they are. Issue #438 started it, and issue #460
-//! measured the words of the videos and of a course to find more. The CLI, `aula dev` and the
+//! measured the words of the videos and of a course to find more. The CLI and the
 //! browser read the same lexicon (`text::phonemize`).
 //!
 //! A text that the lexicon changes has one space between its words (misaki puts an inline form

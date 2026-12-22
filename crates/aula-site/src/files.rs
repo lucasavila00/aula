@@ -1,6 +1,6 @@
-//! The files of a site: the list of every file of `aula build` and `aula dev`, with its media type
+//! The files of a site: the list of every file of `aula build`, with its media type
 //! and where its bytes come from, and the HTML of each page. The shell reads the built page, gives
-//! it here with what its repository says, and writes or serves each file of the list.
+//! it here with what its repository says, and writes each file of the list.
 //!
 //! The built page is a template with three slots (`{{aula:<name>}}`): the language of the page
 //! (`<html lang="{{aula:lang}}">`), its title (`<title>{{aula:title}}</title>`) and its data

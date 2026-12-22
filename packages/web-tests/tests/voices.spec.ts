@@ -2,10 +2,8 @@ import type { Page } from "@playwright/test";
 
 import { expect, test } from "@playwright/test";
 import { expectPlayingVoice, press } from "../controls.ts";
-import { catalogLanguage } from "aula-engine";
-import { CATALOG } from "../hosts.ts";
 
-// The one test that downloads a Phonon voice (#1049), on the isolated page of `aula dev` in fixtures,
+// The one test that downloads a Phonon voice (#1049), on the site of the fixtures,
 // with the real narrators: fixtures/voice-phonon recommends phonon/maeve. The rules of the voice
 // setting, the dialog, the toasts and the kept settings have tests with no browser (src/ui/ of
 // aula-player), and the reuse of the runtime and of the model in a worker has its own test
@@ -46,20 +44,16 @@ test("the recommended Phonon voice downloads, plays and seeks; a pick of a secon
     await press(page.locator("main .play"));
     await expect(main).toHaveAttribute("data-playback", "paused");
   });
-  await test.step("the Narrator row always shows on an isolated page, with each voice of the table (#1315)", async () => {
+  await test.step("the Narrator row always shows on an isolated page, with each voice of the site (#1315)", async () => {
     await press(page.getByRole("button", { name: "Settings" }));
     const row = page.getByRole("menuitem", { name: /^Narrator/ });
     await expect(row).toBeVisible();
     await row.click();
     const dialog = page.getByRole("dialog", { name: "Narrator" });
     await expect(dialog).toBeVisible();
-    // "Use initial", then each voice of the table that speaks English (#1438): the English
-    // aula voice and the English Phonon voices, but not the voices of other languages nor the
-    // voice of aula-cloud: this page is not of aula-cloud.
-    const english = catalogLanguage(CATALOG, "en").locales;
-    await expect(dialog.locator(".voices-list button")).toHaveCount(
-      CATALOG.voices.filter((voice) => english.includes(voice.locale)).length + 1,
-    );
+    // "Use initial", the English aula voice, and the voices of `bundle` of fixtures/aula.json: the site
+    // has a copy of the files of these only.
+    await expect(dialog.locator(".voices-list button")).toHaveCount(5);
     await dialog.getByRole("button", { name: "Close" }).click();
     await expect(dialog).toBeHidden();
   });

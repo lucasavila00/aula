@@ -7,34 +7,32 @@ import { fileURLToPath } from "node:url";
 
 import { defineConfig, devices } from "@playwright/test";
 
-import { PROGRAM } from "../aula-cli/scripts/program-file.ts";
 import { type Browser, GROUPS, runsIn, selectedGroups } from "./groups.ts";
-import { BASE_PATH, BASE_SITE, FIXTURES_SITE, ISOLATION_SITE, OFFLINE_SITE, PAGES_SITE } from "./sites.ts";
+import {
+  BASE_PATH,
+  BASE_SITE,
+  FIXTURES_SITE,
+  ISOLATION_SITE,
+  OFFLINE_SITE,
+  PAGES_SITE,
+  SPANISH_PORT,
+  SPANISH_SITE,
+} from "./sites.ts";
 
-const node = 8765;
-const spanish = 8771;
 const pages = 8766;
 const site = 8767;
 const base = 8768;
 const offline = 8769;
 const isolation = new URL(ISOLATION_SITE).port;
-/** The Vite config of the preview servers of the built sites: it sends the isolation headers, as
- * `aula dev` does (vite-preview.config.ts). The isolation server below has none. */
+/** The Vite config of the preview servers of the built sites: it sends the isolation headers
+ * (vite-preview.config.ts). The isolation server below has none. */
 const previewConfig = fileURLToPath(new URL("vite-preview.config.ts", import.meta.url));
 
-// The web app in Chromium, Firefox and WebKit (the engine of Safari). `aula dev` and `aula build`
-// serve the same files (ADR 04): shared.spec.ts runs on `aula dev` (the node group); the files of
-// the site are checked by build.test.ts of @beff/aula-cli and isolation.spec.ts plays its videos.
-// - "node": `aula dev` in fixtures. shared.spec.ts, and what only `aula dev` does: the files of its
-//   asset cache (node.spec.ts: the page narrates with the real aula-voice worker, with the weight
-//   file from the server; voices.spec.ts and settings-menu.spec.ts; pool.spec.ts;
-//   responsive.spec.ts: the layout of the page on a phone, a tablet and a desktop).
-//   The HTTP answers of `aula dev` (its routes, headers and files) need no browser: dev.test.ts of
-//   @beff/aula-cli checks them.
-// - "edit": the same server as "node" (`aula dev` in fixtures, its port), after the node project of
-//   its browser. Its tests (edit.spec.ts) write broken chapter and kit files into fixtures/ while
-//   that server serves them (#1304), so nothing may read it while a file is broken. The other
-//   groups read built sites, not those files, so they can run next to it.
+// The web app in Chromium, Firefox and WebKit (the engine of Safari), on sites that `aula build` made.
+// - "player": the site of the fixtures, the same as "site". landing.spec.ts: the landing page and the
+//   media files in a page; first-play.spec.ts: a page that narrates with the real aula-voice worker;
+//   voices.spec.ts and settings-menu.spec.ts; pool.spec.ts; responsive.spec.ts: the layout of the
+//   page on a phone, a tablet and a desktop. notice.spec.ts plays the site of the Spanish fixture.
 // - "pages": the site of fixtures/pages/. Its tests put a fake narrator in
 //   place of the narrator worker (aula-voice), so CI downloads no model.
 // - "site": the site of the fixtures, made by `aula build` in fixtures.
@@ -81,8 +79,7 @@ const BROWSERS: readonly [Browser, (typeof devices)[string]][] = [
 /** The server of each group (groups.ts has its files, its browsers and the packages it tests). */
 const SERVERS: Readonly<Record<string, { port: number | string; path?: string | null | undefined }>> = {
   cloud: { port: site },
-  node: { port: node },
-  edit: { port: node },
+  player: { port: site },
   pages: { port: pages },
   site: { port: site },
   base: { port: base, path: BASE_PATH },
@@ -158,9 +155,6 @@ function networkChangePreload(): string | null | undefined {
  * interface changes (groups.ts runs the cloud group in a shard of its own for the same reason). */
 const CLOUD_PRELOAD = usesServerOf("cloud") ? networkChangePreload() : undefined;
 
-/** The command line of `aula dev`. */
-const DEV = [PROGRAM, "dev"].map((part) => JSON.stringify(part)).join(" ");
-
 export default defineConfig({
   testDir: "tests",
   // A stuck test fails after 1 minute. The slowest test with no limit of its own takes about 40 s
@@ -179,7 +173,7 @@ export default defineConfig({
   // isolated with the service workers blocked.
   use: { trace: "retain-on-failure", serviceWorkers: "block" },
   projects: BROWSERS.flatMap(([browser, device]) =>
-    GROUPS.flatMap(({ name, testMatch, after, workers }) => {
+    GROUPS.flatMap(({ name, testMatch, workers }) => {
       const server = SERVERS[name];
       if (server == null) throw new Error(`playwright.config.ts: the group ${name} of groups.ts has no server here`);
       const { port, path } = server;
@@ -188,7 +182,6 @@ export default defineConfig({
       return [
         {
           name: `${name}-${browser}`,
-          ...(after != null ? { dependencies: [`${after}-${browser}`] } : {}),
           ...(workers != null ? { workers } : {}),
           testMatch: files,
           use: {
@@ -211,23 +204,15 @@ export default defineConfig({
     }),
   ),
   webServer: [
-    ...(usesServerOf("node", "edit")
+    ...(usesServerOf("player")
       ? [
           {
-            command: `${DEV} --port ${String(node)}`,
-            cwd: "../../fixtures",
-            url: `http://127.0.0.1:${String(node)}/`,
+            command: `pnpm --dir packages/aula-player exec vite preview --config ${previewConfig} --outDir ${SPANISH_SITE} --port ${SPANISH_PORT} --strictPort --bypass-lock --host 127.0.0.1`,
+            cwd: "../..",
+            url: `http://127.0.0.1:${SPANISH_PORT}/`,
             reuseExistingServer: false,
             stdout: "pipe" as const,
-            timeout: 120_000,
-          },
-          {
-            command: `${DEV} --port ${String(spanish)}`,
-            cwd: "../../fixtures/language-es",
-            url: `http://127.0.0.1:${String(spanish)}/`,
-            reuseExistingServer: false,
-            stdout: "pipe" as const,
-            timeout: 120_000,
+            timeout: 60_000,
           },
         ]
       : []),
@@ -243,7 +228,7 @@ export default defineConfig({
           },
         ]
       : []),
-    ...(usesServerOf("site")
+    ...(usesServerOf("site", "player")
       ? [
           {
             command: `pnpm --dir packages/aula-player exec vite preview --config ${previewConfig} --outDir ${FIXTURES_SITE} --port ${String(site)} --strictPort --bypass-lock --host 127.0.0.1`,

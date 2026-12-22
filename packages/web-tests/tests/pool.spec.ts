@@ -11,8 +11,8 @@ import { playerChunk } from "../site-names.ts";
 import { serveHarness } from "../pool-harness/serve.ts";
 import { waitForPage } from "../test.ts";
 
-// The browser transport of the worker pool (#939), in Chromium, on the origin of `aula dev`
-// (the node group: the server has aula-voice's weight file). The harness (pool-harness/) puts the
+// The browser transport of the worker pool (#939), in Chromium, on the site of the
+// fixtures (it has aula-voice's weight file). The harness (pool-harness/) puts the
 // transport of aula-player in a page; the cue test runs the player's own worker of the pool.
 
 declare global {
@@ -49,10 +49,8 @@ interface Hashed {
   words: unknown;
 }
 
-/** The worker of the pool of the app that `aula dev` serves. */
+/** The worker of the pool of the app of the site. */
 const appWorker = (): string => `/${playerChunk("pool-worker")}`;
-
-/** The path of the hosted files on the server of `aula dev`. */
 
 const WORDS = ["The", "same", "cue,", "in", "Node", "and", "in", "the", "browser."];
 
