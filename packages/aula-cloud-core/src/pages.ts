@@ -4,35 +4,22 @@
 import { cloudApp } from "./app.ts";
 import type { ChapterChange, Changes, VideoChange } from "./generated/contract.ts";
 
-/** The number of commits on one page of the history of a branch. */
-export const COMMITS_PER_PAGE = 30;
-
 /** What the code URL reads of a place in the code browser. */
 type LinkLocation = {
   readonly view?: string | null | undefined;
   readonly ref?: string | null | undefined;
   readonly tab?: string | null | undefined;
-  readonly commit?: string | null | undefined;
   readonly file?: string | null | undefined;
   readonly path?: string | null | undefined;
 };
 
 /** The URL of the code browser at a place: the tree and blob paths of GitHub, with the ref before
- * the path. The commits tab of the block is the tree of the ref with `?tab=commits`. */
+ * the path. The commits of a ref have the URL of its tree. */
 export const codeUrl = (repository: string, location: LinkLocation): string => {
   if (location.view === "create") return cloudApp.href({ to: "/projects/{repository}", params: { repository } });
   const ref = location.ref == null || location.ref === "" ? "main" : location.ref;
   const tree = { to: "/projects/{repository}/tree/{...path}", params: { repository, path: ref } } as const;
-  const tab = location.tab ?? "files";
-  if (tab === "commits") {
-    const commit = location.commit == null || location.commit === "" ? null : location.commit;
-    return cloudApp.href({
-      to: "/projects/{repository}/tree/{...path}",
-      params: { repository, path: ref },
-      search: { tab: "commits", commit },
-    });
-  }
-  if (tab !== "files") return cloudApp.href(tree);
+  if (location.tab != null && location.tab !== "files") return cloudApp.href(tree);
   if (location.file != null && location.file !== "") {
     return cloudApp.href({
       to: "/projects/{repository}/blob/{...path}",

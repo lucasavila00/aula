@@ -7,7 +7,16 @@ import { promisify } from "node:util";
 
 import { expect, type Page, test } from "@playwright/test";
 
-import type { Card, CodeProps, HostData, VideoProps, Watched } from "aula-cloud-core";
+import type {
+  BranchProps,
+  Card,
+  CodeProps,
+  CommitsProps,
+  HostData,
+  VersionProps,
+  VideoProps,
+  Watched,
+} from "aula-cloud-core";
 
 import { playerChunk } from "../site-names.ts";
 import { fileHeaders, sendFile, siteServer } from "../site-server.ts";
@@ -26,14 +35,20 @@ const VIDEO_PAGE = `/r/demo-videos/${VIDEO}/`;
  * of that package with the options of this one. */
 const FIXTURES = new URL("../../aula-storybook/src/cloud/fixtures.ts", import.meta.url).href;
 const {
+  branchChanges,
   cardPublished,
   codeFileWriter,
+  commitsMoreWriter,
   storyHttp,
+  versionTypicalWriter,
   videoTypical,
 }: {
+  branchChanges: BranchProps;
   cardPublished: Card;
   codeFileWriter: CodeProps;
+  commitsMoreWriter: CommitsProps;
   storyHttp: (input: URL) => Promise<Response>;
+  versionTypicalWriter: VersionProps;
   videoTypical: VideoProps;
 } = await import(FIXTURES);
 
@@ -97,8 +112,15 @@ interface App {
   visits: string[];
 }
 
+/** The page of a path. An action answers with the page of another `url`. */
+interface Shown {
+  component: string;
+  props: () => object;
+  url?: string | null | undefined;
+}
+
 /** The server of the web app, with `props` as the page of each path. */
-async function appServer(app: App, pages: Record<string, { component: string; props: () => object }>, has: Has) {
+async function appServer(app: App, pages: Record<string, Shown>, has: Has) {
   const manifest: Record<string, { file: string; isEntry?: boolean | null | undefined }> = JSON.parse(
     readFileSync(join(CLIENT, "dist/app/.vite/manifest.json"), "utf8"),
   );
@@ -131,7 +153,7 @@ async function appServer(app: App, pages: Record<string, { component: string; pr
     const page = JSON.stringify({
       component: shown.component,
       props: { errors: {}, ...shown.props() },
-      url: url.pathname + url.search,
+      url: shown.url ?? url.pathname + url.search,
       version: app.version,
     });
     const visit = request.headers["x-inertia-version"];
@@ -155,7 +177,7 @@ async function appServer(app: App, pages: Record<string, { component: string; pr
 }
 
 /** The message of a player whose file did not load. */
-const FILE_MISSING = { contract: 1, type: "aula-file-missing", file: "a.js", video: VIDEO, seconds: 5 };
+const FILE_MISSING = { contract: 1, type: "aula-file-missing", file: "a.js" };
 
 /** Counts the loads of the documents of `page` whose URL starts with `url()`. */
 function countLoads(page: Page, url: () => string): () => number {
@@ -212,19 +234,16 @@ for (const deploys of [true, false]) {
     const props = (): VideoProps => ({
       ...videoTypical,
       video: VIDEO,
-      frame: `${media.url}${VIDEO}/?t=5&grant=${String(grant++)}`,
+      frame: `${media.url}${VIDEO}/?grant=${String(grant++)}`,
     });
     await using server = await appServer(app, { [VIDEO_PAGE]: { component: "Video", props } }, () => true);
     appUrl = server.url;
     const loads = countLoads(page, () => server.url);
     const frames = countLoads(page, () => media.url);
     await page.goto(new URL(VIDEO_PAGE, server.url).href);
-    // The web app gets the event, and asks its server at the time of the video.
-    await expect
-      .poll(() => app.visits)
-      .toEqual(deploys ? expect.arrayContaining([`${VIDEO_PAGE}?t=5`]) : [`${VIDEO_PAGE}?t=5`]);
+    // The web app gets the event, and asks its server.
+    await expect.poll(() => app.visits).toEqual(deploys ? expect.arrayContaining([VIDEO_PAGE]) : [VIDEO_PAGE]);
     if (deploys) {
-      await expect(page).toHaveURL(new URL(`${VIDEO_PAGE}?t=5`, server.url).href);
       await expect.poll(loads).toBe(2);
     }
     // The file is missing again after the load: the frame shows its error, and nothing loads again.
@@ -237,6 +256,72 @@ for (const deploys of [true, false]) {
     await expect(page.locator("main iframe")).toBeVisible();
   });
 }
+
+test("the tabs of a draft and of a version, and those of the code, ask the server for no page", async ({ page }) => {
+  const app: App = { version: "1.0.0", visits: [] };
+  const [draft, version] = ["/projects/demo-videos/drafts/a", "/projects/demo-videos/history/1"];
+  await using server = await appServer(
+    app,
+    {
+      [draft]: { component: "Branch", props: () => branchChanges },
+      [version]: { component: "Version", props: () => versionTypicalWriter },
+      [CODE]: { component: "Code", props: () => codeFileWriter },
+    },
+    () => true,
+  );
+  const tab = (name: string) => page.getByRole("tab", { name, exact: true });
+  for (const path of [draft, version]) {
+    await page.goto(new URL(path, server.url).href);
+    await expect(tab("Changes")).toHaveAttribute("aria-selected", "true");
+    await tab("Videos").click();
+    await expect(page.getByRole("region", { name: "Videos", exact: true })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Changes", exact: true })).toHaveCount(0);
+    await tab("Changes").click();
+    await expect(page.getByRole("region", { name: "Changes", exact: true })).toBeVisible();
+    expect(new URL(page.url()).pathname + new URL(page.url()).search).toBe(path);
+  }
+  // The code of a file, then the commits, one commit, and the file again.
+  await page.goto(new URL(CODE, server.url).href);
+  await expect(page.locator(".shiki").first()).toBeVisible();
+  await tab("Commits").click();
+  const commits = page.getByRole("main").locator("a[href*='/commit/']");
+  await commits.first().click();
+  await page.getByRole("link", { name: "Back", exact: true }).click();
+  await expect(commits.first()).toBeVisible();
+  await tab("Files").click();
+  await expect(page.locator(".shiki").first()).toBeVisible();
+  expect(new URL(page.url()).pathname + new URL(page.url()).search).toBe(CODE);
+  expect(app.visits).toEqual([]);
+});
+
+test("Show more adds the next commits below the list, and the URL stays", async ({ page }) => {
+  const app: App = { version: "1.0.0", visits: [] };
+  const history = "/projects/demo-videos/commits/main";
+  const more = "/actions/commits/show";
+  const next = commitsMoreWriter.commits.map((commit) => ({ ...commit, hash: commit.hash.replace(/^./, "0") }));
+  await using server = await appServer(
+    app,
+    {
+      [history]: { component: "Commits", props: () => commitsMoreWriter },
+      [more]: {
+        component: "Commits",
+        props: () => ({ ...commitsMoreWriter, commits: [...commitsMoreWriter.commits, ...next], hasMore: false }),
+        url: history,
+      },
+    },
+    () => true,
+  );
+  await page.goto(new URL(history, server.url).href);
+  const rows = page.getByRole("list", { name: "Published versions" }).getByRole("listitem");
+  await expect(rows).toHaveCount(next.length);
+  const asked = page.waitForRequest((request) => request.url().endsWith(more));
+  await page.getByRole("button", { name: "Show more", exact: true }).click();
+  expect((await asked).postDataJSON()).toEqual({ repository: "demo-videos", branch: "main", shown: next.length });
+  await expect(rows).toHaveCount(2 * next.length);
+  await expect(page.getByRole("button", { name: "Show more", exact: true })).toHaveCount(0);
+  await expect(page).toHaveURL(new URL(history, server.url).href);
+  expect(app.visits).toEqual([more]);
+});
 
 test("the web app ignores the message of a player from another window and from another origin", async ({ page }) => {
   const app: App = { version: "1.0.0", visits: [] };

@@ -48,13 +48,13 @@ A host can prepare the cues of `theme.narration.preNarrators` before playback an
 
 The player has eight settings: narrator, captions, caption colours, spoken word, speed, pauses, music mix and mode. A setting has the video's value until the viewer picks another. It comes from the theme:
 
-| Setting | Theme field | Default |
-| --- | --- | --- |
-| Narrator | `theme.narration.narrator` | the initial voice (the default voice of the language by default: `aula/george`, `aula/dora-pt` or `aula/dora-es`) |
-| Captions | `theme.captions` (`on`, `size`, `colors`) | on, medium, white on dark |
-| Pauses | `theme.narration.paragraphPauseSeconds`, `sentencePauseSeconds` | [Pauses](./narration.md#pauses) |
-| Mode | `theme.mode` (forces the mode) | the browser's mode |
-| Spoken word, speed, music mix | none | off, 1×, aula's mix |
+| Setting                       | Theme field                                                     | Default                                                                                                           |
+| ----------------------------- | --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Narrator                      | `theme.narration.narrator`                                      | the initial voice (the default voice of the language by default: `aula/george`, `aula/dora-pt` or `aula/dora-es`) |
+| Captions                      | `theme.captions` (`on`, `size`, `colors`)                       | on, medium, white on dark                                                                                         |
+| Pauses                        | `theme.narration.paragraphPauseSeconds`, `sentencePauseSeconds` | [Pauses](./narration.md#pauses)                                                                                   |
+| Mode                          | `theme.mode` (forces the mode)                                  | the browser's mode                                                                                                |
+| Spoken word, speed, music mix | none                                                            | off, 1×, aula's mix                                                                                               |
 
 - The speed is 1× to 2×. Only the speech goes faster, with no change of pitch.
 - The pauses, the speed and the music mix change only the player. `aula export` always uses the theme, 1× and aula's mix.
@@ -75,10 +75,10 @@ A series that wants one look for its site gives `page` in the repository theme.
 - A video is at `<site>/<video>/`, where `<video>` is its id. aula never changes or redirects an id: keep ids stable.
 - Each video also has views, if its theme leaves them on:
 
-| View | URL | Theme switch |
-| --- | --- | --- |
-| Article | `<video>/article/` | `page.article` |
-| Slides | `<video>/slides/` | `page.slides` |
+| View     | URL                                                     | Theme switch   |
+| -------- | ------------------------------------------------------- | -------------- |
+| Article  | `<video>/article/`                                      | `page.article` |
+| Slides   | `<video>/slides/`                                       | `page.slides`  |
 | Markdown | `<video>/article/#markdown`, and `llms.txt` at the root | `page.article` |
 
 - Anchors are `#c<n>` (chapter) and `#c<n>p<m>` (paragraph).
@@ -88,11 +88,11 @@ A series that wants one look for its site gives `page` in the repository theme.
 
 ### The files of a site
 
-| Path | What it has |
-| --- | --- |
-| `aula-npm/` | The player: its scripts and data in `assets/`, `lite-<hash>.html` and the license texts (`third-party-licenses-<hash>.md` and the folder `third-party-licenses/`). The same files for each repository. |
-| `aula-cdn/<key>` | A copy of a CDN file. Only with `--copy-cdn`. The path is the key of aula's CDN: `<prefix><name>-<hash>.<ext>`. |
-| `isolation-<hash>.js`, the pages, `site-<hash>.json`, `<video>/`, `llms.txt` | Always. |
+| Path                                                                         | What it has                                                                                                                                                                                            |
+| ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `aula-npm/`                                                                  | The player: its scripts and data in `assets/`, `lite-<hash>.html` and the license texts (`third-party-licenses-<hash>.md` and the folder `third-party-licenses/`). The same files for each repository. |
+| `aula-cdn/<key>`                                                             | A copy of a CDN file. Only with `--copy-cdn`. The path is the key of aula's CDN: `<prefix><name>-<hash>.<ext>`.                                                                                        |
+| `isolation-<hash>.js`, the pages, `site-<hash>.json`, `<video>/`, `llms.txt` | Always.                                                                                                                                                                                                |
 
 A `<hash>` is of the content of its file: new content has a new name, and the content of a name never changes. Only the pages and `llms.txt` have a fixed name.
 
@@ -102,11 +102,11 @@ Files that name each other in a circle are an exception: the hash of each is of 
 
 The bundle of a video has these files:
 
-| Path | What it has |
-| --- | --- |
-| `<video>/aula-bundle-<hash>.json` | The manifest of the video. The site list gives its name. |
-| `<video>/code/<name>-<hash>.js` | The code of the video, and a module for each package that the player gives it. |
-| `<video>/code/<name>.js-<hash>.map` | The source map of a code file. |
+| Path                                | What it has                                                                                                                                                |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `<video>/aula-bundle-<hash>.json`   | The manifest of the video. The site list gives its name.                                                                                                   |
+| `<video>/code/<name>-<hash>.js`     | The code of the video, and a module for each package that the player gives it.                                                                             |
+| `<video>/code/<name>.js-<hash>.map` | The source map of a code file.                                                                                                                             |
 | `<video>/media/<path>-<hash>.<ext>` | The files that the code of the video imports: pictures, clips and fonts. `<path>` is the path in the repository. The manifest gives the file of each path. |
 
 - A bundle folder has the same bytes at every URL. Its code names no path of the site: the player gives it its packages. The site list gives the URL of each bundle folder, so a bundle can be at any path or on another host. A bundle on another host needs the CORS and `Cross-Origin-Resource-Policy: cross-origin` headers.
@@ -117,16 +117,16 @@ The bundle of a video has these files:
 Each page of a site of `aula build` has the version of the site: a hash of the names of the files of the player and of the videos. A person can have a page open while the host gets a new version:
 
 - When the person opens another page of the site, the player compares the versions. The browser loads the page in full if they are different.
-- When a file is missing, the player compares the versions for the open page. The page loads again if they are different, with the same video, view and time (`?t=<seconds>` in the URL). If they are the same, the error screen gives the file.
+- When a file is missing, the player compares the versions for the open page. The page loads again if they are different, with the same video and view, and the video starts from its start. If they are the same, the error screen gives the file.
 
 The host does not have to keep the files of an old version.
 
 ### Cache headers
 
-| Files | `Cache-Control` |
-| --- | --- |
-| Each file with a `<hash>` in its name | `public, max-age=31536000, immutable` (`private` if a person must sign in to get it) |
-| The pages (`index.html`) and `llms.txt` | `no-cache` |
+| Files                                   | `Cache-Control`                                                                      |
+| --------------------------------------- | ------------------------------------------------------------------------------------ |
+| Each file with a `<hash>` in its name   | `public, max-age=31536000, immutable` (`private` if a person must sign in to get it) |
+| The pages (`index.html`) and `llms.txt` | `no-cache`                                                                           |
 
 ### Phonon voices on a static host
 

@@ -2,7 +2,7 @@
 
 use aula_cloud_contract::{
     DiffFrom, HistoryProps, RepositoryPath, VersionPath, VersionProps, VersionRow,
-    VersionVideoPath, VideoDiffProps, ViewQuery,
+    VersionVideoPath, VideoDiffProps,
 };
 use aula_git_server::Version;
 use aula_inertia::{Reply, Request};
@@ -20,7 +20,7 @@ const fn number_of(version: &Version) -> f64 {
 
 fn version_href(repository: &str, version: &Version) -> String {
     let path = VersionPath { repository: repository.to_owned(), version: number_of(version) };
-    aula_cloud_contract::VERSION.href(&path, &ViewQuery::default())
+    aula_cloud_contract::VERSION.href(&path, &())
 }
 
 fn video_href(repository: &str, version: &Version, video: &str) -> String {
@@ -66,7 +66,7 @@ pub async fn version(
     app: WebApp,
     request: Request,
     path: VersionPath,
-    query: ViewQuery,
+    (): (),
 ) -> Result<VersionProps, Reply> {
     let view = View::of(&app, &request).await?;
     let project = view.project(&path.repository)?;
@@ -87,7 +87,6 @@ pub async fn version(
         check: app.server.check(&builds)?,
         current: videos,
         changes,
-        view: query.view.unwrap_or_default(),
         repository: project.id,
     })
 }

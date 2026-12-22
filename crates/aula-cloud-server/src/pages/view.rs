@@ -353,7 +353,7 @@ impl Server {
         videos.collect()
     }
 
-    /// The videos of a build that passed, for the tab Videos: each with the start of its chapters.
+    /// The videos of a build that passed, for the tab Videos.
     pub fn tab_videos(&self, build: &Build) -> io::Result<Option<TabVideos>> {
         let result = self.result(build)?.map(|result| result.end);
         let Some(End::Passed { snapshot, .. }) = result else { return Ok(None) };
@@ -367,7 +367,7 @@ impl Server {
             let chapters = video.chapters.into_iter().map(|chapter| {
                 let start = end;
                 end = start.zip(chapter.seconds).map(|(start, seconds)| start + seconds);
-                let link = video_at(&link, start);
+                let link = link.clone();
                 TabChapter { id: chapter.id, heading: chapter.heading, start, link }
             });
             Ok(TabVideo {
@@ -396,12 +396,6 @@ fn still_url(repository: &str, name: &Path) -> String {
     let name = name.to_string_lossy();
     let name = percent_encoding::utf8_percent_encode(&name, COMPONENT);
     format!("/stills/{repository}/{name}")
-}
-
-/// A video link that starts at `seconds`.
-pub fn video_at(link: &str, seconds: Option<f64>) -> String {
-    seconds
-        .map_or_else(|| link.to_owned(), |seconds| format!("{link}?t={}", seconds.max(0.0).floor()))
 }
 
 /// The links of `videos`.

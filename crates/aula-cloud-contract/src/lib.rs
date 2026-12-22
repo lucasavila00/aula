@@ -124,22 +124,22 @@ pages! {
     VIDEOS: "/" ((), ()) -> VideosProps,
     REPOSITORY: "/projects/{repository}" (RepositoryPath, ()) -> RepositoryProps,
     DRAFTS: "/projects/{repository}/drafts" (RepositoryPath, ()) -> BranchesProps,
-    DRAFT: "/projects/{repository}/drafts/{...branch}" (BranchPath, ViewQuery) -> BranchProps,
+    DRAFT: "/projects/{repository}/drafts/{...branch}" (BranchPath, ()) -> BranchProps,
     DRAFT_VIDEO: "/projects/{repository}/changes/{video}/{...branch}" (BranchVideoPath, ()) -> VideoDiffProps,
-    COMMITS: "/projects/{repository}/commits/{...branch}" (BranchPath, CommitsQuery) -> CommitsProps,
+    COMMITS: "/projects/{repository}/commits/{...branch}" (BranchPath, ()) -> CommitsProps,
     COMMIT: "/projects/{repository}/commit/{commit}" (CommitPath, ()) -> CommitProps,
     HISTORY: "/projects/{repository}/history" (RepositoryPath, ()) -> HistoryProps,
-    VERSION: "/projects/{repository}/history/{version}" (VersionPath, ViewQuery) -> VersionProps,
+    VERSION: "/projects/{repository}/history/{version}" (VersionPath, ()) -> VersionProps,
     VERSION_VIDEO: "/projects/{repository}/history/{version}/changes/{video}" (VersionVideoPath, ()) -> VideoDiffProps,
-    TREE_ROOT: "/projects/{repository}/tree" (RepositoryPath, CodeQuery) -> CodeProps,
-    TREE: "/projects/{repository}/tree/{...path}" (CodePath, CodeQuery) -> CodeProps,
+    TREE_ROOT: "/projects/{repository}/tree" (RepositoryPath, ()) -> CodeProps,
+    TREE: "/projects/{repository}/tree/{...path}" (CodePath, ()) -> CodeProps,
     BLOB: "/projects/{repository}/blob/{...path}" (CodePath, ()) -> CodeProps,
-    REPOSITORY_BUILDS: "/projects/{repository}/builds" (RepositoryPath, BuildsQuery) -> RepositoryBuildsProps,
-    REPOSITORY_DEPLOYMENTS: "/projects/{repository}/deployments" (RepositoryPath, BuildsQuery) -> RepositoryDeploymentsProps,
-    BUILDS: "/builds" ((), BuildsQuery) -> BuildsProps,
-    DEPLOYMENTS: "/deployments" ((), BuildsQuery) -> DeploymentsProps,
+    REPOSITORY_BUILDS: "/projects/{repository}/builds" (RepositoryPath, ()) -> RepositoryBuildsProps,
+    REPOSITORY_DEPLOYMENTS: "/projects/{repository}/deployments" (RepositoryPath, ()) -> RepositoryDeploymentsProps,
+    BUILDS: "/builds" ((), ()) -> BuildsProps,
+    DEPLOYMENTS: "/deployments" ((), ()) -> DeploymentsProps,
     BUILD: "/projects/{repository}/builds/{commit}/{n}" (BuildPath, ()) -> BuildProps,
-    VIDEO: "/r/{...link}" (VideoPath, VideoQuery) -> VideoProps,
+    VIDEO: "/r/{...link}" (VideoPath, ()) -> VideoProps,
 }
 
 actions! {
@@ -149,6 +149,7 @@ actions! {
     RENAME_DRAFT: "/actions/draft/rename" (RenameDraft),
     PUBLISH_DRAFT: "/actions/draft/publish" (PublishDraft),
     CLOSE_DRAFT: "/actions/draft/close" (CloseDraft),
+    SHOW_COMMITS: "/actions/commits/show" (ShowCommits),
     RETRY_BUILD: "/actions/build/retry" (RetryBuild),
     SET_CODE_MODE: "/actions/code-mode" (SetCodeMode),
     SIGN_OUT: "/actions/sign-out" (SignOut),
@@ -202,6 +203,16 @@ pub struct CloseDraft {
     pub branch: String,
     /// The head of the draft that the page showed.
     pub commit: String,
+}
+
+/// Shows the newest commits of a branch: those that the page shows, and the next ones. It changes
+/// nothing on the server.
+#[derive(Deserialize, TS)]
+pub struct ShowCommits {
+    pub repository: String,
+    pub branch: String,
+    /// How many commits the page shows.
+    pub shown: f64,
 }
 
 /// Starts a new build of the commit of a build.
@@ -318,45 +329,6 @@ pub struct BuildPath {
 #[derive(Deserialize, Serialize, TS)]
 pub struct VideoPath {
     pub link: String,
-}
-
-/// The query of a draft page and of a version page: the tab that it shows.
-#[derive(Default, Deserialize, Serialize, TS)]
-#[ts(optional_fields = nullable)]
-pub struct ViewQuery {
-    pub view: Option<PageView>,
-}
-
-/// The query of the history of a branch.
-#[derive(Deserialize, Serialize, TS)]
-#[ts(optional_fields = nullable)]
-pub struct CommitsQuery {
-    /// How many commits come before the page.
-    pub offset: Option<f64>,
-}
-
-/// The query of the code browser: the tab, and the commit of the commits tab.
-#[derive(Default, Deserialize, Serialize, TS)]
-#[ts(optional_fields = nullable)]
-pub struct CodeQuery {
-    pub tab: Option<CodeTab>,
-    pub commit: Option<String>,
-}
-
-/// The query of a list of builds.
-#[derive(Deserialize, Serialize, TS)]
-#[ts(optional_fields = nullable)]
-pub struct BuildsQuery {
-    /// Only the builds before this time.
-    pub before: Option<String>,
-}
-
-/// The query of a video link.
-#[derive(Deserialize, Serialize, TS)]
-#[ts(optional_fields = nullable)]
-pub struct VideoQuery {
-    /// The second where the video starts.
-    pub t: Option<f64>,
 }
 
 data! {
@@ -539,7 +511,7 @@ data! {
         pub state: ChangeState,
         pub seconds: Option<f64>,
         pub text: Vec<ChangeSpan>,
-        /// The link that plays the video of this version from `seconds`.
+        /// The link that plays the video of this version.
         pub link: Option<String>,
     }
     /// What a version changes in a chapter.
@@ -552,7 +524,7 @@ data! {
         pub picture: bool,
         pub paragraphs: Vec<ParagraphChange>,
         pub fingerprint: BeforeAfter,
-        /// The link that plays the video of this version from the start of the chapter.
+        /// The link that plays the video of this version.
         pub link: Option<String>,
     }
     /// The hash of a part before a change and after it.
@@ -655,28 +627,15 @@ data! {
         pub video: Video,
         pub main: Option<String>,
     }
-    /// A place in the code browser of a repository: a folder, a file, or the commits of a ref.
+    /// A place in the code of a repository: a folder or a file, at a ref.
     pub struct CodeLocation {
         pub repo: String,
         #[serde(rename = "ref")]
         pub at: String,
-        pub tab: CodeTab,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub path: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub file: Option<String>,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        pub commit: Option<String>,
-    }
-    /// The tab of the code browser.
-    #[derive(Copy, Deserialize, PartialEq)]
-    pub enum CodeTab { Files, Commits }
-    /// The tab of a draft page and of a version page.
-    #[derive(Copy, Default, Deserialize, PartialEq)]
-    pub enum PageView {
-        #[default]
-        Changes,
-        Videos,
     }
     /// A video of one passed build, as the Videos tab of a draft or a version shows it: its title, the
     /// link that plays it, the URL of its thumbnail, its length in seconds (null when a chapter has no
@@ -690,7 +649,7 @@ data! {
         pub chapters: Vec<TabChapter>,
     }
     /// A chapter of a `TabVideo`: its heading, its start in seconds (null when a chapter before it has no
-    /// length) and the link that plays the video from that start.
+    /// length) and the link that plays the video.
     pub struct TabChapter {
         pub id: String,
         pub heading: String,
@@ -809,10 +768,8 @@ data! {
         /// The warning when the build used an older aula than the app.
         #[ts(optional = nullable)]
         pub behind: Option<String>,
-        /// The tab that the page shows.
-        pub view: PageView,
     }
-    /// The history of a branch of a repository.
+    /// The history of a branch of a repository, newest first: its first commits.
     pub struct CommitsProps {
         pub bar: TopBarData,
         pub repository: String,
@@ -823,9 +780,7 @@ data! {
         /// The branch of git: the id of the draft, or `main`.
         pub branch: String,
         pub commits: Vec<CommitRow>,
-        /// How many commits of the history come before this page.
-        pub offset: usize,
-        /// Whether older commits follow this page.
+        /// Whether the branch has older commits.
         pub has_more: bool,
     }
     /// The page of one commit.
@@ -863,8 +818,6 @@ data! {
         /// The videos of the version, or null until its build passes.
         pub current: Option<TabVideos>,
         pub changes: Option<Changes>,
-        /// The tab that the page shows.
-        pub view: PageView,
     }
     /// The page of the diff of one video of a draft or of a version.
     pub struct VideoDiffProps {

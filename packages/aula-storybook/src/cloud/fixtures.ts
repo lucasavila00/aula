@@ -504,7 +504,7 @@ const draftCurrent = (
       id: `chapter-${String(at + 1)}`,
       heading,
       start: at * 30,
-      link: `/r/demo-videos/first-video/?t=${String(at * 30)}`,
+      link: `/r/demo-videos/first-video/`,
     })),
   })),
 });
@@ -536,7 +536,6 @@ const draftHead = (repository: string, branch: string, commit: string) => ({
     { commit: "7c9d46d5a9f0e5d0c3b2a1f0e9d8c7b6a5f4e3d2", subject: "Retitle the first video" },
     { commit, subject: "Add the docs page and its screenshots" },
   ],
-  view: "videos" as const,
 });
 export const branchEmptyWriter: BranchProps = {
   ...page(projectPath("demo-videos")),
@@ -877,10 +876,9 @@ const noChanges: Changes = {
   videos: scriptChanges.videos.filter((video) => video.state === "same"),
 };
 
-export const branchChanges: BranchProps = { ...branchTypicalWriter, changes: scriptChanges, view: "changes" };
+export const branchChanges: BranchProps = { ...branchTypicalWriter, changes: scriptChanges };
 export const branchFirstVersion: BranchProps = {
   ...branchTypicalWriter,
-  view: "changes",
   changesFrom: "nothing",
   changes: firstVersionChanges,
 };
@@ -888,14 +886,12 @@ export const branchChangesCodeMode: BranchProps = {
   ...branchTypicalWriter,
   ...page(projectPath("demo-videos"), { codeMode: true }),
   changes: scriptChanges,
-  view: "changes",
 };
 export const branchChangesWholeAndRemoved: BranchProps = {
   ...branchTypicalWriter,
   changes: otherChanges,
-  view: "changes",
 };
-export const branchNoChange: BranchProps = { ...branchTypicalWriter, changes: noChanges, view: "changes" };
+export const branchNoChange: BranchProps = { ...branchTypicalWriter, changes: noChanges };
 export const branchOlderAula: BranchProps = {
   ...branchTypicalWriter,
   behind: BEHIND,
@@ -946,7 +942,6 @@ export const commitsTypicalWriter: CommitsProps = {
   name: "Add the docs page and its screenshots",
   branch: "feature/add-docs",
   commits: typicalCommits,
-  offset: 0,
   hasMore: false,
 };
 export const commitsCodeModeOff: CommitsProps = {
@@ -960,7 +955,6 @@ export const commitsEmptyWriter: CommitsProps = {
   name: "Add the docs page and its screenshots",
   branch: "feature/add-docs",
   commits: [],
-  offset: 0,
   hasMore: false,
 };
 export const commitsMoreWriter: CommitsProps = {
@@ -970,18 +964,7 @@ export const commitsMoreWriter: CommitsProps = {
   name: "main",
   branch: "main",
   commits: mainCommits,
-  offset: 0,
   hasMore: true,
-};
-export const commitsLaterPageWriter: CommitsProps = {
-  ...page(projectPath("demo-videos")),
-  repository: "demo-videos",
-  repositoryName: projectName("demo-videos"),
-  name: "main",
-  branch: "main",
-  commits: mainCommits.slice(1),
-  offset: 30,
-  hasMore: false,
 };
 export const commitsLongNames: CommitsProps = {
   ...page(projectPath(longRepository), { user: LONG_AUTHOR }),
@@ -998,7 +981,6 @@ export const commitsLongNames: CommitsProps = {
       passed,
     ),
   ],
-  offset: 0,
   hasMore: false,
 };
 
@@ -1121,17 +1103,17 @@ export const commitLongNames: CommitProps = {
 export const codeEmptyWriter: CodeProps = {
   ...page(projectPath("empty-repo")),
   repository: "empty-repo",
-  location: { repo: "empty-repo", ref: "main", tab: "files" },
+  location: { repo: "empty-repo", ref: "main" },
 };
 export const codeTreeWriter: CodeProps = {
   ...page(projectPath("demo-videos")),
   repository: "demo-videos",
-  location: { repo: "demo-videos", ref: "main", tab: "files", path: "src" },
+  location: { repo: "demo-videos", ref: "main", path: "src" },
 };
 export const codeFileWriter: CodeProps = {
   ...page(projectPath("demo-videos")),
   repository: "demo-videos",
-  location: { repo: "demo-videos", ref: "main", tab: "files", path: "src", file: "src/pages.tsx" },
+  location: { repo: "demo-videos", ref: "main", path: "src", file: "src/pages.tsx" },
 };
 export const codeLongNames: CodeProps = {
   ...page(projectPath(longRepository), { user: LONG_AUTHOR }),
@@ -1139,7 +1121,6 @@ export const codeLongNames: CodeProps = {
   location: {
     repo: longRepository,
     ref: "main",
-    tab: "files",
     path: longFile.slice(0, longFile.lastIndexOf("/")),
     file: longFile,
   },
@@ -1476,7 +1457,6 @@ export const versionTypicalWriter: VersionProps = {
     { id: "compound-interest", title: "Compound interest", chapters: ["The doubling example", "The formula"] },
   ]),
   changes: scriptChanges,
-  view: "changes",
 };
 export const versionWholeAndRemoved: VersionProps = {
   ...versionTypicalWriter,
@@ -1646,7 +1626,7 @@ const liquidityVideos = (commit: string, count: number, time: string): TabVideos
       id: chapter,
       heading,
       start,
-      link: `/r/finance/@${commit}/${id}/?t=${String(start)}`,
+      link: `/r/finance/@${commit}/${id}/`,
     })),
   })),
 });
@@ -1675,7 +1655,6 @@ const liquidityDraft = (count: number, codeMode: boolean): BranchProps => ({
   changes: scriptChanges,
   changesFrom: "version 2",
   refused: null,
-  view: "videos",
 });
 const liquidityFailed = (codeMode: boolean): BranchProps => ({
   ...liquidityDraft(3, codeMode),
@@ -1721,5 +1700,4 @@ export const designVersion: VersionProps = {
   check: passed,
   current: liquidityVideos(DEMO_MAIN, 3, "2026-12-21T15:02:00Z"),
   changes: scriptChanges,
-  view: "videos",
 };
