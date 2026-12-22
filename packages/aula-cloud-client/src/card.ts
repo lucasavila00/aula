@@ -13,13 +13,13 @@
 // again, one time for each click on Play. The card itself loads no script of the media origin and puts none of its HTML in its own
 // document.
 
-import { type Card, Parsers, readPlayerMessage } from "aula-cloud-core";
+import { Parsers, readPlayerMessage, type Shown } from "aula-cloud-core";
 import { settled } from "aula-engine/errors";
 
 import { CARD_REFUSED, CARD_RESULT, cardView, element, type CardActions } from "./card-view.ts";
 
 /** What a tool call answers: its text, and whether it refused. */
-interface ToolResult<T = { readonly cards?: readonly Card[] | null | undefined }> {
+interface ToolResult<T = Shown> {
   readonly content?: readonly { readonly type: string; readonly text?: string | null | undefined }[] | null | undefined;
   readonly structuredContent?: T | null | undefined;
   readonly isError?: boolean | null | undefined;

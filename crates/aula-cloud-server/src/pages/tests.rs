@@ -15,15 +15,9 @@ use tempfile::TempDir;
 use tower::ServiceExt as _;
 use url::Url;
 
-use super::PAGES;
 use crate::server::{Server, router};
 use crate::settings::{Limits, Origin, Settings, Sources};
 use crate::web_app::WebApp;
-
-#[test]
-fn each_page_of_the_contract_has_a_handler() {
-    assert_eq!(PAGES.pages().collect::<Vec<_>>(), aula_cloud_contract::PAGES);
-}
 
 struct Install {
     server: Arc<Server>,

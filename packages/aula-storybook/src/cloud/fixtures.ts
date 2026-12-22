@@ -22,10 +22,11 @@ import type {
   ErrorProps,
   HistoryProps,
   TabVideos,
+  TopBarData,
+  TopBarLevel,
   BuildDetail,
   BuildProps,
   BuildRow,
-  PageProps,
   RepositoryBuildsProps,
   RepositoryDeploymentsProps,
   RepositoryProps,
@@ -38,7 +39,6 @@ import type {
   VideosProps,
 } from "aula-cloud-core";
 import { ARTIFACTS_API, changesLine, cloudApp } from "aula-cloud-core";
-import type { TopBarLevel } from "aula-ui/data";
 
 import type { HttpCapability } from "../../../aula-cloud-client/src/capabilities.ts";
 
@@ -275,7 +275,7 @@ export const storyHttp = storyHttpOf(mockRepos);
 const BEHIND =
   "Made with aula 0.38.0. This app is on 0.41.0, so this video misses newer player features. Update @beff/aula-cli to 0.41.0.";
 
-type PageBase = Pick<PageProps, "bar">;
+type PageBase = { readonly bar: TopBarData };
 
 type PageOptions = {
   readonly user?: string | null | undefined;

@@ -18,8 +18,8 @@ pub mod view;
 use std::io::Read as _;
 use std::sync::{Arc, LazyLock};
 
-use aula_cloud_contract::ErrorProps;
-use aula_inertia::{App, Fault, Inertia, Reply, away, failure};
+use aula_cloud_contract::{Actions, ErrorProps, Pages, web_app};
+use aula_inertia::{App, Fault, Inertia, Reply, action_handler, away, failure, page_handler};
 use axum::extract::{Request, State};
 use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, header};
 use axum::response::{IntoResponse as _, Response};
@@ -39,35 +39,39 @@ pub struct WebApp {
 
 /// The pages and the actions, each with its handler.
 pub static PAGES: LazyLock<Inertia<WebApp>> = LazyLock::new(|| {
-    Inertia::new()
-        .page(aula_cloud_contract::VIDEOS, projects::videos)
-        .page(aula_cloud_contract::REPOSITORY, projects::repository)
-        .page(aula_cloud_contract::DRAFTS, drafts::drafts)
-        .page(aula_cloud_contract::DRAFT, drafts::draft)
-        .page(aula_cloud_contract::DRAFT_VIDEO, drafts::video)
-        .page(aula_cloud_contract::COMMITS, drafts::commits)
-        .page(aula_cloud_contract::COMMIT, drafts::commit)
-        .page(aula_cloud_contract::HISTORY, history::history)
-        .page(aula_cloud_contract::VERSION, history::version)
-        .page(aula_cloud_contract::VERSION_VIDEO, history::video)
-        .page(aula_cloud_contract::TREE_ROOT, code::root)
-        .page(aula_cloud_contract::TREE, code::folder)
-        .page(aula_cloud_contract::BLOB, code::file)
-        .page(aula_cloud_contract::REPOSITORY_BUILDS, builds::repository_builds)
-        .page(aula_cloud_contract::REPOSITORY_DEPLOYMENTS, builds::repository_deployments)
-        .page(aula_cloud_contract::BUILDS, builds::builds)
-        .page(aula_cloud_contract::DEPLOYMENTS, builds::deployments)
-        .page(aula_cloud_contract::BUILD, builds::build)
-        .page(aula_cloud_contract::VIDEO, video::video)
-        .action(aula_cloud_contract::CREATE_PROJECT, actions::create)
-        .action(aula_cloud_contract::RENAME_PROJECT, actions::rename)
-        .action(aula_cloud_contract::ARCHIVE_PROJECT, actions::archive)
-        .action(aula_cloud_contract::RENAME_DRAFT, actions::rename_draft)
-        .action(aula_cloud_contract::CLOSE_DRAFT, actions::close)
-        .action(aula_cloud_contract::PUBLISH_DRAFT, actions::publish)
-        .action(aula_cloud_contract::RETRY_BUILD, actions::retry)
-        .action(aula_cloud_contract::SET_CODE_MODE, actions::code_mode)
-        .action(aula_cloud_contract::SIGN_OUT, session::sign_out)
+    let pages = Pages {
+        VIDEOS: page_handler(projects::videos),
+        REPOSITORY: page_handler(projects::repository),
+        DRAFTS: page_handler(drafts::drafts),
+        DRAFT: page_handler(drafts::draft),
+        DRAFT_VIDEO: page_handler(drafts::video),
+        COMMITS: page_handler(drafts::commits),
+        COMMIT: page_handler(drafts::commit),
+        HISTORY: page_handler(history::history),
+        VERSION: page_handler(history::version),
+        VERSION_VIDEO: page_handler(history::video),
+        TREE_ROOT: page_handler(code::root),
+        TREE: page_handler(code::folder),
+        BLOB: page_handler(code::file),
+        REPOSITORY_BUILDS: page_handler(builds::repository_builds),
+        REPOSITORY_DEPLOYMENTS: page_handler(builds::repository_deployments),
+        BUILDS: page_handler(builds::builds),
+        DEPLOYMENTS: page_handler(builds::deployments),
+        BUILD: page_handler(builds::build),
+        VIDEO: page_handler(video::video),
+    };
+    let actions = Actions {
+        CREATE_PROJECT: action_handler(actions::create),
+        RENAME_PROJECT: action_handler(actions::rename),
+        ARCHIVE_PROJECT: action_handler(actions::archive),
+        RENAME_DRAFT: action_handler(actions::rename_draft),
+        CLOSE_DRAFT: action_handler(actions::close),
+        PUBLISH_DRAFT: action_handler(actions::publish),
+        RETRY_BUILD: action_handler(actions::retry),
+        SET_CODE_MODE: action_handler(actions::code_mode),
+        SIGN_OUT: action_handler(session::sign_out),
+    };
+    web_app(pages, actions)
 });
 
 impl App for WebApp {

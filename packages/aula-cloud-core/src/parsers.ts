@@ -2,49 +2,9 @@
 // build:parsers`). Contract 1 between aula-cloud and the aula of a video: the build API (the JSON
 // bodies of the narration service and the metadata file of `aula build`) and the player API (the
 // host data `aula-host.json` and the lite start data, the `aula-lite` element); contract.ts reads
-// them. The web app (app.ts): the props of each page, the body of each action, and the query and
-// the path parameters of the pages.
+// them. The parsers of the web app are in generated/contract.ts.
 
 import parse from "../generated/parser.js";
-import type {
-  ArchiveProject,
-  CloseDraft,
-  CodeSearch,
-  CommitsSearch,
-  CreateProject,
-  BuildParams,
-  BuildsSearch,
-  PublishDraft,
-  RenameDraft,
-  RenameProject,
-  RetryBuild,
-  SetCodeMode,
-  SignOut,
-  VersionParams,
-  VersionVideoParams,
-  VideoSearch,
-  ViewSearch,
-} from "./actions.ts";
-import type {
-  AuthorizeProps,
-  BranchesProps,
-  BranchProps,
-  BuildsProps,
-  CodeProps,
-  CommitProps,
-  CommitsProps,
-  DeploymentsProps,
-  ErrorProps,
-  HistoryProps,
-  BuildProps,
-  RepositoryBuildsProps,
-  RepositoryDeploymentsProps,
-  RepositoryProps,
-  VersionProps,
-  VideoDiffProps,
-  VideoProps,
-  VideosProps,
-} from "./pages.ts";
 import type { Snapshot } from "./snapshot.ts";
 
 /** A cue before the host picks a voice. */
@@ -206,39 +166,4 @@ export const Parsers = parse.buildParsers<{
   Watched: Watched;
   PlayerMessage: PlayerMessage;
   Snapshot: Snapshot;
-  AuthorizeProps: AuthorizeProps;
-  VideosProps: VideosProps;
-  RepositoryProps: RepositoryProps;
-  CodeProps: CodeProps;
-  BranchesProps: BranchesProps;
-  BranchProps: BranchProps;
-  CommitsProps: CommitsProps;
-  CommitProps: CommitProps;
-  BuildsProps: BuildsProps;
-  RepositoryBuildsProps: RepositoryBuildsProps;
-  DeploymentsProps: DeploymentsProps;
-  RepositoryDeploymentsProps: RepositoryDeploymentsProps;
-  BuildProps: BuildProps;
-  HistoryProps: HistoryProps;
-  VersionProps: VersionProps;
-  VideoProps: VideoProps;
-  VideoDiffProps: VideoDiffProps;
-  ErrorProps: ErrorProps;
-  CreateProject: CreateProject;
-  ArchiveProject: ArchiveProject;
-  RenameDraft: RenameDraft;
-  RenameProject: RenameProject;
-  PublishDraft: PublishDraft;
-  CloseDraft: CloseDraft;
-  RetryBuild: RetryBuild;
-  SetCodeMode: SetCodeMode;
-  SignOut: SignOut;
-  CommitsSearch: CommitsSearch;
-  CodeSearch: CodeSearch;
-  BuildsSearch: BuildsSearch;
-  VideoSearch: VideoSearch;
-  ViewSearch: ViewSearch;
-  VersionParams: VersionParams;
-  VersionVideoParams: VersionVideoParams;
-  BuildParams: BuildParams;
 }>();

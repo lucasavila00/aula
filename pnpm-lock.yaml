@@ -202,9 +202,10 @@ importers:
       aula-inertia:
         specifier: workspace:*
         version: link:../aula-inertia
-      aula-ui:
+    devDependencies:
+      aula-engine:
         specifier: workspace:*
-        version: link:../aula-ui
+        version: link:../aula-engine
 
   packages/aula-engine:
     dependencies:
@@ -447,15 +448,15 @@ importers:
 
   packages/aula-ui:
     dependencies:
-      '@beff/client':
-        specifier: ^1.0.1
-        version: 1.0.1
       '@cloudflare/kumo':
         specifier: 2.22.0
         version: 2.22.0(@date-fns/tz@1.5.0)(@phosphor-icons/react@2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.3)(date-fns@4.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)
       '@phosphor-icons/react':
         specifier: 2.1.10
         version: 2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      aula-cloud-core:
+        specifier: workspace:*
+        version: link:../aula-cloud-core
       react:
         specifier: ^19.3.1
         version: 19.3.1

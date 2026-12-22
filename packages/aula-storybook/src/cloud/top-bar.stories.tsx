@@ -3,7 +3,7 @@
 // the options menu open. Look at each at 1280 px and at 375 px: below 640 px the menu
 // is a bottom sheet. The draft and the version are pages of the live install (real.ts).
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import type { TopBarData, TopBarLevel } from "aula-ui/data";
+import type { TopBarData, TopBarLevel } from "aula-cloud-core";
 
 import { Build, Repository, Video, Version, Branch } from "../../../aula-cloud-client/src/pages.tsx";
 

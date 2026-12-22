@@ -52,7 +52,13 @@ The setting `speech` has the URL of [`crates/phonon-native-en`](../../crates/pho
 
 ## The types of the pages
 
-The pages and the actions of the server are Rust types in [`crates/aula-cloud-contract`](../../crates/aula-cloud-contract), which writes them as TypeScript. The web app has its own types until it uses these ([#2573](https://github.com/lucasavila00/aula/issues/2573)).
+The pages and the actions of the server are Rust types in [`crates/aula-cloud-contract`](../../crates/aula-cloud-contract), the one source of both sides. `pnpm install` writes them as TypeScript, with a parser of each and the table of the paths, and the web app is made from that file.
+
+- A change of a field in Rust gives a type error in the web app.
+- A page or an action with no handler does not compile.
+- The browser checks the props of each page with these parsers.
+
+The data of [the build and play contract](../contracts/build-play.md) is not in this crate: the player and the CLI also read it.
 
 ## No caches
 
