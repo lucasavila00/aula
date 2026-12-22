@@ -42,6 +42,7 @@ After a change to the JavaScript, the WebAssembly or the player, run the last tw
 build stops when `dist` is not there, or when git does not give the commit.
 
 `pnpm test build-host` makes the files and runs the tests: they compare each command with the Node
-CLI. No test uses the internet.
+CLI, and run the tests of the CLI that start it (the tag `program` of Vitest) with this program. No
+test uses the internet.
 
 <!-- cargo-rdme end -->

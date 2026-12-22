@@ -122,6 +122,7 @@ export function testsIn(folder?: string): ViteUserConfig {
     plugins: [rawText(), aulaFiles()],
     test: {
       exclude: EXCLUDE,
+      tags: [{ name: "program", description: "Starts aula as a program (packages/aula-cli/test/program.ts)." }],
       // A test or a hook that hangs fails with its name in the log. A slow test sets its own, larger
       // timeout.
       testTimeout: 5_000,

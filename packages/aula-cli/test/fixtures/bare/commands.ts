@@ -7,7 +7,8 @@ import * as fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
-import { type Command, compareRan, linkCache, NO_PROGRAMS, NODE_CLI, ran, repositoryIn } from "./ways.ts";
+import { type Command, NODE_CLI } from "../../program.ts";
+import { compareRan, linkCache, NO_PROGRAMS, ran, repositoryIn } from "./ways.ts";
 
 const CLI_PACKAGE = new URL("../../../package.json", import.meta.url);
 

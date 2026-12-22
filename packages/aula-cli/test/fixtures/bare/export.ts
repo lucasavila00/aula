@@ -6,7 +6,8 @@ import * as fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
-import { type Command, compareFiles, linkCache, NODE_CLI, type Ran, ran, ROOT, ROUNDING } from "./ways.ts";
+import { type Command, NODE_CLI } from "../../program.ts";
+import { compareFiles, linkCache, type Ran, ran, ROOT, ROUNDING } from "./ways.ts";
 
 /** An ffmpeg that encodes with no loss, with the next one on the PATH: the encoder can make a difference
  * of 1 in a frame a difference of 40 in the video. */

@@ -8,9 +8,9 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { expect, test } from "vitest";
+import { AULA, AULA_ARGS } from "./program.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
-const CLI = fileURLToPath(new URL("../src/cli.ts", import.meta.url));
 const FIXTURES = path.join(ROOT, "fixtures");
 
 /** Runs `aula` with `args` in `cwd`: its exit code, stdout and stderr. */
@@ -18,7 +18,7 @@ function run(
   cwd: string,
   args: readonly string[],
 ): { status: number | null | undefined; stdout: string; stderr: string } {
-  const ran = spawnSync("node", [CLI, ...args], { cwd, encoding: "utf8" });
+  const ran = spawnSync(AULA, [...AULA_ARGS, ...args], { cwd, encoding: "utf8" });
   return { status: ran.status, stdout: ran.stdout, stderr: ran.stderr };
 }
 
@@ -58,14 +58,17 @@ async function repositoryWithChapter(theme: string, chapter: string): Promise<st
   return folder;
 }
 
-test("aula check, timeline and preview on fixtures print the short output", { timeout: 300_000 }, async () => {
-  await using temp = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-short-output-"));
-  const out = path.join(temp.path, "out");
+test(
+  "aula check, timeline and preview on fixtures print the short output",
+  { timeout: 300_000, tags: "program" },
+  async () => {
+    await using temp = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-short-output-"));
+    const out = path.join(temp.path, "out");
 
-  const check = run(FIXTURES, ["check"]);
-  expect(check).toEqual({
-    status: 0,
-    stdout: `bank-funding-and-solvency/a-bank-in-two-columns.ts
+    const check = run(FIXTURES, ["check"]);
+    expect(check).toEqual({
+      status: 0,
+      stdout: `bank-funding-and-solvency/a-bank-in-two-columns.ts
   229:13 warning[layout-frame]: out of the safe area: a Dot
          fix: move it into the safe area: the frame less the margin of the camera modes on each side, and clear of the docked heading by the same margin (see Safe area in the Chapters page)
 bank-funding-and-solvency/how-a-run-feeds-itself.ts
@@ -82,21 +85,21 @@ voice-phonon: 0 errors, 0 warnings, 0 open moves, 1 notes
 fixtures: 24 videos, 0 errors, 1 warnings, 6 open moves, 4 notes, 1 draft skipped
 next: aula timeline --video bank-funding-and-solvency
 `,
-    stderr: "",
-  });
+      stderr: "",
+    });
 
-  const one = run(FIXTURES, ["check", "--video", "two-columns"]);
-  expect(one).toEqual({
-    status: 0,
-    stdout: `two-columns: 0 errors, 0 warnings, 0 open moves, 0 notes
+    const one = run(FIXTURES, ["check", "--video", "two-columns"]);
+    expect(one).toEqual({
+      status: 0,
+      stdout: `two-columns: 0 errors, 0 warnings, 0 open moves, 0 notes
 `,
-    stderr: "",
-  });
+      stderr: "",
+    });
 
-  const timeline = run(FIXTURES, ["timeline", "--video", "two-columns"]);
-  expect(timeline).toEqual({
-    status: 0,
-    stdout: `# Two Columns
+    const timeline = run(FIXTURES, ["timeline", "--video", "two-columns"]);
+    expect(timeline).toEqual({
+      status: 0,
+      stdout: `# Two Columns
 
 A tiny example project for tests: one balance sheet, a few seconds of video. Colours: assets teal, liabilities blue, equity gold.
 
@@ -124,23 +127,24 @@ Pace: 115 words a minute (23 words in 11.9 s)
 
 two-columns: 0 errors, 0 warnings, 0 open moves, 0 notes
 `,
-    stderr: "",
-  });
+      stderr: "",
+    });
 
-  const previewLight = run(FIXTURES, ["preview", out, "--video", "light-theme"]);
-  expect(previewLight).toEqual({
-    status: 0,
-    stdout: `${out}/title: stills/sheet-00.png, motion/sheet-00.png
+    const previewLight = run(FIXTURES, ["preview", out, "--video", "light-theme"]);
+    expect(previewLight).toEqual({
+      status: 0,
+      stdout: `${out}/title: stills/sheet-00.png, motion/sheet-00.png
 ${out}/ink-on-paper: stills/sheet-00.png, motion/sheet-00..01.png
 ${out}/thumbnail.png
 `,
-    stderr: "",
-  });
-});
+      stderr: "",
+    });
+  },
+);
 
 test(
   "a repository with one error prints the finding once, the count line and the next line",
-  { timeout: 120_000 },
+  { timeout: 120_000, tags: "program" },
   async () => {
     const folder = await fs.mkdtemp(path.join(os.tmpdir(), "aula-short-output-"));
     try {
@@ -204,13 +208,16 @@ const ruleTheme = (findings: number): string => `export default {
 };
 `;
 
-test("a repository with 4 warnings of one code prints the fix once", { timeout: 120_000 }, async () => {
-  const folder = await repositoryWithChapter(ruleTheme(4), CHAPTER);
-  try {
-    const ran = run(folder, ["check"]);
-    expect(ran).toEqual({
-      status: 0,
-      stdout: `chapter.ts
+test(
+  "a repository with 4 warnings of one code prints the fix once",
+  { timeout: 120_000, tags: "program" },
+  async () => {
+    const folder = await repositoryWithChapter(ruleTheme(4), CHAPTER);
+    try {
+      const ran = run(folder, ["check"]);
+      expect(ran).toEqual({
+        status: 0,
+        stdout: `chapter.ts
   5:12 warning[layout-frame]: out of the safe area: dot 1
        fix: move it into the safe area
   5:12 warning[layout-frame]: out of the safe area: dot 2
@@ -219,20 +226,24 @@ test("a repository with 4 warnings of one code prints the fix once", { timeout: 
 one: 0 errors, 4 warnings, 0 open moves, 0 notes
 next: aula timeline --video one
 `,
-      stderr: "",
-    });
-  } finally {
-    await fs.rm(folder, { recursive: true, force: true });
-  }
-});
+        stderr: "",
+      });
+    } finally {
+      await fs.rm(folder, { recursive: true, force: true });
+    }
+  },
+);
 
-test("a repository with 6 findings of one code caps the code and names --json", { timeout: 120_000 }, async () => {
-  const folder = await repositoryWithChapter(ruleTheme(6), CHAPTER);
-  try {
-    const ran = run(folder, ["check"]);
-    expect(ran).toEqual({
-      status: 0,
-      stdout: `chapter.ts
+test(
+  "a repository with 6 findings of one code caps the code and names --json",
+  { timeout: 120_000, tags: "program" },
+  async () => {
+    const folder = await repositoryWithChapter(ruleTheme(6), CHAPTER);
+    try {
+      const ran = run(folder, ["check"]);
+      expect(ran).toEqual({
+        status: 0,
+        stdout: `chapter.ts
   5:12 warning[layout-frame]: out of the safe area: dot 1
        fix: move it into the safe area
   5:12 warning[layout-frame]: out of the safe area: dot 2
@@ -243,9 +254,10 @@ test("a repository with 6 findings of one code caps the code and names --json", 
 one: 0 errors, 6 warnings, 0 open moves, 0 notes
 next: aula timeline --video one
 `,
-      stderr: "",
-    });
-  } finally {
-    await fs.rm(folder, { recursive: true, force: true });
-  }
-});
+        stderr: "",
+      });
+    } finally {
+      await fs.rm(folder, { recursive: true, force: true });
+    }
+  },
+);

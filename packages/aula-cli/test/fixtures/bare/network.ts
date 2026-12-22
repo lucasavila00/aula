@@ -13,7 +13,8 @@ import { assetCache } from "aula-voice/node";
 
 import { speechWav } from "../speech-wav.ts";
 import { startServer, type TestServer } from "./server.ts";
-import { type Command, compareRan, NO_PROGRAMS, NODE_CLI, type Ran, ran, repositoryIn } from "./ways.ts";
+import { type Command, NODE_CLI } from "../../program.ts";
+import { compareRan, NO_PROGRAMS, type Ran, ran, repositoryIn } from "./ways.ts";
 
 /** What the server does with a request of a file: it gives the file, other bytes, or an error. */
 type Mode = "good" | "wrong" | "down";

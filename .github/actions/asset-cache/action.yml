@@ -6,7 +6,7 @@ description: >
 inputs:
   files:
     description: >
-      The set of files that the job reads: vitest, lint, web, bench or build-host. The cache saves only
+      The set of files that the job reads: vitest, lint, web, bench or program. The cache saves only
       on a miss, so jobs that read other sets of files have their own keys.
     required: true
 

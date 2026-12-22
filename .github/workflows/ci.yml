@@ -142,7 +142,9 @@ jobs:
         timeout-minutes: 7
 
   # `pnpm test build-host`: the tests of crates/aula-build and crates/aula-cli. Its own job: they link
-  # V8, and they need the Node packages and the engine components, to compare them with the Node CLI.
+  # V8, and they need the Node packages and the engine components: they compare the two programs, and run
+  # the tests of Vitest that start the CLI (the tag `program`) with the aula program. The job `vitest` runs
+  # these with the Node CLI.
   build-host:
     needs: [changes, engine]
     if: ${{ !cancelled() && !failure() && needs.changes.outputs.rust == 'true' }}
@@ -160,11 +162,11 @@ jobs:
         timeout-minutes: 2
       - uses: ./.github/actions/asset-cache
         with:
-          files: build-host
+          files: program
       - uses: ./.github/actions/ffmpeg
         timeout-minutes: 2
       - run: pnpm test build-host
-        timeout-minutes: 7
+        timeout-minutes: 8
 
   # `pnpm test vitest`: the Vitest projects (node, dom, the narration tests and the kit) in one
   # run, so the long narration files share the workers with the other files. When the change

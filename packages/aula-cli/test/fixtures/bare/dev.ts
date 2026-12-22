@@ -16,7 +16,8 @@ import { setTimeout as sleep } from "node:timers/promises";
 import type { SiteListJson } from "aula-engine";
 
 import { startServer } from "./server.ts";
-import { type Command, compareRan, NO_PROGRAMS, NODE_CLI, ran, repositoryIn } from "./ways.ts";
+import { type Command, NODE_CLI } from "../../program.ts";
+import { compareRan, NO_PROGRAMS, ran, repositoryIn } from "./ways.ts";
 
 type Env = Readonly<Record<string, string>>;
 
