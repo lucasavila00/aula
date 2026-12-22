@@ -1,7 +1,8 @@
-// What the tests of aula-cloud (tests/cloud.spec.ts, tests/cloud-sign-in.spec.ts) use: a real Keycloak in
+// What the tests of aula-cloud (tests/cloud.spec.ts, tests/cloud-sign-in.spec.ts,
+// tests/cloud-git.spec.ts) use: a real Keycloak in
 // Docker (the realm of keycloak/), an install of the server of the Playwright project, a fake of aula's
 // CDN, a fake npm registry that has the packed aula, a fake GitHub that has the release of its program,
-// the sign-in of an MCP client at the OAuth server of the app, and the calls of the MCP server.
+// the sign-in of an MCP client at the OAuth server of the app, and the calls of the MCP server and of git.
 //
 // There are two servers, and the option `server` of the project chooses one:
 // - `wrangler`: the Cloudflare Worker. The install is a company's: a copy of example/ of the packed
@@ -14,7 +15,7 @@
 // both servers serve the app at http://localhost:8787. So the cloud projects of
 // playwright.config.ts run one test at a time, in one worker: the fixture `cloud` packs the
 // packages and starts Keycloak one time.
-import { execFileSync, spawn, type SpawnOptions } from "node:child_process";
+import { execFileSync, spawn, spawnSync, type SpawnOptions } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { once } from "node:events";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
@@ -264,7 +265,7 @@ export async function installImage(app: string, issuer: string, limits = LIMITS,
         language: "en",
         data: "/data",
         builds: "/builds",
-        narration: { provider: "phonon-native", url: "http://127.0.0.1:8788" },
+        speech: "http://127.0.0.1:8080",
         limits: { buildsPerPersonPerHour: limits.buildsPerPersonPerHour, buildsAtOnce: limits.buildsAtOnce },
         sources,
       },
@@ -567,7 +568,7 @@ export const test = base.extend<object, { server: CloudServer; cloud: Cloud }>({
 });
 
 /** The last step of cloud.spec.ts that the image can do. Each pull request of its server moves it on. */
-const LAST_STEP = "/signed-out answers with no session, and does not send the browser to the issuer";
+const LAST_STEP = "the MCP server says how to use the app: its instructions and the tool descriptions";
 
 /** Runs a step of the long test of cloud.spec.ts. */
 export type Step = (title: string, body: () => Promise<void>) => Promise<void>;
@@ -876,4 +877,76 @@ export const mcp = (bearer: string | null | undefined, method: string, params: o
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
   });
 
-/** A call of the MCP server, with the token `bearer`. */
+/** The answer of the tool `name`: its text, and whether it refused. */
+export async function tool(bearer: string, name: string, args: object): Promise<{ text: string; refused: boolean }> {
+  const answer = await mcp(bearer, "tools/call", { name, arguments: args });
+  expect(answer.status).toBe(200);
+  const body = await answer.text();
+  // A JSON answer, or a stream of server-sent events with one message.
+  const json =
+    body
+      .split("\n")
+      .find((line) => line.startsWith("data: "))
+      ?.slice("data: ".length) ?? body;
+  const result: unknown = Reflect.get(Object(JSON.parse(json)), "result");
+  const content: unknown = Reflect.get(Object(result), "content");
+  const text = Array.isArray(content) ? String(Reflect.get(Object(content[0]), "text")) : "";
+  return { text, refused: Reflect.get(Object(result), "isError") === true };
+}
+
+/** The git URL, write token and clone command that the tool `remote` gives for `repository`. The
+ * URL is plain, and the token is in the Authorization header of the command. */
+export async function remoteGit(
+  bearer: string,
+  repository: string,
+): Promise<{ url: string; token: string; command: string }> {
+  const { text, refused } = await tool(bearer, "remote", { repository });
+  expect(refused, text).toBe(false);
+  const url = new RegExp(`${APP}/git/${repository}\\.git`).exec(text)?.[0];
+  if (url == null) throw new Error(`the tool remote gave no git URL: ${text}`);
+  const command = /^git clone -c .+$/m.exec(text)?.[0];
+  if (command == null) throw new Error(`the tool remote gave no clone command: ${text}`);
+  const writeToken = /Authorization: Bearer ([^"]+)"/.exec(command)?.[1];
+  if (writeToken == null) throw new Error(`the clone command of remote has no write token: ${text}`);
+  expect(url).not.toContain("@");
+  expect(url).not.toContain(writeToken);
+  expect(command).toContain(`http.${APP}/git/.extraHeader="Authorization: Bearer ${writeToken}"`);
+  return { url, token: writeToken, command };
+}
+
+/** The environment of `git` in `cwd`, with no config of this machine or of a person: the
+ * clone command of `remote` sets the user.name and user.email of each clone. */
+function gitEnv() {
+  return {
+    ...process.env,
+    GIT_CONFIG_GLOBAL: "/dev/null",
+    GIT_CONFIG_NOSYSTEM: "1",
+    GIT_TERMINAL_PROMPT: "0",
+  };
+}
+
+/** `git` in `cwd`, with no config of this machine: its exit code and its output. */
+export function git(cwd: string, ...args: string[]): { status: number | null | undefined; output: string } {
+  const done = spawnSync("git", args, { cwd, env: gitEnv(), encoding: "utf8", timeout: 60_000 });
+  return { status: done.status, output: done.stdout + done.stderr };
+}
+
+/** `git` that must succeed: its standard output, trimmed. */
+export function gitOk(cwd: string, ...args: string[]): string {
+  const { status, output } = git(cwd, ...args);
+  expect(status, `git ${args.join(" ")}\n${output}`).toBe(0);
+  return output.trim();
+}
+
+/** A shell script that runs a command the tool `remote` gave, in `cwd`. */
+function gitShell(cwd: string, script: string): { status: number | null | undefined; output: string } {
+  const done = spawnSync("sh", ["-c", script], { cwd, env: gitEnv(), encoding: "utf8", timeout: 60_000 });
+  return { status: done.status, output: done.stdout + done.stderr };
+}
+
+/** A shell script that runs a git command: its standard output, trimmed. */
+export function gitShellOk(cwd: string, script: string): string {
+  const { status, output } = gitShell(cwd, script);
+  expect(status, `${script}\n${output}`).toBe(0);
+  return output.trim();
+}

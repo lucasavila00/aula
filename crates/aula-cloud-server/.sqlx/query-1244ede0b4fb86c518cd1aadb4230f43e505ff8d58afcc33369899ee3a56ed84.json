@@ -1,0 +1,38 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT oauth_grants.\"user\", oauth_grants.name FROM oauth_tokens\n             JOIN oauth_grants ON oauth_grants.id = oauth_tokens.\"grant\"\n             WHERE oauth_tokens.id = ? AND oauth_tokens.expires_at > ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "user",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "oauth_grants",
+            "name": "user"
+          }
+        }
+      },
+      {
+        "name": "name",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "oauth_grants",
+            "name": "name"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "1244ede0b4fb86c518cd1aadb4230f43e505ff8d58afcc33369899ee3a56ed84"
+}

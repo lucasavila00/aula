@@ -21,31 +21,13 @@ struct File {
     media: Url,
     issuer: String,
     client_id: String,
+    language: String,
     data: PathBuf,
     builds: PathBuf,
-    language: String,
-    narration: Narration,
+    speech: Url,
     limits: Limits,
     #[serde(default)]
     sources: Sources,
-}
-
-/// The server that speaks the cloud voices.
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Narration {
-    /// What the server is: it says which voices the install offers.
-    pub provider: Provider,
-    /// The URL of the server.
-    pub url: Url,
-}
-
-/// A server that speaks cloud voices.
-#[derive(Clone, Copy, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum Provider {
-    /// `crates/phonon-native`: the voices of Phonon.
-    PhononNative,
 }
 
 /// The limits of the install.
@@ -117,13 +99,14 @@ pub struct Settings {
     pub client_id: String,
     /// The secret of that client.
     pub client_secret: String,
+    /// The language of the repositories that the app builds: a tag of `aula.json`.
+    pub language: String,
     /// The volume of what nobody can make again: the database and the git repositories.
     pub data: PathBuf,
     /// The volume of what a build can make again: the stored files and the aula programs.
     pub builds: PathBuf,
-    /// The language of the repositories that the app builds: a tag of `aula.json`.
-    pub language: String,
-    pub narration: Narration,
+    /// The URL of the server that speaks the cloud voices (`crates/phonon-native-en`).
+    pub speech: Url,
     pub limits: Limits,
     pub sources: Sources,
 }
@@ -153,10 +136,10 @@ impl Settings {
             issuer: file.issuer,
             client_id: file.client_id,
             client_secret,
+            language: file.language,
             data: file.data,
             builds: file.builds,
-            language: file.language,
-            narration: file.narration,
+            speech: file.speech,
             limits: file.limits,
             sources: file.sources,
         })

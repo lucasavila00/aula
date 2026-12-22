@@ -30,11 +30,11 @@ The id of a cloud voice is `cloud-<family>/<speaker>`.
 | `cloud-aura2/aquila` | Aquila | Spanish · Aura 2 | `es` | `@cf/deepgram/aura-2-es` | `aquila` |
 | `cloud-gemini/kore` | Kore | Multilingual · Gemini | `en`, `es`, `pt-BR` | `google/gemini-3.8-flash-tts` | `Kore` |
 
-The server in Rust (`crates/aula-cloud-server`) offers the voices of Phonon. Their ids come from the voices of aula: `cloud-` before the id of the local voice.
+The server in Rust (`crates/aula-cloud-server`) offers the English voices of Phonon. Their ids come from the voices of aula: `cloud-` before the id of the local voice.
 
-| Voice id | Name, description and languages | Who speaks it |
+| Voice id | Name and description | Who speaks it |
 | --- | --- | --- |
-| `cloud-phonon/<speaker>`, for example `cloud-phonon/zoey` | Those of the local voice `phonon/<speaker>`. A voice with a non-commercial license has its notice in the description. | `crates/phonon-native` |
+| `cloud-phonon/<speaker>`, for example `cloud-phonon/zoey` | Those of the local voice `phonon/<speaker>`, which speaks English. | `crates/phonon-native-en` |
 
 - The players and the MCP tool `voices` show the name and the description. The install cannot change them.
 - An install offers a voice only when the voice speaks the language of the install.

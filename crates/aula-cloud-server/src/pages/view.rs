@@ -87,19 +87,23 @@ pub fn squashed_of(squashed: &aula_git_server::Squashed) -> Squashed {
     Squashed { commit: squashed.commit.to_string(), subject: squashed.subject.clone() }
 }
 
-/// The warning of a site that was made with an older aula than that of this server.
-pub fn behind(server: &Server, site: Option<&Site>) -> Option<String> {
+/// Whether a site was made with an older aula than that of this server.
+pub fn is_behind(server: &Server, site: &Site) -> bool {
     let parts = |version: &str| {
         let numbers: Option<Vec<u64>> = version.split('.').map(|part| part.parse().ok()).collect();
         numbers.filter(|numbers| numbers.len() == 3)
     };
-    let (made, app) = (&site?.aula, &server.web_app.aula);
-    (parts(made)? < parts(app)?).then(|| {
-        format!(
-            "Made with aula {made}. This app is on {app}, so this video misses newer player features. \
-             Update @beff/aula-cli to {app}."
-        )
-    })
+    parts(&site.aula).zip(parts(&server.web_app.aula)).is_some_and(|(made, app)| made < app)
+}
+
+/// The warning of a site that is behind.
+pub fn behind(server: &Server, site: Option<&Site>) -> Option<String> {
+    let site = site.filter(|site| is_behind(server, site))?;
+    let (made, app) = (&site.aula, &server.web_app.aula);
+    Some(format!(
+        "Made with aula {made}. This app is on {app}, so this video misses newer player features. \
+         Update @beff/aula-cli to {app}."
+    ))
 }
 
 /// A project that a page shows: its git repository.
@@ -153,13 +157,12 @@ impl View {
         const RULE: &str =
             "An ID has 1 to 63 letters, digits, - and _, and starts with a letter or a digit";
         let repository = RepositoryId::parse(id).ok_or_else(|| missing(RULE))?;
-        let read = |repository| -> io::Result<_> {
-            let Some(git) = self.server.repositories.read(repository)? else { return Ok(None) };
-            Ok(Some((git.refs()?, git)))
+        let found = if self.is_archived(id) {
+            None
+        } else {
+            self.server.project(&repository, self.name_of(id))?
         };
-        let found = if self.is_archived(id) { None } else { reading(|| read(&repository))? };
-        let (refs, git) = found.ok_or_else(|| missing(format!("there is no repository {id}")))?;
-        Ok(Project { id: id.to_owned(), name: self.name_of(id), refs, git })
+        found.ok_or_else(|| missing(format!("there is no repository {id}")))
     }
 
     /// The top bar of a page at `path`: it shows the last level.
@@ -265,8 +268,16 @@ struct Passed {
     site: Site,
 }
 
-/// The reads of the stored files of the builds.
+/// The reads of git and of the stored files of the builds.
 impl Server {
+    /// The project of a repository. It can be archived.
+    pub fn project(&self, id: &RepositoryId, name: String) -> io::Result<Option<Project>> {
+        reading(|| {
+            let Some(git) = self.repositories.read(id)? else { return Ok(None) };
+            Ok(Some(Project { id: id.as_str().to_owned(), name, refs: git.refs()?, git }))
+        })
+    }
+
     /// The result of a build that is ended.
     pub fn result(&self, build: &Build) -> io::Result<Option<BuildResult>> {
         reading(|| self.files.result(&build.id))

@@ -1,0 +1,418 @@
+//! The MCP server, `/mcp`: how an agent uses the app. It learns that from `mcp/*.txt` only: the
+//! instructions, and the description of each tool. No tool publishes: a person does, in the web app.
+//!
+//! Each call stands alone: there is no session, and `oauth.rs` gives the person of its token.
+
+use std::fmt::Write as _;
+use std::sync::Arc;
+
+use aula_git_server::{DraftState, RepositoryId, Version};
+use aula_site::catalog;
+use axum::http::request::Parts;
+use chrono::{DateTime, Utc};
+use rmcp::model::{
+    CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, Implementation,
+    ListToolsResult, PaginatedRequestParams, ServerCapabilities, ServerConfig, Tool,
+};
+use rmcp::service::RequestContext;
+use rmcp::transport::streamable_http_server::session::never::NeverSessionManager;
+use rmcp::transport::{StreamableHttpServerConfig, StreamableHttpService};
+use rmcp::{ErrorData, RoleServer, ServerHandler};
+use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value, json};
+
+use crate::answer::Failure;
+use crate::oauth::Person;
+use crate::pages::drafts::draft_href;
+use crate::pages::view::reading;
+use crate::records::{clean_name, name_of};
+use crate::server::Server;
+
+const REPOSITORY_RULE: &str =
+    "An ID has 1 to 63 letters, digits, - and _, and starts with a letter or a digit";
+
+/// The service of `/mcp`.
+pub fn service(server: Arc<Server>) -> StreamableHttpService<Tools, NeverSessionManager> {
+    let config = StreamableHttpServerConfig::default()
+        .with_legacy_session_mode(false)
+        .with_allowed_hosts([server.settings.app.host.clone()]);
+    let tools = Tools { server };
+    StreamableHttpService::new(move || Ok(tools.clone()), Arc::default(), config)
+}
+
+/// The tools of an install.
+#[derive(Clone)]
+pub struct Tools {
+    server: Arc<Server>,
+}
+
+/// The text of a tool, or why it refuses the call. The agent reads the two.
+type Answer = Result<Result<String, String>, Failure>;
+
+#[derive(Deserialize)]
+struct RemoteInput {
+    repository: String,
+    name: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct RetryInput {
+    build: String,
+}
+
+impl ServerHandler for Tools {
+    fn get_info(&self) -> ServerConfig {
+        let settings = &self.server.settings;
+        let instructions = include_str!("mcp/instructions.txt")
+            .trim_end()
+            .replace("{app}", &settings.app.url)
+            .replace("{language}", &settings.language);
+        ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
+            .with_server_info(Implementation::new("aula-cloud", "1.0.0"))
+            .with_instructions(instructions)
+    }
+
+    async fn list_tools(
+        &self,
+        _: Option<PaginatedRequestParams>,
+        _: RequestContext<RoleServer>,
+    ) -> Result<ListToolsResult, ErrorData> {
+        let text = |description: &str| json!({ "type": "string", "description": description });
+        let name = "The name that people read, for a new repository only, for example Finance course. With no name, the name is the id.";
+        let repository = "The repository: its id, as list gives it, or a new id.";
+        Ok(ListToolsResult::with_all_items(vec![
+            tool(
+                "voices",
+                "List the narrator ids, providers, names, descriptions and languages available on this install.",
+                json!({}),
+                &[],
+            ),
+            tool("list", include_str!("mcp/list.txt"), json!({}), &[]),
+            tool(
+                "remote",
+                include_str!("mcp/remote.txt"),
+                json!({ "repository": text(repository), "name": text(name) }),
+                &["repository"],
+            ),
+            tool(
+                "retry",
+                include_str!("mcp/retry.txt"),
+                json!({ "build": text("The build id from list.") }),
+                &["build"],
+            ),
+        ]))
+    }
+
+    async fn call_tool(
+        &self,
+        call: CallToolRequestParams,
+        context: RequestContext<RoleServer>,
+    ) -> Result<CallToolResponse, ErrorData> {
+        let person = context.extensions.get::<Parts>().and_then(|parts| parts.extensions.get());
+        let person: &Person =
+            person.ok_or_else(|| ErrorData::internal_error("the call has no person", None))?;
+        let input = call.arguments.unwrap_or_default();
+        let answer = match &*call.name {
+            "voices" => self.voices(),
+            "list" => self.list().await,
+            "remote" => match read(input) {
+                Ok(input) => self.remote(person, input).await,
+                Err(reason) => Ok(Err(reason)),
+            },
+            "retry" => match read(input) {
+                Ok(input) => self.retry(person, input).await,
+                Err(reason) => Ok(Err(reason)),
+            },
+            other => {
+                return Err(ErrorData::invalid_params(format!("Tool {other} not found"), None));
+            }
+        };
+        let answer = answer.map_err(|failure| {
+            eprintln!("aula-cloud error: the tool {}: {failure}", call.name);
+            ErrorData::internal_error("aula-cloud failed: its log has the error", None)
+        })?;
+        let text = |text: String| vec![ContentBlock::text(text)];
+        Ok(match answer {
+            Ok(message) => CallToolResult::success(text(message)),
+            Err(reason) => CallToolResult::error(text(reason)),
+        }
+        .into())
+    }
+}
+
+fn tool(name: &'static str, description: &'static str, fields: Value, required: &[&str]) -> Tool {
+    let schema = [("type", json!("object")), ("properties", fields), ("required", json!(required))];
+    let schema: Map<_, _> =
+        schema.into_iter().map(|(name, value)| (name.to_owned(), value)).collect();
+    Tool::new(name, description.trim_end(), schema)
+}
+
+fn read<T: DeserializeOwned>(input: Map<String, Value>) -> Result<T, String> {
+    serde_json::from_value(input.into()).map_err(|error| format!("Input validation error: {error}"))
+}
+
+impl Tools {
+    /// The voices of the language of the install.
+    fn voices(&self) -> Answer {
+        #[derive(Serialize)]
+        struct Offered<'a> {
+            id: &'a str,
+            name: &'a str,
+            description: &'a str,
+            languages: [&'a str; 1],
+            provider: &'a str,
+        }
+        let settings = &self.server.settings;
+        let languages = [&*settings.language];
+        let cloud = speech::voices(settings);
+        let local = catalog::local_voices(&settings.language).map(|voice| Offered {
+            id: voice.id,
+            name: voice.name,
+            description: voice.description,
+            languages,
+            provider: "local",
+        });
+        let cloud = cloud.iter().map(|voice| Offered {
+            id: &voice.id,
+            name: &voice.name,
+            description: &voice.description,
+            languages,
+            provider: "phonon",
+        });
+        Ok(Ok(serde_json::to_string(&local.chain(cloud).collect::<Vec<_>>())?))
+    }
+
+    /// Each repository with its newest version, `main` and its open drafts.
+    async fn list(&self) -> Answer {
+        let server = &self.server;
+        let archived = server.archived().await?;
+        let names = server.repository_names().await?;
+        let mut ids = reading(|| server.repositories.ids())?;
+        ids.retain(|id| !archived.contains(id.as_str()));
+        if ids.is_empty() {
+            let none = "The app keeps no repository yet. Call remote with a new repository id to make one.";
+            return Ok(Ok(none.to_owned()));
+        }
+        let mut lines = Vec::new();
+        for id in &ids {
+            let name = name_of(&names, id.as_str());
+            let Some(project) = server.project(id, name)? else { continue };
+            let versions = project.versions()?;
+            let drafts = server.draft_names(id.as_str()).await?;
+            let latest = versions.first().map_or_else(
+                || "no version yet".to_owned(),
+                |latest| format!("version {}, \"{}\"", latest.number, latest.title),
+            );
+            lines.push(format!("{} ({id}): {latest}", project.name));
+            let mut ended = 0;
+            for (branch, commit) in project.refs.branches() {
+                if branch == "main" {
+                    let state = self.commit(&project, &versions, commit.as_str(), false).await?;
+                    lines.push(format!("  main @{commit}: {state}"));
+                    continue;
+                }
+                if reading(|| project.refs.state(&versions, branch, commit)) != DraftState::Open {
+                    ended += 1;
+                    continue;
+                }
+                let state = self.commit(&project, &versions, commit.as_str(), true).await?;
+                lines.push(format!("  {} ({branch}) @{commit}: {state}", name_of(&drafts, branch)));
+                let page = draft_href(id.as_str(), branch);
+                lines.push(format!("    draft page: {}{page}", server.settings.app.url));
+            }
+            if ended > 0 {
+                lines.push(format!("  {} published or closed", plural(ended, "draft", "drafts")));
+            }
+        }
+        Ok(Ok(lines.join("\n")))
+    }
+
+    /// What `list` says of a commit: the links of its current build, or else the state of its newest
+    /// build, then a line for each other build.
+    async fn commit(
+        &self,
+        project: &Project,
+        versions: &[Version],
+        commit: &str,
+        draft: bool,
+    ) -> Result<String, Failure> {
+        let server = &self.server;
+        let builds = server.builds_of(&project.id, commit).await?;
+        let Some(shown) = current(&builds).or_else(|| builds.first()) else {
+            return Ok("not built".to_owned());
+        };
+        let id = &shown.id;
+        let result = server.result(shown)?;
+        let steps = result.as_ref().map(|result| step_line(&result.steps)).unwrap_or_default();
+        let mut text = if shown.is_active() {
+            building(shown)
+        } else if let Some(BuildResult { end: End::Passed { videos, .. }, .. }) = &result {
+            let of = draft.then_some(commit);
+            let links = videos.iter().map(|video| server.video_link(&project.id, of, video));
+            let mut text = format!("{} ({id})", links.collect::<Vec<_>>().join(" "));
+            if let Some(site) = server.site(shown)?.filter(|site| is_behind(server, site)) {
+                let app = &server.web_app.aula;
+                write!(text, "\n    aula {} (the app is on {app})", site.aula)?;
+            }
+            if draft
+                && let Some(changes) =
+                    server.changes(project, versions, commit, None, |_| None).await?
+            {
+                let changed = |state| state != ChangeState::Same;
+                let videos = changes.videos.iter().filter(|video| changed(video.state)).count();
+                let chapters = changes.videos.iter().flat_map(|video| &video.chapters);
+                let chapters = chapters.filter(|chapter| changed(chapter.state)).count();
+                write!(
+                    text,
+                    "\n    changes {}, {} · base {}",
+                    plural(videos, "video", "videos"),
+                    plural(chapters, "chapter", "chapters"),
+                    changes.base.as_deref().unwrap_or("none"),
+                )?;
+            }
+            text + &steps
+        } else {
+            let state = match shown.state {
+                BuildState::Refused => "the build was refused".to_owned(),
+                BuildState::Stopped => format!("the build stopped: retry the build {id}"),
+                _ => "the build failed".to_owned(),
+            };
+            let at = shown.step.as_ref().map(|step| format!(" at {step}")).unwrap_or_default();
+            let errors = errors_of(shown, result.as_ref()).replace('\n', "\n    ");
+            format!("{state} ({id}){at}{steps}\n    {errors}")
+        };
+        for other in builds.iter().filter(|other| other.id != *id) {
+            let state = if other.is_active() { building(other) } else { state_name(other) };
+            let error = other.error.as_ref().filter(|error| !error.is_empty());
+            let error = error.map(|error| format!(": {error}")).unwrap_or_default();
+            write!(text, "\n    build {} {state}{error} ({})", other.n, other.id)?;
+        }
+        Ok(text)
+    }
+
+    /// Runs a new build of the commit of a build to its end.
+    async fn retry(&self, person: &Person, input: RetryInput) -> Answer {
+        let server = &self.server;
+        let id = match builds::retry(server, input.build.trim(), person.user.clone()).await? {
+            Ok(id) => id,
+            Err(reason) => return Ok(Err(format!("retry refused: {reason}"))),
+        };
+        let build = builds::ended(server, &id).await?;
+        let result = server.result(&build)?;
+        let of = format!("build {} of {}@{}", build.n, build.repository, build.commit);
+        if let Some(BuildResult { end: End::Passed { videos, .. }, .. }) = &result {
+            let mut lines = vec![format!("{of} passed ({id})")];
+            let commit = Some(&*build.commit);
+            lines.extend(videos.iter().map(|id| server.video_link(&build.repository, commit, id)));
+            return Ok(Ok(lines.join("\n")));
+        }
+        let why = match build.state {
+            BuildState::Refused => "was refused",
+            BuildState::Stopped => "stopped",
+            _ => "failed",
+        };
+        let errors = errors_of(&build, result.as_ref());
+        Ok(Err(format!("retry failed: {of} {why} ({id})\n{errors}").trim_end().to_owned()))
+    }
+
+    /// The git URL and the clone command of a repository. The first call makes it.
+    async fn remote(&self, person: &Person, input: RemoteInput) -> Answer {
+        let server = &self.server;
+        let Some(id) = RepositoryId::parse(&input.repository) else {
+            return Ok(Err(REPOSITORY_RULE.to_owned()));
+        };
+        if server.archived().await?.contains(id.as_str()) {
+            return Ok(Err(format!("the repository {id} is archived")));
+        }
+        let name = input.name.as_deref().map(clean_name);
+        if let Some(name) = &name {
+            if name.is_empty() {
+                let reason = "a repository needs a name: give one, or leave out name";
+                return Ok(Err(reason.to_owned()));
+            }
+            if reading(|| server.repositories.read(&id))?.is_some() {
+                return Ok(Err(format!(
+                    "the repository {id} exists already: call remote with no name. A person renames it in the web app, with Rename in the menu of the project"
+                )));
+            }
+        }
+        reading(|| server.repositories.create(&id))?;
+        if let Some(name) = name {
+            server.name_repository(id.as_str(), &name).await?;
+        }
+        let token = server.git_token(&id, &person.user).await?;
+        let app = &server.settings.app.url;
+        let url = format!("{app}/git/{id}.git");
+        let header = format!("http.{app}/git/.extraHeader");
+        let mut text = format!(
+            "Git URL: {url}\n\
+             Clone it with the write token in the Authorization header for the app's /git/ paths only (the token works for one hour):\n\
+             git clone -c {header}={} -c user.name={} -c user.email={} {url}\n",
+            double_quote(&format!("Authorization: Bearer {token}")),
+            double_quote(&person.name),
+            double_quote(&person.user),
+        );
+        write!(
+            text,
+            "The clone command sets git user.name and user.email to the signed-in person. Each commit must have this email as its committer: a push with another committer email is refused before it changes the repository, and the refusal gives the command to amend it. The author may be another person or the agent.\n\
+             Work on a draft (git switch -c <person>-<what>-<MMDD>, for example lucas-video-01-edit-1219) and push it. Push one draft at a time. A push to main is refused: when the video is ready, give the person the link of the draft page (list gives it), where they can publish it. Merge main into a draft, never rebase: a force push is refused.\n\
+             When the token expires: call remote again, then run git config {header} \"Authorization: Bearer <the new token>\".\n\
+             One token per clone: in a clone that already has a token, use git config (it replaces the token), not git -c (git then sends two tokens, and the app refuses the request).\n\
+             In aula.json of the repository, set \"cloud\": \"{app}\": aula then downloads its files from this app."
+        )?;
+        Ok(Ok(text))
+    }
+}
+
+/// What a build that is not ended does, and the seconds since its push.
+fn building(build: &Build) -> String {
+    let doing = match build.state {
+        BuildState::Accepted => "not started",
+        BuildState::Queued => "in the queue",
+        _ => build.step.as_deref().unwrap_or("starting"),
+    };
+    let since = DateTime::parse_from_rfc3339(&build.created_at)
+        .map_or(0, |at| Utc::now().signed_duration_since(at).num_seconds());
+    format!("building: {doing}, {since} s")
+}
+
+fn state_name(build: &Build) -> String {
+    let state = match build.state {
+        BuildState::Passed => "passed",
+        BuildState::Refused => "refused",
+        BuildState::Stopped => "stopped",
+        _ => "failed",
+    };
+    state.to_owned()
+}
+
+fn errors_of<'a>(build: &'a Build, result: Option<&'a BuildResult>) -> &'a str {
+    let errors = result.and_then(|result| result.end.errors());
+    errors.or(build.error.as_deref()).unwrap_or_default()
+}
+
+/// The steps of a build on a line of their own: `npm ci 31 s · aula check 6 s (total 37 s)`.
+fn step_line(steps: &[BuildStep]) -> String {
+    if steps.is_empty() {
+        return String::new();
+    }
+    let seconds = |ms: f64| format!("{:.0} s", ms / 1000.0);
+    let each: Vec<_> =
+        steps.iter().map(|one| format!("{} {}", one.step, seconds(one.ms))).collect();
+    let total = seconds(steps.iter().map(|one| one.ms).sum());
+    format!("\n    {} (total {total})", each.join(" · "))
+}
+
+/// A value for the shell, inside double quotes.
+fn double_quote(value: &str) -> String {
+    let mut quoted = String::from('"');
+    for c in value.chars() {
+        if matches!(c, '\\' | '"' | '$' | '`') {
+            quoted.push('\\');
+        }
+        quoted.push(c);
+    }
+    quoted.push('"');
+    quoted
+}

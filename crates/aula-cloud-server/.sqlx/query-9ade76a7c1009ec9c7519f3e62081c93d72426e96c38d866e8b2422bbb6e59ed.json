@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE oauth_grants SET refresh = ?, expires_at = ? WHERE id = ? AND refresh IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "9ade76a7c1009ec9c7519f3e62081c93d72426e96c38d866e8b2422bbb6e59ed"
+}

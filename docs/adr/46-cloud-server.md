@@ -27,7 +27,7 @@ A stop of the server ends its builds. The next start writes `stopped` for each b
 
 ## The speech is another server
 
-The setting `narration` names the server that speaks the cloud voices, and one function asks it for one sentence. Today it is [`crates/phonon-native`](../../crates/phonon-native). It is not in the image, because it can need another computer.
+The setting `speech` has the URL of [`crates/phonon-native-en`](../../crates/phonon-native-en), which speaks the cloud voices. It is not in the image, because it can need another computer. Its voices are English: an install in another language has no cloud voice.
 
 ## The clients are the spec
 

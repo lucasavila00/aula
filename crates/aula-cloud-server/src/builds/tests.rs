@@ -9,7 +9,6 @@ use std::fs;
 use std::path::Path;
 use std::process::Command;
 use std::sync::Arc;
-use std::time::Duration;
 
 use aula_git_server::{CommitId, RepositoryId};
 use axum::http::{HeaderMap, StatusCode, header};
@@ -22,7 +21,7 @@ use url::Url;
 use super::{Pushed, accept, retry};
 use crate::grants::{card_url, frame_url};
 use crate::server::{Server, router};
-use crate::settings::{Limits, Narration, Origin, Provider, Settings, Sources};
+use crate::settings::{Limits, Origin, Settings, Sources};
 use crate::web_app::WebApp;
 
 const ANA: &str = "ana@acme.com";
@@ -78,10 +77,7 @@ impl Install {
             data: fakes.at("data"),
             builds: fakes.at("builds"),
             language: "en".to_owned(),
-            narration: Narration {
-                provider: Provider::PhononNative,
-                url: fakes.install.app.clone(),
-            },
+            speech: fakes.install.app.clone(),
             limits,
             sources: Sources {
                 npm: fakes.install.registry.clone(),
@@ -93,7 +89,7 @@ impl Install {
         // The program of this checkout is in no release.
         let kept = server.install.programs.join(format!("aula-{version}"));
         std::os::unix::fs::symlink(support::aula(), kept).unwrap();
-        let app = router(server.clone());
+        let app = router(&server).unwrap();
         tokio::spawn(async move { axum::serve(listener, app).await });
         server.repositories.create(&finance()).unwrap();
         fakes.files = {
@@ -142,18 +138,8 @@ impl Install {
 
     /// The build `id` when it ended: its state and its error.
     async fn ended(&self, id: &str) -> (String, String) {
-        loop {
-            let (state, error): (String, Option<String>) =
-                sqlx::query_as("SELECT state, error FROM builds WHERE id = ?")
-                    .bind(id)
-                    .fetch_one(&self.server.database)
-                    .await
-                    .unwrap();
-            if !["accepted", "queued", "running"].contains(&&*state) {
-                return (state, error.unwrap_or_default());
-            }
-            tokio::time::sleep(Duration::from_millis(50)).await;
-        }
+        let build = super::ended(&self.server, id).await.unwrap();
+        (format!("{:?}", build.state), build.error.unwrap_or_default())
     }
 
     async fn get(&self, url: &str, headers: &[(&str, &str)]) -> (StatusCode, HeaderMap, Vec<u8>) {
@@ -190,7 +176,7 @@ async fn a_push_gives_a_video_that_a_person_with_a_grant_watches() {
     let result = || {
         fs::read_to_string(install.server.settings.builds.join(format!("files/builds/{id}.json")))
     };
-    assert_eq!(install.ended(&id).await.0, "passed", "{:?}", result());
+    assert_eq!(install.ended(&id).await.0, "Passed", "{:?}", result());
     let result: Value = serde_json::from_str(&result().unwrap()).unwrap();
     let steps: Vec<_> = result["steps"]
         .as_array()
@@ -213,10 +199,7 @@ async fn a_push_gives_a_video_that_a_person_with_a_grant_watches() {
         ]
     );
     let speech = install.fakes.shared.requests.lock().unwrap().iter().any(|request| {
-        request.starts_with(&format!(
-            "POST /speech?voice={}&language=en",
-            VOICE[6..].replace('/', "%2F")
-        ))
+        request.starts_with(&format!("POST /speech?voice={} ", VOICE[6..].replace('/', "%2F")))
     });
     assert!(speech, "the speech server gets the voice with no `cloud-`");
     let site = result["site"].as_str().unwrap();
@@ -286,7 +269,7 @@ async fn a_push_gives_a_video_that_a_person_with_a_grant_watches() {
     install.fakes.shared.requests.lock().unwrap().clear();
     let next = retry(&install.server, &id, ANA.to_owned()).await.unwrap().unwrap();
     assert_eq!(next, format!("finance@{commit}/2"));
-    assert_eq!(install.ended(&next).await.0, "passed");
+    assert_eq!(install.ended(&next).await.0, "Passed");
     let requests = install.fakes.shared.requests.lock().unwrap().clone();
     assert!(!requests.iter().any(|request| request.contains("/speech")), "{requests:?}");
 }
@@ -300,7 +283,7 @@ async fn a_build_that_does_not_run_or_pass_says_why() {
     let active = retry(&install.server, &id, ANA.to_owned()).await.unwrap().unwrap_err();
     assert!(active.contains("has a build that is not ended"), "{active}");
     let (state, error) = install.ended(&id).await;
-    assert_eq!(state, "failed");
+    assert_eq!(state, "Failed");
     assert!(error.contains("asks for the narrator cloud-aura2/pandora: choose a voice"), "{error}");
     assert!(retry(&install.server, "finance@0/1", ANA.to_owned()).await.unwrap().is_err());
 
@@ -313,15 +296,15 @@ async fn a_build_that_does_not_run_or_pass_says_why() {
     fs::remove_file(result).unwrap();
     super::stop_interrupted(&install.server).await.unwrap();
     let (state, error) = install.ended(&id).await;
-    assert_eq!(state, "stopped");
+    assert_eq!(state, "Stopped");
     assert!(error.contains("the server stopped"), "{error}");
 
     // The two builds of this hour, then one more.
     let second = retry(&install.server, &id, ANA.to_owned()).await.unwrap().unwrap();
-    assert_eq!(install.ended(&second).await.0, "failed");
+    assert_eq!(install.ended(&second).await.0, "Failed");
     let third = retry(&install.server, &second, ANA.to_owned()).await.unwrap().unwrap();
     let (state, error) = install.ended(&third).await;
-    assert_eq!(state, "refused");
+    assert_eq!(state, "Refused");
     assert_eq!(
         error,
         format!("Build limit reached: 2 builds in one hour (buildsPerPersonPerHour) for {ANA}.")

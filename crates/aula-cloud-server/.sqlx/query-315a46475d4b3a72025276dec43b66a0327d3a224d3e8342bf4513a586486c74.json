@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE oauth_requests SET id = ?, browser = ?, verifier = ?, expires_at = ?\n           WHERE id = ? AND browser = ? AND verifier IS NULL AND expires_at > ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 7
+    },
+    "nullable": []
+  },
+  "hash": "315a46475d4b3a72025276dec43b66a0327d3a224d3e8342bf4513a586486c74"
+}

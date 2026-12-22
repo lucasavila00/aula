@@ -19,7 +19,7 @@ use url::Url;
 
 use super::{PAGES, props};
 use crate::server::{Server, router};
-use crate::settings::{Limits, Narration, Origin, Provider, Settings, Sources};
+use crate::settings::{Limits, Origin, Settings, Sources};
 use crate::web_app::WebApp;
 
 /// The pages, the components and the fields of their data that the web app declares. The test of
@@ -31,9 +31,7 @@ fn the_pages_are_those_of_the_web_app() {
         pages: BTreeMap<String, String>,
         components: BTreeMap<String, BTreeSet<String>>,
     }
-    let mut declared: Declaration = serde_json::from_str(include_str!("declaration.json")).unwrap();
-    // The consent page of the OAuth server has no path in the web app.
-    declared.components.remove("Authorize");
+    let declared: Declaration = serde_json::from_str(include_str!("declaration.json")).unwrap();
     let pages: BTreeMap<_, _> =
         PAGES.pages().map(|(path, component)| (path.to_owned(), component.to_owned())).collect();
     assert_eq!(pages, declared.pages);
@@ -101,10 +99,7 @@ impl Install {
             data,
             builds,
             language: "en".to_owned(),
-            narration: Narration {
-                provider: Provider::PhononNative,
-                url: Url::parse("http://speech.test").unwrap(),
-            },
+            speech: Url::parse("http://speech.test").unwrap(),
             limits: Limits { builds_per_person_per_hour: one, builds_at_once: one },
             sources: Sources::default(),
         };
@@ -194,7 +189,7 @@ impl Install {
             request = request.header(*name, *value);
         }
         let request = request.body(Body::empty()).unwrap();
-        router(self.server.clone()).oneshot(request).await.unwrap()
+        router(&self.server).unwrap().oneshot(request).await.unwrap()
     }
 
     /// The answer to a person with a session.

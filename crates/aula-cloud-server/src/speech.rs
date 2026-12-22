@@ -1,6 +1,6 @@
-//! The cloud voices (`docs/contracts/cloud-narrators.md`): which ones the install offers, and who speaks
-//! them. A cloud voice of Phonon is the voice `phonon/<name>` of aula with the id
-//! `cloud-phonon/<name>`: the server of the settings (`crates/phonon-native`) speaks it.
+//! The cloud voices (`docs/contracts/cloud-narrators.md`): the English voices of Phonon. The cloud voice
+//! `cloud-phonon/<name>` is the voice `phonon/<name>` of aula, which the server of the settings
+//! (`crates/phonon-native-en`) speaks.
 
 use std::collections::BTreeMap;
 use std::future::IntoFuture as _;
@@ -9,7 +9,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use aula_cloud_build::{Failure, Metadata, MissingCue, Site};
-use aula_site::catalog;
+use aula_site::catalog::{self, NarrationLanguage, Provider};
 use axum::Router;
 use axum::body::Bytes;
 use axum::extract::{RawQuery, State};
@@ -24,7 +24,7 @@ use crate::making::stopped;
 use crate::pages::props::NarratorPick;
 use crate::server::Server;
 use crate::session::parameter;
-use crate::settings::{Provider, Settings};
+use crate::settings::Settings;
 
 /// The start of the id of each cloud voice. The rest is the id of the voice at its provider.
 const CLOUD: &str = "cloud-";
@@ -37,21 +37,19 @@ pub struct VoiceName {
     pub description: String,
 }
 
-/// The cloud voices that the install offers: those of its provider that speak its language.
+/// The cloud voices that the install offers. They are English: an install in another language has none.
 pub fn voices(settings: &Settings) -> Vec<VoiceName> {
-    let Provider::PhononNative = settings.narration.provider;
-    let voices = catalog::voices_of(&settings.language)
-        .filter(|voice| voice.provider == catalog::Provider::Phonon);
+    let english = NarrationLanguage::En;
+    let voices = catalog::voices().iter().filter(|voice| {
+        settings.language == english.tag()
+            && voice.provider == Provider::Phonon
+            && voice.speaks(english)
+    });
     voices
         .map(|voice| VoiceName {
             id: format!("{CLOUD}{}", voice.id),
             name: voice.name.to_owned(),
-            // The license of some voices wants a notice.
-            description: [Some(voice.description), voice.notice()]
-                .into_iter()
-                .flatten()
-                .collect::<Vec<_>>()
-                .join(" "),
+            description: voice.description.to_owned(),
         })
         .collect()
 }
@@ -113,12 +111,9 @@ async fn speak(
     voice: &str,
     text: Bytes,
 ) -> Result<Bytes, String> {
-    let Provider::PhononNative = settings.narration.provider;
     let lost = |error: reqwest::Error| format!("the speech server gave no answer: {error}");
-    let mut url = settings.narration.url.join("speech").map_err(|error| error.to_string())?;
-    url.query_pairs_mut()
-        .append_pair("voice", voice.strip_prefix(CLOUD).unwrap_or(voice))
-        .append_pair("language", &settings.language);
+    let mut url = settings.speech.join("speech").map_err(|error| error.to_string())?;
+    url.query_pairs_mut().append_pair("voice", voice.strip_prefix(CLOUD).unwrap_or(voice));
     let answer = http.post(url).body(text).send().await.map_err(lost)?;
     let status = answer.status();
     let body = answer.bytes().await.map_err(lost)?;

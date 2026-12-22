@@ -6,6 +6,7 @@
 //! rows that are not ended: the next start ends them, and a person retries.
 
 use std::fmt::Display;
+use std::pin::pin;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -17,6 +18,7 @@ use tokio::time::timeout;
 
 use crate::answer::Failure;
 use crate::making::make;
+use crate::records::Build;
 use crate::server::Server;
 use crate::steps::Steps;
 use crate::stored::{BuildResult, End};
@@ -102,6 +104,20 @@ pub async fn retry(
     Ok(Err(format!(
         "{repository}@{commit} has a newer build: call list, and retry its newest build"
     )))
+}
+
+/// The build `id` when it is ended.
+pub async fn ended(server: &Server, id: &str) -> Result<Build, Failure> {
+    loop {
+        let mut change = pin!(server.ended.notified());
+        change.as_mut().enable();
+        let build = server.build(id).await?;
+        let build = build.ok_or_else(|| format!("there is no build {id}"))?;
+        if !build.is_active() {
+            return Ok(build);
+        }
+        change.await;
+    }
 }
 
 /// Inserts the build `accepted` and runs it, when it is the next build of its commit and each other
@@ -267,6 +283,7 @@ async fn end(server: &Server, id: &str, end: End, steps: Steps) -> Result<(), Fa
     )
     .execute(&server.database)
     .await?;
+    server.ended.notify_waiters();
     let log = json!({
         "message": "aula-cloud build ended",
         "build": id,
