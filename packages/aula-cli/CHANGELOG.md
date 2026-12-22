@@ -1,5 +1,31 @@
 # @beff/aula-cli
 
+## 0.47.0
+
+### Minor Changes
+
+- 4903b7f: `aula dev` starts a local server that plays the videos of the repository in the browser. When a file changes, the page shows the change. `aula build <out>` writes the site: the videos as plain files for any static host.
+
+  The commands `aula web` and `aula site` are gone: use `aula dev` and `aula build`, with the same options.
+
+- fa1e58a: `aula export` has the option `--host-url <url>`, for a host of aula-cloud. The host gives the finished audio of a cloud voice, and keeps the video of each chapter. The command draws only the chapters that the host does not have.
+- e707b79: The English aula voice is now `aula/george`, a British male voice (aula-voice v0.0.1-george, taught by Ming-3.0-tts, MIT). It is the default voice of `en`. `aula/emma` is removed: change `aula/emma` to `aula/george` in your themes. The weight files of the three aula voices are new (20.3 MB each): aula downloads them again one time.
+- 28b8298: The music is easier to hear, and it is at the same distance under each voice. aula measures the loudness of the narration, and puts the music 26 LU under it while the narrator speaks, and about 16 LU under it in a long pause. In the player's Music panel, "Level (dB)" is now "Under the voice (LU)". The player ignores a music mix that it kept before this version: set it again.
+- fa1e58a: The snapshot of `aula check --snapshot` and `aula build --json-metadata` changes when the drawing of a chapter changes: its shapes, its colours, its moves and its camera. It also changes with the notice, the captions, the language and the reading of the title of the video, and with the place of a clip. Before, `aula diff` showed no change for these.
+
+### Patch Changes
+
+- 2cb7a1b: The name of each file of aula's CDN has a hash of its content: `<name>-<hash>.<ext>`, for example `aula-voice-<hash>.avw`. The files below `aula-cdn/` of a site have the same names. aula checks the full SHA-256 of each download.
+- fa1e58a: A chapter is a whole number of frames long: it can have up to 1/30 second more silence at its end. A change of one chapter no longer moves the frames of the chapters after it.
+- 595c392: The name of each script of the player has a hash of its content (`aula-npm/assets/index-<hash>.js`), and the folder of the build is gone. A host can keep each file with a hash in its name for one year, and asks again only for the pages and `llms.txt`. `aula dev` and aula-cloud send these headers.
+- 4684c1d: The bug report of the player names the commit of aula that the release was built from.
+- 9543cea: The names of more files of a site have a hash of their content: the player lite (`aula-npm/lite-<hash>.html`), the license texts (`aula-npm/third-party-licenses-<hash>.md` and each file in `aula-npm/third-party-licenses/`) and the service worker (`isolation-<hash>.js`). New content has a new name. A browser that has the service worker of an earlier build gets the new one when no page of the site is open.
+- 121c449: The Info dialog of the player shows the name of the voice that speaks the video, as the Narrator row shows it. It does not show the versions of aula and aula-voice, the commit or the voice id. The bug report still has them.
+- c5f4fce: The player of a site on aula-cloud does not ask for change events. The browser console has no 404 error for `changes`.
+- dc2af9b: A row of videos has an arrow at its left edge too, when it has videos past that edge. The new arrow moves the row back.
+- 179a38e: In a site of `aula build`, the site list and each file of a video bundle (the manifest, the code, the source maps and the media files) have the hash of their content in their names. Only the pages and `llms.txt` have fixed names. A host can keep all the other files for a long time. The code of a video still names a media file by its path in the repository.
+- 3daaacf: An open page of a site of `aula build` takes a new version of the site by itself. When a person opens another page, or a file is missing, the player compares its version with the server, and the browser loads the page in full if they are different. The video, the view and the time stay. A file that is missing in the same version shows its URL on the error screen. A link with `?t=<seconds>` also starts at its time when the video is not built yet.
+
 ## 0.46.0
 
 ### Minor Changes
