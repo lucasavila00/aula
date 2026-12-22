@@ -18,7 +18,7 @@ concurrency:
 # A failed job shows as "failure", and the other jobs run to their end: nothing cancels the run
 # (#966). On a pull request, a failed shard of the web matrix stops the other web shards
 # (`fail-fast`); they show as "cancelled". On main, all the jobs run to the end.
-# Jobs in parallel: the Rust tests, the Vitest tests (the narration tests too), the lint and
+# Jobs in parallel: the Rust tests, the tests of the build host, the Vitest tests (the narration tests too), the lint and
 # `aula check` with the npm packages from their tarballs, and the web player in Chromium in 3
 # shards and in Firefox and WebKit in 1 job each. Each job pays a fixed cost before its work
 # (the runner, the setup, the browser), and the account runs at most 20 jobs at once, so a short
@@ -113,7 +113,7 @@ jobs:
           path: ${{ steps.components-cache.outputs.paths }}
           key: ${{ steps.components-cache.outputs.key }}
 
-  # `pnpm test rust`: `cargo test --workspace`. It needs no Node packages and no engine
+  # `pnpm test rust`: `cargo test --workspace` without aula-build. It needs no Node packages and no engine
   # components, so it sets up only Rust and Node. No debug info: the tests build about 10% faster,
   # and the target folder (the Rust cache) is 4 times smaller. A failed test still names its file
   # and line.
@@ -137,6 +137,29 @@ jobs:
         with:
           node-version: "26"
       - run: pnpm test rust
+        timeout-minutes: 7
+
+  # `pnpm test build-host`: the tests of crates/aula-build. Its own job: it links V8, and it needs the
+  # Node packages and the engine components, to compare the isolate with the Node CLI.
+  build-host:
+    needs: [changes, engine]
+    if: ${{ !cancelled() && !failure() && needs.changes.outputs.rust == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      CARGO_PROFILE_DEV_DEBUG: "0"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: ./.github/actions/setup
+        timeout-minutes: 7
+        with:
+          rust: "true"
+      - uses: ./.github/actions/v8
+        timeout-minutes: 2
+      - uses: ./.github/actions/asset-cache
+        with:
+          files: build-host
+      - run: pnpm test build-host
         timeout-minutes: 7
 
   # `pnpm test vitest`: the Vitest projects (node, dom, the narration tests and the kit) in one
@@ -177,7 +200,7 @@ jobs:
   # was cancelled. A job that the change does not affect is skipped, and a skipped job passes.
   checks:
     if: always()
-    needs: [changes, engine, rust, vitest, lint, web]
+    needs: [changes, engine, rust, build-host, vitest, lint, web]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
@@ -206,6 +229,8 @@ jobs:
         timeout-minutes: 7
         with:
           rust: "true"
+      - uses: ./.github/actions/v8
+        timeout-minutes: 2
       # `aula check` and `aula timeline` narrate, and narration downloads aula-voice's weight file
       # on first use.
       - uses: ./.github/actions/asset-cache

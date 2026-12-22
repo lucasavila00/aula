@@ -609,6 +609,7 @@ export default defineConfig({
         "packages/aula/scripts/*.ts",
         "packages/aula-method/scripts/*.ts",
         "packages/dev-scripts/*.ts",
+        "packages/dev-scripts/build-host/*.ts",
         "packages/dev-scripts/test/*.ts",
         "packages/tts-tests/scripts/*.ts",
         "packages/web-tests/playwright.config.ts",
