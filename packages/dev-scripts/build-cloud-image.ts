@@ -11,15 +11,13 @@ import { faviconLink } from "aula-engine/mark";
 import { PAGE_STYLE } from "aula-engine/page-tokens";
 import { KUMO_BODY } from "aula-ui/kumo";
 
-import { cargoEnv } from "../aula-engine/scripts/cargo-env.ts";
 import { PROGRAM_TARGET, TARGET_ARGS } from "./program-target.ts";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
 const context = path.join(root, "target/cloud-image");
 
 function run(command: string, args: readonly string[]): void {
-  const env = { ...process.env, ...cargoEnv(root, process.env) };
-  const { status, error } = spawnSync(command, args, { cwd: root, stdio: "inherit", env });
+  const { status, error } = spawnSync(command, args, { cwd: root, stdio: "inherit" });
   if (error != null) throw error;
   if (status !== 0) process.exit(status ?? 1);
 }
