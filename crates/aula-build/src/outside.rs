@@ -16,6 +16,7 @@ use tokio::task::AbortHandle;
 use crate::host::{Args, Failure, Return, Scope, code_of, give, message_of, set, settled, text};
 use crate::network::{self, Client, Response, addresses, certificates};
 use crate::platform;
+use crate::proxy::Proxies;
 use crate::run::{State, call_function, string};
 use crate::web::{IN_HEAP, bytes, number, throw_type};
 use crate::{Answer, Body, Files, Host, Request, Server};
@@ -196,13 +197,14 @@ pub fn fetch(scope: Scope<'_, '_, '_>, args: Args<'_>, mut given: Return<'_>) {
     });
 }
 
-/// The client of a run, with the certificates of its variable `NODE_EXTRA_CA_CERTS`. As Node, it warns
-/// about a file that it cannot use, and goes on.
+/// The client of a run, with the proxies of its variables and the certificates of `NODE_EXTRA_CA_CERTS`. As
+/// Node, it warns about a file that it cannot use, and goes on.
 fn new_client(host: &mut dyn Host, files: &dyn Files) -> Result<Client, Failure> {
     let mut extra = RootCertStore::empty();
-    let path = host.env().variables.remove("NODE_EXTRA_CA_CERTS").filter(|path| !path.is_empty());
+    let variables = host.env().variables;
+    let path = variables.get("NODE_EXTRA_CA_CERTS").filter(|path| !path.is_empty());
     if let Some(path) = path {
-        match certificates(files, &path) {
+        match certificates(files, path) {
             Ok(found) => extra = found,
             Err(why) => {
                 let warning =
@@ -211,7 +213,7 @@ fn new_client(host: &mut dyn Host, files: &dyn Files) -> Result<Client, Failure>
             }
         }
     }
-    Client::new(host.may_fetch(), extra)
+    Client::new(host.may_fetch(), extra, Proxies::new(&variables)?)
 }
 
 fn fetched(scope: &mut v8::PinScope<'_, '_>, id: u32, result: Result<Response, Failure>) {
