@@ -13,7 +13,7 @@ runs:
     - id: rust-cache
       uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       with:
-        save-if: ${{ github.ref == 'refs/heads/main' }}
+        save-if: true
     # On a new key (a change of Cargo.lock or of a Cargo.toml), rust-cache restores the older cache,
     # then deletes each crate that was compiled more than a week ago (`cleanTargetDir` of its
     # restore.ts). Main compiles a dependency only when it changes, so all of them can be that old,
