@@ -22,12 +22,11 @@ import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { cargoEnv } from "./cargo-env.ts";
 import { COMPONENT_OUTPUTS } from "./components.ts";
 import { RUST_LICENSES_FILE, WASM, writeRustLicenses } from "./rust-licenses.ts";
+import { writeSccacheConfig } from "./sccache-config.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
-const CARGO_ENV = cargoEnv(ROOT, process.env);
 
 interface Component {
   /** The crate that is the component. */
@@ -366,7 +365,6 @@ function cargo(args: string[], what: string): void {
   const run = spawnSync("cargo", ["--config", WASM_FLAGS, ...args], {
     cwd: ROOT,
     stdio: "inherit",
-    env: { ...process.env, ...CARGO_ENV },
   });
   if (run.status !== 0) throw new Error(`cargo could not ${what} (see the errors above)`);
 }
@@ -476,7 +474,7 @@ function writeConstants(): void {
   const run = spawnSync(
     "cargo",
     ["run", "--release", "--locked", "--quiet", "-p", "aula-engine", "--bin", "constants"],
-    { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"], env: { ...process.env, ...CARGO_ENV } },
+    { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] },
   );
   if (run.status !== 0)
     throw new Error("cargo could not run the constants of crates/aula-engine (see the errors above)");
@@ -484,6 +482,7 @@ function writeConstants(): void {
   writeFileSync(join(ROOT, COMPONENT_OUTPUTS.engine, "constants.ts"), constantsSource(constants));
 }
 
+writeSccacheConfig(ROOT, process.env);
 for (const component of COMPONENTS) await build(component);
 writeConstants();
 buildSampler();

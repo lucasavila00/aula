@@ -6,6 +6,8 @@ __pycache__/
 *.part
 .DS_Store
 target/
+# The compile cache of this checkout, made by `pnpm install` (sccache-config.ts).
+.cargo/sccache.toml
 node_modules/
 .pnpm-store/
 # The engine and renderer components (jco output) and the Beff validators, made by `pnpm install`.
