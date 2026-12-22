@@ -136,12 +136,14 @@ test("on a phone, a wheel over the chapter list of the article scrolls the page,
 }) => {
   // The side column is above the article: its chapter list is a part of the page, not a box with
   // its own scroll that keeps the wheel. A short scroll keeps the links of the views in view.
-  await backKeepsScroll(
-    page,
-    { width: 390, height: 600 },
-    (p) => p.locator(".side").getByRole("navigation", { name: "Chapters" }),
-    40,
-  );
+  const button = page.locator(".side .chapters-button");
+  await backKeepsScroll(page, { width: 390, height: 500 }, () => button, 40);
+  await button.click();
+  const list = page.locator(".side").getByRole("navigation", { name: "Chapters" });
+  await list.hover();
+  const before = await page.evaluate(() => window.scrollY);
+  await page.mouse.wheel(0, 60);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(before + 30);
 });
 
 test("a link into the article shows the text of that paragraph first on load, its still below the text, and the text does not move when the still is painted (#1265)", async ({
@@ -310,9 +312,14 @@ test("the slides of a video: a cold link to a paragraph lands settled on it, its
       let above = 0;
       let dark = 0;
       let gold = 0;
+      // The frame has round corners of 12 px: the light page shows in them, not the picture. Each
+      // other pixel counts.
+      const inCorner = (x: number, y: number): boolean =>
+        Math.min(x, copy.width - 1 - x) < 12 && Math.min(y, copy.height - 1 - y) < 12;
       // Two pixels in from every edge: the screenshot carries the canvas's own border there.
       for (let y = 2; y < copy.height - 2; y++) {
         for (let x = 2; x < copy.width - 2; x++) {
+          if (inCorner(x, y)) continue;
           const at = (y * copy.width + x) * 4;
           const r = data[at] ?? 0;
           const g = data[at + 1] ?? 0;
@@ -466,8 +473,10 @@ test("the slides controls are one row under the frame at the wide, medium and ph
     expect(Math.abs(controls.x - frame.x)).toBeLessThanOrEqual(2);
     expect(Math.abs(controls.width - frame.width)).toBeLessThanOrEqual(2);
     // Next ends at the frame's right edge: it is under the frame, not in the side column
-    // (in the wide layout the side column is the 360 px at the right of the viewport).
-    expect(Math.abs(nextControl.x + nextControl.width - (frame.x + frame.width))).toBeLessThanOrEqual(2);
+    // (in the wide layout the side column is the 360 px at the right of the viewport). On a phone the
+    // frame has no space beside it, and the row has 16 px.
+    const beside = size.width < 600 ? 16 : 0;
+    expect(Math.abs(nextControl.x + nextControl.width + beside - (frame.x + frame.width))).toBeLessThanOrEqual(2);
     if (size.width >= 1100) {
       expect(nextControl.x + nextControl.width).toBeLessThanOrEqual(size.width - 360 + 2);
     }

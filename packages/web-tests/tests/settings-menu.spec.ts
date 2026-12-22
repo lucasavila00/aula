@@ -266,7 +266,11 @@ test("the splash shows in the viewer's mode before the app's script runs", async
 });
 
 test("a dialog opens with the focus in it, and gives the focus back to the settings button; in full screen it shows in the player, and Escape closes only the dialog", async () => {
+  // The test before this one stops the scripts of the page.
+  await page.unrouteAll();
   await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/bank-funding-and-solvency/");
+  await ready(page);
   const settings = page.getByRole("button", { name: "Settings" });
   const voices = page.getByRole("dialog", { name: "Narrator" });
   await test.step("the dialog of the voices, with the keyboard: the focus is on the current voice", async () => {

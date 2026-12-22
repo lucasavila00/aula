@@ -150,6 +150,7 @@ test("the first play from the start: no indicator while paused; the title card p
   await expect(playlistItems(page).filter({ hasText: VIDEO })).toBeVisible({
     timeout: 60_000,
   });
+  await page.goBack();
   await expect(page.locator("#splash")).toBeHidden({ timeout: 60_000 });
   await expect(indicator()).toBeEmpty();
   // Chapter 1 has no drawing: 2 s before the end of the title card, the player holds.
@@ -184,7 +185,8 @@ test("an error of the narrator during a wait: the error screen shows, with no in
   await expect(page.getByRole("status").filter({ hasText: WAITS })).toHaveCount(0);
   // The report is in a closed block, and the button copies it. The test keeps what the page
   // writes to the clipboard: a headless browser may refuse to read the clipboard back.
-  await expect(screen.locator("details.report")).not.toHaveAttribute("open");
+  const block = screen.locator(".report");
+  await expect(block.getByRole("button")).toHaveAttribute("aria-expanded", "false");
   await page.evaluate(() => {
     Object.defineProperty(navigator, "clipboard", {
       configurable: true,
@@ -206,7 +208,8 @@ test("an error of the narrator during a wait: the error screen shows, with no in
   expect(copied).toMatch(/^- voice: .+ \(setting: /m);
   expect(copied).toContain(`- browser: ${browser}`);
   expect(copied).toContain("The narrator failed.");
-  await expect(screen.locator("details.report pre")).toContainText("The narrator failed.");
+  await block.getByRole("button").click();
+  await expect(block.locator("pre")).toContainText("The narrator failed.");
   failure = null;
   asked = 0;
   await screen.getByRole("button", { name: "Reload" }).click();

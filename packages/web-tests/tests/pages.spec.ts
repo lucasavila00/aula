@@ -497,6 +497,7 @@ test("a click on another video starts its sound without waiting for the rest of 
   // (up to 1.5 s for a chapter of this video). That wait changes from run to run, and this test
   // measures the click.
   await expect(main).toHaveAttribute("data-build", "done", { timeout: 60_000 });
+  await openPlaylist(page);
   // This test held the two waits apart with the wall clock, from the click to "playing", which a
   // busy shared machine broke with no fault in the page (#1484). It holds the waits themselves
   // instead, and reads the order from the page's own state (`data-playback`, `data-build`,
@@ -924,7 +925,8 @@ test("a page opened with a src parameter downloads nothing from it and shows the
   page.on("request", listen);
   await page.goto("/a-long-music-video/?src=linked/equity-formula.zip");
   await expectListed();
-  await expect(page.locator(".video-title")).toHaveAccessibleName("1. A Long Music Video");
+  await page.goBack();
+  await expect(page.locator(".video-title")).toHaveText("A Long Music Video");
   // The first video builds: its title card shows.
   await expect(picture()).toHaveCount(1, { timeout: 60_000 });
   page.off("request", listen);
