@@ -160,16 +160,25 @@ impl Model {
         let language: Normalize = tag.split('-').next().unwrap_or(tag).parse()?;
         let normalize = language.with_rules(REWRITES.parse()?);
 
-        let mut voices = HashMap::new();
-        for (id, file) in &files.voices {
-            let bytes = fs::read(file)?;
+        // The model reads each voice, on a thread of its own: that is most of the time of the start.
+        let read = |file: &PathBuf| -> Result<Voice, Failure> {
             let extension = config.embeddings_ext.as_deref();
-            let voice = load_voice_emb_from_bytes(&bytes, extension, projection.as_ref(), &CPU)?;
+            let voice =
+                load_voice_emb_from_bytes(&fs::read(file)?, extension, projection.as_ref(), &CPU)?;
             let len = model.voice_prompt_len(voice.dim(1usize)?);
             let mut state = model.init_flow_lm_state(1, len)?;
             model.prompt_audio(&mut state, &voice)?;
-            voices.insert(*id, Voice { state: state.flow_lm_state.transformer_state, len });
-        }
+            Ok(Voice { state: state.flow_lm_state.transformer_state, len })
+        };
+        let voices = thread::scope(|scope| {
+            let reads = files.voices.iter().map(|(id, file)| (*id, scope.spawn(|| read(file))));
+            let reads: Vec<_> = reads.collect();
+            let voices = reads.into_iter().map(|(id, read)| match read.join() {
+                Ok(voice) => Ok((id, voice?)),
+                Err(_) => Err(format!("the voice {id} did not load").into()),
+            });
+            voices.collect::<Result<_, Failure>>()
+        })?;
         Ok(Self { model, config, normalize, voices })
     }
 
