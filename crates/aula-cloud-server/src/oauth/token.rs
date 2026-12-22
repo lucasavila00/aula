@@ -3,6 +3,7 @@
 
 use std::collections::HashMap;
 use std::sync::Arc;
+use std::time::Duration;
 
 use axum::Json;
 use axum::body::Bytes;
@@ -14,10 +15,12 @@ use base64::Engine as _;
 use base64::prelude::{BASE64_STANDARD, BASE64_URL_SAFE_NO_PAD};
 use serde_json::json;
 use sha2::{Digest as _, Sha256};
+use tokio::time::timeout;
 use url::{Url, form_urlencoded};
 
 use super::client::Client;
-use super::{NOT_KEPT, OAuthError};
+use super::{NOT_KEPT, OAuthError, sealed};
+use crate::answer::Failure;
 use crate::issuer::{Issuer, Refreshed};
 use crate::server::Server;
 use crate::session::{id_of, now, random};
@@ -27,6 +30,10 @@ use crate::session::{id_of, now, random};
 const ACCESS_SECONDS: i64 = 3600;
 /// A grant and its refresh token last 30 days from the sign-in.
 const GRANT_SECONDS: i64 = 30 * 24 * 3600;
+/// How long a client that lost the answer of a refresh can send the same refresh token again.
+const AGAIN_SECONDS: i64 = 60;
+/// The most time of the issuer for a refresh.
+const ISSUER_TIME: Duration = Duration::from_secs(20);
 
 type Form = HashMap<String, String>;
 
@@ -50,16 +57,23 @@ pub async fn token(
         let reason = "The resource is not the one of this server";
         return Err(OAuthError::new("invalid_target", reason));
     }
-    let answer = match grant_type {
-        "authorization_code" => of_code(&server, &client, &form).await?,
-        "refresh_token" => of_refresh(&server, &client, &form).await?,
-        _ => return Err(OAuthError::new("unsupported_grant_type", UNSUPPORTED)),
+    let grant_type = grant_type.to_owned();
+    // A client that goes away does not stop this: the issuer can have changed its refresh token already.
+    let work = async move {
+        let answer = match &*grant_type {
+            "authorization_code" => of_code(&server, &client, &form).await?,
+            "refresh_token" => of_refresh(&server, &client, &form).await?,
+            _ => return Err(OAuthError::new("unsupported_grant_type", UNSUPPORTED)),
+        };
+        server.client_used(&client).await?;
+        Ok(answer)
     };
-    server.client_used(&client).await?;
+    let answer = tokio::spawn(work).await??;
     Ok((StatusCode::OK, NOT_KEPT, Json(answer)).into_response())
 }
 
 const UNSUPPORTED: &str = "Grant type not supported";
+const CODE_USED: &str = "Authorization code already used";
 
 /// The fields of the body, each one time. Only `resource` can come again (RFC 8707).
 fn form(headers: &HeaderMap, body: &[u8]) -> Result<Form, OAuthError> {
@@ -148,7 +162,7 @@ async fn of_code(
         code.ok_or_else(|| OAuthError::new("invalid_request", "Authorization code is required"))?;
     let (code, now) = (id_of(code), now()?);
     let grant = sqlx::query!(
-        "SELECT id, client, redirect_uri, scope, code_challenge, refresh FROM oauth_grants
+        "SELECT id, client, redirect_uri, scope, code_challenge, code_used FROM oauth_grants
            WHERE code = ? AND expires_at > ?",
         code,
         now,
@@ -161,11 +175,9 @@ async fn of_code(
     if grant.client != client.id {
         return refused("Client ID mismatch");
     }
-    if grant.refresh.is_some() {
-        sqlx::query!("DELETE FROM oauth_grants WHERE id = ?", grant.id)
-            .execute(&server.database)
-            .await?;
-        return refused("Authorization code already used");
+    if grant.code_used != 0 {
+        server.end_grant(grant.id).await?;
+        return refused(CODE_USED);
     }
     let redirect_uri = form.get("redirect_uri").and_then(|uri| Url::parse(uri).ok());
     match (&grant.code_challenge, form.get("code_verifier")) {
@@ -194,16 +206,25 @@ async fn of_code(
     let (kept_refresh, grant_ends) = (id_of(&refresh), now + GRANT_SECONDS);
     let mut change = server.database.begin().await?;
     let moved = sqlx::query!(
-        "UPDATE oauth_grants SET refresh = ?, expires_at = ? WHERE id = ? AND refresh IS NULL",
-        kept_refresh,
+        "UPDATE oauth_grants SET code_used = 1, expires_at = ? WHERE id = ? AND code_used = 0",
         grant_ends,
         grant.id,
     )
     .execute(&mut *change)
     .await?;
     if moved.rows_affected() == 0 {
-        return refused("Authorization code already used");
+        // Another request used it since the read above.
+        change.rollback().await?;
+        server.end_grant(grant.id).await?;
+        return refused(CODE_USED);
     }
+    sqlx::query!(
+        r#"INSERT INTO oauth_refresh_tokens (id, "grant") VALUES (?, ?)"#,
+        kept_refresh,
+        grant.id,
+    )
+    .execute(&mut *change)
+    .await?;
     let (kept_access, access_ends) = (id_of(&access), now + ACCESS_SECONDS);
     sqlx::query!(
         r#"INSERT INTO oauth_tokens (id, "grant", expires_at) VALUES (?, ?, ?)"#,
@@ -218,6 +239,10 @@ async fn of_code(
 }
 
 /// New tokens for a refresh token, when the issuer still signs the person in.
+///
+/// The newest refresh token works, and also the one before it for `AGAIN_SECONDS`. When that one comes
+/// again, its new tokens take the place of those that it gave before. Each other one is old: when it
+/// comes, two clients have the tokens of one sign-in, and the grant ends.
 async fn of_refresh(
     server: &Server,
     client: &Client,
@@ -226,58 +251,97 @@ async fn of_refresh(
     let given = form.get("refresh_token");
     let given =
         given.ok_or_else(|| OAuthError::new("invalid_request", "Refresh token is required"))?;
+    // An issuer can give a refresh token that works one time: two requests cannot use the same one.
+    let _turn = server.refreshes.lock().await;
     let (given, now) = (id_of(given), now()?);
     let grant = sqlx::query!(
-        "SELECT id, client, scope, upstream, expires_at FROM oauth_grants
-           WHERE (refresh = ?1 OR previous_refresh = ?1) AND expires_at > ?2",
+        r#"SELECT oauth_grants.id, client, scope, code, upstream, expires_at, accepted_until
+             FROM oauth_refresh_tokens JOIN oauth_grants ON oauth_grants.id = "grant"
+             WHERE oauth_refresh_tokens.id = ? AND expires_at > ?"#,
         given,
         now,
     )
     .fetch_optional(&server.database)
     .await?;
-    let grant = grant.ok_or_else(|| OAuthError::new("invalid_grant", "Invalid refresh token"))?;
+    let refused = |reason: &str| OAuthError::new("invalid_grant", reason);
+    let grant = grant.ok_or_else(|| refused("Invalid refresh token"))?;
     if grant.client != client.id {
-        return Err(OAuthError::new("invalid_grant", "Client ID mismatch"));
+        return Err(refused("Client ID mismatch"));
+    }
+    if grant.accepted_until.is_some_and(|until| until <= now) {
+        server.end_grant(grant.id).await?;
+        return Err(refused("The refresh token was used before: sign in again"));
     }
     let scope = scope(form, &grant.scope)?;
 
     let settings = &server.settings;
-    let issuer = Issuer::discover(settings, &server.http).await?;
-    let upstream = match issuer.refresh(&grant.upstream).await? {
-        Refreshed::Signed { refresh } => refresh.unwrap_or(grant.upstream),
-        Refreshed::Unavailable(status) => {
-            return Err(OAuthError::Refused {
-                status: StatusCode::SERVICE_UNAVAILABLE,
-                code: "temporarily_unavailable",
-                description: format!("{} gave {status}: try again", settings.issuer),
-                challenge: None,
-            });
-        }
+    let secret = &settings.client_secret;
+    let Some(upstream) = sealed::open(secret, &grant.code, &grant.upstream) else {
+        server.end_grant(grant.id).await?;
+        return Err(refused("The client secret of the app changed: sign in again"));
+    };
+    let unavailable = |why: String| OAuthError::Refused {
+        status: StatusCode::SERVICE_UNAVAILABLE,
+        code: "temporarily_unavailable",
+        description: format!("{} gave {why}: try again", settings.issuer),
+        challenge: None,
+    };
+    let asked = async {
+        let issuer = Issuer::discover(settings, &server.http).await?;
+        issuer.refresh(&upstream).await
+    };
+    // The refreshes of the other persons wait for this one.
+    let asked = timeout(ISSUER_TIME, asked).await;
+    let asked = asked.map_err(|_| unavailable("no answer in time".to_owned()))??;
+    let upstream = match asked {
+        Refreshed::Signed { refresh } => refresh.unwrap_or(upstream),
+        Refreshed::Unavailable(status) => return Err(unavailable(status.to_string())),
         Refreshed::Refused => {
-            sqlx::query!("DELETE FROM oauth_grants WHERE id = ?", grant.id)
-                .execute(&server.database)
-                .await?;
+            server.end_grant(grant.id).await?;
             let reason = format!("{} refused the sign-in: sign in again", settings.issuer);
-            return Err(OAuthError::new("invalid_grant", reason));
+            return Err(refused(&reason));
         }
     };
 
     let (refresh, access) = (random()?, random()?);
     let (kept_refresh, kept_access) = (id_of(&refresh), id_of(&access));
     let access_ends = grant.expires_at.min(now + ACCESS_SECONDS);
+    let upstream = sealed::seal(secret, &grant.code, &upstream)?;
     let mut change = server.database.begin().await?;
+    let kept =
+        sqlx::query!("UPDATE oauth_grants SET upstream = ? WHERE id = ?", upstream, grant.id)
+            .execute(&mut *change)
+            .await?;
+    if kept.rows_affected() == 0 {
+        return Err(refused("The sign-in ended"));
+    }
+    let again = grant.accepted_until.is_some();
     sqlx::query!(
-        "UPDATE oauth_grants SET refresh = ?, previous_refresh = ?, upstream = ? WHERE id = ?",
-        kept_refresh,
+        r#"DELETE FROM oauth_tokens WHERE expires_at <= ? OR ("grant" = ? AND ?)"#,
+        now,
+        grant.id,
+        again,
+    )
+    .execute(&mut *change)
+    .await?;
+    let until = now + AGAIN_SECONDS;
+    sqlx::query!(
+        r#"UPDATE oauth_refresh_tokens
+             SET accepted_until = CASE id WHEN ? THEN COALESCE(accepted_until, ?) ELSE 0 END
+             WHERE "grant" = ?"#,
         given,
-        upstream,
+        until,
         grant.id,
     )
     .execute(&mut *change)
     .await?;
-    sqlx::query!("DELETE FROM oauth_tokens WHERE expires_at <= ?", now)
-        .execute(&mut *change)
-        .await?;
+    sqlx::query!(
+        r#"INSERT INTO oauth_refresh_tokens (id, "grant") VALUES (?, ?)"#,
+        kept_refresh,
+        grant.id,
+    )
+    .execute(&mut *change)
+    .await?;
     sqlx::query!(
         r#"INSERT INTO oauth_tokens (id, "grant", expires_at) VALUES (?, ?, ?)"#,
         kept_access,
@@ -294,7 +358,8 @@ async fn of_refresh(
 async fn end(server: &Server, client: &Client, token: &str) -> Result<(), OAuthError> {
     let token = id_of(token);
     sqlx::query!(
-        "DELETE FROM oauth_grants WHERE (refresh = ?1 OR previous_refresh = ?1) AND client = ?2",
+        r#"DELETE FROM oauth_grants
+             WHERE id IN (SELECT "grant" FROM oauth_refresh_tokens WHERE id = ?) AND client = ?"#,
         token,
         client.id,
     )
@@ -344,6 +409,12 @@ fn answer(
 }
 
 impl Server {
+    /// Ends a grant and all its tokens.
+    async fn end_grant(&self, id: i64) -> Result<(), Failure> {
+        sqlx::query!("DELETE FROM oauth_grants WHERE id = ?", id).execute(&self.database).await?;
+        Ok(())
+    }
+
     /// Whether each `resource` of a form or of a query is the MCP server of the app (RFC 8707).
     pub fn asks_for_mcp(&self, form: &[u8]) -> bool {
         let app = &self.settings.app.root;

@@ -14,7 +14,7 @@ use axum::response::Response;
 use axum::routing::any;
 use reqwest::redirect::Policy;
 use sqlx::SqlitePool;
-use tokio::sync::{Notify, Semaphore};
+use tokio::sync::{Mutex, Notify, Semaphore};
 use tower::ServiceExt as _;
 
 use crate::answer::{Failure, ISOLATION};
@@ -39,6 +39,8 @@ pub struct Server {
     pub slots: Arc<Semaphore>,
     /// Tells who waits that a build ended.
     pub ended: Notify,
+    /// The refresh of the tokens of an MCP client: one at a time.
+    pub refreshes: Mutex<()>,
 }
 
 /// The most memory of a run of the aula program.
@@ -79,6 +81,7 @@ impl Server {
             install,
             slots,
             ended: Notify::new(),
+            refreshes: Mutex::new(()),
         };
         builds::stop_interrupted(&server).await?;
         Ok(Arc::new(server))

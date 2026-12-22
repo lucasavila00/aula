@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM oauth_tokens WHERE expires_at <= ? OR (\"grant\" = ? AND ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "fc2aa838e30a4576c5e331d026f71713669269a39699a4dbea88d16a9986539c"
+}

@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT id, client, redirect_uri, scope, code_challenge, refresh FROM oauth_grants\n           WHERE code = ? AND expires_at > ?",
+  "query": "SELECT oauth_grants.id, client, scope, code, upstream, expires_at, accepted_until\n             FROM oauth_refresh_tokens JOIN oauth_grants ON oauth_grants.id = \"grant\"\n             WHERE oauth_refresh_tokens.id = ? AND expires_at > ?",
   "describe": {
     "columns": [
       {
@@ -26,19 +26,8 @@
         }
       },
       {
-        "name": "redirect_uri",
-        "ordinal": 2,
-        "type_info": "Text",
-        "origin": {
-          "Table": {
-            "table": "oauth_grants",
-            "name": "redirect_uri"
-          }
-        }
-      },
-      {
         "name": "scope",
-        "ordinal": 3,
+        "ordinal": 2,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -48,24 +37,46 @@
         }
       },
       {
-        "name": "code_challenge",
-        "ordinal": 4,
+        "name": "code",
+        "ordinal": 3,
         "type_info": "Text",
         "origin": {
           "Table": {
             "table": "oauth_grants",
-            "name": "code_challenge"
+            "name": "code"
           }
         }
       },
       {
-        "name": "refresh",
-        "ordinal": 5,
-        "type_info": "Text",
+        "name": "upstream",
+        "ordinal": 4,
+        "type_info": "Blob",
         "origin": {
           "Table": {
             "table": "oauth_grants",
-            "name": "refresh"
+            "name": "upstream"
+          }
+        }
+      },
+      {
+        "name": "expires_at",
+        "ordinal": 5,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "oauth_grants",
+            "name": "expires_at"
+          }
+        }
+      },
+      {
+        "name": "accepted_until",
+        "ordinal": 6,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "oauth_refresh_tokens",
+            "name": "accepted_until"
           }
         }
       }
@@ -78,9 +89,10 @@
       false,
       false,
       false,
-      true,
+      false,
+      false,
       true
     ]
   },
-  "hash": "de405b1a32a9274a32d0d753e39625b028b282267c70ce30ad2998cd24630cb3"
+  "hash": "bddca77ba84e69e2a408ae60805c48562f77f9d67f01e4c5b66f1330c6ef8013"
 }

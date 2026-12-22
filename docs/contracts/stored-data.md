@@ -130,7 +130,8 @@ These tables have only the SHA-256 of each secret, code and token of aula-cloud.
 | --- | --- | --- |
 | `oauth_clients` | MCP client that registered | `expires_at` |
 | `oauth_requests` | Sign-in of an MCP client that is not complete | `expires_at` |
-| `oauth_grants` | Person who allowed an MCP client. It has the refresh token of the issuer, as it is. | 30 days after the sign-in |
+| `oauth_grants` | Person who allowed an MCP client. It has the refresh token of the issuer, encrypted with a key of the client secret. | 30 days after the sign-in |
+| `oauth_refresh_tokens` | Refresh token of an MCP client, also the old ones | With its grant |
 | `oauth_tokens` | Access token of an MCP client | 1 hour |
 | `git_tokens` | Write token of the MCP tool `remote` | 1 hour |
 | `media_grants` | Grant of the media origin, which works one time | 60 seconds |
