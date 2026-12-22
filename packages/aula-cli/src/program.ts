@@ -40,7 +40,6 @@ import type {
   HostedFilesCapability,
   ListenCapability,
   RepositoryModulesCapability,
-  ThreadCapability,
   WatchCapability,
 } from "./capabilities.ts";
 import { startCloud } from "./cloud.ts";
@@ -68,7 +67,6 @@ type CommandCapability =
   | NarratorCapability
   | RepositoryModulesCapability
   | RunStorageCapability
-  | ThreadCapability
   | WatchCapability;
 
 /** Runs `task` in the aula run of `capabilities`. An error that stops it goes to the log, and the
