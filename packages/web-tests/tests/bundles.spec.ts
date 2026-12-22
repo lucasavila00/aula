@@ -1,4 +1,4 @@
-import { cp, mkdtempDisposable, readdir, readFile } from "node:fs/promises";
+import { cp, mkdtempDisposable } from "node:fs/promises";
 import { type ServerResponse } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 
 import { fileHeaders, sendFile, siteServer } from "../site-server.ts";
-import { fixtureManifest } from "../site-names.ts";
+import { fixtureManifest, fixtureSiteList } from "../site-names.ts";
 import { FIXTURES_SITE } from "../sites.ts";
 
 // Each video of a site is a bundle folder (`<video>/`: its manifest, `code/`, `media/`).
@@ -15,13 +15,6 @@ import { FIXTURES_SITE } from "../sites.ts";
 
 /** The video of the tests. */
 const VIDEO = "two-columns";
-
-/** The site list of the site of the fixtures, as JSON. */
-async function siteList(): Promise<{ name: string; json: unknown }> {
-  const name = (await readdir(FIXTURES_SITE)).find((file) => /^site-[0-9a-f]+\.json$/.test(file));
-  if (name == null) throw new Error(`the site in ${FIXTURES_SITE} has no site list`);
-  return { name, json: JSON.parse(await readFile(join(FIXTURES_SITE, name), "utf8")) };
-}
 
 /** Answers `response` with the JSON `json`. */
 function sendJson(response: ServerResponse, json: unknown): void {
@@ -46,16 +39,14 @@ test("a copy of the bundle folder of a video at another depth plays, with the sa
 }) => {
   await using copy = await mkdtempDisposable(join(tmpdir(), "aula-bundle-"));
   await cp(join(FIXTURES_SITE, VIDEO), copy.path, { recursive: true });
-  const list = await siteList();
+  const { name, list } = fixtureSiteList();
   // The site list names the copy as the bundle folder of the video. No file of the copy changes.
-  const right = Reflect.get(Object(list.json), "right");
-  const videos: { id: string; bundle: string }[] = Reflect.get(Object(Reflect.get(Object(right), "paths")), "videos");
-  for (const video of videos) if (video.id === VIDEO) video.bundle = MOVED.slice(1);
+  for (const video of list.paths.videos) if (video.id === VIDEO) video.bundle = MOVED.slice(1);
   const asked: string[] = [];
   await using site = await siteServer(FIXTURES_SITE, (path, response) => {
     asked.push(path);
-    if (path === `/${list.name}`) {
-      sendJson(response, list.json);
+    if (path === `/${name}`) {
+      sendJson(response, list);
       return true;
     }
     if (path.startsWith(MOVED)) {

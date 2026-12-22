@@ -9,7 +9,7 @@ import { promisify } from "node:util";
 
 import { expect, type Locator } from "@playwright/test";
 import { CDN_FOLDER, CONTRACT_AULA } from "aula-cloud-core";
-import { faviconHref } from "aula-engine";
+import { faviconHref, type SiteList } from "aula-engine";
 
 import {
   APP,
@@ -35,7 +35,7 @@ import { expectPlayingVoice, press } from "../controls.ts";
 import { HOSTED_ORIGIN } from "../hosts.ts";
 import { plays } from "../host-page.ts";
 import { rpc, showInHost } from "../mcp-host.ts";
-import { manifestUrl } from "../site-names.ts";
+import { fixtureSiteList, manifestUrl } from "../site-names.ts";
 import { FIXTURES_SITE } from "../sites.ts";
 
 // aula-cloud end to end, as a company runs it (../cloud-setup.ts): a copy of example/ of
@@ -188,7 +188,7 @@ async function servedNames(root: string, init: RequestInit): Promise<void> {
     return Buffer.from(await answer.arrayBuffer());
   };
   const list = /"list":"([^"]+)"/.exec((await read("")).toString("utf8"))?.[1] ?? "";
-  const siteList: BuiltSiteList = JSON.parse((await read(list)).toString("utf8"));
+  const siteList: SiteList = JSON.parse((await read(list)).toString("utf8"));
   for (const page of siteList.paths.videos.flatMap((video) => video.views)) await read(page.href);
   const files = new Map<string, Buffer>();
   for (const file of [list, ...siteList.files]) {
@@ -205,12 +205,6 @@ async function servedNames(root: string, init: RequestInit): Promise<void> {
       }),
     ),
   );
-}
-
-/** The part of a site list that `servedNames` reads. */
-interface BuiltSiteList {
-  files: string[];
-  paths: { videos: { views: { href: string }[] }[] };
 }
 
 /** A token of `claims`, signed as the app signs one (token.ts of aula-cloud-worker). */
@@ -310,31 +304,14 @@ function weightsOfFixtures(): { url: string; sha256: string; name: string } {
 /** The CDN keys of the hosted files of the site of the fixtures: the
  * test repositories name the same files (two of its videos, with `phonon/maeve`). */
 function hostedOfFixtures(): string[] {
-  const list = fixtureSiteList();
-  const paths: unknown = Reflect.get(Object(Reflect.get(Object(list), "right")), "paths");
-  const hosted: unknown = Reflect.get(Object(paths), "hosted");
-  return (Array.isArray(hosted) ? hosted : []).map((file: unknown) => String(Reflect.get(Object(file), "key")));
-}
-
-/** The site list of the fixtures site. */
-function fixtureSiteList(): unknown {
-  const name = readdirSync(FIXTURES_SITE).find((file) => /^site-[0-9a-f]+\.json$/.test(file));
-  if (name == null) throw new Error(`the site in ${FIXTURES_SITE} has no site list`);
-  return JSON.parse(readFileSync(join(FIXTURES_SITE, name), "utf8"));
+  return fixtureSiteList().list.paths.hosted.map((file) => file.key);
 }
 
 /** The path of each hosted file of the voice `id` on aula's host, as the fake host receives it. */
 function hostedPathsOfVoice(id: string): string[] {
-  const list = fixtureSiteList();
-  const catalog: unknown = Reflect.get(Object(Reflect.get(Object(list), "right")), "catalog");
-  const voices: unknown = Reflect.get(Object(catalog), "voices");
-  const voice = (Array.isArray(voices) ? voices : []).find((one: unknown) => Reflect.get(Object(one), "id") === id);
-  const files: unknown = Reflect.get(Object(voice), "files");
-  return (Array.isArray(files) ? files : []).flatMap((file: unknown) => {
-    const host: unknown = Reflect.get(Object(file), "host");
-    const name: unknown = Reflect.get(Object(file), "name");
-    return typeof host === "string" && typeof name === "string" ? [`${new URL(host).pathname}${name}`] : [];
-  });
+  const voice = fixtureSiteList().list.catalog.voices.find((one) => one.id === id);
+  if (voice == null) throw new Error(`the site list has no voice ${id}`);
+  return voice.files.map((file) => `${new URL(file.host).pathname}${file.name}`);
 }
 
 /** The aula version of the URL of `watch`'s lite page (`/aula-npm/<version>/lite-<hash>.html`). */

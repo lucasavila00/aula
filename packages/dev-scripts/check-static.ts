@@ -17,7 +17,6 @@ import path from "node:path";
 
 import { cargoEnv } from "../aula-engine/scripts/cargo-env.ts";
 import { COMPONENT_OUTPUTS } from "../aula-engine/scripts/components.ts";
-import { TARGET_ARGS } from "./program-target.ts";
 
 type Command = { command: string; args: string[]; cwd: string; env?: Record<string, string> | null | undefined };
 type Check = { name: string; fix: string; commands: Command[]; components?: true | null | undefined };
@@ -33,7 +32,8 @@ const missing = hasCargo
   : [];
 const skipComponents = missing.length > 0 && (process.env["CI"] ?? "") === "";
 const pnpm = (script: string): Command => ({ command: "pnpm", args: ["--silent", script], cwd: root });
-const rustEnv = hasCargo ? cargoEnv(root, process.env) : {};
+// Clippy and rustdoc link nothing, so they use the target of the machine and need no library of V8.
+const rustEnv = hasCargo ? { ...cargoEnv(root, process.env), RUSTY_V8_SKIP_DOWNLOAD: "1" } : {};
 const cargo = (...args: string[]): Command => ({ command: "cargo", args, cwd: root, env: rustEnv });
 
 const rust: Check[] = hasCargo
@@ -48,7 +48,7 @@ const rust: Check[] = hasCargo
       {
         name: "cargo clippy",
         fix: "the errors above (cargo clippy --workspace --all-targets)",
-        commands: [cargo("clippy", "--workspace", "--all-targets", "--locked", ...TARGET_ARGS, "--", "-D", "warnings")],
+        commands: [cargo("clippy", "--workspace", "--all-targets", "--locked", "--", "-D", "warnings")],
         components: true,
       },
       {
@@ -56,7 +56,7 @@ const rust: Check[] = hasCargo
         fix: "the errors above (cargo doc --workspace --no-deps)",
         commands: [
           {
-            ...cargo("doc", "--workspace", "--no-deps", "--locked", ...TARGET_ARGS),
+            ...cargo("doc", "--workspace", "--no-deps", "--locked"),
             env: { ...rustEnv, RUSTDOCFLAGS: "-D warnings" },
           },
         ],

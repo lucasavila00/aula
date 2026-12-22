@@ -1,9 +1,11 @@
 // The names of the files of a site as a page finds them: each name has the hash of the content of its
 // file, so a test reads it from the file that names it.
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+
+import type { SiteList } from "aula-engine";
 
 import { FIXTURES_SITE } from "./sites.ts";
 
@@ -26,6 +28,13 @@ export function playerChunk(name: string): string {
   );
   if (chunk == null) throw new Error(`the build of the player has no chunk ${name}`);
   return `aula-npm/${chunk.file}`;
+}
+
+/** The site list of the site of the fixtures, with the name of its file. */
+export function fixtureSiteList(): { name: string; list: SiteList } {
+  const name = readdirSync(FIXTURES_SITE).find((file) => /^site-[0-9a-f]+\.json$/.test(file));
+  if (name == null) throw new Error(`the site in ${FIXTURES_SITE} has no site list`);
+  return { name, list: JSON.parse(readFileSync(join(FIXTURES_SITE, name), "utf8")) };
 }
 
 /** Gets the text at a URL. */

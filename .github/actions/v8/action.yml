@@ -14,8 +14,9 @@ runs:
           ~/.cache/aula/v8
           ~/.cache/aula/musl
         key: v8-${{ hashFiles('.github/actions/v8/action.yml') }}
-    # The build script of the `v8` crate reads the two files from the folder RUSTY_V8_ARCHIVE, and
-    # then it never downloads.
+    # The build script of the `v8` crate reads the files from the folder RUSTY_V8_ARCHIVE, and then it
+    # never downloads. Clippy and rustdoc (packages/dev-scripts/check-static.ts) use the glibc target:
+    # they need its bindings, and no library.
     - shell: bash
       env:
         RELEASE: https://github.com/denoland/rusty_v8/releases/download/v158.1.0
@@ -24,6 +25,7 @@ runs:
         cat > SHA256SUMS <<'SUMS'
         80d8a1159d7e95d917fc43207cf15e1887f1d383e53310092d95bd7c7b3d04c2  librusty_v8_release_x86_64-unknown-linux-musl.a.gz
         b983a214c4ae807bb3cf733ac77f252c2c21f00ec32fd145036dc429db21021f  src_binding_release_x86_64-unknown-linux-musl.rs
+        b983a214c4ae807bb3cf733ac77f252c2c21f00ec32fd145036dc429db21021f  src_binding_release_x86_64-unknown-linux-gnu.rs
         SUMS
         if ! sha256sum --check --quiet SHA256SUMS; then
           while read -r _ file; do curl -sSfL --retry 3 --remote-name "$RELEASE/$file"; done < SHA256SUMS
