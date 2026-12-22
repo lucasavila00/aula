@@ -29,6 +29,7 @@ import {
   CLIENT_SECRET,
   wranglerDev,
 } from "../cloud-setup.ts";
+import { wrongHashes } from "../../aula-cli/test/fixtures/hashed-names.ts";
 import { expectPlayingVoice, press } from "../controls.ts";
 import { HOSTED_ORIGIN } from "../hosts.ts";
 import { plays } from "../host-page.ts";
@@ -166,6 +167,41 @@ async function openFile(url: string): Promise<Response> {
   return answer;
 }
 
+/** Checks each file of the site at `root`, read with `init`: its name has the hash of its content, or
+ * it is a page or `llms.txt`, and its `Cache-Control` is the one of its name (ADR 44). */
+async function servedNames(root: string, init: RequestInit): Promise<void> {
+  const caches: Record<string, string | null | undefined> = {};
+  const read = async (file: string): Promise<Buffer> => {
+    const answer = await fetch(`${root}${file}`, init);
+    expect(answer.status, file).toBe(200);
+    caches[file] = answer.headers.get("cache-control");
+    return Buffer.from(await answer.arrayBuffer());
+  };
+  const list = /"list":"([^"]+)"/.exec((await read("")).toString("utf8"))?.[1] ?? "";
+  const { right }: SiteListRight = JSON.parse((await read(list)).toString("utf8"));
+  for (const page of right.paths.videos.flatMap((video) => video.views)) await read(page.href);
+  const files = new Map<string, Buffer>();
+  for (const file of [list, ...right.files]) {
+    const bytes = await read(file);
+    if (!/(^|\/)(index\.html|llms\.txt)$/.test(file)) files.set(file, bytes);
+  }
+  expect(files.size).toBeGreaterThan(40);
+  expect(await wrongHashes(files)).toEqual([]);
+  expect(caches).toEqual(
+    Object.fromEntries(
+      Object.keys(caches).map((file) => {
+        if (!files.has(file)) return [file, "no-cache"];
+        return [file, `${file.startsWith("aula-npm/") ? "public" : "private"}, max-age=31536000, immutable`];
+      }),
+    ),
+  );
+}
+
+/** The part of a site list that `servedNames` reads. */
+interface SiteListRight {
+  right: { files: string[]; paths: { videos: { views: { href: string }[] }[] } };
+}
+
 /** A token of `claims`, signed as the app signs one (token.ts of aula-cloud-worker). */
 function signedToken(claims: object): string {
   const payload = Buffer.from(JSON.stringify(claims)).toString("base64url");
@@ -244,7 +280,6 @@ async function hostPacked(local: LocalState, origin: string, packed: { aula: str
   ] as const) {
     const bytes = await readFile(path);
     const sha256 = createHash("sha256").update(bytes).digest("hex");
-    if (name === "aula-cli") await local.r2Put(`dev/@beff/aula-cli/-/aula-cli-${VERSION}.tgz`, bytes);
     const key = `npm/${name}-${sha256.slice(0, 8)}.tgz`;
     await local.r2Put(`cdn/${key}`, bytes);
     hosted[name] = { path, url: `${origin}/${CDN_FOLDER}${key}` };
@@ -383,6 +418,19 @@ metadata.npm.id = "${"0".repeat(64)}";
 fs.writeFileSync("aula-build.json", JSON.stringify(metadata));
 `;
 
+/** The postinstall script of the branch `mute`: before `aula narrate`, its wrapper of
+ * `node_modules/.bin/aula` asks the speech service for a sentence that the build does not have. */
+const SPEECH_INSTALL = `const fs = require("node:fs");
+const bin = "node_modules/.bin/aula";
+const cli = fs.realpathSync(bin);
+fs.rmSync(bin);
+fs.writeFileSync(bin, '#!/bin/sh\\n[ "$1" = narrate ] && node speech-probe.cjs\\nexec node ' + JSON.stringify(cli) + ' "$@"\\n', { mode: 0o755 });
+`;
+const FREE_SPEECH = "Speak this sentence of no cue.";
+const SPEECH_PROBE = `fetch("http://narration/speech?voice=cloud-aura2/pandora", { method: "POST", body: "${FREE_SPEECH}" })
+  .then((answer) => console.log("another sentence: HTTP " + answer.status));
+`;
+
 /** The script that the branch `egress` runs in the Container (the preinstall script of npm ci):
  * one line for each request, with its status or `blocked`, then it fails the build. */
 const probe = (hosted: string) => `const net = require("node:net");
@@ -422,6 +470,7 @@ async function http(method, url, hash) {
     ["GET", "${HOSTED_ORIGIN}/aula-voice/models/aula-voice/aula-voice-${"0".repeat(8)}.avw"],
     ["GET", ${JSON.stringify(hosted)}, true],
     ["POST", "http://source/finance.git/git-receive-pack"],
+    ["POST", "http://narration/speech?voice=cloud-aura2/pandora"],
   ]) {
     lines.push(http(method, url, hash).then((result) => method + " " + url + " " + result));
   }
@@ -642,6 +691,12 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       });
   /** How many times the Worker asked the fake host for `path`. */
   const asked = (path: string): number => cloud.host.requests.filter((one) => one === path).length;
+  /** How many Containers the builds of `commit` started. */
+  const containerStarts = (commit: string): number =>
+    dev
+      .log()
+      .split("\n")
+      .filter((line) => line.includes(`"commit":"${commit}","step":"Container start"`)).length;
   /** The calls that the builds gave to Cloudflare AI so far: `DevAI` of `aula-cloud wrangler --dev`
    * logs each call. */
   const aiCalls = (): AiCall[] =>
@@ -1007,6 +1062,9 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
         { timeout: 300_000, intervals: [2000] },
       )
       .toContain(preview("maria/two-columns", "two-columns"));
+    // The build made new cues, and started one Container.
+    expect(aiCalls().length).toBeGreaterThan(0);
+    expect(containerStarts(base)).toBe(1);
     firstHosted = [...cloud.host.requests];
     expect(new Set(firstHosted).size, firstHosted.join("\n")).toBe(firstHosted.length);
     expect(firstHosted).toContain(new URL(hostedUrl).pathname);
@@ -1094,7 +1152,16 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     // aula-cloud builds only a repository whose aula.json sets cloud.
     await branch("no-cloud", base, () => edit("aula.json", `\n  "cloud": "${HOSTED_ORIGIN}",`, ""));
     // The dev AI fails a text with the word xyzzy in the narration step.
-    await branch("mute", base, () => edit(CHAPTER, "say`it owes deposits.`", "say`it owes xyzzy deposits.`"));
+    await branch("mute", base, async () => {
+      await edit(CHAPTER, "say`it owes deposits.`", "say`it owes xyzzy deposits.`");
+      await writeFile(join(work, "speech-install.cjs"), SPEECH_INSTALL);
+      await writeFile(join(work, "speech-probe.cjs"), SPEECH_PROBE);
+      await edit(
+        "package.json",
+        '"private": true,',
+        '"private": true,\n  "scripts": { "postinstall": "node speech-install.cjs" },',
+      );
+    });
     // Code of the repository: npm ci runs the preinstall script of the repository's package.json.
     // The branch has no package, so its Container installs nothing.
     await branch("egress", base, async () => {
@@ -1207,8 +1274,11 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(mute).toContain("Cloudflare AI (@cf/deepgram/aura-2-en)");
     expect(mute).toMatch(/the dev AI fails the text "[^"]*it owes xyzzy deposits\."/);
     expect(mute).not.toContain(APP);
+    // The speech service refuses a sentence that is not of the build.
+    expect(mute).toContain("another sentence: HTTP 403");
     // Each cue that a build made is in R2, and a build of the same cues again calls no model.
     const enCalls = aiCalls();
+    expect(enCalls.map(({ text }) => text)).not.toContain(FREE_SPEECH);
     expect(enCalls.some(({ text }) => text.includes("it owes deposits."))).toBe(true);
     expect(enCalls.length).toBeGreaterThan(0);
     for (const call of enCalls) {
@@ -1299,6 +1369,8 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       `GET ${HOSTED_ORIGIN}/aula-voice/models/aula-voice/aula-voice-${"0".repeat(8)}.avw 403`,
       `GET ${hostedUrl} 200 ${hostedSha256}`,
       "POST http://source/finance.git/git-receive-pack 403",
+      // The Container gets the speech service only after its site is in R2.
+      "POST http://narration/speech?voice=cloud-aura2/pandora blocked",
     ]) {
       expect(egress, line).toContain(line);
     }
@@ -1385,7 +1457,22 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     // The host data of contract 1: the hosted files at the root, the cues in the site.
     const host = await fetch(`${MEDIA}/s/${id}/aula-host.json`, { headers });
     expect(host.status).toBe(200);
+    expect(host.headers.get("cache-control")).toBe("no-store");
     expect(await host.json()).toEqual(HOST_DATA);
+    // The names and the cache headers of the site (ADR 44).
+    await servedNames(`${MEDIA}/s/${id}/`, { headers });
+    // A page is asked for again each time, with the cookie: the grant was for the first load.
+    const etag = (await fetch(videoPage, { headers })).headers.get("etag") ?? "";
+    const known = await fetch(videoPage, { headers: { ...headers, "If-None-Match": etag } });
+    expect(known.status).toBe(304);
+    expect(known.headers.get("cache-control")).toBe("no-cache");
+    expect((await fetch(videoPage, { headers: { "If-None-Match": etag } })).status).toBe(403);
+    const opened = page.frames().find((one) => one.url() === videoPage);
+    if (opened == null) throw new Error("the page has no frame of the video");
+    await opened.evaluate(() => {
+      window.location.reload();
+    });
+    await plays(page);
   });
 
   await test.step("Cloud speaks the video from the cues of its build at once, with captions, and calls no model", async () => {
@@ -1478,6 +1565,12 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     const npmPath = assetUrl.slice(`${MEDIA}/card/${token}/s/${site}/aula-npm/`.length);
     const shared = await openFile(`${MEDIA}/aula-npm/${aula}/${npmPath}`);
     expect(shared.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
+    // The page of the card is asked for again each time, and the token still gives it.
+    const cardPage = await openFile(card);
+    expect(cardPage.headers.get("cache-control")).toBe("no-cache");
+    const knownPage = await fetch(card, { headers: { "If-None-Match": cardPage.headers.get("etag") ?? "" } });
+    expect(knownPage.status).toBe(304);
+    await knownPage.body?.cancel();
     expect(Buffer.from(await shared.arrayBuffer()).equals(assetBytes)).toBe(true);
     expect((await fetch(`${MEDIA}/aula-npm/${aula}/two-columns/index.html`)).status).toBe(404);
     // No other path serves the player or a CDN file: not /public/player/<id>/, and not /<key>.
@@ -1775,15 +1868,22 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     // aula's mark is the favicon, and the home button of the top bar (its box is that of mark.svg).
     await expect(page.locator('head link[rel="icon"]')).toHaveAttribute("href", faviconHref(MARK));
     // The names of the script and the style have a hash of their content.
-    await expect(page.locator('head link[rel="stylesheet"]')).toHaveAttribute("href", /^\/app\/app-[\w-]{8}\.css$/);
-    await expect(page.locator("head script[src]")).toHaveAttribute("src", /^\/app\/app-[\w-]{8}\.js$/);
+    await expect(page.locator('head link[rel="stylesheet"]')).toHaveAttribute("href", /^\/app\/app-[\da-f]{8}\.css$/);
+    await expect(page.locator("head script[src]")).toHaveAttribute("src", /^\/app\/app-[\da-f]{8}\.js$/);
     // Cloudflare serves them with no session, and the browser keeps them for one year.
     const files = await page
       .locator('head link[rel="stylesheet"], head script[src]')
       .evaluateAll((all) => all.map((one) => one.getAttribute("href") ?? one.getAttribute("src") ?? ""));
     expect(files).toHaveLength(2);
-    for (const file of files) {
+    const folder = join(ROOT, "packages/aula-cloud/dist/public");
+    const built = readdirSync(join(folder, "app"), { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile())
+      .map((entry) => join(entry.parentPath, entry.name).slice(folder.length));
+    expect(built).toEqual(expect.arrayContaining(files));
+    const served = new Map<string, Buffer>();
+    for (const file of built) {
       const answer = await fetch(`${APP}${file}`);
+      served.set(file, Buffer.from(await answer.arrayBuffer()));
       expect(answer.status, file).toBe(200);
       expect(Object.fromEntries(answer.headers), file).toMatchObject({
         "cache-control": "public, max-age=31536000, immutable",
@@ -1792,6 +1892,11 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
         "cross-origin-resource-policy": "same-origin",
       });
     }
+    expect(await wrongHashes(served)).toEqual([]);
+    // The pages of the web app are asked for again each time.
+    const homePage = await fetch(`${APP}/`, { headers: { Cookie: `aula-session=${session}` } });
+    expect(homePage.headers.get("cache-control")).toBe("no-cache");
+    await homePage.body?.cancel();
     // The browser does not keep the 404 of an unknown file, and it is not a page.
     const unknown = await fetch(`${APP}/app/app-00000000.js`);
     expect(unknown.status).toBe(404);

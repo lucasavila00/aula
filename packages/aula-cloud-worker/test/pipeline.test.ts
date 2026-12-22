@@ -66,6 +66,7 @@ function install(options: {
   const containers = new Set<string>();
   const owners = new Map<string, PipelineOwner>();
   let mostContainers = 0;
+  let started = 0;
 
   /** A new instance of the Pipeline `name`: the alarm goes to it from now on, and no call stops. */
   const restart = (name: string): void => {
@@ -140,16 +141,15 @@ function install(options: {
   };
   const owner = (name: string): PipelineOwner => owners.get(name) ?? instance(name);
 
-  /** A build that starts the Container of its Pipeline and waits for `done`. */
+  /** A site step that starts the Container of its Pipeline and waits for `done`. */
   const build =
     (name: string, done: Promise<SiteRun>) =>
     async (_row: PipelineRecord): Promise<Ran> => {
       await step();
       containers.add(name);
+      started += 1;
       mostContainers = Math.max(mostContainers, containers.size);
-      const built = await done;
-      containers.delete(name);
-      return { built, snapshot: "site snapshot" };
+      return { built: await done, snapshot: "site snapshot" };
     };
 
   return {
@@ -163,6 +163,7 @@ function install(options: {
     restart,
     build,
     mostContainers: () => mostContainers,
+    started: () => started,
     calls: () => calls,
     stages: async (id: string) => await stepsOf(capabilities, id),
     row: async (id: string) => await pipelineOf(capabilities, id),
@@ -190,7 +191,7 @@ const settle = async (): Promise<void> => {
 const SITE: SiteRun = {
   site: "site",
   videos: ["intro"],
-  script: { aula: "1.0.0", videos: [], cues: [] },
+  script: { videos: [], cues: [] },
 };
 const final: PipelineFile = {
   kind: "build",
@@ -199,7 +200,7 @@ const final: PipelineFile = {
   outcome: {
     _tag: "passed",
     results: {
-      site: { site: "site", videos: ["intro"], script: { aula: "1.0.0", videos: [], cues: [] } },
+      site: { site: "site", videos: ["intro"], script: { videos: [], cues: [] } },
       narration: { narrators: {}, preparedVoices: [] },
     },
   },
@@ -440,7 +441,7 @@ test("an instance that stops at any step leaves no pipeline that is not ended, a
   }
 });
 
-test("site and narration have separate deadlines and keep one slot until both pass", async () => {
+test("site and narration have separate deadlines, and keep one slot and one Container until both pass", async () => {
   const app = install(BASE);
   const id = idOf("a", 1);
   const site = Promise.withResolvers<SiteRun>();
@@ -465,10 +466,13 @@ test("site and narration have separate deadlines and keep one slot until both pa
   expect(app.r2.has(pipelineFileKey(id))).toBe(false);
   await app.wait(RUNNING_MS - MINUTE);
   expect(app.slots.activeKeys()).toEqual([id]);
+  expect([...app.containers]).toEqual([id]);
   expect(await app.row(id)).toMatchObject({ state: "running", site: null });
   speech.resolve(PASSED);
   await run;
   expect(await app.row(id)).toMatchObject({ state: "passed", site: "site" });
+  expect(app.started()).toBe(1);
+  expect(app.containers.size).toBe(0);
   expect(app.slots.activeKeys()).toEqual([]);
 });
 

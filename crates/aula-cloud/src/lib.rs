@@ -1,7 +1,8 @@
 //! The cloud component: everything that the aula-cloud Worker needs of the engine, and nothing
 //! else. It is the world `cloud` of `crates/aula-engine/wit/engine.wit`: the diff of two
-//! snapshots (`diff-snapshots`), the origin of aula's host (`hosted-origin`) and the SHA-256 of a
-//! file of the host (`hosted-sha256`).
+//! snapshots (`diff-snapshots`), the origin of aula's host (`hosted-origin`), the SHA-256 of a
+//! file of the host (`hosted-sha256`) and the `Cache-Control` of an answer (`cache-control`). The
+//! Vite builds of the web apps name their files with it too (`named-files`), with no engine.
 //!
 //! It is a separate crate so that the Worker loads only this Rust, not the whole engine. It calls
 //! the same Rust functions as the engine (`aula-site`): aula has one implementation of each. A new
@@ -21,6 +22,7 @@ mod bindings {
 }
 
 use bindings::aula::engine::types::{Diagnostic, Frame, Location, Related, Severity};
+use bindings::{BundledContent, BundledFile, NamedFile};
 
 struct Component;
 
@@ -47,6 +49,28 @@ impl bindings::Guest for Component {
 
     fn hosted_sha256(key: String) -> Option<String> {
         aula_cdn::hosted_sha256(&key).map(str::to_owned)
+    }
+
+    fn cache_control(path: String, signed_in: bool) -> String {
+        aula_cdn::cache_control(&path, signed_in).to_owned()
+    }
+
+    fn named_files(files: Vec<BundledFile>) -> Result<Vec<NamedFile>, Diagnostic> {
+        let files: Vec<aula_site::BundledFile> = files
+            .into_iter()
+            .map(|file| aula_site::BundledFile {
+                path: file.path,
+                content: match file.content {
+                    BundledContent::Text(text) => aula_site::BundledContent::Text(text),
+                    BundledContent::Sha256(sha256) => aula_site::BundledContent::Sha256(sha256),
+                },
+            })
+            .collect();
+        Ok(aula_site::named_files(&files)
+            .map_err(diagnostic)?
+            .into_iter()
+            .map(|file| NamedFile { path: file.path, text: file.text })
+            .collect())
     }
 }
 

@@ -7,11 +7,10 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
 
-use aula_cdn::HOSTED_ORIGIN;
+use aula_cdn::{HOSTED_ORIGIN, IMMUTABLE, cache_control};
 use sha2::{Digest, Sha256};
 
 const BUCKET: &str = "r2-assets:aula-assets";
-const IMMUTABLE: &str = "public, max-age=31536000, immutable";
 
 /// A row of the manifest.
 struct Row {
@@ -233,7 +232,7 @@ fn upload(rows: &[Row]) -> Vec<String> {
             .args(["copyto", "--immutable", "--header-upload"])
             .arg(format!("Content-Type: {}", row.kind))
             .arg("--header-upload")
-            .arg(format!("Cache-Control: {IMMUTABLE}"))
+            .arg(format!("Cache-Control: {}", cache_control(&row.key, false)))
             .arg(&path)
             .arg(format!("{BUCKET}/{}", row.key))
             .status()

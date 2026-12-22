@@ -1,9 +1,6 @@
 import type { ClockCapability, LogCapability } from "aula-engine/capability";
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { Worker } from "node:worker_threads";
 
 import { Capabilities } from "@beff/diy";
@@ -18,6 +15,7 @@ import { taskRef } from "aula-project";
 import { type AssetsCapability, catalogVoice, type RunStorageCapability, memoryStorage } from "aula-engine";
 import type { EnvCapability, ThreadCapability } from "../../aula-cli/src/capabilities.ts";
 import { getPoolMemoized } from "../../aula-cli/src/pool-node.ts";
+import { playerChunk } from "../site-names.ts";
 import { serveHarness } from "../pool-harness/serve.ts";
 import { waitForPage } from "../test.ts";
 import { packagedFiles } from "aula-engine/node";
@@ -60,14 +58,8 @@ interface Hashed {
   words: unknown;
 }
 
-/** The worker of the pool of the app that `aula dev` serves: the entry chunk in its build's folder. */
-function appWorker(): string {
-  const dist = fileURLToPath(new URL("../../aula-cli/web/site/", import.meta.url));
-  const html = readFileSync(join(dist, "index.html"), "utf8");
-  const id = /src="\.?\/?aula-npm\/assets\/([\da-f]{8})\/index\.js"/.exec(html)?.[1];
-  if (id == null) throw new Error("index.html has no entry script in aula-npm/assets/<id>/");
-  return `/aula-npm/assets/${id}/pool-worker.js`;
-}
+/** The worker of the pool of the app that `aula dev` serves. */
+const appWorker = (): string => `/${playerChunk("pool-worker")}`;
 
 /** The path of the hosted files on the server of `aula dev`. */
 

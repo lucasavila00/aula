@@ -122,13 +122,12 @@ export type DocumentCapability = Capability<"document", Document>;
 export type SettingsCapability = Capability<"settings", SettingStore>;
 
 /** The Web Workers of the page. `start` starts a worker of the pool, named `name` in the browser's
- * tools: the entry chunk
- * `assets/<id>/pool-worker.js` (vite.ts). `folder` is the URL of its folder, `assets/<id>/`.
+ * tools: the entry chunk `pool-worker` (vite.ts), whose URL is `script`.
  * `cores` and `memory` (in GiB) are what the browser tells of the device
  * (`navigator.hardwareConcurrency`, `navigator.deviceMemory`): absent when it tells nothing. */
 interface Threads {
   start(name: string): Worker;
-  folder: string;
+  script: string;
   cores: number | null | undefined;
   memory: number | null | undefined;
 }

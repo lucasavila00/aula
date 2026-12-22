@@ -5,7 +5,7 @@
 // (pipeline.ts, ADR 39): its states, its deadlines and its row. The Pipeline starts a Container (container/Dockerfile of @beff/aula-cloud) that runs the
 // normal CLI: `npm ci`, then `aula build dist --json-metadata
 // aula-build.json --thumbnails /tmp/aula-thumbnails`, the build API of contract 1
-// (docs/contracts/build-play.md). Before `aula build`, the Worker reads the version of
+// (docs/contracts/build-play.md), and `aula narrate` for the cues that R2 does not have. Before `aula build`, the Worker reads the version of
 // the installed @beff/aula-cli: an aula older than the first of contract 1 cannot write a metadata
 // file. Then it reads only the metadata file (metadata.ts). Before
 // the build passes, R2 gets each CDN file of `cdn` of the metadata file (hosted.ts). The Worker
@@ -27,6 +27,8 @@
 //   gets a missing file from aula's CDN (`readCdn`);
 // - it gets the commit with git from http://source/, which the Worker answers with a read token of
 //   the repository: the Container holds no token, and a push there is refused;
+// - it gets http://narration/ only after its site is in R2, and only for the sentences of the
+//   missing cues of the build (narration-service.ts, ADR 32);
 // - its output is user input: the site goes through the checks of `storeSite`.
 //
 // Publish writes a squash commit on main with the reviewed tree and copies its passed pipeline.
@@ -62,11 +64,12 @@ import { type CommandResult, retryCommand, runCommand, stopContainer, TIMED_OUT 
 import { type Env, settings } from "./env.ts";
 import { archiveRef, gitRefs, refMoved, versionsAt, versionsKept } from "./cache.ts";
 import { displayDraftName } from "./drafts.ts";
-import { readVideoThumbnails, STEPS } from "./build-steps.ts";
+import { COMMANDS, readVideoThumbnails } from "./build-steps.ts";
 import { buildSteps, errorsText, NO_CLI, parseMetadata, tooOldAula } from "./metadata.ts";
 import { type HoldState, type Lock, locked } from "./hold.ts";
 import { hostedHost, mirrorCdn, readCdn } from "./hosted.ts";
 import { readPlayer, storePlayer } from "./player-files.ts";
+import { sentencesOf, takeSentence } from "./narration-service.ts";
 import { cueKey, voices, preparedVoices, invalidPick } from "./narration.ts";
 import { ifAbsent } from "./r2.ts";
 import { pipelineOwner, type Results } from "./pipeline.ts";
@@ -213,6 +216,9 @@ export async function retryPipeline(
 const SOURCE = "/work/repository";
 const OUT = `${SOURCE}/dist`;
 const METADATA_FILE = `${SOURCE}/${METADATA}`;
+/** The list of the cues that `aula narrate` makes, and the folder where it writes them. */
+const MISSING_FILE = "/tmp/aula-missing.json";
+const CUES = "/tmp/aula-cues";
 const CA = "/etc/cloudflare/certs/cloudflare-containers-ca.crt";
 const REGISTRY = "registry.npmjs.org";
 /** The host name of the repository's git in the Container. */
@@ -250,11 +256,6 @@ const ENV: Record<string, string> = {
   npm_config_fund: "false",
   npm_config_update_notifier: "false",
 };
-
-/** The Container of one pipeline, with a read token of the repository in the Worker. Dispose of it. */
-interface Box extends AsyncDisposable {
-  readonly container: Container;
-}
 
 /** What a pipeline logs on each line: the build it is. */
 interface PipelineLog {
@@ -336,6 +337,9 @@ async function containerBytes(container: Container, path: string): Promise<Uint8
   return stdout instanceof Uint8Array ? stdout : new Uint8Array(stdout);
 }
 
+/** Why the commands of a build ended with no site. */
+type Stopped = Extract<SiteRun, { readonly errors: string }>;
+
 interface Attempt {
   readonly built: SiteRun;
   /** The snapshot JSON of the built tree when the build passed. */
@@ -407,7 +411,7 @@ const HOLD_CHECK_MS = 60_000;
 
 /** One Durable Object per pipeline, named by its pipeline id: it owns its pipeline (pipeline.ts, ADR 39), runs the kind
  * of the pipeline in its Container, and records its state, step, site and error in D1. The narration
- * service also asks it for the progress of its build. */
+ * service also asks it whether its Container may ask for a sentence. */
 export class Pipeline extends DurableObject<Env> {
   private readonly capabilities = create(this.env);
   private readonly lock: Lock = { tail: Promise.resolve() };
@@ -503,7 +507,15 @@ export class Pipeline extends DurableObject<Env> {
     });
   }
 
-  /** Only the site result has the script. Retries reuse it without running the repository. */
+  /** The sentences that the Container can still ask for, with the number of times of each. */
+  private sentences = new Map<string, number>();
+
+  /** Whether the Container may ask for the speech of `text` in `voice` now (narration-worker.ts). */
+  takeSentence(voice: string, text: string): boolean {
+    return takeSentence(this.sentences, voice, text);
+  }
+
+  /** The step narration: `aula narrate` of the repository, in the Container that made the site. */
   private async narrate(site: StepInput<"narration">): Promise<StepOutcome<"narration">> {
     const result = await settled(this.finishNarration(site));
     if (result._tag === "Right") return result.right;
@@ -536,39 +548,34 @@ export class Pipeline extends DurableObject<Env> {
     const missing: MissingCue[] = [];
     for (const entry of entries.values()) if ((await bucket.head(cueKey(entry.hash))) == null) missing.push(entry);
     if (missing.length > 0) {
-      const voicesNeeded = Array.from(
-        new Set(missing.map((entry) => entry.voice).filter((voice) => voice.startsWith("cloud-"))),
-      );
-      await using box = await this.box(voicesNeeded);
-      const { container } = box;
-      const folder = "/tmp";
-      const tarball = `https://${REGISTRY}/@beff/aula-cli/-/aula-cli-${script.aula}.tgz`;
-      const install = await run(
-        container,
-        ["npm", "install", "--ignore-scripts", "--no-save", tarball],
-        folder,
-        COMMAND_TIMEOUT_MS,
-      );
-      if (install.code !== 0)
-        return narrationFailure(`install of aula ${script.aula} failed:
-${tail(install.output)}`);
-      const wrote = await runCommand(container, ["tee", "missing.json"], {
-        cwd: folder,
+      const container = this.container();
+      // A retry from narration copied the site: its Container did not start yet.
+      if (!container.running) {
+        const row = await pipelineOf(this.capabilities, this.doName());
+        if (row == null) throw new Error(`there is no pipeline ${this.doName()}`);
+        const log = { repository: row.repository, commit: row.commit };
+        const steps = recordSteps(this.capabilities, log, this.capabilities.clock.wall());
+        const stopped = await this.install(row, steps);
+        if (stopped != null) return { _tag: stopped.state, error: stopped.errors };
+      }
+      this.sentences = sentencesOf(missing);
+      // Only now, with the site in R2, the Container gets the address of the speech service.
+      const narration = this.ctx.exports.Narration({ props: { pipeline: this.doName() } });
+      await container.interceptOutboundHttp(NARRATION_HOST, narration);
+      const wrote = await runCommand(container, ["tee", MISSING_FILE], {
         timeoutMs: COMMAND_TIMEOUT_MS,
         stdin: new Response(JSON.stringify(missing)).body,
       });
-      if (wrote.code !== 0) return narrationFailure("cannot write missing.json");
+      if (wrote.code !== 0) return narrationFailure(`cannot write ${MISSING_FILE}`);
       const made = await run(
         container,
-        ["./node_modules/.bin/aula", "narrate", "missing.json", "out", "--narrator-url", `http://${NARRATION_HOST}`],
-        folder,
+        ["./node_modules/.bin/aula", "narrate", MISSING_FILE, CUES, "--narrator-url", `http://${NARRATION_HOST}`],
+        SOURCE,
         BUILD_TIMEOUT_MS,
       );
-      if (made.code !== 0)
-        return narrationFailure(`aula narrate failed:
-${tail(made.output)}`);
+      if (made.code !== 0) return narrationFailure(`aula narrate failed:\n${tail(made.output)}`);
       for (const { hash } of missing) {
-        const data = await containerBytes(container, `${folder}/out/${hash}`);
+        const data = await containerBytes(container, `${CUES}/${hash}`);
         if (data == null || data.length === 0) return narrationFailure(`missing narration cue ${hash}`);
         await bucket.put(cueKey(hash), data, ifAbsent());
         if ((await bucket.head(cueKey(hash))) == null) return narrationFailure(`missing narration cue ${hash}`);
@@ -617,19 +624,17 @@ ${tail(made.output)}`);
     });
   }
 
-  /** The build of the commit of the pipeline `row`, in the ones of its kind: a new Container for each
-   * run. */
-  async buildAttempt(row: PipelineRecord, steps: Steps): Promise<Attempt> {
-    const { repository, commit, id: pipelineId } = row;
+  /** Starts the Container of the pipeline, gets the commit of `row` and installs its packages. Gives why
+   * it did not, or null. */
+  private async install(row: PipelineRecord, steps: Steps): Promise<Stopped | null | undefined> {
+    const { repository, commit } = row;
     await steps.next("Container start");
-    await using box = await this.box(repository);
-    const { container } = box;
+    const container = this.container();
+    await using _revoke = await this.startContainer(repository);
     // The first command waits for the Container to run.
     const ready = await run(container, ["true"], "/", COMMAND_TIMEOUT_MS);
     if (ready.code !== 0) {
-      return {
-        built: { errors: `the Container did not start:\n${tail(ready.output)}`, state: "stopped", steps: steps.end() },
-      };
+      return { errors: `the Container did not start:\n${tail(ready.output)}`, state: "stopped", steps: steps.end() };
     }
     await steps.next("git checkout");
     const sourceUrl = `http://${SOURCE_HOST}/${repository}.git`;
@@ -678,74 +683,79 @@ ${tail(made.output)}`);
     });
     if (fetched.code !== 0) {
       return {
-        built: {
-          errors: `git checkout failed: the Container could not get ${commit} of ${repository}:\n${tail(fetched.output)}`,
-          state: "stopped",
-          steps: steps.end(),
-        },
+        errors: `git checkout failed: the Container could not get ${commit} of ${repository}:\n${tail(fetched.output)}`,
+        state: "stopped",
+        steps: steps.end(),
       };
     }
-    let aulaVersion: string | null | undefined = null;
-    for (const [name, command] of STEPS) {
-      await steps.next(name);
-      if (name === "aula build") {
-        aulaVersion = await containerAulaVersion(container);
-        const refused = aulaVersion == null ? NO_CLI : tooOldAula(aulaVersion, AULA_VERSION);
-        if (refused != null) return { built: { errors: refused, state: "failed", steps: steps.end() } };
-        const file = await containerCat(container, `${SOURCE}/aula.json`);
-        const config = parseJson(file.output);
-        if (config._tag !== "Right" || typeof Reflect.get(Object(config.right), "cloud") !== "string")
-          return {
-            built: {
-              errors: `aula.json has no cloud: set "cloud": "${settings(this.env).app.origin}"`,
-              state: "failed",
-              steps: steps.end(),
-            },
-          };
-        const language: unknown = config._tag === "Right" ? Reflect.get(Object(config.right), "language") : null;
-        const expected = settings(this.env).language;
-        if (typeof language === "string" && language !== expected)
-          return {
-            built: {
-              errors: `the repository is in ${language}: this install builds repositories in ${expected}`,
-              state: "failed",
-              steps: steps.end(),
-            },
-          };
-      }
-      const timeout = name === "aula build" ? BUILD_TIMEOUT_MS : COMMAND_TIMEOUT_MS;
-      const ran = await retryCommand(() => run(container, command, SOURCE, timeout), {
-        attempts: TRANSIENT_ATTEMPTS,
-        // npm ci is network-bound (a transient registry or hosted file error retries); the other
-        // steps retry only when a command ran past its deadline.
-        retry: (result) => result.code !== 0 && (name === "npm ci" || result.code === TIMED_OUT),
-        onRetry: (result, next) => {
-          console.log(
-            JSON.stringify({
-              message: "aula-cloud build retry",
-              repository,
-              commit,
-              step: name,
-              next,
-              code: result.code,
-              output: brief(result.output),
-            }),
-          );
-        },
-      });
-      if (ran.code !== 0) {
-        return {
-          built: { errors: `${name} failed:\n${tail(ran.output)}`, state: "failed", steps: steps.end() },
-        };
-      }
-    }
-    if (aulaVersion == null) throw new Error("the step aula build ran with no aula");
+    // npm ci is network-bound: a transient registry or hosted file error retries.
+    return await this.command(row, steps, "npm ci", COMMAND_TIMEOUT_MS, (result) => result.code !== 0);
+  }
+
+  /** Runs the command `name` in the repository. Gives why it failed, or null. */
+  private async command(
+    { repository, commit }: PipelineRecord,
+    steps: Steps,
+    name: keyof typeof COMMANDS,
+    timeout: number,
+    retry: (result: CommandResult) => boolean,
+  ): Promise<Stopped | null | undefined> {
+    await steps.next(name);
+    const ran = await retryCommand(() => run(this.container(), COMMANDS[name], SOURCE, timeout), {
+      attempts: TRANSIENT_ATTEMPTS,
+      retry,
+      onRetry: (result, next) => {
+        console.log(
+          JSON.stringify({
+            message: "aula-cloud build retry",
+            repository,
+            commit,
+            step: name,
+            next,
+            code: result.code,
+            output: brief(result.output),
+          }),
+        );
+      },
+    });
+    return ran.code === 0
+      ? null
+      : { errors: `${name} failed:\n${tail(ran.output)}`, state: "failed", steps: steps.end() };
+  }
+
+  /** The site of the commit of the pipeline `row`, in a new Container. The Container runs on: the narration
+   * uses it. */
+  async buildAttempt(row: PipelineRecord, steps: Steps): Promise<Attempt> {
+    const { repository, commit, id: pipelineId } = row;
+    const installed = await this.install(row, steps);
+    if (installed != null) return { built: installed };
+    const container = this.container();
+    const failed = (errors: string): Attempt => ({ built: { errors, state: "failed", steps: steps.end() } });
+    const aulaVersion = await containerAulaVersion(container);
+    if (aulaVersion == null) return failed(NO_CLI);
+    const tooOld = tooOldAula(aulaVersion, AULA_VERSION);
+    if (tooOld != null) return failed(tooOld);
+    const config = parseJson((await containerCat(container, `${SOURCE}/aula.json`)).output);
+    const { app, language: expected } = settings(this.env);
+    if (config._tag !== "Right" || typeof Reflect.get(Object(config.right), "cloud") !== "string")
+      return failed(`aula.json has no cloud: set "cloud": "${app.origin}"`);
+    const language: unknown = Reflect.get(Object(config.right), "language");
+    if (typeof language === "string" && language !== expected)
+      return failed(`the repository is in ${language}: this install builds repositories in ${expected}`);
+    const stopped = await this.command(
+      row,
+      steps,
+      "aula build",
+      BUILD_TIMEOUT_MS,
+      (result) => result.code === TIMED_OUT,
+    );
+    if (stopped != null) return { built: stopped };
     const metadataFile = await containerCat(container, METADATA_FILE);
     const parsed =
       metadataFile.code === 0
         ? parseMetadata(metadataFile.output, aulaVersion)
         : { refused: noMetadata(metadataFile.output) };
-    if ("refused" in parsed) return { built: { errors: parsed.refused, state: "failed", steps: steps.end() } };
+    if ("refused" in parsed) return failed(parsed.refused);
     const metadata = parsed.value;
     const timedSteps = (): readonly PhaseTime[] => withMetadataTimes(steps.end(), metadata);
     if (metadata.result === "failed") {
@@ -756,9 +766,8 @@ ${tail(made.output)}`);
     const refuse = (check: string): Attempt => ({
       built: { errors: `the site of aula build is refused: ${check}`, state: "failed", steps: timedSteps() },
     });
-    if (metadata.aula !== aulaVersion || !/^\d+\.\d+\.\d+(-[a-zA-Z0-9.-]+)?$/.test(metadata.aula))
-      return refuse("invalid aula version");
-    const script = { aula: metadata.aula, videos: metadata.videos, cues: metadata.cues };
+    if (metadata.aula !== aulaVersion) return refuse("invalid aula version");
+    const script = { videos: metadata.videos, cues: metadata.cues };
     const thumbnails = await readVideoThumbnails(metadata.videos, (file) => containerBytes(container, file));
     if ("refused" in thumbnails) return refuse(thumbnails.refused);
     for (const { name, png } of thumbnails.files) {
@@ -847,32 +856,28 @@ ${tail(made.output)}`);
     };
   }
 
-  /** A new Container for a pipeline on repository: no Internet, the repository's git at http://source/
-   * (with a read token that only the Worker holds), and reads of npm and of aula's hosted files. */
-  private async box(input: string | string[]): Promise<Box> {
-    const container = this.ctx.container;
+  /** The Container of this Pipeline: the pipeline has one, for all its steps. */
+  private container(): Container {
+    const { container } = this.ctx;
     if (container == null)
       throw new Error(
         "the Pipeline has no Container: the Wrangler config must give it one (run npx aula-cloud wrangler)",
       );
+    return container;
+  }
+
+  /** Starts the Container on a repository: no Internet, the repository's git at http://source/ (with a
+   * read token that only the Worker holds), and reads of npm and of aula's hosted files. Dispose of
+   * the result to revoke the token. */
+  private async startContainer(repository: string): Promise<AsyncDisposable> {
+    const container = this.container();
     await stopContainer(container);
-    let cleanup: (() => Promise<void>) | null | undefined;
-    if (typeof input === "string") {
-      const repository = input;
-      const repo = await openRepository(this.capabilities, repository);
-      if (repo == null) throw new Error(`there is no repository ${repository}`);
-      const token = await repo.createToken("read", 3600);
-      cleanup = async () => {
-        using _close = repo;
-        await repo.revokeToken(token.id);
-      };
-      const { remote } = await repo.info();
-      const source = this.ctx.exports.Source({ props: { remote, password: password(token), repository } });
-      await container.interceptOutboundHttp(SOURCE_HOST, source);
-    } else {
-      const narration = this.ctx.exports.Narration({ props: { voices: input } });
-      await container.interceptOutboundHttp(NARRATION_HOST, narration);
-    }
+    const repo = await openRepository(this.capabilities, repository);
+    if (repo == null) throw new Error(`there is no repository ${repository}`);
+    const token = await repo.createToken("read", 3600);
+    const { remote } = await repo.info();
+    const source = this.ctx.exports.Source({ props: { remote, password: password(token), repository } });
+    await container.interceptOutboundHttp(SOURCE_HOST, source);
     await container.interceptOutboundHttps(REGISTRY, this.ctx.exports.Registry);
     const hosted = this.ctx.exports.Hosted;
     await container.interceptOutboundHttps(await hostedHost(), hosted);
@@ -888,16 +893,11 @@ ${tail(made.output)}`);
     // The alarm ended the pipeline of this run (its deadline passed) and stopped its Container: start no
     // new one.
     if (this.owner.hold.ended()) throw new Error("the pipeline passed its deadline");
-    container.start({ image, enableInternet: false, instance: "standard-2", env: ENV });
+    container.start({ image, enableInternet: false, instance: "standard-4", env: ENV });
     return {
-      container,
       [Symbol.asyncDispose]: async () => {
-        await using _revoke = {
-          [Symbol.asyncDispose]: async () => {
-            await cleanup?.();
-          },
-        };
-        await stopContainer(container);
+        using _close = repo;
+        await repo.revokeToken(token.id);
       },
     };
   }
@@ -1091,11 +1091,6 @@ export class Registry extends WorkerEntrypoint<Env> {
     const url = new URL(request.url);
     if (url.hostname !== REGISTRY || (request.method !== "GET" && request.method !== "HEAD")) {
       return new Response(`the Container may only read ${REGISTRY}\n`, { status: 403 });
-    }
-    // Local development can exercise an unpublished CLI from the same packed checkout as the site.
-    if (settings(this.env).app.hostname === "localhost" && url.pathname.startsWith("/@beff/aula-cli/-/")) {
-      const packed = await this.env.BUNDLES.get("dev" + url.pathname);
-      if (packed != null) return new Response(packed.body);
     }
     return this.capabilities.http(url, {
       method: request.method,

@@ -20,8 +20,8 @@
 // - After each change, it prints on stdout what it saw, one line for each fact (#1230): a video
 //   added or removed, a new order or new titles in the list of videos, the changed files of each
 //   video (relative to the folder of its video module), and each changed file in no video folder.
-// - Each answer has `Cache-Control: no-cache`, because the files change, and the headers of
-//   cross-origin isolation, which a static host cannot send.
+// - Each file has the `Cache-Control` of `cache-control` of the engine (ADR 44), and each answer the
+//   headers of cross-origin isolation, which a static host cannot send.
 //
 // Each other path is a file of the site (`<path>/` is `<path>/index.html`), or 404. Every `GET`
 // route answers `HEAD` too.
@@ -63,7 +63,7 @@ type DevCapabilities = Capabilities<
   | WatchCapability
 >;
 
-/** The headers of each answer: HTTP's, by name. */
+/** The headers of an answer: HTTP's, by name. */
 type Headers = Readonly<Record<string, string>>;
 
 /** The change events: the open `GET /changes` streams, and the folders watched on disk. */
@@ -79,7 +79,7 @@ interface Changes {
 
 function changes(
   capabilities: Capabilities<ClockCapability | WatchCapability>,
-  isolation: Headers,
+  fixed: Headers,
   onChange: (paths: readonly string[]) => void,
 ): Changes {
   const streams = new Set<ServerResponse>();
@@ -101,8 +101,7 @@ function changes(
     stream: (response) => {
       response.writeHead(200, {
         "Content-Type": "text/event-stream",
-        "Cache-Control": "no-cache",
-        ...isolation,
+        ...fixed,
       });
       response.write(": watching\n\n");
       streams.add(response);
@@ -227,9 +226,14 @@ export async function serve(
   // The headers of cross-origin isolation (#933): the page of `aula dev` is isolated on its first
   // load, so a narrator can use WebAssembly threads. A static host cannot send them: there, the
   // page's service worker adds them (packages/aula-player/src/isolation/).
-  const isolation: Headers = Object.fromEntries(engine.site.isolationHeaders());
+  // The browser asks again for each answer (`cache-control` of a fixed name), but for a file with a
+  // hash of its content in its name (`answer`).
+  const fixed: Headers = {
+    ...Object.fromEntries(engine.site.isolationHeaders()),
+    "Cache-Control": engine.site.cacheControl("", false),
+  };
   // The files of the site now: made when the server starts, and again after each change.
-  const watching = changes(capabilities, isolation, (paths) => {
+  const watching = changes(capabilities, fixed, (paths) => {
     site = make(paths);
   });
   let site = make(null);
@@ -238,10 +242,10 @@ export async function serve(
     return made._tag === "Right" ? { _tag: "Right", right: made.right.files } : made;
   };
   const server = createServer((request, response) => {
-    answer(capabilities, isolation, watching, files, request, response).catch((error: unknown) => {
+    answer(capabilities, fixed, watching, files, request, response).catch((error: unknown) => {
       const text = errorText(error);
       capabilities.log.err(`aula dev: ${request.url ?? ""}: ${text}`);
-      if (!response.headersSent) send(isolation, request, response, `${text}\n`, "text/plain", 500);
+      if (!response.headersSent) send(fixed, request, response, `${text}\n`, "text/plain", 500);
       else response.destroy();
     });
   });
@@ -265,7 +269,7 @@ export async function serve(
 }
 
 function send(
-  isolation: Headers,
+  headers: Headers,
   request: IncomingMessage,
   response: ServerResponse,
   body: string | Uint8Array,
@@ -275,21 +279,20 @@ function send(
   const data = typeof body === "string" ? Buffer.from(body) : body;
   response.writeHead(status, {
     "Content-Type": kind,
-    "Cache-Control": "no-cache",
     "Content-Length": data.length,
-    ...isolation,
+    ...headers,
   });
   if (request.method === "HEAD") response.end();
   else response.end(data);
 }
 
-const notFound = (isolation: Headers, request: IncomingMessage, response: ServerResponse): void => {
-  send(isolation, request, response, "Not found\n", "text/plain", 404);
+const notFound = (fixed: Headers, request: IncomingMessage, response: ServerResponse): void => {
+  send(fixed, request, response, "Not found\n", "text/plain", 404);
 };
 
 async function answer(
   capabilities: Capabilities<RunStorageCapability>,
-  isolation: Headers,
+  fixed: Headers,
   watching: Changes,
   files: () => Promise<Either<string, Site["files"]>>,
   request: IncomingMessage,
@@ -297,7 +300,7 @@ async function answer(
 ): Promise<void> {
   const path = new URL(request.url ?? "/", "http://localhost").pathname;
   if (request.method !== "GET" && request.method !== "HEAD") {
-    notFound(isolation, request, response);
+    notFound(fixed, request, response);
     return;
   }
   if (path === "/changes") {
@@ -306,7 +309,7 @@ async function answer(
   }
   const made = await files();
   if (made._tag === "Left") {
-    send(isolation, request, response, `${made.left}\n`, "text/plain", 500);
+    send(fixed, request, response, `${made.left}\n`, "text/plain", 500);
     return;
   }
   const site = made.right;
@@ -315,10 +318,12 @@ async function answer(
     for (const file of candidates) {
       const served = site.get(file);
       if (served != null) {
-        send(isolation, request, response, await served.read(), served.contentType, 200);
+        const cache = getEngine(capabilities).site.cacheControl(file, false);
+        const headers = { ...fixed, "Cache-Control": cache };
+        send(headers, request, response, await served.read(), served.contentType, 200);
         return;
       }
     }
   }
-  notFound(isolation, request, response);
+  notFound(fixed, request, response);
 }

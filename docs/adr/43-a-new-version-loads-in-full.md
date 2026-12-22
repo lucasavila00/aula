@@ -1,6 +1,6 @@
 # ADR 43: A new version of a site loads in full
 
-A site can get a new version while a person has a page of it open. The name of each file has a hash of its content, so the files of the new version have other names, and the server does not have the old files any more. The player and the web app of aula-cloud follow this ADR.
+A site can get a new version while a person has a page of it open. The name of each file has a hash of its content ([ADR 44](44-each-name-has-a-hash.md)), so the files of the new version have other names, and the server does not have the old files any more. The player and the web app of aula-cloud follow this ADR.
 
 ## Decision
 
@@ -28,7 +28,7 @@ The engine writes the host in the data of each page (`host`). The entry reads it
 
 ### The version on a static site
 
-The version is a hash of the template of the player and of the name of the site list. These name each file of the player and of the videos. Only the pages of a static site have it.
+The version is a hash of the template of the player and of the name of the site list. These name the files of the player and of the videos, directly or through another file whose name also changes. Only the pages of a static site have it.
 
 | Answer of the server | What the page does |
 | --- | --- |

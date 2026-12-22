@@ -5,6 +5,7 @@ import { expect, test } from "@playwright/test";
 import { FIXTURES } from "../fixtures.ts";
 import { idleNarrators } from "../idle-narrator.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
+import { playerChunk } from "../site-names.ts";
 import { twiceSpeed } from "../controls.ts";
 import { SITE_WEIGHTS } from "../hosts.ts";
 
@@ -160,7 +161,7 @@ test("an error thrown in a build step stops the app with the error screen and it
   other.on("worker", (worker) => {
     // The first two: the build and the render. A later worker (a cue) may start while the page
     // closes.
-    if (changed.length === 2 || !/\/assets\/[\da-f]{8}\/pool-worker\.js$/.test(worker.url())) return;
+    if (changed.length === 2 || !worker.url().endsWith(`/${playerChunk("pool-worker")}`)) return;
     changed.push(
       worker.evaluate(() => {
         Object.defineProperty(MessagePort.prototype, "postMessage", { value: undefined });

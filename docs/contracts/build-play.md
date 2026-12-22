@@ -78,13 +78,13 @@ interface MissingCue {
 
 The hash is SHA-256 in lowercase hex of the UTF-8 bytes of the canonical JSON of `{ key, voice }`. Sort the keys of each object in lexicographic order, as above. Write the numbers and strings as `JSON.stringify` does, with no extra space. The build identifies the engine and weight pins. The voice is only its id.
 
-The host writes a JSON array to `missing.json` with one `MissingCue` for each distinct hash it lacks. If the array has entries, the host runs the CLI version named by `BuildBuilt.aula`.
+The host writes a JSON array to `missing.json` with one `MissingCue` for each distinct hash it lacks. If the array has entries, the host runs this command with the CLI that made the site.
 
 ```sh
 aula narrate missing.json out --narrator-url http://narration
 ```
 
-The CLI checks every requested hash. It makes audio locally for local voice IDs. For an ID that starts with `cloud-`, the CLI sends one sentence as UTF-8 text to `POST /speech?voice=<id>` at the base URL of `--narrator-url`. URL-encode the ID, including any slash. The host returns a WAV file with 16-bit PCM or 32-bit floating-point samples.
+The CLI checks every requested hash. It makes audio locally for local voice IDs. For an ID that starts with `cloud-`, the CLI sends one sentence as UTF-8 text to `POST /speech?voice=<id>` at the base URL of `--narrator-url`. URL-encode the ID, including any slash. The CLI sends each sentence of each cue of the array one time, and the host can refuse any other request with `403`. The text of a sentence is its words of `plain` that are not empty, with one space between them. The host returns a WAV file with 16-bit PCM or 32-bit floating-point samples.
 
 The CLI writes one finished cue to `out/<hash>` for each request. A failed command or a missing output fails the narration step. The host must store and serve each cue unchanged. The player from the same aula release decodes it.
 
@@ -293,7 +293,7 @@ An example:
 {
   "contract": 1,
   "type": "aula-file-missing",
-  "file": "pool-worker.js",
+  "file": "pool-worker-3f9a1c2b.js",
   "video": "first-week",
   "seconds": 42.5
 }

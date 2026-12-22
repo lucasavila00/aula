@@ -2,7 +2,7 @@
 
 The web app of aula: the player, the build of a video in the browser, and the narrator in the browser. It is a shell. It has the DOM, the audio and the workers, and it asks the core packages for every decision.
 
-Its one build (`vite build`) has two pages, the player full and the player lite. The player full (`src/main.ts`) is the page of the sites of `aula build`, which `aula dev` serves too (ADR 04). The page reads its files from the site root: the site list that its data names, the bundle folder of each video (its manifest, `code/`, `media/`) at the URL that the list gives and, in `aula dev`, the change events. After a change event it reads the root page again: its data has the name of the new site list. A page of a site of `aula build` reads the host data (`aula-host.json`, contract 1, `src/host-data.ts`) when it opens: it loads the hosted files and the cues of the pre-narrators from its URLs. The build writes into `packages/aula-cli/web/site/`. The player files go into `aula-npm/`. Only `index.html` and `isolation-<hash>.js` stay at the root. A `<hash>` is of the bytes of its file.
+Its one build (`vite build`) has two pages, the player full and the player lite. The player full (`src/main.ts`) is the page of the sites of `aula build`, which `aula dev` serves too (ADR 04). The page reads its files from the site root: the site list that its data names, the bundle folder of each video (its manifest, `code/`, `media/`) at the URL that the list gives and, in `aula dev`, the change events. After a change event it reads the root page again: its data has the name of the new site list. A page of a site of `aula build` reads the host data (`aula-host.json`, contract 1, `src/host-data.ts`) when it opens: it loads the hosted files and the cues of the pre-narrators from its URLs. The build writes into `packages/aula-cli/web/site/`. The player files go into `aula-npm/`. Only `index.html` and `isolation-<hash>.js` stay at the root. A `<hash>` is of the content of its file ([ADR 44](../../docs/adr/44-each-name-has-a-hash.md)): `nameFiles` of `aula-engine/web` gives the names after the build, and the code gets the name of each file that it loads by URL as a constant (`src/file-names.d.ts`).
 
 It is private: the CLI holds the build, and `aula build` copies it into each site. The build is:
 
@@ -11,10 +11,10 @@ It is private: the CLI holds the build, and `aula build` copies it into each sit
 | `index.html` | The page template, with no video in it: the slots `{{aula:lang}}`, `{{aula:title}}` and `{{aula:data}}`. It has the text of each language and shows the text of its `lang`. `player-page` of the engine fills it. |
 | `isolation-<hash>.js` | The service worker of cross-origin isolation. It stays at the root. The page gives its name to `src/isolation/register.ts`. |
 | `aula-npm/lite-<hash>.html` | The player lite: the player of one video of aula-cloud in a sandboxed `blob:` frame of any origin (`src/main-lite.ts`). Its host makes each `src` and `href` absolute at the player folder (no `<base>`) and adds the `aula-lite` element: the lite start data of contract 1 (the site, the video and its page, `src/host-data.ts`). |
-| `aula-npm/assets/` | The engine wasm, the player JS, the fonts and the data files. |
+| `aula-npm/assets/<name>-<hash>.<ext>` | The engine wasm, the player JS, the fonts, the data files and the list of the modules that the player gives a video (`provided-<hash>.json`). |
 | `aula-npm/third-party-licenses-<hash>.md` | The license texts of the packages that the build inlines. |
 | `aula-npm/third-party-licenses/<name>-<hash>.<ext>` | The license texts of the other code and data in the files. |
-| `.player.json` | The name of the lite page, for `aula build --json-metadata`. A site does not have this file. |
+| `.player.json` | The names of the lite page and of the list of modules, for `aula build`. A site does not have this file. |
 
 ## Player full and player lite
 

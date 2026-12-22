@@ -96,13 +96,13 @@ A series that wants one look for its site gives `page` in the repository theme.
 
 | Path | What it has |
 | --- | --- |
-| `aula-npm/` | The player, `lite-<hash>.html` and the license texts: `third-party-licenses-<hash>.md` and the folder `third-party-licenses/`. The same files for each repository. |
+| `aula-npm/` | The player: its scripts and data in `assets/`, `lite-<hash>.html` and the license texts (`third-party-licenses-<hash>.md` and the folder `third-party-licenses/`). The same files for each repository. |
 | `aula-cdn/<key>` | A copy of a CDN file. Only with `--copy-cdn`. The path is the key of aula's CDN: `<prefix><name>-<hash>.<ext>`. |
 | `isolation-<hash>.js`, the pages, `site-<hash>.json`, `<video>/`, `llms.txt` | Always. |
 
 A `<hash>` is of the content of its file: new content has a new name, and the content of a name never changes. Only the pages and `llms.txt` have a fixed name.
 
-Files of `code/` that import each other in a circle are an exception: the hash of each is of the content of all of them. New content in one gives each of them a new name.
+Files that name each other in a circle are an exception: the hash of each is of the content of all of them. New content in one gives each of them a new name.
 
 `isolation-<hash>.js` stays at the site root: a service worker controls only the pages below its own folder.
 
@@ -133,9 +133,10 @@ The host does not have to keep the files of an old version.
 
 | Files | `Cache-Control` |
 | --- | --- |
+| Each file with a `<hash>` in its name | `public, max-age=31536000, immutable` (`private` if a person must sign in to get it) |
 | The pages (`index.html`) and `llms.txt` | `no-cache` |
-| Each file with a `<hash>` in its name | a long `max-age`, with `immutable` |
-| `aula-npm/` | a long `max-age`, with `immutable` |
+
+`aula dev` sends these headers.
 
 ### Phonon voices on a static host
 

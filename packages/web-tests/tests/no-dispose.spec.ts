@@ -4,6 +4,7 @@ import { openPlaylist, playlistItems } from "../test.ts";
 import { expect, test } from "@playwright/test";
 import { controlledNarrator } from "../controlled-narrator.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
+import { playerChunk } from "../site-names.ts";
 
 // Safari has no `Symbol.dispose` and no `Symbol.asyncDispose` (#1047). The build lowers each
 // `using` to a helper that reads `Symbol.dispose`, and the code makes its disposable objects with
@@ -48,7 +49,7 @@ const open = async (page: Page): Promise<void> => {
   });
   await fakeNarrator(page, controlledNarrator, 0);
   await page.addInitScript(withoutDisposeSymbols);
-  await page.route("**/pool-worker.js", workerWithoutSymbols);
+  await page.route(`**/${playerChunk("pool-worker")}`, workerWithoutSymbols);
   await page.goto("/bank-funding-and-solvency/");
 };
 

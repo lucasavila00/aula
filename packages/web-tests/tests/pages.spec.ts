@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Browser, Page, Request, Route } from "@playwright/test";
 
@@ -6,6 +6,7 @@ import { ASSET_CACHE } from "../../aula-player/src/asset-cache.ts";
 import { chaptersTab, openPlaylist, playlistItems, views, waitForPage } from "../test.ts";
 import { expect, test } from "@playwright/test";
 import { CATALOG, isSiteWeights } from "../hosts.ts";
+import { playerChunk } from "../site-names.ts";
 import { PAGES_SITE } from "../sites.ts";
 import { idleNarrators } from "../idle-narrator.ts";
 import { fakeNarrator, narratorSwap } from "../narrator-swap.ts";
@@ -943,17 +944,10 @@ const DIST = PAGES_SITE;
 /** The built index.html. */
 const builtPage = (): string => readFileSync(join(DIST, "index.html"), "utf8");
 
-/** The build's id: the folder of the entry chunks in `aula-npm/assets/`. */
-function buildId(): string {
-  const id = /src="\.\/aula-npm\/assets\/([\da-f]{8})\/index\.js"/.exec(builtPage())?.[1];
-  if (id == null) throw new Error("index.html has no entry script in aula-npm/assets/<id>/");
-  return id;
-}
-
 /** index.html as an old build made it: another version, and an entry script that is not on the server. */
 const oldPage = (): string =>
   builtPage()
-    .replace(`./aula-npm/assets/${buildId()}/index.js`, "./aula-npm/assets/0ld0b11d/index.js")
+    .replace(`src="./${playerChunk("index")}"`, 'src="./aula-npm/assets/index-0ld0b11d.js"')
     .replace(/("kind":"static","version":")[^"]*/, "$1old");
 
 /** The row of `VIDEO` in the list of the page of the series at the site root (#1642): the root of
@@ -1015,27 +1009,9 @@ test("a current page does not load again", async ({ browser }) => {
   expect(documents).toHaveLength(1);
 });
 
-test("one held load: the splash paints before any script, the voice downloads from the HTML, the sidebar renders from the site list before the engine, and the pool workers start from the build's folder", async ({
+test("one held load: the splash paints before any script, the voice downloads from the HTML, the sidebar renders from the site list before the engine, and the pool workers start from the script that the page names", async ({
   browser,
 }) => {
-  const id = buildId();
-  const assets = join(DIST, "aula-npm", "assets");
-  for (const entry of [
-    "index",
-    "pool-worker",
-    "pool-worker-main",
-    "build-task",
-    "render-task",
-    "cue-task",
-    "aula",
-    "aula-method",
-  ])
-    expect(existsSync(join(assets, id, `${entry}.js`)), entry).toBe(true);
-  // In assets/, the build's folder and files with a hash in their names.
-  for (const name of readdirSync(assets)) expect(name === id || /-[\w-]{8}\.\w+$/.test(name), name).toBe(true);
-  for (const entry of ["pool-worker.js", "build-task.js", "aula.js", "aula-method.js"])
-    expect(existsSync(join(assets, entry)), entry).toBe(false);
-
   await using other = await browser.newPage();
   // The real narrator: the workers of the pool, by name.
   await other.addInitScript(() => {
@@ -1058,7 +1034,7 @@ test("one held load: the splash paints before any script, the voice downloads fr
   other.on("request", (request) => {
     if (isSiteWeights(request.url())) weights.push(request.url());
   });
-  const started = other.waitForEvent("worker", (worker) => worker.url().includes("/pool-worker.js"));
+  const started = other.waitForEvent("worker", (worker) => worker.url().includes("/pool-worker-"));
   // Held: the entry script and the wasm files. Only the inline script of the HTML can ask for the
   // voice file, and only the HTML paints the splash.
   const scripts = holding();
@@ -1112,8 +1088,8 @@ test("one held load: the splash paints before any script, the voice downloads fr
   // While the engine WASM is held, chapter code has not run: no MathJax yet (#626). After the
   // engine loads, the first video is chosen paused and its build may await MathJax.
   expect(requests.filter((p) => /tex-mathjax|mathjax/i.test(p))).toEqual([]);
-  // The page starts the workers of its pool from the build's folder.
-  expect(new URL((await started).url()).pathname).toBe(`/aula-npm/assets/${id}/pool-worker.js`);
+  // The page starts the workers of its pool from the script of this build.
+  expect(new URL((await started).url()).pathname).toBe(`/${playerChunk("pool-worker")}`);
   // The page behind the splash is laid out already: the player and the side column do not move
   // when the splash goes. (The side column is as high as the viewport, #1202, and the first scene
   // gives the player its height: #1039. The player is centred in its column, #1204: its middle
