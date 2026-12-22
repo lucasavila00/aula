@@ -14,10 +14,18 @@ pub(crate) const MAIN: &str = "refs/heads/main";
 /// The start of the ref of a draft.
 pub(crate) const BRANCH: &str = "refs/heads/";
 
+/// Git syncs each file of an object and of a ref to the disk before it ends. By default it does not
+/// sync the refs and the objects of a small push.
+const ON_DISK: &str = "core.fsync=committed,reference";
+
 /// The command git with an empty environment: no configuration of the machine or the user.
 pub(crate) fn command() -> Command {
     let mut command = Command::new(GIT);
-    command.env_clear().env("GIT_CONFIG_NOSYSTEM", "1").env("GIT_CONFIG_GLOBAL", "/dev/null");
+    command
+        .env_clear()
+        .env("GIT_CONFIG_NOSYSTEM", "1")
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .args(["-c", ON_DISK]);
     command
 }
 

@@ -8,8 +8,9 @@ use std::io::{Read as _, Write as _};
 use std::net::TcpStream;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
-use std::sync::{Arc, Barrier, Mutex};
+use std::sync::{Arc, Barrier, Condvar, Mutex};
 use std::thread;
+use std::time::Duration;
 
 use aula_git_server::{
     Access, CommitId, Host, Permission, Publish, Published, Push, Repositories, RepositoryId,
@@ -39,6 +40,7 @@ fn main() -> ExitCode {
         ("tokens", tokens),
         ("bad_urls", bad_urls),
         ("a_push_with_no_side_band", a_push_with_no_side_band),
+        ("the_client_goes_away", the_client_goes_away),
         ("two_pushes_at_the_same_time", two_pushes_at_the_same_time),
         ("publish_makes_versions", publish_makes_versions),
         ("publish_refusals", publish_refusals),
@@ -58,8 +60,15 @@ fn main() -> ExitCode {
     libtest_mimic::run(&Arguments::from_args(), trials).exit_code()
 }
 
+/// The pushes that the server told of.
+#[derive(Default)]
+struct Pushes {
+    all: Mutex<Vec<Push>>,
+    added: Condvar,
+}
+
 /// The people of the tests: a token is the name of its person.
-struct People(Arc<Mutex<Vec<Push>>>);
+struct People(Arc<Pushes>);
 
 impl Host for People {
     async fn access(&self, repository: &RepositoryId, token: &str) -> Access {
@@ -74,7 +83,8 @@ impl Host for People {
     }
 
     async fn pushed(&self, push: Push) {
-        self.0.lock().unwrap().push(push);
+        self.0.all.lock().unwrap().push(push);
+        self.0.added.notify_all();
     }
 }
 
@@ -83,7 +93,7 @@ struct Site {
     temp: TempDir,
     app: String,
     repositories: Repositories,
-    pushes: Arc<Mutex<Vec<Push>>>,
+    pushes: Arc<Pushes>,
     _runtime: Runtime,
 }
 
@@ -162,12 +172,12 @@ impl Site {
     /// Runs a push that must fail with `message`, and checks that nothing stays on the server.
     fn refused(&self, clone: &Checkout, args: &[&str], message: &str) {
         let before = self.state();
-        let events = self.pushes.lock().unwrap().len();
+        let events = self.pushes.all.lock().unwrap().len();
         let (ok, output) = clone.try_git(&[&["push", "origin"], args].concat());
         assert!(!ok, "git push {args:?} passed");
         assert!(output.contains(message), "{output}\ndoes not have\n{message}");
         assert_eq!(self.state(), before, "git push {args:?} left something");
-        assert_eq!(self.pushes.lock().unwrap().len(), events);
+        assert_eq!(self.pushes.all.lock().unwrap().len(), events);
     }
 
     fn publish(&self, draft: &str, commit: &str, base: Option<&str>) -> Result<Published, String> {
@@ -271,10 +281,13 @@ fn clone_fetch_and_push() {
         new: id(new),
         by: ANA.to_owned(),
     };
-    assert_eq!(*site.pushes.lock().unwrap(), [moved(None, &first), moved(Some(&first), &second)]);
+    assert_eq!(
+        *site.pushes.all.lock().unwrap(),
+        [moved(None, &first), moved(Some(&first), &second)]
+    );
     // A push with nothing new moves nothing.
     ana.git(&["push", "-q", "origin", "ana/columns"]);
-    assert_eq!(site.pushes.lock().unwrap().len(), 2);
+    assert_eq!(site.pushes.all.lock().unwrap().len(), 2);
 
     let bob = site.clone("bob", "bob");
     bob.git(&["switch", "-q", "ana/columns"]);
@@ -437,17 +450,32 @@ fn a_draft_is_a_commit() {
     }
 }
 
+const RECEIVE_PACK: &str = "/git/finance.git/git-receive-pack";
+
 /// The answer to a push of a new draft `raw` at `object`.
 fn raw_push(site: &Site, object: &str, features: &str, pack: &[u8]) -> String {
+    let body = push_body(object, features, pack);
+    request(site, "POST", RECEIVE_PACK, &[&bearer("ana")], &body)
+}
+
+/// The body of a push of a new draft `raw` at `object`.
+fn push_body(object: &str, features: &str, pack: &[u8]) -> Vec<u8> {
     let zero = "0".repeat(40);
     let command = format!("{zero} {object} refs/heads/raw\0{features}");
     let mut body = format!("{:04x}{command}0000", command.len() + 4).into_bytes();
     body.extend_from_slice(pack);
-    request(site, "POST", "/git/finance.git/git-receive-pack", &[&bearer("ana")], &body)
+    body
 }
 
 /// The whole answer to an HTTP request, as text.
 fn request(site: &Site, method: &str, path: &str, headers: &[&str], body: &[u8]) -> String {
+    let mut answer = Vec::new();
+    send(site, method, path, headers, body).read_to_end(&mut answer).unwrap();
+    String::from_utf8_lossy(&answer).into_owned()
+}
+
+/// Sends a whole HTTP request, and gives the connection with its answer.
+fn send(site: &Site, method: &str, path: &str, headers: &[&str], body: &[u8]) -> TcpStream {
     let host = site.app.strip_prefix("http://").unwrap();
     let mut stream = TcpStream::connect(host).unwrap();
     let mut head = format!(
@@ -461,9 +489,7 @@ fn request(site: &Site, method: &str, path: &str, headers: &[&str], body: &[u8])
     head.push_str("\r\n");
     stream.write_all(head.as_bytes()).unwrap();
     stream.write_all(body).unwrap();
-    let mut answer = Vec::new();
-    stream.read_to_end(&mut answer).unwrap();
-    String::from_utf8_lossy(&answer).into_owned()
+    stream
 }
 
 fn a_push_with_no_side_band() {
@@ -477,7 +503,7 @@ fn a_push_with_no_side_band() {
     let answer = raw_push(&site, &commit, "report-status", &pack);
     assert!(answer.contains("unpack ok\n") && answer.contains("ok refs/heads/raw\n"), "{answer}");
     assert_eq!(site.at("refs/heads/raw"), Some(commit));
-    assert_eq!(site.pushes.lock().unwrap().len(), 2);
+    assert_eq!(site.pushes.all.lock().unwrap().len(), 2);
 }
 
 fn tokens() {
@@ -563,6 +589,34 @@ fn bad_urls() {
     assert!(answer.ends_with("there is no repository safety: call the tool remote"), "{answer}");
 }
 
+fn the_client_goes_away() {
+    let site = Site::new();
+    let ana = site.clone("ana", "ana");
+    ana.git(&["switch", "-q", "-c", "raw"]);
+    let commit = ana.commit("raw.txt", "raw");
+    let pack = Command::new("sh")
+        .current_dir(&ana.0)
+        .args(["-c", "echo HEAD | /usr/bin/git pack-objects --revs --stdout -q"])
+        .output()
+        .unwrap()
+        .stdout;
+    let body = push_body(&commit, "report-status side-band-64k", &pack);
+    // The connection closes here, and nothing reads the answer.
+    drop(send(&site, "POST", RECEIVE_PACK, &[&bearer("ana")], &body));
+    let pushes = site.pushes.all.lock().unwrap();
+    let minute = Duration::from_secs(60);
+    let (pushes, _) =
+        site.pushes.added.wait_timeout_while(pushes, minute, |all| all.is_empty()).unwrap();
+    assert_eq!(pushes.len(), 1, "the server told of no push");
+    drop(pushes);
+    assert_eq!(site.at("refs/heads/raw"), Some(commit.clone()));
+    // After another push, the first one still has one event.
+    let next = ana.draft("next", &[]);
+    let pushes = site.pushes.all.lock().unwrap();
+    let moved: Vec<&str> = pushes.iter().map(|push| push.new.as_str()).collect();
+    assert_eq!(moved, [&commit, &next]);
+}
+
 /// Runs the two at the same time.
 fn together<T: Send>(one: impl FnOnce() -> T + Send, two: impl FnOnce() -> T + Send) -> [T; 2] {
     let barrier = Barrier::new(2);
@@ -587,7 +641,7 @@ fn two_pushes_at_the_same_time() {
         let clones = [&ana, &bob];
         let commits =
             clones.map(|clone| clone.commit("round.txt", &format!("{round} {:?}", clone.0)));
-        let events = site.pushes.lock().unwrap().len();
+        let events = site.pushes.all.lock().unwrap().len();
         let pushed = together(
             || ana.try_git(&["push", "origin", "base"]),
             || bob.try_git(&["push", "origin", "base"]),
@@ -598,7 +652,7 @@ fn two_pushes_at_the_same_time() {
         };
         assert!(pushed[1 - winner].1.contains("rejected] base -> base ("), "{pushed:?}");
         assert_eq!(site.at("refs/heads/base"), Some(commits[winner].clone()));
-        assert_eq!(site.pushes.lock().unwrap().len(), events + 1);
+        assert_eq!(site.pushes.all.lock().unwrap().len(), events + 1);
         for clone in clones {
             clone.git(&["fetch", "-q", "origin"]);
             clone.git(&["reset", "-q", "--hard", "origin/base"]);
