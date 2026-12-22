@@ -342,6 +342,7 @@ export function pipelineOwner(
         if (await beginStep(capabilities, id, "site", copy)) {
           const ran = await work(row);
           await finish(id, { ...ran, copiedFrom: copy }, narrate);
+          await parts.stopContainer();
         }
         await parts.gate.release(id);
         await hold.clear();

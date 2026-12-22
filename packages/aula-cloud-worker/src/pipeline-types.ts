@@ -31,9 +31,8 @@ interface SiteResult {
   readonly site: string;
   /** The ids of the videos of the site. */
   readonly videos: readonly string[];
-  /** What the step `narration` reads from the metadata file: the aula version, the videos and the
-   * cue keys. */
-  readonly script: Pick<BuildBuilt, "aula" | "videos" | "cues">;
+  /** What the step `narration` reads from the metadata file: the videos and the cue keys. */
+  readonly script: Pick<BuildBuilt, "videos" | "cues">;
 }
 
 /** The result of the step `narration`: the narrators of each video, with their cues in R2. */

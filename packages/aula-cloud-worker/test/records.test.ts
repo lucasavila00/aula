@@ -70,7 +70,7 @@ test("each state moves only from its own state, and an ended pipeline never chan
 
   await endStep(bag(db), id, "site", {
     _tag: "passed",
-    result: { site: "site", videos: [], script: { aula: "1", videos: [], cues: [] } },
+    result: { site: "site", videos: [], script: { videos: [], cues: [] } },
   });
   expect(await beginStep(bag(db), id, "narration", null)).toBe(true);
   await endStep(bag(db), id, "narration", { _tag: "passed", result: { narrators: {}, preparedVoices: [] } });
