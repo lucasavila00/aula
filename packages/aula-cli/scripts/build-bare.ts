@@ -65,7 +65,7 @@ export async function writeBare(out: string): Promise<void> {
           // The Phonon runtime writes a line about its model with `console.log`. The Node CLI has it in a
           // worker, whose lines go to stderr: here it goes to stderr too.
           build.onLoad({ filter: /phonon_tts\.js$/ }, ({ path }) => ({
-            contents: `const console = { ...globalThis.console, log: globalThis.console.error };\n${readFileSync(path, "utf8")}`,
+            contents: `const console = Object.create(globalThis.console, { log: { value: globalThis.console.error } });\n${readFileSync(path, "utf8")}`,
           }));
         },
       },

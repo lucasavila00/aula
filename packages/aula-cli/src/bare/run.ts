@@ -108,7 +108,9 @@ export async function run(args: readonly string[], host: Host, provided: Provide
     runStorage,
     fs,
     draw: {
-      ...host.draw,
+      pictures: host.draw.pictures,
+      firstFrame: host.draw.firstFrame,
+      renderer: host.draw.renderer,
       // The job goes to the host as JSON, which has no typed array.
       clip: (job) =>
         host.draw.clip({
