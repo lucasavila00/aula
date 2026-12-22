@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO preferences (\"user\", code_mode) VALUES (?, ?)\n               ON CONFLICT (\"user\") DO UPDATE SET code_mode = excluded.code_mode",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "1089f06f06b03fd0012ea27565a1e4c29acafefce4b929ad28b16182722058a4"
+}

@@ -148,9 +148,71 @@ impl Server {
                 .await?;
         Ok(mode == Some(1))
     }
+
+    /// Names a repository: a new one, or one that a person renames. `name` is one line (`clean_name`).
+    pub async fn name_repository(&self, repository: &str, name: &str) -> Result<()> {
+        sqlx::query!(
+            "INSERT INTO repository_names (repository, name) VALUES (?, ?)
+                   ON CONFLICT (repository) DO UPDATE SET name = excluded.name",
+            repository,
+            name,
+        )
+        .execute(&self.database)
+        .await?;
+        Ok(())
+    }
+
+    /// Changes the name of a draft. `name` is one line (`clean_name`).
+    pub async fn rename_draft(&self, repository: &str, branch: &str, name: &str) -> Result<()> {
+        sqlx::query!(
+            "INSERT INTO drafts (repository, branch, name) VALUES (?, ?, ?)
+                   ON CONFLICT (repository, branch) DO UPDATE SET name = excluded.name",
+            repository,
+            branch,
+            name,
+        )
+        .execute(&self.database)
+        .await?;
+        Ok(())
+    }
+
+    /// Archives a repository.
+    pub async fn archive(&self, repository: &str, user: &str) -> Result<()> {
+        sqlx::query!(
+            "INSERT INTO archived_repositories (repository, archived_by, archived_at)
+             VALUES (?, ?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) ON CONFLICT DO NOTHING",
+            repository,
+            user,
+        )
+        .execute(&self.database)
+        .await?;
+        Ok(())
+    }
+
+    /// Turns the code mode of a person on or off.
+    pub async fn set_code_mode(&self, user: &str, on: bool) -> Result<()> {
+        sqlx::query!(
+            r#"INSERT INTO preferences ("user", code_mode) VALUES (?, ?)
+               ON CONFLICT ("user") DO UPDATE SET code_mode = excluded.code_mode"#,
+            user,
+            on,
+        )
+        .execute(&self.database)
+        .await?;
+        Ok(())
+    }
 }
 
 /// The name to show for `id`: the one of `names`, or the id when it has none.
 pub fn name_of(names: &HashMap<String, String>, id: &str) -> String {
     names.get(id).filter(|name| !name.is_empty()).map_or(id, String::as_str).to_owned()
+}
+
+/// A name as one line.
+pub fn clean_name(text: &str) -> String {
+    text.split(['\r', '\n'])
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ")
 }

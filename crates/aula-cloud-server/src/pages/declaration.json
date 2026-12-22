@@ -885,5 +885,46 @@
       "message",
       "status"
     ]
+  },
+  "actions": {
+    "/actions/project/create": [
+      "name",
+      "repository"
+    ],
+    "/actions/project/rename": [
+      "back",
+      "name",
+      "repository"
+    ],
+    "/actions/project/archive": [
+      "repository"
+    ],
+    "/actions/draft/rename": [
+      "branch",
+      "name",
+      "repository"
+    ],
+    "/actions/draft/publish": [
+      "base",
+      "branch",
+      "commit",
+      "repository"
+    ],
+    "/actions/draft/close": [
+      "branch",
+      "commit",
+      "repository"
+    ],
+    "/actions/build/retry": [
+      "commit",
+      "n",
+      "redirect",
+      "repository"
+    ],
+    "/actions/code-mode": [
+      "back",
+      "codeMode"
+    ],
+    "/actions/sign-out": []
   }
 }

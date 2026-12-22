@@ -15,17 +15,22 @@ use crate::server::Server;
 
 pub async fn videos(app: WebApp, request: Request, (): (), (): ()) -> Result<VideosProps, Reply> {
     let view = View::of(&app, &request).await?;
+    videos_page(&view, ProjectErrors::default()).await
+}
+
+/// The home page. `errors` say why a new project is refused.
+pub async fn videos_page(view: &View, errors: ProjectErrors) -> Result<VideosProps, Reply> {
     let mut repositories = Vec::new();
     for id in &view.projects {
         let project = view.project(id.as_str())?;
         repositories.push(RepositoryRow {
-            published: published(&app.server, &project).await?,
+            published: published(&view.server, &project).await?,
             repository: project.id,
             name: project.name,
         });
     }
-    let (bar, app) = (view.bar_of_home(), app.server.settings.app.url.clone());
-    Ok(VideosProps { bar, app, repositories, errors: ProjectErrors::default() })
+    let (bar, app) = (view.bar_of_home(), view.server.settings.app.url.clone());
+    Ok(VideosProps { bar, app, repositories, errors })
 }
 
 pub async fn repository(

@@ -1,8 +1,9 @@
-//! The web app: its pages, and the pictures of its videos. `packages/aula-cloud-core/src/app.ts`
-//! declares the pages, and the browser renders them.
+//! The web app: its pages, its actions, and the pictures of its videos. `packages/aula-cloud-core/src/app.ts`
+//! declares the pages and the actions, and the browser renders them.
 //!
 //! Each page reads git, the database and the stored files again: nothing is kept between two requests.
 
+mod actions;
 mod builds;
 mod changes;
 mod code;
@@ -59,6 +60,12 @@ static PAGES: LazyLock<Inertia<WebApp>> = LazyLock::new(|| {
         .page(props::DEPLOYMENTS, builds::deployments)
         .page(props::BUILD, builds::build)
         .page(props::VIDEO, video::video)
+        .action(actions::CREATE, actions::create)
+        .action(actions::RENAME, actions::rename)
+        .action(actions::ARCHIVE, actions::archive)
+        .action(actions::RENAME_DRAFT, actions::rename_draft)
+        .action(actions::CLOSE, actions::close)
+        .action(actions::CODE_MODE, actions::code_mode)
         .action(session::SIGN_OUT, session::sign_out)
 });
 
