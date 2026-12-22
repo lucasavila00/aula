@@ -1,5 +1,11 @@
 # @beff/aula-method
 
+## 0.48.0
+
+### Patch Changes
+
+- a08de85: The reference of a site names the pages as the player does: the page of all videos, and the link from a video to the page of its series.
+
 ## 0.47.0
 
 ### Minor Changes
