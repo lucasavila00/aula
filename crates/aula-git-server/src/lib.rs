@@ -8,6 +8,9 @@
 //! or the user. It never searches `PATH`. A repository is one bare repository in the folder of
 //! `Repositories`.
 //!
+//! The pages read a repository with `Repositories::read`. It uses the library `gix`, not the program
+//! git: one page reads the commits of many repositories.
+//!
 //! # What the server that uses it does
 //!
 //! 1. Its `main` calls `pre_receive` first. Git starts the same program again as the `pre-receive`
@@ -15,7 +18,7 @@
 //! 2. It merges `router` in its own router.
 //! 3. It calls `Repositories::publish` and `Repositories::close` where a thread can block
 //!    (`tokio::task::spawn_blocking`). One process serves the folder: a lock in the process gives
-//!    each publish its turn.
+//!    each publish its turn. `Repositories::read` and the functions of a `Repository` also block.
 //!
 //! ```no_run
 //! use std::process::ExitCode;
@@ -43,10 +46,14 @@ mod http;
 mod ids;
 mod pkt;
 mod publish;
+mod read;
 mod repositories;
 
 pub use hook::pre_receive;
 pub use http::{Access, Host, Permission, Push, router};
 pub use ids::{CommitId, RepositoryId};
 pub use publish::{Publish, Published};
+pub use read::{
+    Commit, DraftState, Entry, EntryType, Refs, Repository, Signature, Squashed, Version,
+};
 pub use repositories::{Error, Repositories};

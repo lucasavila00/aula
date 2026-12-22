@@ -1,0 +1,226 @@
+//! What a commit changes: the diff of the snapshots of two builds, with the titles, the headings and
+//! the links.
+
+use aula_git_server::Version;
+use aula_inertia::Reply;
+use serde::Deserialize;
+
+use super::props::{
+    AulaChange, BeforeAfter, ChangeSpan, ChangeState, Changes, ChapterChange, HeadChange,
+    ParagraphChange, VideoChange,
+};
+use super::view::{Project, reading, video_at};
+use crate::records::current;
+use crate::server::Server;
+use crate::stored::{End, Snapshot, SnapshotChapter};
+
+/// The output of `aula diff`.
+#[derive(Deserialize)]
+struct Diff {
+    aula: Option<AulaChange>,
+    videos: Vec<DiffVideo>,
+}
+
+#[derive(Deserialize)]
+struct DiffVideo {
+    id: String,
+    state: ChangeState,
+    #[serde(default)]
+    whole: bool,
+    head: Option<ChangeState>,
+    #[serde(default)]
+    chapters: Vec<DiffChapter>,
+}
+
+#[derive(Deserialize)]
+struct DiffChapter {
+    id: String,
+    state: ChangeState,
+    seconds: Option<f64>,
+    #[serde(default)]
+    narration: bool,
+    #[serde(default)]
+    picture: bool,
+    #[serde(default)]
+    paragraphs: Vec<DiffParagraph>,
+}
+
+#[derive(Deserialize)]
+struct DiffParagraph {
+    state: ChangeState,
+    seconds: Option<f64>,
+    text: Vec<ChangeSpan>,
+}
+
+impl Server {
+    /// What the build of `commit` changes from its base. `None` when the build of one of the two did
+    /// not pass. `version` is the version that `commit` is, on a page of a version: its changes are
+    /// those of the commit of the draft that it published. `href` gives the page of the diff of a video.
+    pub async fn changes(
+        &self,
+        project: &Project,
+        versions: &[Version],
+        commit: &str,
+        version: Option<&Version>,
+        href: impl Fn(&str) -> Option<String>,
+    ) -> Result<Option<Changes>, Reply> {
+        let shown = version.map_or(commit, |version| version.source.as_str());
+        let Some(head) = self.snapshot(&project.id, shown).await? else { return Ok(None) };
+        let base = base_of(project, versions, commit)?;
+        let before = match &base {
+            None => None,
+            Some(base) => match self.snapshot(&project.id, base).await? {
+                None => return Ok(None),
+                before => before,
+            },
+        };
+        let base_text = before.as_ref().map(serde_json::to_string).transpose()?;
+        let diff = aula_site::snapshot::diff_snapshots(
+            base_text.as_deref(),
+            &serde_json::to_string(&head)?,
+        )
+        .map_err(|error| std::io::Error::other(error.to_string()))?;
+        let Diff { aula, videos } = serde_json::from_str(&diff)?;
+        let videos = videos.into_iter().map(|video| {
+            let commit = (video.state != ChangeState::Removed).then_some(commit);
+            let link = self.video_link(&project.id, commit, &video.id);
+            let href = href(&video.id);
+            video_change(video, before.as_ref(), &head, link, href)
+        });
+        let videos: Vec<_> = videos.collect();
+        let changed = videos.iter().flat_map(|video| &video.chapters);
+        let changed = changed.filter(|chapter| chapter.state != ChangeState::Same).count();
+        Ok(Some(Changes { base, many: aula.is_some() || changed > 10, aula, videos }))
+    }
+
+    /// The snapshot of the current build of a commit.
+    async fn snapshot(&self, repository: &str, commit: &str) -> Result<Option<Snapshot>, Reply> {
+        let builds = self.builds_of(repository, commit).await?;
+        let Some(build) = current(&builds) else { return Ok(None) };
+        Ok(match self.result(build)?.map(|result| result.end) {
+            Some(End::Passed { snapshot, .. }) => Some(snapshot),
+            _ => None,
+        })
+    }
+}
+
+/// The commit that the changes of `commit` are from: the base of its version, or the newest version in
+/// the history of a draft.
+fn base_of(
+    project: &Project,
+    versions: &[Version],
+    commit: &str,
+) -> std::io::Result<Option<String>> {
+    let version = versions
+        .iter()
+        .find(|version| version.commit.as_str() == commit || version.source.as_str() == commit);
+    if let Some(version) = version {
+        return Ok(version.base.as_ref().map(ToString::to_string));
+    }
+    let Some(commit) = aula_git_server::CommitId::parse(commit) else { return Ok(None) };
+    let base = reading(|| project.base(&commit, versions))?;
+    Ok(base.map(|version| version.commit.to_string()))
+}
+
+fn video_change(
+    video: DiffVideo,
+    base: Option<&Snapshot>,
+    head: &Snapshot,
+    link: String,
+    href: Option<String>,
+) -> VideoChange {
+    let find = |snapshot: &Snapshot| snapshot.videos.iter().position(|one| one.id == video.id);
+    let before = base.and_then(|base| Some(&base.videos[find(base)?]));
+    let after = find(head).map(|at| &head.videos[at]);
+    let chapters = video.chapters.into_iter().map(|chapter| {
+        let find =
+            |chapters: &[SnapshotChapter]| chapters.iter().position(|one| one.id == chapter.id);
+        let old = before.and_then(|video| Some(&video.chapters[find(&video.chapters)?]));
+        let new = after.and_then(|video| Some(&video.chapters[find(&video.chapters)?]));
+        let seconds = chapter
+            .seconds
+            .or_else(|| new.and_then(|chapter| chapter.seconds))
+            .or_else(|| old.and_then(|chapter| chapter.seconds));
+        let paragraphs = chapter.paragraphs.into_iter().map(|paragraph| ParagraphChange {
+            state: paragraph.state,
+            link: Some(video_at(&link, paragraph.seconds)),
+            seconds: paragraph.seconds,
+            text: paragraph.text,
+        });
+        ChapterChange {
+            heading: new.or(old).map_or(&chapter.id, |chapter| &chapter.heading).clone(),
+            state: chapter.state,
+            seconds,
+            narration: chapter.narration,
+            picture: chapter.picture,
+            paragraphs: paragraphs.collect(),
+            fingerprint: BeforeAfter {
+                before: old.map(|chapter| chapter.fingerprint.clone()),
+                after: new.map(|chapter| chapter.fingerprint.clone()),
+            },
+            link: (chapter.state != ChangeState::Same).then(|| video_at(&link, seconds)),
+            id: chapter.id,
+        }
+    });
+    let shown = after.or(before);
+    let lengths = shown.map(|video| video.chapters.iter().map(|chapter| chapter.seconds));
+    VideoChange {
+        chapters: chapters.collect(),
+        title: shown.map_or(&video.id, |video| &video.title).clone(),
+        state: video.state,
+        whole: video.whole,
+        // The length is known when that of each chapter is.
+        seconds: lengths
+            .filter(|lengths| lengths.len() > 0)
+            .and_then(|mut lengths| lengths.try_fold(0.0, |total, one| Some(total + one?))),
+        head: HeadChange {
+            changed: video.head == Some(ChangeState::Changed),
+            sides: BeforeAfter {
+                before: before.map(|video| video.head.clone()),
+                after: after.map(|video| video.head.clone()),
+            },
+        },
+        link: Some(link),
+        href,
+        id: video.id,
+    }
+}
+
+/// What a version changes, in one line: "3 videos: 1 new, 1 changed, 1 unchanged."
+pub fn changes_line(changes: &Changes) -> String {
+    const NONE: &str = "This version changes no video.";
+    let videos = &changes.videos;
+    let same = videos.iter().filter(|video| video.state == ChangeState::Same).count();
+    if same == videos.len() && !changes.many || videos.is_empty() {
+        return NONE.to_owned();
+    }
+    let count = plural(videos.len(), "video", "videos");
+    if changes.many {
+        let chapters: Vec<_> = videos.iter().flat_map(|video| &video.chapters).collect();
+        let picture = chapters.iter().filter(|chapter| chapter.picture).count();
+        let narration = chapters.iter().filter(|chapter| chapter.narration).count();
+        let total = plural(chapters.len(), "chapter", "chapters");
+        let head = if same == 0 {
+            format!("Every video changed: {count}, {total}.")
+        } else {
+            format!("{count}: {total} changed.")
+        };
+        let picture = plural(picture, "chapter", "chapters");
+        return format!("{head} The picture changed in {picture}, the narration in {narration}.");
+    }
+    let states = [
+        (ChangeState::New, "new"),
+        (ChangeState::Changed, "changed"),
+        (ChangeState::Removed, "removed"),
+        (ChangeState::Same, "unchanged"),
+    ];
+    let parts = states.into_iter().filter_map(|(state, word)| {
+        let count = videos.iter().filter(|video| video.state == state).count();
+        (count > 0).then(|| format!("{count} {word}"))
+    });
+    format!("{count}: {}.", parts.collect::<Vec<_>>().join(", "))
+}
+
+fn plural(count: usize, one: &str, many: &str) -> String {
+    format!("{count} {}", if count == 1 { one } else { many })
+}

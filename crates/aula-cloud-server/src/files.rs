@@ -57,10 +57,6 @@ impl Files {
     }
 
     /// The file `key`, or `None` when there is none.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the stored sites, players and narration use it")
-    )]
     pub fn read(&self, key: &str) -> io::Result<Option<File>> {
         let Some(path) = inside(&self.folder, key) else { return Ok(None) };
         match File::open(path) {

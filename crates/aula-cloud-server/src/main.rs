@@ -29,6 +29,7 @@
 //! | Volume | Path | What it is |
 //! | --- | --- | --- |
 //! | `data` | `aula-cloud.sqlite` | The database. |
+//! | `data` | `repositories/<project>.git` | The git repository of each project. |
 //! | `builds` | `files/<key>` | The files that never change. The keys are those of `docs/contracts/stored-data.md`. |
 //! | `builds` | `tmp/` | The files that are being written. |
 //!
@@ -46,17 +47,24 @@
 //!
 //! # Tests
 //!
+//! `src/pages/tests.rs` sends the requests of the web app to a project with a version and a draft. It also
+//! compares the pages with those that the web app declares (`packages/aula-cloud-core/src/app.ts`).
+//!
 //! The browser tests run the image: the Playwright project `cloud-server-chromium`
 //! (`packages/web-tests`). `cloud.spec.ts` is one spec for the Worker and for this server. It stops
 //! after the step `LAST_STEP` of `cloud-setup.ts` here.
 
 mod answer;
+mod artifacts;
 mod database;
 mod files;
 mod issuer;
+mod pages;
+mod records;
 mod server;
 mod session;
 mod settings;
+mod stored;
 mod web_app;
 
 use std::path::PathBuf;
@@ -64,6 +72,7 @@ use std::process::ExitCode;
 use std::sync::Arc;
 use std::{env, fs};
 
+use aula_git_server::Repositories;
 use tokio::net::TcpListener;
 use tokio::signal::unix::{SignalKind, signal};
 
@@ -71,6 +80,7 @@ use crate::answer::Failure;
 use crate::files::Files;
 use crate::server::{Server, router};
 use crate::settings::Settings;
+use crate::web_app::WebApp;
 
 const PORT: u16 = 8787;
 
@@ -95,9 +105,13 @@ async fn run() -> Result<(), Failure> {
     let database = database::open(&settings.data).await?;
     let files = Files::open(&settings.builds)?;
     let http = reqwest::Client::builder().redirect(reqwest::redirect::Policy::none()).build()?;
+    let folder = settings.data.join("repositories");
+    fs::create_dir_all(&folder)?;
+    let repositories = Repositories::open(&folder, settings.app.root.clone())?;
     // The image has the web app next to the program.
-    let web_app = env::current_exe()?.with_file_name("app");
-    let server = Arc::new(Server { settings, database, files, http, web_app });
+    let program = env::current_exe()?;
+    let web_app = WebApp::read(program.parent().ok_or("the program has no folder")?)?;
+    let server = Arc::new(Server { settings, database, files, repositories, http, web_app });
     let mut stop = signal(SignalKind::terminate())?;
     let mut interrupt = signal(SignalKind::interrupt())?;
     let listener = TcpListener::bind(("0.0.0.0", PORT)).await?;

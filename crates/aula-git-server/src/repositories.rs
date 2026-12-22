@@ -75,6 +75,11 @@ impl Repositories {
         Ok(())
     }
 
+    /// The folder of the repositories.
+    pub(crate) fn folder(&self) -> &Path {
+        &self.folder
+    }
+
     /// The folder of the repository, or `None` when there is no such repository.
     pub(crate) fn find(&self, repository: &RepositoryId) -> Option<PathBuf> {
         Some(self.path(repository)).filter(|path| path.is_dir())
