@@ -500,13 +500,16 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View, strin
   const facts = (current: Video): Facts => {
     const last = current.chapters.length - 1;
     const now = capabilities.audio.now();
+    // The end of the timeline is not the end of the video while the asked start is after it and the
+    // build runs: a chapter can be longer than its estimate.
+    const short = current.building && current.start != null && current.start >= current.duration;
     return {
       now,
       played: played(now),
       clock: capabilities.audio.running(),
       chapters: current.chapters,
       duration: current.duration,
-      last: last >= 0 && current.loaded[last] != null,
+      last: last >= 0 && current.loaded[last] != null && !short,
       failed: current.error != null,
       stems: current.stems,
       ready: (from) => readyAt(current, from),
@@ -565,8 +568,8 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View, strin
     state = next(old, event);
     // The waits for speech of this video count for the button of a slow voice.
     watching = watch(watching, { type: "step", video: current.name, state, now: capabilities.audio.now() });
-    // The asked start counts until the sound plays or the video ends there.
-    if (state.kind === "playing" || state.kind === "ended") current.start = null;
+    // The asked start counts until the sound plays.
+    if (state.kind === "playing") current.start = null;
     // The sound follows the state: it stops when playback stops, and it plays from the position of
     // each new start. A stall and a new state of the build do not start it again: the worklet
     // plays on when the ready part grows.
@@ -741,8 +744,10 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View, strin
     view.transcript(transcriptOf(current));
     view.article(current.paragraphs, current.markdown);
     refresh(current, speed);
-    // The video goes to its asked start, and goes there again after each move of the timeline. A
-    // start after the end of the video is its end.
+    // The video goes to its asked start, and goes there again after each move of the timeline. For
+    // a start after the end of the timeline, it waits at that end, so the build draws the last
+    // chapter: the video goes on to the start when the timeline is long enough, or it ends there
+    // when the build ends.
     if (current.start != null && (current.chapters.length > 0 || !current.building)) {
       const to = Math.min(current.start, current.duration);
       if (!current.building) current.start = null;

@@ -918,12 +918,47 @@ describe("the player", () => {
     expect(plays()).toEqual([5]);
   });
 
-  test("a start after the end of the video is its end, and a play from there starts the video again", async () => {
+  test("a start after the end of the estimated video waits at its last chapter, and plays from the start when the video is long enough", async () => {
+    await using _run = await videoRun(await nodeEngine());
+    for (const plays of [true, false]) {
+      const page = setup();
+      const { player, publish, timeline, seeks } = page;
+      player.choose("a", plays, 7.8);
+      publish(timeline([4, 3.5], [null, null], true, null, 1));
+      // The build gets a place in the last chapter: it draws that chapter.
+      expect(seeks.at(-1)).toEqual({ chapter: 1, seconds: 3.5 });
+      publish(timeline([4, 4], [done(4, 0), done(4, 0)], true, null, 1));
+      expect(player.tick()?.now).toBe(7.8);
+      if (!plays) player.play();
+      expect(page.plays()).toEqual([7.8]);
+    }
+  });
+
+  test("a start after the end of the estimated video does not end it when the last chapter is drawn first", async () => {
+    await using _run = await videoRun(await nodeEngine());
+    for (const plays of [true, false]) {
+      const page = setup();
+      const { player, publish, timeline } = page;
+      player.choose("a", plays, 7.8);
+      publish(timeline([3.5, 4], [null, null], true, null, 1));
+      publish(timeline([3.5, 4], [null, done(4, 0)], true, null, 1));
+      expect(player.tick()).toMatchObject({ now: 7.5, playback: plays ? "starting" : "paused" });
+      // The first chapter is longer than its estimate.
+      publish(timeline([4, 4], [done(4, 0), done(4, 0)], true, null, 1));
+      expect(player.tick()?.now).toBe(7.8);
+      if (!plays) player.play();
+      expect(page.plays()).toEqual([7.8]);
+    }
+  });
+
+  test("a start after the end of the video is its end when the build ends, and a play from there starts the video again", async () => {
     await using _run = await videoRun(await nodeEngine());
     const { player, publish, timeline, plays } = setup();
     player.choose("a", true, 7.8);
     publish(timeline([4, 4], [null, null], true, null, 1));
     publish(timeline([4, 3.5], [null, done(3.5, 0)], true, null, 1));
+    expect(player.tick()).toMatchObject({ now: 7.5, playback: "starting" });
+    publish(timeline([4, 3.5], [null, done(3.5, 0)], false, null, 1));
     expect(player.tick()).toMatchObject({ now: 7.5, playback: "ended" });
     player.play();
     publish(timeline([4, 3.5], [done(4, 0), done(3.5, 0)], true, null, 1));
