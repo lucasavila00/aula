@@ -736,7 +736,6 @@ export class Page implements View {
 
   clear(): void {
     this.clip = null;
-    this.shownClipError = false;
     this.post({ kind: "clear" });
     this.loaded.clear();
     this.mark();
@@ -856,7 +855,6 @@ export class Page implements View {
   }
 
   recover(): void {
-    this.shownClipError = false;
     this.publish({ error: null });
   }
 

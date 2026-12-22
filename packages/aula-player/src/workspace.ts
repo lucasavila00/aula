@@ -31,7 +31,7 @@ import { shownAt } from "./library.ts";
 import { viewTitle } from "./views.ts";
 
 /** The list of the videos of the module's files. */
-export type List = { kind: "loading" } | { kind: "listed"; listing: Listing };
+type List = { kind: "loading" } | { kind: "listed"; listing: Listing };
 
 /** The chosen video, and whether it plays when it is chosen. */
 type Chosen = { kind: "none" } | { kind: "chosen"; name: string; play: boolean };
