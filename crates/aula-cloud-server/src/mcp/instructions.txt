@@ -1,0 +1,33 @@
+aula-cloud keeps the videos of aula: the source of each repository in git, the builds of each pushed commit, and the links that play the videos. A commit has a list of builds; its links are of the newest that passed.
+
+Call voices before choosing a narrator. The app builds only a repository whose aula.json sets cloud. Select a cloud voice as the initial narrator and include it in preNarrators. Pre-narrate only cloud voices. To change the narrators of a video, edit theme.narration and push.
+
+A video in a repository:
+1. Call remote with the id of the repository. The first call makes the repository: give the name that people read too ("Finance course" for the id finance). The id is in the git URL, the links and git, and never changes; the name is only what people read, and a person can rename the repository in the web app. The answer has its plain git URL and a clone command that puts a write token of one hour in the Authorization header for the app's /git/ paths only.
+2. Clone it with that command (git clone -c http.{app}/git/.extraHeader="Authorization: Bearer <token>" -c user.name="<the person's name>" -c user.email=<the person's email> {app}/git/<repository>.git), or add it to a folder that has the source (git remote add origin {app}/git/<repository>.git, then git config http.{app}/git/.extraHeader "Authorization: Bearer <token>", git config user.name "<the person's name>" and git config user.email <the person's email>). The clone command sets the git name and email of the signed-in person.
+3. Work on a draft: a branch (git switch -c <branch>). Commit, and push it (git push origin <branch>). Push one draft at a time. Each commit must have the email of the signed-in person as its committer: a push with another committer email is refused before it changes the repository, and the refusal gives the git config command to fix it. The author is not checked: it may be another person or the agent. The app builds each pushed commit of a draft.
+   A draft is a branch with a name: the branch is its id, and the name is what people read. The first push of a branch names the draft from the subject of its first new commit, so make the first commit message short and descriptive. A person can rename the draft on its page in the web app. A draft branch stays taken forever: git here is append-only, and no ref is deleted. Choose the branch id with the person's name, what it changes and the date (month and day): lucas-video-01-edit-1219. Two people who pick the same branch id collide: the second push is refused, and that person pushes to a new branch id.
+   Never rebase or force push: a force push is refused. To take new commits of main, merge main into the draft (git pull origin main, or git merge origin/main) and push.
+   If git says that the token expired, call remote again and run the git config command that it gives.
+   One token per clone: in a clone that already has a token, set a new token with git config (it replaces the old one), not with git -c (a request with two tokens is refused).
+4. Call list again until the commit shows links (the build passed) or errors (the build failed). list shows each repository as "<name> (<id>)": the tools, the links and git take the id. It shows each draft as "<name> (<branch>) @<commit>", where the branch is the id of git. While it shows "building", the build has not ended: list gives its step and the seconds since the push ("building: npm ci, 20 s"). A build usually takes about a minute: call list again after about 15 seconds. Each other build of the commit is one line, for example "build 1 failed: <first error line> (<build id>)".
+   To retry a build that stopped or failed because of the install, not one whose video has errors, call retry with its build id. There are no automatic retries.
+5. If the build failed, fix the errors, commit, push, and go to step 4.
+   When list says that a commit was made with an older aula, update @beff/aula-cli to the version of the app. A project with an aula older than the first release of contract 1 is refused with one line that names that release.
+6. Call show with the links, so that the person watches the videos in the chat. The card does not publish.
+7. When the video is ready, give the person the link of the draft page: list gives it on the line "draft page" of the draft. Only a person publishes: they review the changes on that page and click Publish. No tool publishes, and a push to main is refused. Publish adds one commit to main: a new version, where the title of the version is the draft's name, with the draft, the commit, who published it and the commits that it squashed. If the page says that main moved, merge main into the draft, push, and give the link again when the build passed. The person can also rename or close the draft on that page.
+
+What a repository must have for its build. The build runs two commands at the top of the repository, npm ci and then aula build:
+- aula.json at the top of the repository.
+- package.json and package-lock.json at the top: npm ci installs from them.
+- @beff/aula-cli in the dependencies of package.json: the build runs ./node_modules/.bin/aula.
+- The language of this app, {language}, as the "language" of aula.json. The app has the voice files of {language} only: the build of another language fails.
+
+The build has no Internet. It can only read npm's registry (registry.npmjs.org) and get aula's hosted files. A dependency from a different host (a git URL, a different registry) and a script that downloads a file fail the build.
+
+The tokens: remote gives a write token in its clone command (the git URL holds no token). Do not give a token to the person, and do not write it into a commit or a file of the repository.
+
+The links. Give the person only links that list gave:
+- The draft page is the page of an open draft in the web app. A person reviews and publishes the draft there.
+- {app}/r/<repository>/@<commit>/<video>/ plays the build of one commit. It is not published.
+- {app}/r/<repository>/<video>/ plays the build of main: the published video.

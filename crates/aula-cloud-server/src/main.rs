@@ -58,7 +58,10 @@ mod answer;
 mod artifacts;
 mod database;
 mod files;
+mod git;
 mod issuer;
+mod mcp;
+mod oauth;
 mod pages;
 mod records;
 mod server;
@@ -112,11 +115,13 @@ async fn run() -> Result<(), Failure> {
     let program = env::current_exe()?;
     let web_app = WebApp::read(program.parent().ok_or("the program has no folder")?)?;
     let server = Arc::new(Server { settings, database, files, repositories, http, web_app });
+    server.name_new_drafts().await?;
+    let app = router(&server)?;
     let mut stop = signal(SignalKind::terminate())?;
     let mut interrupt = signal(SignalKind::interrupt())?;
     let listener = TcpListener::bind(("0.0.0.0", PORT)).await?;
     println!("aula-cloud is ready at {}", server.settings.app.url);
-    axum::serve(listener, router(server.clone()))
+    axum::serve(listener, app)
         // The requests that run get their answers.
         .with_graceful_shutdown(async move {
             tokio::select! { _ = stop.recv() => {}, _ = interrupt.recv() => {} }

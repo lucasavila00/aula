@@ -31,9 +31,7 @@ fn the_pages_are_those_of_the_web_app() {
         pages: BTreeMap<String, String>,
         components: BTreeMap<String, BTreeSet<String>>,
     }
-    let mut declared: Declaration = serde_json::from_str(include_str!("declaration.json")).unwrap();
-    // The consent page of the OAuth server has no path in the web app.
-    declared.components.remove("Authorize");
+    let declared: Declaration = serde_json::from_str(include_str!("declaration.json")).unwrap();
     let pages: BTreeMap<_, _> =
         PAGES.pages().map(|(path, component)| (path.to_owned(), component.to_owned())).collect();
     assert_eq!(pages, declared.pages);
@@ -104,6 +102,7 @@ impl Install {
                 issuer: "http://issuer.test".to_owned(),
                 client_id: "aula".to_owned(),
                 client_secret: "secret".to_owned(),
+                language: "en".to_owned(),
                 data,
                 builds,
             },
@@ -192,7 +191,7 @@ impl Install {
             request = request.header(*name, *value);
         }
         let request = request.body(Body::empty()).unwrap();
-        router(self.server.clone()).oneshot(request).await.unwrap()
+        router(&self.server).unwrap().oneshot(request).await.unwrap()
     }
 
     /// The answer to a person with a session.

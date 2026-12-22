@@ -84,6 +84,7 @@ components! {
     "Video": VideoProps,
     "VideoDiff": VideoDiffProps,
     "Error": ErrorProps,
+    "Authorize": AuthorizeProps,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -579,6 +580,13 @@ data! {
         pub build: BuildDetail,
         pub name: String,
         pub retryable: bool,
+    }
+    // The consent page of the sign-in of an MCP client (`oauth/authorize.rs`): it has no path here.
+    pub struct AuthorizeProps {
+        pub client: String,
+        pub redirect_host: String,
+        pub local: bool,
+        pub handle: String,
     }
     pub struct ErrorProps {
         pub bar: TopBarData,

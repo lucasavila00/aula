@@ -60,11 +60,11 @@ test("a person signs in at Keycloak, comes back to the link, and signs out", asy
     const visit = await get(PAGE, { "X-Inertia": "true" });
     expect([visit.status, visit.headers.get("x-inertia-location")]).toEqual([409, next]);
 
-    // A callback that this browser did not ask for.
+    // A callback that this browser did not ask for: it can only be of an MCP client.
     const foreign = await get("/callback?code=a&state=b", { Cookie: "aula-login=c.d./" });
     expect([foreign.status, await foreign.text()]).toEqual([
       400,
-      "this sign-in did not start here: open the app again\n",
+      "This authorization was not started in this browser; start again: start the sign-in again in the MCP client\n",
     ]);
 
     await page.goto(`${APP}${PAGE}`);
