@@ -293,7 +293,7 @@ An example:
 {
   "contract": 1,
   "type": "aula-file-missing",
-  "file": "pool-worker.js",
+  "file": "pool-worker-3f9a1c2b.js",
   "video": "first-week",
   "seconds": 42.5
 }

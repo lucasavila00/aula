@@ -13,7 +13,7 @@ const SITE = fileURLToPath(new URL("../aula-cli/web/site", import.meta.url));
 
 /** The features above the list that the app uses on purpose, each with its reason.
  * - `AtomicsWaitAsync`: Phonon's thread build tests for it, and has a fallback (Firefox 134).
- * - `TopLevelAwait`: only `pool-worker.js` has one, and no module imports it. Safari before 27
+ * - `TopLevelAwait`: only the chunk `pool-worker` has one, and no module imports it. Safari before 27
  *   fails only when several modules import a module with a top-level await (WebKit bug 242740). */
 const IGNORE = ["AtomicsWaitAsync", "TopLevelAwait"];
 

@@ -29,6 +29,7 @@ import {
   CLIENT_SECRET,
   wranglerDev,
 } from "../cloud-setup.ts";
+import { wrongHashes } from "../../aula-cli/test/fixtures/hashed-names.ts";
 import { press } from "../controls.ts";
 import { HOSTED_ORIGIN } from "../hosts.ts";
 import { plays } from "../host-page.ts";
@@ -164,6 +165,39 @@ async function openFile(url: string): Promise<Response> {
   expect(answer.headers.get("cross-origin-resource-policy"), url).toBe("cross-origin");
   expect(answer.headers.get("set-cookie"), url).toBeNull();
   return answer;
+}
+
+/** Checks each file of the site at `root`, read with `init`: its name has the hash of its content, or
+ * it is a page or `llms.txt`, and its `Cache-Control` is the one of its name (ADR 44). */
+async function servedNames(root: string, init: RequestInit): Promise<void> {
+  const caches: Record<string, string | null | undefined> = {};
+  const read = async (file: string): Promise<Buffer> => {
+    const answer = await fetch(`${root}${file}`, init);
+    expect(answer.status, file).toBe(200);
+    caches[file] = answer.headers.get("cache-control");
+    return Buffer.from(await answer.arrayBuffer());
+  };
+  const list = /"list":"([^"]+)"/.exec((await read("")).toString("utf8"))?.[1] ?? "";
+  const { right }: SiteListRight = JSON.parse((await read(list)).toString("utf8"));
+  for (const page of right.paths.videos.flatMap((video) => video.views)) await read(page.href);
+  const files = new Map<string, Buffer>();
+  for (const file of [list, ...right.files]) files.set(file, await read(file));
+  files.delete("llms.txt");
+  expect(files.size).toBeGreaterThan(40);
+  expect(await wrongHashes(files)).toEqual([]);
+  expect(caches).toEqual(
+    Object.fromEntries(
+      Object.keys(caches).map((file) => {
+        if (!files.has(file)) return [file, "no-cache"];
+        return [file, `${file.startsWith("aula-npm/") ? "public" : "private"}, max-age=31536000, immutable`];
+      }),
+    ),
+  );
+}
+
+/** The part of a site list that `servedNames` reads. */
+interface SiteListRight {
+  right: { files: string[]; paths: { videos: { views: { href: string }[] }[] } };
 }
 
 /** A token of `claims`, signed as the app signs one (token.ts of aula-cloud-worker). */
@@ -1385,7 +1419,22 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     // The host data of contract 1: the hosted files at the root, the cues in the site.
     const host = await fetch(`${MEDIA}/s/${id}/aula-host.json`, { headers });
     expect(host.status).toBe(200);
+    expect(host.headers.get("cache-control")).toBe("no-store");
     expect(await host.json()).toEqual(HOST_DATA);
+    // The names and the cache headers of the site (ADR 44).
+    await servedNames(`${MEDIA}/s/${id}/`, { headers });
+    // A page is asked for again each time, with the cookie: the grant was for the first load.
+    const etag = (await fetch(videoPage, { headers })).headers.get("etag") ?? "";
+    const known = await fetch(videoPage, { headers: { ...headers, "If-None-Match": etag } });
+    expect(known.status).toBe(304);
+    expect(known.headers.get("cache-control")).toBe("no-cache");
+    expect((await fetch(videoPage, { headers: { "If-None-Match": etag } })).status).toBe(403);
+    const opened = page.frames().find((one) => one.url() === videoPage);
+    if (opened == null) throw new Error("the page has no frame of the video");
+    await opened.evaluate(() => {
+      window.location.reload();
+    });
+    await plays(page);
   });
 
   await test.step("Cloud speaks the video from the cues of its build at once, with captions, and calls no model", async () => {
@@ -1480,6 +1529,12 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     const npmPath = assetUrl.slice(`${MEDIA}/card/${token}/s/${site}/aula-npm/`.length);
     const shared = await openFile(`${MEDIA}/aula-npm/${aula}/${npmPath}`);
     expect(shared.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
+    // The page of the card is asked for again each time, and the token still gives it.
+    const cardPage = await openFile(card);
+    expect(cardPage.headers.get("cache-control")).toBe("no-cache");
+    const knownPage = await fetch(card, { headers: { "If-None-Match": cardPage.headers.get("etag") ?? "" } });
+    expect(knownPage.status).toBe(304);
+    await knownPage.body?.cancel();
     expect(Buffer.from(await shared.arrayBuffer()).equals(assetBytes)).toBe(true);
     expect((await fetch(`${MEDIA}/aula-npm/${aula}/two-columns/index.html`)).status).toBe(404);
     // No other path serves the player or a CDN file: not /public/player/<id>/, and not /<key>.
@@ -1777,15 +1832,22 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     // aula's mark is the favicon, and the home button of the top bar (its box is that of mark.svg).
     await expect(page.locator('head link[rel="icon"]')).toHaveAttribute("href", faviconHref(MARK));
     // The names of the script and the style have a hash of their content.
-    await expect(page.locator('head link[rel="stylesheet"]')).toHaveAttribute("href", /^\/app\/app-[\w-]{8}\.css$/);
-    await expect(page.locator("head script[src]")).toHaveAttribute("src", /^\/app\/app-[\w-]{8}\.js$/);
+    await expect(page.locator('head link[rel="stylesheet"]')).toHaveAttribute("href", /^\/app\/app-[\da-f]{8}\.css$/);
+    await expect(page.locator("head script[src]")).toHaveAttribute("src", /^\/app\/app-[\da-f]{8}\.js$/);
     // Cloudflare serves them with no session, and the browser keeps them for one year.
     const files = await page
       .locator('head link[rel="stylesheet"], head script[src]')
       .evaluateAll((all) => all.map((one) => one.getAttribute("href") ?? one.getAttribute("src") ?? ""));
     expect(files).toHaveLength(2);
-    for (const file of files) {
+    const folder = join(ROOT, "packages/aula-cloud/dist/public");
+    const built = readdirSync(join(folder, "app"), { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile())
+      .map((entry) => join(entry.parentPath, entry.name).slice(folder.length));
+    expect(built).toEqual(expect.arrayContaining(files));
+    const served = new Map<string, Buffer>();
+    for (const file of built) {
       const answer = await fetch(`${APP}${file}`);
+      served.set(file, Buffer.from(await answer.arrayBuffer()));
       expect(answer.status, file).toBe(200);
       expect(Object.fromEntries(answer.headers), file).toMatchObject({
         "cache-control": "public, max-age=31536000, immutable",
@@ -1794,6 +1856,11 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
         "cross-origin-resource-policy": "same-origin",
       });
     }
+    expect(await wrongHashes(served)).toEqual([]);
+    // The pages of the web app are asked for again each time.
+    const homePage = await fetch(`${APP}/`, { headers: { Cookie: `aula-session=${session}` } });
+    expect(homePage.headers.get("cache-control")).toBe("no-cache");
+    await homePage.body?.cancel();
     // The browser does not keep the 404 of an unknown file, and it is not a page.
     const unknown = await fetch(`${APP}/app/app-00000000.js`);
     expect(unknown.status).toBe(404);

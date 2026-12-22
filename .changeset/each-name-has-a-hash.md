@@ -1,6 +1,6 @@
 ---
-"@beff/aula-cli": minor
-"@beff/aula-cloud": minor
+"@beff/aula-cli": patch
+"@beff/aula-cloud": patch
 "@beff/aula-method": patch
 ---
 
