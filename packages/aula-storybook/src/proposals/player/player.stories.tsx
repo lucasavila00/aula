@@ -29,10 +29,9 @@ const nothing = (): void => undefined;
 
 export const WholeFlow: Story = { name: "Flow", render: () => <Flow wait={soon} /> };
 export const Video: Story = { name: "1. Video" };
-export const VideoPlaylist: Story = { name: "1. Video, its playlist", args: { list: "playlist" } };
 export const Transcript: Story = { name: "2. Transcript", args: { list: "transcript" } };
 export const Article: Story = { name: "3. Article", args: { view: "article" } };
-export const Markdown: Story = { name: "3. Article as Markdown", args: { view: "article", markdown: true } };
+export const Markdown: Story = { name: "3. Markdown", args: { view: "markdown" } };
 export const Slides: Story = { name: "3. Slides", args: { view: "slides" } };
 export const AllVideos: Story = { name: "4. All videos", args: { start: {} } };
 export const Playlist: Story = { name: "4. One playlist", args: { start: { playlist: playlistAt(0) } } };
@@ -82,7 +81,6 @@ export const LongTitle: Story = {
   name: "7. A long title and a notice",
   args: {
     start: { playlist: playlistAt(0), video: videoAt(playlistAt(0), 3) },
-    list: "playlist",
     notice: "This video is for education only. It is not financial advice.",
   },
 };

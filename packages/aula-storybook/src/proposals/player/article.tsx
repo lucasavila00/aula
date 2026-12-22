@@ -15,13 +15,13 @@ const STILLS = [
 /** The id of the heading of the chapter at `at`: the list of the chapters goes to it. */
 export const sectionId = (at: number): string => `c${String(at)}`;
 
-const markdownOf = (video: MockVideo): string =>
-  [
-    `# ${video.title}`,
-    ...video.chapters
-      .slice(1)
-      .flatMap((chapter, at) => [`## ${String(at + 1)}. ${chapter.title}`, ...(PARAGRAPHS[at] ?? [])]),
-  ].join("\n\n");
+/** The Markdown of each chapter: the title of the video, then a heading and its paragraphs. */
+const markdownOf = (video: MockVideo): readonly string[] =>
+  video.chapters.map((chapter, at) =>
+    at === 0
+      ? `# ${chapter.title}\n\n`
+      : [`## ${String(at)}. ${chapter.title}`, ...(PARAGRAPHS[at - 1] ?? []), ""].join("\n\n"),
+  );
 
 export function Article({ video, markdown }: { readonly video: MockVideo; readonly markdown: boolean }) {
   return (
@@ -30,7 +30,11 @@ export function Article({ video, markdown }: { readonly video: MockVideo; readon
     >
       {markdown ? (
         <pre className="m-0 mx-auto max-w-[70ch] font-code text-[14px] leading-6 wrap-break-word whitespace-pre-wrap">
-          {markdownOf(video)}
+          {markdownOf(video).map((text, at) => (
+            <span key={text} id={sectionId(at)} className="scroll-mt-6">
+              {text}
+            </span>
+          ))}
         </pre>
       ) : (
         <div className="mx-auto max-w-[66ch] text-[17px] leading-7">

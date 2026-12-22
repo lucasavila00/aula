@@ -1,30 +1,27 @@
-// The panel beside the video, the article and the slides. From the top: the way back, the place in
-// the playlist, the title, and the views. Then one list at a time, in tabs: Chapters, Transcript (only
-// of the video) and Playlist.
+// The panel beside the video, the article, the slides and the Markdown. From the top: the way up to
+// the playlist, the title, and the views. Then the chapters. Only the video has a transcript, so only
+// it has the tabs Chapters and Transcript.
 import { Banner, Button, Tabs } from "@cloudflare/kumo";
 import { Icon } from "aula-ui/icon";
 import { useState } from "react";
 
-import { chapterLabel } from "../../../../aula-player/src/views.ts";
-import { AllVideosButton } from "./all-videos-button.tsx";
-import { clock } from "../../../../aula-player/src/timeline.ts";
-import { fill } from "../../../../aula-player/src/ui-catalog/index.ts";
-import { chapterCount, isMain, type MockPlaylist, type MockVideo, STRINGS, WORDS } from "./data.ts";
-import { SideList } from "./side-list.tsx";
+import { ChapterList } from "./chapter-list.tsx";
+import { type MockPlaylist, type MockVideo, STRINGS, type View, WORDS } from "./data.ts";
 import { Transcript } from "./transcript.tsx";
+import { UpButton } from "./up-button.tsx";
 
-export type View = "video" | "article" | "slides";
-export type List = "chapters" | "transcript" | "playlist";
+export type List = "chapters" | "transcript";
 
-const VIEWS: readonly View[] = ["video", "article", "slides"];
+const LISTS: readonly List[] = ["chapters", "transcript"];
+/** The name of each view. */
+const VIEW_NAMES: Readonly<Record<View, string>> = { ...STRINGS.views, markdown: WORDS.markdown };
 
 /** What the panel shows, and what a click in it does. */
 export interface PanelProps {
-  readonly playlist: MockPlaylist;
+  /** The playlist of the video, or null: the way up then goes to all videos. */
+  readonly playlist: MockPlaylist | null | undefined;
   readonly video: MockVideo;
   readonly view: View;
-  /** The article shows its text as Markdown. */
-  readonly markdown: boolean;
   readonly list: List;
   readonly chapter: number;
   /** The block of the transcript that the voice says now. */
@@ -33,10 +30,8 @@ export interface PanelProps {
   readonly error?: { readonly message: string; readonly diagnostics: string } | null | undefined;
   /** The line that the theme of the video puts below its title. */
   readonly notice?: string | null | undefined;
-  readonly onAllVideos: () => void;
-  readonly onVideo: (at: number) => void;
+  readonly onUp: () => void;
   readonly onView: (view: View) => void;
-  readonly onMarkdown: () => void;
   readonly onList: (list: List) => void;
   readonly onChapter: (at: number) => void;
   readonly onCue: (chapter: number, cue: number) => void;
@@ -59,42 +54,26 @@ const reveal = (row: HTMLElement | null | undefined): void => {
   box.scrollTop += place.top - frame.top - (frame.height - place.height) / 2;
 };
 
-function Head({ playlist, video, view, markdown, error, notice, onAllVideos, onView, onMarkdown }: PanelProps) {
-  const place = playlist.videos.indexOf(video) + 1;
+function Head({ playlist, video, view, error, notice, onUp, onView }: PanelProps) {
   // The article has its own `h1`.
   const Title = view === "article" ? "p" : "h1";
   return (
     <header className="flex flex-none flex-col gap-3 px-4 pt-2 pb-4">
-      <AllVideosButton onClick={onAllVideos} />
-      <div className="flex flex-col gap-1">
-        <p className="m-0 text-kumo-subtle">
-          {playlist.title}
-          {playlist.videos.length > 1 && (
-            <> · {fill(STRINGS.title.place, { place: String(place), total: String(playlist.videos.length) })}</>
-          )}
-        </p>
+      <div className="flex min-w-0 flex-col gap-1">
+        <UpButton to={playlist?.title ?? STRINGS.library.allVideos} onClick={onUp} />
         <Title className="m-0 text-[20px] leading-7 font-bold tracking-tight wrap-anywhere">{video.title}</Title>
         {notice != null && <p className="m-0 text-[13px] text-kumo-subtle">{notice}</p>}
       </div>
-      {isMain(video) && (
-        <div className="flex items-center justify-between gap-2">
-          <Tabs
-            aria-label={STRINGS.side.views}
-            value={view}
-            onValueChange={(value) => onView(pick(VIEWS, value) ?? "video")}
-            className="max-wide:h-10 max-wide:[&>[data-kumo-part=track]]:h-10"
-            listClassName="max-wide:h-10"
-            tabs={VIEWS.map((value) => ({ value, label: STRINGS.views[value] }))}
-          />
-          <Button
-            variant="secondary"
-            aria-pressed={markdown}
-            onClick={onMarkdown}
-            className="h-8 aria-pressed:bg-kumo-tint aria-pressed:ring-kumo-brand max-wide:h-10"
-          >
-            {WORDS.markdown}
-          </Button>
-        </div>
+      {video.views.length > 1 && (
+        // `px-2`: with Kumo's own space, the four names in Spanish are wider than the panel.
+        <Tabs
+          aria-label={STRINGS.side.views}
+          value={view}
+          onValueChange={(value) => onView(pick(video.views, value) ?? "video")}
+          className="self-start max-wide:h-10 max-wide:[&>[data-kumo-part=track]]:h-10"
+          listClassName="max-wide:h-10"
+          tabs={video.views.map((value) => ({ value, label: VIEW_NAMES[value], className: "px-2" }))}
+        />
       )}
       {error != null && (
         <div role="alert">
@@ -113,80 +92,65 @@ function Head({ playlist, video, view, markdown, error, notice, onAllVideos, onV
 }
 
 export function SidePanel(props: PanelProps) {
-  const { playlist, video, view, chapter, cue, onVideo, onList, onChapter, onCue } = props;
-  // On a narrow screen, the article comes first: its lists open with a click.
+  const { video, view, chapter, cue, onList, onChapter, onCue } = props;
+  // On a narrow screen, the text of the article comes first: its chapters open with a click.
   const [open, setOpen] = useState(false);
-  const lists: readonly List[] = [
-    "chapters",
-    ...(view === "video" ? (["transcript"] as const) : []),
-    ...(playlist.videos.length > 1 ? (["playlist"] as const) : []),
-  ];
-  const list = pick(lists, props.list) ?? "chapters";
+  const text = view === "article" || view === "markdown";
+  const list = view === "video" ? props.list : "chapters";
   const names: Readonly<Record<List, string>> = {
     chapters: STRINGS.side.chapters,
     transcript: STRINGS.side.transcript,
-    playlist: WORDS.playlist,
   };
-  const folded = view === "article" && !open ? "max-wide:hidden" : "";
   return (
     <aside className="flex min-h-0 flex-1 flex-col overflow-hidden bg-kumo-base wide:rounded-xl wide:border wide:border-page-fg-2/40">
       <Head {...props} />
-      {view === "article" && (
+      {text && (
         <Button
           variant="ghost"
           aria-expanded={open}
           onClick={() => setOpen(!open)}
           className="h-11 w-full flex-none justify-between rounded-none border-t border-kumo-line px-4 wide:hidden"
         >
-          {WORDS.chaptersAndPlaylist}
+          {names.chapters}
           <Icon name="caret-down" className={open ? "rotate-180" : ""} />
         </Button>
       )}
-      <Tabs
-        variant="underline"
-        aria-label={STRINGS.side.lists}
-        activateOnFocus
-        value={list}
-        onValueChange={(value) => onList(pick(lists, value) ?? "chapters")}
-        className={`flex-none ${folded}`}
-        listClassName="h-10 max-wide:h-11 gap-1 border-kumo-line px-2 pb-0"
-        tabs={lists.map((value) => ({ value, label: names[value], className: TAB }))}
-      />
+      {view === "video" ? (
+        <Tabs
+          variant="underline"
+          aria-label={STRINGS.side.lists}
+          activateOnFocus
+          value={list}
+          onValueChange={(value) => onList(pick(LISTS, value) ?? "chapters")}
+          className="flex-none"
+          listClassName="h-10 gap-1 border-kumo-line px-2 pb-0 max-wide:h-11"
+          tabs={LISTS.map((value) => ({ value, label: names[value], className: TAB }))}
+        />
+      ) : (
+        <h2
+          className={`m-0 flex h-10 flex-none items-center border-b border-kumo-line px-4 text-[14px] leading-5 font-medium max-wide:h-11 ${
+            text ? "max-wide:hidden" : ""
+          }`}
+        >
+          {names.chapters}
+        </h2>
+      )}
       <div
         key={list}
         data-list
-        role="tabpanel"
-        aria-label={names[list]}
-        className={`min-h-60 flex-[1_1_0px] overflow-y-auto overscroll-contain p-4 ${folded}`}
+        {...(view === "video" ? { role: "tabpanel", "aria-label": names[list] } : {})}
+        className={`min-h-60 flex-[1_1_0px] overflow-y-auto overscroll-contain p-4 ${text && !open ? "max-wide:hidden" : ""}`}
       >
-        {list === "chapters" && (
-          <SideList
-            label={names.chapters}
-            rows={video.chapters.map(({ title, start }, at) => ({
-              number: String(at),
-              title,
-              label: chapterLabel(at, title, view === "video" ? clock(start) : null),
-              end: view === "video" ? clock(start) : null,
-            }))}
+        {list === "chapters" ? (
+          <ChapterList
+            video={video}
+            times={view === "video"}
             current={chapter}
             currentRef={reveal}
             onPick={onChapter}
           />
-        )}
-        {list === "transcript" && <Transcript video={video} current={cue} currentRef={reveal} onPlay={onCue} />}
-        {list === "playlist" && (
-          <SideList
-            label={names.playlist}
-            rows={playlist.videos.map((one, at) => ({
-              number: String(at + 1),
-              title: one.title,
-              label: `${String(at + 1)}. ${one.title}`,
-              below: chapterCount(one),
-            }))}
-            current={playlist.videos.indexOf(video)}
-            currentRef={reveal}
-            onPick={onVideo}
-          />
+        ) : (
+          <Transcript video={video} current={cue} currentRef={reveal} onPlay={onCue} />
         )}
       </div>
     </aside>

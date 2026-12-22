@@ -10,10 +10,8 @@ export const STRINGS = uiStrings("en");
 /** The words that the catalog of the player does not have yet. aula-cloud says "playlist", and the
  * player says "series": the mock says "playlist" in all places. */
 export const WORDS = {
-  playlist: "Playlist",
   nextPlaylist: "Next playlist",
   playlists: { one: "{count} playlist", other: "{count} playlists" },
-  chaptersAndPlaylist: "Chapters and playlist",
   markdown: "Markdown",
   didNotLoad: "The app did not load.",
   rowDidNotLoad: "Did not load",
@@ -25,11 +23,16 @@ interface MockChapter {
   readonly start: number;
 }
 
+/** A view of a video. */
+export type View = "video" | "article" | "slides" | "markdown";
+
 export interface MockVideo {
   readonly id: string;
   readonly title: string;
   readonly description: string;
   readonly still: string;
+  /** The views that the video has, in order. */
+  readonly views: readonly View[];
   /** The title card, then each chapter. */
   readonly chapters: readonly MockChapter[];
 }
@@ -72,6 +75,8 @@ const chaptersOf = (id: string, title: string): readonly MockChapter[] => {
   ];
 };
 
+const ALL_VIEWS: readonly View[] = ["video", "article", "slides", "markdown"];
+
 export const PLAYLISTS: readonly MockPlaylist[] = project.series.map(({ title, videos }) => ({
   id: title,
   title,
@@ -80,6 +85,7 @@ export const PLAYLISTS: readonly MockPlaylist[] = project.series.map(({ title, v
     title: video.title,
     description: DESCRIPTIONS[video.video] ?? "",
     still: video.still,
+    views: video.video === MAIN ? ALL_VIEWS : ["video"],
     chapters: chaptersOf(video.video, video.title),
   })),
 }));

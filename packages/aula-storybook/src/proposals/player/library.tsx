@@ -6,10 +6,10 @@ import { Playlist, type PlaylistStrings, Thumbnail } from "aula-ui/playlist";
 
 import { PageHeader } from "../../../../aula-cloud-client/src/page-header.tsx";
 import { SURFACE } from "../../../../aula-cloud-client/src/surface.ts";
-import { AllVideosButton } from "./all-videos-button.tsx";
 import { fill } from "../../../../aula-player/src/ui-catalog/index.ts";
 import { chapterCount, counted, type MockPlaylist, type MockVideo, PLAYLISTS, STRINGS, WORDS } from "./data.ts";
 import { COLUMN, FOCUS, PAGE } from "./look.ts";
+import { UpButton } from "./up-button.tsx";
 
 const PLAYLIST: PlaylistStrings = {
   play: STRINGS.library.play,
@@ -122,7 +122,7 @@ export function PlaylistPage({
   return (
     <div className={PAGE}>
       <main className={`${COLUMN} ${FOCUS}`}>
-        <AllVideosButton onClick={onAllVideos} />
+        <UpButton to={STRINGS.library.allVideos} onClick={onAllVideos} />
         <PageHeader
           title={playlist.title}
           below={
