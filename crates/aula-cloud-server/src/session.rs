@@ -126,16 +126,29 @@ pub async fn signed_out(State(server): State<Arc<Server>>) -> Response {
     text(StatusCode::OK, message)
 }
 
+/// The signed-in person of a request.
+#[expect(dead_code, reason = "the pages and the actions of the web app use it")]
+pub struct Person {
+    /// The key of the person's data: the email, or the subject of the issuer when it gives no email.
+    pub user: String,
+    pub email: Option<String>,
+}
+
 impl Server {
-    /// Whether the request with `headers` has a session.
-    pub async fn signed_in(&self, headers: &HeaderMap) -> Result<bool, Failure> {
-        let Some(session) = cookie(headers, SESSION) else { return Ok(false) };
+    /// The person of the session of the request with `headers`.
+    pub async fn person(&self, headers: &HeaderMap) -> Result<Option<Person>, Failure> {
+        let Some(session) = cookie(headers, SESSION) else { return Ok(None) };
         let id = id_of(session);
         let now = now()?;
-        let row = sqlx::query!("SELECT id FROM sessions WHERE id = ? AND expires_at > ?", id, now)
-            .fetch_optional(&self.database)
-            .await?;
-        Ok(row.is_some())
+        let person = sqlx::query_as!(
+            Person,
+            r#"SELECT "user", email FROM sessions WHERE id = ? AND expires_at > ?"#,
+            id,
+            now,
+        )
+        .fetch_optional(&self.database)
+        .await?;
+        Ok(person)
     }
 }
 

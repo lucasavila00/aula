@@ -13,20 +13,24 @@
 //! ```sh
 //! pnpm build:cloud-image
 //! docker run -p 8787:8787 -e OIDC_CLIENT_SECRET \
-//!   -v ./aula-cloud.jsonc:/etc/aula-cloud/aula-cloud.jsonc:ro -v aula-cloud:/data aula-cloud
+//!   -v ./aula-cloud.jsonc:/etc/aula-cloud/aula-cloud.jsonc:ro \
+//!   -v aula-cloud-data:/data -v aula-cloud-builds:/builds aula-cloud
 //! ```
 //!
 //! `example/aula-cloud.jsonc` has each setting. The two origins, `app` and `media`, go to the same
 //! port: the server tells them apart by the `Host` header, so a proxy in front of it must keep that
 //! header.
 //!
-//! # The volume
+//! # The two volumes
 //!
-//! | Path | What it is |
-//! | --- | --- |
-//! | `aula-cloud.sqlite` | The database. |
-//! | `files/<key>` | The files that never change. The keys are those of `docs/contracts/stored-data.md`. |
-//! | `tmp/` | The files that are being written. |
+//! `data` has what nobody can make again: back it up. `builds` has what a build can make again: it
+//! needs no backup.
+//!
+//! | Volume | Path | What it is |
+//! | --- | --- | --- |
+//! | `data` | `aula-cloud.sqlite` | The database. |
+//! | `builds` | `files/<key>` | The files that never change. The keys are those of `docs/contracts/stored-data.md`. |
+//! | `builds` | `tmp/` | The files that are being written. |
 //!
 //! # Change a query or a table
 //!
@@ -64,6 +68,7 @@ use tokio::net::TcpListener;
 use tokio::signal::unix::{SignalKind, signal};
 
 use crate::answer::Failure;
+use crate::files::Files;
 use crate::server::{Server, router};
 use crate::settings::Settings;
 
@@ -86,12 +91,13 @@ fn main() -> ExitCode {
 async fn run() -> Result<(), Failure> {
     let path = env::args_os().nth(1).ok_or("usage: aula-cloud-server <settings file>")?;
     let settings = Settings::read(&PathBuf::from(path))?;
-    fs::create_dir_all(&settings.volume)?;
-    let database = database::open(&settings.volume).await?;
+    fs::create_dir_all(&settings.data)?;
+    let database = database::open(&settings.data).await?;
+    let files = Files::open(&settings.builds)?;
     let http = reqwest::Client::builder().redirect(reqwest::redirect::Policy::none()).build()?;
     // The image has the web app next to the program.
     let web_app = env::current_exe()?.with_file_name("app");
-    let server = Arc::new(Server { settings, database, http, web_app });
+    let server = Arc::new(Server { settings, database, files, http, web_app });
     let mut stop = signal(SignalKind::terminate())?;
     let mut interrupt = signal(SignalKind::interrupt())?;
     let listener = TcpListener::bind(("0.0.0.0", PORT)).await?;

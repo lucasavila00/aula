@@ -2434,7 +2434,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud, step: Step):
     await expect(heading).toBeFocused();
     await expect(page.locator(".aula-top-bar").locator('[aria-current="true"]')).toHaveText("Safety training");
     await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: APP });
-    for (const [step, button, text] of [
+    for (const [stepTitle, button, text] of [
       ["1. Connect Claude", "Copy the address", `${APP}/mcp`],
       [
         "2. Ask for a video",
@@ -2442,7 +2442,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud, step: Step):
         "Make a video about strong passwords in the project “Safety training”.",
       ],
     ] as const) {
-      const item = page.getByRole("listitem").filter({ has: page.getByRole("heading", { level: 2, name: step }) });
+      const item = page.getByRole("listitem").filter({ has: page.getByRole("heading", { level: 2, name: stepTitle }) });
       await expect(item.getByText(text, { exact: true })).toBeVisible();
       await item.getByRole("button", { name: button }).click();
       await expect(item.getByRole("button", { name: "Copied" })).toBeVisible();

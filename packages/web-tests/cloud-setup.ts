@@ -8,7 +8,7 @@
 //   @beff/aula-cloud, `npm install`, `npx aula-cloud wrangler`. `wrangler dev` (cloud-dev.ts) runs it, with
 //   the local URLs in .dev.vars and its Containers in Docker.
 // - `image`: the Docker image of crates/aula-cloud-server (`pnpm build:cloud-image`), with a settings file
-//   and a volume.
+//   and two volumes.
 //
 // The ports are fixed: the realm puts the app's URL in the audience of its tokens, and
 // both servers serve the app at http://localhost:8787. So the cloud projects of
@@ -107,7 +107,7 @@ const WRANGLER_ENV = { ...process.env, WRANGLER_SEND_METRICS: "false", CI: "true
 /** The server of the tests while it runs. */
 interface Running extends AsyncDisposable {
   /** All its output so far. */
-  log(): string;
+  readonly log: () => string;
 }
 
 /** `server`, whose output goes to the file `log` of the test's results when it stops. */
@@ -139,7 +139,7 @@ async function call(target: unknown, method: string, ...args: unknown[]): Promis
   return await Reflect.apply(found, target, args);
 }
 
-/** The files and the database of an install: the local R2 and D1 of `wrangler dev`, or the volume of
+/** The files and the database of an install: the local R2 and D1 of `wrangler dev`, or the volumes of
  * the image. The keys and the tables are those of docs/contracts/stored-data.md. */
 interface LocalState {
   /** Whether the file `key` is stored. */
@@ -149,12 +149,15 @@ interface LocalState {
   /** Runs `sql` (one statement). */
   run(sql: string): Promise<void>;
   /** The cache of git (the KV namespace `CACHE`), or null when the server has no cache. */
-  readonly cache: {
-    /** The value of `key`, or null when it has none. */
-    get(key: string): Promise<string | null | undefined>;
-    /** Deletes `key`: simulates a cache that is behind git. */
-    delete(key: string): Promise<void>;
-  } | null;
+  readonly cache:
+    | {
+        /** The value of `key`, or null when it has none. */
+        get(key: string): Promise<string | null | undefined>;
+        /** Deletes `key`: simulates a cache that is behind git. */
+        delete(key: string): Promise<void>;
+      }
+    | null
+    | undefined;
 }
 
 /** An install of the server of the project. */
@@ -219,11 +222,11 @@ async function wranglerState(app: string): Promise<LocalState & AsyncDisposable>
   };
 }
 
-/** The state of an install of the image, in its volume. */
-function volumeState(volume: string): LocalState {
-  const open = () => new DatabaseSync(join(volume, "aula-cloud.sqlite"), { timeout: 5000 });
+/** The state of an install of the image, in its volumes. */
+function volumesState(data: string, builds: string): LocalState {
+  const open = () => new DatabaseSync(join(data, "aula-cloud.sqlite"), { timeout: 5000 });
   return {
-    hasFile: (key) => Promise.resolve(existsSync(join(volume, "files", key))),
+    hasFile: (key) => Promise.resolve(existsSync(join(builds, "files", key))),
     rows: (sql) => {
       using database = open();
       return Promise.resolve(objectsOf(database.prepare(sql).all()));
@@ -237,23 +240,31 @@ function volumeState(volume: string): LocalState {
   };
 }
 
-/** An install of the image `aula-cloud` in the folder `app`: its settings file and its volume. The
+/** An install of the image `aula-cloud` in the folder `app`: its settings file and its volumes. The
  * container has the network of this machine: the issuer and the fakes are at 127.0.0.1. It runs as the
- * user of the tests, who then reads the volume. */
+ * user of the tests, who then reads the volumes. */
 export async function installImage(app: string, issuer: string): Promise<Install> {
-  const volume = join(app, "volume");
-  await mkdir(volume, { recursive: true });
+  const data = join(app, "data");
+  const builds = join(app, "builds");
+  for (const volume of [data, builds]) await mkdir(volume, { recursive: true });
   const settings = join(app, "aula-cloud.jsonc");
   await writeFile(
     settings,
-    JSON.stringify({ app: APP, media: MEDIA, issuer, clientId: CLIENT_ID, volume: "/data" }, null, 2),
+    JSON.stringify({ app: APP, media: MEDIA, issuer, clientId: CLIENT_ID, data: "/data", builds: "/builds" }, null, 2),
   );
   const user = `${String(process.getuid?.())}:${String(process.getgid?.())}`;
   const options = ["--rm", "--network", "host", "--user", user, "-e", "OIDC_CLIENT_SECRET"];
-  const mounts = ["-v", `${settings}:/etc/aula-cloud/aula-cloud.jsonc:ro`, "-v", `${volume}:/data`];
+  const mounts = [
+    "-v",
+    `${settings}:/etc/aula-cloud/aula-cloud.jsonc:ro`,
+    "-v",
+    `${data}:/data`,
+    "-v",
+    `${builds}:/builds`,
+  ];
   const env = { ...process.env, OIDC_CLIENT_SECRET: CLIENT_SECRET };
   return {
-    state: volumeState(volume),
+    state: volumesState(data, builds),
     start: async () =>
       logged(
         // `docker run` gives the container the signal that stops it.
@@ -545,8 +556,8 @@ export type Step = (title: string, body: () => Promise<void>) => Promise<void>;
 export async function inSteps(server: CloudServer, body: (step: Step) => Promise<void>): Promise<void> {
   const end = new Error(`the image does no step after "${LAST_STEP}"`);
   try {
-    await body(async (title, run) => {
-      await test.step(title, run);
+    await body(async (title, work) => {
+      await test.step(title, work);
       if (server === "image" && title === LAST_STEP) throw end;
     });
   } catch (error) {

@@ -6,6 +6,8 @@
   "issuer": "https://keycloak.example.com/realms/videos",
   // The client of the app at the issuer. Its secret is the environment variable OIDC_CLIENT_SECRET.
   "clientId": "aula-cloud",
-  // The folder with all the data of the install. A backup is one snapshot of it.
-  "volume": "/data",
+  // The two volumes. `data` has the database and the git repositories: back it up.
+  // `builds` has the files that a build can make again: it needs no backup.
+  "data": "/data",
+  "builds": "/builds",
 }

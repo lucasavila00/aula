@@ -19,7 +19,8 @@ struct File {
     media: Url,
     issuer: String,
     client_id: String,
-    volume: PathBuf,
+    data: PathBuf,
+    builds: PathBuf,
 }
 
 /// One of the two origins of an install.
@@ -56,8 +57,10 @@ pub struct Settings {
     pub client_id: String,
     /// The secret of that client.
     pub client_secret: String,
-    /// The folder with all the data of the install.
-    pub volume: PathBuf,
+    /// The volume of what nobody can make again: the database and the git repositories.
+    pub data: PathBuf,
+    /// The volume of what a build can make again: the stored files.
+    pub builds: PathBuf,
 }
 
 impl Settings {
@@ -81,7 +84,8 @@ impl Settings {
             issuer: file.issuer,
             client_id: file.client_id,
             client_secret,
-            volume: file.volume,
+            data: file.data,
+            builds: file.builds,
         })
     }
 }

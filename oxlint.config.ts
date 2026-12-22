@@ -611,6 +611,7 @@ export default defineConfig({
         "packages/web-tests/tests/pool.spec.ts",
         "packages/web-tests/tests/isolation.spec.ts",
         "packages/web-tests/tests/cloud.spec.ts",
+        "packages/web-tests/tests/cloud-sign-in.spec.ts",
         "packages/web-tests/cloud-setup.ts",
         "packages/web-tests/cloud-dev.ts",
         "packages/web-tests/pool-harness/page.ts",

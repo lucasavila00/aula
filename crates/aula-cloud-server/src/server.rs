@@ -14,6 +14,7 @@ use sqlx::SqlitePool;
 use tower::ServiceExt as _;
 
 use crate::answer::{Failure, ISOLATION, away, plain, text};
+use crate::files::Files;
 use crate::settings::Settings;
 use crate::{session, web_app};
 
@@ -21,6 +22,8 @@ use crate::{session, web_app};
 pub struct Server {
     pub settings: Settings,
     pub database: SqlitePool,
+    #[expect(dead_code, reason = "the stored sites, players and narration use it")]
+    pub files: Files,
     /// The network.
     pub http: reqwest::Client,
     /// The folder of the built web app.
@@ -90,7 +93,7 @@ async fn signed_in(
     request: Request,
     next: Next,
 ) -> Result<Response, Failure> {
-    if !in_web_app(request.uri().path()) || server.signed_in(request.headers()).await? {
+    if !in_web_app(request.uri().path()) || server.person(request.headers()).await?.is_some() {
         return Ok(next.run(request).await);
     }
     let asked = request.uri().path_and_query().map_or("/", |asked| asked.as_str());

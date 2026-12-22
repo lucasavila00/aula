@@ -28,7 +28,7 @@ test("a person signs in at Keycloak, comes back to the link, and signs out", asy
   await cloud.issuer;
   let session = "";
   {
-    await using _server = await installed.start();
+    await using _stopped = await installed.start();
 
     // The files of the web app: for anyone, on both origins.
     const [script = ""] = readdirSync(join(ROOT, "packages/aula-cloud-client/dist/app")).filter((name) =>
@@ -79,8 +79,8 @@ test("a person signs in at Keycloak, comes back to the link, and signs out", asy
     session = await webSession(page.context());
   }
 
-  // A stop and a start of the server keep the session: it is in the volume.
-  await using _server = await installed.start();
+  // A stop and a start of the server keep the session: it is in the volume `data`.
+  await using _stopped = await installed.start();
   const cookie = { Cookie: `aula-session=${session}` };
   expect((await get(PAGE, cookie)).status).toBe(404);
   expect((await get(PAGE, { Cookie: "aula-session=another" })).status).toBe(302);
@@ -97,11 +97,13 @@ test("a person signs in at Keycloak, comes back to the link, and signs out", asy
   expect((await get(PAGE, cookie)).status).toBe(302);
 });
 
+/** A part of a JWT. */
+const encode = (part: object): string => Buffer.from(JSON.stringify(part)).toString("base64url");
+
 /** An issuer like Cloudflare Access for SaaS: it has no page of its own for the sign-out, and the
  * audience of its access token is the redirect URI. `clientOf` gives the client of the next token. */
 async function accessIssuer(clientOf: () => string) {
   const { publicKey, privateKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
-  const encode = (part: object): string => Buffer.from(JSON.stringify(part)).toString("base64url");
   const accessToken = (issuer: string): string => {
     const now = Math.floor(Date.now() / 1000);
     const claims = {
@@ -144,7 +146,7 @@ test("a person signs in at an issuer like Cloudflare Access", async () => {
   await using temp = await mkdtempDisposable(join(tmpdir(), "aula-cloud-sign-in-"));
   await using issuer = await accessIssuer(() => client);
   await using installed = await installImage(temp.path, issuer.url);
-  await using _server = await installed.start();
+  await using _stopped = await installed.start();
 
   /** The answer of /callback to a sign-in that goes back to `next`. */
   const signedIn = async (next: string): Promise<Response> => {

@@ -1,20 +1,23 @@
-# ADR 46: The server of aula-cloud is one Rust process with one volume
+# ADR 46: The server of aula-cloud is one Rust process with two volumes
 
 [`crates/aula-cloud-server`](../../crates/aula-cloud-server) is aula-cloud with no Cloudflare. It runs next to the Cloudflare Worker, and it replaces the Worker when it does the same.
 
 ## Decision
 
-An install is one Docker image, one settings file, one secret and one volume.
+An install is one Docker image, one settings file, one secret and two volumes, one for each kind of backup.
 
 | Part | What it is |
 | --- | --- |
 | Process | One. It serves the app and the media origin on one port, and tells them apart by the `Host` header. |
-| Database | SQLite, in the volume. The program has the migrations in it, and applies them when it starts. |
-| Files | A folder of the volume. A file is written under a temporary name, then moved to its key. It never changes ([ADR 33](33-cloud-r2-is-immutable.md)). |
-| Git | The program `/usr/bin/git` of the image, on repositories in the volume. |
+| Database | SQLite, in the volume `data`. The program has the migrations in it, and applies them when it starts. |
+| Files | A folder of the volume `builds`. A file is written under a temporary name, then moved to its key. It never changes ([ADR 33](33-cloud-r2-is-immutable.md)). |
+| Git | The program `/usr/bin/git` of the image, on repositories in the volume `data`. |
 | Image | Alpine with `git`, `tini`, the static server and the built web app. The versions are pinned. The server does not run as root. |
 
-A backup is one snapshot of the volume.
+| Volume | What it has | Backup |
+| --- | --- | --- |
+| `data` | What nobody can make again: the database and the git repositories | One snapshot of the volume |
+| `builds` | What a build can make again: the stored files | None |
 
 ## The clients are the spec
 
@@ -28,6 +31,6 @@ A request must thus not need the issuer. The session is a row of SQLite, and its
 
 ## What follows
 
-- Two server processes cannot share a volume. A deploy stops the app for some seconds.
+- Two server processes cannot share the volumes. A deploy stops the app for some seconds.
 - A stop with `SIGTERM` lets the running requests end.
 - A proxy in front of the server must keep the `Host` header.
