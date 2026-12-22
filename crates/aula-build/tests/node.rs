@@ -1,4 +1,4 @@
-//! The engine, the renderer and a voice in the isolate give the bytes that the Node CLI gives.
+//! The engine, the renderer and the voices in the isolate give the bytes that the Node CLI gives.
 
 use std::collections::BTreeMap;
 use std::fs;

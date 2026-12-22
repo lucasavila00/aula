@@ -1,6 +1,6 @@
 // The code that the tests of the build host (crates/aula-build) run in V8: the thumbnail of a video,
-// and the speech of one cue. fixture.ts bundles it with the video and gives it its files: the
-// WebAssembly modules, the data files and the weights of the voice, by the name of each file.
+// and the speech of one cue with two voices. fixture.ts bundles it with the video and gives it its files: the
+// WebAssembly modules and the data files by their name, and the files of the voices by their SHA-256.
 
 import { type AulaVideo, renderThumbnail, resolveVideo, type ThemePart, videoRun } from "@beff/aula";
 import { Capabilities } from "@beff/diy";
@@ -14,14 +14,15 @@ import {
 } from "aula-engine";
 import { type PhononCapability, voiceNarrator } from "aula-voice";
 
-import { CUE, VOICE, WEIGHTS } from "./cue.ts";
+import { CUE, VOICES } from "./cue.ts";
 
 /** The part of the WebAssembly API that this file uses. */
 declare const WebAssembly: { compile(bytes: Uint8Array): Promise<object> };
 
 const nameOf = (url: FileUrl): string => url.href.slice(url.href.lastIndexOf("/") + 1);
 
-/** The files `thumbnail.png`, `speech.f32` (the samples) and `words.u32` (the sample of each word). */
+/** The files `thumbnail.png`, and for each voice `<name>.f32` (the samples) and `<name>.u32` (the sample
+ * of each word). */
 export async function make(
   source: AulaVideo,
   repositoryTheme: ThemePart,
@@ -34,9 +35,13 @@ export async function make(
     assets: {
       packaged: async (url) => read(nameOf(url)),
       wasm: async (url) => WebAssembly.compile(read(nameOf(url))),
-      hosted: async () => ({ _tag: "Right", right: read(WEIGHTS) }),
+      hosted: async (file) => ({ _tag: "Right", right: read(file.sha256) }),
     },
-    phonon: () => fault("the voice of this test is not a Phonon voice"),
+    phonon: async () => {
+      const runtime = await import("phonon-tts/raw");
+      await runtime.default({ module_or_path: read("phonon_tts_simd_bg.wasm") });
+      return runtime;
+    },
     tex: { sync: () => fault("the video of this test has no formula") },
   });
   await using _run = await videoRun(capabilities);
@@ -48,11 +53,12 @@ export async function make(
   Object.assign(globalThis, { fetch: async (url: URL) => WebAssembly.compile(read(nameOf(url))) });
   const { stillPng } = await import("../../aula-cli/src/still-png.ts");
 
-  const speech = await voiceNarrator(capabilities, VOICE, "en").speak(CUE.plain, CUE);
-  const words = speech.words ?? fault("the speech has no word times");
-  return new Map([
-    ["thumbnail.png", stillPng(new Uint8Array(drawn.value.scene))],
-    ["speech.f32", new Uint8Array(speech.samples.buffer)],
-    ["words.u32", new Uint8Array(words.buffer)],
-  ]);
+  const made = new Map([["thumbnail.png", stillPng(new Uint8Array(drawn.value.scene))]]);
+  for (const [name, voice] of Object.entries(VOICES)) {
+    const speech = await voiceNarrator(capabilities, voice, "en").speak(CUE.plain, CUE);
+    const words = speech.words ?? fault("the speech has no word times");
+    made.set(`${name}.f32`, new Uint8Array(speech.samples.buffer));
+    made.set(`${name}.u32`, new Uint8Array(words.buffer));
+  }
+  return made;
 }

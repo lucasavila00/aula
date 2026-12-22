@@ -15,7 +15,7 @@ import { CORE, G2P_DATA } from "aula-engine/capability";
 import { voiceNarrator } from "aula-voice";
 
 import { sharedStorage, voiceBag } from "../assets.ts";
-import { CUE, VOICE, WEIGHTS } from "./cue.ts";
+import { CUE, VOICES } from "./cue.ts";
 
 const out = path.resolve(process.argv[2] ?? fault("give the output folder"));
 const at = (file: string): string => fileURLToPath(new URL(file, import.meta.url));
@@ -38,23 +38,30 @@ await build({
   splitting: true,
   outdir: path.join(out, "modules"),
   entryNames: "entry",
-  external: ["phonon-tts/*"],
 });
 
 const bag = voiceBag(sharedStorage);
-const wasm = [...Object.values(CORE), new URL("../../aula-cli/src/generated/aula-render.core.wasm", import.meta.url)];
+const wasm = [
+  ...Object.values(CORE),
+  new URL("../../aula-cli/src/generated/aula-render.core.wasm", import.meta.url),
+  // The build of `requirePhonon`: one thread.
+  import.meta.resolve("phonon-tts/wasm/phonon_tts_simd_bg.wasm"),
+];
 for (const url of [...wasm, ...Object.values(G2P_DATA)]) {
   const file = fileURLToPath(url);
   await copyFile(file, path.join(out, "files", path.basename(file)));
 }
-const file = catalogVoice(await getCatalogMemoized(bag), VOICE).files[0] ?? fault(`${VOICE} has no weight file`);
-const weights = await bag.assets.hosted(file);
-if (weights._tag === "Left") throw new Error(weights.left);
-await writeFile(path.join(out, "files", WEIGHTS), weights.right);
-
-const speech = await voiceNarrator(bag, VOICE, "en").speak(CUE.plain, CUE);
-await writeFile(path.join(out, "node", "speech.f32"), new Uint8Array(speech.samples.buffer));
-await writeFile(path.join(out, "node", "words.u32"), new Uint8Array((speech.words ?? fault("no word times")).buffer));
+for (const [name, voice] of Object.entries(VOICES)) {
+  for (const file of catalogVoice(await getCatalogMemoized(bag), voice).files) {
+    const bytes = await bag.assets.hosted(file);
+    if (bytes._tag === "Left") throw new Error(bytes.left);
+    await writeFile(path.join(out, "files", file.sha256), bytes.right);
+  }
+  const speech = await voiceNarrator(bag, voice, "en").speak(CUE.plain, CUE);
+  const words = speech.words ?? fault("the speech has no word times");
+  await writeFile(path.join(out, "node", `${name}.f32`), new Uint8Array(speech.samples.buffer));
+  await writeFile(path.join(out, "node", `${name}.u32`), new Uint8Array(words.buffer));
+}
 
 const cli = spawnSync(
   process.execPath,

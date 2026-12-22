@@ -18,8 +18,8 @@ concurrency:
 # A failed job shows as "failure", and the other jobs run to their end: nothing cancels the run
 # (#966). On a pull request, a failed shard of the web matrix stops the other web shards
 # (`fail-fast`); they show as "cancelled". On main, all the jobs run to the end.
-# Jobs in parallel: the Rust tests, the tests of the build host, the Vitest tests (the narration tests too), the lint and
-# `aula check` with the npm packages from their tarballs, and the web player in Chromium in 3
+# Jobs in parallel: the Rust tests, the tests of the build host, the Vitest tests (the narration
+# tests too), the lint and `aula check` with the npm packages from their tarballs, and the web player in Chromium in 3
 # shards and in Firefox and WebKit in 1 job each. Each job pays a fixed cost before its work
 # (the runner, the setup, the browser), and the account runs at most 20 jobs at once, so a short
 # suite is a step of a job, not a job of its own (#1177). The Rust tests and Vitest are 2 jobs:
@@ -28,7 +28,8 @@ concurrency:
 # Each job sets up the checkout with .github/actions/setup, and the rust job only Rust and Node.
 # The engine and renderer components come from a cache, under a key from their inputs
 # (packages/aula-engine/scripts/components.ts). `changes` looks the key up; on a miss, the job
-# `engine` builds the components once and saves them, and `vitest`, `lint` and `web` wait for it
+# `engine` builds the components once and saves them, and `build-host`, `vitest`, `lint` and `web`
+# wait for it
 # and restore them. On a hit, `engine` is skipped. If its save fails, the setup of each job
 # builds the components itself.
 # The narrator here is aula-voice on aula's engine (aula-voice-tts, WebAssembly), the one narrator of the
@@ -45,7 +46,8 @@ concurrency:
 #   group, in one Chromium job. A change that reaches the fixtures or the example kit runs all of
 #   Vitest;
 # - the engine (the inputs of the components), .github/, .githooks/, packages/dev-scripts/, a
-#   root file that is not *.md, or a path with no rule: all the jobs. Only these run `rust`.
+#   root file that is not *.md, or a path with no rule: all the jobs. Only these run `rust` and
+#   `build-host`.
 # On main, all the jobs run. `checks` is the one result of the run.
 jobs:
   # The jobs that this run runs, from the changed paths of the pull request: `git diff` of the
@@ -113,8 +115,8 @@ jobs:
           path: ${{ steps.components-cache.outputs.paths }}
           key: ${{ steps.components-cache.outputs.key }}
 
-  # `pnpm test rust`: `cargo test --workspace` without aula-build. It needs no Node packages and no engine
-  # components, so it sets up only Rust and Node. No debug info: the tests build about 10% faster,
+  # `pnpm test rust`: `cargo test --workspace` without aula-build. It needs no Node packages and no
+  # engine components, so it sets up only Rust and Node. No debug info: the tests build about 10% faster,
   # and the target folder (the Rust cache) is 4 times smaller. A failed test still names its file
   # and line.
   # No link-time optimization inside each crate (Cargo does it by default for an optimized crate):
@@ -139,8 +141,8 @@ jobs:
       - run: pnpm test rust
         timeout-minutes: 7
 
-  # `pnpm test build-host`: the tests of crates/aula-build. Its own job: it links V8, and it needs the
-  # Node packages and the engine components, to compare the isolate with the Node CLI.
+  # `pnpm test build-host`: the tests of crates/aula-build. Its own job: it links V8, and it needs
+  # the Node packages and the engine components, to compare the isolate with the Node CLI.
   build-host:
     needs: [changes, engine]
     if: ${{ !cancelled() && !failure() && needs.changes.outputs.rust == 'true' }}
