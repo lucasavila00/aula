@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO oauth_tokens (id, \"grant\", expires_at) VALUES (?, ?, ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "3e1784a8c4112542e0728bb7bf81a876fb9e27ee61956f493bda5eca9b925e8d"
+}

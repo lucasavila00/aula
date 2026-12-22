@@ -874,7 +874,10 @@ export async function tool(bearer: string, name: string, args: object): Promise<
 
 /** The git URL, write token and clone command that the tool `remote` gives for `repository`. The
  * URL is plain, and the token is in the Authorization header of the command. */
-export async function remoteGit(bearer: string, repository: string): Promise<{ url: string; token: string; command: string }> {
+export async function remoteGit(
+  bearer: string,
+  repository: string,
+): Promise<{ url: string; token: string; command: string }> {
   const { text, refused } = await tool(bearer, "remote", { repository });
   expect(refused, text).toBe(false);
   const url = new RegExp(`${APP}/git/${repository}\\.git`).exec(text)?.[0];

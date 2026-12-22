@@ -10,6 +10,9 @@ import { APP, git, gitOk, gitShellOk, installImage, ISSUER, remoteGit, signIn, t
 // cloud.spec.ts checks on the Worker after the steps that this server can do. When LAST_STEP is after the
 // pushes of cloud.spec.ts, that spec checks it on the two servers: delete this file.
 
+/** The line of `list` with the page of a draft. */
+const draftPage = (branch: string) => `    draft page: ${APP}/projects/finance/drafts/${branch}`;
+
 test("a person makes a repository with the tool remote, and pushes drafts to it", async ({ context, cloud }) => {
   test.setTimeout(120_000);
   await using temp = await mkdtempDisposable(join(tmpdir(), "aula-cloud-git-"));
@@ -25,7 +28,6 @@ test("a person makes a repository with the tool remote, and pushes drafts to it"
     gitOk(work, "commit", "-m", message);
     return gitOk(work, "rev-parse", "HEAD");
   };
-  const draftPage = (branch: string) => `    draft page: ${APP}/projects/finance/drafts/${branch}`;
   let first = "";
   let second = "";
   {

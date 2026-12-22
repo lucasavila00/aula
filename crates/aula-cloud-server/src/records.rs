@@ -148,9 +148,31 @@ impl Server {
                 .await?;
         Ok(mode == Some(1))
     }
+
+    /// Names a repository: a new one, or one that a person renames. `name` is one line (`clean_name`).
+    pub async fn name_repository(&self, repository: &str, name: &str) -> Result<()> {
+        sqlx::query!(
+            "INSERT INTO repository_names (repository, name) VALUES (?, ?)
+                   ON CONFLICT (repository) DO UPDATE SET name = excluded.name",
+            repository,
+            name,
+        )
+        .execute(&self.database)
+        .await?;
+        Ok(())
+    }
 }
 
 /// The name to show for `id`: the one of `names`, or the id when it has none.
 pub fn name_of(names: &HashMap<String, String>, id: &str) -> String {
     names.get(id).filter(|name| !name.is_empty()).map_or(id, String::as_str).to_owned()
+}
+
+/// A name as one line.
+pub fn clean_name(text: &str) -> String {
+    text.split(['\r', '\n'])
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ")
 }

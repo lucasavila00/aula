@@ -26,7 +26,7 @@ use crate::answer::Failure;
 use crate::oauth::Person;
 use crate::pages::drafts::draft_href;
 use crate::pages::view::reading;
-use crate::records::name_of;
+use crate::records::{clean_name, name_of};
 use crate::server::Server;
 
 const REPOSITORY_RULE: &str =
@@ -261,15 +261,7 @@ impl Tools {
         }
         reading(|| server.repositories.create(&id))?;
         if let Some(name) = name {
-            let id = id.as_str();
-            sqlx::query!(
-                "INSERT INTO repository_names (repository, name) VALUES (?, ?)
-                   ON CONFLICT (repository) DO UPDATE SET name = excluded.name",
-                id,
-                name,
-            )
-            .execute(&server.database)
-            .await?;
+            server.name_repository(id.as_str(), &name).await?;
         }
         let token = server.git_token(&id, &person.user).await?;
         let app = &server.settings.app.url;
@@ -293,15 +285,6 @@ impl Tools {
         )?;
         Ok(Ok(text))
     }
-}
-
-/// A name as one line.
-fn clean_name(text: &str) -> String {
-    text.split(['\r', '\n'])
-        .map(str::trim)
-        .filter(|line| !line.is_empty())
-        .collect::<Vec<_>>()
-        .join(" ")
 }
 
 /// A value for the shell, inside double quotes.
