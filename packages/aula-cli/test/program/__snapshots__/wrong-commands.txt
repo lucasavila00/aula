@@ -41,12 +41,12 @@ exit 1
 
 $ aula check 1 --repository <findings>
 error[wrong-argument]: aula check needs one video for its chapters: <findings>/index.ts is a series; give --video <id>
-fix: the ids of the videos: errors, move-errors, unloaded, notes, camera, long-paragraph, held-picture, voice-language, bad-title, bad-lexicon
+fix: the ids of the videos: errors, move-errors, unloaded, notes, camera, long-paragraph, held-picture, voice-language, bad-font, bad-title, bad-lexicon, clean, open
 exit 1
 
 $ aula check --video nobody --repository <findings>
 error[wrong-argument]: aula check: <findings>/index.ts has no video nobody
-fix: the ids of the videos: errors, move-errors, unloaded, notes, camera, long-paragraph, held-picture, voice-language, bad-title, bad-lexicon
+fix: the ids of the videos: errors, move-errors, unloaded, notes, camera, long-paragraph, held-picture, voice-language, bad-font, bad-title, bad-lexicon, clean, open
 exit 1
 
 $ aula check --video wip --repository <findings>

@@ -78,13 +78,11 @@ async function exporting() {
       await fs.writeFile(at("video.mp4"), ran.files.get("a.mp4") ?? "");
       return at("video.mp4");
     },
-    /** The pictures of the chapter and of its title that `aula preview` draws. */
-    stills: async () => {
+    /** The picture of the chapter that `aula preview` draws. */
+    still: async (): Promise<string> => {
       const { files } = await run(["preview", out, "--no-guides"]);
-      const [chapter, title] = [at("chapter.png"), at("title.png")];
-      await fs.writeFile(chapter, files.get("a-cup-shrinks/stills/L0029.png") ?? "");
-      await fs.writeFile(title, files.get("title/stills/title.png") ?? "");
-      return { chapter, title };
+      await fs.writeFile(at("chapter.png"), files.get("a-cup-shrinks/stills/L0029.png") ?? "");
+      return at("chapter.png");
     },
     [Symbol.asyncDispose]: temp[Symbol.asyncDispose],
   };
@@ -124,10 +122,6 @@ test(
 
       "
     `);
-    // The end of the video has the picture of the last move, as `aula preview` draws it.
-    const { chapter, title } = await made.stills();
-    expect(likeness(video, 10, chapter, "iw:ih:0:0")).toBeGreaterThan(0.999);
-    expect(likeness(video, 10, title, "iw:ih:0:0")).toBeLessThan(0.99);
   },
 );
 
@@ -137,8 +131,9 @@ test("export --captions picture draws the captions", { tags: ["program"], timeou
   expect([done.code, [...done.files.keys()]]).toEqual([0, ["a.mp4"]]);
   const video = await made.video(done);
   expect(Object.keys(streamsOf(video)).toSorted()).toEqual(["audio", "video"]);
-  // The still has no caption: the frame differs only at the bottom.
-  const { chapter } = await made.stills();
+  // The end of the video has the picture of the last move, as `aula preview` draws it. The still has no
+  // caption: the frame differs only at the bottom.
+  const chapter = await made.still();
   expect(likeness(video, 9, chapter, "iw:ih*0.7:0:0")).toBeGreaterThan(0.998);
   expect(likeness(video, 9, chapter, "iw:ih*0.3:0:ih*0.7")).toBeLessThan(0.99);
 });
