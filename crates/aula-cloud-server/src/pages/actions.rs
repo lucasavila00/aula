@@ -277,6 +277,8 @@ pub async fn retry(app: WebApp, request: Request, body: Retry) -> Result<Reply, 
         let message = "this build cannot run again now: load its page again";
         failure(StatusCode::CONFLICT, message)
     })?;
+    // The page of a build does not reload: it opens when the build is ended.
+    builds::ended(&app.server, &next).await?;
     Ok(redirect(match after {
         AfterRetry::Commit => props::COMMIT.href(&CommitPath { repository, commit }, &()),
         AfterRetry::Build => {
