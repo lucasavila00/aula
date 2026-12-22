@@ -1,0 +1,315 @@
+//! A server with a small repository, npm's registry, the releases of aula, the CDN files and a speech
+//! service.
+
+use std::collections::BTreeMap;
+use std::env;
+use std::fs;
+use std::io::Cursor;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::sync::{Arc, Mutex, OnceLock};
+use std::time::Duration;
+
+use aula_cloud_build::{Commit, Install, Limits, Report, Site, build};
+use axum::Router;
+use axum::extract::State;
+use axum::http::{Method, StatusCode, Uri};
+use flate2::Compression;
+use flate2::write::GzEncoder;
+use serde_json::{Value, json};
+use ssri::Integrity;
+use tar::{Builder, Header};
+use tempfile::TempDir;
+use tokio::net::TcpListener;
+
+/// The files of a server by their paths, and the requests that it got.
+#[derive(Default)]
+pub struct Shared {
+    pub files: Mutex<BTreeMap<String, Vec<u8>>>,
+    /// The CDN files, in the asset cache.
+    cdn: BTreeMap<String, PathBuf>,
+    pub requests: Mutex<Vec<String>>,
+}
+
+/// An install, its repository and its servers.
+pub struct Server {
+    temp: TempDir,
+    pub install: Install,
+    pub shared: Arc<Shared>,
+    /// The files of the commit.
+    pub files: BTreeMap<String, String>,
+}
+
+fn root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").canonicalize().unwrap()
+}
+
+/// The aula program of this checkout.
+pub fn aula() -> PathBuf {
+    let program = root().join("target/aula");
+    assert!(program.exists(), "run `pnpm build:aula`");
+    program
+}
+
+/// The version of `aula`.
+pub fn version() -> String {
+    let file = fs::read(root().join("packages/aula-cli/package.json")).unwrap();
+    let json: Value = serde_json::from_slice(&file).unwrap();
+    json["version"].as_str().unwrap().to_owned()
+}
+
+/// The asset cache of this machine, with the voice files of the repository of the tests in it.
+pub fn assets() -> &'static Path {
+    static ASSETS: OnceLock<PathBuf> = OnceLock::new();
+    ASSETS.get_or_init(|| {
+        let cache = env::var_os("AULA_CACHE")
+            .map_or_else(|| env::home_dir().unwrap().join(".cache/aula/assets"), PathBuf::from);
+        let folder = TempDir::new().unwrap();
+        write(folder.path(), &repository(None));
+        by_hand(folder.path(), &["check"], &cache);
+        cache
+    })
+}
+
+/// Runs `aula <args>` in `folder`, as a person does.
+pub fn by_hand(folder: &Path, args: &[&str], cache: &Path) {
+    let ran = Command::new(aula()).args(args).current_dir(folder).env("AULA_CACHE", cache).output();
+    let ran = ran.unwrap();
+    assert!(ran.status.success(), "{ran:?}");
+}
+
+pub fn write(folder: &Path, files: &BTreeMap<String, String>) {
+    for (path, text) in files {
+        let path = folder.join(path);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, text).unwrap();
+    }
+}
+
+const CHAPTER: &str = r#"import { AulaChapter, m, paragraph, say, show } from "@beff/aula";
+export default AulaChapter({
+  id: "square",
+  heading: say`A square`,
+  metaphor: "a square",
+  camera: "off",
+  timeline: () => [
+    paragraph(),
+    say`Vello draws a square.`,
+    show`a square fades in``25%`((s) => { s.play(m.FadeIn(m.Square())); }),
+  ],
+});
+"#;
+
+/// A repository of one video.
+pub fn repository(cloud: Option<&str>) -> BTreeMap<String, String> {
+    let theme = r#"export default { narration: { narrator: "cloud-aura2/pandora", preNarrators: ["cloud-aura2/pandora"] } };"#;
+    [
+        (
+            "aula.json",
+            json!({ "entry": "./index.ts", "theme": "./theme.ts", "language": "en", "cloud": cloud })
+                .to_string(),
+        ),
+        ("theme.ts", if cloud.is_some() { theme } else { "export default {};" }.to_owned()),
+        (
+            "thumbnail.ts",
+            "import { AulaThumbnail, m } from \"@beff/aula\";\nexport default AulaThumbnail(() => m.Circle());"
+                .to_owned(),
+        ),
+        ("index.ts", video("")),
+        ("chapter.ts", CHAPTER.to_owned()),
+    ]
+    .into_iter()
+    .map(|(path, text)| (path.to_owned(), text))
+    .collect()
+}
+
+/// The module of the video, with the code `head` before it.
+pub fn video(head: &str) -> String {
+    format!(
+        "{head}
+import {{ AulaVideo, say }} from \"@beff/aula\";
+export default AulaVideo({{
+  thumbnail: () => import(\"./thumbnail.ts\"),
+  id: \"one\",
+  music: false,
+  title: say`The first video`,
+  chapters: [() => import(\"./chapter.ts\")],
+}});
+"
+    )
+}
+
+/// A `.tar.gz` file with `files`. A path can be a wrong one.
+pub fn tarball(files: &[(&str, &[u8])]) -> Vec<u8> {
+    let mut tar = Builder::new(GzEncoder::new(Vec::new(), Compression::none()));
+    for (path, bytes) in files {
+        let mut header = Header::new_gnu();
+        header.as_gnu_mut().unwrap().name[..path.len()].copy_from_slice(path.as_bytes());
+        header.set_size(bytes.len() as u64);
+        header.set_mode(0o644);
+        header.set_cksum();
+        tar.append(&header, Cursor::new(bytes)).unwrap();
+    }
+    tar.into_inner().unwrap().finish().unwrap()
+}
+
+impl Server {
+    /// A server with a repository that builds, and with the program of its version.
+    pub async fn start() -> Self {
+        let assets = tokio::task::spawn_blocking(assets).await.unwrap();
+        let table = fs::read_to_string(root().join("crates/aula-cdn/hosted.tsv")).unwrap();
+        let cdn = table.lines().map(|row| {
+            let mut cells = row.split('\t');
+            let (key, sha256) = (cells.next().unwrap(), cells.next().unwrap());
+            (format!("/{key}"), assets.join(sha256).join(Path::new(key).file_name().unwrap()))
+        });
+        let shared = Arc::new(Shared { cdn: cdn.collect(), ..Shared::default() });
+        let app = serve(Arc::clone(&shared)).await;
+        let temp = TempDir::new().unwrap();
+        let programs = temp.path().join("programs");
+        fs::create_dir(&programs).unwrap();
+        let url = |path: &str| format!("{app}{path}").parse().unwrap();
+        let install = Install {
+            http: reqwest::Client::new(),
+            registry: url("/registry/"),
+            releases: url("/releases/"),
+            programs,
+            app: url("/"),
+            language: "en".to_owned(),
+            limits: Limits { memory: 2 << 30, time: Duration::from_secs(30) },
+        };
+        let mut server = Self { temp, install, shared, files: repository(Some(&app)) };
+        let program = json!({ "version": version(), "aulaProgram": { "commit": "" } });
+        server.package("@beff/aula-cli", &program);
+        server
+    }
+
+    /// Puts the program in the folder of the programs, as an earlier build did.
+    pub fn keep_program(&self) {
+        let kept = self.install.programs.join(format!("aula-{}", version()));
+        std::os::unix::fs::symlink(aula(), kept).unwrap();
+    }
+
+    /// Puts the program of `version` in a release. `wrong` changes it after its SHA-256.
+    pub fn release(&self, version: &str, program: &[u8], wrong: bool) {
+        use sha2::{Digest as _, Sha256};
+        let name = format!("aula-{version}-linux-x64.tar.gz");
+        let archive = tarball(&[(&format!("aula-{version}"), program)]);
+        let sums =
+            format!("{:x}  {name}\n", Sha256::digest(if wrong { b"other" } else { &*archive }));
+        let mut files = self.shared.files.lock().unwrap();
+        files.insert(format!("/releases/v{version}/{name}"), archive);
+        files.insert(format!("/releases/v{version}/SHA256SUMS"), sums.into_bytes());
+    }
+
+    /// Makes `name` the one package of the repository, with `package` as its package.json.
+    pub fn package(&mut self, name: &str, package: &Value) {
+        let archive = tarball(&[("package/package.json", package.to_string().as_bytes())]);
+        self.lock(name, &archive, |_| ());
+    }
+
+    /// Makes the tarball `archive` the one package `name` of the repository. `change` changes its entry in
+    /// package-lock.json.
+    pub fn lock(&mut self, name: &str, archive: &[u8], change: impl Fn(&mut Value)) {
+        let path = format!("{name}/-/package-1.0.0.tgz");
+        let mut entry = json!({
+            "version": "1.0.0",
+            "resolved": format!("https://registry.npmjs.org/{path}"),
+            "integrity": Integrity::from(archive).to_string(),
+        });
+        change(&mut entry);
+        self.shared.files.lock().unwrap().insert(format!("/registry/{path}"), archive.to_vec());
+        let dependencies = json!({ "dependencies": { name: "1.0.0" } });
+        let lock = json!({
+            "lockfileVersion": 3,
+            "packages": { "": dependencies, format!("node_modules/{name}"): entry },
+        });
+        self.files.insert("package.json".to_owned(), dependencies.to_string());
+        self.files.insert("package-lock.json".to_owned(), lock.to_string());
+    }
+
+    pub fn at(&self, path: &str) -> PathBuf {
+        self.temp.path().join(path)
+    }
+
+    /// Commits `files` in a new repository, after `more` changed its folder: its git folder and the commit.
+    pub fn commit(&self, more: impl Fn(&Path)) -> (PathBuf, String) {
+        let folder = self.at("source");
+        write(&folder, &self.files);
+        more(&folder);
+        let git = |args: &[&str]| {
+            let person = ["-c", "user.name=Ana", "-c", "user.email=ana@acme.com"];
+            let ran = Command::new("git").args(person).args(args).current_dir(&folder).output();
+            let ran = ran.unwrap();
+            assert!(ran.status.success(), "{ran:?}");
+            String::from_utf8(ran.stdout).unwrap().trim().to_owned()
+        };
+        git(&["init", "--quiet"]);
+        git(&["add", "--all", "--force"]);
+        git(&["commit", "--quiet", "--message", "One"]);
+        (folder.join(".git"), git(&["rev-parse", "HEAD"]))
+    }
+
+    /// Builds the commit `id` in the work folder `work`.
+    pub async fn build(&self, (repository, id): &(PathBuf, String), work: &str) -> Report<Site> {
+        let work = self.at(work);
+        fs::create_dir(&work).unwrap();
+        build(&self.install, Commit { repository, id }, &work, |_| ()).await
+    }
+
+    /// The errors of the build of `files`.
+    pub async fn errors(&self) -> String {
+        let report = self.build(&self.commit(|_| ()), "work").await;
+        report.result.expect_err("the build fails").errors
+    }
+}
+
+/// Starts a server of `shared`: its origin.
+pub async fn serve(shared: Arc<Shared>) -> String {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let origin = format!("http://{}", listener.local_addr().unwrap());
+    let router = Router::new().fallback(answer).with_state(shared);
+    tokio::spawn(async move { axum::serve(listener, router).await });
+    origin
+}
+
+async fn answer(
+    State(shared): State<Arc<Shared>>,
+    method: Method,
+    uri: Uri,
+    body: String,
+) -> (StatusCode, Vec<u8>) {
+    shared.requests.lock().unwrap().push(format!("{method} {uri} {body}").trim().to_owned());
+    if uri.path() == "/speech" {
+        return (StatusCode::OK, tone(&body));
+    }
+    let kept = shared.cdn.get(uri.path()).map(|file| fs::read(file).unwrap());
+    match kept.or_else(|| shared.files.lock().unwrap().get(uri.path()).cloned()) {
+        Some(bytes) => (StatusCode::OK, bytes),
+        None => (StatusCode::NOT_FOUND, Vec::new()),
+    }
+}
+
+/// A tone of 220 Hz as a WAV file, 60 ms for each character of `text`. It rises and falls with each one.
+fn tone(text: &str) -> Vec<u8> {
+    use std::f64::consts::TAU;
+    const RATE: u32 = 24_000;
+    const LETTER: u32 = RATE * 60 / 1000;
+    let samples = LETTER * u32::try_from(text.len()).unwrap();
+    let mut wav = Vec::new();
+    wav.extend(b"RIFF");
+    wav.extend((36 + samples * 2).to_le_bytes());
+    wav.extend(b"WAVEfmt \x10\0\0\0\x01\0\x01\0");
+    wav.extend(RATE.to_le_bytes());
+    wav.extend((RATE * 2).to_le_bytes());
+    wav.extend(b"\x02\0\x10\0data");
+    wav.extend((samples * 2).to_le_bytes());
+    for sample in 0..samples {
+        let at = f64::from(sample);
+        let loud = 0.5 - 0.5 * (TAU * at / f64::from(LETTER)).cos();
+        let value = 8000.0 * loud * (TAU * 220.0 * at / f64::from(RATE)).sin();
+        #[expect(clippy::cast_possible_truncation, reason = "the value is at most 8000")]
+        wav.extend((value as i16).to_le_bytes());
+    }
+    wav
+}
