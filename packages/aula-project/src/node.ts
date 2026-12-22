@@ -1,5 +1,5 @@
-// The parts of the project operations that need Node: the host of Node and the load of the entry
-// module of a repository. The default export of the entry is a video
+// The parts of the project operations that only the command uses: the host over the files of the disk
+// and the load of the entry module of a repository. The default export of the entry is a video
 // (`AulaVideo` in @beff/aula: its id, its title, its theme and its chapters in order) or a
 // series (`AulaSeries`: its videos, in order) or a library (`AulaLibrary`: its series, in order).
 
@@ -86,11 +86,11 @@ function gluePaths(): string[] {
 
 const GLUE = gluePaths();
 
-/** The folders of the packages in `node_modules` that a host of Node has named, by
+/** The folders of the packages in `node_modules` that a host has named, by
  * `node_modules/<name>`: `diskPath` reads their files. */
 const PACKAGES = new Map<string, string>();
 
-/** The absolute path of `file`, a path from `repository` as a host of Node names it: a file of
+/** The absolute path of `file`, a path from `repository` as `host` names it: a file of
  * a package in `node_modules` is `node_modules/<name>/…`, in the folder where the package was
  * found (else in the first `node_modules` from `repository` up that has it). */
 export function diskPath(
@@ -111,7 +111,7 @@ export function diskPath(
   }
 }
 
-/** The host of Node, with `repository` (the working directory). It names the absolute paths of the
+/** The host over the disk, with `repository` (the working directory). It names the absolute paths of the
  * user's own files from `repository`, and a file of a package in `node_modules` as
  * `node_modules/<name>/…`. aula's own files (the engine, and the files `glue`: the caller's
  * own files) have no name. An imported file is named the same way (`assetModule`: its absolute

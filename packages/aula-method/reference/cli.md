@@ -36,6 +36,7 @@ Do not use `export` for your own checks. It is the slowest command, and it shows
 ## install
 
 - Run it as `npx -y @beff/aula-cli@latest install`. It installs and updates. It saves the exact version of the three aula packages.
+- It needs the aula program of the version on `PATH`. Refer to [Set up a repository](../METHOD.md#set-up-a-repository).
 - The skills are links to `node_modules/@beff/aula-method/skills/`, never copies. It replaces a link that is there. It does not touch a file or a folder at that path: that step fails.
 - A failed step does not stop the other steps. Each failed step is an `install-failed` error with the path, the reason and what to do next. The exit code is then 1.
 - `--dry-run` prints each step that it would do, and changes nothing. It gives the same errors and the same exit code.

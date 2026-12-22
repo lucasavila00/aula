@@ -10,12 +10,6 @@
 //   project has one engine (#1614)
 // - `tsc` passes on a chapter that uses the authoring API and imports a picture, and the import
 //   of each extension that aula loads is an `Asset` (#1127)
-// - a Vitest run with the config of reference/kits.md of aula-method (`aulaFiles()`) makes `m.Rectangle(...)`,
-//   `m.MathTex("x^2")` and `m.Tex("hello")` from the packed package in a run that the test opens
-//   (`videoRun(await pageEngine())`), and `@beff/aula` exports no load function. MathJax loads at the first
-//   formula: the test file with no formula does not load it
-// - the plugin `aulaFiles()` of `@beff/aula/node` makes the module of an imported file: its
-//   default export is an Asset (#1127)
 // - `npx aula tokens --video consumer` reads a text with the lexicon of the video (a test of a
 //   reading), and `npx aula tokens --language en` without it
 // - `npx aula check --json` on that chapter gives findings, and the imported picture and the
@@ -271,78 +265,14 @@ writeFileSync(
   join(install, "file-types.ts"),
   [
     'import type { Asset } from "@beff/aula";',
-    'import { aulaFiles } from "@beff/aula/node";',
-    'export const plugin: { name: string; enforce?: "pre" | "post" } = aulaFiles();',
     ...ASSET_EXTENSIONS.map((extension, i) => `import file${String(i)} from "./missing/file.${extension}";`),
     `export const files: Asset[] = [${ASSET_EXTENSIONS.map((_, i) => `file${String(i)}`).join(", ")}];`,
     "",
   ].join("\n"),
 );
 
-// A kit's Vitest, as reference/kits.md of aula-method gives it: each test opens its run.
-writeFileSync(
-  join(install, "vitest.config.mjs"),
-  `import { aulaFiles } from "@beff/aula/node";
-import { defineConfig } from "vitest/config";
-export default defineConfig({
-plugins: [aulaFiles()],
-test: { include: ["*.test.mjs"] },
-});
-`,
-);
-// The files of MathJax that this Node process has loaded: `require` loads it at the first formula.
-const MATHJAX = `import { createRequire } from "node:module";
-const mathjax = () => Object.keys(createRequire(import.meta.url).cache).filter((file) => file.endsWith("tex-mathjax.js"));
-`;
-writeFileSync(
-  join(install, "kit.test.mjs"),
-  `import { expect, test } from "vitest";
-import * as aula from "@beff/aula";
-import { pageEngine } from "aula-engine/test";
-${MATHJAX}
-test("a shape and a formula, with no load call", async () => {
-await using run = await aula.videoRun(await pageEngine());
-expect(Object.keys(aula).filter((name) => name.startsWith("load"))).toEqual([]);
-const { m } = aula;
-expect(m.Rectangle({ width: 1, height: 1 }).width).toBe(1);
-expect(mathjax()).toEqual([]);
-expect(m.MathTex("x^2").width).toBeGreaterThan(0);
-expect(mathjax().length).toBe(1);
-expect(m.Tex("hello").width).toBeGreaterThan(0);
-expect(() => m.MathTex("\\\\frac{")).toThrow(/does not parse/);
-});
-`,
-);
-writeFileSync(
-  join(install, "no-formula.test.mjs"),
-  `import { expect, test } from "vitest";
-import { m, videoRun } from "@beff/aula";
-import { pageEngine } from "aula-engine/test";
-${MATHJAX}
-test("a test file with no formula does not load MathJax", async () => {
-await using run = await videoRun(await pageEngine());
-expect(m.Rectangle({ width: 1, height: 1 }).width).toBe(1);
-expect(mathjax()).toEqual([]);
-});
-`,
-);
-writeFileSync(
-  join(install, "assert-vite-plugin.mjs"),
-  `import { aulaFiles } from "@beff/aula/node";
-const source = aulaFiles().load("/kit/brand/logo.svg");
-const made = (await import("data:text/javascript," + encodeURIComponent(source))).default;
-if (made.file !== "/kit/brand/logo.svg" || made[Symbol.for("aula.asset")] !== true) {
-console.error("aulaFiles() did not make the Asset of the file");
-process.exit(1);
-}
-`,
-);
-
-run("npm", ["install", aulaTgz, cliTgz, methodTgz, "typescript@5.9.3", "vitest@5.1.2"], install);
+run("npm", ["install", aulaTgz, cliTgz, methodTgz, "typescript@5.9.3"], install);
 run("npx", ["tsc", "-p", "."], install);
-
-run("npx", ["vitest", "run"], install);
-run("node", ["assert-vite-plugin.mjs"], install);
 
 /** The phonemes of `text` from the packed `aula tokens`, with the arguments `args`. */
 function tokensOf(args: string[], text: string): string {

@@ -33,8 +33,8 @@ import { warpedSpeech } from "./warped.ts";
 
 /** The runtime: the raw module of `phonon-tts`, loaded. */
 export type PhononRuntime = Pick<typeof Raw, "Model">;
-/** Loads the runtime of the Phonon voices: Node loads its one-thread build (`requirePhonon` of
- * `aula-voice/node`), a worker of the page the build that the page compiled. */
+/** Loads the runtime of the Phonon voices: the command loads its one-thread
+ * build, a worker of the page the build that the page compiled. */
 export type PhononCapability = Capability<"phonon", () => Promise<PhononRuntime>>;
 /** What a Phonon voice uses: its files, its runtime and the values of the run. */
 type PhononCapabilities = Capabilities<AssetsCapability | PhononCapability | RunStorageCapability>;

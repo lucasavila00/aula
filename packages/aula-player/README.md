@@ -65,7 +65,6 @@ article, the slides, all videos and a playlist.
 - The build compares each speech with the clock of its cue. A difference stops the app.
 - A Phonon voice runs its first cue on the thread build (`cue-threads`). Its files stay in Cache Storage.
 - The page loads every file from its own origin, except the model files and stems (CORS). `packages/web-tests/tests/isolation.spec.ts` checks it.
-- The CLI runs chapters with the user's Node, and the page loads the finished bundle that the Node build made with esbuild. aula does not define the TypeScript syntax of a chapter. Do not report the difference as a defect.
 
 ## Rules
 

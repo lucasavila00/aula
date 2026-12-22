@@ -27,7 +27,7 @@ concurrency:
 # each uses the 4 cores of its runner for minutes (a Rust build with no cache takes about 4
 # minutes), so one after the other they went over the limit of 10 minutes.
 # Each job sets up the checkout with .github/actions/setup, and the rust job only Rust and Node.
-# The engine and renderer components come from a cache, under a key from their inputs
+# The WebAssembly components come from a cache, under a key from their inputs
 # (packages/aula-engine/scripts/components.ts). `changes` looks the key up; on a miss, the job
 # `engine` builds the components once and saves them, and `build-host`, `program`, `vitest`, `lint` and
 # `web` wait for it and restore them. On a hit, `engine` is skipped. If its save fails, the setup of each job

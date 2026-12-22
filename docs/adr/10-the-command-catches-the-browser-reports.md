@@ -1,4 +1,4 @@
-# ADR 10: Validate in Node and report playback failures in the browser
+# ADR 10: Validate in the command and report playback failures in the browser
 
 `aula check <chapter>` runs the selected chapter so a contributor can work while other chapters are incomplete. A whole video check covers their interactions. Diagnostics identify the video and chapter so the author can reproduce the failure.
 

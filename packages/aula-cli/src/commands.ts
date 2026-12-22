@@ -658,8 +658,8 @@ export async function preview(
   });
 }
 
-/** The scene of the thumbnail of `project`: its thunk imports its module in Node, and the module
- * draws one frame. A Left has the diagnostics. */
+/** The scene of the thumbnail of `project`: its thunk imports its module, and the module draws
+ * one frame. A Left has the diagnostics. */
 async function nativeThumbnail(
   capabilities: Capabilities<RunStorageCapability>,
   project: ResolvedVideo,

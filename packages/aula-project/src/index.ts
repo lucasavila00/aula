@@ -1,5 +1,5 @@
 // aula-project: repositories, workspace, series, the bundler, the video load, the worker pool, the build
-// loop and its schedule. `./node` has the parts that need Node: the host and the video load.
+// loop and its schedule. `./node` has the parts that only the command uses: the host over the disk and the video load.
 export { BROWSERS, BROWSER_TARGETS } from "./browsers.ts";
 export {
   PROVIDED_IMPORTS,

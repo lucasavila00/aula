@@ -1,7 +1,7 @@
 {
   "name": "aula-voice",
   "private": true,
-  "description": "The narration glue of aula around the engine: the narrators of the voices, the join of a chapter and of a script, the voices and their pinned files, the cue task. `./node` has the parts that need Node: the asset cache and the download, aula-voice in Node.",
+  "description": "The narration glue of aula around the engine: the narrators of the voices, the join of a chapter and of a script, the voices and their pinned files, the cue task. `./node` has the parts that only the command uses: the asset cache on the disk and the download.",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",

@@ -1,11 +1,11 @@
 # ADR 21: Each boundary has a purpose
 
-Give each concept one owner. A second implementation can disagree with the first, especially when Node and the browser run the same video.
+Give each concept one owner. A second implementation can disagree with the first, especially when the program and the browser run the same video.
 
 | Owner | Responsibility |
 | --- | --- |
 | Rust engine | Shared video logic, including layout, animation and timing. Rust gives the models control of [memory allocation](01-allocation-policy.md). |
-| Rust renderer | Turn drawing commands into pixels: native code in the [build host](../../crates/aula-build), and WebAssembly in the CLI in Node. Each WebAssembly component exposes its interface through WIT. Generate the TypeScript bindings from WIT so callers use the same types. |
+| Rust renderer | Turn drawing commands into pixels: native code in the [build host](../../crates/aula-build), and the sampler as WebAssembly in the browser. Each WebAssembly component exposes its interface through WIT. Generate the TypeScript bindings from WIT so callers use the same types. |
 | Core TypeScript packages | Bind the components, load modules and coordinate work on each platform. |
 | Authoring API and kits | Expose the synchronous script API and shared presentation through `@beff/aula` and `m`. Keep domain components and rules in kits. |
 | Shells | Connect the CLI and browser to [I/O capabilities](19-capabilities-are-io.md) at the entry point. |

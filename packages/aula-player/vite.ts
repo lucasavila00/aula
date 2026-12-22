@@ -325,7 +325,7 @@ function thirdPartyNotices(): Plugin {
     "fonts-OFL-JetBrainsMono.txt": here("../../crates/aula-mobject/fonts/OFL-JetBrainsMono.txt"),
     "fonts-OFL-NotoSans.txt": here("../../crates/aula-mobject/fonts/OFL-NotoSans.txt"),
     "phonon-tts-THIRD_PARTY_LICENSES.md": here("node_modules/phonon-tts/THIRD_PARTY_LICENSES.md"),
-    // The Rust crates of the engine and renderer wasm (aula-engine/scripts/rust-licenses.ts).
+    // The Rust crates of the engine wasm (aula-engine/scripts/rust-licenses.ts).
     "rust-crates-LICENSES.txt": here("../aula-engine/src/generated/rust-crates-LICENSES.txt"),
   };
   return {
