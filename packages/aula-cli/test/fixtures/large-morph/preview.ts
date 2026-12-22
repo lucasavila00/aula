@@ -67,6 +67,8 @@ const capabilities = Capabilities.create<
   draw: {
     pictures: (job): Promise<string> => renderPictures(capabilities, job),
     firstFrame: () => Promise.reject(new Error("the preview of a chapter draws no thumbnail")),
+    clip: () => Promise.reject(new Error("a preview encodes no video")),
+    renderer: () => Promise.reject(new Error("a preview has no hash")),
   },
   narrator: oneNarrator({
     speak: () => Promise.reject(new Error("preview does not speak")),

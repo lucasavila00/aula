@@ -1,7 +1,7 @@
 // `aula export --host-url` with a real HTTP server as the host (contract 1): the host gives the
 // finished cues and keeps the video of each chapter.
 import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
-import { spawn, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { once } from "node:events";
 import * as fs from "node:fs/promises";
@@ -31,19 +31,18 @@ import {
   type RunStorageCapability,
   type TexCapability,
 } from "aula-engine";
-import type { SpawnCapability } from "aula-project/node";
 import { texts } from "aula-video";
 import { getCueBuildMemoized, type NarratorCapability } from "aula-voice";
 import type { FsCapability } from "aula-voice/node";
 import { expect, test } from "vitest";
 
-import type { DrawCapability, EnvCapability, ThreadCapability } from "../src/capabilities.ts";
+import type { DrawCapability, EnvCapability, FfmpegCapability, ThreadCapability } from "../src/capabilities.ts";
 import { ffmpeg } from "../src/media.ts";
 import { run as runCommand } from "../src/run.ts";
 import { collectingLog, fakeNarrator, oneNarrator, testFs } from "./fixtures/capabilities.ts";
 import { stillClock } from "./fixtures/clock.ts";
 import { theme } from "./fixtures/errors/theme.ts";
-import { testDrawing } from "./fixtures/drawing.ts";
+import { testDrawing, testFfmpeg } from "./fixtures/drawing.ts";
 import { threads } from "./fixtures/test-pool.ts";
 import { lazy, resolvedVideo } from "./test-inputs.ts";
 
@@ -139,7 +138,7 @@ type Used =
   | LogCapability
   | NarratorCapability
   | RunStorageCapability
-  | SpawnCapability
+  | FfmpegCapability
   | TexCapability
   | ThreadCapability;
 
@@ -162,7 +161,7 @@ const capabilitiesOf = (temp: string, out: string[]): Capabilities<Used> =>
       ...fakeNarrator(6000),
       speak: () => Promise.reject(new Error("an export with a host makes no speech")),
     }),
-    spawn,
+    ffmpeg: testFfmpeg,
     ...threads(),
   });
 
@@ -191,7 +190,7 @@ async function narrated(host: TestHost, video: ResolvedVideo): Promise<void> {
 }
 
 /** The MD5 of the decoded picture of `file`: ffmpeg gives an error when it does not decode. */
-const pictureOf = (capabilities: Capabilities<SpawnCapability>, file: string): Promise<string> =>
+const pictureOf = (capabilities: Capabilities<FfmpegCapability>, file: string): Promise<string> =>
   ffmpeg(capabilities, ["-xerror", "-i", file, "-map", "0:v:0", "-f", "md5", "-"]);
 
 /** True when ffmpeg is on the PATH. */

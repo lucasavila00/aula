@@ -5,16 +5,15 @@
 import type { Worker } from "node:worker_threads";
 
 import { type ParentMessage, serveTasks } from "aula-project";
-
-import type { TaskCapabilities } from "../capabilities.ts";
+import type * as cueTask from "aula-voice/cue-task";
 
 type Listener = (value: unknown) => void;
 
+/** What the tasks use: they are the cues, and the host draws. */
+type Services = Parameters<typeof cueTask.speak>[0];
+
 /** A worker that gives `services` to its tasks. `load` gives the module of a task by its URL. */
-export function isolateThread(
-  services: TaskCapabilities,
-  load: (url: string) => Promise<Record<string, unknown>>,
-): Worker {
+export function isolateThread(services: Services, load: (url: string) => Promise<Record<string, unknown>>): Worker {
   const listeners = new Map<string, Listener>();
   /** Calls the listener of `event` after the code that runs now, as a thread does. */
   const emit = (event: string, value: unknown): void =>

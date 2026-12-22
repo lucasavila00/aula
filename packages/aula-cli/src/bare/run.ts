@@ -4,8 +4,7 @@
 //
 // It is an entry, as cli.ts is: it makes the bag of the run from what the host gives, and runs the
 // same code (program.ts). The bundler is the browser build of esbuild-wasm, and the tasks of the worker
-// pool run in this isolate (`isolateThread`). It starts no process: a command that needs one is an
-// error.
+// pool run in this isolate (`isolateThread`).
 
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -25,7 +24,6 @@ import {
 } from "aula-engine";
 import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
 import { packagedFiles } from "aula-engine/node";
-import type { SpawnCapability } from "aula-project/node";
 import { type NarratorCapability, type Narrators, type PhononCapability, voiceNarrator } from "aula-voice";
 import * as cueTask from "aula-voice/cue-task";
 import { assetCache, CUE_TASK, type FsCapability, hostedBytes, hostedFiles } from "aula-voice/node";
@@ -35,6 +33,7 @@ import { pooledNarrators } from "../aula-voice.ts";
 import type {
   DrawCapability,
   EnvCapability,
+  FfmpegCapability,
   HostedFilesCapability,
   ListenCapability,
   RepositoryModulesCapability,
@@ -51,19 +50,6 @@ import { hostFs } from "./host-fs.ts";
 import type { Host } from "./host.ts";
 import { isolateThread } from "./isolate-thread.ts";
 
-/** The commands that this entry runs. */
-const COMMANDS: readonly CommandName[] = [
-  "build",
-  "check",
-  "dev",
-  "diff",
-  "install",
-  "narrate",
-  "preview",
-  "timeline",
-  "tokens",
-];
-
 /** The scheme of the modules of `@beff/aula` and `@beff/aula-method` for the videos. */
 const PROVIDED = "aula-provided:";
 
@@ -76,6 +62,7 @@ type HostCapability =
   | ClockCapability
   | DrawCapability
   | EnvCapability
+  | FfmpegCapability
   | FsCapability
   | HostedFilesCapability
   | HttpCapability
@@ -85,7 +72,6 @@ type HostCapability =
   | PhononCapability
   | RepositoryModulesCapability
   | RunStorageCapability
-  | SpawnCapability
   | TexCapability
   | ThreadCapability
   | WatchCapability;
@@ -129,7 +115,23 @@ export async function run(args: readonly string[], host: Host, provided: Provide
   const capabilities: Capabilities<HostCapability> = Capabilities.create<HostCapability>({
     runStorage,
     fs,
-    draw: host.draw,
+    draw: {
+      pictures: host.draw.pictures,
+      firstFrame: host.draw.firstFrame,
+      renderer: host.draw.renderer,
+      // The job goes to the host as JSON, which has no typed array.
+      clip: (job) =>
+        host.draw.clip({
+          ...job,
+          frames: [...job.frames],
+          captions: job.captions.map(({ from, to, over }) => ({
+            from,
+            to,
+            commands: [...over.commands],
+            geometry: [...over.geometry],
+          })),
+        }),
+    },
     log: output.log,
     assets: {
       ...own,
@@ -139,8 +141,13 @@ export async function run(args: readonly string[], host: Host, provided: Provide
     http,
     listen: host.listen,
     watch: host.watch,
-    phonon: () => fault("this aula makes no speech yet", "report it"),
-    spawn: () => fault("this aula starts no process yet", "report it"),
+    phonon: async () => {
+      const runtime = await import("phonon-tts/raw");
+      // scripts/build-bare.ts puts the file of the build of `requirePhonon` (aula-voice) here.
+      await runtime.default({ module_or_path: await own.wasm(new URL("phonon_tts_simd_bg.wasm", import.meta.url)) });
+      return runtime;
+    },
+    ffmpeg: host.ffmpeg,
     tex: { async: importTex },
     repositoryModules: {
       folder: temp,
@@ -180,8 +187,6 @@ export async function run(args: readonly string[], host: Host, provided: Provide
   };
 
   const start = async (command: CommandName, given: Args): Promise<number> => {
-    if (!COMMANDS.includes(command))
-      fault(`aula ${command} does not run in this aula yet`, "run it with @beff/aula-cli in Node");
     // `install` puts the three aula packages at one version: it runs on any versions.
     if (command === "install") {
       const version = await cliVersion(capabilities, PACKAGE);

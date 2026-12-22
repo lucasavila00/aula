@@ -7,13 +7,14 @@ mod support;
 use std::fs;
 use std::os::unix::fs::symlink;
 use std::path::Path;
+use std::process::Command;
 use std::time::{Duration, Instant};
 
 use aula_build::{Disk, Files, Folders, Limits, RunError};
 use aula_mobject::color::WHITE;
 use aula_mobject::shapes::square;
 use aula_scene::Recording;
-use runs::{LIMITS, MEMORY, run_with, text_in};
+use runs::{LIMITS, MEMORY, run_with, run_with_ffmpeg, text_in};
 
 fn folders(roots: &[&Path]) -> Folders {
     Folders::open(roots).expect("the folders open")
@@ -692,4 +693,119 @@ fn the_jobs_stop_when_the_run_ends() {
 
     std::thread::sleep(Duration::from_millis(100));
     assert_eq!(drawn(), count, "no job runs after the run");
+}
+
+/// JavaScript: `sh(script)` runs a script of the shell, which is ffmpeg in these tests, and `clip(script)`
+/// gives it 3 frames of the scene `in/scene` of `folder`.
+fn ffmpeg_in(folder: &Path) -> String {
+    format!(
+        "{}
+        const sh = (script) => host.ffmpeg(['-c', script]);
+        const clip = (script, change) => host.draw.clip({{ scene: inside + '/scene', out: inside + '/new/a.mp4',
+            frames: [0, 0, 0], width: 40, height: 20, captions: [], ffmpeg: ['-c', script], ...change }});
+        const json = async (promise) => JSON.stringify(await promise);",
+        job_in(folder)
+    )
+}
+
+/// Runs `body` with the program `ffmpeg` as ffmpeg: the text that it returns.
+fn text_with(ffmpeg: Option<&'static str>, body: &str) -> String {
+    let main = format!(
+        "export async function run(args, host) {{
+            host.stdout(await (async () => {{ {body} }})());
+            return 0;
+        }}"
+    );
+    let ran = run_with_ffmpeg(ffmpeg, &main, &[], LIMITS, Disk).expect("the run passes");
+    ran.1.stdout.take()
+}
+
+#[test]
+fn ffmpeg_runs_while_the_code_goes_on() {
+    let folder = folder("ffmpeg");
+    write_scene(&folder.join("in/scene"));
+    let ffmpeg = ffmpeg_in(&folder);
+    let body = format!(
+        "{ffmpeg}
+        let order = [];
+        const first = sh('echo out; echo err >&2; exit 3').then((ran) => (order.push('ran'), ran));
+        order.push('code');
+        const both = 'head -c 300000 /dev/zero | tr \\\\0 a';
+        return [
+            await json(first), order, await json(sh('kill -9 $$')), await json(sh('cat')),
+            (await sh(both + '; ' + both + ' >&2')).stderr.length,
+            await json(clip('wc -c')), await json(clip('exit 3', {{ frames: Array(1000).fill(0) }})),
+            host.fs.readdir(inside + '/new').length,
+            await failure(clip('cat', {{ scene: inside + '/none' }})),
+            (await failure(clip('cat', {{ captions: [{{ from: 1, to: 2, commands: [1, 9], geometry: [] }}] }}))).split(': ')[0],
+            await failure((async () => host.ffmpeg('-i'))()),
+        ].join('\\n');"
+    );
+    assert_eq!(
+        text_with(Some("sh"), &body).lines().collect::<Vec<_>>(),
+        [
+            r#"{"code":3,"signal":null,"stdout":"out\n","stderr":"err\n"}"#,
+            "code,ran",
+            r#"{"code":null,"signal":"SIGKILL","stdout":"","stderr":""}"#,
+            r#"{"code":0,"signal":null,"stdout":"","stderr":""}"#,
+            "300000",
+            r#"{"code":0,"signal":null,"stdout":"9600\n","stderr":""}"#,
+            r#"{"code":3,"signal":null,"stdout":"","stderr":""}"#,
+            "0",
+            "true|ENOENT|ENOENT: no such file or directory, open '/none'",
+            "true||a defect of aula",
+            "true||ffmpeg: invalid type: string \"-i\", expected a sequence at line 1 column 4",
+        ]
+    );
+
+    let both = format!("{ffmpeg} return [await json(sh('')), await json(clip(''))].join();");
+    assert_eq!(text_with(Some("aula-no-such-program"), &both), "null,null");
+    let both = format!("{ffmpeg} return [await failure(sh('')), await failure(clip(''))].join();");
+    let refused = "true||cannot run ffmpeg: permission denied";
+    assert_eq!(text_with(None, &both), format!("{refused},{refused}"));
+}
+
+#[test]
+fn ffmpeg_ends_when_the_run_ends() {
+    let folder = folder("ffmpeg-end");
+    write_scene(&folder.join("in/scene"));
+    let ffmpeg = ffmpeg_in(&folder);
+    // `sleep` does not read its input: the pipe of the frames is full.
+    for (name, end) in [
+        ("returns", "return 0;"),
+        ("throws", "throw new Error('no');"),
+        ("waits", "await new Promise(() => {});"),
+    ] {
+        let main = format!(
+            "export async function run(args, host) {{
+                {ffmpeg}
+                const many = {{ frames: Array(100000).fill(0) }};
+                const script = (n) => `echo $$ > '${{inside}}/{name}-${{n}}'; exec sleep 600`;
+                void sh(script(0));
+                void clip(script(1), many);
+                while (host.fs.readdir(inside).filter((one) => one.name.startsWith('{name}')).length < 2)
+                    await new Promise((done) => setTimeout(done, 5));
+                {end}
+            }}"
+        );
+        let start = Instant::now();
+        let time = Duration::from_secs(2);
+        let ran =
+            run_with_ffmpeg(Some("sh"), &main, &[], Limits::Run { memory: MEMORY, time }, Disk)
+                .map(|(code, _)| code);
+        assert_eq!(ran.is_ok(), name == "returns", "{ran:?}");
+        assert!(start.elapsed() < Duration::from_secs(8), "the run waits for ffmpeg");
+        for n in 0..2 {
+            let id = fs::read_to_string(folder.join(format!("in/{name}-{n}"))).expect("it started");
+            let sent = Command::new("kill").args(["-0", id.trim()]).output().expect("kill runs");
+            assert!(!sent.status.success(), "{name}: the process {n} is there after the run");
+        }
+    }
+}
+
+#[test]
+fn the_renderer_has_one_name() {
+    let body = "const names = [await host.draw.renderer(), await host.draw.renderer()];
+        return [names[0].length, String(names[0]) === String(names[1])];";
+    assert_eq!(text(body).as_deref(), Ok("32,true"));
 }
