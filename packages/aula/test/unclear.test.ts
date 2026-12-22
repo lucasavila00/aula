@@ -111,9 +111,7 @@ const short = () => [paragraph({}, {}), say`A square.`, show`a hold``25%`];
 test("a word that pronounce decides is not in the list", async () => {
   await using _run = await videoRun(await pageEngine());
   // Only the use with no `pronounce`.
-  expect(await ofTimeline(withPronounce, {})).toEqual([
-    { word: "sin", kind: "ambiguous", reading: "sine" },
-  ]);
+  expect(await ofTimeline(withPronounce, {})).toEqual([{ word: "sin", kind: "ambiguous", reading: "sine" }]);
 });
 
 test("a word that the video lexicon decides is not in the list", async () => {

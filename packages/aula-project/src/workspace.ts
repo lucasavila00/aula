@@ -450,10 +450,10 @@ export function localProject(
     slideText: (text) =>
       withProjectFonts(definition, host, () => {
         if (slideLayout?.lines.has(text) !== true) {
-          const read = reads();
+          const script = reads();
           const paragraphs =
-            read._tag === "Right"
-              ? read.right.flatMap((text) => getEngine(capabilities).engine.paragraphTexts(text))
+            script._tag === "Right"
+              ? script.right.flatMap((read) => getEngine(capabilities).engine.paragraphTexts(read))
               : [];
           if (!paragraphs.includes(text)) paragraphs.push(text);
           const laid = getEngine(capabilities).engine.slideLayout(paragraphs, { role: "body", slant: "upright" });

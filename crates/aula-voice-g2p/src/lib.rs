@@ -109,7 +109,7 @@ impl PosTagger {
         }
     }
 
-    /// The tokens of `text` and the tag of each. A text of more than [`MAX_TOKENS`] tokens is an
+    /// The tokens of `text` and the tag of each. A text of more than `MAX_TOKENS` tokens is an
     /// error.
     pub fn tag(&self, text: &str) -> Result<Vec<Tagged>, Error> {
         let tokens = self.tokenizer.tokenize(text);

@@ -433,11 +433,7 @@ async function build(component: Component): Promise<void> {
     }
   }
   if (component.crate === "aula-engine") {
-    for (const name of [
-      "spacy_pt.bin",
-      "spacy_es.bin",
-      "symbols.bin",
-    ]) {
+    for (const name of ["spacy_pt.bin", "spacy_es.bin", "symbols.bin"]) {
       copyFileSync(join(dataDir, name), join(component.out, name));
     }
   }

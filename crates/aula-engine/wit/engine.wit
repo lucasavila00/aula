@@ -2151,8 +2151,9 @@ interface tts {
     /// The frames of each token, in place of the predicted durations.
     durations: option<list<u32>>,
   }
-  /// The audio and the frames of each token.
-  record tts-output { audio: list<f32>, durations: list<u32> }
+  /// The audio, the frames of each token, and the spectrum that the model asks for: for each
+  /// frame, the log magnitude, the phase and the log magnitude of the noise of each of 301 bins.
+  record tts-output { audio: list<f32>, durations: list<u32>, spectrum: list<f32> }
   /// The encoder output [tokens, 192] and the duration logits of each token (for the parity tests).
   record encoding { encoder: list<f32>, logits: list<f32> }
   /// The text of a cue: its words (`script-cue.words`, or `script-cue.plain` for a voice that

@@ -200,6 +200,13 @@ impl Engine {
         Ok(Speech { audio, durations })
     }
 
+    /// The spectrum that the model asks for in `speech`, the last call of [`Engine::speak`]: for
+    /// each frame, the log magnitude, the phase and the log magnitude of the noise of each bin. For
+    /// tests: its levels do not depend on the phase, and those of the audio do.
+    pub fn spectrum(&self, speech: &Speech) -> Vec<f32> {
+        self.model.trunk(speech.audio.len() / HOP, &self.scratch).to_vec()
+    }
+
     /// The encoder output and the duration logits, for tests that compare the engine with ONNX
     /// Runtime stage by stage.
     pub fn encode(&mut self, ids: &[u32], o: &Options) -> Result<Encoding, Error> {

@@ -164,15 +164,14 @@ export function getEngine(capabilities: Capabilities<RunStorageCapability>): Eng
 /** The bytes of the file of the text model of `language` whose name starts with `start`, from the
  * asset host. */
 async function textModelFile(
-  capabilities: EngineCapabilities,
+  capabilities: Capabilities<AssetsCapability>,
   client: EngineClient,
   language: NarrationLanguage,
   start: string,
 ): Promise<Uint8Array> {
   const row = client.site.catalog().textModels.find((one) => one.language === language);
   const file =
-    row?.files.find((one) => one.name.startsWith(start)) ??
-    fault(`the text model of ${language} has no file ${start}`);
+    row?.files.find((one) => one.name.startsWith(start)) ?? fault(`the text model of ${language} has no file ${start}`);
   const bytes = await capabilities.assets.hosted(file);
   if (bytes._tag === "Left") throw new Error(bytes.left);
   return bytes.right;

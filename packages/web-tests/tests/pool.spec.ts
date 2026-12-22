@@ -77,7 +77,10 @@ test("a sentence of Phonon gives the same bytes in Node, and with the one-thread
   await waitForPage(page, () => "poolHarness" in window, undefined);
   const voice = "phonon/maeve";
   const files = Object.fromEntries(
-    [ENGLISH_WEIGHTS, ...ENGLISH_G2P, ...catalogVoice(CATALOG, voice).files].map((file) => [hostedFileName(file), `/${siteUrl(file)}`]),
+    [ENGLISH_WEIGHTS, ...ENGLISH_G2P, ...catalogVoice(CATALOG, voice).files].map((file) => [
+      hostedFileName(file),
+      `/${siteUrl(file)}`,
+    ]),
   );
   // Each request for a WebAssembly file of Phonon, by the page or by a worker.
   const wasm: string[] = [];

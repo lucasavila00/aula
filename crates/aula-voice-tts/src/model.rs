@@ -649,6 +649,12 @@ impl Model {
         self.istft(frames, s)
     }
 
+    /// The output of the head's trunk of a call of `audio` with this many frames: for each frame, the
+    /// log magnitude, the phase and the log magnitude of the aperiodic part of each bin.
+    pub fn trunk<'a>(&self, frames: usize, s: &'a Scratch) -> &'a [f32] {
+        &s.head_out[..frames * BINS3]
+    }
+
     /// The seeded harmonic source at F0, its STFT features and its unit phasor (export.SourceGraph).
     fn source(&self, frames: usize, s: &mut Scratch) {
         let samples = frames * HOP;

@@ -691,6 +691,7 @@ pub(crate) fn phonemize(text: &str) -> Result<String, Diagnostic> {
 ///
 /// - Ambiguous: the context decides its reading, and aula's lexicon gives it one reading
 ///   (`lexicon::ambiguous`, the English list). Its reading is in words.
+///
 /// Every language takes this path. A localized language (pt-BR, es) has no ambiguous list, so the
 /// loop finds none. That missing data is named to the author by the check's missing-data note, not
 /// by a silent empty list here alone.

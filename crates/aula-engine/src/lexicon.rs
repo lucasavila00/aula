@@ -804,7 +804,7 @@ mod project_tests {
             ("aula".into(), "ˈaʊlə".into()),
             ("Mobject".into(), "ˈɛm ˈɒbʤɪkt".into()),
             ("GB".into(), "ɡɹˈeɪt bɹˈɪtən".into()),
-            ("Node.js".into(), "nˈQd ʤˈAɛs".into()),
+            ("Node.js".into(), "nˈəʊd ʤˈeɪɛs".into()),
         ])
     }
 
@@ -845,7 +845,7 @@ mod project_tests {
         }
         // A key with the capital letter comes before the lowercase key.
         let both = Project::new(vec![("aula".into(), "a".into()), ("Aula".into(), "b".into())]);
-        assert_eq!(both.apply("aula Aula"), "[aula](/æ/) [Aula](/b/)");
+        assert_eq!(both.apply("aula Aula"), "[aula](/a/) [Aula](/b/)");
     }
 
     #[test]
@@ -1096,7 +1096,7 @@ mod tests {
             ("package.json", "package dot [json](/ʤˈeɪsən/)"),
             ("Open package.json.", "Open package dot [json](/ʤˈeɪsən/)."),
             ("package.json's keys", "package dot [json's](/ʤˈeɪsənz/) keys"),
-            ("Node.js", "Node dot js"),
+            ("Node.js", "Node dot [js](/ʤˌeɪˈɛs/)"),
         ] {
             assert_eq!(apply(text), expected, "{text}");
         }

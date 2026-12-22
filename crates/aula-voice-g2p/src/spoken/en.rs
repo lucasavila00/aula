@@ -600,7 +600,7 @@ mod tests {
             ("the 1990s", "the nineteen nineties"),
             ("a s", "a s"),
             ("min(a, b)", "min(a, b)"),
-            ("the %", "the %"),
+            ("the %", "the percent"),
         ] {
             assert_eq!(say(text), expected, "{text}");
         }
