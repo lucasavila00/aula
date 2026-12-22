@@ -25,6 +25,7 @@ export interface IsolationPage {
   };
   readonly document: {
     readonly baseURI: string;
+    readonly URL: string;
     readonly documentElement: { setAttribute(name: string, value: string): void };
   };
   readonly location: { reload(): void };
@@ -34,7 +35,8 @@ export interface IsolationPage {
  * (`registerIsolation`, and `loadNewVersion` of src/site-version.ts). The
  * reload stops the work of the page: its fetches, its module imports and its workers fail (Firefox
  * and WebKit fail them at once, while the page still shows). Those errors are not crashes, so the
- * page shows no error screen for them (services.ts, the splash script of splash/markup.ts). The
+ * page shows no error screen for them (services.ts, the splash script of splash/markup.ts). Its value
+ * is the URL that loads: `loadNewVersion` compares it with the page that the person opened since. The
  * attribute goes with the old document: the new page does not have it. `registerIsolation` writes
  * the name itself, because the build writes its source into the page. */
 export const RELOAD_MARK = "data-aula-reload";
@@ -112,7 +114,7 @@ export function registerIsolation(page: IsolationPage, worker: string, download:
   const reload = (): void => {
     page.sessionStorage.setItem(FLAG, "1");
     // RELOAD_MARK: the errors of the work that the reload stops are not crashes (#1149).
-    page.document.documentElement.setAttribute("data-aula-reload", "");
+    page.document.documentElement.setAttribute("data-aula-reload", page.document.URL);
     page.location.reload();
   };
   if (container.controller) {
