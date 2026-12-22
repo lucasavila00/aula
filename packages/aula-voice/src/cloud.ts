@@ -1,4 +1,5 @@
-// A pre-narrator reads finished cues from the host. A live voice speaks locally.
+// A pre-narrator reads finished cues from the host, and so does `aula export --host-url`. A live
+// voice speaks locally.
 import type { NarrationLanguage } from "@beff/aula";
 import type { Capabilities, Capability } from "@beff/diy";
 import {
@@ -10,7 +11,7 @@ import {
   type RunStorageCapability,
 } from "aula-engine";
 
-import { cueKeyOf, type Narrator, voiceNarrator } from "./narrator.ts";
+import { cueKeyOf, type Narrator, type Speech, type TextCue, voiceNarrator } from "./narrator.ts";
 import type { PhononCapability } from "./phonon.ts";
 import { getAulaVoiceNarratorMemoized, speechNarrator } from "./speech-narrator.ts";
 
@@ -48,6 +49,30 @@ function getCloudReferenceMemoized(
   });
 }
 
+/** The speech of the cue `words` of `voice`: its finished cue, whose bytes `read` gives for the hash
+ * of its key (contract 1). */
+export async function finishedSpeech(
+  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
+  voice: string,
+  language: NarrationLanguage,
+  words: readonly string[],
+  text: TextCue,
+  read: CloudCues["read"],
+): Promise<Speech> {
+  const { tts } = await getEngineMemoized(capabilities);
+  const { sampleRate } = await getCatalogMemoized(capabilities);
+  const hash = tts.cueHash(await getCueBuildMemoized(capabilities), cueKeyOf(voice, language, words, text));
+  const { samples, clock } = tts.readFinishedCue(await read(hash));
+  return {
+    samples,
+    sampleRate,
+    words: clock.words,
+    sentences: clock.sentences,
+    sounds: clock.sounds,
+    spoken: clock.spoken,
+  };
+}
+
 /** The narrator of the cloud voice speaking `language`, kept in `runStorage`: each speech is the
  * finished cue of its key. Its predicted clock is aula-voice's. */
 function getCloudNarratorMemoized(
@@ -59,21 +84,8 @@ function getCloudNarratorMemoized(
     return speechNarrator(
       async (words, text) => {
         const cues = await capabilities.cloudCues();
-        const { tts } = await getEngineMemoized(capabilities);
-        const { sampleRate } = await getCatalogMemoized(capabilities);
-        const hash = tts.cueHash(await getCueBuildMemoized(capabilities), cueKeyOf(voice, language, words, text));
-        const { samples, clock } = tts.readFinishedCue(await cues.read(hash));
-        return {
-          _tag: "Right" as const,
-          right: {
-            samples,
-            sampleRate,
-            words: clock.words,
-            sentences: clock.sentences,
-            sounds: clock.sounds,
-            spoken: clock.spoken,
-          },
-        };
+        const right = await finishedSpeech(capabilities, voice, language, words, text, (hash) => cues.read(hash));
+        return { _tag: "Right" as const, right };
       },
       async (words, text) => (await getCloudReferenceMemoized(capabilities, language)).predict(words, text),
     );

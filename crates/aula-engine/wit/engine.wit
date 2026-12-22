@@ -1697,6 +1697,11 @@ interface engine {
   export-path: func(cwd: string, out: string) -> result<string, diagnostic>;
   /// The plan of `aula export` of `video`. An error when `options.out` does not end with `.mp4`.
   export-plan: func(video: timed-video, options: export-options) -> result<export-steps, diagnostic>;
+  /// The hash of the chapter video `chapter` that is drawn from the bytes `scene` (contract 1): the
+  /// SHA-256 of all that makes its file. That is the scene, the frames, the captions in the picture,
+  /// the arguments of ffmpeg without the path of the file, the bytes of the module of the renderer
+  /// (`renderer`) and the text of `ffmpeg -version` (`ffmpeg`).
+  export-chapter-hash: func(chapter: export-chapter, scene: list<u8>, renderer: list<u8>, ffmpeg: string) -> string;
   /// The sync check of `aula export`: the video `out` is `video` seconds long and the narration
   /// `narration` seconds; more than one frame at `fps` apart is an error.
   export-sync: func(out: string, video: f64, narration: f64, fps: u32) -> result<_, diagnostic>;
@@ -1919,21 +1924,29 @@ interface engine {
   /// The music of a video in a snapshot: the track of its bed and the seed that picks its takes.
   record snapshot-music { track: string, seed: string }
   /// One chapter of a snapshot besides its checked items: the bytes of its scene, its narration
-  /// script, and the bytes of each file that it shows (the pictures and the clips).
+  /// script, its clips, and the bytes of each file that it shows (the pictures and the clips).
   record snapshot-chapter {
     scene: list<u8>,
     script: list<script-cue>,
+    clips: list<chapter-clip>,
     files: list<list<u8>>,
   }
+  /// The captions of a theme (`theme.captions`) in a snapshot.
+  record snapshot-captions { on: bool, size: caption-size, colors: caption-colors }
   /// One checked video of a snapshot: its checked model, its description, its narrator, its
-  /// music, the bytes of the scene of the title card and of the thumbnail, and for each chapter
-  /// of `checked` its scene, script and files.
+  /// language, its notice, its captions, its music, the bytes of the scene and the narration
+  /// script of the title card, the bytes of the scene of the thumbnail, and for each chapter of
+  /// `checked` its scene, script, clips and files.
   record snapshot-video {
     checked: checked-video,
     description: option<string>,
     narrator: string,
+    language: narration-language,
+    notice: option<string>,
+    captions: snapshot-captions,
     music: option<snapshot-music>,
     title-card: list<u8>,
+    title-script: list<script-cue>,
     thumbnail: list<u8>,
     chapters: list<snapshot-chapter>,
   }
@@ -2816,6 +2829,8 @@ interface site {
     files: list<pinned-file>,
     notice: option<string>,
   }
+  /// The voice of a run: its id, and its notice when its licence needs one.
+  record spoken-voice { id: string, notice: option<string> }
   /// The registry of the narration languages and of the voices (crates/aula-site), the tagger
   /// files and the music library (the tracks and their files, and the mix), and the numbers that
   /// the TypeScript side shares with the engine: the samples a second of each voice and of the
@@ -2845,8 +2860,9 @@ interface site {
   /// is not a voice, `voice-language` when it does not speak `language`.
   voice-files: func(voice: string, language: narration-language) -> result<voice-pins, diagnostic>;
   /// The voice of a run: `--voice` (`given`), or the voice of the theme (`recommended`).
-  /// `voice-unknown` or `voice-language` on a wrong value.
-  run-voice: func(given: option<string>, recommended: string, language: narration-language) -> result<voice, diagnostic>;
+  /// `voice-unknown` or `voice-language` on a wrong value. A voice of aula-cloud is `voice-cloud`,
+  /// unless a host gives the finished cues of the run (`hosted`).
+  run-voice: func(given: option<string>, recommended: string, language: narration-language, hosted: bool) -> result<spoken-voice, diagnostic>;
   /// The notice of a video that `voice` speaks: the notice of the voice when its licence needs
   /// one, then the notice of the video (`video`), or the one that exists, or none.
   run-notice: func(voice: string, video: option<string>) -> option<string>;

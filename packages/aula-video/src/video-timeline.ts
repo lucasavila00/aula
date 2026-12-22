@@ -1,14 +1,14 @@
 // The one model of a video: its chapters, their items, the findings on each item, the notes
 // and the pace. `aula check` and `aula timeline` read it (`aula preview` times its cues on the
 // same clock). It runs the order pass and times the chapters at the same time (`checkTimed`);
-// with no error, it runs each one time with `lint: true` (no frames): the seconds of the items, the
+// with no error, it runs each one time with `lint: true` (no frames; a snapshot needs them): the seconds of the items, the
 // pace and the timing warnings come from that run. All three commands time the cues only with the
 // predicted clock (`predictedClock`): aula-voice's duration predictor alone, whatever the voice of
 // the run. No sound is made and no other voice runs. The engine joins what the runs give
 // (`video-check`) and writes its texts.
 
 import type { Capabilities } from "@beff/diy";
-import { renderChapter, type ResolvedVideo } from "@beff/aula";
+import { noticeText, renderChapter, type ResolvedVideo } from "@beff/aula";
 import {
   type AssetsCapability,
   chapterNames,
@@ -47,11 +47,12 @@ type TimelineCapabilities = Capabilities<AssetsCapability | NarratorCapability |
 /** The model of a video: what `aula timeline --json` prints. */
 export type VideoTimeline = CheckedVideo;
 
-/** One chapter of a snapshot: its scene bytes, its narration script and the bytes of the files
- * that it shows (the pictures and the clips). */
+/** One chapter of a snapshot: its scene bytes, its narration script, its clips and the bytes of the
+ * files that it shows (the pictures and the clips). */
 export interface SnapshotChapterData {
   scene: Uint8Array;
   script: ScriptCue[];
+  clips: DrawnTimeline["clips"];
   files: Uint8Array[];
 }
 
@@ -61,10 +62,18 @@ export interface SnapshotVideoData {
   description: string | null | undefined;
   /** The initial narrator. */
   narrator: string;
+  /** The language of the narration. */
+  language: ResolvedVideo["language"];
+  /** The notice of the video, or none. */
+  notice: string | null | undefined;
+  /** The captions of the theme. */
+  captions: ResolvedVideo["theme"]["captions"];
   /** The track of its music bed and its seed, or none. */
   music: { track: string; seed: string } | null | undefined;
   /** The bytes of the scene of its title card. */
   titleCard: Uint8Array;
+  /** The narration script of its title card. */
+  titleScript: ScriptCue[];
   /** The data of each chapter, in the order of the chapters of its model. */
   chapters: SnapshotChapterData[];
 }
@@ -75,7 +84,7 @@ export interface SnapshotCheck {
   snapshot: SnapshotVideoData | null | undefined;
 }
 
-/** One chapter run on the predicted clock, with no frames. */
+/** One chapter run on the predicted clock: with no frames, but for a snapshot. */
 interface ClockRun {
   /** The timeline of the run, or undefined when the run failed. */
   timeline: DrawnTimeline | undefined | null;
@@ -155,7 +164,8 @@ function clockRuns(
     const run = renderChapter(project, index, {
       host: snapshot ? recordingHost(host, media) : host,
       narration: narrationAt(narrations, index),
-      lint: true,
+      // The scene of a run with no frames has no object of the chapter: a snapshot needs them.
+      lint: !snapshot,
       voice,
     });
     const value = run.ok ? run.value : undefined;
@@ -280,11 +290,16 @@ async function checkTimelineOf(
   for (const index of indexes) {
     const run = timed?.runs.get(index);
     if (run?.scene == null || run.files == null) return { model, snapshot: null };
-    snapshotChapters.push({ scene: run.scene, script: cues[index] ?? [], files: run.files });
+    snapshotChapters.push({
+      scene: run.scene,
+      script: cues[index] ?? [],
+      clips: run.timeline?.clips ?? [],
+      files: run.files,
+    });
   }
   const voice = engine.site.defaultVoice(project.language);
   const titleNarration = clocked?.narrations.get(0) ?? estimateNarration(capabilities, cues[0] ?? [], project.language);
-  const titleCard = renderChapter(project, 0, { host, narration: titleNarration, lint: true, voice });
+  const titleCard = renderChapter(project, 0, { host, narration: titleNarration, voice });
   if (!titleCard.ok || titleCard.value == null) return { model, snapshot: null };
   const description = cues.flat().find((cue) => cue.kind === "paragraph")?.text;
   return {
@@ -292,8 +307,12 @@ async function checkTimelineOf(
     snapshot: {
       description,
       narrator: project.theme.narration.narrator,
+      language: project.language,
+      notice: noticeText(project.theme.picture.notice),
+      captions: project.theme.captions,
       music: project.music === false ? null : { track: project.music.track, seed: project.music.seed },
       titleCard: new Uint8Array(titleCard.value.scene),
+      titleScript: cues[0] ?? [],
       chapters: snapshotChapters,
     },
   };

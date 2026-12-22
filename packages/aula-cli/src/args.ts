@@ -78,6 +78,10 @@ export const OPTIONS = {
     about:
       "the voice of the run: aula/<name> or phonon/<name> (default: the initial narrator, theme.narration.narrator)",
   },
+  "--host-url": {
+    value: "<url>",
+    about: "export: for a host (contract 1), the base URL that gives the finished cues and keeps the chapter videos",
+  },
   "--port": { value: "<port>", number: true, about: "the port to listen on (default: a free port)" },
   "--host": {
     value: "<host>",
@@ -163,7 +167,7 @@ export const COMMANDS = {
   },
   export: {
     arguments: [{ name: "<file.mp4>", about: "the video file to write" }],
-    options: ["--video", "--include-drafts", "--captions", "--resolution", "--fps", "--voice"],
+    options: ["--video", "--include-drafts", "--captions", "--resolution", "--fps", "--voice", "--host-url"],
     summary: "The video file to send to a person, never a check: narrated in this run.",
     description:
       "The video file to send to a person: narrated in this run, H.264 at 1280x720 and 60 fps by default (--resolution <720|1080|1440|2160> gives the height in pixels, and the width is the height × 16 / 9; --fps <30|60> gives the frame rate) and AAC-LC at 48 kHz, with the captions as a subtitle track in the MP4 by default (--captions draws them in the picture, writes an SRT file or removes them). It prints the report of check, then one line with the file, its duration and its music. It needs ffmpeg. It is only to give a file to a person, never a check: use check, timeline, preview or dev. A person who cannot open the address of aula dev (Claude chat, a cloud session) watches this file. It needs one video: on a series, give --video <id>.",
