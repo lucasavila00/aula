@@ -3,20 +3,21 @@
 
 import { expect, test } from "vitest";
 
-import { readVideoThumbnails, STEPS, THUMBNAILS } from "../src/build-steps.ts";
+import { COMMANDS, readVideoThumbnails, THUMBNAILS } from "../src/build-steps.ts";
 
 test("the site step runs npm ci and aula build only", () => {
-  expect(STEPS.map(([name]) => name)).toEqual(["npm ci", "aula build"]);
-  expect(STEPS[0]?.[1]).toEqual(["npm", "ci"]);
-  expect(STEPS[1]?.[1]).toEqual([
-    "./node_modules/.bin/aula",
-    "build",
-    "dist",
-    "--json-metadata",
-    "aula-build.json",
-    "--thumbnails",
-    THUMBNAILS,
-  ]);
+  expect(COMMANDS).toEqual({
+    "npm ci": ["npm", "ci"],
+    "aula build": [
+      "./node_modules/.bin/aula",
+      "build",
+      "dist",
+      "--json-metadata",
+      "aula-build.json",
+      "--thumbnails",
+      THUMBNAILS,
+    ],
+  });
 });
 
 const video = {

@@ -1,4 +1,4 @@
-// The two commands of a cloud build, and the thumbnails that `aula build` writes. The Worker
+// The two commands that make the site of a cloud build, and the thumbnails that `aula build` writes. The Worker
 // reads each PNG from the path in the metadata file.
 
 import type { BuildVideo } from "aula-cloud-core";
@@ -12,14 +12,11 @@ export const THUMBNAILS = "/tmp/aula-thumbnails";
 /** The metadata file of the build, in the repository folder. */
 const METADATA = "aula-build.json";
 
-/** The steps of a build, in the repository: each must pass. */
-export const STEPS: readonly (readonly [string, readonly string[]])[] = [
-  ["npm ci", ["npm", "ci"]],
-  [
-    "aula build",
-    ["./node_modules/.bin/aula", "build", "dist", "--json-metadata", METADATA, "--thumbnails", THUMBNAILS],
-  ],
-];
+/** The commands that make the site, in the repository: each must pass. */
+export const COMMANDS = {
+  "npm ci": ["npm", "ci"],
+  "aula build": ["./node_modules/.bin/aula", "build", "dist", "--json-metadata", METADATA, "--thumbnails", THUMBNAILS],
+} as const;
 
 /** The name of the thumbnail of `video` with the bytes `png`: `<video>-<hash>.png`, where the hash
  * is the first 8 hex digits of the SHA-256 of the bytes. */

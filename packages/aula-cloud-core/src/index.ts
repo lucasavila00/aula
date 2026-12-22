@@ -38,6 +38,7 @@ export {
   readLiteStart,
   readMetadata,
   readPlayerMessage,
+  sentenceTexts,
 } from "./contract.ts";
 export type { ContractAula, Read } from "./contract.ts";
 export { Parsers } from "./parsers.ts";

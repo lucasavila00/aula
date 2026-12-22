@@ -202,9 +202,9 @@ interface SiteResult {
   site: string;
   /** The ids of the videos of the site. */
   videos: string[];
-  /** What the step `narration` reads from the metadata file: the aula version, the videos and the
-   * cue keys (docs/contracts/build-play.md). */
-  script: Pick<BuildBuilt, "aula" | "videos" | "cues">;
+  /** What the step `narration` reads from the metadata file: the videos and the cue keys
+   * (docs/contracts/build-play.md). */
+  script: Pick<BuildBuilt, "videos" | "cues">;
 }
 
 /** The result of the step `narration`: the narrators of each video, with their cues in R2. */

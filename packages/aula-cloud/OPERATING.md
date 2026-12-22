@@ -452,7 +452,7 @@ A page reads the D1 database many times. When the database is far from the peopl
 | The logs of the Worker     | `npx wrangler tail aula-cloud`, with the two Cloudflare settings in the environment.                                                                                                                                                                                                |
 | The logs of `wrangler dev` | Its output.                                                                                                                                                                                                                                                                         |
 
-For each pushed commit, the site Container runs `npm ci` and `aula build`. The narration step reads the script and checks the cue cache. If cues are missing, a separate Container runs `aula narrate` without the repository.
+For each pushed commit, one Container with 4 CPUs runs `npm ci` and `aula build`. If R2 does not have all the cues, the same Container then runs `aula narrate` for the missing cues.
 
 ```
 aula-cloud build finance@1a2b3c4: Container start 2.1 s
@@ -474,7 +474,7 @@ The pipeline shows the time and result of each step. Retry from narration to reu
 | `aula <version> does not write contract 1: use @beff/aula-cli <first> or later`                                        | The repository pins an aula older than `<first>`, the first release that writes contract 1.        | Update `@beff/aula-cli` (and `@beff/aula`) in the repository to `<first>` or later, then push. |
 | `aula <version> writes contract <n>: this install reads up to <m>: update aula-cloud`                                   | The repository pins an aula with a newer contract.                                                   | Update `@beff/aula-cloud` to a release that reads that contract, then deploy.                  |
 
-A build has the deadlines of [Limits](#limits), and the app does not start it again by itself. A person or an agent retries a pipeline by hand with **Retry** on its page or the commit page, or with the MCP tool `retry(pipeline)`. The Worker logs a JSON line at the end of each step of a build (`"message": "aula-cloud build step"`, with the repository, the commit, the step and its milliseconds), and one at the end of the build (`"aula-cloud build ended"`). `wrangler tail` and the Workers logs show them. The Container has no Internet and no token: it reads only the commit, npm's registry and the hosted files through the Worker, and asks the Worker for the speech of the cloud voice.
+A build has the deadlines of [Limits](#limits), and the app does not start it again by itself. A person or an agent retries a pipeline by hand with **Retry** on its page or the commit page, or with the MCP tool `retry(pipeline)`. The Worker logs a JSON line at the end of each step of a build (`"message": "aula-cloud build step"`, with the repository, the commit, the step and its milliseconds), and one at the end of the build (`"aula-cloud build ended"`). `wrangler tail` and the Workers logs show them. The Container has no Internet and no token: it reads only the commit, npm's registry and the hosted files through the Worker, and asks the Worker for the speech of the missing cues after the site is stored.
 
 ## What R2 holds
 
