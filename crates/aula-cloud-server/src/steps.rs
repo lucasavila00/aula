@@ -2,9 +2,8 @@
 
 use std::time::{Duration, Instant};
 
+use aula_cloud_contract::BuildStep;
 use tokio::sync::watch;
-
-use crate::pages::props::BuildStep;
 
 /// Measures the steps of a build.
 #[derive(Default)]

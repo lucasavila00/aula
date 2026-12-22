@@ -64,7 +64,7 @@
 //! # Tests
 //!
 //! `src/pages/tests.rs` sends the requests of the web app to a project with a version and a draft. It also
-//! compares the pages with those that the web app declares (`packages/aula-cloud-core/src/app.ts`).
+//! checks that each page of `aula-cloud-contract` has a handler.
 //!
 //! `src/builds/tests.rs` builds a repository from the push to the player, publishes it, and reads its cards
 //! over MCP. It starts `target/aula`: run `pnpm build:aula` first, then `pnpm test cloud-build`.

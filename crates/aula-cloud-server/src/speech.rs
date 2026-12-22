@@ -9,6 +9,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use aula_cloud_build::{Failure, Metadata, MissingCue, Site};
+use aula_cloud_contract::NarratorPick;
 use aula_site::catalog::{self, NarrationLanguage, Provider};
 use axum::Router;
 use axum::body::Bytes;
@@ -21,7 +22,6 @@ use tokio::net::TcpListener;
 
 use crate::answer::text;
 use crate::making::stopped;
-use crate::pages::props::NarratorPick;
 use crate::server::Server;
 use crate::session::parameter;
 use crate::settings::Settings;

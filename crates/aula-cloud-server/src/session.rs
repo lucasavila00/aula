@@ -6,13 +6,13 @@ use std::fmt::Write as _;
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use aula_inertia::{Action, Reply, Request, away};
+use aula_cloud_contract::SignOut;
+use aula_inertia::{Reply, Request, away};
 use axum::extract::{RawQuery, State};
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::Response;
 use base64::Engine as _;
 use base64::prelude::BASE64_URL_SAFE_NO_PAD;
-use serde::Deserialize;
 use sha2::{Digest as _, Sha256};
 use url::form_urlencoded;
 
@@ -96,12 +96,6 @@ pub async fn callback(
     set_cookie(&server, answer.headers_mut(), LOGIN, "", "/callback", 0)?;
     Ok(answer)
 }
-
-/// The body of the action **Sign out**: nothing.
-#[derive(Deserialize)]
-pub struct SignOut {}
-
-pub const SIGN_OUT: Action<SignOut> = Action::new("/actions/sign-out");
 
 /// The action **Sign out** of the web app: ends the session here and at the issuer, which comes
 /// back to the app. With an issuer that has no sign-out, the browser goes to `/signed-out`: the app

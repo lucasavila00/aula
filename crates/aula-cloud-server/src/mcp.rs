@@ -6,6 +6,7 @@
 use std::fmt::Write as _;
 use std::sync::Arc;
 
+use aula_cloud_contract::{BuildState, BuildStep, ChangeState};
 use aula_git_server::{DraftState, RepositoryId, Version};
 use aula_site::catalog;
 use axum::http::request::Parts;
@@ -28,7 +29,6 @@ use crate::answer::Failure;
 use crate::oauth::Person;
 use crate::pages::changes::plural;
 use crate::pages::drafts::draft_href;
-use crate::pages::props::{BuildState, BuildStep, ChangeState};
 use crate::pages::view::{Project, is_behind, reading};
 use crate::records::{Build, clean_name, current, name_of};
 use crate::server::Server;

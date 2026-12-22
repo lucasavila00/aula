@@ -7,12 +7,12 @@
 //! | `/r/<repository>/@<commit>/` | The first page of the site of that build |
 
 use aula_cloud_build::Root;
+use aula_cloud_contract::{VideoPath, VideoProps, VideoQuery};
 use aula_git_server::CommitId;
 use aula_inertia::{Reply, Request, redirect};
 
 use super::WebApp;
 use super::drafts::whole;
-use super::props::{VideoPath, VideoProps, VideoQuery};
 use super::view::{View, missing, project_href};
 use crate::answer::Failure;
 use crate::grants::frame_url;

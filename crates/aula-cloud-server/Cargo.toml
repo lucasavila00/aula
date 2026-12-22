@@ -10,6 +10,7 @@ license.workspace = true
 [dependencies]
 aula-cdn.workspace = true
 aula-cloud-build.workspace = true
+aula-cloud-contract.workspace = true
 aula-git-server.workspace = true
 aula-inertia.workspace = true
 aula-site.workspace = true
@@ -37,7 +38,6 @@ tower = { version = "0.5", default-features = false, features = ["util"] }
 url = { version = "2", features = ["serde"] }
 
 [dev-dependencies]
-schemars = "1"
 ssri = "9"
 
 # The tests use it in a file of crates/aula-cloud-build, which cargo-shear does not read.

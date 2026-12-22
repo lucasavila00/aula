@@ -15,6 +15,7 @@
 # aula-git-server (the git server of aula-cloud, a native library), aula-cloud-build (the build runner of
 # aula-cloud: the packages, the program and the limits of one build),
 # aula-inertia (the server half of Inertia for axum: the pages and the actions of a web app),
+# aula-cloud-contract (the pages and the actions of aula-cloud, in Rust and in TypeScript),
 # aula-cloud-server (the server of aula-cloud outside Cloudflare),
 # phonon-native-en (the speech server: a program of its own, that no other crate uses).
 [workspace]
@@ -33,6 +34,7 @@ aula-bench = { path = "crates/aula-bench" }
 aula-build = { path = "crates/aula-build" }
 aula-cdn = { path = "crates/aula-cdn" }
 aula-cloud-build = { path = "crates/aula-cloud-build" }
+aula-cloud-contract = { path = "crates/aula-cloud-contract" }
 aula-mobject = { path = "crates/aula-mobject" }
 aula-diagnostic = { path = "crates/aula-diagnostic" }
 aula-stage = { path = "crates/aula-stage" }

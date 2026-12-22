@@ -5,6 +5,7 @@
 
 use std::sync::Arc;
 
+use aula_cloud_contract::AuthorizeProps;
 use aula_inertia::page_here;
 use axum::body::to_bytes;
 use axum::extract::{Request, State};
@@ -16,7 +17,6 @@ use super::MOST_BYTES;
 use super::client::{Client, is_loopback};
 use crate::answer::{Failure, found, text};
 use crate::issuer::{Issuer, Refused};
-use crate::pages::props::AuthorizeProps;
 use crate::pages::{PAGES, WebApp};
 use crate::server::Server;
 use crate::session::{cookie, id_of, now, parameter, random};

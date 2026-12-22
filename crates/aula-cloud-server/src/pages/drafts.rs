@@ -3,15 +3,15 @@
 
 use std::collections::HashMap;
 
+use aula_cloud_contract::{
+    BranchPath, BranchProps, BranchRow, BranchVideo, BranchVideoPath, BranchesProps, CommitDetail,
+    CommitPath, CommitProps, CommitRow, CommitsProps, CommitsQuery, DiffFrom, PageView,
+    RepositoryPath, VideoDiffProps, ViewQuery,
+};
 use aula_git_server::{CommitId, DraftState, Version};
 use aula_inertia::{Reply, Request, redirect};
 
 use super::WebApp;
-use super::props::{
-    self, BranchPath, BranchProps, BranchRow, BranchVideo, BranchVideoPath, BranchesProps,
-    CommitDetail, CommitPath, CommitProps, CommitRow, CommitsProps, CommitsQuery, DiffFrom,
-    PageView, RepositoryPath, VideoDiffProps, ViewQuery,
-};
 use super::view::{
     Project, View, behind, iso_time, links_of, missing, project_href, reading, relative_time,
     squashed_of,
@@ -22,13 +22,13 @@ const COMMITS_PER_PAGE: usize = 30;
 
 pub fn draft_href(repository: &str, branch: &str) -> String {
     let path = BranchPath { repository: repository.to_owned(), branch: branch.to_owned() };
-    props::DRAFT.href(&path, &ViewQuery::default())
+    aula_cloud_contract::DRAFT.href(&path, &ViewQuery::default())
 }
 
 fn video_href(repository: &str, branch: &str, video: &str) -> String {
     let (repository, branch) = (repository.to_owned(), branch.to_owned());
     let path = BranchVideoPath { repository, video: video.to_owned(), branch };
-    props::DRAFT_VIDEO.href(&path, &())
+    aula_cloud_contract::DRAFT_VIDEO.href(&path, &())
 }
 
 /// The heading of Changes: "version 3", or "nothing" for a draft with no published base.
@@ -42,11 +42,11 @@ fn state_of(
     versions: &[Version],
     branch: &str,
     head: &CommitId,
-) -> props::DraftState {
+) -> aula_cloud_contract::DraftState {
     match project.refs.state(versions, branch, head) {
-        DraftState::Open => props::DraftState::Open,
-        DraftState::Published => props::DraftState::Published,
-        DraftState::Closed => props::DraftState::Closed,
+        DraftState::Open => aula_cloud_contract::DraftState::Open,
+        DraftState::Published => aula_cloud_contract::DraftState::Published,
+        DraftState::Closed => aula_cloud_contract::DraftState::Closed,
     }
 }
 
@@ -236,7 +236,7 @@ pub async fn commits(
     })
 }
 
-fn row_of(commit: &aula_git_server::Commit, check: props::Check) -> CommitRow {
+fn row_of(commit: &aula_git_server::Commit, check: aula_cloud_contract::Check) -> CommitRow {
     CommitRow {
         hash: commit.id.to_string(),
         message: commit.message.clone(),
