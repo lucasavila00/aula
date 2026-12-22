@@ -159,7 +159,7 @@ async fn asked(server: &Server, query: Option<&str>) -> Result<(Client, Asked), 
         state: value("state").unwrap_or_default(),
         code_challenge: value("code_challenge"),
     };
-    let wrong = if !value("resource").is_none_or(|resource| server.is_mcp(&resource)) {
+    let wrong = if !server.asks_for_mcp(query.unwrap_or_default().as_bytes()) {
         let reason = "The resource parameter must name exactly one configured protected resource";
         Some(("invalid_target", reason.to_owned()))
     } else {
@@ -230,9 +230,8 @@ async fn decide(
             state: asked.state,
             code_challenge: asked.code_challenge,
         };
-        let mut answer = found(&asked.back(server, &[("error", "access_denied")]))?;
-        answer.headers_mut().append(header::SET_COOKIE, step_cookie(&key, "", 0)?);
-        return Ok(answer);
+        let denied = asked.back(server, &[("error", "access_denied")]);
+        return Ok(goes(&denied, [step_cookie(&key, "", 0)?])?);
     }
     let (state, next_browser, verifier) = (random()?, random()?, random()?);
     let url = Issuer::discover(&server.settings, &server.http).await?.sign_in(&state, &verifier);
@@ -254,11 +253,8 @@ async fn decide(
     if moved.rows_affected() == 0 {
         return Err(USED);
     }
-    let mut answer = found(url.as_str())?;
-    answer.headers_mut().append(header::SET_COOKIE, step_cookie(&key, "", 0)?);
-    let cookie = step_cookie(&next_key, &next_browser, STEP_SECONDS)?;
-    answer.headers_mut().append(header::SET_COOKIE, cookie);
-    Ok(answer)
+    let next = step_cookie(&next_key, &next_browser, STEP_SECONDS)?;
+    Ok(goes(url.as_str(), [step_cookie(&key, "", 0)?, next])?)
 }
 
 /// `/callback` of the sign-in of a client: takes the tokens of the code of the issuer, and gives the
@@ -303,7 +299,8 @@ async fn signed_in(
     let code = parameter(query, "code").filter(|_| parameter(query, "error").is_none());
     let Some(code) = code else {
         let reason = format!("the sign-in at {} failed", settings.issuer);
-        return Err(asked.refused(server, "access_denied", &reason));
+        let failed = [("error", "access_denied"), ("error_description", &*reason)];
+        return Ok(goes(&asked.back(server, &failed), [step_cookie(&key, "", 0)?])?);
     };
     let issuer = Issuer::discover(settings, &server.http).await?;
     let tokens = match issuer.tokens(&code, &verifier).await? {
@@ -354,8 +351,15 @@ async fn signed_in(
     .execute(&mut *change)
     .await?;
     change.commit().await?;
-    let mut answer = found(&asked.back(server, &[("code", &code)]))?;
-    answer.headers_mut().append(header::SET_COOKIE, step_cookie(&key, "", 0)?);
+    Ok(goes(&asked.back(server, &[("code", &code)]), [step_cookie(&key, "", 0)?])?)
+}
+
+/// The end of a step: the browser goes to `url` with `cookies`. The URL can have a code: no cache keeps it.
+fn goes<const N: usize>(url: &str, cookies: [HeaderValue; N]) -> Result<Response, Failure> {
+    let mut answer = found(url)?;
+    let headers = answer.headers_mut();
+    headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    headers.extend(cookies.map(|cookie| (header::SET_COOKIE, cookie)));
     Ok(answer)
 }
 

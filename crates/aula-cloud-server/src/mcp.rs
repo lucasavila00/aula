@@ -40,9 +40,18 @@ const REPOSITORY_RULE: &str =
 
 /// The service of `/mcp`.
 pub fn service(server: Arc<Server>) -> StreamableHttpService<Tools, NeverSessionManager> {
+    let app = &server.settings.app.root;
+    // `rmcp` lets an origin with no port match each port.
+    let port = app.port_or_known_default().unwrap_or_default();
     let config = StreamableHttpServerConfig::default()
         .with_legacy_session_mode(false)
-        .with_allowed_hosts([server.settings.app.host.clone()]);
+        .with_allowed_hosts([server.settings.app.host.clone()])
+        // A page of another site cannot call the tools: the MCP specification asks for this check.
+        .with_allowed_origins([format!(
+            "{}://{}:{port}",
+            app.scheme(),
+            app.host_str().unwrap_or_default()
+        )]);
     let tools = Tools { server };
     StreamableHttpService::new(move || Ok(tools.clone()), Arc::default(), config)
 }
