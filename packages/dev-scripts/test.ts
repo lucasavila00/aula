@@ -9,7 +9,6 @@
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
-import { cargoEnv } from "../aula-engine/scripts/cargo-env.ts";
 import { TARGET_ARGS } from "./program-target.ts";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
@@ -78,8 +77,7 @@ let failed = false;
 for (const suite of suites) {
   console.log(`\n== ${suite.name}: ${suite.command} ${suite.args.join(" ")}`);
   const start = performance.now();
-  const env = suite.command === "cargo" ? { ...process.env, ...cargoEnv(root, process.env) } : process.env;
-  const options = { cwd: suite.cwd, stdio: "inherit", env } as const;
+  const options = { cwd: suite.cwd, stdio: "inherit" } as const;
   const before = suite.before == null ? null : spawnSync("pnpm", [suite.before], options);
   const run = before == null || before.status === 0 ? spawnSync(suite.command, suite.args, options) : before;
   const seconds = ((performance.now() - start) / 1000).toFixed(1);

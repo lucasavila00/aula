@@ -6,7 +6,6 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { cargoEnv } from "../../aula-engine/scripts/cargo-env.ts";
 import type { Bitmap } from "../../aula-cli/test/png.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
@@ -19,7 +18,6 @@ export function drawFrame(scene: Uint8Array, frame: number, width: number, heigh
   const args = ["run", "--release", "--locked", "--quiet", "-p", "aula-bench", "--bin", "frame", "--"];
   const run = spawnSync("cargo", [...args, file, String(width), String(height), String(frame)], {
     cwd: ROOT,
-    env: { ...process.env, ...cargoEnv(ROOT, process.env) },
     maxBuffer: width * height * 4 + 1024,
   });
   if (run.status !== 0)

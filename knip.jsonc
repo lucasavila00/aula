@@ -6,7 +6,7 @@
     "uv",
     // The program tests read the videos that `aula export` writes with ffprobe and ffmpeg.
     "ffmpeg",
-    // The cargo commands of the scripts use sccache when it is installed (cargo-env.ts).
+    // `pnpm install` asks if sccache is installed (sccache-config.ts).
     "sccache",
     // The engine build asks rustc for its sysroot, to remap the paths of the standard library.
     "rustc",

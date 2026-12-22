@@ -15,7 +15,6 @@ import { spawn } from "node:child_process";
 import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
 
-import { cargoEnv } from "../aula-engine/scripts/cargo-env.ts";
 import { COMPONENT_OUTPUTS } from "../aula-engine/scripts/components.ts";
 
 type Command = { command: string; args: string[]; cwd: string; env?: Record<string, string> | null | undefined };
@@ -33,7 +32,7 @@ const missing = hasCargo
 const skipComponents = missing.length > 0 && (process.env["CI"] ?? "") === "";
 const pnpm = (script: string): Command => ({ command: "pnpm", args: ["--silent", script], cwd: root });
 // Clippy and rustdoc link nothing, so they use the target of the machine and need no library of V8.
-const rustEnv = hasCargo ? { ...cargoEnv(root, process.env), RUSTY_V8_SKIP_DOWNLOAD: "1" } : {};
+const rustEnv = hasCargo ? { RUSTY_V8_SKIP_DOWNLOAD: "1" } : {};
 const cargo = (...args: string[]): Command => ({ command: "cargo", args, cwd: root, env: rustEnv });
 
 const rust: Check[] = hasCargo
