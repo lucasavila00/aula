@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
-import type { EnvCapability } from "../src/capabilities.ts";
+import type { EnvCapability, RepositoryModulesCapability } from "../src/capabilities.ts";
 import type { NarratorCapability } from "aula-voice";
 import type { SpawnCapability } from "aula-project/node";
 import type { FsCapability } from "aula-voice/node";
@@ -26,6 +26,7 @@ import type { TexCapability, AssetsCapability, RunStorageCapability } from "aula
 import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
 import { stillClock } from "./fixtures/clock.ts";
+import { nodeModules } from "../src/node-modules.ts";
 
 /** The root bag of a test. */
 const tested = await nodeEngine();
@@ -52,6 +53,7 @@ type Caps = Capabilities<
   | NarratorCapability
   | EnvCapability
   | FsCapability
+  | RepositoryModulesCapability
   | RunStorageCapability
   | LogCapability
   | SpawnCapability
@@ -72,6 +74,7 @@ async function withCaps<T>(
     | ClockCapability
     | EnvCapability
     | FsCapability
+    | RepositoryModulesCapability
     | RunStorageCapability
     | LogCapability
     | SpawnCapability
@@ -81,6 +84,7 @@ async function withCaps<T>(
     clock: { ...stillClock, now },
     env: { variables: {}, temp: work, cores: parallelism, freeMemory: () => Number.POSITIVE_INFINITY },
     fs: testFs,
+    repositoryModules: nodeModules,
     log: collectingLog(out, err),
     spawn: () => {
       throw new Error("check-series tests do not spawn");
@@ -106,7 +110,13 @@ async function withCaps<T>(
 /** `aula check --json` on `repository`, as the CLI runs it: its exit code. */
 function checkJson(
   capabilities: Capabilities<
-    AssetsCapability | ClockCapability | NarratorCapability | FsCapability | RunStorageCapability | LogCapability
+    | AssetsCapability
+    | ClockCapability
+    | NarratorCapability
+    | FsCapability
+    | RepositoryModulesCapability
+    | RunStorageCapability
+    | LogCapability
   >,
   repository: string,
 ): Promise<number> {
@@ -266,6 +276,7 @@ async function gatedCheck(
     | ClockCapability
     | EnvCapability
     | FsCapability
+    | RepositoryModulesCapability
     | RunStorageCapability
     | LogCapability
     | SpawnCapability
@@ -275,6 +286,7 @@ async function gatedCheck(
     clock: { ...stillClock, now: () => now },
     env: { variables: {}, temp: workFolder.path, cores: 4, freeMemory: () => Number.POSITIVE_INFINITY },
     fs: testFs,
+    repositoryModules: nodeModules,
     log,
     spawn: () => {
       throw new Error("check-series tests do not spawn");

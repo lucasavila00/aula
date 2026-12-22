@@ -21,6 +21,7 @@ import { getCueBuildMemoized, cueKeyOf, type NarratorCapability, warpedSpeech } 
 import type { FsCapability } from "aula-voice/node";
 import { texts } from "aula-video";
 
+import type { RepositoryModulesCapability } from "./capabilities.ts";
 import { withRepository } from "./workspace-load.ts";
 
 /** The cues of the voice of aula-cloud that a build makes at the same time. */
@@ -53,7 +54,7 @@ async function answer(
 }
 
 export async function listCues(
-  capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability>,
+  capabilities: Capabilities<AssetsCapability | FsCapability | RepositoryModulesCapability | RunStorageCapability>,
   cwd: string,
   folder: string,
   includeDrafts: boolean,

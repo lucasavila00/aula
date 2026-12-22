@@ -18,10 +18,11 @@ import type { FsCapability } from "aula-voice/node";
 import type { SpawnCapability } from "aula-project/node";
 import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
-import type { EnvCapability } from "../src/capabilities.ts";
+import type { EnvCapability, RepositoryModulesCapability } from "../src/capabilities.ts";
 import { checkRepository } from "../src/commands.ts";
 import { collectingLog, oneNarrator, testFs } from "./fixtures/capabilities.ts";
 import { stillClock } from "./fixtures/clock.ts";
+import { nodeModules } from "../src/node-modules.ts";
 
 /** The root bag of a test. */
 const tested = await nodeEngine();
@@ -42,6 +43,7 @@ async function checkSnapshot(
     | ClockCapability
     | EnvCapability
     | FsCapability
+    | RepositoryModulesCapability
     | RunStorageCapability
     | LogCapability
     | SpawnCapability
@@ -51,6 +53,7 @@ async function checkSnapshot(
     clock: stillClock,
     env: { variables: {}, temp: work.path, cores: 4, freeMemory: () => Number.POSITIVE_INFINITY },
     fs: testFs,
+    repositoryModules: nodeModules,
     log: collectingLog(out, err),
     spawn: () => {
       throw new Error("check snapshot tests do not spawn");

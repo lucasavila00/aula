@@ -9,30 +9,33 @@ import type { Writable } from "node:stream";
 
 import type { Capabilities } from "@beff/diy";
 
+import type { AssetsCapability, RunStorageCapability } from "aula-engine";
 import type { SpawnCapability } from "aula-project/node";
 import type { FsCapability } from "aula-voice/node";
 
 import type { Clip, Pictures } from "./capabilities.ts";
-import type { render as renderTypes } from "./generated/aula-render.js";
+import type { Player } from "./generated/interfaces/exports/aula-render-render.js";
 import { ffmpegFed } from "./media.ts";
-import { render } from "./render-errors.ts";
+import { getRendererMemoized } from "./renderer.ts";
 
-/** What a render task uses of `TaskCapabilities`: the files and child processes (ffmpeg). */
-type RenderCapabilities = Capabilities<FsCapability | SpawnCapability>;
-/** The files. */
-type FileCapabilities = Capabilities<FsCapability>;
+/** What the pictures use of `TaskCapabilities`: the files, and the renderer of the worker. */
+type PictureCapabilities = Capabilities<AssetsCapability | FsCapability | RunStorageCapability>;
+/** What a clip uses besides: child processes (ffmpeg). */
+type ClipCapabilities = Capabilities<AssetsCapability | FsCapability | RunStorageCapability | SpawnCapability>;
 
 /** The player of the scene file `scene`. */
-async function player(capabilities: FileCapabilities, scene: string): Promise<renderTypes.Player> {
+async function player(capabilities: PictureCapabilities, scene: string): Promise<Player> {
+  const render = await getRendererMemoized(capabilities);
   return render.Player.load(new Uint8Array(await capabilities.fs.readFile(scene)));
 }
 
 /** Writes the pictures of the page of `job`: each tile as `<out>/<folder>/<name>.png`, and the
  * sheet `<out>/<folder>/<file>` that tiles them `cols`×`rows` with their names. Returns the sheet
  * path. The sheet tiles the pictures that the renderer drew, with no PNG decode. */
-export async function pictures(capabilities: FileCapabilities, job: Pictures): Promise<string> {
+export async function pictures(capabilities: PictureCapabilities, job: Pictures): Promise<string> {
   // The worker runs many tasks: `using` gives the scene's memory back to the renderer when the
   // task ends, also after an error. A `DisposableStack` does the same for the pictures.
+  const render = await getRendererMemoized(capabilities);
   using scene = await player(capabilities, job.scene);
   using drawn = new DisposableStack();
   const { page } = job;
@@ -76,7 +79,7 @@ async function write(stdin: Writable, chunk: Uint8Array): Promise<boolean> {
  * scene frame of each video frame (`job.frames`), with the caption of that frame over it (the
  * engine's commands, drawn after the frame as the player draws them), encoded by ffmpeg with the
  * arguments that the engine's export plan gives (`job.ffmpeg`). */
-export async function clip(capabilities: RenderCapabilities, job: Clip): Promise<void> {
+export async function clip(capabilities: ClipCapabilities, job: Clip): Promise<void> {
   await capabilities.fs.mkdir(path.dirname(job.out), { recursive: true });
   using scene = await player(capabilities, job.scene);
   const { width, height } = job;

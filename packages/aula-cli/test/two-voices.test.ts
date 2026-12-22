@@ -15,7 +15,7 @@ import { Capabilities } from "@beff/diy";
 import { fakeThreads, renderReply } from "./fixtures/test-pool.ts";
 import { expect, test } from "vitest";
 
-import type { EnvCapability, ThreadCapability } from "../src/capabilities.ts";
+import type { EnvCapability, RepositoryModulesCapability, ThreadCapability } from "../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
 import type { TexCapability, AssetsCapability, RunStorageCapability } from "aula-engine";
 import { stillClock } from "./fixtures/clock.ts";
@@ -23,6 +23,7 @@ import { collectingLog, testFs } from "./fixtures/capabilities.ts";
 import { check, preview, timeline } from "../src/commands.ts";
 import { fixtureVideo } from "./repository-video.ts";
 import { nodeEngine } from "@beff/aula/node";
+import { nodeModules } from "../src/node-modules.ts";
 
 /** The root bag of a test. */
 const tested = await nodeEngine();
@@ -33,9 +34,12 @@ const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
  * as the CLI loads a repository: this shell package may not import the userspace example
  * (boundary.test.ts), so the repository goes through its bundle and no import names it. */
 async function voicePhonon(): Promise<ResolvedVideo> {
-  const caps = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
+  const caps = Capabilities.create<
+    AssetsCapability | FsCapability | RepositoryModulesCapability | RunStorageCapability | TexCapability
+  >({
     ...tested,
     fs: testFs,
+    repositoryModules: nodeModules,
   });
   const project = (await fixtureVideo(caps, ROOT, path.join(ROOT, "fixtures"), "voice-phonon")).video;
   expect(project.theme.narration.narrator).toBe("phonon/maeve");
@@ -55,6 +59,7 @@ type Draw =
   | ClockCapability
   | EnvCapability
   | FsCapability
+  | RepositoryModulesCapability
   | LogCapability
   | NarratorCapability
   | ThreadCapability;
@@ -102,6 +107,7 @@ function capabilities(state: ReturnType<typeof counting>, out: string[], temp: s
     clock: stillClock,
     env: { variables: {}, temp, cores: 1, freeMemory: () => Number.POSITIVE_INFINITY },
     fs: testFs,
+    repositoryModules: nodeModules,
     log: collectingLog(out, out),
     narrator: state.narrators,
     ...fakeThreads(renderReply).run,

@@ -22,7 +22,7 @@ import { type Speech, type Narrator, type NarratorCapability } from "aula-voice"
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
-import type { EnvCapability, ThreadCapability } from "../src/capabilities.ts";
+import type { EnvCapability, RepositoryModulesCapability, ThreadCapability } from "../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
 import { stillClock } from "./fixtures/clock.ts";
 import { collectingLog, fakeNarrator, oneNarrator, testFs } from "./fixtures/capabilities.ts";
@@ -36,6 +36,7 @@ import { threads } from "./fixtures/test-pool.ts";
 import { exportFormat, run as runCommand } from "../src/run.ts";
 import { EN, lazy, resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
+import { nodeModules } from "../src/node-modules.ts";
 
 /** The root bag of a test. */
 const tested = await nodeEngine();
@@ -418,6 +419,7 @@ test.skipIf(!media && process.env["CI"] == null)(
       | ClockCapability
       | EnvCapability
       | FsCapability
+      | RepositoryModulesCapability
       | HttpCapability
       | RunStorageCapability
       | LogCapability
@@ -428,6 +430,7 @@ test.skipIf(!media && process.env["CI"] == null)(
       clock: stillClock,
       env: { variables: {}, temp, cores: 2, freeMemory: () => Number.POSITIVE_INFINITY },
       fs: { ...testFs, writeFile },
+      repositoryModules: nodeModules,
       http: noHttp,
       log: collectingLog(out, out),
       spawn,
@@ -546,6 +549,7 @@ test.skipIf(!media && process.env["CI"] == null)(
       | ClockCapability
       | EnvCapability
       | FsCapability
+      | RepositoryModulesCapability
       | HttpCapability
       | RunStorageCapability
       | LogCapability
@@ -558,6 +562,7 @@ test.skipIf(!media && process.env["CI"] == null)(
       clock: stillClock,
       env: { variables: {}, temp, cores: 2, freeMemory: () => Number.POSITIVE_INFINITY },
       fs: testFs,
+      repositoryModules: nodeModules,
       http: noHttp,
       log: collectingLog(out, out),
       spawn,
@@ -667,6 +672,7 @@ test.skipIf(!media && process.env["CI"] == null)(
       | ClockCapability
       | EnvCapability
       | FsCapability
+      | RepositoryModulesCapability
       | HttpCapability
       | RunStorageCapability
       | LogCapability
@@ -679,6 +685,7 @@ test.skipIf(!media && process.env["CI"] == null)(
       clock: stillClock,
       env: { variables: {}, temp, cores: 2, freeMemory: () => Number.POSITIVE_INFINITY },
       fs: testFs,
+      repositoryModules: nodeModules,
       http: noHttp,
       log: collectingLog([], []),
       spawn,
@@ -782,6 +789,7 @@ test.skipIf(!media && process.env["CI"] == null)(
       | ClockCapability
       | EnvCapability
       | FsCapability
+      | RepositoryModulesCapability
       | HttpCapability
       | RunStorageCapability
       | LogCapability
@@ -792,6 +800,7 @@ test.skipIf(!media && process.env["CI"] == null)(
       clock: stillClock,
       env: { variables: {}, temp, cores: 2, freeMemory: () => Number.POSITIVE_INFINITY },
       fs: testFs,
+      repositoryModules: nodeModules,
       http: noHttp,
       log: collectingLog(out, out),
       spawn,
@@ -839,6 +848,7 @@ test.skipIf(!media && process.env["CI"] == null)(
       | ClockCapability
       | EnvCapability
       | FsCapability
+      | RepositoryModulesCapability
       | HttpCapability
       | RunStorageCapability
       | LogCapability
@@ -856,6 +866,7 @@ test.skipIf(!media && process.env["CI"] == null)(
       clock: stillClock,
       env: { variables: {}, temp, cores: 2, freeMemory: () => Number.POSITIVE_INFINITY },
       fs: testFs,
+      repositoryModules: nodeModules,
       http: noHttp,
       log: collectingLog(out, out),
       spawn,
@@ -927,6 +938,7 @@ test.skipIf(!media && process.env["CI"] == null)(
       | ClockCapability
       | EnvCapability
       | FsCapability
+      | RepositoryModulesCapability
       | HttpCapability
       | RunStorageCapability
       | LogCapability
@@ -937,6 +949,7 @@ test.skipIf(!media && process.env["CI"] == null)(
       clock: stillClock,
       env: { variables: {}, temp, cores: 2, freeMemory: () => Number.POSITIVE_INFINITY },
       fs: testFs,
+      repositoryModules: nodeModules,
       http: noHttp,
       log: collectingLog(out, out),
       spawn,
@@ -983,6 +996,7 @@ test("export stops at check on an open move", async () => {
     | ClockCapability
     | EnvCapability
     | FsCapability
+    | RepositoryModulesCapability
     | HttpCapability
     | RunStorageCapability
     | LogCapability
@@ -995,6 +1009,7 @@ test("export stops at check on an open move", async () => {
     clock: stillClock,
     env: { variables: {}, temp: os.tmpdir(), cores: 1, freeMemory: () => Number.POSITIVE_INFINITY },
     fs: testFs,
+    repositoryModules: nodeModules,
     http: noHttp,
     log: collectingLog(out, out),
     spawn,
@@ -1044,6 +1059,7 @@ test("export stops at check on an error of a rule of the theme (#1330)", async (
     | ClockCapability
     | EnvCapability
     | FsCapability
+    | RepositoryModulesCapability
     | HttpCapability
     | RunStorageCapability
     | LogCapability
@@ -1056,6 +1072,7 @@ test("export stops at check on an error of a rule of the theme (#1330)", async (
     clock: stillClock,
     env: { variables: {}, temp: os.tmpdir(), cores: 1, freeMemory: () => Number.POSITIVE_INFINITY },
     fs: testFs,
+    repositoryModules: nodeModules,
     http: noHttp,
     log: collectingLog(out, out),
     spawn,
@@ -1101,6 +1118,7 @@ test("a video path that does not end in .mp4 is an error before the narration", 
     | ClockCapability
     | EnvCapability
     | FsCapability
+    | RepositoryModulesCapability
     | HttpCapability
     | RunStorageCapability
     | LogCapability
@@ -1113,6 +1131,7 @@ test("a video path that does not end in .mp4 is an error before the narration", 
     clock: stillClock,
     env: { variables: {}, temp: os.tmpdir(), cores: 1, freeMemory: () => Number.POSITIVE_INFINITY },
     fs: testFs,
+    repositoryModules: nodeModules,
     http: noHttp,
     log: collectingLog(out, out),
     spawn,

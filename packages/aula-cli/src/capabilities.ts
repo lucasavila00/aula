@@ -8,9 +8,10 @@ import type { Worker, WorkerOptions } from "node:worker_threads";
 
 import type { NarratorCapability } from "aula-voice";
 import type { FsCapability } from "aula-voice/node";
-import type { HostedFile, Overlay, Sheet } from "aula-engine";
+import type { AssetsCapability, HostedFile, Overlay, RunStorageCapability, Sheet } from "aula-engine";
 import type { LogCapability } from "aula-engine/capability";
-import type { SpawnCapability } from "aula-project/node";
+import type { ImportMap } from "aula-project";
+import type { LoadModule, SpawnCapability } from "aula-project/node";
 
 /** Watches the files of `folder` (`node:fs` `watch`): calls `changed` with the path of the file each
  * time a file changes, or with `folder` when the change has no file name. */
@@ -19,6 +20,23 @@ export type WatchCapability = Capability<"watch", WatchLike>;
 
 /** Starts a worker thread (`new Worker`): the Node transport of the worker pool. */
 export type ThreadCapability = Capability<"thread", (entry: URL, options: WorkerOptions) => Worker>;
+
+/** What the bundler uses of `esbuild-wasm`. */
+export type Esbuild = Pick<typeof import("esbuild-wasm"), "build" | "stop">;
+
+/** How a run bundles a repository and loads the modules of its bundle, which has one file for each
+ * part. */
+export interface RepositoryModules {
+  /** Starts esbuild. */
+  readonly esbuild: () => Promise<Esbuild>;
+  /** The folder where the files of each bundle get a folder of their own. */
+  readonly folder: string;
+  /** The URL of the module of each package that aula provides to the videos. */
+  readonly provided: ImportMap;
+  /** Imports a file of a bundle by its URL, with the files that it imports. */
+  readonly load: LoadModule;
+}
+export type RepositoryModulesCapability = Capability<"repositoryModules", RepositoryModules>;
 
 /** One job of the renderer: one contact sheet of a chapter (`previewPlan` of the engine),
  * with its scene file and the folder of the pictures of the chapter. */
@@ -61,7 +79,10 @@ interface EnvLike {
 }
 export type EnvCapability = Capability<"env", EnvLike>;
 
-/** What a task of the worker pool may use in Node (pool-worker.ts gives it): files, the log, the
- * narrator of its worker and child processes (ffmpeg). It has no thread, so a task cannot make a
+/** What a task of the worker pool may use in Node (pool-worker.ts gives it): aula's files and the
+ * values of its worker (the renderer), files, the log, the narrator of its worker and child
+ * processes (ffmpeg). It has no thread, so a task cannot make a
  * pool, put a task on it and wait for it. */
-export type TaskCapabilities = Capabilities<FsCapability | LogCapability | NarratorCapability | SpawnCapability>;
+export type TaskCapabilities = Capabilities<
+  AssetsCapability | FsCapability | LogCapability | NarratorCapability | RunStorageCapability | SpawnCapability
+>;

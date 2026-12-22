@@ -18,8 +18,7 @@ import type { Bundler, Tree } from "aula-project";
 import { diskPath } from "aula-project/node";
 import type { FsCapability } from "aula-voice/node";
 
-/** What the bundler uses of `esbuild-wasm`. */
-type Esbuild = Pick<typeof import("esbuild-wasm"), "build" | "stop">;
+import type { Esbuild, RepositoryModulesCapability } from "./capabilities.ts";
 
 /** A Node `Bundler` that builds with the esbuild that `load` gives, loaded on its first build.
  * Its close stops that esbuild. */
@@ -35,8 +34,10 @@ export function nodeBundler(load: () => Promise<Esbuild>): Bundler & AsyncDispos
 }
 
 /** The bundler of this run: esbuild-wasm, stopped when the run closes. */
-export function getBundlerMemoized(capabilities: Capabilities<RunStorageCapability>): Bundler {
-  return once(capabilities, "bundler", () => nodeBundler(() => import("esbuild-wasm")));
+export function getBundlerMemoized(
+  capabilities: Capabilities<RepositoryModulesCapability | RunStorageCapability>,
+): Bundler {
+  return once(capabilities, "bundler", () => nodeBundler(() => capabilities.repositoryModules.esbuild()));
 }
 
 /** A `Tree` backed by `folder` on disk, plus `diskPath` to map workspace-relative paths (the

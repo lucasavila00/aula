@@ -33,11 +33,11 @@ import { loadProject, loadVideos, workspaceHost } from "aula-project";
 import { writtenBundle } from "aula-project/node";
 import { plainFrames } from "aula-video";
 
-import { render } from "../src/generated/aula-render.js";
+import { getRendererMemoized } from "../src/renderer.ts";
 import type { FsCapability } from "aula-voice/node";
 import { decodePng } from "./png.ts";
 import { testFs, lineLog, silentLog } from "./fixtures/capabilities.ts";
-import type { EnvCapability, ThreadCapability } from "../src/capabilities.ts";
+import type { EnvCapability, RepositoryModulesCapability, ThreadCapability } from "../src/capabilities.ts";
 import { threads } from "./fixtures/test-pool.ts";
 import { stillClock } from "./fixtures/clock.ts";
 import { renderPictures } from "../src/render.ts";
@@ -45,9 +45,11 @@ import { resolveRepositoryProjects } from "../src/workspace-load.ts";
 import { nodeBundler, nodeTree } from "../src/bundler.ts";
 import { lazy, resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
+import { nodeModules } from "../src/node-modules.ts";
 
 /** The root bag of a test. */
 const tested = await nodeEngine();
+const render = await getRendererMemoized(tested);
 
 const theme: ThemePart = {
   picture: {
@@ -130,10 +132,16 @@ test(
     const fixtures = fileURLToPath(new URL("../../../fixtures", import.meta.url));
     const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
     const capabilities = Capabilities.create<
-      AssetsCapability | FsCapability | RunStorageCapability | LogCapability | TexCapability
+      | AssetsCapability
+      | FsCapability
+      | RepositoryModulesCapability
+      | RunStorageCapability
+      | LogCapability
+      | TexCapability
     >({
       ...tested,
       fs: testFs,
+      repositoryModules: nodeModules,
       log: lineLog([], null),
     });
     const resolved = await resolveRepositoryProjects(capabilities, fixtures, false);

@@ -23,7 +23,7 @@ import { afterAll, beforeAll, describe, expect, test } from "vitest";
 
 import { type PageData, PROVIDED_IMPORTS, VIEWS } from "aula-project";
 import { assetCache, hostedFiles } from "aula-voice/node";
-import type { HostedFilesCapability, WatchCapability } from "../../src/capabilities.ts";
+import type { HostedFilesCapability, RepositoryModulesCapability, WatchCapability } from "../../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
 import { stillClock } from "../fixtures/clock.ts";
 import { lineLog, testFs } from "../fixtures/capabilities.ts";
@@ -32,6 +32,7 @@ import { buildSite } from "../../src/build.ts";
 import { serve } from "../../src/dev/server.ts";
 import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
+import { nodeModules } from "../../src/node-modules.ts";
 
 /** The root bag of a test. */
 const tested = await nodeEngine();
@@ -165,6 +166,7 @@ describe("aula dev", () => {
       | AssetsCapability
       | ClockCapability
       | FsCapability
+      | RepositoryModulesCapability
       | HostedFilesCapability
       | RunStorageCapability
       | LogCapability
@@ -174,6 +176,7 @@ describe("aula dev", () => {
       ...tested,
       clock: stillClock,
       fs: testFs,
+      repositoryModules: nodeModules,
       log: lineLog(lines, null),
       watch: (folder) => {
         watched.push(folder);
@@ -295,6 +298,7 @@ describe("aula dev", () => {
       | AssetsCapability
       | ClockCapability
       | FsCapability
+      | RepositoryModulesCapability
       | HostedFilesCapability
       | RunStorageCapability
       | LogCapability
@@ -304,6 +308,7 @@ describe("aula dev", () => {
       ...tested,
       clock: stillClock,
       fs: testFs,
+      repositoryModules: nodeModules,
       log: lineLog(lines, null),
       watch: () => ({ close: () => undefined }),
       hostedFiles: (files) => Promise.resolve(files.map((file) => new TextEncoder().encode(`voice ${file.path}`))),
@@ -357,6 +362,7 @@ describe("aula dev", () => {
       | AssetsCapability
       | ClockCapability
       | FsCapability
+      | RepositoryModulesCapability
       | HostedFilesCapability
       | RunStorageCapability
       | LogCapability
@@ -373,6 +379,7 @@ describe("aula dev", () => {
         },
       },
       fs: testFs,
+      repositoryModules: nodeModules,
       log: lineLog(lines, lines),
       watch: (_folder, listener) => {
         changed = listener;
@@ -495,10 +502,17 @@ describe("aula dev in fixtures", () => {
   beforeAll(async () => {
     suiteRun = await videoRun(await nodeEngine());
     const base = Capabilities.create<
-      AssetsCapability | FsCapability | HttpCapability | RunStorageCapability | LogCapability | TexCapability
+      | AssetsCapability
+      | FsCapability
+      | RepositoryModulesCapability
+      | HttpCapability
+      | RunStorageCapability
+      | LogCapability
+      | TexCapability
     >({
       ...tested,
       fs: testFs,
+      repositoryModules: nodeModules,
       http: (at, init) => fetch(at, init?.headers == null ? {} : { headers: init.headers }),
       log: lineLog(lines, lines),
     });

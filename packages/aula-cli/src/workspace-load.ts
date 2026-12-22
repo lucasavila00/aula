@@ -1,7 +1,7 @@
 // Load the videos of a repository the way the page does: from the canonical `WorkspaceBundle` of the
-// synthetic entry that its `aula.json` declares, split at each `import()` (ADR 16). Node is the
+// synthetic entry that its `aula.json` declares, split at each `import()` (ADR 16). The host is the
 // compiler frontend: it bundles the repository with esbuild, writes the files to a scratch folder and
-// imports them. Every command loads the repository through `withRepository`, which keeps the one bundle and
+// imports them (`repositoryModules`). Every command loads the repository through `withRepository`, which keeps the one bundle and
 // its scratch files for the run in `runStorage`.
 //
 // The host reads the files of the repository for `exists` and `media`, and names each file of the
@@ -9,8 +9,6 @@
 // files of the tree through the source map of the bundle. One resolver turns a repository folder into
 // the list of videos; the engine's `run-videos` filters drafts.
 
-import { existsSync } from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -19,7 +17,6 @@ import type { LazyVideo, NarrationLanguage } from "@beff/aula";
 
 import {
   bundleWorkspace,
-  type ImportMap,
   partFindings,
   repositoryWarnings,
   declaredEntryTree,
@@ -56,6 +53,7 @@ import {
 } from "aula-engine";
 
 import { getBundlerMemoized, nodeTree, type NodeTree } from "./bundler.ts";
+import type { RepositoryModulesCapability } from "./capabilities.ts";
 
 import { tempFolder } from "./temp.ts";
 import { repositoryHost } from "./video.ts";
@@ -180,21 +178,9 @@ export async function invalidateRepository(
   }
 }
 
-const player = (): ImportMap => {
-  // Prefer the CLI's bundled public entries (published CLI has no `@beff/aula` dependency);
-  // fall back to the workspace packages when running from sources.
-  const here = path.dirname(fileURLToPath(import.meta.url));
-  const built = existsSync(path.join(here, "aula.js"));
-  const aula = built ? pathToFileURL(path.join(here, "aula.js")).href : import.meta.resolve("@beff/aula");
-  const method = built
-    ? pathToFileURL(path.join(here, "aula-method.js")).href
-    : new URL("../../aula-method/src/index.ts", import.meta.url).href;
-  return { "@beff/aula": aula, "@beff/aula-method": method };
-};
-
 /** Builds and writes the bundle of the repository `folder` for the scratch folder of a prepared repository. */
 async function prepareRepository(
-  capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability>,
+  capabilities: Capabilities<AssetsCapability | FsCapability | RepositoryModulesCapability | RunStorageCapability>,
   folder: string,
   tree: NodeTree,
   modules: DeclaredModules,
@@ -208,7 +194,7 @@ async function prepareRepository(
   );
   if (bundled._tag === "Left") return bundled;
   const { bundle, inputs } = bundled.right;
-  const scratch = await tempFolder(capabilities, path.join(os.tmpdir(), "aula-workspace-"));
+  const scratch = await tempFolder(capabilities, path.join(capabilities.repositoryModules.folder, "aula-workspace-"));
   const scratchPath = scratch.path;
   let closed = false;
   const close = async (): Promise<void> => {
@@ -221,8 +207,8 @@ async function prepareRepository(
       capabilities,
       path.join(scratchPath, "bundle"),
       bundle.files,
-      player(),
-      (url) => import(url),
+      capabilities.repositoryModules.provided,
+      capabilities.repositoryModules.load,
       (at, map) => {
         getSourceMapsMemoized(capabilities).add(pathToFileURL(at).href, map, SOURCE_PREFIX);
         getSourceMapsMemoized(capabilities).add(at, map, SOURCE_PREFIX);
@@ -242,7 +228,7 @@ async function prepareRepository(
 /** The bundle of the repository of `folder`: one time in the run for its declared modules, with its
  * files written to a scratch folder and mapped back through their source maps. */
 async function getPreparedRepository(
-  capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability>,
+  capabilities: Capabilities<AssetsCapability | FsCapability | RepositoryModulesCapability | RunStorageCapability>,
   folder: string,
   tree: NodeTree,
   treeRoot: string,
@@ -262,7 +248,7 @@ async function getPreparedRepository(
  * no `aula.json`, `bad-entry` naming its `aula.json` when a declared entry or theme module does
  * not exist, and the errors of the bundle. The bundle is built one time in the run. */
 export async function withRepository<T>(
-  capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability>,
+  capabilities: Capabilities<AssetsCapability | FsCapability | RepositoryModulesCapability | RunStorageCapability>,
   repository: string,
   folder: string,
   includeDrafts: boolean,
@@ -410,7 +396,7 @@ export function selectVideo(built: Pick<BuiltRepository, "workspace" | "run">): 
 /** The one video of a command of `folder`, loaded through `withRepository` and picked by the engine's
  * `run-videos` only (`selectVideo`). Throws Problems when the repository or the pick fails. */
 export async function pickVideo(
-  capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability>,
+  capabilities: Capabilities<AssetsCapability | FsCapability | RepositoryModulesCapability | RunStorageCapability>,
   repository: string,
   folder: string,
   options: RepositoryLoadOptions & VideoPickOptions,
@@ -523,7 +509,7 @@ export async function repositoryLayoutWarnings(
 /** The findings of the lazy parts of the listed videos `ids` of `repository`, by id (ADR 16):
  * `repositoryPartFindingsOf` on the bundle of `repository`. It loads the chapters of `ids` only. */
 export async function repositoryPartFindings(
-  capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability>,
+  capabilities: Capabilities<AssetsCapability | FsCapability | RepositoryModulesCapability | RunStorageCapability>,
   repository: string,
   includeDrafts: boolean,
   ids: readonly string[],
@@ -568,7 +554,7 @@ interface ResolvedRepository {
  * `chapter-static-import` errors (ADR 16). An empty `projects` means every video was a draft. The
  * bundle keeps the drafts, and the page leaves them out unless `includeDrafts`. */
 export async function resolveRepositoryProjects(
-  capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability>,
+  capabilities: Capabilities<AssetsCapability | FsCapability | RepositoryModulesCapability | RunStorageCapability>,
   repository: string,
   includeDrafts: boolean,
 ): Promise<Either<Diagnostic[], ResolvedRepository>> {

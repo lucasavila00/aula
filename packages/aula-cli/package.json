@@ -40,19 +40,21 @@
     "prepare": "beff -p beff.json",
     "build:parsers": "beff -p beff.json",
     "build": "pnpm --filter @beff/aula-player build && node scripts/bundle.ts",
+    "build:files": "node scripts/build-files.ts",
     "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo",
     "prepack": "node ../dev-scripts/prepack.ts",
     "postpack": "node ../dev-scripts/postpack.ts"
   },
   "devDependencies": {
     "@beff/aula": "workspace:*",
+    "@beff/client": "^1.0.1",
+    "@beff/diy": "^0.0.39",
     "aula-cloud-core": "workspace:*",
     "aula-engine": "workspace:*",
-    "aula-voice": "workspace:*",
     "aula-music": "workspace:*",
-    "aula-video": "workspace:*",
     "aula-project": "workspace:*",
-    "@beff/client": "^1.0.1",
-    "@beff/diy": "^0.0.39"
+    "aula-video": "workspace:*",
+    "aula-voice": "workspace:*",
+    "path-browserify": "^1.0.1"
   }
 }

@@ -20,7 +20,7 @@ import { assetCache, CUE_TASK } from "aula-voice/node";
 import { expect, test } from "vitest";
 
 import { pooledNarrators } from "../src/aula-voice.ts";
-import type { EnvCapability, ThreadCapability } from "../src/capabilities.ts";
+import type { EnvCapability, RepositoryModulesCapability, ThreadCapability } from "../src/capabilities.ts";
 import type { NarratorCapability } from "aula-voice";
 import type { FsCapability } from "aula-voice/node";
 import type { RunStorageCapability, TexCapability, AssetsCapability } from "aula-engine";
@@ -30,6 +30,7 @@ import { checkRepository } from "../src/commands.ts";
 import { fakeThreads, type Reply, threads } from "./fixtures/test-pool.ts";
 import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
+import { nodeModules } from "../src/node-modules.ts";
 
 /** The root bag of a test. */
 const tested = await nodeEngine();
@@ -39,9 +40,12 @@ const SERIES = path.join(ROOT, "fixtures/series");
 const VIDEOS = ["start-here", "next-steps", "wip"];
 const ASSETS = assetCache(process.env, os.homedir());
 
-const files = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
+const files = Capabilities.create<
+  AssetsCapability | FsCapability | RepositoryModulesCapability | RunStorageCapability | TexCapability
+>({
   ...tested,
   fs: testFs,
+  repositoryModules: nodeModules,
 });
 
 /** The threads of a pool of `cores` workers, and the `runStorage` that keeps it. */

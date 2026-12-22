@@ -33,6 +33,8 @@ import { exportAudio } from "../../aula-video/src/export.ts";
 import { fixtureVideo } from "./fixture-video.ts";
 import { loudness, truePeak } from "./loudness.ts";
 import { nodeEngine } from "@beff/aula/node";
+import type { RepositoryModulesCapability } from "../../aula-cli/src/capabilities.ts";
+import { nodeModules } from "../../aula-cli/src/node-modules.ts";
 
 /** The root bag of a test. */
 const tested = await nodeEngine();
@@ -49,9 +51,12 @@ const VOICES = [
   { voice: "aula/dora-pt", language: "pt-br", folder: "fixtures/language-pt-br", video: "language-pt-br" },
 ] as const;
 
-const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
+const capabilities = Capabilities.create<
+  AssetsCapability | FsCapability | RepositoryModulesCapability | RunStorageCapability | TexCapability
+>({
   ...tested,
   fs: { ...fs, existsSync, statSync, readFileSync },
+  repositoryModules: nodeModules,
 });
 
 test.each(VOICES)(

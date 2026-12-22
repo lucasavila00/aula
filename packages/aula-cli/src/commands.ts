@@ -68,12 +68,13 @@ import { PoolFailure, thumbnailModule, thumbnailScene } from "aula-project";
 import { stillPng } from "./still-png.ts";
 import { diskPath, type SpawnCapability } from "aula-project/node";
 import type { FsCapability } from "aula-voice/node";
-import type { EnvCapability, ThreadCapability } from "./capabilities.ts";
+import type { EnvCapability, RepositoryModulesCapability, ThreadCapability } from "./capabilities.ts";
 
 import { duration, ffmpeg, hasAudio } from "./media.ts";
 import { exportHost } from "./export-host.ts";
 import { narrate } from "./narrate.ts";
-import { renderClip, RENDERER, renderPictures } from "./render.ts";
+import { renderClip, renderPictures } from "./render.ts";
+import { RENDERER } from "./renderer.ts";
 import { Parsers } from "./parsers.ts";
 
 import { tempFolder } from "./temp.ts";
@@ -335,7 +336,13 @@ async function checkProjectLines(
  * `thumbnails`, it keeps the thumbnail scene of each checked video in that map. */
 export async function checkRepository(
   capabilities: Capabilities<
-    AssetsCapability | ClockCapability | NarratorCapability | FsCapability | RunStorageCapability | LogCapability
+    | AssetsCapability
+    | ClockCapability
+    | NarratorCapability
+    | FsCapability
+    | RunStorageCapability
+    | LogCapability
+    | RepositoryModulesCapability
   >,
   cwd: string,
   folder: string,
@@ -756,7 +763,7 @@ async function thumbnailFile(
   const engine = await getEngineMemoized(capabilities);
   const file = engine.engine.previewThumbnailFile(out);
   await capabilities.fs.mkdir(path.dirname(file), { recursive: true });
-  await capabilities.fs.writeFile(file, stillPng(drawn.right));
+  await capabilities.fs.writeFile(file, await stillPng(capabilities, drawn.right));
   return { _tag: "Right", right: file };
 }
 

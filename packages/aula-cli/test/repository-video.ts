@@ -8,11 +8,12 @@ import { type AssetsCapability, type Host, Problems, type RunStorageCapability }
 import type { FsCapability } from "aula-voice/node";
 
 import { selectVideo, withRepository } from "../src/workspace-load.ts";
+import type { RepositoryModulesCapability } from "../src/capabilities.ts";
 
 /** The video `id` (or the one video) of the repository `folder`, with its chapters, and the host of its
  * files. */
 export async function fixtureVideo(
-  capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability>,
+  capabilities: Capabilities<AssetsCapability | FsCapability | RepositoryModulesCapability | RunStorageCapability>,
   cwd: string,
   folder: string,
   id?: string | null | undefined,

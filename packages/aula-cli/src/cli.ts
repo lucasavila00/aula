@@ -40,7 +40,13 @@ import type { Narrators, PhononCapability, NarratorCapability } from "aula-voice
 import type { FsCapability } from "aula-voice/node";
 import type { SpawnCapability } from "aula-project/node";
 
-import type { EnvCapability, HostedFilesCapability, ThreadCapability, WatchCapability } from "./capabilities.ts";
+import type {
+  EnvCapability,
+  HostedFilesCapability,
+  RepositoryModulesCapability,
+  ThreadCapability,
+  WatchCapability,
+} from "./capabilities.ts";
 import { argumentAt, type Args, type CommandName } from "./args.ts";
 import { PACKAGE } from "./package.ts";
 
@@ -119,6 +125,7 @@ const cache = assetCache(process.env, os.homedir());
 const here = fileURLToPath(import.meta.url);
 const install = here.indexOf(`${sep}node_modules${sep}`);
 const { cliVersion } = await import("./package.ts");
+const { nodeModules } = await import("./node-modules.ts");
 // The downloads of the asset cache try each address of the host, in the order of the system's
 // resolver, as a browser does (happy eyeballs): `localhost` of an aula-cloud dev install is ::1
 // first, where it may not listen. Node gives each attempt 250 ms by default, on a timer of this
@@ -143,6 +150,7 @@ type CliCapability =
   | LogCapability
   | NarratorCapability
   | PhononCapability
+  | RepositoryModulesCapability
   | RunStorageCapability
   | SpawnCapability
   | TexCapability
@@ -173,6 +181,7 @@ const capabilities = Capabilities.create<CliCapability>({
     }),
   phonon: requirePhonon,
   tex: { sync: requireTex },
+  repositoryModules: nodeModules,
   clock: {
     now: () => performance.now(),
     wall: () => Date.now(),
