@@ -6,7 +6,7 @@
   "scripts": {
     "storybook": "node build-player-site.ts && storybook dev --port 6006",
     "build-storybook": "node build-player-site.ts && storybook build --output-dir storybook-static",
-    "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo"
+    "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo && tsc --noEmit -p videos --incremental --tsBuildInfoFile node_modules/.cache/typecheck-videos.tsbuildinfo"
   },
   "dependencies": {
     "@beff/diy": "^0.0.39",
@@ -16,11 +16,14 @@
     "aula-engine": "workspace:*"
   },
   "devDependencies": {
-    "@cloudflare/kumo": "2.22.0",
+    "@beff/aula": "workspace:*",
+    "@beff/aula-method": "workspace:*",
     "@storybook/react-vite": "^11.0.5",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "aula-ui": "workspace:*",
+    "example-kit": "workspace:*",
+    "fixture-videos": "workspace:*",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "storybook": "^11.0.5",

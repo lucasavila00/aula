@@ -480,9 +480,12 @@ importers:
         specifier: workspace:*
         version: link:../aula-engine
     devDependencies:
-      '@cloudflare/kumo':
-        specifier: 2.22.0
-        version: 2.22.0(@date-fns/tz@1.5.0)(@phosphor-icons/react@2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.3)(date-fns@4.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)
+      '@beff/aula':
+        specifier: workspace:*
+        version: link:../aula
+      '@beff/aula-method':
+        specifier: workspace:*
+        version: link:../aula-method
       '@storybook/react-vite':
         specifier: ^11.0.5
         version: 11.0.5(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(storybook@11.0.5(@types/react@19.3.3)(prettier@2.8.8)(react@19.3.1))(typescript@7.0.2)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
@@ -495,6 +498,12 @@ importers:
       aula-ui:
         specifier: workspace:*
         version: link:../aula-ui
+      example-kit:
+        specifier: workspace:*
+        version: link:../../examples/example-kit
+      fixture-videos:
+        specifier: workspace:*
+        version: link:../../fixtures
       react:
         specifier: ^19.3.1
         version: 19.3.1

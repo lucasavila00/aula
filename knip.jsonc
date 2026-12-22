@@ -66,6 +66,10 @@
       // build.ts reads the stylesheet that the prepare script of aula-ui builds.
       "ignoreDependencies": ["aula-ui"]
     },
+    "packages/aula-storybook": {
+      // `aula build` loads the videos of the stories by their folder path (build-player-site.ts).
+      "entry": ["videos/index.ts", "videos/theme.ts"]
+    },
     "packages/tts-tests": {
       // Scripts that a person runs by their paths, on the model files.
       "entry": ["scripts/*.ts"]
