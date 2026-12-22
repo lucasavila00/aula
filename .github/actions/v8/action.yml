@@ -36,16 +36,18 @@ runs:
           shasum -a 256 --check SHA256SUMS
         fi
         echo "RUSTY_V8_ARCHIVE=$HOME/.cache/aula/v8" >> "$GITHUB_ENV"
-    # From its source, in about 20 seconds: apt-get took about 15 minutes at times.
+    # musl 1.2.5, from its source: apt-get took about 15 minutes at times. A mirror on GitHub has it,
+    # because musl.libc.org took up to 9 minutes to send this 1 MB.
     - if: runner.os == 'Linux'
       shell: bash
       run: |
         musl=~/.cache/aula/musl
         if [ ! -x "$musl/bin/musl-gcc" ]; then
           cd "$RUNNER_TEMP"
-          curl -sSfL --retry 3 --remote-name https://musl.libc.org/releases/musl-1.2.5.tar.gz
-          echo "a9a118bbe84d8764da0ea0d28b3ab3fae8477fc7e4085d90102b8596fc7c75e4  musl-1.2.5.tar.gz" | sha256sum --check
-          tar -xzf musl-1.2.5.tar.gz && cd musl-1.2.5
+          commit=0784374d561435f7c787a555aeab8ede699ed298
+          curl -sSfL --retry 3 --connect-timeout 10 --max-time 60 --output musl.tar.gz "https://github.com/kraj/musl/archive/$commit.tar.gz"
+          echo "6ad0ee58d5be7b0d8c0f1d8e9773e1d83c761f87c1f527a3e8cdf77128696964  musl.tar.gz" | sha256sum --check
+          tar -xzf musl.tar.gz && cd "musl-$commit"
           ./configure --prefix="$musl" --disable-shared > /dev/null
           make -j4 > /dev/null
           make install > /dev/null
