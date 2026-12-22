@@ -110,10 +110,10 @@
       // 04-unlisted video is in no series: the test shows that a series lists only its imports.
       "entry": [
         "src/pool-worker.ts",
-        // The build with no Node: scripts/build-files.ts bundles these by their paths, and
-        // build-files.test.ts starts the host of the test.
-        "src/build-files/{build-files,globals,node-url}.ts",
-        "test/fixtures/build-files/host.ts",
+        // The commands with no Node: scripts/build-bare.ts bundles these by their paths, and
+        // bare.test.ts starts the host of the test.
+        "src/bare/{run,globals,node-url,node-worker-threads}.ts",
+        "test/fixtures/bare/host.ts",
         "src/*-task.ts",
         "test/fixtures/pool-tasks/*.ts",
         "test/fixtures/check-series/index.ts",

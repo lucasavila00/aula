@@ -1,27 +1,19 @@
-// A host of `build(files, host)` in a bare V8 context, for build-files.test.ts:
-// `node --experimental-vm-modules host.ts <package> <repository> <out>`. The context has only
-// JavaScript, WebAssembly and the functions of `HOST` below. It writes `<out>/site`,
-// `<out>/thumbnails` and `<out>/aula-build.json`. The CDN files are in the asset cache already.
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+// A host of `run(args, host)` in a bare V8 context, for bare.test.ts:
+// `node --experimental-vm-modules host.ts <package> <arg> …` is `aula <arg> …`. The context has only
+// JavaScript, WebAssembly and the functions of `HOST` below.
+import * as fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { createInterface } from "node:readline";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import vm from "node:vm";
 
-import { assetCache } from "aula-voice/node";
+import type { Host } from "../../../src/bare/host.ts";
 
-import type { BuildHost, BuildOutput } from "../../../src/build-files/build-files.ts";
+const [release, ...args] = process.argv.slice(2);
+if (release == null) throw new Error("give the folder of the package");
 
-type Files = Map<string, Uint8Array>;
-/** The exports of the bundle that scripts/build-files.ts makes. */
-interface Entry {
-  build(files: Files, host: BuildHost): Promise<BuildOutput>;
-  cdnFiles(files: Files, host: BuildHost): Promise<{ key: string; sha256: string }[]>;
-}
-
-const [release, repository, out] = process.argv.slice(2);
-if (release == null || repository == null || out == null) throw new Error("give three folders");
-
-/** Each function that the build needs from its host, next to `importModule`. */
+/** The globals of the context (scripts/build-bare.ts lists them). */
 const HOST = {
   encode: (text: string) => new TextEncoder().encode(text),
   encodeInto: (text: string, bytes: Uint8Array) => new TextEncoder().encodeInto(text, bytes),
@@ -66,18 +58,6 @@ vm.runInContext(
 );
 /** Bytes of the context: a `Uint8Array` of this file is another class there. */
 const bytesOf: (bytes: Uint8Array) => Uint8Array = vm.runInContext("(bytes) => new Uint8Array(bytes)", context);
-const files: Files = vm.runInContext("new Map()", context);
-
-const add = (folder: string, at: string): void => {
-  for (const entry of readdirSync(folder, { withFileTypes: true, recursive: true })) {
-    if (!entry.isFile()) continue;
-    const file = path.join(entry.parentPath, entry.name);
-    files.set(path.posix.join(at, path.relative(folder, file)), bytesOf(readFileSync(file)));
-  }
-};
-add(repository, "/repository");
-add(release, "/aula");
-
 /** The URL that `specifier` names in the module at `from`. */
 const resolved = (specifier: string, from: string): string =>
   /^[a-z-]+:/.test(specifier) ? specifier : new URL(specifier, from).href;
@@ -102,27 +82,56 @@ async function importModule(url: string, source: (url: string) => string): Promi
   return module;
 }
 
-const host: BuildHost = {
-  repository: "/repository",
+/** `call` with an error of the context: an `Error` of this file is another class there. */
+const inContext: <A extends unknown[], R>(call: (...args: A) => R) => (...args: A) => R = vm.runInContext(
+  `(call) => (...args) => {
+    try { return call(...args); }
+    catch (error) { throw Object.assign(new Error(error.message), { code: error.code }); }
+  }`,
+  context,
+);
+const kindOf = (entry: fs.Dirent | fs.Stats): "file" | "folder" | "link" => {
+  if (entry.isSymbolicLink()) return "link";
+  return entry.isDirectory() ? "folder" : "file";
+};
+let stdin: AsyncIterator<string> | null | undefined;
+const host: Host = {
+  env: {
+    cwd: process.cwd(),
+    home: os.homedir(),
+    temp: os.tmpdir(),
+    cores: os.availableParallelism(),
+    terminal: process.stderr.isTTY,
+    variables: Object.fromEntries(Object.entries(process.env).map(([name, value]) => [name, value ?? ""])),
+    freeMemory: () => os.freemem(),
+  },
+  stdout: (text) => fs.writeSync(1, text),
+  stderr: (text) => fs.writeSync(2, text),
+  readLine: async () => {
+    stdin ??= createInterface({ input: process.stdin, crlfDelay: Infinity })[Symbol.asyncIterator]();
+    const line = await stdin.next();
+    return line.done === true ? null : line.value;
+  },
+  fs: {
+    readFile: inContext((at) => bytesOf(fs.readFileSync(at))),
+    writeFile: inContext((at, bytes) => fs.writeFileSync(at, bytes)),
+    readdir: inContext((at) =>
+      fs.readdirSync(at, { withFileTypes: true }).map((one) => ({ name: one.name, kind: kindOf(one) })),
+    ),
+    stat: inContext((at) => {
+      const found = fs.statSync(at, { throwIfNoEntry: false });
+      return found == null ? null : { kind: kindOf(found), size: found.size };
+    }),
+    mkdir: inContext((at) => void fs.mkdirSync(at, { recursive: true })),
+    rm: inContext((at) => fs.rmSync(at, { recursive: true, force: true })),
+    rename: inContext((from, to) => fs.renameSync(from, to)),
+    realpath: inContext((at) => fs.realpathSync(at)),
+  },
   importModule: async (url, source) => (await importModule(url, source)).namespace,
 };
-const text = (url: string): string => readFileSync(path.join(release, url.slice("file:///aula/".length)), "utf8");
-// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the exports of scripts/build-files.ts
-const entry = (await importModule("file:///aula/dist/src/build-files.js", text)).namespace as unknown as Entry;
 
-const cache = assetCache(process.env, os.homedir());
-for (const { key, sha256 } of await entry.cdnFiles(files, host)) {
-  files.set(`/aula-cdn/${key}`, bytesOf(readFileSync(path.join(cache, sha256, path.basename(key)))));
-}
-const built = await entry.build(files, host);
-const write = (folder: string, written: Files): void => {
-  for (const [name, bytes] of written) {
-    const file = path.join(folder, name);
-    mkdirSync(path.dirname(file), { recursive: true });
-    writeFileSync(file, bytes);
-  }
-};
-mkdirSync(out, { recursive: true });
-write(path.join(out, "site"), built.site);
-write(path.join(out, "thumbnails"), built.thumbnails);
-writeFileSync(path.join(out, "aula-build.json"), JSON.stringify(built.metadata));
+const url = pathToFileURL(path.join(release, "dist/src/run.js")).href;
+const entry = await importModule(url, (one) => fs.readFileSync(fileURLToPath(one), "utf8"));
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the export of scripts/build-bare.ts
+const { run } = entry.namespace as unknown as { run: (args: readonly string[], host: Host) => Promise<number> };
+process.exitCode = await run(args, host);

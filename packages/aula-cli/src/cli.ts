@@ -22,19 +22,11 @@ import module from "node:module";
 import net from "node:net";
 import { Worker } from "node:worker_threads";
 import os from "node:os";
-import { basename, join, relative, sep } from "node:path";
+import { join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createInterface } from "node:readline";
 
-import type { LazyVideo } from "@beff/aula";
-import type {
-  AssetsCapability,
-  Diagnostic,
-  Either,
-  PinnedFile,
-  RunStorageCapability,
-  TexCapability,
-} from "aula-engine";
+import type { AssetsCapability, Either, PinnedFile, RunStorageCapability, TexCapability } from "aula-engine";
 import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
 import type { Narrators, PhononCapability, NarratorCapability } from "aula-voice";
 import type { FsCapability } from "aula-voice/node";
@@ -68,7 +60,6 @@ const { LOW_PRIORITY } = await import("./pool-node.ts");
 // process that already runs at a lower priority keeps it.
 if (os.getPriority(0) < LOW_PRIORITY) os.setPriority(0, LOW_PRIORITY);
 const { pooledNarrators } = await import("./aula-voice.ts");
-const { tokensFor } = await import("./tokens.ts");
 
 // A closed output pipe (`aula preview … | head -1`) does not stop the work: the command
 // finishes and writes its files. Its later output goes nowhere.
@@ -98,8 +89,7 @@ using output = runLog(
   process.stderr.isTTY,
 );
 
-const { diagnosticsOf, fault, getEngineMemoized, memoryStorage, once, planned, Problems, settled } =
-  await import("aula-engine");
+const { getEngineMemoized, memoryStorage, once, Problems } = await import("aula-engine");
 const { packagedFiles, requireTex } = await import("aula-engine/node");
 
 // The values of this run: the engine, the worker pool, the bundled repositories and the files of
@@ -213,33 +203,12 @@ const capabilities = Capabilities.create<CliCapability>({
   },
 });
 
-const { host } = await import("./video.ts");
-const { selectVideo, withRepository } = await import("./workspace-load.ts");
 const { commandLine } = await import("./args.ts");
-const { checkOptions, diffOptions, repositoryOf, run, buildOptions, devOptions } = await import("./run.ts");
+const { repositoryOf, devOptions } = await import("./run.ts");
+const { prepare, runCommand, runLine, withErrors } = await import("./program.ts");
 
 /** The working directory: the CLI names files from it. */
 const cwd = process.cwd();
-
-async function main(argv: readonly string[]): Promise<number> {
-  const line = commandLine(argv);
-  if (line.kind === "print") {
-    // With no command, the list of the commands is an error: a call with nothing to do.
-    if (line.error) capabilities.log.err(line.text);
-    else capabilities.log.out(line.text);
-    return line.error ? 1 : 0;
-  }
-  if (line.kind === "version") {
-    capabilities.log.out(await cliVersion(capabilities, PACKAGE));
-    return 0;
-  }
-  const { command, args } = line;
-  // With --json, an error that stops the command, from here on, is one JSON object on stdout, not
-  // text. Arguments that do not parse print text: there, --json is not known.
-  if (!args.flags.has("--json")) return await start(command, args);
-  const { runJson } = await import("./problems.ts");
-  return await runJson(capabilities, cwd, basename(repositoryOf(cwd, args)), () => start(command, args));
-}
 
 /** Runs the command `command` with its arguments `args` after the checks of the version: the
  * exit code. */
@@ -252,7 +221,7 @@ async function start(command: CommandName, args: Args): Promise<number> {
   }
   const plan = engine.engine.planCommand(command);
   const version = await cliVersion(capabilities, PACKAGE);
-  const { oneVersion, refreshLatest } = await import("aula-project/node");
+  const { refreshLatest } = await import("aula-project/node");
   // `install` puts the three aula packages at one version: it runs on any versions.
   if (!plan.checksVersion) return installAula(repositoryOf(cwd, args), version, args.flags.has("--dry-run"));
   // The hosted files of the command come from the aula-cloud install of its repository, when its
@@ -266,31 +235,17 @@ async function start(command: CommandName, args: Args): Promise<number> {
   // The out-of-date notice is held before the command starts: it prints last, also after an error.
   const outdated = latest == null ? undefined : engine.engine.updateNotice(command, latest, version);
   if (outdated != null) output.notice(outdated);
-  // The three aula packages have one version, or the command does not run (ADR 15).
-  await oneVersion(capabilities, repositoryOf(cwd, args), version);
-  // A command that narrates starts the voice of the language of its repository at once: its load
-  // overlaps the load of the videos. An error of the repository is the load's to give.
-  if (plan.narrates) void startVoice(repositoryOf(cwd, args));
-  if (latest == null) return runCommand(command, args);
+  await prepare(capabilities, cwd, command, args, version);
+  if (latest == null) return runHere(command, args);
   // `dev` runs until it is stopped: its notice prints before it serves.
   if (command === "dev") output.flush();
   // The request of the latest version runs next to the command, and ends when the command ends.
   const ended = new AbortController();
   const [code] = await Promise.all([
-    runCommand(command, args).finally(() => ended.abort()),
+    runHere(command, args).finally(() => ended.abort()),
     refreshLatest(capabilities, fetch, Date.now(), latest, ended.signal),
   ]);
   return code;
-}
-
-/** Starts the voice of the language that the `aula.json` of `folder` declares
- * (`Narrators.files`): one worker of the pool loads aula-voice of that language. */
-async function startVoice(folder: string): Promise<void> {
-  const { getDeclaredRepositoryMemoized } = await import("aula-project/node");
-  const declared = await settled(getDeclaredRepositoryMemoized(capabilities, cwd, folder));
-  if (declared._tag === "Left" || declared.right == null) return;
-  const { site } = await getEngineMemoized(capabilities);
-  await settled(capabilities.narrator.files(site.defaultVoice(declared.right.language), declared.right.language));
 }
 
 /** Installs aula at `version` in `folder` (`aula install`): it prints each step that was done (or
@@ -304,8 +259,7 @@ async function installAula(folder: string, version: string, dryRun: boolean): Pr
 }
 
 /** Runs the command `command` with its arguments `args`: the exit code. */
-async function runCommand(command: CommandName, args: Args): Promise<number> {
-  const engine = await getEngineMemoized(capabilities);
+async function runHere(command: CommandName, args: Args): Promise<number> {
   if (command === "dev") {
     const options = devOptions(cwd, args);
     const { serve } = await import("./dev/server.ts");
@@ -314,125 +268,14 @@ async function runCommand(command: CommandName, args: Args): Promise<number> {
     await serve(capabilities, { ...options, stop: stop.signal });
     return 0;
   }
-  if (command === "build") {
-    const { runBuild } = await import("./build.ts");
-    const options = buildOptions(cwd, args);
-    return (await runBuild(capabilities, cwd, options)) ? 0 : 1;
-  }
-  if (command === "check") {
-    const { checkRepository } = await import("./commands.ts");
-    const options = checkOptions(cwd, args);
-    return (await checkRepository(
-      capabilities,
-      cwd,
-      options.repository,
-      options.only,
-      options.json,
-      options.includeDrafts,
-      options.video,
-      undefined,
-      options.snapshot,
-    ))
-      ? 0
-      : 1;
-  }
-  if (command === "diff") {
-    const { diffSnapshots } = await import("./commands.ts");
-    const options = diffOptions(cwd, args);
-    return (await diffSnapshots(capabilities, options.base, options.head)) ? 0 : 1;
-  }
-  if (command === "tokens") {
-    const { tokens } = await import("./commands.ts");
-    // With --video, the texts are read with the lexicon of that video, in its language: a test of a
-    // reading. With no --video, --language gives the language, with no lexicon.
-    const given = args.values.get("--language");
-    const videoArg = args.values.get("--video");
-    const language = given == null ? undefined : String(given);
-    const videoId = videoArg == null ? undefined : String(videoArg);
-    const chosen = planned(capabilities, () => engine.engine.tokensLanguage(language, videoId));
-    if (videoId == null) {
-      const read = tokensFor(capabilities, chosen ?? fault("aula tokens needs --language"), {});
-      return (await tokens(capabilities, read, readLines())) ? 0 : 1;
-    }
-    // The lexicon and the language of the video only: no chapter loads.
-    const repository = repositoryOf(cwd, args);
-    const includeDrafts = args.flags.has("--include-drafts");
-    const found = await withRepository(
-      capabilities,
-      cwd,
-      repository,
-      includeDrafts,
-      { rules: true, folderLabel: relative(cwd, repository) || ".", command, only: videoId, one: true },
-      async (built): Promise<Either<Diagnostic[], LazyVideo>> => ({
-        _tag: "Right",
-        right: selectVideo(built),
-      }),
-    );
-    if (found._tag === "Left") throw new Problems(found.left);
-    const video = found.right;
-    const read = tokensFor(capabilities, video.language, video.theme.narration.lexicon);
-    return (await tokens(capabilities, read, readLines())) ? 0 : 1;
-  }
-  // The commands of one video: the video of the repository, or `--video <id>` of its series.
-  const repository = repositoryOf(cwd, args);
-  const includeDrafts = args.flags.has("--include-drafts");
-  const videoArg = args.values.get("--video");
-  const found = await withRepository(
-    capabilities,
-    cwd,
-    repository,
-    includeDrafts,
-    {
-      rules: true,
-      folderLabel: relative(cwd, repository) || ".",
-      command,
-      only: videoArg == null ? undefined : String(videoArg),
-      one: true,
-    },
-    async (built): Promise<Either<Diagnostic[], boolean>> => {
-      const picked = selectVideo(built);
-      // Its chapters load one time, here: a lazy of the scope of the run (ADR 17). A command about
-      // some chapters loads only their modules.
-      const { resolveChapters } = await import("@beff/aula");
-      const { targetChapters } = await import("aula-video");
-      // `preview` takes its out folder first.
-      const targets = command === "preview" ? args.positional.slice(1) : args.positional;
-      const only = command === "export" ? null : targetChapters(capabilities, picked, targets, command === "preview");
-      const video = await resolveChapters(picked, only);
-      const ok = await run(
-        capabilities,
-        cwd,
-        repository,
-        command,
-        video,
-        args.positional,
-        args.flags,
-        args.values,
-        built.host,
-      );
-      return { _tag: "Right", right: ok };
-    },
-  );
-  if (found._tag === "Left") throw new Problems(found.left);
-  return found.right ? 0 : 1;
+  return await runCommand(capabilities, cwd, command, args, readLines);
 }
 
 /** Runs the CLI in the run of its capabilities: print and version need no engine. */
 async function runCli(): Promise<number> {
-  const argv = process.argv.slice(2);
-  const line = commandLine(argv);
-  if (line.kind === "print" || line.kind === "version") return await main(argv);
-  const { videoRun } = await import("@beff/aula");
-  await using _aulaRun = await videoRun(capabilities);
-  try {
-    return await main(argv);
-  } catch (e) {
-    // An error of a user module is at its line, from the working directory.
-    const engine = await getEngineMemoized(capabilities);
-    const text = engine.engine.renderDiagnostics(diagnosticsOf(capabilities, e, host(capabilities, cwd)));
-    if (text !== "") capabilities.log.err(text.trimEnd());
-    return 1;
-  }
+  const line = commandLine(process.argv.slice(2));
+  const run = (): Promise<number> => runLine(capabilities, cwd, line, start);
+  return line.kind === "run" ? await withErrors(capabilities, cwd, run) : await run();
 }
 
 process.exitCode = await runCli();

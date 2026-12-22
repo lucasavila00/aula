@@ -16,7 +16,10 @@ type RenderCapabilities = Capabilities<
 >;
 
 /** The module of the render tasks: the source in a checkout, the compiled file in the npm package. */
-const RENDER_TASK = new URL(import.meta.url.endsWith(".ts") ? "render-task.ts" : "render-task.js", import.meta.url);
+export const RENDER_TASK = new URL(
+  import.meta.url.endsWith(".ts") ? "render-task.ts" : "render-task.js",
+  import.meta.url,
+);
 
 const PICTURES = nodeTask<typeof task.pictures>(RENDER_TASK, "pictures");
 const CLIP = nodeTask<typeof task.clip>(RENDER_TASK, "clip");
