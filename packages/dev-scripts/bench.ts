@@ -38,6 +38,7 @@ import { packagedFiles, requireTex } from "aula-engine/node";
 import { withRepository } from "../aula-cli/src/workspace-load.ts";
 import { voiceNarrator, narratedChapter } from "aula-voice";
 import { videoRun } from "@beff/aula";
+import { nodeModules } from "../aula-cli/src/node-modules.ts";
 
 const root = fileURLToPath(new URL("../..", import.meta.url)).replace(/\/$/, "");
 const CLI = path.join(root, "packages/aula-cli/src/cli.ts");
@@ -52,6 +53,7 @@ const effects = {
   runStorage,
   log,
   fs: nodeFs,
+  repositoryModules: nodeModules,
   assets: {
     ...packagedFiles((url) => fs.readFile(url)),
     hosted: (file: PinnedFile) => hostedBytes(effects, models, null, file),

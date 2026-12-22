@@ -20,14 +20,19 @@ import { repositoryOf } from "../src/run.ts";
 import { pickVideo } from "../src/workspace-load.ts";
 import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
+import type { RepositoryModulesCapability } from "../src/capabilities.ts";
+import { nodeModules } from "../src/node-modules.ts";
 
 /** The root bag of a test. */
 const tested = await nodeEngine();
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
-const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
+const capabilities = Capabilities.create<
+  AssetsCapability | FsCapability | RepositoryModulesCapability | RunStorageCapability | TexCapability
+>({
   ...tested,
   fs: testFs,
+  repositoryModules: nodeModules,
 });
 
 const pick = (repository: string, folder: string) =>

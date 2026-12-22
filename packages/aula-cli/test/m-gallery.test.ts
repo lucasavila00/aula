@@ -19,15 +19,21 @@ import { texts } from "aula-video";
 import type { FsCapability } from "aula-voice/node";
 import { expect, test } from "vitest";
 
-import { render } from "../src/generated/aula-render.js";
+import { getRendererMemoized } from "../src/renderer.ts";
 import { testFs } from "./fixtures/capabilities.ts";
 import { decodePng } from "./png.ts";
 import { fixtureVideo } from "./repository-video.ts";
+import type { RepositoryModulesCapability } from "../src/capabilities.ts";
+import { nodeModules } from "../src/node-modules.ts";
 
 const tested = await nodeEngine();
-const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability>({
+const render = await getRendererMemoized(tested);
+const capabilities = Capabilities.create<
+  AssetsCapability | FsCapability | RepositoryModulesCapability | RunStorageCapability
+>({
   ...tested,
   fs: testFs,
+  repositoryModules: nodeModules,
 });
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));

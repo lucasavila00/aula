@@ -37,7 +37,7 @@ import {
   type TexCapability,
 } from "aula-engine";
 import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
-import { requireTex } from "aula-engine/node";
+import { packagedFiles, requireTex } from "aula-engine/node";
 import { type PhononCapability, voiceNarrator, type NarratorCapability } from "aula-voice";
 import { assetCache, checkVoiceFiles, type FsCapability, hostedBytes, requirePhonon } from "aula-voice/node";
 import { importModule, serveTasks, transferables, type WorkerMessage } from "aula-project";
@@ -80,6 +80,9 @@ const nodeFs = {
 // The tagger of each language loads from the asset cache on its first use only.
 const cache = assetCache(process.env, os.homedir());
 
+/** The files of aula's packages. */
+const packaged = packagedFiles((url) => nodeFs.readFile(url));
+
 /** The capabilities of this worker: the effects of its tasks. */
 type WorkerCapability =
   | AssetsCapability
@@ -103,11 +106,10 @@ const capabilities: Capabilities<WorkerCapability> = Capabilities.create<WorkerC
   },
   fs: nodeFs,
   assets: {
-    packaged: (url) => nodeFs.readFile(new URL(url.href)),
+    packaged: packaged.packaged,
     hosted: (file) => hostedBytes(capabilities, cache, data.cloud, file),
-    // The core modules that the main thread compiled.
-    wasm: async (url) =>
-      data.engine[url.href] ?? fault(`the main thread shares no compiled module ${url.href}`, "report it"),
+    // The core modules of the engine come from the main thread; the renderer is compiled here.
+    wasm: async (url) => data.engine[url.href] ?? (await packaged.wasm(url)),
   },
   tex: { sync: requireTex },
   http: (url, init) => fetch(url, init?.headers == null ? {} : { headers: init.headers }),

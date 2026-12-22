@@ -16,7 +16,7 @@ import { fileURLToPath } from "node:url";
 import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
 import { getEngine } from "aula-engine";
-import { render } from "../aula-cli/src/generated/aula-render.js";
+import { getRendererMemoized } from "../aula-cli/src/renderer.ts";
 import { type Built, CASES, type StressCase, baseline, caseNamed, draw } from "./stress-cases.ts";
 import {
   BUDGET,
@@ -73,6 +73,7 @@ async function point(name: string, n: number, t: number, above: boolean): Promis
   const c = caseNamed(name);
   let stills = 0;
   const bag = await nodeEngine();
+  const render = await getRendererMemoized(bag);
   await using _opened = await videoRun(bag);
   let built: Built;
   if (name === "baseline") built = baseline();

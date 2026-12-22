@@ -34,11 +34,12 @@ import type { FsCapability } from "aula-voice/node";
 import { texts } from "../../aula-video/src/chapters.ts";
 import { fixtureVideo } from "./fixture-video.ts";
 import { pooledNarrators } from "../../aula-cli/src/aula-voice.ts";
-import type { EnvCapability, ThreadCapability } from "../../aula-cli/src/capabilities.ts";
+import type { EnvCapability, RepositoryModulesCapability, ThreadCapability } from "../../aula-cli/src/capabilities.ts";
 import { testStorage } from "../../aula-cli/test/fixtures/test-pool.ts";
 import { ASSETS, sharedStorage, voiceBag } from "../assets.ts";
 import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
+import { nodeModules } from "../../aula-cli/src/node-modules.ts";
 
 /** The root bag of a test. */
 const tested = await nodeEngine();
@@ -47,10 +48,11 @@ const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const FIXTURE = path.join(ROOT, "fixtures/bank-funding-and-solvency");
 
 const files = Capabilities.create<
-  AssetsCapability | FsCapability | RunStorageCapability | LogCapability | TexCapability
+  AssetsCapability | FsCapability | RepositoryModulesCapability | RunStorageCapability | LogCapability | TexCapability
 >({
   ...tested,
   fs: { ...fs, existsSync, statSync, readFileSync },
+  repositoryModules: nodeModules,
   log: { out: () => undefined, write: () => undefined, err: (line) => console.error(line) },
 });
 

@@ -8,7 +8,8 @@
 // - the cloud component: crates/aula-cloud (the world `cloud` of engine.wit) ->
 //   packages/aula-engine/src/cloud/generated, as an `instantiate` function too: the aula-cloud
 //   Worker loads only it (src/cloud/);
-// - the renderer: crates/aula-render -> packages/aula-cli/src/generated.
+// - the renderer: crates/aula-render -> packages/aula-cli/src/generated, as an `instantiate` function
+//   too (src/renderer.ts).
 // It also builds the sampler of the scene (crates/aula-sampler) as a plain core module, with no
 // component: packages/aula-engine/src/generated/sampler.wasm. The render worker of the web app
 // loads it (src/sampler.ts). The native `constants` binary of the engine
@@ -60,6 +61,7 @@ const COMPONENTS: Component[] = [
     crate: "aula-render",
     out: join(ROOT, COMPONENT_OUTPUTS.renderer),
     name: "aula-render",
+    lazy: true,
   },
 ];
 

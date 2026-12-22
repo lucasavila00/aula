@@ -36,14 +36,19 @@ import type { FsCapability } from "aula-voice/node";
 import { texts } from "../../aula-video/src/chapters.ts";
 import { fixtureVideos } from "./fixture-video.ts";
 import { nodeEngine } from "@beff/aula/node";
+import type { RepositoryModulesCapability } from "../../aula-cli/src/capabilities.ts";
+import { nodeModules } from "../../aula-cli/src/node-modules.ts";
 
 /** The root bag of a test. */
 const tested = await nodeEngine();
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
-const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
+const capabilities = Capabilities.create<
+  AssetsCapability | FsCapability | RepositoryModulesCapability | RunStorageCapability | TexCapability
+>({
   ...tested,
   fs: { ...fs, existsSync, readFileSync, statSync },
+  repositoryModules: nodeModules,
 });
 
 /** The errors of a number of a command, by what it is. */

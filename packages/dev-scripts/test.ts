@@ -1,10 +1,10 @@
-// `pnpm test`: the Rust tests, then Vitest, with one summary. Vitest runs its three projects in
+// `pnpm test`: the Rust tests, the tests of the build host, then Vitest, with one summary. Vitest runs its three projects in
 // one run: "node", "dom" and "narration" (reproducibility, the series check on the pool, the same
 // word times of aula-voice in the CLI and in the browser, the clock of each cue is the clock of
 // its speech, and the rate of the estimate). The tests get the model and music files as a
 // user's install does: the product's download puts a missing file in the asset cache (#1530).
 // Agents run this same command. Every suite runs, also after a failure.
-// `pnpm test <suite> [args]` runs one suite (rust or vitest), with the args added to its command:
+// `pnpm test <suite> [args]` runs one suite (rust, build-host or vitest), with the args added to its command:
 // CI runs each suite in its own job. `pnpm test vitest --project narration` runs only the
 // narration tests.
 import { spawnSync } from "node:child_process";
@@ -13,11 +13,25 @@ import { fileURLToPath } from "node:url";
 import { cargoEnv } from "../aula-engine/scripts/cargo-env.ts";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
-// `cargo test --workspace` runs every crate's parallel suite and aula-bench's serial
+// The suite `rust` runs every crate's parallel suite and aula-bench's serial
 // alloc-peak target (`tests/alloc_peak.rs`, harness = false; #616). Do not move peak
 // asserts into unit tests.
 const all: { id: string; name: string; command: string; args: string[]; cwd: string }[] = [
-  { id: "rust", name: "Rust", command: "cargo", args: ["test", "--workspace", "--locked"], cwd: root },
+  // The build host has its own suite: it links V8, and it compares the isolate with the Node CLI.
+  {
+    id: "rust",
+    name: "Rust",
+    command: "cargo",
+    args: ["test", "--workspace", "--exclude", "aula-build", "--locked"],
+    cwd: root,
+  },
+  {
+    id: "build-host",
+    name: "Build host",
+    command: "cargo",
+    args: ["test", "-p", "aula-build", "--locked"],
+    cwd: root,
+  },
   {
     id: "vitest",
     name: "Vitest",

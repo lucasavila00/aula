@@ -1,0 +1,29 @@
+name: Get the library of V8
+description: >
+  The prebuilt library of V8 that crates/aula-build links, from the Actions cache or from the release
+  of rusty_v8, with its SHA-256 checked. The version is that of the `v8` crate in
+  crates/aula-build/Cargo.toml: change the version and the two hashes together.
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      with:
+        path: ~/.cache/aula/v8
+        key: v8-${{ hashFiles('.github/actions/v8/action.yml') }}
+    # The build script of the `v8` crate reads the two files from the folder RUSTY_V8_ARCHIVE, and
+    # then it never downloads.
+    - shell: bash
+      env:
+        RELEASE: https://github.com/denoland/rusty_v8/releases/download/v158.1.0
+      run: |
+        mkdir -p ~/.cache/aula/v8 && cd ~/.cache/aula/v8
+        cat > SHA256SUMS <<'SUMS'
+        c5182b69b5530da17d086a99deb595509af439cc26cc3612713087ebd75b7894  librusty_v8_release_x86_64-unknown-linux-gnu.a.gz
+        b983a214c4ae807bb3cf733ac77f252c2c21f00ec32fd145036dc429db21021f  src_binding_release_x86_64-unknown-linux-gnu.rs
+        SUMS
+        if ! sha256sum --check --quiet SHA256SUMS; then
+          while read -r _ file; do curl -sSfL --remote-name "$RELEASE/$file"; done < SHA256SUMS
+          sha256sum --check SHA256SUMS
+        fi
+        echo "RUSTY_V8_ARCHIVE=$HOME/.cache/aula/v8" >> "$GITHUB_ENV"

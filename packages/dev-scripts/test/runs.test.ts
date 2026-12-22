@@ -33,6 +33,8 @@ import { caseNamed, draw, hostOf } from "../stress-cases.ts";
 import { fixtureVideo } from "./fixture-video.ts";
 import { lazy, resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
+import type { RepositoryModulesCapability } from "../../aula-cli/src/capabilities.ts";
+import { nodeModules } from "../../aula-cli/src/node-modules.ts";
 
 /** The root bag of the tests. */
 const tested = await nodeEngine();
@@ -141,9 +143,12 @@ test("two engine clients one after the other run chapters with objects of their 
   await using firstStorage = memoryStorage();
   await using secondStorage = memoryStorage();
   const bag = (runStorage: typeof firstStorage) =>
-    Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
+    Capabilities.create<
+      AssetsCapability | FsCapability | RepositoryModulesCapability | RunStorageCapability | TexCapability
+    >({
       ...tested,
       fs: { ...fs, existsSync, statSync, readFileSync },
+      repositoryModules: nodeModules,
       runStorage,
     });
   const first = bag(firstStorage);

@@ -35,13 +35,16 @@
     },
     "packages/dev-scripts": {
       // pack-check.sh runs these files by their paths, and a person runs phonon-voices.ts and
-      // cloud-fixtures.ts. Knip finds the files that the root package.json and oxlint.config.ts run.
+      // cloud-fixtures.ts. The tests of crates/aula-build run build-host/speech-fixture.ts, which
+      // bundles speech.ts. Knip finds the files that the root package.json and oxlint.config.ts run.
       "entry": [
         "consumer-pack-check.ts",
         "pack-sizes-check.ts",
         "types-pack-check.ts",
         "phonon-voices.ts",
-        "cloud-fixtures.ts"
+        "cloud-fixtures.ts",
+        "build-host/speech.ts",
+        "build-host/speech-fixture.ts"
       ]
     },
     "packages/aula-cloud": {
@@ -110,6 +113,10 @@
       // 04-unlisted video is in no series: the test shows that a series lists only its imports.
       "entry": [
         "src/pool-worker.ts",
+        // The commands with no Node: scripts/build-bare.ts bundles these by their paths, and
+        // bare.test.ts starts the host of the test. The tests of crates/aula-build run commands.ts.
+        "src/bare/{run,globals,node-url,node-worker-threads}.ts",
+        "test/fixtures/bare/{host,commands}.ts",
         "src/*-task.ts",
         "test/fixtures/pool-tasks/*.ts",
         "test/fixtures/check-series/index.ts",

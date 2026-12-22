@@ -60,7 +60,7 @@ import {
 import { firstParagraph, type LoadedWorkspace, siteCode, type WorkspaceBundle, type LocalVideo } from "aula-project";
 import type { NarratorCapability } from "aula-voice";
 
-import type { EnvCapability, HostedFilesCapability } from "./capabilities.ts";
+import type { EnvCapability, HostedFilesCapability, RepositoryModulesCapability } from "./capabilities.ts";
 import type { ClockCapability, LogCapability } from "aula-engine/capability";
 import type { FsCapability } from "aula-voice/node";
 import { nodeTree } from "./bundler.ts";
@@ -324,7 +324,12 @@ function filesOf(
  * stderr, and the result is false. */
 export async function buildSite(
   capabilities: Capabilities<
-    AssetsCapability | RunStorageCapability | FsCapability | HostedFilesCapability | LogCapability
+    | AssetsCapability
+    | RunStorageCapability
+    | FsCapability
+    | HostedFilesCapability
+    | LogCapability
+    | RepositoryModulesCapability
   >,
   options: BuildArguments,
 ): Promise<boolean> {
@@ -334,7 +339,12 @@ export async function buildSite(
 /** `buildSite`, with what the engine says of the written site; null when a chapter fails. */
 async function writeSite(
   capabilities: Capabilities<
-    AssetsCapability | RunStorageCapability | FsCapability | HostedFilesCapability | LogCapability
+    | AssetsCapability
+    | RunStorageCapability
+    | FsCapability
+    | HostedFilesCapability
+    | LogCapability
+    | RepositoryModulesCapability
   >,
   options: BuildArguments,
 ): Promise<SiteBuilt | null | undefined> {
@@ -406,6 +416,7 @@ type BuildCapabilities = Capabilities<
   | HostedFilesCapability
   | LogCapability
   | NarratorCapability
+  | RepositoryModulesCapability
   | RunStorageCapability
 >;
 
@@ -519,7 +530,7 @@ export async function runBuild(capabilities: BuildCapabilities, cwd: string, opt
         return false;
       }
       const file = path.join(thumbnails, `${video.id}.png`);
-      await capabilities.fs.writeFile(file, stillPng(scene));
+      await capabilities.fs.writeFile(file, await stillPng(capabilities, scene));
       thumbnailPaths.set(video.id, file);
     }
   }

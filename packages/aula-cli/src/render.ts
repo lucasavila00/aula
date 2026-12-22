@@ -16,11 +16,8 @@ type RenderCapabilities = Capabilities<
 >;
 
 /** The module of the render tasks: the source in a checkout, the compiled file in the npm package. */
-const RENDER_TASK = new URL(import.meta.url.endsWith(".ts") ? "render-task.ts" : "render-task.js", import.meta.url);
-
-/** The WebAssembly module of the renderer, next to the module of the render tasks. */
-export const RENDERER = new URL(
-  import.meta.url.endsWith(".ts") ? "generated/aula-render.core.wasm" : "aula-render.core.wasm",
+export const RENDER_TASK = new URL(
+  import.meta.url.endsWith(".ts") ? "render-task.ts" : "render-task.js",
   import.meta.url,
 );
 
