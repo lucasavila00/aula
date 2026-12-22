@@ -41,17 +41,29 @@ import type {
   WatchCapability,
 } from "../capabilities.ts";
 import { getCloud } from "../cloud.ts";
-import { runCommand, runLine, startCommand, withErrors } from "../program.ts";
+import { cliVersion, PACKAGE } from "../package.ts";
+import { printInstall, runCommand, runLine, startCommand, withErrors } from "../program.ts";
 import * as renderTask from "../render-task.ts";
 import { RENDER_TASK } from "../render.ts";
 import { runLog } from "../run-log.ts";
+import { repositoryOf } from "../run.ts";
 import { hostHttp } from "./host-http.ts";
 import { hostFs } from "./host-fs.ts";
 import type { Host } from "./host.ts";
 import { isolateThread } from "./isolate-thread.ts";
 
-/** The commands that start no process. */
-const COMMANDS: readonly CommandName[] = ["build", "check", "dev", "diff", "narrate", "preview", "timeline", "tokens"];
+/** The commands that this entry runs. */
+const COMMANDS: readonly CommandName[] = [
+  "build",
+  "check",
+  "dev",
+  "diff",
+  "install",
+  "narrate",
+  "preview",
+  "timeline",
+  "tokens",
+];
 
 /** The scheme of the modules of `@beff/aula` and `@beff/aula-method` for the videos. */
 const PROVIDED = "aula-provided:";
@@ -172,6 +184,15 @@ export async function run(args: readonly string[], host: Host, provided: Provide
   const start = async (command: CommandName, given: Args): Promise<number> => {
     if (!COMMANDS.includes(command))
       fault(`aula ${command} does not run in this aula yet`, "run it with @beff/aula-cli in Node");
+    // `install` puts the three aula packages at one version: it runs on any versions.
+    if (command === "install") {
+      const version = await cliVersion(capabilities, PACKAGE);
+      const { lines: done, failed } = host.install(repositoryOf(cwd, given), version, given.flags.has("--dry-run"));
+      return printInstall(capabilities, {
+        lines: [...done],
+        failed: failed.map((one) => ({ severity: "error", stack: [], related: [], ...one })),
+      });
+    }
     return await startCommand(capabilities, cwd, command, given, {
       here: fileURLToPath(import.meta.url),
       output,

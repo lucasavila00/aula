@@ -1,106 +1,85 @@
-// The two ways to run a command of aula, for the tests that compare them: `run(args, host)` in a bare
-// V8 context (host.ts), and the Node CLI.
-import { spawn } from "node:child_process";
-import { createHash } from "node:crypto";
+// The commands of aula with no Node (`run(args, host)`) are the commands of the Node CLI: this runs each
+// command line on a host and in Node, and compares stdout, stderr, the exit code and the files. The host
+// is a command: `<host> <arg> …` is `aula <arg> …`. bare.test.ts gives the host in Node (host.ts), and
+// the tests of crates/aula-cli give the aula program: `node commands.ts <program>`.
+import assert from "node:assert/strict";
 import * as fs from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
-import * as consumers from "node:stream/consumers";
-import { fileURLToPath } from "node:url";
 
-const ROOT = fileURLToPath(new URL("../../../../..", import.meta.url));
-const CLI = fileURLToPath(new URL("../../../src/cli.ts", import.meta.url));
-const HOST = fileURLToPath(new URL("host.ts", import.meta.url));
+import { assetCache } from "aula-voice/node";
 
-/** The result of a command. */
-export interface Ran {
-  code: number | null | undefined;
-  stdout: string;
-  stderr: string;
-  /** The SHA-256 of each file that it wrote, by its path. */
-  files: Record<string, string>;
-}
+import { type Command, NO_PROGRAMS, NODE_CLI, ran, repositoryIn } from "./ways.ts";
 
-/** Makes the repository of two-columns in `folder`; `broken` has one say with no text. */
-export async function repositoryIn(folder: string, broken: boolean): Promise<string> {
-  await fs.cp(path.join(ROOT, "fixtures/two-columns"), folder, { recursive: true });
-  await fs.mkdir(path.join(folder, "node_modules"));
-  await fs.symlink(path.join(ROOT, "examples/example-kit"), path.join(folder, "node_modules/example-kit"));
-  await fs.writeFile(
-    path.join(folder, "aula.json"),
-    JSON.stringify({ entry: "./index.ts", theme: "./theme.ts", language: "en" }),
-  );
-  await fs.writeFile(path.join(folder, "theme.ts"), "export default {};\n");
-  if (broken) {
-    const chapter = path.join(folder, "a-bank-in-two-columns.ts");
-    const text = await fs.readFile(chapter, "utf8");
-    await fs.writeFile(chapter, text.replace("say`it owes deposits.`", "say``"));
+/** Compares the commands on `host` with those of the Node CLI. It throws at the first difference. */
+export async function compareCommands(host: Command): Promise<void> {
+  await using work = await fs.mkdtempDisposable(path.join(await fs.realpath(os.tmpdir()), "aula-bare-"));
+  const at = (name: string): string => path.join(work.path, name);
+  const good = await repositoryIn(at("good"), false);
+  const broken = await repositoryIn(at("broken"), true);
+  const out = at("out");
+
+  const inNode = (args: readonly string[], cwd: string, input: string) =>
+    ran(NODE_CLI, args, { cwd, out, input, env: {} });
+  const inBare = (args: readonly string[], cwd: string, input: string) =>
+    ran(host, args, { cwd, out, input, env: { AULA_CACHE: at("cache"), ...NO_PROGRAMS } });
+
+  // The first command of the CLI puts the files of the voice in the asset cache.
+  await inNode(["check"], good, "");
+  // The isolate has the same files, and no kept cue times: it times the cues itself.
+  const cache = assetCache(process.env, os.homedir());
+  await fs.mkdir(at("cache"));
+  for (const name of await fs.readdir(cache)) {
+    if (name !== "cues") await fs.symlink(path.join(cache, name), path.join(at("cache"), name));
   }
-  return folder;
-}
+  const snapshot = at("snapshot.json");
+  await inNode(["check", "--snapshot", snapshot], good, "");
 
-/** The files under `folder`. The times of the metadata of a build are not compared. */
-async function filesOf(folder: string): Promise<Record<string, string>> {
-  const found: Record<string, string> = {};
-  for await (const file of fs.glob("**/*", { cwd: folder, withFileTypes: true })) {
-    if (!file.isFile()) continue;
-    const at = path.join(file.parentPath, file.name);
-    let bytes: Uint8Array | string = await fs.readFile(at);
-    if (file.name === "aula-build.json") bytes = String(bytes).replace(/"times":\{[^}]*\}/, "");
-    found[path.relative(folder, at)] = createHash("sha256").update(bytes).digest("hex");
+  const site = ["--json-metadata", path.join(out, "aula-build.json"), "--thumbnails", path.join(out, "thumbnails")];
+  const cases: { args: string[]; cwd: string; input?: string | null | undefined; code: number; files: number }[] = [
+    { args: [], cwd: good, code: 1, files: 0 },
+    { args: ["--version"], cwd: good, code: 0, files: 0 },
+    { args: ["check", "--help"], cwd: good, code: 0, files: 0 },
+    { args: ["check", "--snapshot", path.join(out, "snapshot.json")], cwd: good, code: 0, files: 1 },
+    { args: ["check"], cwd: broken, code: 1, files: 0 },
+    { args: ["check", "--video", "none", "--json"], cwd: good, code: 1, files: 0 },
+    { args: ["timeline"], cwd: good, code: 0, files: 0 },
+    { args: ["preview", out], cwd: good, code: 0, files: 40 },
+    { args: ["diff", snapshot], cwd: good, code: 0, files: 0 },
+    { args: ["diff", at("none.json")], cwd: good, code: 1, files: 0 },
+    { args: ["build", path.join(out, "site"), ...site], cwd: good, code: 0, files: 80 },
+    { args: ["build", path.join(out, "site"), ...site], cwd: broken, code: 0, files: 1 },
+    {
+      args: ["tokens", "--language", "en"],
+      cwd: good,
+      input: '{"id":"a","text":"It costs $3.50."}\n',
+      code: 0,
+      files: 0,
+    },
+  ];
+  for (const { args, cwd, input, code, files } of cases) {
+    const name = `aula ${args.join(" ")}`;
+    const expected = await inNode(args, cwd, input ?? "");
+    assert.equal(expected.code, code, `the exit code of ${name}`);
+    assert.ok(Object.keys(expected.files).length >= files, `the number of files of ${name}`);
+    assert.deepEqual({ name, ...(await inBare(args, cwd, input ?? "")) }, { name, ...expected });
   }
-  return found;
+
+  assert.deepEqual(await inBare(["check", "--nope"], good, ""), {
+    code: 1,
+    stdout: "",
+    stderr: "error[wrong-argument]: unknown option --nope\nfix: run `aula check --help`\n",
+    files: {},
+  });
+  const exported = await inBare(["export", path.join(out, "a.mp4")], good, "");
+  assert.equal(exported.code, 1);
+  assert.match(exported.stderr, /aula export does not run in this aula yet/);
+  assert.deepEqual(exported.files, {});
 }
 
-/** Runs `node <args>` in `cwd` with `input` on its stdin. It writes its files in `out`, which is not kept. */
-async function ran(
-  args: readonly string[],
-  cwd: string,
-  out: string,
-  input: string,
-  env: Record<string, string>,
-): Promise<Ran> {
-  await fs.mkdir(out);
-  const child = spawn("node", args, { cwd, env: { ...process.env, ...env } });
-  child.stdin.end(input);
-  const closed = Promise.withResolvers<number | null | undefined>();
-  child.on("close", closed.resolve);
-  const [stdout, stderr, code] = await Promise.all([
-    consumers.text(child.stdout),
-    consumers.text(child.stderr),
-    closed.promise,
-  ]);
-  const files = await filesOf(out);
-  await fs.rm(out, { recursive: true });
-  return { code, stdout, stderr, files };
+if (import.meta.main) {
+  const [host] = process.argv.slice(2);
+  if (host == null) throw new Error("usage: node commands.ts <program>");
+  await compareCommands([host]);
+  console.log("each command gives the output, the files and the exit code of the Node CLI");
 }
-
-/** The arguments of `node` that run `aula <args>` with the Node CLI. */
-export const nodeCommand = (args: readonly string[]): string[] => [CLI, ...args];
-
-/** The arguments of `node` that run `aula <args>` in a bare V8 context with the package `release`. */
-export const bareCommand = (release: string, args: readonly string[]): string[] => [
-  "--no-warnings",
-  "--experimental-vm-modules",
-  HOST,
-  release,
-  ...args,
-];
-
-/** Runs `aula <args>` with the Node CLI. */
-export const inNode = (
-  args: readonly string[],
-  cwd: string,
-  out: string,
-  input: string,
-  env: Record<string, string>,
-): Promise<Ran> => ran(nodeCommand(args), cwd, out, input, env);
-
-/** Runs `aula <args>` in a bare V8 context with the package `release` (scripts/build-bare.ts). */
-export const inBare = (
-  release: string,
-  args: readonly string[],
-  cwd: string,
-  out: string,
-  input: string,
-  env: Record<string, string>,
-): Promise<Ran> => ran(bareCommand(release, args), cwd, out, input, env);

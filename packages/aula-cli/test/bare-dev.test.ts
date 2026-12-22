@@ -14,8 +14,8 @@ import type { SiteListJson } from "aula-engine";
 import { expect, test } from "vitest";
 
 import { writeBare } from "../scripts/build-bare.ts";
-import { bareCommand, nodeCommand, repositoryIn } from "./fixtures/bare/commands.ts";
 import { startServer } from "./fixtures/bare/server.ts";
+import { type Command, NODE_CLI, nodeHost, repositoryIn } from "./fixtures/bare/ways.ts";
 
 /** An answer: its headers without the time. */
 interface Got {
@@ -48,11 +48,11 @@ async function ask(port: number, method: string, target: string): Promise<Got> {
 const short = (got: Got): Got =>
   got.body.length < 2000 ? got : { ...got, body: createHash("sha256").update(got.body).digest("hex") };
 
-/** Starts `command` in `cwd`, uses its server as a person does, and gives all that came. */
-async function used(command: readonly string[], cwd: string): Promise<unknown> {
+/** Starts `aula dev` of `command` in `cwd`, uses its server as a person does, and gives all that came. */
+async function used([program, ...given]: Command, cwd: string): Promise<unknown> {
   const chapter = path.join(cwd, "a-bank-in-two-columns.ts");
   const source = await fs.readFile(chapter, "utf8");
-  const child = spawn("node", command, { cwd, stdio: ["ignore", "pipe", "pipe"] });
+  const child = spawn(program, [...given, "dev"], { cwd, stdio: ["ignore", "pipe", "pipe"] });
   await using _stopped = { [Symbol.asyncDispose]: async () => void child.kill("SIGKILL") };
   const closed = once(child, "close");
   const lines: string[] = [];
@@ -127,20 +127,20 @@ test("run(args, host) serves aula dev as the Node CLI", { timeout: 300_000 }, as
   const good = await repositoryIn(at("good"), false);
   await writeBare(at("package"));
 
-  const expected = await used(nodeCommand(["dev"]), good);
+  const expected = await used(NODE_CLI, good);
   expect(expected).toMatchObject({ code: 0, signal: null, errors: [], opened: ": watching\n\n" });
   expect(expected).toHaveProperty("steps.1.0", "data: changed\n\n");
   expect(expected).toMatchObject({
     steps: [{ "GET /": { status: 200, headers: { "cross-origin-embedder-policy": expect.any(String) } } }, {}, {}, {}],
   });
-  expect(await used(bareCommand(at("package"), ["dev"]), good)).toEqual(expected);
+  expect(await used(nodeHost(at("package")), good)).toEqual(expected);
 
   // A port that is in use.
   await using server = await startServer(async (_request, response) => void response.end());
   const busy = ["dev", "--port", new URL(server.url).port];
   const failures = await Promise.all(
-    [nodeCommand(busy), bareCommand(at("package"), busy)].map(async (command) => {
-      const child = spawn("node", command, { cwd: good, stdio: ["ignore", "ignore", "pipe"] });
+    [NODE_CLI, nodeHost(at("package"))].map(async ([program, ...given]) => {
+      const child = spawn(program, [...given, ...busy], { cwd: good, stdio: ["ignore", "ignore", "pipe"] });
       const [parts, [code]] = await Promise.all([child.stderr.setEncoding("utf8").toArray(), once(child, "close")]);
       return { code, stderr: parts.join("") };
     }),

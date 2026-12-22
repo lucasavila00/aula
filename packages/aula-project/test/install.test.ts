@@ -23,6 +23,7 @@ import type { FsCapability } from "aula-voice/node";
 import type { SpawnCapability } from "../src/effects.ts";
 import { install } from "../src/install.ts";
 import { fakeSpawn } from "./fake-spawn.ts";
+import { LOCKFILES, SKILLS, withOldLink, withOwnSkills, writeSkills } from "./install-folders.ts";
 
 const realFs = { ...fs, existsSync, lstatSync, readFileSync, readdirSync, statSync };
 
@@ -46,14 +47,6 @@ async function packageManager(folder: string): Promise<string> {
 }
 
 const temp = () => fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-install-"));
-
-const SKILLS = "node_modules/@beff/aula-method/skills";
-
-/** Writes the skills of `@beff/aula-method` in `folder`, as an install does. */
-async function writeSkills(folder: string): Promise<void> {
-  for (const skill of ["aula-video", "aula-video-research"])
-    await fs.mkdir(path.join(folder, SKILLS, skill), { recursive: true });
-}
 
 /** The two steps that add the packages with `manager` in `folder`. */
 const packages = (folder: string, manager: string, verb: string, exact: string): InstallStep[] =>
@@ -144,11 +137,7 @@ test("an empty folder: two runs, a tsconfig.json and a wait for the skills", asy
 test("a folder with the skills and an old link: the link is removed and made again, the tsconfig.json is kept", async () => {
   await using _run = await videoRun(await nodeEngine());
   await using folder = await temp();
-  await writeSkills(folder.path);
-  await fs.writeFile(path.join(folder.path, "tsconfig.json"), "{}\n");
-  const old = path.join(folder.path, ".claude/skills/aula-video");
-  await fs.mkdir(path.dirname(old), { recursive: true });
-  await fs.symlink("../../somewhere", old);
+  await withOldLink(folder.path);
   expect(await plan(folder.path, "0.40.0")).toEqual([
     ...packages(folder.path, "npm", "install", "--save-exact"),
     linkStep("aula-video", ".claude/skills", [
@@ -168,10 +157,7 @@ test("a folder with the skills and an old link: the link is removed and made aga
 test("a file or a folder at the path of a link is refused", async () => {
   await using _run = await videoRun(await nodeEngine());
   await using folder = await temp();
-  await writeSkills(folder.path);
-  await fs.mkdir(path.join(folder.path, ".claude/skills/aula-video"), { recursive: true });
-  await fs.mkdir(path.join(folder.path, ".agents/skills"), { recursive: true });
-  await fs.writeFile(path.join(folder.path, ".agents/skills/aula-video-research"), "a file of the person\n");
+  await withOwnSkills(folder.path);
   const planned = await plan(folder.path, "0.40.0");
   expect(
     planned.flatMap((step) =>
@@ -198,13 +184,7 @@ test("the lockfile in the folder or a parent folder names the package manager", 
   const child = path.join(folder.path, "videos");
   await fs.mkdir(child);
   expect(await packageManager(child)).toBe("npm");
-  for (const [lockfile, manager, verb, exact] of [
-    ["package-lock.json", "npm", "install", "--save-exact"],
-    ["bun.lockb", "bun", "add", "--exact"],
-    ["bun.lock", "bun", "add", "--exact"],
-    ["yarn.lock", "yarn", "add", "--exact"],
-    ["pnpm-lock.yaml", "pnpm", "add", "--save-exact"],
-  ] as const) {
+  for (const [lockfile, manager, verb, exact] of LOCKFILES) {
     await fs.writeFile(path.join(folder.path, lockfile), "");
     expect(await packageManager(child)).toBe(manager);
     const planned = await plan(child, "0.40.0");

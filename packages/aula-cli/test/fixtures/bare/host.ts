@@ -145,6 +145,9 @@ const host: Host = {
     rename: inContext((from, to) => fs.renameSync(from, to)),
     realpath: inContext((at) => fs.realpathSync(at)),
   },
+  install: inContext(() => {
+    throw new Error("this host does not install");
+  }),
   fetch: inContextLater(async (url, { method, headers, body }) => {
     const response = await fetch(url, { method, headers, body: body == null ? null : new Uint8Array(body) });
     return {
