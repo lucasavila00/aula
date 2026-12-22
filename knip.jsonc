@@ -35,13 +35,16 @@
     },
     "packages/dev-scripts": {
       // pack-check.sh runs these files by their paths, and a person runs phonon-voices.ts and
-      // cloud-fixtures.ts. Knip finds the files that the root package.json and oxlint.config.ts run.
+      // cloud-fixtures.ts. The tests of crates/aula-build run build-host/speech-fixture.ts, which
+      // bundles speech.ts. Knip finds the files that the root package.json and oxlint.config.ts run.
       "entry": [
         "consumer-pack-check.ts",
         "pack-sizes-check.ts",
         "types-pack-check.ts",
         "phonon-voices.ts",
-        "cloud-fixtures.ts"
+        "cloud-fixtures.ts",
+        "build-host/speech.ts",
+        "build-host/speech-fixture.ts"
       ]
     },
     "packages/aula-cloud": {
@@ -95,6 +98,10 @@
       // pack-check.sh runs scripts/rust-licenses.ts by its path.
       "entry": ["src/host.ts", "scripts/rust-licenses.ts"]
     },
+    "packages/aula-project": {
+      // The tests of crates/aula-cli run it.
+      "entry": ["test/compare-install.ts"]
+    },
     "packages/aula-player": {
       // The service worker of cross-origin isolation: vite.ts builds it by its path as
       // isolation-<hash>.js, and the page registers it by URL. The head script's request for the weight
@@ -111,9 +118,9 @@
       "entry": [
         "src/pool-worker.ts",
         // The commands with no Node: scripts/build-bare.ts bundles these by their paths, and
-        // bare.test.ts starts the host of the test.
+        // bare.test.ts starts the host of the test. The tests of crates/aula-cli run commands.ts.
         "src/bare/{run,globals,node-url,node-worker-threads}.ts",
-        "test/fixtures/bare/host.ts",
+        "test/fixtures/bare/{host,commands}.ts",
         "src/*-task.ts",
         "test/fixtures/pool-tasks/*.ts",
         "test/fixtures/check-series/index.ts",

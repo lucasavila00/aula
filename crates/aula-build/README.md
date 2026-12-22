@@ -1,0 +1,88 @@
+# aula-build
+
+<!-- cargo-rdme start -->
+
+The build host of aula: runs the JavaScript and WebAssembly of a release in a V8 isolate.
+
+aula ships as code: JavaScript modules, and the WebAssembly that they load. This crate runs that
+code for the `aula` command and for the aula-cloud server, with no Node. The code exports one
+function, `run(args, host)`, which gives the exit code of a command. `host` is all that the code
+can do outside the isolate.
+
+```rust
+use std::collections::BTreeMap;
+use std::time::Duration;
+
+let modules = BTreeMap::from([(
+    "main.js".to_owned(),
+    "export const run = async (args, host) => { host.stdout(args[0]); return 0; }".to_owned(),
+)]);
+let program = aula_build::Program {
+    modules: &modules,
+    entry: "main.js",
+    limits: aula_build::Limits::Run { memory: 2 << 30, time: Duration::from_secs(60) },
+};
+let exit_code = program.run(&["check".to_owned()], my_host)?;
+```
+
+### What the code can use
+
+The isolate has JavaScript, WebAssembly, and these functions: `console`, `TextEncoder`,
+`TextDecoder` (UTF-8 and UTF-16), `URL` (read-only), `performance.now`, `setTimeout`,
+`clearTimeout`, `queueMicrotask` and `crypto.getRandomValues`. An import finds only the modules of
+the caller: any other import is an error that names it.
+
+`run` gets `host`, and no global has it:
+
+| Part | What it does |
+| --- | --- |
+| `env`, `stdout`, `stderr`, `readLine` | What the caller gives with the trait `Host` |
+| `fs` | The files that the caller gives |
+| `install(folder, version, dryRun)` | Installs aula in a folder, for `aula install`: the caller does it, or refuses |
+| `importModule(url, source)` | Runs a module that the code made, and gives a promise of its exports |
+
+#### `fs`
+
+The caller gives `Disk`, the whole disk, or `Folders`, some folders and nothing else.
+[ADR 45](../../docs/adr/45-files-of-the-cli-and-the-cloud.md) says which program gives which, and
+what a link does in each. [cap-std](https://docs.rs/cap-std) resolves the paths of `Folders`.
+
+An error has the `code` and the message that Node gives.
+
+#### `importModule`
+
+```js
+const texts = { "file:///made/a.js": "import { b } from './b.js'; export const a = b;", … };
+const { a } = await host.importModule("file:///made/a.js", (url) => texts[url]);
+```
+
+`source` gives the text of the module and of each module that it imports, `import()` too. A module
+that is already loaded, or that the caller gave, keeps its text: the made code and the code of the
+caller then share it.
+
+### The limits
+
+| `Limits` | For | Memory | Time |
+| --- | --- | --- | --- |
+| `Machine` | A person who runs their own code | The JavaScript heap has the limit of Node on that machine. The array buffers and the WebAssembly memories have none. | No limit |
+| `Run` | A server | `memory`: the JavaScript heap, the array buffers and the WebAssembly memories | `time`, since the start of the run |
+
+A run that goes over a limit ends with an error, and the host continues. The limits are for code
+that has a defect. They are not a wall against code that attacks the host:
+
+- The host looks at the limits of `Run` each 10 ms, and only between two steps of the code. One call
+  of a built-in function on a very large value can go over them before it ends.
+- V8 stops the process, and not only the isolate, when code asks for an array over its largest size
+  (`split("")` on a text of 268 million characters). Node does the same.
+- A `SharedArrayBuffer` is not counted.
+
+So a server that builds code of other people runs each build in its own process, with a memory limit
+of the system, and kills the process at the deadline.
+
+### Work on this crate
+
+`pnpm test build-host` runs the tests. It needs `pnpm install`: the tests compare the commands and the
+speech of the isolate with those of the Node CLI. Cargo downloads the prebuilt library of V8 (40 MB)
+on the first build.
+
+<!-- cargo-rdme end -->

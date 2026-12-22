@@ -1,0 +1,24 @@
+[package]
+name = "aula-build"
+description = "The build host of aula: runs the JavaScript and WebAssembly of a release in a V8 isolate that reaches only its own folders."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+aula-install.workspace = true
+cap-std = "4"
+getrandom = "0.4"
+nix = { version = "0.32", default-features = false }
+url = "2"
+# The version names the prebuilt library of V8 that the build downloads. CI pins its SHA-256
+# (.github/actions/v8): change the two together.
+v8 = "=158.1.0"
+
+[dev-dependencies]
+aula-diagnostic.workspace = true
+
+[lints]
+workspace = true

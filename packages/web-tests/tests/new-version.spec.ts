@@ -122,9 +122,12 @@ for (const change of ["player", "video"] as const) {
     await expect(page).toHaveURL(`${site.url}${VIDEO}/slides/`);
     await views(page).getByRole("tab", { name: "Video" }).click();
     await expect(page.locator("main > .player")).toBeVisible();
+    // The page of the playlist asks for its version before the new version comes.
+    const asked = page.waitForResponse(site.url);
+    await openPlaylist(page);
+    await (await asked).finished();
     expect(loads()).toBe(1);
     site.deploy();
-    await openPlaylist(page);
     await playlistItems(page).filter({ hasText: "A Second Music Video" }).first().click();
     await expect.poll(loads, { timeout: 30_000 }).toBe(2);
     await expect(page).toHaveURL((url) => url.pathname === `/${OTHER}/`);
@@ -136,6 +139,40 @@ for (const change of ["player", "video"] as const) {
     expect(loads()).toBe(2);
   });
 }
+
+test("a click on a video while the page of the playlist loads again: the page of the video loads", async ({ page }) => {
+  await using site = await versions("player", noFile);
+  await page.goto(`${site.url}${VIDEO}/`);
+  await built(page);
+  // The question of the page of the playlist waits until the page shows, and its load until the click.
+  const shown = Promise.withResolvers<void>();
+  const clicked = Promise.withResolvers<void>();
+  await page.route(site.url, async (route) => {
+    await (route.request().isNavigationRequest() ? clicked.promise : shown.promise);
+    await route.continue();
+  });
+  await openPlaylist(page);
+  // The page clicks by itself when its load starts: Playwright waits for the load in Chromium.
+  await playlistItems(page)
+    .filter({ hasText: "A Second Music Video" })
+    .first()
+    .evaluate((item: HTMLElement) => {
+      new MutationObserver((_changes, observer) => {
+        observer.disconnect();
+        item.click();
+      }).observe(document.documentElement, { attributeFilter: ["data-aula-reload"] });
+    });
+  const video = page.waitForRequest((request) => new URL(request.url()).pathname === `/${OTHER}/`);
+  site.deploy();
+  shown.resolve();
+  await video;
+  clicked.resolve();
+  await expect.poll(() => versionOf(page), { timeout: 30_000 }).toBe(NEW_VERSION);
+  await expect(page).toHaveURL((url) => url.pathname === `/${OTHER}/`);
+  await built(page);
+  await expect(main(page)).not.toHaveAttribute("data-playback", "paused");
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
 
 test("a new version of the player: a file that the page needs loads the page again, at the same time of the video", async ({
   page,

@@ -14,7 +14,7 @@ import { assetCache } from "aula-voice/node";
 import { expect, test } from "vitest";
 
 import { writeBare } from "../scripts/build-bare.ts";
-import { inBare, inNode, type Ran, repositoryIn } from "./fixtures/bare/commands.ts";
+import { NO_PROGRAMS, NODE_CLI, nodeHost, type Ran, ran, repositoryIn } from "./fixtures/bare/ways.ts";
 import { speechWav } from "./fixtures/speech-wav.ts";
 
 /** What the server does with a request of a file: it gives the file, other bytes, or an error. */
@@ -90,7 +90,8 @@ test(
     await writeBare(at("package"));
     // The files of the CDN come from the asset cache of this machine: this build puts them there.
     const metadataFile = at("aula-build.json");
-    const made = await inNode(["build", at("site"), "--copy-cdn", "--json-metadata", metadataFile], good, out, "", {});
+    const build = ["build", at("site"), "--copy-cdn", "--json-metadata", metadataFile];
+    const made = await ran(NODE_CLI, build, { cwd: good, out, input: "", env: {} });
     expect(made).toMatchObject({ code: 0, stderr: "" });
 
     await using server = await startServer();
@@ -104,9 +105,11 @@ test(
     );
     /** Runs `aula <args>` both ways, with the asset cache `cache`: the same result, and the same requests. */
     const both = async (args: readonly string[], cache: string): Promise<Ran & { requests: string[] }> => {
+      const given = { cwd: good, out, input: "" };
       const env = { AULA_CACHE: cache };
-      const expected = { ...(await inNode(args, good, out, "", env)), requests: server.taken() };
-      const bare = { ...(await inBare(at("package"), args, good, out, "", env)), requests: server.taken() };
+      const expected = { ...(await ran(NODE_CLI, args, { ...given, env })), requests: server.taken() };
+      const host = await ran(nodeHost(at("package")), args, { ...given, env: { ...env, ...NO_PROGRAMS } });
+      const bare = { ...host, requests: server.taken() };
       expect(bare).toEqual(expected);
       return expected;
     };

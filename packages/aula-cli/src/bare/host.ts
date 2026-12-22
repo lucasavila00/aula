@@ -1,6 +1,8 @@
 // What a host gives to the commands of aula (`run`, run.ts), next to the globals of a bare V8 context
 // that scripts/build-bare.ts lists. This type is the contract with the host.
 
+import type { Diagnostic } from "aula-engine";
+
 /** What is at a path. */
 interface Entry {
   readonly kind: "file" | "folder" | "link";
@@ -56,6 +58,17 @@ export interface Host {
   /** The next line of stdin with no line end, or null at the end. */
   readonly readLine: () => Promise<string | null | undefined>;
   readonly fs: HostFs;
+  /** Installs aula at `version` in `folder` (`aula install`): the lines to print, and an error for each
+   * step that failed. With `dryRun`, it changes nothing and gives what it would do. A host that does not
+   * install throws. */
+  readonly install: (
+    folder: string,
+    version: string,
+    dryRun: boolean,
+  ) => {
+    readonly lines: readonly string[];
+    readonly failed: readonly Pick<Diagnostic, "code" | "message" | "hint">[];
+  };
   /** Sends one request, after redirects, and gives the answer with its whole body. A server that cannot be
    * reached and a body that stops rejects as `fetch` of Node does: a `TypeError` with the message
    * `fetch failed`, whose `cause` is an `Error` with the message and the `code` of the failure
