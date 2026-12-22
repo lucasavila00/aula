@@ -25,7 +25,7 @@ concurrency:
 # suite is a step of a job, not a job of its own (#1177). The Rust tests and Vitest are 2 jobs:
 # each uses the 4 cores of its runner for minutes (a Rust build with no cache takes about 4
 # minutes), so one after the other they went over the limit of 10 minutes.
-# Each job sets up the checkout with .github/actions/setup, and the jobs `rust` and `phonon-native` only Rust and Node.
+# Each job sets up the checkout with .github/actions/setup, and the jobs `rust` and `phonon-native-en` only Rust and Node.
 # The WebAssembly components come from a cache, under a key from their inputs
 # (packages/aula-engine/scripts/components.ts). `changes` looks the key up; on a miss, the job
 # `engine` builds the components once and saves them, and `build-host`, `program`, `vitest`, `rust-lint`, `lint` and
@@ -48,7 +48,7 @@ concurrency:
 #   Vitest;
 # - the engine (the inputs of the components), .github/, .githooks/, packages/dev-scripts/, a
 #   root file that is not *.md, or a path with no rule: all the jobs. Only these run `rust`,
-#   `build-host` and `phonon-native`.
+#   `build-host` and `phonon-native-en`.
 # On main, all the jobs run. `checks` is the one result of the run.
 jobs:
   # The jobs that this run runs, from the changed paths of the pull request: `git diff` of the
@@ -196,9 +196,9 @@ jobs:
           path: test-results/golden-frames/
           if-no-files-found: ignore
 
-  # `pnpm test phonon-native`: the speech server, with real requests. Its own job: it has its own flags of the
+  # `pnpm test phonon-native-en`: the speech server, with real requests. Its own job: it has its own flags of the
   # compiler. It needs no Node packages and no engine components.
-  phonon-native:
+  phonon-native-en:
     needs: changes
     if: needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-24.04
@@ -213,13 +213,13 @@ jobs:
         timeout-minutes: 2
       - uses: ./.github/actions/asset-cache
         with:
-          files: phonon-native
+          files: phonon-native-en
       # pnpm's version comes from packageManager in the root package.json.
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: "26"
-      - run: pnpm test phonon-native
+      - run: pnpm test phonon-native-en
         timeout-minutes: 8
 
   # `pnpm test vitest`: the Vitest projects (node, dom, the narration tests and the kit) in one
@@ -254,7 +254,7 @@ jobs:
   # was cancelled. A job that the change does not affect is skipped, and a skipped job passes.
   checks:
     if: always()
-    needs: [changes, engine, program, rust, build-host, phonon-native, vitest, rust-lint, lint, web, cloud-server]
+    needs: [changes, engine, program, rust, build-host, phonon-native-en, vitest, rust-lint, lint, web, cloud-server]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:

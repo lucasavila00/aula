@@ -3,7 +3,7 @@
 // tests get the model and music files as a
 // user's install does: the product's download puts a missing file in the asset cache (#1530).
 // Agents run this same command. Every suite runs, also after a failure.
-// `pnpm test <suite> [args]` runs one suite (rust, build-host, cloud-build, phonon-native or vitest), with the args added to its command:
+// `pnpm test <suite> [args]` runs one suite (rust, build-host, cloud-build, phonon-native-en or vitest), with the args added to its command:
 // CI runs each suite in its own job. `pnpm test vitest --project narration` runs only the
 // narration tests.
 import { spawnSync } from "node:child_process";
@@ -33,7 +33,7 @@ const all: {
     args: [
       "test",
       "--workspace",
-      ...["aula-build", "aula-cli", "aula-cloud-build", "phonon-native"].flatMap((crate) => ["--exclude", crate]),
+      ...["aula-build", "aula-cli", "aula-cloud-build", "phonon-native-en"].flatMap((crate) => ["--exclude", crate]),
       "--locked",
     ],
     cwd: root,
@@ -49,16 +49,16 @@ const all: {
   },
   // The speech server has its own flags of the compiler.
   {
-    id: "phonon-native",
+    id: "phonon-native-en",
     name: "Speech server",
     command: "cargo",
     args: [
       "test",
       "-p",
-      "phonon-native",
+      "phonon-native-en",
       "--locked",
       "--config",
-      "crates/phonon-native/x86-64-v3.toml",
+      "crates/phonon-native-en/x86-64-v3.toml",
       ...TARGET_ARGS,
     ],
     cwd: root,

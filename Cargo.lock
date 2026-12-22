@@ -4185,7 +4185,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "phonon-native"
+name = "phonon-native-en"
 version = "0.1.0"
 dependencies = [
  "aula-site",

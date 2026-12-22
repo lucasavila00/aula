@@ -1,4 +1,4 @@
-//! The speech server of aula: the Phonon voices on a Linux x86-64 CPU.
+//! The speech server of aula: the English Phonon voices on a Linux x86-64 CPU.
 //!
 //! The server of aula-cloud sends a sentence and a voice, and gets the audio. So a company can run the
 //! voices on its own CPU, with no speech API.
@@ -9,34 +9,33 @@
 //! ## Run it
 //!
 //! ```sh
-//! phonon-native 0.0.0.0:8080 /data/voices
+//! phonon-native-en 0.0.0.0:8080 /data/voices
 //! ```
 //!
 //! | Argument | Meaning |
 //! | --- | --- |
 //! | `<address>` | The IP address and the port. With the port 0, the system selects one. |
-//! | `<folder>` | The files of the models and of the voices. A file is at `<sha256>/<name>`. |
+//! | `<folder>` | The files of the model and of the voices. A file is at `<sha256>/<name>`. |
 //!
 //! When it starts, the server checks the SHA-256 of each file, and downloads the files that the folder
-//! does not have from [aula's host](../../docs/adr/38-asset-host.md) (230 MB for all). Then it loads
-//! each model one time, and prints `listening on http://<address>`.
+//! does not have from [aula's host](../../docs/adr/38-asset-host.md) (71 MB for all). Then it loads
+//! the model one time, and prints `listening on http://<address>`.
 //!
 //! ## The requests
 //!
 //! ```sh
-//! curl 'http://localhost:8080/speech?voice=phonon/hugh&language=en' \
+//! curl 'http://localhost:8080/speech?voice=phonon/hugh' \
 //!   --data-raw 'The derivative is the slope of the curve.' -o speech.wav
 //! ```
 //!
 //! | Request | Answer |
 //! | --- | --- |
-//! | `POST /speech?voice=<id>&language=<language>` | `200` and `audio/wav`: 24 kHz, mono, 16-bit PCM. |
+//! | `POST /speech?voice=<id>` | `200` and `audio/wav`: 24 kHz, mono, 16-bit PCM. |
 //! | `GET /health` | `200` and `ok`: the voices are loaded. |
 //!
 //! | Input | Meaning |
 //! | --- | --- |
-//! | `<id>` | A Phonon voice of [the voices of aula](../aula-site/src/voices.rs), for example `phonon/hugh`. |
-//! | `<language>` | The language of the voice: `en`, `pt-BR` or `es`. |
+//! | `<id>` | An English Phonon voice of [the voices of aula](../aula-site/src/voices.rs), for example `phonon/hugh`. |
 //! | The body | One sentence, as UTF-8 text of 2,000 bytes or less. |
 //!
 //! Incorrect input gets a `4xx` status and a message of one line. The settings of the model and its seed
@@ -52,15 +51,14 @@
 //! ## Licenses
 //!
 //! The runtime ([`ptts`](https://crates.io/crates/ptts) and [`xn`](https://crates.io/crates/xn)) has the MIT
-//! or Apache-2.0 license. The English model has the Apache-2.0 license. **The Spanish and Portuguese models
-//! have the CC BY-NC 4.0 license: no commercial use.**
+//! or Apache-2.0 license. The model has the Apache-2.0 license.
 //!
 //! ## Build and test it
 //!
 //! ```sh
-//! cargo build --release -p phonon-native --target x86_64-unknown-linux-musl \
-//!   --config crates/phonon-native/x86-64-v3.toml
-//! pnpm test phonon-native
+//! cargo build --release -p phonon-native-en --target x86_64-unknown-linux-musl \
+//!   --config crates/phonon-native-en/x86-64-v3.toml
+//! pnpm test phonon-native-en
 //! ```
 //!
 //! The result is one static file. `x86-64-v3.toml` has the flags of the compiler that only this crate gets:
@@ -102,13 +100,13 @@ type Failure = Box<dyn Error + Send + Sync>;
 
 fn main() -> ExitCode {
     if let Err(error) = check_cpu() {
-        eprintln!("phonon-native: {error}");
+        eprintln!("phonon-native-en: {error}");
         return ExitCode::FAILURE;
     }
     match start() {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
-            eprintln!("phonon-native: {error}");
+            eprintln!("phonon-native-en: {error}");
             ExitCode::FAILURE
         }
     }
@@ -118,7 +116,7 @@ fn main() -> ExitCode {
 fn start() -> Result<(), Failure> {
     let mut args = env::args_os().skip(1);
     let (Some(address), Some(folder), None) = (args.next(), args.next(), args.next()) else {
-        return Err("usage: phonon-native <address> <folder>".into());
+        return Err("usage: phonon-native-en <address> <folder>".into());
     };
     let address = address.to_string_lossy();
     let address: SocketAddr = address.parse().map_err(|error| format!("{address}: {error}"))?;
@@ -183,7 +181,6 @@ async fn serve(address: SocketAddr, folder: Folder, threads: usize) -> Result<()
 #[derive(Deserialize)]
 struct Asked {
     voice: String,
-    language: String,
 }
 
 async fn speak(
@@ -198,7 +195,7 @@ async fn speak(
     let spoken = tokio::task::spawn_blocking(move || {
         // The work does not stop when its caller goes away: it keeps its turn to its end.
         let _turn = turn;
-        server.speech.say(&asked.voice, &asked.language, &text)
+        server.speech.say(&asked.voice, &text)
     });
     match spoken.await {
         Ok(Ok(wav)) => ([(header::CONTENT_TYPE, "audio/wav")], wav).into_response(),

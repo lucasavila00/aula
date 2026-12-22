@@ -1,14 +1,14 @@
-//! The speech of a sentence: one Phonon model for each language, with its voices.
+//! The speech of a sentence: the English model of Phonon, with its voices.
 
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::{fs, thread};
 
-use aula_site::catalog::{self, NarrationLanguage, Provider, languages, voices};
+use aula_site::catalog::{NarrationLanguage, Provider, voices};
 use ptts::flow_lm::{FlowLMState, NormalRng, StepInput};
 use ptts::loader::{load_speaker_proj, load_voice_emb_from_bytes, load_weights};
 use ptts::plan::{self, EosPolicy, FadeIn};
-use ptts::preprocess::Normalize;
+use ptts::preprocess::{Lang, Normalize};
 use ptts::tok::Tok;
 use ptts::transformer::StreamingTransformerState;
 use ptts::tts_model::{MAX_TOKENS_PER_CHUNK, TTSConfig, TTSModel, TTSState};
@@ -24,16 +24,12 @@ const REWRITES: &str = "codes,emails,urls,abbreviations,elongations";
 const TEMPERATURE: f32 = 0.3;
 const SEED: u64 = 4_242_424_242_424_242;
 
-/// The Phonon voices of aula, loaded.
+/// The English model of Phonon, with the voices of aula, loaded.
 pub struct Speech {
-    models: HashMap<&'static str, Model>,
-}
-
-/// The model of a language.
-struct Model {
     model: TTSModel<Q80F32>,
     config: TTSConfig,
     normalize: Normalize,
+    /// Each voice by its id.
     voices: HashMap<&'static str, Voice>,
 }
 
@@ -44,9 +40,8 @@ struct Voice {
     len: usize,
 }
 
-/// The files of a model, and the file of each of its voices.
+/// The files of the model, and the file of each of its voices.
 struct Files {
-    language: NarrationLanguage,
     model: [PathBuf; 3],
     voices: Vec<(&'static str, PathBuf)>,
 }
@@ -73,62 +68,12 @@ impl From<xn::Error> for Refused {
     }
 }
 
-impl Speech {
-    /// Loads all the Phonon voices of aula from `folder`.
-    pub async fn load(folder: &Folder) -> Result<Self, Failure> {
-        let mut files = Vec::new();
-        for language in languages() {
-            files.push(Files::of(language.language, folder).await?);
-        }
-        // Each model on its own thread.
-        let models = thread::scope(|scope| {
-            let loads = files.iter().map(|files| scope.spawn(|| Model::load(files)));
-            let loads: Vec<_> = loads.collect();
-            let tags = files.iter().map(|files| files.language.tag());
-            tags.zip(loads)
-                .map(|(tag, load)| match load.join() {
-                    Ok(model) => {
-                        Ok((tag, model.map_err(|error| format!("the {tag} model: {error}"))?))
-                    }
-                    Err(_) => Err(format!("the {tag} model did not load")),
-                })
-                .collect::<Result<_, String>>()
-        })?;
-        Ok(Self { models })
-    }
-
-    /// The WAV file of `text` with the voice `voice`: 16-bit PCM, mono, 24 kHz.
-    pub fn say(&self, voice: &str, language: &str, text: &str) -> Result<Vec<u8>, Refused> {
-        let Some(model) = self.models.get(language) else {
-            let tags: Vec<_> = languages().iter().map(|language| language.tag).collect();
-            let tags = tags.join(", ");
-            return Err(Refused::Request(format!(
-                "no language \"{language}\": give one of {tags}"
-            )));
-        };
-        let Some(voice) = model.voices.get(voice) else {
-            let why = match catalog::voice(voice) {
-                Some(known) if known.provider == Provider::Phonon => {
-                    format!("the voice {voice} does not speak {language}")
-                }
-                _ => format!("no Phonon voice \"{voice}\""),
-            };
-            return Err(Refused::Request(why));
-        };
-        let samples = model.say(voice, text)?;
-        let mut wav = Vec::new();
-        write_pcm_as_wav(&mut wav, &samples, model.model.sample_rate() as u32, 1)
-            .map_err(ptts::Error::from)?;
-        Ok(wav)
-    }
-}
-
 impl Files {
-    async fn of(language: NarrationLanguage, folder: &Folder) -> Result<Self, Failure> {
+    async fn from(folder: &Folder) -> Result<Self, Failure> {
         let mut model = None;
         let mut paths = Vec::new();
         let phonon = voices().iter().filter(|voice| voice.provider == Provider::Phonon);
-        for voice in phonon.filter(|voice| voice.speaks(language)) {
+        for voice in phonon.filter(|voice| voice.speaks(NarrationLanguage::En)) {
             let files = voice.all_files();
             let [weights, tokenizer, config, own] = files.as_slice() else {
                 return Err(format!("{} does not have four files", voice.id).into());
@@ -142,23 +87,21 @@ impl Files {
             }
             paths.push((voice.id, folder.file(own).await?));
         }
-        let model = model.ok_or_else(|| format!("no Phonon voice speaks {}", language.tag()))?;
-        Ok(Self { language, model, voices: paths })
+        Ok(Self { model: model.ok_or("aula has no English voice of Phonon")?, voices: paths })
     }
 }
 
-impl Model {
-    fn load(files: &Files) -> Result<Self, Failure> {
+impl Speech {
+    /// Loads the model and all its voices from `folder`.
+    pub async fn load(folder: &Folder) -> Result<Self, Failure> {
+        let files = Files::from(folder).await?;
         let [weights, tokenizer, config] = &files.model;
         let config: TTSConfig = serde_json::from_slice(&fs::read(config)?)?;
         let weights = load_weights::<Q80F32>(weights, &CPU)?;
         let projection = load_speaker_proj(&weights, &config)?;
         let tokenizer = Box::new(Tok::open(tokenizer)?);
         let model = TTSModel::load(&weights, tokenizer, &config, &HashMap::new())?;
-        // The runtime names a language with no region: `pt` for `pt-BR`.
-        let tag = files.language.tag();
-        let language: Normalize = tag.split('-').next().unwrap_or(tag).parse()?;
-        let normalize = language.with_rules(REWRITES.parse()?);
+        let normalize = Normalize::for_lang(Lang::En).with_rules(REWRITES.parse()?);
 
         // The model reads each voice, on a thread of its own: that is most of the time of the start.
         let read = |file: &PathBuf| -> Result<Voice, Failure> {
@@ -182,10 +125,22 @@ impl Model {
         Ok(Self { model, config, normalize, voices })
     }
 
+    /// The WAV file of `text` with the voice `voice`: 16-bit PCM, mono, 24 kHz.
+    pub fn say(&self, voice: &str, text: &str) -> Result<Vec<u8>, Refused> {
+        let known = self.voices.get(voice);
+        let voice = known
+            .ok_or_else(|| Refused::Request(format!("no English voice of Phonon \"{voice}\"")))?;
+        let samples = self.samples(voice, text)?;
+        let mut wav = Vec::new();
+        write_pcm_as_wav(&mut wav, &samples, self.model.sample_rate() as u32, 1)
+            .map_err(ptts::Error::from)?;
+        Ok(wav)
+    }
+
     /// The loop of the WebAssembly build of the runtime (`ptts-wasm`), on the thread of the caller.
     /// `ptts::synth` starts two threads for each sentence, and the time of each changes the frames that
     /// it decodes together.
-    fn say(&self, voice: &Voice, text: &str) -> Result<Vec<f32>, Refused> {
+    fn samples(&self, voice: &Voice, text: &str) -> Result<Vec<f32>, Refused> {
         let Self { model, config, normalize, .. } = self;
         let mut noise = NormalRng::new(TEMPERATURE, SEED)?;
         let tokenizer = model.flow_lm.conditioner.tokenizer.as_deref();

@@ -1,6 +1,6 @@
 [package]
-name = "phonon-native"
-description = "The speech server: the Phonon voices of aula, on a Linux x86-64 CPU."
+name = "phonon-native-en"
+description = "The speech server: the English Phonon voices of aula, on a Linux x86-64 CPU."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

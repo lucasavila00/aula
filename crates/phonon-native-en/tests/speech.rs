@@ -1,4 +1,4 @@
-//! Requests to the server, with the real models. The files are in the asset cache of aula: `AULA_CACHE`, or
+//! Requests to the server, with the real model. The files are in the asset cache of aula: `AULA_CACHE`, or
 //! `~/.cache/aula/assets`. The server downloads those that are not there.
 
 use std::env;
@@ -23,7 +23,7 @@ impl Server {
             || PathBuf::from(env::var_os("HOME").expect("HOME")).join(".cache/aula/assets"),
             PathBuf::from,
         );
-        let mut process = Command::new(env!("CARGO_BIN_EXE_phonon-native"))
+        let mut process = Command::new(env!("CARGO_BIN_EXE_phonon-native-en"))
             .arg("127.0.0.1:0")
             .arg(folder)
             .stdout(Stdio::piped())
@@ -39,20 +39,20 @@ impl Server {
         Self { process, address, http }
     }
 
-    async fn speech(&self, voice: &str, language: &str, text: &str) -> (StatusCode, Vec<u8>) {
-        let url = format!("{}/speech?voice={voice}&language={language}", self.address);
+    async fn speech(&self, voice: &str, text: &str) -> (StatusCode, Vec<u8>) {
+        let url = format!("{}/speech?voice={voice}", self.address);
         let answer = self.http.post(url).body(text.to_owned()).send().await.expect("an answer");
         (answer.status(), answer.bytes().await.expect("a body").to_vec())
     }
 
-    async fn wav(&self, voice: &str, language: &str, text: &str) -> Vec<u8> {
-        let (status, body) = self.speech(voice, language, text).await;
+    async fn wav(&self, voice: &str, text: &str) -> Vec<u8> {
+        let (status, body) = self.speech(voice, text).await;
         assert_eq!(status, StatusCode::OK, "{}", String::from_utf8_lossy(&body));
         body
     }
 
-    async fn refused(&self, voice: &str, language: &str, text: &str) -> String {
-        let (status, body) = self.speech(voice, language, text).await;
+    async fn refused(&self, voice: &str, text: &str) -> String {
+        let (status, body) = self.speech(voice, text).await;
         assert!(status.is_client_error(), "{status}");
         String::from_utf8(body).expect("text")
     }
@@ -89,52 +89,41 @@ fn is_speech(wav: &[u8]) {
     assert!((-35.0..-10.0).contains(&loudness), "{loudness} dBFS");
 }
 
-/// One test, because each server loads all the models.
+/// One test, because each server loads the model and all the voices.
 #[tokio::test]
-async fn the_server_speaks_the_voices_of_aula() {
+async fn the_server_speaks_the_english_voices_of_aula() {
     let server = Server::start();
     let health =
         server.http.get(format!("{}/health", server.address)).send().await.expect("an answer");
     assert_eq!(health.status(), StatusCode::OK);
 
-    let english = ("phonon/hugh", "en", "The derivative is the slope of the curve at one point.");
-    let spanish = ("phonon/noa", "es", "La derivada es la pendiente de la curva en un punto.");
-    // The three languages at the same time.
-    let portuguese =
-        ("phonon/manuela-lu", "pt-BR", "A derivada é a inclinação da curva em um ponto.");
-    let (first, spoken_es, spoken_pt) = tokio::join!(
-        server.wav(english.0, english.1, english.2),
-        server.wav(spanish.0, spanish.1, spanish.2),
-        server.wav(portuguese.0, portuguese.1, portuguese.2),
+    // Three sentences at the same time.
+    let sentence = "The derivative is the slope of the curve at one point.";
+    let (first, bank, light) = tokio::join!(
+        server.wav("phonon/hugh", sentence),
+        server.wav("phonon/hugh", "A bank keeps a part of each deposit as a reserve."),
+        server.wav("phonon/hugh", "The light of the sun takes eight minutes to reach us."),
     );
-    for wav in [&first, &spoken_es, &spoken_pt] {
+    for wav in [&first, &bank, &light] {
         is_speech(wav);
     }
 
     // The same sentence gives the same audio, also two times at the same time.
-    let (second, third) = tokio::join!(
-        server.wav(english.0, english.1, english.2),
-        server.wav(english.0, english.1, english.2),
-    );
+    let (second, third) =
+        tokio::join!(server.wav("phonon/hugh", sentence), server.wav("phonon/hugh", sentence));
     assert!(first == second && first == third);
 
-    let text = "One sentence.";
+    // A Spanish voice is an unknown voice too.
+    for voice in ["phonon/nobody", "phonon/noa"] {
+        assert_eq!(
+            server.refused(voice, sentence).await,
+            format!("no English voice of Phonon \"{voice}\"")
+        );
+    }
     assert_eq!(
-        server.refused("phonon/nobody", "en", text).await,
-        "no Phonon voice \"phonon/nobody\""
-    );
-    assert_eq!(
-        server.refused("phonon/hugh", "es", text).await,
-        "the voice phonon/hugh does not speak es"
-    );
-    assert_eq!(
-        server.refused("phonon/hugh", "fr", text).await,
-        "no language \"fr\": give one of en, pt-BR, es"
-    );
-    assert_eq!(
-        server.refused("phonon/hugh", "en", " ").await,
+        server.refused("phonon/hugh", " ").await,
         "nothing to synthesize: the text is empty"
     );
-    let long = server.refused("phonon/hugh", "en", &"word ".repeat(500)).await;
+    let long = server.refused("phonon/hugh", &"word ".repeat(500)).await;
     assert!(!long.contains('\n'), "{long}");
 }
