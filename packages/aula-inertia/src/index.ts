@@ -280,11 +280,7 @@ export function defineApp<const D extends Decl>(decl: D & ValidDecl<D>): App<D> 
 }
 
 /** The parsed path parameters of `page` at `pathname`, or null when the path is no match. */
-function readParams(
-  pattern: string,
-  page: PageDecl,
-  pathname: string,
-): Record<string, unknown> | null | undefined {
+function readParams(pattern: string, page: PageDecl, pathname: string): Record<string, unknown> | null | undefined {
   const matched = matchPath(pattern, pathname);
   if (matched == null) return null;
   const converted = convertNumbers(matched, page.params);

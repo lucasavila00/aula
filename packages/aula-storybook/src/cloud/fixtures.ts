@@ -249,7 +249,9 @@ export function storyHttpOf(repos: Record<string, MockRepoFixture>): Capabilitie
       "https://storybook.test",
     );
     // The web app reads the route `log` of the library at `commits` (`appArtifactsUrl`).
-    const path = url.pathname.slice(ARTIFACTS_API.length).replace(/^(\/namespaces\/[^/]+\/repos\/[^/]+)\/commits$/, "$1/log");
+    const path = url.pathname
+      .slice(ARTIFACTS_API.length)
+      .replace(/^(\/namespaces\/[^/]+\/repos\/[^/]+)\/commits$/, "$1/log");
     const query = Object.fromEntries(url.searchParams);
     const result = await transport.request({ method: "GET", path, query });
     if (path.includes("/raw/") || path.includes("/blob/") || path.endsWith("/file")) {

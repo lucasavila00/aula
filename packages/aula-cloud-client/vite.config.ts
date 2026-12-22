@@ -13,8 +13,8 @@ import { nameFiles, reactCompiler } from "aula-engine/web";
 import { defineConfig, type Plugin } from "vite";
 
 const PACKAGE = fileURLToPath(new URL(".", import.meta.url));
-const manifest: unknown = JSON.parse(readFileSync(join(PACKAGE, "../aula/package.json"), "utf8"));
-const version: unknown = Reflect.get(Object(manifest), "version");
+const aula: unknown = JSON.parse(readFileSync(join(PACKAGE, "../aula/package.json"), "utf8"));
+const version: unknown = Reflect.get(Object(aula), "version");
 if (typeof version !== "string") throw new Error("the package.json of @beff/aula has no version");
 
 /** The license file of each package that the app inlines: its file in the package's folder, and

@@ -67,7 +67,9 @@ cpSync(path.join(root, "packages/aula-cloud-client/dist/app"), path.join(context
   filter: (file) => path.basename(file) !== ".vite",
 });
 // The license texts of the packages that the web app inlines.
-cpSync(path.join(root, "packages/aula-cloud-client/dist/licenses"), path.join(context, "licenses"), { recursive: true });
+cpSync(path.join(root, "packages/aula-cloud-client/dist/licenses"), path.join(context, "licenses"), {
+  recursive: true,
+});
 const about = {
   version: textOf("packages/aula/package.json", "version"),
   commit: execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim(),

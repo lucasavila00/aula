@@ -233,9 +233,13 @@ export async function installImage(
     // The image of the new version: this one, with another version of the web app.
     deploy: async (from, to) => {
       const about = "/opt/aula-cloud/app.json";
-      const text = execFileSync("docker", ["run", "--rm", "--network", "none", "--entrypoint", "cat", "aula-cloud", about], {
-        encoding: "utf8",
-      });
+      const text = execFileSync(
+        "docker",
+        ["run", "--rm", "--network", "none", "--entrypoint", "cat", "aula-cloud", about],
+        {
+          encoding: "utf8",
+        },
+      );
       const next = text.replace(`"version":"${from}"`, `"version":"${to}"`);
       if (next === text) throw new Error(`the image is not of aula-cloud ${from}`);
       await writeFile(join(app, "app.json"), next);

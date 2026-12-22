@@ -162,8 +162,7 @@ fn finance() -> RepositoryId {
 fn web_app() -> WebApp {
     WebApp {
         folder: Path::new("/none").to_owned(),
-        version: "2.0.0".to_owned(),
-        aula: support::version(),
+        version: support::version(),
         commit: "f".repeat(40),
         document: "<!--page-->".to_owned(),
         card: "<p>the cards</p>".to_owned(),

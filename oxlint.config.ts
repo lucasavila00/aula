@@ -647,6 +647,7 @@ export default defineConfig({
         "packages/aula-engine/src/errors.ts",
         "packages/aula-cli/src/proxy.ts",
         "packages/aula-cloud-client/vite.config.ts",
+        "packages/aula-storybook/build-player-site.ts",
         "packages/aula-player/src/splash/markup.ts",
       ],
       rules: {

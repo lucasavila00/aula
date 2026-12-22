@@ -1,7 +1,7 @@
 // The snapshot of a build: a part of the metadata file of `aula build --json-metadata`.
 
 /** One item of a snapshot. */
-export type SnapshotItem = {
+type SnapshotItem = {
   readonly kind: string;
   readonly seconds?: number | null | undefined;
   readonly text: string;
@@ -9,7 +9,7 @@ export type SnapshotItem = {
 };
 
 /** One chapter of a snapshot. */
-export type SnapshotChapterEntry = {
+type SnapshotChapterEntry = {
   readonly id: string;
   readonly heading: string;
   readonly fingerprint: string;
@@ -19,7 +19,7 @@ export type SnapshotChapterEntry = {
 };
 
 /** One video of a snapshot. */
-export type SnapshotVideoEntry = {
+type SnapshotVideoEntry = {
   readonly id: string;
   readonly title: string;
   readonly head: string;

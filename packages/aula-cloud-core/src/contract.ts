@@ -9,13 +9,7 @@
 import { printErrors } from "@beff/client";
 
 import table from "./contract-aula.json" with { type: "json" };
-import {
-  type BuildCueKey,
-  type HostData,
-  type LiteStart,
-  type PlayerMessage,
-  Parsers,
-} from "./parsers.ts";
+import { type BuildCueKey, type HostData, type LiteStart, type PlayerMessage, Parsers } from "./parsers.ts";
 
 /** The contract of this source: the one number that its readers accept, on both sides. */
 export const CONTRACT = 1;
