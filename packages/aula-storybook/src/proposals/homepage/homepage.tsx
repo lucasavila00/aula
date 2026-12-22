@@ -104,7 +104,7 @@ const LEAD = "You ask for a video. You watch it, and ask for changes in plain wo
 
 function FirstScreen(props: HomepageProps) {
   return (
-    <section className={`${COLUMN} flex flex-col gap-8 pt-8 pb-14 upto640:gap-6 upto640:pt-4 upto640:pb-16`}>
+    <section className={`${COLUMN} flex flex-col gap-8 pt-8 pb-14 upto640:gap-6 upto640:pt-4 upto640:pb-12`}>
       <h1 className="m-0 text-[46px] leading-[1.12] font-bold tracking-[-0.025em] text-balance upto640:text-[34px]">
         {HEADLINE}
       </h1>
@@ -112,7 +112,7 @@ function FirstScreen(props: HomepageProps) {
         <div className="upto640:-mx-5">
           <FirstVideo {...props} />
         </div>
-        <div className="flex flex-col justify-between gap-6">
+        <div className="flex flex-col gap-8 upto640:gap-6">
           <p className="m-0 text-[24px] leading-[1.42] tracking-[-0.01em] upto640:text-[17px] upto640:leading-[1.5] upto640:tracking-normal">
             {LEAD}
           </p>
@@ -129,8 +129,8 @@ const SAID = "max-w-[660px] justify-self-end upto900:justify-self-stretch";
 
 function HowItWorks({ onCopy }: Pick<HomepageProps, "onCopy">) {
   return (
-    <section aria-labelledby="how" className="border-y border-kumo-line bg-kumo-base py-20 upto640:py-14">
-      <div className={`${COLUMN} flex flex-col gap-16 upto640:gap-12`}>
+    <section aria-labelledby="how" className="border-y border-kumo-line bg-kumo-base py-20 upto640:py-12">
+      <div className={`${COLUMN} flex flex-col gap-16 upto640:gap-10`}>
         <h2 id="how" className={TITLE}>
           Say it in plain words
         </h2>
@@ -162,14 +162,19 @@ function HowItWorks({ onCopy }: Pick<HomepageProps, "onCopy">) {
             />
             <AppPicture
               shot={SHOTS.playerPhone}
-              alt="The player: the video, and below it the list of chapters."
+              alt="The player: the video with captions, and below it the first chapters."
               className="min-[641px]:hidden"
             />
           </div>
-          <p className="m-0 pt-3">The same words and pictures are also an article and slides.</p>
-          <div className="grid grid-cols-2 gap-6 pt-3 upto640:grid-cols-1 upto640:gap-5 upto640:pt-0">
-            <AppPicture shot={SHOTS.article} alt="The article: the words of a chapter, and a picture for each part." />
-            <AppPicture shot={SHOTS.slides} alt="The slides: one picture and its words on each slide." />
+        </div>
+        <div className="flex flex-col gap-5">
+          <p className="m-0">The same words and pictures are also an article and slides.</p>
+          <div className="grid grid-cols-[1101fr_1589fr] gap-6 upto640:hidden">
+            <AppPicture
+              shot={SHOTS.article}
+              alt="The article: a title, the words of the chapter, and a picture below them."
+            />
+            <AppPicture shot={SHOTS.slides} alt="The slides: one picture, and below it one dot for each slide." />
           </div>
         </div>
         <div className={STEP}>
@@ -204,7 +209,7 @@ function Videos() {
           All videos in English
         </a>
       </div>
-      <div className="grid grid-cols-2 gap-10 upto640:grid-cols-1 upto640:gap-8">
+      <div className="grid grid-cols-2 gap-10 upto640:grid-cols-1 upto640:gap-5">
         {MORE.map((video) => (
           <VideoCard key={video.href} video={video} />
         ))}

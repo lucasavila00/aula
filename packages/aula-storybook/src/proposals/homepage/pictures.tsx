@@ -5,7 +5,7 @@ import type { Shot, Video } from "./data.ts";
 /** The sizes of the play mark: the circle, and the triangle in it. */
 const MARK = {
   small: ["size-8", "ml-0.5 size-3.5"],
-  medium: ["size-10 upto640:size-8", "ml-0.5 size-4 upto640:size-3.5"],
+  medium: ["size-10", "ml-0.5 size-4"],
   large: ["size-18 upto640:size-14", "ml-1 size-7 upto640:size-6"],
 } as const;
 
@@ -21,7 +21,7 @@ export function PlayMark({ size }: { readonly size: keyof typeof MARK }) {
   );
 }
 
-/** A video: its picture and its title, one link. */
+/** A video: its picture and its title, one link. On a phone it is a row. */
 export function VideoCard({
   video,
   language,
@@ -34,12 +34,12 @@ export function VideoCard({
     <a
       href={video.href}
       hrefLang={video.lang}
-      className={`group flex flex-col gap-3 text-inherit no-underline ${language == null ? "" : "upto640:grid upto640:grid-cols-[176px_minmax(0,1fr)] upto640:items-center upto640:gap-4"}`}
+      className="group flex flex-col gap-3 text-inherit no-underline upto640:grid upto640:grid-cols-[176px_minmax(0,1fr)] upto640:items-center upto640:gap-4"
     >
       <span className="relative block overflow-hidden rounded-xl bg-stage outline outline-kumo-line">
         <img src={video.still} alt="" width="854" height="480" loading="lazy" className="block h-auto w-full" />
         <span
-          className={`${language == null ? "" : "upto640:hidden"} absolute bottom-3 left-3 upto640:bottom-2 upto640:left-2 transition-transform group-hover:scale-110`}
+          className={`absolute transition-transform group-hover:scale-110 upto640:hidden ${language == null ? "bottom-3 left-3" : "top-3 right-3"}`}
         >
           <PlayMark size={language == null ? "medium" : "small"} />
         </span>
@@ -47,7 +47,7 @@ export function VideoCard({
       <span className="flex flex-wrap items-baseline justify-between gap-x-4">
         <span
           lang={video.lang}
-          className={`font-semibold group-hover:underline ${language != null ? "text-[17px]" : "text-[20px] leading-7"}`}
+          className={`font-semibold group-hover:underline ${language != null ? "text-[17px]" : "text-[20px] leading-7 upto640:text-[17px] upto640:leading-[1.55]"}`}
         >
           {video.title}
         </span>

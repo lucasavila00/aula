@@ -1,6 +1,7 @@
-// The text of the mock and its sources. The two prompts, the install line and each fact are from
+// The text of the mock and its sources. The install line, the first prompt and each fact are from
 // README.md, packages/aula-homepage/docs and packages/aula-cloud/README.md. The titles are those of
-// projects/. The pictures of the videos are stills of `aula preview`.
+// projects/. The pictures of the videos are their
+// frames. The pictures of the player are those of its new design (#2498), with a video of this site.
 const picture = (name: string): string => new URL(`./pictures/${name}.webp`, import.meta.url).href;
 
 /** The root of the website of today: the links of the mock open its pages. */
@@ -21,12 +22,13 @@ export const LINKS = {
   cloud: `${REPOSITORY}/tree/main/packages/aula-cloud#readme`,
 };
 
-/** What a person says to the agent, word for word from the README and the docs. */
+/** What a person says to the agent. `install` and `ask` are word for word from the README and the docs.
+ * `change` has the form of the message of the docs, about the picture of the player on this page. */
 export const SAY = {
   install: "Install aula: npx -y @beff/aula-cli@latest install",
   ask: "Research the 2008 financial crisis and make a 5-minute aula video that explains it to someone with no finance background. Use the aula-video skill.",
   change:
-    'At 1:20, in the chapter "Interest rates", the chart is hard to read. Keep the words. Change only the picture.',
+    'At 0:51, in the chapter "A tree of shared nodes", the tree is hard to read. Keep the words. Change only the picture.',
 };
 
 export interface Video {
