@@ -1239,9 +1239,6 @@ async function codePage(
 /** The page of a draft. */
 const DRAFT = "/projects/{repository}/drafts/{...branch}";
 
-/** Why Publish refuses a draft with a newer head than the page showed. */
-const DRAFT_MOVED = "the draft moved: review its new changes, then publish it";
-
 /** The answer of a refused Publish or Close: the page of the draft, with why. */
 async function refusedDraft(
   capabilities: Capabilities<WallClockCapability | BindingsCapability | RunStorageCapability>,
@@ -1376,16 +1373,15 @@ export const server = createServer<Allowed>()(cloudApp, {
       return redirect(draftHref(repository, branch));
     },
     // Publish accepts the draft, and gives the version the name of the draft. Only Publish moves
-    // main (the MCP tool publish too).
+    // main.
     "/actions/draft/publish": async (capabilities, request, { repository, branch, commit, base }) => {
       const refused = await refusedDraftAction(capabilities, repository, branch);
       if (refused != null) return refused;
       if (!/^[0-9a-f]{40}$/.test(commit)) return failure(400, "Publish needs the whole commit id");
       const publisher = capabilities.bindings.PUBLISHER.getByName(`publish:${repository}`);
-      const result = await publisher.publish(repository, branch, commit, base, sessionUser(request));
-      if ("refused" in result) {
-        const why = result.moved === true ? DRAFT_MOVED : result.refused;
-        return refusedDraft(capabilities, request, repository, branch, `publish refused: ${why}`);
+      const refusal = await publisher.publish(repository, branch, commit, base, sessionUser(request));
+      if (refusal != null) {
+        return refusedDraft(capabilities, request, repository, branch, `publish refused: ${refusal}`);
       }
       return redirect(draftHref(repository, branch));
     },

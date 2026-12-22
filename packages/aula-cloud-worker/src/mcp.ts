@@ -1,11 +1,11 @@
 // The MCP server of a request: its instructions (how an agent uses the app), the tools list,
-// remote, publish, retry and show, the view of show and its tool watch (show.ts). /mcp lets in only
+// remote, retry and show, the view of show and its tool watch (show.ts). /mcp lets in only
 // a request with a token of the app (oauth.ts). An agent learns the use of the app from these texts
-// only.
+// only. No tool publishes: a person does, on the page of the draft in the web app.
 
 import type { Capabilities } from "@beff/diy";
 import { type CallToolResult, fromJsonSchema, McpServer } from "@modelcontextprotocol/server";
-import { type Changes, plural, videoLinks } from "aula-cloud-core";
+import { type Changes, cloudApp, plural, videoLinks } from "aula-cloud-core";
 import { memoryStorage, type RunStorageCapability } from "aula-engine/run-storage";
 
 import { behindListOfSite } from "./behind.ts";
@@ -56,8 +56,6 @@ function strings<K extends string>(properties: Record<K, string>) {
   });
 }
 
-const REPOSITORY = "The repository: its id, as list gives it in parentheses.";
-
 /** The most characters of the errors of a failed build, as text: "20,000". */
 const ERRORS = ERRORS_LENGTH.toLocaleString("en-US");
 
@@ -80,7 +78,7 @@ A video in a repository:
 5. If the build failed, fix the errors, commit, push, and go to step 4.
    When list says that a commit was made with an older aula, update @beff/aula-cli to the version of the app. A project with an aula older than the first release of contract 1 is refused with one line that names that release.
 6. Call show with the links, so that the person watches the videos in the chat. The card does not publish.
-7. When the person wants the video published, call publish with the draft and its commit and base from the reviewed changes in list. Publish adds one commit to main: a new version, where the title of the version is the draft's name, with the draft, the commit, who published it and the commits that it squashed. Only publish moves main: a push to main is refused. The person can also rename, publish or close the draft on its page in the web app.
+7. When the video is ready, give the person the link of the draft page: list gives it on the line "draft page" of the draft. Only a person publishes: they review the changes on that page and click Publish. No tool publishes, and a push to main is refused. Publish adds one commit to main: a new version, where the title of the version is the draft's name, with the draft, the commit, who published it and the commits that it squashed. If the page says that main moved, merge main into the draft, push, and give the link again when the build passed. The person can also rename or close the draft on that page.
 
 What a repository must have for its build. The build runs two commands at the top of the repository, npm ci and then aula build:
 - aula.json at the top of the repository.
@@ -92,7 +90,8 @@ The build has no Internet. It can only read npm's registry (registry.npmjs.org) 
 
 The tokens: remote gives a write token in its clone command (the git URL holds no token). Do not give a token to the person, and do not write it into a commit or a file of the repository.
 
-The links. Give the person only links that list or publish gave:
+The links. Give the person only links that list gave:
+- The draft page is the page of an open draft in the web app. A person reviews and publishes the draft there.
 - ${app.origin}/r/<repository>/@<commit>/<video>/ plays the build of one commit. It is not published.
 - ${app.origin}/r/<repository>/<video>/ plays the build of main: the published video.`;
 
@@ -129,6 +128,10 @@ function buildLine(row: BuildRecord, now: number): string {
   }
   return `\n    build ${String(row.n)} ${row.state} (${row.id})`;
 }
+
+/** The last line of an open draft in list: its page in the web app, where a person publishes it. */
+const draftPageLine = (app: URL, repository: string, branch: string): string =>
+  `    draft page: ${new URL(cloudApp.href({ to: "/projects/{repository}/drafts/{...branch}", params: { repository, branch } }), app).href}`;
 
 /** The lines of a draft (or of main) in list: its name and branch (or main), its commit, the
  * links of its newest passed build (or its errors, or the step of the build that runs and the seconds
@@ -226,6 +229,7 @@ async function listRepositories(
       lines.push(
         branchLine(app, repository, name, draftName, commit, rows, current, display, built, changes, older, now),
       );
+      if (name !== "main") lines.push(draftPageLine(app, repository, name));
     }
     if (ended.length > 0) lines.push(`  ${plural(ended.length, "draft", "drafts")} published or closed`);
   }
@@ -247,7 +251,7 @@ export function mcpServer(
   server.registerTool(
     "list",
     {
-      description: `Lists the repositories (the folders with aula.json) that the app keeps in git: each as "<name> (<id>)" (the name is what people read; the tools, the links and git take the id) with its latest version (its number and title), main, and the last commit of each open draft: the links of its videos when its newest build that passed (npm ci, aula build) passed, its errors when it failed, then the time of each step of the build; or, while it has not ended, "building: <step>, <seconds since the push> s" (the step is "not started" until the push event starts the build, and "in the queue" while it waits for a free slot). The changes line gives the base commit for publish, or none before the first version. A draft is shown as "<name> (<branch>) @<commit>": the name is what people read (the subject of its first commit, or the name a person gave it), and the branch is the id in git. A build that did not start in 2 minutes, or that ran for more than 60 minutes, or whose run stopped shows "the build stopped: retry the build <build id>": call retry with that build id. A commit with no build shows "not built". A commit has a list of builds; its links are of the newest that passed. The line of the commit gives the build id of the build that it shows, in parentheses: <project>@<commit>/<n>. Each other build of the commit is one line with its build id, for example "build 1 failed: <first error line> (finance@<commit>/1)". A failed build shows the step that failed ("npm ci failed:" or "aula build failed:") and the last ${ERRORS} characters of the output of that step. A build with a check error shows the errors from the metadata file of aula build. A project pinned to an aula older than the first release with aula build fails with one line that names that release. A build refused by a limit shows "the build was refused" and the message with the time to push a new commit. When a passed build used an older aula than this app, the line of the commit says aula <version> (the app is on <version>). The links of main are the published links (/r/<repository>/<video>/); the links of each draft are of its commit (/r/<repository>/@<commit>/<video>/). A published or closed draft is not listed; a push of new commits opens it again.`,
+      description: `Lists the repositories (the folders with aula.json) that the app keeps in git: each as "<name> (<id>)" (the name is what people read; the tools, the links and git take the id) with its latest version (its number and title), main, and the last commit of each open draft: the links of its videos when its newest build that passed (npm ci, aula build) passed, its errors when it failed, then the time of each step of the build; or, while it has not ended, "building: <step>, <seconds since the push> s" (the step is "not started" until the push event starts the build, and "in the queue" while it waits for a free slot). The changes line gives the base commit of the changes, or none before the first version. The last line of an open draft, "draft page: <link>", has the link of its page in the web app, where a person reviews and publishes it: give the person that link when the video is ready. A draft is shown as "<name> (<branch>) @<commit>": the name is what people read (the subject of its first commit, or the name a person gave it), and the branch is the id in git. A build that did not start in 2 minutes, or that ran for more than 60 minutes, or whose run stopped shows "the build stopped: retry the build <build id>": call retry with that build id. A commit with no build shows "not built". A commit has a list of builds; its links are of the newest that passed. The line of the commit gives the build id of the build that it shows, in parentheses: <project>@<commit>/<n>. Each other build of the commit is one line with its build id, for example "build 1 failed: <first error line> (finance@<commit>/1)". A failed build shows the step that failed ("npm ci failed:" or "aula build failed:") and the last ${ERRORS} characters of the output of that step. A build with a check error shows the errors from the metadata file of aula build. A project pinned to an aula older than the first release with aula build fails with one line that names that release. A build refused by a limit shows "the build was refused" and the message with the time to push a new commit. When a passed build used an older aula than this app, the line of the commit says aula <version> (the app is on <version>). The links of main are the published links (/r/<repository>/<video>/); the links of each draft are of its commit (/r/<repository>/@<commit>/<video>/). A published or closed draft is not listed; a push of new commits opens it again.`,
     },
     async () => {
       // The answer continues after the handler of /mcp returns, so each call is an entry (ADR 19).
@@ -259,7 +263,7 @@ export function mcpServer(
     "remote",
     {
       description:
-        'Gives the plain git URL of a repository and a command that clones it with a write token of one hour in an Authorization header for the app\'s /git/ paths only. The clone command also sets git user.name and user.email to the signed-in person. The first call makes the repository, with the name of the argument name, or its id as its name. A person can rename it in the web app; the id never changes. Push drafts (branches): a draft is a branch with a name; the first push names it from the subject of its first new commit, and a person can rename it on its page in the web app. main is the published history, and only publish moves it; Publish uses the name of the draft as the title of the version. Each pushed commit must have the email of the signed-in person as its committer: a push with another committer email is refused before it changes the repository, with the command to amend it. The author is not checked. Push one draft at a time: a push of more than one ref is refused as a whole. A push that names main is refused. Git is append-only: a force push, a push that deletes a ref, and a push of other history to a taken draft branch are refused. When the token expires in a clone, call remote again, then run git config http.<APP_URL>/git/.extraHeader "Authorization: Bearer <the new token>". One token per clone: in a clone that already has a token, use git config, not git -c (a request with two tokens is refused). The token is not in the URL: do not give it to the person, and do not write it into a commit or a file of the repository.',
+        'Gives the plain git URL of a repository and a command that clones it with a write token of one hour in an Authorization header for the app\'s /git/ paths only. The clone command also sets git user.name and user.email to the signed-in person. The first call makes the repository, with the name of the argument name, or its id as its name. A person can rename it in the web app; the id never changes. Push drafts (branches): a draft is a branch with a name; the first push names it from the subject of its first new commit, and a person can rename it on its page in the web app. main is the published history. Only a person publishes a draft to it, with Publish on the page of the draft in the web app (list gives the link of that page); the name of the draft is the title of the version. Each pushed commit must have the email of the signed-in person as its committer: a push with another committer email is refused before it changes the repository, with the command to amend it. The author is not checked. Push one draft at a time: a push of more than one ref is refused as a whole. A push that names main is refused. Git is append-only: a force push, a push that deletes a ref, and a push of other history to a taken draft branch are refused. When the token expires in a clone, call remote again, then run git config http.<APP_URL>/git/.extraHeader "Authorization: Bearer <the new token>". One token per clone: in a clone that already has a token, use git config, not git -c (a request with two tokens is refused). The token is not in the URL: do not give it to the person, and do not write it into a commit or a file of the repository.',
       inputSchema: fromJsonSchema<{ repository: string; name?: string | null | undefined }>({
         type: "object",
         properties: {
@@ -299,66 +303,10 @@ export function mcpServer(
           "Clone it with the write token in the Authorization header for the app's /git/ paths only (the token works for one hour):",
           cloneCommand(config.app, git),
           "The clone command sets git user.name and user.email to the signed-in person. Each commit must have this email as its committer: a push with another committer email is refused before it changes the repository, and the refusal gives the command to amend it. The author may be another person or the agent.",
-          "Work on a draft (git switch -c <person>-<what>-<MMDD>, for example lucas-video-01-edit-1219) and push it. Push one draft at a time. A push to main is refused: call publish with the draft and its commit and base from the reviewed changes in list. Merge main into a draft, never rebase: a force push is refused.",
+          "Work on a draft (git switch -c <person>-<what>-<MMDD>, for example lucas-video-01-edit-1219) and push it. Push one draft at a time. A push to main is refused: when the video is ready, give the person the link of the draft page (list gives it), where they can publish it. Merge main into a draft, never rebase: a force push is refused.",
           `When the token expires: call remote again, then run git config ${headerKey(config.app)} "Authorization: Bearer <the new token>".`,
           "One token per clone: in a clone that already has a token, use git config (it replaces the token), not git -c (git then sends two tokens, and the app refuses the request).",
           `In aula.json of the repository, set "cloud": "${config.app.origin}": aula then downloads its files from this app.`,
-        ].join("\n"),
-        false,
-      );
-    },
-  );
-  server.registerTool(
-    "publish",
-    {
-      description:
-        "Publishes the head commit of a draft whose build passed (list gives its links): main of the repository gets one new commit, a new version, whose title is the draft's name, with the draft, the commit, who published it (the person of this connector, who so accepts the draft) and the commits that it squashed. The draft keeps its commits and its links. Give the commit and base of the reviewed changes from list. If main moved, merge main into the draft, push and review the new diff before publishing. A later publish of the same draft adds only what is new since its last publish. The answer has the version and the published links.",
-      inputSchema: fromJsonSchema<{
-        repository: string;
-        draft: string;
-        commit: string;
-        base: string;
-      }>({
-        type: "object",
-        properties: {
-          repository: { type: "string", description: REPOSITORY },
-          base: {
-            type: "string",
-            description: "The base commit of the changes in list, or none for the first version.",
-          },
-          draft: { type: "string", description: "The draft: its branch id, as list gives it in parentheses." },
-          commit: {
-            type: "string",
-            description: "The whole commit id of the head of the draft (git rev-parse HEAD), as list gives it.",
-          },
-        },
-        required: ["repository", "draft", "commit", "base"],
-      }),
-    },
-    async ({ repository, draft, commit, base }) => {
-      if (!validRepository(repository)) return answer(REPOSITORY_RULE, true);
-      if ((await archivedRepository(capabilities, repository)) != null) {
-        return answer(`publish refused: the repository ${repository} is archived`, true);
-      }
-      if (!/^[0-9a-f]{40}$/.test(commit)) {
-        return answer(
-          `publish refused: give the whole commit id (git rev-parse HEAD), not ${JSON.stringify(commit)}`,
-          true,
-        );
-      }
-      const result = await capabilities.bindings.PUBLISHER.getByName(`publish:${repository}`).publish(
-        repository,
-        draft,
-        commit,
-        base,
-        user,
-      );
-      if ("refused" in result) return answer(`publish refused: ${result.refused}`, true);
-      const { version, videos } = result;
-      return answer(
-        [
-          `version ${String(version.number)} of ${repository}: "${version.title}", main is ${version.commit} (the squash of ${plural(version.squashed.length, "commit", "commits")} of ${draft})`,
-          ...videoLinks(config.app, repository, videos, null),
         ].join("\n"),
         false,
       );
@@ -397,7 +345,7 @@ export function mcpServer(
   server.registerTool(
     "show",
     {
-      description: `Shows a card of each video in the chat: its title, its project and draft (or published), the video, which plays in the card on a click on Play, and its link Open in the app (a click opens the link in a new tab). While the build of a link runs, the card shows Loading…; when it failed, it shows Error; when it passed, Play plays the video. The card does not publish. Call publish to publish a commit. Call show when you give the person videos, with 1 to ${String(MOST_CARDS)} links that list or publish gave.`,
+      description: `Shows a card of each video in the chat: its title, its project and draft (or published), the video, which plays in the card on a click on Play, and its link Open in the app (a click opens the link in a new tab). While the build of a link runs, the card shows Loading…; when it failed, it shows Error; when it passed, Play plays the video. The card does not publish: a person publishes a draft on its page in the web app (list gives the link of that page). Call show when you give the person videos, with 1 to ${String(MOST_CARDS)} links of videos that list gave.`,
       inputSchema: fromJsonSchema<{ links: string[] }>({
         type: "object",
         properties: {
@@ -406,7 +354,7 @@ export function mcpServer(
             items: { type: "string" },
             minItems: 1,
             maxItems: MOST_CARDS,
-            description: "The links of the videos, as list or publish gave them.",
+            description: "The links of the videos, as list gave them.",
           },
         },
         required: ["links"],

@@ -92,7 +92,7 @@ Then ask Claude for a video. Claude shows a card for each video with its title, 
 | **Play**                  | Shows **Loading…** while the build of the link runs, **Error** when it failed, and plays the video when it is ready. Then click the play button of the player to start the sound. |
 | **Open in the app** | Plays the video in a new browser tab.                                                                                                                                             |
 
-The card plays prepared audio. The agent publishes with the MCP tool `publish`.
+The card plays prepared audio. When the video is ready, Claude gives you the link of the draft page. Review the changes there and click **Publish**: only a person publishes.
 
 ### See and publish the videos
 

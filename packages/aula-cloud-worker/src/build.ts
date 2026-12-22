@@ -60,7 +60,6 @@ import {
   noMetadata,
   NPM_FOLDER,
   parseVersion,
-  type Version,
   versionMessage,
 } from "aula-cloud-core";
 import { parseJson, settled } from "aula-engine/errors";
@@ -304,12 +303,6 @@ async function containerBytes(container: Container, path: string): Promise<Uint8
   if (exitCode !== 0 || stdout == null) return null;
   return stdout instanceof Uint8Array ? stdout : new Uint8Array(stdout);
 }
-
-/** What publish did: the new version, or why it refused, with the ids that the agent needs. `moved`: the
- * draft has another head than the commit. */
-export type Published =
-  | { readonly version: Version; readonly videos: readonly string[] }
-  | { readonly refused: string; readonly moved?: boolean | null | undefined };
 
 /** The version of the installed aula CLI of the repository (`version` of
  * node_modules/@beff/aula-cli/package.json), or null when the Container has none: the one fact that
@@ -706,14 +699,15 @@ export class Publisher extends DurableObject<Env> {
 
   /** Publishes the head commit of a draft whose build passed: one squash commit on main, and the
    * archive ref `refs/archive/<draft>/published-<version>` at the commit. The title of the version
-   * is the name of the draft; `user` publishes it, and so accepts it. */
+   * is the name of the draft; `user` publishes it, and so accepts it. Gives why it refused, for the
+   * page of the draft, or null. */
   async publish(
     repository: string,
     draft: string,
     commit: string,
     reviewedBase: string,
     user: string,
-  ): Promise<Published> {
+  ): Promise<string | null | undefined> {
     return locked(this.lock, () => this.publishNow(repository, draft, commit, reviewedBase, user));
   }
 
@@ -723,34 +717,27 @@ export class Publisher extends DurableObject<Env> {
     commit: string,
     reviewedBase: string,
     user: string,
-  ): Promise<Published> {
-    if (draft === "main") return { refused: "main is the published history: publish a draft" };
+  ): Promise<string | null | undefined> {
     if ((await archivedRepository(this.capabilities, repository)) != null) {
-      return { refused: `the repository ${repository} is archived` };
+      return `the repository ${repository} is archived`;
     }
     const builds = await buildsOf(this.capabilities, repository, commit);
     const draftBuild = currentOf(builds);
     if (draftBuild == null) {
       const newest = builds[0];
       if (newest == null || buildIsActive(newest)) {
-        return { refused: `the build of ${commit} has not ended: call list, and publish when it has links` };
+        return "the build of the draft has not ended: publish the draft when its build passes";
       }
-      const stored = await readResult(this.capabilities, newest.id);
-      const errors = stored != null && "errors" in stored ? stored.errors : (newest.error ?? "");
-      if (newest.state === "refused") return { refused: `${commit} was refused its build: ${errors}` };
+      if (newest.state === "refused") return `the build of the draft was refused: ${newest.error ?? ""}`;
       if (newest.state === "stopped") {
-        return {
-          refused: `the build of ${commit} stopped: retry the build ${newest.id}, and publish when it has links`,
-        };
+        return "the build of the draft stopped: retry it, and publish the draft when its build passes";
       }
-      return {
-        refused: `${commit} failed its build: fix the errors that list gives, push, and publish the new commit`,
-      };
+      return "the build of the draft failed: publish the draft when a new push fixes its errors";
     }
     const built = await readResult(this.capabilities, draftBuild.id);
     if (built?.state !== "passed") throw new Error(`the build ${draftBuild.id} passed, and R2 has no result of it`);
     using repo = await openRepository(this.capabilities, repository);
-    if (repo == null) return { refused: `there is no repository ${repository}: call remote, then push a draft` };
+    if (repo == null) return `there is no repository ${repository}`;
     const { remote: url } = await repo.info();
     const token = await repo.createToken("write", PUBLISH_SECONDS);
     await using _revoke = {
@@ -761,23 +748,16 @@ export class Publisher extends DurableObject<Env> {
     const auth = { username: "x", password: password(token) };
     const refs = await gitRefs(repo);
     const head = refs.find(({ ref }) => ref === `refs/heads/${draft}`)?.oid;
-    if (head == null) return { refused: `${repository} has no draft ${draft}: push it first` };
-    if (head !== commit) {
-      return {
-        refused: `the draft ${draft} is at ${head}, not ${commit}: review its newest commit, then publish it`,
-        moved: true,
-      };
-    }
+    if (head == null) return "the project has no such draft";
+    if (head !== commit) return "the draft moved: review its new changes, then publish it";
     const main = refs.find(({ ref }) => ref === MAIN)?.oid;
     const versions = await versionsAt(this.capabilities, repository, main);
     const history = await historyOf(repo, commit);
     const base = publishBase(versions, history);
-    if ((main ?? "none") !== reviewedBase || (base?.commit ?? "none") !== reviewedBase) return { refused: MAIN_MOVED };
+    if ((main ?? "none") !== reviewedBase || (base?.commit ?? "none") !== reviewedBase) return MAIN_MOVED;
     const squashed = squashedOf(history, versions);
     if (squashed.length === 0) {
-      return {
-        refused: `the draft has nothing new to publish${base == null ? "" : `: version ${String(base.number)} has it`}`,
-      };
+      return `the draft has nothing new to publish${base == null ? "" : `: version ${String(base.number)} has it`}`;
     }
     const number = versions.length + 1;
     const message = versionMessage({
@@ -807,7 +787,7 @@ export class Publisher extends DurableObject<Env> {
       ],
       pack,
     );
-    if (refused.includes(MAIN)) return { refused: MAIN_MOVED };
+    if (refused.includes(MAIN)) return MAIN_MOVED;
     if (refused.length > 0) throw new Error(`Artifacts refused ${refused.join(", ")} of the publish of ${commit}`);
     // The build of the squash is a copy of the draft's: the same tree, no Container. Its result is in R2
     // before its row is there.
@@ -820,7 +800,7 @@ export class Publisher extends DurableObject<Env> {
     const version = parseVersion({ hash: squash, message, date: now }, number);
     if ("refused" in version) throw new Error(version.refused);
     await versionsKept(this.capabilities, repository, squash, [version, ...versions]);
-    return { version, videos: built.videos };
+    return null;
   }
 }
 

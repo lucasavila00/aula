@@ -1,6 +1,6 @@
 # Contract: aula-cloud git
 
-aula-cloud keeps the source of each repository in git. People and agents clone it, push drafts to it, and publish drafts to `main`.
+aula-cloud keeps the source of each repository in git. People and agents clone it and push drafts to it. A person publishes a draft to `main` in the web app.
 
 ## Terms
 
@@ -45,7 +45,7 @@ The server reports a refused ref with `ng` and a token error with `ERR`. The tab
 | Check | A push passes when | A push is refused when | Example message |
 | --- | --- | --- | --- |
 | One draft | It changes one ref. | It changes two or more refs. | `push one draft at a time: git push origin <draft>` |
-| Not main | The ref is not `refs/heads/main`. | The ref is `refs/heads/main`. | `main is protected: push a draft, then publish` |
+| Not main | The ref is not `refs/heads/main`. | The ref is `refs/heads/main`. | `main is protected: push a draft, and a person publishes it in the web app` |
 | A branch | The ref starts with `refs/heads/`. | The ref is a tag or another kind of ref. | `push a draft: a ref of refs/heads/` |
 | No delete | The push gives the draft a new commit. | The push deletes the draft. | `a draft is never deleted: close it in the app` |
 | Forward only | The new commit has the old head of the draft in its history. | The new commit does not have the old head. This is a force push, or a new draft with a name that is already used. | `the draft <draft> has commits that this push does not have: merge them (git pull --no-rebase) and push again, or push to a new name, for example <draft>-2` |

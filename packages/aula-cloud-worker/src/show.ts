@@ -76,7 +76,7 @@ async function inspectLink(capabilities: Capabilities<BindingsCapability>, link:
   const url = URL.canParse(link) ? new URL(link) : null;
   const no = (why: string) => ({ refused: `${link} ${why}` });
   if (url?.origin !== config.app.origin || url.search !== "" || url.hash !== "") {
-    return no(`is not a link of this app: give a link of a video that list or publish gave (${config.app.origin}/…)`);
+    return no(`is not a link of this app: give a link of a video that list gave (${config.app.origin}/…)`);
   }
   const built = /^\/r\/([^/]+)\/(?:@([0-9a-f]{40})\/)?(?:([^/]+)\/)?$/.exec(url.pathname);
   const named = built?.[1];

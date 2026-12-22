@@ -52,7 +52,7 @@ import { FIXTURES_SITE } from "../sites.ts";
 // header and not in the URL. Each push is built in a Container: the test plays a preview link
 // of `list`, sees the errors of a broken commit and of a repository of another language, the
 // requests that code in the Container can make, the card of `show` in a host of MCP Apps
-// (../mcp-host.ts: Open plays the commit, Publish makes the first version), and `publish`: each
+// (../mcp-host.ts: Open plays the commit), and Publish of the web app (no MCP tool publishes): each
 // publish adds one squash commit to main, a version whose message parses (ADR 31), with the draft
 // and its reviewed base. Git only grows: the guard refuses a force push,
 // a deletion, a push of more than one ref and a push to a taken draft branch. A second repository of one video, "onboarding", is
@@ -144,6 +144,18 @@ const actionAs = (session: string | null | undefined, path: string, method: stri
     ...(body == null ? {} : { body: JSON.stringify(body) }),
   });
 
+/** Publishes a draft as the button **Publish** of its page does, with the session cookie `session`.
+ * Gives why the page refused it, or null. */
+async function publishAs(
+  session: string,
+  draft: { repository: string; branch: string; commit: string; base: string },
+): Promise<string | null | undefined> {
+  const answer = await actionAs(session, "/actions/draft/publish", "POST", draft);
+  if (answer.status === 303) return null;
+  expect(answer.status).toBe(200);
+  return String(Reflect.get(Object(pageData(await answer.text()).props), "refused"));
+}
+
 /** The answer of the picture of a video at `path`, with the header `Cookie: <cookie>`. */
 const readStill = (path: string, cookie: string) =>
   fetch(`${APP}${path}`, { redirect: "manual", headers: { Cookie: cookie } });
@@ -214,14 +226,19 @@ const published = (video: string) => `${APP}/r/finance/${video}/`;
  * (cloudVersion of aula-cloud-worker's inertia.ts). */
 const versionInWorker = (semver: string): string => `var cloudVersion = () => ${JSON.stringify(semver)};`;
 
+/** The Inertia page data in the `html` of a page. */
+function pageData(html: string): { version: string; props: unknown } {
+  const json = /<script data-page="app" type="application\/json">(.*?)<\/script>/s.exec(html)?.[1];
+  if (json == null) throw new Error(`the page has no page data: ${html.slice(0, 200)}`);
+  const data: unknown = JSON.parse(json);
+  return { version: String(Reflect.get(Object(data), "version")), props: Reflect.get(Object(data), "props") };
+}
+
 /** The Inertia page data in the HTML of `link` (the first load of a browser), with `session`. */
 async function pageDataOf(link: string, session: string): Promise<{ version: string; props: unknown }> {
   const answer = await fetch(link, { headers: { Cookie: `aula-session=${session}` } });
   expect(answer.status, link).toBe(200);
-  const json = /<script data-page="app" type="application\/json">(.*?)<\/script>/s.exec(await answer.text())?.[1];
-  if (json == null) throw new Error(`the page ${link} has no page data`);
-  const data: unknown = JSON.parse(json);
-  return { version: String(Reflect.get(Object(data), "version")), props: Reflect.get(Object(data), "props") };
+  return pageData(await answer.text());
 }
 
 /** The frame URL of the video page at `link`, from its page data, with `session`. */
@@ -249,10 +266,13 @@ const COLUMNS = "two-columns/index.ts";
 const SHORT = "two-columns-short/index.ts";
 const CHAPTER = "two-columns/a-bank-in-two-columns.ts";
 
-/** Code of a video that posts a call of the tool publish to `parent`, `parent.parent` and `top`. */
-const INTRUDER = `const intruder: Record<string, { postMessage?: (message: unknown, origin: string) => void; parent?: { postMessage?: (message: unknown, origin: string) => void } } | undefined> = Object(globalThis);
-const publishCall = { jsonrpc: "2.0", id: 404, method: "tools/call", params: { name: "publish", arguments: { repository: "finance", draft: "carol/columns", commit: "HEAD" } } };
-for (const target of [intruder["parent"], intruder["parent"]?.parent, intruder["top"]]) target?.postMessage?.(publishCall, "*");
+/** Code of a video that posts a call of the tool retry, which would make a new build of the ended
+ * build `build`, to `parent`, `parent.parent` and `top`. */
+const intruder = (
+  build: string,
+) => `const intruder: Record<string, { postMessage?: (message: unknown, origin: string) => void; parent?: { postMessage?: (message: unknown, origin: string) => void } } | undefined> = Object(globalThis);
+const retryCall = { jsonrpc: "2.0", id: 404, method: "tools/call", params: { name: "retry", arguments: { build: "${build}" } } };
+for (const target of [intruder["parent"], intruder["parent"]?.parent, intruder["top"]]) target?.postMessage?.(retryCall, "*");
 `;
 
 /** The entry of the repository "finance": a series of two videos. */
@@ -724,7 +744,6 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     const calls: [string, object][] = [
       ["list", {}],
       ["remote", { repository: "finance" }],
-      ["publish", { base: "none", repository: "finance", draft: "maria/two-columns", commit: "0".repeat(40) }],
       ["retry", { build: `finance@${"0".repeat(40)}/1` }],
     ];
     for (const [name, args] of calls) {
@@ -800,7 +819,8 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       "Push one draft at a time",
       "Call list again until",
       "Call show",
-      "call publish with the draft and its commit",
+      "give the person the link of the draft page",
+      "Only a person publishes",
       "update @beff/aula-cli to the version of the app",
       "lucas-video-01-edit-1219",
       "A draft is a branch with a name",
@@ -842,6 +862,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     const tools: unknown = Reflect.get(await rpc(bearer, "tools/list", {}), "tools");
     const names: string[] = Array.isArray(tools) ? tools.map((one) => String(Reflect.get(Object(one), "name"))) : [];
     expect(names).not.toContain("upload");
+    expect(names).not.toContain("publish");
     expect(names).toContain("voices");
     expect(names).not.toContain("narrators");
     for (const name of names) expect(name).not.toMatch(/approve|verdict/i);
@@ -870,14 +891,11 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       "with its latest version (its number and title)",
       "A published or closed draft is not listed",
       "older aula than this app",
+      '"draft page: <link>"',
     ]) {
       expect(description("list")).toContain(phrase);
     }
     expect(description("list")).not.toContain("<video> part");
-    for (const phrase of ["one new commit, a new version", "merge main into the draft", "squashed"]) {
-      expect(description("publish")).toContain(phrase);
-    }
-    expect(description("publish")).not.toMatch(/approv|verdict/i);
     for (const phrase of [
       "a new build of the commit of a build, from the start",
       "the newest build of the commit is ended",
@@ -975,7 +993,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     // The guard writes the head and an accepted build when Artifacts accepts the push: list shows
     // the draft before the push event starts the Workflow.
     expect(await listed("finance", "maria/two-columns")).toMatch(
-      /^ {2}two columns \(maria\/two-columns\) @[0-9a-f]{40}: building: [a-zA-Z: ]+, \d+ s$/,
+      /^ {2}two columns \(maria\/two-columns\) @[0-9a-f]{40}: building: [a-zA-Z: ]+, \d+ s\n {4}draft page: \S+$/,
     );
   });
 
@@ -1103,7 +1121,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     }
     gitOk(onboarding, "switch", "first-week");
     await branch("bob/columns", base, () => edit(COLUMNS, "say`Two Columns`", "say`Two Columns by Bob`"));
-    // Carol's chapter also has code that asks every window above it to publish: the card of show
+    // Carol's chapter also has code that asks every window above it to retry a build: the card of show
     // plays it, and the host gets no such call. Her video has music: the card plays its stems, which
     // the site list names on the app. The track and the seed of a video of the pages fixtures pick
     // its stems, which the asset cache has (build-sites.ts).
@@ -1111,7 +1129,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       await edit(COLUMNS, "say`Two Columns`", "say`Two Columns by Carol`");
       await edit(COLUMNS, "music: false", 'music: { seed: "a-second-music-video" }');
       await edit(COLUMNS, "  theme,\n", '  theme: { ...theme, music: { track: "major-125" } },\n');
-      await edit(CHAPTER, "export default AulaChapter(", `${INTRUDER}export default AulaChapter(`);
+      await edit(CHAPTER, "export default AulaChapter(", `${intruder(`finance@${base}/1`)}export default AulaChapter(`);
     });
     await branch("broken", base, () =>
       edit(CHAPTER, "export default AulaChapter(", 'throw new Error("a broken chapter");\nexport default AulaChapter('),
@@ -1212,19 +1230,21 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       .toEqual([]);
     // A build that is not ended gives its step ("not started" before its run takes it, "in the
     // queue" before it has a slot) and the seconds since the push.
-    for (const line of building) expect(line).toMatch(/: building(: [a-zA-Z: ]+(, \d+\/\d+ cues)?, \d+ s)?$/);
+    for (const line of building)
+      expect(line.split("\n")[0]).toMatch(/: building(: [a-zA-Z: ]+(, \d+\/\d+ cues)?, \d+ s)?$/);
     // After the build, the time of each step, from the push to the store of the site.
     const times =
       /^ {4}wait \d+ s · Container start \d+ s · git checkout \d+ s · npm ci \d+ s · aula check \d+ s · aula build \d+ s · hosted files \d+ s · store \d+ s · narration \d+ s \(total \d+ s\)$/;
     const changes = /^ {4}changes \d+ videos?, \d+ chapters? · base none$/;
     for (const name of ["maria/two-columns", "bob/columns", "carol/columns"]) {
-      const [line, changesLine, steps] = (await listed("finance", name)).split("\n");
+      const [line, changesLine, steps, draftPage] = (await listed("finance", name)).split("\n");
       const draftName = name === "maria/two-columns" ? "two columns" : name;
       expect(line).toBe(
         `  ${draftName} (${name}) @${commits[name] ?? ""}: ${preview(name, "two-columns")} ${preview(name, "two-columns-short")} (finance@${commits[name] ?? ""}/1)`,
       );
       expect(changesLine).toMatch(changes);
       expect(steps).toMatch(times);
+      expect(draftPage).toBe(`    draft page: ${APP}/projects/finance/drafts/${name}`);
     }
     const [firstWeekLine, firstWeekChanges, firstWeekSteps] = (await listed("onboarding", "first-week")).split("\n");
     expect(firstWeekLine).toBe(
@@ -1245,7 +1265,8 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(broken).toContain("the build failed");
     expect(broken).toContain("aula build failed");
     expect(broken).toContain("a broken chapter");
-    expect(broken).not.toContain(APP);
+    expect(broken).not.toContain(`${APP}/r/`);
+    expect(broken).toContain(`\n    draft page: ${APP}/projects/finance/drafts/broken`);
     expect(
       (
         await fetch(preview("broken", "two-columns"), {
@@ -1262,7 +1283,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(mute).toContain("aula narrate failed");
     expect(mute).toContain("Cloudflare AI (@cf/deepgram/aura-2-en)");
     expect(mute).toMatch(/the dev AI fails the text "[^"]*it owes xyzzy deposits\."/);
-    expect(mute).not.toContain(APP);
+    expect(mute).not.toContain(`${APP}/r/`);
     // The speech service refuses a sentence that is not of the build.
     expect(mute).toContain("another sentence: HTTP 403");
     // Each cue that a build made is in R2, and a build of the same cues again calls no model.
@@ -1285,11 +1306,11 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     const wrong = new RegExp(`${cloud.host.url}/${CDN_FOLDER}(\\S+) does not have its SHA-256`).exec(zoey);
     expect(wrong, zoey).not.toBeNull();
     expect(await local.r2Has(`cdn/${wrong?.[1] ?? ""}`)).toBe(false);
-    expect(zoey).not.toContain(APP);
+    expect(zoey).not.toContain(`${APP}/r/`);
     const noVersion = await listed("finance", "no-version");
     expect(noVersion).toContain("the player failed");
     expect(noVersion).toContain("npm has no @beff/aula-cli@99.0.0");
-    expect(noVersion).not.toContain(APP);
+    expect(noVersion).not.toContain(`${APP}/r/`);
     expect(await local.r2Has("npm/99.0.0.json")).toBe(false);
     const badVersion = await listed("finance", "bad-version");
     expect(badVersion).toContain("the version of the installed @beff/aula-cli is not x.y.z");
@@ -1625,24 +1646,17 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(refused.text).toContain(`${other} is not a link of this app`);
   });
 
-  await test.step("publish refuses a failed build, and publishes onboarding: one squash commit, a version", async () => {
-    const refusedShort = await tool(bearer, "publish", {
-      base: "none",
-      repository: "finance",
-      draft: "maria/two-columns",
-      commit: "c3d4",
-    });
-    expect(refusedShort.refused).toBe(true);
-    const noRepository = { base: "none", repository: "nosuchrepository", draft: "maria/two-columns", commit: base };
-    expect((await tool(bearer, "publish", noRepository)).refused).toBe(true);
-    const notHead = await tool(bearer, "publish", {
-      repository: "finance",
-      draft: "bob/columns",
-      base: "none",
-      commit: base,
-    });
-    expect(notHead.refused).toBe(true);
-    expect(notHead.text).toContain(`the draft bob/columns is at ${commits["bob/columns"] ?? ""}, not ${base}`);
+  await test.step("Publish refuses a failed build, and publishes onboarding: one squash commit, a version", async () => {
+    const draft = { repository: "finance", branch: "maria/two-columns", commit: base, base: "none" };
+    const shortId = await actionAs(session, "/actions/draft/publish", "POST", { ...draft, commit: "c3d4" });
+    expect(shortId.status).toBe(400);
+    const noRepository = { ...draft, repository: "nosuchrepository" };
+    expect((await actionAs(session, "/actions/draft/publish", "POST", noRepository)).status).toBe(404);
+    const signedOut = await actionAs(null, "/actions/draft/publish", "POST", draft);
+    expect(signedOut.headers.get("location")).toContain("/login?next=");
+    expect(await publishAs(session, { ...draft, branch: "bob/columns" })).toContain(
+      "the draft moved: review its new changes, then publish it",
+    );
     expect(main()).toBe("");
     expect(
       (
@@ -1653,31 +1667,16 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       ).status,
     ).toBe(404);
 
-    const broken = await tool(bearer, "publish", {
-      base: "none",
-      repository: "finance",
-      draft: "broken",
-      commit: commits["broken"] ?? "",
-    });
-    expect(broken.refused).toBe(true);
-    expect(broken.text).toContain("failed its build");
+    expect(await publishAs(session, { ...draft, branch: "broken", commit: commits["broken"] ?? "" })).toContain(
+      "the build of the draft failed",
+    );
 
     // The first version of onboarding: a commit with no parent, the tree of the draft, and a
     // message of the title and the trailers.
-    const onboardingFirst = await tool(bearer, "publish", {
-      base: "none",
-      repository: "onboarding",
-      draft: "first-week",
-      commit: firstWeek,
-    });
-    expect(onboardingFirst.refused, onboardingFirst.text).toBe(false);
+    expect(
+      await publishAs(session, { repository: "onboarding", branch: "first-week", commit: firstWeek, base: "none" }),
+    ).toBeNull();
     const onboardingMain = mainVersion(onboarding);
-    expect(onboardingFirst.text).toBe(
-      [
-        `version 1 of onboarding: "your first week", main is ${onboardingMain.commit} (the squash of 1 commit of first-week)`,
-        `${APP}/r/onboarding/two-columns-short/`,
-      ].join("\n"),
-    );
     expect(onboardingMain.parents).toEqual([]);
     expect(tree(onboarding, onboardingMain.commit)).toBe(tree(onboarding, firstWeek));
     // The cache of git is eventually consistent: right after the first publish it can still have
@@ -1721,21 +1720,9 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(await local.r2Has(`builds/onboarding@${onboardingMain.commit}/1.json`)).toBe(true);
 
     // The first version of finance.
-    const financeFirst = await tool(bearer, "publish", {
-      base: "none",
-      repository: "finance",
-      draft: "maria/two-columns",
-      commit: base,
-    });
+    expect(await publishAs(session, draft)).toBeNull();
     const first = mainVersion(work);
-    expect(financeFirst).toEqual({
-      text: [
-        `version 1 of finance: "two columns", main is ${first.commit} (the squash of 1 commit of maria/two-columns)`,
-        published("two-columns"),
-        published("two-columns-short"),
-      ].join("\n"),
-      refused: false,
-    });
+    expect(first.message.split("\n")[0]).toBe("two columns");
     expect(first.parents).toEqual([]);
     expect(tree(work, first.commit)).toBe(tree(work, base));
   });
@@ -1778,7 +1765,8 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
   await test.step("Play of a card plays the video in the card, from the media origin only; the code of the video calls no tool", async () => {
     const link = preview("carol/columns", "two-columns");
     const callsBeforePlay = aiCalls().length;
-    const mainBefore = main();
+    const buildsOfBase = `SELECT id FROM builds WHERE repository = 'finance' AND "commit" = '${base}'`;
+    const buildsBefore = await local.d1Rows(buildsOfBase);
     await using chat = { page: await page.context().newPage(), [Symbol.asyncDispose]: () => chat.page.close() };
     const { view, log } = await showInHost(chat.page, bearer, [link]);
     const card = view.getByRole("article");
@@ -1804,10 +1792,10 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     // The link stays.
     await card.getByRole("link", { name: "Open in the app", exact: true }).click();
     await expect.poll(() => log.opened, { timeout: 30_000 }).toEqual([link]);
-    // The host got the call of watch only: the code of the video posted a call of publish to each
-    // window above it, and main did not move.
+    // The host got the call of watch only: the code of the video posted a call of retry to each
+    // window above it, and it made no build.
     expect(log.calls.map((call) => Reflect.get(Object(call.params), "name"))).toEqual(["watch"]);
-    expect(main()).toBe(mainBefore);
+    expect(await local.d1Rows(buildsOfBase)).toEqual(buildsBefore);
     // The card and its player made requests to the media origin only, with the cues of the build
     // and the music stems.
     expect(log.requests.filter((url) => !url.startsWith(`${MEDIA}/`))).toEqual([]);
@@ -2146,33 +2134,21 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(made.filter(({ text }) => !text.includes("the gap between them is the equity."))).toEqual([]);
     const previous = main();
     expect(await listed("finance", "maria/two-columns")).toContain(`base ${previous}`);
-    const second = await tool(bearer, "publish", {
-      repository: "finance",
-      draft: "maria/two-columns",
-      commit: newer,
-      base: previous,
-    });
-    expect(second.refused, second.text).toBe(false);
+    const newerDraft = { repository: "finance", branch: "maria/two-columns", commit: newer };
+    expect(await publishAs(session, { ...newerDraft, base: previous })).toBeNull();
     const secondVersion = mainVersion(work);
-    expect(second.text.split("\n")[0]).toBe(
-      `version 2 of finance: "two columns", main is ${secondVersion.commit} (the squash of 1 commit of maria/two-columns)`,
-    );
     expect(secondVersion.parents).toEqual([previous]);
     expect(tree(work, secondVersion.commit)).toBe(tree(work, newer));
     const lines = secondVersion.message.split("\n");
+    expect(lines[0]).toBe("two columns");
     expect(lines).toContain(`Source: ${newer}`);
     expect(lines).toContain(`Base: ${previous}`);
     expect(lines.filter((line) => line.startsWith("Squashed: "))).toEqual([`Squashed: ${newer} a newer version`]);
     expect(refOf(work, "refs/archive/maria/two-columns/published-2")).toBe(newer);
     // Nothing new: a publish of the same commit again is refused.
-    const again = await tool(bearer, "publish", {
-      repository: "finance",
-      draft: "maria/two-columns",
-      commit: newer,
-      base: secondVersion.commit,
-    });
-    expect(again.refused).toBe(true);
-    expect(again.text).toContain("has nothing new to publish");
+    expect(await publishAs(session, { ...newerDraft, base: secondVersion.commit })).toContain(
+      "has nothing new to publish: version 2 has it",
+    );
   });
 
   await test.step("builds list the builds, and the History tab lists the versions with who published them", async () => {
@@ -2557,7 +2533,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
   });
 
   await test.step("a push that names main is refused as a whole", async () => {
-    const protectedMain = "(main is protected: push a draft, then publish)";
+    const protectedMain = "(main is protected: push a draft, and a person publishes it in the web app)";
     const before = main();
     // A commit that main does not have, so that each push changes main. Each push is forced: git
     // sends it, and the app refuses it.
@@ -2701,14 +2677,9 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await expect(page.getByText(moved, { exact: false })).toBeVisible();
     expect(main()).toBe(previous);
     // Giving the new main as the base cannot bypass the check of the reviewed pair.
-    const forged = await tool(bearer, "publish", {
-      repository: "finance",
-      draft: "bob/columns",
-      commit: original,
-      base: previous,
-    });
-    expect(forged.refused).toBe(true);
-    expect(forged.text).toContain(moved);
+    expect(
+      await publishAs(session, { repository: "finance", branch: "bob/columns", commit: original, base: previous }),
+    ).toContain(moved);
     // The first squash and the draft have separate roots. Keep Bob's title on conflict.
     gitOk(work, "switch", "bob/columns");
     gitOk(work, "merge", "--allow-unrelated-histories", "-X", "ours", "-m", "Merge main", previous);
@@ -2828,16 +2799,15 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect((await tool(bearer, "list", {})).text).toContain("Team handbook (handbook): ");
   });
 
-  await test.step("MCP refuses an old base", async () => {
+  await test.step("Publish refuses an old base", async () => {
     const merge = main();
-    const carol = await tool(bearer, "publish", {
+    const refused = await publishAs(session, {
       repository: "finance",
-      draft: "carol/columns",
+      branch: "carol/columns",
       commit: commits["carol/columns"] ?? "",
       base: gitOk(work, "rev-parse", `${merge}~2`),
     });
-    expect(carol.refused).toBe(true);
-    expect(carol.text).toContain("main moved: merge main into the draft, then review the new diff");
+    expect(refused).toContain("main moved: merge main into the draft, then review the new diff");
     expect(main()).toBe(merge);
   });
 
@@ -2863,7 +2833,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(archived[0]?.["archived_by"]).toBe("alice@example.com");
     expect(String(archived[0]?.["archived_at"])).not.toBe("");
 
-    // Its pages and links give 404, and the MCP tools show, remote and publish refuse it.
+    // Its pages and links give 404, and the MCP tools show and remote and Publish refuse it.
     const archivedPage = await fetch(`${APP}/projects/onboarding`, {
       headers: { Cookie: `aula-session=${session}` },
     });
@@ -2881,14 +2851,14 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     const refusedRemote = await tool(bearer, "remote", { repository: "onboarding" });
     expect(refusedRemote.refused).toBe(true);
     expect(refusedRemote.text).toContain("the repository onboarding is archived");
-    const refusedPublish = await tool(bearer, "publish", {
-      base: "none",
+    const refusedPublish = await actionAs(session, "/actions/draft/publish", "POST", {
       repository: "onboarding",
-      draft: "first-week",
+      branch: "first-week",
       commit: firstWeek,
+      base: "none",
     });
-    expect(refusedPublish.refused).toBe(true);
-    expect(refusedPublish.text).toContain("the repository onboarding is archived");
+    expect(refusedPublish.status).toBe(403);
+    expect(await refusedPublish.text()).toContain("the repository onboarding is archived");
 
     // A push is refused with the same message, and a new repository of the name is refused too.
     gitOk(onboarding, "switch", "first-week");
