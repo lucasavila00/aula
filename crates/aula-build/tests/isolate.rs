@@ -65,17 +65,17 @@ fn code_has_no_way_out() {
 
 #[test]
 fn an_import_finds_only_the_modules_of_the_build() {
-    for (what, name) in [
-        ("a file", "/etc/passwd"),
-        ("a file", "file:///etc/passwd"),
-        ("the files", "node:fs"),
-        ("a connection", "node:net"),
-        ("a connection", "https://example.com/a.js"),
-        ("a process", "node:child_process"),
+    for (what, name, url) in [
+        ("a file", "/etc/passwd", "file:///etc/passwd"),
+        ("a file", "file:///etc/passwd", "file:///etc/passwd"),
+        ("the files", "node:fs", "node:fs"),
+        ("the files", "fs", "fs"),
+        ("a connection", "node:net", "node:net"),
+        ("a connection", "https://example.com/a.js", "https://example.com/a.js"),
+        ("a process", "node:child_process", "node:child_process"),
     ] {
-        let missing = name.trim_start_matches("file://");
-        let missing = missing.strip_prefix('/').unwrap_or(missing);
-        let expected = format!("Error: the build has no module {missing:?}, which main.js imports");
+        let expected =
+            format!("Error: the build has no module {url}, which file:///main.js imports");
         let dynamic = text(&format!("return import({name:?})"));
         assert_eq!(message(dynamic), expected, "{what}");
         let fixed = format!("import {name:?}; export const build = () => new Map()");
@@ -87,20 +87,84 @@ fn an_import_finds_only_the_modules_of_the_build() {
 fn modules_import_each_other() {
     let main = "
         import { a } from './lib/a.js';
-        import { b } from 'b';
+        import { b } from 'file:///b.js';
+        const own = import('./main.js');
         export const build = async () => {
             const lazy = await import('./lib/lazy.js');
-            return new Map([[[a, b, lazy.default, import.meta.url].join(), new Uint8Array()]]);
+            const self = await own;
+            return new Map([[[a, b, lazy.default, self === await import('./main.js'), import.meta.url].join(), new Uint8Array()]]);
         }";
     let more = [
         ("lib/a.js", "import { up } from '../up.js'; export const a = 'a' + up;"),
         ("up.js", "export { a as again } from './lib/a.js'; export const up = 1;"),
-        ("b", "export const b = await Promise.resolve('b');"),
+        ("b.js", "export const b = await Promise.resolve('b');"),
         ("lib/lazy.js", "export default import.meta.url"),
     ];
     let files = run_with(main, &more, MEMORY, TIME).expect("the build passes");
     let names: Vec<_> = files.keys().map(String::as_str).collect();
-    assert_eq!(names, ["a1,b,file:///lib/lazy.js,file:///main.js"]);
+    assert_eq!(names, ["a1,b,file:///lib/lazy.js,true,file:///main.js"]);
+}
+
+#[test]
+fn a_build_runs_the_modules_that_it_makes() {
+    let main = "
+        export const count = { value: 0 };
+        const texts = {
+            'file:///made/entry.js': `
+                import { double } from './lib/double.js';
+                import { name } from 'made:@a/b';
+                import { count } from 'file:///main.js';
+                count.value += double(2);
+                export const run = async () => {
+                    const lazy = await import('./lib/lazy.js');
+                    return [name, lazy.value, import.meta.url].join();
+                };
+                export const missing = () => import('./missing.js');
+                export const file = () => import('/etc/passwd');`,
+            'file:///made/lib/double.js': 'export const double = (x) => 2 * x;',
+            'file:///made/lib/lazy.js': `import { double } from './double.js'; export const value = double(21);`,
+            'made:@a/b': `export const name = 'b';`,
+            'file:///made/fixed.js': `import './missing.js';`,
+            'file:///made/throws.js': `throw new Error('ran');`,
+            'file:///made/wrong.js': `export const = 1;`,
+        };
+        const asked = [];
+        const source = (url) => { asked.push(url); return texts[url]; };
+        const failure = (promise) => promise.then(() => 'no error', (error) => String(error));
+        export const build = async (files, { importModule }) => {
+            const made = await importModule('file:///made/entry.js', source);
+            const again = await importModule('file:///made/entry.js', source);
+            const text = [
+                await made.run(), await made.run(), count.value, made === again,
+                asked.length === new Set(asked).size,
+                await failure(made.missing()), await failure(made.file()),
+                await failure(importModule('file:///made/fixed.js', source)),
+                await failure(importModule('file:///made/throws.js', source)),
+                await failure(importModule('file:///made/throws.js', source)),
+                await failure(importModule('file:///made/wrong.js', source)),
+                await failure(importModule('file:///made/thrown.js', () => { throw new Error('mine'); })),
+            ];
+            return new Map([[text.join('\\n'), new Uint8Array()]]);
+        }";
+    let files = run_with(main, &[], MEMORY, TIME).expect("the build passes");
+    let lines: Vec<_> = files.keys().flat_map(|name| name.lines()).collect();
+    assert_eq!(
+        lines,
+        [
+            "b,42,file:///made/entry.js",
+            "b,42,file:///made/entry.js",
+            "4",
+            "true",
+            "true",
+            "Error: the build has no module file:///made/missing.js, which file:///made/entry.js imports",
+            "Error: the build has no module file:///etc/passwd, which file:///made/entry.js imports",
+            "Error: the build has no module file:///made/missing.js, which file:///made/fixed.js imports",
+            "Error: ran",
+            "Error: ran",
+            "SyntaxError: Unexpected token '='",
+            "Error: mine",
+        ]
+    );
 }
 
 #[test]

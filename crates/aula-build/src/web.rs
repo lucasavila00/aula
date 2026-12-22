@@ -71,7 +71,8 @@ fn put_fixed(
     on.define_own_property(scope, key, value, v8::PropertyAttribute::READ_ONLY);
 }
 
-fn method(
+/// Gives `on` the function `name`.
+pub fn method(
     scope: &v8::PinScope<'_, '_>,
     on: v8::Local<'_, v8::Object>,
     name: &str,

@@ -34,6 +34,18 @@
 //! or the environment, so there is nothing to switch off. An import finds only the modules of the
 //! caller: any other import is an error that names it.
 //!
+//! The exported function gets the files and one object, with the function `importModule(url, source)`.
+//! It runs a module that the code made, and gives a promise of its exports:
+//!
+//! ```js
+//! const texts = { "file:///made/a.js": "import { b } from './b.js'; export const a = b;", … };
+//! const { a } = await importModule("file:///made/a.js", (url) => texts[url]);
+//! ```
+//!
+//! `source` gives the text of the module and of each module that it imports, `import()` too. A module
+//! that is already loaded, or that the caller gave, keeps its text: the made code and the code of the
+//! caller then share it.
+//!
 //! ## The two limits
 //!
 //! | Limit | What it counts |
@@ -75,14 +87,13 @@ pub type Files = BTreeMap<String, Vec<u8>>;
 /// One build: the code, the function that it runs, and its limits.
 #[derive(Clone, Copy, Debug)]
 pub struct Build<'a> {
-    /// The source of each JavaScript module by its name, a path such as `chunks/a.js`. An import is
-    /// the path of a module from the importing module (`./a.js`), or the name of a module.
-    /// `import.meta.url` is `file:///<name>`.
+    /// The source of each JavaScript module by its name, a path such as `chunks/a.js`. The URL of
+    /// a module is `file:///<name>`. An import is a path from the importing module (`./a.js`) or a URL.
     pub modules: &'a BTreeMap<String, String>,
     /// The name of the module that exports the function.
     pub entry: &'a str,
-    /// The name of the exported function: it takes a `Map` of the files (`Uint8Array` by path), and
-    /// gives a `Map` of the files that it makes, or a promise of it.
+    /// The name of the exported function: it takes a `Map` of the files (`Uint8Array` by path) and
+    /// the object of `importModule`, and gives a `Map` of the files that it makes, or a promise of it.
     pub function: &'a str,
     /// The most memory in bytes.
     pub memory: usize,

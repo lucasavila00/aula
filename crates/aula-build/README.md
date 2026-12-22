@@ -37,6 +37,18 @@ JavaScript, WebAssembly, and these functions: `console`, `TextEncoder`, `TextDec
 or the environment, so there is nothing to switch off. An import finds only the modules of the
 caller: any other import is an error that names it.
 
+The exported function gets the files and one object, with the function `importModule(url, source)`.
+It runs a module that the code made, and gives a promise of its exports:
+
+```js
+const texts = { "file:///made/a.js": "import { b } from './b.js'; export const a = b;", … };
+const { a } = await importModule("file:///made/a.js", (url) => texts[url]);
+```
+
+`source` gives the text of the module and of each module that it imports, `import()` too. A module
+that is already loaded, or that the caller gave, keeps its text: the made code and the code of the
+caller then share it.
+
 ### The two limits
 
 | Limit | What it counts |

@@ -102,7 +102,7 @@ fn call(
     let Build { entry, function, .. } = *build;
     web::install(scope);
     v8::tc_scope!(let tc, scope);
-    let Some((module, loaded)) = modules::load(tc, entry, None) else {
+    let Some((module, loaded)) = modules::load(tc, &modules::url_of(entry), None, None) else {
         return Err(thrown!(tc));
     };
     settle(tc, loaded, limits, isolate)?;
@@ -119,8 +119,10 @@ fn call(
         let bytes = web::bytes(tc, &bytes).ok_or("no memory for the files")?.into();
         given.set(tc, path, bytes);
     }
+    let host = v8::Object::new(tc);
+    web::method(tc, host, "importModule", modules::import_module);
     let nothing = v8::undefined(tc).into();
-    let Some(result) = called.call(tc, nothing, &[given.into()]) else {
+    let Some(result) = called.call(tc, nothing, &[given.into(), host.into()]) else {
         return Err(thrown!(tc));
     };
     let result = match v8::Local::<v8::Promise>::try_from(result) {
