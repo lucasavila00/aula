@@ -7,11 +7,13 @@ Narrated explainer videos, made by your AI agent.
 <p>
   <a href="https://lucasavila00.github.io/aula/en/from-request-to-video/">
     <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="packages/aula-homepage/pictures/player-dark.webp">
-      <img src="packages/aula-homepage/pictures/player-light.webp" alt="Play the video: From Request to Video. The picture shows the aula player: a video with captions, and the list of its chapters.">
+      <source media="(prefers-color-scheme: dark)" srcset="docs/player-dark.webp">
+      <img src="docs/player-light.webp" alt="The video From Request to Video in the aula player. A person and an agent stand before the four assets of a video: the sources, the script, the storyboard and the animation. Under them are the captions, and at the right is the list of the chapters.">
     </picture>
   </a>
 </p>
+
+**[Play the video: From Request to Video](https://lucasavila00.github.io/aula/en/from-request-to-video/)** · 6 chapters, made with aula
 
 You ask for a video. You watch it, and ask for changes in plain words. You write no code.
 
