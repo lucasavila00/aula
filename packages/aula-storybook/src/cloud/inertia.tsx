@@ -29,15 +29,23 @@ export function PageStory<P extends { readonly capabilities?: Capabilities<Cloud
   props,
   url,
   http,
+  post,
 }: {
   readonly component: ComponentType<P & { readonly capabilities: Capabilities<CloudAppCapability> }>;
   readonly name: string;
   readonly props: P;
   readonly url?: string | null | undefined;
   readonly http?: typeof storyHttp | null | undefined;
+  /** What an action does: by default, nothing. */
+  readonly post?: typeof storyCapabilities.inertia.post | null | undefined;
 }) {
   const data = Object.fromEntries(Object.entries(props).filter(([key]) => key !== "capabilities"));
-  const bag = { ...storyCapabilities, http: http ?? storyHttp };
+  const { inertia } = storyCapabilities;
+  const bag = {
+    ...storyCapabilities,
+    http: http ?? storyHttp,
+    inertia: post == null ? inertia : { ...inertia, post },
+  };
   const Page = (pageProps: P) => <Component {...pageProps} capabilities={bag} />;
   return (
     <App

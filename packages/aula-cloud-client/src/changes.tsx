@@ -22,6 +22,7 @@ import { Link } from "aula-inertia/react";
 
 import type { CloudInertiaCapability } from "./capabilities.ts";
 import { pageLink } from "./links.ts";
+import { SURFACE } from "./surface.ts";
 
 const STATE: { readonly [State in VideoChange["state"]]: string } = {
   new: "new",
@@ -40,7 +41,7 @@ const BADGE: { readonly [State in VideoChange["state"]]: "success" | "error" | "
 const short = (hash: string | null | undefined): string => (hash == null ? "—" : hash.slice(0, 7));
 
 /** The list of videos of the changes. */
-const VIDEO_LIST = "flex flex-col overflow-hidden rounded-lg border border-kumo-hairline";
+const VIDEO_LIST = `flex flex-col overflow-hidden rounded-lg ${SURFACE}`;
 /** One video of that list. */
 const VIDEO_ROW = "border-b border-kumo-hairline last:border-b-0";
 /** The head line of one video of that list: its title, its marks, and its Watch link at the end. */

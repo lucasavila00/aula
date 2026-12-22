@@ -305,6 +305,9 @@ const videoPath = (repository: string, title: string): TopBarLevel[] => [
   { kind: "video", name: title, href: "/r/demo-videos/first-video/" },
 ];
 
+/** What the page of a project gets of the install: its MCP server. The project has a draft. */
+const INSTALL = { connector: `${APP}/mcp`, hasDraft: true };
+
 // The Videos page.
 const typicalRepositories: VideosProps["repositories"] = [
   {
@@ -327,38 +330,32 @@ const typicalRepositories: VideosProps["repositories"] = [
 
 export const videosEmptyWriter: VideosProps = {
   ...page(homePath),
+  app: APP,
   repositories: [],
   errors: {},
 };
 export const videosOneWriter: VideosProps = {
   ...page(homePath),
+  app: APP,
   repositories: typicalRepositories.slice(0, 1),
   errors: {},
 };
 export const videosTypicalWriter: VideosProps = {
   ...page(homePath),
+  app: APP,
   repositories: typicalRepositories,
   errors: {},
 };
 export const videosCodeModeOff: VideosProps = {
   ...page(homePath, { codeMode: false }),
+  app: APP,
   repositories: typicalRepositories,
   errors: {},
 };
-export const videosFormOpen: VideosProps = {
-  ...page(homePath),
-  repositories: typicalRepositories,
-  errors: {},
-};
-export const videosRefusedId: VideosProps = {
-  ...page(homePath),
-  repositories: typicalRepositories,
-  errors: { id: "An ID has 1 to 63 letters, digits, - and _, and starts with a letter or a digit" },
-};
-
 // The Repository page.
 export const repositoryEmptyWriter: RepositoryProps = {
   ...page(projectPath("demo-videos")),
+  ...INSTALL,
   repository: "demo-videos",
   repositoryName: projectName("demo-videos"),
   kind: "video",
@@ -366,6 +363,7 @@ export const repositoryEmptyWriter: RepositoryProps = {
 };
 export const repositoryTypicalWriter: RepositoryProps = {
   ...page(projectPath("demo-videos")),
+  ...INSTALL,
   repository: "demo-videos",
   repositoryName: projectName("demo-videos"),
   kind: "library",
@@ -376,6 +374,7 @@ export const repositoryTypicalWriter: RepositoryProps = {
 };
 export const repositoryLongNames: RepositoryProps = {
   ...page(projectPath(longRepository), { user: LONG_AUTHOR }),
+  ...INSTALL,
   repository: longRepository,
   repositoryName: projectName(longRepository),
   kind: "series",
@@ -388,6 +387,7 @@ export const repositoryLongNames: RepositoryProps = {
 };
 export const repositoryFailedBuild: RepositoryProps = {
   ...page(projectPath("demo-videos")),
+  ...INSTALL,
   repository: "demo-videos",
   repositoryName: projectName("demo-videos"),
   kind: "library",
@@ -395,6 +395,7 @@ export const repositoryFailedBuild: RepositoryProps = {
 };
 export const repositoryBuilding: RepositoryProps = {
   ...page(projectPath("demo-videos")),
+  ...INSTALL,
   repository: "demo-videos",
   repositoryName: projectName("demo-videos"),
   kind: "video",
@@ -1513,6 +1514,7 @@ export const versionBuilding: VersionProps = {
 // The profile menu's code mode off: the repository tabs leave out Code.
 export const repositoryCodeModeOff: RepositoryProps = {
   ...page(projectPath("demo-videos"), { codeMode: false }),
+  ...INSTALL,
   repository: "demo-videos",
   repositoryName: projectName("demo-videos"),
   kind: "library",

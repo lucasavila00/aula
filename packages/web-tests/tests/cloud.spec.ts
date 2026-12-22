@@ -557,7 +557,7 @@ const expectWhiteText = async (button: Locator, token: string) => {
   }
 };
 
-/** The name of the link of a video card on the front page: its place, its title and its chapters. */
+/** The name of the link of a video card on the home page: its place, its title and its chapters. */
 const videoCard = (video: string) => new RegExp(`^\\d+\\. ${video} \\d+ chapters?$`);
 
 const shellQuote = (value: string): string => `'${value.replaceAll("'", `'\\''`)}'`;
@@ -895,6 +895,26 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
   let firstWeek = "";
   /** The commit of the draft of each row of the build contract (CONTRACT_ROWS), by its version. */
   const rowCommits: Record<string, string> = {};
+
+  await test.step("with no project, the home page says what a project is, and New project asks for a name", async () => {
+    const first = await clientBrowser.newPage();
+    await first.goto(`${APP}/`);
+    await expect(first.getByRole("heading", { level: 1, name: "Projects", exact: true })).toBeVisible();
+    await expect(first.getByText("A project keeps related videos together in playlists.")).toBeVisible();
+    await first.getByRole("button", { name: "New project", exact: true }).click();
+    const dialog = first.getByRole("dialog", { name: "New project" });
+    const name = dialog.getByRole("textbox", { name: "Name", exact: true });
+    await expect(name).toBeFocused();
+    await expect(dialog.getByText(`${new URL(APP).host}/projects/`)).toBeVisible();
+    // The Worker refuses the empty name: its message is at the field, and no other message shows.
+    await name.press("Enter");
+    await expect(name).toHaveAccessibleDescription("Type a name.");
+    await expect(name).toBeFocused();
+    await expect(dialog.getByRole("textbox")).toHaveCount(1);
+    await first.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await first.close();
+  });
 
   await test.step("remote makes a repository; a branch push goes through, also one over 1 MiB, and list shows it at once", async () => {
     expect((await tool(bearer, "list", {})).text).toContain("no repository yet");
@@ -1741,7 +1761,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await local.d1Run(`DELETE FROM pipelines WHERE id = 'finance@${commit}/build/1'`);
   });
 
-  /** The banner and the videos of a repository on the front page. */
+  /** The panel of a repository on the home page. */
   const section = (repository: string) => page.getByRole("listitem", { name: `Project ${repository}`, exact: true });
 
   /** The loads of a document in the tab: a move inside the web app is an Inertia visit, not a load. */
@@ -1750,7 +1770,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     loads += 1;
   });
 
-  await test.step("a project shows its series", async () => {
+  await test.step("a project shows its playlists", async () => {
     await page.goto(`${APP}/`);
     await expect(page.getByRole("button", { name: "alice@example.com" })).toBeVisible();
     // aula's mark is the favicon, and the home button of the top bar (its box is that of mark.svg).
@@ -1781,23 +1801,21 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     const home = page.locator(".aula-top-bar").getByRole("link", { name: "Home", exact: true });
     await expect(home.locator("svg")).toHaveAttribute("viewBox", "0 0 32 32");
     const loaded = loads;
-    const homeTabs = page.getByRole("navigation", { name: "Home tabs" });
-    await expect(homeTabs.getByRole("link", { name: "Projects", exact: true })).toHaveAttribute("aria-current", "page");
-    await expect(homeTabs.getByRole("link", { name: "Builds", exact: true })).toHaveCount(0);
-    await expect(homeTabs.getByRole("link", { name: "Deployments", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("heading", { level: 1, name: "Projects", exact: true })).toBeVisible();
+    // One tab gives no choice: the row of tabs shows only with code mode on.
+    await expect(page.getByRole("navigation", { name: "Home tabs" })).toHaveCount(0);
     await section("finance")
       .getByRole("link", { name: /^finance/ })
       .click();
     await page.waitForURL(`${APP}/projects/finance`);
-    // The repository of finance is one series of two videos, and its main is published. Only a
-    // library shows its series titles.
+    // The repository of finance is one playlist of two videos, and its main is published.
+    await expect(page.getByRole("heading", { level: 2, name: "Finance", exact: true })).toBeVisible();
     const series = page.getByRole("region", { name: "Finance", exact: true });
     await expect(series.getByRole("link", { name: /Two Columns(?! Short)/ })).toHaveAttribute(
       "href",
       published("two-columns"),
     );
-    await expect(series.getByRole("heading")).toHaveCount(0);
-    await expect(page.getByRole("main")).toContainText("2 videos");
+    await expect(page.getByRole("main")).toContainText("1 playlist · 2 videos");
     expect(loads).toBe(loaded);
     // The reads of the git views need a session: a request with no session gets 401.
     expect((await fetch(`${APP}/api/artifacts/namespaces/default/repos`)).status).toBe(401);
@@ -1976,6 +1994,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await bar.getByRole("link", { name: "Home", exact: true }).click();
     await page.waitForURL(`${APP}/`);
     const homeTabs = page.getByRole("navigation", { name: "Home tabs" });
+    await expect(homeTabs.getByRole("link", { name: "Projects", exact: true })).toHaveAttribute("aria-current", "page");
     await expect(homeTabs.getByRole("link", { name: "Builds", exact: true })).toBeVisible();
     await expect(homeTabs.getByRole("link", { name: "Deployments", exact: true })).toBeVisible();
     expect(loads).toBe(loaded);
@@ -2271,40 +2290,54 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await page.waitForURL(`${APP}/projects/finance`);
   });
 
-  await test.step("the front page lists the published videos of each repository", async () => {
+  await test.step("the home page creates a project, and lists the published videos of each repository", async () => {
     await page.goto(`${APP}/`);
     await page.getByRole("button", { name: "New project", exact: true }).click();
-    // The ID follows the name until the person edits it.
-    const name = page.getByRole("textbox", { name: "Name", exact: true });
-    const id = page.getByRole("textbox", { name: "ID", exact: true });
+    const dialog = page.getByRole("dialog", { name: "New project" });
+    const name = dialog.getByRole("textbox", { name: "Name", exact: true });
+    const address = dialog.getByRole("textbox", { name: "Address", exact: true });
+    const create = dialog.getByRole("button", { name: "Create project" });
+    // The address follows the name until the person edits it.
     await name.fill("Segurança: training");
-    await expect(id).toHaveValue("seguranca-training");
-    await id.fill("bad id");
+    await expect(dialog.getByText(`${new URL(APP).host}/projects/seguranca-training`)).toBeVisible();
+    await expect(address).toHaveCount(0);
+    // An address that is used opens its field with the message.
+    await name.fill("Finance");
+    await create.click();
+    await expect(address).toHaveAccessibleDescription("Another project has this address. Change it.");
+    await expect(address).toBeFocused();
+    await expect(address).toHaveValue("finance");
+    await address.fill("");
+    await create.click();
+    await expect(address).toHaveAccessibleDescription("Type an address with 1 to 63 letters, digits and hyphens.");
+    await address.fill("Safety");
     await name.fill("Safety training");
-    await expect(id).toHaveValue("bad id");
-    await page.getByRole("button", { name: "Create project" }).click();
-    await expect(
-      page.getByText("An ID has 1 to 63 letters, digits, - and _, and starts with a letter or a digit"),
-    ).toBeVisible();
-    await id.fill("finance");
-    await page.getByRole("button", { name: "Create project" }).click();
-    await expect(page.getByText("The ID finance is taken by another project")).toBeVisible();
-    await id.fill("safety");
-    await page.getByRole("button", { name: "Create project" }).click();
+    await expect(address).toHaveValue("safety");
+    await create.click();
     await page.waitForURL(`${APP}/projects/safety`);
-    await expect(page.getByRole("heading", { level: 1, name: "Safety training", exact: true })).toBeVisible();
+    // The page of the new project: the focus is on its title, and it has the two steps to a video.
+    const heading = page.getByRole("heading", { level: 1, name: "Safety training", exact: true });
+    await expect(heading).toBeVisible();
+    await expect(heading).toBeFocused();
     await expect(page.locator(".aula-top-bar").locator('[aria-current="true"]')).toHaveText("Safety training");
-    const empty = page.getByText(
-      "Nothing is published yet. A draft becomes the published version when you publish it.",
-    );
-    await expect(empty).toBeVisible();
-    await expect(empty.getByRole("link", { name: "Drafts", exact: true })).toHaveAttribute(
-      "href",
-      "/projects/safety/drafts",
-    );
+    await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: APP });
+    for (const [step, button, text] of [
+      ["1. Connect Claude", "Copy the address", `${APP}/mcp`],
+      [
+        "2. Ask for a video",
+        "Copy the sentence",
+        "Make a video about strong passwords in the project “Safety training”.",
+      ],
+    ] as const) {
+      const item = page.getByRole("listitem").filter({ has: page.getByRole("heading", { level: 2, name: step }) });
+      await expect(item.getByText(text, { exact: true })).toBeVisible();
+      await item.getByRole("button", { name: button }).click();
+      await expect(item.getByRole("button", { name: "Copied" })).toBeVisible();
+      expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(text);
+    }
     expect((await tool(bearer, "list", {})).text).toContain("Safety training (safety): no version yet");
     const noName = await actionAs(session, "/actions/project/create", "POST", { repository: "nameless", name: " " });
-    expect(await noName.text()).toContain("A project needs a name");
+    expect(await noName.text()).toContain("Type a name.");
 
     await page.goto(`${APP}/`);
     const finance = section("finance");
@@ -2358,7 +2391,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect((await tool(bearer, "list", {})).text).toContain("Safety 2027 (safety): no version yet");
 
     // A page that throws in its render stops the web app with the error screen of the player and
-    // its bug report (#2266). Here the front page gets the component of another page: the check of
+    // its bug report (#2266). Here the home page gets the component of another page: the check of
     // its props (`resolve` of aula-inertia) refuses them.
     await page.route(`${APP}/`, async (route) => {
       const answer = await route.fetch();
@@ -2371,7 +2404,6 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await expect(crash).toContainText("The app stopped because of an error.");
     const message = (await crash.locator(".message").textContent()) ?? "";
     expect(message).toMatch(/^the page Pipeline got props that are not of its type: /);
-    await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: APP });
     await crash.getByRole("button", { name: "Copy a bug report" }).click();
     await expect(crash.getByRole("button", { name: "Copied" })).toBeVisible();
     const report = await page.evaluate(() => navigator.clipboard.readText());
@@ -2781,7 +2813,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       name: "Onboarding",
     });
     expect(duplicate.status).toBe(200);
-    expect(await duplicate.text()).toContain("The ID onboarding is taken by an archived project");
+    expect(await duplicate.text()).toContain("An archived project has this address. Change it.");
     expect((await tool(bearer, "list", {})).text).not.toContain("onboarding");
   });
 

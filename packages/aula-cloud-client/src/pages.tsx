@@ -1,13 +1,12 @@
 // The pages of the web app: each shows the props that its route of the Worker gives
-// (src/web.ts). The front page shows each project as one card: its name, then its videos in
-// the shared playlist, by series. A dashed New project card at the end of the list creates a
-// project. The page of a project has tabs for its published videos, its drafts and its history
-// (the versions of main), and its code, builds and deployments with code mode on. A video
-// opens at its published link, in the player of its aula version. The git views of a draft and
+// (src/web.ts). The home page shows each project as one panel, with one row for each playlist, and
+// its button New project opens the dialog that creates a project. The page of a project has tabs
+// for its published videos, its drafts and its history (the versions of main), and its code, builds
+// and deployments with code mode on. A video opens at its published link, in the player of its aula version. The git views of a draft and
 // of the code page are Cloudflare's Kumo block (kumo/artifacts/, copied in by
 // `npx @cloudflare/kumo add Artifacts`) and the hooks of @cloudflare/artifacts, which read the
 // handler of the Worker at /api/artifacts/. The playlist of videos is `Playlist` of aula-ui
-// (#2155): the same look as the player. Each card shows the thumbnail that the build stored.
+// (#2155), at its small size. Each card shows the thumbnail that the build stored.
 //
 // Each move between pages of the app is an Inertia visit (#2246), through the `inertia` capability
 // of the bag (capabilities.ts) that each page gets as its `capabilities` prop and passes down: a
@@ -20,11 +19,8 @@ import {
   Banner,
   Button,
   Collapsible,
-  DropdownMenu,
   Empty,
-  Input,
   LayerCard,
-  LayerDialog,
   LinkButton,
   Loader,
   Table,
@@ -43,7 +39,6 @@ import {
   type CloudDecl,
   codeUrl,
   COMMITS_PER_PAGE,
-  countLine,
   dayTime,
   plural,
   shortTime,
@@ -68,22 +63,18 @@ import {
   type RepositoryBuildsProps,
   type RepositoryDeploymentsProps,
   type RepositoryProps,
-  type RepositoryRow,
   type Squashed,
   type VersionProps,
-  type Video as CloudVideo,
   type VideoDiffProps,
   type VideoProps,
   type VideosProps,
 } from "aula-cloud-core";
 import type { Link as LinkOf } from "aula-inertia";
 import { Link, navigate, useAction } from "aula-inertia/react";
-import { useId, useState, type FormEvent, type MouseEvent, type ReactNode } from "react";
+import { useState, type MouseEvent, type ReactNode } from "react";
 import { TopBar, type TopBarAction, type TopBarData } from "aula-ui";
 import { Icon, type IconName } from "aula-ui/icon";
-import { Playlist, type PlaylistSeries, type PlaylistStrings, type PlaylistVideo } from "aula-ui/playlist";
 
-import { DeleteDialog } from "./kumo/artifacts/artifacts-actions.tsx";
 import {
   ArtifactsLayout,
   ArtifactsDiffBrowser,
@@ -99,7 +90,13 @@ import type {
   HttpCapability,
 } from "./capabilities.ts";
 import { VideoChapterChanges, VideoChanges, VideoDiffHead } from "./changes.tsx";
+import { FirstVideo } from "./first-video.tsx";
 import { pageLink, visitHref } from "./links.ts";
+import { NewProjectDialog } from "./new-project-dialog.tsx";
+import { PageHeader } from "./page-header.tsx";
+import { isPublished, PlaylistRows, ProjectCounts, ProjectMenu, ProjectPanel } from "./project.tsx";
+import { RenameDialog } from "./rename-dialog.tsx";
+import { SURFACE } from "./surface.ts";
 import { Chevron, CodeId, VideoList } from "./videos.tsx";
 
 /** The namespace of the binding ARTIFACTS, as the handler of the Worker names it. */
@@ -118,7 +115,7 @@ const FACTS = "grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-2 text-[
  * corners): the ring is inside the link. */
 const FOCUS_INSIDE = "focus-visible:-outline-offset-2";
 /** The shell of the pages: one column of 1360 px with the gutter of the mockup. */
-const SHELL = "mx-auto flex max-w-[1360px] flex-col gap-8 px-10 py-6 upto640:gap-5 upto640:p-4";
+const SHELL = "mx-auto flex max-w-[1360px] flex-col gap-6 px-10 pt-8 pb-16 upto640:gap-4 upto640:px-4 upto640:pt-5";
 /** The edge of a card, the fill of a banner and a card, and the shadow of the mockup. */
 const SMALL = "text-kumo-subtle text-[14px] leading-5";
 
@@ -218,27 +215,6 @@ function ReloadWhileBuilding({ only }: { readonly only: readonly string[] }) {
   return null;
 }
 
-/** The strings of the shared playlist in English: the web app has one language. */
-const PLAYLIST_STRINGS: PlaylistStrings = {
-  play: "Play",
-  playFirst: "Play the first video",
-  seeSeries: "See the series",
-  nextSeries: "Next series",
-  moreVideos: (series) => `Next videos of ${series}`,
-  seriesCount: (count) => plural(count, "series", "series"),
-  videosCount: (count) => plural(count, "video", "videos"),
-  chaptersCount: (count) => plural(count, "chapter", "chapters"),
-};
-
-/** A published video of a repository as the shared playlist takes it. */
-const playlistVideo = (video: CloudVideo): PlaylistVideo => ({
-  id: video.video,
-  title: video.title,
-  chapters: video.chapters,
-  href: video.link,
-  still: video.still,
-});
-
 /** Signs the viewer out: ends the session in the app and at the issuer. */
 const signOut = (capabilities: Capabilities<CloudInertiaCapability>): void => {
   void capabilities.inertia.post("/actions/sign-out", {});
@@ -256,7 +232,7 @@ const changeCodeMode = (capabilities: Capabilities<CloudInertiaCapability>, code
 
 /** The look of a tab of the page: the selected tab has the line of the accent. */
 const TAB =
-  "-mb-px inline-flex min-h-10 shrink-0 items-center gap-1.5 border-b-2 px-3 pt-2 pb-2.5 text-[14px] leading-5 font-medium";
+  "inline-flex min-h-10 shrink-0 items-center gap-1.5 border-b-2 px-3 pt-2 pb-2.5 text-[14px] leading-5 font-medium";
 
 /** One tab of a page: its id, its link, its name and its icon. A tab cannot leave out its icon. */
 type TabItem = {
@@ -274,8 +250,9 @@ const showCurrentTab = (row: HTMLElement | null | undefined): void => {
   row.scrollTo({ left: current.offsetLeft + current.offsetWidth - row.clientWidth });
 };
 
-/** The tabs of a page: each is a link of the app (Inertia), the current one marked. Each tab
- * draws its icon before its name. The icon of the selected tab has the colour of its name. */
+/** The row of tabs of a page, under the top bar: each is a link of the app (Inertia), the current
+ * one marked. Each tab draws its icon before its name. The icon of the selected tab has the colour of
+ * its name. One tab alone gives no choice, so it does not show. */
 function Tabs({
   capabilities,
   label,
@@ -287,25 +264,34 @@ function Tabs({
   current: string;
   tabs: readonly TabItem[];
 }) {
+  if (tabs.length < 2) return null;
   return (
-    <nav ref={showCurrentTab} aria-label={label} className="relative -mx-3 flex items-center gap-1 overflow-x-auto">
-      {tabs.map(({ id, link, label: text, icon }) => (
-        <Link
-          key={id}
-          capabilities={capabilities}
-          {...link}
-          aria-current={current === id ? "page" : undefined}
-          className={`${TAB} ${FOCUS_INSIDE} ${
-            current === id
-              ? "border-kumo-brand text-kumo-strong"
-              : "border-transparent text-kumo-subtle hover:border-kumo-line hover:text-kumo-default"
-          }`}
+    <div className={`border-b border-kumo-line bg-kumo-base ${PAGE} ${FOCUS}`}>
+      <div className="mx-auto max-w-[1360px] px-10 upto640:px-4">
+        <nav
+          ref={showCurrentTab}
+          aria-label={label}
+          className="relative -mx-3 -mb-px flex items-center gap-1 overflow-x-auto"
         >
-          <Icon name={icon} className="size-4" />
-          {text}
-        </Link>
-      ))}
-    </nav>
+          {tabs.map(({ id, link, label: text, icon }) => (
+            <Link
+              key={id}
+              capabilities={capabilities}
+              {...link}
+              aria-current={current === id ? "page" : undefined}
+              className={`${TAB} ${FOCUS_INSIDE} ${
+                current === id
+                  ? "border-kumo-brand text-kumo-strong"
+                  : "border-transparent text-kumo-subtle hover:border-kumo-line hover:text-kumo-default"
+              }`}
+            >
+              <Icon name={icon} className="size-4" />
+              {text}
+            </Link>
+          ))}
+        </nav>
+      </div>
+    </div>
   );
 }
 
@@ -364,7 +350,7 @@ function RepositoryTabs({
 }
 
 /** A page of the app: the top bar with the actions of the page, the row of tabs of a home or
- * project page under it, then the page. */
+ * project page under it, then the page on its grey background. */
 function Shell({
   capabilities,
   bar,
@@ -380,7 +366,7 @@ function Shell({
 }) {
   const { url } = usePage();
   return (
-    <>
+    <div className="min-h-dvh bg-kumo-tint">
       <TopBar
         data={bar}
         actions={actions}
@@ -389,13 +375,9 @@ function Shell({
         onCodeModeChange={(on) => changeCodeMode(capabilities, on, url)}
         onCopy={(text) => capabilities.clipboard.writeText(text)}
       />
-      {tabs != null && (
-        <div className={`border-b border-kumo-line bg-kumo-base ${PAGE} ${FOCUS}`}>
-          <div className="mx-auto max-w-[1360px] px-10 upto640:px-4">{tabs}</div>
-        </div>
-      )}
+      {tabs}
       <main className={`app-page ${PAGE} ${SHELL} ${FOCUS}`}>{children}</main>
-    </>
+    </div>
   );
 }
 
@@ -464,365 +446,77 @@ function VideoFrame({ title, src, full }: { title: string; src: string; full?: b
   );
 }
 
-/** The dialog that renames a project or a draft. Only the name changes: the id and the links stay. */
-function RenameDialog({
-  name,
-  pending,
-  open,
-  onOpenChange,
-  onRename,
-}: {
-  name: string;
-  /** True while the rename runs. */
-  pending: boolean;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  onRename: (name: string) => Promise<void>;
-}) {
-  const form = useId();
-  const submit = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
-    const next = nameOf(event);
-    if (next !== "" && next !== name) await onRename(next);
-    onOpenChange(false);
-  };
-  return (
-    <LayerDialog open={open} onOpenChange={onOpenChange} dismissDisabled={pending}>
-      <LayerDialog.Content size="sm">
-        <LayerDialog.Title>Rename {name}</LayerDialog.Title>
-        <LayerDialog.Description>The links do not change.</LayerDialog.Description>
-        <LayerDialog.Body>
-          <form id={form} onSubmit={(event) => void submit(event)}>
-            <Input name="name" label="Name" defaultValue={name} required autoComplete="off" className="w-full" />
-          </form>
-        </LayerDialog.Body>
-        <LayerDialog.Actions dismissLabel="Cancel">
-          <LayerDialog.Action type="submit" form={form} variant="primary" loading={pending}>
-            Rename
-          </LayerDialog.Action>
-        </LayerDialog.Actions>
-      </LayerDialog.Content>
-    </LayerDialog>
-  );
-}
-
-/** The menu of a project: Rename, then Archive, each with its dialog. */
-function RepositoryMenu({
-  capabilities,
-  repository,
-  name,
-}: {
-  capabilities: Capabilities<CloudInertiaCapability>;
-  repository: string;
-  name: string;
-}) {
-  const { url } = usePage();
-  const rename = useAction(capabilities, "/actions/project/rename");
-  const [dialog, setDialog] = useState<"rename" | "archive" | null | undefined>(null);
-  return (
-    <>
-      <DropdownMenu>
-        <DropdownMenu.Trigger
-          render={
-            <Button
-              variant="ghost"
-              shape="square"
-              icon={<Icon name="dots" className="size-5" />}
-              aria-label={`More about ${name}`}
-            />
-          }
-        />
-        <DropdownMenu.Content align="end" sideOffset={6}>
-          <DropdownMenu.Item onClick={() => setDialog("rename")}>Rename</DropdownMenu.Item>
-          <DropdownMenu.Item variant="danger" onClick={() => setDialog("archive")}>
-            Archive
-          </DropdownMenu.Item>
-        </DropdownMenu.Content>
-      </DropdownMenu>
-      <RenameDialog
-        name={name}
-        pending={rename.pending}
-        open={dialog === "rename"}
-        onOpenChange={(open) => setDialog(open ? "rename" : null)}
-        onRename={(next) => rename.submit({ repository, name: next, back: url }, { preserveScroll: true })}
-      />
-      <DeleteDialog
-        open={dialog === "archive"}
-        onOpenChange={(open) => setDialog(open ? "archive" : null)}
-        repo={name}
-        onDelete={() => capabilities.inertia.post("/actions/project/archive", { repository })}
-      />
-    </>
-  );
-}
-
-/** The name in a form, with no space at its ends. */
-function nameOf(event: FormEvent<HTMLFormElement>): string {
-  event.preventDefault();
-  const name = new FormData(event.currentTarget).get("name");
-  return typeof name === "string" ? name.trim() : "";
-}
-
-/** The id that a name gives: lowercase letters and digits with no accent, joined by `-`, at most
- * 63 characters. */
-const idOf = (name: string): string =>
-  name
-    .normalize("NFD")
-    .replace(/\p{M}/gu, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .slice(0, 63)
-    .replace(/^-|-$/g, "");
-
-/** The form that creates a project: its name, its id, Create project, and Cancel when the host
- * gives it. The id follows the name until the person edits it. */
-function CreateProject({
-  capabilities,
-  errors,
-  onCancel,
-}: {
-  readonly capabilities: Capabilities<CloudInertiaCapability>;
-  readonly errors: VideosProps["errors"];
-  readonly onCancel?: (() => void) | null | undefined;
-}) {
-  const create = useAction(capabilities, "/actions/project/create");
-  const [name, setName] = useState("");
-  /** The id that the person typed, or null while it follows the name. */
-  const [typedId, setTypedId] = useState<string | null | undefined>(null);
-  const id = typedId ?? idOf(name);
-  return (
-    <form
-      onSubmit={(event) => {
-        event.preventDefault();
-        void create.submit({ repository: id, name });
-      }}
-      className="flex flex-col gap-3"
-    >
-      <Input
-        label="Name"
-        value={name}
-        onChange={(event) => setName(event.target.value)}
-        autoComplete="off"
-        {...(errors.name == null ? {} : { error: errors.name })}
-      />
-      <Input
-        label="ID"
-        value={id}
-        onChange={(event) => setTypedId(event.target.value)}
-        autoComplete="off"
-        autoCapitalize="off"
-        spellCheck={false}
-        description="The links and the git URL have the ID. It never changes."
-        {...(errors.id == null ? {} : { error: errors.id })}
-      />
-      <div className="flex flex-wrap items-center gap-2">
-        <Button type="submit" variant="primary" loading={create.pending}>
-          Create project
-        </Button>
-        {onCancel == null ? null : (
-          <Button type="button" variant="ghost" onClick={onCancel}>
-            Cancel
-          </Button>
-        )}
-      </div>
-    </form>
-  );
-}
-
-/** The heading of a project, on its card of the home page and on its own page: its title (the
- * children), its id with code mode on and its count of videos, which wrap, and its menu at the end
- * of the first line. */
-function ProjectHeading({
-  capabilities,
-  codeMode,
-  repository,
-  name,
-  kind,
-  series,
-  children,
-}: {
-  readonly capabilities: Capabilities<CloudInertiaCapability>;
-  readonly codeMode: boolean;
-  readonly repository: string;
-  readonly name: string;
-  readonly kind: RepositoryRow["kind"];
-  readonly series: RepositoryRow["series"];
-  readonly children: ReactNode;
-}) {
-  const videos = series.flatMap((one) => one.videos);
-  return (
-    <div className="flex w-full items-start gap-3">
-      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 py-1">
-        {children}
-        {codeMode && <CodeId>{repository}</CodeId>}
-        <span className={SMALL}>{countLine(kind === "library" ? series.length : null, videos.length)}</span>
-      </div>
-      <RepositoryMenu capabilities={capabilities} repository={repository} name={name} />
-    </div>
-  );
-}
-
-/** The published videos of a project, on its card of the home page and on its own page: a library
- * shows each series title; a project of one video or one series does not. With no video, it says
- * how to publish one. */
-function ProjectVideos({
-  capabilities,
-  repository,
-  name,
-  kind,
-  series,
-  headingLevel,
-}: {
-  readonly capabilities: Capabilities<CloudInertiaCapability>;
-  readonly repository: string;
-  readonly name: string;
-  readonly kind: RepositoryRow["kind"];
-  readonly series: RepositoryRow["series"];
-  /** The level of the series titles: one below the heading of the project. */
-  readonly headingLevel: 2 | 3;
-}) {
-  if (series.every((one) => one.videos.length === 0)) {
-    return (
-      <p className="text-lg leading-6 text-kumo-subtle">
-        Nothing is published yet. A draft becomes the published version when you publish it.{" "}
-        <Link
-          capabilities={capabilities}
-          to="/projects/{repository}/drafts"
-          params={{ repository }}
-          className="underline"
-        >
-          Drafts
-        </Link>
-      </p>
-    );
-  }
-  return (
-    <Playlist
-      series={series.map((one, at): PlaylistSeries => ({
-        id: `${repository}-${String(at)}`,
-        title: kind === "video" ? name : one.title,
-        videos: one.videos.map(playlistVideo),
-      }))}
-      strings={PLAYLIST_STRINGS}
-      showSeriesTitles={kind === "library"}
-      headingLevel={headingLevel}
-      onPlay={(video) => visitHref(capabilities, video.href)}
-    />
-  );
-}
-
+/** The home page: its title with the one button New project, then a panel for each project. With no
+ * project, it says what a project is, and the button is below that sentence. */
 export function Videos({
   capabilities,
   bar,
+  app,
   repositories,
-  errors,
 }: VideosProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
-  const [creating, setCreating] = useState(errors.name != null || errors.id != null);
+  const [creating, setCreating] = useState(false);
+  const button = (
+    <Button variant="primary" size="lg" onClick={() => setCreating(true)}>
+      New project
+    </Button>
+  );
   return (
     <Shell capabilities={capabilities} bar={bar} tabs={<HomeTabs capabilities={capabilities} current="repositories" />}>
       {repositories.length === 0 ? (
-        <Empty
-          title="No project yet"
-          description="An agent makes one with the MCP tool remote, or create one here."
-          contents={<CreateProject capabilities={capabilities} errors={errors} />}
-        />
+        <>
+          <PageHeader title="Projects" />
+          <div className="flex flex-col items-start gap-6">
+            <p className="m-0 text-[17px] leading-6">A project keeps related videos together in playlists.</p>
+            {button}
+          </div>
+        </>
       ) : (
-        <ul className="flex flex-col gap-8 pb-12 upto640:gap-6">
-          {repositories.map((row) => {
-            const { repository, name, kind, series } = row;
-            return (
-              <li key={repository} aria-label={`Project ${name}`}>
-                <LayerCard>
-                  <LayerCard.Secondary>
-                    <ProjectHeading
-                      capabilities={capabilities}
-                      codeMode={bar.codeMode}
-                      repository={repository}
-                      name={name}
-                      kind={kind}
-                      series={series}
-                    >
-                      <Icon name="project" className="size-5 text-kumo-default" />
-                      <Text
-                        variant="heading"
-                        size="lg"
-                        as="h2"
-                        DANGEROUS_className="min-w-0 text-[18px] leading-6 font-semibold text-kumo-strong"
-                      >
-                        <Link
-                          capabilities={capabilities}
-                          to="/projects/{repository}"
-                          params={{ repository }}
-                          className="hover:underline"
-                        >
-                          {name}
-                        </Link>
-                      </Text>
-                    </ProjectHeading>
-                  </LayerCard.Secondary>
-                  <LayerCard.Primary>
-                    <ProjectVideos capabilities={capabilities} {...row} headingLevel={3} />
-                  </LayerCard.Primary>
-                </LayerCard>
+        <>
+          <PageHeader title="Projects">{button}</PageHeader>
+          <ul className="flex flex-col gap-6 upto640:gap-4">
+            {repositories.map((project) => (
+              <li key={project.repository} aria-label={`Project ${project.name}`}>
+                <ProjectPanel capabilities={capabilities} codeMode={bar.codeMode} {...project} />
               </li>
-            );
-          })}
-          <li aria-label="New project">
-            {creating ? (
-              <LayerCard>
-                <LayerCard.Primary>
-                  <CreateProject capabilities={capabilities} errors={errors} onCancel={() => setCreating(false)} />
-                </LayerCard.Primary>
-              </LayerCard>
-            ) : (
-              <Button
-                type="button"
-                variant="ghost"
-                className="flex min-h-24 w-full items-center justify-center rounded-xl border border-dashed border-kumo-line text-[15px] font-medium"
-                onClick={() => setCreating(true)}
-              >
-                New project
-              </Button>
-            )}
-          </li>
-        </ul>
+            ))}
+          </ul>
+        </>
       )}
+      <NewProjectDialog capabilities={capabilities} app={app} open={creating} onOpenChange={setCreating} />
     </Shell>
   );
 }
 
-/** The page of a project: its heading line with its menu, then its published videos. */
+/** The page of a project: its name with its counts and its menu, then its published playlists. A
+ * project with no draft and no video shows the steps to its first video. */
 export function Repository({
   capabilities,
   bar,
   repository,
   repositoryName,
+  connector,
+  hasDraft,
   kind,
   series,
 }: RepositoryProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
+  const project = { repository, name: repositoryName, kind, series };
+  const isNew = !isPublished(series) && !hasDraft;
   return (
     <ProjectShell capabilities={capabilities} bar={bar} repository={repository} tab="videos">
-      <ProjectHeading
-        capabilities={capabilities}
-        codeMode={bar.codeMode}
-        repository={repository}
-        name={repositoryName}
-        kind={kind}
-        series={series}
+      <PageHeader
+        title={repositoryName}
+        below={
+          isNew ? bar.codeMode && <CodeId>{repository}</CodeId> : <ProjectCounts codeMode={bar.codeMode} {...project} />
+        }
       >
-        <Text variant="heading" size="lg" as="h1">
-          {repositoryName}
-        </Text>
-      </ProjectHeading>
-      <div className="pb-12">
-        <ProjectVideos
-          capabilities={capabilities}
-          repository={repository}
-          name={repositoryName}
-          kind={kind}
-          series={series}
-          headingLevel={2}
-        />
-      </div>
+        <ProjectMenu capabilities={capabilities} repository={repository} name={repositoryName} />
+      </PageHeader>
+      {isNew && <FirstVideo capabilities={capabilities} name={repositoryName} connector={connector} />}
+      {isPublished(series) && (
+        <div className={`overflow-hidden rounded-xl ${SURFACE}`}>
+          <PlaylistRows capabilities={capabilities} {...project} headingLevel="h2" />
+        </div>
+      )}
     </ProjectShell>
   );
 }
@@ -887,59 +581,61 @@ export function Branches({
         <Empty title="No draft yet" description="An agent pushes its work to a draft." />
       ) : (
         <TooltipProvider>
-          <Table>
-            <Table.Header>
-              <Table.Row>
-                <Table.Head>Draft</Table.Head>
-                {bar.codeMode && <Table.Head className="upto640:hidden">Id</Table.Head>}
-                <Table.Head>Updated</Table.Head>
-              </Table.Row>
-            </Table.Header>
-            <Table.Body>
-              {branches.map((draft) => {
-                const link = {
-                  to: "/projects/{repository}/drafts/{...branch}",
-                  params: { repository, branch: draft.branch },
-                } as const;
-                return (
-                  <Table.Row
-                    key={draft.branch}
-                    className="cursor-pointer hover:bg-kumo-tint"
-                    onClick={() => navigate(capabilities, link)}
-                  >
-                    <Table.Cell>
-                      <span className="flex min-w-0 items-center gap-2 upto640:items-start">
-                        <StateDot state={draft.state} check={draft.check} />
-                        <span className="flex min-w-0 flex-col">
-                          <Link
-                            capabilities={capabilities}
-                            {...link}
-                            className="font-medium text-kumo-strong"
-                            onClick={(event) => event.stopPropagation()}
-                          >
-                            {draft.name}
-                          </Link>
-                          {bar.codeMode && (
-                            <span className="hidden font-mono text-kumo-subtle upto640:inline">{draft.branch}</span>
-                          )}
+          <div className={`overflow-hidden rounded-lg ${SURFACE}`}>
+            <Table>
+              <Table.Header>
+                <Table.Row>
+                  <Table.Head>Draft</Table.Head>
+                  {bar.codeMode && <Table.Head className="upto640:hidden">Id</Table.Head>}
+                  <Table.Head>Updated</Table.Head>
+                </Table.Row>
+              </Table.Header>
+              <Table.Body>
+                {branches.map((draft) => {
+                  const link = {
+                    to: "/projects/{repository}/drafts/{...branch}",
+                    params: { repository, branch: draft.branch },
+                  } as const;
+                  return (
+                    <Table.Row
+                      key={draft.branch}
+                      className="cursor-pointer hover:bg-kumo-tint"
+                      onClick={() => navigate(capabilities, link)}
+                    >
+                      <Table.Cell>
+                        <span className="flex min-w-0 items-center gap-2 upto640:items-start">
+                          <StateDot state={draft.state} check={draft.check} />
+                          <span className="flex min-w-0 flex-col">
+                            <Link
+                              capabilities={capabilities}
+                              {...link}
+                              className="font-medium text-kumo-strong"
+                              onClick={(event) => event.stopPropagation()}
+                            >
+                              {draft.name}
+                            </Link>
+                            {bar.codeMode && (
+                              <span className="hidden font-mono text-kumo-subtle upto640:inline">{draft.branch}</span>
+                            )}
+                          </span>
                         </span>
-                      </span>
-                    </Table.Cell>
-                    {bar.codeMode && (
-                      <Table.Cell className="upto640:hidden">
-                        <span className="font-mono text-kumo-subtle">{draft.branch}</span>
                       </Table.Cell>
-                    )}
-                    <Table.Cell>
-                      <time className="whitespace-nowrap" dateTime={draft.time} title={shortTime(draft.time)}>
-                        {draft.updated}
-                      </time>
-                    </Table.Cell>
-                  </Table.Row>
-                );
-              })}
-            </Table.Body>
-          </Table>
+                      {bar.codeMode && (
+                        <Table.Cell className="upto640:hidden">
+                          <span className="font-mono text-kumo-subtle">{draft.branch}</span>
+                        </Table.Cell>
+                      )}
+                      <Table.Cell>
+                        <time className="whitespace-nowrap" dateTime={draft.time} title={shortTime(draft.time)}>
+                          {draft.updated}
+                        </time>
+                      </Table.Cell>
+                    </Table.Row>
+                  );
+                })}
+              </Table.Body>
+            </Table>
+          </div>
         </TooltipProvider>
       )}
       {branches.some((branch) => branch.check.state === "building") && <ReloadWhileBuilding only={["branches"]} />}
@@ -1028,7 +724,7 @@ function CommitsRow({
 }) {
   const [open, setOpen] = useState(startOpen);
   return (
-    <section aria-label="Commits" className="rounded-lg border border-kumo-hairline">
+    <section aria-label="Commits" className={`rounded-lg ${SURFACE}`}>
       <Collapsible.Root open={open} onOpenChange={setOpen}>
         <div className="flex min-h-11 items-center gap-2 px-4">
           <Collapsible.Trigger className="-ml-1 inline-flex cursor-pointer items-center gap-1.5 p-1 font-medium text-kumo-strong">
@@ -1532,7 +1228,7 @@ export function Commits({
       ) : (
         <ul
           aria-label={published ? "Published versions" : "History"}
-          className="flex flex-col overflow-hidden rounded-lg border border-kumo-hairline"
+          className={`flex flex-col overflow-hidden rounded-lg ${SURFACE}`}
         >
           {commits.map((commit) => (
             <li key={commit.hash} className="border-b border-kumo-hairline last:border-b-0">
@@ -1566,7 +1262,7 @@ export function Commits({
               capabilities={capabilities}
               {...page}
               search={newer > 0 ? { offset: newer } : null}
-              className="inline-flex min-h-8 items-center rounded-md border border-kumo-line px-3 text-sm font-medium text-kumo-strong hover:underline"
+              className="inline-flex min-h-8 items-center rounded-md border border-kumo-line bg-kumo-base px-3 text-sm font-medium text-kumo-strong hover:underline"
             >
               Newer
             </Link>
@@ -1576,7 +1272,7 @@ export function Commits({
               capabilities={capabilities}
               {...page}
               search={{ offset: older }}
-              className="inline-flex min-h-8 items-center rounded-md border border-kumo-line px-3 text-sm font-medium text-kumo-strong hover:underline"
+              className="inline-flex min-h-8 items-center rounded-md border border-kumo-line bg-kumo-base px-3 text-sm font-medium text-kumo-strong hover:underline"
             >
               Older
             </Link>
@@ -1672,9 +1368,7 @@ export function Commit({
       {behind != null && behind !== "" && <Banner variant="alert" title="Older aula" description={behind} />}
       {bar.codeMode &&
         (commit.check.state === "failed" || commit.check.state === "refused" || commit.check.state === "stopped") && (
-          <pre className="overflow-x-auto rounded-lg border border-kumo-hairline p-4 text-xs">
-            {commit.check.errors}
-          </pre>
+          <pre className={`overflow-x-auto rounded-lg p-4 text-xs ${SURFACE}`}>{commit.check.errors}</pre>
         )}
       <VideoChanges capabilities={capabilities} changes={changes} check={commit.check} codeMode={bar.codeMode} />
       {bar.codeMode && commit.pipelines.length > 0 && (
@@ -1746,53 +1440,55 @@ function PipelinesTable({
 }) {
   if (pipelines.length === 0) return <Empty title={empty.title} description={empty.description} />;
   return (
-    <Table>
-      <Table.Header>
-        <Table.Row>
-          <Table.Head>State</Table.Head>
-          {showProject && <Table.Head className="upto640:hidden">Project</Table.Head>}
-          <Table.Head>Draft</Table.Head>
-          <Table.Head className="upto640:hidden">Commit</Table.Head>
-          <Table.Head>Time</Table.Head>
-        </Table.Row>
-      </Table.Header>
-      <Table.Body>
-        {pipelines.map((pipeline) => {
-          const link = {
-            to: "/repositories/{project}/pipelines/{commit}/{kind}/{n}",
-            params: { project: pipeline.project, commit: pipeline.commit, kind: pipeline.kind, n: pipeline.n },
-          } as const;
-          const commit = (
-            <Link capabilities={capabilities} {...link} onClick={(event) => event.stopPropagation()}>
-              <Text variant="mono-secondary">{pipeline.commit.slice(0, 7)}</Text>
-            </Link>
-          );
-          return (
-            <Table.Row
-              key={pipeline.id}
-              className="cursor-pointer hover:bg-kumo-tint"
-              onClick={() => navigate(capabilities, link)}
-            >
-              <Table.Cell>
-                <PipelineStateBadge state={pipeline.state} />
-              </Table.Cell>
-              {showProject && <Table.Cell className="upto640:hidden">{pipeline.projectName}</Table.Cell>}
-              <Table.Cell>
-                <span className="wrap-anywhere">{pipeline.draft ?? pipeline.branch}</span>
-                <span className="hidden text-kumo-subtle upto640:block">
-                  {showProject && <span className="block">{pipeline.projectName}</span>}
-                  {commit}
-                </span>
-              </Table.Cell>
-              <Table.Cell className="upto640:hidden">{commit}</Table.Cell>
-              <Table.Cell>
-                <span className="whitespace-nowrap">{pipeline.time}</span>
-              </Table.Cell>
-            </Table.Row>
-          );
-        })}
-      </Table.Body>
-    </Table>
+    <div className={`overflow-hidden rounded-lg ${SURFACE}`}>
+      <Table>
+        <Table.Header>
+          <Table.Row>
+            <Table.Head>State</Table.Head>
+            {showProject && <Table.Head className="upto640:hidden">Project</Table.Head>}
+            <Table.Head>Draft</Table.Head>
+            <Table.Head className="upto640:hidden">Commit</Table.Head>
+            <Table.Head>Time</Table.Head>
+          </Table.Row>
+        </Table.Header>
+        <Table.Body>
+          {pipelines.map((pipeline) => {
+            const link = {
+              to: "/repositories/{project}/pipelines/{commit}/{kind}/{n}",
+              params: { project: pipeline.project, commit: pipeline.commit, kind: pipeline.kind, n: pipeline.n },
+            } as const;
+            const commit = (
+              <Link capabilities={capabilities} {...link} onClick={(event) => event.stopPropagation()}>
+                <Text variant="mono-secondary">{pipeline.commit.slice(0, 7)}</Text>
+              </Link>
+            );
+            return (
+              <Table.Row
+                key={pipeline.id}
+                className="cursor-pointer hover:bg-kumo-tint"
+                onClick={() => navigate(capabilities, link)}
+              >
+                <Table.Cell>
+                  <PipelineStateBadge state={pipeline.state} />
+                </Table.Cell>
+                {showProject && <Table.Cell className="upto640:hidden">{pipeline.projectName}</Table.Cell>}
+                <Table.Cell>
+                  <span className="wrap-anywhere">{pipeline.draft ?? pipeline.branch}</span>
+                  <span className="hidden text-kumo-subtle upto640:block">
+                    {showProject && <span className="block">{pipeline.projectName}</span>}
+                    {commit}
+                  </span>
+                </Table.Cell>
+                <Table.Cell className="upto640:hidden">{commit}</Table.Cell>
+                <Table.Cell>
+                  <span className="whitespace-nowrap">{pipeline.time}</span>
+                </Table.Cell>
+              </Table.Row>
+            );
+          })}
+        </Table.Body>
+      </Table>
+    </div>
   );
 }
 
@@ -2028,7 +1724,7 @@ export function Pipeline({
         </section>
       )}
       {pipeline.errors != null && (
-        <pre className="overflow-x-auto rounded-lg border border-kumo-hairline p-4 text-xs">{pipeline.errors}</pre>
+        <pre className={`overflow-x-auto rounded-lg p-4 text-xs ${SURFACE}`}>{pipeline.errors}</pre>
       )}
       {pipeline.videos.length > 0 && (
         <section aria-label="Videos" className="flex flex-col gap-2">
@@ -2103,7 +1799,7 @@ export function History({
       {versions.length === 0 ? (
         <Empty title="No version yet" description="Publish a draft to make the first version." />
       ) : (
-        <ol aria-label="Versions" className="flex flex-col overflow-hidden rounded-lg border border-kumo-hairline">
+        <ol aria-label="Versions" className={`flex flex-col overflow-hidden rounded-lg ${SURFACE}`}>
           {versions.map((version) => (
             <li key={version.commit} className="border-b border-kumo-hairline last:border-b-0">
               <Link
@@ -2343,7 +2039,14 @@ export function VideoDiff({
               </p>
             )}
           </div>
-          <VideoChapterChanges capabilities={capabilities} video={video} codeMode={bar.codeMode} many={changes.many} />
+          <div className={`rounded-lg px-4 pt-3 pb-1 ${SURFACE}`}>
+            <VideoChapterChanges
+              capabilities={capabilities}
+              video={video}
+              codeMode={bar.codeMode}
+              many={changes.many}
+            />
+          </div>
         </section>
       )}
     </Shell>

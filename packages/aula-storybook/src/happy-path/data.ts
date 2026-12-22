@@ -252,10 +252,27 @@ const repositories: readonly Row[] = [
   { repository: "product-launch", name: "Product launch", kind: "series", series: [] },
 ];
 
-export const home: VideosProps = { ...homePage, repositories, errors: {} };
-/** The home page of an install with no project: it shows the form. */
-export const newProject: VideosProps = { ...homePage, repositories: [], errors: {} };
-export const project: RepositoryProps = { ...projectPage, kind: row.kind, series: row.series };
+const APP = "https://videos.example.com";
+const connector = `${APP}/mcp`;
+
+export const home: VideosProps = { ...homePage, app: APP, repositories, errors: {} };
+/** The home page of an install with no project. */
+export const noProject: VideosProps = { ...home, repositories: [] };
+/** The project just after its creation: no draft and no video. */
+export const newProject: RepositoryProps = {
+  ...projectPage,
+  connector,
+  hasDraft: false,
+  kind: "series",
+  series: [],
+};
+export const project: RepositoryProps = {
+  ...projectPage,
+  connector,
+  hasDraft: true,
+  kind: row.kind,
+  series: row.series,
+};
 
 /** The words that the draft adds to the script. */
 const ADDED = "Money above that line can be lost.";
@@ -526,7 +543,7 @@ export const history: HistoryProps = {
 
 export const card: Card = {
   kind: "main",
-  link: `https://videos.example.test${videoLink(VIDEO)}`,
+  link: `${APP}${videoLink(VIDEO)}`,
   title: VIDEO_TITLE,
   repository: REPOSITORY,
   repositoryName: PROJECT_NAME,

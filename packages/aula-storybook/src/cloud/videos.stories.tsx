@@ -1,20 +1,15 @@
-// The Videos page of the aula-cloud web app: one project, three projects, no project, the
-// create form open, empty and filled, the form with a refused id, the menu of a project, and the
-// home tabs with code mode off.
+// The home page of the aula-cloud web app: one project, three projects, no project, each state of the
+// dialog New project, the menu of a project, and the page with code mode off (no row of tabs).
 // Look at each at 1280 px and at 375 px. The tabs scroll at 375 px.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { screen, userEvent, within } from "storybook/test";
 
-import { Videos } from "../../../aula-cloud-client/src/pages.tsx";
+import type { VideosProps } from "aula-cloud-core";
 
-import {
-  videosCodeModeOff,
-  videosEmptyWriter,
-  videosFormOpen,
-  videosOneWriter,
-  videosRefusedId,
-  videosTypicalWriter,
-} from "./fixtures.ts";
+import { Videos } from "../../../aula-cloud-client/src/pages.tsx";
+import { home } from "../happy-path/data.ts";
+
+import { videosCodeModeOff, videosEmptyWriter, videosOneWriter, videosTypicalWriter } from "./fixtures.ts";
 import { PageStory, storyCapabilities } from "./inertia.tsx";
 
 const meta = {
@@ -32,30 +27,52 @@ type Story = StoryObj<typeof meta>;
 export const One: Story = { args: videosOneWriter };
 export const Typical: Story = { args: videosTypicalWriter };
 export const Empty: Story = { args: videosEmptyWriter };
-export const FormOpen: Story = {
-  args: videosFormOpen,
-  play: ({ canvasElement }) => {
-    [...canvasElement.querySelectorAll("button")].find((one) => one.textContent === "New project")?.click();
-  },
+/** Opens the dialog, types `name`, and clicks each of `then` in the dialog. */
+const inDialog =
+  (name: string, ...then: readonly ("Edit the address" | "Create project")[]): NonNullable<Story["play"]> =>
+  async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole("button", { name: "New project" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    if (name !== "") await userEvent.type(dialog.getByRole("textbox", { name: "Name" }), name);
+    for (const button of then) await userEvent.click(dialog.getByRole("button", { name: button }));
+  };
+/** The page whose action to create a project refuses it with `errors`, as the Worker does. */
+const refusedWith = (errors: VideosProps["errors"]): NonNullable<Story["render"]> =>
+  function Refused(args) {
+    return (
+      <PageStory
+        component={Videos}
+        name="Videos"
+        props={args}
+        post={async (_action, _body, options) => {
+          options?.onError?.(
+            Object.fromEntries(
+              Object.entries(errors).flatMap(([field, text]) => (text == null ? [] : [[field, text]])),
+            ),
+          );
+        }}
+      />
+    );
+  };
+/** The dialog New project on the page with projects. */
+export const NewProject: Story = { args: home, play: inDialog("Customer training") };
+export const NewProjectEditAddress: Story = { args: home, play: inDialog("Customer training", "Edit the address") };
+export const NewProjectNoName: Story = {
+  args: home,
+  render: refusedWith({ name: "Type a name." }),
+  play: inDialog("", "Create project"),
 };
-/** The form with a name: the ID follows it. */
-export const FormFilled: Story = {
-  args: videosFormOpen,
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole("button", { name: "New project" }));
-    await userEvent.type(canvas.getByRole("textbox", { name: "Name" }), "Finance course");
-  },
+export const NewProjectAddressTaken: Story = {
+  args: home,
+  render: refusedWith({ id: "Another project has this address. Change it." }),
+  play: inDialog("Product launch", "Create project"),
 };
-export const RefusedId: Story = {
-  args: videosRefusedId,
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await userEvent.type(canvas.getByRole("textbox", { name: "Name" }), "Finance course");
-    const id = canvas.getByRole("textbox", { name: "ID" });
-    await userEvent.clear(id);
-    await userEvent.type(id, "finance course");
-  },
+export const NewProjectPending: Story = {
+  args: home,
+  render: (args) => (
+    <PageStory component={Videos} name="Videos" props={args} post={() => new Promise(() => undefined)} />
+  ),
+  play: inDialog("Customer training", "Create project"),
 };
 const openMenu = async ({ canvasElement }: { canvasElement: HTMLElement }) => {
   await userEvent.click(within(canvasElement).getByRole("button", { name: "More about Demo videos" }));

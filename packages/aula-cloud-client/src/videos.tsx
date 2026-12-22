@@ -10,6 +10,7 @@ import { useState } from "react";
 
 import type { CloudInertiaCapability } from "./capabilities.ts";
 import { pageLink } from "./links.ts";
+import { SURFACE } from "./surface.ts";
 
 /** An id of code mode: a video id, a chapter id or a commit hash. */
 export function CodeId({ children }: { readonly children: string }) {
@@ -158,7 +159,7 @@ export function VideoList({
         )}
       </p>
       {current.videos.length > 0 && (
-        <ul className="flex flex-col overflow-hidden rounded-lg border border-kumo-hairline">
+        <ul className={`flex flex-col overflow-hidden rounded-lg ${SURFACE}`}>
           {current.videos.map((video) => (
             <VideoItem
               key={video.id}
