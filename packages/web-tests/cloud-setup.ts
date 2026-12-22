@@ -1,7 +1,7 @@
 // What the test of aula-cloud (tests/cloud.spec.ts) uses: a real Keycloak in Docker (the realm of
 // keycloak/), an install of the packed @beff/aula-cloud as a company has it (a copy of example/
-// of the package, `npm install`, `npx aula-cloud wrangler`), `wrangler dev` with the local URLs in .dev.vars (Wrangler, with
-// its Containers in Docker), the sign-in of an MCP client at the OAuth server of the app, and the
+// of the package, `npm install`, `npx aula-cloud wrangler`), `wrangler dev` (cloud-dev.ts) with the local URLs in .dev.vars (Wrangler, with
+// its Containers in Docker), a fake of aula's CDN and a fake npm registry that has the packed aula, the sign-in of an MCP client at the OAuth server of the app, and the
 // calls of the MCP server.
 //
 // The ports are fixed: the realm puts the app's URL in the audience of its tokens, and
@@ -13,7 +13,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { once } from "node:events";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { cp, mkdtempDisposable, readFile, rename, writeFile } from "node:fs/promises";
-import { createServer } from "node:http";
+import { createServer, type Server } from "node:http";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import process from "node:process";
@@ -95,27 +95,15 @@ export const run = (command: string, args: string[], cwd: string) =>
 
 const WRANGLER_ENV = { ...process.env, WRANGLER_SEND_METRICS: "false", CI: "true" };
 
-/** Runs `npx wrangler dev` in the install `app`, with `host` (the fake aula host) as the origin of
- * aula's hosted files. Its output goes to `log` of the test's results (with the logs of the Worker
+/** Runs `wrangler dev` in the install `app` (cloud-dev.ts), with `host` (the fake aula host) as the
+ * origin of aula's hosted files, and `npm` as npm's registry. Its output goes to `log` of the test's results (with the logs of the Worker
  * and of the builds). */
-export async function wranglerDev(app: string, log: string, host: string) {
+export async function wranglerDev(app: string, log: string, host: string, npm: string) {
   const dev = await started(
-    "npx",
-    [
-      "wrangler",
-      "dev",
-      "--port",
-      "8787",
-      "--ip",
-      "127.0.0.1",
-      // The Worker sees the real local origins (the app and the media origin are two host names),
-      // not the host of the first route of the generated config.
-      "--no-infer-origin-from-routes",
-      "--var",
-      `HOSTED_ORIGIN:${host}`,
-    ],
+    process.execPath,
+    [fileURLToPath(new URL("cloud-dev.ts", import.meta.url)), app, host, npm],
     { cwd: app, env: WRANGLER_ENV },
-    "Ready on",
+    "The cloud Worker is ready",
     () => undefined,
   );
   return {
@@ -244,16 +232,76 @@ async function fakeHost(): Promise<{ host: FakeHost; [Symbol.asyncDispose]: () =
     response.writeHead(200, { "Content-Type": "application/octet-stream", "Content-Length": String(bytes.length) });
     response.end(bytes);
   });
+  const { url, [Symbol.asyncDispose]: close } = await listening(server);
+  return { host: { url, requests, corrupt }, [Symbol.asyncDispose]: close };
+}
+
+/** Starts `server` at a free local port, and gives its URL. */
+async function listening(server: Server): Promise<{ url: string; [Symbol.asyncDispose]: () => Promise<void> }> {
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const address = server.address();
-  if (address == null || typeof address === "string") throw new Error("the fake aula host has no port");
+  if (address == null || typeof address === "string") throw new Error("a server of the tests has no port");
   return {
-    host: { url: `http://127.0.0.1:${String(address.port)}`, requests, corrupt },
+    url: `http://127.0.0.1:${String(address.port)}`,
     [Symbol.asyncDispose]: async () => {
       server.closeAllConnections();
       await new Promise<void>((resolve) => server.close(() => resolve()));
     },
   };
+}
+
+/** npm's registry of the cloud tests: it has the packed aula and CLI of this checkout at their version,
+ * which npm does not have or has with other bytes. Each other request goes on to npm. */
+export interface FakeNpm {
+  readonly url: string;
+  /** The paths requested, in order. */
+  readonly requests: string[];
+  /** Publishes the package of the archive `tgz`. Gives its package.json. */
+  publish(tgz: string): Promise<object>;
+}
+
+const NPM = "https://registry.npmjs.org";
+
+/** Starts the fake npm registry at a free local port. */
+async function fakeNpm(): Promise<{ npm: FakeNpm; [Symbol.asyncDispose]: () => Promise<void> }> {
+  const requests: string[] = [];
+  /** The answer of each path of the published packages. */
+  const published = new Map<string, string | Uint8Array>();
+  const server = createServer((request, response) => {
+    const path = decodeURIComponent(request.url ?? "");
+    requests.push(path);
+    const own = published.get(path);
+    if (own != null) {
+      response.end(own);
+      return;
+    }
+    void fetch(`${NPM}${request.url ?? ""}`, { headers: { accept: request.headers.accept ?? "*/*" } }).then(
+      async (answer) => {
+        response.writeHead(answer.status, { "Content-Type": answer.headers.get("content-type") ?? "text/plain" });
+        response.end(Buffer.from(await answer.arrayBuffer()));
+      },
+    );
+  });
+  const { url, [Symbol.asyncDispose]: close } = await listening(server);
+  const publish = async (tgz: string): Promise<object> => {
+    const manifest: unknown = JSON.parse(
+      execFileSync("tar", ["-xOzf", tgz, "package/package.json"], { encoding: "utf8" }),
+    );
+    const bytes = await readFile(tgz);
+    const name = String(Reflect.get(Object(manifest), "name"));
+    const version = String(Reflect.get(Object(manifest), "version"));
+    const archive = `/${name}/-/${name.split("/").at(-1) ?? ""}-${version}.tgz`;
+    const integrity = `sha512-${createHash("sha512").update(bytes).digest("base64")}`;
+    const answer = { ...Object(manifest), dist: { tarball: `${NPM}${archive}`, integrity } };
+    published.set(archive, bytes);
+    published.set(`/${name}/${version}`, JSON.stringify(answer));
+    published.set(
+      `/${name}`,
+      JSON.stringify({ name, "dist-tags": { latest: version }, versions: { [version]: answer } }),
+    );
+    return Object(manifest);
+  };
+  return { npm: { url, requests, publish }, [Symbol.asyncDispose]: close };
 }
 
 /** Runs `command` in `cwd` to its end, with its output in the test's. */
@@ -345,10 +393,10 @@ async function pack(folder: string): Promise<Packed> {
 }
 
 /** The test of aula-cloud, with the fixture `cloud` of its worker: the packed packages, the fake
- * aula host, and Keycloak, which starts while they are packed. Both stop when the worker stops. */
+ * aula host, the fake npm registry, and Keycloak, which starts while they are packed. Both stop when the worker stops. */
 export const test = base.extend<
   object,
-  { cloud: { packed: Packed; issuer: Promise<{ output: string }>; host: FakeHost } }
+  { cloud: { packed: Packed; issuer: Promise<{ output: string }>; host: FakeHost; npm: FakeNpm } }
 >({
   cloud: [
     // oxlint-disable-next-line no-empty-pattern -- Playwright reads the fixtures that a fixture uses from this pattern
@@ -358,7 +406,8 @@ export const test = base.extend<
       await using _stopIssuer = { [Symbol.asyncDispose]: async () => (await issuer)[Symbol.asyncDispose]() };
       const packed = await pack(folder.path);
       await using fake = await fakeHost();
-      await use({ packed, issuer, host: fake.host });
+      await using registry = await fakeNpm();
+      await use({ packed, issuer, host: fake.host, npm: registry.npm });
     },
     { scope: "worker", timeout: 300_000 },
   ],
@@ -475,16 +524,8 @@ async function callbackServer(): Promise<{ url: string; [Symbol.asyncDispose]: (
     response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
     response.end("signed in");
   });
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const address = server.address();
-  if (address == null || typeof address === "string") throw new Error("the callback server has no port");
-  return {
-    url: `http://127.0.0.1:${String(address.port)}/callback`,
-    [Symbol.asyncDispose]: async () => {
-      server.closeAllConnections();
-      await new Promise<void>((resolve) => server.close(() => resolve()));
-    },
-  };
+  const { url, [Symbol.asyncDispose]: close } = await listening(server);
+  return { url: `${url}/callback`, [Symbol.asyncDispose]: close };
 }
 
 /** The tokens of the app that /token gives an MCP client. */

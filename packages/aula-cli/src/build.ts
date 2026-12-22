@@ -24,7 +24,6 @@
 // The name of each file that the engine makes, and of each imported file, has the hash of its bytes.
 // A site with diagnostics (`aula dev`) has the page and a site list that carries them.
 
-import { createHash } from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -36,8 +35,6 @@ import {
   type BuildMetadata,
   CONTRACT,
   HOST_FILE,
-  NPM_FOLDER,
-  npmId,
   Parsers as CloudParsers,
   type Snapshot,
 } from "aula-cloud-core";
@@ -69,7 +66,7 @@ import type { FsCapability } from "aula-voice/node";
 import { nodeTree } from "./bundler.ts";
 import { type CheckError, checkRepository } from "./commands.ts";
 import { listCues } from "./cloud-narration.ts";
-import { cliVersion, PACKAGE, packageFile, sharedFiles } from "./package.ts";
+import { cliVersion, PACKAGE, sharedFiles } from "./package.ts";
 import { Parsers, type PlayerFiles, type ProvidedModules } from "./parsers.ts";
 import { stillPng } from "./still-png.ts";
 import { tempFolder } from "./temp.ts";
@@ -88,8 +85,6 @@ export interface BuildArguments {
   insideRepository?: boolean | null | undefined;
   /** The program that serves the site: absent for a static host. */
   host?: SiteFilesOptions["host"] | null | undefined;
-  /** True when `runBuild` needs the SHA-256 of each player file (`--json-metadata`). */
-  hashPlayer?: boolean | null | undefined;
 }
 
 /** A file of a site: its media type, and a function that reads its bytes. */
@@ -99,12 +94,11 @@ interface SiteFileBytes {
 }
 
 /** The files of a site (`siteFiles`) by path (`index.html`, `<video>/media/a/b.png`), how many of
- * them are copies (its media files and its hosted files), the paths of the files of the player
- * (the copies of the built page), and what the site is (`built` of the engine). */
+ * them are copies (its media files and its hosted files), and what the site is (`built` of the
+ * engine). */
 export interface Site {
   files: ReadonlyMap<string, SiteFileBytes>;
   copied: number;
-  player: ReadonlySet<string>;
   built: SiteBuilt;
 }
 
@@ -163,8 +157,8 @@ function scriptProblems(projects: readonly LocalVideo[]): Diagnostic[] {
 
 /** The files of the page, as paths from its folder, each with the URL to read it from: the npm
  * package ships a file of the page that is the same as another file of the package one time
- * (`packageFile`). */
-async function pageFiles(capabilities: Capabilities<FsCapability | RunStorageCapability>): Promise<Map<string, URL>> {
+ * (`SHARED`). */
+async function pageFiles(capabilities: Capabilities<FsCapability>): Promise<Map<string, URL>> {
   if (!capabilities.fs.existsSync(new URL("index.html", PAGE))) {
     fault("the site page is not built", "run `pnpm --filter @beff/aula-player build`");
   }
@@ -174,12 +168,7 @@ async function pageFiles(capabilities: Capabilities<FsCapability | RunStorageCap
     .filter((file) => file.startsWith(own))
     .map((file) => file.slice(own.length));
   const files = [...(await walk(capabilities, PAGE_FOLDER, "")), ...elsewhere].toSorted();
-  return new Map(
-    files.map((file) => [
-      file,
-      packageFile(capabilities, shared, own + file, PACKAGE, (specifier) => new URL(import.meta.resolve(specifier))),
-    ]),
-  );
+  return new Map(files.map((file) => [file, new URL(shared[own + file] ?? own + file, PACKAGE)]));
 }
 
 /** The module of each package that the player provides (`provided` of `PlayerFiles`): the code of a
@@ -327,16 +316,7 @@ function filesOf(
   const files: Map<string, SiteFileBytes> = new Map(
     listed.map((file) => [file.path, { contentType: file.contentType, read: read(file.content) }]),
   );
-  // The files of the player: the copies of the built page in `aula-npm/`.
-  const player = new Set(listed.flatMap((file) => (file.path.startsWith(NPM_FOLDER) ? [file.path] : [])));
-  return { files, copied, player, built };
-}
-
-/** What a written site is: what the engine says of it (`built`), and the path in `aula-npm/` and
- * the SHA-256 of each file of its player. */
-interface SiteWritten {
-  readonly built: SiteBuilt;
-  readonly npm: readonly { readonly path: string; readonly sha256: string }[];
+  return { files, copied, built };
 }
 
 /** `aula build`: writes the files of the site of the folder (`siteFiles`) into `out`. When a chapter
@@ -351,13 +331,13 @@ export async function buildSite(
   return (await writeSite(capabilities, options)) != null;
 }
 
-/** `buildSite`, with what the written site is; null when a chapter fails. */
+/** `buildSite`, with what the engine says of the written site; null when a chapter fails. */
 async function writeSite(
   capabilities: Capabilities<
     AssetsCapability | RunStorageCapability | FsCapability | HostedFilesCapability | LogCapability
   >,
   options: BuildArguments,
-): Promise<SiteWritten | null | undefined> {
+): Promise<SiteBuilt | null | undefined> {
   const { folder, out, base, includeDrafts: includeDraftsValue = false, copyCdn: copyCdnValue = false } = options;
   const includeDrafts = includeDraftsValue ?? false;
   const copyCdn = copyCdnValue ?? false;
@@ -376,7 +356,7 @@ async function writeSite(
     if (problems !== "") capabilities.log.err(problems.trimEnd());
     return null;
   }
-  const { files, copied, player, built } = await siteFiles(capabilities, folder, resolved, {
+  const { files, copied, built } = await siteFiles(capabilities, folder, resolved, {
     base,
     copyCdn,
     bundleVoices: copyCdn,
@@ -385,17 +365,8 @@ async function writeSite(
   // The bytes of each file, before the old site goes: a file that cannot be read stops the command
   // with the old site in place.
   const written = await Promise.all([...files].map(async ([file, { read }]) => ({ file, bytes: await read() })));
-  const npm =
-    options.hashPlayer === true
-      ? written
-          .filter(({ file }) => player.has(file))
-          .map(({ file, bytes }) => ({
-            path: file.slice(NPM_FOLDER.length),
-            sha256: createHash("sha256").update(bytes).digest("hex"),
-          }))
-      : [];
   // A site with no videos has no files: it is a success and changes nothing.
-  if (written.length === 0) return { built, npm };
+  if (written.length === 0) return built;
 
   await capabilities.fs.mkdir(out, { recursive: true });
   // The files of the earlier run, then each parent of theirs that is empty, deepest first.
@@ -416,7 +387,7 @@ async function writeSite(
     bytes += data.length;
   }
   capabilities.log.out(engine.site.siteLine(out, projects.length, copied, BigInt(bytes)));
-  return { built, npm };
+  return built;
 }
 
 /** The options of `aula build <out>` from the command line: the site, and the optional cloud
@@ -520,14 +491,13 @@ export async function runBuild(capabilities: BuildCapabilities, cwd: string, opt
   if (!ok) return fail(asBuildErrors(errors));
 
   start = capabilities.clock.now();
-  const written = await writeSite(capabilities, {
+  const built = await writeSite(capabilities, {
     ...options,
     includeDrafts,
     insideRepository: jsonMetadata != null,
     host: jsonMetadata == null ? null : { tag: "cloud", val: HOST_FILE },
-    hashPlayer: jsonMetadata != null,
   });
-  if (written == null) {
+  if (built == null) {
     if (jsonMetadata != null) return fail([{ video: null, chapter: null, message: "the site failed", fix: null }]);
     return false;
   }
@@ -535,7 +505,7 @@ export async function runBuild(capabilities: BuildCapabilities, cwd: string, opt
   const thumbnailPaths = new Map<string, string>();
   if (thumbnails != null) {
     await capabilities.fs.mkdir(thumbnails, { recursive: true });
-    for (const video of written.built.videos) {
+    for (const video of built.videos) {
       const scene = scenes.get(video.id);
       if (scene == null) {
         const missing: BuildError = {
@@ -555,9 +525,6 @@ export async function runBuild(capabilities: BuildCapabilities, cwd: string, opt
   }
 
   if (jsonMetadata != null) {
-    const { built, npm } = written;
-    const { lite } = await playerNames(capabilities);
-    if (!npm.some((file) => file.path === lite)) fault(`the player has no ${NPM_FOLDER}${lite}`, "report it");
     const snapshot = await readSnapshot(capabilities, headSnapshot ?? fault("no snapshot of the check", "report it"));
     const { cues, picks } = await listCues(capabilities, cwd, options.folder, includeDrafts);
     const metadata: BuildMetadata = {
@@ -581,7 +548,6 @@ export async function runBuild(capabilities: BuildCapabilities, cwd: string, opt
         ...(picks.get(id) ?? fault(`no narrator of ${id}`)),
         thumbnail: thumbnailPaths.get(id) == null ? null : thumbnailPaths.get(id),
       })),
-      npm: { id: await npmId(npm), lite },
       cdn: built.hosted.map(({ key, sha256, bytes }) => ({ key, sha256, bytes })),
       cues,
       snapshot,

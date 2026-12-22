@@ -15,7 +15,7 @@ People share the links of aula-cloud, and pages embed them. Each URL in this doc
 | `<site id>` | The id of the site of a build (`docs/contracts/stored-data.md`). | `k3j…` |
 | `<path>` | A path in a site, from its root. | `first-week/` |
 | `<hash>` | The hash of a narration cue: 64 lowercase hexadecimal characters. | `0a7f…` |
-| `<npm id>` | The id of a player (`docs/contracts/build-play.md`). | `5e9a…` |
+| `<aula version>` | The version of the aula of a video. | `0.46.0` |
 | `<key>` | The key of a CDN file (`docs/contracts/cdn.md`). | `aula-ost/stems/major-125-pad-0-4c1e09ab.wav` |
 | `<token>` | A signed token that the MCP tool `watch` makes for one site. It is valid for one hour. | |
 
@@ -67,7 +67,7 @@ Player files under `aula-npm/` are public on both site routes. A card token is v
 
 | URL | What it gives | Headers |
 | --- | --- | --- |
-| `<media>/aula-npm/<npm id>/<path>` | A file of a player. | `Access-Control-Allow-Origin: *` |
+| `<media>/aula-npm/<aula version>/<path>` | A file of the player of this aula version. | `Access-Control-Allow-Origin: *` |
 | `<app>/aula-cdn/<key>` and `<media>/aula-cdn/<key>` | A CDN file (`docs/contracts/cdn.md`). | `Access-Control-Allow-Origin: *` |
 
 ## Endpoints

@@ -7,11 +7,11 @@
 // aula-build.json --thumbnails /tmp/aula-thumbnails`, the build API of contract 1
 // (docs/contracts/build-play.md), and `aula narrate` for the cues that R2 does not have. Before `aula build`, the Worker reads the version of
 // the installed @beff/aula-cli: an aula older than the first of contract 1 cannot write a metadata
-// file. Then it reads only the metadata file (metadata.ts). Before
-// the build passes, R2 gets each CDN file of `cdn` of the metadata file (hosted.ts). The Worker
-// stores the player (`aula-npm/` of `dist/`) one time for each `npm.id` (player-files.ts) and the
-// files of `dist/` but `aula-npm/` and `aula-cdn/` with `storeSite` (upload.ts), with what the
-// metadata file says of the site, and writes
+// file. The version is also the id of the player: when R2 does not have the player of this version, the Worker
+// copies it from npm while `aula build` runs (player-files.ts). Then it reads only the metadata file
+// (metadata.ts). Before the build passes, R2 gets the player and each CDN file of `cdn` of the metadata file
+// (hosted.ts). The Worker stores the files of `dist/` but `aula-npm/` and `aula-cdn/` with `storeSite`
+// (upload.ts), with what the metadata file says of the site, and writes
 // the pipeline in R2 at pipelines/<pipeline id>.json: the site and its videos, or the errors, its snapshot at
 // pipelines/<pipeline id>.snapshot.json, each thumbnail at stills/<repository>/<video>-<hash>.png, and records
 // the pipeline in D1 (records.ts). A commit has a list of `build` pipelines; the newest one that passed is
@@ -65,10 +65,10 @@ import { type Env, settings } from "./env.ts";
 import { archiveRef, gitRefs, refMoved, versionsAt, versionsKept } from "./cache.ts";
 import { displayDraftName } from "./drafts.ts";
 import { COMMANDS, readVideoThumbnails } from "./build-steps.ts";
-import { buildSteps, errorsText, NO_CLI, parseMetadata, tooOldAula } from "./metadata.ts";
+import { buildSteps, errorsText, isVersion, NO_CLI, NO_VERSION, parseMetadata, tooOldAula } from "./metadata.ts";
 import { type HoldState, type Lock, locked } from "./hold.ts";
 import { hostedHost, mirrorCdn, readCdn } from "./hosted.ts";
-import { readPlayer, storePlayer } from "./player-files.ts";
+import { REGISTRY, storePlayer } from "./player-files.ts";
 import { sentencesOf, takeSentence } from "./narration-service.ts";
 import { cueKey, voices, preparedVoices, invalidPick } from "./narration.ts";
 import { ifAbsent } from "./r2.ts";
@@ -220,7 +220,6 @@ const METADATA_FILE = `${SOURCE}/${METADATA}`;
 const MISSING_FILE = "/tmp/aula-missing.json";
 const CUES = "/tmp/aula-cues";
 const CA = "/etc/cloudflare/certs/cloudflare-containers-ca.crt";
-const REGISTRY = "registry.npmjs.org";
 /** The host name of the repository's git in the Container. */
 const SOURCE_HOST = "source";
 /** The host name of the narration of the voice of aula-cloud in the Container (narration-worker.ts). */
@@ -733,6 +732,7 @@ export class Pipeline extends DurableObject<Env> {
     const failed = (errors: string): Attempt => ({ built: { errors, state: "failed", steps: steps.end() } });
     const aulaVersion = await containerAulaVersion(container);
     if (aulaVersion == null) return failed(NO_CLI);
+    if (!isVersion(aulaVersion)) return failed(NO_VERSION);
     const tooOld = tooOldAula(aulaVersion, AULA_VERSION);
     if (tooOld != null) return failed(tooOld);
     const config = parseJson((await containerCat(container, `${SOURCE}/aula.json`)).output);
@@ -742,6 +742,9 @@ export class Pipeline extends DurableObject<Env> {
     const language: unknown = Reflect.get(Object(config.right), "language");
     if (typeof language === "string" && language !== expected)
       return failed(`the repository is in ${language}: this install builds repositories in ${expected}`);
+    // At the same time as `aula build`. `settled`: the error of a copy whose build fails first has a
+    // handler.
+    const copying = settled(storePlayer(this.capabilities, aulaVersion));
     const stopped = await this.command(
       row,
       steps,
@@ -778,9 +781,11 @@ export class Pipeline extends DurableObject<Env> {
     }
     await steps.next("hosted files");
     // Each CDN file of the site is in R2 with the SHA-256 of its row before the build passes: a
-    // viewer never waits for aula's CDN.
-    for (const file of metadata.cdn) {
-      const got = await mirrorCdn(this.capabilities, file.key, file.sha256);
+    // viewer never waits for aula's CDN. The files stream, so all of them go at the same time.
+    const mirrored = await Promise.all(
+      metadata.cdn.map(({ key, sha256 }) => mirrorCdn(this.capabilities, key, sha256)),
+    );
+    for (const got of mirrored) {
       if ("refused" in got) {
         return {
           built: { errors: `hosted files failed:\n${got.refused.message}`, state: "failed", steps: timedSteps() },
@@ -788,19 +793,12 @@ export class Pipeline extends DurableObject<Env> {
       }
     }
     await steps.next("store");
-    // The player: one copy of each file in R2, by the SHA-256 of its bytes. The Container sends
-    // `aula-npm/` only when R2 does not have the player `npm.id`.
-    const player = metadata.npm.id;
-    if ((await readPlayer(this.capabilities, player)) == null) {
-      const files = await container.exec(["tar", "-C", `${OUT}/${NPM_FOLDER}`, "-c", "."], { stderr: "ignore" });
-      if (files.stdout == null) throw new Error("the Container gave no output for the tar of aula-npm/");
-      const stored = await storePlayer(this.capabilities, files.stdout, player);
-      if (stored._tag === "Left") return refuse(stored.left.message);
-      if ((await files.exitCode) !== 0) return refuse(`the tar of ${NPM_FOLDER} failed in the Container`);
-    }
-    const npm = await readPlayer(this.capabilities, player);
-    if (npm == null || !Object.hasOwn(npm, metadata.npm.lite)) {
-      return refuse(`its lite page ${metadata.npm.lite} is not a file of ${NPM_FOLDER}`);
+    const copied = await copying;
+    if (copied._tag === "Left") throw copied.left;
+    if (copied.right._tag === "Left") {
+      return {
+        built: { errors: `the player failed:\n${copied.right.left.message}`, state: "failed", steps: timedSteps() },
+      };
     }
     // The site of the pipeline (ADR 33): a key that R2 has is not written again.
     const id = await siteId(pipelineId);
@@ -839,7 +837,7 @@ export class Pipeline extends DurableObject<Env> {
     if (tar.stdout == null) throw new Error("the Container gave no output for the tar of the site");
     // The output of the Container is user input: the checks of storeSite.
     const site = { ...metadata, videos: thumbnails.videos };
-    const stored = await storeSite(this.capabilities, tar.stdout, id, site, player);
+    const stored = await storeSite(this.capabilities, tar.stdout, id, site);
     // A refusal can stop reading the tar early: its Container then goes with the pipeline.
     if (stored._tag === "Left") return refuse(stored.left.message);
     if ((await tar.exitCode) !== 0) throw new Error("the tar of the site failed in the Container");

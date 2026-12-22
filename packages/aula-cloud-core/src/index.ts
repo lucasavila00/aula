@@ -32,7 +32,6 @@ export {
   METADATA_FILE,
   noMetadata,
   NPM_FOLDER,
-  npmId,
   cueHash,
   readHostData,
   readLiteStart,
@@ -43,6 +42,7 @@ export {
 export type { ContractAula, Read } from "./contract.ts";
 export { Parsers } from "./parsers.ts";
 export type {
+  AulaPlayer,
   BuildBuilt,
   BuildError,
   BuildFailed,
@@ -51,7 +51,6 @@ export type {
   BuildCueKey,
   MissingCue,
   NarratorPick,
-  BuildNpm,
   BuildSite,
   BuildVideo,
   CloudLanguage,

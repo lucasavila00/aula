@@ -1838,22 +1838,6 @@ test(
     const description = metadata.videos[0]?.description;
     expect(description == null || typeof description === "string").toBe(true);
     expect(isPng(await fs.readFile(thumb))).toBe(true);
-    // The npm id: the SHA-256 of the `sha256sum` lines of the files of `aula-npm/`, sorted by path.
-    const npm = path.join(out, "aula-npm");
-    const paths = (await fs.readdir(npm, { recursive: true, withFileTypes: true }))
-      .filter((entry) => entry.isFile())
-      .map((entry) => path.relative(npm, path.join(entry.parentPath, entry.name)).split(path.sep).join("/"))
-      .toSorted((a, b) => (a < b ? -1 : 1));
-    expect(metadata.npm.lite).toMatch(/^lite-[0-9a-f]{8}\.html$/);
-    expect(paths).toContain(metadata.npm.lite);
-    let sums = "";
-    for (const file of paths) {
-      const sha256 = createHash("sha256")
-        .update(await fs.readFile(path.join(npm, file)))
-        .digest("hex");
-      sums += `${sha256}  ${file}\n`;
-    }
-    expect(metadata.npm.id).toBe(createHash("sha256").update(sums).digest("hex"));
     for (const page of ["index.html", "two-columns/index.html", "two-columns/article/index.html"]) {
       const html = await fs.readFile(path.join(out, page), "utf8");
       expect(html).toContain('"host":{"kind":"cloud","data":"aula-host.json"}}');
