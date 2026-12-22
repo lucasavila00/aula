@@ -76,6 +76,7 @@ impl Install {
             client_secret: "secret".to_owned(),
             data: fakes.at("data"),
             builds: fakes.at("builds"),
+            language: "en".to_owned(),
             speech: fakes.install.app.clone(),
             limits,
             sources: Sources {

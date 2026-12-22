@@ -98,6 +98,7 @@ impl Install {
             client_secret: "secret".to_owned(),
             data,
             builds,
+            language: "en".to_owned(),
             speech: Url::parse("http://speech.test").unwrap(),
             limits: Limits { builds_per_person_per_hour: one, builds_at_once: one },
             sources: Sources::default(),

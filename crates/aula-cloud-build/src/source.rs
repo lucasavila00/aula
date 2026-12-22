@@ -13,7 +13,7 @@ use serde_json::Value;
 use tokio::process::Command;
 
 use crate::steps::within;
-use crate::{Commit, Failure, Install, LANGUAGE, Step};
+use crate::{Commit, Failure, Install, Step};
 
 /// The most time of the checkout.
 const TIME: Duration = Duration::from_secs(45);
@@ -82,20 +82,21 @@ struct Config {
     language: Option<String>,
 }
 
-/// Fails when aula-cloud does not build the repository.
+/// Fails when the install does not build the repository.
 pub fn check(install: &Install, repository: &Path) -> Result<(), Failure> {
     let config: Config = json(repository, "aula.json").map_err(Failure::failed)?;
     if config.cloud.is_none() {
         let app = install.app.origin().ascii_serialization();
         return Err(Failure::failed(format!("aula.json has no cloud: set \"cloud\": \"{app}\"")));
     }
+    let expected = &install.language;
     let problem = match config.language {
-        Some(language) if language == LANGUAGE => return Ok(()),
+        Some(language) if language == *expected => return Ok(()),
         Some(language) => format!("the repository is in {language}"),
         None => "aula.json has no language".to_owned(),
     };
     Err(Failure::failed(format!(
-        "{problem}: aula-cloud supports only English for now. Set \"language\": \"{LANGUAGE}\" in aula.json"
+        "{problem}: this install builds repositories in {expected}. Set \"language\": \"{expected}\" in aula.json"
     )))
 }
 

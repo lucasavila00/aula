@@ -22,7 +22,8 @@ docker run -p 8787:8787 -e OIDC_CLIENT_SECRET \
   -v aula-cloud-data:/data -v aula-cloud-builds:/builds aula-cloud
 ```
 
-`example/aula-cloud.jsonc` has each setting. The two origins, `app` and `media`, go to the same
+`example/aula-cloud.jsonc` has each setting. aula-cloud supports only English for now: the server does
+not start with another `language`. The two origins, `app` and `media`, go to the same
 port: the server tells them apart by the `Host` header, so a proxy in front of it must keep that
 header.
 

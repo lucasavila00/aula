@@ -95,9 +95,6 @@ pub const REGISTRY: &str = "https://registry.npmjs.org/";
 /// The files of the releases of aula.
 pub const RELEASES: &str = "https://github.com/lucasavila00/aula/releases/download/";
 
-/// The language of the repositories that aula-cloud builds, as `aula.json` gives it.
-pub const LANGUAGE: &str = "en";
-
 /// What is the same for each build of a server.
 #[derive(Clone, Debug)]
 pub struct Install {
@@ -111,6 +108,8 @@ pub struct Install {
     pub programs: PathBuf,
     /// The origin of the web app. It serves the CDN files at `/aula-cdn/<key>`.
     pub app: Url,
+    /// The language of the repositories that the server builds: `en`, `es` or `pt-BR`.
+    pub language: String,
     /// The limits of a run of the program.
     pub limits: Limits,
 }

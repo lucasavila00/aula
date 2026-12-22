@@ -6,6 +6,8 @@
   "issuer": "https://keycloak.example.com/realms/videos",
   // The client of the app at the issuer. Its secret is the environment variable OIDC_CLIENT_SECRET.
   "clientId": "aula-cloud",
+  // The language of the repositories that the app builds. aula-cloud supports only English for now.
+  "language": "en",
   // The server that speaks the cloud voices: phonon-native-en (crates/phonon-native-en). They are English.
   "speech": "http://phonon-native-en:8080",
   "limits": {

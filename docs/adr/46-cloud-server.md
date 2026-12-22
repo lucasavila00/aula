@@ -28,7 +28,7 @@ A stop of the server ends its builds. The next start writes `stopped` for each b
 
 ## The speech is another server
 
-The setting `speech` has the URL of [`crates/phonon-native-en`](../../crates/phonon-native-en), which speaks the cloud voices. It is not in the image, because it can need another computer. Its voices are English, so aula-cloud supports only English for now ([#2589](https://github.com/lucasavila00/aula/issues/2589)). An install has no setting for the language: `language` of `aula.json` is the only one, and the build of a repository in another language fails before its packages are installed.
+The setting `speech` has the URL of [`crates/phonon-native-en`](../../crates/phonon-native-en), which speaks the cloud voices. It is not in the image, because it can need another computer. Its voices are English, so aula-cloud supports only English for now ([#2589](https://github.com/lucasavila00/aula/issues/2589)): the server does not start when its setting `language` is not `en`. An install has one language, and the build of a repository in another language fails before its packages are installed.
 
 ## The clients are the spec
 

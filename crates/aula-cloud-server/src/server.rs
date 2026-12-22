@@ -66,6 +66,7 @@ impl Server {
             releases: settings.sources.releases.clone(),
             programs,
             app: settings.app.root.clone(),
+            language: settings.language.clone(),
             limits: Limits { memory: MEMORY, time: TIME },
         };
         let slots = Arc::new(Semaphore::new(settings.limits.builds_at_once.get() as usize));

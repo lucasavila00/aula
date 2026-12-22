@@ -39,9 +39,10 @@ pub struct VoiceName {
 
 /// The cloud voices that the install offers.
 pub fn voices() -> Vec<VoiceName> {
+    let english = NarrationLanguage::En;
     let voices = catalog::voices()
         .iter()
-        .filter(|voice| voice.provider == Provider::Phonon && voice.speaks(NarrationLanguage::En));
+        .filter(|voice| voice.provider == Provider::Phonon && voice.speaks(english));
     voices
         .map(|voice| VoiceName {
             id: format!("{CLOUD}{}", voice.id),
