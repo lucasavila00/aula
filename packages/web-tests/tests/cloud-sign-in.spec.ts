@@ -233,6 +233,22 @@ const cookies = (answer: Response) =>
 /** Where an answer sends the browser. */
 const goesTo = (answer: Response) => new URL(answer.headers.get("location") ?? "");
 
+/** The refusal of the OAuth server to a request: its status and its error code. No cache keeps it. */
+const refusal = async (path: string, init: RequestInit) => {
+  const answer = await fetch(`${APP}${path}`, init);
+  expect(answer.headers.get("cache-control"), path).toBe("no-store");
+  const json: unknown = await answer.json();
+  return [answer.status, Reflect.get(Object(json), "error")];
+};
+
+/** The refusal of /token to `form`, with `more` at its end. */
+const tokenRefusal = (form: Record<string, string>, more: string, headers: Record<string, string>) =>
+  refusal("/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded", ...headers },
+    body: `${new URLSearchParams(form).toString()}${more}`,
+  });
+
 /** The status of a call of a tool with the token `access`. */
 const listStatus = async (access: string | null | undefined) =>
   (await mcp(access, "tools/call", { name: "list", arguments: {} })).status;
@@ -242,13 +258,30 @@ test("the OAuth server refuses a code, a token and a browser that are not the ri
   let refresh: string | null | undefined = "the refresh token of the issuer";
   await using temp = await mkdtempDisposable(join(tmpdir(), "aula-cloud-oauth-"));
   await using issuer = await accessIssuer(() => ({ client: CLIENT_ID, status, refresh }));
-  await using installed = await installImage(temp.path, issuer.url, LOW_LIMITS, null);
+  const limits = { ...LOW_LIMITS, toolCallsPerPersonPerHour: 1000 };
+  await using installed = await installImage(temp.path, issuer.url, limits, null);
   await using _stopped = await installed.start();
 
   expect(await register({ redirect_uris: ["http://elsewhere.example/"] })).toMatchObject({
     status: 400,
     json: { error: "invalid_client_metadata" },
   });
+  for (const metadata of [
+    {},
+    { redirect_uris: ["javascript:alert(1)"] },
+    { redirect_uris: ["https://client.example/#part"] },
+    { redirect_uris: ["https://client.example/"], response_types: ["token"] },
+    { redirect_uris: ["https://client.example/"], grant_types: ["client_credentials"] },
+    { redirect_uris: ["https://client.example/"], token_endpoint_auth_method: "private_key_jwt" },
+  ]) {
+    const refused = [400, "invalid_client_metadata"];
+    expect(await refusal("/register", { method: "POST", body: JSON.stringify(metadata) })).toEqual(refused);
+  }
+  for (const path of ["/register", "/token"]) {
+    expect(await refusal(path, {})).toEqual([405, "invalid_request"]);
+    const body = "a".repeat(1024 * 1024 + 1);
+    expect(await refusal(path, { method: "POST", body })).toEqual([413, "invalid_request"]);
+  }
   const registered = await register({
     client_name: "A client",
     redirect_uris: ["http://127.0.0.1/callback"],
@@ -258,7 +291,7 @@ test("the OAuth server refuses a code, a token and a browser that are not the ri
   // A client on the computer of the person listens on any port.
   const callback = "http://127.0.0.1:4321/callback";
   const verifier = randomBytes(32).toString("base64url");
-  const authorize = (query: Record<string, string>) => {
+  const authorize = (query: Record<string, string>, more: string) => {
     const asked = new URLSearchParams({
       response_type: "code",
       client_id: client,
@@ -268,11 +301,11 @@ test("the OAuth server refuses a code, a token and a browser that are not the ri
       code_challenge_method: "S256",
       ...query,
     });
-    return get(`/authorize?${asked.toString()}`, {});
+    return get(`/authorize?${asked.toString()}${more}`, {});
   };
   /** Opens the consent page: its cookie, and what sends an answer to it. */
   const consent = async () => {
-    const page = await authorize({});
+    const page = await authorize({}, "");
     expect(page.status).toBe(200);
     expect(page.headers.get("content-security-policy")).toBe("frame-ancestors 'none'");
     const html = (await page.text()).replaceAll("&quot;", '"');
@@ -304,22 +337,77 @@ test("the OAuth server refuses a code, a token and a browser that are not the ri
     });
 
   // A redirect URI that the client did not register gets nothing. Another error goes to the client.
-  expect((await authorize({ redirect_uri: "https://elsewhere.example/" })).status).toBe(400);
-  const plain = await authorize({ code_challenge_method: "plain" });
+  expect((await authorize({ redirect_uri: "https://elsewhere.example/" }, "")).status).toBe(400);
+  const plain = await authorize({ code_challenge_method: "plain" }, "");
   expect(plain.headers.get("location")).toContain(`${callback}?error=invalid_request`);
+  expect((await authorize({ client_id: "unknown" }, "")).status).toBe(400);
+  const implicit = await authorize({ response_type: "token" }, "");
+  expect(goesTo(implicit).searchParams.get("error")).toBe("unsupported_response_type");
+  // Each resource must be the app.
+  const resources = await authorize({ resource: `${APP}/mcp` }, "&resource=https%3A%2F%2Felsewhere.example");
+  expect(goesTo(resources).searchParams.get("error")).toBe("invalid_target");
 
   // The answer to the consent page is of the browser that opened it, one time.
   const page = await consent();
   expect((await page.answer("allow", "")).status).toBe(400);
-  const denied = goesTo(await page.answer("deny", page.cookie)).searchParams;
-  expect(Object.fromEntries(denied)).toEqual({ error: "access_denied", state: "s", iss: APP });
+  const deny = await page.answer("deny", page.cookie);
+  expect(deny.headers.get("cache-control")).toBe("no-store");
+  expect(Object.fromEntries(goesTo(deny).searchParams)).toEqual({ error: "access_denied", state: "s", iss: APP });
   expect((await page.answer("allow", page.cookie)).status).toBe(400);
+
+  // The issuer refuses the person: the client gets the error, and the browser forgets the sign-in.
+  const next = await consent();
+  const allowed = await next.answer("allow", next.cookie);
+  const state = goesTo(allowed).searchParams.get("state") ?? "";
+  const failed = await get(`/callback?error=access_denied&state=${state}`, { Cookie: cookies(allowed) });
+  expect(goesTo(failed).searchParams.get("error")).toBe("access_denied");
+  expect(failed.headers.get("cache-control")).toBe("no-store");
+  expect(failed.headers.getSetCookie()[0]).toContain("Max-Age=0");
 
   // A wrong verifier gets nothing. A code that comes again ends the tokens of its first use.
   const code = await newCode();
+  const right = { grant_type: "authorization_code", client_id: client, code, code_verifier: verifier };
+  const secret = await register({ redirect_uris: ["https://client.example/"] });
+  const another = String(Reflect.get(Object(secret.json), "client_id"));
+  const basic = (password: string) => ({
+    Authorization: `Basic ${Buffer.from(`${another}:${password}`).toString("base64")}`,
+  });
+  const proved = basic(String(Reflect.get(Object(secret.json), "client_secret")));
+  for (const [form, more, headers, refused] of [
+    [{ ...right, code_verifier: "" }, "", {}, [400, "invalid_request"]],
+    [{ ...right, code: "" }, "", {}, [400, "invalid_request"]],
+    [right, `&client_id=${client}`, {}, [400, "invalid_request"]],
+    [right, "&redirect_uri=http%3A%2F%2F127.0.0.1%3A1%2Fcallback", {}, [400, "invalid_grant"]],
+    [right, "&resource=https%3A%2F%2Felsewhere.example", {}, [400, "invalid_target"]],
+    [right, "&client_secret=a", {}, [401, "invalid_client"]],
+    [{ ...right, client_id: "unknown" }, "", {}, [401, "invalid_client"]],
+    [{ ...right, grant_type: "password" }, "", {}, [400, "unsupported_grant_type"]],
+    // Another client: with no secret, with a wrong one, with the id of the first one, and with its own code only.
+    [{ ...right, client_id: another }, "", {}, [401, "invalid_client"]],
+    [{ ...right, client_id: another }, "", basic("a"), [401, "invalid_client"]],
+    [right, "", proved, [400, "invalid_request"]],
+    [{ ...right, client_id: another }, "", proved, [400, "invalid_grant"]],
+  ] as const) {
+    expect(await tokenRefusal(form, more, headers), JSON.stringify([form, more, headers])).toEqual(refused);
+  }
   expect(await exchange(code, "another verifier")).toMatchObject({ status: 400, error: "invalid_grant" });
   const { tokens } = await exchange(code, verifier);
   expect(await listStatus(tokens?.access)).toBe(200);
+  // Only a page of the app can call the tools, not a page of another site or of the media origin.
+  for (const [origin, called] of [
+    [APP, 200],
+    [MEDIA, 403],
+    ["https://elsewhere.example", 403],
+  ] as const) {
+    const headers = {
+      "Content-Type": "application/json",
+      Accept: "application/json, text/event-stream",
+      Authorization: `Bearer ${tokens?.access ?? ""}`,
+      Origin: origin,
+    };
+    const body = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} });
+    expect((await fetch(`${APP}/mcp`, { method: "POST", headers, body })).status, origin).toBe(called);
+  }
   expect(await exchange(code, verifier)).toMatchObject({ status: 400, error: "invalid_grant" });
   expect(await listStatus(tokens?.access)).toBe(401);
 
@@ -332,7 +420,14 @@ test("the OAuth server refuses a code, a token and a browser that are not the ri
   expect((await appToken(again)).status).toBe(200);
   const last = await appToken(again);
   expect(await listStatus(last.tokens?.access)).toBe(200);
-  // The client ends its sign-in.
+  // Another client cannot end the sign-in. The client ends it.
+  const byAnother = await fetch(`${APP}/token`, {
+    method: "POST",
+    headers: proved,
+    body: new URLSearchParams({ token: last.tokens?.refresh ?? "" }),
+  });
+  expect(byAnother.status).toBe(200);
+  expect(await listStatus(last.tokens?.access)).toBe(200);
   const ended = await fetch(`${APP}/token`, {
     method: "POST",
     body: new URLSearchParams({ client_id: client, token: last.tokens?.refresh ?? "" }),

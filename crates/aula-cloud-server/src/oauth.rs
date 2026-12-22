@@ -16,6 +16,7 @@ mod token;
 
 use std::sync::Arc;
 
+use axum::extract::rejection::BytesRejection;
 use axum::extract::{DefaultBodyLimit, Request, State};
 use axum::http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode, header};
 use axum::middleware::{self, Next};
@@ -44,8 +45,8 @@ pub fn router(server: &Arc<Server>) -> Router {
     let open = Router::new()
         .route("/.well-known/oauth-authorization-server", get(authorization_server))
         .route("/.well-known/oauth-protected-resource/mcp", get(protected_resource))
-        .route("/register", post(client::register))
-        .route("/token", post(token::token))
+        .route("/register", post(client::register).fallback(only_post))
+        .route("/token", post(token::token).fallback(only_post))
         .merge(tools)
         .layer(DefaultBodyLimit::max(MOST_BYTES))
         .layer(middleware::from_fn(cors));
@@ -89,6 +90,16 @@ async fn protected_resource(State(server): State<Arc<Server>>) -> Json<Value> {
     }))
 }
 
+/// The answer of `/register` and `/token` to another method than POST.
+async fn only_post() -> OAuthError {
+    OAuthError::Refused {
+        status: StatusCode::METHOD_NOT_ALLOWED,
+        code: "invalid_request",
+        description: "Method not allowed: use POST".to_owned(),
+        challenge: None,
+    }
+}
+
 /// Lets in only a request with an access token of the app, and gives its `Person` to the tools.
 async fn signed_in(
     State(server): State<Arc<Server>>,
@@ -100,11 +111,8 @@ async fn signed_in(
         r#"Bearer realm="OAuth", resource_metadata="{app}/.well-known/oauth-protected-resource/mcp""#
     );
     let Some(token) = bearer(request.headers()) else {
-        let headers = [
-            (header::WWW_AUTHENTICATE, HeaderValue::from_str(&challenge)?),
-            (header::CACHE_CONTROL, HeaderValue::from_static("no-store")),
-        ];
-        return Ok((StatusCode::UNAUTHORIZED, headers).into_response());
+        let challenge = [(header::WWW_AUTHENTICATE, HeaderValue::from_str(&challenge)?)];
+        return Ok((StatusCode::UNAUTHORIZED, NOT_KEPT, challenge).into_response());
     };
     let (id, now) = (id_of(token), now()?);
     let person = sqlx::query_as!(
@@ -179,6 +187,12 @@ impl OAuthError {
     fn new(code: &'static str, description: impl Into<String>) -> Self {
         let status = StatusCode::BAD_REQUEST;
         Self::Refused { status, code, description: description.into(), challenge: None }
+    }
+
+    /// The body of the request is too large, or did not come in full.
+    fn unread(error: &BytesRejection) -> Self {
+        let (status, description) = (error.status(), error.body_text());
+        Self::Refused { status, code: "invalid_request", description, challenge: None }
     }
 }
 
