@@ -21,11 +21,22 @@ Each command of the CLI stops when the three installed versions are different (A
 | Check | The commit is in `main`, the tag is `v` and the version of the four packages, and GitHub has no release of the tag (`release-check.sh`). |
 | Program | Builds the `aula` program, packs it and starts it (`pack-program.sh`). |
 | Packages | Packs and checks the npm packages (`pack-check.sh`). |
+| Image build | Builds the image of aula-cloud, for Linux x64, as CI does (`pnpm build:cloud-image`). |
 | Draft | Makes a draft GitHub release with generated notes, the program, its checksum and its build attestation. |
+| Image push | Pushes the image of aula-cloud to `ghcr.io/lucasavila00/aula-cloud:<version>`, with its build attestation. |
 | npm | Publishes the four packages with OIDC. |
 | Release | Publishes the draft. |
 
-There is no dry run: fix a bad release with a new version. When a release stops after the draft, delete the draft.
+There is no dry run: fix a bad release with a new version. When a release stops after the draft, delete the draft. An image that a stopped release pushed can stay: no public release names it.
+
+### The first image
+
+A person can get the image only when its package is public. After the first release that pushes the image, the owner looks at the package one time:
+
+1. Open [the package `aula-cloud`](https://github.com/users/lucasavila00/packages/container/package/aula-cloud) and then **Package settings**.
+2. If the package is private, select **Change visibility** and **Public**. GitHub cannot make a public package private again.
+
+[docs/cloud/install.md](../docs/cloud/install.md) is the page for the person who installs the image. The speech server `phonon-native-en` is not published.
 
 The files of a GitHub release:
 
