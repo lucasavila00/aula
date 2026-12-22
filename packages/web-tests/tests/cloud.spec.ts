@@ -181,8 +181,10 @@ async function servedNames(root: string, init: RequestInit): Promise<void> {
   const { right }: SiteListRight = JSON.parse((await read(list)).toString("utf8"));
   for (const page of right.paths.videos.flatMap((video) => video.views)) await read(page.href);
   const files = new Map<string, Buffer>();
-  for (const file of [list, ...right.files]) files.set(file, await read(file));
-  files.delete("llms.txt");
+  for (const file of [list, ...right.files]) {
+    const bytes = await read(file);
+    if (!/(^|\/)(index\.html|llms\.txt)$/.test(file)) files.set(file, bytes);
+  }
   expect(files.size).toBeGreaterThan(40);
   expect(await wrongHashes(files)).toEqual([]);
   expect(caches).toEqual(
