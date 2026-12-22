@@ -90,7 +90,7 @@ export interface Settings {
 function limitSetting(env: Env, name: keyof Limits): number {
   const variable = LIMIT_VARS[name];
   const raw = env[variable];
-  const fix = `set limits.${name} in aula-cloud.jsonc, then run npx aula-cloud wrangler and npx wrangler deploy`;
+  const fix = `set limits.${name} in aula-cloud.jsonc, then deploy`;
   if (raw == null || raw === "") throw new Error(`${variable} is not set: ${fix}`);
   const value = typeof raw === "number" ? raw : Number(raw);
   if (!isLimit(value)) throw new Error(`${variable} is not a whole number of 1 or more: ${fix}`);
@@ -114,8 +114,8 @@ function setting(
   if (value == null || value === "") {
     throw new Error(
       name === "OIDC_CLIENT_SECRET"
-        ? `${name} is not set: run npx wrangler secret put ${name}`
-        : `${name} is not set: set ${FIELDS[name]} in aula-cloud.jsonc, then run npx aula-cloud wrangler and npx wrangler deploy`,
+        ? `${name} is not set: write it in the secrets file of the deploy, then deploy`
+        : `${name} is not set: set ${FIELDS[name]} in aula-cloud.jsonc, then deploy`,
     );
   }
   return value;

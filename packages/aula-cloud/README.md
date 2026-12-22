@@ -7,7 +7,7 @@ With aula-cloud, your whole team makes videos with Claude and keeps them in one 
 | A person who asks Claude for a video | A card for the video in the chat, which opens it.                                                                                                                                            |
 | A viewer                             | A link that plays the video in the browser. The person signs in first.                                                                                                                       |
 | A reviewer                           | A page for each change: its build, the links of its new videos and of the published videos, what changed in the script, and the code diff. A person publishes the change or closes it there. |
-| The IT admin                         | A small project with one settings file. Each deploy is three commands ([OPERATING.md](OPERATING.md#the-commands-of-a-deploy)).                                                            |
+| The IT admin                         | A small project with one settings file. Each deploy is the same four commands ([OPERATING.md](OPERATING.md#the-commands-of-a-deploy)).                                                    |
 
 Each build makes the site and then the audio of the voices that each video requests. Use the MCP tool `voices` to list the voices of the install. To change the narrators of a video, edit `theme.narration` and push.
 
@@ -29,9 +29,9 @@ An install has five files. [`example/`](example/) has them, and [aula-cloud-cons
 | ------------------------------ | ---------------------------------------------------------------- |
 | `package.json`                 | `@beff/aula-cloud` and `wrangler`.                               |
 | `aula-cloud.jsonc`             | The settings of the company, below.                              |
-| `.env.example`                 | The secret of the first deploy.                                  |
+| `.env.example`                 | The secret of a deploy from a computer.                          |
 | `.gitignore`                   | Keeps the secrets and the generated files out of git.            |
-| `.github/workflows/deploy.yml` | `npm ci`, then the three commands of a deploy.                   |
+| `.github/workflows/deploy.yml` | `npm ci`, then the four commands of a deploy.                    |
 
 ```jsonc
 {
@@ -61,11 +61,11 @@ Each value of `limits` is a whole number of 1 or more, and each is necessary. A 
 
 The Wrangler config comes with each release of the package. `npx aula-cloud wrangler` adds the settings to it and writes `.aula-cloud/wrangler.jsonc`, which `npx wrangler deploy` reads. An upgrade is a new version of the package.
 
-The first deploy makes the R2 bucket, the D1 database and its tables, the KV namespaces and the two custom domains. Nobody makes them by hand.
+A deploy makes what the account does not have: the R2 bucket, the D1 database and its tables, the KV namespaces and the two custom domains. Nobody makes them by hand.
 
 ### Deploy from CI
 
-Keep the install in a GitHub repository, with `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` as its secrets. The workflow of the example deploys each push to `main`. Then an upgrade is one merge: the dependency bot of the company (Dependabot or Renovate) opens a pull request for each release of `@beff/aula-cloud`.
+Keep the install in a GitHub repository, with `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` and `OIDC_CLIENT_SECRET` as its secrets. The workflow of the example deploys each push to `main`, the first one too. Then an upgrade is one merge: the dependency bot of the company (Dependabot or Renovate) opens a pull request for each release of `@beff/aula-cloud`.
 
 ## Use it
 

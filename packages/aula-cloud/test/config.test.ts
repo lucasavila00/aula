@@ -9,6 +9,7 @@ import { expect, test } from "vitest";
 import { wranglerConfig } from "../src/config.ts";
 
 const BASE = readFileSync(new URL("../wrangler.base.jsonc", import.meta.url), "utf8");
+const WORKFLOW = readFileSync(new URL("../example/.github/workflows/deploy.yml", import.meta.url), "utf8");
 const EXAMPLE = readFileSync(new URL("../example/aula-cloud.jsonc", import.meta.url), "utf8");
 
 /** The files of the web app, which Cloudflare serves with no run of the Worker. */
@@ -32,6 +33,12 @@ const settings = (change: Record<string, unknown>) => {
 
 /** The settings of the example with the fields of `change` changed in `limits`. */
 const limits = (change: Record<string, unknown>) => settings({ limits: { ...LIMITS, ...change } });
+
+test("the deploy script of the example makes the database that the config binds", () => {
+  const databases: unknown = Reflect.get(Object(parse(wranglerConfig(BASE, EXAMPLE, false))), "d1_databases");
+  expect(databases).toMatchObject([{ binding: "DB", database_name: "aula-cloud-db" }]);
+  expect(WORKFLOW).toContain("npx wrangler d1 info aula-cloud-db || npx wrangler d1 create aula-cloud-db\n");
+});
 
 test("the example gives the routes and the vars, and keeps the base config", () => {
   const config: unknown = parse(wranglerConfig(BASE, EXAMPLE, false));
