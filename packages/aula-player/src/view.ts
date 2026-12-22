@@ -691,7 +691,7 @@ export class Page implements View {
       if (clip.kind === "sound") element.append(media);
       this.stage.append(element);
       this.clip = state;
-      // The required clip file: no file at that path is the maker's defect, shown naming the path
+      // The required clip file: no file at that path is the maker's defect, shown naming the path,
       // never a silent poster. A failed read shows its
       // reason the same way.
       void this.url(clip.path).then((found) => {
