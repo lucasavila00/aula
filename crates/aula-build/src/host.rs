@@ -1,7 +1,7 @@
 //! The object `host` of `run(args, host)`: the functions of the caller (`Host`), as JavaScript has
 //! them. An error of the caller is a JavaScript error.
 
-use std::io;
+use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 
 use nix::errno::Errno;
@@ -35,7 +35,6 @@ pub fn object<'s>(scope: &mut v8::PinScope<'s, '_>) -> v8::Local<'s, v8::Object>
     method(scope, fs, "rm", rm);
     method(scope, fs, "rename", rename);
     method(scope, fs, "realpath", realpath);
-    method(scope, fs, "symlink", symlink);
     set(scope, host, "fs", fs.into());
     host
 }
@@ -67,42 +66,48 @@ fn env<'s>(scope: &mut v8::PinScope<'s, '_>) -> v8::Local<'s, v8::Object> {
     env
 }
 
-/// The value of `result`. With an error, `None`: V8 has it as the exception, with its `code` and with
-/// the path that it is about.
-pub fn give<T>(
-    scope: &v8::PinScope<'_, '_>,
-    result: io::Result<T>,
-    path: Option<&Path>,
-) -> Option<T> {
+/// The value of `result`. With an error, `None`: V8 has it as the exception, with the `code` and the
+/// message of Node (`ENOENT: no such file or directory, open '/a'`). `call` is what failed.
+pub fn give<T>(scope: &v8::PinScope<'_, '_>, result: io::Result<T>, call: &str) -> Option<T> {
     result
         .inspect_err(|error| {
-            let path = path.map_or_else(String::new, |path| format!("{}: ", path.display()));
-            let thrown = v8::Exception::error(scope, string(scope, &format!("{path}{error}")));
-            if let (Some(code), Ok(thrown)) = (code_of(error), thrown.try_cast()) {
-                set(scope, thrown, "code", string(scope, &code).into());
+            // `Folders` refuses a path with no error of the system.
+            let refused = error.kind() == ErrorKind::PermissionDenied;
+            let code = error.raw_os_error().or(refused.then_some(Errno::EACCES as i32));
+            let code = code.map(Errno::from_raw);
+            let message = match code {
+                Some(code) => format!("{code:?}: {}, {call}", message_of(code)),
+                None => format!("{error}, {call}"),
+            };
+            let thrown = v8::Exception::error(scope, string(scope, &message));
+            if let (Some(code), Ok(thrown)) = (code, thrown.try_cast()) {
+                set(scope, thrown, "code", string(scope, &format!("{code:?}")).into());
             }
             scope.throw_exception(thrown);
         })
         .ok()
 }
 
-/// The `code` that Node gives to `error`: the name of the error of the system. `Folders` refuses a path
-/// with no error of the system.
-fn code_of(error: &io::Error) -> Option<String> {
-    let refused = error.kind() == io::ErrorKind::PermissionDenied;
-    let number = error.raw_os_error().or(refused.then_some(Errno::EACCES as i32))?;
-    Some(format!("{:?}", Errno::from_raw(number)))
-}
-
-/// Whether `error` says that nothing is at the path: a part of it is not there, or is a file.
-fn is_missing(error: &io::Error) -> bool {
-    matches!(error.kind(), io::ErrorKind::NotFound | io::ErrorKind::NotADirectory)
+/// The text of Node for `code`. It is the text of the system in lower case, but for some codes.
+fn message_of(code: Errno) -> String {
+    match code {
+        Errno::EBUSY => "resource busy or locked",
+        Errno::EEXIST => "file already exists",
+        Errno::EISDIR => "illegal operation on a directory",
+        Errno::ELOOP => "too many symbolic links encountered",
+        Errno::ENAMETOOLONG => "name too long",
+        Errno::EXDEV => "cross-device link not permitted",
+        _ => return code.desc().to_lowercase(),
+    }
+    .to_owned()
 }
 
 /// What is at `path`, and its size. `None`: nothing is there.
-fn look(files: &dyn Files, path: &Path) -> io::Result<Option<(Kind, u64)>> {
-    match files.stat(path) {
-        Err(error) if is_missing(&error) => Ok(None),
+fn look(files: &dyn Files, path: &Path, follow: bool) -> io::Result<Option<(Kind, u64)>> {
+    match files.stat(path, follow) {
+        Err(error) if matches!(error.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory) => {
+            Ok(None)
+        }
         found => found.map(Some),
     }
 }
@@ -117,16 +122,17 @@ fn text(scope: &v8::PinScope<'_, '_>, args: &Args<'_>, i: i32) -> Option<String>
     None
 }
 
-/// Does `work` with the files of the caller and the path of the argument `i`. An error names the path.
+/// Does `work` with the files of the caller and the path of the first argument. `call` is its name in
+/// the message of an error.
 fn with_path<T>(
     scope: Scope<'_, '_, '_>,
     args: &Args<'_>,
-    i: i32,
+    call: &str,
     work: impl FnOnce(&dyn Files, &Path) -> io::Result<T>,
 ) -> Option<T> {
-    let path = PathBuf::from(text(scope, args, i)?);
+    let path = PathBuf::from(text(scope, args, 0)?);
     let done = work(State::of(scope).host.files(), &path);
-    give(scope, done, Some(&path))
+    give(scope, done, &format!("{call} '{}'", path.display()))
 }
 
 fn free_memory(scope: Scope<'_, '_, '_>, _: Args<'_>, mut given: Return<'_>) {
@@ -137,21 +143,21 @@ fn free_memory(scope: Scope<'_, '_, '_>, _: Args<'_>, mut given: Return<'_>) {
 fn stdout(scope: Scope<'_, '_, '_>, args: Args<'_>, _: Return<'_>) {
     if let Some(text) = text(scope, &args, 0) {
         let written = State::of(scope).host.stdout(&text);
-        give(scope, written, None);
+        give(scope, written, "write");
     }
 }
 
 fn stderr(scope: Scope<'_, '_, '_>, args: Args<'_>, _: Return<'_>) {
     if let Some(text) = text(scope, &args, 0) {
         let written = State::of(scope).host.stderr(&text);
-        give(scope, written, None);
+        give(scope, written, "write");
     }
 }
 
 /// `readLine()`: a promise. The run waits for the line.
 fn read_line(scope: Scope<'_, '_, '_>, _: Args<'_>, mut given: Return<'_>) {
     let line = State::of(scope).host.read_line();
-    let (Some(line), Some(promise)) = (give(scope, line, None), v8::PromiseResolver::new(scope))
+    let (Some(line), Some(promise)) = (give(scope, line, "read"), v8::PromiseResolver::new(scope))
     else {
         return;
     };
@@ -164,7 +170,14 @@ fn read_line(scope: Scope<'_, '_, '_>, _: Args<'_>, mut given: Return<'_>) {
 }
 
 fn read_file(scope: Scope<'_, '_, '_>, args: Args<'_>, mut given: Return<'_>) {
-    if let Some(file) = with_path(scope, &args, 0, |files, path| files.read(path))
+    let Some(path) = text(scope, &args, 0) else { return };
+    let file = State::of(scope).host.files().read(Path::new(&path));
+    // Node opens a folder, and then cannot read it.
+    let call = match &file {
+        Err(error) if error.kind() == ErrorKind::IsADirectory => "read".to_owned(),
+        _ => format!("open '{path}'"),
+    };
+    if let Some(file) = give(scope, file, &call)
         && let Some(file) = bytes(scope, &file)
     {
         given.set(file.into());
@@ -177,7 +190,7 @@ fn write_file(scope: Scope<'_, '_, '_>, args: Args<'_>, _: Return<'_>) {
     };
     let mut storage = [0; IN_HEAP];
     let file = file.get_contents(&mut storage);
-    with_path(scope, &args, 0, |files, path| files.write(path, file));
+    with_path(scope, &args, "open", |files, path| files.write(path, file));
 }
 
 fn name_of(kind: Kind) -> &'static str {
@@ -190,7 +203,9 @@ fn name_of(kind: Kind) -> &'static str {
 
 /// `readdir(path)`, in the order of the names, as Node.
 fn readdir(scope: Scope<'_, '_, '_>, args: Args<'_>, mut given: Return<'_>) {
-    let Some(mut all) = with_path(scope, &args, 0, |files, path| files.list(path)) else { return };
+    let Some(mut all) = with_path(scope, &args, "scandir", |files, path| files.list(path)) else {
+        return;
+    };
     all.sort_by(|(a, _), (b, _)| a.cmp(b));
     let all: Vec<v8::Local<'_, v8::Value>> = all
         .into_iter()
@@ -205,7 +220,7 @@ fn readdir(scope: Scope<'_, '_, '_>, args: Args<'_>, mut given: Return<'_>) {
 }
 
 fn stat(scope: Scope<'_, '_, '_>, args: Args<'_>, mut given: Return<'_>) {
-    match with_path(scope, &args, 0, look) {
+    match with_path(scope, &args, "stat", |files, path| look(files, path, true)) {
         Some(Some((kind, size))) => {
             let found = v8::Object::new(scope);
             set(scope, found, "kind", string(scope, name_of(kind)).into());
@@ -218,33 +233,36 @@ fn stat(scope: Scope<'_, '_, '_>, args: Args<'_>, mut given: Return<'_>) {
 }
 
 fn mkdir(scope: Scope<'_, '_, '_>, args: Args<'_>, _: Return<'_>) {
-    with_path(scope, &args, 0, |files, path| files.make_folder(path));
+    with_path(scope, &args, "mkdir", |files, path| files.make_folder(path));
 }
 
-/// `rm(path)`: a path where nothing is stays so.
+/// `rm(path)`: a path where nothing is stays so. A link goes, and not its target.
 fn rm(scope: Scope<'_, '_, '_>, args: Args<'_>, _: Return<'_>) {
-    with_path(scope, &args, 0, |files, path| match look(files, path)? {
-        None => Ok(()),
-        Some((Kind::Folder, _)) => files.remove_folder(path),
-        Some(_) => files.remove_file(path),
-    });
+    match with_path(scope, &args, "lstat", |files, path| look(files, path, false)) {
+        Some(Some((Kind::Folder, _))) => {
+            with_path(scope, &args, "rmdir", |files, path| files.remove_folder(path));
+        }
+        Some(Some(_)) => {
+            with_path(scope, &args, "unlink", |files, path| files.remove_file(path));
+        }
+        Some(None) | None => {}
+    }
 }
 
 fn rename(scope: Scope<'_, '_, '_>, args: Args<'_>, _: Return<'_>) {
-    if let Some(to) = text(scope, &args, 1) {
-        with_path(scope, &args, 0, |files, from| files.rename(from, Path::new(&to)));
+    if let (Some(from), Some(to)) = (text(scope, &args, 0), text(scope, &args, 1)) {
+        let done = State::of(scope).host.files().rename(Path::new(&from), Path::new(&to));
+        give(scope, done, &format!("rename '{from}' -> '{to}'"));
     }
 }
 
 fn realpath(scope: Scope<'_, '_, '_>, args: Args<'_>, mut given: Return<'_>) {
-    if let Some(real) = with_path(scope, &args, 0, |files, path| files.real(path)) {
+    let Some(path) = text(scope, &args, 0) else { return };
+    let files = State::of(scope).host.files();
+    let real = files.real(Path::new(&path));
+    // Node looks at a link, and then at its target.
+    let call = if files.stat(Path::new(&path), false).is_ok() { "stat" } else { "lstat" };
+    if let Some(real) = give(scope, real, &format!("{call} '{path}'")) {
         given.set(string(scope, &real.to_string_lossy()).into());
-    }
-}
-
-/// `symlink(target, at)`.
-fn symlink(scope: Scope<'_, '_, '_>, args: Args<'_>, _: Return<'_>) {
-    if let Some(target) = text(scope, &args, 0) {
-        with_path(scope, &args, 1, |files, at| files.link(Path::new(&target), at));
     }
 }

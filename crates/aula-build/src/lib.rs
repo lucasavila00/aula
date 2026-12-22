@@ -46,7 +46,7 @@
 //! [ADR 45](../../docs/adr/45-files-of-the-cli-and-the-cloud.md) says which program gives which, and
 //! what a link does in each. [cap-std](https://docs.rs/cap-std) resolves the paths of `Folders`.
 //!
-//! An error has the path in its message, and the `code` that Node gives (`ENOENT`).
+//! An error has the `code` and the message that Node gives.
 //!
 //! ### `importModule`
 //!
@@ -102,8 +102,8 @@ pub use files::{Disk, Files, Folders, Kind};
 /// A program: its code, and the limits of a run.
 #[derive(Clone, Copy, Debug)]
 pub struct Program<'a> {
-    /// The source of each JavaScript module by its name, a path such as `chunks/a.js`. The URL of
-    /// a module is `file:///<name>`. An import is a path from the importing module (`./a.js`) or a URL.
+    /// The source of each JavaScript module by its name, a path such as `chunks/a.js`: the URL of
+    /// the module is that of the file `/chunks/a.js`. An import is a path from the importing module (`./a.js`) or a URL.
     pub modules: &'a BTreeMap<String, String>,
     /// The name of the module that exports `run`.
     pub entry: &'a str,
@@ -142,7 +142,7 @@ pub trait Host {
     ///
     /// The write fails.
     fn stderr(&mut self, text: &str) -> io::Result<()>;
-    /// The next line of the input, with no newline. `None` at the end.
+    /// The next line of the input, with no line end. `None` at the end.
     ///
     /// # Errors
     ///

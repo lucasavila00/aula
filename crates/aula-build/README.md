@@ -47,7 +47,7 @@ The caller gives `Disk`, the whole disk, or `Folders`, some folders and nothing 
 [ADR 45](../../docs/adr/45-files-of-the-cli-and-the-cloud.md) says which program gives which, and
 what a link does in each. [cap-std](https://docs.rs/cap-std) resolves the paths of `Folders`.
 
-An error has the path in its message, and the `code` that Node gives (`ENOENT`).
+An error has the `code` and the message that Node gives.
 
 #### `importModule`
 

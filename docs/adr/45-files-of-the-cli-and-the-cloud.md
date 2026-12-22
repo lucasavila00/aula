@@ -25,5 +25,5 @@ The rule of `host` is not sufficient for this. The code of a video and the code 
 
 ## What follows
 
-- The two values have the same functions, and an error has the same code: the code that Node gives, for example `ENOENT`. A path that leaves the folders has the code `EACCES`.
+- The two values have the same functions, and an error has the code and the message that Node gives: `ENOENT: no such file or directory, open '/a/b'`. A path that leaves the folders has the code `EACCES`.
 - A repository that has a link to a folder outside its checkout builds on a computer. It does not build in aula-cloud if the build reads that link. The error names the path.

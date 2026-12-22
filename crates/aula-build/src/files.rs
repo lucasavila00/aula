@@ -16,8 +16,8 @@ pub trait Files {
     fn write(&self, path: &Path, bytes: &[u8]) -> io::Result<()>;
     /// The names in the folder `path`, in any order.
     fn list(&self, path: &Path) -> io::Result<Vec<(String, Kind)>>;
-    /// What is at `path`, and its size.
-    fn stat(&self, path: &Path) -> io::Result<(Kind, u64)>;
+    /// What is at `path`, and its size. With `follow`, what is after its links: never a link.
+    fn stat(&self, path: &Path, follow: bool) -> io::Result<(Kind, u64)>;
     /// Makes the folder `path` and those above it that are not there.
     fn make_folder(&self, path: &Path) -> io::Result<()>;
     /// Removes the file or the link `path`.
@@ -28,11 +28,9 @@ pub trait Files {
     fn rename(&self, from: &Path, to: &Path) -> io::Result<()>;
     /// The path of `path` with no link in it.
     fn real(&self, path: &Path) -> io::Result<PathBuf>;
-    /// Makes a link to `target` at `path`.
-    fn link(&self, target: &Path, path: &Path) -> io::Result<()>;
 }
 
-/// What is at a path. A link is not followed.
+/// What is at a path.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
     /// A file, or another thing that is no folder and no link.
@@ -82,8 +80,8 @@ impl Files for Disk {
     fn list(&self, path: &Path) -> io::Result<Vec<(String, Kind)>> {
         entries!(std::fs::read_dir(path)?)
     }
-    fn stat(&self, path: &Path) -> io::Result<(Kind, u64)> {
-        let found = std::fs::symlink_metadata(path)?;
+    fn stat(&self, path: &Path, follow: bool) -> io::Result<(Kind, u64)> {
+        let found = if follow { path.metadata() } else { path.symlink_metadata() }?;
         Ok((Kind::new(found.is_symlink(), found.is_dir()), found.len()))
     }
     fn make_folder(&self, path: &Path) -> io::Result<()> {
@@ -100,9 +98,6 @@ impl Files for Disk {
     }
     fn real(&self, path: &Path) -> io::Result<PathBuf> {
         path.canonicalize()
-    }
-    fn link(&self, target: &Path, path: &Path) -> io::Result<()> {
-        std::os::unix::fs::symlink(target, path)
     }
 }
 
@@ -157,9 +152,9 @@ impl Files for Folders {
         let (_, folder, path) = self.find(path)?;
         entries!(folder.read_dir(path)?)
     }
-    fn stat(&self, path: &Path) -> io::Result<(Kind, u64)> {
+    fn stat(&self, path: &Path, follow: bool) -> io::Result<(Kind, u64)> {
         let (_, folder, path) = self.find(path)?;
-        let found = folder.symlink_metadata(path)?;
+        let found = if follow { folder.metadata(path) } else { folder.symlink_metadata(path) }?;
         Ok((Kind::new(found.is_symlink(), found.is_dir()), found.len()))
     }
     fn make_folder(&self, path: &Path) -> io::Result<()> {
@@ -183,9 +178,5 @@ impl Files for Folders {
         let (root, folder, path) = self.find(path)?;
         let real = folder.canonicalize(path)?;
         Ok(if real == Path::new(".") { root.to_owned() } else { root.join(real) })
-    }
-    fn link(&self, target: &Path, path: &Path) -> io::Result<()> {
-        let (_, folder, path) = self.find(path)?;
-        folder.symlink(target, path)
     }
 }

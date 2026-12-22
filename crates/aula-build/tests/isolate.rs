@@ -4,6 +4,7 @@ mod support;
 
 use std::collections::BTreeMap;
 use std::fs;
+use std::os::unix::fs::symlink;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
@@ -382,6 +383,9 @@ fn the_code_uses_the_files_of_the_disk() {
 fn use_files<F: Files + 'static>(name: &str, files: impl FnOnce(&Path, &Path) -> F) {
     let folder = folder(name);
     let (one, two) = (folder.join("in"), folder.join("out"));
+    for (target, link) in [("a/b", "link"), ("none", "dangling"), ("loop", "loop")] {
+        symlink(target, one.join(link)).expect("the link is made");
+    }
     let body = format!(
         "const {{ fs }} = host;
         const [one, two] = [{one:?}, {two:?}];
@@ -390,31 +394,75 @@ fn use_files<F: Files + 'static>(name: &str, files: impl FnOnce(&Path, &Path) ->
         fs.mkdir(one + '/a/b');
         fs.writeFile(one + '/a/b/large', new Uint8Array(100000).fill(7));
         fs.writeFile(one + '/a/b/small', new Uint8Array([9, 1, 2, 9]).subarray(1, 3));
-        fs.symlink('a/b', one + '/link');
         seen.push(fs.readFile(one + '/link/large').length, fs.readFile(one + '/a/../link/small'));
         seen.push(JSON.stringify([fs.readdir(one), fs.readdir(one + '/link')]));
-        seen.push(JSON.stringify(['/a/b/small', '/link', '/no', '/a/b/small/no'].map((at) => fs.stat(one + at))));
+        seen.push(JSON.stringify(['/a/b/small', '/link', '/dangling', '/no', '/a/b/small/no'].map((at) => fs.stat(one + at)?.kind)), fs.stat(one + '/a/b/small').size);
         seen.push(fs.stat(one).kind, fs.realpath(one + '/link/small') === one + '/a/b/small', fs.realpath(one) === one);
-        const code = (call) => {{ try {{ call() }} catch (error) {{ return error.code + error.message.startsWith(one) }} }};
-        seen.push(
-            code(() => fs.readFile(one + '/no')), code(() => fs.readFile(one + '/a')),
-            code(() => fs.readFile(one + '/a/b/small/no')), code(() => fs.writeFile(one + '/no/file', new Uint8Array())),
-            code(() => fs.writeFile(one + '/a', new Uint8Array())), code(() => fs.readdir(one + '/no')),
-            code(() => fs.readdir(one + '/a/b/small')), code(() => fs.mkdir(one + '/a/b/small')),
-            code(() => fs.realpath(one + '/no')), code(() => fs.symlink('a', one + '/link')),
-            code(() => fs.rename(one + '/no', one + '/yes')), code(() => fs.rename(one + '/a/b', one + '/a/b/c')),
-        );
         fs.rename(one + '/a/b/small', two + '/moved');
         seen.push(fs.readFile(two + '/moved'), fs.stat(one + '/a/b/small'));
         fs.rm(one + '/link');
         seen.push(fs.stat(one + '/a/b/large').size);
         fs.rm(one + '/a');
         fs.rm(one + '/a');
-        seen.push(fs.readdir(one).length);
+        seen.push(fs.readdir(one).map((entry) => entry.name));
         return seen.join(' ');"
     );
-    let expected = r#"100000 1,2 [[{"name":"a","kind":"folder"},{"name":"link","kind":"link"}],[{"name":"large","kind":"file"},{"name":"small","kind":"file"}]] [{"kind":"file","size":2},{"kind":"link","size":3},null,null] folder true true ENOENTtrue EISDIRtrue ENOTDIRtrue ENOENTtrue EISDIRtrue ENOENTtrue ENOTDIRtrue EEXISTtrue ENOENTtrue EEXISTtrue ENOENTtrue EINVALtrue 1,2  100000 0"#;
+    let expected = r#"100000 1,2 [[{"name":"a","kind":"folder"},{"name":"dangling","kind":"link"},{"name":"link","kind":"link"},{"name":"loop","kind":"link"}],[{"name":"large","kind":"file"},{"name":"small","kind":"file"}]] ["file","folder",null,null,null] 2 folder true true 1,2  100000 dangling,loop"#;
     assert_eq!(text_in(&body, files(&one, &two)).as_deref(), Ok(expected));
+}
+
+#[test]
+fn an_error_of_a_file_is_that_of_node() {
+    let folder = folder("errors");
+    let root = folder.join("in");
+    fs::create_dir_all(root.join("a/b")).expect("the folder is made");
+    fs::write(root.join("f"), "x").expect("the file is made");
+    symlink("loop", root.join("loop")).expect("the link is made");
+    let body = format!(
+        "const {{ fs }} = host;
+        const root = {root:?};
+        const none = new Uint8Array();
+        const lines = [];
+        for (const call of [
+            () => fs.readFile(root + '/no'), () => fs.readFile(root + '/a'), () => fs.readFile(root + '/f/x'),
+            () => fs.readFile(root + '/loop'),
+            () => fs.writeFile(root + '/no/x', none), () => fs.writeFile(root + '/a', none),
+            () => fs.readdir(root + '/no'), () => fs.readdir(root + '/f'),
+            () => fs.stat(root + '/loop'),
+            () => fs.mkdir(root + '/f'), () => fs.mkdir(root + '/f/x/y'),
+            () => fs.rename(root + '/no', root + '/y'), () => fs.rename(root + '/a', root + '/a/b/c'),
+            () => fs.rename(root + '/f', root + '/a'),
+            () => fs.realpath(root + '/no'), () => fs.realpath(root + '/f/x'), () => fs.realpath(root + '/loop'),
+        ]) {{
+            try {{ call(); lines.push('no error'); }} catch (error) {{
+                lines.push(error.code + '|' + error.message.replaceAll(root, ''));
+            }}
+        }}
+        return lines.join('\\n');"
+    );
+    let expected = [
+        "ENOENT|ENOENT: no such file or directory, open '/no'",
+        "EISDIR|EISDIR: illegal operation on a directory, read",
+        "ENOTDIR|ENOTDIR: not a directory, open '/f/x'",
+        "ELOOP|ELOOP: too many symbolic links encountered, open '/loop'",
+        "ENOENT|ENOENT: no such file or directory, open '/no/x'",
+        "EISDIR|EISDIR: illegal operation on a directory, open '/a'",
+        "ENOENT|ENOENT: no such file or directory, scandir '/no'",
+        "ENOTDIR|ENOTDIR: not a directory, scandir '/f'",
+        "ELOOP|ELOOP: too many symbolic links encountered, stat '/loop'",
+        "EEXIST|EEXIST: file already exists, mkdir '/f'",
+        "ENOTDIR|ENOTDIR: not a directory, mkdir '/f/x/y'",
+        "ENOENT|ENOENT: no such file or directory, rename '/no' -> '/y'",
+        "EINVAL|EINVAL: invalid argument, rename '/a' -> '/a/b/c'",
+        "EISDIR|EISDIR: illegal operation on a directory, rename '/f' -> '/a'",
+        "ENOENT|ENOENT: no such file or directory, lstat '/no'",
+        "ENOTDIR|ENOTDIR: not a directory, lstat '/f/x'",
+        "ELOOP|ELOOP: too many symbolic links encountered, stat '/loop'",
+    ];
+    let disk = text_in(&body, Disk).expect("the run passes");
+    assert_eq!(disk.lines().collect::<Vec<_>>(), expected);
+    let folders = text_in(&body, folders(&[&root])).expect("the run passes");
+    assert_eq!(folders.lines().collect::<Vec<_>>(), expected);
 }
 
 #[test]
@@ -425,12 +473,16 @@ fn the_disk_has_the_links_of_a_repository() {
     fs::write(elsewhere.join("kit/lib/index.js"), "kit").expect("the file is made");
     fs::write(repository.join("theme.js"), "theme").expect("the file is made");
     fs::create_dir(repository.join("node_modules")).expect("the folder is made");
+    for (target, link) in [
+        (repository.join("theme.js"), "absolute.js"),
+        (elsewhere.join("kit"), "node_modules/linked"),
+        ("../../out/kit".into(), "node_modules/relative"),
+    ] {
+        symlink(target, repository.join(link)).expect("the link is made");
+    }
     let body = format!(
         "const {{ fs }} = host;
         const [repository, elsewhere] = [{repository:?}, {elsewhere:?}];
-        fs.symlink(repository + '/theme.js', repository + '/absolute.js');
-        fs.symlink(elsewhere + '/kit', repository + '/node_modules/linked');
-        fs.symlink('../../out/kit', repository + '/node_modules/relative');
         const read = (at) => new TextDecoder().decode(fs.readFile(repository + at));
         return [
             read('/absolute.js'), read('/node_modules/linked/lib/index.js'), read('/node_modules/relative/lib/index.js'),
@@ -453,7 +505,6 @@ fn the_code_reaches_no_file_outside_its_folders() {
     fs::create_dir(inside.join("sub")).expect("the folder is made");
     fs::create_dir(folder.join("in-too")).expect("the folder is made");
     fs::write(folder.join("in-too/secret"), "secret").expect("the file is made");
-    #[cfg(unix)]
     for (target, link) in [
         (secret.as_path(), "absolute"),
         (Path::new("../out/secret"), "relative"),
@@ -461,7 +512,7 @@ fn the_code_reaches_no_file_outside_its_folders() {
         (Path::new("../out/new"), "dangling"),
         (Path::new("sub/../../out/secret"), "through"),
     ] {
-        std::os::unix::fs::symlink(target, inside.join(link)).expect("the link is made");
+        symlink(target, inside.join(link)).expect("the link is made");
     }
 
     let paths = [
@@ -490,8 +541,7 @@ fn the_code_reaches_no_file_outside_its_folders() {
             "realpath(path)",
             "mkdir(path + '/made')",
             "rename(own, path + '/made')",
-            "symlink('a', path + '/made')",
-            "stat(path + '/..')",
+            "stat(path)",
             "rm(path + '/../secret')",
         ] {
             let body = format!(

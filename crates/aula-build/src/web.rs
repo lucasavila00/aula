@@ -141,14 +141,14 @@ pub fn bytes<'s>(
 fn log(scope: Scope<'_, '_, '_>, args: Args<'_>, _: Return<'_>) {
     let line = line_of(scope, &args);
     let written = State::of(scope).host.stdout(&line);
-    give(scope, written, None);
+    give(scope, written, "write");
 }
 
 /// `console.warn(…)`: one line of the messages.
 fn warn(scope: Scope<'_, '_, '_>, args: Args<'_>, _: Return<'_>) {
     let line = line_of(scope, &args);
     let written = State::of(scope).host.stderr(&line);
-    give(scope, written, None);
+    give(scope, written, "write");
 }
 
 /// The line of a call of `console`. An object is its JSON.

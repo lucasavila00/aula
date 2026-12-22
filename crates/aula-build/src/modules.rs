@@ -2,6 +2,7 @@
 //! code can add modules with `importModule`: it gives their text.
 
 use std::collections::{HashMap, HashSet};
+use std::path::Path;
 
 use url::Url;
 
@@ -35,8 +36,8 @@ impl Modules {
 
 /// The URL of the module `name` of the caller.
 pub fn url_of(name: &str) -> String {
-    let url = format!("file:///{name}");
-    Url::parse(&url).map_or(url, String::from)
+    let path = Path::new("/").join(name);
+    Url::from_file_path(path).map_or_else(|()| name.to_owned(), String::from)
 }
 
 /// The URL that `specifier` names in the module `referrer`. A name that is no URL stays: no module
