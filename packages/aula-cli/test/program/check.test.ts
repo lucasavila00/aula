@@ -1,5 +1,5 @@
 // `aula check`, `aula timeline` and `aula diff`: the findings of a repository, the errors of a command, and the
-// snapshot. short-output.test.ts has the text of a repository with no error.
+// snapshot. short-output.test.ts has the text of a timeline with no error.
 import * as fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -239,27 +239,8 @@ test(
       }));
     };
     await edit(zooms, "Two copies of one logo appear.", "Two copies of one logo fade in.");
-    expect(await changes("say")).toMatchInlineSnapshot(`
-      [
-        {
-          "chapters": [
-            [
-              "same",
-              undefined,
-              undefined,
-            ],
-            [
-              "changed",
-              true,
-              false,
-            ],
-          ],
-          "head": "same",
-        },
-      ]
-    `);
     await fs.copyFile(path.join(ROOT, "fixtures/embed-clip/samples/tone.png"), path.join(cwd, "pictures/photo.png"));
-    expect(await changes("picture")).toMatchInlineSnapshot(`
+    expect(await changes("say-and-picture")).toMatchInlineSnapshot(`
       [
         {
           "chapters": [

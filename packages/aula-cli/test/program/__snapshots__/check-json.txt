@@ -605,6 +605,22 @@
   "notes": []
 }
 {
+  "name": "clean",
+  "errors": 0,
+  "warnings": 0,
+  "openMoves": 0,
+  "findings": [],
+  "notes": []
+}
+{
+  "name": "open",
+  "errors": 0,
+  "warnings": 0,
+  "openMoves": 1,
+  "findings": [],
+  "notes": []
+}
+{
   "name": "findings",
   "errors": 0,
   "warnings": 2,

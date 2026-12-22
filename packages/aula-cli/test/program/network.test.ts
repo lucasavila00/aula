@@ -71,6 +71,23 @@ async function startCdn(): Promise<Cdn> {
 
 const CHECKED = "two-columns: 0 errors, 0 warnings, 0 open moves, 0 notes\n";
 
+let firstCue: Promise<BuildBuilt["cues"][number]["key"]> | undefined | null;
+
+/** The first cue of the site of `cwd`. Its one build for this file also puts the files of the voices into the
+ * asset cache of this machine, from which the server gives them. */
+async function builtCue(cwd: string): Promise<BuildBuilt["cues"][number]["key"]> {
+  await using temp = await temporary();
+  const metadata = temp.at("aula-build.json");
+  const args = ["build", temp.at("site"), "--copy-cdn", "--json-metadata", metadata];
+  const env = { AULA_CACHE: assetCache(process.env, os.homedir()), ...NO_PROGRAMS };
+  const made = await aula(args, { cwd, out: temp.at("out"), input: "", env });
+  expect([made.code, made.stderr]).toEqual([0, ""]);
+  const { cues }: BuildBuilt = JSON.parse(await fs.readFile(metadata, "utf8"));
+  const key = cues[0]?.key;
+  if (key == null) throw new Error("the site has no cues");
+  return key;
+}
+
 /** A repository whose voices come from `server`, the asset cache of this
  * machine (`kept`) and one that is empty at the start of each command (`cold`). */
 async function online() {
@@ -81,13 +98,7 @@ async function online() {
   const kept = assetCache(process.env, os.homedir());
   const run = (args: readonly string[], cache: string, env: Readonly<Record<string, string>>) =>
     aula(args, { cwd, out, input: "", env: { AULA_CACHE: cache, ...NO_PROGRAMS, ...env } });
-  // The server gives the files of the asset cache of this machine: this build puts them there.
-  const metadata = at("aula-build.json");
-  const made = await run(["build", at("site"), "--copy-cdn", "--json-metadata", metadata], kept, {});
-  expect([made.code, made.stderr]).toEqual([0, ""]);
-  const { cues }: BuildBuilt = JSON.parse(await fs.readFile(metadata, "utf8"));
-  const key = cues[0]?.key;
-  if (key == null) throw new Error("the site has no cues");
+  const key = await (firstCue ??= builtCue(cwd));
   const server = await startCdn();
   const setCloud = (cloud: string) =>
     fs.writeFile(
