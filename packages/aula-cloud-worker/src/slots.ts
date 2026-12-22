@@ -41,7 +41,7 @@ export class Slots {
   }
 
   /** Releases the slot of `key`, and gives it to the first waiting build. A key that still waits
-   * leaves the queue: its pipeline stopped, and its `acquire` gives false. Releasing a key that holds
+   * leaves the queue: its build stopped, and its `acquire` gives false. Releasing a key that holds
    * no slot and does not wait does nothing. */
   release(key: string): void {
     const waiting = this.waiting.findIndex((one) => one.key === key);

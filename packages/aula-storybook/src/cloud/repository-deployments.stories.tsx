@@ -1,4 +1,4 @@
-// The Repository deployments page of the aula-cloud web app: the publish pipelines of one repository.
+// The Repository deployments page of the aula-cloud web app: the publish builds of one repository.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import { RepositoryDeployments } from "../../../aula-cloud-client/src/pages.tsx";

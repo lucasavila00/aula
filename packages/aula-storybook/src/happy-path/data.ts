@@ -10,7 +10,7 @@ import type {
   Changes,
   HistoryProps,
   PageProps,
-  PipelineRow,
+  BuildRow,
   RepositoryProps,
   TabVideos,
   Version,
@@ -410,14 +410,12 @@ const changesWith = (linkOf: (id: string) => string): Changes => {
   };
 };
 
-const build: PipelineRow = {
-  id: `${REPOSITORY}@${HEAD}/build/1`,
-  kind: "build",
+const build: BuildRow = {
+  id: `${REPOSITORY}@${HEAD}/1`,
   project: REPOSITORY,
   projectName: PROJECT_NAME,
   branch: BRANCH,
   commit: HEAD,
-  video: null,
   n: 1,
   state: "passed",
   step: null,

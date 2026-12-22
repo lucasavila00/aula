@@ -57,9 +57,9 @@ import {
   type HistoryProps,
   type TabVideos,
   type PageView,
-  type PipelineProps,
-  type PipelineRow,
-  type PipelineState,
+  type BuildProps,
+  type BuildRow,
+  type BuildState,
   type RepositoryBuildsProps,
   type RepositoryDeploymentsProps,
   type RepositoryProps,
@@ -133,7 +133,7 @@ function follow(
 }
 
 /** The state of the open button of a build: the build runs, it failed (with the link of the page
- * of its newest pipeline, when there is one), the commit has no build, or the build is ready. */
+ * of its newest build, when there is one), the commit has no build, or the build is ready. */
 export type OpenVideoProps =
   | { readonly state: "loading" }
   | { readonly state: "error"; readonly href?: string | null | undefined }
@@ -142,7 +142,7 @@ export type OpenVideoProps =
 
 /** The one open button of a build, with its label when the build passed: greyed Loading… while its
  * build runs, greyed Not built when the commit has no build, Error when the build failed or stopped
- * (a link to the page of the failed pipeline, when the caller gives one), and the label when it
+ * (a link to the page of the failed build, when the caller gives one), and the label when it
  * passed. Nothing else. */
 function OpenBuild({
   capabilities,
@@ -177,33 +177,33 @@ export function OpenVideo({
   return <OpenBuild {...open} capabilities={capabilities} label="Open video" />;
 }
 
-/** The Error state of an open button: a link to the page of the newest of the pipelines of the
+/** The Error state of an open button: a link to the page of the newest of the builds of the
  * commit, with its failed step and its errors. */
-function errorOf(pipelines: readonly PipelineRow[]): OpenVideoProps {
-  const newest = newestPipeline(pipelines);
+function errorOf(builds: readonly BuildRow[]): OpenVideoProps {
+  const newest = newestBuild(builds);
   return {
     state: "error",
     href:
       newest == null
         ? null
         : cloudApp.href({
-            to: "/repositories/{project}/pipelines/{commit}/{kind}/{n}",
-            params: { project: newest.project, commit: newest.commit, kind: newest.kind, n: newest.n },
+            to: "/projects/{repository}/builds/{commit}/{n}",
+            params: { repository: newest.project, commit: newest.commit, n: newest.n },
           }),
   };
 }
 
 /** The state of the Open video button of a commit, from its check, the link of its first video and
- * its pipelines. */
+ * its builds. */
 export function openVideoOf(
   check: Check,
   link: string | null | undefined,
-  pipelines: readonly PipelineRow[],
+  builds: readonly BuildRow[],
 ): OpenVideoProps {
   if (check.state === "building") return { state: "loading" };
   if (check.state === "none") return { state: "none" };
   if (check.state === "passed" && link != null && link !== "") return { state: "ready", href: link };
-  return errorOf(pipelines);
+  return errorOf(builds);
 }
 
 /** How often a page with a running build reloads its data. */
@@ -422,8 +422,8 @@ function CheckBadge({ check }: { check: Pick<Check, "state"> & { readonly step?:
   );
 }
 
-/** The state of a pipeline as a badge: its own word, as the pipeline page and its list show it. */
-function PipelineStateBadge({ state }: { state: PipelineState }) {
+/** The state of a build as a badge: its own word, as the build page and its list show it. */
+function BuildStateBadge({ state }: { state: BuildState }) {
   const variant =
     state === "passed"
       ? "success"
@@ -677,17 +677,17 @@ function BranchDiff({ repository, base, head }: { repository: string; base: stri
 /** What a page says while a build runs: Retry is disabled then. */
 const NOT_FINISHED = "The build is not finished yet.";
 
-/** The body of a Retry of a pipeline by hand: a new pipeline of the same kind and input, then the page of the
- * new pipeline or of the commit. */
+/** The body of a Retry of a build by hand: a new build of the same commit, then the page of the
+ * new build or of the commit. */
 const retryOf = (
-  { project, commit, kind, n }: Pick<PipelineRow, "project" | "commit" | "kind" | "n">,
-  redirect: "pipeline" | "commit",
-) => ({ project, commit, kind, n, redirect });
+  { project: repository, commit, n }: Pick<BuildRow, "project" | "commit" | "n">,
+  redirect: "build" | "commit",
+) => ({ repository, commit, n, redirect });
 
-/** The newest pipeline of a list: the one with the greatest number. */
-const newestPipeline = (pipelines: readonly PipelineRow[]): PipelineRow | null | undefined =>
-  pipelines.reduce<PipelineRow | null | undefined>(
-    (newest, pipeline) => (newest == null || pipeline.n > newest.n ? pipeline : newest),
+/** The newest build of a list: the one with the greatest number. */
+const newestBuild = (builds: readonly BuildRow[]): BuildRow | null | undefined =>
+  builds.reduce<BuildRow | null | undefined>(
+    (newest, build) => (newest == null || build.n > newest.n ? build : newest),
     null,
   );
 
@@ -824,7 +824,7 @@ function HeadBanner({
 }: {
   capabilities: Capabilities<CloudInertiaCapability>;
   check: Check;
-  builds: readonly PipelineRow[];
+  builds: readonly BuildRow[];
   current: TabVideos | null | undefined;
   videos: boolean;
   codeMode: boolean;
@@ -837,7 +837,7 @@ function HeadBanner({
       : check.state === "building"
         ? "Building the newest push"
         : `The newest build ${check.state === "failed" ? "failed" : check.state === "refused" ? "was refused" : "stopped"}`;
-  const newest = newestPipeline(builds);
+  const newest = newestBuild(builds);
   const color = failed ? "text-kumo-danger" : "text-kumo-info";
   const below =
     videos && current != null ? (
@@ -877,8 +877,8 @@ function HeadBanner({
           ) : (
             <Link
               capabilities={capabilities}
-              to="/repositories/{project}/pipelines/{commit}/{kind}/{n}"
-              params={{ project: newest.project, commit: newest.commit, kind: newest.kind, n: newest.n }}
+              to="/projects/{repository}/builds/{commit}/{n}"
+              params={{ repository: newest.project, commit: newest.commit, n: newest.n }}
               className={`font-medium underline underline-offset-2 ${color}`}
             >
               {title}
@@ -1327,8 +1327,8 @@ export function Commit({
 }: CommitProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
   // The body of a commit of main is the trailers of its version: ids, for code mode.
   const body = bar.codeMode || branch !== "main" ? commitBody(commit.message) : "";
-  const latest = newestPipeline(commit.pipelines);
-  const retry = useAction(capabilities, "/actions/pipeline/retry");
+  const latest = newestBuild(commit.builds);
+  const retry = useAction(capabilities, "/actions/build/retry");
   return (
     <Shell capabilities={capabilities} bar={bar}>
       <div className="flex flex-wrap items-center gap-3">
@@ -1339,7 +1339,7 @@ export function Commit({
         <span className="ml-auto">
           <OpenVideo
             capabilities={capabilities}
-            {...openVideoOf(commit.check, commit.videos[0]?.link, commit.pipelines)}
+            {...openVideoOf(commit.check, commit.videos[0]?.link, commit.builds)}
           />
         </span>
       </div>
@@ -1382,10 +1382,10 @@ export function Commit({
           <pre className={`overflow-x-auto rounded-lg p-4 text-xs ${SURFACE}`}>{commit.check.errors}</pre>
         )}
       <VideoChanges capabilities={capabilities} changes={changes} check={commit.check} codeMode={bar.codeMode} />
-      {bar.codeMode && commit.pipelines.length > 0 && (
-        <section aria-label="Pipelines" className="flex flex-col gap-2">
+      {bar.codeMode && commit.builds.length > 0 && (
+        <section aria-label="Builds" className="flex flex-col gap-2">
           <div className="flex flex-wrap items-center gap-3">
-            <Text variant="heading">Pipelines</Text>
+            <Text variant="heading">Builds</Text>
             {latest != null && (
               <Button
                 variant="secondary"
@@ -1400,21 +1400,19 @@ export function Commit({
             )}
           </div>
           <ul className="flex flex-col gap-1 wrap-anywhere">
-            {commit.pipelines.map((pipeline) => (
-              <li key={pipeline.id} className="flex flex-wrap items-center gap-2">
+            {commit.builds.map((build) => (
+              <li key={build.id} className="flex flex-wrap items-center gap-2">
                 <Link
                   capabilities={capabilities}
-                  to="/repositories/{project}/pipelines/{commit}/{kind}/{n}"
-                  params={{ project: pipeline.project, commit: pipeline.commit, kind: pipeline.kind, n: pipeline.n }}
+                  to="/projects/{repository}/builds/{commit}/{n}"
+                  params={{ repository: build.project, commit: build.commit, n: build.n }}
                   className={LINK}
                 >
-                  {pipeline.kind} {String(pipeline.n)}
+                  build {String(build.n)}
                 </Link>
-                <PipelineStateBadge state={pipeline.state} />
-                <Text variant="mono-secondary">{pipeline.id}</Text>
-                {pipeline.error != null && pipeline.error !== "" && (
-                  <span className="text-kumo-subtle">{pipeline.error}</span>
-                )}
+                <BuildStateBadge state={build.state} />
+                <Text variant="mono-secondary">{build.id}</Text>
+                {build.error != null && build.error !== "" && <span className="text-kumo-subtle">{build.error}</span>}
               </li>
             ))}
           </ul>
@@ -1432,24 +1430,24 @@ export function Commit({
   );
 }
 
-/** A pipeline row of a plain list: a deployment row also names its draft from the version of main. */
-type ListedPipeline = PipelineRow & { readonly draft?: string | null | undefined };
+/** A build row of a plain list: a deployment row also names its draft from the version of main. */
+type ListedBuild = BuildRow & { readonly draft?: string | null | undefined };
 
-/** The plain table of pipelines, newest first: state, project (not on a page of one project), draft,
+/** The plain table of builds, newest first: state, project (not on a page of one project), draft,
  * commit and time. On a phone, the project and the commit are under the draft. A row opens the page
- * of its pipeline. */
-function PipelinesTable({
+ * of its build. */
+function BuildsTable({
   capabilities,
-  pipelines,
+  builds,
   showProject,
   empty,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
-  readonly pipelines: readonly ListedPipeline[];
+  readonly builds: readonly ListedBuild[];
   readonly showProject: boolean;
   readonly empty: { readonly title: string; readonly description: string };
 }) {
-  if (pipelines.length === 0) return <Empty title={empty.title} description={empty.description} />;
+  if (builds.length === 0) return <Empty title={empty.title} description={empty.description} />;
   return (
     <div className={`overflow-hidden rounded-lg ${SURFACE}`}>
       <Table>
@@ -1463,36 +1461,36 @@ function PipelinesTable({
           </Table.Row>
         </Table.Header>
         <Table.Body>
-          {pipelines.map((pipeline) => {
+          {builds.map((build) => {
             const link = {
-              to: "/repositories/{project}/pipelines/{commit}/{kind}/{n}",
-              params: { project: pipeline.project, commit: pipeline.commit, kind: pipeline.kind, n: pipeline.n },
+              to: "/projects/{repository}/builds/{commit}/{n}",
+              params: { repository: build.project, commit: build.commit, n: build.n },
             } as const;
             const commit = (
               <Link capabilities={capabilities} {...link} onClick={(event) => event.stopPropagation()}>
-                <Text variant="mono-secondary">{pipeline.commit.slice(0, 7)}</Text>
+                <Text variant="mono-secondary">{build.commit.slice(0, 7)}</Text>
               </Link>
             );
             return (
               <Table.Row
-                key={pipeline.id}
+                key={build.id}
                 className="cursor-pointer hover:bg-kumo-tint"
                 onClick={() => navigate(capabilities, link)}
               >
                 <Table.Cell>
-                  <PipelineStateBadge state={pipeline.state} />
+                  <BuildStateBadge state={build.state} />
                 </Table.Cell>
-                {showProject && <Table.Cell className="upto640:hidden">{pipeline.projectName}</Table.Cell>}
+                {showProject && <Table.Cell className="upto640:hidden">{build.projectName}</Table.Cell>}
                 <Table.Cell>
-                  <span className="wrap-anywhere">{pipeline.draft ?? pipeline.branch}</span>
+                  <span className="wrap-anywhere">{build.draft ?? build.branch}</span>
                   <span className="hidden text-kumo-subtle upto640:block">
-                    {showProject && <span className="block">{pipeline.projectName}</span>}
+                    {showProject && <span className="block">{build.projectName}</span>}
                     {commit}
                   </span>
                 </Table.Cell>
                 <Table.Cell className="upto640:hidden">{commit}</Table.Cell>
                 <Table.Cell>
-                  <span className="whitespace-nowrap">{pipeline.time}</span>
+                  <span className="whitespace-nowrap">{build.time}</span>
                 </Table.Cell>
               </Table.Row>
             );
@@ -1503,7 +1501,7 @@ function PipelinesTable({
   );
 }
 
-/** The global page of the builds: every build pipeline, newest first. */
+/** The global page of the builds: every build, newest first. */
 export function Builds({
   capabilities,
   bar,
@@ -1514,9 +1512,9 @@ export function Builds({
       <Text variant="heading" size="lg">
         Builds
       </Text>
-      <PipelinesTable
+      <BuildsTable
         capabilities={capabilities}
-        pipelines={builds}
+        builds={builds}
         showProject={true}
         empty={{ title: "No build yet", description: "A push to a draft starts a build." }}
       />
@@ -1537,9 +1535,9 @@ export function RepositoryBuilds({
       <Text variant="heading" size="lg">
         Builds of {repositoryName}
       </Text>
-      <PipelinesTable
+      <BuildsTable
         capabilities={capabilities}
-        pipelines={builds}
+        builds={builds}
         showProject={false}
         empty={{ title: "No build yet", description: "A push to a draft starts a build." }}
       />
@@ -1547,7 +1545,7 @@ export function RepositoryBuilds({
   );
 }
 
-/** The global page of the deployments: the build pipelines of main (one for each publish), newest
+/** The global page of the deployments: the builds of main (one for each publish), newest
  * first. */
 export function Deployments({
   capabilities,
@@ -1559,9 +1557,9 @@ export function Deployments({
       <Text variant="heading" size="lg">
         Deployments
       </Text>
-      <PipelinesTable
+      <BuildsTable
         capabilities={capabilities}
-        pipelines={deployments}
+        builds={deployments}
         showProject={true}
         empty={{ title: "No deployment yet", description: "Publish a draft to make a deployment." }}
       />
@@ -1582,9 +1580,9 @@ export function RepositoryDeployments({
       <Text variant="heading" size="lg">
         Deployments of {repositoryName}
       </Text>
-      <PipelinesTable
+      <BuildsTable
         capabilities={capabilities}
-        pipelines={deployments}
+        builds={deployments}
         showProject={false}
         empty={{ title: "No deployment yet", description: "Publish a draft to make a deployment." }}
       />
@@ -1595,31 +1593,31 @@ export function RepositoryDeployments({
 /** What a build is of: the version that it published, or its draft by its name. */
 function BuildSubject({
   capabilities,
-  pipeline,
+  build,
   name,
 }: {
   capabilities: Capabilities<CloudInertiaCapability>;
-  pipeline: PipelineRow;
+  build: BuildRow;
   name: string;
 }) {
-  if (pipeline.version != null) {
+  if (build.version != null) {
     return (
       <Link
         capabilities={capabilities}
         to="/projects/{repository}/history/{version}"
-        params={{ repository: pipeline.project, version: pipeline.version }}
+        params={{ repository: build.project, version: build.version }}
         className={LINK}
       >
-        version {String(pipeline.version)}
+        version {String(build.version)}
       </Link>
     );
   }
-  if (pipeline.branch === "main") return "the published version";
+  if (build.branch === "main") return "the published version";
   return (
     <Link
       capabilities={capabilities}
       to="/projects/{repository}/drafts/{...branch}"
-      params={{ repository: pipeline.project, branch: pipeline.branch }}
+      params={{ repository: build.project, branch: build.branch }}
       className={LINK}
     >
       {name}
@@ -1627,32 +1625,31 @@ function BuildSubject({
   );
 }
 
-/** The page of one pipeline. For the person, the build is one item: its draft or its version, its
- * state, the step that failed, its errors, its video links, and one Retry that runs again from the
- * first step that did not pass. Code mode adds the ids, the times and the steps: each with its state,
- * its time and its error, and "Run from <step>". */
-export function Pipeline({
+/** The page of one build. For the person, the build is one item: its draft or its version, its
+ * state, the step that failed, its errors, its video links, and one Retry that builds
+ * the commit again. Code mode adds the ids and the time of each step. */
+export function Build({
   capabilities,
   bar,
-  pipeline,
+  build,
   name,
   retryable,
-}: PipelineProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
-  const retry = useAction(capabilities, "/actions/pipeline/retry");
-  const active = pipeline.state === "accepted" || pipeline.state === "queued" || pipeline.state === "running";
-  const shownStep = pipeline.step != null && (bar.codeMode || !active) ? pipeline.step : null;
+}: BuildProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
+  const retry = useAction(capabilities, "/actions/build/retry");
+  const active = build.state === "accepted" || build.state === "queued" || build.state === "running";
+  const shownStep = build.step != null && (bar.codeMode || !active) ? build.step : null;
   return (
     <Shell capabilities={capabilities} bar={bar}>
       <div className="flex flex-wrap items-center gap-3">
         <Text variant="heading" size="lg" as="h1">
-          Build of <BuildSubject capabilities={capabilities} pipeline={pipeline} name={name} />
+          Build of <BuildSubject capabilities={capabilities} build={build} name={name} />
         </Text>
-        <PipelineStateBadge state={pipeline.state} />
-        {bar.codeMode && <CodeId>{`${pipeline.commit.slice(0, 7)} #${String(pipeline.n)}`}</CodeId>}
+        <BuildStateBadge state={build.state} />
+        {bar.codeMode && <CodeId>{`${build.commit.slice(0, 7)} #${String(build.n)}`}</CodeId>}
         <Button
           variant="secondary"
           className="ml-auto"
-          onClick={() => void retry.submit(retryOf(pipeline, "pipeline"))}
+          onClick={() => void retry.submit(retryOf(build, "build"))}
           loading={retry.pending}
           disabled={!retryable}
           title={retryable ? undefined : NOT_FINISHED}
@@ -1669,24 +1666,24 @@ export function Pipeline({
                 <Link
                   capabilities={capabilities}
                   to="/projects/{repository}"
-                  params={{ repository: pipeline.project }}
+                  params={{ repository: build.project }}
                   className={LINK}
                 >
-                  {pipeline.projectName}
+                  {build.projectName}
                 </Link>
               </dd>
               <dt className="text-kumo-subtle">Branch</dt>
-              <dd className="font-mono text-[13px] text-kumo-subtle">{pipeline.branch}</dd>
+              <dd className="font-mono text-[13px] text-kumo-subtle">{build.branch}</dd>
               <dt className="text-kumo-subtle">Commit</dt>
-              <dd className="font-mono text-[13px] text-kumo-subtle">{pipeline.commit}</dd>
-              <dt className="text-kumo-subtle">Pipeline</dt>
-              <dd className="font-mono text-[13px] text-kumo-subtle">{pipeline.id}</dd>
+              <dd className="font-mono text-[13px] text-kumo-subtle">{build.commit}</dd>
+              <dt className="text-kumo-subtle">Build</dt>
+              <dd className="font-mono text-[13px] text-kumo-subtle">{build.id}</dd>
               <dt className="text-kumo-subtle">Started</dt>
-              <dd>{pipeline.time}</dd>
-              {pipeline.endedTime != null && (
+              <dd>{build.time}</dd>
+              {build.endedTime != null && (
                 <>
                   <dt className="text-kumo-subtle">Ended</dt>
-                  <dd>{pipeline.endedTime}</dd>
+                  <dd>{build.endedTime}</dd>
                 </>
               )}
             </>
@@ -1699,33 +1696,11 @@ export function Pipeline({
           )}
         </dl>
       )}
-      {bar.codeMode && (
-        <section aria-label="Pipeline steps" className="flex flex-col gap-2">
-          <Text variant="heading">Pipeline steps</Text>
-          {pipeline.stages.map((stage, index) => (
-            <div key={stage.name} className="flex flex-wrap items-center gap-3">
-              <strong>{stage.name}</strong>
-              <span>{stage.state}</span>
-              {stage.seconds != null && <span className="text-kumo-subtle">{String(stage.seconds)} s</span>}
-              {stage.copied_from != null && <span>Copied from {stage.copied_from}</span>}
-              {stage.error != null && <span>{stage.error}</span>}
-              <Button
-                variant="secondary"
-                className="ml-auto"
-                disabled={!retryable || pipeline.stages.slice(0, index).some((before) => before.state !== "passed")}
-                onClick={() => void retry.submit({ ...retryOf(pipeline, "pipeline"), from: stage.name })}
-              >
-                Run from {stage.name}
-              </Button>
-            </div>
-          ))}
-        </section>
-      )}
-      {bar.codeMode && pipeline.steps != null && pipeline.steps.length > 0 && (
+      {bar.codeMode && build.steps != null && build.steps.length > 0 && (
         <section aria-label="Steps" className="flex flex-col gap-2">
           <Text variant="heading">Steps</Text>
           <ul className="flex flex-col gap-1">
-            {pipeline.steps.map((step, at) => (
+            {build.steps.map((step, at) => (
               <li key={`${step.step}-${String(at)}`} className="flex gap-2">
                 <span>{step.step}</span>
                 <span className="text-kumo-subtle">{String(Math.round(step.ms / 1000))} s</span>
@@ -1734,22 +1709,22 @@ export function Pipeline({
           </ul>
         </section>
       )}
-      {pipeline.errors != null && (
-        <pre className={`overflow-x-auto rounded-lg p-4 text-xs ${SURFACE}`}>{pipeline.errors}</pre>
+      {build.errors != null && (
+        <pre className={`overflow-x-auto rounded-lg p-4 text-xs ${SURFACE}`}>{build.errors}</pre>
       )}
-      {pipeline.videos.length > 0 && (
+      {build.videos.length > 0 && (
         <section aria-label="Videos" className="flex flex-col gap-2">
           <Text variant="heading">Videos</Text>
           <ul className="flex flex-col gap-1">
-            {pipeline.videos.map((video) => (
+            {build.videos.map((video) => (
               <li key={video.video}>
                 <Link capabilities={capabilities} {...pageLink(video.link)} className={LINK}>
                   {video.title}
                 </Link>
-                {pipeline.picks?.[video.video] != null && (
+                {build.picks?.[video.video] != null && (
                   <span className="ml-3 text-kumo-subtle">
-                    Initial narrator {pipeline.picks[video.video]?.narrator} · Pre-narrators{" "}
-                    {pipeline.picks[video.video]?.preNarrators.join(", ")}
+                    Initial narrator {build.picks[video.video]?.narrator} · Pre-narrators{" "}
+                    {build.picks[video.video]?.preNarrators.join(", ")}
                   </span>
                 )}
               </li>
@@ -2079,7 +2054,7 @@ export const pages = {
   RepositoryBuilds,
   Deployments,
   RepositoryDeployments,
-  Pipeline,
+  Build,
   History,
   Version,
   Video,

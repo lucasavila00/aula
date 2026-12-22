@@ -1,4 +1,3 @@
-import type { BuildView } from "./pipeline-types.ts";
 // The tool show and its view: a card of each video in the chat of Claude (MCP Apps). The view is
 // one HTML file (src/card.ts and src/card.html of aula-cloud-client, which its scripts/build.ts
 // puts into dist/card.html). Its CSP lets it load and fetch the files of the media origin. A click
@@ -14,12 +13,12 @@ import { type Card, cardLine, CONTRACT, NPM_FOLDER, type Watched } from "aula-cl
 
 import { baseCommitOf } from "./changes-for.ts";
 import { behindOfSite } from "./behind.ts";
-import { readPipeline } from "./build.ts";
 import type { BindingsCapability, WallClockCapability } from "./capabilities.ts";
 import { draftNamesOf } from "./drafts.ts";
 import { settings } from "./env.ts";
 import { mainOf, refsOf } from "./cache.ts";
-import { archivedRepository, currentOf, pipelinesOf } from "./records.ts";
+import { archivedRepository, currentOf, buildsOf } from "./records.ts";
+import { type Passed, readResult } from "./results.ts";
 import { cardUrl } from "./media-auth.ts";
 import { displayNameOf } from "./names.ts";
 import { validRepository } from "./repos.ts";
@@ -60,7 +59,7 @@ type Inspected =
       /** The video in the site; "" for the video at the top. */
       readonly video: string;
       /** The passed build of the commit. */
-      readonly build: Extract<BuildView, { readonly site: string }>;
+      readonly build: Passed;
     }
   | {
       readonly status: "loading" | "error";
@@ -89,16 +88,15 @@ async function inspectLink(capabilities: Capabilities<BindingsCapability>, link:
   const video = built?.[3] ?? "";
   const at = commit ?? (await mainOf(capabilities, named));
   if (at == null) return no(`is no video: ${named} has no published video`);
-  const pipelines = await pipelinesOf(capabilities, named, at);
-  const current = currentOf(pipelines);
+  const builds = await buildsOf(capabilities, named, at);
+  const current = currentOf(builds);
   if (current != null) {
-    const result = await readPipeline(capabilities, current.id);
-    if (result == null) return { status: "loading", repository: named, commit, video };
-    if ("errors" in result) return { status: "error", repository: named, commit, video };
+    const result = await readResult(capabilities, current.id);
+    if (result?.state !== "passed") throw new Error(`the build ${current.id} passed, and R2 has no result of it`);
     if (!result.videos.includes(video)) return no(`is no video: the build of ${at} has no video ${video}`);
     return { status: "ready", repository: named, commit, video, build: result };
   }
-  const newest = pipelines.find((row) => row.kind === "build");
+  const newest = builds[0];
   if (newest != null && (newest.state === "failed" || newest.state === "stopped" || newest.state === "refused")) {
     return { status: "error", repository: named, commit, video };
   }

@@ -340,13 +340,12 @@ export default defineConfig({
           "packages/aula-cloud-worker/src/repos.ts#repository",
           "packages/aula-cloud-worker/src/repos.ts#makeRepository",
           "packages/aula-cloud-worker/src/upload.ts#indexedStream",
-          // A failed job records its error instead of leaving the job stuck as waiting or
-          // running, and a command timeout becomes a failed step rather than an unhandled error.
-          "packages/aula-cloud-worker/src/build.ts#run",
+          // A failed stop of a Container is no error, and a command timeout is the result of the command
+          // rather than an unhandled error.
           "packages/aula-cloud-worker/src/container.ts#stopContainer",
           "packages/aula-cloud-worker/src/container.ts#runCommand",
           "packages/aula-cloud-worker/src/hosted.ts#putChecked",
-          // A failed call of Cloudflare AI is the error of the step narration of the build.
+          // A failed call of Cloudflare AI is the error of the narration of the build.
           "packages/aula-cloud-worker/src/narration.ts#speak",
           // A body of POST /preferences that is not JSON is a 400, not a crash of the Worker.
           "packages/aula-cloud-worker/src/preferences.ts#preferenceBody",

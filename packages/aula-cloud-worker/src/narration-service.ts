@@ -2,7 +2,8 @@
 // service speaks only the sentences of the missing cues of the build, each as many times as they
 // have it: `aula narrate` asks for each sentence of each cue one time.
 import type { Capabilities } from "@beff/diy";
-import { type MissingCue, sentenceTexts } from "aula-cloud-core";
+import type { MissingCue } from "aula-cloud-core";
+import { cloud } from "aula-engine/cloud";
 
 import type { BindingsCapability, FetchCapability } from "./capabilities.ts";
 import { speak } from "./narration.ts";
@@ -10,10 +11,11 @@ import { speak } from "./narration.ts";
 const sentenceKey = (voice: string, text: string): string => JSON.stringify([voice, text]);
 
 /** The sentences of `missing`, with the number of times that `aula narrate` asks for each. */
-export function sentencesOf(missing: readonly MissingCue[]): Map<string, number> {
+export async function sentencesOf(missing: readonly MissingCue[]): Promise<Map<string, number>> {
+  const engine = await cloud();
   const sentences = new Map<string, number>();
   for (const { key, voice } of missing) {
-    for (const text of sentenceTexts(key)) {
+    for (const text of engine.sentenceTexts([...key.plain], Uint32Array.from(key.sentences))) {
       const sentence = sentenceKey(voice, text);
       sentences.set(sentence, (sentences.get(sentence) ?? 0) + 1);
     }

@@ -11,7 +11,7 @@ import { instantiate, type Root } from "./generated/aula-cloud.js";
  * AulaError, as the engine does. */
 export type CloudClient = Pick<
   Root,
-  "cacheControl" | "diffSnapshots" | "hostedOrigin" | "hostedSha256" | "localVoices" | "namedFiles"
+  "cacheControl" | "diffSnapshots" | "hostedOrigin" | "hostedSha256" | "localVoices" | "namedFiles" | "sentenceTexts"
 >;
 
 /** The part of the WebAssembly API that the load uses (the lib of this package has none). */
@@ -31,6 +31,7 @@ export async function cloudClient(core: unknown): Promise<CloudClient> {
     hostedOrigin: () => root.hostedOrigin(),
     hostedSha256: (key) => root.hostedSha256(key),
     localVoices: (tag) => root.localVoices(tag),
+    sentenceTexts: (words, starts) => root.sentenceTexts(words, starts),
     namedFiles: (files) => root.namedFiles(files),
   });
 }

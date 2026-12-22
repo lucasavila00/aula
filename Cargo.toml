@@ -78,18 +78,19 @@ opt-level = 3
 opt-level = 3
 [profile.dev.package.aula-voice-tts]
 opt-level = 3
+# Level 1 for the crates below: their tests run as fast as with 3, and they compile faster.
 # The G2P parity tests tag and read about 500 texts.
 [profile.dev.package.aula-voice-g2p]
-opt-level = 3
+opt-level = 1
 # The scene tests run whole moves frame by frame: aula-scene's morph_memory test morphs 301
 # lines into a polyline of 600 points for 6 and 12 s at 60 frames a second. Unoptimized, it took
 # 6 to 10 minutes of CI.
 [profile.dev.package.aula-mobject]
-opt-level = 3
+opt-level = 1
 [profile.dev.package.aula-stage]
-opt-level = 3
+opt-level = 1
 [profile.dev.package.aula-scene]
-opt-level = 3
+opt-level = 1
 
 # The highlighter of m.Code runs on a few lines of code: build it for size, not speed.
 [profile.release.package.syntect]

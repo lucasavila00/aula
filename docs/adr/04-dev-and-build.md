@@ -12,4 +12,4 @@ Each video bundle contains a manifest, code and imported media. The browser runs
 
 - `aula dev` watches files, reports diagnostics and sends reload events. It serves cached assets locally and sets the isolation headers. The static app can use its service worker for isolation.
 - `aula build` [checks the publication](10-node-catches-the-browser-reports.md). Its base path and copies of [CDN files](38-asset-host.md) depend on the target host.
-- A host can request metadata and thumbnail PNGs alongside the site. These are separate outputs of the [build contract](36-cloud-v1-build-contract.md). aula-cloud keeps results for each [pipeline](39-cloud-pipeline-states.md) and prepares narration ahead of playback.
+- A host can request metadata and thumbnail PNGs alongside the site. These are separate outputs of the [build contract](36-cloud-v1-build-contract.md). aula-cloud keeps results for each [build](39-cloud-build-states.md) and prepares narration ahead of playback.

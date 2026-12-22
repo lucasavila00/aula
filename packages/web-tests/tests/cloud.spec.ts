@@ -57,7 +57,7 @@ import { FIXTURES_SITE } from "../sites.ts";
 // and its reviewed base. Git only grows: the guard refuses a force push,
 // a deletion, a push of more than one ref and a push to a taken draft branch. A second repository of one video, "onboarding", is
 // built and published too. The web app signs in at Keycloak, creates a repository, lists the
-// published videos of each repository, plays a video in a frame, shows a draft (a commit's pipelines,
+// published videos of each repository, plays a video in a frame, shows a draft (a commit's builds,
 // its build, its code diff, the links of its video and of the video of main), retries a build, publishes a
 // draft (the History tab lists the version), closes a draft and archives a repository. The test
 // keeps to the flow of the app: the Vitest tests of the Worker check the parts (the grant, the
@@ -721,7 +721,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       ["list", {}],
       ["remote", { repository: "finance" }],
       ["publish", { base: "none", repository: "finance", draft: "maria/two-columns", commit: "0".repeat(40) }],
-      ["retry", { pipeline: `finance@${"0".repeat(40)}/build/1` }],
+      ["retry", { build: `finance@${"0".repeat(40)}/1` }],
     ];
     for (const [name, args] of calls) {
       expect((await mcp(null, "tools/call", { name, arguments: args })).status, name).toBe(401);
@@ -805,7 +805,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       "the title of the version is the draft's name",
       "A draft branch stays taken forever",
       "Never rebase or force push",
-      "retry a pipeline that stopped or failed because of the install, not one whose video has errors",
+      "retry a build that stopped or failed because of the install, not one whose video has errors",
       // What a repository must have.
       "aula.json at the top",
       "package.json and package-lock.json",
@@ -875,9 +875,9 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     }
     expect(description("publish")).not.toMatch(/approv|verdict/i);
     for (const phrase of [
-      "same kind and input",
-      "the newest pipeline of that input is ended",
-      "<project>@<commit>/<kind>/<n>",
+      "a new build of the commit of a build, from the start",
+      "the newest build of the commit is ended",
+      "<project>@<commit>/<n>",
       "no automatic retries",
     ]) {
       expect(description("retry")).toContain(phrase);
@@ -968,7 +968,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     gitOk(work, "commit", "-m", "two columns");
     gitOk(work, "push", "origin", "maria/two-columns");
     commits["maria/two-columns"] = gitOk(work, "rev-parse", "HEAD");
-    // The guard writes the head and an accepted pipeline when Artifacts accepts the push: list shows
+    // The guard writes the head and an accepted build when Artifacts accepts the push: list shows
     // the draft before the push event starts the Workflow.
     expect(await listed("finance", "maria/two-columns")).toMatch(
       /^ {2}two columns \(maria\/two-columns\) @[0-9a-f]{40}: building: [a-zA-Z: ]+, \d+ s$/,
@@ -1053,24 +1053,21 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(storedPlayers()).toEqual([VERSION]);
     expect(askedPlayer(VERSION)).toBe(1);
     expect(await local.r2Has(`npm/${VERSION}.json`)).toBe(true);
-    // The result of a build is at its pipeline id, and no route writes a running/ object.
-    expect(await local.r2Has(`pipelines/finance@${base}/build/1.json`)).toBe(true);
-    for (const step of ["site", "narration"])
-      expect(await local.r2Has(`pipelines/finance@${base}/build/1/steps/${step}.json`)).toBe(true);
-    expect(await local.r2Has(`pipelines/finance@${base}/build/1.snapshot.json`)).toBe(true);
+    // The result of a build is at its build id, and no route writes a running/ object.
+    expect(await local.r2Has(`builds/finance@${base}/1.json`)).toBe(true);
     expect(await local.r2Has(`running/finance/${base}.json`)).toBe(false);
   });
 
-  await test.step("the same push event twice makes one pipeline", async () => {
+  await test.step("the same push event twice makes one build", async () => {
     // Push the same commit to another branch: Artifacts sends a second push event for the same
-    // commit, and the Pipeline of the commit accepts and runs one pipeline.
+    // commit, and the Builder of the commit accepts and runs one build.
     gitOk(work, "push", "origin", `${base}:refs/heads/same-commit-base`);
     await expect
       .poll(() => listed("finance", "same-commit-base"), { timeout: 60_000, intervals: [500] })
       .toContain(`@${base}: `);
     expect(
-      await local.d1Rows(`SELECT id, kind, n FROM pipelines WHERE repository = 'finance' AND "commit" = '${base}'`),
-    ).toEqual([{ id: `finance@${base}/build/1`, kind: "build", n: 1 }]);
+      await local.d1Rows(`SELECT id, n FROM builds WHERE repository = 'finance' AND "commit" = '${base}'`),
+    ).toEqual([{ id: `finance@${base}/1`, n: 1 }]);
   });
 
   await test.step("each push starts a build", async () => {
@@ -1139,7 +1136,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await branch("local-initial", base, () => edit("theme.ts", "cloud-aura2/pandora", "aula/george"));
     // aula-cloud builds only a repository whose aula.json sets cloud.
     await branch("no-cloud", base, () => edit("aula.json", `\n  "cloud": "${HOSTED_ORIGIN}",`, ""));
-    // The dev AI fails a text with the word xyzzy in the narration step.
+    // The dev AI fails a text with the word xyzzy.
     await branch("mute", base, async () => {
       await edit(CHAPTER, "say`it owes deposits.`", "say`it owes xyzzy deposits.`");
       await writeFile(join(work, "speech-install.cjs"), SPEECH_INSTALL);
@@ -1220,14 +1217,14 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       const [line, changesLine, steps] = (await listed("finance", name)).split("\n");
       const draftName = name === "maria/two-columns" ? "two columns" : name;
       expect(line).toBe(
-        `  ${draftName} (${name}) @${commits[name] ?? ""}: ${preview(name, "two-columns")} ${preview(name, "two-columns-short")} (finance@${commits[name] ?? ""}/build/1)`,
+        `  ${draftName} (${name}) @${commits[name] ?? ""}: ${preview(name, "two-columns")} ${preview(name, "two-columns-short")} (finance@${commits[name] ?? ""}/1)`,
       );
       expect(changesLine).toMatch(changes);
       expect(steps).toMatch(times);
     }
     const [firstWeekLine, firstWeekChanges, firstWeekSteps] = (await listed("onboarding", "first-week")).split("\n");
     expect(firstWeekLine).toBe(
-      `  your first week (first-week) @${firstWeek}: ${APP}/r/onboarding/@${firstWeek}/two-columns-short/ (onboarding@${firstWeek}/build/1)`,
+      `  your first week (first-week) @${firstWeek}: ${APP}/r/onboarding/@${firstWeek}/two-columns-short/ (onboarding@${firstWeek}/1)`,
     );
     expect(firstWeekChanges).toMatch(changes);
     expect(firstWeekSteps).toMatch(times);
@@ -1236,7 +1233,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       const commit = rowCommits[row] ?? "";
       const [rowLine, rowAula] = (await listed("onboarding", rowDraft(row))).split("\n");
       expect(rowLine).toBe(
-        `  aula ${row} (${rowDraft(row)}) @${commit}: ${APP}/r/onboarding/@${commit}/two-columns-short/ (onboarding@${commit}/build/1)`,
+        `  aula ${row} (${rowDraft(row)}) @${commit}: ${APP}/r/onboarding/@${commit}/two-columns-short/ (onboarding@${commit}/1)`,
       );
       expect(rowAula).toBe(`    aula ${row} (the app is on ${VERSION})`);
     }
@@ -1318,7 +1315,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     const html = await writerHtml(session, "/builds");
     expect(html).toContain('"state":"passed"');
     expect(html).toContain('"state":"failed"');
-    expect(html).toContain('"step":"site"');
+    expect(html).toContain('"step":"aula build"');
   });
 
   await test.step("with no route to aula's host, a repository whose cloud is the app checks with the hosted files of the app", async () => {
@@ -1701,25 +1698,23 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     // The draft keeps its ref, and the archive keeps the published head.
     expect(refOf(onboarding, "refs/heads/first-week")).toBe(firstWeek);
     expect(refOf(onboarding, "refs/archive/first-week/published-1")).toBe(firstWeek);
-    // The squash commit has a build pipeline copied from the draft's current pipeline: same site, no Container.
-    const sourcePipeline = (
-      await local.d1Rows(`SELECT id, site FROM pipelines WHERE repository = 'onboarding' AND "commit" = '${firstWeek}'`)
+    // The squash commit has a build copied from the draft's current build: same site, no Container.
+    const sourceBuild = (
+      await local.d1Rows(`SELECT id, site FROM builds WHERE repository = 'onboarding' AND "commit" = '${firstWeek}'`)
     )[0];
-    expect(sourcePipeline?.["id"]).toBe(`onboarding@${firstWeek}/build/1`);
+    expect(sourceBuild?.["id"]).toBe(`onboarding@${firstWeek}/1`);
     const copied = await local.d1Rows(
-      `SELECT id, state, site, branch FROM pipelines WHERE repository = 'onboarding' AND "commit" = '${onboardingMain.commit}'`,
+      `SELECT id, state, site, branch FROM builds WHERE repository = 'onboarding' AND "commit" = '${onboardingMain.commit}'`,
     );
     expect(copied).toEqual([
       {
-        id: `onboarding@${onboardingMain.commit}/build/1`,
+        id: `onboarding@${onboardingMain.commit}/1`,
         state: "passed",
-        site: sourcePipeline?.["site"],
+        site: sourceBuild?.["site"],
         branch: "main",
       },
     ]);
-    expect(await local.r2Has(`pipelines/onboarding@${onboardingMain.commit}/build/1.json`)).toBe(true);
-    expect(await local.r2Has(`pipelines/onboarding@${onboardingMain.commit}/build/1.snapshot.json`)).toBe(true);
-    expect(await local.r2Has(`pipelines/onboarding@${onboardingMain.commit}/build/1.diff.json`)).toBe(false);
+    expect(await local.r2Has(`builds/onboarding@${onboardingMain.commit}/1.json`)).toBe(true);
 
     // The first version of finance.
     const financeFirst = await tool(bearer, "publish", {
@@ -1835,7 +1830,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     const commit = "e".repeat(40);
     const at = new Date().toISOString();
     await local.d1Run(
-      `INSERT INTO pipelines (id, kind, repository, branch, "commit", n, state, site, error, pushed_by, created_at, queued_at, ended_at) VALUES ('finance@${commit}/build/1', 'build', 'finance', 'waiting-draft', '${commit}', 1, 'accepted', NULL, NULL, NULL, '${at}', NULL, NULL)`,
+      `INSERT INTO builds (id, repository, branch, "commit", n, state, site, error, pushed_by, created_at, queued_at, ended_at) VALUES ('finance@${commit}/1', 'finance', 'waiting-draft', '${commit}', 1, 'accepted', NULL, NULL, NULL, '${at}', NULL, NULL)`,
     );
     const link = `${APP}/r/finance/@${commit}/two-columns/`;
     await using chat = { page: await page.context().newPage(), [Symbol.asyncDispose]: () => chat.page.close() };
@@ -1844,13 +1839,11 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await card.getByRole("button", { name: "Play" }).click();
     await expect(card.getByText("Loading…", { exact: true })).toBeVisible();
     await expect(card.locator("iframe")).toHaveCount(0);
-    await local.d1Run(
-      `UPDATE pipelines SET state = 'failed', ended_at = '${at}' WHERE id = 'finance@${commit}/build/1'`,
-    );
+    await local.d1Run(`UPDATE builds SET state = 'failed', ended_at = '${at}' WHERE id = 'finance@${commit}/1'`);
     await expect(card.getByText("Error", { exact: true })).toBeVisible({ timeout: 10_000 });
     await expect(card.locator("iframe")).toHaveCount(0);
     await expect(card.getByRole("link", { name: "Open in the app", exact: true })).toBeVisible();
-    await local.d1Run(`DELETE FROM pipelines WHERE id = 'finance@${commit}/build/1'`);
+    await local.d1Run(`DELETE FROM builds WHERE id = 'finance@${commit}/1'`);
   });
 
   /** The panel of a repository on the home page. */
@@ -1976,34 +1969,31 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await expect(page.getByRole("button", { name: "Publish", exact: true })).toBeDisabled();
     const brokenCommit = commits["broken"] ?? "";
     const error = page.getByRole("link", { name: "The newest build failed", exact: true });
-    await expect(error).toHaveAttribute("href", `/repositories/finance/pipelines/${brokenCommit}/build/1`);
+    await expect(error).toHaveAttribute("href", `/projects/finance/builds/${brokenCommit}/1`);
     const visits = loads;
     await error.click();
-    await page.waitForURL(`${APP}/repositories/finance/pipelines/${brokenCommit}/build/1`);
+    await page.waitForURL(`${APP}/projects/finance/builds/${brokenCommit}/1`);
     expect(loads).toBe(visits);
-    // Outside code mode a build is one item: its draft, its state, its failed step, its errors and one
-    // Retry, with no steps and no id.
+    // Outside code mode a build is one item: its draft, its state, its failed step, its errors and
+    // Retry, with no step times and no id.
     await expect(page.locator("pre")).toContainText("a broken chapter");
     await expect(page.getByRole("button", { name: "Retry", exact: true })).toBeEnabled();
-    await expect(page.getByRole("region", { name: "Pipeline steps" })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: /^Run from/ })).toHaveCount(0);
-    await expect(page.locator("dl")).toHaveText(/^Failed step\s*site$/);
+    await expect(page.getByRole("region", { name: "Steps" })).toHaveCount(0);
+    await expect(page.locator("dl")).toHaveText(/^Failed step\s*aula build$/);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Build of broken");
     await expect(page.getByRole("main")).not.toContainText(brokenCommit.slice(0, 7));
-    await expect(page.getByRole("main")).not.toContainText("/build/1");
     // The page of a draft shows its name, its author and its time: no branch and no commit.
     await page.goto(`${APP}/projects/finance/drafts/maria/two-columns`);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("two columns");
     await expect(page.getByRole("region", { name: "Changes", exact: true })).toBeVisible();
     await expect(page.getByRole("main")).not.toContainText("maria/two-columns");
     await expect(page.getByRole("main")).not.toContainText(base.slice(0, 7));
-    await expect(page.getByRole("main")).not.toContainText("/build/1");
     // The commit page of the failed draft has the same Error link.
     await page.goto(`${APP}/projects/finance/commit/${brokenCommit}`);
     const commitError = page.getByRole("link", { name: "Error", exact: true });
-    await expect(commitError).toHaveAttribute("href", `/repositories/finance/pipelines/${brokenCommit}/build/1`);
+    await expect(commitError).toHaveAttribute("href", `/projects/finance/builds/${brokenCommit}/1`);
     await commitError.click();
-    await page.waitForURL(`${APP}/repositories/finance/pipelines/${brokenCommit}/build/1`);
+    await page.waitForURL(`${APP}/projects/finance/builds/${brokenCommit}/1`);
     await expect(page.locator("pre")).toContainText("a broken chapter");
     // The Drafts page is one table: each draft has its name and its state, and no id and no button.
     await page.goto(`${APP}/projects/finance/drafts`);
@@ -2030,7 +2020,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       "/projects/finance/drafts/bob/columns",
     );
     await expect(page.getByRole("region", { name: "Code diff" })).toHaveCount(0);
-    await expect(page.getByRole("region", { name: "Pipelines" })).toHaveCount(0);
+    await expect(page.getByRole("region", { name: "Builds" })).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Open video", exact: true })).toHaveAttribute(
       "href",
       preview("bob/columns", "two-columns"),
@@ -2082,7 +2072,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await expect(page.getByRole("region", { name: "Code diff" })).toBeVisible();
     await expect(codeMode.getByRole("switch")).toHaveAttribute("aria-checked", "true");
     await page.keyboard.press("Escape");
-    await expect(page.getByRole("region", { name: "Pipelines", exact: true })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Builds", exact: true })).toBeVisible();
     await expect(barName).toHaveText("finance");
 
     // The project page now has the Code, Builds and Deployments tabs too. The project in the
@@ -2194,30 +2184,27 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await expect(passedRow).toContainText("maria/two-columns");
     await expect(passedRow.getByRole("link", { name: base.slice(0, 7) })).toHaveAttribute(
       "href",
-      `/repositories/finance/pipelines/${base}/build/1`,
+      `/projects/finance/builds/${base}/1`,
     );
     const failedRow = page.getByRole("row").filter({ hasText: broken.slice(0, 7) });
     await expect(failedRow).toContainText("failed");
     await expect(failedRow).not.toContainText("aula build");
 
-    // In code mode, the page of a failing build shows its step and its errors from R2, and each
-    // step of the pipeline with its state, its time and a "Run from" button.
+    // In code mode, the page of a failing build shows its step and its errors from R2, and
+    // the time of each step.
     await failedRow.getByRole("link", { name: broken.slice(0, 7) }).click();
-    await page.waitForURL(`${APP}/repositories/finance/pipelines/${broken}/build/1`);
+    await page.waitForURL(`${APP}/projects/finance/builds/${broken}/1`);
     await expect(page.getByText("failed", { exact: true }).first()).toBeVisible();
-    await expect(page.locator("dl").getByText("site", { exact: true })).toBeVisible();
+    await expect(page.locator("dl").getByText("aula build", { exact: true })).toBeVisible();
     await expect(page.locator("pre")).toContainText("a broken chapter");
-    const pipelineSteps = page.getByRole("region", { name: "Pipeline steps" });
-    await expect(pipelineSteps).toContainText(/site\s*failed\s*\d+ s/);
-    await expect(pipelineSteps.getByRole("button", { name: "Run from site" })).toBeEnabled();
-    await expect(pipelineSteps.getByRole("button", { name: "Run from narration" })).toBeDisabled();
+    await expect(page.getByRole("region", { name: "Steps" })).toContainText(/npm ci\s*\d+ s\s*aula check\s*\d+ s/);
     await expect(page.locator("dl").getByRole("link", { name: "finance", exact: true })).toHaveAttribute(
       "href",
       "/projects/finance",
     );
 
     // A passed build links to its videos.
-    await page.goto(`${APP}/repositories/finance/pipelines/${base}/build/1`);
+    await page.goto(`${APP}/projects/finance/builds/${base}/1`);
     await expect(page.getByRole("link", { name: "Two Columns", exact: true })).toHaveAttribute(
       "href",
       preview("maria/two-columns", "two-columns").slice(APP.length),
@@ -2249,8 +2236,8 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await expect(versions.first()).toContainText("Version 1 · your first week");
     await expect(versions.first()).toContainText("alice@example.com published it");
 
-    // The Deployments page lists the build pipelines of main (the publishes), newest first, with the
-    // draft of the version; a row opens its pipeline page.
+    // The Deployments page lists the builds of main (the publishes), newest first, with the
+    // draft of the version; a row opens its build page.
     await page.goto(`${APP}/deployments`);
     await expect(page.getByRole("columnheader")).toHaveText(["State", "Project", "Draft", "Commit", "Time"]);
     const deployment = page
@@ -2261,7 +2248,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await expect(deployment).toContainText("passed");
     const deploymentCommit = deployment.getByRole("link");
     const deploymentHref = await deploymentCommit.getAttribute("href");
-    expect(deploymentHref).toMatch(/^\/repositories\/finance\/pipelines\/[0-9a-f]{40}\/build\/1$/);
+    expect(deploymentHref).toMatch(/^\/projects\/finance\/builds\/[0-9a-f]{40}\/1$/);
     await deploymentCommit.click();
     await page.waitForURL(`${APP}${deploymentHref ?? ""}`);
     await expect(page.getByText("passed", { exact: true }).first()).toBeVisible();
@@ -2272,12 +2259,12 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(await financeDeployments.text()).toContain('"project":"finance"');
   });
 
-  await test.step("a build stopped in the middle is retried in the web app, passes, and the commit page lists both pipelines", async () => {
+  await test.step("a build stopped in the middle is retried in the web app, passes, and the commit page lists both builds", async () => {
     const carol = commits["carol/columns"] ?? "";
     const before = await local.d1Rows(
-      `SELECT id, state, site FROM pipelines WHERE repository = 'finance' AND "commit" = '${carol}' ORDER BY n`,
+      `SELECT id, state, site FROM builds WHERE repository = 'finance' AND "commit" = '${carol}' ORDER BY n`,
     );
-    expect(before).toEqual([{ id: `finance@${carol}/build/1`, state: "passed", site: expect.any(String) }]);
+    expect(before).toEqual([{ id: `finance@${carol}/1`, state: "passed", site: expect.any(String) }]);
     const frameBefore = await frameUrlOf(preview("carol/columns", "two-columns"), session);
     const siteBefore = /\/s\/([a-z2-7]+)\//.exec(frameBefore)?.[1] ?? "";
     expect(siteBefore).toBe(String(before[0]?.site));
@@ -2285,34 +2272,32 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     const playersBefore = storedPlayers().length;
     const callsBefore = aiCalls().length;
     // The build 1 stopped in the middle: its Container went away during aula build. Its state is
-    // `stopped`, with no site; the commit has no links until a pipeline passes.
+    // `stopped`, with no site; the commit has no links until a build passes.
     const stoppedAt = new Date().toISOString();
     await local.d1Run(
-      `UPDATE pipelines SET state = 'stopped', site = NULL, error = 'the build failed: the Container stopped', ended_at = '${stoppedAt}' WHERE id = 'finance@${carol}/build/1'`,
+      `UPDATE builds SET state = 'stopped', site = NULL, error = 'the build failed: the Container stopped', ended_at = '${stoppedAt}' WHERE id = 'finance@${carol}/1'`,
     );
-    const stoppedPage = await writerHtml(session, `/repositories/finance/pipelines/${carol}/build/1`);
+    const stoppedPage = await writerHtml(session, `/projects/finance/builds/${carol}/1`);
     expect(stoppedPage).toContain('"state":"stopped"');
     expect(stoppedPage).toContain("the build failed: the Container stopped");
-    // Retry on the pipeline page starts a new pipeline of the same input and shows its page.
-    await page.goto(`${APP}/repositories/finance/pipelines/${carol}/build/1`);
+    // Retry on the build page starts a new build of the commit and shows its page.
+    await page.goto(`${APP}/projects/finance/builds/${carol}/1`);
     const retryButton = page.getByRole("button", { name: "Retry", exact: true });
     await expect(retryButton).toBeEnabled();
     await retryButton.click();
-    await page.waitForURL(`${APP}/repositories/finance/pipelines/${carol}/build/2`, { timeout: 180_000 });
+    await page.waitForURL(`${APP}/projects/finance/builds/${carol}/2`, { timeout: 180_000 });
     await expect(page.getByText("passed", { exact: true }).first()).toBeVisible();
     const after = await local.d1Rows(
-      `SELECT id, n, state, site FROM pipelines WHERE repository = 'finance' AND "commit" = '${carol}' ORDER BY n`,
+      `SELECT id, n, state, site FROM builds WHERE repository = 'finance' AND "commit" = '${carol}' ORDER BY n`,
     );
     expect(after.map(({ id, n, state }) => ({ id, n, state }))).toEqual([
-      { id: `finance@${carol}/build/1`, n: 1, state: "stopped" },
-      { id: `finance@${carol}/build/2`, n: 2, state: "passed" },
+      { id: `finance@${carol}/1`, n: 1, state: "stopped" },
+      { id: `finance@${carol}/2`, n: 2, state: "passed" },
     ]);
     expect(after[0]?.["site"]).toBeNull();
     expect(after[1]?.site).not.toBe(siteBefore);
-    expect(await local.r2Has(`pipelines/finance@${carol}/build/2.json`)).toBe(true);
-    expect(await local.r2Has(`pipelines/finance@${carol}/build/2.snapshot.json`)).toBe(true);
-    expect(await local.r2Has(`pipelines/finance@${carol}/build/2.diff.json`)).toBe(false);
-    // The new pipeline wrote only the objects that R2 did not have.
+    expect(await local.r2Has(`builds/finance@${carol}/2.json`)).toBe(true);
+    // The new build wrote only the objects that R2 did not have.
     expect(cloud.host.requests.length).toBe(requestsBefore);
     expect(storedPlayers().length).toBe(playersBefore);
     expect(aiCalls().length).toBe(callsBefore);
@@ -2320,45 +2305,45 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(/\/s\/([a-z2-7]+)\//.exec(frameAfter)?.[1]).toBe(String(after[1]?.site));
     const listLine = await listed("finance", "carol/columns");
     expect(listLine).toContain(`@${carol}: ${preview("carol/columns", "two-columns")}`);
-    expect(listLine).toContain(`build 1 stopped: the build failed: the Container stopped (finance@${carol}/build/1)`);
-    // The commit page lists both pipelines, newest first, and passed pipelines can be retried.
+    expect(listLine).toContain(`build 1 stopped: the build failed: the Container stopped (finance@${carol}/1)`);
+    // The commit page lists both builds, newest first, and passed builds can be retried.
     await page.goto(`${APP}/projects/finance/commit/${carol}`);
-    const pipelines = page.getByRole("region", { name: "Pipelines" });
-    await expect(pipelines).toContainText(`finance@${carol}/build/1`);
-    await expect(pipelines).toContainText(`finance@${carol}/build/2`);
-    await expect(pipelines).toContainText("stopped");
-    await expect(pipelines).toContainText("passed");
-    await expect(pipelines.getByRole("button", { name: "Retry", exact: true })).toBeEnabled();
+    const builds = page.getByRole("region", { name: "Builds" });
+    await expect(builds).toContainText(`finance@${carol}/1`);
+    await expect(builds).toContainText(`finance@${carol}/2`);
+    await expect(builds).toContainText("stopped");
+    await expect(builds).toContainText("passed");
+    await expect(builds.getByRole("button", { name: "Retry", exact: true })).toBeEnabled();
   });
 
-  await test.step("a retry by the MCP tool or the web app is refused while a newer pipeline of the same input is not ended", async () => {
+  await test.step("a retry by the MCP tool or the web app is refused while a newer build of the commit is not ended", async () => {
     const carol = commits["carol/columns"] ?? "";
-    // A retry of an input whose newest pipeline is not ended is refused, and the buttons are
+    // A retry of a commit whose newest build is not ended is refused, and the buttons are
     // disabled. A request with no session goes to the sign-in page.
     const at = new Date().toISOString();
     await local.d1Run(
-      `INSERT INTO pipelines (id, kind, repository, branch, "commit", n, state, site, error, pushed_by, created_at, queued_at, ended_at) VALUES ('finance@${carol}/build/3', 'build', 'finance', 'carol/columns', '${carol}', 3, 'accepted', NULL, NULL, NULL, '${at}', NULL, NULL)`,
+      `INSERT INTO builds (id, repository, branch, "commit", n, state, site, error, pushed_by, created_at, queued_at, ended_at) VALUES ('finance@${carol}/3', 'finance', 'carol/columns', '${carol}', 3, 'accepted', NULL, NULL, NULL, '${at}', NULL, NULL)`,
     );
-    for (const pipelineState of ["accepted", "running"]) {
-      await local.d1Run(`UPDATE pipelines SET state = '${pipelineState}' WHERE id = 'finance@${carol}/build/3'`);
-      const refused = await tool(bearer, "retry", { pipeline: `finance@${carol}/build/2` });
+    for (const buildState of ["accepted", "running"]) {
+      await local.d1Run(`UPDATE builds SET state = '${buildState}' WHERE id = 'finance@${carol}/3'`);
+      const refused = await tool(bearer, "retry", { build: `finance@${carol}/2` });
       expect(refused.refused, refused.text).toBe(true);
-      expect(refused.text).toContain(`a pipeline that is not ended (build 3 is ${pipelineState})`);
+      expect(refused.text).toContain(`a build that is not ended (build 3 is ${buildState})`);
     }
-    const retry = { project: "finance", commit: carol, kind: "build", n: 2, redirect: "pipeline" };
-    const webRefused = await actionAs(session, "/actions/pipeline/retry", "POST", retry);
+    const retry = { repository: "finance", commit: carol, n: 2, redirect: "build" };
+    const webRefused = await actionAs(session, "/actions/build/retry", "POST", retry);
     expect(webRefused.status).toBe(409);
     expect(await webRefused.text()).toContain("this build cannot run again now: load its page again");
-    const signedOut = await actionAs(null, "/actions/pipeline/retry", "POST", retry);
+    const signedOut = await actionAs(null, "/actions/build/retry", "POST", retry);
     expect(signedOut.status).toBe(302);
     expect(signedOut.headers.get("location")).toContain("/login?next=");
     await page.goto(`${APP}/projects/finance/commit/${carol}`);
     await expect(
-      page.getByRole("region", { name: "Pipelines" }).getByRole("button", { name: "Retry", exact: true }),
+      page.getByRole("region", { name: "Builds" }).getByRole("button", { name: "Retry", exact: true }),
     ).toBeDisabled();
-    await page.goto(`${APP}/repositories/finance/pipelines/${carol}/build/2`);
+    await page.goto(`${APP}/projects/finance/builds/${carol}/2`);
     await expect(page.getByRole("button", { name: "Retry", exact: true })).toBeDisabled();
-    await local.d1Run(`DELETE FROM pipelines WHERE id = 'finance@${carol}/build/3'`);
+    await local.d1Run(`DELETE FROM builds WHERE id = 'finance@${carol}/3'`);
   });
 
   await test.step("a signed-in preview link stays on the app, has the top bar, and its grant works once", async () => {
@@ -2498,7 +2483,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     // its props (`resolve` of aula-inertia) refuses them.
     await page.route(`${APP}/`, async (route) => {
       const answer = await route.fetch();
-      const body = (await answer.text()).replace('"component":"Videos"', '"component":"Pipeline"');
+      const body = (await answer.text()).replace('"component":"Videos"', '"component":"Build"');
       await route.fulfill({ response: answer, body });
     });
     await page.goto(`${APP}/`);
@@ -2506,7 +2491,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     const crash = page.getByRole("alert");
     await expect(crash).toContainText("The app stopped because of an error.");
     const message = (await crash.locator(".message").textContent()) ?? "";
-    expect(message).toMatch(/^the page Pipeline got props that are not of its type: /);
+    expect(message).toMatch(/^the page Build got props that are not of its type: /);
     await crash.getByRole("button", { name: "Copy a bug report" }).click();
     await expect(crash.getByRole("button", { name: "Copied" })).toBeVisible();
     const report = await page.evaluate(() => navigator.clipboard.readText());
@@ -2752,22 +2737,21 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
         .getByRole("link", { name: "Watch Two Columns by Bob", exact: true }),
     ).toBeVisible();
     const third = mainVersion(work);
-    const copiedPipelines = await local.d1Rows(
-      `SELECT id, state, site, branch FROM pipelines WHERE repository = 'finance' AND "commit" = '${third.commit}'`,
+    const copiedBuilds = await local.d1Rows(
+      `SELECT id, state, site, branch FROM builds WHERE repository = 'finance' AND "commit" = '${third.commit}'`,
     );
-    expect(copiedPipelines).toHaveLength(1);
-    expect(copiedPipelines[0]).toMatchObject({
-      id: `finance@${third.commit}/build/1`,
+    expect(copiedBuilds).toHaveLength(1);
+    expect(copiedBuilds[0]).toMatchObject({
+      id: `finance@${third.commit}/1`,
       state: "passed",
       branch: "main",
     });
-    const bobPipeline = (
+    const bobBuild = (
       await local.d1Rows(
-        `SELECT site FROM pipelines WHERE repository = 'finance' AND "commit" = '${bob}' AND state = 'passed' ORDER BY n DESC LIMIT 1`,
+        `SELECT site FROM builds WHERE repository = 'finance' AND "commit" = '${bob}' AND state = 'passed' ORDER BY n DESC LIMIT 1`,
       )
     )[0];
-    expect(copiedPipelines[0]?.["site"]).toBe(bobPipeline?.["site"]);
-    expect(await local.r2Has(`pipelines/finance@${third.commit}/build/1.snapshot.json`)).toBe(true);
+    expect(copiedBuilds[0]?.["site"]).toBe(bobBuild?.["site"]);
     expect(third.parents).toEqual([previous]);
     const lines = third.message.split("\n");
     expect(lines[0]).toBe("Bob's title");
@@ -2780,12 +2764,11 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       `Squashed: ${bob} Merge main`,
     ]);
     expect(await title("two-columns", session)).toBe("Two Columns by Bob");
-    const [mainLine, mainSteps] = (await listed("finance", "main")).split("\n");
-    expect(mainLine).toBe(
-      `  main @${third.commit}: ${published("two-columns")} ${published("two-columns-short")} (finance@${third.commit}/build/1)`,
+    // A publish runs no step, so list has no line of times.
+    expect(await listed("finance", "main")).toBe(
+      `  main @${third.commit}: ${published("two-columns")} ${published("two-columns-short")} (finance@${third.commit}/1)`,
     );
-    expect(mainSteps).not.toContain("merge");
-    expect(copiedPipelines[0]?.["site"]).toMatch(/^[a-z2-7]{52}$/);
+    expect(copiedBuilds[0]?.["site"]).toMatch(/^[a-z2-7]{52}$/);
     await page.goto(`${APP}/`);
     await expect(section("finance").getByRole("link", { name: videoCard("Two Columns by Bob") })).toHaveAttribute(
       "href",
@@ -2927,9 +2910,9 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     // that git does not have: a restart of `wrangler dev` with low limits takes too long for the
     // test, and a restart during a build keeps the build's slot of the gate.
     const now = new Date().toISOString();
-    await local.d1Run(`INSERT INTO pipelines (id, kind, repository, branch, "commit", n, state, pushed_by, created_at, queued_at)
+    await local.d1Run(`INSERT INTO builds (id, repository, branch, "commit", n, state, pushed_by, created_at, queued_at)
        WITH RECURSIVE k(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM k WHERE i < ${String(limit)})
-       SELECT 'limits-fill@' || i || '/build/1', 'build', 'limits-fill', 'main', 'fill' || i, 1, 'passed', '${email}', '${now}', '${now}' FROM k`);
+       SELECT 'limits-fill@' || i || '/1', 'limits-fill', 'main', 'fill' || i, 1, 'passed', '${email}', '${now}', '${now}' FROM k`);
     const reached = `Build limit reached: ${String(limit)} builds in one hour (buildsPerPersonPerHour) for ${email}.`;
     // A new push over the limit is refused. From the commit of portuguese: under the limit, its
     // build runs and fails at once.
@@ -2949,38 +2932,36 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(refused).toContain(`The commit ${refusedCommit.slice(0, 7)} was not built. After `);
     expect(refused).toContain('git commit --allow-empty -m "Build again" && git push');
     expect(refused).not.toContain("/r/finance/@");
-    expect(await local.r2Has(`pipelines/finance@${refusedCommit}/build/1.json`)).toBe(true);
+    expect(await local.r2Has(`builds/finance@${refusedCommit}/1.json`)).toBe(true);
     expect(await local.r2Has(`running/finance/${refusedCommit}.json`)).toBe(false);
     expect(
       (
         await local.d1Rows(
-          `SELECT state FROM pipelines WHERE repository = 'finance' AND "commit" = '${refusedCommit}' AND id = 'finance@${refusedCommit}/build/1'`,
+          `SELECT state FROM builds WHERE repository = 'finance' AND "commit" = '${refusedCommit}' AND id = 'finance@${refusedCommit}/1'`,
         )
       )[0]?.["state"],
     ).toBe("refused");
-    // The pipeline page, the draft page and the commit page show the state and the message.
-    expect(await writerHtml(session, `/repositories/finance/pipelines/${refusedCommit}/build/1`)).toContain(
-      '"state":"refused"',
-    );
+    // The build page, the draft page and the commit page show the state and the message.
+    expect(await writerHtml(session, `/projects/finance/builds/${refusedCommit}/1`)).toContain('"state":"refused"');
     await page.goto(`${APP}/projects/finance/drafts/limits/refused`);
     await expect(page.getByRole("link", { name: "The newest build was refused", exact: true })).toHaveAttribute(
       "href",
-      `/repositories/finance/pipelines/${refusedCommit}/build/1`,
+      `/projects/finance/builds/${refusedCommit}/1`,
     );
     await expect(page.locator("pre").filter({ hasText: reached }).first()).toBeVisible();
     await page.goto(`${APP}/projects/finance/commit/${refusedCommit}`);
     await expect(page.getByRole("link", { name: "Error", exact: true })).toHaveAttribute(
       "href",
-      `/repositories/finance/pipelines/${refusedCommit}/build/1`,
+      `/projects/finance/builds/${refusedCommit}/1`,
     );
     await expect(page.locator("pre").filter({ hasText: reached }).first()).toBeVisible();
     // A retry counts as a build of its person for buildsPerPersonPerHour: over the limit, it is
     // refused too.
-    const refusedRetry = await tool(bearer, "retry", { pipeline: `finance@${refusedCommit}/build/1` });
+    const refusedRetry = await tool(bearer, "retry", { build: `finance@${refusedCommit}/1` });
     expect(refusedRetry.refused, refusedRetry.text).toBe(true);
     expect(refusedRetry.text).toContain(reached);
     expect(
-      (await local.d1Rows(`SELECT state, pushed_by FROM pipelines WHERE id = 'finance@${refusedCommit}/build/2'`))[0],
+      (await local.d1Rows(`SELECT state, pushed_by FROM builds WHERE id = 'finance@${refusedCommit}/2'`))[0],
     ).toEqual({
       state: "refused",
       pushed_by: email,
@@ -2988,7 +2969,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
 
     // Under the limit again (as after the hour), an empty commit builds: its build runs (and fails
     // at the language of portuguese), and is not refused.
-    await local.d1Run("DELETE FROM pipelines WHERE repository = 'limits-fill'");
+    await local.d1Run("DELETE FROM builds WHERE repository = 'limits-fill'");
     gitOk(work, "commit", "--allow-empty", "-m", "Build again");
     gitOk(work, "push", "origin", "limits/refused");
     const afterHour = gitOk(work, "rev-parse", "HEAD");

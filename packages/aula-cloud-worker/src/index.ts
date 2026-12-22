@@ -43,15 +43,15 @@ import { authorize, clientCallback, grantName, grantUser, oauthServer } from "./
 import { callback, webSignIn } from "./session.ts";
 import { limitMcpRequest } from "./rate.ts";
 import { CUE_FOLDER, fileBody, readSite, siteFile } from "./site.ts";
-import { sitePipeline } from "./records.ts";
-import { readPipeline } from "./build.ts";
+import { buildOfSite } from "./records.ts";
+import { readResult } from "./results.ts";
 import { CUE_HASH, cueKey } from "./narration.ts";
 import { web } from "./web.ts";
 import { playerObject } from "./player-files.ts";
 
-// The Durable Objects of the pipelines and the publish lock, the Workflow, and the entrypoints of the
+// The Durable Objects of the builds and the publish lock, the Workflow, and the entrypoints of the
 // Container's requests (build.ts). The gate of `buildsAtOnce` (gate.ts).
-export { Build, Hosted, Pipeline, Publisher, Registry, Source } from "./build.ts";
+export { Build, Builder, Hosted, Publisher, Registry, Source } from "./build.ts";
 export { BuildGate } from "./gate.ts";
 // The narration of the voice of aula-cloud in the Container, and the `AI` binding of `aula-cloud wrangler
 // --dev` (narration-worker.ts, narration.ts).
@@ -194,9 +194,9 @@ async function siteResponse(
   };
   if (path === HOST_FILE) {
     // The CDN files are in the CDN folder of this origin, the cues in the folder of the site.
-    const pipeline = await sitePipeline(capabilities, id);
-    const result = pipeline == null ? null : await readPipeline(capabilities, pipeline);
-    if (result == null || "errors" in result) return text(404, "this site has no passed narration");
+    const build = await buildOfSite(capabilities, id);
+    const result = build == null ? null : await readResult(capabilities, build);
+    if (result?.state !== "passed") return text(404, "this site has no passed narration");
     const videos = result.narrators;
     const narrators = result.preparedVoices;
     const host: HostData = {

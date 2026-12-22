@@ -6,7 +6,7 @@ The name of each file that aula serves has a hash of the content of that file, f
 
 - The hash is the first 8 hex digits of the SHA-256 of the file. It is before the extension: `<name>-<hash>.<ext>`.
 - A hash in the name of a folder is not sufficient.
-- A version, a build ID or a pipeline ID is not a hash of the content.
+- A version or a build ID is not a hash of the content.
 - No code guesses a name. A file gets its name after each file that it names, so it has their last names.
 
 Files can name each other in a circle, and a file can name itself. The hash of such a file is of its content and of the content of each file of the circle, with `00000000` as each hash of the circle. New content in one of them gives each of them a new name.
