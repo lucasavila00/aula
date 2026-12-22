@@ -8,7 +8,7 @@ import { expect, test } from "vitest";
 import { cloudApp } from "../src/index.ts";
 
 /** Adds the name of each field of `schema`, with the fields that it is in: `builds.n`. */
-function addFields(schema: JSONSchema7 | boolean | undefined, start: string, fields: Set<string>): void {
+function addFields(schema: JSONSchema7 | boolean | null | undefined, start: string, fields: Set<string>): void {
   if (schema == null || typeof schema === "boolean") return;
   for (const [name, part] of Object.entries(schema.properties ?? {})) {
     fields.add(`${start}${name}`);
