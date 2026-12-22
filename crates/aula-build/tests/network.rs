@@ -293,6 +293,7 @@ fn the_variable_of_node_gives_more_certificates() {
     let (port, authority) = serve_tls();
     let folder = env::temp_dir().join(format!("aula-build-certificates-{}", process::id()));
     fs::create_dir_all(&folder).expect("the temporary folder is open");
+    let folder = folder.canonicalize().expect("the folder is there");
     let own = folder.join("own.pem");
     fs::write(&own, format!("The company\n{authority}")).expect("the folder is open");
     let broken = folder.join("broken.pem");
@@ -374,6 +375,7 @@ fn the_variables_of_node_give_a_proxy() {
     let (port, authority) = serve_tls();
     let folder = env::temp_dir().join(format!("aula-build-proxy-{}", process::id()));
     fs::create_dir_all(&folder).expect("the temporary folder is open");
+    let folder = folder.canonicalize().expect("the folder is there");
     let own = folder.join("own.pem");
     fs::write(&own, authority).expect("the folder is open");
     let own = ("NODE_EXTRA_CA_CERTS", &*own.to_string_lossy());

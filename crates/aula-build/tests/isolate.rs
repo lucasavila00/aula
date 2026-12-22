@@ -734,7 +734,7 @@ fn ffmpeg_runs_while_the_code_goes_on() {
         return [
             await json(first), order, await json(sh('kill -9 $$')), await json(sh('cat')),
             (await sh(both + '; ' + both + ' >&2')).stderr.length,
-            await json(clip('wc -c')), await json(clip('exit 3', {{ frames: Array(1000).fill(0) }})),
+            await json(clip('wc -c | tr -d \" \"')), await json(clip('exit 3', {{ frames: Array(1000).fill(0) }})),
             host.fs.readdir(inside + '/new').length,
             await failure(clip('cat', {{ scene: inside + '/none' }})),
             (await failure(clip('cat', {{ captions: [{{ from: 1, to: 2, commands: [1, 9], geometry: [] }}] }}))).split(': ')[0],

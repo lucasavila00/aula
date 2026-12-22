@@ -26,6 +26,17 @@ at once.
 `aula --commit` prints the hash of the commit that the program is made from. It is the only argument
 that this crate reads.
 
+### Systems
+
+| System | CPU | The oldest version |
+| --- | --- | --- |
+| Linux | x64, arm64 | glibc 2.28: Debian 10, Ubuntu 20.04, Red Hat Enterprise Linux 8 |
+| macOS | x64, arm64 | macOS 13 |
+
+There is no program for Windows (WSL runs the Linux one) and none for musl (Alpine Linux).
+`packages/dev-scripts/pack-program.sh` builds the program of a release for its system, and CI runs the
+tests of this crate and of `aula-build` on each system.
+
 ### Limits
 
 A person runs their own code, so a command has no time limit. The JavaScript heap has the limit that

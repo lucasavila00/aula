@@ -8,6 +8,7 @@
     "prepare": "sh .githooks/install",
     "aula": "aula",
     "build:bare": "pnpm --filter @beff/aula-cli build:bare",
+    "build:aula": "pnpm build:bare && cargo build --release -p aula-cli --locked",
     "build:engine": "pnpm --filter aula-engine build:engine",
     "test": "node packages/dev-scripts/test.ts",
     "bench": "node packages/dev-scripts/bench.ts",

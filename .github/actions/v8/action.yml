@@ -1,8 +1,8 @@
 name: Get the library of V8
 description: >
-  The prebuilt library of V8 that crates/aula-build links, from the Actions cache or from the release
-  of rusty_v8, with its SHA-256 checked. The version is that of the `v8` crate in
-  crates/aula-build/Cargo.toml: change the version and the two hashes together.
+  The prebuilt library of V8 for this system, which crates/aula-build links, from the Actions cache or
+  from the release of rusty_v8, with its SHA-256 checked. The version is that of the `v8` crate in
+  crates/aula-build/Cargo.toml: change the version and the hashes together.
 
 runs:
   using: composite
@@ -10,7 +10,7 @@ runs:
     - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
       with:
         path: ~/.cache/aula/v8
-        key: v8-${{ hashFiles('.github/actions/v8/action.yml') }}
+        key: v8-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.github/actions/v8/action.yml') }}
     # The build script of the `v8` crate reads the two files from the folder RUSTY_V8_ARCHIVE, and
     # then it never downloads.
     - shell: bash
@@ -18,13 +18,20 @@ runs:
         RELEASE: https://github.com/denoland/rusty_v8/releases/download/v158.1.0
       run: |
         mkdir -p ~/.cache/aula/v8 && cd ~/.cache/aula/v8
-        cat > SHA256SUMS <<'SUMS'
+        target=$(rustc --print host-tuple)
+        grep -F "_$target." > SHA256SUMS <<'SUMS'
         c5182b69b5530da17d086a99deb595509af439cc26cc3612713087ebd75b7894  librusty_v8_release_x86_64-unknown-linux-gnu.a.gz
         b983a214c4ae807bb3cf733ac77f252c2c21f00ec32fd145036dc429db21021f  src_binding_release_x86_64-unknown-linux-gnu.rs
+        cba08428385cbcd7f62e0ebd47646a65656372d6e762356f7212cb0d5dfafbe7  librusty_v8_release_aarch64-unknown-linux-gnu.a.gz
+        b983a214c4ae807bb3cf733ac77f252c2c21f00ec32fd145036dc429db21021f  src_binding_release_aarch64-unknown-linux-gnu.rs
+        7df8397d1e516232b0d773368c346f9d1e242bc6819a1304391d3e565708e603  librusty_v8_release_x86_64-apple-darwin.a.gz
+        9dc8fb82f9bc3b815396f4a0a59755aa3600192df0602167de801cad2c007506  src_binding_release_x86_64-apple-darwin.rs
+        f122dc10a7007ed2f7473c3f99abef18d728f78b12bbc110ebf3254bd5d21985  librusty_v8_release_aarch64-apple-darwin.a.gz
+        9dc8fb82f9bc3b815396f4a0a59755aa3600192df0602167de801cad2c007506  src_binding_release_aarch64-apple-darwin.rs
         SUMS
-        if ! sha256sum --check --quiet SHA256SUMS; then
-          while read -r _ file; do curl -sSfL --remote-name "$RELEASE/$file"; done < SHA256SUMS
-          sha256sum --check SHA256SUMS
+        if ! shasum -a 256 --check --quiet SHA256SUMS; then
+          while read -r _ file; do curl -sSfL --retry 3 --remote-name "$RELEASE/$file"; done < SHA256SUMS
+          shasum -a 256 --check SHA256SUMS
         fi
         echo "RUSTY_V8_ARCHIVE=$HOME/.cache/aula/v8" >> "$GITHUB_ENV"
     # The build script writes the library next to the folder of its crate (`build_dir` of its

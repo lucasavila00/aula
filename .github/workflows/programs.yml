@@ -1,0 +1,41 @@
+name: Programs
+
+# The aula program of a release for each system: Linux and macOS, x64 and arm64. Each job builds the
+# program on its own system, packs it and starts it (packages/dev-scripts/pack-program.sh), and gives the
+# artifact `program-<system>`. publish.yml puts them in the release. ci.yml calls the same jobs, so a
+# defect of the build or of a system shows on a pull request.
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  program:
+    name: program (${{ matrix.system }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        include:
+          - { system: linux-x64, runner: ubuntu-24.04 }
+          - { system: linux-arm64, runner: ubuntu-24.04-arm }
+          - { system: macos-x64, runner: macos-15-intel }
+          - { system: macos-arm64, runner: macos-15 }
+    env:
+      # The player in the program names it in a bug report. It is the commit of `aula --commit`.
+      AULA_COMMIT_SHA: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: ./.github/actions/setup
+        with:
+          rust: "true"
+      - uses: ./.github/actions/v8
+      - run: bash packages/dev-scripts/pack-program.sh "$RUNNER_TEMP/program"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: program-${{ matrix.system }}
+          path: ${{ runner.temp }}/program/*.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
