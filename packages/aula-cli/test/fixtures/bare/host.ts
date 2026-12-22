@@ -25,6 +25,8 @@ const HOST = {
   },
   now: () => performance.now(),
   random: (bytes: Uint8Array<ArrayBuffer>) => void crypto.getRandomValues(bytes),
+  digest: async (name: string, bytes: Uint8Array<ArrayBuffer>) =>
+    new Uint8Array(await crypto.subtle.digest(name, new Uint8Array(bytes))),
   setTimeout: (done: () => void, ms: number) => Number(setTimeout(done, ms)),
   clearTimeout: (timer: number) => clearTimeout(timer),
   log: (line: string) => process.stdout.write(`${line}\n`),
@@ -33,7 +35,7 @@ const HOST = {
 const context = vm.createContext({ HOST });
 vm.runInContext(
   `{
-    const { encode, encodeInto, decode, url, now, random, setTimeout, clearTimeout, log, error } = HOST;
+    const { encode, encodeInto, decode, url, now, random, digest, setTimeout, clearTimeout, log, error } = HOST;
     delete globalThis.HOST;
     Object.assign(globalThis, {
       TextEncoder: class {
@@ -49,7 +51,10 @@ vm.runInContext(
         toString() { return this.href; }
       },
       performance: { now },
-      crypto: { getRandomValues: (bytes) => { random(bytes); return bytes; } },
+      crypto: {
+        getRandomValues: (bytes) => { random(bytes); return bytes; },
+        subtle: { digest: async (name, bytes) => new Uint8Array(await digest(name, bytes)).buffer },
+      },
       console: { log, error },
       setTimeout, clearTimeout,
     });

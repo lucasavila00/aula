@@ -2490,8 +2490,6 @@ interface site {
   /// Each of `files` at `<origin>/aula-cdn/<key>`, where the origin is the `cloud` of the root's
   /// `aula.json` when `cloud` is given, else the origin of aula's host.
   hosted-files: func(files: list<pinned-file>, cloud: option<string>) -> list<hosted-file>;
-  /// The SHA-256 of `bytes`, in hex: the check of a downloaded file.
-  sha256: func(bytes: list<u8>) -> string;
   /// A view of a video: the player, the article or the slides.
   enum view-name { video, article, slides }
   /// What a site's entry module exports: a library, a series or one video.

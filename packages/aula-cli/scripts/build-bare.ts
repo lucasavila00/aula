@@ -8,7 +8,7 @@
 //
 // The module needs these globals of its host, next to JavaScript and WebAssembly: `TextEncoder`,
 // `TextDecoder` (UTF-8 and UTF-16), `URL`, `performance.now`, `setTimeout`, `clearTimeout`,
-// `crypto.getRandomValues` and `console`.
+// `crypto.getRandomValues`, `crypto.subtle.digest` (SHA-256) and `console`.
 //
 // A bare V8 context has no Node. So the build puts path-browserify in place of `node:path`, and
 // src/bare/ in place of `node:url` and `node:worker_threads`. A module of the CLI may
