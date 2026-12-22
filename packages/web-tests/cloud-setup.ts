@@ -243,14 +243,34 @@ function volumesState(data: string, builds: string): LocalState {
 /** An install of the image `aula-cloud` in the folder `app`: its settings file and its volumes. The
  * container has the network of this machine: the issuer and the fakes are at 127.0.0.1. It runs as the
  * user of the tests, who then reads the volumes. */
-export async function installImage(app: string, issuer: string): Promise<Install> {
+export async function installImage(app: string, issuer: string, limits = LIMITS, fakes?: Fakes): Promise<Install> {
   const data = join(app, "data");
   const builds = join(app, "builds");
   for (const volume of [data, builds]) await mkdir(volume, { recursive: true });
   const settings = join(app, "aula-cloud.jsonc");
+  const sources = fakes && {
+    npm: `${fakes.npm.url}/`,
+    releases: `${fakes.releases.url}/lucasavila00/aula/releases/download/`,
+    cdn: fakes.host.url,
+  };
   await writeFile(
     settings,
-    JSON.stringify({ app: APP, media: MEDIA, issuer, clientId: CLIENT_ID, data: "/data", builds: "/builds" }, null, 2),
+    JSON.stringify(
+      {
+        app: APP,
+        media: MEDIA,
+        issuer,
+        clientId: CLIENT_ID,
+        language: "en",
+        data: "/data",
+        builds: "/builds",
+        narration: { provider: "phonon-native", url: "http://127.0.0.1:8788" },
+        limits: { buildsPerPersonPerHour: limits.buildsPerPersonPerHour, buildsAtOnce: limits.buildsAtOnce },
+        sources,
+      },
+      null,
+      2,
+    ),
   );
   const user = `${String(process.getuid?.())}:${String(process.getgid?.())}`;
   const options = ["--rm", "--network", "host", "--user", user, "-e", "OIDC_CLIENT_SECRET"];
@@ -538,7 +558,7 @@ export const test = base.extend<object, { server: CloudServer; cloud: Cloud }>({
         server,
         issuer,
         install: (app, limits) =>
-          packed == null ? installImage(app, ISSUER) : installWrangler(app, packed, limits, fakes),
+          packed == null ? installImage(app, ISSUER, limits, fakes) : installWrangler(app, packed, limits, fakes),
         aulaCli: () => packAula(folder.path),
       });
     },
@@ -592,6 +612,14 @@ interface InstallLimits {
   readonly tokensPerPersonPerHour: number;
   readonly toolCallsPerPersonPerHour: number;
 }
+
+/** The limits of an install of a test that builds nothing. */
+const LIMITS: InstallLimits = {
+  buildsPerPersonPerHour: 1,
+  buildsAtOnce: 1,
+  tokensPerPersonPerHour: 1,
+  toolCallsPerPersonPerHour: 1,
+};
 
 /** Rewrites `limits` in aula-cloud.jsonc of an install `app`. */
 async function writeLimits(app: string, limits: InstallLimits): Promise<void> {

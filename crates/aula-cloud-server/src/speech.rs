@@ -21,7 +21,7 @@ use tokio::net::TcpListener;
 
 use crate::answer::text;
 use crate::making::stopped;
-use crate::results::NarratorPick;
+use crate::pages::props::NarratorPick;
 use crate::server::Server;
 use crate::session::parameter;
 use crate::settings::{Provider, Settings};
@@ -40,9 +40,8 @@ pub struct VoiceName {
 /// The cloud voices that the install offers: those of its provider that speak its language.
 pub fn voices(settings: &Settings) -> Vec<VoiceName> {
     let Provider::PhononNative = settings.narration.provider;
-    let voices = catalog::voices().iter().filter(|voice| {
-        voice.provider == catalog::Provider::Phonon && voice.speaks(settings.language.language)
-    });
+    let voices = catalog::voices_of(&settings.language)
+        .filter(|voice| voice.provider == catalog::Provider::Phonon);
     voices
         .map(|voice| VoiceName {
             id: format!("{CLOUD}{}", voice.id),
@@ -63,7 +62,7 @@ pub fn picks(
     metadata: &Metadata,
 ) -> Result<BTreeMap<String, NarratorPick>, String> {
     let offered: Vec<_> = voices(settings).into_iter().map(|voice| voice.id).collect();
-    let language = settings.language.tag;
+    let language = &settings.language;
     if metadata.cues.iter().any(|cue| !cue.key.language.eq_ignore_ascii_case(language)) {
         return Err(format!(
             "aula.json has another language: this install builds repositories in {language}"
@@ -119,7 +118,7 @@ async fn speak(
     let mut url = settings.narration.url.join("speech").map_err(|error| error.to_string())?;
     url.query_pairs_mut()
         .append_pair("voice", voice.strip_prefix(CLOUD).unwrap_or(voice))
-        .append_pair("language", settings.language.tag);
+        .append_pair("language", &settings.language);
     let answer = http.post(url).body(text).send().await.map_err(lost)?;
     let status = answer.status();
     let body = answer.bytes().await.map_err(lost)?;

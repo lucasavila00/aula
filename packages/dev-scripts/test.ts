@@ -34,7 +34,7 @@ const all: {
     args: [
       "test",
       "--workspace",
-      ...["aula-build", "aula-cli", "aula-cloud-build"].flatMap((crate) => ["--exclude", crate]),
+      ...["aula-build", "aula-cli", "aula-cloud-build", "aula-cloud-server"].flatMap((crate) => ["--exclude", crate]),
       "--locked",
     ],
     cwd: root,
@@ -50,9 +50,9 @@ const all: {
   },
   {
     id: "cloud-build",
-    name: "Build runner",
+    name: "Build runner and cloud server",
     command: "cargo",
-    args: ["test", "-p", "aula-cloud-build", "--locked"],
+    args: ["test", "-p", "aula-cloud-build", "-p", "aula-cloud-server", "--locked"],
     cwd: root,
   },
   {

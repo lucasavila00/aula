@@ -124,6 +124,12 @@ pub fn voices() -> &'static [Voice] {
     &VOICES
 }
 
+/// The voices that speak the language `tag`. None for an unknown tag.
+pub fn voices_of(tag: &str) -> impl Iterator<Item = &'static Voice> {
+    let language = languages().iter().find(|row| row.tag == tag);
+    voices().iter().filter(move |voice| language.is_some_and(|row| voice.speaks(row.language)))
+}
+
 /// The default voice of `language`, from its row in the registry.
 pub fn default_voice(language: NarrationLanguage) -> &'static str {
     language.info().default_voice

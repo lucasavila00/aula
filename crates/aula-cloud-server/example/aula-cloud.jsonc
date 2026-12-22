@@ -6,8 +6,18 @@
   "issuer": "https://keycloak.example.com/realms/videos",
   // The client of the app at the issuer. Its secret is the environment variable OIDC_CLIENT_SECRET.
   "clientId": "aula-cloud",
+  // The language of the repositories that the app builds: en, pt-BR or es.
+  "language": "en",
+  // The server that speaks the cloud voices: phonon-native (crates/phonon-native).
+  "narration": { "provider": "phonon-native", "url": "http://phonon-native:8788" },
+  "limits": {
+    // The builds that one person starts in one hour, retries too.
+    "buildsPerPersonPerHour": 30,
+    // The builds that run at the same time. Each one can use 4 GiB of memory.
+    "buildsAtOnce": 2,
+  },
   // The two volumes. `data` has the database and the git repositories: back it up.
-  // `builds` has the files that a build can make again: it needs no backup.
+  // `builds` has the files and the programs that a build can make again: it needs no backup.
   "data": "/data",
   "builds": "/builds",
 }

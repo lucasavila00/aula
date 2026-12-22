@@ -4,7 +4,7 @@ use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
 use std::{env, fs};
 
-use aula_site::catalog::{self, Language};
+use aula_site::catalog;
 use jsonc_parser::ParseOptions;
 use serde::Deserialize;
 use url::Url;
@@ -85,6 +85,8 @@ impl Default for Sources {
 pub struct Origin {
     /// For example `https://videos.example.com`.
     pub url: String,
+    /// The URL of its path `/`.
+    pub root: Url,
     /// The `Host` header of its requests, for example `videos.example.com` or `localhost:8787`.
     pub host: String,
 }
@@ -94,7 +96,7 @@ impl Origin {
         let origin = url.origin().ascii_serialization();
         let host = origin.strip_prefix("https://").or_else(|| origin.strip_prefix("http://"));
         let host = host.ok_or_else(|| format!("{url} is not an http or https URL"))?.to_owned();
-        Ok(Self { url: origin, host })
+        Ok(Self { root: Url::parse(&origin)?, url: origin, host })
     }
 
     /// Whether browsers reach it with TLS.
@@ -119,8 +121,8 @@ pub struct Settings {
     pub data: PathBuf,
     /// The volume of what a build can make again: the stored files and the aula programs.
     pub builds: PathBuf,
-    /// The language of the repositories that the install builds.
-    pub language: &'static Language,
+    /// The language of the repositories that the app builds: a tag of `aula.json`.
+    pub language: String,
     pub narration: Narration,
     pub limits: Limits,
     pub sources: Sources,
@@ -137,11 +139,10 @@ impl Settings {
         if app.host == media.host {
             return Err(wrong(path, "app and media must be two origins"));
         }
-        let languages = catalog::languages();
-        let Some(language) = languages.iter().find(|language| language.tag == file.language) else {
-            let tags: Vec<_> = languages.iter().map(|language| language.tag).collect();
-            return Err(wrong(path, format!("language must be one of {}", tags.join(", "))));
-        };
+        let languages: Vec<_> = catalog::languages().iter().map(|language| language.tag).collect();
+        if !languages.contains(&&*file.language) {
+            return Err(wrong(path, format!("language must be one of {}", languages.join(", "))));
+        }
         let client_secret = env::var(SECRET).unwrap_or_default();
         if client_secret.is_empty() {
             return Err(format!("the environment variable {SECRET} is not set").into());
@@ -154,7 +155,7 @@ impl Settings {
             client_secret,
             data: file.data,
             builds: file.builds,
-            language,
+            language: file.language,
             narration: file.narration,
             limits: file.limits,
             sources: file.sources,

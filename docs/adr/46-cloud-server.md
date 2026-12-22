@@ -17,7 +17,17 @@ An install is one Docker image, one settings file, one secret and two volumes, o
 | Volume | What it has | Backup |
 | --- | --- | --- |
 | `data` | What nobody can make again: the database and the git repositories | One snapshot of the volume |
-| `builds` | What a build can make again: the stored files | None |
+| `builds` | What a build can make again: the stored files and the aula programs | None |
+
+## A build is a child process
+
+The rows of `builds` are the queue ([ADR 39](39-cloud-build-states.md)). A build runs in the server's container, with [`crates/aula-cloud-build`](../../crates/aula-cloud-build). `buildsAtOnce` builds run at the same time, and the others wait in the order of their pushes.
+
+A stop of the server ends its builds. The next start writes `stopped` for each build that was not ended. A person retries it: there are no automatic retries.
+
+## The speech is another server
+
+The setting `narration` names the server that speaks the cloud voices, and one function asks it for one sentence. Today it is [`crates/phonon-native`](../../crates/phonon-native). It is not in the image, because it can need another computer.
 
 ## The clients are the spec
 
@@ -33,4 +43,5 @@ A request must thus not need the issuer. The session is a row of SQLite, and its
 
 - Two server processes cannot share the volumes. A deploy stops the app for some seconds.
 - A stop with `SIGTERM` lets the running requests end.
+- A build gets the CDN files from the app origin, as a player does. The server must thus reach its own public URL.
 - A proxy in front of the server must keep the `Host` header.

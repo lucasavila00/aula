@@ -53,7 +53,6 @@ pub enum Access {
 }
 
 /// The URL of `path` of a site, for the frame of a video page. It has a grant.
-#[cfg_attr(not(test), expect(dead_code, reason = "the video page of the web app uses it"))]
 pub async fn frame_url(server: &Server, site: &str, path: &str) -> Result<String, Failure> {
     let grant = random()?;
     let (id, now) = (id_of(&grant), now()?);

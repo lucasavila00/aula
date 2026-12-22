@@ -1,5 +1,5 @@
 //! The sites: `sites/<site id>.tar` has the files that a build made, and `sites/<site id>.json` says what
-//! they are and where each one is in the tar (`SiteRecord` of `docs/contracts/stored-data.md`).
+//! they are and where each one is in the tar (`stored::Site`, `docs/contracts/stored-data.md`).
 //!
 //! The player and the CDN files are not in the tar: the store keeps one copy of each.
 
@@ -8,7 +8,7 @@ use std::fs::{self, File};
 use std::io::{self, BufReader, BufWriter, Seek as _, SeekFrom, Write as _};
 use std::path::Path;
 
-use aula_cloud_build::{CONTRACT, Failure, Metadata, SiteList, Video};
+use aula_cloud_build::{CONTRACT, Failure, Metadata, Video};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest as _, Sha256};
 use tar::{Archive, Builder, Header};
@@ -17,22 +17,12 @@ use tempfile::NamedTempFile;
 use crate::files::Files;
 use crate::making::failed;
 use crate::media::content_type;
+use crate::stored::Site;
 
 /// The folders of `dist/` that are not in the tar.
 const SHARED: [&str; 2] = ["aula-npm", "aula-cdn"];
 /// The largest site.
 const LARGEST: u64 = 500_000_000;
-
-/// The record of a site.
-#[derive(Serialize, Deserialize)]
-pub struct SiteRecord {
-    contract: u64,
-    /// The version of aula that made the site, and so of its player.
-    pub aula: String,
-    site: SiteList,
-    videos: Vec<Video>,
-    files: BTreeMap<String, Place>,
-}
 
 /// A file in the tar.
 #[derive(Serialize, Deserialize)]
@@ -104,22 +94,7 @@ pub fn store(files: &Files, id: &str, folder: &Path, metadata: Metadata) -> Resu
     }
     files.keep(&format!("sites/{id}.tar"), archive.into_temp_path())?;
     let Metadata { aula, site, videos, .. } = metadata;
-    let record = SiteRecord { contract: CONTRACT, aula, site, videos, files: index };
-    let record = serde_json::to_vec(&record).map_err(io::Error::from)?;
-    Ok(files.write(&format!("sites/{id}.json"), &record)?)
-}
-
-/// The record of the site `id`.
-pub fn read(files: &Files, id: &str) -> io::Result<Option<SiteRecord>> {
-    let Some(file) = files.read(&format!("sites/{id}.json"))? else { return Ok(None) };
-    Ok(Some(serde_json::from_reader(BufReader::new(file))?))
-}
-
-impl SiteRecord {
-    /// The file at `path` of the site.
-    pub fn file(&self, path: &str) -> Option<&Place> {
-        self.files.get(path)
-    }
+    Ok(files.keep_site(id, &Site { contract: CONTRACT, aula, site, videos, files: index })?)
 }
 
 impl Place {

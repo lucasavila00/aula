@@ -12,16 +12,13 @@ use tokio::task::spawn_blocking;
 
 use crate::builds::Order;
 use crate::files::Files;
-use crate::results::{Passed, Steps};
 use crate::server::Server;
+use crate::steps::Steps;
+use crate::stored::End;
 use crate::{cdn, players, sites, speech};
 
 /// Makes the build of `order`. Everything that its players ask for is in the store when it passes.
-pub async fn make(
-    server: &Arc<Server>,
-    order: &Order,
-    steps: &mut Steps,
-) -> Result<Passed, Failure> {
+pub async fn make(server: &Arc<Server>, order: &Order, steps: &mut Steps) -> Result<End, Failure> {
     let work = server.files.work()?;
     let repository = server.settings.data.join(format!("repositories/{}.git", order.repository));
     let commit = Commit { repository: &repository, id: order.commit.as_str() };
@@ -30,6 +27,8 @@ pub async fn make(
     steps.add(&report.steps);
     let site = report.result?;
     let narrators = speech::picks(&server.settings, &site.metadata).map_err(failed)?;
+    let snapshot = serde_json::from_value(site.metadata.snapshot.clone())
+        .map_err(|error| failed(format!("the snapshot of the build is wrong: {error}")))?;
     let cues = site.cues()?;
 
     steps.next("hosted files");
@@ -58,12 +57,12 @@ pub async fn make(
     if !missing.is_empty() {
         narrate(server, &site, missing).await?;
     }
-    Ok(Passed {
+    Ok(End::Passed {
         site: id,
         videos: site.metadata.videos.iter().map(|video| video.id.clone()).collect(),
         prepared_voices: speech::prepared(&server.settings, &narrators),
         narrators,
-        snapshot: site.metadata.snapshot,
+        snapshot,
     })
 }
 

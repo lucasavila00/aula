@@ -29,8 +29,15 @@
 //! | Volume | Path | What it is |
 //! | --- | --- | --- |
 //! | `data` | `aula-cloud.sqlite` | The database. |
+//! | `data` | `repositories/<project>.git` | The git repository of each project. |
 //! | `builds` | `files/<key>` | The files that never change. The keys are those of `docs/contracts/stored-data.md`. |
-//! | `builds` | `tmp/` | The files that are being written. |
+//! | `builds` | `programs/aula-<version>` | The aula program of each version that a repository pins. |
+//! | `builds` | `tmp/` | The files that are being written, and the work folder of each build. |
+//!
+//! # The builds
+//!
+//! `src/builds.rs` is the queue, `src/making.rs` makes one build, and `src/media.rs` serves it. The
+//! server that speaks the cloud voices is another program: `narration` of the settings has its URL.
 //!
 //! # Change a query or a table
 //!
@@ -46,11 +53,18 @@
 //!
 //! # Tests
 //!
+//! `src/pages/tests.rs` sends the requests of the web app to a project with a version and a draft. It also
+//! compares the pages with those that the web app declares (`packages/aula-cloud-core/src/app.ts`).
+//!
+//! `src/builds/tests.rs` builds a repository from the push to the player. It starts `target/aula`: run
+//! `pnpm build:aula` first, then `pnpm test cloud-build`.
+//!
 //! The browser tests run the image: the Playwright project `cloud-server-chromium`
 //! (`packages/web-tests`). `cloud.spec.ts` is one spec for the Worker and for this server. It stops
 //! after the step `LAST_STEP` of `cloud-setup.ts` here.
 
 mod answer;
+mod artifacts;
 mod builds;
 mod cdn;
 mod database;
@@ -59,13 +73,16 @@ mod grants;
 mod issuer;
 mod making;
 mod media;
+mod pages;
 mod players;
-mod results;
+mod records;
 mod server;
 mod session;
 mod settings;
 mod sites;
 mod speech;
+mod steps;
+mod stored;
 mod web_app;
 
 use std::env;
@@ -78,6 +95,7 @@ use tokio::signal::unix::{SignalKind, signal};
 use crate::answer::Failure;
 use crate::server::{Server, router};
 use crate::settings::Settings;
+use crate::web_app::WebApp;
 
 const PORT: u16 = 8787;
 
@@ -99,7 +117,9 @@ async fn run() -> Result<(), Failure> {
     let path = env::args_os().nth(1).ok_or("usage: aula-cloud-server <settings file>")?;
     let settings = Settings::read(&PathBuf::from(path))?;
     // The image has the web app next to the program.
-    let server = Server::open(settings, env::current_exe()?.with_file_name("app")).await?;
+    let program = env::current_exe()?;
+    let web_app = WebApp::read(program.parent().ok_or("the program has no folder")?)?;
+    let server = Server::open(settings, web_app).await?;
     let mut stop = signal(SignalKind::terminate())?;
     let mut interrupt = signal(SignalKind::interrupt())?;
     let listener = TcpListener::bind(("0.0.0.0", PORT)).await?;

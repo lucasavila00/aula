@@ -19,9 +19,8 @@ use crate::files::Files;
 use crate::grants::{self, Access};
 use crate::making::cue_key;
 use crate::players;
-use crate::results::{self, Outcome};
 use crate::server::Server;
-use crate::sites::{self, SiteRecord};
+use crate::stored::{End, Site};
 
 /// The headers of a file for anyone: a page of another origin can read it.
 pub const OPEN: [(HeaderName, HeaderValue); 2] = [
@@ -57,7 +56,7 @@ pub async fn answer(
         return missing();
     };
     let mut answer = if let Some(file) = file.strip_prefix(PLAYER) {
-        match sites::read(&server.files, id)? {
+        match server.files.site(id)? {
             Some(site) => player(&server, &headers, &site.aula, file)?,
             None => no_site(),
         }
@@ -116,7 +115,7 @@ async fn site(
     id: &str,
     path: &str,
 ) -> Result<Response, Failure> {
-    let Some(site) = sites::read(&server.files, id)? else { return Ok(no_site()) };
+    let Some(site) = server.files.site(id)? else { return Ok(no_site()) };
     let path = percent_decode_str(path).decode_utf8_lossy();
     if path == "aula-host.json" {
         return host_data(server, id).await;
@@ -162,10 +161,11 @@ async fn host_data(server: &Server, id: &str) -> Result<Response, Failure> {
     .fetch_optional(&server.database)
     .await?;
     let result = match build {
-        Some(build) => results::read(&server.files, &build)?,
+        Some(build) => server.files.result(&build)?,
         None => None,
     };
-    let Some(Outcome::Passed(passed)) = result.map(|result| result.outcome) else {
+    let Some(End::Passed { narrators, prepared_voices, .. }) = result.map(|result| result.end)
+    else {
         return Ok(text(StatusCode::NOT_FOUND, "this site has no passed narration"));
     };
     let data = json!({
@@ -173,8 +173,8 @@ async fn host_data(server: &Server, id: &str) -> Result<Response, Failure> {
         "app": server.settings.app.url,
         "cdn": "/aula-cdn/",
         "narration": {
-            "narrators": passed.prepared_voices,
-            "videos": passed.narrators,
+            "narrators": prepared_voices,
+            "videos": narrators,
             "cueFolder": CUES,
         },
     });
@@ -215,11 +215,11 @@ pub fn whole(files: &Files, request: &HeaderMap, key: &str) -> Result<Option<Res
 fn file(
     files: &Files,
     request: &HeaderMap,
-    site: &SiteRecord,
+    site: &Site,
     id: &str,
     path: &str,
 ) -> Result<Option<Response>, Failure> {
-    let Some(place) = site.file(path) else { return Ok(None) };
+    let Some(place) = site.files.get(path) else { return Ok(None) };
     let tag = match known(request, &format!("{id}:{path}"))? {
         Tag::Known(answer) => return Ok(Some(answer)),
         Tag::New(tag) => tag,

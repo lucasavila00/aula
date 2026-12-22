@@ -17,8 +17,9 @@ use tokio::time::timeout;
 
 use crate::answer::Failure;
 use crate::making::make;
-use crate::results::{self, BuildResult, Outcome, Steps};
 use crate::server::Server;
+use crate::steps::Steps;
+use crate::stored::{BuildResult, End};
 
 /// The most time that a build waits for a slot of `buildsAtOnce`.
 const QUEUED: Duration = Duration::from_secs(60 * 60);
@@ -53,7 +54,6 @@ impl Order {
 
 /// Starts the first build of the commit of a push. It does not wait for the build. A second call for
 /// the same commit does nothing.
-#[cfg_attr(not(test), expect(dead_code, reason = "a push to the git remote calls it"))]
 pub async fn accept(server: &Arc<Server>, pushed: Pushed) -> Result<(), Failure> {
     let Pushed { repository, branch, commit, person } = pushed;
     start(server, Order { repository, branch, commit, n: 1 }, person).await?;
@@ -62,7 +62,6 @@ pub async fn accept(server: &Arc<Server>, pushed: Pushed) -> Result<(), Failure>
 
 /// Starts the next build of the commit of the build `id`, when its newest build is ended: the id of
 /// the new build, or why there is none. `person` retries, and the build counts for their hour.
-#[cfg_attr(not(test), expect(dead_code, reason = "the tool and the button Retry call it"))]
 pub async fn retry(
     server: &Arc<Server>,
     id: &str,
@@ -153,12 +152,12 @@ async fn run(server: Arc<Server>, order: Order, person: String) {
     let id = order.id();
     let mut steps = Steps::start("wait");
     // The slot is free after the row ended.
-    let (outcome, _slot) = match slot(&server, &order, &person).await {
+    let (ended, _slot) = match slot(&server, &order, &person).await {
         Ok(Ok(slot)) => (work(&server, &order, &mut steps).await, Some(slot)),
-        Ok(Err(outcome)) => (outcome, None),
+        Ok(Err(refused)) => (refused, None),
         Err(error) => (stopped(format!("the build stopped:\n{error}")), None),
     };
-    if let Err(error) = end(&server, &id, outcome, steps).await {
+    if let Err(error) = end(&server, &id, ended, steps).await {
         eprintln!("aula-cloud error: the build {id} has no end: {error}");
     }
 }
@@ -168,7 +167,7 @@ async fn slot(
     server: &Server,
     order: &Order,
     person: &str,
-) -> Result<Result<OwnedSemaphorePermit, Outcome>, Failure> {
+) -> Result<Result<OwnedSemaphorePermit, End>, Failure> {
     let id = order.id();
     let most = server.settings.limits.builds_per_person_per_hour.get();
     let queued = sqlx::query!(
@@ -197,7 +196,7 @@ async fn slot(
             &order.commit.as_str()[..7],
             after.unwrap_or_default(),
         );
-        return Ok(Err(Outcome::Refused { errors }));
+        return Ok(Err(End::Refused { errors }));
     }
     // First in, first out.
     let Ok(slot) = timeout(QUEUED, server.slots.clone().acquire_owned()).await else {
@@ -213,7 +212,7 @@ async fn slot(
 }
 
 /// Makes the site and the audio of a running build. The row shows each step.
-async fn work(server: &Arc<Server>, order: &Order, steps: &mut Steps) -> Outcome {
+async fn work(server: &Arc<Server>, order: &Order, steps: &mut Steps) -> End {
     let id = order.id();
     let (step, mut now) = watch::channel("");
     steps.show(step);
@@ -236,9 +235,9 @@ async fn work(server: &Arc<Server>, order: &Order, steps: &mut Steps) -> Outcome
         made
     };
     match tokio::join!(made, shown).0 {
-        Ok(Ok(passed)) => Outcome::Passed(passed),
+        Ok(Ok(passed)) => passed,
         Ok(Err(failure)) => match failure.state {
-            State::Failed => Outcome::Failed { errors: failure.errors },
+            State::Failed => End::Failed { errors: failure.errors },
             State::Stopped => stopped(failure.errors),
         },
         Err(_) => stopped("the build stopped: it ran for more than 60 minutes. Retry the build."),
@@ -246,16 +245,16 @@ async fn work(server: &Arc<Server>, order: &Order, steps: &mut Steps) -> Outcome
 }
 
 /// Ends the build `id`: the result file, then the row. A result that is already there is the end.
-async fn end(server: &Server, id: &str, outcome: Outcome, steps: Steps) -> Result<(), Failure> {
-    let result = BuildResult { outcome, steps: steps.end() };
-    let result = results::write(&server.files, id, result)?;
-    let (state, site, errors) = match &result.outcome {
-        Outcome::Passed(passed) => ("passed", Some(&*passed.site), None),
-        Outcome::Failed { errors } => ("failed", None, Some(errors)),
-        Outcome::Stopped { errors } => ("stopped", None, Some(errors)),
-        Outcome::Refused { errors } => ("refused", None, Some(errors)),
+async fn end(server: &Server, id: &str, end: End, steps: Steps) -> Result<(), Failure> {
+    let result = BuildResult { end, steps: steps.end() };
+    let result = server.files.keep_result(id, result)?;
+    let (state, site) = match &result.end {
+        End::Passed { site, .. } => ("passed", Some(site)),
+        End::Failed { .. } => ("failed", None),
+        End::Refused { .. } => ("refused", None),
+        End::Stopped { .. } => ("stopped", None),
     };
-    let error = errors.map(|errors| errors.lines().next().unwrap_or_default());
+    let error = result.end.errors().map(|errors| errors.lines().next().unwrap_or_default());
     sqlx::query!(
         "UPDATE builds SET state = ?1, site = ?2, error = ?3,
            step = CASE ?1 WHEN 'passed' THEN NULL ELSE step END,
@@ -279,6 +278,9 @@ async fn end(server: &Server, id: &str, outcome: Outcome, steps: Steps) -> Resul
     Ok(())
 }
 
-fn stopped(errors: impl Display) -> Outcome {
-    Outcome::Stopped { errors: errors.to_string() }
+fn stopped(errors: impl Display) -> End {
+    End::Stopped { errors: errors.to_string() }
 }
+
+#[cfg(test)]
+mod tests;

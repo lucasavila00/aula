@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT code_mode FROM preferences WHERE \"user\" = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "code_mode",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "preferences",
+            "name": "code_mode"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "57196220818ec8fe4ec91b6c7595ec9d75bc38ed0580e5ec3a0fd42864b7f578"
+}

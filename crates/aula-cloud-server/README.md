@@ -33,6 +33,7 @@ needs no backup.
 | Volume | Path | What it is |
 | --- | --- | --- |
 | `data` | `aula-cloud.sqlite` | The database. |
+| `data` | `repositories/<project>.git` | The git repository of each project. |
 | `builds` | `files/<key>` | The files that never change. The keys are those of `docs/contracts/stored-data.md`. |
 | `builds` | `tmp/` | The files that are being written. |
 
@@ -49,6 +50,9 @@ cargo sqlx prepare
 ```
 
 ## Tests
+
+`src/pages/tests.rs` sends the requests of the web app to a project with a version and a draft. It also
+compares the pages with those that the web app declares (`packages/aula-cloud-core/src/app.ts`).
 
 The browser tests run the image: the Playwright project `cloud-server-chromium`
 (`packages/web-tests`). `cloud.spec.ts` is one spec for the Worker and for this server. It stops
