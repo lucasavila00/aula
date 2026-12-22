@@ -492,7 +492,7 @@ test("the OAuth server refuses a code, a token and a browser that are not the ri
   // Two uses at the same time: the two cannot have tokens, and those of the first one end.
   const twice = await newCode();
   const uses = await Promise.all([exchange(twice, verifier), exchange(twice, verifier)]);
-  expect(uses.map((use) => use.status).toSorted()).toEqual([200, 400]);
+  expect(uses.map((use) => use.status).toSorted((a, b) => a - b)).toEqual([200, 400]);
   const won = uses.find((use) => use.tokens != null)?.tokens;
   await expect.poll(() => listStatus(won?.access)).toBe(401);
 
@@ -598,7 +598,7 @@ test("an old refresh token ends the sign-in, and the database keeps no token tha
     const answers = await Promise.all([refresh(both.refresh), refresh(both.refresh)]);
     expect(answers.map(({ status }) => status)).toEqual([200, 200]);
     const works = await Promise.all(answers.map(({ tokens }) => listStatus(tokens?.access)));
-    expect(works.toSorted()).toEqual([200, 401]);
+    expect(works.toSorted((a, b) => a - b)).toEqual([200, 401]);
 
     // A client that goes away while the issuer answers: the server keeps the new token of the issuer.
     const { client, newTokens: ownTokens, refresh: ownRefresh } = await mcpClient();
