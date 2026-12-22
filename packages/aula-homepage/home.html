@@ -1,16 +1,298 @@
-<h1 class="mb-4 text-[2rem] leading-[1.2] tracking-[-0.01em] font-bold">Narrated explainer videos, made by your AI agent.</h1>
-<p class="mb-4">Ask your agent for a video. Watch it at a link on your computer, or as a video file in your chat.</p>
-<div class="mt-6 mb-8 flex flex-wrap gap-3">
-  <a class="rounded-lg border border-page-fg bg-page-fg px-[1.1rem] py-[0.55rem] font-semibold text-page-bg no-underline underline-offset-[0.18em]" href="en/from-request-to-video/">Watch a video</a>
-  <a class="rounded-lg border border-page-line px-[1.1rem] py-[0.55rem] font-semibold text-page-fg no-underline underline-offset-[0.18em] hover:bg-page-hover" href="docs/">Docs</a>
-  <a class="rounded-lg border border-page-line px-[1.1rem] py-[0.55rem] font-semibold text-page-fg no-underline underline-offset-[0.18em] hover:bg-page-hover" href="https://github.com/lucasavila00/aula/tree/main/packages/aula-cloud">For teams</a>
-</div>
-<a class="mb-4 block overflow-hidden rounded-lg border border-page-line text-accent underline underline-offset-[0.18em]" href="en/from-request-to-video/">
-  <img class="block h-auto w-full max-w-none align-baseline" src="{{hero}}" width="1280" height="720" alt="A frame of the aula video “From Request to Video”. Open the video." />
-</a>
-<h2 class="mt-8 mb-2 text-[1.2rem] leading-[1.3] font-bold">The videos</h2>
-<ul class="mb-4 list-disc pl-5 [&>li+li]:mt-1">
-  <li><a class="text-accent underline underline-offset-[0.18em]" href="en/" hreflang="en">English</a></li>
-  <li><a class="text-accent underline underline-offset-[0.18em]" href="pt-br/" hreflang="pt-BR" lang="pt-BR">Português</a></li>
-  <li><a class="text-accent underline underline-offset-[0.18em]" href="es/" hreflang="es" lang="es">Español</a></li>
-</ul>
+<main>
+  <section
+    class="mx-auto w-full max-w-[1240px] px-10 upto640:px-5 flex flex-col gap-8 pt-8 pb-14 upto640:gap-6 upto640:pt-4 upto640:pb-12"
+  >
+    <h1 class="m-0 text-[46px] leading-[1.12] font-bold tracking-[-0.025em] text-balance upto640:text-[34px]">
+      Narrated explainer videos, made by your AI agent.
+    </h1>
+    <div class="grid grid-cols-[minmax(0,1fr)_340px] gap-10 upto900:grid-cols-1 upto640:gap-6">
+      <div class="upto640:-mx-5">
+        <a
+          class="group relative block aspect-video w-full overflow-hidden rounded-xl bg-stage text-white no-underline outline outline-kumo-line upto640:rounded-none"
+          href="en/from-request-to-video/"
+        >
+          <img class="block size-full" src="{{poster}}" width="1632" height="918" alt="" />
+          <span class="absolute bottom-7 left-7 flex items-center gap-5 upto640:bottom-4 upto640:left-4 upto640:gap-3">
+            <span class="transition-transform group-hover:scale-105"><span class="flex flex-none items-center justify-center rounded-full bg-white size-18 upto640:size-14"><svg viewBox="0 0 16 16" aria-hidden="true" class="ml-1 size-7 upto640:size-6">
+                  <path d="M4 2.5v11l9-5.5z" fill="#0f1318" /></svg></span></span>
+            <span class="flex flex-col">
+              <span class="text-[24px] leading-8 font-bold upto640:text-[18px] upto640:leading-6"><span class="sr-only">Play the video: </span>From Request to Video</span>
+              <span class="text-[16px] leading-6 text-fg-2 upto640:text-[14px] upto640:leading-5">6 chapters, made with aula</span>
+            </span>
+          </span>
+        </a>
+      </div>
+      <div class="flex flex-col gap-8 upto640:gap-6">
+        <p
+          class="m-0 text-[24px] leading-[1.42] tracking-[-0.01em] upto640:text-[17px] upto640:leading-[1.5] upto640:tracking-normal"
+        >
+          You ask for a video. You watch it, and ask for changes in plain words. You write no code.
+        </p>
+        <div class="flex flex-col gap-3">
+          <h2 class="m-0 text-[20px] leading-7 font-bold">To start, tell your agent:</h2>
+          <say>Install aula: npx -y @beff/aula-cli@latest install</say>
+          <p class="m-0 text-[15px] leading-[1.5] text-kumo-subtle">
+            For example Claude Code, Codex or Cursor on your computer, or Claude in a chat.
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="how" class="border-y border-kumo-line bg-kumo-base py-20 upto640:py-12">
+    <div class="mx-auto w-full max-w-[1240px] px-10 upto640:px-5 flex flex-col gap-16 upto640:gap-10">
+      <h2 id="how" class="m-0 text-[32px] leading-10 font-bold tracking-tight upto640:text-[28px] upto640:leading-9">
+        Say it in plain words
+      </h2>
+      <div class="grid grid-cols-[minmax(0,320px)_minmax(0,1fr)] gap-x-10 gap-y-5 upto900:grid-cols-1">
+        <div>
+          <h3 class="m-0 mb-2 text-[24px] leading-8 font-bold tracking-tight">Ask</h3>
+          <p class="m-0">
+            Say the subject, who watches and the length. The agent finds the sources, writes the script, draws the
+            pictures and checks its work.
+          </p>
+        </div>
+        <div class="max-w-[660px] justify-self-end upto900:justify-self-stretch">
+          <say size="prompt">Research the 2008 financial crisis and make a 5-minute aula video that explains it to someone with no finance background. Use the aula-video skill.</say>
+        </div>
+      </div>
+      <div class="grid grid-cols-[minmax(0,320px)_minmax(0,1fr)] gap-x-10 gap-y-5 upto900:grid-cols-1">
+        <div>
+          <h3 class="m-0 mb-2 text-[24px] leading-8 font-bold tracking-tight">Watch</h3>
+          <p class="m-0">
+            On your computer, the video plays in your browser. In a chat, you get a video file with captions.
+          </p>
+          <p class="mt-3 mb-0">The player has captions, chapters and a transcript.</p>
+        </div>
+        <picture>
+          <source
+            media="(max-width: 640px) and (prefers-color-scheme: dark)"
+            srcset="{{player-phone-dark}}"
+            width="780"
+            height="1106"
+          />
+          <source media="(max-width: 640px)" srcset="{{player-phone-light}}" width="780" height="1106" />
+          <source media="(prefers-color-scheme: dark)" srcset="{{player-dark}}" />
+          <img
+            class="block h-auto w-full rounded-xl border border-page-fg-2/30"
+            src="{{player-light}}"
+            width="1720"
+            height="752"
+            loading="lazy"
+            alt="The player: the video with captions, and the list of its chapters."
+          />
+        </picture>
+      </div>
+      <div class="flex flex-col gap-5">
+        <p class="m-0">The same words and pictures are also an article and slides.</p>
+        <div class="grid grid-cols-[1101fr_1589fr] gap-6 upto640:hidden">
+          <picture>
+            <source media="(prefers-color-scheme: dark)" srcset="{{article-dark}}" />
+            <img
+              class="block h-auto w-full rounded-xl border border-page-fg-2/30"
+              src="{{article-light}}"
+              width="1080"
+              height="981"
+              loading="lazy"
+              alt="The article: a title, the words of the chapter, and a picture below them."
+            />
+          </picture>
+          <picture>
+            <source media="(prefers-color-scheme: dark)" srcset="{{slides-dark}}" />
+            <img
+              class="block h-auto w-full rounded-xl border border-page-fg-2/30"
+              src="{{slides-light}}"
+              width="1300"
+              height="818"
+              loading="lazy"
+              alt="The slides: a picture and its words, and below them one dot for each slide."
+            />
+          </picture>
+        </div>
+      </div>
+      <div class="grid grid-cols-[minmax(0,320px)_minmax(0,1fr)] gap-x-10 gap-y-5 upto900:grid-cols-1">
+        <div>
+          <h3 class="m-0 mb-2 text-[24px] leading-8 font-bold tracking-tight">Change</h3>
+          <p class="m-0">
+            Say where, what is wrong and what to keep. The player shows each change when the agent saves it, and the
+            video keeps its place.
+          </p>
+        </div>
+        <div class="max-w-[660px] justify-self-end upto900:justify-self-stretch">
+          <say size="prompt">At 0:51, in the chapter "A tree of shared nodes", make the tree larger. Keep the words. Change only the picture.</say>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section
+    id="videos"
+    aria-labelledby="videos-title"
+    class="mx-auto w-full max-w-[1240px] px-10 upto640:px-5 flex flex-col gap-10 py-20 upto640:gap-8 upto640:py-12"
+  >
+    <div class="flex flex-wrap items-baseline justify-between gap-x-8 gap-y-2">
+      <h2
+        id="videos-title"
+        class="m-0 text-[32px] leading-10 font-bold tracking-tight upto640:text-[28px] upto640:leading-9"
+      >
+        Videos made with aula
+      </h2>
+      <a class="text-accent underline decoration-accent/40 underline-offset-[0.2em] hover:decoration-accent" href="en/">All videos in English</a>
+    </div>
+    <div class="grid grid-cols-2 gap-10 upto640:grid-cols-1 upto640:gap-5">
+      <a
+        class="group flex flex-col gap-3 text-inherit no-underline upto640:grid upto640:grid-cols-[176px_minmax(0,1fr)] upto640:items-center upto640:gap-4"
+        href="en/from-chapter-module-to-video/"
+        hreflang="en"
+      >
+        <span class="relative block overflow-hidden rounded-xl bg-stage outline outline-kumo-line">
+          <img
+            class="block h-auto w-full"
+            src="{{video-chapter-module}}"
+            width="1120"
+            height="630"
+            loading="lazy"
+            alt=""
+          />
+          <span class="absolute bottom-3 left-3 transition-transform group-hover:scale-110 upto640:hidden"><span class="flex flex-none items-center justify-center rounded-full bg-white size-10"><svg viewBox="0 0 16 16" aria-hidden="true" class="ml-0.5 size-4">
+                <path d="M4 2.5v11l9-5.5z" fill="#0f1318" /></svg></span></span>
+        </span>
+        <span class="flex flex-wrap items-baseline justify-between gap-x-4">
+          <span
+            class="text-[20px] leading-7 upto640:text-[17px] upto640:leading-[1.55] font-semibold group-hover:underline">From Chapter Module to Video</span>
+          <span class="text-[15px] text-kumo-subtle">6 chapters</span>
+        </span>
+      </a>
+      <a
+        class="group flex flex-col gap-3 text-inherit no-underline upto640:grid upto640:grid-cols-[176px_minmax(0,1fr)] upto640:items-center upto640:gap-4"
+        href="en/inside-the-rust-engine/"
+        hreflang="en"
+      >
+        <span class="relative block overflow-hidden rounded-xl bg-stage outline outline-kumo-line">
+          <img
+            class="block h-auto w-full"
+            src="{{video-rust-engine}}"
+            width="1120"
+            height="630"
+            loading="lazy"
+            alt=""
+          />
+          <span class="absolute bottom-3 left-3 transition-transform group-hover:scale-110 upto640:hidden"><span class="flex flex-none items-center justify-center rounded-full bg-white size-10"><svg viewBox="0 0 16 16" aria-hidden="true" class="ml-0.5 size-4">
+                <path d="M4 2.5v11l9-5.5z" fill="#0f1318" /></svg></span></span>
+        </span>
+        <span class="flex flex-wrap items-baseline justify-between gap-x-4">
+          <span
+            class="text-[20px] leading-7 upto640:text-[17px] upto640:leading-[1.55] font-semibold group-hover:underline">Inside the Rust Engine</span>
+          <span class="text-[15px] text-kumo-subtle">8 chapters</span>
+        </span>
+      </a>
+    </div>
+    <div class="flex flex-col gap-5 border-t border-page-fg-2/30 pt-8">
+      <div>
+        <h3 class="m-0 text-[20px] leading-7 font-bold">One video, three languages</h3>
+        <p class="m-0 text-kumo-subtle">Name the language in your request.</p>
+      </div>
+      <ul class="m-0 grid list-none grid-cols-3 gap-10 p-0 upto640:grid-cols-1 upto640:gap-5">
+        <li>
+          <a
+            class="group flex flex-col gap-3 text-inherit no-underline upto640:grid upto640:grid-cols-[176px_minmax(0,1fr)] upto640:items-center upto640:gap-4"
+            href="en/from-request-to-video/"
+            hreflang="en"
+          >
+            <span class="relative block overflow-hidden rounded-xl bg-stage outline outline-kumo-line">
+              <img
+                class="block h-auto w-full"
+                src="{{video-request-en}}"
+                width="720"
+                height="405"
+                loading="lazy"
+                alt=""
+              />
+              <span class="absolute top-3 right-3 transition-transform group-hover:scale-110 upto640:hidden"><span class="flex flex-none items-center justify-center rounded-full bg-white size-8"><svg viewBox="0 0 16 16" aria-hidden="true" class="ml-0.5 size-3.5">
+                    <path d="M4 2.5v11l9-5.5z" fill="#0f1318" /></svg></span></span>
+            </span>
+            <span class="flex flex-wrap items-baseline justify-between gap-x-4">
+              <span class="text-[17px] font-semibold group-hover:underline">From Request to Video</span>
+              <span class="text-[15px] text-kumo-subtle">English</span>
+            </span>
+          </a>
+        </li>
+        <li>
+          <a
+            class="group flex flex-col gap-3 text-inherit no-underline upto640:grid upto640:grid-cols-[176px_minmax(0,1fr)] upto640:items-center upto640:gap-4"
+            href="pt-br/from-request-to-video/"
+            hreflang="pt-BR"
+          >
+            <span class="relative block overflow-hidden rounded-xl bg-stage outline outline-kumo-line">
+              <img
+                class="block h-auto w-full"
+                src="{{video-request-pt-br}}"
+                width="720"
+                height="405"
+                loading="lazy"
+                alt=""
+              />
+              <span class="absolute top-3 right-3 transition-transform group-hover:scale-110 upto640:hidden"><span class="flex flex-none items-center justify-center rounded-full bg-white size-8"><svg viewBox="0 0 16 16" aria-hidden="true" class="ml-0.5 size-3.5">
+                    <path d="M4 2.5v11l9-5.5z" fill="#0f1318" /></svg></span></span>
+            </span>
+            <span class="flex flex-wrap items-baseline justify-between gap-x-4">
+              <span class="text-[17px] font-semibold group-hover:underline" lang="pt-BR">Do pedido ao vídeo</span>
+              <span class="text-[15px] text-kumo-subtle" lang="pt-BR">Português</span>
+            </span>
+          </a>
+        </li>
+        <li>
+          <a
+            class="group flex flex-col gap-3 text-inherit no-underline upto640:grid upto640:grid-cols-[176px_minmax(0,1fr)] upto640:items-center upto640:gap-4"
+            href="es/from-request-to-video/"
+            hreflang="es"
+          >
+            <span class="relative block overflow-hidden rounded-xl bg-stage outline outline-kumo-line">
+              <img
+                class="block h-auto w-full"
+                src="{{video-request-es}}"
+                width="720"
+                height="405"
+                loading="lazy"
+                alt=""
+              />
+              <span class="absolute top-3 right-3 transition-transform group-hover:scale-110 upto640:hidden"><span class="flex flex-none items-center justify-center rounded-full bg-white size-8"><svg viewBox="0 0 16 16" aria-hidden="true" class="ml-0.5 size-3.5">
+                    <path d="M4 2.5v11l9-5.5z" fill="#0f1318" /></svg></span></span>
+            </span>
+            <span class="flex flex-wrap items-baseline justify-between gap-x-4">
+              <span class="text-[17px] font-semibold group-hover:underline" lang="es">De la petición al video</span>
+              <span class="text-[15px] text-kumo-subtle" lang="es">Español</span>
+            </span>
+          </a>
+        </li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="teams" aria-labelledby="teams-title" class="border-t border-kumo-line py-16 upto640:py-12">
+    <div
+      class="mx-auto w-full max-w-[1240px] px-10 upto640:px-5 grid grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] gap-16 upto900:grid-cols-1 upto900:gap-8"
+    >
+      <div class="flex flex-col gap-4">
+        <h2 id="teams-title" class="m-0 text-[24px] leading-8 font-bold tracking-tight">For a team: aula-cloud</h2>
+        <p class="m-0">Your whole team makes videos with Claude and keeps them in one place.</p>
+        <ul class="m-0 flex list-disc flex-col gap-2 pl-5 text-kumo-subtle">
+          <li>Each video has a link to share.</li>
+          <li>The team sees each change before it is published.</li>
+          <li>It is free, open source and self-hosted.</li>
+        </ul>
+        <a
+          class="text-accent underline decoration-accent/40 underline-offset-[0.2em] hover:decoration-accent self-start"
+          href="https://github.com/lucasavila00/aula/tree/main/packages/aula-cloud#readme">Read about aula-cloud</a>
+      </div>
+      <img
+        class="block h-auto w-full rounded-xl border border-page-fg-2/30"
+        src="{{cloud}}"
+        width="1400"
+        height="967"
+        loading="lazy"
+        alt="The home page of aula-cloud: the projects of a team, with their videos."
+      />
+    </div>
+  </section>
+</main>
