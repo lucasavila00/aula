@@ -89,7 +89,8 @@ async function startHost(cues: string): Promise<VideoHost> {
     requests.push(`${request.method ?? ""} ${kind}`);
     if (request.method === "PUT") {
       chapters.set(hash, body);
-      return void response.writeHead(204).end();
+      response.writeHead(204).end();
+      return;
     }
     const found = kind === "aula-cue" ? await fs.readFile(path.join(cues, hash)) : chapters.get(hash);
     if (found == null) response.writeHead(404).end("not found");
