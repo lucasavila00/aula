@@ -55,36 +55,44 @@ const commit = (repository: string): void => {
   run(repository, "git", "-c", "user.name=a", "-c", "user.email=a@example.com", "commit", "-qm", "a commit");
 };
 
-/** A repository in `folder` with one workspace. The two use two versions of the command `tool`, so npm
- * makes two node_modules folders. */
-async function repositoryIn(folder: string): Promise<string> {
+/** A commit of `files` in a new repository in `folder`: its folder. */
+async function repositoryIn(folder: string, files: Readonly<Record<string, string>>): Promise<string> {
   const repository = join(folder, "repository");
-  await mkdir(join(repository, "vendor"), { recursive: true });
-  for (const version of ["1.0.0", "2.0.0"]) {
-    const tool = join(folder, `tool-${version}`);
-    await write(join(tool, "package.json"), JSON.stringify({ name: "tool", version, bin: "tool.js" }));
-    await write(join(tool, "tool.js"), `#!/usr/bin/env node\nconsole.log("tool ${version}");\n`);
-    run(tool, "npm", "pack", "--pack-destination", join(repository, "vendor"));
-  }
-  const manifest = {
-    name: "videos",
-    private: true,
-    workspaces: ["kit"],
-    dependencies: { tool: "file:vendor/tool-1.0.0.tgz" },
-  };
-  await write(join(repository, "package.json"), JSON.stringify(manifest));
-  const kit = { name: "kit", version: "1.0.0", dependencies: { tool: "file:../vendor/tool-2.0.0.tgz" } };
-  await write(join(repository, "kit/package.json"), JSON.stringify(kit));
-  await write(join(repository, ".gitignore"), "node_modules/\n");
-  run(repository, "npm", "install", "--package-lock-only", "--offline", "--no-audit", "--no-fund");
+  for (const [path, text] of Object.entries(files)) await write(join(repository, path), text);
   run(repository, "git", "init", "-q");
   commit(repository);
   return repository;
 }
 
+/** The files of a repository with the workspace `kit`. The two use two versions of the command `tool`, so
+ * npm makes two node_modules folders. */
+const WORKSPACES = {
+  "package.json": JSON.stringify({
+    name: "videos",
+    private: true,
+    workspaces: ["kit"],
+    dependencies: { tool: "file:vendor/tool-1.0.0.tgz" },
+  }),
+  "kit/package.json": JSON.stringify({
+    name: "kit",
+    version: "1.0.0",
+    dependencies: { tool: "file:../vendor/tool-2.0.0.tgz" },
+  }),
+  ".gitignore": "node_modules/\n",
+};
+
 test("the archive has the node_modules of each workspace, and its tools run after the unpack", async () => {
   await using temp = await mkdtempDisposable(join(tmpdir(), "aula-packages-"));
-  const repository = await repositoryIn(temp.path);
+  const repository = await repositoryIn(temp.path, WORKSPACES);
+  await mkdir(join(repository, "vendor"));
+  for (const version of ["1.0.0", "2.0.0"]) {
+    const tool = join(temp.path, `tool-${version}`);
+    await write(join(tool, "package/package.json"), JSON.stringify({ name: "tool", version, bin: "tool.js" }));
+    await write(join(tool, "package/tool.js"), `#!/usr/bin/env node\nconsole.log("tool ${version}");\n`);
+    run(tool, "tar", "-czf", join(repository, `vendor/tool-${version}.tgz`), "package");
+  }
+  run(repository, "npm", "install", "--package-lock-only", "--offline", "--no-audit", "--no-fund");
+  commit(repository);
   const clean = join(temp.path, "clean");
   await cp(repository, clean, { recursive: true });
   run(repository, "npm", "ci", "--offline", "--no-audit", "--no-fund");
@@ -113,7 +121,7 @@ test("the archive has the node_modules of each workspace, and its tools run afte
 
 test("the key changes with each file that npm ci reads, with the image and with the repository", async () => {
   await using temp = await mkdtempDisposable(join(tmpdir(), "aula-packages-"));
-  const repository = await repositoryIn(temp.path);
+  const repository = await repositoryIn(temp.path, WORKSPACES);
   const key = (name: string, image: string) => packagesKey(MACHINE, repository, name, image);
   const first = await key("finance", IMAGE);
   expect(first).toMatch(/^packages\/finance\/[0-9a-f]{64}\.tar$/);
@@ -137,7 +145,7 @@ test("the key changes with each file that npm ci reads, with the image and with 
 
 test("a repository with its own install script has no key", async () => {
   await using temp = await mkdtempDisposable(join(tmpdir(), "aula-packages-"));
-  const repository = await repositoryIn(temp.path);
+  const repository = await repositoryIn(temp.path, WORKSPACES);
   await write(join(repository, "kit/package.json"), JSON.stringify({ name: "kit", scripts: { postinstall: "true" } }));
   commit(repository);
   expect(await packagesKey(MACHINE, repository, "finance", IMAGE)).toBeNull();
@@ -145,8 +153,8 @@ test("a repository with its own install script has no key", async () => {
 
 test("there is no tar when npm ci changed a file out of node_modules", async () => {
   await using temp = await mkdtempDisposable(join(tmpdir(), "aula-packages-"));
-  const repository = await repositoryIn(temp.path);
-  run(repository, "npm", "ci", "--offline", "--no-audit", "--no-fund");
+  const repository = await repositoryIn(temp.path, WORKSPACES);
+  await write(join(repository, "node_modules/tool/tool.js"), "");
   await write(join(repository, "made.txt"), "made by an install\n");
   expect(await packPackages(MACHINE, repository)).toBeNull();
 });
