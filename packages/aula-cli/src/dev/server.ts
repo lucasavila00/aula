@@ -240,13 +240,14 @@ export async function serve(
     ...Object.fromEntries(engine.site.isolationHeaders()),
     "Cache-Control": engine.site.cacheControl("", false),
   };
-  // The files of the site now: made when the server starts, and again after each change.
+  // The files of the site now: made when the server listens, and again after each change.
+  let site: Promise<Either<string, Site>> | null | undefined;
+  const current = (): Promise<Either<string, Site>> => (site ??= make(null));
   const watching = changes(capabilities, fixed, (paths) => {
     site = make(paths);
   });
-  let site = make(null);
   const files = async (): Promise<Either<string, Site["files"]>> => {
-    const made = await site;
+    const made = await current();
     return made._tag === "Right" ? { _tag: "Right", right: made.right.files } : made;
   };
   const server = await capabilities.listen(host, options.port, async (request) => {
@@ -258,6 +259,7 @@ export async function serve(
   });
   const open = `http://${engine.site.openHost(host)}:${String(server.port)}/`;
   const bindNote = host === "0.0.0.0" || host === "::" || host === "[::]" ? ` (listening on ${host})` : "";
+  void current();
   capabilities.log.out(`aula dev: open ${open} in a browser${bindNote} (Ctrl-C stops it)`);
   await options.stopped;
   // The watcher and the requests held open end with the server.
@@ -265,7 +267,7 @@ export async function serve(
   await server.close();
   // The initial build may still be in flight: finish it while the run is open, so it cannot
   // outlive the command and fail against a closed run.
-  await site;
+  await current();
 }
 
 /** The answer to `request` with all of `body`. */

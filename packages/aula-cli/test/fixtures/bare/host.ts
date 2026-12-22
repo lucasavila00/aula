@@ -1,7 +1,6 @@
 // A host of `run(args, host)` in a bare V8 context, for bare.test.ts:
 // `node --experimental-vm-modules host.ts <package> <arg> …` is `aula <arg> …`. The context has only
 // JavaScript, WebAssembly and the functions of `HOST` below.
-import { once } from "node:events";
 import * as fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -161,12 +160,7 @@ const host: Host = {
     watcher.on("error", () => changed(folder));
     return { close: () => watcher.close() };
   },
-  stopped: async () => {
-    const signaled = new AbortController();
-    const { signal } = signaled;
-    await Promise.race([once(process, "SIGINT", { signal }), once(process, "SIGTERM", { signal })]);
-    signaled.abort();
-  },
+  stopped: () => new Promise((resolve) => void process.once("SIGINT", () => resolve())),
   importModule: async (url, source) => (await importModule(url, source)).namespace,
 };
 

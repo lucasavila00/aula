@@ -9,7 +9,7 @@ import { stillClock } from "../fixtures/clock.ts";
 /** A clock whose timers fire when the test calls `pass()`, and a watcher that the test drives
  * with `touch()`. */
 function setup() {
-  let timers: { seconds: number; then: () => void }[] = [];
+  let timers: { seconds: number; fire: () => void }[] = [];
   const folders: string[] = [];
   const closed: string[] = [];
   let listener: ((path: string) => void) | null | undefined = null;
@@ -17,7 +17,7 @@ function setup() {
     clock: {
       ...stillClock,
       after: (seconds, then) => {
-        const timer = { seconds, then };
+        const timer = { seconds, fire: then };
         timers.push(timer);
         return { [Symbol.dispose]: () => void (timers = timers.filter((one) => one !== timer)) };
       },
@@ -45,7 +45,7 @@ function setup() {
     pass: () => {
       const due = timers;
       timers = [];
-      for (const { then } of due) then();
+      for (const { fire } of due) fire();
     },
   };
 }
