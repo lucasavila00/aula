@@ -24,8 +24,10 @@ interface Case {
   name: string;
   /** Makes the folder of the install. */
   make: (folder: string) => Promise<unknown>;
-  /** The script of the package manager. Null: it is not on the PATH. */
+  /** The script of the package manager, in place of `INSTALLS`. */
   script?: string | null | undefined;
+  /** True: no package manager is on the PATH. */
+  none?: boolean | null | undefined;
   mode?: number | null | undefined;
   args?: readonly string[] | null | undefined;
   /** The exit code of the install, and of the dry run. */
@@ -94,7 +96,7 @@ const CASES: readonly Case[] = [
     code: 1,
     has: "it stopped with exit code 1",
   },
-  { name: "no package manager", make: nothing, script: null, code: 1, has: "npm is not on the PATH" },
+  { name: "no package manager", make: nothing, none: true, code: 1, has: "npm is not on the PATH" },
   { name: "a package manager that does not run", make: nothing, mode: 0o644, code: 1, has: "cannot run npm: spawn" },
   { name: "a folder that is not there", make: nothing, args: ["--repository", "none"], code: 1, has: "error" },
   { name: "a file in place of the skills", make: file(SKILLS, ""), code: 1, has: "ENOENT" },
@@ -153,7 +155,7 @@ async function ran(one: Case, command: readonly [string, ...string[]], more: rea
   await fs.mkdir(folder);
   await one.make(folder);
   await fs.mkdir(bin);
-  if (one.script !== null) {
+  if (one.none !== true) {
     for (const manager of new Set(LOCKFILES.map(([, name]) => name)))
       await fs.writeFile(path.join(bin, manager), one.script ?? INSTALLS, { mode: one.mode ?? 0o755 });
   }
