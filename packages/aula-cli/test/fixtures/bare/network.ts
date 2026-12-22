@@ -95,22 +95,19 @@ export async function compareNetwork(host: Command): Promise<void> {
     path.join(good, "theme.ts"),
     'export default { narration: { narrator: "cloud-aura2/pandora" } };\n',
   );
-  /** Runs `aula <args>` both ways, with the asset cache `cache` and the variables `more`: the same result,
-   * and the same requests. */
+  /** Runs `aula <args>` both ways, with the asset cache `cache` and the proxy `proxy`: the same result, and
+   * the same requests. */
   const both = async (
     args: readonly string[],
     cache: string,
-    more: Readonly<Record<string, string>> = {},
+    proxy?: string | null | undefined,
   ): Promise<Ran & { requests: string[] }> => {
     const name = `aula ${args.join(" ")}`;
     const given = { cwd: good, out, input: "" };
-    const expected = await ran(NODE_CLI, args, { ...given, env: { AULA_CACHE: cache, ...more } });
+    const env = { AULA_CACHE: cache, ...(proxy == null ? {} : { NODE_USE_ENV_PROXY: "1", HTTP_PROXY: proxy }) };
+    const expected = await ran(NODE_CLI, args, { ...given, env });
     const requests = server.taken();
-    compareRan(
-      name,
-      await ran(host, args, { ...given, env: { AULA_CACHE: cache, ...more, ...NO_PROGRAMS } }),
-      expected,
-    );
+    compareRan(name, await ran(host, args, { ...given, env: { ...env, ...NO_PROGRAMS } }), expected);
     assert.deepEqual(server.taken(), requests, `the requests of ${name}`);
     return { ...expected, requests };
   };
@@ -123,7 +120,7 @@ export async function compareNetwork(host: Command): Promise<void> {
   const copied = await both(["build", path.join(out, "site"), "--copy-cdn"], cold);
   assert.equal(copied.code, 0);
   await setCloud(PROXIED);
-  const proxied = await both(["check"], cold, { NODE_USE_ENV_PROXY: "1", HTTP_PROXY: server.url });
+  const proxied = await both(["check"], cold, server.url);
   assert.deepEqual([proxied.code, proxied.stderr], [0, ""]);
   assert.match(proxied.requests[0] ?? "", /^GET http:\/\/cloud\.test\/aula-cdn\/\S+ aula $/);
   await setCloud(server.url);
