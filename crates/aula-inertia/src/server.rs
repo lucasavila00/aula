@@ -93,9 +93,16 @@ type Answer = Pin<Box<dyn Future<Output = Reply> + Send>>;
 /// The handler of a page, with the parameters of its path.
 type Run<A> = Box<dyn FnOnce(A, Request) -> Answer + Send>;
 
+/// A page of the web app: its path, its component, and its handler for a path that matches.
+struct Shown<A> {
+    path: &'static str,
+    component: &'static str,
+    run: Box<dyn Fn(&str) -> Option<Run<A>> + Send + Sync>,
+}
+
 /// The pages and the actions of a web app, with their handlers.
 pub struct Inertia<A> {
-    pages: Vec<Box<dyn Fn(&str) -> Option<Run<A>> + Send + Sync>>,
+    pages: Vec<Shown<A>>,
     actions: HashMap<&'static str, Box<dyn Fn(A, Request, Value) -> Answer + Send + Sync>>,
 }
 
@@ -133,7 +140,7 @@ impl<A: App> Inertia<A> {
         params.sort_unstable();
         assert_eq!(fields, params, "the parameters of {path} are the fields of its type");
         needed::<S>();
-        self.pages.push(Box::new(move |pathname| {
+        let run = move |pathname: &str| -> Option<Run<A>> {
             let texts =
                 matches(path, pathname)?.into_iter().map(|(name, text)| (name.to_owned(), text));
             let params = read_texts::<P>(texts).ok()?;
@@ -150,7 +157,8 @@ impl<A: App> Inertia<A> {
                         .map_or_else(|reply| reply, |props| shown(&props, url))
                 })
             }))
-        }));
+        };
+        self.pages.push(Shown { path, component: T::COMPONENT, run: Box::new(run) });
         self
     }
 
@@ -178,6 +186,11 @@ impl<A: App> Inertia<A> {
         };
         self.actions.insert(action.path, Box::new(run));
         self
+    }
+
+    /// The path and the component of each page, for a test that compares them with those of the client.
+    pub fn pages(&self) -> impl Iterator<Item = (&'static str, &'static str)> {
+        self.pages.iter().map(|page| (page.path, page.component))
     }
 
     /// The answer of the page or the action at the path of `request`, or `None` when it is no path of the
@@ -213,7 +226,7 @@ impl<A: App> Inertia<A> {
                 Ok(body) => action(app.clone(), request.clone(), body).await,
                 Err(error) => Reply(Kind::Refused(error.to_string())),
             }
-        } else if let Some(run) = self.pages.iter().find_map(|page| page(pathname)) {
+        } else if let Some(run) = self.pages.iter().find_map(|page| (page.run)(pathname)) {
             if let Err(reply) = app.guard(request).await {
                 return self.reply(app, request, reply).await.map(Some);
             }

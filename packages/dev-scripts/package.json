@@ -13,6 +13,7 @@
     "aula-engine": "workspace:*",
     "aula-music": "workspace:*",
     "aula-project": "workspace:*",
+    "aula-ui": "workspace:*",
     "aula-video": "workspace:*",
     "aula-voice": "workspace:*",
     "es-check": "^9.9.1",

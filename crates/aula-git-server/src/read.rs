@@ -10,6 +10,7 @@ use std::{fs, io};
 
 use gix::object::Kind;
 use gix::object::tree::EntryKind;
+use gix::objs::{CommitRef, TreeRef};
 
 use crate::git::{BRANCH, MAIN};
 use crate::ids::{CommitId, RepositoryId};
@@ -168,10 +169,10 @@ pub struct Entry {
     pub kind: EntryType,
 }
 
-/// A repository, open to read.
+/// A repository, open to read. More than one thread can use it.
 pub struct Repository {
     pub(crate) folder: PathBuf,
-    git: gix::Repository,
+    git: gix::ThreadSafeRepository,
 }
 
 impl Repositories {
@@ -195,7 +196,8 @@ impl Repositories {
         let Some(folder) = self.find(repository) else { return Ok(None) };
         // No configuration of the machine or the user, and no environment.
         let options = gix::open::Options::isolated().open_path_as_is(true);
-        let git = gix::open_opts(&folder, options).map_err(io::Error::other)?;
+        let git =
+            gix::ThreadSafeRepository::open_opts(&folder, options).map_err(io::Error::other)?;
         Ok(Some(Repository { folder, git }))
     }
 }
@@ -203,7 +205,8 @@ impl Repositories {
 impl Repository {
     /// The refs.
     pub fn refs(&self) -> io::Result<Refs> {
-        let references = self.git.references().map_err(io::Error::other)?;
+        let git = self.git.to_thread_local();
+        let references = git.references().map_err(io::Error::other)?;
         let mut refs = BTreeMap::new();
         for reference in references.all().map_err(io::Error::other)? {
             let reference = reference.map_err(io::Error::other)?;
@@ -216,10 +219,9 @@ impl Repository {
 
     /// The commit `id`.
     pub fn commit(&self, id: &CommitId) -> io::Result<Option<Commit>> {
-        let object = self.object(id.as_str())?.filter(|object| object.kind == Kind::Commit);
-        let Some(object) = object else { return Ok(None) };
-        let commit = object.into_commit();
-        let commit = commit.decode().map_err(io::Error::other)?;
+        let Some((Kind::Commit, data)) = self.object(id.as_str())? else { return Ok(None) };
+        let commit =
+            CommitRef::from_bytes(&data, gix::hash::Kind::Sha1).map_err(io::Error::other)?;
         let message = commit.message.to_string();
         Ok(Some(Commit {
             id: id.clone(),
@@ -285,13 +287,16 @@ impl Repository {
 
     /// The entries of the folder `id`, in the order of git. The id of a commit gives its root folder.
     pub fn tree(&self, id: &str) -> io::Result<Option<Vec<Entry>>> {
-        let Some(object) = self.object(id)? else { return Ok(None) };
-        let tree = match object.kind {
-            Kind::Commit => object.into_commit().tree().map_err(io::Error::other)?,
-            Kind::Tree => object.into_tree(),
-            Kind::Blob | Kind::Tag => return Ok(None),
+        let data = match self.object(id)? {
+            Some((Kind::Tree, data)) => data,
+            Some((Kind::Commit, _)) => {
+                let commit = CommitId::parse(id).map_or(Ok(None), |id| self.commit(&id))?;
+                return commit.map_or(Ok(None), |commit| self.tree(&commit.tree));
+            }
+            _ => return Ok(None),
         };
-        let entries = tree.decode().map_err(io::Error::other)?.entries;
+        let tree = TreeRef::from_bytes(&data, gix::hash::Kind::Sha1).map_err(io::Error::other)?;
+        let entries = tree.entries;
         let entries = entries.iter().map(|entry| {
             let (mode, kind) = match entry.mode.kind() {
                 EntryKind::Tree => ("40000", EntryType::Tree),
@@ -307,8 +312,8 @@ impl Repository {
 
     /// The bytes of the file with the object `id`.
     pub fn blob(&self, id: &str) -> io::Result<Option<Vec<u8>>> {
-        let object = self.object(id)?.filter(|object| object.kind == Kind::Blob);
-        Ok(object.map(|object| object.detach().data))
+        let object = self.object(id)?.filter(|(kind, _)| *kind == Kind::Blob);
+        Ok(object.map(|(_, data)| data))
     }
 
     /// The folder at `path` of a branch or of a commit id: the id of its tree. An empty path is the
@@ -346,9 +351,12 @@ impl Repository {
         }
     }
 
-    fn object(&self, id: &str) -> io::Result<Option<gix::Object<'_>>> {
+    /// The kind and the bytes of the object `id`.
+    fn object(&self, id: &str) -> io::Result<Option<(Kind, Vec<u8>)>> {
         let Ok(id) = gix::ObjectId::from_hex(id.as_bytes()) else { return Ok(None) };
-        self.git.try_find_object(id).map_err(io::Error::other)
+        let git = self.git.to_thread_local();
+        let object = git.try_find_object(id).map_err(io::Error::other)?;
+        Ok(object.map(|object| (object.kind, object.detach().data)))
     }
 }
 

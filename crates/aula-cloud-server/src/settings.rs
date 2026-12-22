@@ -27,6 +27,8 @@ struct File {
 pub struct Origin {
     /// For example `https://videos.example.com`.
     pub url: String,
+    /// The URL of its path `/`.
+    pub root: Url,
     /// The `Host` header of its requests, for example `videos.example.com` or `localhost:8787`.
     pub host: String,
 }
@@ -36,7 +38,7 @@ impl Origin {
         let origin = url.origin().ascii_serialization();
         let host = origin.strip_prefix("https://").or_else(|| origin.strip_prefix("http://"));
         let host = host.ok_or_else(|| format!("{url} is not an http or https URL"))?.to_owned();
-        Ok(Self { url: origin, host })
+        Ok(Self { root: Url::parse(&origin)?, url: origin, host })
     }
 
     /// Whether browsers reach it with TLS.
