@@ -6,13 +6,16 @@
 //! | `/r/<repository>/@<commit>/<video>/` | The video of the build of a commit |
 //! | `/r/<repository>/@<commit>/` | The first page of the site of that build |
 
+use aula_cloud_build::Root;
 use aula_git_server::CommitId;
 use aula_inertia::{Reply, Request, redirect};
 
 use super::WebApp;
 use super::drafts::whole;
-use super::props::{SiteRoot, VideoPath, VideoProps, VideoQuery};
+use super::props::{VideoPath, VideoProps, VideoQuery};
 use super::view::{View, missing, project_href};
+use crate::answer::Failure;
+use crate::grants::frame_url;
 use crate::records::current;
 use crate::server::Server;
 use crate::stored::End;
@@ -46,13 +49,13 @@ pub async fn video(
         if commit.is_none() {
             return Err(redirect(project_href(repository)));
         }
-        if site.site.root != SiteRoot::Video {
+        if site.site.root != Root::Video {
             return Ok(VideoProps {
                 bar: view.bar_of_project(repository),
                 repository: repository.to_owned(),
                 video: String::new(),
                 title: project.name,
-                frame: app.server.frame(build.site.as_deref(), "", None),
+                frame: app.server.frame(build.site.as_deref(), "", None).await?,
             });
         }
         site.videos.first()
@@ -72,7 +75,7 @@ pub async fn video(
         repository: repository.to_owned(),
         video: known.id.clone(),
         title: known.title.clone(),
-        frame: app.server.frame(build.site.as_deref(), &known.page, start),
+        frame: app.server.frame(build.site.as_deref(), &known.page, start).await?,
     })
 }
 
@@ -85,11 +88,14 @@ fn split(path: &str) -> (Option<CommitId>, &str) {
 }
 
 impl Server {
-    /// The URL of a page of a site on the media origin.
-    fn frame(&self, site: Option<&str>, page: &str, start: Option<usize>) -> String {
-        let media = &self.settings.media.url;
-        let site = site.unwrap_or_default();
-        let start = start.map(|start| format!("?t={start}")).unwrap_or_default();
-        format!("{media}/s/{site}/{page}{start}")
+    /// The URL of a page of a site on the media origin, with a grant: the browser uses it one time.
+    async fn frame(
+        &self,
+        site: Option<&str>,
+        page: &str,
+        start: Option<usize>,
+    ) -> Result<String, Failure> {
+        let url = frame_url(self, site.unwrap_or_default(), page).await?;
+        Ok(start.map_or_else(|| url.clone(), |start| format!("{url}&t={start}")))
     }
 }

@@ -1,0 +1,122 @@
+//! The players: `npm/<aula version>/<path>` of the store, one for each version of aula.
+//!
+//! The server copies a player from npm, and takes nothing of it from a build: the code of a repository
+//! cannot change it. The package.json of `@beff/aula-cli` lists the files (`aulaPlayer` of
+//! `docs/contracts/build-play.md`). The record `npm/<aula version>.json` is written last: with it, the
+//! store has the whole player.
+
+use std::collections::BTreeMap;
+use std::fs::File;
+use std::io::{BufReader, Read as _};
+use std::path::Path;
+
+use aula_cloud_build::{Failure, REGISTRY, download};
+use flate2::read::MultiGzDecoder;
+use serde::Deserialize;
+use serde_json::json;
+use sha2::{Digest as _, Sha256};
+use tar::Archive;
+use tokio::task::spawn_blocking;
+use url::Url;
+
+use crate::files::Files;
+use crate::making::{failed, stopped};
+use crate::server::Server;
+
+const PACKAGE: &str = "@beff/aula-cli";
+/// The most bytes of the package, with no compression.
+const LARGEST: u64 = 200_000_000;
+
+/// What npm says of a version.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Package {
+    dist: Dist,
+    aula_player: Player,
+}
+
+#[derive(Deserialize)]
+struct Dist {
+    tarball: String,
+}
+
+#[derive(Deserialize)]
+struct Player {
+    /// The path of the page of the lite player.
+    lite: String,
+    /// Each file by its path in the player.
+    files: BTreeMap<String, Place>,
+}
+
+#[derive(Deserialize)]
+struct Place {
+    /// The path of the file in the package.
+    file: String,
+    sha256: String,
+}
+
+fn record(version: &str) -> String {
+    format!("npm/{version}.json")
+}
+
+/// The key of the file `path` of the player of aula `version`.
+pub fn key(version: &str, path: &str) -> String {
+    format!("npm/{version}/{path}")
+}
+
+/// Makes sure that the store has the player of aula `version`.
+pub async fn store(server: &Server, version: &str) -> Result<(), Failure> {
+    if server.files.has(&record(version)) {
+        return Ok(());
+    }
+    let npm =
+        |path: &str| Url::parse(&format!("{}{path}", server.settings.sources.npm)).map_err(stopped);
+    let folder = server.files.work()?;
+    let about = folder.path().join("package.json");
+    download(&server.install.http, &npm(&format!("{PACKAGE}/{version}"))?, &about, |_| ()).await?;
+    let package: Package = serde_json::from_slice(&std::fs::read(about)?).map_err(|error| {
+        failed(format!("{PACKAGE}@{version} does not list its player: {error}"))
+    })?;
+    let Some(tarball) = package.dist.tarball.strip_prefix(REGISTRY) else {
+        return Err(failed(format!("{PACKAGE}@{version} is not in {REGISTRY}")));
+    };
+    let archive = folder.path().join("package.tgz");
+    download(&server.install.http, &npm(tarball)?, &archive, |_| ()).await?;
+    let (files, version) = (server.files.clone(), version.to_owned());
+    spawn_blocking(move || unpack(&files, &archive, &version, package.aula_player))
+        .await
+        .map_err(stopped)?
+}
+
+/// Keeps each file of `player` that `archive` has, then the record.
+fn unpack(files: &Files, archive: &Path, version: &str, player: Player) -> Result<(), Failure> {
+    let mut wanted = player.files;
+    let plain = MultiGzDecoder::new(BufReader::new(File::open(archive)?)).take(LARGEST);
+    for entry in Archive::new(plain).entries()? {
+        let mut entry = entry?;
+        let path = entry.path()?.into_owned();
+        let Ok(path) = path.strip_prefix("package") else { continue };
+        let places: Vec<_> =
+            wanted.extract_if(.., |_, place| Path::new(&place.file) == path).collect();
+        if places.is_empty() {
+            continue;
+        }
+        let mut bytes = Vec::new();
+        entry.read_to_end(&mut bytes)?;
+        let hash = format!("{:x}", Sha256::digest(&bytes));
+        for (place, Place { file, sha256 }) in places {
+            if hash != sha256 {
+                return Err(failed(format!(
+                    "{file} of {PACKAGE}@{version} does not have its SHA-256"
+                )));
+            }
+            files.write(&key(version, &place), &bytes)?;
+        }
+    }
+    if let Some(Place { file, .. }) = wanted.values().next() {
+        return Err(failed(format!("the archive of {PACKAGE}@{version} has no {file}")));
+    }
+    files.write(&record(version), json!({ "lite": player.lite }).to_string().as_bytes())?;
+    println!("{}", json!({ "message": "aula-cloud store player", "aula": version }));
+    Ok(())
+}

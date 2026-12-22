@@ -2,11 +2,12 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
+use std::num::NonZeroU32;
 use std::path::Path;
 use std::process::Command;
 use std::sync::Arc;
 
-use aula_git_server::{CommitId, Publish, Repositories, RepositoryId};
+use aula_git_server::{CommitId, Publish, RepositoryId};
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, Response, StatusCode, header};
 use serde::Deserialize;
@@ -17,9 +18,8 @@ use tower::ServiceExt as _;
 use url::Url;
 
 use super::{PAGES, props};
-use crate::files::Files;
 use crate::server::{Server, router};
-use crate::settings::{Origin, Settings};
+use crate::settings::{Limits, Origin, Settings, Sources};
 use crate::web_app::WebApp;
 
 /// The pages, the components and the fields of their data that the web app declares. The test of
@@ -80,33 +80,30 @@ impl Install {
             root: Url::parse(url).unwrap(),
         };
         let (data, builds) = (folder.path().join("data"), folder.path().join("builds"));
-        let repositories = data.join("repositories");
-        fs::create_dir_all(&repositories).unwrap();
         fs::create_dir(folder.path().join("work")).unwrap();
         let app = origin("http://app.test");
-        let server = Server {
-            database: crate::database::open(&data).await.unwrap(),
-            files: Files::open(&builds).unwrap(),
-            repositories: Repositories::open(&repositories, app.root.clone()).unwrap(),
-            http: reqwest::Client::new(),
-            web_app: WebApp {
-                folder: folder.path().join("app"),
-                version: "2.0.0".to_owned(),
-                aula: "1.10.0".to_owned(),
-                commit: "f".repeat(40),
-                document: "<html><!--page--></html>".to_owned(),
-            },
-            settings: Settings {
-                app,
-                media: origin("http://media.test"),
-                issuer: "http://issuer.test".to_owned(),
-                client_id: "aula".to_owned(),
-                client_secret: "secret".to_owned(),
-                language: "en".to_owned(),
-                data,
-                builds,
-            },
+        let web_app = WebApp {
+            folder: folder.path().join("app"),
+            version: "2.0.0".to_owned(),
+            aula: "1.10.0".to_owned(),
+            commit: "f".repeat(40),
+            document: "<html><!--page--></html>".to_owned(),
         };
+        let one = NonZeroU32::MIN;
+        let settings = Settings {
+            app,
+            media: origin("http://media.test"),
+            issuer: "http://issuer.test".to_owned(),
+            client_id: "aula".to_owned(),
+            client_secret: "secret".to_owned(),
+            data,
+            builds,
+            language: "en".to_owned(),
+            speech: Url::parse("http://speech.test").unwrap(),
+            limits: Limits { builds_per_person_per_hour: one, builds_at_once: one },
+            sources: Sources::default(),
+        };
+        let server = Server::open(settings, web_app).await.unwrap();
         let id = format!("{:x}", Sha256::digest("ana"));
         sqlx::query(r#"INSERT INTO sessions (id, "user", email, expires_at) VALUES (?, ?, ?, ?)"#)
             .bind(id)
@@ -116,7 +113,7 @@ impl Install {
             .execute(&server.database)
             .await
             .unwrap();
-        Self { server: Arc::new(server), folder }
+        Self { server, folder }
     }
 
     async fn sql(&self, text: &'static str) {
@@ -162,6 +159,7 @@ impl Install {
         let video = json!({
             "id": "bonds", "title": "Bonds", "description": null, "chapters": count,
             "page": "bonds/", "thumbnail": "bonds-0123456789abcdef.png",
+            "narrator": "nova", "preNarrators": [],
         });
         let result = json!({
             "state": "passed", "site": site, "videos": ["bonds"],
@@ -351,8 +349,10 @@ async fn a_project_with_a_version_and_a_draft() {
 
     // The video links.
     let (_, props) = install.page("/r/finance/bonds/?t=5").await;
-    let frame = format!("http://media.test/s/{}/bonds/?t=5", &main[..8]);
-    assert_eq!((&props["title"], &props["frame"]), (&json!("Bonds"), &json!(frame)));
+    assert_eq!(props["title"], "Bonds");
+    let frame = props["frame"].as_str().unwrap();
+    let start = format!("http://media.test/s/{}/bonds/?grant=", &main[..8]);
+    assert!(frame.starts_with(&start) && frame.ends_with("&t=5"), "{frame}");
     let (_, props) = install.page(&format!("/r/finance/@{second}/")).await;
     assert_eq!((&props["video"], &props["title"]), (&json!(""), &json!("Finance course")));
     assert_eq!(install.get("/r/finance/").await.0, StatusCode::SEE_OTHER);

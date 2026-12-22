@@ -1,0 +1,81 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT newest.repository, newest.branch, newest.\"commit\", newest.n, newest.state,\n             EXISTS (SELECT 1 FROM archived_repositories archived\n               WHERE archived.repository = newest.repository) AS \"archived!: bool\"\n           FROM builds asked JOIN builds newest\n             ON newest.repository = asked.repository AND newest.\"commit\" = asked.\"commit\"\n           WHERE asked.id = ? ORDER BY newest.n DESC LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "name": "repository",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "builds",
+            "name": "repository"
+          }
+        }
+      },
+      {
+        "name": "branch",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "builds",
+            "name": "branch"
+          }
+        }
+      },
+      {
+        "name": "commit",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "builds",
+            "name": "commit"
+          }
+        }
+      },
+      {
+        "name": "n",
+        "ordinal": 3,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "builds",
+            "name": "n"
+          }
+        }
+      },
+      {
+        "name": "state",
+        "ordinal": 4,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "builds",
+            "name": "state"
+          }
+        }
+      },
+      {
+        "name": "archived!: bool",
+        "ordinal": 5,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "315f6f547ea37e1c3bc71b24605f70795c988509410364ec2adea0c3e2b0b5ff"
+}

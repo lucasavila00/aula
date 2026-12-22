@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE builds SET state = 'running' WHERE id = ? AND state = 'queued'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "bcc8cabb7557aaccb7a30dd7d7dc9b25f6bbc2870bea957bced4f607ab237ead"
+}

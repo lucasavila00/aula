@@ -18,7 +18,8 @@
 //!   -v aula-cloud-data:/data -v aula-cloud-builds:/builds aula-cloud
 //! ```
 //!
-//! `example/aula-cloud.jsonc` has each setting. The two origins, `app` and `media`, go to the same
+//! `example/aula-cloud.jsonc` has each setting. aula-cloud supports only English for now: the server does
+//! not start with another `language`. The two origins, `app` and `media`, go to the same
 //! port: the server tells them apart by the `Host` header, so a proxy in front of it must keep that
 //! header.
 //!
@@ -32,7 +33,13 @@
 //! | `data` | `aula-cloud.sqlite` | The database. |
 //! | `data` | `repositories/<project>.git` | The git repository of each project. |
 //! | `builds` | `files/<key>` | The files that never change. The keys are those of `docs/contracts/stored-data.md`. |
-//! | `builds` | `tmp/` | The files that are being written. |
+//! | `builds` | `programs/aula-<version>` | The aula program of each version that a repository pins. |
+//! | `builds` | `tmp/` | The files that are being written, and the work folder of each build. |
+//!
+//! # The builds
+//!
+//! `src/builds.rs` is the queue, `src/making.rs` makes one build, and `src/media.rs` serves it. The
+//! server that speaks the cloud voices is another program: `speech` of the settings has its URL.
 //!
 //! # Change a query or a table
 //!
@@ -51,37 +58,46 @@
 //! `src/pages/tests.rs` sends the requests of the web app to a project with a version and a draft. It also
 //! compares the pages with those that the web app declares (`packages/aula-cloud-core/src/app.ts`).
 //!
+//! `src/builds/tests.rs` builds a repository from the push to the player. It starts `target/aula`: run
+//! `pnpm build:aula` first, then `pnpm test cloud-build`.
+//!
 //! The browser tests run the image: the Playwright project `cloud-server-chromium`
 //! (`packages/web-tests`). `cloud.spec.ts` is one spec for the Worker and for this server. It stops
 //! after the step `LAST_STEP` of `cloud-setup.ts` here.
 
 mod answer;
 mod artifacts;
+mod builds;
+mod cdn;
 mod database;
 mod files;
 mod git;
+mod grants;
 mod issuer;
+mod making;
 mod mcp;
+mod media;
 mod oauth;
 mod pages;
+mod players;
 mod records;
 mod server;
 mod session;
 mod settings;
+mod sites;
+mod speech;
+mod steps;
 mod stored;
 mod web_app;
 
+use std::env;
 use std::path::PathBuf;
 use std::process::ExitCode;
-use std::sync::Arc;
-use std::{env, fs};
 
-use aula_git_server::Repositories;
 use tokio::net::TcpListener;
 use tokio::signal::unix::{SignalKind, signal};
 
 use crate::answer::Failure;
-use crate::files::Files;
 use crate::server::{Server, router};
 use crate::settings::Settings;
 use crate::web_app::WebApp;
@@ -105,18 +121,11 @@ fn main() -> ExitCode {
 async fn run() -> Result<(), Failure> {
     let path = env::args_os().nth(1).ok_or("usage: aula-cloud-server <settings file>")?;
     let settings = Settings::read(&PathBuf::from(path))?;
-    fs::create_dir_all(&settings.data)?;
-    let database = database::open(&settings.data).await?;
-    let files = Files::open(&settings.builds)?;
-    let http = reqwest::Client::builder().redirect(reqwest::redirect::Policy::none()).build()?;
-    let folder = settings.data.join("repositories");
-    fs::create_dir_all(&folder)?;
-    let repositories = Repositories::open(&folder, settings.app.root.clone())?;
     // The image has the web app next to the program.
     let program = env::current_exe()?;
     let web_app = WebApp::read(program.parent().ok_or("the program has no folder")?)?;
-    let server = Arc::new(Server { settings, database, files, repositories, http, web_app });
-    server.name_new_drafts().await?;
+    let server = Server::open(settings, web_app).await?;
+    server.take_lost_pushes().await?;
     let app = router(&server)?;
     let mut stop = signal(SignalKind::terminate())?;
     let mut interrupt = signal(SignalKind::interrupt())?;

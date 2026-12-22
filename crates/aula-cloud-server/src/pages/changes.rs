@@ -2,7 +2,6 @@
 //! the links.
 
 use aula_git_server::Version;
-use aula_inertia::Reply;
 use serde::Deserialize;
 
 use super::props::{
@@ -10,6 +9,7 @@ use super::props::{
     ParagraphChange, VideoChange,
 };
 use super::view::{Project, reading, video_at};
+use crate::answer::Failure;
 use crate::records::current;
 use crate::server::Server;
 use crate::stored::{End, Snapshot, SnapshotChapter};
@@ -63,7 +63,7 @@ impl Server {
         commit: &str,
         version: Option<&Version>,
         href: impl Fn(&str) -> Option<String>,
-    ) -> Result<Option<Changes>, Reply> {
+    ) -> Result<Option<Changes>, Failure> {
         let shown = version.map_or(commit, |version| version.source.as_str());
         let Some(head) = self.snapshot(&project.id, shown).await? else { return Ok(None) };
         let base = base_of(project, versions, commit)?;
@@ -94,7 +94,7 @@ impl Server {
     }
 
     /// The snapshot of the current build of a commit.
-    async fn snapshot(&self, repository: &str, commit: &str) -> Result<Option<Snapshot>, Reply> {
+    async fn snapshot(&self, repository: &str, commit: &str) -> Result<Option<Snapshot>, Failure> {
         let builds = self.builds_of(repository, commit).await?;
         let Some(build) = current(&builds) else { return Ok(None) };
         Ok(match self.result(build)?.map(|result| result.end) {
@@ -221,6 +221,6 @@ pub fn changes_line(changes: &Changes) -> String {
     format!("{count}: {}.", parts.collect::<Vec<_>>().join(", "))
 }
 
-fn plural(count: usize, one: &str, many: &str) -> String {
+pub fn plural(count: usize, one: &str, many: &str) -> String {
     format!("{count} {}", if count == 1 { one } else { many })
 }

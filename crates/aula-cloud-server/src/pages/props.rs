@@ -248,7 +248,7 @@ data! {
         pub title: String,
         pub link: String,
     }
-    #[derive(Copy, PartialEq, sqlx::Type)]
+    #[derive(Copy, Debug, PartialEq, sqlx::Type)]
     #[sqlx(rename_all = "lowercase")]
     pub enum BuildState { Accepted, Queued, Running, Passed, Failed, Refused, Stopped }
     #[derive(Deserialize)]

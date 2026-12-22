@@ -1,23 +1,28 @@
 //! The routes of the two origins.
 
-use std::io;
 use std::sync::Arc;
+use std::time::Duration;
+use std::{fs, io};
 
+use aula_cloud_build::{Install, Limits};
 use aula_git_server::Repositories;
 use axum::Router;
 use axum::extract::Request;
-use axum::http::{HeaderValue, StatusCode, header};
+use axum::http::{HeaderValue, header};
 use axum::middleware;
 use axum::response::Response;
 use axum::routing::any;
+use reqwest::Client;
+use reqwest::redirect::Policy;
 use sqlx::SqlitePool;
+use tokio::sync::{Notify, Semaphore};
 use tower::ServiceExt as _;
 
-use crate::answer::{ISOLATION, text};
+use crate::answer::{Failure, ISOLATION};
 use crate::files::Files;
 use crate::settings::Settings;
 use crate::web_app::{self, WebApp};
-use crate::{artifacts, git, oauth, pages, session};
+use crate::{artifacts, builds, cdn, database, git, media, oauth, pages, session};
 
 /// What a route needs of the install.
 pub struct Server {
@@ -29,6 +34,56 @@ pub struct Server {
     /// The network.
     pub http: reqwest::Client,
     pub web_app: WebApp,
+    /// What is the same for each build.
+    pub install: Install,
+    /// The slots of `buildsAtOnce`.
+    pub slots: Arc<Semaphore>,
+    /// Tells who waits that a build ended.
+    pub ended: Notify,
+}
+
+/// The most memory of a run of the aula program.
+const MEMORY: u64 = 4 << 30;
+/// The most time of a run of the aula program.
+const TIME: Duration = Duration::from_secs(15 * 60);
+
+impl Server {
+    /// The server of `settings`, and its folders. The builds that ran when it stopped are ended.
+    pub async fn open(settings: Settings, web_app: WebApp) -> Result<Arc<Self>, Failure> {
+        fs::create_dir_all(&settings.data)?;
+        let database = database::open(&settings.data).await?;
+        let files = Files::open(&settings.builds)?;
+        let folder = settings.data.join("repositories");
+        fs::create_dir_all(&folder)?;
+        let repositories = Repositories::open(&folder, settings.app.root.clone())?;
+        let programs = settings.builds.join("programs");
+        fs::create_dir_all(&programs)?;
+        let http = Client::builder().redirect(Policy::none()).build()?;
+        let install = Install {
+            // The release of a program redirects.
+            http: Client::new(),
+            registry: settings.sources.npm.clone(),
+            releases: settings.sources.releases.clone(),
+            programs,
+            app: settings.app.root.clone(),
+            language: settings.language.clone(),
+            limits: Limits { memory: MEMORY, time: TIME },
+        };
+        let slots = Arc::new(Semaphore::new(settings.limits.builds_at_once.get() as usize));
+        let server = Self {
+            settings,
+            database,
+            files,
+            repositories,
+            http,
+            web_app,
+            install,
+            slots,
+            ended: Notify::new(),
+        };
+        builds::stop_interrupted(&server).await?;
+        Ok(Arc::new(server))
+    }
 }
 
 /// All the routes.
@@ -43,10 +98,12 @@ pub fn router(server: &Arc<Server>) -> io::Result<Router> {
         .layer(middleware::map_response(isolated))
         .with_state(server.clone());
     let app = pages.merge(oauth::router(server)).merge(git::router(server)?);
-    let media = Router::new().fallback(missing);
+    let media = Router::new().fallback(media::answer).with_state(server.clone());
     // The two origins are one server: the `Host` header tells them apart.
     let host = server.settings.media.host.clone();
     let origins = Router::new()
+        .route("/aula-cdn/{*key}", any(cdn::file))
+        .with_state(server.clone())
         .fallback(async move |request: Request| {
             let asked = request.headers().get(header::HOST);
             let origin =
@@ -71,8 +128,4 @@ async fn checked_again(mut answer: Response) -> Response {
     let again = HeaderValue::from_static(aula_cdn::cache_control("", true));
     answer.headers_mut().entry(header::CACHE_CONTROL).or_insert(again);
     answer
-}
-
-async fn missing() -> Response {
-    text(StatusCode::NOT_FOUND, "not found")
 }

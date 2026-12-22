@@ -1,0 +1,122 @@
+//! Makes a build: the site with the build runner (`crates/aula-cloud-build`), what the store keeps of
+//! it, and its audio.
+
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::{fs, io};
+
+use aula_cloud_build::{Commit, Failure, Metadata, MissingCue, Site, State, build};
+use futures_util::future::try_join_all;
+use sha2::{Digest as _, Sha256};
+use tokio::task::spawn_blocking;
+
+use crate::builds::Order;
+use crate::files::Files;
+use crate::server::Server;
+use crate::steps::Steps;
+use crate::stored::End;
+use crate::{cdn, players, sites, speech};
+
+/// Makes the build of `order`. Everything that its players ask for is in the store when it passes.
+pub async fn make(server: &Arc<Server>, order: &Order, steps: &mut Steps) -> Result<End, Failure> {
+    let work = server.files.work()?;
+    let repository = server.settings.data.join(format!("repositories/{}.git", order.repository));
+    let commit = Commit { repository: &repository, id: order.commit.as_str() };
+    steps.close();
+    let report = build(&server.install, commit, work.path(), |step| steps.say(step.name())).await;
+    steps.add(&report.steps);
+    let site = report.result?;
+    let narrators = speech::picks(&site.metadata).map_err(failed)?;
+    let snapshot = serde_json::from_value(site.metadata.snapshot.clone())
+        .map_err(|error| failed(format!("the snapshot of the build is wrong: {error}")))?;
+    let cues = site.cues()?;
+
+    steps.next("hosted files");
+    let files = site.metadata.cdn.iter();
+    try_join_all(files.map(|file| cdn::mirror(server, &file.key, &file.sha256)))
+        .await
+        .map_err(|failure| within("hosted files", failure))?;
+
+    steps.next("store");
+    players::store(server, &site.metadata.aula)
+        .await
+        .map_err(|failure| within("the player", failure))?;
+    let id = sites::id(&order.id());
+    {
+        let (files, id) = (server.files.clone(), id.clone());
+        let (folder, metadata) = (site.folder.clone(), site.metadata.clone());
+        let stills = format!("stills/{}", order.repository);
+        spawn_blocking(move || store(&files, &id, &folder, metadata, &stills))
+            .await
+            .map_err(stopped)??;
+    }
+
+    steps.next("narration");
+    let missing: Vec<_> =
+        cues.into_iter().filter(|cue| !server.files.has(&cue_key(&cue.hash))).collect();
+    if !missing.is_empty() {
+        narrate(server, &site, missing).await?;
+    }
+    Ok(End::Passed {
+        site: id,
+        videos: site.metadata.videos.iter().map(|video| video.id.clone()).collect(),
+        prepared_voices: speech::prepared(&narrators),
+        narrators,
+        snapshot,
+    })
+}
+
+/// The key of the audio of a cue.
+pub fn cue_key(hash: &str) -> String {
+    format!("aula-cue/{hash}")
+}
+
+/// Keeps the pictures and the site of a build. It blocks its thread.
+fn store(
+    files: &Files,
+    id: &str,
+    folder: &Path,
+    mut metadata: Metadata,
+    stills: &str,
+) -> Result<(), Failure> {
+    for video in &mut metadata.videos {
+        let png = fs::read(&video.thumbnail)?;
+        let hash = format!("{:x}", Sha256::digest(&png));
+        let name = format!("{}-{}.png", video.id, &hash[..8]);
+        files.write(&format!("{stills}/{name}"), &png)?;
+        video.thumbnail = PathBuf::from(name);
+    }
+    sites::store(files, id, folder, metadata)
+}
+
+/// Makes the audio of the cues `missing` and keeps it.
+async fn narrate(
+    server: &Arc<Server>,
+    site: &Site,
+    missing: Vec<MissingCue>,
+) -> Result<(), Failure> {
+    let folder = speech::narrate(server, site, &missing).await?;
+    let files = server.files.clone();
+    let kept = spawn_blocking(move || {
+        missing.iter().try_for_each(|MissingCue { hash, .. }| {
+            files.write(&cue_key(hash), &fs::read(folder.join(hash))?)
+        })
+    });
+    let kept: io::Result<()> = kept.await.map_err(stopped)?;
+    Ok(kept?)
+}
+
+/// A failure of the repository.
+pub fn failed(errors: impl Into<String>) -> Failure {
+    Failure { state: State::Failed, errors: errors.into() }
+}
+
+/// A failure of the server or of its network.
+pub fn stopped(error: impl std::fmt::Display) -> Failure {
+    Failure { state: State::Stopped, errors: format!("the build stopped:\n{error}") }
+}
+
+/// `failure` with what failed in its first line.
+fn within(what: &str, failure: Failure) -> Failure {
+    Failure { errors: format!("{what} failed:\n{}", failure.errors), ..failure }
+}
