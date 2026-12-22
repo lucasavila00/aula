@@ -1,12 +1,12 @@
-// The hold of a pipeline (hold.ts): what the alarm of a Pipeline does with it. pipeline.test.ts runs the holds of
-// whole pipelines; these are the cases of the hold alone.
+// The hold of a build (hold.ts): what the alarm of a Builder does with it. build-owner.test.ts runs the holds of
+// whole builds; these are the cases of the hold alone.
 
 import { expect, test } from "vitest";
 
 import { Hold, type HoldCause, type HoldState, type HoldStore } from "../src/hold.ts";
 import { NOW } from "./capabilities.ts";
 
-/** A plain fake of the storage of one Pipeline Durable Object, which outlives each of its instances. */
+/** A plain fake of the storage of one Builder Durable Object, which outlives each of its instances. */
 function memoryStore(): HoldStore & { hold: HoldState | null | undefined; alarm: boolean } {
   const store: HoldStore & { hold: HoldState | null | undefined; alarm: boolean } = {
     hold: null,
@@ -28,15 +28,15 @@ function memoryStore(): HoldStore & { hold: HoldState | null | undefined; alarm:
 }
 
 /** A hold of `store` whose ends are in `ended`. */
-function holdOf(store: HoldStore, ended: [string, HoldCause | "free"][]): Hold {
+function holdOf(store: HoldStore, ended: (HoldCause | "free")[]): Hold {
   return new Hold(
     store,
     {
-      stopPipeline: async (pipeline, cause) => {
-        ended.push([pipeline, cause]);
+      stopBuild: async (cause) => {
+        ended.push(cause);
       },
       free: async () => {
-        ended.push(["", "free"]);
+        ended.push("free");
       },
     },
     () => NOW,

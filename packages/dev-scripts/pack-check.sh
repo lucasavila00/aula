@@ -125,7 +125,7 @@ cloud=$(mktemp -d)
   npx aula-cloud wrangler
   WRANGLER_SEND_METRICS=false npx wrangler d1 migrations apply DB --local --config .aula-cloud/wrangler.jsonc
   WRANGLER_SEND_METRICS=false npx wrangler deploy --dry-run --outdir out
-  for name in Build BuildGate Hosted Pipeline Publisher Registry Source; do grep -x "  $name," out/worker.js > /dev/null; done
+  for name in Build BuildGate Builder Hosted Publisher Registry Source; do grep -x "  $name," out/worker.js > /dev/null; done
 )
 rm -rf "$cloud"
 

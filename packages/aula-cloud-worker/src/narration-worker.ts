@@ -21,16 +21,16 @@ interface DevAIInput {
   readonly voice?: string | null | undefined;
 }
 
-/** The speech service of the Container of `pipeline` (http://narration/, narration-service.ts). The
- * Pipeline counts the sentences that its Container can ask for. */
-export class Narration extends WorkerEntrypoint<Env, { pipeline: string }> {
+/** The speech service of the Container of `build` (http://narration/, narration-service.ts). The
+ * Builder counts the sentences that its Container can ask for. */
+export class Narration extends WorkerEntrypoint<Env, { build: string }> {
   private readonly capabilities = create(this.env);
 
   override async fetch(request: Request): Promise<Response> {
-    const pipeline = this.env.PIPELINE.getByName(this.ctx.props.pipeline);
+    const builder = this.env.BUILDER.getByName(this.ctx.props.build);
     return await handleNarration(
       this.capabilities,
-      async (voice, text) => await pipeline.takeSentence(voice, text),
+      async (voice, text) => await builder.takeSentence(voice, text),
       request,
     );
   }

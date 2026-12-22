@@ -34,7 +34,7 @@ import {
 import { catalogLanguage, catalogVoice, resolveChapters, renderChapter, videoRun } from "@beff/aula";
 import type { EnvCapability, HostedFilesCapability } from "../src/capabilities.ts";
 import type { ClockCapability, Http, HttpCapability, LogCapability } from "aula-engine/capability";
-import { type BuildBuilt, cueHash, Parsers as CloudParsers, readMetadata, sentenceTexts } from "aula-cloud-core";
+import { type BuildBuilt, cueHash, Parsers as CloudParsers, readMetadata } from "aula-cloud-core";
 import type { NarratorCapability } from "aula-voice";
 import type { SpawnCapability } from "aula-project/node";
 
@@ -1879,8 +1879,6 @@ test(
     await fs.writeFile(list, JSON.stringify(entries));
     await narrate(caps, list, dir, "http://narration");
     expect(service.calls.map((call) => call.path)).toEqual(["/speech"]);
-    // The host accepts these texts and no other.
-    expect(service.calls.map((call) => call.body)).toEqual(sentenceTexts(first.key));
     for (const entry of entries) {
       const cue = getEngine(tested).tts.readFinishedCue(await fs.readFile(path.join(dir, entry.hash)));
       expect(cue.samples.length).toBeGreaterThan(0);

@@ -1,4 +1,3 @@
-import type { BuildView } from "./pipeline-types.ts";
 // The MCP server of a request: its instructions (how an agent uses the app), the tools list,
 // remote, publish, retry and show, the view of show and its tool watch (show.ts). /mcp lets in only
 // a request with a token of the app (oauth.ts). An agent learns the use of the app from these texts
@@ -11,7 +10,7 @@ import { memoryStorage, type RunStorageCapability } from "aula-engine/run-storag
 
 import { behindListOfSite } from "./behind.ts";
 import { voices } from "./narration.ts";
-import { ERRORS_LENGTH, readPipeline, retryPipeline, stepLine } from "./build.ts";
+import { ERRORS_LENGTH, retryBuild } from "./build.ts";
 import { draftState, getRefsMemoized, getVersionsMemoized } from "./cache.ts";
 import { type BindingsCapability, createRequest, type WallClockCapability, parseTime } from "./capabilities.ts";
 import { changesFor } from "./changes-for.ts";
@@ -22,9 +21,9 @@ import {
   archivedRepositories,
   archivedRepository,
   currentOf,
-  getPipelinesMemoized,
-  pipelineIsActive,
-  type PipelineRecord,
+  getBuildsMemoized,
+  buildIsActive,
+  type BuildRecord,
 } from "./records.ts";
 import {
   cloneCommand,
@@ -36,6 +35,7 @@ import {
   validRepository,
 } from "./repos.ts";
 import { nameRepository, repositoryNames } from "./repository-names.ts";
+import { type BuildResult, readResult, stepLine } from "./results.ts";
 import { readSite } from "./site.ts";
 import { CARD_TYPE, CARD_URI, cardHtml, MOST_CARDS, show, watch } from "./show.ts";
 
@@ -75,8 +75,8 @@ A video in a repository:
    Never rebase or force push: a force push is refused. To take new commits of main, merge main into the draft (git pull origin main, or git merge origin/main) and push.
    If git says that the token expired, call remote again and run the git config command that it gives.
    One token per clone: in a clone that already has a token, set a new token with git config (it replaces the old one), not with git -c (a request with two tokens is refused).
-4. Call list again until the commit shows links (the build passed) or errors (the build failed). list shows each repository as "<name> (<id>)": the tools, the links and git take the id. It shows each draft as "<name> (<branch>) @<commit>", where the branch is the id of git. While it shows "building", the build has not ended: list gives its step and the seconds since the push ("building: npm ci, 20 s"). A build usually takes about a minute: call list again after about 15 seconds. Each other pipeline of the commit is one line, for example "build 1 failed: <first error line> (<pipeline id>)".
-   To retry a pipeline that stopped or failed because of the install, not one whose video has errors, call retry with its pipeline id. There are no automatic retries.
+4. Call list again until the commit shows links (the build passed) or errors (the build failed). list shows each repository as "<name> (<id>)": the tools, the links and git take the id. It shows each draft as "<name> (<branch>) @<commit>", where the branch is the id of git. While it shows "building", the build has not ended: list gives its step and the seconds since the push ("building: npm ci, 20 s"). A build usually takes about a minute: call list again after about 15 seconds. Each other build of the commit is one line, for example "build 1 failed: <first error line> (<build id>)".
+   To retry a build that stopped or failed because of the install, not one whose video has errors, call retry with its build id. There are no automatic retries.
 5. If the build failed, fix the errors, commit, push, and go to step 4.
    When list says that a commit was made with an older aula, update @beff/aula-cli to the version of the app. A project with an aula older than the first release of contract 1 is refused with one line that names that release.
 6. Call show with the links, so that the person watches the videos in the chat. The card does not publish.
@@ -96,9 +96,9 @@ The links. Give the person only links that list or publish gave:
 - ${app.origin}/r/<repository>/@<commit>/<video>/ plays the build of one commit. It is not published.
 - ${app.origin}/r/<repository>/<video>/ plays the build of main: the published video.`;
 
-/** What a pipeline that is not ended does now: "not started" (`accepted`), "in the queue" (`queued`),
+/** What a build that is not ended does now: "not started" (`accepted`), "in the queue" (`queued`),
  * or its step (`running`). */
-const doing = (row: PipelineRecord): string =>
+const doing = (row: BuildRecord): string =>
   row.state === "accepted"
     ? "not started"
     : row.state === "queued"
@@ -107,32 +107,32 @@ const doing = (row: PipelineRecord): string =>
         ? "starting"
         : row.step;
 
-/** The state of a pipeline that is not ended: "building: <what it does>, <seconds since the push> s".
+/** The state of a build that is not ended: "building: <what it does>, <seconds since the push> s".
  * `now` is the time of the call (ms). */
-function buildingText(row: PipelineRecord, now: number): string {
+function buildingText(row: BuildRecord, now: number): string {
   const step = doing(row);
   const started = parseTime(row.created_at);
   const seconds = Number.isNaN(started) ? 0 : Math.round((now - started) / 1000);
   return `building: ${step}, ${String(seconds)} s`;
 }
 
-/** One line of a pipeline of a commit that is not the one shown on the line of the commit: its kind,
- * number and state, the first line of its error, and its pipeline id. `now` is the time of the call
+/** One line of a build of a commit that is not the one shown on the line of the commit: its
+ * number and state, the first line of its error, and its build id. `now` is the time of the call
  * (ms). */
-function pipelineLine(row: PipelineRecord, now: number): string {
+function buildLine(row: BuildRecord, now: number): string {
   if (row.state === "failed" || row.state === "stopped" || row.state === "refused") {
     const error = row.error == null || row.error === "" ? "" : `: ${row.error}`;
-    return `\n    ${row.kind} ${String(row.n)} ${row.state}${error} (${row.id})`;
+    return `\n    build ${String(row.n)} ${row.state}${error} (${row.id})`;
   }
-  if (pipelineIsActive(row)) {
-    return `\n    ${row.kind} ${String(row.n)} ${buildingText(row, now)} (${row.id})`;
+  if (buildIsActive(row)) {
+    return `\n    build ${String(row.n)} ${buildingText(row, now)} (${row.id})`;
   }
-  return `\n    ${row.kind} ${String(row.n)} ${row.state} (${row.id})`;
+  return `\n    build ${String(row.n)} ${row.state} (${row.id})`;
 }
 
 /** The lines of a draft (or of main) in list: its name and branch (or main), its commit, the
- * links of its newest passed build (or its errors, or the step of the pipeline that runs and the seconds
- * since the push), the time of each step, and one line for each other pipeline of the commit. `now` is
+ * links of its newest passed build (or its errors, or the step of the build that runs and the seconds
+ * since the push), the time of each step, and one line for each other build of the commit. `now` is
  * the time of the call (ms). */
 function branchLine(
   app: URL,
@@ -140,22 +140,22 @@ function branchLine(
   branch: string,
   draftName: string,
   commit: string,
-  rows: readonly PipelineRecord[],
-  current: PipelineRecord | null | undefined,
-  display: PipelineRecord | null | undefined,
-  built: BuildView | null | undefined,
+  rows: readonly BuildRecord[],
+  current: BuildRecord | null | undefined,
+  display: BuildRecord | null | undefined,
+  built: BuildResult | null | undefined,
   changes: Changes | null | undefined,
   older: string | null | undefined,
   now: number,
 ): string {
   const head = branch === "main" ? `  main @${commit}` : `  ${draftName} (${branch}) @${commit}`;
   if (display == null) return `${head}: not built`;
-  const otherPipelines = rows
+  const otherBuilds = rows
     .filter((row) => row.id !== display.id)
-    .map((row) => pipelineLine(row, now))
+    .map((row) => buildLine(row, now))
     .join("");
   if (current != null) {
-    if (built == null) return `${head}: building${otherPipelines}`;
+    if (built == null) return `${head}: building${otherBuilds}`;
     const moved =
       changes == null || branch === "main"
         ? ""
@@ -168,25 +168,25 @@ function branchLine(
             "chapter",
             "chapters",
           )} · base ${changes.base ?? "none"}`;
-    const times = built.steps == null ? "" : `\n    ${stepLine(built.steps)}`;
+    const times = built.steps.length === 0 ? "" : `\n    ${stepLine(built.steps)}`;
     const aula = older == null || older === "" ? "" : `\n    ${older}`;
     if ("errors" in built) {
-      return `${head}: the build ${built.state} (${display.id})${moved}${times}\n${built.errors.replace(/^/gm, "    ")}${otherPipelines}`;
+      return `${head}: the build ${built.state} (${display.id})${moved}${times}\n${built.errors.replace(/^/gm, "    ")}${otherBuilds}`;
     }
-    return `${head}: ${videoLinks(app, repository, built.videos, branch === "main" ? null : commit).join(" ")} (${display.id})${aula}${moved}${times}${otherPipelines}`;
+    return `${head}: ${videoLinks(app, repository, built.videos, branch === "main" ? null : commit).join(" ")} (${display.id})${aula}${moved}${times}${otherBuilds}`;
   }
-  if (pipelineIsActive(display)) return `${head}: ${buildingText(display, now)}${otherPipelines}`;
-  const times = built != null && built.steps != null ? `\n    ${stepLine(built.steps)}` : "";
+  if (buildIsActive(display)) return `${head}: ${buildingText(display, now)}${otherBuilds}`;
+  const times = built != null && built.steps.length > 0 ? `\n    ${stepLine(built.steps)}` : "";
   const state =
     display.state === "refused"
       ? "the build was refused"
       : display.state === "stopped"
-        ? `the build stopped: retry the pipeline ${display.id}`
+        ? `the build stopped: retry the build ${display.id}`
         : "the build failed";
   if (built != null && "errors" in built) {
-    return `${head}: ${state} (${display.id})${display.step == null ? "" : " at " + display.step}${times}\n${built.errors.replace(/^/gm, "    ")}${otherPipelines}`;
+    return `${head}: ${state} (${display.id})${display.step == null ? "" : " at " + display.step}${times}\n${built.errors.replace(/^/gm, "    ")}${otherBuilds}`;
   }
-  return `${head}: ${state} (${display.id})${display.step == null ? "" : " at " + display.step}${times}\n${(display.error ?? "").replace(/^/gm, "    ")}${otherPipelines}`;
+  return `${head}: ${state} (${display.id})${display.step == null ? "" : " at " + display.step}${times}\n${(display.error ?? "").replace(/^/gm, "    ")}${otherBuilds}`;
 }
 
 /** The answer of the tool list. */
@@ -214,10 +214,10 @@ async function listRepositories(
     const draftNames = await draftNamesOf(capabilities, repository);
     for (const { name, commit } of heads) {
       if (ended.some((head) => head.name === name)) continue;
-      const rows = await getPipelinesMemoized(capabilities, repository, commit);
+      const rows = await getBuildsMemoized(capabilities, repository, commit);
       const current = currentOf(rows);
-      const display = current ?? rows.find((row) => row.kind === "build") ?? rows[0];
-      const built = display == null ? null : await readPipeline(capabilities, display.id);
+      const display = current ?? rows[0];
+      const built = display == null ? null : await readResult(capabilities, display.id);
       const passed = current == null || built == null || "errors" in built ? null : built;
       const changes =
         name === "main" || passed == null ? null : await changesFor(capabilities, repository, commit, () => null);
@@ -247,7 +247,7 @@ export function mcpServer(
   server.registerTool(
     "list",
     {
-      description: `Lists the repositories (the folders with aula.json) that the app keeps in git: each as "<name> (<id>)" (the name is what people read; the tools, the links and git take the id) with its latest version (its number and title), main, and the last commit of each open draft: the links of its videos when its newest build that passed (npm ci, aula build) passed, its errors when it failed, then the time of each step of the build; or, while it has not ended, "building: <step>, <seconds since the push> s" (the step is "not started" until the push event starts the build, and "in the queue" while it waits for a free slot). The changes line gives the base commit for publish, or none before the first version. A draft is shown as "<name> (<branch>) @<commit>": the name is what people read (the subject of its first commit, or the name a person gave it), and the branch is the id in git. A build that did not start in 2 minutes, or that ran for more than 60 minutes, or whose run stopped shows "the build stopped: retry the pipeline <pipeline id>": call retry with that pipeline id. A commit with no build shows "not built". A commit has a list of builds; its links are of the newest that passed. The line of the commit gives the pipeline id of the pipeline that it shows, in parentheses: <project>@<commit>/<kind>/<n>. Each other pipeline of the commit is one line with its pipeline id, for example "build 1 failed: <first error line> (finance@<commit>/build/1)". A failed build shows the step that failed ("npm ci failed:" or "aula build failed:") and the last ${ERRORS} characters of the output of that step. A build with a check error shows the errors from the metadata file of aula build. A project pinned to an aula older than the first release with aula build fails with one line that names that release. A build refused by a limit shows "the build was refused" and the message with the time to push a new commit. When a passed build used an older aula than this app, the line of the commit says aula <version> (the app is on <version>). The links of main are the published links (/r/<repository>/<video>/); the links of each draft are of its commit (/r/<repository>/@<commit>/<video>/). A published or closed draft is not listed; a push of new commits opens it again.`,
+      description: `Lists the repositories (the folders with aula.json) that the app keeps in git: each as "<name> (<id>)" (the name is what people read; the tools, the links and git take the id) with its latest version (its number and title), main, and the last commit of each open draft: the links of its videos when its newest build that passed (npm ci, aula build) passed, its errors when it failed, then the time of each step of the build; or, while it has not ended, "building: <step>, <seconds since the push> s" (the step is "not started" until the push event starts the build, and "in the queue" while it waits for a free slot). The changes line gives the base commit for publish, or none before the first version. A draft is shown as "<name> (<branch>) @<commit>": the name is what people read (the subject of its first commit, or the name a person gave it), and the branch is the id in git. A build that did not start in 2 minutes, or that ran for more than 60 minutes, or whose run stopped shows "the build stopped: retry the build <build id>": call retry with that build id. A commit with no build shows "not built". A commit has a list of builds; its links are of the newest that passed. The line of the commit gives the build id of the build that it shows, in parentheses: <project>@<commit>/<n>. Each other build of the commit is one line with its build id, for example "build 1 failed: <first error line> (finance@<commit>/build/1)". A failed build shows the step that failed ("npm ci failed:" or "aula build failed:") and the last ${ERRORS} characters of the output of that step. A build with a check error shows the errors from the metadata file of aula build. A project pinned to an aula older than the first release with aula build fails with one line that names that release. A build refused by a limit shows "the build was refused" and the message with the time to push a new commit. When a passed build used an older aula than this app, the line of the commit says aula <version> (the app is on <version>). The links of main are the published links (/r/<repository>/<video>/); the links of each draft are of its commit (/r/<repository>/@<commit>/<video>/). A published or closed draft is not listed; a push of new commits opens it again.`,
     },
     async () => {
       // The answer continues after the handler of /mcp returns, so each call is an entry (ADR 19).
@@ -354,8 +354,7 @@ export function mcpServer(
         user,
       );
       if ("refused" in result) return answer(`publish refused: ${result.refused}`, true);
-      const videos = "videos" in result.built ? result.built.videos : [];
-      const { version } = result;
+      const { version, videos } = result;
       return answer(
         [
           `version ${String(version.number)} of ${repository}: "${version.title}", main is ${version.commit} (the squash of ${plural(version.squashed.length, "commit", "commits")} of ${draft})`,
@@ -369,31 +368,19 @@ export function mcpServer(
     "retry",
     {
       description:
-        "Retry makes a new pipeline with the same kind and input. It starts at the first step that did not pass, or at site if all passed. Give from to select a step. Allowed when the newest pipeline of that input is ended: a failed, stopped, refused or passed pipeline can be retried. There are no automatic retries. A new pipeline writes only the R2 objects that R2 does not have, and counts as a start of its kind for the hourly limits of the signed-in person. The links of the commit change only when the new pipeline passes. Give the pipeline id that list gives: <project>@<commit>/<kind>/<n>. The answer gives the new pipeline's id and state, its links when it passed, or its errors; retry a pipeline that stopped or failed because of the install, not one whose video has errors.",
-      inputSchema: fromJsonSchema<{ pipeline: string; from?: "site" | "narration" | null | undefined }>({
-        type: "object",
-        properties: {
-          pipeline: { type: "string", description: "The pipeline id from list." },
-          from: {
-            type: "string",
-            enum: ["site", "narration"],
-            description: "Start here. Earlier steps must have passed and are copied.",
-          },
-        },
-        required: ["pipeline"],
-        additionalProperties: false,
-      }),
+        "Retry makes a new build of the commit of a build, from the start. It makes only the audio that the app does not have. Allowed when the newest build of the commit is ended: a failed, stopped, refused or passed build can be retried. There are no automatic retries. It counts as a build of the signed-in person for the hourly limit. The links of the commit change only when the new build passes. Give the build id that list gives: <project>@<commit>/<n>. The answer gives the new build's id and state, its links when it passed, or its errors; retry a build that stopped or failed because of the install, not one whose video has errors.",
+      inputSchema: strings({ build: "The build id from list." }),
     },
-    async ({ pipeline, from }) => {
-      const result = await retryPipeline(capabilities, pipeline.trim(), user, from);
+    async ({ build }) => {
+      const result = await retryBuild(capabilities, build.trim(), user);
       if ("refused" in result) return answer(`retry refused: ${result.refused}`, true);
-      const row = result.pipeline;
-      const built = await readPipeline(capabilities, row.id);
+      const row = result.build;
+      const built = await readResult(capabilities, row.id);
       if (row.state === "passed") {
         const videos = built != null && !("errors" in built) ? built.videos : [];
         return answer(
           [
-            `${row.kind} ${String(row.n)} of ${row.repository}@${row.commit} passed (${row.id})`,
+            `build ${String(row.n)} of ${row.repository}@${row.commit} passed (${row.id})`,
             ...videoLinks(config.app, row.repository, videos, row.commit),
           ].join("\n"),
           false,
@@ -402,7 +389,7 @@ export function mcpServer(
       const errors = built != null && "errors" in built ? built.errors : (row.error ?? "");
       const why = row.state === "refused" ? "was refused" : row.state === "stopped" ? "stopped" : "failed";
       return answer(
-        `retry failed: ${row.kind} ${String(row.n)} of ${row.repository}@${row.commit} ${why} (${row.id})${errors === "" ? "" : `\n${errors}`}`,
+        `retry failed: build ${String(row.n)} of ${row.repository}@${row.commit} ${why} (${row.id})${errors === "" ? "" : `\n${errors}`}`,
         true,
       );
     },

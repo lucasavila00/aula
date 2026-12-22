@@ -17,8 +17,8 @@ Each install sets its limits in the required field `limits` of `aula-cloud.jsonc
 
 ## Enforcement
 
-D1 counts queued starts by person over a rolling hour. A retry counts against the person who requests it. A pipeline over the hourly limit ends as `refused` before it starts a Container. It needs a new request to run again.
+D1 counts queued starts by person over a rolling hour. A retry counts against the person who requests it. A build over the hourly limit ends as `refused` before it starts a Container. It needs a new request to run again.
 
-One `BuildGate` Durable Object coordinates the install because separate Workers cannot count active builds in shared memory. It grants slots in queue order. The [pipeline owner](39-cloud-pipeline-states.md) holds a slot through both steps and releases it on completion or interruption.
+One `BuildGate` Durable Object coordinates the install because separate Workers cannot count active builds in shared memory. It grants slots in queue order. The [build owner](39-cloud-build-states.md) holds a slot while the build runs and releases it on completion or interruption.
 
 D1 also records starts for each kind of [token or tool request](../../packages/aula-cloud-worker/src/rate.ts). An over-limit request gets HTTP 429 and the time to try again.

@@ -168,7 +168,7 @@ export async function readTar(
     if (header == null) return refused(refuse.notTar("it has no end block"));
     if (header.every((byte) => byte === 0)) {
       // tar pads its end to a whole record. The rest is read too: a process in the Container
-      // ends only when all its output is read, and the pipeline waits for its exit code.
+      // ends only when all its output is read, and the build waits for its exit code.
       await input.drain();
       return input.refusal == null ? { _tag: "Right", right: null } : refused(input.refusal);
     }

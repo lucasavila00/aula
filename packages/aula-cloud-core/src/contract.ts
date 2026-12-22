@@ -173,13 +173,3 @@ export async function cueHash(
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(json));
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
-
-/** The text of each sentence of a cue, as `aula narrate` asks the host for it: its words of `plain` that
- * are not empty, with one space. */
-export const sentenceTexts = ({ plain, sentences }: BuildCueKey): string[] =>
-  sentences.map((first, at) =>
-    plain
-      .slice(first, sentences[at + 1])
-      .filter((word) => word !== "")
-      .join(" "),
-  );

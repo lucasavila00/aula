@@ -8,7 +8,7 @@
 // repository only for a commit that the pack does not have. It also refuses a new commit whose
 // committer email is not the email of the person of its write token. Else it sends the push to
 // Artifacts as it is. When Artifacts accepts a push, the guard writes each new head in the cache of
-// git and asks the Pipeline of the first build pipeline of its commit to accept it, so that `list` shows the
+// git and asks the Builder of the first build of its commit to accept it, so that `list` shows the
 // draft before the Workflow `Build` starts. The first push of a branch names the draft from the
 // subject of its first new commit (drafts.ts).
 // A request with two Authorization headers (a clone that keeps a token, and a `-c` with another)
@@ -19,7 +19,7 @@ import { type BindingsCapability, type FetchCapability, isoTime, type WallClockC
 import { refMoved } from "./cache.ts";
 import { nameDraft } from "./drafts.ts";
 import { text } from "./env.ts";
-import { archivedRepository, pipelineIdOf, type PipelineStart } from "./records.ts";
+import { archivedRepository, buildIdOf, type BuildInput } from "./records.ts";
 import { type PackCommit, packCommits } from "./pack.ts";
 import { descends, MAIN, repository as openRepository, tokenEmail, validRepository } from "./repos.ts";
 import { concat, FLUSH, pkt } from "./pkt.ts";
@@ -286,8 +286,8 @@ async function pushedDraftName(
 
 /** Writes each draft that a push moved to a new commit, as Artifacts accepted it: its head in the
  * cache of git, the name of a new draft (from the subject of its first new commit), and asks the
- * Pipeline of the first `build` pipeline of its commit to accept it (`accepted`, with a deadline of 2
- * minutes). The Workflow `Build` of the push event then runs that pipeline. */
+ * Builder of the first build of its commit to accept it (`accepted`, with a deadline of 2
+ * minutes). The Workflow `Build` of the push event then runs that build. */
 async function pushAccepted(
   capabilities: Capabilities<WallClockCapability | BindingsCapability>,
   repository: string,
@@ -306,14 +306,13 @@ async function pushAccepted(
       const subject = await pushedDraftName(repo, next, commits);
       await nameDraft(capabilities, repository, branch, subject === "" ? branch : subject);
     }
-    const input: PipelineStart = {
-      kind: "build",
+    const input: BuildInput = {
       repository,
       branch,
       commit: next,
       pushedBy: email,
     };
-    await capabilities.bindings.PIPELINE.getByName(pipelineIdOf(input, 1)).accept(input, now);
+    await capabilities.bindings.BUILDER.getByName(buildIdOf(input, 1)).accept(input, 1, now);
   }
 }
 

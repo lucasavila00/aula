@@ -20,7 +20,7 @@ type Story = StoryObj<typeof meta>;
 
 export const Loading: Story = { args: { state: "loading" } };
 export const Error: Story = {
-  args: { state: "error", href: "/repositories/demo-videos/pipelines/0123456789abcdef/build/1" },
+  args: { state: "error", href: "/projects/demo-videos/builds/0123456789abcdef/1" },
 };
 export const NotBuilt: Story = { args: { state: "none" } };
 export const Ready: Story = { args: { state: "ready", href: "/r/demo-videos/first-video/" } };

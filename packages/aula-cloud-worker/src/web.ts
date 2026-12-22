@@ -47,10 +47,10 @@ import {
   type DeploymentsProps,
   type HistoryProps,
   type PageView,
-  type PipelineDetail,
-  type PipelineKind,
-  type PipelineProps,
-  type PipelineRow,
+  type BuildDetail,
+  type BuildParams,
+  type BuildProps,
+  type BuildRow,
   type Published,
   type RepositoryBuildsProps,
   type RepositoryDeploymentsProps,
@@ -70,7 +70,8 @@ import { away, createServer, failure, pageAt, redirect, type Reply } from "aula-
 
 import { barOf, type DraftOfVideo, videoBar } from "./bar.ts";
 import { behindOfSite } from "./behind.ts";
-import { getPipelineFileMemoized, getSnapshotMemoized, readPipeline, readThumbnail, retryPipeline } from "./build.ts";
+import { readThumbnail, retryBuild } from "./build.ts";
+import { getResultMemoized, readResult } from "./results.ts";
 import {
   archiveRef,
   draftState,
@@ -101,17 +102,17 @@ import {
   archiveRepository,
   archivedRepository,
   currentOf,
-  currentPipeline,
+  currentBuild,
   getArchivedRepositoriesMemoized,
-  getPipelinesMemoized,
+  getBuildsMemoized,
   newestPassedOfBranch,
-  pipelineIsActive,
-  pipelineOf,
-  stepsOf,
-  pipelines,
-  pipelinesOfCommits,
-  newestPipeline,
-  type PipelineRecord,
+  buildIsActive,
+  buildIdOf,
+  buildOf,
+  listBuilds,
+  buildsOfCommits,
+  newestBuild,
+  type BuildRecord,
 } from "./records.ts";
 import {
   getHistoryMemoized,
@@ -175,13 +176,13 @@ function artifactsHandler(
   return handler;
 }
 
-/** The step that the pages show for a pipeline that is not ended. */
-const stepOfRow = (row: PipelineRecord): string | null | undefined =>
+/** The step that the pages show for a build that is not ended. */
+const stepOfRow = (row: BuildRecord): string | null | undefined =>
   row.state === "accepted" ? "Not started" : row.state === "queued" ? "In the queue" : row.step;
 
-/** The state of a pipeline as the check of a commit, a draft or a version: `none` for a commit with no
- * pipeline. */
-const checkOfRow = (row: PipelineRecord | null | undefined, errors?: string | null | undefined): Check => {
+/** The state of a build as the check of a commit, a draft or a version: `none` for a commit with no
+ * build. */
+const checkOfRow = (row: BuildRecord | null | undefined, errors?: string | null | undefined): Check => {
   if (row == null) return { state: "none" };
   if (row.state === "passed") return { state: "passed" };
   if (row.state === "failed" || row.state === "refused" || row.state === "stopped") {
@@ -191,19 +192,18 @@ const checkOfRow = (row: PipelineRecord | null | undefined, errors?: string | nu
   return { state: "building", ...(step == null || step === "" ? {} : { step }) };
 };
 
-/** The pipeline that the pages show of the pipelines of a commit: the newest build that passed, or
+/** The build that the pages show of the builds of a commit: the newest build that passed, or
  * else the newest build. */
-const shownOf = (rows: readonly PipelineRecord[]): PipelineRecord | null | undefined =>
-  currentOf(rows) ?? rows.find((row) => row.kind === "build");
+const shownOf = (rows: readonly BuildRecord[]): BuildRecord | null | undefined => currentOf(rows) ?? rows[0];
 
-/** The check of the pipelines of a commit. Only a build that failed needs its result: the errors. */
+/** The check of the builds of a commit. Only a build that failed needs its result: the errors. */
 async function checkOf(
   capabilities: Capabilities<BindingsCapability | RunStorageCapability>,
-  rows: readonly PipelineRecord[],
+  rows: readonly BuildRecord[],
 ): Promise<Check> {
   const shown = shownOf(rows);
-  if (shown == null || shown.state === "passed" || pipelineIsActive(shown)) return checkOfRow(shown);
-  const built = await getPipelineFileMemoized(capabilities, shown.id);
+  if (shown == null || shown.state === "passed" || buildIsActive(shown)) return checkOfRow(shown);
+  const built = await getResultMemoized(capabilities, shown.id);
   return checkOfRow(shown, built != null && "errors" in built ? built.errors : null);
 }
 
@@ -213,30 +213,30 @@ async function checkOfCommit(
   repository: string,
   commit: string,
 ): Promise<Check> {
-  return checkOf(capabilities, await getPipelinesMemoized(capabilities, repository, commit));
+  return checkOf(capabilities, await getBuildsMemoized(capabilities, repository, commit));
 }
 
-/** The site of a pipeline that passed, or null. */
+/** The site of a build that passed, or null. */
 async function siteOf(
   capabilities: Capabilities<BindingsCapability | RunStorageCapability>,
-  pipeline: PipelineRecord | null | undefined,
+  build: BuildRecord | null | undefined,
 ): Promise<Site | null | undefined> {
-  return pipeline?.site == null ? null : getSiteMemoized(capabilities, pipeline.site);
+  return build?.site == null ? null : getSiteMemoized(capabilities, build.site);
 }
 
-/** The videos of a pipeline that passed, with the title, the description and the chapters that the
+/** The videos of a build that passed, with the title, the description and the chapters that the
  * metadata file of its build gave (the site record), and their links: of the commit, or of main
- * (published) when `commit` is null. Any other pipeline has none. */
+ * (published) when `commit` is null. Any other build has none. */
 async function videosOf(
   capabilities: Capabilities<BindingsCapability | RunStorageCapability>,
   repository: string,
-  pipeline: PipelineRecord | null | undefined,
+  build: BuildRecord | null | undefined,
   commit: string | null | undefined,
 ): Promise<Video[]> {
-  if (pipeline?.site == null) return [];
+  if (build?.site == null) return [];
   const [built, site] = await Promise.all([
-    getPipelineFileMemoized(capabilities, pipeline.id),
-    getSiteMemoized(capabilities, pipeline.site),
+    getResultMemoized(capabilities, build.id),
+    getSiteMemoized(capabilities, build.site),
   ]);
   if (built == null || "errors" in built) return [];
   const links = videoLinks(settings(capabilities.bindings).app, repository, built.videos, commit);
@@ -248,17 +248,17 @@ async function videosOf(
   });
 }
 
-/** The published videos of a repository: `pipeline`, the build of its main, by series (its site list). */
+/** The published videos of a repository: `build`, the build of its main, by series (its site list). */
 async function publishedOf(
   capabilities: Capabilities<BindingsCapability | RunStorageCapability>,
   repository: string,
-  pipeline: PipelineRecord | null | undefined,
+  build: BuildRecord | null | undefined,
 ): Promise<Published> {
-  if (pipeline == null) return { kind: "series", series: [] };
+  if (build == null) return { kind: "series", series: [] };
   const [built, videos, site] = await Promise.all([
-    getPipelineFileMemoized(capabilities, pipeline.id),
-    videosOf(capabilities, repository, pipeline, null),
-    siteOf(capabilities, pipeline),
+    getResultMemoized(capabilities, build.id),
+    videosOf(capabilities, repository, build, null),
+    siteOf(capabilities, build),
   ]);
   if (built == null || "errors" in built) return { kind: "series", series: [] };
   if (site == null) throw new Error(`the site ${built.site} is missing`);
@@ -286,16 +286,6 @@ const relativeTime = (time: string, now: number): string => {
   return `${String(Math.floor(hours / 24))} d ago`;
 };
 
-/** The whole seconds from `started` to `ended`, or null when the step has not both. */
-const stageSeconds = (
-  started: string | null | undefined,
-  ended: string | null | undefined,
-): number | null | undefined => {
-  if (started == null || ended == null) return null;
-  const ms = parseTime(ended) - parseTime(started);
-  return Number.isNaN(ms) ? null : Math.round(ms / 1000);
-};
-
 const valueOrNull = <T>(value: T | null | undefined): T | null | undefined => (value == null ? null : value);
 
 /** The version of main that the build of `commit` is, or null. */
@@ -309,22 +299,20 @@ async function versionOfBuild(
   return (await getVersionsMemoized(capabilities, repository)).find((version) => version.commit === commit)?.number;
 }
 
-/** A pipeline row of a list or a detail page: its row, the name of its project (`names`: the names
+/** A build row of a list or a detail page: its row, the name of its project (`names`: the names
  * of the repositories by id), its time and its version. */
-async function pipelineRowOf(
+async function buildRowOf(
   capabilities: Capabilities<BindingsCapability | RunStorageCapability>,
-  row: PipelineRecord,
+  row: BuildRecord,
   names: ReadonlyMap<string, string>,
   now: number,
-): Promise<PipelineRow> {
+): Promise<BuildRow> {
   return {
     id: row.id,
-    kind: row.kind,
     project: row.repository,
     projectName: displayNameOf(names, row.repository),
     branch: row.branch,
     commit: row.commit,
-    video: null,
     n: row.n,
     state: row.state,
     step: valueOrNull(stepOfRow(row)),
@@ -338,19 +326,19 @@ async function pipelineRowOf(
   };
 }
 
-/** A deployment row: the main build pipeline of a publish, with the draft of its version. */
+/** A deployment row: the main build of a publish, with the draft of its version. */
 async function deploymentRowOf(
   capabilities: Capabilities<BindingsCapability | RunStorageCapability>,
-  row: PipelineRecord,
+  row: BuildRecord,
   names: ReadonlyMap<string, string>,
   now: number,
 ): Promise<DeploymentRow> {
-  const [pipeline, versions] = await Promise.all([
-    pipelineRowOf(capabilities, row, names, now),
+  const [build, versions] = await Promise.all([
+    buildRowOf(capabilities, row, names, now),
     getVersionsMemoized(capabilities, row.repository),
   ]);
   const version = versions.find((one) => one.commit === row.commit);
-  return { ...pipeline, draft: version?.draft ?? row.branch };
+  return { ...build, draft: version?.draft ?? row.branch };
 }
 
 /** The heading of Changes of a draft: "version 3", or "nothing" when the draft has no published
@@ -461,7 +449,7 @@ async function publishedRepositories(
       .map(async (repository) => ({ repository, main: await mainOf(capabilities, repository) })),
   );
   const mains = shown.flatMap(({ repository, main }) => (main == null ? [] : [{ repository, commit: main }]));
-  const builds = await pipelinesOfCommits(capabilities, mains);
+  const builds = await buildsOfCommits(capabilities, mains);
   const current = new Map(mains.map(({ repository }, at) => [repository, currentOf(builds[at] ?? [])]));
   return Promise.all(
     shown.map(async ({ repository }) => ({
@@ -491,8 +479,8 @@ async function publishedOfMain(
   repository: string,
 ): Promise<Published> {
   const main = mainIn(await getRefsMemoized(capabilities, repository));
-  const pipeline = main == null ? null : await currentPipeline(capabilities, repository, main);
-  return publishedOf(capabilities, repository, pipeline);
+  const build = main == null ? null : await currentBuild(capabilities, repository, main);
+  return publishedOf(capabilities, repository, build);
 }
 
 /** The page of a repository: the published videos of its main, by series. */
@@ -522,10 +510,10 @@ async function mainPage(
   };
 }
 
-/** The draft whose commit `pipeline` built, or null for a commit of main. */
+/** The draft whose commit `build` built, or null for a commit of main. */
 async function draftOfVideo(
   capabilities: Capabilities<BindingsCapability>,
-  { repository, branch }: PipelineRecord,
+  { repository, branch }: BuildRecord,
 ): Promise<DraftOfVideo | null | undefined> {
   return branch === "main" ? null : { branch, name: await displayDraftName(capabilities, repository, branch) };
 }
@@ -551,10 +539,10 @@ async function videoLinkPage(
   if (!validRepository(repository)) return failure(404, REPOSITORY_RULE);
   const at = commit ?? (await mainOf(capabilities, repository));
   if (at == null) return failure(404, `${repository} has no published video`);
-  const current = await currentPipeline(capabilities, repository, at);
+  const current = await currentBuild(capabilities, repository, at);
   if (current == null) return failure(404, "the video has no build yet");
   const [build, site, draft] = await Promise.all([
-    readPipeline(capabilities, current.id),
+    readResult(capabilities, current.id),
     current.site == null ? null : readSite(capabilities, current.site),
     commit == null ? null : draftOfVideo(capabilities, current),
   ]);
@@ -632,7 +620,7 @@ async function branchesPage(
   if (refs == null || repo == null) return failure(404, `there is no repository ${repository}`);
   const heads = refs.heads.filter(({ name }) => name !== "main");
   const [builds, commits] = await Promise.all([
-    pipelinesOfCommits(
+    buildsOfCommits(
       capabilities,
       heads.map(({ commit }) => ({ repository, commit })),
     ),
@@ -694,7 +682,7 @@ async function commitsPage(
   const log = await repo.log({ ref: branch, limit: COMMITS_PER_PAGE + 1, offset });
   const hasMore = log.length > COMMITS_PER_PAGE;
   const shown = log.slice(0, COMMITS_PER_PAGE);
-  const builds = await pipelinesOfCommits(
+  const builds = await buildsOfCommits(
     capabilities,
     shown.map(({ hash }) => ({ repository, commit: hash })),
   );
@@ -734,26 +722,26 @@ async function commitPage(
     archivedPage(capabilities, repository),
     getRepositoryMemoized(capabilities, repository),
     commitOf(capabilities, repository, sha),
-    getPipelinesMemoized(capabilities, repository, sha),
+    getBuildsMemoized(capabilities, repository, sha),
     getRepositoryNamesMemoized(capabilities),
     barOf(capabilities, request, { page: "repository", repository }),
   ]);
   if (archived != null) return archived;
   if (repo == null) return failure(404, `there is no repository ${repository}`);
   if (commit == null) return failure(404, "no commit at this link");
-  const newest = rows.reduce<PipelineRecord | null | undefined>(
+  const newest = rows.reduce<BuildRecord | null | undefined>(
     (latest, row) => (latest == null || row.n > latest.n ? row : latest),
     null,
   );
   const branch = newest?.branch;
   const now = capabilities.clock.wall();
   const current = currentOf(rows);
-  const [check, videos, site, changes, pipelineRows, name] = await Promise.all([
+  const [check, videos, site, changes, buildRows, name] = await Promise.all([
     checkOf(capabilities, rows),
     videosOf(capabilities, repository, current, sha),
     siteOf(capabilities, current),
     changesFor(capabilities, repository, sha, () => null),
-    Promise.all(rows.map((row) => pipelineRowOf(capabilities, row, names, now))),
+    Promise.all(rows.map((row) => buildRowOf(capabilities, row, names, now))),
     branch == null ? null : branchName(capabilities, repository, branch),
   ]);
   const detail: CommitDetail = {
@@ -763,7 +751,7 @@ async function commitPage(
     time: isoTime(commit.authoredAt * 1000),
     check,
     videos: videos.map(({ video, title, link }): VideoLink => ({ video, title, link })),
-    pipelines: pipelineRows,
+    builds: buildRows,
   };
   return {
     bar,
@@ -773,37 +761,35 @@ async function commitPage(
     commit: detail,
     changes,
     behind: behindOfSite(site),
-    retryable: newest == null || !pipelineIsActive(newest),
+    retryable: newest == null || !buildIsActive(newest),
   };
 }
 
-/** The videos of a passed pipeline, from its snapshot and its site: each with its thumbnail, its length,
- * and the start and the link of each chapter. Null when the pipeline has no snapshot. */
+/** The videos of a passed build, from its snapshot and its site: each with its thumbnail, its length,
+ * and the start and the link of each chapter. */
 async function buildVideosOf(
   capabilities: Capabilities<BindingsCapability | RunStorageCapability>,
   repository: string,
-  pipeline: PipelineRecord,
+  build: BuildRecord,
 ): Promise<TabVideos | null | undefined> {
-  const [snapshot, site] = await Promise.all([
-    getSnapshotMemoized(capabilities, pipeline.id),
-    siteOf(capabilities, pipeline),
-  ]);
-  if (snapshot == null) return null;
+  const [built, site] = await Promise.all([getResultMemoized(capabilities, build.id), siteOf(capabilities, build)]);
+  if (built?.state !== "passed") return null;
+  const { snapshot } = built;
   const { app } = settings(capabilities.bindings);
   const links = videoLinks(
     app,
     repository,
     snapshot.videos.map(({ id }) => id),
-    pipeline.commit,
+    build.commit,
   );
   return {
-    commit: pipeline.commit,
-    n: pipeline.n,
-    time: pipeline.ended_at ?? pipeline.created_at,
+    commit: build.commit,
+    n: build.n,
+    time: build.ended_at ?? build.created_at,
     videos: snapshot.videos.map((video, at): TabVideo => {
       const link = links[at] ?? "";
       const known = site?.videos.find((one) => one.id === video.id);
-      if (known == null) throw new Error(`the site ${pipeline.site ?? ""} has no video ${video.id}`);
+      if (known == null) throw new Error(`the site ${build.site ?? ""} has no video ${video.id}`);
       // The start of each chapter: the sum of the lengths of the chapters before it, while each
       // length is known. The length of the video is the start after its last chapter.
       let start: number | null | undefined = 0;
@@ -825,26 +811,26 @@ async function buildVideosOf(
 }
 
 /** The videos of the newest passed build of a draft: the build of the head comes first (`rows`: its
- * pipelines); when it did not pass, the newest passed build of the draft. Null when no build of the
+ * builds); when it did not pass, the newest passed build of the draft. Null when no build of the
  * draft passed. */
 async function draftVideosOf(
   capabilities: Capabilities<BindingsCapability | RunStorageCapability>,
   repository: string,
   branch: string,
-  rows: readonly PipelineRecord[],
+  rows: readonly BuildRecord[],
 ): Promise<TabVideos | null | undefined> {
-  const pipeline = currentOf(rows) ?? (await newestPassedOfBranch(capabilities, "build", repository, branch));
-  return pipeline == null ? null : buildVideosOf(capabilities, repository, pipeline);
+  const build = currentOf(rows) ?? (await newestPassedOfBranch(capabilities, repository, branch));
+  return build == null ? null : buildVideosOf(capabilities, repository, build);
 }
 
-/** The links of the published videos of a repository, by video: `rows` are the pipelines of main. */
+/** The links of the published videos of a repository, by video: `rows` are the builds of main. */
 async function publishedLinks(
   capabilities: Capabilities<BindingsCapability | RunStorageCapability>,
   repository: string,
-  rows: readonly PipelineRecord[],
+  rows: readonly BuildRecord[],
 ): Promise<ReadonlyMap<string, string>> {
-  const pipeline = currentOf(rows);
-  const built = pipeline == null ? null : await getPipelineFileMemoized(capabilities, pipeline.id);
+  const build = currentOf(rows);
+  const built = build == null ? null : await getResultMemoized(capabilities, build.id);
   if (built == null || "errors" in built) return new Map();
   const links = videoLinks(settings(capabilities.bindings).app, repository, built.videos, null);
   return new Map(built.videos.map((video, at) => [video, links[at] ?? ""]));
@@ -878,13 +864,13 @@ async function branchPage(
   const { commit } = head;
   const main = mainIn(refs);
   const [rows, mainRows, read, history, versions] = await Promise.all([
-    getPipelinesMemoized(capabilities, repository, commit),
-    main == null ? [] : getPipelinesMemoized(capabilities, repository, main),
+    getBuildsMemoized(capabilities, repository, commit),
+    main == null ? [] : getBuildsMemoized(capabilities, repository, main),
     repo.readCommit(commit),
     getHistoryMemoized(capabilities, repository, commit),
     getVersionsMemoized(capabilities, repository),
   ]);
-  const newest = rows.reduce<PipelineRecord | null | undefined>(
+  const newest = rows.reduce<BuildRecord | null | undefined>(
     (latest, row) => (latest == null || row.n > latest.n ? row : latest),
     null,
   );
@@ -897,7 +883,7 @@ async function branchPage(
     siteOf(capabilities, passed),
     draftVideosOf(capabilities, repository, branch, rows),
     changesFor(capabilities, repository, commit, (video) => draftChangesHref(repository, branch, video)),
-    Promise.all(rows.map((row) => pipelineRowOf(capabilities, row, names, now))),
+    Promise.all(rows.map((row) => buildRowOf(capabilities, row, names, now))),
   ]);
   return {
     bar,
@@ -911,7 +897,7 @@ async function branchPage(
     version: versions.find((version) => version.draft === branch && version.source === commit)?.number,
     check,
     builds,
-    retryable: newest == null || !pipelineIsActive(newest),
+    retryable: newest == null || !buildIsActive(newest),
     commits: history == null ? [] : squashedOf(history, versions),
     videos: videos.map((video) => ({ ...video, main: mains.get(video.video) })),
     current,
@@ -923,17 +909,17 @@ async function branchPage(
   };
 }
 
-/** The pipelines of a list: every pipeline newest first, or the pipelines of `repository`, of main only for the
+/** The builds of a list: every build newest first, or the builds of `repository`, of main only for the
  * deployments, before the time `before`. An archived repository has none. */
-async function pipelineRecords(
+async function buildRecords(
   capabilities: Capabilities<BindingsCapability | RunStorageCapability>,
   repository: string | null | undefined,
   branch: "main" | null | undefined,
   before: string | null | undefined,
-): Promise<PipelineRecord[]> {
+): Promise<BuildRecord[]> {
   const [archived, rows] = await Promise.all([
     getArchivedRepositoriesMemoized(capabilities),
-    pipelines(capabilities, {
+    listBuilds(capabilities, {
       repository,
       ...(branch == null ? {} : { branch }),
       before: before == null || before === "" ? null : before,
@@ -942,7 +928,7 @@ async function pipelineRecords(
   return rows.filter((row) => !archived.includes(row.repository));
 }
 
-/** The page of the builds of every repository: every pipeline, newest first. */
+/** The page of the builds of every repository: every build, newest first. */
 async function buildsPage(
   capabilities: Capabilities<WallClockCapability | BindingsCapability | RunStorageCapability>,
   request: Request,
@@ -951,10 +937,10 @@ async function buildsPage(
   const now = capabilities.clock.wall();
   const [names, rows, bar] = await Promise.all([
     getRepositoryNamesMemoized(capabilities),
-    pipelineRecords(capabilities, null, null, before),
+    buildRecords(capabilities, null, null, before),
     barOf(capabilities, request, { page: "home" }),
   ]);
-  const builds: PipelineRow[] = await Promise.all(rows.map((row) => pipelineRowOf(capabilities, row, names, now)));
+  const builds: BuildRow[] = await Promise.all(rows.map((row) => buildRowOf(capabilities, row, names, now)));
   return { bar, repository: null, builds };
 }
 
@@ -971,16 +957,16 @@ async function repositoryBuildsPage(
     archivedPage(capabilities, repository),
     getRefsMemoized(capabilities, repository),
     getRepositoryNamesMemoized(capabilities),
-    pipelineRecords(capabilities, repository, null, before),
+    buildRecords(capabilities, repository, null, before),
     barOf(capabilities, request, { page: "repository", repository }),
   ]);
   if (archived != null) return archived;
   if (refs == null) return failure(404, `there is no repository ${repository}`);
-  const builds: PipelineRow[] = await Promise.all(rows.map((row) => pipelineRowOf(capabilities, row, names, now)));
+  const builds: BuildRow[] = await Promise.all(rows.map((row) => buildRowOf(capabilities, row, names, now)));
   return { bar, repository, repositoryName: displayNameOf(names, repository), builds };
 }
 
-/** The page of the deployments of every repository: the build pipelines of main (one for each
+/** The page of the deployments of every repository: the builds of main (one for each
  * publish), newest first. */
 async function deploymentsPage(
   capabilities: Capabilities<WallClockCapability | BindingsCapability | RunStorageCapability>,
@@ -990,7 +976,7 @@ async function deploymentsPage(
   const now = capabilities.clock.wall();
   const [names, rows, bar] = await Promise.all([
     getRepositoryNamesMemoized(capabilities),
-    pipelineRecords(capabilities, null, "main", before),
+    buildRecords(capabilities, null, "main", before),
     barOf(capabilities, request, { page: "home" }),
   ]);
   const deployments = await Promise.all(rows.map((row) => deploymentRowOf(capabilities, row, names, now)));
@@ -1010,7 +996,7 @@ async function repositoryDeploymentsPage(
     archivedPage(capabilities, repository),
     getRefsMemoized(capabilities, repository),
     getRepositoryNamesMemoized(capabilities),
-    pipelineRecords(capabilities, repository, "main", before),
+    buildRecords(capabilities, repository, "main", before),
     barOf(capabilities, request, { page: "repository", repository }),
   ]);
   if (archived != null) return archived;
@@ -1019,46 +1005,39 @@ async function repositoryDeploymentsPage(
   return { bar, repository, repositoryName: displayNameOf(names, repository), deployments };
 }
 
-/** The page of one pipeline: the name of its draft, its state, its steps and times, the step that
- * failed and the errors (R2), its video links, and its version if it is one. */
-async function pipelinePage(
+/** The page of one build: the name of its draft, its state, the step that
+ * failed, the errors and the time of each step (R2), its video links, and its version if it is one. */
+async function buildPage(
   capabilities: Capabilities<WallClockCapability | BindingsCapability | RunStorageCapability>,
   request: Request,
-  input: { readonly project: string; readonly commit: string; readonly kind: PipelineKind; readonly n: number },
-): Promise<PipelineProps | Reply> {
-  const { project: repository, commit, kind, n } = input;
+  { repository, commit, n }: BuildParams,
+): Promise<BuildProps | Reply> {
   if (!validRepository(repository) || !/^[0-9a-f]{40}$/.test(commit)) return failure(404, "not found");
-  const id = `${repository}@${commit}/${kind}/${String(n)}`;
-  const [archived, row, built, steps, newest, names, bar] = await Promise.all([
+  const id = buildIdOf({ repository, commit }, n);
+  const [archived, row, built, newest, names, bar] = await Promise.all([
     archivedPage(capabilities, repository),
-    pipelineOf(capabilities, id),
-    getPipelineFileMemoized(capabilities, id),
-    stepsOf(capabilities, id),
-    newestPipeline(capabilities, { kind, repository, commit }),
+    buildOf(capabilities, id),
+    getResultMemoized(capabilities, id),
+    newestBuild(capabilities, repository, commit),
     getRepositoryNamesMemoized(capabilities),
     barOf(capabilities, request, { page: "repository", repository }),
   ]);
   if (row == null || archived != null) return failure(404, "not found");
   const now = capabilities.clock.wall();
-  const [videos, pipelineRow, name] = await Promise.all([
+  const [videos, buildRow, name] = await Promise.all([
     videosOf(capabilities, repository, row, commit),
-    pipelineRowOf(capabilities, row, names, now),
+    buildRowOf(capabilities, row, names, now),
     branchName(capabilities, repository, row.branch),
   ]);
-  const pipeline: PipelineDetail = {
+  const build: BuildDetail = {
     picks: built == null || "errors" in built ? null : built.narrators,
-    stages: steps.map(({ step, ...fields }) => ({
-      ...fields,
-      name: step,
-      seconds: stageSeconds(fields.started_at, fields.ended_at),
-    })),
-    ...pipelineRow,
+    ...buildRow,
     endedTime: row.ended_at == null ? null : relativeTime(row.ended_at, now),
     errors: built != null && "errors" in built ? built.errors : valueOrNull(row.error),
     videos: videos.map(({ video, title, link }): VideoLink => ({ video, title, link })),
-    steps: built != null && built.steps != null ? built.steps : null,
+    steps: built?.steps,
   };
-  return { bar, pipeline, name, retryable: newest == null || !pipelineIsActive(newest) };
+  return { bar, build, name, retryable: newest == null || !buildIsActive(newest) };
 }
 
 /** The History tab of a repository: its versions, newest first, each with what it changed in one
@@ -1105,8 +1084,8 @@ async function versionVideosOf(
   repository: string,
   commit: string,
 ): Promise<TabVideos | null | undefined> {
-  const pipeline = currentOf(await getPipelinesMemoized(capabilities, repository, commit));
-  return pipeline == null ? null : buildVideosOf(capabilities, repository, pipeline);
+  const build = currentOf(await getBuildsMemoized(capabilities, repository, commit));
+  return build == null ? null : buildVideosOf(capabilities, repository, build);
 }
 
 /** The page of one version: who published it, from which draft, what it squashed, its videos, and
@@ -1353,8 +1332,8 @@ export const server = createServer<Allowed>()(cloudApp, {
       repositoryDeploymentsPage(capabilities, request, params.repository, search.before),
     "/builds": (capabilities, request, { search }) => buildsPage(capabilities, request, search.before),
     "/deployments": (capabilities, request, { search }) => deploymentsPage(capabilities, request, search.before),
-    "/repositories/{project}/pipelines/{commit}/{kind}/{n}": (capabilities, request, { params }) =>
-      pipelinePage(capabilities, request, params),
+    "/projects/{repository}/builds/{commit}/{n}": (capabilities, request, { params }) =>
+      buildPage(capabilities, request, params),
     "/r/{...link}": (capabilities, request, { params, search }) =>
       videoLinkPage(capabilities, request, params.link, search.t),
   },
@@ -1417,25 +1396,25 @@ export const server = createServer<Allowed>()(cloudApp, {
       if (closed != null) return refusedDraft(capabilities, request, repository, branch, closed);
       return redirect(cloudApp.href({ to: "/projects/{repository}/drafts", params: { repository } }));
     },
-    "/actions/pipeline/retry": async (capabilities, request, body) => {
-      const existing = await pipelineOf(capabilities, `${body.project}@${body.commit}/${body.kind}/${String(body.n)}`);
+    "/actions/build/retry": async (capabilities, request, body) => {
+      const existing = await buildOf(capabilities, buildIdOf(body, body.n));
       if (existing == null || (await archivedRepository(capabilities, existing.repository)) != null) {
         return failure(404, "not found");
       }
-      const result = await retryPipeline(capabilities, existing.id, sessionUser(request), body.from);
+      const result = await retryBuild(capabilities, existing.id, sessionUser(request));
       // The refusal has the ids that the agent needs. The page offers Retry only when it is possible, so
       // its data is old.
       if ("refused" in result) return failure(409, "this build cannot run again now: load its page again");
-      const { repository: project, commit, kind, n } = result.pipeline;
+      const { repository, commit, n } = result.build;
       if (body.redirect === "commit") {
         return redirect(
-          cloudApp.href({ to: "/projects/{repository}/commit/{commit}", params: { repository: project, commit } }),
+          cloudApp.href({ to: "/projects/{repository}/commit/{commit}", params: { repository, commit } }),
         );
       }
       return redirect(
         cloudApp.href({
-          to: "/repositories/{project}/pipelines/{commit}/{kind}/{n}",
-          params: { project, commit, kind, n },
+          to: "/projects/{repository}/builds/{commit}/{n}",
+          params: { repository, commit, n },
         }),
       );
     },
@@ -1479,7 +1458,7 @@ async function stillPage(
 const inApp = (pathname: string): boolean =>
   pathname === "/" ||
   pathname === "/projects" ||
-  ["/projects/", "/builds", "/deployments", "/repositories/", "/r/", "/actions/", "/stills/"].some((prefix) =>
+  ["/projects/", "/builds", "/deployments", "/r/", "/actions/", "/stills/"].some((prefix) =>
     pathname.startsWith(prefix),
   );
 

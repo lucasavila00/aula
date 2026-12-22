@@ -51,9 +51,35 @@ pub fn sentence_starts(words: &[&str]) -> Vec<usize> {
     out
 }
 
+/// The words `[first, end)` of each sentence of a cue of `count` words whose sentences start at
+/// `starts`: `0` first, and in order. An error when the starts do not fit the cue.
+pub fn sentence_ranges(starts: &[u32], count: usize) -> Result<Vec<(usize, usize)>, String> {
+    let starts: Vec<usize> = starts.iter().map(|&s| s as usize).collect();
+    let ordered = starts.windows(2).all(|w| w[0] < w[1]);
+    if starts.first() != Some(&0) || !ordered || starts.last().is_some_and(|&l| l >= count.max(1)) {
+        return Err(format!("the sentence starts {starts:?} do not fit a cue of {count} words"));
+    }
+    Ok(starts
+        .iter()
+        .enumerate()
+        .map(|(k, &s)| (s, starts.get(k + 1).copied().unwrap_or(count)))
+        .collect())
+}
+
+/// The text of each sentence of a cue, for a voice that reads text: its words that are not empty
+/// (a sign whose number has its words has no words of its own), with one space.
+pub fn sentence_texts(words: &[String], starts: &[u32]) -> Result<Vec<String>, String> {
+    let text = |(first, end): (usize, usize)| {
+        let said: Vec<&str> =
+            words[first..end].iter().map(String::as_str).filter(|w| !w.is_empty()).collect();
+        said.join(" ")
+    };
+    Ok(sentence_ranges(starts, words.len())?.into_iter().map(text).collect())
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{ends_sentence, sentence_starts};
+    use super::{ends_sentence, sentence_starts, sentence_texts};
 
     fn split(text: &str) -> Vec<usize> {
         sentence_starts(&text.split_whitespace().collect::<Vec<_>>())
@@ -80,5 +106,13 @@ mod tests {
         assert!(!ends_sentence("It goes on"));
         assert!(!ends_sentence("It goes on,"));
         assert!(!ends_sentence(""));
+    }
+
+    #[test]
+    fn the_text_of_a_sentence_has_no_empty_words() {
+        let words = ["a", "", "b.", "c"].map(String::from);
+        assert_eq!(sentence_texts(&words, &[0, 3]).unwrap(), ["a b.", "c"]);
+        assert!(sentence_texts(&words, &[1]).is_err());
+        assert!(sentence_texts(&words, &[0, 4]).is_err());
     }
 }

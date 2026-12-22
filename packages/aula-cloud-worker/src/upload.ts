@@ -2,7 +2,7 @@
 // `aula-cdn/`) into R2 at sites/<id>.tar, and its record at sites/<id>.json last: what the metadata
 // file of the build said (contract 1), the id of its player (player-files.ts) and the index of its
 // files. The Worker reads no file of the site: it checks that each video has its page. The id of a
-// site comes from the pipeline that made it (`siteId`): R2 is immutable (ADR 33), so a pipeline has one
+// site comes from the build that made it (`siteId`): R2 is immutable (ADR 33), so a build has one
 // site, written one time. The app runs none of the code of the site.
 
 import type { Capabilities } from "@beff/diy";
@@ -14,7 +14,7 @@ import { settings } from "./env.ts";
 import { contentType } from "./mime.ts";
 import { concat } from "./pkt.ts";
 import { ifAbsent } from "./r2.ts";
-import { readSite, type SiteRecord, type SiteTarFile, type StoredVideo } from "./site.ts";
+import { type SiteRecord, type SiteTarFile, type StoredVideo } from "./site.ts";
 import { readTar, Refusal } from "./tar.ts";
 
 /** The parts of one multipart upload: the subset of R2MultipartUpload that a site tar uses. */
@@ -30,11 +30,11 @@ export interface StorePartSession {
 /** The size of one part of the multipart upload of a tar (R2 needs parts of at least 5 MB). */
 const PART = 10 * 1024 * 1024;
 
-/** The id of the site that `pipeline` made (a pipeline id, `<project>@<commit>/<kind>/<n>`): its SHA-256 in
+/** The id of the site that `build` made (a build id, `<project>@<commit>/<n>`): its SHA-256 in
  * lowercase base32 (52 letters and digits, the form that the media origin reads in a URL). */
-export async function siteId(pipeline: string): Promise<string> {
+export async function siteId(build: string): Promise<string> {
   const alphabet = "abcdefghijklmnopqrstuvwxyz234567";
-  const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(pipeline)));
+  const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(build)));
   let id = "";
   let bits = 0;
   let value = 0;
@@ -61,22 +61,12 @@ export interface StoredSite {
 /** What the metadata file of a build said, with the name of the thumbnail of each video in R2. */
 export type SiteBuild = Omit<BuildBuilt, "videos"> & { readonly videos: readonly StoredVideo[] };
 
-/** The site `id` when R2 has its record: a pipeline whose site R2 has stores no new site (ADR 33). */
-export async function keptSite(
-  capabilities: Capabilities<BindingsCapability>,
-  id: string,
-): Promise<StoredSite | null | undefined> {
-  const site = await readSite(capabilities, id);
-  return site == null ? null : { id, videos: site.videos.map((video) => video.id) };
-}
-
 /** Stores the tar of `dist/` of the build `metadata` at sites/<id>.tar and checks the site, or
  * gives why it is refused as a `Left` (then nothing of it stays in R2). Each build of the app goes
  * through it: the output of a Container is user input. A path in `aula-npm/` (the player `player`,
  * which player-files.ts stores) or in `aula-cdn/` (the CDN files, hosted.ts) is refused. The record goes to
  * sites/<id>.json last. R2 has no condition for a multipart upload, so the store fails when R2 has
- * the tar already: a tar with no record is of a store that stopped, and R2 never replaces an
- * object. */
+ * the tar already. */
 export async function storeSite(
   capabilities: Capabilities<WallClockCapability | BindingsCapability>,
   body: ReadableStream<Uint8Array>,
@@ -89,9 +79,7 @@ export async function storeSite(
   const time: StoreTime = { read: 0, upload: 0, bytes: 0 };
   const started = capabilities.clock.wall();
   if ((await capabilities.bindings.BUNDLES.head(`sites/${id}.tar`)) != null) {
-    throw new Error(
-      `R2 has sites/${id}.tar and no index of it: a store of the site stopped, and R2 never replaces an object`,
-    );
+    throw new Error(`R2 has sites/${id}.tar, and R2 never replaces an object`);
   }
   const multipart = await capabilities.bindings.BUNDLES.createMultipartUpload(`sites/${id}.tar`, {
     httpMetadata: { contentType: "application/x-tar" },
@@ -133,7 +121,7 @@ export async function storeSite(
     }),
   );
   const recordStart = capabilities.clock.wall();
-  // Written one time (ADR 33): a key that R2 has is the site of the same pipeline.
+  // Written one time (ADR 33): a build stores its site one time.
   await capabilities.bindings.BUNDLES.put(`sites/${id}.json`, JSON.stringify(site.right), ifAbsent());
   console.log(
     JSON.stringify({

@@ -1,5 +1,5 @@
-// What a commit changes, for the pages and list: the snapshot of the current pipeline of the commit
-// and the snapshot of the current pipeline of its base, diffed on demand with the cloud component of
+// What a commit changes, for the pages and list: the snapshot of the current build of the commit
+// and the snapshot of the current build of its base, diffed on demand with the cloud component of
 // aula (the Rust `diff-snapshots` that the Worker bundles, `aula-engine/cloud`); no diff is stored in R2.
 // A published review keeps its source and base in Git.
 
@@ -9,12 +9,12 @@ import { cloud } from "aula-engine/cloud";
 import { parseJson } from "aula-engine/errors";
 import type { RunStorageCapability } from "aula-engine/run-storage";
 
-import { getSnapshotMemoized } from "./build.ts";
+import { getResultMemoized } from "./results.ts";
 import { getVersionsMemoized, versionsOfRepository } from "./cache.ts";
 import type { BindingsCapability } from "./capabilities.ts";
 import { changesOf } from "./changes.ts";
 import { settings } from "./env.ts";
-import { currentOf, getPipelinesMemoized } from "./records.ts";
+import { currentOf, getBuildsMemoized } from "./records.ts";
 import { getHistoryMemoized, type HistoryCommit, historyOf, repository as openRepository } from "./repos.ts";
 import { publishBase } from "./squash.ts";
 
@@ -44,14 +44,15 @@ export async function baseCommitOf(
   });
 }
 
-/** The snapshot of the newest passed build pipeline of `commit`, or null when it has none. */
+/** The snapshot of the newest passed build of `commit`, or null when it has none. */
 async function snapshotOf(
   capabilities: Capabilities<BindingsCapability | RunStorageCapability>,
   repository: string,
   commit: string,
 ): Promise<Snapshot | null | undefined> {
-  const pipeline = currentOf(await getPipelinesMemoized(capabilities, repository, commit));
-  return pipeline == null ? null : getSnapshotMemoized(capabilities, pipeline.id);
+  const build = currentOf(await getBuildsMemoized(capabilities, repository, commit));
+  const result = build == null ? null : await getResultMemoized(capabilities, build.id);
+  return result?.state === "passed" ? result.snapshot : null;
 }
 
 /** The base of `commit` and its snapshot. A `review` names its base. */
@@ -71,7 +72,7 @@ async function baseOf(
 }
 
 /** What the build of `commit` changes from its base, or null while it has none: the build runs or
- * failed, it has no snapshot, or its base has none. The link of a video is of this commit, or of
+ * failed, or its base has no build that passed. The link of a video is of this commit, or of
  * main for a removed video. */
 export async function changesFor(
   capabilities: Capabilities<BindingsCapability | RunStorageCapability>,
@@ -81,10 +82,8 @@ export async function changesFor(
   review?: { readonly source: string; readonly base: string | null | undefined } | null | undefined,
 ): Promise<Changes | null | undefined> {
   const { app } = settings(capabilities.bindings);
-  const pipeline = currentOf(await getPipelinesMemoized(capabilities, repository, review?.source ?? commit));
-  if (pipeline == null) return null;
   const [head, { baseCommit, base }] = await Promise.all([
-    getSnapshotMemoized(capabilities, pipeline.id),
+    snapshotOf(capabilities, repository, review?.source ?? commit),
     baseOf(capabilities, repository, commit, review),
   ]);
   if (head == null || (baseCommit != null && base == null)) return null;

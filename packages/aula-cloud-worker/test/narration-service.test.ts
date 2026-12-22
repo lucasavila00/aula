@@ -23,7 +23,7 @@ test("the service speaks only the sentences of the missing cues, each as many ti
     key: { build: "1", language: "en" as const, words: plain, plain, sentences, sentencePause: 0.5 },
   });
   // Two cues have the sentence "Hello there.". An empty word is a sign with no words of its own.
-  const sentences = sentencesOf([
+  const sentences = await sentencesOf([
     cue("a", ["Hello", "", "there.", "Good", "night."], [0, 3]),
     cue("b", ["Hello", "there."], [0]),
   ]);

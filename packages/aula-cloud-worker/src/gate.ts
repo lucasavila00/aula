@@ -1,7 +1,7 @@
-// The gate of the pipelines that run at once in an install (`buildsAtOnce`). Each pipeline asks the one
-// Durable Object `BuildGate` for a slot, keyed by its pipeline id, before it starts its Container and
-// releases it when the pipeline ends. A pipeline that finds no free slot waits in FIFO order for the next
-// release: there is no other queue and no retry of a refused pipeline. A pipeline that stopped while it
+// The gate of the builds that run at once in an install (`buildsAtOnce`). Each build asks the one
+// Durable Object `BuildGate` for a slot, keyed by its build id, before it starts its Container and
+// releases it when the build ends. A build that finds no free slot waits in FIFO order for the next
+// release: there is no other queue and no retry of a refused build. A build that stopped while it
 // waits leaves the queue with no slot.
 
 import { DurableObject } from "cloudflare:workers";
@@ -10,7 +10,7 @@ import { create } from "./capabilities.ts";
 import { type Env, settings } from "./env.ts";
 import { Slots } from "./slots.ts";
 
-const ACTIVE_KEY = "active";
+const ACTIVE_KEY = "builds";
 
 /** The one Durable Object that limits how many builds run at once in an install. */
 export class BuildGate extends DurableObject<Env> {
@@ -30,7 +30,7 @@ export class BuildGate extends DurableObject<Env> {
   }
 
   /** Waits for a slot for the build `key`: true when it has one, false when it left the queue
-   * (its pipeline stopped). */
+   * (its build stopped). */
   async acquire(key: string): Promise<boolean> {
     const slots = this.gate();
     const slot = await slots.acquire(key);
