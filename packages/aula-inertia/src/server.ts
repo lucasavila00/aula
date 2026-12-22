@@ -130,7 +130,7 @@ export interface Server<Allowed extends Capability<string, unknown>, D extends D
 
 interface PageJson {
   readonly component: string;
-  readonly props: unknown;
+  readonly props: Record<string, unknown>;
   readonly url: string;
   readonly version: string;
   readonly flash: Record<string, never>;
@@ -160,6 +160,14 @@ function htmlResponse(document: (pageJson: string) => string, data: PageJson, st
   });
 }
 
+/** The page for a partial reload: only the props that the visit asks for. Inertia keeps the others. */
+function partial(request: Request, data: PageJson): PageJson {
+  const asked = request.headers.get("X-Inertia-Partial-Data")?.split(",");
+  if (asked == null || request.headers.get("X-Inertia-Partial-Component") !== data.component) return data;
+  const props = Object.entries(data.props).filter(([name]) => name === "errors" || asked.includes(name));
+  return { ...data, props: Object.fromEntries(props) };
+}
+
 function showPage(
   request: Request,
   version: string,
@@ -170,7 +178,7 @@ function showPage(
   status: number,
 ): Response {
   const data = pageJson(component, props, url, version);
-  if (isVisit(request)) return jsonResponse(data, status);
+  if (isVisit(request)) return jsonResponse(partial(request, data), status);
   return htmlResponse(document, data, status);
 }
 

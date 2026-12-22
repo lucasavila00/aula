@@ -25,7 +25,7 @@ async function newNames(change: Change): Promise<[string, string][]> {
   const html = readFileSync(join(PAGES_SITE, "index.html"), "utf8");
   if (change === "player") {
     const id = /\.\/aula-npm\/assets\/([\da-f]{8})\//.exec(html)?.[1] ?? "";
-    // The folder of the player, and its audio worklet, which the first play loads.
+    // The folder of the player, and its audio worklet, which loads after the entry script.
     return [[`assets/${id}/`, "assets/ffffffff/"]];
   }
   const list = /"list":"([^"]+)"/.exec(html)?.[1] ?? "";
@@ -96,7 +96,7 @@ const versionOf = (page: Page): Promise<string> =>
   page
     .locator("#aula-page")
     .textContent()
-    .then((text) => String(JSON.parse(text ?? "{}").version));
+    .then((text) => String(JSON.parse(text ?? "{}").host?.version));
 
 const main = (page: Page) => page.locator("main");
 const seconds = (page: Page) => page.getByRole("slider", { name: "Seek" }).inputValue().then(Number);
@@ -138,7 +138,7 @@ for (const change of ["player", "video"] as const) {
 test("a new version of the player: a file that the page needs loads the page again, at the same time of the video", async ({
   page,
 }) => {
-  // The first seek asks for the audio worklet, and the new version comes just before.
+  // The new version comes just before the page asks for its audio worklet.
   let asked = 0;
   let worklet = false;
   await using site = await versions(
@@ -150,15 +150,13 @@ test("a new version of the player: a file that the page needs loads the page aga
     },
   );
   const loads = countLoads(page);
-  await page.goto(`${site.url}${VIDEO}/`);
-  await built(page);
-  await page.getByRole("slider", { name: "Seek" }).fill("5");
+  await page.goto(`${site.url}${VIDEO}/?t=5`);
   await expect.poll(loads, { timeout: 30_000 }).toBe(2);
+  // The full load writes the time of the player in the URL.
   await expect(page).toHaveURL(`${site.url}${VIDEO}/?t=5.0`);
   await built(page);
   expect(await versionOf(page)).toBe(NEW_VERSION);
-  expect(await seconds(page)).toBe(5);
-  await expect(main(page)).toHaveAttribute("data-playback", "paused");
+  await expect.poll(() => seconds(page)).toBeGreaterThanOrEqual(5);
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
@@ -175,7 +173,7 @@ test("a new version of a video: a file of it that the page needs loads the page 
   await expect.poll(loads, { timeout: 30_000 }).toBe(2);
   await built(page);
   expect(await versionOf(page)).toBe(NEW_VERSION);
-  expect(await seconds(page)).toBeGreaterThanOrEqual(5);
+  await expect.poll(() => seconds(page)).toBeGreaterThanOrEqual(5);
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
@@ -205,7 +203,7 @@ test("a video that is paused stays paused at its time when the page loads again"
   await expect(page).toHaveURL(`${site.url}${VIDEO}/slides/?t=5.0`);
   await page.getByRole("navigation", { name: "Views" }).getByRole("link", { name: "Video" }).click();
   await built(page);
-  expect(await seconds(page)).toBe(5);
+  await expect.poll(() => seconds(page)).toBe(5);
   await expect(main(page)).toHaveAttribute("data-playback", "paused");
 });
 

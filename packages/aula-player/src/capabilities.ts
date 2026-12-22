@@ -26,8 +26,8 @@ import type { Crash } from "aula-ui/crash";
 import type { AssetStore } from "./asset-cache.ts";
 import type { PageHost } from "./host-data.ts";
 import type { PageVoice } from "./narrator/serve.ts";
+import type { PlayerEventHandler } from "./player-events.ts";
 import type { SettingStore } from "./settings.ts";
-import type { Moment } from "./site-version.ts";
 import type { FromProcessor, ToProcessor } from "./worklet.ts";
 
 /** The site for the app (`aula build` and `aula dev`): its list, and a prebuilt bundle for each
@@ -47,6 +47,8 @@ export interface FilesLike {
   /** The bytes of the file that a scene of the video `video` imports from `path` (a path from the
    * repository, as the scene has it): the manifest of the bundle gives its file. */
   media(video: string, path: string): Promise<Either<unknown, Uint8Array>>;
+  /** The URL of the manifest of the bundle of the video `video`. */
+  manifestUrl(video: string): Promise<string>;
   /** What the site lists (its title, its series and their videos), from the site list, so the
    * list shows before the engine loads; null when the bundle has diagnostics, and the build
    * worker lists them. */
@@ -167,10 +169,11 @@ interface PageLike {
   copy: (text: string) => Promise<void>;
   /** Loads the page again. */
   reload: () => void;
-  /** Asks the server for the page at the URL now, and loads it in full when the server has a new
-   * version of the site: the new page starts at `moment`. True when the page loads again
-   * (src/site-version.ts). */
-  loadNewVersion: (moment: () => Moment | null | undefined) => Promise<boolean>;
+  /** The handler of the events of the player (src/player-events.ts), from the host of the page: null
+   * when the host has none (`aula dev`). */
+  events: PlayerEventHandler | null | undefined;
+  /** Asks the server if it has the file at `url`, not the caches of the browser. */
+  onServer: (url: string) => Promise<boolean>;
   /** Calls `crash` with each error that went up to the page (its `error` and `unhandledrejection`
    * events): its message and its place. */
   onError: (crash: (crash: Crash) => void) => void;

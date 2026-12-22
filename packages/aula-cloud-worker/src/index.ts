@@ -216,6 +216,7 @@ async function siteResponse(
     const narrators = result.preparedVoices;
     const host: HostData = {
       contract: CONTRACT,
+      app: settings(capabilities.bindings).app.origin,
       cdn: `/${CDN_FOLDER}`,
       narration: { narrators, videos, cueFolder: `${CUE_FOLDER}/` },
     };

@@ -34,7 +34,12 @@ test("the language of the page's data picks the text: pt-BR gets Portuguese, en 
     host: "https://voice.example/",
     name: "aula-voice.avw",
   };
-  const base = { list: "site-ab.json", weights: { ...weights, bytes: 3, sha256: "sha" }, voices: ["aula/george"] };
+  const base = {
+    list: "site-ab.json",
+    weights: { ...weights, bytes: 3, sha256: "sha" },
+    voices: ["aula/george"],
+    host: { kind: "dev" },
+  };
   expect(pageData(documentOf(JSON.stringify({ ...base, language: "pt-br" })))).toMatchObject({ language: "pt-br" });
   expect(uiStrings(pageData(documentOf(JSON.stringify({ ...base, language: "pt-br" }))).language)).toEqual(PORTUGUESE);
   expect(uiStrings(pageData(documentOf(JSON.stringify({ ...base, language: "en" }))).language)).toEqual(ENGLISH);

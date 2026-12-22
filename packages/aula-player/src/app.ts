@@ -37,9 +37,9 @@ import type { Place, Router } from "./route.ts";
 import { getPoolMemoized, getVoiceLoadsMemoized } from "./pool/page-pool.ts";
 import { prepareVoice } from "./narrator/page-narrator.ts";
 import { createPlayer } from "./player.ts";
+import { type Moment, playerEvents } from "./player-events.ts";
 import { getSplashMemoized } from "./splash/splash.ts";
 import { getSideMemoized } from "./page-views.ts";
-import type { Moment } from "./site-version.ts";
 import { getSlidesMemoized } from "./slides.ts";
 import { getStillsMemoized } from "./stills.ts";
 import { poolRenderer } from "./render/client.ts";
@@ -189,11 +189,10 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
           built.voices(voiceChoice(page.ui.state), player.place());
         } else if (capabilities.page.player === "full") void capabilities.assets.hosted(site.weights);
         page.pick(effect.name);
-        player.choose(effect.name, effect.play);
-        if (startAt != null && !startedAt) {
+        if (startAt == null || startedAt) player.choose(effect.name, effect.play);
+        else {
           startedAt = true;
-          player.seek(startAt.seconds);
-          if (startAt.plays) player.play();
+          player.choose(effect.name, effect.play || startAt.plays, startAt.seconds);
         }
         return;
       case "play":
@@ -246,40 +245,39 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
     state = step.state;
     for (const effect of step.effects) run(effect);
   };
-  /** Where the video of the URL is, for the page that loads again: null on a page of the list, and
-   * for a video that is at its start. */
+  /** The video of the URL: null on a page of the list. */
+  const openVideo = (): string | null | undefined =>
+    state.kind === "open" && state.chosen.kind === "chosen" && pageView(state) !== "list" ? state.chosen.name : null;
+  /** Where the video of the URL is: null when it is at its start and does not play. */
   const videoMoment = (): Moment | null | undefined => {
-    if (state.kind !== "open" || state.chosen.kind === "none" || pageView(state) === "list") return null;
+    if (openVideo() == null) return null;
     if (startAt != null && !startedAt) return startAt;
     const now = { seconds: player.position(), plays: player.plays() };
     return now.plays || now.seconds > 0 ? now : null;
   };
-  /** True while the page asks the server for its version (ADR 43). */
-  let asking = false;
-  /** The errors that came during that question: they show when the page does not load again. */
-  let held: Crash[] = [];
-  /** Asks the server for the version of the site, and loads the page in full when it is new. */
-  const checkVersion = async (): Promise<void> => {
-    if (asking) return;
-    asking = true;
-    const again = await capabilities.page.loadNewVersion(videoMoment);
-    asking = false;
-    const crashes = held;
-    held = [];
-    if (!again) for (const crash of crashes) send({ type: "crashed", crash });
-  };
-  // The one handler of the page: an error that went up stops the app. A file that is missing first
-  // asks for the version: the files of a new version have other names.
+  const events = playerEvents(
+    capabilities.page.events,
+    () => ({ video: openVideo(), moment: videoMoment }),
+    (crash) => {
+      send({ type: "crashed", crash });
+    },
+  );
+  // The one handler of the page: an error that went up stops the app.
   capabilities.page.onError((crash) => {
-    if (state.kind === "open" && (asking || crash.fileMissing === true)) {
-      held.push(crash);
-      void checkVersion();
-    } else send({ type: "crashed", crash });
+    events.crashed(crash);
   });
-  // The code of a chapter or a clip that is missing is an error in the player, as each error of a
-  // video.
+  /** The code of a chapter or a clip that does not load is an error in the player, as each error of a
+   * video, and the browser does not say why the import of a module fails. A new version of a video
+   * has a manifest with another name: when the manifest is not on the server, its files are not. */
+  const checkVideo = async (): Promise<void> => {
+    const video = openVideo();
+    const files = current();
+    if (capabilities.page.events == null || video == null || files == null) return;
+    const manifest = await files.manifestUrl(video);
+    if (!(await capabilities.page.onServer(manifest))) events.missing(manifest);
+  };
   page.onFail = () => {
-    void checkVersion();
+    void checkVideo();
   };
   // A page that is not cross-origin isolated after its one isolation reload (#1315): the same
   // error screen as each other crash, before the list comes or a video plays. There is no
@@ -382,8 +380,7 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
         const before = shown;
         shown = router.current();
         placed(shown);
-        // Another page: it shows now, and loads in full when the server has a new version.
-        if (shown.video !== before.video || shown.view !== before.view) void checkVersion();
+        if (shown.video !== before.video || shown.view !== before.view) events.opened();
       });
       // A click on a video chooses it and puts the URL of its player in the history.
       page.onViewerChoice = (name) => {

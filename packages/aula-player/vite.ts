@@ -116,7 +116,13 @@ function splash(html: string): Plugin {
       ...(context.filename.endsWith("/lite.html")
         ? []
         : [
-            { tag: "script", children: versionScript(), injectTo: "head-prepend" as const },
+            // The engine keeps this script only in a page of a static host (`player-page`).
+            {
+              tag: "script",
+              attrs: { "data-aula-host": "static" },
+              children: versionScript(),
+              injectTo: "head-prepend" as const,
+            },
             {
               tag: "script",
               children: voiceScript(

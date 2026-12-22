@@ -4,37 +4,42 @@ A site can get a new version while a person has a page of it open. The name of e
 
 ## Decision
 
-### The version
+### The player sends events
 
-| App | The version |
+The code of the player sends two events. It does not know what a version, a full load or a host is.
+
+| Event | When | Data |
+| --- | --- | --- |
+| `page-opened` | The person opened another page. The page shows at once. | The video, and its time. |
+| `file-missing` | A file of the player or of the video did not load, in the page or in a worker. | The URL of the file, the video, and its time. |
+
+The entry of the page gives the one handler of the events. While the handler works, the player holds its errors. The handler says if it puts another page in place of this one. If not, the player shows the errors.
+
+### Each host has its own handler
+
+The engine writes the host in the data of each page (`host`). The entry reads it and picks the handler.
+
+| Host | Handler |
 | --- | --- |
-| The player | `version` in the data of each page: a hash of the template of the player and of the name of the site list. These name each file of the player and of the videos. The engine makes it when it writes a page (`player-page`). |
-| The web app of aula-cloud | The version of its Inertia pages. |
+| A static site of `aula build` | It asks the server for the version of the page, and loads the page in full when it is another version. |
+| The page of a video in aula-cloud | It sends a [message](../contracts/build-play.md#the-messages-of-a-player-in-a-frame) to the web app, which asks the Worker for its version. The frame never loads itself again, and shows its error. |
+| The card of aula-cloud in a chat | It sends the same message to the card, which asks for the player again, one time for each click on Play. If a file is missing again, the card shows the error and the link to the app. |
+| `aula dev` | None. Its pages have no version and ask for none. Each change goes to the open page, and a missing file shows its error. |
 
-### The router checks the version
+### The version on a static site
 
-When a person opens another page, the new page shows at once. At the same time the player asks the server for that page.
+The version is a hash of the template of the player and of the name of the site list. These name each file of the player and of the videos. Only the pages of a static site have it.
 
 | Answer of the server | What the page does |
 | --- | --- |
-| The same version | It stays. |
-| Another version | The browser loads the URL in full. |
-| No answer | It stays. |
+| The same version, or no answer | It stays. A missing file shows its error. |
+| Another version | It loads in full, one time for each version of the server. The URL keeps the video, the view and the time. |
 
-In the web app, Inertia does this check on each visit.
+An inline script in the head does the same check when a file of the first load is missing, because the entry of the player can be that file.
 
-### A missing file sends an event
+### The version of the web app of aula-cloud
 
-One function loads each file of the player, in the page and in a worker. When the file does not load, the function sends an event to the page. The page then does the same check for its own URL. An error of the code or of a clip of a video, and a site list that the player cannot read, start the same check.
-
-- With another version, the page loads in full. The URL keeps the video, the view and the time.
-- With the same version or no answer, the page shows the error.
-
-In the web app, Vite sends the event, and the app makes an Inertia visit to its own URL.
-
-### No loop
-
-The page loads again one time for each version of the server. If the page still has the old version after that, it stays as it is.
+The version is the one of its Inertia pages, and Inertia checks it on each visit. A missing chunk of the web app and a message of the player use one function: an Inertia visit to the URL of the page. With another version, the Worker answers 409 and Inertia loads the page in full. With the same version, the page does not change.
 
 ## Why
 
@@ -42,9 +47,5 @@ The page loads again one time for each version of the server. If the page still 
 - A person does not lose the place in the video, and does not have to know what a version is.
 - The check does not slow a move, because the page shows before the answer comes.
 - Only the version of the server starts a full load. A file that is missing for another reason shows its error, so we can find the defect.
+- A frame cannot get a new page by itself: its URL has a grant that works one time. The page that shows it can.
 - The server does not have to keep the files of old versions.
-
-## Where it does not apply
-
-- `aula dev` sends each change to the open page. The page takes the new version with the change, so a move after an edit is not a full load.
-- The card of a video in a chat has no page of its own on the server: it shows the error.

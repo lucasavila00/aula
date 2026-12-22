@@ -5,7 +5,6 @@
 // between them does not load the page again, so the engine and the narrator start one time.
 
 import { PAGE_DATA_ID, settled } from "aula-engine";
-import type { PageData } from "aula-project";
 import { FileError } from "aula-ui/crash";
 
 import { appRouter, siteRouter } from "./pages/router.tsx";
@@ -13,6 +12,8 @@ import { createBrowserHistory } from "@beff/aula-player";
 import { mountPages } from "./pages/mount.tsx";
 import { pageHost } from "./host-data.ts";
 import { pageData, pageDataOf } from "./page-data.ts";
+import { frameHost } from "./frame-host.ts";
+import type { PlayerEventHandler } from "./player-events.ts";
 import { siteFiles } from "./site-bundle.ts";
 import { siteRoot } from "./route.ts";
 import { createApp, type Platform } from "./services.ts";
@@ -32,34 +33,40 @@ const download = async (url: URL): Promise<Response> => {
   return response.right;
 };
 const data = pageData(document);
-/** The data of the root page now. */
-const rootData = async (): Promise<PageData> => pageDataOf(document, await (await download(root)).text(), root);
-const versionOf = async (page: Promise<PageData>): Promise<string> => (await page).version;
-/** The version of the site that the page shows. A change of `aula dev` gives the open page the new
- * version, so a move after it is no full load. */
-let version = Promise.resolve(data.version);
+/** The host data of a site on aula-cloud, read one time now (src/host-data.ts). */
+const host = pageHost(
+  async (url) => (await download(url)).text(),
+  data.host.kind === "cloud" ? data.host.data : null,
+  root,
+);
 
 const files = siteFiles(
   async (url) => new Uint8Array(await (await download(new URL(url, root))).arrayBuffer()),
-  // The site of a host (aula-cloud) never changes: it has no `changes`. Another static host has none
-  // too: the stream fails there, and the browser does not open it again. After a change the site
-  // list has a new name: the root page, which has a fixed name, gives it.
+  // Only `aula dev` has `changes`. After a change the site list has a new name: the root page, which
+  // has a fixed name, gives it.
   (url, changed) => {
-    if (data.host != null) return;
-    new EventSource(new URL(url, root)).addEventListener("message", () => {
-      const next = rootData();
-      version = versionOf(next);
-      void changed(async () => (await next).list);
-    });
+    if (data.host.kind !== "dev") return;
+    new EventSource(new URL(url, root)).addEventListener(
+      "message",
+      () => void changed(async () => pageDataOf(document, await (await download(root)).text(), root).list),
+    );
   },
   // The name of the site list, from the page's data.
   data.list,
   // The version of aula of this page (vite.ts): it plays a video bundle of this version only.
   typeof import.meta.env.AULA_VERSION === "string" ? import.meta.env.AULA_VERSION : "",
   root,
-  // The host data of a site of `aula build`, read one time now (src/host-data.ts).
-  pageHost(async (url) => (await download(url)).text(), data.host, root),
+  host,
 );
+
+/** The handler of the events of the player, for the host of the site (ADR 43). */
+const handlerOf = async (): Promise<PlayerEventHandler | null | undefined> => {
+  const { kind } = data.host;
+  if (kind === "static")
+    return ({ moment }) => loadNewVersion(window, { root: root.href, pageDataId: PAGE_DATA_ID }, moment);
+  const app = kind === "cloud" ? (await host)?.app : null;
+  return app == null ? null : frameHost(window.parent, app);
+};
 
 // The app reads no URL: it makes the bag of capabilities of the page, and the props of its React
 // part (`shell`). The router of the site is made from them, and the app starts on it. The router reads the URL of the page; each view
@@ -86,8 +93,7 @@ const app = await createApp(platform, {
     return readWeights(capabilities, file, window.aulaVoice);
   },
   isolated: crossOriginIsolated,
-  loadNewVersion: (moment) =>
-    loadNewVersion(window, { root: root.href, pageDataId: PAGE_DATA_ID }, () => version, moment),
+  events: await handlerOf(),
 });
 const router = siteRouter(app.shell, root, createBrowserHistory(), window);
 app.start(appRouter(router), startMoment(window, root.href));

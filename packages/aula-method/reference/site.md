@@ -121,10 +121,11 @@ The bundle of a video has these files:
 
 ### A new version of a site
 
-Each page has the version of the site: a hash of the names of the files of the player and of the videos. A person can have a page open while the host gets a new version:
+Each page of a site of `aula build` has the version of the site: a hash of the names of the files of the player and of the videos. A person can have a page open while the host gets a new version:
 
 - When the person opens another page of the site, the player compares the versions. The browser loads the page in full if they are different.
 - When a file is missing, the player compares the versions for the open page. The page loads again if they are different, with the same video, view and time (`?t=<seconds>` in the URL). If they are the same, the error screen gives the file.
+- The pages of `aula dev` have no version. A change goes to the open page, and a missing file shows the error screen.
 
 The host does not have to keep the files of an old version.
 

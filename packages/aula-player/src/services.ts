@@ -9,7 +9,7 @@
 // parameter. `createApp` is the whole app.
 
 import { Capabilities } from "@beff/diy";
-import { getEngineModulesMemoized, memoryStorage, once } from "aula-engine";
+import { getEngineModulesMemoized, memoryStorage, once, settled } from "aula-engine";
 import { crashOf, ForeignError, placeStack, placeText } from "aula-ui/crash";
 
 import { type App, pageApp } from "./app.ts";
@@ -18,10 +18,10 @@ import { RELOAD_MARK } from "./isolation/register.ts";
 import { getPageNarratorMemoized } from "./narrator/page-narrator.ts";
 import { pageData, readSite } from "./page-data.ts";
 import type { PageData } from "aula-project";
+import type { PlayerEventHandler } from "./player-events.ts";
 import { fetchPlayerFile } from "./player-file.ts";
 import { compileWasm } from "./pool/phonon-wasm.ts";
 import type { SettingStore } from "./settings.ts";
-import type { Moment } from "./site-version.ts";
 import { screenWake } from "./wake.ts";
 import { webAudio } from "./webaudio.ts";
 // oxlint-disable-next-line import/default -- Vite gives the URL of the bundled module of the worklet
@@ -59,7 +59,13 @@ export interface Platform {
   /** The network. */
   fetch(
     url: string,
-    init?: { readonly headers?: Record<string, string> | null | undefined } | null | undefined,
+    init?:
+      | {
+          readonly headers?: Record<string, string> | null | undefined;
+          readonly cache?: RequestCache | null | undefined;
+        }
+      | null
+      | undefined,
   ): Promise<Response>;
   /** SubtleCrypto (src/asset-cache.ts): undefined when the page is not a secure context. */
   crypto: { readonly subtle?: SubtleCrypto | null | undefined };
@@ -102,9 +108,9 @@ interface EntryParts {
   /** Whether the page is cross-origin isolated (src/isolation/): only then can a narrator use
    * WebAssembly threads (`SharedArrayBuffer`), and the page shares bytes with its workers. */
   isolated: boolean;
-  /** `loadNewVersion` of src/site-version.ts for this page. The player lite has no page of its own on
-   * the server: it gives false. */
-  loadNewVersion: (moment: () => Moment | null | undefined) => Promise<boolean>;
+  /** The handler of the events of the player (src/player-events.ts) for the host of this page: null
+   * when the host has none. */
+  events: PlayerEventHandler | null | undefined;
 }
 
 /** Makes the app on `platform`, with what the entry gives (`entry`). It reads no URL: `start` of
@@ -210,7 +216,11 @@ export async function createApp(platform: Platform, entry: PageEntry): Promise<A
       reload: () => {
         platform.location.reload();
       },
-      loadNewVersion: entry.loadNewVersion,
+      events: entry.events,
+      onServer: async (url) => {
+        const got = await settled(platform.fetch(url, { cache: "no-store" }));
+        return got._tag === "Right" && got.right.ok;
+      },
       onError: (crash) => {
         // A page that aula loads again (RELOAD_MARK) stops its work, and that work fails: those
         // errors are not crashes (#1149). Each other error is.

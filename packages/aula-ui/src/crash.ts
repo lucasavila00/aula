@@ -15,10 +15,12 @@ export class ForeignError extends Error {
   }
 }
 
-/** A file of the app that did not load: `cause` is the browser's error. */
+/** The file of the app at `url` that did not load: `cause` is the browser's error. */
 export class FileError extends Error {
+  readonly url: string;
   constructor(url: string, cause: unknown) {
     super(`${url} did not load`, { cause });
+    this.url = url;
   }
 }
 
@@ -36,8 +38,8 @@ export interface Crash {
   /** Each frame of the stack, `at function (file:line:col)`, or each line of the stack as the
    * browser wrote it. */
   stack: string[];
-  /** True when a file of the app did not load (`FileError`). */
-  fileMissing?: boolean | null | undefined;
+  /** The URL of the file of the app that did not load (`FileError`). */
+  missingFile?: string | null | undefined;
 }
 
 /** A crash that a worker described: the page's handler shows it as it is. */
@@ -84,11 +86,12 @@ export function crashOf(error: unknown, place: string | null | undefined): Crash
     chain.push(last);
   }
   const message = chain.map((link, i) => (i === 0 ? messageOf(link) : `caused by: ${messageOf(link)}`)).join("\n");
+  const missing = chain.find((link) => link instanceof FileError);
   const deepest = chain.findLast((link) => link instanceof Error);
   return {
     message,
     place,
     stack: deepest instanceof Error ? stackLines(deepest) : [],
-    ...(chain.some((link) => link instanceof FileError) ? { fileMissing: true } : {}),
+    ...(missing == null ? {} : { missingFile: missing.url }),
   };
 }

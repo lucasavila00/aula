@@ -218,6 +218,7 @@ test("a hosted file's URL is found by its SHA-256 in the paths of the list, abso
 
 test("with host data, a hosted file's URL is the cdn of the host data and its key", async () => {
   const host: PageHost = {
+    app: null,
     cdn: "https://media.example/aula-cdn/",
     narration: {
       narrators: [{ id: "cloud-aura2/pandora", name: "Pandora", description: "Host" }],

@@ -1,19 +1,15 @@
-// The version of the site (ADR 43). `aula build` and `aula dev` write it in the data of each page
-// (`PageData.version`). This module is the one place that reads it on the server and compares it
-// with the version of the open page. The app calls it (main.ts), and so does an inline script of
-// the page's head (`versionScript` of early.ts), because the entry script can be the file that is
-// missing. It imports only leaf modules, so that script stays small.
+// The version of a site on a static host (ADR 43). `aula build` writes it in the data of each page
+// (`SiteHost` of aula-project). This module is the one place that reads it on the server and
+// compares it with the version of the open page. It is the handler of the events of the player there
+// (main.ts), and an inline script of the page's head calls it too (`versionScript` of early.ts),
+// because the entry script can be the file that is missing. It imports only leaf modules, so that
+// script stays small.
 
 import { parseJson, settled } from "aula-engine/errors";
 
 import { RELOAD_MARK } from "./isolation/register.ts";
+import type { Moment } from "./player-events.ts";
 import { siteKey } from "./site-key.ts";
-
-/** Where the player is in the video: the video second, and whether the viewer wants playback. */
-export interface Moment {
-  seconds: number;
-  plays: boolean;
-}
 
 /** What the version check uses of the page: the page passes `window`. */
 export type VersionPage = Pick<Window, "document" | "fetch" | "history" | "location" | "sessionStorage">;
@@ -40,7 +36,8 @@ function versionIn(
   id: string,
 ): string | null | undefined {
   const json = parseJson(page.getElementById(id)?.textContent ?? "");
-  const version: unknown = json._tag === "Left" ? null : Reflect.get(Object(json.right), "version");
+  const host: unknown = json._tag === "Left" ? null : Reflect.get(Object(json.right), "host");
+  const version: unknown = Reflect.get(Object(host), "version");
   return typeof version === "string" ? version : null;
 }
 
@@ -57,25 +54,22 @@ async function serverVersion(page: VersionPage, id: string, url: string): Promis
 }
 
 /** Asks the server for the page at the URL of `page`, and loads it in full when the server has
- * another version of the site than the open page: `current`, or the version in the data of the page
- * with no `current`. True when the page loads again.
+ * another version of the site than the open page. True when the page loads again.
  *
  * It loads one time for each version of the server: when the page still has the old version after
  * that, it stays as it is. The URL keeps `moment` (`?t=<seconds>`); with no moment it stays. */
 export async function loadNewVersion(
   page: VersionPage,
   site: OpenSite,
-  current: (() => Promise<string>) | null | undefined,
   moment: () => Moment | null | undefined,
 ): Promise<boolean> {
   const { document, sessionStorage } = page;
   const url = document.URL;
   const server = await serverVersion(page, site.pageDataId, url);
-  const known = current == null ? null : await settled(current());
-  const open = known == null ? versionIn(document, site.pageDataId) : known._tag === "Left" ? null : known.right;
+  const open = versionIn(document, site.pageDataId);
   if (document.documentElement.hasAttribute(RELOAD_MARK)) return true;
   // The person opened another page during the question: its answer counts.
-  if (document.URL.split("#")[0] !== url.split("#")[0]) return loadNewVersion(page, site, current, moment);
+  if (document.URL.split("#")[0] !== url.split("#")[0]) return loadNewVersion(page, site, moment);
   if (server == null || open == null) return false;
   const loadedFor = siteKey(site.root, LOADED_FOR);
   if (server === open) {

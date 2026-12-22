@@ -103,6 +103,9 @@ function pageDataOf(html: string): unknown {
   return JSON.parse(element?.[1] ?? "null");
 }
 
+/** The host of a page of `aula build`: a static host, with the version of the site. */
+const STATIC = { kind: "static", version: expect.stringMatching(/^[0-9a-f]{64}$/) };
+
 /** The folder of the copies of the hosted files in a site. */
 const COPIES = "aula-cdn";
 
@@ -427,7 +430,7 @@ test(
       weights: weightsAt(placeOf(aulaVoiceWeights())?.url),
       language: "en",
       voices: englishVoices(),
-      host: null,
+      host: STATIC,
     });
     expect(existsSync(path.join(out, COPIES))).toBe(false);
     expect(existsSync(path.join(out, "aula-npm"))).toBe(true);
@@ -1145,7 +1148,7 @@ test(
         weights: weightsAt(copyOf(aulaVoiceWeights())),
         language: "en",
         voices: ["aula/george"],
-        host: null,
+        host: STATIC,
       });
     }
     expect(lines.at(-1)).toMatch(new RegExp(`: 3 videos, ${String(new Set(files).size)} files, `));
@@ -1158,7 +1161,7 @@ test(
       weights: weightsAt(placeOf(aulaVoiceWeights())?.url),
       language: "en",
       voices: englishVoices(),
-      host: null,
+      host: STATIC,
     });
   },
 );
@@ -1534,6 +1537,7 @@ test("each file of the built page, and each kind of media file, has a content ty
       provided: [],
       media: media.map((file) => ({ path: file, bytes: new Uint8Array() })),
     },
+    host: { tag: "static-host" },
     aula: "0.34.0",
     localAssets: false,
   }).files;
@@ -1852,7 +1856,7 @@ test(
     expect(metadata.npm.id).toBe(createHash("sha256").update(sums).digest("hex"));
     for (const page of ["index.html", "two-columns/index.html", "two-columns/article/index.html"]) {
       const html = await fs.readFile(path.join(out, page), "utf8");
-      expect(html).toContain('"host":"aula-host.json"}');
+      expect(html).toContain('"host":{"kind":"cloud","data":"aula-host.json"}}');
     }
     await expect(fs.access(path.join(out, "aula-cloud-voice.json"))).rejects.toThrow("ENOENT");
     await expect(fs.access(path.join(out, "aula-cue"))).rejects.toThrow("ENOENT");

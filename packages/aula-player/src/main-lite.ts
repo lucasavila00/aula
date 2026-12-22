@@ -25,16 +25,18 @@
 // - It plays the one video: no router, no list, no article. Its React part is only the settings
 //   menu and its dialogs.
 //
-// The page posts no message to its parent and listens to none. An error shows the error screen of
-// the app, in the frame; an error before the app starts (the link of the site expired) too.
+// An error shows the error screen of the app, in the frame; an error before the app starts (the link
+// of the site expired) too. The page tells its parent, the card, when a file did not load
+// (src/frame-host.ts). It listens to no message.
 
 // oxlint-disable-next-line import/no-unassigned-import -- the polyfills of the supported browsers (vite.ts), first
 import "virtual:polyfills";
 
-import { fault, PAGE_DATA_ID } from "aula-engine";
-import { crashOf, placeText } from "aula-ui/crash";
+import { fault, PAGE_DATA_ID, settled } from "aula-engine";
+import { crashOf, FileError, placeText } from "aula-ui/crash";
 
 import { showCrash } from "./crash.ts";
+import { frameHost } from "./frame-host.ts";
 import { pageDataOf } from "./page-data.ts";
 import { mountDialogs } from "./pages/mount.tsx";
 import { bugReport } from "./report.ts";
@@ -70,13 +72,21 @@ const crashed = (error: unknown, place: string | null | undefined): void => {
     uiStrings("en"),
   );
 };
+/** The handler of the events of the player: messages to the card. The origin of the card is opaque or
+ * of the chat app, and the page cannot know it: so the target is `*`, and the message has no secret. */
+const events = frameHost(window.parent, "*");
 /** An error before the app has its handler (the page of the site did not load: its link expired)
- * shows the same error screen. */
+ * shows the same error screen, and the card gets the same event. */
+const stopped = (error: unknown, place: string | null | undefined): void => {
+  crashed(error, place);
+  const { missingFile } = crashOf(error, place);
+  if (missingFile != null) void events({ kind: "file-missing", file: missingFile, video: null, moment: () => null });
+};
 const early = (event: ErrorEvent): void => {
-  crashed(event.error, placeText(event.filename, event.lineno, event.colno));
+  stopped(event.error, placeText(event.filename, event.lineno, event.colno));
 };
 const earlyRejection = (event: PromiseRejectionEvent): void => {
-  crashed(event.reason, null);
+  stopped(event.reason, null);
 };
 addEventListener("error", early);
 addEventListener("unhandledrejection", earlyRejection);
@@ -84,19 +94,20 @@ addEventListener("unhandledrejection", earlyRejection);
 /** The lite start data of the card: the site root, the video and its page. */
 const start = liteStart(document);
 const root = new URL(start.site);
-/** The bytes at `url`: an HTTP error throws (the link of the site expired). */
+/** The file at `url`: one that does not load is a `FileError` (the link of the site expired). */
 const download = async (url: URL): Promise<Response> => {
-  const got = await fetch(url);
-  if (!got.ok) {
-    fault(
-      `${url.href}: HTTP ${String(got.status)}: ${(await got.text()).trim()}`,
-      "get a new link of the video with the tool watch",
-    );
-  }
-  return got;
+  const got = await settled(fetch(url));
+  if (got._tag === "Left") throw new FileError(url.href, got.left);
+  if (!got.right.ok)
+    throw new FileError(url.href, new Error(`HTTP ${String(got.right.status)}: ${(await got.right.text()).trim()}`));
+  return got.right;
 };
 const data = pageDataOf(document, await (await download(new URL(start.page, root))).text(), root);
-const host = pageHost(async (url) => (await download(url)).text(), data.host, root);
+const host = pageHost(
+  async (url) => (await download(url)).text(),
+  data.host.kind === "cloud" ? data.host.data : null,
+  root,
+);
 if ((await host) == null) fault("the card needs host data", "open a video on aula-cloud");
 document.documentElement.lang = data.language;
 const element =
@@ -154,7 +165,7 @@ const app = await createApp(platform, {
   settings,
   caches: null,
   isolated: false,
-  loadNewVersion: () => Promise.resolve(false),
+  events,
 });
 // The app's handler takes each error from now.
 removeEventListener("error", early);

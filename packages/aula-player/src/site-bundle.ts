@@ -115,6 +115,10 @@ export function siteFiles(
       const videos = [...bundles.values()].map(({ id, bundle, manifest }) => ({ id, bundle, manifest }));
       return { _tag: "Right", right: { aula, videos } };
     },
+    manifestUrl: async (video) => {
+      const { bundle, manifest } = await bundleOf(video);
+      return new URL(`${bundle}${encode(manifest)}`, siteRoot).href;
+    },
     // `now` again after the wait: a change may have closed the downloads of before.
     file: (video, path) => settled(read(video, path)),
     media: (video, path) => settled(readMedia(video, path)),

@@ -49,6 +49,7 @@ export async function hostPage(player: string, paths: HostPaths): Promise<{ list
       weights: { host: weights.host, name: weights.name, bytes: weights.bytes, sha256: weights.sha256 },
       language: "en",
       voices,
+      host: { tag: "static-host" },
     },
   });
   expect(html).not.toContain("{{aula:");
