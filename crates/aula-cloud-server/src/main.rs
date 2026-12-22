@@ -18,6 +18,9 @@
 //!   -v aula-cloud-data:/data -v aula-cloud-builds:/builds aula-cloud
 //! ```
 //!
+//! A release publishes the image: [the install page](../../docs/cloud/install.md) is for the person who
+//! runs it.
+//!
 //! `example/aula-cloud.jsonc` has each setting. aula-cloud supports only English for now: the server does
 //! not start with another `language`. The two origins, `app` and `media`, go to the same
 //! port: the server tells them apart by the `Host` header, so a proxy in front of it must keep that
