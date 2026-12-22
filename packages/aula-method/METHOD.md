@@ -259,7 +259,7 @@ The project's kit can add checks in code: its theme gives its own rules in `rule
 
 aula needs Node 26 or later. aula does not install Node. When `node --version` is older, put Node 26 first on `PATH`: `export PATH="$(dirname "$(npx -y node@26 -p process.execPath)"):$PATH"`. Then run `npx -y @beff/aula-cli@latest install`.
 
-aula is a native program, and the package `@beff/aula-cli` runs it from `PATH`. When the program of its version is not there, the command prints the address of the release, the name of the file for the system and the name that the program must have on `PATH`. Do these steps one time for each aula version:
+aula is a native program, and the package `@beff/aula-cli` runs it from `PATH`. When the program of its version is not there, the command prints the address of the release, the name of the file and the name that the program must have on `PATH`. Do these steps one time for each aula version:
 
 1. Download the file and `SHA256SUMS` from that address.
 2. Check the SHA-256 of the file.

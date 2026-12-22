@@ -1,6 +1,6 @@
 name: Publish to npm
 
-# A pushed tag `v<version>` (for example `v0.49.0`) makes the whole release: the three programs on GitHub
+# A pushed tag `v<version>` (for example `v0.49.0`) makes the whole release: the program on GitHub
 # Releases and the four packages on npm, at the versions in the tagged commit. Refer to
 # .changeset/README.md. The jobs run in order, and the first one that fails stops the release. The npm
 # trusted publisher uses the name of this file.
@@ -26,16 +26,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
 
-  programs:
+  program:
     needs: check
     uses: ./.github/workflows/program.yml
-    with:
-      systems: '["linux-x64", "linux-arm64", "macos-arm64"]'
 
   # Build, pack and check the four npm packages (packages/dev-scripts/pack-check.sh), with the program of
   # this release on the PATH. CI runs the same script on each pull request.
   packages:
-    needs: programs
+    needs: program
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -50,10 +48,10 @@ jobs:
           path: ${{ runner.temp }}/packages/*.tgz
           if-no-files-found: error
 
-  # The one job that can write. It runs no code of the repository. The programs are on GitHub before the
-  # packages are on npm: the proxy on npm points to them.
+  # The one job that can write. It runs no code of the repository. The program is on GitHub before the
+  # packages are on npm: the proxy on npm points to it.
   release:
-    needs: [programs, packages]
+    needs: [program, packages]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -80,26 +78,24 @@ jobs:
           fi
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          pattern: program-*
-          path: programs
-          merge-multiple: true
+          name: program
+          path: program
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: packages
           path: packages
-      - name: Write the checksums of the three programs
-        working-directory: programs
+      - name: Write the checksum of the program
+        working-directory: program
         run: |
-          version=${GITHUB_REF_NAME#v}
-          sha256sum "aula-$version"-{linux-x64,linux-arm64,macos-arm64}.tar.gz > SHA256SUMS
+          sha256sum "aula-${GITHUB_REF_NAME#v}-linux-x64.tar.gz" > SHA256SUMS
           cat SHA256SUMS
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: programs/*.tar.gz
+          subject-path: program/*.tar.gz
       - name: Make the draft of the release
         run: >
           gh release create "$GITHUB_REF_NAME" --verify-tag --draft --generate-notes
-          --title "$GITHUB_REF_NAME" programs/*.tar.gz programs/SHA256SUMS
+          --title "$GITHUB_REF_NAME" program/*.tar.gz program/SHA256SUMS
       - name: Publish to npm with OIDC
         run: |
           for package in aula aula-cli aula-method aula-cloud; do

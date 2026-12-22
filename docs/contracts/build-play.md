@@ -78,8 +78,8 @@ The program is in the release `v<version>` of aula on GitHub: `https://github.co
 
 | File | What it is |
 | --- | --- |
-| `aula-<version>-<system>-<processor>.tar.gz` | An archive with one file: `aula-<version>`. The system and the processor are `linux-x64`, `linux-arm64` or `macos-arm64`. |
-| `SHA256SUMS` | One line for each archive: its SHA-256 in lowercase hexadecimal, two spaces and its name. |
+| `aula-<version>-linux-x64.tar.gz` | An archive with one file: `aula-<version>`. |
+| `SHA256SUMS` | One line for the archive: its SHA-256 in lowercase hexadecimal, two spaces and its name. |
 
 The host checks the SHA-256 of the archive before it uses the program. A build fails when a file is not there or has another SHA-256.
 

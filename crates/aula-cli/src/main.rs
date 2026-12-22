@@ -18,16 +18,10 @@
 //! `aula --commit` prints the hash of the commit that the program is made from. It is the only argument
 //! that this crate reads.
 //!
-//! ## Systems
+//! ## System
 //!
-//! | System | CPU | The oldest version |
-//! | --- | --- | --- |
-//! | Linux | x64, arm64 | Each distribution: the program is static, with musl in it |
-//! | macOS | arm64 | macOS 15 |
-//!
-//! There is no program for Windows (WSL runs the Linux one) and none for a Mac with an Intel processor.
-//! `packages/dev-scripts/pack-program.sh` builds the program of a release for its system, and CI runs the
-//! tests of this crate and of `aula-build` on each system: on Ubuntu 24.04 and macOS 26.
+//! The program is for Linux on x64, and for Windows in WSL. It runs on each distribution: it is static, with
+//! musl in it. `packages/dev-scripts/pack-program.sh` builds the program of a release.
 //!
 //! ## Limits
 //!

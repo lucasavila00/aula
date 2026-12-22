@@ -2,5 +2,5 @@
 channel = "1.100.1"
 components = ["rustfmt", "clippy"]
 profile = "minimal"
-# The aula program for Linux is a musl one: packages/dev-scripts/program-target.ts.
-targets = ["wasm32-unknown-unknown", "x86_64-unknown-linux-musl", "aarch64-unknown-linux-musl"]
+# The target of the aula program: packages/dev-scripts/program-target.ts.
+targets = ["wasm32-unknown-unknown", "x86_64-unknown-linux-musl"]
