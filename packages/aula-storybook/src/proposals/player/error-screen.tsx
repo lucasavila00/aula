@@ -1,5 +1,4 @@
-// The error screens in the frame of the dialog: the app stopped because of an error, and the page
-// changed after a new version of the site.
+// The error screen in the frame of the dialog: the app stopped because of an error.
 import { Button, Collapsible } from "@cloudflare/kumo";
 import type { Crash } from "aula-ui/crash";
 import { useState } from "react";
@@ -59,22 +58,6 @@ export function ErrorScreen({
           </Collapsible.Panel>
         </Collapsible.Root>
       </div>
-    </Frame>
-  );
-}
-
-export function PageChanged({ onReload }: { readonly onReload: () => void }) {
-  return (
-    <Frame
-      role="alert"
-      title={STRINGS.crash.staleTitle}
-      actions={
-        <Button variant="primary" onClick={onReload} className="ml-auto">
-          {STRINGS.crash.reload}
-        </Button>
-      }
-    >
-      <p className="m-0">{STRINGS.crash.staleMessage}</p>
     </Frame>
   );
 }

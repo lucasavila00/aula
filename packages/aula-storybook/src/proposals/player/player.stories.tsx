@@ -6,7 +6,7 @@ import { bugReport } from "aula-ui/report";
 
 import { SPLASH_STATES } from "../../splash/states.ts";
 import { playlistAt, videoAt } from "./data.ts";
-import { ErrorScreen, PageChanged } from "./error-screen.tsx";
+import { ErrorScreen } from "./error-screen.tsx";
 import { Flow, MAIN_PLACE, Mock } from "./flow.tsx";
 import { LoadingFailed, LoadingScreen } from "./loading-screen.tsx";
 
@@ -68,7 +68,6 @@ export const AppError: Story = {
   name: "6. The app stopped",
   render: () => <ErrorScreen crash={crash} report={report} onReload={nothing} onCopy={nothing} />,
 };
-export const Stale: Story = { name: "6. The page changed", render: () => <PageChanged onReload={nothing} /> };
 export const VideoError: Story = {
   name: "6. The video could not be built",
   args: {
