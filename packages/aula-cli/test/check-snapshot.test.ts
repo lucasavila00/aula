@@ -222,6 +222,20 @@ test("check --snapshot writes the same JSON bytes for two runs of the same fixtu
   }
 });
 
+test("two processes give the same scene bytes, so the same fingerprints", { timeout: 120_000 }, async () => {
+  await using temp = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-snapshot-processes-"));
+  const cli = fileURLToPath(new URL("../src/cli.ts", import.meta.url));
+  const snapshotOf = async (name: string): Promise<string> => {
+    const file = path.join(temp.path, name);
+    const repository = path.join(ROOT, "fixtures");
+    const args = [cli, "check", "--repository", repository, "--video", "m-gallery", "--snapshot", file];
+    const ran = spawnSync("node", args, { cwd: temp.path, encoding: "utf8" });
+    expect(ran).toMatchObject({ status: 0, stderr: "" });
+    return await fs.readFile(file, "utf8");
+  };
+  expect(await snapshotOf("first.json")).toBe(await snapshotOf("second.json"));
+});
+
 test(
   "a changed word of one say changes the fingerprint and items of that chapter only",
   { timeout: 120_000 },
@@ -314,6 +328,43 @@ test(
     expect(newChapters[0]?.fingerprint).not.toBe(oldChapters[0]?.fingerprint);
     expect(newChapters[1]).toEqual(oldChapters[1]);
     expect(newChapters.map((chapter) => chapter.items)).toEqual(oldChapters.map((chapter) => chapter.items));
+  },
+);
+
+test(
+  "a changed shape, a changed camera and a new notice change the snapshot, and no items",
+  { timeout: 120_000 },
+  async () => {
+    await using _run = await videoRun(await nodeEngine());
+    await using temp = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-snapshot-drawing-"));
+    const repository = await fixtureRepository(temp.path, "image-scene", false);
+    const snapshotOf = async (name: string): Promise<SnapshotVideoJSON | null | undefined> => {
+      const file = path.join(temp.path, `${name}.json`);
+      expect(await checkSnapshot(repository, file, false)).toMatchObject({ ok: true });
+      return (await readSnapshot(file)).videos[0];
+    };
+    const edit = async (file: string, from: string, to: string): Promise<void> => {
+      const source = path.join(repository, file);
+      const text = await fs.readFile(source, "utf8");
+      expect(text).toContain(from);
+      await fs.writeFile(source, text.replace(from, to));
+    };
+    const first = await snapshotOf("first");
+    await edit("pictures-in-a-scene.ts", "height: 2.4", "height: 2.5");
+    const shape = await snapshotOf("shape");
+    expect(shape?.head).toBe(first?.head);
+    expect(shape?.chapters[0]?.fingerprint).not.toBe(first?.chapters[0]?.fingerprint);
+    expect(shape?.chapters[0]?.picture).not.toBe(first?.chapters[0]?.picture);
+    expect(shape?.chapters[0]?.items).toEqual(first?.chapters[0]?.items);
+    expect(shape?.chapters[1]).toEqual(first?.chapters[1]);
+    await edit("a-picture-that-zooms.ts", 'camera: "push-in"', 'camera: "drift"');
+    const camera = await snapshotOf("camera");
+    expect(camera?.chapters[0]).toEqual(shape?.chapters[0]);
+    expect(camera?.chapters[1]?.fingerprint).not.toBe(shape?.chapters[1]?.fingerprint);
+    await edit("index.ts", "  theme,", '  theme: { ...theme, picture: { ...theme.picture, notice: "Confidential" } },');
+    const notice = await snapshotOf("notice");
+    expect(notice?.head).not.toBe(camera?.head);
+    expect(notice?.chapters.map((chapter) => chapter.items)).toEqual(first?.chapters.map((chapter) => chapter.items));
   },
 );
 

@@ -1,7 +1,7 @@
 // The options of each command from its parsed arguments (args.ts), and the dispatch to the
 // commands of one video.
 
-import type { ClockCapability, LogCapability } from "aula-engine/capability";
+import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
 import path from "node:path";
 
 import type { Capabilities } from "@beff/diy";
@@ -95,6 +95,7 @@ export async function run(
     | ClockCapability
     | EnvCapability
     | FsCapability
+    | HttpCapability
     | RunStorageCapability
     | LogCapability
     | NarratorCapability
@@ -129,7 +130,19 @@ export async function run(
       const captions = values.get("--captions");
       // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- parseArgs checks --captions against the choices in args.ts
       const mode = captions == null ? undefined : (captions as CaptionsMode);
-      return commands.exportVideo(capabilities, cwd, folder, project, first, format, mode, files, voiceOption(values));
+      const hostUrl = values.get("--host-url");
+      return commands.exportVideo(
+        capabilities,
+        cwd,
+        folder,
+        project,
+        first,
+        format,
+        mode,
+        files,
+        voiceOption(values),
+        hostUrl == null ? null : String(hostUrl),
+      );
     }
     case "timeline":
       // `timeline` has no voice (#1384): it times the cues with aula-voice's durations only.

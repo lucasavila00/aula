@@ -102,6 +102,7 @@ Open each contact sheet with your image tool. Refer to the picture review of [RE
 - It writes the captions as a soft subtitle track in the MP4, on by default in the language of the video, and a clean picture: the player turns them on or off. `--captions picture` draws them in the picture, as the player shows them, with the size and colours of `theme.captions`; `--captions srt` gives a clean picture and `<file>.srt` next to the MP4, and `--captions off` no captions.
 - The notice band is at the bottom of every frame, with or without a notice. The file shows the [notice](./kits.md#the-notice) of the video, and the notice of a non-commercial voice before it.
 - It needs `ffmpeg` on the `PATH`.
+- `--host-url <url>` is for a host such as aula-cloud: the host gives the audio and keeps the video of each chapter. The command then makes no speech, and draws only the chapters that the host does not have.
 
 ## build
 

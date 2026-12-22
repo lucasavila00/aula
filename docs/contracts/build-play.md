@@ -55,6 +55,8 @@ The site and the metadata omit draft videos.
 
 Use the site and thumbnails only after exit code `0` and a valid `built` result. The host checks that `BuildBuilt.aula` matches the installed CLI version. On failure, a folder can contain files from a previous run or files written before a thumbnail failed. The host uses the [snapshot](../../packages/aula-cloud-core/src/diff.ts) in a successful result to compare builds and publish a version.
 
+In the snapshot, the `head` of a video and the `fingerprint` of each of its chapters change when the video changes: what it shows, what it says, its captions, its notice and its music. Two builds with the same version of aula, the same `head` and the same list of fingerprints give the same MP4 for the narrator of the theme.
+
 ### The narration step
 
 The CLI gives the host the cue keys of each video in `BuildBuilt.cues`. The host pairs each key with the voice ID of each pre-narrator of that video.
@@ -87,6 +89,28 @@ aula narrate missing.json out --narrator-url http://narration
 The CLI checks every requested hash. It makes audio locally for local voice IDs. For an ID that starts with `cloud-`, the CLI sends one sentence as UTF-8 text to `POST /speech?voice=<id>` at the base URL of `--narrator-url`. URL-encode the ID, including any slash. The CLI sends each sentence of each cue of the array one time, and the host can refuse any other request with `403`. The text of a sentence is its words of `plain` that are not empty, with one space between them. The host returns a WAV file with 16-bit PCM or 32-bit floating-point samples.
 
 The CLI writes one finished cue to `out/<hash>` for each request. A failed command or a missing output fails the build. The host must store and serve each cue unchanged. The player from the same aula release decodes it.
+
+### The MP4
+
+The host runs this command in the repository to make the MP4 of a video. It needs ffmpeg.
+
+```sh
+aula export <file.mp4> --video <id> --host-url http://export
+```
+
+The narrator is the initial narrator of the video. `--voice <id>` gives another one. The host serves two addresses at the base URL of `--host-url`:
+
+| Request | Answer of the host |
+| --- | --- |
+| `GET /aula-cue/<hash>` | `200` and the finished cue of [the narration step](#the-narration-step), or `404`. |
+| `GET /chapter/<chapter hash>` | `200` and the kept file, or `404`. |
+| `PUT /chapter/<chapter hash>` | A `2xx` status when the host keeps the file: the body is an MP4 file with the picture of one chapter and no sound. |
+
+Any other answer stops the command with an error, and so does a cue that the host does not have. The command makes no speech.
+
+The command asks for the file of each chapter before it draws it. After `200`, it uses the file and does not draw the chapter. After `404`, it draws the chapter and sends the file.
+
+The chapter hash is 64 lowercase hexadecimal characters. It is the SHA-256 of all that makes the file: the scene, the frames, the captions in the picture, the format, the arguments of ffmpeg, the renderer and the version of ffmpeg. The CLI computes it, and the host does not. The host must keep only a complete file, and serve it unchanged.
 
 ### The metadata file
 

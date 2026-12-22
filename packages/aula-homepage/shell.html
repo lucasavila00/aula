@@ -10,38 +10,73 @@
     <meta property="og:title" content="{{title}}" />
     <meta property="og:description" content="{{description}}" />
     <meta property="og:url" content="https://lucasavila00.github.io/aula/{{path}}" />
-    <meta property="og:image" content="https://lucasavila00.github.io/aula/{{hero}}" />
+    <meta property="og:image" content="https://lucasavila00.github.io/aula/{{social}}" />
     <meta name="twitter:card" content="summary_large_image" />
     <!-- aula:styles -->
   </head>
-  <body class="bg-page-bg font-site text-[17px] leading-[1.6] text-page-fg [-webkit-font-smoothing:antialiased] [:where(&)_:focus-visible]:outline-2 [:where(&)_:focus-visible]:outline-solid [:where(&)_:focus-visible]:outline-offset-[3px] [:where(&)_:focus-visible]:rounded-[4px] [:where(&)_:focus-visible]:outline-accent">
-    <div class="column ml-[clamp(0rem,12vw-3rem,10rem)] max-w-[calc(40rem+2*1.25rem)] px-5">
-      <header class="flex flex-wrap items-center gap-x-5 gap-y-2 py-5">
-        <a class="name mr-auto flex items-center gap-2 text-[1.2rem] font-bold text-page-fg no-underline underline-offset-[0.18em]" href="{{root}}"><!-- aula:mark -->aula</a>
-        <a class="text-page-fg-2 no-underline underline-offset-[0.18em] hover:text-page-fg hover:underline" href="{{root}}docs/">Docs</a>
-        <a class="text-page-fg-2 no-underline underline-offset-[0.18em] hover:text-page-fg hover:underline" href="https://github.com/lucasavila00/aula">GitHub</a>
-      </header>
-      {{nav}}
-      <main class="pt-8">
-        {{main}}
-      </main>
-      <footer class="mt-16 flex flex-wrap gap-x-6 gap-y-2 border-t border-t-page-line pt-6 pb-12 text-[0.95rem]">
-        <a class="text-page-fg-2 no-underline underline-offset-[0.18em] hover:text-page-fg hover:underline" href="https://github.com/lucasavila00/aula">GitHub</a>
-        <a class="text-page-fg-2 no-underline underline-offset-[0.18em] hover:text-page-fg hover:underline" href="https://www.npmjs.com/package/@beff/aula">npm</a>
-        <a class="text-page-fg-2 no-underline underline-offset-[0.18em] hover:text-page-fg hover:underline" href="https://github.com/lucasavila00/aula/blob/main/LICENSE">MIT license</a>
-      </footer>
-    </div>
+  <body
+    class="min-h-dvh overflow-x-clip bg-kumo-tint font-app text-[17px] leading-[1.55] text-kumo-default [-webkit-font-smoothing:antialiased] [:where(&)_:focus-visible]:rounded-md [:where(&)_:focus-visible]:outline-2 [:where(&)_:focus-visible]:outline-solid [:where(&)_:focus-visible]:outline-offset-3 [:where(&)_:focus-visible]:outline-accent"
+  >
+    <header class="mx-auto w-full max-w-[1240px] px-10 upto640:px-5 flex min-h-16 items-center justify-between">
+      <a
+        class="-ml-1 inline-flex min-h-11 items-center gap-2 text-[20px] font-bold text-inherit no-underline"
+        href="{{root}}"><!-- aula:mark -->aula</a>
+      <nav aria-label="Site" class="-mr-3 flex text-[16px]">
+        <a
+          class="inline-flex min-h-11 items-center px-3 text-kumo-default no-underline hover:underline underline-offset-4 upto640:hidden"
+          href="{{root}}#videos">Videos</a>
+        <a
+          class="inline-flex min-h-11 items-center px-3 text-kumo-default no-underline hover:underline underline-offset-4 upto640:hidden"
+          href="{{root}}#teams">For teams</a>
+        <a
+          class="inline-flex min-h-11 items-center px-3 text-kumo-default no-underline hover:underline underline-offset-4"
+          href="{{root}}docs/">Docs</a>
+        <a
+          class="inline-flex min-h-11 items-center px-3 text-kumo-default no-underline hover:underline underline-offset-4"
+          href="https://github.com/lucasavila00/aula">GitHub</a>
+      </nav>
+    </header>
+    {{body}}
+    <footer class="border-t border-kumo-line bg-kumo-base py-12">
+      <div
+        class="mx-auto w-full max-w-[1240px] px-10 upto640:px-5 grid grid-cols-[1fr_auto_auto] gap-x-24 gap-y-6 upto640:grid-cols-2 upto640:gap-x-8"
+      >
+        <span class="inline-flex h-9 items-center gap-2 font-bold upto640:col-span-2"><!-- aula:mark -->aula</span>
+        <nav aria-labelledby="foot-docs" class="flex flex-col">
+          <h2 id="foot-docs" class="m-0 mb-1 text-[15px] leading-9 font-semibold text-kumo-subtle">Docs</h2>
+          {{docsLinks}}
+        </nav>
+        <nav aria-labelledby="foot-project" class="flex flex-col">
+          <h2 id="foot-project" class="m-0 mb-1 text-[15px] leading-9 font-semibold text-kumo-subtle">Project</h2>
+          <a
+            class="inline-flex min-h-9 items-center text-inherit no-underline hover:underline underline-offset-4 upto640:min-h-11"
+            href="https://github.com/lucasavila00/aula">GitHub</a>
+          <a
+            class="inline-flex min-h-9 items-center text-inherit no-underline hover:underline underline-offset-4 upto640:min-h-11"
+            href="https://www.npmjs.com/package/@beff/aula-cli">npm</a>
+          <a
+            class="inline-flex min-h-9 items-center text-inherit no-underline hover:underline underline-offset-4 upto640:min-h-11"
+            href="https://github.com/lucasavila00/aula/blob/main/LICENSE">MIT license</a>
+        </nav>
+      </div>
+    </footer>
+    <p id="copied" role="status" class="sr-only"></p>
     <script>
-      for (const box of document.querySelectorAll(".prompt")) {
-        const button = document.createElement("button");
-        button.type = "button";
-        button.className = "absolute top-2 right-2 cursor-pointer rounded-md border border-page-line bg-page-bg px-[0.6rem] py-[0.2rem] text-[0.8rem] text-page-fg-2 hover:text-page-fg";
-        button.textContent = "Copy";
+      // Each message to the agent has a button that copies it. The button is hidden without this script.
+      const live = document.getElementById("copied");
+      for (const button of document.querySelectorAll("button[data-copy]")) {
+        const text = document.getElementById(button.dataset.copy).textContent;
+        let timer;
+        button.hidden = false;
         button.addEventListener("click", async () => {
-          await navigator.clipboard.writeText(box.querySelector("pre").textContent.trim());
-          button.textContent = "Copied";
+          await navigator.clipboard.writeText(text);
+          clearTimeout(timer);
+          button.textContent = live.textContent = "Copied";
+          timer = setTimeout(() => {
+            button.textContent = "Copy";
+            live.textContent = "";
+          }, 2000);
         });
-        box.append(button);
       }
     </script>
   </body>

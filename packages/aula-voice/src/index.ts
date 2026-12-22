@@ -14,7 +14,7 @@ export {
   aulaVoiceUrl,
 } from "./aula-voice.ts";
 export type { SpeechTiming, ModelFile, Timing } from "./aula-voice.ts";
-export { playerNarrator, getCueBuildMemoized } from "./cloud.ts";
+export { finishedSpeech, playerNarrator, getCueBuildMemoized } from "./cloud.ts";
 export type { CloudCues, CloudCuesCapability } from "./cloud.ts";
 export { cueKeyOf, voiceNarrator } from "./narrator.ts";
 export { warpedSpeech } from "./warped.ts";

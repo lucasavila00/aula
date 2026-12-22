@@ -232,15 +232,20 @@ pub fn voice_files(id: &str, language: NarrationLanguage) -> Result<VoiceFiles, 
 }
 
 /// The voice of a run in `language`: `given` (`--voice`), else `recommended` (the narrator of the
-/// theme). `voice-unknown` when it is not a voice, `voice-cloud` for a voice of aula-cloud (only
-/// the build of aula-cloud makes its cues), `voice-language` when it does not speak `language`.
+/// theme), and its notice. `voice-unknown` when it is not a voice, `voice-cloud` for a voice of
+/// aula-cloud unless a host gives the finished cues of the run (`hosted`), `voice-language` when it
+/// does not speak `language`.
 pub fn run_voice(
     given: Option<&str>,
     recommended: &str,
     language: NarrationLanguage,
-) -> Result<&'static Voice, Diagnostic> {
+    hosted: bool,
+) -> Result<(String, Option<&'static str>), Diagnostic> {
     let id = given.unwrap_or(recommended);
     if id.starts_with("cloud-") {
+        if hosted {
+            return Ok((id.to_string(), None));
+        }
         return Err(Diagnostic::error(format!("only aula-cloud speaks {id}"))
             .code("voice-cloud")
             .hint(format!(
@@ -253,7 +258,7 @@ pub fn run_voice(
     if !voice.speaks(language) {
         return Err(wrong_language(voice, language));
     }
-    Ok(voice)
+    Ok((voice.id.to_string(), voice.notice()))
 }
 
 /// The notice of a video that `voice` speaks: the notice of the voice when its licence needs one,
@@ -385,23 +390,29 @@ mod tests {
 
     #[test]
     fn the_voice_of_a_run_names_the_wrong_value() {
-        let given = run_voice(Some("nope"), "aula/george", NarrationLanguage::En).unwrap_err();
+        let given =
+            run_voice(Some("nope"), "aula/george", NarrationLanguage::En, false).unwrap_err();
         assert_eq!(given.code.as_deref(), Some("voice-unknown"));
         assert_eq!(given.message, "--voice nope is not a voice of aula");
-        let wrong =
-            run_voice(Some("phonon/hugh"), "aula/george", NarrationLanguage::PtBr).unwrap_err();
+        let wrong = run_voice(Some("phonon/hugh"), "aula/george", NarrationLanguage::PtBr, false)
+            .unwrap_err();
         assert_eq!(wrong.code.as_deref(), Some("voice-language"));
         assert_eq!(wrong.message, "--voice phonon/hugh cannot speak a pt-BR video");
         assert!(wrong.hint.unwrap().starts_with("give a voice of pt-BR: aula/dora-pt, phonon/"));
-        let theme = run_voice(None, "phonon/hugh", NarrationLanguage::En).unwrap();
-        assert_eq!(theme.id, "phonon/hugh");
+        let theme = run_voice(None, "phonon/hugh", NarrationLanguage::En, false).unwrap();
+        assert_eq!(theme.0, "phonon/hugh");
         let aula_wrong =
-            run_voice(Some("aula/george"), "aula/dora-pt", NarrationLanguage::PtBr).unwrap_err();
+            run_voice(Some("aula/george"), "aula/dora-pt", NarrationLanguage::PtBr, false)
+                .unwrap_err();
         assert_eq!(aula_wrong.code.as_deref(), Some("voice-language"));
-        let cloud = run_voice(Some("cloud-gemini/kore"), "aula/george", NarrationLanguage::PtBr)
-            .unwrap_err();
+        let cloud =
+            run_voice(Some("cloud-gemini/kore"), "aula/george", NarrationLanguage::PtBr, false)
+                .unwrap_err();
         assert_eq!(cloud.code.as_deref(), Some("voice-cloud"));
         assert_eq!(cloud.message, "only aula-cloud speaks cloud-gemini/kore");
+        let hosted = run_voice(None, "cloud-gemini/kore", NarrationLanguage::PtBr, true).unwrap();
+        assert_eq!(hosted, ("cloud-gemini/kore".to_string(), None));
+        assert!(run_voice(Some("nope"), "aula/george", NarrationLanguage::En, true).is_err());
     }
 
     #[test]

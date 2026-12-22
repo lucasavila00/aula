@@ -1,5 +1,21 @@
 # @beff/aula
 
+## 0.47.0
+
+### Minor Changes
+
+- e707b79: The English aula voice is now `aula/george`, a British male voice (aula-voice v0.0.1-george, taught by Ming-3.0-tts, MIT). It is the default voice of `en`. `aula/emma` is removed: change `aula/emma` to `aula/george` in your themes. The weight files of the three aula voices are new (20.3 MB each): aula downloads them again one time.
+- 28b8298: The music is easier to hear, and it is at the same distance under each voice. aula measures the loudness of the narration, and puts the music 26 LU under it while the narrator speaks, and about 16 LU under it in a long pause. In the player's Music panel, "Level (dB)" is now "Under the voice (LU)". The player ignores a music mix that it kept before this version: set it again.
+
+### Patch Changes
+
+- fa1e58a: A chapter is a whole number of frames long: it can have up to 1/30 second more silence at its end. A change of one chapter no longer moves the frames of the chapters after it.
+- 4903b7f: `aula dev` starts a local server that plays the videos of the repository in the browser. When a file changes, the page shows the change. `aula build <out>` writes the site: the videos as plain files for any static host.
+
+  The commands `aula web` and `aula site` are gone: use `aula dev` and `aula build`, with the same options.
+
+- 25c46fc: `@beff/aula` depends on `@beff/diy` 0.0.39.
+
 ## 0.46.0
 
 ### Patch Changes

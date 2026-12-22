@@ -1,8 +1,9 @@
 use super::*;
-use crate::bindings::aula::engine::types::Note;
+use crate::bindings::aula::engine::types::{EmbedKind, NarrationLanguage, Note};
 use crate::bindings::exports::aula::engine::engine::ChapterFindings;
 use crate::bindings::exports::aula::engine::engine::{
-    ItemClip, PaceParagraph, SnapshotChapter, SnapshotMusic, SnapshotVideo,
+    CaptionColors, CaptionSize, ChapterClip, ItemClip, PaceParagraph, SnapshotCaptions,
+    SnapshotChapter, SnapshotMusic, SnapshotVideo,
 };
 
 fn at(file: &str, line: u32, col: u32) -> Location {
@@ -402,12 +403,30 @@ fn snapshot_video() -> SnapshotVideo {
         checked: video,
         description: Some("A square doubles.".into()),
         narrator: "aula/george".into(),
+        language: NarrationLanguage::En,
+        notice: None,
+        captions: SnapshotCaptions {
+            on: true,
+            size: CaptionSize::Medium,
+            colors: CaptionColors::WhiteOnDark,
+        },
         music: None,
         title_card: vec![1, 2, 3],
+        title_script: vec![cue.clone()],
         thumbnail: vec![4, 5, 6],
         chapters: vec![SnapshotChapter {
             scene: vec![7, 8, 9],
             script: vec![cue],
+            clips: vec![ChapterClip {
+                path: "tone.wav".into(),
+                image: None,
+                kind: EmbedKind::Sound,
+                at: 100,
+                samples: 200,
+                frame: 1,
+                frames: 2,
+                seconds: 0.1,
+            }],
             files: vec![vec![10, 11], vec![12, 13]],
         }],
     }
@@ -491,7 +510,18 @@ fn a_snapshot_names_the_model_and_hashes_only_what_shows_and_says() {
     );
     assert_ne!(next_fingerprint, fingerprint);
 
-    // The title, description, narrator, music, title card and thumbnail change only the head.
+    // The place of a clip changes only the fingerprint.
+    let mut clip = base.clone();
+    clip.chapters[0].clips[0].at = 300;
+    let (next_head, next_fingerprint, next_picture, next_items) =
+        hashes(&snapshot_json("0.38.0", &[clip]));
+    assert_eq!(
+        (next_head, next_picture, next_items),
+        (head.clone(), picture.clone(), items.clone())
+    );
+    assert_ne!(next_fingerprint, fingerprint);
+
+    // The data of the video, its title card and its thumbnail change only the head.
     let cases: Vec<SnapshotVideo> = vec![
         {
             let mut v = base.clone();
@@ -506,6 +536,26 @@ fn a_snapshot_names_the_model_and_hashes_only_what_shows_and_says() {
         {
             let mut v = base.clone();
             v.narrator = "phonon/maeve".into();
+            v
+        },
+        {
+            let mut v = base.clone();
+            v.language = NarrationLanguage::Es;
+            v
+        },
+        {
+            let mut v = base.clone();
+            v.notice = Some("Confidential".into());
+            v
+        },
+        {
+            let mut v = base.clone();
+            v.captions.size = CaptionSize::Large;
+            v
+        },
+        {
+            let mut v = base.clone();
+            v.title_script[0].words[0] = "Rate".into();
             v
         },
         {

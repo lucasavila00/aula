@@ -1,5 +1,67 @@
 # @beff/aula-cloud
 
+## 0.47.0
+
+### Minor Changes
+
+- 4684c1d: The profile menu of the web app has **About**. It shows the version of aula-cloud and the commit of aula that it was built from, with a link to the commit on GitHub. **Copy** copies both for a bug report.
+- 04f26f0: Migration files make the tables of the D1 database. The Worker does not make them. Each deploy has a new command: `npx wrangler d1 migrations apply DB --remote --config .aula-cloud/wrangler.jsonc`. On the first deploy, run it after `npx wrangler deploy`. On each later deploy, run it before `npx wrangler deploy`. Add the command to your `deploy.yml`, as in `example/`. An install of an older release needs a reset: delete it and deploy it again.
+- 60a1fc2: The pages of aula-cloud load faster. A page sends its requests to the database, the file storage and git at the same time, and it sends each request one time. The Drafts tab reads the builds of all the drafts with one request.
+- b8dc302: `aula-cloud.jsonc` has the optional field `placement`: the cloud region that is nearest to the D1 database of the install, for example `"gcp:us-south1"`. The Worker then runs near its database, and the pages of an install whose database is far from its people load faster. `OPERATING.md` shows how to find the region.
+- 4903b7f: A pipeline runs `aula build` to make the site of a commit. The list of builds, `list` and the errors name that step `aula build`.
+
+  It builds only a repository whose `@beff/aula-cli` is this release or later, because an older one has no `aula build`. An older version fails with one line that names the version to use.
+
+- 996fd8a: The draft page and the version page have the same two tabs: **Changes**, the default, and **Videos**. The Videos tab has its own URL (`?view=videos`). It shows each video with its thumbnail, its length and its numbered chapters with their start times. A click on the thumbnail plays the video, and a click on a chapter plays it from that chapter. **Publish** and **Close** are in the header of the draft page. When the newest build failed or runs, a banner links to its build page, and Publish is disabled. Outside code mode, the pages show no commits. The version page links to its draft by the name of the draft.
+- e707b79: The English aula voice is now `aula/george`, a British male voice (aula-voice v0.0.1-george, taught by Ming-3.0-tts, MIT). It is the default voice of `en`. `aula/emma` is removed: change `aula/emma` to `aula/george` in your themes. The weight files of the three aula voices are new (20.3 MB each): aula downloads them again one time.
+- cf95815: The home page shows its three levels clearly: the title **Projects**, one white panel for each project, and one row for each playlist with its videos. The page of a project shows its playlists in the same rows.
+
+  **New project** opens a dialog that asks for the name only. The address of the project follows the name, and **Edit** changes it. The page of a new project has two steps: the address that connects Claude to the app, and a sentence that asks for a video, each with **Copy**.
+
+  The web app says "playlist" in place of "series". Each page has a light grey background, with its lists and tables on white. A row with one tab does not show.
+
+- 28b8298: The music is easier to hear, and it is at the same distance under each voice. aula measures the loudness of the narration, and puts the music 26 LU under it while the narrator speaks, and about 16 LU under it in a long pause. In the player's Music panel, "Level (dB)" is now "Under the voice (LU)". The player ignores a music mix that it kept before this version: set it again.
+- 9185645: The narrators of a video are in its source (`theme.narration`) and the voices of the install. To change them, edit `theme.narration` and push. The watch page has no narrator panel, the MCP tool `narrators` is removed, and a pipeline no longer changes the narrators of a built commit. The viewer picks any pre-narrator in the voice menu of the player.
+- e64d5c0: With **Code mode** off, the web app shows no branch, no commit hash and no pipeline id. The Drafts table, the page of a draft, its history and the page of a change show the name of the draft only. The page of a build shows the name of its draft or the number of its version, its state, the failed step, the error text and **Retry**. A refused **Publish**, **Close** or **Retry** and an error page say why with no id.
+
+  The card of `show` shows the name of the draft, with no branch and no base commit, and its link is **Open in the app**. The text that the MCP tools give to the agent keeps the ids.
+
+- ad8236e: A build has one Container, with 4 CPUs. It makes the site and then the audio of the new sentences, with the aula that the repository installed. The speech service of the Container speaks only the new sentences of that build.
+- 47322a0: The web app has one control for each action. **Rename** and **Archive** of a project are only in the **⋯** menu of the project. **Publish** and **Close** are only on the draft page, and **Retry** is only on the build page. The options menu of the top bar keeps **Rename draft**.
+
+  On a phone, a long name in the options menu is cut, and does not go past the edge of the screen.
+
+- 6516106: A project has a name and an ID. The pages, the top bar and the cards of `show` show the name. The git URL, the links and `aula.json` have the ID, which never changes. The menu of a project has **Rename**, which changes only the name. The MCP tool `remote` has the optional argument `name` for a new repository, and `list` shows each repository as `<name> (<id>)`. A project with no name shows its ID.
+
+  A draft is renamed in the same way: **Rename draft** in the menu of the top bar opens the same dialog. The name in the top bar is plain text.
+
+  On a desktop, the dialogs of **Rename** and **Archive** are a centred box, not a sheet as wide as the window.
+
+- eaf5a69: The top bar has one rule. On the page of a video, it shows the name of the video. On every other page of a project (a draft, a version, a commit, a build), it shows the name of the project. The heading of the page says which draft, version, commit or build it is. The options menu of a video of a draft has a link to the draft.
+
+### Patch Changes
+
+- bb55fa5: The pages of a commit and a version fit a phone: a long commit hash or pipeline ID breaks to the next line. The links of these pages, and of the page of a build, have the look of the other links of the app.
+- e74057e: The tables of the builds and of the deployments fit a phone: the project and the commit are under the draft, and the time stays on one line. The **Builds** and **Deployments** pages of a project have no **Project** column.
+- 0d904dd: The card of a video in the chat shows each draft name one time. When two drafts with the same name were at the commit of the video, the card showed the name two times.
+- c6338d6: The **Play** button of the video card in the chat shows the play icon of aula. The icon has the same look on each system.
+- 2cb7a1b: The name of each file of aula's CDN has a hash of its content: `<name>-<hash>.<ext>`, for example `aula-voice-<hash>.avw`. The files below `aula-cdn/` of a site have the same names. aula checks the full SHA-256 of each download.
+- 81bcd9a: In the list of changes, the badges **Picture changed** and **Narration changed** are light grey, as the badges **Closed** of a draft and **not built** of a commit. The buttons that open a video, a chapter or the unchanged paragraphs are 28 px high or more.
+- fe40545: The web app has aula's mark as its favicon and as the home button of the top bar.
+- 366519b: The **Code** tab of a project, with its commits and the history of a file, works in a browser with an ad blocker. The web app reads commits at a URL that the public block lists do not stop.
+- 048902a: The file names of the script and the style of the web app have a hash of their content: new content has a new name.
+- 5652b87: The name of the picture of a video has a hash of its content, so a browser keeps the picture.
+- 8078c5b: The browser keeps the script and the style of the web app for one year, and Cloudflare serves them with no run of the Worker. Each full load after the first is faster.
+- 3daaacf: The web app loads its page in full when a file of its code or of the player is missing and the server has a new version. The video starts at the same time. With the same version, the page shows the error. The card in a chat asks for the player again one time when a file of it is missing, and then shows the error and the link "Open in the app".
+- d66e162: On a phone, the code diff starts in the **Unified** layout, so the new code has the full width. The menu of the diff still changes the layout.
+- 595c392: The name of each script of the player has a hash of its content (`aula-npm/assets/index-<hash>.js`), and the folder of the build is gone. A host can keep each file with a hash in its name for one year, and asks again only for the pages and `llms.txt`. `aula dev` and aula-cloud send these headers.
+- b685563: The focus ring of a tab, of a version and of a commit is complete for a person who uses the keyboard. Before, the box around it cut two of its sides.
+- 8f956e5: On a phone, the text of the options sheet of the top bar has the same size on each page. On the page of a video, it was smaller.
+- dc2af9b: A row of videos has an arrow at its left edge too, when it has videos past that edge. The new arrow moves the row back.
+- f780293: On a phone, the **⋯** menu of a project stays on the line of its name, on the home page and on the page of the project. A long ID breaks to the next line, and does not make the page wider than the screen.
+- 92812fd: The **History** tab of a project is third in both modes: code mode adds **Code**, **Builds** and **Deployments** after it. On a phone, the row of tabs opens at the current tab.
+- 1096594: Publish in the web app now stays on the draft page, which shows Published and the version that it made. It does not open the new version page.
+
 ## 0.46.0
 
 ### Minor Changes

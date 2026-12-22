@@ -707,6 +707,14 @@ impl Guest for Component {
     ) -> Result<bindings::exports::aula::engine::engine::ExportSteps, Diagnostic> {
         plan::export::export_plan(video, options)
     }
+    fn export_chapter_hash(
+        chapter: bindings::exports::aula::engine::engine::ExportChapter,
+        scene: Vec<u8>,
+        renderer: Vec<u8>,
+        ffmpeg: String,
+    ) -> String {
+        plan::export::export_chapter_hash(&chapter, &scene, &renderer, &ffmpeg)
+    }
     fn export_line(event: bindings::exports::aula::engine::engine::ExportEvent) -> String {
         plan::export::export_line(event)
     }
