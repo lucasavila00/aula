@@ -12,7 +12,6 @@ use axum::http::{HeaderValue, header};
 use axum::middleware;
 use axum::response::Response;
 use axum::routing::any;
-use reqwest::Client;
 use reqwest::redirect::Policy;
 use sqlx::SqlitePool;
 use tokio::sync::{Notify, Semaphore};
@@ -58,10 +57,10 @@ impl Server {
         let repositories = Repositories::open(&folder, settings.app.root.clone())?;
         let programs = settings.builds.join("programs");
         fs::create_dir_all(&programs)?;
-        let http = Client::builder().redirect(Policy::none()).build()?;
+        let http = aula_cloud_build::client().redirect(Policy::none()).build()?;
         let install = Install {
             // The release of a program redirects.
-            http: Client::new(),
+            http: aula_cloud_build::client().build()?,
             registry: settings.sources.npm.clone(),
             releases: settings.sources.releases.clone(),
             programs,

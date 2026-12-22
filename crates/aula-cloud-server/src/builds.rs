@@ -325,7 +325,7 @@ async fn end(server: &Server, id: &str, end: End, steps: Steps) -> Result<(), Fa
         "message": "aula-cloud build ended",
         "build": id,
         "result": state,
-        "error": error,
+        "error": result.end.errors(),
         "steps": result.steps,
     });
     println!("{log}");

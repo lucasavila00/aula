@@ -399,15 +399,17 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     server.take_lost_pushes().await.unwrap();
     assert_eq!(of(&main).await.site, built.site);
 
-    // Retry of the web app.
+    // Retry of the web app. Two at the same time start one build, and that one answers when it is ended.
     let mut again =
         json!({ "repository": "finance", "commit": commit, "n": 1, "redirect": "build" });
-    let next = json!(format!("/projects/finance/builds/{commit}/2"));
-    assert_eq!(install.act("build/retry", again.clone()).await, (SEE, next));
-    let (status, page) = install.act("build/retry", again.clone()).await;
+    let retry = || install.act("build/retry", again.clone());
+    let (one, two) = tokio::join!(retry(), retry());
+    let (made, refused) = if one.0 == SEE { (one, two) } else { (two, one) };
+    assert_eq!(made, (SEE, json!(format!("/projects/finance/builds/{commit}/2"))));
     let message = json!("this build cannot run again now: load its page again");
-    assert_eq!((status, &page["props"]["message"]), (StatusCode::CONFLICT, &message));
-    assert_eq!(install.ended(&format!("finance@{commit}/2")).await.0, "Passed");
+    assert_eq!((refused.0, &refused.1["props"]["message"]), (StatusCode::CONFLICT, &message));
+    // The newest build has a site: it passed.
+    assert!(of(&commit).await.site.is_some());
     again["n"] = json!(7);
     assert_eq!(install.act("build/retry", again).await.0, StatusCode::NOT_FOUND);
 
