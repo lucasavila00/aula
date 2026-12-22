@@ -28,6 +28,7 @@ import type { FsCapability } from "aula-voice/node";
 
 import type { Args, CommandLine, CommandName } from "./args.ts";
 import type {
+  DrawCapability,
   EnvCapability,
   HostedFilesCapability,
   RepositoryModulesCapability,
@@ -45,6 +46,7 @@ import { selectVideo, withRepository } from "./workspace-load.ts";
 type CommandCapability =
   | AssetsCapability
   | ClockCapability
+  | DrawCapability
   | EnvCapability
   | FsCapability
   | HostedFilesCapability

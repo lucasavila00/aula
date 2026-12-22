@@ -24,11 +24,12 @@ import {
 import type { FsCapability } from "aula-voice/node";
 import { nodeEngine } from "@beff/aula/node";
 
-import type { EnvCapability, ThreadCapability } from "../../../src/capabilities.ts";
+import type { DrawCapability, EnvCapability, ThreadCapability } from "../../../src/capabilities.ts";
 import type { NarratorCapability } from "aula-voice";
 import { stillClock } from "../clock.ts";
 import { collectingLog, oneNarrator } from "../capabilities.ts";
 import { preview } from "../../../src/commands.ts";
+import { renderPictures } from "../../../src/render.ts";
 import project from "./index.ts";
 import { resolveChapters, resolveVideo, videoRun } from "@beff/aula";
 import { EN } from "../../test-inputs.ts";
@@ -47,6 +48,7 @@ await using runStorage = memoryStorage();
 const capabilities = Capabilities.create<
   | AssetsCapability
   | ClockCapability
+  | DrawCapability
   | EnvCapability
   | FsCapability
   | LogCapability
@@ -62,6 +64,10 @@ const capabilities = Capabilities.create<
   clock: stillClock,
   env: { variables: process.env, temp: work, cores: 1, freeMemory: () => Number.POSITIVE_INFINITY },
   thread: (entry, options) => new Worker(entry, options),
+  draw: {
+    pictures: (job): Promise<string> => renderPictures(capabilities, job),
+    firstFrame: () => Promise.reject(new Error("the preview of a chapter draws no thumbnail")),
+  },
   narrator: oneNarrator({
     speak: () => Promise.reject(new Error("preview does not speak")),
     time: () => Promise.reject(new Error("preview does not time the sound")),

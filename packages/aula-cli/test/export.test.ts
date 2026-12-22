@@ -22,7 +22,12 @@ import { type Speech, type Narrator, type NarratorCapability } from "aula-voice"
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
-import type { EnvCapability, RepositoryModulesCapability, ThreadCapability } from "../src/capabilities.ts";
+import type {
+  DrawCapability,
+  EnvCapability,
+  RepositoryModulesCapability,
+  ThreadCapability,
+} from "../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
 import { stillClock } from "./fixtures/clock.ts";
 import { collectingLog, fakeNarrator, oneNarrator, testFs } from "./fixtures/capabilities.ts";
@@ -32,6 +37,7 @@ import { missingGlyph } from "./fixtures/rules.ts";
 import { ffmpeg, ffmpegFed } from "../src/media.ts";
 import { fixtureVideo } from "./repository-video.ts";
 import { run } from "../src/process.ts";
+import { testDrawing } from "./fixtures/drawing.ts";
 import { threads } from "./fixtures/test-pool.ts";
 import { exportFormat, run as runCommand } from "../src/run.ts";
 import { EN, lazy, resolvedVideo } from "./test-inputs.ts";
@@ -417,6 +423,7 @@ test.skipIf(!media && process.env["CI"] == null)(
     const base = Capabilities.create<
       | AssetsCapability
       | ClockCapability
+      | DrawCapability
       | EnvCapability
       | FsCapability
       | RepositoryModulesCapability
@@ -428,6 +435,7 @@ test.skipIf(!media && process.env["CI"] == null)(
     >({
       ...tested,
       clock: stillClock,
+      draw: testDrawing,
       env: { variables: {}, temp, cores: 2, freeMemory: () => Number.POSITIVE_INFINITY },
       fs: { ...testFs, writeFile },
       repositoryModules: nodeModules,
@@ -547,6 +555,7 @@ test.skipIf(!media && process.env["CI"] == null)(
     const capabilities = Capabilities.create<
       | AssetsCapability
       | ClockCapability
+      | DrawCapability
       | EnvCapability
       | FsCapability
       | RepositoryModulesCapability
@@ -560,6 +569,7 @@ test.skipIf(!media && process.env["CI"] == null)(
     >({
       ...tested,
       clock: stillClock,
+      draw: testDrawing,
       env: { variables: {}, temp, cores: 2, freeMemory: () => Number.POSITIVE_INFINITY },
       fs: testFs,
       repositoryModules: nodeModules,
@@ -670,6 +680,7 @@ test.skipIf(!media && process.env["CI"] == null)(
     const capabilities = Capabilities.create<
       | AssetsCapability
       | ClockCapability
+      | DrawCapability
       | EnvCapability
       | FsCapability
       | RepositoryModulesCapability
@@ -683,6 +694,7 @@ test.skipIf(!media && process.env["CI"] == null)(
     >({
       ...tested,
       clock: stillClock,
+      draw: testDrawing,
       env: { variables: {}, temp, cores: 2, freeMemory: () => Number.POSITIVE_INFINITY },
       fs: testFs,
       repositoryModules: nodeModules,
@@ -1116,6 +1128,7 @@ test("a video path that does not end in .mp4 is an error before the narration", 
   const capabilities = Capabilities.create<
     | AssetsCapability
     | ClockCapability
+    | DrawCapability
     | EnvCapability
     | FsCapability
     | RepositoryModulesCapability
@@ -1129,6 +1142,7 @@ test("a video path that does not end in .mp4 is an error before the narration", 
   >({
     ...tested,
     clock: stillClock,
+    draw: testDrawing,
     env: { variables: {}, temp: os.tmpdir(), cores: 1, freeMemory: () => Number.POSITIVE_INFINITY },
     fs: testFs,
     repositoryModules: nodeModules,

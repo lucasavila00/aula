@@ -9,6 +9,9 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 use aula_build::{Disk, Files, Folders, Limits, Program, RunError};
+use aula_mobject::color::WHITE;
+use aula_mobject::shapes::square;
+use aula_scene::Recording;
 use support::{Output, host};
 
 const MEMORY: usize = 256 << 20;
@@ -585,4 +588,131 @@ fn the_code_reaches_no_file_outside_its_folders() {
     assert_eq!((list(&outside), list(&inside)), (1, 5));
     assert_eq!(fs::read(&secret).expect("the file is there"), b"secret");
     assert_eq!(fs::read(&own).expect("the file is there"), b"own");
+}
+
+/// Writes a scene of one frame, a square, to `path`.
+fn write_scene(path: &Path) {
+    let mut recording = Recording::default();
+    recording.frame(&[square(2.0).set_fill(WHITE, 1.0)]);
+    fs::write(path, recording.scene([0.0; 3]).to_bytes()).expect("the scene is written");
+}
+
+/// JavaScript: `job(change)` is a job of `draw.pictures` for the scene `in/scene` of `folder`, with 2
+/// pictures in `in/drawn`, and the fields of `change`.
+fn job_in(folder: &Path) -> String {
+    let inside = folder.join("in");
+    format!(
+        "const inside = {inside:?};
+        const page = {{ folder: 'stills', file: 'sheet.png', cols: 2, rows: 1,
+            tiles: [{{ name: 'a', frame: 0 }}, {{ name: 'b', frame: 0, embed: {{ lines: ['a clip'] }} }}] }};
+        const job = (change) => ({{ scene: inside + '/scene', out: inside + '/drawn', guides: false, page, ...change }});
+        const failure = (promise) => promise.then(() => 'no error', (error) =>
+            [error instanceof Error, error.code, error.message.replaceAll(inside, '')].join('|'));"
+    )
+}
+
+#[test]
+fn the_host_draws_while_the_code_goes_on() {
+    let folder = folder("draw");
+    write_scene(&folder.join("in/scene"));
+    fs::write(folder.join("in/text"), "no scene").expect("the file is made");
+    let body = format!(
+        "{}
+        const {{ draw, fs }} = host;
+        const order = [];
+        const drawn = [1, 2, 3].map((n) =>
+            draw.pictures(job({{ out: inside + '/' + n }})).then((sheet) => (order.push('drawn'), sheet)));
+        order.push('code');
+        const sheets = await Promise.all(drawn);
+        const png = await draw.firstFrame(fs.readFile(inside + '/scene'));
+        return [
+            sheets.join().replaceAll(inside, ''), order[0],
+            fs.readdir(inside + '/3/stills').map((one) => one.name),
+            png instanceof Uint8Array && String(png) === String(fs.readFile(inside + '/3/stills/a.png')),
+            await failure(draw.pictures(job({{ scene: inside + '/none' }}))),
+            await failure(draw.pictures(job({{ scene: inside }}))),
+            await failure(draw.pictures(job({{ out: inside + '/text' }}))),
+            await failure(draw.firstFrame(fs.readFile(inside + '/text'))),
+            (await failure(draw.pictures(job({{ page: {{ ...page, cols: 100000 }} }})))).split(': ')[0],
+            await failure((async () => draw.pictures({{ scene: 1 }}))()),
+        ].join('\\n');",
+        job_in(&folder)
+    );
+    let text = text_in(&body, Disk).expect("the run passes");
+    assert_eq!(
+        text.lines().collect::<Vec<_>>(),
+        [
+            "/1/stills/sheet.png,/2/stills/sheet.png,/3/stills/sheet.png",
+            "code",
+            "a.png,b.png,sheet.png",
+            "true",
+            "true|ENOENT|ENOENT: no such file or directory, open '/none'",
+            "true|EISDIR|EISDIR: illegal operation on a directory, read",
+            "true|ENOTDIR|ENOTDIR: not a directory, mkdir '/text/stills'",
+            "true||the bytes are not an aula scene",
+            "true||a defect of aula",
+            "true||draw.pictures: invalid type: integer `1`, expected a string at line 1 column 10",
+        ]
+    );
+}
+
+#[test]
+fn a_job_reaches_no_file_outside_the_folders() {
+    let folder = folder("draw-outside");
+    write_scene(&folder.join("in/scene"));
+    write_scene(&folder.join("out/scene"));
+    symlink("../out", folder.join("in/link")).expect("the link is made");
+    fs::create_dir(folder.join("in/drawn")).expect("the folder is made");
+    symlink("../../out", folder.join("in/drawn/linked")).expect("the link is made");
+    let body = format!(
+        "{}
+        const outside = inside + '/../out';
+        const clip = {{ picture: outside + '/scene', lines: [] }};
+        const codes = [];
+        for (const change of [
+            {{ scene: outside + '/scene' }}, {{ scene: inside + '/link/scene' }}, {{ scene: '/etc/passwd' }},
+            {{ out: outside }}, {{ out: inside + '/link' }},
+            {{ page: {{ ...page, folder: '../../../out' }} }}, {{ page: {{ ...page, folder: 'linked' }} }},
+            {{ page: {{ ...page, folder: '/tmp' }} }},
+            {{ page: {{ ...page, file: '../../../out/sheet.png' }} }},
+            {{ page: {{ ...page, tiles: [{{ name: '../../../out/a', frame: 0 }}] }} }},
+            {{ page: {{ ...page, tiles: [{{ name: 'a', frame: 0, embed: clip }}] }} }},
+        ]) codes.push((await failure(host.draw.pictures(job(change)))).split('|')[1]);
+        return codes;",
+        job_in(&folder)
+    );
+    let codes = text_in(&body, folders(&[&folder.join("in")])).expect("the run passes");
+    let mut expected = ["EACCES"; 11];
+    // The link is there, and cap-std does not follow it: it is no folder.
+    expected[6] = "EEXIST";
+    assert_eq!(codes, expected.join(","));
+    assert_eq!(fs::read_dir(folder.join("out")).expect("the folder reads").count(), 1);
+}
+
+#[test]
+fn the_jobs_stop_when_the_run_ends() {
+    let folder = folder("draw-end");
+    write_scene(&folder.join("in/scene"));
+    let jobs = format!(
+        "{}
+        for (let n = 0; n < 2000; n++) void host.draw.pictures(job({{ out: inside + '/drawn/' + n }}));",
+        job_in(&folder)
+    );
+    let drawn = || fs::read_dir(folder.join("in/drawn")).map_or(0, Iterator::count);
+
+    assert_eq!(text_in(&jobs, Disk).as_deref(), Ok("undefined"));
+    let count = drawn();
+    assert!(count < 2000, "{count} jobs ran");
+
+    let time = Duration::from_millis(300);
+    let main =
+        format!("export async function run(args, host) {{ {jobs} await new Promise(() => {{}}) }}");
+    let ran =
+        run_with(&main, &[], Limits::Run { memory: MEMORY, time }, Disk).map(|(code, _)| code);
+    assert_eq!(ran, Err(RunError::Time(time)));
+    let count = drawn();
+    assert!(count < 2000, "{count} jobs ran");
+
+    std::thread::sleep(Duration::from_millis(100));
+    assert_eq!(drawn(), count, "no job runs after the run");
 }

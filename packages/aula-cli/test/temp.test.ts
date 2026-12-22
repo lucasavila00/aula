@@ -8,10 +8,10 @@ import { fileURLToPath } from "node:url";
 
 import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, say, show, videoRun } from "@beff/aula";
 import { Capabilities } from "@beff/diy";
-import { fakeThreads, renderReply } from "./fixtures/test-pool.ts";
+import { testDrawing } from "./fixtures/drawing.ts";
 import { expect, test } from "vitest";
 
-import type { EnvCapability, RepositoryModulesCapability, ThreadCapability } from "../src/capabilities.ts";
+import type { DrawCapability, EnvCapability, RepositoryModulesCapability } from "../src/capabilities.ts";
 import type { NarratorCapability } from "aula-voice";
 import type { FsCapability } from "aula-voice/node";
 import { stillClock } from "./fixtures/clock.ts";
@@ -76,17 +76,18 @@ test("a preview that a render error stops removes its work folder", async () => 
   const capabilities = Capabilities.create<
     | AssetsCapability
     | ClockCapability
+    | DrawCapability
     | EnvCapability
     | FsCapability
     | RepositoryModulesCapability
     | RunStorageCapability
     | LogCapability
     | NarratorCapability
-    | ThreadCapability
     | TexCapability
   >({
     ...tested,
     clock: stillClock,
+    draw: { ...testDrawing, pictures: () => Promise.reject(new Error("the renderer stopped")) },
     env: { variables: {}, temp: temp.path, cores: 1, freeMemory: () => Number.POSITIVE_INFINITY },
     fs: testFs,
     repositoryModules: nodeModules,
@@ -100,9 +101,6 @@ test("a preview that a render error stops removes its work folder", async () => 
         val: { samples: words.join(" ").length * 6, sampleRate: 100 },
       }),
     }),
-    ...fakeThreads((request) =>
-      request.name === "pictures" ? { kind: "fail", message: "the renderer stopped" } : renderReply(request),
-    ).run,
   });
   await expect(preview(capabilities, ROOT, ROOT, project, out.path, [], false)).rejects.toThrow("the renderer stopped");
   expect(await fs.readdir(temp.path)).toEqual([]);

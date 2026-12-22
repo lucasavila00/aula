@@ -3,6 +3,7 @@
 use std::cell::RefCell;
 use std::io;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use aula_build::{Env, Files, Host};
 use aula_diagnostic::Diagnostic;
@@ -16,7 +17,7 @@ pub struct Output {
 }
 
 pub struct TestHost {
-    files: Box<dyn Files>,
+    files: Arc<dyn Files>,
     output: Output,
     lines: Vec<&'static str>,
 }
@@ -25,7 +26,7 @@ pub struct TestHost {
 pub fn host(files: impl Files + 'static) -> (TestHost, Output) {
     let output = Output::default();
     (
-        TestHost { files: Box::new(files), output: output.clone(), lines: vec!["é two", "one"] },
+        TestHost { files: Arc::new(files), output: output.clone(), lines: vec!["é two", "one"] },
         output,
     )
 }
@@ -62,7 +63,7 @@ impl Host for TestHost {
         let failed = Diagnostic::error("no").code("install-failed").hint("do it");
         Ok(StepResult { lines: vec![format!("{folder} {version}")], failed: vec![failed] })
     }
-    fn files(&self) -> &dyn Files {
-        &*self.files
+    fn files(&self) -> Arc<dyn Files> {
+        Arc::clone(&self.files)
     }
 }

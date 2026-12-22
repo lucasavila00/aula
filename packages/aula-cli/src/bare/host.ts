@@ -2,6 +2,7 @@
 // that scripts/build-bare.ts lists. This type is the contract with the host.
 
 import type { Diagnostic } from "aula-engine";
+import type { Drawing } from "../capabilities.ts";
 
 /** What is at a path. */
 interface Entry {
@@ -60,6 +61,9 @@ export interface Host {
     readonly lines: readonly string[];
     readonly failed: readonly Pick<Diagnostic, "code" | "message" | "hint">[];
   };
+  /** Draws while the code goes on. It reads and writes the files of `fs`. A job that fails rejects with an
+   * `Error`: for a file, the one that the call of `fs` throws. */
+  readonly draw: Drawing;
   /** Imports the ES module at `url` and gives its exports. `source` gives the text of the module at a
    * URL. The host resolves an `import` or `import()` of a module against the URL of that module, asks
    * `source` for each module one time, and gives the module of `run` for its own URL. */

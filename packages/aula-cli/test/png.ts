@@ -138,3 +138,19 @@ export function encodePng(image: Bitmap): Uint8Array {
     chunk("IEND", new Uint8Array(0)),
   ]);
 }
+
+/** The pixels where `actual` and `expected` differ in a channel by more than `threshold`: in red,
+ * on the expected picture made dim and grey. */
+export function diff(actual: Bitmap, expected: Bitmap, threshold: number): { image: Bitmap; count: number } {
+  const rgba = new Uint8Array(actual.width * actual.height * 4);
+  let count = 0;
+  for (let i = 0; i < rgba.length; i += 4) {
+    let changed = false;
+    for (let k = 0; k < 3; k++)
+      if (Math.abs((actual.rgba[i + k] ?? 0) - (expected.rgba[i + k] ?? 0)) > threshold) changed = true;
+    const grey = ((expected.rgba[i] ?? 0) + (expected.rgba[i + 1] ?? 0) + (expected.rgba[i + 2] ?? 0)) / 12;
+    if (changed) count++;
+    rgba.set(changed ? [255, 0, 0, 255] : [grey, grey, grey, 255], i);
+  }
+  return { image: { width: actual.width, height: actual.height, rgba }, count };
+}

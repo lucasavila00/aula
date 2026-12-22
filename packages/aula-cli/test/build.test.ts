@@ -32,13 +32,19 @@ import {
   type Video,
 } from "aula-engine";
 import { catalogLanguage, catalogVoice, resolveChapters, renderChapter, videoRun } from "@beff/aula";
-import type { EnvCapability, HostedFilesCapability, RepositoryModulesCapability } from "../src/capabilities.ts";
+import type {
+  DrawCapability,
+  EnvCapability,
+  HostedFilesCapability,
+  RepositoryModulesCapability,
+} from "../src/capabilities.ts";
 import type { ClockCapability, Http, HttpCapability, LogCapability } from "aula-engine/capability";
 import { type BuildBuilt, cueHash, Parsers as CloudParsers, readMetadata } from "aula-cloud-core";
 import type { NarratorCapability } from "aula-voice";
 import type { SpawnCapability } from "aula-project/node";
 
 import { collectingLog, fakeNarrator, lineLog, oneNarrator, testFs } from "./fixtures/capabilities.ts";
+import { testDrawing } from "./fixtures/drawing.ts";
 import { stillClock } from "./fixtures/clock.ts";
 import { wrongHashes } from "./fixtures/hashed-names.ts";
 import { withThumbnails } from "./fixtures/thumbnail-module.ts";
@@ -1668,6 +1674,7 @@ function narration() {
 type BuildCaps =
   | AssetsCapability
   | ClockCapability
+  | DrawCapability
   | EnvCapability
   | FsCapability
   | RepositoryModulesCapability
@@ -1697,6 +1704,7 @@ function commandCapabilities(
   return Capabilities.create<BuildCaps>({
     ...tested,
     clock,
+    draw: testDrawing,
     env: { variables: {}, temp: work, cores: 4, freeMemory: () => Number.POSITIVE_INFINITY },
     fs: testFs,
     repositoryModules: nodeModules,

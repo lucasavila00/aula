@@ -1,10 +1,10 @@
 // The commands of aula with no Node (`run(args, host)`) are the commands of the Node CLI: this runs each
-// command line on a host and in Node, and compares stdout, stderr, the exit code and the files. The host
-// is a command: `<host> <arg> …` is `aula <arg> …`. bare.test.ts gives the host in Node (host.ts), and
-// the tests of crates/aula-cli give the aula program: `node commands.ts <program>`.
+// command line on a host and in Node, and compares stdout, stderr, the exit code and the files: the
+// pictures by their pixels, and each other file by its bytes. The host is a command: `<host> <arg> …` is
+// `aula <arg> …`. bare.test.ts gives the host in Node (host.ts), and the tests of crates/aula-cli give the
+// aula program: `node commands.ts <program>`.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
 import * as fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -12,23 +12,31 @@ import { fileURLToPath } from "node:url";
 
 import { assetCache } from "aula-voice/node";
 
+import { decodePng, diff } from "../../png.ts";
+
 /** A program and its first arguments. */
 type Command = readonly [string, ...string[]];
 
 const ROOT = fileURLToPath(new URL("../../../../..", import.meta.url));
 const CLI = fileURLToPath(new URL("../../../src/cli.ts", import.meta.url));
 
+/** The largest difference of a channel of a pixel (of 255) between two renderers that draw the same. The
+ * native one uses the vector instructions of the CPU, which can round in another way than WebAssembly.
+ * The largest that we measured is 1, on x86-64. */
+const ROUNDING = 2;
+
 /** The result of a command. */
 interface Ran {
   code: number | null | undefined;
   stdout: string;
   stderr: string;
-  /** The SHA-256 of each file that it wrote, by its path. */
-  files: Record<string, string>;
+  /** Each file that it wrote, by its path. */
+  files: Map<string, Buffer>;
 }
 
-/** Makes the repository of two-columns in `folder`; `broken` has one say with no text. */
-async function repositoryIn(folder: string, broken: boolean): Promise<string> {
+/** Makes the repository of two-columns in `folder`. The chapter of `broken` has one say with no text, and
+ * the chapter of `undrawable` has a picture file that ends too early. */
+async function repositoryIn(folder: string, kind: "good" | "broken" | "undrawable"): Promise<string> {
   await fs.cp(path.join(ROOT, "fixtures/two-columns"), folder, { recursive: true });
   await fs.mkdir(path.join(folder, "node_modules"));
   await fs.symlink(path.join(ROOT, "examples/example-kit"), path.join(folder, "node_modules/example-kit"));
@@ -37,33 +45,51 @@ async function repositoryIn(folder: string, broken: boolean): Promise<string> {
     JSON.stringify({ entry: "./index.ts", theme: "./theme.ts", language: "en" }),
   );
   await fs.writeFile(path.join(folder, "theme.ts"), "export default {};\n");
-  if (broken) {
-    const chapter = path.join(folder, "a-bank-in-two-columns.ts");
-    const text = await fs.readFile(chapter, "utf8");
-    await fs.writeFile(chapter, text.replace("say`it owes deposits.`", "say``"));
+  const chapter = path.join(folder, "a-bank-in-two-columns.ts");
+  const text = await fs.readFile(chapter, "utf8");
+  if (kind === "broken") await fs.writeFile(chapter, text.replace("say`it owes deposits.`", "say``"));
+  if (kind === "undrawable") {
+    const photo = await fs.readFile(path.join(ROOT, "fixtures/image-scene/pictures/photo.png"));
+    await fs.writeFile(path.join(folder, "photo.png"), photo.subarray(0, photo.length / 2));
+    const drawn = text.replace("s.add(sheet);", "s.add(sheet, m.Image(photo, { height: 1 }));");
+    await fs.writeFile(chapter, `import photo from "./photo.png";\n${drawn}`);
   }
   return folder;
 }
 
 /** The files under `folder`. The times of the metadata of a build are not compared. */
-async function filesOf(folder: string): Promise<Record<string, string>> {
-  const found: Record<string, string> = {};
+async function filesOf(folder: string): Promise<Map<string, Buffer>> {
+  const found = new Map<string, Buffer>();
   for await (const file of fs.glob("**/*", { cwd: folder, withFileTypes: true })) {
     if (!file.isFile()) continue;
     const at = path.join(file.parentPath, file.name);
-    let bytes: Uint8Array | string = await fs.readFile(at);
-    if (file.name === "aula-build.json") bytes = String(bytes).replace(/"times":\{[^}]*\}/, "");
-    found[path.relative(folder, at)] = createHash("sha256").update(bytes).digest("hex");
+    let bytes = await fs.readFile(at);
+    if (file.name === "aula-build.json") bytes = Buffer.from(String(bytes).replace(/"times":\{[^}]*\}/, ""));
+    found.set(path.relative(folder, at), bytes);
   }
   return found;
+}
+
+/** Compares the files `actual` of the command `name` with the files `expected` of the Node CLI. */
+function compareFiles(name: string, actual: Map<string, Buffer>, expected: Map<string, Buffer>): void {
+  assert.deepEqual([...actual.keys()].toSorted(), [...expected.keys()].toSorted(), `the files of ${name}`);
+  for (const [file, bytes] of expected) {
+    const own = actual.get(file);
+    if (own == null || own.equals(bytes)) continue;
+    assert.ok(file.endsWith(".png"), `${file} of ${name} has other bytes`);
+    const [drawn, wanted] = [decodePng(own), decodePng(bytes)];
+    assert.deepEqual([drawn.width, drawn.height], [wanted.width, wanted.height], `the size of ${file} of ${name}`);
+    assert.equal(diff(drawn, wanted, ROUNDING).count, 0, `the other pixels of ${file} of ${name}`);
+  }
 }
 
 /** Compares the commands on `host` with those of the Node CLI. It throws at the first difference. */
 export async function compareCommands(host: Command): Promise<void> {
   await using work = await fs.mkdtempDisposable(path.join(await fs.realpath(os.tmpdir()), "aula-bare-"));
   const at = (name: string): string => path.join(work.path, name);
-  const good = await repositoryIn(at("good"), false);
-  const broken = await repositoryIn(at("broken"), true);
+  const good = await repositoryIn(at("good"), "good");
+  const broken = await repositoryIn(at("broken"), "broken");
+  const undrawable = await repositoryIn(at("undrawable"), "undrawable");
   const out = at("out");
 
   const ran = async (
@@ -113,6 +139,7 @@ export async function compareCommands(host: Command): Promise<void> {
     { args: ["check", "--video", "none", "--json"], cwd: good, code: 1, files: 0 },
     { args: ["timeline"], cwd: good, code: 0, files: 0 },
     { args: ["preview", out], cwd: good, code: 0, files: 40 },
+    { args: ["preview", out, "1"], cwd: undrawable, code: 1, files: 0 },
     { args: ["diff", snapshot], cwd: good, code: 0, files: 0 },
     { args: ["diff", at("none.json")], cwd: good, code: 1, files: 0 },
     { args: ["build", path.join(out, "site"), ...site], cwd: good, code: 0, files: 80 },
@@ -129,20 +156,22 @@ export async function compareCommands(host: Command): Promise<void> {
     const name = `aula ${args.join(" ")}`;
     const expected = await inNode(args, cwd, input ?? "");
     assert.equal(expected.code, code, `the exit code of ${name}`);
-    assert.ok(Object.keys(expected.files).length >= files, `the number of files of ${name}`);
-    assert.deepEqual({ name, ...(await inBare(args, cwd, input ?? "")) }, { name, ...expected });
+    assert.ok(expected.files.size >= files, `the number of files of ${name}`);
+    const actual = await inBare(args, cwd, input ?? "");
+    assert.deepEqual({ name, ...actual, files: null }, { name, ...expected, files: null });
+    compareFiles(name, actual.files, expected.files);
   }
 
   assert.deepEqual(await inBare(["check", "--nope"], good, ""), {
     code: 1,
     stdout: "",
     stderr: "error[wrong-argument]: unknown option --nope\nfix: run `aula check --help`\n",
-    files: {},
+    files: new Map(),
   });
   const exported = await inBare(["export", path.join(out, "a.mp4")], good, "");
   assert.equal(exported.code, 1);
   assert.match(exported.stderr, /aula export does not run in this aula yet/);
-  assert.deepEqual(exported.files, {});
+  assert.equal(exported.files.size, 0);
 }
 
 if (import.meta.main) {

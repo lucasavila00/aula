@@ -1,11 +1,14 @@
 //! One run: the isolate, the call of `run`, and the loop that runs its promises and timers.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 use std::time::Instant;
 
+use crate::jobs::{self, Jobs};
 use crate::limits::Watch;
 use crate::modules::{self, Modules};
-use crate::{Host, Limits, Program, RunError, host, platform, web};
+use crate::platform::Arrival;
+use crate::{Files, Host, Limits, Program, RunError, host, platform, web};
 
 /// A `setTimeout` that waits: its function and the arguments of the call.
 pub struct Timer {
@@ -17,6 +20,8 @@ pub struct Timer {
 pub struct State {
     pub start: Instant,
     pub host: Box<dyn Host>,
+    pub files: Arc<dyn Files>,
+    pub jobs: Jobs,
     pub modules: Modules,
     /// The waiting timers, by their time and their id.
     pub timers: BTreeMap<(Instant, u32), Timer>,
@@ -68,6 +73,8 @@ pub fn run(program: &Program<'_>, args: &[String], host: Box<dyn Host>) -> Resul
         isolate.add_message_listener(keep_uncaught);
         isolate.set_slot(State {
             start: Instant::now(),
+            files: host.files(),
+            jobs: Jobs::new(address, host.env().cores),
             host,
             modules: Modules::new(program.modules.iter().map(|(k, v)| (k.clone(), v.clone()))),
             timers: BTreeMap::new(),
@@ -129,7 +136,7 @@ fn call(
         .map_err(|_| format!("run of {entry} gave no exit code"))
 }
 
-/// Runs the promises, the tasks of V8 and the timers until `promise` has its value.
+/// Runs the promises, the tasks of V8, the results of the jobs and the timers until `promise` has its value.
 fn settle<'s>(
     scope: &mut v8::PinScope<'s, '_>,
     promise: v8::Local<'s, v8::Promise>,
@@ -157,17 +164,20 @@ fn settle<'s>(
             return Err(error);
         }
         // Asked before the look at the tasks: work that ends between the two is a task.
-        let working = scope.has_pending_background_tasks();
+        let working = scope.has_pending_background_tasks() || State::of(scope).jobs.any();
         let timer = State::of(scope).timers.keys().next().copied();
         let until = match timer {
             Some((due, _)) => Some(limits.deadline().map_or(due, |end| due.min(end))),
             None if working => limits.deadline(),
             None => Some(Instant::now()),
         };
-        let tasks = platform::wait(isolate, until);
-        if !tasks.is_empty() {
-            for task in tasks {
-                task.run();
+        let arrived = platform::wait(isolate, until);
+        if !arrived.is_empty() {
+            for work in arrived {
+                match work {
+                    Arrival::Task(task) => task.run(),
+                    Arrival::Job(id, result) => jobs::finish(scope, id, result),
+                }
             }
         } else if let Some(key) = timer {
             if key.0 <= Instant::now() {
