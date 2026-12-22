@@ -14,7 +14,7 @@ const root = fileURLToPath(new URL("../..", import.meta.url));
 const env = {
   ...process.env,
   ...cargoEnv(root, process.env),
-  // The oldest macOS of the program: the one that CI tests. Linux does not read it.
+  // The oldest macOS of the program. Linux does not read it.
   MACOSX_DEPLOYMENT_TARGET: "15.0",
 };
 for (const [command, args] of [

@@ -19,8 +19,8 @@ permissions:
 jobs:
   program:
     name: ${{ matrix.system }}
-    # macOS 15 is the oldest macOS of the program (packages/dev-scripts/build-aula.ts).
-    runs-on: ${{ fromJSON('{"linux-x64":"ubuntu-24.04","linux-arm64":"ubuntu-24.04-arm","macos-arm64":"macos-15"}')[matrix.system] }}
+    # The program is for macOS 15 and later (packages/dev-scripts/build-aula.ts).
+    runs-on: ${{ fromJSON('{"linux-x64":"ubuntu-24.04","linux-arm64":"ubuntu-24.04-arm","macos-arm64":"macos-26"}')[matrix.system] }}
     timeout-minutes: 10
     strategy:
       fail-fast: false
