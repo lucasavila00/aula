@@ -131,7 +131,7 @@ describe("aula", () => {
   });
 
   test("a value: a missing value and a number that is not one", () => {
-    expectFails(["export", "--fps"], "missing <fps> after --fps");
+    expectFails(["export", "--fps"], "missing <30|60> after --fps");
     expectFails(["export", "--fps", "x"], "--fps x is not a number");
     expect(parseArgs("export", ["--fps", "30", "--voice", "aula/george"])).toEqual({
       positional: [],

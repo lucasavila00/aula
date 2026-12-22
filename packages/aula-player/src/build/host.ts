@@ -135,8 +135,7 @@ export function buildHost(
    * waits for the engine and MathJax only: it loads no chapter. */
   const prepareThumbnail = async (name: string): Promise<ThumbnailDraw> => {
     await wordsReady(capabilities);
-    const files = capabilities.workspace;
-    const site = await files.videos();
+    const site = await capabilities.workspace.videos();
     const failed = (problems: readonly Diagnostic[]): Thumbnailed => ({
       scene: null,
       problem: problems[0]?.message ?? `the thumbnail of the video ${name} has an error`,
@@ -146,7 +145,7 @@ export function buildHost(
       () =>
         Promise.resolve(failed(problems));
     if (site == null) return error([]);
-    const bundle = await openBundle(capabilities, files, site, name);
+    const bundle = await openBundle(capabilities, site, name);
     if (bundle._tag === "Left") return error(bundle.left);
     const { media, read } = fileReader(bundle.right);
     const host = workspaceHost(await plainFrames(capabilities), media);

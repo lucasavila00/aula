@@ -54,15 +54,14 @@ export interface WorkspaceFiles {
  * repository (a clip of an `embed`, a picture of `m.Image`, a font file), null when the bundle has
  * no such file. A Left is the error of a manifest that this player does not read. */
 export async function openBundle(
-  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
-  files: WorkspaceFiles,
+  capabilities: Capabilities<AssetsCapability | RunStorageCapability | WorkspaceCapability>,
   site: SiteBundles,
   id: string,
 ): Promise<Either<Diagnostic[], { entry: string; bytes: (path: string) => Promise<Uint8Array | null | undefined> }>> {
   const listed = site.videos.find((one) => one.id === id);
   if (listed == null) return { _tag: "Left", left: [] };
   const engine = await getEngineMemoized(capabilities);
-  const manifest = new TextDecoder().decode(await files.file(id, listed.manifest));
+  const manifest = new TextDecoder().decode(await capabilities.workspace.file(id, listed.manifest));
   const read = engineCall(capabilities, () => engine.site.readBundle(id, manifest, site.aula));
   if (read._tag === "Left") return { _tag: "Left", left: [read.left] };
   const media = new Map(read.right.media);
@@ -72,7 +71,7 @@ export async function openBundle(
       entry: `${listed.bundle}${read.right.entry}`,
       bytes: async (path) => {
         const file = media.get(path);
-        return file == null ? null : files.file(id, file);
+        return file == null ? null : capabilities.workspace.file(id, file);
       },
     },
   };
@@ -135,8 +134,7 @@ export async function listedWorkspace(
   >,
   lazies: ReturnType<typeof Lazy.scope>,
 ): Promise<ListedWorkspace> {
-  const files = capabilities.workspace;
-  const site = await files.videos();
+  const site = await capabilities.workspace.videos();
   capabilities.stage("engine");
   // No files: no videos.
   if (site == null) {
@@ -148,7 +146,7 @@ export async function listedWorkspace(
   // missing. A chapter reads its pictures (`m.Image`: a move makes them) just before it is drawn
   // (`readChapter` runs its moves with no clock). A path that was read is not asked for again.
   const opened = lazies.keyed(async (id: string): Promise<Either<Diagnostic[], LocalVideo>> => {
-    const bundle = await openBundle(capabilities, files, site, id);
+    const bundle = await openBundle(capabilities, site, id);
     if (bundle._tag === "Left") {
       capabilities.stage("project");
       return bundle;
