@@ -4,7 +4,7 @@ This file is for the contributor to aula. [README.md](README.md) has what aula i
 
 ## Setup
 
-Install Rust with [rustup](https://rustup.rs), and [sccache](https://github.com/mozilla/sccache) 0.20 or later (all worktrees then share `~/.cache/aula/sccache`). On Linux, install the C compiler of musl too (`musl-tools` on Debian and Ubuntu): the `aula` program is static. Then:
+Install Rust with [rustup](https://rustup.rs), and [sccache](https://github.com/mozilla/sccache) 0.20 or later. On Linux, install the C compiler of musl too (`musl-tools` on Debian and Ubuntu): the `aula` program is static. Then:
 
 ```bash
 corepack enable
@@ -12,6 +12,7 @@ pnpm install
 ```
 
 - `pnpm install` builds the two WebAssembly components (the engine and `crates/aula-cloud`), the Beff validators and the colour palette (`generated/`). TypeScript imports each component through bindings generated from its WIT file: the WIT file is the whole interface.
+- When sccache is installed, `pnpm install` writes `.cargo/sccache.toml`, which Git ignores. Each `cargo` command then uses the compile cache that all worktrees share (`~/.cache/aula/sccache`). After you install or remove sccache, run `pnpm install` again.
 - After a change to a crate or a WIT file, run `pnpm build:engine`. Chapter and kit edits need no build.
 
 ## Code
@@ -116,6 +117,8 @@ A new worktree needs a long `pnpm install` and a cold Rust build. Reuse one inst
    `pnpm install` is fast in a used worktree, and it makes the generated files again. Cargo reuses `target/`.
 3. The agent works only in its worktree, and pushes all of its work.
 4. Make a new worktree only when every worktree has an agent. Name it by a slot number, not by its task: `../aula-pool/1`, `../aula-pool/2`. The branch changes; the slot stays.
+
+At most 3 agents compile Rust at the same time on a computer with 64 GB of memory. One `pnpm check:static` uses up to 4 GB, and one `pnpm test rust` up to 3 GB.
 
 ## Known issues
 
