@@ -112,7 +112,6 @@
         "src/pool-worker.ts",
         // The build with no Node: scripts/build-files.ts bundles these by their paths, and
         // build-files.test.ts starts the host of the test.
-        "scripts/build-files.ts",
         "src/build-files/{build-files,globals,node-url}.ts",
         "test/fixtures/build-files/host.ts",
         "src/*-task.ts",
