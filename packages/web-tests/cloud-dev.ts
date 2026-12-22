@@ -1,13 +1,13 @@
-// `node cloud-dev.ts <install> <CDN origin> <npm registry>`: `wrangler dev` of the cloud tests
+// `node cloud-dev.ts <install> <CDN origin> <npm registry> <GitHub>`: `wrangler dev` of the cloud tests
 // (cloud-setup.ts). It runs in the folder of the install, where Wrangler finds its config and .dev.vars.
 // The command `wrangler dev` cannot give the Worker another network, so this uses the API of Wrangler
 // under it: each request of the Worker goes through `outboundService`, which sends those of npm's
-// registry to the registry of the tests. The Worker does not know it.
+// registry and of GitHub to the servers of the tests. The Worker does not know it.
 import { join } from "node:path";
 import process from "node:process";
 import { pathToFileURL } from "node:url";
 
-const [install = "", cdn = "", npm = ""] = process.argv.slice(2);
+const [install = "", cdn = "", npm = "", github = ""] = process.argv.slice(2);
 
 const wrangler: unknown = await import(pathToFileURL(join(install, "node_modules/wrangler/wrangler-dist/cli.js")).href);
 const start: unknown = Reflect.get(Object(wrangler), "unstable_startWorker");
@@ -29,7 +29,8 @@ const worker: unknown = await Reflect.apply(start, wrangler, [
         const sent = new Headers([...headers].filter(([name]) => name !== "host"));
         // The Worker follows a redirect itself.
         const init = { method, headers: sent, body, redirect: "manual", duplex: "half" } as const;
-        return fetch(host === "registry.npmjs.org" ? `${npm}${pathname}${search}` : asked, init);
+        const instead = host === "registry.npmjs.org" ? npm : host === "github.com" ? github : null;
+        return fetch(instead == null ? asked : `${instead}${pathname}${search}`, init);
       },
     },
   },

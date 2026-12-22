@@ -10,7 +10,8 @@
 // 1. The site: `npm ci`, then `aula build dist --json-metadata aula-build.json --thumbnails
 //    /tmp/aula-thumbnails`, the build API of contract 1 (docs/contracts/build-play.md). Before
 //    `aula build`, the Worker reads the version of the installed @beff/aula-cli: an aula older than the
-//    first of contract 1 cannot write a metadata file. Then it reads only the metadata file
+//    first of contract 1 cannot write a metadata file. When the package runs the aula program, the
+//    Worker gets the program from the release of this version (program.ts). Then it reads only the metadata file
 //    (metadata.ts). R2 gets each CDN file of `cdn` of the metadata file (hosted.ts), each thumbnail at
 //    stills/<repository>/<video>-<hash>.png, and the files of `dist/` but `aula-npm/` and `aula-cdn/`
 //    with `storeSite` (upload.ts). The version of the CLI is also the id of the player: when R2 does not
@@ -74,6 +75,7 @@ import { buildSteps, errorsText, isVersion, NO_CLI, NO_VERSION, parseMetadata, t
 import { type HoldState, type Lock, locked } from "./hold.ts";
 import { hostedHost, mirrorCdn, readCdn } from "./hosted.ts";
 import { REGISTRY, storePlayer } from "./player-files.ts";
+import { installProgram } from "./program.ts";
 import { sentencesOf, takeSentence } from "./narration-service.ts";
 import { cueKey, voices, preparedVoices, invalidPick } from "./narration.ts";
 import { ifAbsent } from "./r2.ts";
@@ -304,16 +306,19 @@ async function containerBytes(container: Container, path: string): Promise<Uint8
   return stdout instanceof Uint8Array ? stdout : new Uint8Array(stdout);
 }
 
-/** The version of the installed aula CLI of the repository (`version` of
- * node_modules/@beff/aula-cli/package.json), or null when the Container has none: the one fact that
- * the Worker reads out of the metadata file, as an aula that is too old writes none. */
-async function containerAulaVersion(container: Container): Promise<string | null | undefined> {
+/** The installed aula CLI of the repository, from node_modules/@beff/aula-cli/package.json: its version,
+ * and whether it runs the program (`aulaProgram`). Null when the Container has none. The Worker reads it
+ * before `aula build`: an aula that is too old writes no metadata file. */
+async function installedAula(
+  container: Container,
+): Promise<{ readonly version: string; readonly needsProgram: boolean } | null | undefined> {
   const file = await containerCat(container, `${SOURCE}/node_modules/@beff/aula-cli/package.json`);
   if (file.code !== 0) return null;
   const parsed = parseJson(file.output);
   if (parsed._tag === "Left") return null;
   const version: unknown = Reflect.get(Object(parsed.right), "version");
-  return typeof version === "string" && version !== "" ? version : null;
+  if (typeof version !== "string" || version === "") return null;
+  return { version, needsProgram: Reflect.has(Object(parsed.right), "aulaProgram") };
 }
 
 /** The key of the hold of a Builder in its storage (hold.ts). */
@@ -554,8 +559,9 @@ export class Builder extends DurableObject<Env> {
     const installed = await this.install(row, steps);
     if (installed != null) return installed;
     const container = this.container();
-    const aulaVersion = await containerAulaVersion(container);
-    if (aulaVersion == null) return failure(NO_CLI);
+    const aula = await installedAula(container);
+    if (aula == null) return failure(NO_CLI);
+    const aulaVersion = aula.version;
     if (!isVersion(aulaVersion)) return failure(NO_VERSION);
     const tooOld = tooOldAula(aulaVersion, AULA_VERSION);
     if (tooOld != null) return failure(tooOld);
@@ -566,6 +572,11 @@ export class Builder extends DurableObject<Env> {
     const language: unknown = Reflect.get(Object(config.right), "language");
     if (typeof language === "string" && language !== expected)
       return failure(`the repository is in ${language}: this install builds repositories in ${expected}`);
+    if (aula.needsProgram) {
+      await steps.next("aula program");
+      const program = await installProgram(this.capabilities, container, aulaVersion);
+      if (program._tag === "Left") return failure(program.left.message);
+    }
     // At the same time as `aula build`. `settled`: the error of a copy whose build fails first has a
     // handler.
     const copying = settled(storePlayer(this.capabilities, aulaVersion));

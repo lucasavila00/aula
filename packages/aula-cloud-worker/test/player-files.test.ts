@@ -117,6 +117,17 @@ test("a copy that stopped has no record; the next one completes the player, and 
   expect(fake.asked).toHaveLength(2);
 });
 
+test("a version that npm does not have is refused with no record", async () => {
+  const bucket = new FakeR2();
+  const http = Capabilities.create<FetchCapability>({ http: async () => new Response("not found", { status: 404 }) });
+  const stored = await copy(bucket, { http });
+  expect(stored).toMatchObject({
+    _tag: "Left",
+    left: { message: "npm has no @beff/aula-cli@1.2.3: use a version of aula that is on npm" },
+  });
+  expect(bucket.objects.size).toBe(0);
+});
+
 test("a package that is not the version, or that does not have its player, is refused with no record", async () => {
   const { "dist/web/lite.html": _lite, ...noLite } = FILES;
   for (const [answer, files, why] of [

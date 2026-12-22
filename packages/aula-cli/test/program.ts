@@ -5,7 +5,8 @@ import path from "node:path";
 
 import { PROGRAM } from "../scripts/program-file.ts";
 
-export { PROGRAM as AULA };
+/** The aula program. */
+export const AULA = PROGRAM;
 
 if (!existsSync(PROGRAM)) throw new Error(`${PROGRAM} is not there: run \`pnpm build:aula\``);
 
