@@ -97,7 +97,7 @@ pub fn linear<A: Allocator>(
 }
 
 /// A depthwise convolution over time with the kernel `K` (5 or 7), zero padded: x, y [rows, c],
-/// `w` [K, c], `b` of `c`. The order of MLAS's GEMV: w0 x0, then taps 1 to 4 one by one (the last rows % 4
+/// `w` [K, c], `b` of c. The order of MLAS's GEMV: w0 x0, then taps 1 to 4 one by one (the last rows % 4
 /// outputs of each slice of 2048 add them as ((w1 x1 + w2 x2) + w3 x3) + w4 x4), then the other
 /// taps, then the bias.
 pub fn depthwise<const K: usize, A: Allocator>(

@@ -1,7 +1,7 @@
 //! The neural English G2P of [aula-voice](https://github.com/lucasavila00/aula-voice) (its
 //! `docs/g2p.md`): the characters of a sentence to its phonemes, in one pass of a small transformer.
 //!
-//! 1. [`clean`] writes each mark in one way, and [`sentences`] cuts the text.
+//! 1. [`clean`] writes each mark in one way, and `sentences` cuts the text.
 //! 2. The transformer reads the characters. Each character gives some slots, and each slot gives one
 //!    symbol or nothing. The phonemes are the symbols in order, with no repeats (CTC).
 //! 3. A word with two or more pronunciations gets the most probable one of the list of the model
