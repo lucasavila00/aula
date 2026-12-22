@@ -43,11 +43,7 @@ jobs:
         timeout-minutes: 3
         env:
           AULA_COMMIT_SHA: ${{ github.sha }}
-      # The picture of the homepage is a still of the English video, drawn here and not committed
-      # (#1533). build.ts of aula-homepage names the chapter and the move.
-      - run: (cd projects/en && pnpm aula preview "$RUNNER_TEMP/posters/en" 6 --video from-request-to-video --no-guides)
-        timeout-minutes: 5
-      - run: pnpm --filter aula-homepage build "$GITHUB_WORKSPACE/site" "$RUNNER_TEMP/posters"
+      - run: pnpm --filter aula-homepage build "$GITHUB_WORKSPACE/site"
         timeout-minutes: 1
       - run: |
           (cd projects/en && pnpm aula build ../../site/en)
