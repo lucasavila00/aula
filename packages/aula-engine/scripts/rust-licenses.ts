@@ -1,15 +1,17 @@
-// The licenses of the Rust crates compiled into the shipped wasm (#1609): aula.core5.wasm
-// (crates/aula-engine), aula-cloud.core.wasm (crates/aula-cloud) and sampler.wasm
-// (crates/aula-sampler). `cargo metadata` for
-// wasm32-unknown-unknown gives the resolved graph; the crates are those that the three reach by normal dependencies, without the dev and build
+// The licenses of the Rust crates compiled into what aula ships (#1609): the wasm (`WASM`: aula.core5.wasm of
+// crates/aula-engine, aula-cloud.core.wasm of crates/aula-cloud and sampler.wasm of
+// crates/aula-sampler), and the aula program (crates/aula-cli). `cargo metadata` for the target
+// gives the resolved graph; the crates are those that the roots reach by normal dependencies, without the dev and build
 // dependencies and without the proc macros (they run on the build machine). The workspace's own
 // crates are aula's (MIT, LICENSE). Each crate's license files come from its source in the cargo
 // registry. A few crates publish no license file: packages/aula-engine/licenses/<crate>-<version>/
 // holds the files of their repository (i_overlay: github.com/iShape-Rust/iOverlay, i_key_sort:
-// github.com/iShape-Rust/iKeySort), for that one version, so a new version stops the build until
+// github.com/iShape-Rust/iKeySort; v8: github.com/denoland/rusty_v8, with the license of each part of
+// V8 that its library has, at the commits of its submodules), for that one version, so a new version stops the build until
 // someone checks its license again. Any other crate with no license file stops the build.
 // - engine-build.ts writes the file (`writeRustLicenses`) next to the engine component, so it
-//   always matches the wasm; @beff/aula and @beff/aula-cli copy it to dist/licenses/.
+//   always matches the wasm; @beff/aula and the player copy it.
+// - program-licenses.ts of dev-scripts writes the file of the program into its release archive.
 // - `node rust-licenses.ts --check <tgz>...` (pack-check.sh): fails if a tarball has no file, or
 //   if a crate of the build has no entry in it.
 import { execFileSync } from "node:child_process";
@@ -20,7 +22,21 @@ import { fileURLToPath } from "node:url";
 /** The name of the file, in the engine's generated folder and in dist/licenses/. */
 export const RUST_LICENSES_FILE = "rust-crates-LICENSES.txt";
 
-const ROOTS = ["aula-engine", "aula-cloud", "aula-sampler"];
+/** A binary that aula ships, or several: their crates, and the target of cargo. */
+interface Shipped {
+  roots: readonly string[];
+  target: string;
+  /** The first lines of the file. */
+  intro: string;
+}
+
+export const WASM: Shipped = {
+  roots: ["aula-engine", "aula-cloud", "aula-sampler"],
+  target: "wasm32-unknown-unknown",
+  intro:
+    "The Rust crates compiled into the WebAssembly of aula's engine (aula.core5.wasm and\n" +
+    "sampler.wasm), each with its license and the license files of its source.\n\n",
+};
 
 interface Crate {
   name: string;
@@ -59,19 +75,19 @@ function isMetadata(value: unknown): value is Metadata {
   );
 }
 
-/** The third-party crates compiled into the shipped wasm, sorted by name and version. */
-function shippedCrates(root: string): Crate[] {
-  const json = execFileSync(
-    "cargo",
-    ["metadata", "--format-version", "1", "--locked", "--filter-platform", "wasm32-unknown-unknown"],
-    { cwd: root, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 },
-  );
+/** The third-party crates compiled into `shipped`, sorted by name and version. */
+function shippedCrates(root: string, { roots, target }: Shipped): Crate[] {
+  const json = execFileSync("cargo", ["metadata", "--format-version", "1", "--locked", "--filter-platform", target], {
+    cwd: root,
+    encoding: "utf8",
+    maxBuffer: 256 * 1024 * 1024,
+  });
   const metadata: unknown = JSON.parse(json);
   if (!isMetadata(metadata)) throw new Error("cargo metadata wrote no packages and resolve graph");
   const packages = new Map(metadata.packages.map((p) => [p.id, p]));
   const nodes = new Map(metadata.resolve.nodes.map((n) => [n.id, n]));
-  const stack = metadata.packages.filter((p) => p.source == null && ROOTS.includes(p.name)).map((p) => p.id);
-  if (stack.length !== ROOTS.length) throw new Error(`cargo metadata does not list all of ${ROOTS.join(", ")}`);
+  const stack = metadata.packages.filter((p) => p.source == null && roots.includes(p.name)).map((p) => p.id);
+  if (stack.length !== roots.length) throw new Error(`cargo metadata does not list all of ${roots.join(", ")}`);
   const seen = new Set<string>();
   for (let id = stack.pop(); id != null; id = stack.pop()) {
     if (seen.has(id)) continue;
@@ -130,9 +146,9 @@ const RULE = "=".repeat(80);
 /** The header line of a crate's entry. */
 const header = (crate: { name: string; version: string }): string => `Crate: ${crate.name} ${crate.version}`;
 
-/** Writes the license file of the crates compiled into the shipped wasm to `path`. */
-export function writeRustLicenses(root: string, path: string): void {
-  const crates = shippedCrates(root);
+/** Writes the license file of the crates compiled into `shipped` to `path`. */
+export function writeRustLicenses(root: string, path: string, shipped: Shipped): void {
+  const crates = shippedCrates(root, shipped);
   const missing: string[] = [];
   const entries = crates.map((crate) => {
     const files = licenseFiles(crate);
@@ -144,17 +160,14 @@ export function writeRustLicenses(root: string, path: string): void {
     return `${RULE}\n${header(crate)}\nLicense: ${crate.license}\n${RULE}\n\n${texts.join("\n")}`;
   });
   if (missing.length > 0) {
-    throw new Error(`These crates of the engine wasm have no license file in their source: ${missing.join(", ")}`);
+    throw new Error(`These crates have no license file in their source: ${missing.join(", ")}`);
   }
-  const intro =
-    "The Rust crates compiled into the WebAssembly of aula's engine (aula.core5.wasm and\n" +
-    "sampler.wasm), each with its license and the license files of its source.\n\n";
-  writeFileSync(path, intro + entries.join("\n"));
+  writeFileSync(path, shipped.intro + entries.join("\n"));
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url) && process.argv[2] === "--check") {
   const root = fileURLToPath(new URL("../../..", import.meta.url));
-  const crates = shippedCrates(root);
+  const crates = shippedCrates(root, WASM);
   for (const tgz of process.argv.slice(3)) {
     const text = execFileSync("tar", ["-xOzf", tgz, `package/dist/licenses/${RUST_LICENSES_FILE}`], {
       encoding: "utf8",

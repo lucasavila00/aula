@@ -38,13 +38,13 @@ export const provided = { "@beff/aula": aula, "@beff/aula-method": method };
 export const run = (args, host) => entry.run(args, host, provided);
 `;
 
-/** Writes the package folder of the commands with no Node into `out`. */
-export async function writeBare(out: string): Promise<void> {
-  const src = join(out, "dist/src");
+/** Writes the module of the commands to `outfile`. Gives the files that it inlines, from the folder of
+ * this package. */
+export async function bundleBare(outfile: string): Promise<string[]> {
   const { metafile } = await esbuild.build({
     absWorkingDir: PACKAGE,
     stdin: { contents: ENTRY, resolveDir: PACKAGE, loader: "ts" },
-    outfile: join(src, "run.js"),
+    outfile,
     bundle: true,
     format: "esm",
     platform: "neutral",
@@ -72,7 +72,13 @@ export async function writeBare(out: string): Promise<void> {
   });
   const kept = Object.values(metafile.outputs).flatMap((output) => output.imports.map((one) => one.path));
   if (kept.length > 0) throw new Error(`the commands with no Node import ${kept.join(", ")}`);
+  return Object.keys(metafile.inputs);
+}
 
+/** Writes the package folder of the commands with no Node into `out`. */
+async function writeBare(out: string): Promise<void> {
+  const src = join(out, "dist/src");
+  await bundleBare(join(src, "run.js"));
   const copy = (from: string, to: string): void => cpSync(from, join(out, to), { recursive: true });
   mkdirSync(join(src, "generated"), { recursive: true });
   copy(fileURLToPath(import.meta.resolve("esbuild-wasm/esbuild.wasm")), "dist/src/esbuild.wasm");

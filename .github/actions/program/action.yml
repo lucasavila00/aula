@@ -14,7 +14,8 @@ runs:
     - shell: bash
       run: |
         mkdir -p target "$RUNNER_TEMP/bin"
-        tar -xzOf "$RUNNER_TEMP"/program/*.tar.gz > target/aula
+        version=$(node -p 'require("./packages/aula-cli/package.json").version')
+        tar -xzOf "$RUNNER_TEMP"/program/*.tar.gz "aula-$version" > target/aula
         chmod +x target/aula
-        ln -s "$PWD/target/aula" "$RUNNER_TEMP/bin/aula-$(target/aula --version)"
+        ln -s "$PWD/target/aula" "$RUNNER_TEMP/bin/aula-$version"
         echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"

@@ -4,10 +4,11 @@
 // (src/parsers.ts) to install-schema.json, and the published manifest (package.publish.json, which
 // `prepack` puts in place of package.json): package.json with no script and no development
 // dependency.
-import { cpSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { inlinedPackages } from "aula-engine/npm-licenses";
 import * as esbuild from "esbuild-wasm";
 
 import { Parsers } from "../src/parsers.ts";
@@ -33,27 +34,10 @@ const cli = await esbuild.build({
 await esbuild.stop();
 writeFileSync(join(PACKAGE, "install-schema.json"), `${JSON.stringify(Parsers.InstallSettings.schema(), null, 2)}\n`);
 
-// The license of each package that the command inlines, from its inputs. A package with no license
-// file gets a note of its license field; a package with neither stops the build.
-const inlined = new Map<string, string>();
-for (const input of Object.keys(cli.metafile.inputs)) {
-  const match = /^(.*\/node_modules\/)((?:@[^/]+\/)?[^/]+)\//.exec(input);
-  if (match?.[1] != null && match[2] != null) inlined.set(match[2], join(PACKAGE, match[1], match[2]));
-}
-for (const [name, folder] of inlined) {
-  const file = readdirSync(folder).find((one) => /^(licen[cs]e|copying)(\.(md|txt))?$/i.test(one));
-  const out = join(DIST, "licenses", `${name.replace(/^@/, "").replace("/", "-")}-LICENSE.txt`);
-  if (file != null) {
-    cpSync(join(folder, file), out);
-    continue;
-  }
-  const inlinedManifest: unknown = JSON.parse(readFileSync(join(folder, "package.json"), "utf8"));
-  const license: unknown = Reflect.get(Object(inlinedManifest), "license");
-  if (typeof license !== "string") throw new Error(`the build inlines ${name}, which has no license file or field`);
-  writeFileSync(
-    out,
-    `${name} ${String(Reflect.get(Object(inlinedManifest), "version"))}: ${license} (the package has no license file)\n`,
-  );
+// The license of each package that the command inlines.
+mkdirSync(join(DIST, "licenses"), { recursive: true });
+for (const { name, license } of inlinedPackages(PACKAGE, Object.keys(cli.metafile.inputs))) {
+  writeFileSync(join(DIST, "licenses", `${name.replace(/^@/, "").replace("/", "-")}-LICENSE.txt`), license);
 }
 
 const manifest: unknown = JSON.parse(readFileSync(join(PACKAGE, "package.json"), "utf8"));

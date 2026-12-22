@@ -188,7 +188,7 @@ async function servedNames(root: string, init: RequestInit): Promise<void> {
     return Buffer.from(await answer.arrayBuffer());
   };
   const list = /"list":"([^"]+)"/.exec((await read("")).toString("utf8"))?.[1] ?? "";
-  const siteList: SiteList = JSON.parse((await read(list)).toString("utf8"));
+  const siteList: BuiltSiteList = JSON.parse((await read(list)).toString("utf8"));
   for (const page of siteList.paths.videos.flatMap((video) => video.views)) await read(page.href);
   const files = new Map<string, Buffer>();
   for (const file of [list, ...siteList.files]) {
@@ -208,7 +208,7 @@ async function servedNames(root: string, init: RequestInit): Promise<void> {
 }
 
 /** The part of a site list that `servedNames` reads. */
-interface SiteList {
+interface BuiltSiteList {
   files: string[];
   paths: { videos: { views: { href: string }[] }[] };
 }

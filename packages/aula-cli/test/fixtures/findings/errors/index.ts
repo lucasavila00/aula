@@ -15,5 +15,6 @@ export default AulaVideo({
     () => import("./bad-heading.ts"),
     () => import("./picture-as-clip.ts"),
     () => import("./path-as-clip.ts"),
+    () => import("./silent-paragraph.ts"),
   ],
 });

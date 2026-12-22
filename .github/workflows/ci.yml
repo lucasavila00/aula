@@ -178,8 +178,9 @@ jobs:
         timeout-minutes: 2
       - run: pnpm test build-host
         timeout-minutes: 8
-      # The tests that draw with a binary of crates/ (the tag `rust`): the golden frames of the export.
-      - run: pnpm exec vitest run --tags-filter rust
+      # The test that draws with a binary of crates/ (the tag `rust`): the golden frames of the export. By its
+      # file: other test files need the aula program, which this job does not have.
+      - run: pnpm exec vitest run packages/dev-scripts/test/golden-frames.test.ts
         timeout-minutes: 3
       # A golden frame of the export that changed (golden-frames.test.ts) writes its actual
       # picture, the expected one and their diff.

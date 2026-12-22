@@ -167,9 +167,9 @@ test("check says why a download failed", { tags: ["program"], timeout: 60_000 },
     return stderr;
   };
   server.mode = "wrong";
-  expect(await failed()).toMatch(/the download has the wrong SHA-256/);
+  expect(await failed()).toMatch(/error\[voice-download\]: .*the download has the wrong SHA-256/);
   server.mode = "down";
-  expect(await failed()).toMatch(/HTTP 503/);
+  expect(await failed()).toMatch(/error\[voice-download\]: .*HTTP 503/);
   await server[Symbol.asyncDispose]();
   expect(await failed()).toMatch(/ECONNREFUSED/);
 });

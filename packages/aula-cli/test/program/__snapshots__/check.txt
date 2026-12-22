@@ -22,7 +22,10 @@ errors/picture-as-clip.ts
 errors/path-as-clip.ts
   12:5 error[api-error]: video errors, chapter 6: embed: give an imported file, not the string "clips/demo.mp4"
        fix: import the file at the top of the module, and give its default export: import file from "./clips/demo.mp4"
-errors: 8 errors, 0 warnings, 0 open moves, 1 notes
+errors/silent-paragraph.ts
+  8:20 error[paragraph-no-spoken]: paragraph "..." has no spoken words
+       fix: give the say items words that the narrator can say
+errors: 9 errors, 0 warnings, 0 open moves, 1 notes
 move-errors/not-finite.ts
   12:15 error[bad-argument]: video move-errors, chapter 1: Circle: radius must be a finite number; got the number NaN
 move-errors/updater-throws.ts
@@ -43,7 +46,10 @@ move-errors/not-a-picture.ts
         fix: give m.Image a picture: PNG, JPEG, WebP, GIF or SVG
 move-errors/broken-picture.ts
   14:15 error[asset-file]: video move-errors, chapter 8: m.Image: "move-errors/broken.png" has an unknown format: aula draws PNG, JPEG, WebP, GIF (its first frame) or SVG
-move-errors: 8 errors, 0 warnings, 0 open moves, 0 notes
+move-errors/gone-picture.ts
+  16:15 error[asset-missing]: video move-errors, chapter 9: m.Image: no file "move-errors/gone.png"
+        fix: add the file, or correct the path of its import
+move-errors: 9 errors, 0 warnings, 0 open moves, 0 notes
 unloaded/good.ts
   13:9 warning[fixture-good-ran]: the good chapter ran
 unloaded/broken.ts
@@ -77,6 +83,10 @@ voice-language/index.ts
   6:16 error[voice-language]: AulaVideo: theme.narration.narrator: "phonon/debora" cannot speak a en video
        fix: give a voice of en: "aula/george", "phonon/zoey", "phonon/juniper", "phonon/everly", "phonon/harper", "phonon/hadley", "phonon/delia", "phonon/easton", "phonon/micah", "phonon/trevor", "phonon/russell", "phonon/preston", "phonon/miles", "phonon/maeve", "phonon/freya", "phonon/pippa", "phonon/elodie-rose", "phonon/imogen", "phonon/lottie", "phonon/alfie", "phonon/hugh", "phonon/edwin", "phonon/spencer", "phonon/toby", "phonon/teddy", "phonon/bryony"
 voice-language: 1 errors, 0 warnings, 0 open moves, 0 notes
+bad-font/index.ts
+  6:16 error[font-file]: fonts: "bad-font/notes.ttf" is not a font file: aula reads TTF and OTF files
+       fix: give each face of a family one TTF or OTF file: fonts: [{ family, path, weight, style }]
+bad-font: 1 errors, 0 warnings, 0 open moves, 0 notes
 bad-title/index.ts
   9:10 error[pronounce-word]: pronounce: the written part must be one word: "lead pipes"
   9:10 error[pronounce-symbols]: pronounce: the reading of "GB" has symbols that are not in Kokoro's token table: "/"
@@ -95,6 +105,6 @@ held-picture/index.ts
        fix: move it into shared/ or the folder of a video, or make it the entry or the theme
   4:23 warning[repository-import]: video held-picture: the module held-picture/index.ts imports rules.ts, outside held-picture/ and shared/
        fix: import only files of held-picture/, shared/ and packages
-findings: 10 videos, 26 errors, 6 warnings, 0 open moves, 8 notes, 1 draft skipped
+findings: 11 videos, 29 errors, 6 warnings, 0 open moves, 8 notes, 1 draft skipped
 next: fix the first error of each file, then run aula check --video errors
 exit 1

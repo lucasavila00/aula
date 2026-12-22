@@ -10,6 +10,8 @@ The package `@beff/aula-cli` does not have the program and does not download it.
 2. Check the SHA-256, unpack the file and put the program on `PATH` as `aula-<version>`.
 3. Run the command again.
 
+The file also has the licenses of all that is in the program, in the folder `aula-<version>-licenses`.
+
 Do this one time for each aula version, also in the CI of a repository. Projects with different versions of aula work on one computer.
 
 The code of a video and of a kit does not run on Node: an import of a Node module is an error that names it.

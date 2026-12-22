@@ -21,6 +21,7 @@
     "./run-storage": "./src/run-storage.ts",
     "./mark.svg": "./src/mark.svg",
     "./web": "./scripts/web.ts",
+    "./npm-licenses": "./scripts/npm-licenses.ts",
     "./cloud": {
       "workerd": "./src/cloud/worker.ts",
       "default": "./src/cloud/node.ts"

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # `bash packages/dev-scripts/pack-program.sh <folder>`: builds the aula program of a release
-# (`pnpm build:aula`), and packs it into <folder> as aula-<version>-linux-x64.tar.gz, with one file in it:
-# aula-<version>. Then it unpacks the program as a person does, and starts it.
+# (`pnpm build:aula`), and packs it into <folder> as aula-<version>-linux-x64.tar.gz. The archive has
+# the program, aula-<version>, and the folder aula-<version>-licenses with the licenses of all that is in
+# the program (program-licenses.ts). Then it checks these licenses, unpacks the program as a person does, and starts it.
 # .github/workflows/program.yml runs it.
 set -euo pipefail
 
@@ -23,10 +24,23 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mkdir "$work/pack" "$work/install"
 install -m 755 target/aula "$work/pack/$name"
-tar -czf "$archive" -C "$work/pack" "$name"
+node packages/dev-scripts/program-licenses.ts "$work/pack/$name-licenses"
+tar -czf "$archive" -C "$work/pack" "$name" "$name-licenses"
 
 tar -xzf "$archive" -C "$work/install"
-[ "$(ls "$work/install")" = "$name" ]
+[ "$(ls "$work/install")" = "$name"$'\n'"$name-licenses" ]
+licenses="$work/install/$name-licenses"
+for file in aula-LICENSE.txt musl-COPYRIGHT.txt npm-packages-LICENSES.txt rust-program-LICENSES.txt rust-std-COPYRIGHT.html \
+  third-party-licenses-*.md third-party-licenses/{espeak-ng-COPYING,skia-pathops-NOTICE,misaki-LICENSE,spacy-LICENSE,rust-crates-LICENSES}-*.txt; do
+  # A pattern with no file stays as it is, and is no file.
+  compgen -G "$licenses/$file" > /dev/null || { echo "$archive has no license file $file" >&2; exit 1; }
+done
+for part in "Crate: v8 " "--- v8-LICENSE.txt ---" "--- icu-LICENSE.txt ---"; do
+  grep -F -- "$part" "$licenses/rust-program-LICENSES.txt" > /dev/null
+done
+for package in esbuild-wasm mathjax-full phonon-tts; do
+  grep -Fx "Package: $package" "$licenses/npm-packages-LICENSES.txt" > /dev/null
+done
 program="$work/install/$name"
 # A static program names no loader of the system.
 if readelf --program-headers "$program" | grep INTERP; then exit 1; fi

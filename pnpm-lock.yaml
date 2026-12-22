@@ -160,6 +160,9 @@ importers:
       aula-cloud-core:
         specifier: workspace:*
         version: link:../aula-cloud-core
+      aula-engine:
+        specifier: workspace:*
+        version: link:../aula-engine
       esbuild-wasm:
         specifier: ^0.28.2
         version: 0.28.2

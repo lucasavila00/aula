@@ -24,7 +24,7 @@ import { fileURLToPath } from "node:url";
 
 import { cargoEnv } from "./cargo-env.ts";
 import { COMPONENT_OUTPUTS } from "./components.ts";
-import { RUST_LICENSES_FILE, writeRustLicenses } from "./rust-licenses.ts";
+import { RUST_LICENSES_FILE, WASM, writeRustLicenses } from "./rust-licenses.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const CARGO_ENV = cargoEnv(ROOT, process.env);
@@ -488,4 +488,4 @@ for (const component of COMPONENTS) await build(component);
 writeConstants();
 buildSampler();
 // The licenses of the Rust crates in the three wasm files (rust-licenses.ts).
-writeRustLicenses(ROOT, join(ROOT, COMPONENT_OUTPUTS.engine, RUST_LICENSES_FILE));
+writeRustLicenses(ROOT, join(ROOT, COMPONENT_OUTPUTS.engine, RUST_LICENSES_FILE), WASM);

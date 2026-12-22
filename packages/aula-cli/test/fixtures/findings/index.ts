@@ -9,6 +9,7 @@ import camera from "./camera/index.ts";
 import longParagraph from "./long-paragraph/index.ts";
 import heldPicture from "./held-picture/index.ts";
 import voiceLanguage from "./voice-language/index.ts";
+import badFont from "./bad-font/index.ts";
 import badTitle from "./bad-title/index.ts";
 import badLexicon from "./bad-lexicon/index.ts";
 import wip from "./wip/index.ts";
@@ -25,6 +26,7 @@ export default AulaSeries({
     longParagraph,
     heldPicture,
     voiceLanguage,
+    badFont,
     badTitle,
     badLexicon,
     wip,

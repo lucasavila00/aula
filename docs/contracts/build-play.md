@@ -78,7 +78,7 @@ The program is in the release `v<version>` of aula on GitHub: `https://github.co
 
 | File | What it is |
 | --- | --- |
-| `aula-<version>-linux-x64.tar.gz` | An archive with one file: `aula-<version>`. |
+| `aula-<version>-linux-x64.tar.gz` | An archive with the program `aula-<version>`, and the folder `aula-<version>-licenses` with the licenses of all that is in the program. |
 | `SHA256SUMS` | One line for the archive: its SHA-256 in lowercase hexadecimal, two spaces and its name. |
 
 The host checks the SHA-256 of the archive before it uses the program. A build fails when a file is not there or has another SHA-256.

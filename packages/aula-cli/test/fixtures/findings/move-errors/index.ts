@@ -17,5 +17,6 @@ export default AulaVideo({
     () => import("./not-a-file.ts"),
     () => import("./not-a-picture.ts"),
     () => import("./broken-picture.ts"),
+    () => import("./gone-picture.ts"),
   ],
 });
