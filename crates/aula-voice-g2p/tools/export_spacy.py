@@ -1,8 +1,6 @@
-"""Writes the tokenizer data of a spaCy model, for src/tokenizer.rs: data/spacy_en.json of
-`en_core_web_sm` 3.8.0, data/spacy_pt.json of `pt_core_news_sm` 3.8.0 and data/spacy_es.json of
-`es_core_news_sm` 3.8.0.
+"""Writes the tokenizer data of a spaCy model, for src/tokenizer.rs: data/spacy_pt.json of
+`pt_core_news_sm` 3.8.0 and data/spacy_es.json of `es_core_news_sm` 3.8.0.
 
-    uv run --frozen --project tools python -I tools/export_spacy.py en_core_web_sm data/spacy_en.json
     uv run --frozen --project tools python -I tools/export_spacy.py pt_core_news_sm data/spacy_pt.json
     uv run --frozen --project tools python -I tools/export_spacy.py es_core_news_sm data/spacy_es.json
 

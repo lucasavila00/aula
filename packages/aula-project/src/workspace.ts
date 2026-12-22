@@ -37,10 +37,6 @@ import type { Pauses, PlayerTheme } from "./video-types.ts";
 import { Parsers } from "./parsers.ts";
 import { placeOf, thumbnailModule, thumbnailScene } from "./thumbnail.ts";
 
-/** True for the error of a title, heading or paragraph that is longer than the narrator reads at
- * one time. */
-const isNarrationLimit = (d: Diagnostic): boolean => d.code === "limit-narration-text";
-
 /** Imports an output file of a bundle: the host has written them (`link-bundle` of the engine gives each its
  * URLs of the provided packages). It imports the file `path` (a path from the folder of the
  * bundle): its exports, and the URL its stack frames carry (the caller maps them back through the
@@ -393,15 +389,15 @@ export function localProject(
   host: Host,
 ): LocalVideo {
   const count = definition.chapters.length + 1;
-  /** The run of each chapter that the engine reads, or the diagnostics of every chapter that it
+  /** The text of each chapter that the engine reads, or the diagnostics of every chapter that it
    * cannot read. */
-  const reads = (): Either<Diagnostic[], { value: ChapterText; diagnostics: Diagnostic[] }[]> => {
-    const runs: { value: ChapterText; diagnostics: Diagnostic[] }[] = [];
+  const reads = (): Either<Diagnostic[], ChapterText[]> => {
+    const runs: ChapterText[] = [];
     const failed: Diagnostic[] = [];
     for (const i of definition.chapters.keys()) {
       const { value, diagnostics } = Engine.readChapter(definition, i + 1, { host });
       if (value == null) failed.push(...diagnostics);
-      else runs.push({ value, diagnostics });
+      else runs.push(value);
     }
     return failed.length > 0 ? { _tag: "Left", left: failed } : { _tag: "Right", right: runs };
   };
@@ -435,28 +431,16 @@ export function localProject(
     chapters: count,
     titles: [definition.title, ...definition.chapters.map((c) => c.heading)],
     names: chapterNames(definition),
-    texts: () => {
-      const read = reads();
-      return read._tag === "Left" ? read : { _tag: "Right", right: read.right.map((run) => run.value) };
-    },
+    texts: reads,
     script: (pauses) => {
-      // A text that the narrator cannot read (`limit-narration-text`) stops the script here,
-      // at its place: the narrator would fail on it with no place. The diagnostics are those of
-      // every chapter that fails.
-      const limits = Engine.checkTitle(definition, { host }).filter(isNarrationLimit);
       const read = reads();
-      const over = [
-        ...limits,
-        ...(read._tag === "Left" ? read.left : read.right.flatMap((run) => run.diagnostics.filter(isNarrationLimit))),
-      ];
-      if (over.length > 0 || read._tag === "Left") return { _tag: "Left", left: over };
-      const chapters = read.right.map((run) => run.value);
+      if (read._tag === "Left") return read;
       const { theme } = definition;
       const narration = pauses == null ? theme.narration : { ...theme.narration, ...pauses };
       const script = narrationScript(
         capabilities,
         { titleParts: definition.titleParts, theme: { narration }, language: definition.language },
-        chapters,
+        read.right,
       );
       return { _tag: "Right", right: { script } };
     },
@@ -469,7 +453,7 @@ export function localProject(
           const read = reads();
           const paragraphs =
             read._tag === "Right"
-              ? read.right.flatMap((run) => getEngine(capabilities).engine.paragraphTexts(run.value))
+              ? read.right.flatMap((text) => getEngine(capabilities).engine.paragraphTexts(text))
               : [];
           if (!paragraphs.includes(text)) paragraphs.push(text);
           const laid = getEngine(capabilities).engine.slideLayout(paragraphs, { role: "body", slant: "upright" });

@@ -1,4 +1,4 @@
-// aula's CDN files (the voice weights, the taggers, the music stems) in R2, at cdn/<key>, where the
+// aula's CDN files (the voice weights, the text models, the music stems) in R2, at cdn/<key>, where the
 // key is the key of the file on aula's CDN (`crates/aula-cdn/hosted.tsv`, ADR 38). The Worker is
 // a mirror of aula's CDN: the first request of a key that R2 does not have gets the key from
 // `<origin>/aula-cdn/<key>` on aula's CDN, stores it, and answers it. R2 stores each file with its

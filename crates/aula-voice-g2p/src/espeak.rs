@@ -1,7 +1,7 @@
-//! misaki's eSpeak NG fallback, `EspeakFallback(british=True)`, around an eSpeak NG that the
-//! caller gives ([`Espeak`]: in aula, the eSpeak NG component of `espeak/`).
+//! misaki's `EspeakG2P`, around an eSpeak NG that the caller gives ([`Espeak`]: in aula, the
+//! eSpeak NG component of `espeak/`).
 //!
-//! misaki calls phonemizer-fork 3.3.2's `EspeakBackend("en-gb", preserve_punctuation=True,
+//! misaki calls phonemizer-fork 3.3.2's `EspeakBackend(language, preserve_punctuation=True,
 //! with_stress=True, tie="^")`. That backend cuts the text at its punctuation marks, gives each
 //! piece to `espeak_TextToPhonemes` (IPA, with a tie), cleans each output, and puts the marks
 //! back. misaki then maps eSpeak's phonemes to its own. This module does all of that; only the
@@ -12,22 +12,11 @@ use crate::pyunicode as py;
 /// espeak_TextToPhonemes as phonemizer-fork calls it, in [`PHONEME_MODE`]: the phonemes of each
 /// clause of `text`, joined by a space.
 pub trait Espeak {
-    /// The raw eSpeak NG output for `text`, British voice `gmw/en`.
-    fn text_to_phonemes(&mut self, text: &str) -> String;
+    /// The raw eSpeak NG output for `text`, Brazilian voice `pt-br`.
+    fn text_to_phonemes_pt_br(&mut self, text: &str) -> String;
 
-    /// The raw eSpeak NG output for `text`, Brazilian voice `pt-br`. The wasm impl calls the
-    /// `text-to-phonemes-pt-br` export. English tests never call this.
-    fn text_to_phonemes_pt_br(&mut self, text: &str) -> String {
-        let _ = text;
-        String::new()
-    }
-
-    /// The raw eSpeak NG output for `text`, the eSpeak voice `es-419` (not our language id `es`). The wasm impl calls
-    /// the `text-to-phonemes-es419` export. English tests never call this.
-    fn text_to_phonemes_es_419(&mut self, text: &str) -> String {
-        let _ = text;
-        String::new()
-    }
+    /// The raw eSpeak NG output for `text`, the eSpeak voice `es-419` (not our language id `es`).
+    fn text_to_phonemes_es_419(&mut self, text: &str) -> String;
 }
 
 /// phonemizer's `phonememode`: IPA (0x02), with a tie (0x80), the tie U+0361.
@@ -199,32 +188,7 @@ fn restore(mut text: Vec<String>, marks: Vec<(String, Position)>) -> Vec<String>
     out
 }
 
-/// misaki's `EspeakFallback.E2M`, in its order (longest first).
-const E2M: [(&str, &str); 20] = [
-    ("ʔˌn\u{329}", "ʔn"),
-    ("ʔn\u{329}", "ʔn"),
-    ("a^ɪ", "I"),
-    ("a^ʊ", "W"),
-    ("d^ʒ", "ʤ"),
-    ("e^ɪ", "A"),
-    ("t^ʃ", "ʧ"),
-    ("ɔ^ɪ", "Y"),
-    ("ə^l", "ᵊl"),
-    ("ʲo", "jo"),
-    ("ʲə", "jə"),
-    ("e", "A"),
-    ("ʲ", ""),
-    ("ɚ", "əɹ"),
-    ("r", "ɹ"),
-    ("x", "k"),
-    ("ç", "k"),
-    ("ɐ", "ə"),
-    ("ɬ", "l"),
-    ("\u{303}", ""),
-];
-
-/// misaki 0.9.4 `EspeakG2P` with the version left unset, in Python's `sorted` order. Not the
-/// English `EspeakFallback` map: that one rewrites `ɐ`, `ɾ` and the nasal tilde.
+/// misaki 0.9.4 `EspeakG2P` with the version left unset, in Python's `sorted` order.
 const G2P_E2M: &[(&str, &str)] = &[
     ("a^ɪ", "I"),
     ("a^ʊ", "W"),
@@ -275,7 +239,7 @@ fn remove_language_flags(text: &str) -> String {
 
 /// misaki 0.9.4 `EspeakG2P` with the version left unset, over the raw phonemes that `raw`
 /// gives for each piece: the preparation, the punctuation, the tie and the `E2M` map that
-/// `EspeakG2P` applies for every language. The English G2P and `fallback` are not used.
+/// `EspeakG2P` applies for every language.
 fn espeak_g2p_with(text: &str, raw: impl FnMut(&str) -> String) -> String {
     let prepared = prepare_g2p(text);
     let (pieces, marks) = preserve(&prepared);
@@ -301,41 +265,6 @@ pub fn espeak_g2p(text: &str, espeak: &mut dyn Espeak) -> String {
 /// and `z` are `/s/`) and `/ʝ/` for `ll`.
 pub fn espeak_g2p_es(text: &str, espeak: &mut dyn Espeak) -> String {
     espeak_g2p_with(text, |piece| espeak.text_to_phonemes_es_419(piece))
-}
-
-/// misaki's `EspeakFallback.__call__` (British) for a word whose text is `text`: its phonemes,
-/// or `None` when phonemizer gives no line.
-pub fn fallback(text: &str, espeak: &mut dyn Espeak) -> Option<String> {
-    let (pieces, marks) = preserve(text);
-    let phonemized = pieces.iter().map(|p| postprocess_line(&espeak.text_to_phonemes(p))).collect();
-    let first = restore(phonemized, marks).into_iter().next()?;
-    let mut ps = first.trim_matches(py::char_is_space).to_string();
-    for (old, new) in E2M {
-        ps = ps.replace(old, new);
-    }
-    // re.sub(r'(\S)̩', r'ᵊ\1', ps)
-    let chars: Vec<char> = ps.chars().collect();
-    let mut out = String::with_capacity(ps.len() + 8);
-    let mut i = 0;
-    while i < chars.len() {
-        if i + 1 < chars.len() && chars[i + 1] == '\u{329}' && !py::char_is_space(chars[i]) {
-            out.push('ᵊ');
-            out.push(chars[i]);
-            i += 2;
-        } else {
-            out.push(chars[i]);
-            i += 1;
-        }
-    }
-    let ps = out
-        .replace('\u{329}', "")
-        .replace("e^ə", "ɛː")
-        .replace("iə", "ɪə")
-        .replace("ə^ʊ", "Q")
-        .replace('o', "ɔ")
-        .replace('ɾ', "T")
-        .replace('ʔ', "t");
-    Some(ps.replace('^', ""))
 }
 
 #[cfg(test)]
@@ -371,11 +300,11 @@ mod tests {
 
     struct RawPt;
     impl Espeak for RawPt {
-        fn text_to_phonemes(&mut self, _: &str) -> String {
-            String::new()
-        }
         fn text_to_phonemes_pt_br(&mut self, text: &str) -> String {
             if text == "coração" { "kˌoɾasˈɐ̃\u{361}ʊ̃".into() } else { String::new() }
+        }
+        fn text_to_phonemes_es_419(&mut self, _: &str) -> String {
+            String::new()
         }
     }
 
@@ -386,7 +315,7 @@ mod tests {
 
     struct RawEs;
     impl Espeak for RawEs {
-        fn text_to_phonemes(&mut self, _: &str) -> String {
+        fn text_to_phonemes_pt_br(&mut self, _: &str) -> String {
             String::new()
         }
         fn text_to_phonemes_es_419(&mut self, text: &str) -> String {

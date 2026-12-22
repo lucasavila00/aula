@@ -39,12 +39,16 @@ for (const url of [...wasm, ...Object.values(G2P_DATA)]) {
   const file = fileURLToPath(url);
   await copyFile(file, path.join(out, "files", path.basename(file)));
 }
+const catalog = await getCatalogMemoized(bag);
+for (const file of [
+  ...catalog.textModels.filter((one) => one.language === "en").flatMap((one) => one.files),
+  ...Object.values(VOICES).flatMap((voice) => catalogVoice(catalog, voice).files),
+]) {
+  const bytes = await bag.assets.hosted(file);
+  if (bytes._tag === "Left") throw new Error(bytes.left);
+  await writeFile(path.join(out, "files", file.sha256), bytes.right);
+}
 for (const [name, voice] of Object.entries(VOICES)) {
-  for (const file of catalogVoice(await getCatalogMemoized(bag), voice).files) {
-    const bytes = await bag.assets.hosted(file);
-    if (bytes._tag === "Left") throw new Error(bytes.left);
-    await writeFile(path.join(out, "files", file.sha256), bytes.right);
-  }
   const speech = await voiceNarrator(bag, voice, "en").speak(CUE.plain, CUE);
   const words = speech.words ?? fault("the speech has no word times");
   await writeFile(path.join(out, "node", `${name}.f32`), new Uint8Array(speech.samples.buffer));

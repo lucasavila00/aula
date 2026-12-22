@@ -153,7 +153,7 @@ double-the-side.ts
        fix: start the paragraph first: paragraph()
 ```
 
-- A finding is one line: `<line>:<col> <severity>[<code>]: <message>`. The place can be a line only, as on a note (`21 note[unknown]: …`).
+- A finding is one line: `<line>:<col> <severity>[<code>]: <message>`. The place can be a line only, as on a note (`21 note[ambiguous]: …`).
 - A note is a finding with the severity `note`.
 - A fix prints as `fix:` below the first finding that has it. A later finding with the same fix does not print it again.
 - A video prints at most 5 lines of each code, then one line with a count such as `… 12 more layout-frame: aula check --video <id> --json gives all`. `--json` has no cap.
@@ -168,11 +168,11 @@ A code that is not in this list is a rule of the theme. The rules of the method 
 | Chapter items | `before-first-paragraph`, `paragraph-no-say`, `last-paragraph-no-say`, `chapter-no-paragraph`, `paragraph-bad-lead`, `empty-say`, `say-latex`, `say-spaces`, `say-inline-form`, `show-no-timing`, `show-bad-timing`, `show-empty-note`, `show-before-say`, `show-after-embed`, `show-duplicate-move`, `embed-empty-note`, `embed-file`, `embed-before-say`, `embed-duplicate`, `chapter-no-camera`, `chapter-bad-camera`, `empty-heading` |
 | The API | `real-clock-change`, `wait-bad-duration`, `play-bad-runtime`, `chapter-reentrant`, `chapter-replace-not-on-stage`, `text-outside-chapter`, `heading-cue-no-narration`, `bad-argument`, `api-error`, `animation-consumed`, `move-to-target-no-target`, `path-boolean-empty`, `bad-curve`, `bad-color`, `svg-path-bad`, `mobject-bad-dim`, `mobject-bad-points`, `mobject-no-tip-path`, `mobject-no-points`, `mobject-no-saved-state`, `mobject-not-number`, `number-line-bad-range`, `image-no-size`, `image-svg`, `code-no-grammar`, `tex-bad-transform`, `tex-bad-path` |
 | JavaScript errors (run `tsc` first) | `thrown`, `syntax-error`, `reference-error`, `type-error`, `range-error`, `rule-threw` |
-| Engine limits | `limit-group-depth`, `limit-animation-depth`, `limit-curves`, `limit-shapes`, `limit-recording`, `limit-narration-text`, `sentence-too-long` |
+| Engine limits | `limit-group-depth`, `limit-animation-depth`, `limit-curves`, `limit-shapes`, `limit-recording`, `sentence-too-long` |
 | Slides | `slide-empty` (off with `page.slides: false`) |
-| Narration | `empty-title`, `title-no-spoken`, `heading-no-spoken`, `paragraph-no-spoken`, `cue-no-spoken`, `pronounce-word`, `pronounce-symbols`, `pronounce-empty`, `pronounce-error`, `lexicon-symbols`, `lexicon-no-phonemes`, `lexicon-reading`, `lexicon-shape`, `lexicon-key`, `lexicon-empty-reading`, `misaki-read-error` |
+| Narration | `empty-title`, `title-no-spoken`, `heading-no-spoken`, `paragraph-no-spoken`, `cue-no-spoken`, `pronounce-word`, `pronounce-symbols`, `pronounce-empty`, `pronounce-error`, `lexicon-symbols`, `lexicon-no-phonemes`, `lexicon-reading`, `lexicon-shape`, `lexicon-key`, `lexicon-empty-reading`, `g2p-read-error` |
 | Video, files, fonts | `id-invalid`, `id-duplicate`, `thumbnail-missing`, `thumbnail-invalid`, `chapter-static-import`, `voice-unknown`, `voice-language`, `track-unknown`, `voice-download`, `accent-contrast`, `pause-invalid`, `no-aula-json`, `bad-aula-json`, `bad-entry`, `no-chapter`, `import-missing`, `import-kind`, `asset-path`, `asset-kind`, `asset-missing`, `asset-file`, `font-file`, `unknown-font`, `missing-font-weight`, `missing-font-italic` |
 | Repository layout | `repository-layout`, `repository-import` |
 | Commands | `wrong-argument`, `show-open-move`, `bundle-error`, `not-listed`, `version-mismatch` |
 
-These codes are bugs of aula, not of the video. Report them with the chapter line: `engine-error`, `engine-part-tape`, `unreachable`, `js-callback-threw`, `paragraph-no-cue`, `narration-speech-mismatch`, `narration-error`, `g2p-not-loaded`, `g2p-load-error`, `tts-error`, `warp-error`, `music-error`, `music-load`, `task-in-task`.
+These codes are bugs of aula, not of the video. Report them with the chapter line: `engine-error`, `engine-part-tape`, `unreachable`, `js-callback-threw`, `paragraph-no-cue`, `narration-speech-mismatch`, `narration-error`, `g2p-not-loaded`, `g2p-load-error`, `tts-error`, `tts-g2p`, `warp-error`, `music-error`, `music-load`, `task-in-task`.

@@ -79,41 +79,6 @@ const lines = (text: string, language: NarrationLanguage) =>
     .engine.unclearWords(language, getEngine(tested).engine.words(text))
     .map((u) => `${u.kind} ${u.word}: ${u.reading}`);
 
-test("an unknown word: no dictionary has it, so eSpeak NG reads it", async () => {
-  await using _run = await videoRun(await pageEngine());
-  expect(lines("The playhead moves, and Lottie keeps the Kolmogorov file.", "en")).toEqual([
-    `unknown playhead: ${phonemize(tested, "playhead", {})}`,
-    `unknown Lottie: ${phonemize(tested, "Lottie", {})}`,
-    `unknown Kolmogorov: ${phonemize(tested, "Kolmogorov", {})}`,
-  ]);
-  // The word has no marks around it and no possessive, and each use is in the list.
-  expect(lines("(Manim) and “Manim's” file. Manim, then.", "en").map((l) => l.split(":")[0])).toEqual([
-    "unknown Manim",
-    "unknown Manim",
-    "unknown Manim",
-  ]);
-  // The reading is the reading of the whole word, as the video lexicon takes it.
-  expect(lines("Use Node.js here.", "en")).toEqual([`unknown Node.js: ${phonemize(tested, "Node.js", {})}`]);
-  // A code name is unknown only when a part of it is not a word.
-  expect(lines("Call addUpdater with rateFunc.", "en").map((l) => l.split(":")[0])).toEqual(["unknown rateFunc"]);
-});
-
-test("a word that a dictionary has is not in the list", async () => {
-  await using _run = await videoRun(await pageEngine());
-  // misaki's dictionaries, aula's lexicon and its rules, and the symbols that eSpeak NG reads.
-  for (const text of [
-    "I read the lead, and the lead singer read it.",
-    "The WASM file and the JSON's keys, with json-yaml in package.json.",
-    "It is 50 ms and 8GB, at 9:30am, with x² ≤ 1 → f(x) = 3/4.",
-    "The API uses HTTP in JavaScript, on GitHub.",
-    "Version v1.2.3 of tan x.",
-    // The lexicon has config, and the past tense of a dictionary word has its stem's reading.
-    "The config caps it, so it capped, dropped and carried the configs.",
-  ]) {
-    expect({ text, words: lines(text, "en") }).toEqual({ text, words: [] });
-  }
-});
-
 test("an ambiguous word: the context decides its reading, and the lexicon gives it one", async () => {
   await using _run = await videoRun(await pageEngine());
   expect(lines("The sin of x and cos x. Sin is here.", "en")).toEqual([
@@ -136,9 +101,9 @@ test("an ambiguous word: the context decides its reading, and the lexicon gives 
 
 const withPronounce = () => [
   paragraph({}, {}),
-  say`${pronounce("Manim", { say: "man im" })} has ${pronounce("sin", { say: "sine" })} and 4 ${pronounce("GB", { phonemes: { aula: "ɡˈɪɡəbIts" } })}.`,
+  say`${pronounce("Manim", { say: "man im" })} has ${pronounce("sin", { say: "sine" })} and 4 ${pronounce("GB", { phonemes: { aula: "ɡˈɪɡəbaɪts" } })}.`,
   show`a hold``25%`,
-  say`Then Manim is here.`,
+  say`Then sin is here.`,
 ];
 const plain = () => [paragraph({}, {}), say`Manim's GB and Lottie, with sin and (Manim).`, show`a hold``25%`];
 const short = () => [paragraph({}, {}), say`A square.`, show`a hold``25%`];
@@ -147,17 +112,14 @@ test("a word that pronounce decides is not in the list", async () => {
   await using _run = await videoRun(await pageEngine());
   // Only the use with no `pronounce`.
   expect(await ofTimeline(withPronounce, {})).toEqual([
-    { word: "Manim", kind: "unknown", reading: phonemize(tested, "Manim", {}) },
+    { word: "sin", kind: "ambiguous", reading: "sine" },
   ]);
 });
 
 test("a word that the video lexicon decides is not in the list", async () => {
   await using _run = await videoRun(await pageEngine());
-  expect((await ofTimeline(plain, {}))?.map((u) => u.word)).toEqual(["Manim", "GB", "Lottie", "sin", "Manim"]);
+  expect((await ofTimeline(plain, {}))?.map((u) => u.word)).toEqual(["GB", "sin"]);
   const lexicon: Lexicon = {
-    Manim: { say: "man im" },
-    // An entry with the reading that the word has now says that the reading is correct.
-    Lottie: { phonemes: { aula: phonemize(tested, "Lottie", {}) } },
     GB: { say: "gigabytes" },
     sin: { say: "sine" },
   };
@@ -166,24 +128,23 @@ test("a word that the video lexicon decides is not in the list", async () => {
 
 /** The words of each cue of a project with unclear words in its title and its heading. */
 const titleWords = async (lexicon: Lexicon) =>
-  (await ofProject(short, lexicon, say`The lexicon of Manim`, say`Lottie in GB`)).map((cue) => cue.map((u) => u.word));
+  (await ofProject(short, lexicon, say`The lexicon of sin`, say`Lottie in GB`)).map((cue) => cue.map((u) => u.word));
 
 test("the title and the headings: the video lexicon decides their words too", async () => {
   await using _run = await videoRun(await pageEngine());
-  expect(await titleWords({})).toEqual([["Manim"], ["Lottie", "GB"], []]);
-  const lexicon: Lexicon = { Manim: { say: "man im" }, Lottie: { say: "lotty" }, GB: { say: "Great Britain" } };
+  expect(await titleWords({})).toEqual([["sin"], ["GB"], []]);
+  const lexicon: Lexicon = { sin: { say: "sine" }, GB: { say: "Great Britain" } };
   expect(await titleWords(lexicon)).toEqual([[], [], []]);
 });
 
 test("a localized cue takes the same path, with its own data (#1462)", async () => {
   await using _run = await videoRun(await pageEngine());
-  // pt-BR and es have no ambiguous list (the list is English) and no dictionary in their
-  // pipe for a word to miss: eSpeak NG reads each word by its rules. So the English list does
-  // not read their words — no `GB`/`sin`/`3:00` notes — and `unclearWords` finds none.
+  // pt-BR and es have no ambiguous list: the list is English. So the English list does not read
+  // their words — no `GB`/`sin`/`3:00` notes — and `unclearWords` finds none.
   for (const language of ["pt-br", "es"] as const) {
     expect(lines("Em GB, sin, às 3:00.", language)).toEqual([]);
     // A caller that supplies the parts and the alone-phonemes of its language gets the
-    // unknown notes of that language, as English does.
+    // unknown notes of that language.
     expect(
       getEngine(tested).engine.unclearWordsFrom(
         language,

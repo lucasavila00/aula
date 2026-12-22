@@ -325,7 +325,7 @@ pub struct SiteBuilt {
     /// Each video.
     pub videos: Vec<BuiltVideo>,
     /// Each hosted file that a player of the site can load: the voices of the site in the
-    /// language of each video, the taggers and the stems.
+    /// language of each video, the text models and the stems.
     pub hosted: Vec<HostedFile>,
 }
 
@@ -511,7 +511,7 @@ fn site_voices(options: &SiteFilesOptions, language: NarrationLanguage) -> Vec<&
 
 /// The hosted files of a site with `videos`, sorted by SHA-256, each one time: the weight file of
 /// the default voice of the language of the repository, the files of each voice of the site in the
-/// language of each video, the files of the tagger of the language of each video, and the stems
+/// language of each video, the files of the text model of the language of each video, and the stems
 /// of each video. A voice that a video starts with and that the site does not bundle is an error.
 fn hosted_files(
     videos: &[PageVideo],
@@ -543,9 +543,7 @@ fn hosted_files(
         for voice in &in_site {
             files.extend(voice.files_in(video.language));
         }
-        if let Some(tagger) = crate::taggers::tagger(video.language) {
-            files.extend(tagger.files());
-        }
+        files.extend(crate::text_models::text_model(video.language));
         files.extend(video.stems.iter().cloned());
     }
     files.sort_by(|a, b| a.sha256.cmp(&b.sha256));
@@ -1447,15 +1445,15 @@ fn push_catalog(out: &mut String) {
         catalog::FPS,
         catalog::SENTENCE_WORDS
     ));
-    out.push_str("\"taggers\":[");
-    for (index, (language, tagger)) in crate::taggers::taggers().into_iter().enumerate() {
+    out.push_str("\"textModels\":[");
+    for (index, (language, files)) in crate::text_models::text_models().into_iter().enumerate() {
         if index > 0 {
             out.push(',');
         }
         out.push_str("{\"language\":");
         push_string(out, language.info().id);
         out.push_str(",\"files\":[");
-        for (at, file) in tagger.files().iter().enumerate() {
+        for (at, file) in files.iter().enumerate() {
             if at > 0 {
                 out.push(',');
             }
@@ -1726,7 +1724,7 @@ mod tests {
             let end = rest.find(|c: char| !c.is_ascii_hexdigit()).unwrap_or(rest.len());
             out.push_str(match end {
                 64 => "<sha256>",
-                8 if out.ends_with('-') && rest[end..].starts_with('.') => "<hash>",
+                8 if out.ends_with('-') && !rest[end..].starts_with('-') => "<hash>",
                 _ => &rest[..end],
             });
             rest = &rest[end..];
@@ -1859,12 +1857,15 @@ mod tests {
                 "next/code/next/one.js-<hash>.map | application/json | code next/one.js-<hash>.map\n",
                 "llms.txt | text/plain; charset=utf-8 | text\n",
                 "aula-cdn/aula-ost/stems/major-125-pulse-0-<hash>.wav | audio/wav | hosted <origin>/aula-cdn/aula-ost/stems/major-125-pulse-0-<hash>.wav\n",
+                "aula-cdn/aula-models/spacy/pt_core_news_sm-3.8.0/LICENSE-<hash> | application/octet-stream | hosted <origin>/aula-cdn/aula-models/spacy/pt_core_news_sm-3.8.0/LICENSE-<hash>\n",
+                "aula-cdn/aula-models/g2p/g2p_en-<hash>.safetensors | application/octet-stream | hosted <origin>/aula-cdn/aula-models/g2p/g2p_en-<hash>.safetensors\n",
                 "aula-cdn/aula-voice/models/aula-voice-george/aula-voice-<hash>.avw | application/octet-stream | hosted <origin>/aula-cdn/aula-voice/models/aula-voice-george/aula-voice-<hash>.avw\n",
                 "aula-cdn/aula-models/phonon/6PWnV0Nq4wu7RVBT-<hash>.safetensors | application/octet-stream | hosted <origin>/aula-cdn/aula-models/phonon/6PWnV0Nq4wu7RVBT-<hash>.safetensors\n",
                 "aula-cdn/aula-ost/stems/major-125-pad-0-<hash>.wav | audio/wav | hosted <origin>/aula-cdn/aula-ost/stems/major-125-pad-0-<hash>.wav\n",
                 "aula-cdn/aula-models/phonon/tokenizer-<hash>.json | application/json | hosted <origin>/aula-cdn/aula-models/phonon/tokenizer-<hash>.json\n",
                 "aula-cdn/aula-ost/stems/major-125-piano-1-<hash>.wav | audio/wav | hosted <origin>/aula-cdn/aula-ost/stems/major-125-piano-1-<hash>.wav\n",
                 "aula-cdn/aula-models/phonon/model.q8-<hash>.gguf | application/octet-stream | hosted <origin>/aula-cdn/aula-models/phonon/model.q8-<hash>.gguf\n",
+                "aula-cdn/aula-models/g2p/NOTICE-<hash> | application/octet-stream | hosted <origin>/aula-cdn/aula-models/g2p/NOTICE-<hash>\n",
                 "aula-cdn/aula-models/phonon/config-<hash>.json | application/json | hosted <origin>/aula-cdn/aula-models/phonon/config-<hash>.json\n",
                 "aula-cdn/aula-ost/stems/major-125-bass-3-<hash>.wav | audio/wav | hosted <origin>/aula-cdn/aula-ost/stems/major-125-bass-3-<hash>.wav\n",
                 "site-<hash>.json | application/json | text\n",

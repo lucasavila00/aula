@@ -465,11 +465,11 @@ impl Guest for Component {
             sample_rate: catalog::SAMPLE_RATE,
             fps: catalog::FPS,
             sentence_words: catalog::SENTENCE_WORDS as u32,
-            taggers: aula_site::taggers::taggers()
+            text_models: aula_site::text_models::text_models()
                 .into_iter()
-                .map(|(language, tagger)| LanguageFiles {
+                .map(|(language, files)| LanguageFiles {
                     language: language.into(),
-                    files: tagger.files().into_iter().map(wit_pinned).collect(),
+                    files: files.into_iter().map(wit_pinned).collect(),
                 })
                 .collect(),
             tracks: aula_site::stems::tracks()

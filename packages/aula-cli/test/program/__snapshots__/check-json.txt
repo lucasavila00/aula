@@ -68,7 +68,7 @@
     {
       "severity": "error",
       "code": "pronounce-symbols",
-      "message": "pronounce: the reading of \"GB\" has symbols that are not in Kokoro's token table: \"/\"",
+      "message": "pronounce: the reading of \"GB\" has symbols that the voices do not read: \"/\"",
       "location": {
         "file": "errors/bad-heading.ts",
         "line": 5,
@@ -327,25 +327,11 @@
   ],
   "notes": [
     {
-      "word": "vello",
-      "kind": "unknown",
-      "reading": "vˈɛlQ",
-      "uses": 3,
-      "place": null
-    },
-    {
       "word": "Lottie",
       "kind": "reader",
       "reading": "text",
       "uses": 2,
       "place": "notes/words.ts:6"
-    },
-    {
-      "word": "Manim",
-      "kind": "unknown",
-      "reading": "mˈanɪm",
-      "uses": 2,
-      "place": "notes/words.ts:10"
     },
     {
       "word": "sin",
@@ -381,37 +367,6 @@
       "stack": [],
       "hint": "give the chapter a camera mode, one of `push-in`, `drift`, `breathe`, `off`: AulaChapter({ heading, metaphor, camera: \"push-in\", timeline }); see Camera modes in the Chapters page",
       "related": []
-    }
-  ],
-  "notes": []
-}
-{
-  "name": "long-paragraph",
-  "errors": 1,
-  "warnings": 0,
-  "openMoves": 0,
-  "findings": [
-    {
-      "severity": "error",
-      "code": "limit-narration-text",
-      "message": "this paragraph is too long to narrate: \"It starts here, word word word word word…\" has 4 203 words and 4 204 tokens (words and marks); the narrator reads at most 4 096 tokens at one time",
-      "location": {
-        "file": "long-paragraph/long.ts",
-        "line": 16,
-        "col": 5
-      },
-      "stack": [],
-      "hint": "split this paragraph into shorter ones: each paragraph is one narration cue",
-      "related": [
-        {
-          "label": "its longest say",
-          "location": {
-            "file": "long-paragraph/long.ts",
-            "line": 18,
-            "col": 5
-          }
-        }
-      ]
     }
   ],
   "notes": []
@@ -459,15 +414,7 @@
       "related": []
     }
   ],
-  "notes": [
-    {
-      "word": "Node.js",
-      "kind": "unknown",
-      "reading": "nˈQd dˈɒt ʤˌAˈɛs",
-      "uses": 2,
-      "place": "held-picture/held.ts:9"
-    }
-  ]
+  "notes": []
 }
 {
   "name": "voice-language",
@@ -535,7 +482,7 @@
     {
       "severity": "error",
       "code": "pronounce-symbols",
-      "message": "pronounce: the reading of \"GB\" has symbols that are not in Kokoro's token table: \"/\"",
+      "message": "pronounce: the reading of \"GB\" has symbols that the voices do not read: \"/\"",
       "location": {
         "file": "bad-title/index.ts",
         "line": 9,

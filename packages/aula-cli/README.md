@@ -20,4 +20,4 @@ Read [CHANGELOG.md](CHANGELOG.md) in this package for each release: it lists the
 
 ## Licenses
 
-aula's own code is MIT; the engine includes eSpeak NG, GPL-3.0-or-later, so the package as a whole is MIT AND GPL-3.0-or-later. The licenses of the packages in the player are in `dist/web/site/aula-npm/third-party-licenses-<hash>.md`. `third-party-licenses/` next to it has the notices of the engine (eSpeak NG, misaki, spaCy, Skia PathOps, the fonts and the Rust crates), of the G2P data and of the Phonon runtime. `aula build` writes the same files into each site.
+aula's own code is MIT; the engine includes eSpeak NG, GPL-3.0-or-later, so the package as a whole is MIT AND GPL-3.0-or-later. The licenses of the packages in the player are in `dist/web/site/aula-npm/third-party-licenses-<hash>.md`. `third-party-licenses/` next to it has the notices of the engine (eSpeak NG, misaki, spaCy, Skia PathOps, the fonts and the Rust crates) and of the Phonon runtime. `aula build` writes the same files into each site.

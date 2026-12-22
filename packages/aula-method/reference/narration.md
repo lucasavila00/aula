@@ -33,7 +33,7 @@ The required `language` of the repository's `aula.json` sets the language of eve
 
 | Language | G2P |
 | --- | --- |
-| en | misaki (British) |
+| en | [aula-voice](https://github.com/lucasavila00/aula-voice)'s neural G2P (British) |
 | pt-BR | eSpeak NG `pt-br` |
 | es | eSpeak NG `es-419` |
 
@@ -76,13 +76,13 @@ A word is a run with no space.
 
 aula writes numbers, units, amounts, dates, times, powers, symbols and file names as words, before every voice. A number takes the gender of the noun after it. In Spanish, `$` alone is "pesos" and `US$` is "dólares". Captions show the written text.
 
-aula's lexicon fixes words that misaki reads badly. Its readings use misaki's symbols.
+aula's lexicon fixes words that the G2P reads badly. The phonemes of a reading use the symbols that `aula tokens` shows ([Test a reading](#test-a-reading)). Another symbol is an error.
 
 - A name (a tool, a product, an organization) or a word of one subject: the lexicon of the kit.
 - A word with one reading in one video: the [video lexicon](#the-video-lexicon).
 - A word whose reading changes with the context: [`pronounce`](#a-reading-that-depends-on-the-context).
 
-The order for each word: `pronounce`, the video lexicon, aula's lexicon, misaki's dictionaries, eSpeak NG.
+The order for each word: `pronounce`, the video lexicon, aula's lexicon, the G2P.
 
 A reading has `say` (plain text for every provider), `phonemes` (keyed by provider; only `aula` reads phonemes) or both. With `phonemes`, also give a `say`, so a Phonon voice says the word well.
 
@@ -98,7 +98,7 @@ heading: say`Why ${pronounce("lead", { say: "led" })} pipes failed`,
 
 - The first argument is one written word: no space, no square bracket. Captions, cards and the word times show it. The narrator speaks the reading.
 - A `say` takes no other `${…}`.
-- Do not write misaki's inline form (a word in square brackets, then its phonemes between slashes in parentheses) in a `say`. It is an error.
+- Do not write the inline form (a word in square brackets, then its phonemes between slashes in parentheses) in a `say`. It is an error.
 
 ### The video lexicon
 
@@ -108,7 +108,7 @@ Put the words with one reading in the whole video in `theme.narration.lexicon`. 
 theme: m.mergeTheme(theme, {
   narration: {
     lexicon: {
-      aula: { say: "ow la", phonemes: { aula: "ˈWlə" } },
+      aula: { say: "ow la", phonemes: { aula: "ˈaʊlə" } },
       GB: { say: "Great Britain" },
     },
   },
@@ -125,7 +125,7 @@ theme: m.mergeTheme(theme, {
 
 ```sh
 echo '{"text": "I like aula."}' | npx aula tokens --video <id>
-# {"batches":[{"phonemes":"ˌI lˈIk ˈWlə.","ids":[...]}]}
+# {"batches":[{"phonemes":"aɪ lˈaɪk ˈaʊlə.","ids":[...]}]}
 ```
 
 Compare the `phonemes` with the reading that you want. Change the lexicon or `pronounce` until they agree.
@@ -134,10 +134,9 @@ Compare the `phonemes` with the reading that you want. Change the lexicon or `pr
 
 `aula check` gives a note (not an error) for each such word, once per video:
 
-- **Unknown:** eSpeak NG guesses it (`Kolmogorov`, `Lottie`).
 - **Ambiguous:** aula's lexicon picks one reading (`sin`, `GB`, `*`, `3:00`).
 - **No `say`:** a reading has `phonemes` but no `say`.
-- **Missing data:** pt-BR and es have no dictionary, so they give one note for the language.
+- **Missing data:** pt-BR and es have no list of these words, so they give one note for the language.
 
 To remove a note, give the word its reading in the video lexicon or with `pronounce`.
 

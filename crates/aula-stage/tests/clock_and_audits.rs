@@ -184,7 +184,7 @@ fn a_move_after_an_emoji_and_a_maths_letter_starts_on_its_word() {
 }
 
 #[test]
-fn a_say_with_misakis_inline_form_is_an_error() {
+fn a_say_with_the_inline_form_is_an_error() {
     let problems = |says: &[&str]| -> Vec<(String, Option<String>)> {
         let s = &mut Chapter::text_pass(1, 2);
         s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", camera: "off" });
@@ -195,7 +195,7 @@ fn a_say_with_misakis_inline_form_is_an_error() {
         s.problems().iter().map(|d| (d.message.clone(), d.hint.clone())).collect()
     };
     let error = (
-        "say: the text has misaki's inline form `[…](/…/)`, and the narrator would read it as phonemes"
+        "say: the text has the inline form `[…](/…/)`, and the narrator would read it as phonemes"
             .to_string(),
         Some(
             r#"to give a word a reading, use pronounce: ${pronounce("word", { say: "…" })} or ${pronounce("word", { say: "…", phonemes: { aula: "…" } })}"#
@@ -332,24 +332,26 @@ fn a_pronounce_word_is_written_on_the_screen_and_spoken_in_the_inline_form() {
     let text = |t: &str| SayPart::Text(t.into());
     let word = |w: &str, p: &str| SayPart::Pronounce {
         written: w.into(),
+        unread: String::new(),
         phonemes: Some(p.into()),
         said: None,
     };
     let s = &mut Chapter::text_pass(1, 2);
     s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", camera: "off" });
     s.paragraph(&here!(), vec![]).unwrap();
-    s.say_parts(&here!(), &[text("The file is 4 "), word("GB", "ɡˈɪɡə bˌIts"), text(".")]).unwrap();
+    s.say_parts(&here!(), &[text("The file is 4 "), word("GB", "ɡˈɪɡə bˌaɪts"), text(".")])
+        .unwrap();
     assert!(s.problems().is_empty(), "{:?}", s.problems());
     let say = &s.text().paragraphs[0].says[0];
     assert_eq!(say.text, "The file is 4 GB.");
-    assert_eq!(say.spoken, "The file is 4 [GB](/ɡˈɪɡə bˌIts/).");
+    assert_eq!(say.spoken, "The file is 4 [GB](/ɡˈɪɡə bˌaɪts/).");
     // Marks around the word are allowed; a say with no pronounce is spoken as written.
-    s.say_parts(&here!(), &[text("("), word("sin", "sˈIn"), text("'s)")]).unwrap();
+    s.say_parts(&here!(), &[text("("), word("sin", "sˈaɪn"), text("'s)")]).unwrap();
     s.say(&here!(), "Plain text.").unwrap();
     let p = &s.text().paragraphs[0];
     assert_eq!(
         p.spoken_words(),
-        ["The", "file", "is", "4", "[GB](/ɡˈɪɡə bˌIts/).", "([sin](/sˈIn/)'s)", "Plain", "text."]
+        ["The", "file", "is", "4", "[GB](/ɡˈɪɡə bˌaɪts/).", "([sin](/sˈaɪn/)'s)", "Plain", "text."]
     );
     assert_eq!(p.text(), "The file is 4 GB. (sin's) Plain text.");
     assert!(s.problems().is_empty(), "{:?}", s.problems());

@@ -24,7 +24,7 @@ pub struct Line {
     /// The text as written: the word times are on its words ([`aula_stage::words`]).
     pub text: String,
     /// The words that the narrator speaks, one for each word of `text`: each `pronounce` word
-    /// and each word of the project lexicon is in misaki's inline form (`[word](/phonemes/)`). The narrator gives the start of each.
+    /// and each word of the project lexicon is in the inline form (`[word](/phonemes/)`). The narrator gives the start of each.
     pub words: Vec<String>,
     /// What it is.
     pub kind: Kind,
@@ -117,7 +117,7 @@ fn with_stop(text: &str, spoken: &str) -> (String, String) {
 ///
 /// The title is its written text `title` and its spoken text `title_spoken`. A heading is the
 /// `heading` and the `heading_spoken` of its chapter text. The spoken text has each `pronounce`
-/// word and each word of the project lexicon in misaki's inline form, as each `say` has. So the
+/// word and each word of the project lexicon in the inline form, as each `say` has. So the
 /// narrator reads a word in one way in all of the video. The words of the cue are the words of
 /// the spoken text ([`aula_stage::words`]): spoken word i is written word i. `pauses` sets the
 /// pause after each paragraph.

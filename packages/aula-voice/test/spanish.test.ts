@@ -90,11 +90,3 @@ test("a word of the project lexicon is read with its Spanish say", async () => {
   expect(await withLexicon("el Docker corre")).toContain("dˈokeɾ");
   expect(await withLexicon("el Docker corre")).not.toBe(await phonemize("el Docker corre"));
 });
-
-test("an es read leaves the British eSpeak voice as it was", async () => {
-  await using _run = await videoRun(engineCapabilities);
-  const word = "Kolmogorov"; // a name that the dictionaries do not have: eSpeak NG reads it
-  await tokenBatches("cielo");
-  // A fresh British read, after the es calls above: the literal is a British-only read.
-  expect(await reader({}, "en")(word)).toBe("kˈɒlməɡˌɔːɹɒv");
-});

@@ -122,20 +122,18 @@ pub(crate) enum Class {
     Other,
 }
 
-/// The kind of a part of a word for the rules of two neighbour words: from the tagger of the
-/// language (a spaCy tag in English, a UD tag in Brazilian Portuguese).
+/// The kind of a part of a word for the rules of two neighbour words: from the UD tag
+/// of the word, or from the word in English.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Part {
-    /// A verb form (`MD`, `VB*`; `VERB`, `AUX`).
+    /// A verb form (`VERB`, `AUX`).
     Verb,
-    /// An adverb (`RB`; `ADV`).
+    /// An adverb (`ADV`).
     Adverb,
-    /// An adjective (`JJ*`; `ADJ`).
+    /// An adjective (`ADJ`).
     Adjective,
-    /// A noun (`NN*`; `NOUN`, `PROPN`).
+    /// A noun (`NOUN`, `PROPN`).
     Noun,
-    /// A particle (`RP`).
-    Particle,
     Other,
 }
 
@@ -177,38 +175,63 @@ impl Grammar {
     }
 }
 
-/// The grammar of an English word from its tokens and their tags of the spaCy tagger.
-pub(crate) fn english(tokens: &[(String, &'static str)]) -> Grammar {
-    let parts: Vec<&(String, &'static str)> =
-        tokens.iter().filter(|(text, _)| text.chars().any(char::is_alphanumeric)).collect();
-    let class = |(text, tag): &(String, &'static str)| {
-        let lower = text.to_lowercase();
-        let class = if matches!(lower.as_str(), "not" | "n't" | "n’t" | "never") {
-            Class::Negation
-        } else {
-            match *tag {
-                "MD" | "VBZ" | "VBP" | "VBD" => Class::Verb,
-                "CC" | "IN" | "TO" | "WDT" | "WP" | "WP$" | "WRB" => Class::Link,
-                "DT" | "PDT" | "PRP$" | "CD" => Class::Determiner,
-                "PRP" | "EX" => Class::Pronoun,
-                _ => Class::Other,
-            }
-        };
-        let part = match *tag {
-            "MD" => Part::Verb,
-            "RB" => Part::Adverb,
-            "RP" => Part::Particle,
-            t if t.starts_with("VB") => Part::Verb,
-            t if t.starts_with("JJ") => Part::Adjective,
-            t if t.starts_with("NN") => Part::Noun,
-            _ => Part::Other,
-        };
-        (class, part)
+/// The small words of English, by class: the words that a line does not end after, and the verbs
+/// that a line can start at. English has no tagger here, so another verb, a noun and an adjective
+/// are [`Class::Other`].
+const ENGLISH: &[(Class, &[&str])] = &[
+    (Class::Negation, &["not", "never", "cannot"]),
+    (
+        Class::Verb,
+        &[
+            "am", "is", "are", "was", "were", "has", "have", "had", "does", "do", "did", "can",
+            "could", "will", "would", "shall", "should", "may", "might", "must",
+        ],
+    ),
+    (
+        Class::Link,
+        &[
+            "and", "or", "but", "nor", "of", "to", "in", "on", "at", "by", "for", "from", "with",
+            "into", "onto", "over", "under", "about", "after", "before", "between", "through",
+            "during", "without", "within", "against", "among", "across", "behind", "toward",
+            "towards", "until", "since", "because", "although", "though", "while", "if", "unless",
+            "than", "as", "like", "per", "via", "that", "which", "who", "whom", "whose", "what",
+            "when", "where", "why", "how", "whether",
+        ],
+    ),
+    (
+        Class::Determiner,
+        &[
+            "a", "an", "the", "this", "these", "those", "each", "every", "some", "any", "no",
+            "all", "both", "another", "my", "your", "his", "her", "its", "our", "their", "one",
+            "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
+        ],
+    ),
+    (Class::Pronoun, &["i", "you", "he", "she", "it", "we", "they", "there"]),
+];
+
+/// The grammar of the English word `word` from its text ([`ENGLISH`]). A contraction has two
+/// parts: "don't" is a verb and a negation, and "it's" is a pronoun and a verb.
+pub(crate) fn english(word: &str) -> Grammar {
+    let word = word.trim_matches(|c: char| !c.is_alphanumeric()).to_lowercase().replace('’', "'");
+    let of = |part: &str| {
+        let listed =
+            ENGLISH.iter().find(|(_, words)| words.contains(&part)).map(|(class, _)| *class);
+        let number = part.starts_with(|c: char| c.is_ascii_digit());
+        let class = listed.unwrap_or(if number { Class::Determiner } else { Class::Other });
+        let verb = class == Class::Verb || matches!(part, "be" | "been" | "being");
+        (class, if verb { Part::Verb } else { Part::Other })
     };
-    match (parts.first(), parts.last()) {
-        (Some(first), Some(last)) => Grammar::new(class(first), class(last), false, false),
-        _ => Grammar::new((Class::Other, Part::Other), (Class::Other, Part::Other), false, false),
-    }
+    let (first, last) = if word.ends_with("n't") {
+        ((Class::Verb, Part::Verb), (Class::Negation, Part::Other))
+    } else {
+        match word.split_once('\'') {
+            Some((stem, "s" | "re" | "ve" | "ll" | "d" | "m")) if of(stem).0 == Class::Pronoun => {
+                (of(stem), (Class::Verb, Part::Verb))
+            }
+            _ => (of(&word), of(&word)),
+        }
+    };
+    Grammar::new(first, last, false, false)
 }
 
 /// The words of the Brazilian Portuguese links that the tagger can tag as a pronoun or an adverb
@@ -284,7 +307,7 @@ fn universal(
 /// grammatical boundary. A split is forbidden after a word that holds the next
 /// ([`Grammar::holds`]); between two verb forms, with or without adverbs between them; between an
 /// adjective and a noun, and between a noun and its adjective in a language whose adjectives
-/// follow the noun ([`Grammar::adjective_after_noun`]); before a particle; and between two
+/// follow the noun ([`Grammar::adjective_after_noun`]); and between two
 /// capitalized words of which none is the first of the block. The rank of a split: 1 after `,`
 /// `;` `:` or a dash; 2 before a verb, or before a negation that a verb follows; 3 before a link;
 /// 4 any other, and 2 or 3 whose shorter line has less than half of the characters of the longer. The best rank
@@ -379,7 +402,6 @@ fn split(
             || (before.adjective_after_noun
                 && before.last_part == Part::Noun
                 && after.first_part == Part::Adjective)
-            || after.first_part == Part::Particle
             || (i - 1 > from && capital(words[i - 1]) && capital(words[i]));
         let (one, two) = (w.width(from, i)?, w.width(i, to)?);
         let rank = if soft_break(words[i - 1]) || dash(words[i - 1]) {
@@ -932,7 +954,6 @@ mod tests {
 
     /// The lines of the English text `text` as one block.
     fn english_lines(text: &str) -> Vec<String> {
-        crate::text::load_test_g2p();
         let words = aula_stage::words(text);
         let grammar = crate::lexicon::FrontEnd::British.caption_grammar(&words).unwrap();
         let mut widths = Widths::new(&words, house(), LINE_EMS);
@@ -944,8 +965,8 @@ mod tests {
         for (one, two) in [
             // Rank 2: before a verb.
             ("A square with sides of one unit", "has an area of one."),
-            ("The area of the square", "equals the sum of the two smaller squares."),
             // Rank 3: before a link; before "has" the second line does not fit.
+            ("The area of the square equals the sum", "of the two smaller squares."),
             ("The square has sides of one unit", "and an area of exactly one."),
             // Rank 1: after a comma.
             ("When the angle grows,", "the opposite side grows with it."),
@@ -956,7 +977,6 @@ mod tests {
 
     #[test]
     fn english_splits_that_are_forbidden() {
-        crate::text::load_test_g2p();
         let words = ["It", "can", "never", "be", "a", "big", "square", "for", "Ada", "Lovelace"];
         let tags = crate::lexicon::FrontEnd::British.caption_grammar(&words).unwrap().unwrap();
         // After a pronoun, a determiner, a negation; between verbs with an adverb between them.
@@ -964,7 +984,9 @@ mod tests {
         assert_eq!(tags[4].last, Class::Determiner);
         assert_eq!(tags[2].first, Class::Negation);
         assert_eq!((tags[1].first, tags[3].first_part), (Class::Verb, Part::Verb));
-        // "don't" is a verb and a negation; the punctuation is not a part.
+        // "don't" is a verb and a negation; the punctuation is not a part. "it's" ends in a verb.
+        let its = english("it's");
+        assert_eq!((its.first, its.last), (Class::Pronoun, Class::Verb));
         let g = crate::lexicon::FrontEnd::British.caption_grammar(&["don't,"]).unwrap().unwrap();
         assert_eq!((g[0].first, g[0].last), (Class::Verb, Class::Negation));
         // A first name and a last name stay on one line.
@@ -1042,7 +1064,6 @@ mod tests {
             ["Na aula de ontem estudamos", "o triângulo retângulo e suas propriedades"]
         );
         // English keeps its order: a noun before an adjective is not held.
-        crate::text::load_test_g2p();
         let en = crate::lexicon::FrontEnd::British.caption_grammar(&["square"]).unwrap().unwrap();
         assert!(!en[0].adjective_after_noun);
     }
@@ -1131,7 +1152,6 @@ mod tests {
 
     #[test]
     fn a_long_sentence_is_in_blocks_of_two_lines_that_fit_and_break_at_a_comma() {
-        crate::text::load_test_g2p();
         let text = "The first part of this sentence is long, and the second part of it is long too, and then it goes on with more words for a third line";
         let starts: Vec<i64> = (0..aula_stage::words(text).len() as i64).collect();
         let (c, clock) = chapter(0, 40);

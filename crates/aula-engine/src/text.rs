@@ -19,7 +19,7 @@ use crate::lexicon::FrontEnd;
 
 impl FrontEnd {
     /// The phonemes of `text` as this front end reads it: its lexicon rules, then its G2P
-    /// (the British tagger, or eSpeak NG with no tagger and no error). The one place the front
+    /// (the neural G2P, or eSpeak NG with no error). The one place the front
     /// ends' reading differs; callers ask the front end instead of branching on the language.
     pub(crate) fn phonemize_words(self, text: &str) -> Result<String, Diagnostic> {
         Ok(match self {
@@ -73,12 +73,6 @@ impl FrontEnd {
         }
     }
 
-    /// True when this front end reads with the English tagger, whose workspace bounds a text
-    /// (`aula_voice_g2p::MAX_TOKENS`): eSpeak NG has no such limit.
-    pub(crate) fn has_tagger_limit(self) -> bool {
-        matches!(self, FrontEnd::British)
-    }
-
     /// The ambiguous-word reading of `word` in this front end's list, when it has one: the
     /// English list is English data, and no other front end has a list (#1462).
     pub(crate) fn ambiguous(self, word: &str, before: Option<&str>) -> Option<String> {
@@ -89,22 +83,15 @@ impl FrontEnd {
     }
 
     /// The grammar of each word of `words` for the line break of a caption
-    /// (`caption::break_lines`): the British front end tags the words with the tagger of
-    /// `initG2p`, the Portuguese and the Spanish ones with their tagger of `load-tagger`.
+    /// (`caption::break_lines`): the British front end knows the small words of English by their
+    /// text, and the Portuguese and the Spanish ones use their tagger of `load-tagger`.
     pub(crate) fn caption_grammar(
         self,
         words: &[&str],
     ) -> Result<Option<Vec<crate::caption::Grammar>>, Diagnostic> {
         match self {
             FrontEnd::British => {
-                let tags = with_g2p(|g2p| g2p.word_tags(words))?.map_err(|e| {
-                    crate::convert::err_code(
-                        format!("the tagger cannot read a caption: {}", e.0),
-                        None,
-                        "misaki-read-error",
-                    )
-                })?;
-                Ok(Some(tags.iter().map(|t| crate::caption::english(t)).collect()))
+                Ok(Some(words.iter().map(|w| crate::caption::english(w)).collect()))
             }
             FrontEnd::Portuguese => {
                 let tags = word_tags(PosLanguage::Portuguese, words)?;
@@ -127,12 +114,6 @@ impl FrontEnd {
                 ))
             }
         }
-    }
-
-    /// True when this front end's G2P pass names the texts that went to eSpeak NG (a dictionary
-    /// miss): the British pass does; a localized pipe (pt-BR, es) has no dictionary in it.
-    pub(crate) fn has_dictionary_misses(self) -> bool {
-        matches!(self, FrontEnd::British)
     }
 }
 
@@ -179,63 +160,12 @@ fn title_texts(
 }
 
 /// True when `spoken` has a sound of the narrator (`aula_voice_tts::tokens::is_sound`): without
-/// one, the narrator has no sound to time or speak. A text over the narration limit counts as
-/// spoken: its own error (`limit-narration-text`) says what is wrong.
+/// one, the narrator has no sound to time or speak.
 fn has_spoken_sound(spoken: &str, front_end: FrontEnd) -> bool {
-    if tokens_over_limit(spoken, front_end).is_some() {
-        return true;
-    }
     let Ok(phonemes) = front_end.phonemize_words(spoken) else {
         return false;
     };
     phonemes.chars().any(aula_voice_tts::tokens::is_sound)
-}
-
-/// The error of a narration text that is longer than the tagger reads at one time
-/// ([`aula_voice_g2p::MAX_TOKENS`] tokens: words and marks). The work space of the tagger is sized
-/// once, at load, so a longer text is an error at its place, not a trap in the narrator. `what`
-/// names the text ("paragraph", "heading", "title"); `written` is the text as written, and
-/// `spoken` the text that the narrator reads. None when the text fits, or when the G2P data is
-/// not loaded (the narrator then loads it, and its own error stops a text that does not fit).
-pub(crate) fn narration_limit(
-    what: &str,
-    written: &str,
-    spoken: &str,
-    place: Option<&aula_stage::Place>,
-    hint: &str,
-    front_end: FrontEnd,
-) -> Option<aula_diagnostic::Diagnostic> {
-    let limit = aula_voice_g2p::MAX_TOKENS;
-    let tokens = tokens_over_limit(spoken, front_end)?;
-    let words = aula_stage::words(written);
-    let start = words.iter().take(8).copied().collect::<Vec<_>>().join(" ");
-    let quote = if words.len() > 8 { format!("{start}…") } else { start };
-    let grouped = aula_mobject::limits::grouped;
-    let mut d = aula_diagnostic::Diagnostic::error(format!(
-        "this {what} is too long to narrate: \"{quote}\" has {} words and {} tokens (words and marks); the narrator reads at most {} tokens at one time",
-        grouped(words.len()),
-        grouped(tokens),
-        grouped(limit)
-    ))
-    .code("limit-narration-text")
-    .hint(hint);
-    if let Some(place) = place {
-        d = d.at(place.clone());
-    }
-    Some(d)
-}
-
-/// The number of tagger tokens of the spoken text `spoken`, when it is more than
-/// [`aula_voice_g2p::MAX_TOKENS`]. None when it fits, or when the G2P data is not loaded.
-fn tokens_over_limit(spoken: &str, front_end: FrontEnd) -> Option<usize> {
-    // The limit is the English tagger's workspace (`aula_voice_g2p::MAX_TOKENS`): eSpeak NG has no
-    // such limit, so a pt-BR or an es text has no tagger limit.
-    if !front_end.has_tagger_limit() {
-        return None;
-    }
-    let spoken = crate::lexicon::say(spoken, FrontEnd::British);
-    let tokens = with_g2p(|g2p| g2p.token_count(&spoken)).ok()?.ok()?;
-    (tokens > aula_voice_g2p::MAX_TOKENS).then_some(tokens)
 }
 
 /// The error of each sentence of a narration text that is longer than
@@ -278,45 +208,18 @@ fn sentence_limits<'a>(
         .collect()
 }
 
-/// The narration limit of each text of chapter text `t`: its heading and its paragraphs.
-pub(crate) fn narration_limits(
+/// The sentence limits of each text of chapter text `t`: its heading and its paragraphs.
+pub(crate) fn text_limits(
     t: &aula_stage::ChapterText,
     front_end: FrontEnd,
 ) -> Vec<aula_diagnostic::Diagnostic> {
-    let mut out = Vec::new();
-    out.extend(narration_limit(
-        "heading",
-        &t.heading,
-        &t.heading_spoken,
-        t.place.as_ref(),
-        "make the heading shorter",
-        front_end,
-    ));
-    if out.is_empty() {
-        out.extend(sentence_limits(&t.heading, &t.heading_plain, |_| t.place.as_ref(), front_end));
-    }
+    let mut out = sentence_limits(&t.heading, &t.heading_plain, |_| t.place.as_ref(), front_end);
     for p in &t.paragraphs {
         let say_of = |word: usize| {
             let index = (1..=p.says.len()).find(|&k| p.first_word(k) > word).map_or(0, |k| k - 1);
             p.says.get(index).map(|s| &s.place).or(p.place.as_ref())
         };
-        let sentences = || sentence_limits(&p.text(), &p.plain_words(), say_of, front_end);
-        let Some(mut d) = narration_limit(
-            "paragraph",
-            &p.text(),
-            &p.spoken_words().join(" "),
-            p.place.as_ref(),
-            "split this paragraph into shorter ones: each paragraph is one narration cue",
-            front_end,
-        ) else {
-            out.extend(sentences());
-            continue;
-        };
-        let longest = p.says.iter().max_by_key(|s| aula_stage::words(&s.text).len());
-        if let (true, Some(say)) = (p.says.len() > 1, longest) {
-            d = d.related("its longest say", say.place.clone());
-        }
-        out.push(d);
+        out.extend(sentence_limits(&p.text(), &p.plain_words(), say_of, front_end));
     }
     out
 }
@@ -348,18 +251,7 @@ pub(crate) fn check_title(
             aula_diagnostic::Diagnostic::error(message).code(code).at(place.clone()).hint(hint),
         );
     }
-    if out.is_empty()
-        && let Some(d) = narration_limit(
-            "title",
-            &texts.text,
-            &texts.spoken,
-            Some(&place),
-            "make the title shorter",
-            front_end,
-        )
-    {
-        out.push(d);
-    } else if let Some(d) = out
+    if let Some(d) = out
         .is_empty()
         .then(|| sentence_limits(&texts.text, &texts.plain, |_| Some(&place), front_end))
         .and_then(|d| d.into_iter().next())
@@ -553,13 +445,6 @@ pub(crate) fn words(text: &str) -> Vec<String> {
 struct Espeak;
 
 impl aula_voice_g2p::Espeak for Espeak {
-    fn text_to_phonemes(&mut self, text: &str) -> String {
-        crate::bindings::aula::espeak::espeak::text_to_phonemes(
-            text,
-            aula_voice_g2p::espeak::PHONEME_MODE,
-        )
-    }
-
     fn text_to_phonemes_pt_br(&mut self, text: &str) -> String {
         crate::bindings::aula::espeak::espeak::text_to_phonemes_pt_br(
             text,
@@ -576,45 +461,20 @@ impl aula_voice_g2p::Espeak for Espeak {
 }
 
 thread_local! {
-    /// misaki's G2P, once `load-g2p-data` has run: the host downloads the data files (#600) and
-    /// the engine builds the G2P from them.
-    static G2P: RefCell<Option<aula_voice_g2p::G2p>> = const { RefCell::new(None) };
+    /// The neural English G2P, once `load-g2p` has run: the host downloads its model file.
+    static G2P: RefCell<Option<NeuralG2p>> = const { RefCell::new(None) };
 }
 
-/// Runs `f` with misaki's G2P: an error when `load-g2p-data` has not run yet, telling the
-/// host to call `initG2p()` of `@beff/aula/run` first.
-fn with_g2p<T>(f: impl FnOnce(&aula_voice_g2p::G2p) -> T) -> Result<T, Diagnostic> {
-    G2P.with(|g| {
-        let borrowed = g.borrow();
-        let Some(g2p) = borrowed.as_ref() else {
-            return Err(crate::convert::err_code(
-                "the G2P data is not loaded: the host gives it with initG2p() of \"@beff/aula/run\" first".to_string(),
-                None,
-                "g2p-not-loaded",
-            ));
-        };
-        Ok(f(g2p))
-    })
-}
-
-/// The G2P's data: the host downloads the data files and gives them here once (#600). The
-/// buffers are leaked into `&'static [u8]`, which `from_static_parts` borrows for the life of
-/// the G2P.
-pub(crate) fn load_g2p_data(
-    gold: Vec<u8>,
-    silver: Vec<u8>,
-    spacy: Vec<u8>,
-    tagger: Vec<u8>,
-    symbols: Vec<u8>,
-) -> Result<(), Diagnostic> {
-    let g2p = aula_voice_g2p::G2p::from_static_parts(
-        Box::leak(gold.into_boxed_slice()),
-        Box::leak(silver.into_boxed_slice()),
-        Box::leak(spacy.into_boxed_slice()),
-        Box::leak(tagger.into_boxed_slice()),
-        Box::leak(symbols.into_boxed_slice()),
-    )
-    .map_err(|e| crate::convert::err_code(e, None, "g2p-load-error"))?;
+/// The English G2P of a model file: the host downloads it and gives it here once. A symbol that a
+/// reading cannot use ([`crate::lexicon::ENGLISH_SYMBOLS`]) is an error.
+pub(crate) fn load_g2p(model: &[u8]) -> Result<(), Diagnostic> {
+    let fail = |e: String| crate::convert::err_code(e, None, "g2p-load-error");
+    let g2p = NeuralG2p::new(model).map_err(fail)?;
+    let other: String =
+        g2p.symbols().iter().filter(|&&c| !crate::lexicon::ENGLISH_SYMBOLS.contains(c)).collect();
+    if !other.is_empty() {
+        return Err(fail(format!("the G2P model writes other symbols than the engine: {other:?}")));
+    }
     G2P.with(|g| *g.borrow_mut() = Some(g2p));
     Ok(())
 }
@@ -627,6 +487,7 @@ thread_local! {
 
 use aula_site::catalog::NarrationLanguage;
 use aula_voice_g2p::PosLanguage;
+use aula_voice_g2p::neural::NeuralG2p;
 
 /// The language of the tagger of the narration language `language` (pt-BR or es); another
 /// language is an error.
@@ -646,8 +507,8 @@ fn tagger_language(language: NarrationLanguage) -> Result<PosLanguage, Diagnosti
 }
 
 /// The data of the tagger of `language` (`load-tagger` of the WIT): the host gives it once, when
-/// the engine first needs its tags. The buffers are leaked into `&'static [u8]`, as for
-/// [`load_g2p_data`].
+/// the engine first needs its tags. The buffers are leaked into `&'static [u8]`, which the tagger
+/// borrows for the life of the engine.
 pub(crate) fn load_tagger(
     language: NarrationLanguage,
     spacy: Vec<u8>,
@@ -733,28 +594,7 @@ pub(crate) fn load_test_tagger(language: PosLanguage) {
     }
 }
 
-/// Loads the G2P of the data of `aula-voice-g2p` on this thread, for the tests.
-#[cfg(test)]
-pub(crate) fn load_test_g2p() {
-    if G2P.with(|g| g.borrow().is_none()) {
-        let g2p = aula_voice_g2p::G2p::new().expect("the G2P data of aula-voice-g2p");
-        G2P.with(|g| *g.borrow_mut() = Some(g2p));
-    }
-}
-
-/// One G2P pass: phonemes and the texts that went to eSpeak NG. No process-wide store: the
-/// caller keeps the value and passes it (the notes of `aula check` take it from the clock).
-pub(crate) fn phonemize_with_unknowns(text: &str) -> Result<(String, Vec<String>), Diagnostic> {
-    with_g2p(|g2p| g2p.phonemize_with_unknowns(text, &mut Espeak))?.map_err(|e| {
-        crate::convert::err_code(
-            format!("misaki cannot read {text:?}: {}", e.0),
-            None,
-            "misaki-read-error",
-        )
-    })
-}
-
-/// The parts of a token with misaki's inline form `[word](/phonemes/)`: the marks before it,
+/// The parts of a token with the inline form `[word](/phonemes/)`: the marks before it,
 /// its phonemes and the marks after it.
 fn inline_parts(t: &str) -> Option<(&str, &str, &str)> {
     let open = t.find('[')?;
@@ -815,72 +655,54 @@ fn phonemize_localized_text(
 }
 
 /// Kokoro's Portuguese phonemes of `text`: the Portuguese spoken step first (`lexicon::say`),
-/// then eSpeak NG `pt-br` through misaki's `EspeakG2P`. No English tagger.
+/// then eSpeak NG `pt-br` through misaki's `EspeakG2P`.
 pub(crate) fn phonemize_pt_text(text: &str) -> String {
     phonemize_localized_text(text, FrontEnd::Portuguese, aula_voice_g2p::espeak::espeak_g2p)
 }
 
 /// Kokoro's Spanish phonemes of `text`: the Spanish spoken step first (`lexicon::say`), then
-/// eSpeak NG `es-419` through misaki's `EspeakG2P`. No English tagger.
+/// eSpeak NG `es-419` through misaki's `EspeakG2P`.
 pub(crate) fn phonemize_es_text(text: &str) -> String {
     phonemize_localized_text(text, FrontEnd::Spanish, aula_voice_g2p::espeak::espeak_g2p_es)
 }
 
-/// The phonemes of English text as misaki reads it. The `phonemize` export puts the spoken step
-/// and aula's pronunciation lexicon (`lexicon::say`) before it.
+/// The phonemes of English text as the neural G2P reads it. The `phonemize` export puts the spoken
+/// step and aula's pronunciation lexicon (`lexicon::say`) before it.
 pub(crate) fn phonemize(text: &str) -> Result<String, Diagnostic> {
-    Ok(phonemize_with_unknowns(text)?.0)
-}
-
-/// Phonemes of many independent texts. Each string equals [`phonemize`] of that text alone.
-pub(crate) fn phonemize_many(texts: &[String]) -> Result<Vec<String>, Diagnostic> {
-    let refs: Vec<&str> = texts.iter().map(String::as_str).collect();
-    with_g2p(|g2p| g2p.phonemize_many(&refs, &mut Espeak))?.map_err(|e| {
-        crate::convert::err_code(
-            format!("misaki cannot read a batch: {}", e.0),
-            None,
-            "misaki-read-error",
-        )
+    G2P.with(|g| {
+        let mut borrowed = g.borrow_mut();
+        let Some(g2p) = borrowed.as_mut() else {
+            return Err(crate::convert::err_code(
+                "the English G2P is not loaded: the host loads it when it first reads English text"
+                    .to_string(),
+                None,
+                "g2p-not-loaded",
+            ));
+        };
+        g2p.read(text).map_err(|e| crate::convert::err_code(e, None, "g2p-read-error"))
     })
 }
 
 /// The words of one narration text whose reading is not clear (issue #495), in the order of
 /// the text: each use. `given` is the words of a script cue (`Line::words`), which the narrator
 /// speaks joined with one space (`spoken`). A word that `pronounce` or
-/// the project lexicon decides has misaki's inline form in it, so it is never in the list. Each
+/// the project lexicon decides has the inline form in it, so it is never in the list. Each
 /// other word is as it is written.
 ///
 /// - Ambiguous: the context decides its reading, and aula's lexicon gives it one reading
 ///   (`lexicon::ambiguous`, the English list). Its reading is in words.
-/// - Unknown: a part of it with a letter goes to eSpeak NG, because no dictionary has it. Its
-///   reading is the phonemes of the word alone. misaki reads `spoken` here as the narrator
-///   does, so these are the words that eSpeak NG reads in the narration. A symbol that eSpeak
-///   NG reads (`=`, `≤`) is not a word.
-///
-/// Every language takes this path (#1462). English supplies the dictionary-miss parts of its
-/// G2P pass. A localized language (pt-BR, es) has no dictionary in its pipe: eSpeak NG
-/// reads each word by its rules (#1416, decision 5), so it supplies no such parts, and it has
-/// no ambiguous list, so the common loop finds none. That missing data is named to the author
-/// by the check's missing-data note, not by a silent empty list here alone.
+/// Every language takes this path. A localized language (pt-BR, es) has no ambiguous list, so the
+/// loop finds none. That missing data is named to the author by the check's missing-data note, not
+/// by a silent empty list here alone.
 pub(crate) fn unclear_words(
     given: &[String],
     front_end: FrontEnd,
 ) -> Result<Vec<UnclearWord>, Diagnostic> {
-    let spoken = given.join(" ");
-    // A text over the narration limit has its own error (`limit-narration-text`), and no notes.
-    if tokens_over_limit(&spoken, front_end).is_some() {
-        return Ok(Vec::new());
-    }
-    let parts = if front_end.has_dictionary_misses() {
-        phonemize_with_unknowns(&crate::lexicon::say(&spoken, FrontEnd::British))?.1
-    } else {
-        Vec::new()
-    };
-    unclear_words_from(given, &parts, None, front_end)
+    unclear_words_from(given, &[], None, front_end)
 }
 
-/// Like [`unclear_words`], but the caller already has the eSpeak fallback parts of the spoken cue
-/// and, when given, the alone-phonemes of each word (same order as `given`). No new G2P pass when
+/// Like [`unclear_words`], but the caller gives `parts`, the pieces of the spoken cue that its G2P
+/// guesses, and, when given, the alone-phonemes of each word (same order as `given`). No new G2P pass when
 /// `alone` is `Some`; else an unknown word gets the phonemes of `front_end` of the word alone.
 pub(crate) fn unclear_words_from(
     given: &[String],
@@ -1000,8 +822,8 @@ mod tests {
     fn a_portuguese_cue_with_supplied_parts_takes_the_unknown_path() {
         use super::unclear_words_from;
         use crate::bindings::exports::aula::engine::engine::UnclearKind;
-        // The clock supplies the alone-phonemes of each word: a part that went to eSpeak NG is
-        // an unknown word with that reading, in Portuguese as in English (#1462).
+        // The clock supplies the alone-phonemes of each word: a part that the G2P
+        // guesses is an unknown word with that reading, in Portuguese as in English.
         let words: Vec<String> = ["O", "Docker"].iter().map(|s| s.to_string()).collect();
         let parts = vec!["Docker".to_string()];
         let alone = vec!["u".to_string(), "dˈɔkeʁ".to_string()];
@@ -1032,13 +854,6 @@ mod tests {
         ));
         assert!(FrontEnd::British.has_word_data());
         assert!(!FrontEnd::Portuguese.has_word_data());
-        // The tagger limit and the dictionary misses are the British pass's alone.
-        assert!(FrontEnd::British.has_tagger_limit());
-        assert!(FrontEnd::British.has_dictionary_misses());
-        assert!(!FrontEnd::Portuguese.has_tagger_limit());
-        assert!(!FrontEnd::Spanish.has_tagger_limit());
-        assert!(!FrontEnd::Portuguese.has_dictionary_misses());
-        assert!(!FrontEnd::Spanish.has_dictionary_misses());
         // The estimate rate is measured for Portuguese and Spanish; British keeps the default rate.
         assert_eq!(FrontEnd::Portuguese.chars_per_second(), Some(PT_CHARS_PER_SECOND));
         assert_eq!(FrontEnd::Spanish.chars_per_second(), Some(ES_CHARS_PER_SECOND));

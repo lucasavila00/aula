@@ -56,23 +56,16 @@ export const CORE: Readonly<Record<string, URL>> = {
 /** The core module of the sampler. A bundler finds the file by this URL. */
 export const SAMPLER = new URL("./generated/sampler.wasm", import.meta.url);
 
-/** The G2P's data files: the prebuilt tables of crates/aula-voice-g2p, copied into `generated/` by
+/** The data files of the taggers: the prebuilt tables of crates/aula-voice-g2p, copied into `generated/` by
  * `scripts/engine-build.ts`. Each URL is written out, so that a bundler finds the file. */
 export const G2P_DATA: Readonly<Record<string, URL>> = {
-  "gb_gold.bin": new URL("./generated/gb_gold.bin", import.meta.url),
-  "gb_silver.bin": new URL("./generated/gb_silver.bin", import.meta.url),
-  "spacy_en.bin": new URL("./generated/spacy_en.bin", import.meta.url),
-  "tagger.bin": new URL("./generated/tagger.bin", import.meta.url),
   "symbols.bin": new URL("./generated/symbols.bin", import.meta.url),
   "spacy_pt.bin": new URL("./generated/spacy_pt.bin", import.meta.url),
   "spacy_es.bin": new URL("./generated/spacy_es.bin", import.meta.url),
 };
 
-/** The names of the G2P data files. */
-export const G2P_FILES: readonly string[] = Object.keys(G2P_DATA);
-
 /** Each wasm file of this package (`assets.wasm`): the engine's core modules and the sampler. */
 export const WASM_FILES: readonly URL[] = [...Object.values(CORE), SAMPLER];
 
-/** Each data file of this package (`assets.packaged`): the G2P data. */
+/** Each data file of this package (`assets.packaged`): the data of the taggers. */
 export const PACKAGED_FILES: readonly URL[] = Object.values(G2P_DATA);

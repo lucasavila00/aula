@@ -14,7 +14,7 @@ pub struct Say {
     pub place: Place,
     /// The words as written: the screen, the word times and the script show them.
     pub text: String,
-    /// The words that the narrator speaks: `text`, with each `pronounce` word in misaki's
+    /// The words that the narrator speaks: `text`, with each `pronounce` word in the
     /// inline form `[word](/phonemes/)`. The same as `text` when the say has no `pronounce`.
     pub spoken: String,
     /// The text that a voice that reads text (not phonemes) speaks for each word of `spoken`
@@ -55,9 +55,11 @@ pub enum SayPart {
     Pronounce {
         /// The word on the screen and in the word times.
         written: String,
-        /// The phonemes that a voice that reads phonemes speaks, in Kokoro's token table. None
+        /// The phonemes that a voice that reads phonemes speaks. None
         /// when the word has no phonemes: that voice reads the written word, in its context.
         phonemes: Option<String>,
+        /// The symbols of `phonemes` that the voices of the language do not read.
+        unread: String,
         /// The words that a voice that reads text speaks (#934): the `say`. None
         /// when the word has no `say`: that voice says the written word.
         said: Option<String>,
@@ -69,7 +71,7 @@ pub enum SayPart {
 pub struct SayTexts {
     /// The text as written: each part, with the written word of each `pronounce`.
     pub text: String,
-    /// The text that the narrator speaks: `text` with each `pronounce` word in misaki's inline
+    /// The text that the narrator speaks: `text` with each `pronounce` word in the inline
     /// form `[word](/phonemes/)`.
     pub spoken: String,
     /// The text that a voice that reads text speaks for each word of `spoken` (see
@@ -83,8 +85,8 @@ pub struct SayTexts {
 
 /// The written text, the spoken text and the problems of `parts`. A `say` item, the title and a
 /// heading use it, so a `say` has the same rules in each place. A `pronounce` word must be one
-/// word, with no letter or digit joined to it, and each symbol of its phonemes must be in
-/// Kokoro's token table.
+/// word, with no letter or digit joined to it, and the voices of the language must
+/// read each symbol of its phonemes.
 pub fn say_texts(parts: &[SayPart]) -> SayTexts {
     let mut out = SayTexts::default();
     // Each `pronounce` part in the spoken text: its byte range, its text for a voice that reads
@@ -96,7 +98,7 @@ pub fn say_texts(parts: &[SayPart]) -> SayTexts {
                 out.text.push_str(t);
                 out.spoken.push_str(t);
             }
-            SayPart::Pronounce { written, phonemes, said } => {
+            SayPart::Pronounce { written, phonemes, unread, said } => {
                 let before = out.text.chars().last();
                 let after = match parts.get(i + 1) {
                     Some(SayPart::Text(t)) => t.chars().next(),
@@ -106,6 +108,7 @@ pub fn say_texts(parts: &[SayPart]) -> SayTexts {
                 out.problems.extend(pronounce_problems(
                     written,
                     phonemes.as_deref(),
+                    unread,
                     before,
                     after,
                 ));
@@ -155,11 +158,12 @@ fn plain_words(
 }
 
 /// The problems of one `pronounce` word: `written` must be one word, with no letter or digit
-/// joined to it (`before` and `after` are the characters around it), and each symbol of
-/// `phonemes` must be in Kokoro's token table.
+/// joined to it (`before` and `after` are the characters around it), and `unread`
+/// (the symbols of `phonemes` that the voices do not read) must be empty.
 fn pronounce_problems(
     written: &str,
     phonemes: Option<&str>,
+    unread: &str,
     before: Option<char>,
     after: Option<char>,
 ) -> Vec<(&'static str, String, &'static str)> {
@@ -178,19 +182,13 @@ fn pronounce_problems(
     }
     // A word with no phonemes is read as written by a voice that reads phonemes: it has nothing to check.
     let Some(phonemes) = phonemes else { return out };
-    let mut unknown = String::new();
-    for c in phonemes.chars().filter(|&c| !aula_voice_tts::tokens::is_phoneme(c)) {
-        if !unknown.contains(c) {
-            unknown.push(c);
-        }
-    }
-    if !unknown.is_empty() {
+    if !unread.is_empty() {
         out.push((
             "pronounce-symbols",
             format!(
-                "pronounce: the reading of {written:?} has symbols that are not in Kokoro's token table: {unknown:?}"
+                "pronounce: the reading of {written:?} has symbols that the voices do not read: {unread:?}"
             ),
-            "write the phonemes with misaki's symbols (`A` = eɪ, `I` = aɪ, `Q` = əʊ, `W` = aʊ, `Y` = ɔɪ), as `aula tokens` shows them, or give the reading as { say: \"…\" }",
+            "write the phonemes as `aula tokens` shows them for a similar word, or give the reading as { say: \"…\" }",
         ));
     } else if phonemes.trim().is_empty() {
         out.push((
@@ -202,7 +200,7 @@ fn pronounce_problems(
     out
 }
 
-/// The byte length of misaki's inline form (`[word](/phonemes/)`) at the start of `text`, if
+/// The byte length of the inline form (`[word](/phonemes/)`) at the start of `text`, if
 /// it starts with one. The word has no space and no square bracket; the phonemes have no `/`.
 fn inline_len(text: &str) -> Option<usize> {
     let rest = text.strip_prefix('[')?;
@@ -212,12 +210,12 @@ fn inline_len(text: &str) -> Option<usize> {
     after[end + 1..].starts_with(')').then(|| 1 + close + 3 + end + 2)
 }
 
-/// True when `word` has misaki's inline form (`[word](/phonemes/)`) in it.
+/// True when `word` has the inline form (`[word](/phonemes/)`) in it.
 pub fn has_inline_form(word: &str) -> bool {
     word.char_indices().any(|(i, _)| inline_len(&word[i..]).is_some())
 }
 
-/// The words of a narration text: its runs with no space. misaki's inline form
+/// The words of a narration text: its runs with no space. The inline form
 /// (`[word](/phonemes/)`) is a part of one word, also when its phonemes have spaces. So a
 /// `pronounce` word is one word of the written text and one word of the spoken text. It is the
 /// only word splitter: the engine gives the narrator these words, and the narrator gives the
@@ -364,7 +362,7 @@ pub struct ChapterText {
     pub place: Option<Place>,
     /// The `##` heading, as written: the cards and the script show it.
     pub heading: String,
-    /// The heading that the narrator speaks: `heading` with each `pronounce` word in misaki's
+    /// The heading that the narrator speaks: `heading` with each `pronounce` word in the
     /// inline form `[word](/phonemes/)`.
     pub heading_spoken: String,
     /// The text that a voice that reads text speaks for each word of `heading_spoken` (see
@@ -418,6 +416,7 @@ mod tests {
             SayPart::Pronounce {
                 written: "lead".into(),
                 phonemes: Some("lˈɛd".into()),
+                unread: String::new(),
                 said: None,
             },
             SayPart::Text(" pipes failed".into()),
@@ -427,10 +426,11 @@ mod tests {
         assert_eq!(t.text, "Why lead pipes failed");
         assert_eq!(t.spoken, "Why [lead](/lˈɛd/) pipes failed");
         assert!(t.problems.is_empty());
-        // Two words, and a symbol that is not in the token table.
+        // Two words, and a symbol that the voices do not read.
         let bad = [SayPart::Pronounce {
             written: "lead pipes".into(),
             phonemes: Some("l/d".into()),
+            unread: "/".into(),
             said: None,
         }];
         let problems: Vec<String> = say_texts(&bad).problems.into_iter().map(|p| p.1).collect();
@@ -438,7 +438,7 @@ mod tests {
             problems,
             [
                 "pronounce: the written part must be one word: \"lead pipes\"",
-                "pronounce: the reading of \"lead pipes\" has symbols that are not in Kokoro's token table: \"/\"",
+                "pronounce: the reading of \"lead pipes\" has symbols that the voices do not read: \"/\"",
             ]
         );
     }
@@ -450,12 +450,14 @@ mod tests {
             SayPart::Pronounce {
                 written: "GB".into(),
                 phonemes: Some("ʤˈi bˈi".into()),
+                unread: String::new(),
                 said: Some("Gee Bee".into()),
             },
             SayPart::Text(", not ".into()),
             SayPart::Pronounce {
                 written: "lead".into(),
                 phonemes: Some("lˈɛd".into()),
+                unread: String::new(),
                 said: None,
             },
             SayPart::Text(".".into()),
@@ -474,6 +476,7 @@ mod tests {
             SayPart::Pronounce {
                 written: "Felix".into(),
                 phonemes: None,
+                unread: String::new(),
                 said: Some("fee-lix".into()),
             },
             SayPart::Text(", Felix.".into()),
@@ -494,7 +497,7 @@ mod tests {
                 Say {
                     place: at(),
                     text: "It is 4 GB.".into(),
-                    spoken: "It is 4 [GB](/ɡˈɪɡəbˌIts/).".into(),
+                    spoken: "It is 4 [GB](/ɡˈɪɡəbˌaɪts/).".into(),
                     plain: Vec::new(),
                     readers: Vec::new(),
                 },
@@ -502,7 +505,7 @@ mod tests {
             ..ParagraphText::default()
         };
         assert_eq!(p.text(), "Hello. It is 4 GB.");
-        assert_eq!(p.spoken_words(), ["Hello.", "It", "is", "4", "[GB](/ɡˈɪɡəbˌIts/)."]);
+        assert_eq!(p.spoken_words(), ["Hello.", "It", "is", "4", "[GB](/ɡˈɪɡəbˌaɪts/)."]);
     }
 
     #[test]

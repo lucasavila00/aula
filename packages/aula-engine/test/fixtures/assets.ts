@@ -1,10 +1,10 @@
-// The `assets` of the tests: the files of this package, and the hosted files of the pt-BR and es
-// taggers from the data of their crate. Each read goes into `reads`, by its file name
+// The `assets` of the tests: the files of this package, the hosted files of the pt-BR and es taggers
+// from the data of their crate, and the English G2P from the asset cache. Each read goes into `reads`, by its file name
 // (with no hash).
 import { readFile } from "node:fs/promises";
 
 import type { Assets } from "../../src/files.ts";
-import { diskFiles } from "../page-engine.ts";
+import { diskFiles, hostedFile } from "../page-engine.ts";
 
 const TAGGERS = new URL("../../../../crates/aula-voice-g2p/data/", import.meta.url);
 
@@ -26,10 +26,11 @@ export function countingAssets(): Assets & { readonly reads: string[] } {
       reads.push(nameOf(url.href));
       return files.wasm(url);
     },
-    hosted: (file) => {
+    hosted: async (file) => {
       const name = file.name.replace(/-[0-9a-f]{8}(?=\.)/, "");
       reads.push(name);
-      return readFile(new URL(name, TAGGERS)).then((bytes) => ({ _tag: "Right" as const, right: bytes }));
+      const bytes = await (name.startsWith("g2p_en") ? hostedFile(file) : readFile(new URL(name, TAGGERS)));
+      return { _tag: "Right" as const, right: bytes };
     },
   };
 }

@@ -1,5 +1,5 @@
 // The aula-cloud install of a run: the `cloud` field of the aula.json of the repository of the command.
-// The hosted files of the run (the voice weights, the taggers) come from it, not from aula's host.
+// The hosted files of the run (the voice weights, the text models) come from it, not from aula's host.
 // The CLI reads it one time, when the command starts (`startCloud`); the downloads get it from
 // there (`getCloud`). A run that no command started
 // (a test) has none: its hosted files come from aula's host.

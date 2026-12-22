@@ -51,9 +51,9 @@ pub(crate) trait Reader {
     /// The phonemes of `text`.
     fn phonemes(&mut self, text: &str) -> Result<String, Diagnostic>;
     /// The phonemes of each of `words`, read alone.
-    fn alone(&mut self, words: &[String]) -> Result<Vec<String>, Diagnostic>;
-    /// The phonemes of `text` and the words of it that no dictionary has.
-    fn unknowns(&mut self, text: &str) -> Result<(String, Vec<String>), Diagnostic>;
+    fn alone(&mut self, words: &[String]) -> Result<Vec<String>, Diagnostic> {
+        words.iter().map(|w| self.phonemes(w)).collect()
+    }
 }
 
 /// The model of a voice: one call of token ids, with the pads.
@@ -105,33 +105,6 @@ impl Reader for Readings {
         let phonemes = self.front_end.phonemize_words(&self.project.apply(text))?;
         self.keep(text, &phonemes);
         Ok(phonemes)
-    }
-
-    fn alone(&mut self, words: &[String]) -> Result<Vec<String>, Diagnostic> {
-        if self.front_end != FrontEnd::British {
-            return words.iter().map(|w| self.phonemes(w)).collect();
-        }
-        // The tagger reads the words that the run has not read in one batch.
-        let mut out: Vec<Option<String>> = words.iter().map(|w| self.kept(w)).collect();
-        let missing: Vec<usize> = (0..words.len()).filter(|&i| out[i].is_none()).collect();
-        let said: Vec<String> = missing
-            .iter()
-            .map(|&i| crate::lexicon::say(&self.project.apply(&words[i]), FrontEnd::British))
-            .collect();
-        let read = if said.is_empty() { Vec::new() } else { crate::text::phonemize_many(&said)? };
-        for (&i, phonemes) in missing.iter().zip(read) {
-            self.keep(&words[i], &phonemes);
-            out[i] = Some(phonemes);
-        }
-        Ok(out.into_iter().map(Option::unwrap_or_default).collect())
-    }
-
-    fn unknowns(&mut self, text: &str) -> Result<(String, Vec<String>), Diagnostic> {
-        if !self.front_end.has_dictionary_misses() {
-            return Ok((self.phonemes(text)?, Vec::new()));
-        }
-        let said = crate::lexicon::say(&self.project.apply(text), FrontEnd::British);
-        crate::text::phonemize_with_unknowns(&said)
     }
 }
 
@@ -325,15 +298,13 @@ pub(crate) fn time(
     Ok(Ok(spoken))
 }
 
-/// The notes of `aula check` for the words of a cue: the phonemes of the cue, of each word alone,
-/// and the words that no dictionary has.
+/// The notes of `aula check` for the words of a cue: the phonemes of the cue and of each word alone.
 pub(crate) fn cue_phonemes(
     reader: &mut dyn Reader,
     words: &[String],
-) -> Result<(String, Vec<String>, Vec<String>), Diagnostic> {
+) -> Result<(String, Vec<String>), Diagnostic> {
     let alone = reader.alone(words)?;
-    let (phonemes, unknowns) = reader.unknowns(&words.join(" "))?;
-    Ok((phonemes, alone, unknowns))
+    Ok((reader.phonemes(&words.join(" "))?, alone))
 }
 
 /// The speech of a voice with no durations: `sounds` is its sound of each sentence of `cue`. The
@@ -395,12 +366,6 @@ mod tests {
     impl Reader for Letters {
         fn phonemes(&mut self, text: &str) -> Result<String, Diagnostic> {
             Ok(text.to_lowercase())
-        }
-        fn alone(&mut self, words: &[String]) -> Result<Vec<String>, Diagnostic> {
-            Ok(words.iter().map(|w| w.to_lowercase()).collect())
-        }
-        fn unknowns(&mut self, text: &str) -> Result<(String, Vec<String>), Diagnostic> {
-            Ok((text.to_lowercase(), Vec::new()))
         }
     }
 
@@ -510,10 +475,7 @@ mod tests {
     #[test]
     fn the_notes_have_the_cue_and_each_word_alone() {
         let words = ["Hi".to_string(), "you.".to_string()];
-        let (phonemes, alone, unknowns) = cue_phonemes(&mut Letters, &words).unwrap();
-        assert_eq!(
-            (phonemes.as_str(), alone, unknowns),
-            ("hi you.", vec!["hi".into(), "you.".into()], vec![])
-        );
+        let (phonemes, alone) = cue_phonemes(&mut Letters, &words).unwrap();
+        assert_eq!((phonemes.as_str(), alone), ("hi you.", vec!["hi".into(), "you.".into()]));
     }
 }

@@ -221,6 +221,6 @@ test("tokens reads its texts from stdin", { tags: ["program"], timeout: 60_000 }
   expect(code).toBe(0);
   expect(JSON.parse(stdout)).toMatchObject({
     id: "a",
-    batches: [{ phonemes: "ˌɪt kˈɒsts θɹˈiː dˈɒləz and fˈɪfti sˈɛnts.", ids: expect.arrayContaining([157, 102, 62]) }],
+    batches: [{ phonemes: "ɪt kˈɒsts θɹˈiː dˈɒləz ənd fˈɪfti sˈɛnts.", ids: expect.arrayContaining([157, 102, 62]) }],
   });
 });

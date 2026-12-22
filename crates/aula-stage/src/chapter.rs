@@ -857,7 +857,7 @@ impl Chapter {
     }
 
     /// A `say` with `pronounce` words: the written text is each part as written, and the
-    /// spoken text has each `pronounce` word in misaki's inline form `[word](/phonemes/)`.
+    /// spoken text has each `pronounce` word in the inline form `[word](/phonemes/)`.
     /// A written word that is not one word, or a phoneme that is not in Kokoro's token table,
     /// is a problem.
     pub fn say_parts(&mut self, place: &Place, parts: &[SayPart]) -> Result<(), Diagnostic> {
@@ -892,7 +892,7 @@ impl Chapter {
             );
         }
         let p = self.current("say", &place)?;
-        // misaki reads its inline form `[word](/phonemes/)` as phonemes. Only `pronounce` makes
+        // The G2P reads the inline form `[word](/phonemes/)` as phonemes. Only `pronounce` makes
         // it: in the written text it is a mistake, also when it starts in the say before.
         let before = p.text();
         let inline = !has_inline_form(&before) && has_inline_form(&format!("{before} {text}"));
@@ -900,7 +900,7 @@ impl Chapter {
         if inline {
             self.problem(
                 "say-inline-form",
-                "say: the text has misaki's inline form `[…](/…/)`, and the narrator would read it as phonemes".into(),
+                "say: the text has the inline form `[…](/…/)`, and the narrator would read it as phonemes".into(),
                 &place,
                 "to give a word a reading, use pronounce: ${pronounce(\"word\", { say: \"…\" })} or ${pronounce(\"word\", { say: \"…\", phonemes: { aula: \"…\" } })}",
             );

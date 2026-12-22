@@ -96,7 +96,7 @@ test("a title and a heading with pronounce show the written text and speak the r
   });
   const { project, text, cues } = await script(
     chapter,
-    say`The ${pronounce("GB", { phonemes: { aula: "ɡɹˈAt bɹˈɪtᵊn" } })} story`,
+    say`The ${pronounce("GB", { phonemes: { aula: "ɡɹˈeɪt bɹˈɪtən" } })} story`,
   );
   // The written text: the project, the chapter text, the cues and the script.
   expect(project.title).toBe("The GB story");
@@ -106,8 +106,8 @@ test("a title and a heading with pronounce show the written text and speak the r
   expect(cues[1]?.[0]?.text).toBe("Why lead pipes failed.");
   expect(scriptMarkdown(tested, project.title, [text])).toContain("# The GB story\n");
   expect(scriptMarkdown(tested, project.title, [text])).toContain("## Why lead pipes failed\n");
-  // The spoken words: each pronounce word in misaki's inline form, one word for each written word.
-  expect(cues[0]?.[0]?.words).toEqual(["The", "[GB](/ɡɹˈAt bɹˈɪtᵊn/)", "story."]);
+  // The spoken words: each pronounce word in the inline form, one word for each written word.
+  expect(cues[0]?.[0]?.words).toEqual(["The", "[GB](/ɡɹˈeɪt bɹˈɪtən/)", "story."]);
   expect(cues[1]?.[0]?.words).toEqual(["Why", `[lead](/${phonemize(tested, "led", {})}/)`, "pipes", "failed."]);
   expect(text.headingSpoken).toBe(`Why [lead](/${phonemize(tested, "led", {})}/) pipes failed`);
 });
@@ -252,7 +252,7 @@ test("aula check: a bad pronounce of the title is an error at the line of its sa
   expect(checkTitle(project, { host }).map((d) => [d.message, d.location?.file, d.location?.line])).toEqual(
     [
       'pronounce: the written part must be one word: "lead pipes"',
-      `pronounce: the reading of "GB" has symbols that are not in Kokoro's token table: "/"`,
+      `pronounce: the reading of "GB" has symbols that the voices do not read: "/"`,
       'pronounce: the reading of "x" has no phonemes',
     ].map((message) => [message, "spoken-titles.test.ts", titleLine]),
   );
@@ -298,7 +298,7 @@ test("aula check: a bad pronounce of a heading is an error at the line of its sa
   expect(read.diagnostics.map((d) => [d.message, d.location?.file, d.location?.line])).toEqual(
     [
       'pronounce: the written part must be one word: "lead pipes"',
-      `pronounce: the reading of "GB" has symbols that are not in Kokoro's token table: "/"`,
+      `pronounce: the reading of "GB" has symbols that the voices do not read: "/"`,
     ].map((message) => [message, "spoken-titles.test.ts", headingLine]),
   );
 });
@@ -429,12 +429,12 @@ test("a title reading the narrator cannot read fails the narration script, not s
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "video",
       music: false,
-      // A say of more than 4,300 digits is one misaki cannot read.
-      title: say`The ${pronounce("lead", { say: "9".repeat(4301) })} story`,
+      // A sentence of more than 16,384 slots is too long for the G2P.
+      title: say`The ${pronounce("lead", { say: "nine ".repeat(4000) })} story`,
       chapters: [],
     }),
   );
-  expect(diagnosticOfCall(() => narrationScript(tested, project, [])).code).toBe("misaki-read-error");
+  expect(diagnosticOfCall(() => narrationScript(tested, project, [])).code).toBe("g2p-read-error");
 });
 
 /** The diagnostic of the error that `run` throws. It is at the end of the file, so the lines

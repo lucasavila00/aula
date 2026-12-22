@@ -90,7 +90,7 @@ test("the narrator speaks the words of the cue, and the word times are on the wr
   await using _run = await videoRun(await pageEngine());
   const cue: ScriptCue = {
     text: "🙂 The file is 4 GB, not 3.",
-    words: ["🙂", "The", "file", "is", "4", "[GB](/ɡˈɪɡə bˌIts/),", "not", "3."],
+    words: ["🙂", "The", "file", "is", "4", "[GB](/ɡˈɪɡə bˌaɪts/),", "not", "3."],
     plain: ["🙂", "The", "file", "is", "4", "gigabytes,", "not", "3."],
     readers: [
       { phonemes: false, text: false },

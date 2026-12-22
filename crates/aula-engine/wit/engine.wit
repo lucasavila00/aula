@@ -33,7 +33,7 @@ interface types {
 
   /// One `say`: the next words of the narration. `text` is as written (the screen, the word
   /// times, the script); `spoken` is what the narrator speaks: `text` with each `pronounce` word
-  /// in misaki's inline form `[word](/phonemes/)`.
+  /// in the inline form `[word](/phonemes/)`.
   /// `plain` is the text that a voice that reads text speaks for each word of `spoken` (#934):
   /// the words of its `say`, else the written word. `readers` is, for each word of
   /// `spoken`, the readers that have a reading for it (`pronounce` or the project lexicon).
@@ -69,7 +69,7 @@ interface types {
     /// The heading as written: the cards and the script show it.
     heading: string,
     /// The heading that the narrator speaks: `heading` with each `pronounce` word and each word
-    /// of the project lexicon in misaki's inline form `[word](/phonemes/)`.
+    /// of the project lexicon in the inline form `[word](/phonemes/)`.
     heading-spoken: string,
     /// The text that a voice that reads text speaks for each word of `heading-spoken`.
     heading-plain: list<string>,
@@ -1510,7 +1510,7 @@ interface engine {
   enum cue-kind { title, heading, paragraph }
   /// One cue of the narration script: its text as written, the words that the narrator speaks
   /// (`words`: one for each word of the written text, with each `pronounce` word and each word
-  /// of the project lexicon in misaki's inline form), its kind, the chapter line (`file:line`)
+  /// of the project lexicon in the inline form), its kind, the chapter line (`file:line`)
   /// of its heading or paragraph (none for the title), and the seconds of silence after it
   /// (`pause`, from its last sound to the next first sound: the last cue of a chapter has the gap
   /// between chapters, the video's last cue has none). No cue has silence before it: a chapter
@@ -1528,7 +1528,7 @@ interface engine {
   /// The narration script, one list of cues for each chapter: the title card (the title), then
   /// each chapter (its heading and paragraphs). The title is the parts of a `say` (a plain
   /// string is one part). Its words have each `pronounce` word and each word of the project
-  /// lexicon `lexicon` in misaki's inline form, as each `say` has (an entry with
+  /// lexicon `lexicon` in the inline form, as each `say` has (an entry with
   /// a problem, `lexicon.problems`, is left out). A `pronounce` whose reading the narrator cannot
   /// read is the error of this call: no title part is spoken as written or dropped. The words
   /// of each heading are the words of the `heading-spoken` of its chapter text.
@@ -1764,7 +1764,7 @@ interface engine {
   /// The narration of a chapter estimated from its script cues, at the rate of `language`, the
   /// language of the narration.
   estimate-narration: func(language: narration-language, cues: list<script-cue>) -> narration;
-  /// The words of a narration text: its runs with no space, with misaki's inline form as a part
+  /// The words of a narration text: its runs with no space, with the inline form as a part
   /// of one word. The engine's one word splitter (`narration-script` gives the words of each
   /// cue); for a text that is not a cue of a script.
   words: func(text: string) -> list<string>;
@@ -2039,18 +2039,15 @@ interface engine {
   timeline-json: func(v: checked-video) -> string;
   /// The last line of a check: `<name>: 2 errors, 1 warnings, 0 open moves, 0 notes`.
   count-line: func(name: string, errors: u32, warnings: u32, open-moves: u32, notes: u32) -> string;
-  /// The phonemes of English text as Kokoro's British voices read it: the project lexicon
+  /// The phonemes of English text as the English voices of aula read it: the project lexicon
   /// `lexicon` (an entry with a problem, `lexicon.problems`, is left out), then aula's pronunciation
-  /// lexicon (crates/aula-engine/src/lexicon.rs), then misaki 0.9.4's British G2P
-  /// (crates/aula-voice-g2p), with eSpeak NG for the words its dictionaries do not have. An error
-  /// where misaki raises one (for example a number of more than 4,300 digits).
+  /// lexicon (crates/aula-engine/src/lexicon.rs), then the neural English G2P of aula-voice
+  /// (crates/aula-voice-g2p). An error for a sentence that is too long for it.
   phonemize: func(text: string, lexicon: list<lexicon-entry>) -> result<string, diagnostic>;
-  /// The G2P's data, as the host downloads it (#600): `gb_gold.bin`, `gb_silver.bin`,
-  /// `spacy_en.bin`, `tagger.bin` and `symbols.bin`, in that order. The engine builds misaki's
-  /// G2P from them and keeps it for the process. Without this call, the G2P functions fail.
-  load-g2p-data: func(
-    gold: list<u8>, silver: list<u8>, spacy: list<u8>, tagger: list<u8>, symbols: list<u8>,
-  ) -> result<_, diagnostic>;
+  /// The model file of the English G2P, as the host downloads it from the asset host (`text-models`
+  /// of the catalog). The engine keeps it for the process. Without this call, the G2P functions of
+  /// English fail.
+  load-g2p: func(model: list<u8>) -> result<_, diagnostic>;
   /// The data of the part-of-speech tagger of `language` (`pt-br`, spaCy's `pt_core_news_sm`,
   /// or `es`, spaCy's `es_core_news_sm`): `spacy_pt.bin` or `spacy_es.bin` and `symbols.bin` of
   /// the G2P data, and the weights and the labels of the asset host (`tagger_pt.bin` and
@@ -2067,7 +2064,7 @@ interface engine {
   /// `pronounce` or the project lexicon decides is never in the list. `aula check` gives a note
   /// for each word. `language` is the language of the narration.
   unclear-words: func(language: narration-language, words: list<string>) -> result<list<unclear-word>, diagnostic>;
-  /// Like `unclear-words`, but the caller already has the eSpeak fallback parts of the spoken cue
+  /// Like `unclear-words`, but the caller gives the parts of the spoken cue that its G2P guesses
   /// and the alone-phonemes of each word (same order as `words`). No new G2P pass.
   unclear-words-from: func(
     language: narration-language,
@@ -2075,10 +2072,6 @@ interface engine {
     unknowns: list<string>,
     alone-phonemes: list<string>,
   ) -> result<list<unclear-word>, diagnostic>;
-  /// `phonemize` without aula's lexicon: misaki alone. Only the parity tests with Python
-  /// misaki use it.
-  misaki: func(text: string) -> result<string, diagnostic>;
-
   // the update check of the CLI (#1755)
   /// The line that says that aula is out of date: when the command `command` prints a notice,
   /// the cache file `file` has a latest version higher than `installed`, the version of the
@@ -2171,7 +2164,7 @@ interface tts {
   /// Why a cue has no speech: no phonemes, or phonemes with no sound.
   enum no-speech { no-phonemes, no-spoken }
   /// The notes of `aula check`: the phonemes of the cue, of each word alone, and the words that
-  /// the dictionary does not have (only English names them).
+  /// the G2P guesses (no G2P names them yet).
   record cue-phonemes { phonemes: string, alone: list<string>, unknowns: list<string> }
   /// The clock of a cue with no sound, and its phonemes.
   record cue-timing { clock: spoken-cue, phonemes: cue-phonemes }
@@ -2478,7 +2471,7 @@ interface site {
     catalog: narration-catalog,
     files: list<string>,
   }
-  /// The hosted files of a language.
+  /// The hosted files of the text model of a language: its G2P (en) or its tagger (pt-br, es).
   record language-files { language: narration-language, files: list<pinned-file> }
   /// A file of the code of the repository's bundle: its path in the bundle, the module of the repository whose
   /// `import()` it is the entry of (none: the entry file or a chunk of shared code), the files of
@@ -2504,7 +2497,7 @@ interface site {
   /// has its own), the code of its repository, the voices of
   /// `bundle.voices` of `aula.json` (none: every voice of the catalog; the default voice of the
   /// language is in every site, and its file is the page's weight file), and whether the
-  /// page loads the hosted files from the site's copies. The taggers and the stems are in the
+  /// page loads the hosted files from the site's copies. The text models and the stems are in the
   /// catalog (`catalog`). `aula` is the version of aula that makes the site: each video bundle
   /// names it. `cloud` is the aula-cloud install of the root (`cloud` of `aula.json`): the page loads
   /// the hosted files that are not in the site from it, and the copies come from it. `host`
@@ -2548,7 +2541,7 @@ interface site {
   record built-series { title: string, videos: list<string> }
   /// What a site is: what its root is, each series that has a video, each video in the order of
   /// the site, and each hosted file that a player of the site can load (the voices of the site in
-  /// the language of each video, the taggers and the stems).
+  /// the language of each video, the text models and the stems).
   record site-built { root: site-root, series: list<built-series>, videos: list<built-video>, hosted: list<hosted-file> }
   site-files: func(videos: list<site-source-video>, source: site-source, page: string, page-files: list<string>, options: site-files-options) -> result<site-files-result, diagnostic>;
   /// The data of a page (`PageData` of aula-project): the URL of its site list and of its weight
@@ -2717,8 +2710,8 @@ interface site {
   }
   /// The voice of a run: its id, and its notice when its licence needs one.
   record spoken-voice { id: string, notice: option<string> }
-  /// The registry of the narration languages and of the voices (crates/aula-site), the tagger
-  /// files and the music library (the tracks and their files, and the mix), and the numbers that
+  /// The registry of the narration languages and of the voices (crates/aula-site), the files
+  /// of the text models and the music library (the tracks and their files, and the mix), and the numbers that
   /// the TypeScript side shares with the engine: the samples a second of each voice and of the
   /// mix, the frames a second of a chapter, and the most words of one sentence. The site
   /// bundle has it for the page.
@@ -2728,7 +2721,7 @@ interface site {
     sample-rate: u32,
     fps: u32,
     sentence-words: u32,
-    taggers: list<language-files>,
+    text-models: list<language-files>,
     tracks: list<music-track>,
     mix: bed-mix,
   }

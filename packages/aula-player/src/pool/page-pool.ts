@@ -166,7 +166,7 @@ export function getPoolMemoized(capabilities: PagePoolCapabilities): Pool {
       },
       // The hosted files whose pins are in the catalog: the weight file of each aula voice (the
       // page preloads the default voice of the language, the others download from the site list),
-      // the files of each voice (with the progress of the load of its voice), the tagger files and
+      // the files of each voice (with the progress of the load of its voice), the files of the text models and
       // the stems of the music library. A stem that does not download is shared as its message,
       // and the build shows it as an error of the music.
       unlisted: (name) => {
@@ -187,9 +187,9 @@ export function getPoolMemoized(capabilities: PagePoolCapabilities): Pool {
             if (got._tag === "Left") throw new Error(got.left);
             return got.right;
           }
-          const tagger = catalog.taggers.flatMap((row) => row.files).find((one) => one.sha256 === sha256);
-          if (tagger != null) {
-            const got = await hostedShare(capabilities, tagger, () => undefined);
+          const textModel = catalog.textModels.flatMap((row) => row.files).find((one) => one.sha256 === sha256);
+          if (textModel != null) {
+            const got = await hostedShare(capabilities, textModel, () => undefined);
             if (got._tag === "Left") throw new Error(got.left);
             return got.right;
           }

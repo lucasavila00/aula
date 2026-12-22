@@ -8,7 +8,7 @@ export default AulaChapter({
   camera: "off",
   timeline: () => [
     paragraph({}, {}),
-    // An unknown word (two uses), an ambiguous word, and a word of the video lexicon.
+    // An ambiguous word, and a word of the video lexicon.
     say`Manim draws the sin of x, and Lottie keeps it.`,
     show`a square fades in``25%`((s) => {
       s.play(m.FadeIn(m.Square({ sideLength: 1 })));

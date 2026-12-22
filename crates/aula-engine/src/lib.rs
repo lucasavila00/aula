@@ -2972,14 +2972,8 @@ impl Guest for Component {
         let project = crate::lexicon::project(lexicon, british).0;
         text::phonemize(&crate::lexicon::say(&project.apply(&text), british))
     }
-    fn load_g2p_data(
-        gold: Vec<u8>,
-        silver: Vec<u8>,
-        spacy: Vec<u8>,
-        tagger: Vec<u8>,
-        symbols: Vec<u8>,
-    ) -> Result<(), Diagnostic> {
-        text::load_g2p_data(gold, silver, spacy, tagger, symbols)
+    fn load_g2p(model: Vec<u8>) -> Result<(), Diagnostic> {
+        text::load_g2p(&model)
     }
     fn load_tagger(
         language: crate::bindings::aula::engine::types::NarrationLanguage,
@@ -3015,9 +3009,6 @@ impl Guest for Component {
     ) -> Result<Vec<bindings::exports::aula::engine::engine::UnclearWord>, Diagnostic> {
         let front_end = crate::lexicon::FrontEnd::of(language.into());
         text::unclear_words_from(&words, &unknowns, Some(&alone_phonemes), front_end)
-    }
-    fn misaki(text: String) -> Result<String, Diagnostic> {
-        text::phonemize(&text)
     }
     fn update_notice(
         command: String,

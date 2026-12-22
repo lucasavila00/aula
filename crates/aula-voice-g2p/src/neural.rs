@@ -139,7 +139,13 @@ pub struct NeuralG2p {
     work: StackWork,
     /// The slots that `work` has space for.
     space: usize,
+    /// The phonemes of each sentence of the run: the checks, the clock and the voice read the same
+    /// texts.
+    kept: HashMap<(Vec<char>, Vec<Given>), String>,
 }
+
+/// The phonemes that the text gives for a word: its characters `[first, last)`, and the phonemes.
+type Given = (usize, usize, String);
 
 impl NeuralG2p {
     /// The G2P of a model file (`g2p.safetensors` of aula-voice): its weights, and its sizes, its
@@ -233,6 +239,7 @@ impl NeuralG2p {
             tensors,
             work: StackWork::default(),
             space: 0,
+            kept: HashMap::new(),
         })
     }
 
@@ -272,7 +279,14 @@ impl NeuralG2p {
                     c => chars.push(c),
                 }
             }
-            let phonemes = self.sentence(&chars, places)?;
+            let key = (chars, places);
+            let phonemes = if let Some(kept) = self.kept.get(&key) {
+                kept.clone()
+            } else {
+                let phonemes = self.sentence(&key.0, &key.1)?;
+                self.kept.insert(key, phonemes.clone());
+                phonemes
+            };
             if !phonemes.is_empty() {
                 out.push(phonemes);
             }
@@ -282,11 +296,7 @@ impl NeuralG2p {
 
     /// The phonemes of the characters of one sentence, with the given phonemes of some of its
     /// characters: `[first, last)` of each.
-    fn sentence(
-        &mut self,
-        chars: &[char],
-        given: Vec<(usize, usize, String)>,
-    ) -> Result<String, String> {
+    fn sentence(&mut self, chars: &[char], given: &[Given]) -> Result<String, String> {
         if chars.is_empty() {
             return Ok(String::new());
         }
@@ -308,8 +318,13 @@ impl NeuralG2p {
         }
         let logits = self.logits(&ids, &edges);
         let mut choices: Vec<Choice> = given
-            .into_iter()
-            .map(|(first, last, ipa)| Choice { first, last, readings: vec![ipa], given: true })
+            .iter()
+            .map(|(first, last, ipa)| Choice {
+                first: *first,
+                last: *last,
+                readings: vec![ipa.clone()],
+                given: true,
+            })
             .collect();
         for (first, last) in words(chars) {
             if !choices.iter().any(|c| c.given && first < c.last && c.first < last) {

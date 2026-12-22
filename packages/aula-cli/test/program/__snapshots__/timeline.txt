@@ -72,8 +72,6 @@ Held picture (11.1 s)  held-picture/held.ts
               5:12 warning[test-clock]: the chapter speaks 22 words
     9    2.3s paragraph
               warning[test-clock]: 20 words in 9 s, word times true, says at 2.5 7.2 11.1
-              note[unknown]: "Node.js": no dictionary has it, and eSpeak NG says /nˈQd dˈɒt ʤˌAˈɛs/
-              fix: give the word its reading with pronounce or in the video lexicon
    12    2.5s   say  Node.js reads 1,024 GPU rows.
    13    2.5s   show a square fades in (25%)
               warning[test-clock]: the move runs 1.2 s, 1.0 s in Manim

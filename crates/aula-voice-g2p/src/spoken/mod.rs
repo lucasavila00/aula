@@ -1,15 +1,15 @@
 //! The words that a narrator says for the written words of a cue (#1541): one step, for each
 //! language, that writes numbers, amounts, units, dates, times, powers, symbols and file names as
-//! words. Every narrator speaks its output: aula-voice phonemizes it (misaki or eSpeak NG), and a
-//! voice that reads text gets it as its text. No digit gets past it, so misaki and eSpeak
-//! NG read no number, and two voices say the same words for the same cue.
+//! words. Every narrator speaks its output: aula-voice phonemizes it (the neural G2P or eSpeak NG), and
+//! a voice that reads text gets it as its text. No digit gets past it, so no G2P reads a number, and
+//! two voices say the same words for the same cue.
 //!
 //! [`spoken`] takes the written words of a cue and gives, for each one, the words that are said
 //! for it: letters and sentence marks only. A form of two written words with a sign before its
-//! number (`R$ 20`) gives all its words to the number, and none to the sign. A word in misaki's
+//! number (`R$ 20`) gives all its words to the number, and none to the sign. A word in the
 //! inline form (`[word](/phonemes/)`, a `pronounce` word) stays as it is.
 //!
-//! The rules of each language are in its module: [`en`] (misaki's number words: a year for four
+//! The rules of each language are in its module: [`en`] (a year for four
 //! digits, no "and", "point" and the digits), [`pt`] and [`es`] (their own number words, with the
 //! gender of the noun after the number: `1 h` is "uma hora" and "una hora").
 
@@ -40,7 +40,10 @@ pub enum Gender {
 /// The words of each written word of a cue, in `language`.
 pub fn spoken(words: &[&str], language: Language) -> Vec<String> {
     match language {
-        Language::English => say_all::<en::English>(words),
+        Language::English => say_all::<en::English>(words)
+            .into_iter()
+            .map(|w| if has_inline_form(&w) { w } else { en::symbols(&w) })
+            .collect(),
         Language::Portuguese => say_all::<pt::Portuguese>(words),
         Language::Spanish => say_all::<es::Spanish>(words),
     }
@@ -133,7 +136,7 @@ pub(crate) fn sign_len(t: &str) -> usize {
     t.strip_prefix(['-', '−']).map_or(0, |rest| t.len() - rest.len())
 }
 
-/// True when `word` has misaki's inline form (`[word](/phonemes/)`) in it.
+/// True when `word` has the inline form (`[word](/phonemes/)`) in it.
 pub fn has_inline_form(word: &str) -> bool {
     word.char_indices().any(|(i, _)| inline_form(&word[i..]).is_some())
 }

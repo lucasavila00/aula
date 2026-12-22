@@ -325,7 +325,7 @@ fn missing_data(
     }]
 }
 
-/// The written word of a spoken word: the word of misaki's inline form (`[word](/phonemes/)`),
+/// The written word of a spoken word: the word of the inline form (`[word](/phonemes/)`),
 /// else the word with no marks around it and no possessive `'s`.
 fn written_word(spoken: &str) -> String {
     if let Some(open) = (0..spoken.len()).filter(|&i| spoken.is_char_boundary(i)).find_map(|i| {

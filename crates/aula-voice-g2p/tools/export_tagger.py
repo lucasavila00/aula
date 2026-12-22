@@ -1,12 +1,10 @@
 """Writes the tagger data of a spaCy model: its weights, its labels and spaCy's symbol table.
 
-    uv run --frozen --project tools python -I tools/export_tagger.py en_core_web_sm data
     uv run --frozen --project tools python -I tools/export_tagger.py pt_core_news_sm data
     uv run --frozen --project tools python -I tools/export_tagger.py es_core_news_sm data
 
 Run it from crates/aula-voice-g2p. The models (tools/uv.lock) and their files:
 
-- `en_core_web_sm` 3.8.0, components `tok2vec` and `tagger`: tagger.bin and labels_en.txt;
 - `pt_core_news_sm` 3.8.0, components `tok2vec` and `morphologizer`: tagger_pt.bin and
   labels_pt.txt;
 - `es_core_news_sm` 3.8.0, components `tok2vec` and `morphologizer`: tagger_es.bin and
@@ -20,7 +18,7 @@ label is a list of features (`Gender=Masc|Number=Sing|POS=NOUN`). symbols.txt ha
 table: line i is the string whose id is i (the string store gives these strings their symbol id,
 not their hash). It is the same for each model.
 
-`crates/aula-site/src/taggers.rs` pins the files of the pt-BR and es taggers, and
+`crates/aula-site/src/text_models.rs` pins the files of the pt-BR and es taggers, and
 `docs/adr/38-asset-host.md` says how to put them on aula's host.
 """
 
@@ -32,7 +30,6 @@ import spacy
 from spacy.symbols import IDS
 
 MODELS = {
-    "en_core_web_sm": ("tagger", "tagger.bin", "labels_en.txt"),
     "pt_core_news_sm": ("morphologizer", "tagger_pt.bin", "labels_pt.txt"),
     "es_core_news_sm": ("morphologizer", "tagger_es.bin", "labels_es.txt"),
 }

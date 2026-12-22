@@ -1,5 +1,4 @@
 import { expect, type Page, test } from "@playwright/test";
-import { G2P_FILES } from "aula-engine/capability";
 import { press } from "../controls.ts";
 import { fastNarrators } from "../fast-narrator.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
@@ -163,18 +162,16 @@ test("the landing page draws its thumbnails from the entry and the thumbnail fil
   expect(thumbnails.size).toBeGreaterThanOrEqual(Math.min(8, firstScreen.length));
 });
 
-/** Whether `path` is a G2P data file of the engine (`aula-npm/assets/<name>-<hash>.bin`): the lexicons,
- * the tokenizer tables and the English tagger. The page reads one when a worker first reads text. */
-const isG2pFile = (path: string): boolean =>
-  G2P_FILES.some((name) => new RegExp(`/aula-npm/assets/${name.replace(/\.bin$/, "")}-[\\w-]+\\.bin$`).test(path));
+/** Whether `path` is the model file of the English G2P. The page reads it when a worker first reads
+ * text. */
+const isG2pFile = (path: string): boolean => /\/g2p_en-[0-9a-f]{8}\.safetensors$/.test(path);
 
 // A thumbnail needs no text: the build draws it from the entry file and the thumbnail module, with
 // no read pass, no narration script and no G2P. A read pass or a script runs the chapters (their
-// files) and reads the words of the language (the G2P data and its tagger, which the page reads
+// files) and reads the words of the language (the G2P, whose file the page reads
 // for the worker): the test counts both, on the landing page and on the page of a series, after
-// every thumbnail is drawn, and expects none. The fixtures are in English, whose tagger is a G2P
-// data file.
-test("the landing page and the page of a series draw every thumbnail with no chapter file and no G2P data", async ({
+// every thumbnail is drawn, and expects none. The fixtures are in English.
+test("the landing page and the page of a series draw every thumbnail with no chapter file and no G2P", async ({
   page,
 }) => {
   const requests: string[] = [];

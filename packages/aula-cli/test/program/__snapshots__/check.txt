@@ -10,7 +10,7 @@ errors/show-first.ts
 errors/bad-heading.ts
   5:12 error[pronounce-word]: pronounce: the written part must be one word: "lead pipes"
        fix: give one word with no space and no square bracket, and put a space or a mark between it and the words around it
-  5:12 error[pronounce-symbols]: pronounce: the reading of "GB" has symbols that are not in Kokoro's token table: "/"
+  5:12 error[pronounce-symbols]: pronounce: the reading of "GB" has symbols that the voices do not read: "/"
        fix: write the phonemes with misaki's symbols (`A` = eɪ, `I` = aɪ, `Q` = əʊ, `W` = aʊ, `Y` = ɔɪ), as `aula tokens` shows them, or give the reading as { say: "…" }
   5:12 error[pronounce-empty]: pronounce: the reading of "x" has no phonemes
        fix: give the phonemes, or the words, that the narrator must say
@@ -58,27 +58,20 @@ unloaded/broken.ts
 unloaded: 1 errors, 1 warnings, 0 open moves, 0 notes
 notes/decided.ts
   13:9 error[test-missing-glyph]: no glyph for 日本: ok 日本
-note[unknown]: "vello": no dictionary has it, and eSpeak NG says /vˈɛlQ/
 notes/words.ts
   6 note[reader]: "Lottie": it has no say, so a voice that reads text says it as written
-  10 note[unknown]: "Manim": no dictionary has it, and eSpeak NG says /mˈanɪm/
   10 note[ambiguous]: "sin": the context decides its reading, and the lexicon says "sine"
   16 note[ambiguous]: "GB": the context decides its reading, and the lexicon says "gigabytes"
-notes: 1 errors, 0 warnings, 0 open moves, 5 notes
+notes: 1 errors, 0 warnings, 0 open moves, 3 notes
 camera/none.ts
   6:12 error[chapter-no-camera]: AulaChapter: the chapter has no camera mode
        fix: give the chapter a camera mode, one of `push-in`, `drift`, `breathe`, `off`: AulaChapter({ heading, metaphor, camera: "push-in", timeline }); see Camera modes in the Chapters page
 camera: 1 errors, 0 warnings, 0 open moves, 0 notes
-long-paragraph/long.ts
-  16:5 error[limit-narration-text]: this paragraph is too long to narrate: "It starts here, word word word word word…" has 4 203 words and 4 204 tokens (words and marks); the narrator reads at most 4 096 tokens at one time
-       fix: split this paragraph into shorter ones: each paragraph is one narration cue
-long-paragraph: 1 errors, 0 warnings, 0 open moves, 0 notes
 held-picture/held.ts
   5:12 warning[test-clock]: the chapter speaks 22 words
   9:5 warning[test-clock]: 20 words in 9 s, word times true, says at 2.5 7.2 11.1
   13:5 warning[test-clock]: the move runs 1.2 s, 1.0 s in Manim
-  9 note[unknown]: "Node.js": no dictionary has it, and eSpeak NG says /nˈQd dˈɒt ʤˌAˈɛs/
-held-picture: 0 errors, 3 warnings, 0 open moves, 1 notes
+held-picture: 0 errors, 3 warnings, 0 open moves, 0 notes
 voice-language/index.ts
   6:16 error[voice-language]: AulaVideo: theme.narration.narrator: "phonon/debora" cannot speak a en video
        fix: give a voice of en: "aula/george", "phonon/zoey", "phonon/juniper", "phonon/everly", "phonon/harper", "phonon/hadley", "phonon/delia", "phonon/easton", "phonon/micah", "phonon/trevor", "phonon/russell", "phonon/preston", "phonon/miles", "phonon/maeve", "phonon/freya", "phonon/pippa", "phonon/elodie-rose", "phonon/imogen", "phonon/lottie", "phonon/alfie", "phonon/hugh", "phonon/edwin", "phonon/spencer", "phonon/toby", "phonon/teddy", "phonon/bryony"
@@ -89,7 +82,7 @@ bad-font/index.ts
 bad-font: 1 errors, 0 warnings, 0 open moves, 0 notes
 bad-title/index.ts
   9:10 error[pronounce-word]: pronounce: the written part must be one word: "lead pipes"
-  9:10 error[pronounce-symbols]: pronounce: the reading of "GB" has symbols that are not in Kokoro's token table: "/"
+  9:10 error[pronounce-symbols]: pronounce: the reading of "GB" has symbols that the voices do not read: "/"
   9:10 error[pronounce-empty]: pronounce: the reading of "x" has no phonemes
 note[reader]: "GB](/ɡ/b": it has no say, so a voice that reads text says it as written
 bad-title: 3 errors, 0 warnings, 0 open moves, 1 notes
@@ -106,6 +99,6 @@ held-picture/index.ts
        fix: move it into shared/ or the folder of a video, or make it the entry or the theme
   4:23 warning[repository-import]: video held-picture: the module held-picture/index.ts imports rules.ts, outside held-picture/ and shared/
        fix: import only files of held-picture/, shared/ and packages
-findings: 13 videos, 29 errors, 6 warnings, 1 open moves, 8 notes, 1 draft skipped
+findings: 12 videos, 28 errors, 6 warnings, 1 open moves, 5 notes, 1 draft skipped
 next: fix the first error of each file, then run aula check --video errors
 exit 1

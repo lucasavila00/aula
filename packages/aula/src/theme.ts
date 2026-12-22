@@ -148,7 +148,7 @@ export interface Theme {
      * says its phonemes, else the `say`, else the word as written. The match is the whole word,
      * with marks around it and a possessive `'s`, in the same case; a key that starts with a
      * lowercase letter also matches the word with a capital first letter. `pronounce` comes
-     * first, and aula's own lexicon and misaki come after it. */
+     * first, and aula's own lexicon and the G2P come after it. */
     lexicon: Lexicon;
   };
   /** The captions of the player: the default of each caption setting of a viewer. */

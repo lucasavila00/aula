@@ -229,15 +229,15 @@ test("tagText takes only the value of pronounce, and gives the written text", as
 
 test("pronounce takes one written word and its reading: a say, phonemes or both", async () => {
   await using _run = await videoRun(await pageEngine());
-  expect(pronounce("sin", { say: "sine", phonemes: { aula: "sˈIn" } })).toMatchObject({
+  expect(pronounce("sin", { say: "sine", phonemes: { aula: "sˈaɪn" } })).toMatchObject({
     written: "sin",
-    reading: { say: "sine", phonemes: { aula: "sˈIn" } },
+    reading: { say: "sine", phonemes: { aula: "sˈaɪn" } },
   });
   const problems = [
-    [{ say: "sine", phonemes: "sˈIn" }, "its phonemes are not an object of providers, { aula: string }"],
+    [{ say: "sine", phonemes: "sˈaɪn" }, "its phonemes are not an object of providers, { aula: string }"],
     [{ words: "sine" }, '"words" is not a key of a reading (say or phonemes)'],
     [{ say: 4 }, "its say is not a string"],
-    [{ phonemes: { phonon: "sˈIn" } }, '"phonon" is not a provider of voices that reads phonemes (aula)'],
+    [{ phonemes: { phonon: "sˈaɪn" } }, '"phonon" is not a provider of voices that reads phonemes (aula)'],
     [{}, "it has no say and no phonemes"],
     ["sine", "it is not an object"],
     [null, "it is not an object"],
@@ -253,13 +253,13 @@ test("a say keeps the written text and the spoken text", async () => {
   const text = (
     await read(() => [
       paragraph({}, {}),
-      say`The file is 4 ${pronounce("GB", { phonemes: { aula: "ɡˈɪɡəbˌIts" } })}.`,
+      say`The file is 4 ${pronounce("GB", { phonemes: { aula: "ɡˈɪɡəbˌaɪts" } })}.`,
       say`The base class is ${pronounce("Mobject", { phonemes: { aula: "ˈɛm ˈɒbʤɪkt" } })}.`,
       say`No change.`,
     ])
   ).value;
   expect(text?.paragraphs[0]?.says.map((s) => [s.text, s.spoken])).toEqual([
-    ["The file is 4 GB.", "The file is 4 [GB](/ɡˈɪɡəbˌIts/)."],
+    ["The file is 4 GB.", "The file is 4 [GB](/ɡˈɪɡəbˌaɪts/)."],
     ["The base class is Mobject.", "The base class is [Mobject](/ˈɛm ˈɒbʤɪkt/)."],
     ["No change.", "No change."],
   ]);
@@ -271,7 +271,7 @@ test("a say keeps the written text and the spoken text", async () => {
   expect(cue?.text).toBe("The file is 4 GB. The base class is Mobject. No change.");
   expect(cue?.words).toEqual([
     ..."The file is 4".split(" "),
-    "[GB](/ɡˈɪɡəbˌIts/).",
+    "[GB](/ɡˈɪɡəbˌaɪts/).",
     ..."The base class is".split(" "),
     "[Mobject](/ˈɛm ˈɒbʤɪkt/).",
     "No",
@@ -298,7 +298,7 @@ test("aula check: a written part that is not one word, or a phoneme not in the t
   ]);
   expect(
     await errors(() => [paragraph({}, {}), say`It is ${pronounce("GB", { phonemes: { aula: "gigabytes/" } })}.`]),
-  ).toEqual([["error", `pronounce: the reading of "GB" has symbols that are not in Kokoro's token table: "g/"`]]);
+  ).toEqual([["error", `pronounce: the reading of "GB" has symbols that the voices do not read: "gy/"`]]);
 });
 
 test("a lead below 0 or not a number is an error at its paragraph", async () => {

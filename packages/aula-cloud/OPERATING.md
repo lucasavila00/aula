@@ -320,7 +320,7 @@ The video sets the default narrator and the list of voices to prepare. The list 
 
 ## The CDN files
 
-The Worker is a mirror of aula's CDN for the CDN files: aula-voice, the taggers, the Phonon voices and the music stems. The first time the Worker needs a file, it gets the file at `aula-cdn/<key>` from aula's CDN and stores it in R2 at `cdn/<key>`. R2 checks the full SHA-256 and keeps nothing when the bytes are wrong. A repository can use a newer aula than the app, with a file that the app does not know: until the build of the repository gives the SHA-256 of the file, the Worker answers with the file of aula's CDN and does not store it.
+The Worker is a mirror of aula's CDN for the CDN files: aula-voice, the English G2P, the taggers, the Phonon voices and the music stems. The first time the Worker needs a file, it gets the file at `aula-cdn/<key>` from aula's CDN and stores it in R2 at `cdn/<key>`. R2 checks the full SHA-256 and keeps nothing when the bytes are wrong. A repository can use a newer aula than the app, with a file that the app does not know: until the build of the repository gives the SHA-256 of the file, the Worker answers with the file of aula's CDN and does not store it.
 
 | Reader of the CDN files                                                         | How                                                                                                                                                                              |
 | ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

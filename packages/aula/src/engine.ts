@@ -3833,7 +3833,7 @@ export interface Pronounce {
  * its word time covers all of the reading. Use it only for a word whose reading changes with the
  * context. It goes in a `say`: a `say` item, the `title` of `AulaVideo` or the `heading` of
  * `AulaChapter`. `aula check` gives an error when the written part is not one word, or when a
- * phoneme is not in Kokoro's token table. */
+ * phoneme is not one that the voices read. */
 export function pronounce(written: string, reading: Reading): Pronounce {
   const usage = `pronounce("word", ${READING_FORM})`;
   if (typeof written !== "string") fault("pronounce: the written word must be a string", usage);

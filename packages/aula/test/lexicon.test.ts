@@ -52,7 +52,7 @@ const host = {
 };
 
 const LEXICON: Lexicon = {
-  aula: { phonemes: { aula: "ˈWlə" } },
+  aula: { phonemes: { aula: "ˈaʊlə" } },
   Mobject: { say: "M object" },
   GB: { say: "Great Britain" },
 };
@@ -85,11 +85,11 @@ const spoken = async (timeline: () => TimelineItem[], lexicon?: Lexicon | null |
 
 const one = (text: TemplateStringsArray) => () => [paragraph({}, {}), say(text), show`a hold``25%`];
 
-test("a word of the lexicon is spoken in misaki's inline form, and the screen shows the written word", async () => {
+test("a word of the lexicon is spoken in the inline form, and the screen shows the written word", async () => {
   await using _run = await videoRun(await pageEngine());
   const c = await cue(one`In aula, a Mobject is a thing.`, LEXICON);
   expect(c.text).toBe("In aula, a Mobject is a thing.");
-  expect(c.words.join(" ")).toBe(`In [aula](/ˈWlə/), a [Mobject](/${phonemize(tested, "M object", {})}/) is a thing.`);
+  expect(c.words.join(" ")).toBe(`In [aula](/ˈaʊlə/), a [Mobject](/${phonemize(tested, "M object", {})}/) is a thing.`);
 });
 
 test("a word of the lexicon keeps its word time, and its time covers all of the reading", async () => {
@@ -98,7 +98,7 @@ test("a word of the lexicon keeps its word time, and its time covers all of the 
   // The narrator's words: one for each written word, also with spaces in the phonemes.
   expect(c.words).toEqual([
     "So",
-    "([aula's](/ˈWləz/))",
+    "([aula's](/ˈaʊləz/))",
     `[Mobject](/${phonemize(tested, "M object", {})}/)`,
     "is",
     "here.",
@@ -138,7 +138,7 @@ test("pronounce in the say replaces a project entry", async () => {
 
 test("the case is the same; a lowercase key also matches a capital first letter", async () => {
   await using _run = await videoRun(await pageEngine());
-  expect(await spoken(one`Aula and aula.`)).toBe("[Aula](/ˈWlə/) and [aula](/ˈWlə/).");
+  expect(await spoken(one`Aula and aula.`)).toBe("[Aula](/ˈaʊlə/) and [aula](/ˈaʊlə/).");
   expect(await spoken(one`AULA, mobject, MOBJECT, gb and Gb.`)).toBe("AULA, mobject, MOBJECT, gb and Gb.");
   // Only the whole word.
   expect(await spoken(one`aulas, Mobjects and GBs.`)).toBe("aulas, Mobjects and GBs.");
@@ -146,7 +146,7 @@ test("the case is the same; a lowercase key also matches a capital first letter"
 
 test("phonemize takes the lexicon, so a reading can be tested before the narration", async () => {
   await using _run = await videoRun(await pageEngine());
-  expect(phonemize(tested, "I like aula.", { aula: { phonemes: { aula: "ˈWlə" } } })).toBe(
+  expect(phonemize(tested, "I like aula.", { aula: { phonemes: { aula: "ˈaʊlə" } } })).toBe(
     phonemize(tested, "I like owla.", {}),
   );
   expect(phonemize(tested, "I like aula.", {})).not.toBe(phonemize(tested, "I like owla.", {}));
@@ -171,10 +171,10 @@ test("aula check: a key that is not one word, an empty say and a phoneme not in 
       narration: {
         lexicon: {
           "two words": { say: "two" },
-          "(aula)": { phonemes: { aula: "ˈWlə" } },
+          "(aula)": { phonemes: { aula: "ˈaʊlə" } },
           GB: { say: " " },
           Mobject: { say: "M object", phonemes: { aula: "ɛm/" } },
-          aula: { phonemes: { aula: "ˈWlə" } },
+          aula: { phonemes: { aula: "ˈaʊlə" } },
           Felix: { say: "", phonemes: { aula: "fˈilɪks" } },
         },
       },
@@ -207,14 +207,14 @@ test("aula check: a key that is not one word, an empty say and a phoneme not in 
       'lexicon: the key "two words" is not one word',
       'lexicon: the key "(aula)" is not one word',
       'lexicon: the say of "GB" is empty',
-      `lexicon: the aula phonemes of "Mobject" have symbols that are not in Kokoro's token table: "/"`,
+      `lexicon: the aula phonemes of "Mobject" have symbols that the voices do not read: "/"`,
       'lexicon: the say of "Felix" is empty',
     ].map((message) => ["error", message, "lexicon.test.ts", line]),
   );
   // An entry with a problem is left out; the others apply.
   const { lexicon } = project.theme.narration;
   expect(phonemize(tested, "aula Mobject GB Felix", lexicon)).toBe(
-    phonemize(tested, "owla Mobject GB [Felix](/fˈilɪks/)", {}),
+    phonemize(tested, "[aula](/ˈaʊlə/) Mobject GB [Felix](/fˈilɪks/)", {}),
   );
   expect(
     checkLexicon(
@@ -263,17 +263,17 @@ test("the title and a heading are spoken with the lexicon, and the screen shows 
   const [title, heading, first] = [script[0]?.[0], script[1]?.[0], script[1]?.[1]];
   if (title == null || heading == null || first == null) throw new Error("no cue");
   expect(title.text).toBe("Aula and GB.");
-  expect(title.words.join(" ")).toBe(`[Aula](/ˈWlə/) and [GB](/${phonemize(tested, "Great Britain", {})}/).`);
+  expect(title.words.join(" ")).toBe(`[Aula](/ˈaʊlə/) and [GB](/${phonemize(tested, "Great Britain", {})}/).`);
   expect(heading.text).toBe("What aula's Mobject draws.");
   expect(heading.words).toEqual([
     "What",
-    "[aula's](/ˈWləz/)",
+    "[aula's](/ˈaʊləz/)",
     `[Mobject](/${phonemize(tested, "M object", {})}/)`,
     "draws.",
   ]);
   // The heading has the phonemes of the same words in a say.
   expect(phonemize(tested, heading.words.join(" "), {})).toBe(phonemize(tested, "What aula's Mobject draws.", LEXICON));
-  expect(first.words).toContain("[aula](/ˈWlə/),");
+  expect(first.words).toContain("[aula](/ˈaʊlə/),");
   // The word times of the heading are on its written words, from the start of the chapter.
   const words = Uint32Array.from(heading.words, (_, i) => i * 500);
   const narration = chapterNarration(tested, [heading], [{ samples: 2000, words }], 1000);
@@ -343,7 +343,7 @@ test("each provider says its phonemes, else the say, else the word as written (#
     ],
     lexicon,
   );
-  // aula: its phonemes, else the say, in misaki's inline form.
+  // aula: its phonemes, else the say, in the inline form.
   expect(c.words).toEqual([
     "[Felix's](/fˈilɪksɪz/)",
     `[GB](/${phonemize(tested, "Great Britain", {})}/),`,

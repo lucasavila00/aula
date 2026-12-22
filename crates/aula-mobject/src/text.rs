@@ -545,7 +545,7 @@ mod tests {
         );
     }
 
-    /// Every non-ASCII symbol of Kokoro's token table (misaki's phonemes), and the sounds of
+    /// Every non-ASCII symbol of the token table of the voices, and the sounds of
     /// "She keeps the fresh bread on the top shelf." from the issue of the missing boxes.
     const SYMBOLS: &str =
         "—…“”\u{303}ʣʥʦʨᵝꭧᵊɑɐɒæβɔɕçɖðʤəɚɛɜɟɡɥɨɪʝɯɰŋɳɲɴøɸθœɹɾɻʁɽʂʃʈʧʊʋʌɣɤχʎʒʔˈˌːʰʲ↓→↗↘ᵻ";

@@ -477,7 +477,6 @@ version = "0.1.0"
 dependencies = [
  "aula-diagnostic",
  "aula-mobject",
- "aula-voice-tts",
 ]
 
 [[package]]

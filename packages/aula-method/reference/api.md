@@ -134,7 +134,6 @@ The engine is wasm32. A scene over a limit gets an error at the call, with the f
 | Nested animations | 100 | One flat `Succession` or `AnimationGroup`. |
 | Curves of one object | 100 000 | Fewer points. |
 | Shapes in one frame | 20 000 | Many small marks as one path. |
-| Tokens of one narration text | 4 096 | Shorter paragraphs, heading or title. |
 | Recording of one chapter | 1 GiB of outlines | Fewer objects or points in the move. Shift, scale and fade store no outline. |
 
 ## Differences from Manim CE

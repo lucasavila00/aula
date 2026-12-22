@@ -2,7 +2,7 @@
 
 ## Context
 
-The TypeScript of aula loads its large resources (the engine, the G2P data, the taggers, MathJax, the sampler, the voice models, esbuild) on their first use.
+The TypeScript of aula loads its large resources (the engine, the English G2P, the taggers, MathJax, the sampler, the voice models, esbuild) on their first use.
 
 ## Decision
 

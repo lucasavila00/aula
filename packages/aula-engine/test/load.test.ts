@@ -72,15 +72,15 @@ test("a client refuses a value that is not a compiled core module", async () => 
   await expect(engineClient({}, browserFiles)).rejects.toThrow(/has no compiled core module/);
 });
 
-/** The G2P data files of English. */
-const ENGLISH = ["gb_gold.bin", "gb_silver.bin", "spacy_en.bin", "tagger.bin"];
+/** The model file of the English G2P. */
+const ENGLISH = "g2p_en.safetensors";
 
 /** The reads of `assets` that are not a core file of the engine. */
 const textReads = (assets: { readonly reads: readonly string[] }): string[] =>
   assets.reads.filter((name) => !CORE_FILES.includes(name));
 
-// The tagger of a language loads on its first use only. A pt-BR repository (or an en repository, whose tagger
-// is in the G2P data) never reads the files of the Spanish tagger.
+// The tagger of a language loads on its first use only. A pt-BR repository (or an en repository, whose
+// captions need no tagger) never reads the files of the Spanish tagger.
 test("the tagger of a language reads its files on its first call only", { timeout: 30_000 }, async () => {
   const assets = countingAssets();
   await using runStorage = memoryStorage();
@@ -103,8 +103,8 @@ test("the tagger of a language reads its files on its first call only", { timeou
   expect(taggers()).toEqual(["tagger_pt.bin", "tagger_es.bin"]);
 });
 
-// A pt-BR or es run that reads no English text reads no file of the English G2P data.
-test("a pt-BR or es run reads no file of the English G2P data", { timeout: 60_000 }, async () => {
+// A pt-BR or es run that reads no English text reads no file of the English G2P.
+test("a pt-BR or es run reads no file of the English G2P", { timeout: 60_000 }, async () => {
   for (const language of ["pt-br", "es"] as const) {
     const assets = countingAssets();
     await using runStorage = memoryStorage();
@@ -112,24 +112,24 @@ test("a pt-BR or es run reads no file of the English G2P data", { timeout: 60_00
     await textEngine(bag, language);
     await getTaggerMemoized(bag, language);
     expect(textReads(assets)).toContain(language === "es" ? "tagger_es.bin" : "tagger_pt.bin");
-    expect(textReads(assets).filter((name) => ENGLISH.includes(name))).toEqual([]);
+    expect(textReads(assets)).not.toContain(ENGLISH);
   }
 });
 
-test("an en run reads the English G2P data one time, and no file of a tagger", { timeout: 30_000 }, async () => {
+test("an en run reads the English G2P one time, and no file of a tagger", { timeout: 30_000 }, async () => {
   const assets = countingAssets();
   await using runStorage = memoryStorage();
   const bag = { assets, runStorage };
   await Promise.all([textEngine(bag, "en"), getTaggerMemoized(bag, "en"), getG2pMemoized(bag)]);
-  expect(textReads(assets).toSorted()).toEqual([...ENGLISH, "symbols.bin"].toSorted());
+  expect(textReads(assets)).toEqual([ENGLISH]);
 });
 
-test("a G2P file that fails to read rejects each call with its error", { timeout: 30_000 }, async () => {
-  const failed = new Error("no G2P file here");
+test("a file of a text model that fails to read rejects each call with its error", { timeout: 30_000 }, async () => {
+  const failed = "no file of a text model here";
   await using runStorage = memoryStorage();
-  const bag = { assets: { ...countingAssets(), packaged: () => Promise.reject(failed) }, runStorage };
-  await expect(getG2pMemoized(bag)).rejects.toBe(failed);
-  await expect(getG2pMemoized(bag)).rejects.toBe(failed);
-  await expect(getTaggerMemoized(bag, "en")).rejects.toBe(failed);
-  await expect(getTaggerMemoized(bag, "pt-br")).rejects.toBe(failed);
+  const hosted = async () => ({ _tag: "Left" as const, left: failed });
+  const bag = { assets: { ...countingAssets(), hosted }, runStorage };
+  await expect(getG2pMemoized(bag)).rejects.toThrow(failed);
+  await expect(getG2pMemoized(bag)).rejects.toThrow(failed);
+  await expect(getTaggerMemoized(bag, "pt-br")).rejects.toThrow(failed);
 });

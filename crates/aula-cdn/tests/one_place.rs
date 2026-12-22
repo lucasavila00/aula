@@ -24,7 +24,7 @@ const MAY_NAME_THE_HOST: [&str; 3] = [
 const MAY_NAME_A_FILE: [&str; 5] = [
     MANIFEST,
     "crates/aula-site/src/voices.rs",
-    "crates/aula-site/src/taggers.rs",
+    "crates/aula-site/src/text_models.rs",
     "crates/aula-site/src/stems.rs",
     "packages/aula-player/test/fixtures/catalog.json",
 ];

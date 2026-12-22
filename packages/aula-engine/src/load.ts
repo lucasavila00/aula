@@ -118,16 +118,13 @@ export async function engineClient(modules: EngineModules, files: EngineFiles): 
   };
 }
 
-/** The names of the G2P data files of English, in the order of `loadG2pData`. */
-const G2P_ORDER = ["gb_gold.bin", "gb_silver.bin", "spacy_en.bin", "tagger.bin", "symbols.bin"] as const;
-
 /** A narration language whose tagger is a file of the asset host: spaCy's `pt_core_news_sm` for
  * pt-BR and `es_core_news_sm` for es. */
 export type TaggerLanguage = Exclude<NarrationLanguage, "en">;
 
-/** The bytes of the G2P data file `name` of this package. */
+/** The bytes of the tagger data file `name` of this package. */
 const g2pFile = (capabilities: Capabilities<AssetsCapability>, name: string): Promise<Uint8Array> =>
-  capabilities.assets.packaged(G2P_DATA[name] ?? fault(`the G2P data has no file ${name}`));
+  capabilities.assets.packaged(G2P_DATA[name] ?? fault(`the tagger data has no file ${name}`));
 
 /** The compiled core modules of the engine, by the `href` of each file: made one time for the run
  * (`assets.wasm`). The main thread gives them to its workers. */
@@ -164,21 +161,29 @@ export function getEngine(capabilities: Capabilities<RunStorageCapability>): Eng
   return client;
 }
 
-/** The engine with the G2P data in it (English's text rules and tagger): loaded one time, on the
- * first call. The engine's G2P functions fail without the data. */
+/** The bytes of the file of the text model of `language` whose name starts with `start`, from the
+ * asset host. */
+async function textModelFile(
+  capabilities: EngineCapabilities,
+  client: EngineClient,
+  language: NarrationLanguage,
+  start: string,
+): Promise<Uint8Array> {
+  const row = client.site.catalog().textModels.find((one) => one.language === language);
+  const file =
+    row?.files.find((one) => one.name.startsWith(start)) ??
+    fault(`the text model of ${language} has no file ${start}`);
+  const bytes = await capabilities.assets.hosted(file);
+  if (bytes._tag === "Left") throw new Error(bytes.left);
+  return bytes.right;
+}
+
+/** The engine with the English G2P in it: its model file is on the asset host, and loads one time,
+ * on the first call. The engine's G2P functions of English fail without it. */
 export function getG2pMemoized(capabilities: EngineCapabilities): Promise<EngineClient> {
   return once(capabilities, "g2p", async () => {
-    const [client, [gold, silver, spacy, taggerFile, symbols]] = await Promise.all([
-      getEngineMemoized(capabilities),
-      Promise.all(G2P_ORDER.map((name) => g2pFile(capabilities, name))),
-    ]);
-    client.engine.loadG2pData(
-      gold ?? fault("no G2P file gb_gold.bin"),
-      silver ?? fault("no G2P file gb_silver.bin"),
-      spacy ?? fault("no G2P file spacy_en.bin"),
-      taggerFile ?? fault("no G2P file tagger.bin"),
-      symbols ?? fault("no G2P file symbols.bin"),
-    );
+    const client = await getEngineMemoized(capabilities);
+    client.engine.loadG2p(await textModelFile(capabilities, client, "en", "g2p_en-"));
     return client;
   });
 }
@@ -187,36 +192,28 @@ export function getG2pMemoized(capabilities: EngineCapabilities): Promise<Engine
 const SPACY: Readonly<Record<TaggerLanguage, string>> = { "pt-br": "spacy_pt.bin", es: "spacy_es.bin" };
 
 /** The engine with the tagger of `language` in it, for the line breaks of captions: loaded one
- * time for each language, on the first call for it. English's tagger is in the G2P data (`getG2pMemoized`).
- * The tagger of pt-BR or es reads its files of the asset host, its tokenizer table and the symbol
- * table, and no file of English. */
+ * time for each language, on the first call for it. The tagger of pt-BR or es reads its files of the
+ * asset host, its tokenizer table and the symbol table. English has no tagger: its captions need only
+ * the engine. */
 export function getTaggerMemoized(
   capabilities: EngineCapabilities,
   language: NarrationLanguage,
 ): Promise<EngineClient> {
-  if (language === "en") return getG2pMemoized(capabilities);
+  if (language === "en") return getEngineMemoized(capabilities);
   return once(capabilities, `tagger:${language}`, async () => {
     const client = await getEngineMemoized(capabilities);
-    const row = client.site.catalog().taggers.find((one) => one.language === language);
-    if (row == null) fault(`the catalog has no tagger for ${language}`);
-    const weights =
-      row.files.find((file) => file.name.startsWith("tagger_")) ?? fault(`the tagger of ${language} has no weights`);
-    const labels =
-      row.files.find((file) => file.name.startsWith("labels_")) ?? fault(`the tagger of ${language} has no labels`);
-    const [weightBytes, labelBytes, spacy, symbols] = await Promise.all([
-      capabilities.assets.hosted(weights),
-      capabilities.assets.hosted(labels),
+    const [weights, labels, spacy, symbols] = await Promise.all([
+      textModelFile(capabilities, client, language, "tagger_"),
+      textModelFile(capabilities, client, language, "labels_"),
       g2pFile(capabilities, SPACY[language]),
       g2pFile(capabilities, "symbols.bin"),
     ]);
-    if (weightBytes._tag === "Left") throw new Error(weightBytes.left);
-    if (labelBytes._tag === "Left") throw new Error(labelBytes.left);
-    client.engine.loadTagger(language, spacy, weightBytes.right, labelBytes.right, symbols);
+    client.engine.loadTagger(language, spacy, weights, labels, symbols);
     return client;
   });
 }
 
-/** The engine with what it reads the text of `language` with: English's G2P data (misaki), or
+/** The engine with what it reads the text of `language` with: the English G2P, or
  * nothing more for pt-BR and es, whose text eSpeak NG in the engine reads. Call it where text of
  * the language is first read (the load of a repository, a narrator). */
 export function textEngine(capabilities: EngineCapabilities, language: NarrationLanguage): Promise<EngineClient> {

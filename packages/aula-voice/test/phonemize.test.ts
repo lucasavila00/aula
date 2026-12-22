@@ -1,5 +1,5 @@
-// The phonemes and batches of real text, with misaki and Kokoro v1.0's token table (in the
-// engine): the tokens of `aula tokens`, which the narrator reads.
+// The phonemes and batches of real text, with the English G2P and the token table of
+// the engine: the tokens of `aula tokens`, which the narrator reads.
 import { videoRun } from "@beff/aula";
 import { phonemize as enginePhonemes } from "aula-engine";
 import { expect, test } from "vitest";
@@ -20,10 +20,10 @@ const phonemize = async (text: string): Promise<string> =>
 test("British English phonemes keep the punctuation and the stress marks", async () => {
   await using _run = await videoRun(engineCapabilities);
   expect(await phonemize("A bank lends the deposits of savers to borrowers, plus interest.")).toMatchInlineSnapshot(
-    `"ɐ bˈaŋk lˈɛndz ðə dɪpˈɒzɪts ɒv sˈAvəz tə bˈɒɹQəz, plˈʌs ˈɪntɹɪst."`,
+    `"ə bˈæŋk lˈɛndz ðə dɪpˈɒzɪts əv sˈeɪvəz tə bˈɔːɹəʊəz, plˈʌs ˈɪntɹɪst."`,
   );
   expect(await phonemize("In 2023, it covered $250,000 per depositor!")).toMatchInlineSnapshot(
-    `"ɪn twˈɛnti twˈɛnti θɹˈiː, ɪt kˈʌvəd tˈuː hˈʌndɹəd fˈɪfti θˈWzᵊnd dˈɒləz pɜː dɪpˈɒzɪtə!"`,
+    `"ɪn twˈɛnti twˈɛnti θɹˈiː, ɪt kˈʌvəd tˈuː hˈʌndɹəd fˈɪfti θˈaʊzənd dˈɒləz pˈɜː dɪpˈɒzɪtə!"`,
   );
 });
 
@@ -35,13 +35,13 @@ test("a number is read whole, with its currency after it", async () => {
   expect(readings).toMatchInlineSnapshot(`
     {
       "$1": "wˈʌn dˈɒlə",
-      "$1.5 million": "wˈʌn pˈYnt fˈIv mˈɪljən dˈɒləz",
-      "$250,000": "tˈuː hˈʌndɹəd fˈɪfti θˈWzᵊnd dˈɒləz",
+      "$1.5 million": "wˈʌn pˈɔɪnt fˈaɪv mˈɪljən dˈɒləz",
+      "$250,000": "tˈuː hˈʌndɹəd fˈɪfti θˈaʊzənd dˈɒləz",
       "1, 2, 3": "wˈʌn, tˈuː, θɹˈiː",
-      "1,500": "wˈʌn θˈWzᵊnd fˈIv hˈʌndɹəd",
+      "1,500": "wˈʌn θˈaʊzənd fˈaɪv hˈʌndɹəd",
       "10%": "tˈɛn pəsˈɛnt",
-      "3,000.50": "θɹˈiː θˈWzᵊnd pˈYnt fˈIv",
-      "€40,000": "fˈɔːti θˈWzᵊnd jˈʊəɹQz",
+      "3,000.50": "θɹˈiː θˈaʊzənd pˈɔɪnt fˈaɪv",
+      "€40,000": "fˈɔːti θˈaʊzənd jˈʊəɹəʊz",
     }
   `);
 });
@@ -64,28 +64,28 @@ test("long text splits into balanced batches at sentences", async () => {
   `);
 });
 
-// aula's pronunciation lexicon (crates/aula-engine/src/lexicon.rs, issues #438 and #460). The CLI and the
+// aula's pronunciation lexicon (crates/aula-engine/src/lexicon.rs). The CLI and the
 // browser's narrator worker both read with this same engine, so these readings are the readings
 // of both.
 const LEXICON: Record<string, string> = {
-  stdout: "stˈandəd ˈWt",
-  kHz: "kˈɪlQhəːts",
+  stdout: "stˈændəd ˈaʊt",
+  kHz: "kˈɪləʊhɜːts",
   simd: "sˈɪmdiː",
   SIMD: "sˈɪmdiː",
-  JSON: "ʤˈAsᵊn",
-  json: "ʤˈAsᵊn",
+  JSON: "ʤˈeɪsən",
+  json: "ʤˈeɪsən",
   WASM: "wˈɒzəm",
-  TOML: "tˈɒmᵊl",
-  println: "pɹˈɪnt lˈIn",
+  TOML: "tˈɒməl",
+  println: "pɹˈɪnt lˈaɪn",
   Noether: "nˈɜːtə",
-  YAML: "jˈamᵊl",
-  IDEs: "ˌIdˌiːˈiːz",
-  NaN: "nˈan",
+  YAML: "jˈæməl",
+  IDEs: "ˌaɪdˌiːˈiːz",
+  NaN: "nˈæn",
   Config: "kˈɒnfɪɡ",
-  sinh: "ʃˈIn",
+  sinh: "ʃˈaɪn",
 };
 
-test("each word of the lexicon gives its phonemes, and each phoneme is in Kokoro's token table", async () => {
+test("each word of the lexicon gives its phonemes, and each phoneme is in the token table", async () => {
   await using _run = await videoRun(engineCapabilities);
   for (const [word, expected] of Object.entries(LEXICON)) {
     // The engine's own output: no phoneme is dropped by the token table.
@@ -101,19 +101,18 @@ test("a file name is said with dot between its parts, and a full stop does not c
   for (const text of cases) readings[text] = await phonemize(text);
   expect(readings).toMatchInlineSnapshot(`
     {
-      "It ends here.": "ˌɪt ˈɛndz hˈɪə.",
-      "Node.js": "nˈQd dˈɒt ʤˌAˈɛs",
-      "e.g. this": "ˌiːʤˈiː ðˈɪs",
+      "It ends here.": "ɪt ˈɛndz hˈɪə.",
+      "Node.js": "nˈəʊd dˈɒt ʤˌeɪˈɛs",
+      "e.g. this": "ə ɪɡzˈɑːmpəl ðˈɪs",
       "index.ts": "ˈɪndɛks dˈɒt tˌiːˈɛs",
-      "join.wasm": "ʤˈYn dˈɒt wˈɒzəm",
-      "package.json": "pˈakɪʤ dˈɒt ʤˈAsᵊn",
-      "size.lock": "sˈIz dˈɒt lˈɒk",
+      "join.wasm": "ʤˈɔɪn dˈɒt wˈɒzəm",
+      "package.json": "pˈækɪʤ dˈɒt ʤˈeɪsən",
+      "size.lock": "sˈaɪz dˈɒt lˈɒk",
     }
   `);
 });
 
-// misaki puts its inline form on the wrong word in some places, and then it says the word twice.
-// The lexicon keeps a word joined to another word (`x(Noether`, `a/Noether`) as misaki reads it.
+// The lexicon keeps a word joined to another word (`x(Noether`, `a/Noether`) as the G2P reads it.
 test("a word of the lexicon is read once in context: marks, a possessive, a new line", async () => {
   await using _run = await videoRun(engineCapabilities);
   const cases = [
@@ -133,23 +132,23 @@ test("a word of the lexicon is read once in context: marks, a possessive, a new 
   for (const text of cases) readings[text] = await phonemize(text);
   expect(readings).toMatchInlineSnapshot(`
     {
-      "'TOML'": "“tˈɒmᵊl”",
+      "'TOML'": ""tˈɒməl"",
       "(WASM)": "(wˈɒzəm)",
-      "A [Noether] note": "ɐ (nˈɜːtə) nˈQt",
-      "Noether's voice": "nˈɜːtəz vˈYs",
+      "A [Noether] note": "ə (nˈɜːtə) nˈəʊt",
+      "Noether's voice": "nˈɜːtəz vˈɔɪs",
       "One line
-    Noether on the next": "wˈʌn lˈIn nˈɜːtə ˌɒn ðə nˈɛkst",
-      "Open package.json's keys.": "ˈQpᵊn pˈakɪʤ dˈɒt ʤˈAsᵊnz kˈiːz.",
-      "The JSON's keys.": "ðə ʤˈAsᵊnz kˈiːz.",
-      "a/Noether": "ə slˈaʃ nˈQðə",
-      "the WASM-based file": "ðə wˈɒzəmbˈAst fˈIl",
-      "x(Noether": "ˈɛks(nˈQðə",
-      "“WASM”": "“wˈɒzəm”",
+    Noether on the next": "wˈʌn lˈaɪn nˈɜːtə ɒn ðə nˈɛkst",
+      "Open package.json's keys.": "ˈəʊpən pˈækɪʤ dˈɒt ʤˈeɪsənz kˈiːz.",
+      "The JSON's keys.": "ðə ʤˈeɪsənz kˈiːz.",
+      "a/Noether": "ˈæʃ nˈəʊːðə",
+      "the WASM-based file": "ðə wˈɒzəm bˈeɪst fˈaɪl",
+      "x(Noether": "ɛs(nˈəʊːðə",
+      "“WASM”": "“wˈɒzəm",
     }
   `);
 });
 
-// The rules of the lexicon (issue #460): symbols, units after a number, maths, times and dates.
+// The rules of the lexicon: symbols, units after a number, maths, times and dates.
 test("symbols, units, maths, times and dates are said as words", async () => {
   await using _run = await videoRun(engineCapabilities);
   const cases = [
@@ -173,18 +172,18 @@ test("symbols, units, maths, times and dates are said as words", async () => {
   expect(readings).toMatchInlineSnapshot(`
     {
       ".ts": "dˈɒt tˌiːˈɛs",
-      "03/04": "zˈɪəɹQ θɹˈiː slˈaʃ zˈɪəɹQ fˈɔː",
+      "03/04": "zˈɪəɹəʊ θɹˈiː slˈæʃ zˈɪəɹəʊ fˈɔː",
       "2026-12-02": "tˈuː dɪsˈɛmbə twˈɛnti twˈɛnti sˈɪks",
-      "25°C": "twˈɛnti fˈIv dɪɡɹˈiːz sˈɛlsɪəs",
+      "25°C": "twˈɛnti fˈaɪv dɪɡɹˈiːz sˈɛlsiəs",
       "3/4": "θɹˈiː kwˈɔːtəz",
-      "50 ms": "fˈɪfti mˈɪlɪsˌɛkᵊndz",
-      "8GB": "ˈAt ɡˈɪɡəbIts",
-      "9:30am": "nˈIn θˈɜːti ˌAˈɛm",
-      "a => b": "ɐ ˈaɹQ bˈiː",
-      "f'(x)": "ˈɛf pɹˈIm ɒv ˈɛks",
-      "n!": "ˈɛn faktˈɔːɹɪəl",
-      "x ≠ y": "ˈɛks nˈɒt ˈiːkwᵊl tʊ wˈI",
-      "x²": "ˈɛks skwˈɛːd",
+      "50 ms": "fˈɪfti mˈɪlɪsˌɛkəndz",
+      "8GB": "ˈeɪt ɡˈɪɡəbˌaɪts",
+      "9:30am": "nˈaɪn θˈɜːti ˌeɪˈɛm",
+      "a => b": "ə ˈæɹəʊ b",
+      "f'(x)": "ɛf pɹˈaɪm əv ˈɛks",
+      "n!": "ɛn fæktˈɔːɹiəl",
+      "x ≠ y": "ɛks nˈɒt ˈiːkwəl tə ˈɪ",
+      "x²": "ɛks skwˈɛəd",
       "∑": "sˈʌm",
     }
   `);
@@ -192,9 +191,9 @@ test("symbols, units, maths, times and dates are said as words", async () => {
 
 test("the tokens of a text with the video lexicon are the reading of the narrator (aula tokens --video <id>)", async () => {
   await using _run = await videoRun(engineCapabilities);
-  const lexicon = { aula: { say: "ow la" } };
+  const lexicon = { aula: { phonemes: { aula: "ˈaʊlə" } } };
   const read = async (text: string, withLexicon: boolean): Promise<string[]> =>
     (await textTokens(engineCapabilities, withLexicon ? lexicon : {}, "en")(text)).map((batch) => batch.phonemes);
-  expect(await read("I like aula.", true)).toEqual(await read("I like ow la.", false));
-  expect(await read("I like aula.", false)).not.toEqual(await read("I like ow la.", false));
+  expect(await read("I like aula.", true)).toEqual(["aɪ lˈaɪk ˈaʊlə."]);
+  expect(await read("I like aula.", false)).not.toEqual(["aɪ lˈaɪk ˈaʊlə."]);
 });
