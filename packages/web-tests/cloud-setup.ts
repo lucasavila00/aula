@@ -244,16 +244,24 @@ function volumesState(data: string, builds: string): LocalState {
 /** An install of the image `aula-cloud` in the folder `app`: its settings file and its volumes. The
  * container has the network of this machine: the issuer and the fakes are at 127.0.0.1. It runs as the
  * user of the tests, who then reads the volumes. */
-export async function installImage(app: string, issuer: string, limits = LIMITS, fakes?: Fakes): Promise<Install> {
+export async function installImage(
+  app: string,
+  issuer: string,
+  limits: InstallLimits,
+  fakes: Fakes | null,
+): Promise<Install> {
   const data = join(app, "data");
   const builds = join(app, "builds");
   for (const volume of [data, builds]) await mkdir(volume, { recursive: true });
   const settings = join(app, "aula-cloud.jsonc");
-  const sources = fakes && {
-    npm: `${fakes.npm.url}/`,
-    releases: `${fakes.releases.url}/lucasavila00/aula/releases/download/`,
-    cdn: fakes.host.url,
-  };
+  const sources =
+    fakes == null
+      ? undefined
+      : {
+          npm: `${fakes.npm.url}/`,
+          releases: `${fakes.releases.url}/lucasavila00/aula/releases/download/`,
+          cdn: fakes.host.url,
+        };
   await writeFile(
     settings,
     JSON.stringify(
@@ -615,7 +623,7 @@ interface InstallLimits {
 }
 
 /** The limits of an install of a test that builds nothing. */
-const LIMITS: InstallLimits = {
+export const LOW_LIMITS: InstallLimits = {
   buildsPerPersonPerHour: 1,
   buildsAtOnce: 1,
   tokensPerPersonPerHour: 1,

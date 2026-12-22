@@ -36,7 +36,7 @@ const signOut = (origin: string, headers: Record<string, string>) =>
 test("a person signs in at Keycloak, comes back to the link, and signs out", async ({ page, cloud }) => {
   test.setTimeout(120_000);
   await using temp = await mkdtempDisposable(join(tmpdir(), "aula-cloud-sign-in-"));
-  await using installed = await installImage(temp.path, ISSUER);
+  await using installed = await installImage(temp.path, ISSUER, LOW_LIMITS, null);
   await cloud.issuer;
   let session = "";
   {
@@ -169,7 +169,7 @@ test("a person signs in at an issuer like Cloudflare Access", async () => {
   let client = CLIENT_ID;
   await using temp = await mkdtempDisposable(join(tmpdir(), "aula-cloud-sign-in-"));
   await using issuer = await accessIssuer(() => ({ client }));
-  await using installed = await installImage(temp.path, issuer.url);
+  await using installed = await installImage(temp.path, issuer.url, LOW_LIMITS, null);
   await using _stopped = await installed.start();
 
   /** The answer of /callback to a sign-in that goes back to `next`. */
@@ -233,7 +233,7 @@ test("the OAuth server refuses a code, a token and a browser that are not the ri
   let refresh: string | null | undefined = "the refresh token of the issuer";
   await using temp = await mkdtempDisposable(join(tmpdir(), "aula-cloud-oauth-"));
   await using issuer = await accessIssuer(() => ({ client: CLIENT_ID, status, refresh }));
-  await using installed = await installImage(temp.path, issuer.url);
+  await using installed = await installImage(temp.path, issuer.url, LOW_LIMITS, null);
   await using _stopped = await installed.start();
 
   expect(await register({ redirect_uris: ["http://elsewhere.example/"] })).toMatchObject({
