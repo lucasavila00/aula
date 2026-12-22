@@ -7,17 +7,17 @@
     "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo"
   },
   "dependencies": {
-    "@beff/aula": "workspace:*",
-    "@beff/diy": "^0.0.39",
-    "aula-cloud-core": "workspace:*",
-    "aula-engine": "workspace:*",
-    "aula-music": "workspace:*",
     "aula-project": "workspace:*",
-    "aula-video": "workspace:*",
-    "aula-voice": "workspace:*",
+    "aula-engine": "workspace:*",
+    "aula-cloud-core": "workspace:*",
+    "@beff/diy": "^0.0.39",
     "es-check": "^9.9.1",
     "esbuild-wasm": "^0.28.2",
-    "phonon-tts": "0.8.5"
+    "phonon-tts": "0.8.5",
+    "@beff/aula": "workspace:*",
+    "aula-music": "workspace:*",
+    "aula-video": "workspace:*",
+    "aula-voice": "workspace:*"
   },
   "devDependencies": {}
 }

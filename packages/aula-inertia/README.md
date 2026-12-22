@@ -23,4 +23,5 @@ comes from a Beff parser. There is no code generation.
 - `linkAt` reads a URL back into its link: for a link that a server gives as text.
 - `inertia().post` ends when the visit ends: Inertia's `router.post` returns nothing, so the
   promise ends in `onFinish`.
-- `pnpm --filter aula-inertia typecheck` checks it. The tests are in `test/`.
+- `pnpm --filter aula-inertia typecheck` checks it. The tests are in `test/`. `server.test.ts` and the test of
+  the Rust server (`crates/aula-inertia`) send the same requests: `crates/aula-inertia/tests/requests.json`.

@@ -329,6 +329,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "aula-inertia"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "percent-encoding",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tokio",
+ "url",
+]
+
+[[package]]
 name = "aula-install"
 version = "0.1.0"
 dependencies = [
