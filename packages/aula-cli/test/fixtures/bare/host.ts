@@ -127,6 +127,9 @@ const host: Host = {
     rename: inContext((from, to) => fs.renameSync(from, to)),
     realpath: inContext((at) => fs.realpathSync(at)),
   },
+  install: inContext(() => {
+    throw new Error("this host does not install");
+  }),
   importModule: async (url, source) => (await importModule(url, source)).namespace,
 };
 

@@ -8,6 +8,7 @@ publish.workspace = true
 license.workspace = true
 
 [dependencies]
+aula-install.workspace = true
 cap-std = "4"
 getrandom = "0.4"
 nix = { version = "0.32", default-features = false }
@@ -15,6 +16,9 @@ url = "2"
 # The version names the prebuilt library of V8 that the build downloads. CI pins its SHA-256
 # (.github/actions/v8): change the two together.
 v8 = "=158.1.0"
+
+[dev-dependencies]
+aula-diagnostic.workspace = true
 
 [lints]
 workspace = true

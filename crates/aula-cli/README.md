@@ -14,6 +14,9 @@ files:
 | `/dev/null/aula/…` | The files of the release, from the memory of the program. No disk can have a file at such a path. |
 | Each other path | The disk |
 
+`aula install` starts the package manager and makes links, which JavaScript cannot do here: this crate
+does the plan of [`aula-install`](../aula-install).
+
 `aula --commit` prints the hash of the commit that the program is made from. It is the only argument
 that this crate reads.
 

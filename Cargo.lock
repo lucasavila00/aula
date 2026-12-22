@@ -67,6 +67,8 @@ dependencies = [
 name = "aula-build"
 version = "0.1.0"
 dependencies = [
+ "aula-diagnostic",
+ "aula-install",
  "cap-std",
  "getrandom",
  "nix",
@@ -86,6 +88,8 @@ name = "aula-cli"
 version = "0.1.0"
 dependencies = [
  "aula-build",
+ "aula-install",
+ "nix",
  "rustix 1.1.6",
  "sysinfo",
 ]

@@ -3,15 +3,24 @@
 use std::path::Path;
 use std::process::Command;
 
-#[test]
-fn the_commands_are_those_of_the_node_cli() {
-    let commands = "../../packages/aula-cli/test/fixtures/bare/commands.ts";
+/// Runs `script`, which compares the program with the Node CLI.
+fn compare(script: &str) {
     let compared = Command::new("node")
-        .arg(Path::new(env!("CARGO_MANIFEST_DIR")).join(commands))
+        .arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../packages").join(script))
         .arg(env!("CARGO_BIN_EXE_aula"))
         .status()
         .expect("node is on PATH");
     assert!(compared.success(), "a command differs: the output above names it");
+}
+
+#[test]
+fn the_commands_are_those_of_the_node_cli() {
+    compare("aula-cli/test/fixtures/bare/commands.ts");
+}
+
+#[test]
+fn install_is_that_of_the_node_cli() {
+    compare("aula-project/test/compare-install.ts");
 }
 
 #[test]
