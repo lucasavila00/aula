@@ -1,6 +1,6 @@
 // `aula export` of `run(args, host)`: this exports videos on a host and in Node, and compares the output, the
-// exit code, the captions, the sound and the frames. commands.ts says who gives the
-// host. Only the aula program has the exports of `--host-url` too.
+// exit code, the captions, the sound and the frames. commands.ts says who gives the host. Only
+// the tests of the aula program compare `--host-url` too.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import * as fs from "node:fs/promises";
