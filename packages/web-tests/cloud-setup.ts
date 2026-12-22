@@ -11,7 +11,7 @@
 import { execFileSync, spawn, type SpawnOptions } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { once } from "node:events";
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { cp, mkdtempDisposable, readFile, rename, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { homedir, tmpdir } from "node:os";
@@ -20,8 +20,6 @@ import process from "node:process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { type BrowserContext, expect, test as base } from "@playwright/test";
-
-import { FIXTURES_SITE } from "./sites.ts";
 
 export const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const REALMS = fileURLToPath(new URL("keycloak", import.meta.url));
@@ -219,8 +217,8 @@ export async function localState(app: string): Promise<LocalState> {
 }
 
 /** A fake aula host of the cloud tests (in place of aula's host): it serves each hosted file
- * (`…/aula-cdn/…/<sha256>/<name>`) of the asset cache, and other bytes for a file that the cache
- * does not have. It records each path that the Worker asks for. */
+ * (`/aula-cdn/<key>`) that the asset cache has, other bytes for a path of `corrupt`, and 404 for
+ * another path. It records each path that the Worker asks for. */
 export interface FakeHost {
   readonly url: string;
   /** The paths requested, in order. */
@@ -236,13 +234,12 @@ async function fakeHost(): Promise<{ host: FakeHost; [Symbol.asyncDispose]: () =
   const server = createServer((request, response) => {
     const path = request.url ?? "";
     requests.push(path);
-    const match = path.startsWith("/aula-cdn/") ? /\/([0-9a-f]{64})\/([^/]+)$/.exec(path) : null;
-    if (match == null) {
+    const file = corrupt.has(path) ? null : findHosted(path);
+    if (file == null && !corrupt.has(path)) {
       response.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
       response.end("not found\n");
       return;
     }
-    const file = corrupt.has(path) ? null : findHosted(`${match[1] ?? ""}/${match[2] ?? ""}`);
     const bytes = file == null ? new TextEncoder().encode("not the bytes of this file\n") : readFileSync(file);
     response.writeHead(200, { "Content-Type": "application/octet-stream", "Content-Length": String(bytes.length) });
     response.end(bytes);
@@ -450,21 +447,24 @@ export async function install(app: string, cloud: string, limits?: InstallLimits
 /** aula's asset cache (`AULA_CACHE`, or ~/.cache/aula/assets): CI keeps it between runs. */
 const ASSETS = process.env["AULA_CACHE"] ?? join(homedir(), ".cache/aula/assets");
 
-/** The file `key` (`<sha256>/<name>`) of aula's host: from the site of the fixtures, or from the
- * asset cache, which `pnpm --filter web-tests sites` fills. Null when neither has it. */
-export function findHosted(key: string): string | null | undefined {
-  const cdn = join(FIXTURES_SITE, "aula-cdn");
-  if (existsSync(cdn)) {
-    const found = readdirSync(cdn, { recursive: true })
-      .map((file) => String(file).split("/").join("/"))
-      .find((file) => file.endsWith(`/${key}`) || file === key);
-    if (found != null) {
-      const inSite = join(cdn, found);
-      if (existsSync(inSite) && statSync(inSite).isFile()) return inSite;
-    }
-  }
-  const kept = join(ASSETS, key);
-  return existsSync(kept) ? kept : null;
+/** The SHA-256 of each file of aula's host, by its path (the rows of `aula-cdn/hosted.tsv`). */
+const HOSTED_SHA256 = new Map(
+  readFileSync(join(ROOT, "crates/aula-cdn/hosted.tsv"), "utf8")
+    .split("\n")
+    .slice(1)
+    .map((line) => line.split("\t"))
+    .map(([key = "", sha256 = ""]) => [`/${key}`, sha256]),
+);
+
+/** The file at `path` (`/aula-cdn/<key>`) of aula's host, from the folder of its SHA-256 in the
+ * asset cache, which `pnpm --filter web-tests sites` fills. Null when the host or the cache does not
+ * have it. */
+export function findHosted(path: string): string | null | undefined {
+  const sha256 = path.startsWith("/aula-cdn/") ? HOSTED_SHA256.get(path) : null;
+  if (sha256 == null) return null;
+  const folder = join(ASSETS, sha256);
+  const [name] = existsSync(folder) ? readdirSync(folder) : [];
+  return name == null ? null : join(folder, name);
 }
 
 /** A local HTTP server at a free port that answers the callback of an MCP client with "signed

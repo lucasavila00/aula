@@ -2,7 +2,7 @@
 // (data.ts), one story for each page, in the regular mode (ADR 41). The last story is the draft
 // page with code mode on.
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { userEvent, within } from "storybook/test";
+import { screen, userEvent, within } from "storybook/test";
 
 import {
   Branch,
@@ -25,6 +25,7 @@ import {
   home,
   http,
   newProject,
+  noProject,
   project,
   PROJECT_NAME,
   published,
@@ -49,7 +50,9 @@ export const Overview: Story = {
       title={TITLE}
       steps={{
         Home,
+        NoProject,
         NewProject,
+        ProjectCreated,
         Drafts,
         DraftChanges,
         DraftVideos,
@@ -69,12 +72,21 @@ export const Home = {
   name: "Home",
   render: () => <PageStory component={Videos} name="Videos" props={{ ...home, ...bag }} />,
 } satisfies Story;
+export const NoProject = {
+  name: "No project",
+  render: () => <PageStory component={Videos} name="Videos" props={{ ...noProject, ...bag }} />,
+} satisfies Story;
 export const NewProject = {
   name: "New project",
-  render: () => <PageStory component={Videos} name="Videos" props={{ ...newProject, ...bag }} />,
+  render: () => <PageStory component={Videos} name="Videos" props={{ ...noProject, ...bag }} />,
   play: async ({ canvasElement }) => {
-    await userEvent.type(within(canvasElement).getByRole("textbox", { name: "Name" }), PROJECT_NAME);
+    await userEvent.click(within(canvasElement).getByRole("button", { name: "New project" }));
+    await userEvent.type(await screen.findByRole("textbox", { name: "Name" }), PROJECT_NAME);
   },
+} satisfies Story;
+export const ProjectCreated = {
+  name: "The new project",
+  render: () => <PageStory component={Repository} name="Repository" props={{ ...newProject, ...bag }} />,
 } satisfies Story;
 export const Drafts = {
   name: "Drafts",

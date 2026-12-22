@@ -292,8 +292,8 @@ mod tests {
         }
         let unnamed: Vec<&str> = aula_cdn::HOSTED
             .iter()
-            .filter(|row| row.engine && !named.contains(row.pin.sha256))
-            .map(|row| row.pin.sha256)
+            .map(|pin| pin.sha256)
+            .filter(|sha256| !named.contains(*sha256))
             .collect();
         assert!(
             unnamed.is_empty(),
@@ -375,7 +375,7 @@ mod tests {
         assert_eq!(spanish, 25);
         let files = voice_files("phonon/hugh", NarrationLanguage::En).unwrap();
         assert_eq!(files.files.len(), 5);
-        assert_eq!(files.files[0].name, "aula-voice.avw");
+        assert!(files.files[0].name.starts_with("aula-voice-"));
         assert_eq!(
             files.files[0],
             voice_files("aula/george", NarrationLanguage::En).unwrap().files[0]

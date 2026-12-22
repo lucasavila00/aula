@@ -1935,16 +1935,15 @@ mod tests {
             .map(|one| (one.id.as_str(), one.page.as_str(), one.chapters))
             .collect();
         assert_eq!(pages, vec![("start-here", "start-here/", 1), ("next", "next/", 1)]);
-        // Each hosted file by its key on aula's host: the folder of its host, its SHA-256 and its
-        // name. The site bundles only phonon/maeve of the voices.
+        // Each hosted file by its key on aula's host: the folder of its host and its name. The site bundles only phonon/maeve of the voices.
         let keys: Vec<String> = built.hosted.iter().map(|file| masked(&file.key)).collect();
-        assert!(
-            keys.contains(&"aula-ost/stems/<sha256>/major-125-pad-0.wav".to_owned()),
-            "{keys:?}"
-        );
+        assert!(keys.contains(&"aula-ost/stems/major-125-pad-0-<hash>.wav".to_owned()), "{keys:?}");
         assert!(keys.iter().all(|key| !key.starts_with('/') && !key.contains("://")), "{keys:?}");
         for file in &built.hosted {
-            assert!(file.key.ends_with(&file.path), "{file:?}");
+            assert!(
+                file.path == format!("{}/{}", file.sha256, file.key.rsplit('/').next().unwrap()),
+                "{file:?}"
+            );
         }
     }
 
@@ -1976,15 +1975,15 @@ mod tests {
                 "next/code/next/one-<hash>.js | text/javascript | code next/one-<hash>.js\n",
                 "next/code/next/one.js-<hash>.map | application/json | code next/one.js-<hash>.map\n",
                 "llms.txt | text/plain; charset=utf-8 | text\n",
-                "aula-cdn/aula-ost/stems/<sha256>/major-125-pulse-0.wav | audio/wav | hosted <origin>/aula-cdn/aula-ost/stems/<sha256>/major-125-pulse-0.wav\n",
-                "aula-cdn/aula-models/phonon/<sha256>/6PWnV0Nq4wu7RVBT.safetensors | application/octet-stream | hosted <origin>/aula-cdn/aula-models/phonon/<sha256>/6PWnV0Nq4wu7RVBT.safetensors\n",
-                "aula-cdn/aula-ost/stems/<sha256>/major-125-pad-0.wav | audio/wav | hosted <origin>/aula-cdn/aula-ost/stems/<sha256>/major-125-pad-0.wav\n",
-                "aula-cdn/aula-models/phonon/<sha256>/tokenizer.json | application/json | hosted <origin>/aula-cdn/aula-models/phonon/<sha256>/tokenizer.json\n",
-                "aula-cdn/aula-voice/models/aula-voice-george/<sha256>/aula-voice.avw | application/octet-stream | hosted <origin>/aula-cdn/aula-voice/models/aula-voice-george/<sha256>/aula-voice.avw\n",
-                "aula-cdn/aula-ost/stems/<sha256>/major-125-piano-1.wav | audio/wav | hosted <origin>/aula-cdn/aula-ost/stems/<sha256>/major-125-piano-1.wav\n",
-                "aula-cdn/aula-models/phonon/<sha256>/model.q8.gguf | application/octet-stream | hosted <origin>/aula-cdn/aula-models/phonon/<sha256>/model.q8.gguf\n",
-                "aula-cdn/aula-models/phonon/<sha256>/config.json | application/json | hosted <origin>/aula-cdn/aula-models/phonon/<sha256>/config.json\n",
-                "aula-cdn/aula-ost/stems/<sha256>/major-125-bass-3.wav | audio/wav | hosted <origin>/aula-cdn/aula-ost/stems/<sha256>/major-125-bass-3.wav\n",
+                "aula-cdn/aula-ost/stems/major-125-pulse-0-<hash>.wav | audio/wav | hosted <origin>/aula-cdn/aula-ost/stems/major-125-pulse-0-<hash>.wav\n",
+                "aula-cdn/aula-models/phonon/6PWnV0Nq4wu7RVBT-<hash>.safetensors | application/octet-stream | hosted <origin>/aula-cdn/aula-models/phonon/6PWnV0Nq4wu7RVBT-<hash>.safetensors\n",
+                "aula-cdn/aula-ost/stems/major-125-pad-0-<hash>.wav | audio/wav | hosted <origin>/aula-cdn/aula-ost/stems/major-125-pad-0-<hash>.wav\n",
+                "aula-cdn/aula-models/phonon/tokenizer-<hash>.json | application/json | hosted <origin>/aula-cdn/aula-models/phonon/tokenizer-<hash>.json\n",
+                "aula-cdn/aula-voice/models/aula-voice-george/aula-voice-<hash>.avw | application/octet-stream | hosted <origin>/aula-cdn/aula-voice/models/aula-voice-george/aula-voice-<hash>.avw\n",
+                "aula-cdn/aula-ost/stems/major-125-piano-1-<hash>.wav | audio/wav | hosted <origin>/aula-cdn/aula-ost/stems/major-125-piano-1-<hash>.wav\n",
+                "aula-cdn/aula-models/phonon/model.q8-<hash>.gguf | application/octet-stream | hosted <origin>/aula-cdn/aula-models/phonon/model.q8-<hash>.gguf\n",
+                "aula-cdn/aula-models/phonon/config-<hash>.json | application/json | hosted <origin>/aula-cdn/aula-models/phonon/config-<hash>.json\n",
+                "aula-cdn/aula-ost/stems/major-125-bass-3-<hash>.wav | audio/wav | hosted <origin>/aula-cdn/aula-ost/stems/major-125-bass-3-<hash>.wav\n",
                 "site-<hash>.json | application/json | text\n",
                 "index.html | text/html; charset=utf-8 | text\n",
                 "start-here/index.html | text/html; charset=utf-8 | text\n",
@@ -1997,7 +1996,7 @@ mod tests {
             concat!(
                 "<!DOCTYPE html>\n<html data-aula-video lang=\"en\">\n  <head>\n    <base href=\"../../\" />\n",
                 "    <script id=\"aula-page\" type=\"application/json\">{\"list\":\"site-<hash>.json\",",
-                "\"weights\":{\"url\":\"aula-cdn/aula-voice/models/aula-voice-george/<sha256>/aula-voice.avw\",\"host\":\"<origin>/aula-cdn/aula-voice/models/aula-voice-george/\",\"name\":\"aula-voice.avw\",\"bytes\":20317840,\"sha256\":\"<sha256>\"},\"language\":\"en\",\"voices\":[\"aula/george\",\"phonon/maeve\"],\"host\":{\"kind\":\"static\",\"version\":\"<sha256>\"}}</script>\n",
+                "\"weights\":{\"url\":\"aula-cdn/aula-voice/models/aula-voice-george/aula-voice-<hash>.avw\",\"host\":\"<origin>/aula-cdn/aula-voice/models/aula-voice-george/\",\"name\":\"aula-voice-<hash>.avw\",\"bytes\":20317840,\"sha256\":\"<sha256>\"},\"language\":\"en\",\"voices\":[\"aula/george\",\"phonon/maeve\"],\"host\":{\"kind\":\"static\",\"version\":\"<sha256>\"}}</script>\n",
                 "    <script data-aula-host=\"static\">check()</script>\n",
                 "    <title>The start-here</title>\n",
                 "    <meta property=\"og:title\" content=\"The start-here\" />\n",

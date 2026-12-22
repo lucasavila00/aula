@@ -284,15 +284,17 @@ async function cdnFile(
   const hosted = key == null ? null : await readCdn(capabilities, key);
   if (hosted == null) return text(404, "not found");
   if ("refused" in hosted) return text(404, `this app cannot get this CDN file: ${hosted.refused.message}`);
-  const { object } = hosted;
+  const { body, etag } = hosted.file;
   const headers = new Headers({
-    ETag: object.httpEtag,
+    ...(etag == null ? {} : { ETag: etag }),
     // aula's CDN is append-only: a key never gets other bytes.
     "Cache-Control": "public, max-age=31536000, immutable",
     "Access-Control-Allow-Origin": "*",
     "Cross-Origin-Resource-Policy": "cross-origin",
   });
-  return new Response(request.method === "HEAD" ? null : object.body, { headers });
+  if (request.method !== "HEAD") return new Response(body, { headers });
+  await body.cancel();
+  return new Response(null, { headers });
 }
 
 function isolated(page: Response): Response {

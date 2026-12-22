@@ -1,9 +1,9 @@
 // The page's copies of the files that it loads from a host (#956): the narrator's weight file and
 // the stems of the music (#961). A host such as GitHub Pages sends `max-age=600` and an ETag that
 // changes with each deploy, so the HTTP cache asks again after 10 minutes and downloads again
-// after a deploy. So the page keeps each file in Cache Storage by its URL. The URL holds the
-// SHA-256 of the file (`<host><sha256>/<file>`), so a kept copy is never old. The page checks the
-// SHA-256 of each download (asset-check.ts) before it keeps it. A page that is not a secure
+// after a deploy. So the page keeps each file in Cache Storage by its URL. The name of
+// the file has the hash of its content (`<name>-<hash>.<ext>`), so a kept copy is never old. The page
+// checks the full SHA-256 of each download (asset-check.ts) before it keeps it. A page that is not a secure
 // context (for example `aula dev` on a LAN address over http) has no Cache Storage and no
 // SubtleCrypto: it uses the network only.
 

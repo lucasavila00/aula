@@ -6,16 +6,21 @@ aula's CDN serves the large files that a player loads and that are not in npm: t
 
 | Term | Meaning | Example |
 | --- | --- | --- |
-| `<key>` | The path of a file on the CDN. It is unique, and it never changes. | `aula-ost/stems/4c1e…/major-125-pad-0.wav` |
+| `<key>` | The path of a file on the CDN. It is unique, and it never changes. | `aula-ost/stems/major-125-pad-0-4c1e09ab.wav` |
 | `<prefix>` | The first part of a key. It names the group of the file. | `aula-ost/stems/` |
-| `<sha256>` | The SHA-256 of the bytes of the file: 64 lowercase hexadecimal characters. | `4c1e…` |
-| `<name>` | The file name. | `major-125-pad-0.wav` |
+| `<name>` | The name of the file, with no extension. | `major-125-pad-0` |
+| `<hash>` | The first 8 characters of the SHA-256 of the bytes of the file, in lowercase hexadecimal. | `4c1e09ab` |
+| `<ext>` | The extension of the file. | `wav` |
 | `<cloud>` | The origin of an aula-cloud install, given by the `cloud` field of `aula.json`. | `https://videos.example.com` |
 | `<site>` | The URL of the root of a site of `aula build`. It ends with `/`. | `https://example.com/course/` |
 
 ## File keys
 
-The site metadata gives the key as `<prefix><sha256>/<name>`. The active file in the [manifest](../../crates/aula-cdn/hosted.tsv) has the path `aula-cdn/<key>`. Add `aula-cdn/` once when you make the URL. Existing objects at older paths remain available to the releases that use them.
+A key is `<prefix><name>-<hash>.<ext>`. The key of a file with no extension is `<prefix><name>-<hash>`: for example, `<prefix>LICENSE-<hash>`.
+
+The site metadata gives the key and the full SHA-256 of each file. Use the full SHA-256 to check the bytes after a download: the `<hash>` in the name is too short for that check.
+
+In the [manifest](../../crates/aula-cdn/hosted.tsv), the row of the file has the path `aula-cdn/<key>`. Add `aula-cdn/` once when you make the URL.
 
 ## The manifest
 
@@ -24,9 +29,9 @@ The site metadata gives the key as `<prefix><sha256>/<name>`. The active file in
 ```ts
 /** One line of hosted.tsv. */
 interface HostedRow {
-  /** Active file: `aula-cdn/<key>`. Older rows can have a bare key. A notice can use `<prefix><name>` without the hash. */
+  /** The path of the file on the CDN: `aula-cdn/<key>`. aula names no row with another shape. */
   key: string;
-  /** The SHA-256 of the bytes. */
+  /** The SHA-256 of the bytes: 64 lowercase hexadecimal characters. */
   sha256: string;
   /** The size in bytes. */
   bytes: number;
@@ -47,6 +52,8 @@ interface HostedRow {
 | `aula-models/spacy/<model>/` | The spaCy taggers of pt-BR and es. |
 | `aula-ost/stems/` | The music stems. |
 | `aula-voice/models/<voice>/` | The weights of the aula voices. |
+
+Below each prefix are also the license text and the notice of its files, one time each. The `license` of a file gives its text: see [the licenses](../adr/38-asset-host.md#the-licenses).
 
 ## The URL of a file
 
@@ -80,7 +87,7 @@ The origin returns the following response for a file.
 | Rule | What it means |
 | --- | --- |
 | Append-only | A row is never changed or removed. A file on the CDN is never changed or deleted. A new file gets a new row. |
-| Checked at compile time | aula names each file that it loads by its SHA-256. If `hosted.tsv` has no `engine` row with that SHA-256, aula does not compile. |
+| Checked at compile time | aula names each file that it loads by its SHA-256. If `hosted.tsv` has no `engine` row with that SHA-256 and its `<hash>` in the name, aula does not compile. |
 | Checked in public | The command `cargo run -p aula-cdn -- public` gets each row from the CDN. It checks the status, the size, the SHA-256, the `Content-Type` and the `Cache-Control`. The workflow `hosted.yml` runs it. |
 | Checked in the bucket | The command `check` fails when the bucket has a file with no row, a row with no file, or a file of another size. |
 | Upload | The command `upload` sends only the rows that the bucket does not have. It never replaces a file. |

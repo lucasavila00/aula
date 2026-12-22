@@ -6,8 +6,8 @@ aula downloads its large files (voice weights, models, music stems) from one ass
 
 This host is not the storage of an aula-cloud install, which has its own rule ([ADR 33](33-cloud-r2-is-immutable.md)).
 
-- **One URL shape.** A CDN file is at `<origin>/aula-cdn/<key>`. The origin is aula's host, or the `cloud` of `aula.json` for an aula-cloud install. The `key` is `<prefix><sha256>/<name>`. `aula build --copy-cdn` copies a file to `aula-cdn/<key>` and `aula dev` serves it there.
-- **A key names its content.** A new version of a file (new weights, new stems) is a new file with a new key.
+- **One URL shape.** A CDN file is at `<origin>/aula-cdn/<key>`. The origin is aula's host, or the `cloud` of `aula.json` for an aula-cloud install. The `key` is `<prefix><name>-<hash>.<ext>`, or `<prefix><name>-<hash>` for a file with no extension. `aula build --copy-cdn` copies a file to `aula-cdn/<key>` and `aula dev` serves it there.
+- **A key names its content.** The `<hash>` is the first 8 hex digits of the SHA-256 of the file. A new version of a file (new weights, new stems) is a new file with a new key.
 - **A write never replaces.** An upload fails when the key exists.
 - **Nothing deletes.** No script, workflow or person deletes a file of the host. A file that no aula names any more stays.
 - **Served as immutable.** Each file is served with `Cache-Control: public, max-age=31536000, immutable`.
@@ -17,6 +17,8 @@ This host is not the storage of an aula-cloud install, which has its own rule ([
 ## Why
 
 A released aula, a site and a video pin the files they use by SHA-256. A file that never changes and never goes away keeps every one of them working, and can be cached anywhere with no check.
+
+The 8 digits give each content its own name. They do not check the bytes: after each download, aula checks the full SHA-256.
 
 No delete means no decision about which old aula is still in use, and no broken video after a wrong one.
 
@@ -35,11 +37,25 @@ The host grows with each new file. Correct a mistake by publishing a new key. Ke
 | `source` | Where the same bytes come from: a URL, a file of this repository (`repo:<path>`), or a recipe of this page (`recipe:<name>`). |
 | `role` | `engine`: a registry of `crates/aula-site` names the file. `notice`: nothing loads it (a license file, a notice, `voices.jsonl`). |
 
-Bucket checks include rows outside `aula-cdn/`. The registry uses only rows inside that prefix. The manifest is append-only: a row is added, and no row is changed or removed. A license file or a notice can also be beside such a file (`<prefix><sha256 of that file>/LICENSE`) or at `<prefix><name>`.
+The manifest is append-only: a row is added, and no row is changed or removed. An object of the bucket whose key has another shape keeps its row for the bucket checks, and no registry names it.
+
+### The licenses
+
+Each license text and each notice is one time below the prefix of the files that it is for, with its own hash. The `license` column of a file gives its texts:
+
+| Files | `license` | License text | Notice |
+| --- | --- | --- | --- |
+| `aula-models/phonon/` | `Apache-2.0` | `LICENSE-<hash>` | `NOTICE-<hash>` |
+| `aula-models/phonon/` | `CC-BY-NC-4.0` | `LICENSE-CC-BY-NC-4.0-<hash>` | `NOTICE-CC-BY-NC-4.0-<hash>` |
+| `aula-models/spacy/<model>-3.8.0/` | The license of the model | `LICENSE-<hash>`, and `LICENSES_SOURCES-<hash>` for its training data | `NOTICE-<hash>` |
+| `aula-ost/stems/` | `Apache-2.0` | `LICENSE-<hash>` | `NOTICE-<hash>` |
+| `aula-voice/models/<family>/` | `Apache-2.0` | `LICENSE-<hash>` | `NOTICE-<hash>` |
+
+A site with copies of the CDN files has the three texts of each tagger that it copies.
 
 ### Readers and checks
 
-The [manifest build](../../crates/aula-cdn/build.rs) validates the columns, key order and file identities. It generates the table for `hosted`. The [site registries](../../crates/aula-site/src/) name their files by SHA-256. A pin without an `engine` row fails to compile. The site tests check that each active engine file has a user.
+The [manifest build](../../crates/aula-cdn/build.rs) validates the columns, key order and file identities. It generates the table of the files for `hosted`, and the table of the SHA-256 of each key for `hosted_sha256`: the Worker of aula-cloud checks a file with it before it stores the file. The [site registries](../../crates/aula-site/src/) name their files by SHA-256. A pin without an `engine` row fails to compile. The site tests check that each active engine file has a user.
 
 The engine exposes `HOSTED_ORIGIN` through `hosted-origin` in the site interface. The [repository checks](../../crates/aula-cdn/tests/one_place.rs) limit where the host name, keys and hashes can appear. This keeps a copy in a caller from drifting away from the registry.
 
@@ -48,7 +64,7 @@ The [asset tool](../../crates/aula-cdn/README.md) checks both the bucket invento
 ## Add or change a file
 
 1. Get the bytes from the source below and record the SHA-256 and size.
-2. Add its row to the manifest at `aula-cdn/<key>`. A new version of a file is a new row: a key never gets other bytes. Put the file in the asset cache at `<sha256>/<name>`. For a URL or repository source, run `cargo run -p aula-cdn -- fetch` after adding the row.
+2. Add its row to the manifest at `aula-cdn/<key>`. A new version of a file is a new row: a key never gets other bytes. Put the file in the asset cache at `<sha256>/<name>-<hash>.<ext>`: the full SHA-256, then the name of the key. For a URL or repository source, run `cargo run -p aula-cdn -- fetch` after adding the row.
 3. Name it in its registry file with `hosted("<sha256>")`. For a voice, run `node packages/dev-scripts/phonon-voices.ts`.
 4. Run `cargo run -p aula-cdn -- upload`. It is the only way to write to the bucket. It uploads each row that the bucket does not have, with its type and an immutable `Cache-Control`, and never changes or deletes an object. It needs the rclone remote `r2-assets` with a key of the bucket. No key is in CI, in the repository or in a doc.
 5. Run `gh workflow run hosted.yml`.
@@ -57,7 +73,7 @@ The [asset tool](../../crates/aula-cdn/README.md) checks both the bucket invento
 
 #### Phonon (`aula-models/phonon/`)
 
-The weights, the tokenizer and the config of Phonon 31M (English, Apache-2.0) and of Phonon 40M (Portuguese and Spanish, CC BY-NC 4.0), the file of each voice, and `voices.jsonl`, the catalogue of the voices. Each row has a Hugging Face URL that is pinned by commit. The license files and the notices beside them are the Apache-2.0 license of Phonon 31M, `packages/dev-scripts/phonon/LICENSE-CC-BY-NC-4.0`, `packages/dev-scripts/phonon/NOTICE` and `packages/dev-scripts/phonon/NOTICE-CC-BY-NC-4.0`.
+The weights, the tokenizer and the config of Phonon 31M (English, Apache-2.0) and of Phonon 40M (Portuguese and Spanish, CC BY-NC 4.0), the file of each voice, and `voices.jsonl`, the catalogue of the voices. Each row has a Hugging Face URL that is pinned by commit. The license files and the notices are the Apache-2.0 license of Phonon 31M, `packages/dev-scripts/phonon/LICENSE-CC-BY-NC-4.0`, and the two notices `NOTICE-<hash>` and `NOTICE-CC-BY-NC-4.0-<hash>` of `packages/dev-scripts/phonon/`. A notice gives the name of its license file, so a new license file needs a new notice.
 
 #### The taggers (`aula-models/spacy/<model>-3.8.0/`)
 
@@ -72,7 +88,7 @@ uv run --frozen --project tools python -I tools/export_tagger.py es_core_news_sm
 
 #### aula-voice (`aula-voice/models/<family>/`)
 
-The weight file `aula-voice.avw` (AVW2, 20,317,840 bytes) of each aula voice, with its `LICENSE` and `NOTICE`. Each is an asset of the model release of [aula-voice](https://github.com/lucasavila00/aula-voice) with the same bytes:
+The weight file `aula-voice-<hash>.avw` (AVW2, 20,317,840 bytes) of each aula voice, with its `LICENSE` and `NOTICE`. Each is an asset of the model release of [aula-voice](https://github.com/lucasavila00/aula-voice) with the same bytes:
 
 | Voice | Language | Family | Release |
 | --- | --- | --- | --- |
@@ -84,4 +100,4 @@ To make it again: give `model.safetensors` and `config.json` of the release to `
 
 #### The music stems (`aula-ost/stems/`)
 
-The 48 stems of the 3 tracks, with `LICENSE` and `NOTICE` (Apache-2.0). Each is an asset of the release [`v0.2.0` of aula-ost](https://github.com/lucasavila00/aula-ost/releases/tag/v0.2.0), with the same bytes. `python -m aula_ost.build` at the commit of that release made them. The generator does not give the same bytes each time, so the release is the record.
+The 48 stems of the 3 tracks, with `LICENSE` and `NOTICE` (Apache-2.0). Each is an asset of the release [`v0.2.0` of aula-ost](https://github.com/lucasavila00/aula-ost/releases/tag/v0.2.0), with the same bytes. The name of a stem on the host starts with its track; the release has the stems of `major-107` with no track in the name (`pad-0.wav`). `python -m aula_ost.build` at the commit of that release made them. The generator does not give the same bytes each time, so the release is the record.

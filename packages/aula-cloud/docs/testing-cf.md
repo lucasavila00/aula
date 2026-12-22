@@ -60,9 +60,9 @@ Do steps 1, 2 and 4 to 7 of [The first install](../OPERATING.md#the-first-instal
 | ------------------- | -------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
 | No session          | `curl -si <APP_URL>/`                                                                                          | `302` to `/login?next=%2F`                                                                            |
 | The sign-in starts  | `curl -si "<APP_URL>/login"`                                                                                   | `302` to `<OIDC_ISSUER>/authorization` with `code_challenge_method=S256` and `scope=openid`           |
-| Sign in             | In the browser, open `<APP_URL>/`, and sign in at Access as `<TESTER>`.                                        | The front page of aula-cloud, with `<TESTER>` as the user                                             |
+| Sign in             | In the browser, open `<APP_URL>/`, and sign in at Access as `<TESTER>`.                                        | The home page of aula-cloud, with `<TESTER>` as the user                                             |
 | The token           | Read the cookie `aula-session` of `<APP_URL>` from the browser. Decode the middle part of the JWT (base64url). | `iss` is `OIDC_ISSUER`, `client_id` is `OIDC_CLIENT_ID`, `email` is `<TESTER>`, `exp - iat` is `3600` |
-| Create a repository | On the front page, create the repository `smoke`.                                                              | The page of `smoke`                                                                                   |
+| Create a repository | On the home page, create the project `smoke` with **New project**.                                                              | The page of `smoke`                                                                                   |
 
 If the cookie is not a JWT, or one check of the token fails, stop and report the decoded token.
 
