@@ -1,15 +1,15 @@
 // `pnpm check:static`: the static checks of the repository: the formatting, the lint, the types,
 // the docs and the dead code of the Rust and the TypeScript code. CI's lint job and the git
 // pre-push hook (.githooks/pre-push) run this same command, so they cannot drift. It runs no
-// tests and no builds.
+// tests, and it builds only the files of the aula program (`pnpm build:bare`), which its crate needs.
 // Every check runs, also after a failure. The summary names each failed check and its fix.
 // The checks run in 3 lanes at the same time: the Rust checks; the types; the formatting, the
 // lint, DIY and knip. Each lane runs its checks one after the other, keeps their output, and
 // prints it when the lane ends, so the output of two lanes does not mix.
 // The root is the current folder (`pnpm` runs scripts in the folder of the package.json). The
 // Rust checks run only when the root has a Cargo.toml.
-// The types, the lint and knip read the engine and renderer components (`pnpm install` or
-// `pnpm build:engine` makes them). Without them, these checks would report false errors: outside
+// The types, the lint, knip and the aula program read the engine and renderer components (`pnpm install`
+// or `pnpm build:engine` makes them). Without them, these checks would report false errors: outside
 // CI they are skipped, with a message. In CI the setup always makes the components.
 import { spawn } from "node:child_process";
 import { existsSync, readdirSync } from "node:fs";
@@ -39,9 +39,16 @@ const rust: Check[] = hasCargo
   ? [
       { name: "cargo fmt", fix: "cargo fmt --all", commands: [cargo("fmt", "--all", "--check")] },
       {
+        name: "files of the aula program",
+        fix: "the errors above (pnpm build:bare)",
+        commands: [pnpm("build:bare")],
+        components: true,
+      },
+      {
         name: "cargo clippy",
         fix: "the errors above (cargo clippy --workspace --all-targets)",
         commands: [cargo("clippy", "--workspace", "--all-targets", "--locked", "--", "-D", "warnings")],
+        components: true,
       },
       {
         name: "cargo doc",
@@ -49,6 +56,7 @@ const rust: Check[] = hasCargo
         commands: [
           { ...cargo("doc", "--workspace", "--no-deps", "--locked"), env: { ...rustEnv, RUSTDOCFLAGS: "-D warnings" } },
         ],
+        components: true,
       },
       { name: "cargo shear", fix: "cargo shear --fix", commands: [cargo("shear")] },
       // Each crate's README.md is made from its crate doc.

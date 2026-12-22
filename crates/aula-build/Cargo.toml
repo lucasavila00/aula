@@ -23,10 +23,5 @@ v8 = "=158.1.0"
 aula-mobject.workspace = true
 aula-scene.workspace = true
 
-# Its own main function: the test is also the host that it compares, as a program.
-[[test]]
-name = "commands"
-harness = false
-
 [lints]
 workspace = true

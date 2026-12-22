@@ -1,0 +1,20 @@
+[package]
+name = "aula-cli"
+description = "The aula program: the commands of a release and all its files in one executable file."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "aula"
+path = "src/main.rs"
+
+[dependencies]
+aula-build.workspace = true
+rustix = { version = "1", features = ["process"] }
+sysinfo = { version = "0.38", default-features = false, features = ["system"] }
+
+[lints]
+workspace = true

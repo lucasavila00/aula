@@ -5,10 +5,10 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use crate::jobs::{self, Jobs};
-use crate::limits::Limits;
+use crate::limits::Watch;
 use crate::modules::{self, Modules};
 use crate::platform::Arrival;
-use crate::{Files, Host, Program, RunError, host, platform, web};
+use crate::{Files, Host, Limits, Program, RunError, host, platform, web};
 
 /// A `setTimeout` that waits: its function and the arguments of the call.
 pub struct Timer {
@@ -58,10 +58,13 @@ pub fn run(program: &Program<'_>, args: &[String], host: Box<dyn Host>) -> Resul
     let limits;
     let address;
     let made = {
-        let params =
-            v8::CreateParams::default().heap_limits(0, program.memory).allow_atomics_wait(false);
+        let params = v8::CreateParams::default().allow_atomics_wait(false);
+        let params = match program.limits {
+            Limits::Machine { memory } => params.heap_limits_from_system_memory(memory, 0),
+            Limits::Run { memory, .. } => params.heap_limits(0, memory),
+        };
         let isolate = &mut v8::Isolate::new(params);
-        limits = Limits::watch(isolate, program.memory, program.time);
+        limits = Watch::start(isolate, program.limits);
         address = address_of(isolate);
         isolate.set_microtasks_policy(v8::MicrotasksPolicy::Explicit);
         isolate.set_host_import_module_dynamically_callback(modules::import_dynamically);
@@ -100,7 +103,7 @@ fn call(
     scope: &mut v8::PinScope<'_, '_>,
     entry: &str,
     args: &[String],
-    limits: &Limits,
+    limits: &Watch,
     isolate: usize,
 ) -> Result<i32, String> {
     web::install(scope);
@@ -137,7 +140,7 @@ fn call(
 fn settle<'s>(
     scope: &mut v8::PinScope<'s, '_>,
     promise: v8::Local<'s, v8::Promise>,
-    limits: &Limits,
+    limits: &Watch,
     isolate: usize,
 ) -> Result<v8::Local<'s, v8::Value>, String> {
     loop {
@@ -164,9 +167,9 @@ fn settle<'s>(
         let working = scope.has_pending_background_tasks() || State::of(scope).jobs.any();
         let timer = State::of(scope).timers.keys().next().copied();
         let until = match timer {
-            Some((due, _)) => due.min(limits.deadline),
-            None if working => limits.deadline,
-            None => Instant::now(),
+            Some((due, _)) => Some(limits.deadline().map_or(due, |end| due.min(end))),
+            None if working => limits.deadline(),
+            None => Some(Instant::now()),
         };
         let arrived = platform::wait(isolate, until);
         if !arrived.is_empty() {

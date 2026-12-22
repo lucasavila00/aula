@@ -64,8 +64,8 @@ fn reserved() -> MutexGuard<'static, Option<HashMap<usize, (Memories, usize)>>> 
     RESERVED.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// The work of `isolate` that can run now. With none, it waits for some until `until`.
-pub fn wait(isolate: usize, until: Instant) -> Vec<Arrival> {
+/// The work of `isolate` that can run now. With none, it waits for some until `until`, or with no end.
+pub fn wait(isolate: usize, until: Option<Instant>) -> Vec<Arrival> {
     let mut all = arrivals();
     loop {
         let now = Instant::now();
@@ -76,12 +76,17 @@ pub fn wait(isolate: usize, until: Instant) -> Vec<Arrival> {
             if !ready.is_empty() {
                 return ready;
             }
-            next = own.iter().fold(next, |next, (due, _)| next.min(*due));
+            next = own.iter().map(|(due, _)| *due).chain(next).min();
         }
-        if now >= until {
+        if until.is_some_and(|until| now >= until) {
             return Vec::new();
         }
-        all = ARRIVED.wait_timeout(all, next - now).unwrap_or_else(PoisonError::into_inner).0;
+        all = match next {
+            Some(next) => {
+                ARRIVED.wait_timeout(all, next - now).unwrap_or_else(PoisonError::into_inner).0
+            }
+            None => ARRIVED.wait(all).unwrap_or_else(PoisonError::into_inner),
+        };
     }
 }
 
