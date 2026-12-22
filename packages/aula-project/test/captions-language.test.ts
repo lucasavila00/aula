@@ -1,6 +1,5 @@
-// The captions of a pt-BR or es video break at the grammatical boundaries of the tagger of its
-// language: the build of fixtures/language-pt-br and fixtures/language-es loads the tagger itself,
-// with a fake narrator.
+// The captions of a pt-BR or es video break at the grammatical boundaries of its language: the build
+// of fixtures/language-pt-br and fixtures/language-es, with a fake narrator and no hosted file.
 
 import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
@@ -25,20 +24,10 @@ import { pageEngine } from "aula-engine/test";
 import { fakeClock } from "./clock.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
-// The taggers of the captions of pt-BR and es videos, from the data of their crate, in the engine
-// of the tests. Their scope lives as long as the file.
-const taggerData = new URL("../../../crates/aula-voice-g2p/data/", import.meta.url);
 const tested = await pageEngine();
-/** The root bag of the tests: the hosted files of the taggers come from the data of their crate. */
+/** The root bag of the tests. */
 const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
   ...tested,
-  assets: {
-    ...tested.assets,
-    hosted: (file) =>
-      fs
-        .readFile(new URL(file.name.replace(/-[0-9a-f]{8}(?=\.)/, ""), taggerData))
-        .then((bytes) => ({ _tag: "Right" as const, right: bytes })),
-  },
   fs: { ...fs, existsSync, statSync, readFileSync },
 });
 const RATE = 24_000;
@@ -83,14 +72,14 @@ async function chapterLines(folder: string): Promise<string[][]> {
 
 // Before the verb `guarda`, and before the link `e` or `con`: by length alone, each would break
 // after the first place where both lines fit.
-test("the captions of a pt-BR video break where the tags of the pt-BR tagger say", { timeout: 60_000 }, async () => {
+test("the captions of a pt-BR video break at the grammatical boundaries", { timeout: 60_000 }, async () => {
   await using _run = await videoRun(capabilities);
   const lines = await chapterLines("fixtures/language-pt-br");
   expect(lines).toContainEqual(["Em 2024, o coração da manhã", "guarda cada arquivo com carinho."]);
   expect(lines).toContainEqual(["O filho caminha pela terra", "e sonha com o ferro do carro."]);
 });
 
-test("the captions of an es video break where the tags of the es tagger say", { timeout: 60_000 }, async () => {
+test("the captions of an es video break at the grammatical boundaries", { timeout: 60_000 }, async () => {
   await using _run = await videoRun(capabilities);
   const lines = await chapterLines("fixtures/language-es");
   expect(lines).toContainEqual(["En 2024, el corazón de la mañana", "guarda cada archivo con cariño."]);

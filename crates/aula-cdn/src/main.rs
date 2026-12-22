@@ -115,18 +115,14 @@ fn get(url: &str) -> (u16, BTreeMap<String, String>, Vec<u8>) {
     (code, headers, body)
 }
 
-/// The bytes of the source of `row`: a URL, or a file of this repository (`repo:<path>`). `None`
-/// for a recipe.
-fn source_bytes(row: &Row) -> Option<Vec<u8>> {
+/// The bytes of the source of `row`: a URL, or a file of this repository (`repo:<path>`).
+fn source_bytes(row: &Row) -> Vec<u8> {
     if let Some(file) = row.source.strip_prefix("repo:") {
-        return Some(fs::read(root().join(file)).expect("read the source file"));
-    }
-    if !row.source.starts_with("https://") {
-        return None;
+        return fs::read(root().join(file)).expect("read the source file");
     }
     let (code, _, body) = get(&row.source);
     assert!(code == 200, "{} gave {code}", row.source);
-    Some(body)
+    body
 }
 
 /// The objects of the bucket and their sizes, listed read-only.
@@ -171,7 +167,7 @@ fn fetch(rows: &[Row]) -> Vec<String> {
         if cached(row).exists() {
             continue;
         }
-        let Some(bytes) = source_bytes(row) else { continue };
+        let bytes = source_bytes(row);
         if let Some(wrong) = row.wrong(&bytes) {
             failures.push(format!("{}: its source {} has {wrong}", row.key, row.source));
             continue;

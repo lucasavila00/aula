@@ -170,10 +170,9 @@ const isG2pFile = (path: string): boolean =>
 
 // A thumbnail needs no text: the build draws it from the entry file and the thumbnail module, with
 // no read pass, no narration script and no G2P. A read pass or a script runs the chapters (their
-// files) and reads the words of the language (the G2P data and its tagger, which the page reads
+// files) and reads the words of the language (the G2P data, which the page reads
 // for the worker): the test counts both, on the landing page and on the page of a series, after
-// every thumbnail is drawn, and expects none. The fixtures are in English, whose tagger is a G2P
-// data file.
+// every thumbnail is drawn, and expects none. The fixtures are in English.
 test("the landing page and the page of a series draw every thumbnail with no chapter file and no G2P data", async ({
   page,
 }) => {

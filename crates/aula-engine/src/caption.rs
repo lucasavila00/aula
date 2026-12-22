@@ -42,6 +42,7 @@ use aula_stage::narration::Narration;
 use aula_stage::timeline::{Time, VideoChapter};
 
 use crate::bindings::aula::engine::types::Diagnostic;
+use crate::caption_words::{Grammar, grammar};
 use crate::lexicon::FrontEnd;
 
 /// The widest line of a caption block, in ems of the house font: about 42 characters.
@@ -111,191 +112,20 @@ fn soft_break(word: &str) -> bool {
     word.trim_end_matches(CLOSING).ends_with([',', ';', ':'])
 }
 
-/// The class of a word for a line break (#1633).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Class {
-    Verb,
-    Link,
-    Determiner,
-    Pronoun,
-    Negation,
-    Other,
-}
-
-/// The kind of a part of a word for the rules of two neighbour words: from the tagger of the
-/// language (a spaCy tag in English, a UD tag in Brazilian Portuguese).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Part {
-    /// A verb form (`MD`, `VB*`; `VERB`, `AUX`).
-    Verb,
-    /// An adverb (`RB`; `ADV`).
-    Adverb,
-    /// An adjective (`JJ*`; `ADJ`).
-    Adjective,
-    /// A noun (`NN*`; `NOUN`, `PROPN`).
-    Noun,
-    /// A particle (`RP`).
-    Particle,
-    Other,
-}
-
-/// The grammar of a word for a line break, from the front end of the language: the class and
-/// the part of its first and of its last part ("don't" is a verb and a negation), and whether a
-/// line may end after it. Punctuation is not a part.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct Grammar {
-    pub(crate) first: Class,
-    pub(crate) last: Class,
-    pub(crate) first_part: Part,
-    pub(crate) last_part: Part,
-    /// True when a split after the word is forbidden: after a determiner, a link, a pronoun or a
-    /// negation, and after a Portuguese or Spanish auxiliary (a copula, an auxiliary or a modal).
-    pub(crate) holds: bool,
-    /// True when the adjectives of the language follow their noun (Portuguese, Spanish): a split between
-    /// a noun and the adjective after it is forbidden, as between an adjective and its noun.
-    pub(crate) adjective_after_noun: bool,
-}
-
-impl Grammar {
-    /// The grammar of a word whose first part is `first` and last part is `last`.
-    fn new(
-        first: (Class, Part),
-        last: (Class, Part),
-        auxiliary: bool,
-        adjective_after_noun: bool,
-    ) -> Grammar {
-        let holds = auxiliary
-            || matches!(last.0, Class::Determiner | Class::Link | Class::Pronoun | Class::Negation);
-        Grammar {
-            first: first.0,
-            last: last.0,
-            first_part: first.1,
-            last_part: last.1,
-            holds,
-            adjective_after_noun,
-        }
-    }
-}
-
-/// The grammar of an English word from its tokens and their tags of the spaCy tagger.
-pub(crate) fn english(tokens: &[(String, &'static str)]) -> Grammar {
-    let parts: Vec<&(String, &'static str)> =
-        tokens.iter().filter(|(text, _)| text.chars().any(char::is_alphanumeric)).collect();
-    let class = |(text, tag): &(String, &'static str)| {
-        let lower = text.to_lowercase();
-        let class = if matches!(lower.as_str(), "not" | "n't" | "n’t" | "never") {
-            Class::Negation
-        } else {
-            match *tag {
-                "MD" | "VBZ" | "VBP" | "VBD" => Class::Verb,
-                "CC" | "IN" | "TO" | "WDT" | "WP" | "WP$" | "WRB" => Class::Link,
-                "DT" | "PDT" | "PRP$" | "CD" => Class::Determiner,
-                "PRP" | "EX" => Class::Pronoun,
-                _ => Class::Other,
-            }
-        };
-        let part = match *tag {
-            "MD" => Part::Verb,
-            "RB" => Part::Adverb,
-            "RP" => Part::Particle,
-            t if t.starts_with("VB") => Part::Verb,
-            t if t.starts_with("JJ") => Part::Adjective,
-            t if t.starts_with("NN") => Part::Noun,
-            _ => Part::Other,
-        };
-        (class, part)
-    };
-    match (parts.first(), parts.last()) {
-        (Some(first), Some(last)) => Grammar::new(class(first), class(last), false, false),
-        _ => Grammar::new((Class::Other, Part::Other), (Class::Other, Part::Other), false, false),
-    }
-}
-
-/// The words of the Brazilian Portuguese links that the tagger can tag as a pronoun or an adverb
-/// (a relative, `quando`, `como`): they are links. `se` is not one of them: its tag decides.
-const PT_LINKS: &[&str] = &[
-    "que", "porque", "pois", "quando", "enquanto", "embora", "como", "onde", "cujo", "cuja",
-    "cujos", "cujas", "portanto", "porém",
-];
-
-/// The words of the Spanish links that the tagger can tag as a pronoun or an adverb (a relative,
-/// `cuando`, `como`): they are links.
-const ES_LINKS: &[&str] = &[
-    "que", "porque", "pues", "cuando", "mientras", "aunque", "como", "donde", "cuyo", "cuya",
-    "cuyos", "cuyas", "sino",
-];
-
-/// The grammar of a Brazilian Portuguese word from its UD tag and its label of the tagger
-/// (`text::word_tags`).
-pub(crate) fn portuguese(word: &str, tag: &'static str, label: &'static str) -> Grammar {
-    universal(word, tag, label, &["não", "nunca"], PT_LINKS)
-}
-
-/// The grammar of a Spanish word from its UD tag and its label of the tagger
-/// (`text::word_tags`).
-pub(crate) fn spanish(word: &str, tag: &'static str, label: &'static str) -> Grammar {
-    universal(word, tag, label, &["no", "nunca"], ES_LINKS)
-}
-
-/// The grammar of a word of a language whose tagger gives UD tags and labels, whose adjectives
-/// follow the noun, with the negation words `negations` and the links `links` that the tagger
-/// can tag as a pronoun or an adverb. A verb form that is not finite (an infinitive, a
-/// participle, a gerund) is a verb part, which holds to the verb or the auxiliary before it, but
-/// not a verb that a line starts at. A line does not end after an auxiliary.
-fn universal(
-    word: &str,
-    tag: &'static str,
-    label: &'static str,
-    negations: &[&str],
-    links: &[&str],
-) -> Grammar {
-    let finite =
-        !label.split('|').any(|f| matches!(f, "VerbForm=Inf" | "VerbForm=Part" | "VerbForm=Ger"));
-    let lower = word.trim_matches(|c: char| !c.is_alphanumeric()).to_lowercase();
-    let class = if negations.contains(&lower.as_str()) {
-        Class::Negation
-    } else if links.contains(&lower.as_str()) && matches!(tag, "PRON" | "ADV") {
-        Class::Link
-    } else if lower.starts_with(|c: char| c.is_ascii_digit()) {
-        Class::Determiner
-    } else {
-        match tag {
-            "VERB" | "AUX" if finite => Class::Verb,
-            "CCONJ" | "SCONJ" | "ADP" => Class::Link,
-            "DET" | "NUM" => Class::Determiner,
-            "PRON" => Class::Pronoun,
-            _ => Class::Other,
-        }
-    };
-    let part = match tag {
-        "VERB" | "AUX" => Part::Verb,
-        "ADV" => Part::Adverb,
-        "ADJ" => Part::Adjective,
-        "NOUN" | "PROPN" => Part::Noun,
-        _ => Part::Other,
-    };
-    Grammar::new((class, part), (class, part), tag == "AUX", true)
-}
-
 /// The words `from..to` as one or two lines, at the best split where both lines fit, else as
 /// many words as fit on the first line. The only line-break rule of the captions.
 ///
 /// With the grammar of the words (`grammar`, indexed as `w.words`), the best split is the best
 /// grammatical boundary. A split is forbidden after a word that holds the next
-/// ([`Grammar::holds`]); between two verb forms, with or without adverbs between them; between an
-/// adjective and a noun, and between a noun and its adjective in a language whose adjectives
-/// follow the noun ([`Grammar::adjective_after_noun`]); before a particle; and between two
-/// capitalized words of which none is the first of the block. The rank of a split: 1 after `,`
-/// `;` `:` or a dash; 2 before a verb, or before a negation that a verb follows; 3 before a link;
-/// 4 any other, and 2 or 3 whose shorter line has less than half of the characters of the longer. The best rank
-/// wins, then the smallest difference of the widths of the lines, then the shorter first line;
-/// a forbidden split only when each split that fits is forbidden.
-///
-/// With no grammar (a language whose front end gives none), the last soft break (`,`, `;`, `:`)
-/// where both lines fit, else the first place where both fit.
+/// ([`Grammar::holds`]), and between two capitalized words of which none is the first of the
+/// block and that have no mark between them. The rank of a split: 1 after a mark (`,` `;` `:`
+/// or a dash); 2 before a verb or its negation; 3 before a link; 4 any other, and 2 or 3 whose
+/// shorter line has less than half of the characters of the longer. The best rank wins, then
+/// the smallest difference of the widths of the lines, then the shorter first line; a forbidden
+/// split only when each split that fits is forbidden.
 fn break_lines(
     w: &mut Widths,
-    grammar: Option<&[Grammar]>,
+    grammar: &[Grammar],
     from: usize,
     to: usize,
 ) -> Result<Vec<String>, FontError> {
@@ -306,13 +136,13 @@ fn break_lines(
     if w.fits(from, to)? {
         return Ok(vec![words[from..to].join(" ")]);
     }
-    let at = split(w, grammar, from, to)?;
+    let at = split(w, Some(grammar), from, to)?;
     Ok(vec![words[from..at].join(" "), words[at..to].join(" ")])
 }
 
 /// The words of `w` in lines of at most `w.limit` ems: the longest line that fits while the rest
-/// does not fit on two, then the two lines of [`break_lines`] with no grammar. A word wider than
-/// the line is a line alone.
+/// does not fit on two, then two lines: the split is at the last soft break (`,`, `;`, `:`) where
+/// both fit, else at the first place where both fit. A word wider than the line is a line alone.
 pub(crate) fn fill_lines(w: &mut Widths) -> Result<Vec<String>, FontError> {
     let (words, to) = (w.words, w.words.len());
     let mut lines = Vec::new();
@@ -329,9 +159,9 @@ pub(crate) fn fill_lines(w: &mut Widths) -> Result<Vec<String>, FontError> {
     Ok(lines)
 }
 
-/// The first word of the second line of [`break_lines`] for the words `from..to`, which do not
-/// fit on one line; with no split where both lines fit, the end of the longest first line that
-/// fits.
+/// The first word of the second line of [`break_lines`] (with a grammar) or of [`fill_lines`]
+/// (with none) for the words `from..to`, which do not fit on one line; with no split where both
+/// lines fit, the end of the longest first line that fits.
 fn split(
     w: &mut Widths,
     grammar: Option<&[Grammar]>,
@@ -339,7 +169,6 @@ fn split(
     to: usize,
 ) -> Result<usize, FontError> {
     let words = w.words;
-    let adverb = |g: &Grammar| g.first_part == Part::Adverb && g.last_part == Part::Adverb;
     let capital =
         |word: &str| word.chars().find(|c| c.is_alphanumeric()).is_some_and(char::is_uppercase);
     let dash = |word: &str| {
@@ -361,34 +190,15 @@ fn split(
             }
             continue;
         };
-        let (before, after) = (&g[i - 1], &g[i]);
-        let verbs = {
-            let mut k = i - 1;
-            while adverb(&g[k]) && k > from {
-                k -= 1;
-            }
-            let mut j = i;
-            while adverb(&g[j]) && j + 1 < to {
-                j += 1;
-            }
-            g[k].last_part == Part::Verb && g[j].first_part == Part::Verb
-        };
-        let forbidden = before.holds
-            || verbs
-            || (before.last_part == Part::Adjective && after.first_part == Part::Noun)
-            || (before.adjective_after_noun
-                && before.last_part == Part::Noun
-                && after.first_part == Part::Adjective)
-            || after.first_part == Part::Particle
-            || (i - 1 > from && capital(words[i - 1]) && capital(words[i]));
+        let mark = soft_break(words[i - 1]) || dash(words[i - 1]);
+        let names = i - 1 > from && capital(words[i - 1]) && capital(words[i]);
+        let forbidden = g[i - 1].holds(mark) || (names && !mark);
         let (one, two) = (w.width(from, i)?, w.width(i, to)?);
-        let rank = if soft_break(words[i - 1]) || dash(words[i - 1]) {
+        let rank = if mark {
             1
-        } else if after.first == Class::Verb
-            || (after.first == Class::Negation && i + 1 < to && g[i + 1].first == Class::Verb)
-        {
+        } else if g[i].starts_verb() {
             2
-        } else if after.first == Class::Link {
+        } else if g[i].starts_link() {
             3
         } else {
             4
@@ -466,8 +276,7 @@ thread_local! {
 }
 
 /// The blocks of the words of the cue text `text` and their lines (`group`, `break_lines`), laid
-/// out once for each text, language and fonts. The grammar of the words comes from `front_end`,
-/// the front end of the language, only when a block has two lines.
+/// out once for each text, language and fonts.
 fn layout(
     text: &str,
     words: &[&str],
@@ -488,23 +297,11 @@ fn layout(
     }
     let mut widths = Widths::new(words, face.clone(), LINE_EMS);
     let ranges = group(&mut widths).map_err(crate::caption_error)?;
-    let mut grammar = None;
-    for range in &ranges {
-        if grammar.is_none()
-            && !widths.fits(range.start, range.end).map_err(crate::caption_error)?
-        {
-            grammar = Some(front_end.caption_grammar(words)?);
-        }
-    }
+    let grammar: Vec<Grammar> = words.iter().map(|word| grammar(front_end, word)).collect();
     let mut laid = Vec::new();
     for range in ranges {
-        let lines = break_lines(
-            &mut widths,
-            grammar.as_ref().and_then(|g| g.as_deref()),
-            range.start,
-            range.end,
-        )
-        .map_err(crate::caption_error)?;
+        let lines = break_lines(&mut widths, &grammar, range.start, range.end)
+            .map_err(crate::caption_error)?;
         laid.push((range, lines));
     }
     let laid = Rc::new(laid);
@@ -727,6 +524,7 @@ pub(crate) fn picture(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::caption_words::Class;
     use aula_scene::sample::op;
 
     fn lines(texts: &[&str]) -> Vec<String> {
@@ -930,208 +728,75 @@ mod tests {
         assert_eq!(alone[1].words[0].1, None);
     }
 
-    /// The lines of the English text `text` as one block.
-    fn english_lines(text: &str) -> Vec<String> {
-        crate::text::load_test_g2p();
+    /// The lines of `text` in the language of `front_end`, as one block.
+    fn broken(front_end: FrontEnd, text: &str) -> Vec<String> {
         let words = aula_stage::words(text);
-        let grammar = crate::lexicon::FrontEnd::British.caption_grammar(&words).unwrap();
-        let mut widths = Widths::new(&words, house(), LINE_EMS);
-        break_lines(&mut widths, grammar.as_deref(), 0, words.len()).unwrap()
+        let grammar: Vec<Grammar> = words.iter().map(|word| grammar(front_end, word)).collect();
+        break_lines(&mut Widths::new(&words, house(), LINE_EMS), &grammar, 0, words.len()).unwrap()
     }
 
     #[test]
-    fn english_lines_break_at_the_best_grammatical_boundary() {
-        for (one, two) in [
-            // Rank 2: before a verb.
-            ("A square with sides of one unit", "has an area of one."),
-            ("The area of the square", "equals the sum of the two smaller squares."),
-            // Rank 3: before a link; before "has" the second line does not fit.
-            ("The square has sides of one unit", "and an area of exactly one."),
-            // Rank 1: after a comma.
-            ("When the angle grows,", "the opposite side grows with it."),
+    fn the_lines_break_at_the_best_grammatical_boundary() {
+        for (front_end, one, two) in [
+            // Before a verb, before a negation, before a link and after a comma.
+            (FrontEnd::British, "A square with sides of one unit", "has an area of one."),
+            (FrontEnd::British, "The area of the square", "never grows with its colour."),
+            (FrontEnd::British, "The square has sides of one unit", "and an area of exactly one."),
+            (FrontEnd::British, "When the angle grows,", "the opposite side grows with it."),
+            (FrontEnd::Portuguese, "Um quadrado com lados de uma unidade", "tem área igual a um."),
+            (FrontEnd::Portuguese, "O valor da área do quadrado", "não pode ser negativo."),
+            (FrontEnd::Portuguese, "O gráfico sobe sempre devagar", "e depois desce muito rápido."),
+            (FrontEnd::Portuguese, "Quando o ângulo cresce,", "o lado oposto cresce com ele."),
+            (FrontEnd::Spanish, "La suma de los ángulos", "es siempre ciento ochenta grados."),
+            (FrontEnd::Spanish, "El valor del área del cuadrado", "no puede ser negativo."),
+            (FrontEnd::Spanish, "La derivada mide la rapidez", "con la que cambia una función."),
+            (FrontEnd::Spanish, "Cuando el ángulo crece,", "el lado opuesto crece con él."),
+            // A mark ends the phrase of a word that holds the next.
+            (FrontEnd::British, "When a square gets to it,", "the circle turns red slowly."),
+            // A first name and a last name stay on one line.
+            (FrontEnd::British, "This whole program was written", "one winter by Ada Lovelace"),
         ] {
-            assert_eq!(english_lines(&format!("{one} {two}")), [one, two]);
+            assert_eq!(broken(front_end, &format!("{one} {two}")), [one, two]);
         }
     }
 
     #[test]
-    fn english_splits_that_are_forbidden() {
-        crate::text::load_test_g2p();
-        let words = ["It", "can", "never", "be", "a", "big", "square", "for", "Ada", "Lovelace"];
-        let tags = crate::lexicon::FrontEnd::British.caption_grammar(&words).unwrap().unwrap();
-        // After a pronoun, a determiner, a negation; between verbs with an adverb between them.
-        assert_eq!(tags[0].last, Class::Pronoun);
-        assert_eq!(tags[4].last, Class::Determiner);
-        assert_eq!(tags[2].first, Class::Negation);
-        assert_eq!((tags[1].first, tags[3].first_part), (Class::Verb, Part::Verb));
-        // "don't" is a verb and a negation; the punctuation is not a part.
-        let g = crate::lexicon::FrontEnd::British.caption_grammar(&["don't,"]).unwrap().unwrap();
-        assert_eq!((g[0].first, g[0].last), (Class::Verb, Class::Negation));
-        // A first name and a last name stay on one line.
-        assert_eq!(
-            english_lines("The first program was written in the year 1843 by Ada Lovelace"),
-            ["The first program was written", "in the year 1843 by Ada Lovelace"]
-        );
-    }
-
-    /// The lines of the Brazilian Portuguese text `text` as one block.
-    fn portuguese_lines(text: &str) -> Vec<String> {
-        crate::text::load_test_tagger(aula_voice_g2p::PosLanguage::Portuguese);
-        let words = aula_stage::words(text);
-        let grammar = crate::lexicon::FrontEnd::Portuguese.caption_grammar(&words).unwrap();
-        let mut widths = Widths::new(&words, house(), LINE_EMS);
-        break_lines(&mut widths, grammar.as_deref(), 0, words.len()).unwrap()
-    }
-
-    #[test]
-    fn portuguese_lines_break_at_the_best_grammatical_boundary() {
-        for (one, two) in [
-            // Rank 2: before a verb.
-            ("Um quadrado com lados de uma unidade", "tem área igual a um."),
-            // Rank 3: before a link; before "cresce" the first line is twice the second.
-            ("O gráfico sobe devagar no começo", "e depois cresce muito rápido."),
-            // Rank 3: before a relative that the tagger tags as a pronoun.
-            ("A narração lê cada palavra", "que aparece na tela do vídeo."),
-            // Rank 1: after a comma.
-            ("Quando o ângulo cresce,", "o lado oposto cresce com ele."),
-        ] {
-            assert_eq!(portuguese_lines(&format!("{one} {two}")), [one, two]);
+    fn no_line_ends_after_a_word_that_holds_the_next() {
+        for front_end in [FrontEnd::British, FrontEnd::Portuguese, FrontEnd::Spanish] {
+            let mut seen = std::collections::HashSet::new();
+            for (class, word) in crate::caption_words::listed(front_end) {
+                assert!(seen.insert(word), "{word} is in two groups");
+                // The most even break is after the word.
+                let half = "xxxxxxxx ".repeat(3);
+                let lines = broken(front_end, &format!("{half}{word} {half}"));
+                let ends = lines[0].ends_with(&format!(" {word}"));
+                assert!(!ends || class == Class::Verb, "{lines:?}");
+            }
         }
     }
 
     #[test]
-    fn portuguese_splits_that_are_forbidden() {
-        crate::text::load_test_tagger(aula_voice_g2p::PosLanguage::Portuguese);
-        let words = ["Ele", "não", "pode", "ser", "o", "maior", "do", "triângulo", "que", "é"];
-        let g = crate::lexicon::FrontEnd::Portuguese.caption_grammar(&words).unwrap().unwrap();
-        // After a pronoun, a negation, a determiner, a contraction and an auxiliary.
-        assert_eq!(g[0].first, Class::Pronoun);
-        assert_eq!(g[1].first, Class::Negation);
-        assert_eq!(g[4].first, Class::Determiner);
-        assert_eq!(g[6].first, Class::Link);
-        assert_eq!(g[8].first, Class::Link);
-        assert!([0, 1, 4, 6, 8].iter().all(|&i| g[i].holds));
-        assert!(g[9].holds && g[9].first == Class::Verb);
-        assert!(!g[7].holds);
-        // Two verbs stay on one line; the break before the negation that a verb follows wins.
-        assert_eq!(
-            portuguese_lines("O valor da área do quadrado não pode ser negativo em nenhum caso"),
-            ["O valor da área do quadrado", "não pode ser negativo em nenhum caso"]
-        );
-        // A first name and a last name stay on one line.
-        assert_eq!(
-            portuguese_lines("O primeiro programa foi escrito no ano de 1843 por Ada Lovelace"),
-            ["O primeiro programa foi escrito", "no ano de 1843 por Ada Lovelace"]
-        );
+    fn the_case_and_the_marks_of_a_word_do_not_count() {
+        let of = |word| grammar(FrontEnd::British, word);
+        assert_eq!(of("“The"), of("the"));
+        assert_eq!(of("don’t,"), of("don't"));
+        assert!(of("don't").starts_verb() && of("don't").holds(false));
+        assert!(!of("it's").starts_verb() && of("it's").holds(false));
+        assert!(!of("circle's").holds(false));
+        assert!(of("3.5").holds(false));
     }
 
     #[test]
-    fn portuguese_holds_a_noun_to_its_adjective() {
-        crate::text::load_test_tagger(aula_voice_g2p::PosLanguage::Portuguese);
-        let g = crate::lexicon::FrontEnd::Portuguese
-            .caption_grammar(&["o", "triângulo", "retângulo"])
-            .unwrap()
-            .unwrap();
-        assert_eq!((g[1].last_part, g[2].first_part), (Part::Noun, Part::Adjective));
-        assert!(g[1].adjective_after_noun);
-        // "triângulo / retângulo" would be the most even split of the length.
-        assert_eq!(
-            portuguese_lines(
-                "Na aula de ontem estudamos o triângulo retângulo e suas propriedades"
-            ),
-            ["Na aula de ontem estudamos", "o triângulo retângulo e suas propriedades"]
-        );
-        // English keeps its order: a noun before an adjective is not held.
-        crate::text::load_test_g2p();
-        let en = crate::lexicon::FrontEnd::British.caption_grammar(&["square"]).unwrap().unwrap();
-        assert!(!en[0].adjective_after_noun);
-    }
-
-    #[test]
-    fn portuguese_verbs_that_are_not_finite_hold_to_their_verb() {
-        crate::text::load_test_tagger(aula_voice_g2p::PosLanguage::Portuguese);
-        let words = ["Ele", "foi", "desenhado", "e", "pode", "crescer"];
-        let g = crate::lexicon::FrontEnd::Portuguese.caption_grammar(&words).unwrap().unwrap();
-        // A finite verb starts a line; a participle or an infinitive does not.
-        assert_eq!((g[1].first, g[4].first), (Class::Verb, Class::Verb));
-        assert_eq!((g[2].first, g[2].first_part), (Class::Other, Part::Verb));
-        assert_eq!((g[5].first, g[5].first_part), (Class::Other, Part::Verb));
-        // A participle after a noun is not a verb to break before.
-        assert_eq!(
-            portuguese_lines("A área total do terreno dividido em partes iguais é de cem metros"),
-            ["A área total do terreno dividido", "em partes iguais é de cem metros"]
-        );
-        // The auxiliary and its infinitive stay on one line.
-        assert_eq!(
-            portuguese_lines("Neste exemplo o valor de cada ângulo pode crescer até noventa graus"),
-            ["Neste exemplo o valor de cada ângulo", "pode crescer até noventa graus"]
-        );
-        assert_eq!(
-            portuguese_lines(
-                "Cada lado do quadrado foi desenhado com uma régua de madeira na lousa"
-            ),
-            ["Cada lado do quadrado foi desenhado", "com uma régua de madeira na lousa"]
-        );
-    }
-
-    /// The lines of the Spanish text `text` as one block.
-    fn spanish_lines(text: &str) -> Vec<String> {
-        crate::text::load_test_tagger(aula_voice_g2p::PosLanguage::Spanish);
-        let words = aula_stage::words(text);
-        let grammar = crate::lexicon::FrontEnd::Spanish.caption_grammar(&words).unwrap();
-        let mut widths = Widths::new(&words, house(), LINE_EMS);
-        break_lines(&mut widths, grammar.as_deref(), 0, words.len()).unwrap()
-    }
-
-    #[test]
-    fn spanish_lines_break_at_the_best_grammatical_boundary() {
-        for (one, two) in [
-            // Rank 2: before a verb.
-            ("La suma de los ángulos de un triángulo", "es siempre ciento ochenta grados."),
-            ("En 2024, el corazón de la mañana", "guarda cada archivo con cariño."),
-            // Rank 3: before a link.
-            ("La derivada mide la rapidez", "con la que cambia una función."),
-            // An auxiliary and its participle or its infinitive stay on one line.
-            ("Cada lado del cuadrado fue dibujado", "con una regla de madera en la pizarra"),
-            ("En este ejemplo el valor de cada ángulo", "puede crecer hasta noventa grados"),
-            // A noun and the adjective after it stay on one line.
-            ("El área total del terreno dividido", "en partes iguales es de cien metros"),
-        ] {
-            assert_eq!(spanish_lines(&format!("{one} {two}")), [one, two]);
-        }
-    }
-
-    #[test]
-    fn spanish_word_classes() {
-        crate::text::load_test_tagger(aula_voice_g2p::PosLanguage::Spanish);
-        let words = ["Él", "no", "puede", "ser", "el", "lado", "opuesto", "que", "fue", "dibujado"];
-        let g = crate::lexicon::FrontEnd::Spanish.caption_grammar(&words).unwrap().unwrap();
-        assert_eq!(g[0].first, Class::Pronoun);
-        assert_eq!(g[1].first, Class::Negation);
-        assert_eq!(g[2].first, Class::Verb);
-        assert_eq!((g[3].first, g[3].first_part), (Class::Other, Part::Verb));
-        assert_eq!(g[4].first, Class::Determiner);
-        assert_eq!((g[5].last_part, g[6].first_part), (Part::Noun, Part::Adjective));
-        assert!(g[5].adjective_after_noun);
-        assert_eq!(g[7].first, Class::Link);
-        assert!(g[8].holds && g[8].first == Class::Verb);
-        assert_eq!((g[9].first, g[9].first_part), (Class::Other, Part::Verb));
-    }
-
-    #[test]
-    fn with_no_grammar_the_lines_break_at_the_first_fit() {
-        // A front end that gives no grammar: the break of the length alone.
+    fn lines_with_no_grammar_break_at_the_first_fit() {
         let words = aula_stage::words("A square with sides of one unit has an area of one.");
-        let mut widths = Widths::new(&words, house(), LINE_EMS);
         assert_eq!(
-            break_lines(&mut widths, None, 0, words.len()).unwrap(),
+            fill_lines(&mut Widths::new(&words, house(), LINE_EMS)).unwrap(),
             ["A square", "with sides of one unit has an area of one."]
         );
     }
 
     #[test]
     fn a_long_sentence_is_in_blocks_of_two_lines_that_fit_and_break_at_a_comma() {
-        crate::text::load_test_g2p();
         let text = "The first part of this sentence is long, and the second part of it is long too, and then it goes on with more words for a third line";
         let starts: Vec<i64> = (0..aula_stage::words(text).len() as i64).collect();
         let (c, clock) = chapter(0, 40);

@@ -2051,13 +2051,6 @@ interface engine {
   load-g2p-data: func(
     gold: list<u8>, silver: list<u8>, spacy: list<u8>, tagger: list<u8>, symbols: list<u8>,
   ) -> result<_, diagnostic>;
-  /// The data of the part-of-speech tagger of `language` (`pt-br`, spaCy's `pt_core_news_sm`,
-  /// or `es`, spaCy's `es_core_news_sm`): `spacy_pt.bin` or `spacy_es.bin` and `symbols.bin` of
-  /// the G2P data, and the weights and the labels of the asset host (`tagger_pt.bin` and
-  /// `labels_pt.txt`, or `tagger_es.bin` and `labels_es.txt`). The host gives it when the engine
-  /// first needs the tags of the language. Without this call, the tags of a text of the language
-  /// are an error. Another language is an error.
-  load-tagger: func(language: narration-language, spacy: list<u8>, tagger: list<u8>, labels: list<u8>, symbols: list<u8>) -> result<_, diagnostic>;
   /// The problems of the `pronounce` words of the title, at `place` (the line of its `say`): the
   /// problems that a `say` item with the same parts gives in `language`, the language of the
   /// narration.
@@ -2478,8 +2471,6 @@ interface site {
     catalog: narration-catalog,
     files: list<string>,
   }
-  /// The hosted files of a language.
-  record language-files { language: narration-language, files: list<pinned-file> }
   /// A file of the code of the repository's bundle: its path in the bundle, the module of the repository whose
   /// `import()` it is the entry of (none: the entry file or a chunk of shared code), the files of
   /// the bundle that it imports with an `import` statement, the modules of the repository in it, its text
@@ -2504,7 +2495,7 @@ interface site {
   /// has its own), the code of its repository, the voices of
   /// `bundle.voices` of `aula.json` (none: every voice of the catalog; the default voice of the
   /// language is in every site, and its file is the page's weight file), and whether the
-  /// page loads the hosted files from the site's copies. The taggers and the stems are in the
+  /// page loads the hosted files from the site's copies. The stems are in the
   /// catalog (`catalog`). `aula` is the version of aula that makes the site: each video bundle
   /// names it. `cloud` is the aula-cloud install of the root (`cloud` of `aula.json`): the page loads
   /// the hosted files that are not in the site from it, and the copies come from it. `host`
@@ -2548,7 +2539,7 @@ interface site {
   record built-series { title: string, videos: list<string> }
   /// What a site is: what its root is, each series that has a video, each video in the order of
   /// the site, and each hosted file that a player of the site can load (the voices of the site in
-  /// the language of each video, the taggers and the stems).
+  /// the language of each video, and the stems).
   record site-built { root: site-root, series: list<built-series>, videos: list<built-video>, hosted: list<hosted-file> }
   site-files: func(videos: list<site-source-video>, source: site-source, page: string, page-files: list<string>, options: site-files-options) -> result<site-files-result, diagnostic>;
   /// The data of a page (`PageData` of aula-project): the URL of its site list and of its weight
@@ -2726,8 +2717,8 @@ interface site {
   }
   /// The voice of a run: its id, and its notice when its licence needs one.
   record spoken-voice { id: string, notice: option<string> }
-  /// The registry of the narration languages and of the voices (crates/aula-site), the tagger
-  /// files and the music library (the tracks and their files, and the mix), and the numbers that
+  /// The registry of the narration languages and of the voices (crates/aula-site), the music
+  /// library (the tracks and their files, and the mix), and the numbers that
   /// the TypeScript side shares with the engine: the samples a second of each voice and of the
   /// mix, the frames a second of a chapter, and the most words of one sentence. The site
   /// bundle has it for the page.
@@ -2737,7 +2728,6 @@ interface site {
     sample-rate: u32,
     fps: u32,
     sentence-words: u32,
-    taggers: list<language-files>,
     tracks: list<music-track>,
     mix: bed-mix,
   }

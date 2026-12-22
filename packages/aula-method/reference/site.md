@@ -138,6 +138,6 @@ The weight file of the narrator's aula voice (aula-voice, about 17 MB, Apache-2.
 
 - `aula check`, `aula export` and `aula build --copy-cdn` download them into the asset cache ([Files](./cli.md#files)). A failed download stops the command.
 - The page of a plain `aula build` downloads them from aula's CDN.
-- `aula build --copy-cdn` copies them into `aula-cdn/<key>`: the default aula voice of the repository's language, the voices in `bundle.voices` of `aula.json` (including their aula voices), the files of the tagger of a pt-BR or es video, and the stems of the videos. A voice that a video uses and that `bundle.voices` does not list stops the command.
+- `aula build --copy-cdn` copies them into `aula-cdn/<key>`: the default aula voice of the repository's language, the voices in `bundle.voices` of `aula.json` (including their aula voices), and the stems of the videos. A voice that a video uses and that `bundle.voices` does not list stops the command.
 - The page keeps each file in Cache Storage and checks its SHA-256. A page that is not a secure context (http on a LAN address) has no Cache Storage and does not check the SHA-256.
 - Only a page that plays a video downloads the weight file. A failed download stops the app. There is no fallback voice.

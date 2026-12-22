@@ -408,15 +408,7 @@ async function buildEngine(): Promise<void> {
       writeFileSync(path, name.endsWith(".wasm") ? stripNames(bytes) : bytes);
     }
   }
-  for (const name of [
-    "gb_gold.bin",
-    "gb_silver.bin",
-    "spacy_en.bin",
-    "spacy_pt.bin",
-    "spacy_es.bin",
-    "tagger.bin",
-    "symbols.bin",
-  ]) {
+  for (const name of ["gb_gold.bin", "gb_silver.bin", "spacy_en.bin", "tagger.bin", "symbols.bin"]) {
     copyFileSync(join(dataDir, name), join(ENGINE, name));
   }
 }

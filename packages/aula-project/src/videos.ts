@@ -96,7 +96,6 @@ import {
   type ScriptCue,
   getEngine,
   getEngineMemoized,
-  getTaggerMemoized,
   Lazy,
   once,
   type TexCapability,
@@ -1047,9 +1046,6 @@ export function videoBuild(
     const script = await scriptOf(project, pauses);
     if (!fresh()) return null;
     if (script._tag === "Left") return script;
-    // The video timeline of the build has the captions, whose line breaks may need a tagger.
-    await getTaggerMemoized(capabilities, project.language);
-    if (!fresh()) return null;
     return { _tag: "Right", right: [project, script.right.script] };
   };
 

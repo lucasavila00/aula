@@ -21,10 +21,9 @@ const MAY_NAME_THE_HOST: [&str; 3] = [
 
 /// The files that may name a file of the manifest: the manifest, the registry files and the
 /// snapshot that the engine writes.
-const MAY_NAME_A_FILE: [&str; 5] = [
+const MAY_NAME_A_FILE: [&str; 4] = [
     MANIFEST,
     "crates/aula-site/src/voices.rs",
-    "crates/aula-site/src/taggers.rs",
     "crates/aula-site/src/stems.rs",
     "packages/aula-player/test/fixtures/catalog.json",
 ];

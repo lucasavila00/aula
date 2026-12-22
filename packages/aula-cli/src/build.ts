@@ -14,8 +14,7 @@
 //   an imported file of a scene (`<video>/media/<path>-<hash>.<ext>`: clips, pictures and fonts,
 //   `import logo from "./logo.svg"`, in the bundle of each video that imports it);
 // - a hosted file (`aula-cdn/<key>`, only with `--copy-cdn`):
-//   the files of the voices of the site, of the tagger of the language and the stems of the music
-//   beds, from the CLI's asset cache;
+//   the files of the voices of the site and the stems of the music beds, from the CLI's asset cache;
 // - a file of the code of a video (`<video>/code/`): the text that the engine made from the files of
 //   the `WorkspaceBundle` that the video loads (split at each `import()`, ADR 16): each file, its
 //   source map, and the module of each package that the player provides.

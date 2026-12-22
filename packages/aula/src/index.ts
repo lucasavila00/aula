@@ -80,7 +80,6 @@ export type {
   EngineClient,
   FileUrl,
   Glyph,
-  LanguageFiles,
   MusicInstrument,
   MusicTrack,
   PageMusic,

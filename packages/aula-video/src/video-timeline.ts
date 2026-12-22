@@ -26,7 +26,6 @@ import {
   type UnclearWord,
   type Diagnostic,
   planned,
-  getTaggerMemoized,
   type RunStorageCapability,
 } from "aula-engine";
 import { checkedChapter, checkTimed, type Clocked, clockPredicted, narrationAt, NO_FINDINGS } from "./check.ts";
@@ -227,8 +226,6 @@ async function checkTimelineOf(
     parts,
   );
   const timed = clocked == null ? null : clockRuns(capabilities, project, host, cues, only, clocked, snapshot);
-  // The length of a drawn chapter comes with its captions, whose line breaks may need a tagger.
-  if (timed != null) await getTaggerMemoized(capabilities, project.language);
   const unspoken = timed?.unspoken ?? new Map<number, Diagnostic[]>();
   const indexes = [...new Set(targets.map((t) => t.chapter).filter((i) => i > 0))];
   const chapters: CheckedChapter[] = indexes.map((index) => {

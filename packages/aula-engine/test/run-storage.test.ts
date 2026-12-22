@@ -19,15 +19,15 @@ describe("once", () => {
     await using runStorage = memoryStorage();
     const capabilities = { runStorage };
     const engine = counting(async () => "engine");
-    const pt = counting(async () => "tagger pt-BR");
+    const pt = counting(async () => "voice pt-BR");
     const calls = [
       once(capabilities, "engine", engine.make),
       once(capabilities, "engine", engine.make),
-      once(capabilities, "tagger:pt-BR", pt.make),
-      once(capabilities, "tagger:pt-BR", pt.make),
+      once(capabilities, "voice:pt-BR", pt.make),
+      once(capabilities, "voice:pt-BR", pt.make),
     ];
     expect(calls[0]).toBe(calls[1]);
-    expect(await Promise.all(calls)).toEqual(["engine", "engine", "tagger pt-BR", "tagger pt-BR"]);
+    expect(await Promise.all(calls)).toEqual(["engine", "engine", "voice pt-BR", "voice pt-BR"]);
     expect([engine.calls(), pt.calls()]).toEqual([1, 1]);
   });
 

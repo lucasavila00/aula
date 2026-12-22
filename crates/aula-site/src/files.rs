@@ -325,7 +325,7 @@ pub struct SiteBuilt {
     /// Each video.
     pub videos: Vec<BuiltVideo>,
     /// Each hosted file that a player of the site can load: the voices of the site in the
-    /// language of each video, the taggers and the stems.
+    /// language of each video, and the stems.
     pub hosted: Vec<HostedFile>,
 }
 
@@ -511,8 +511,8 @@ fn site_voices(options: &SiteFilesOptions, language: NarrationLanguage) -> Vec<&
 
 /// The hosted files of a site with `videos`, sorted by SHA-256, each one time: the weight file of
 /// the default voice of the language of the repository, the files of each voice of the site in the
-/// language of each video, the files of the tagger of the language of each video, and the stems
-/// of each video. A voice that a video starts with and that the site does not bundle is an error.
+/// language of each video, and the stems of each video. A voice that a video starts with and that
+/// the site does not bundle is an error.
 fn hosted_files(
     videos: &[PageVideo],
     options: &SiteFilesOptions,
@@ -542,9 +542,6 @@ fn hosted_files(
     for video in videos {
         for voice in &in_site {
             files.extend(voice.files_in(video.language));
-        }
-        if let Some(tagger) = crate::taggers::tagger(video.language) {
-            files.extend(tagger.files());
         }
         files.extend(video.stems.iter().cloned());
     }
@@ -1447,23 +1444,7 @@ fn push_catalog(out: &mut String) {
         catalog::FPS,
         catalog::SENTENCE_WORDS
     ));
-    out.push_str("\"taggers\":[");
-    for (index, (language, tagger)) in crate::taggers::taggers().into_iter().enumerate() {
-        if index > 0 {
-            out.push(',');
-        }
-        out.push_str("{\"language\":");
-        push_string(out, language.info().id);
-        out.push_str(",\"files\":[");
-        for (at, file) in tagger.files().iter().enumerate() {
-            if at > 0 {
-                out.push(',');
-            }
-            push_pinned(out, file);
-        }
-        out.push_str("]}");
-    }
-    out.push_str("],\"tracks\":[");
+    out.push_str("\"tracks\":[");
     for (index, track) in crate::stems::tracks().iter().enumerate() {
         if index > 0 {
             out.push(',');

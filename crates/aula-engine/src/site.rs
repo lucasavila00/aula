@@ -7,10 +7,10 @@ use crate::bindings::aula::engine::types::NarrationLanguage;
 use crate::bindings::exports::aula::engine::site::{
     AulaJsonFields as WitAulaJsonFields, BedDucks, BedMix, BuiltSeries, BuiltVideo, BundleRead,
     BundledContent, BundledFile, BundledVoices as WitBundledVoices, CodeText, CopyFile,
-    DownloadFailure, FileRepository, Gender, Guest, HostedFile, LanguageFiles, LanguageInfo,
-    MusicInstrument, MusicTrack, NamedFile, NarrationCatalog, PagePath, Paths, PinnedFile,
-    PlayerPageData, PlayerPageOptions, Provider, RepositoryInput, RepositoryPlan, SeriesPaths,
-    SiteBuilt, SiteContent, SiteFile, SiteFilesOptions, SiteFilesResult, SiteHost, SiteOptions,
+    DownloadFailure, FileRepository, Gender, Guest, HostedFile, LanguageInfo, MusicInstrument,
+    MusicTrack, NamedFile, NarrationCatalog, PagePath, Paths, PinnedFile, PlayerPageData,
+    PlayerPageOptions, Provider, RepositoryInput, RepositoryPlan, SeriesPaths, SiteBuilt,
+    SiteContent, SiteFile, SiteFilesOptions, SiteFilesResult, SiteHost, SiteOptions,
     SiteRemoval as WitSiteRemoval, SiteRoot as WitSiteRoot, SiteSource, SiteSourceVideo, SiteVideo,
     SpokenVoice, VideoPaths, Voice, VoicePins,
 };
@@ -480,13 +480,6 @@ impl Guest for Component {
             sample_rate: catalog::SAMPLE_RATE,
             fps: catalog::FPS,
             sentence_words: catalog::SENTENCE_WORDS as u32,
-            taggers: aula_site::taggers::taggers()
-                .into_iter()
-                .map(|(language, tagger)| LanguageFiles {
-                    language: language.into(),
-                    files: tagger.files().into_iter().map(wit_pinned).collect(),
-                })
-                .collect(),
             tracks: aula_site::stems::tracks()
                 .iter()
                 .map(|track| MusicTrack {

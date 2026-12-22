@@ -7,24 +7,6 @@ aula-voice-g2p ports misaki's British G2P to Rust and carries data from these pr
   rules (data/spacy_en.json), the tagger weights (data/tagger.bin, the same fp32 numbers) and the
   symbol table (data/symbols.txt), exported by tools/. Their license texts: LICENSE-spacy (from
   the spaCy 3.8.18 sdist on PyPI) and LICENSE-en_core_web_sm (from the en_core_web_sm 3.8.0 wheel).
-- spaCy's pt_core_news_sm 3.8.0 (https://github.com/explosion/spacy-models), by Explosion,
-  CC BY-SA 4.0: the weights and the labels of its tok2vec and morphologizer components
-  (data/tagger_pt.bin and data/labels_pt.txt), exported by tools/export_tagger.py. The change: the
-  same fp32 numbers in a different file format, and the labels as text. These two files are under
-  CC BY-SA 4.0. The model is trained on UD Portuguese Bosque v2.8 (CC BY-SA 4.0). Its license text
-  and the licenses of its sources: LICENSE-pt_core_news_sm and LICENSES_SOURCES-pt_core_news_sm
-  (from the pt_core_news_sm 3.8.0 wheel). The tokenizer rules of the model (data/spacy_pt.json)
-  are spaCy's, MIT. The asset host serves the two files, with NOTICE-pt_core_news_sm; no package
-  has them.
-- spaCy's es_core_news_sm 3.8.0 (https://github.com/explosion/spacy-models), by Explosion,
-  GPL-3.0: the weights and the labels of its tok2vec and morphologizer components
-  (data/tagger_es.bin and data/labels_es.txt), exported by tools/export_tagger.py. The change: the
-  same fp32 numbers in a different file format, and the labels as text. These two files are under
-  GPL-3.0. The model is trained on UD Spanish AnCora v2.8 (GPL-3.0) and WikiNER (CC BY 4.0). Its
-  license text and the licenses of its sources: LICENSE-es_core_news_sm and
-  LICENSES_SOURCES-es_core_news_sm (from the es_core_news_sm 3.8.0 wheel). The tokenizer rules of
-  the model (data/spacy_es.json) are spaCy's, MIT. The asset host serves the two files, with
-  NOTICE-es_core_news_sm; no package has them.
 - num2words 0.5.14 (https://github.com/savoirfaireinternational/num2words), LGPL-2.1: misaki
   reads numbers with it. src/numbers.rs gives the same words; it is written from the observed
   output, not translated from its code.
