@@ -1,0 +1,95 @@
+//! The settings of an install: the file `aula-cloud.jsonc`, and the secret from the environment.
+
+use std::path::{Path, PathBuf};
+use std::{env, fs};
+
+use jsonc_parser::ParseOptions;
+use serde::Deserialize;
+use url::Url;
+
+use crate::answer::Failure;
+
+const SECRET: &str = "OIDC_CLIENT_SECRET";
+
+/// `aula-cloud.jsonc`. The example of the image has each field.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct File {
+    app: Url,
+    media: Url,
+    issuer: String,
+    client_id: String,
+    data: PathBuf,
+    builds: PathBuf,
+}
+
+/// One of the two origins of an install.
+pub struct Origin {
+    /// For example `https://videos.example.com`.
+    pub url: String,
+    /// The `Host` header of its requests, for example `videos.example.com` or `localhost:8787`.
+    pub host: String,
+}
+
+impl Origin {
+    fn of(url: &Url) -> Result<Self, Failure> {
+        let origin = url.origin().ascii_serialization();
+        let host = origin.strip_prefix("https://").or_else(|| origin.strip_prefix("http://"));
+        let host = host.ok_or_else(|| format!("{url} is not an http or https URL"))?.to_owned();
+        Ok(Self { url: origin, host })
+    }
+
+    /// Whether browsers reach it with TLS.
+    pub fn secure(&self) -> bool {
+        self.url.starts_with("https:")
+    }
+}
+
+/// What the server reads of the install.
+pub struct Settings {
+    /// The web app, MCP and git.
+    pub app: Origin,
+    /// The videos: the code of a video runs there.
+    pub media: Origin,
+    /// The OIDC issuer of the sign-in.
+    pub issuer: String,
+    /// The client of the app at the issuer.
+    pub client_id: String,
+    /// The secret of that client.
+    pub client_secret: String,
+    /// The volume of what nobody can make again: the database and the git repositories.
+    pub data: PathBuf,
+    /// The volume of what a build can make again: the stored files.
+    pub builds: PathBuf,
+}
+
+impl Settings {
+    /// The settings of the file at `path`.
+    pub fn read(path: &Path) -> Result<Self, Failure> {
+        let text = fs::read_to_string(path).map_err(|error| wrong(path, error))?;
+        let file: File = jsonc_parser::parse_to_serde_value(&text, &ParseOptions::default())
+            .map_err(|error| wrong(path, error))?;
+        let app = Origin::of(&file.app)?;
+        let media = Origin::of(&file.media)?;
+        if app.host == media.host {
+            return Err(wrong(path, "app and media must be two origins"));
+        }
+        let client_secret = env::var(SECRET).unwrap_or_default();
+        if client_secret.is_empty() {
+            return Err(format!("the environment variable {SECRET} is not set").into());
+        }
+        Ok(Self {
+            app,
+            media,
+            issuer: file.issuer,
+            client_id: file.client_id,
+            client_secret,
+            data: file.data,
+            builds: file.builds,
+        })
+    }
+}
+
+fn wrong(path: &Path, reason: impl std::fmt::Display) -> Failure {
+    format!("correct the settings file {}: {reason}", path.display()).into()
+}

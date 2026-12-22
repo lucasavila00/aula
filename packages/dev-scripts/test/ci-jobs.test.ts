@@ -108,7 +108,7 @@ test.each<[string, string[], CiJobs]>([
       lint: true,
       pack: true,
       vitest: "packages/aula-cloud/ packages/aula-cloud-client/ packages/aula-cloud-worker/ packages/aula-storybook/",
-      web: "cloud",
+      web: "cloud cloud-server",
       webJobs: [...CLOUD_JOBS],
     },
   ],
@@ -121,17 +121,22 @@ test.each<[string, string[], CiJobs]>([
   [
     "a test of aula-cloud",
     ["packages/web-tests/tests/cloud.spec.ts"],
-    { ...WEB_TEST_JOBS, web: "cloud", webJobs: [...CLOUD_JOBS] },
+    { ...WEB_TEST_JOBS, web: "cloud cloud-server", webJobs: [...CLOUD_JOBS] },
+  ],
+  [
+    "the sign-in test of the image of aula-cloud: only the job of the image",
+    ["packages/web-tests/tests/cloud-sign-in.spec.ts"],
+    { ...WEB_TEST_JOBS, web: "cloud-server", webJobs: [] },
   ],
   [
     "the shared setup of the cloud tests",
     ["packages/web-tests/cloud-setup.ts"],
-    { ...WEB_TEST_JOBS, web: "cloud", webJobs: [...CLOUD_JOBS] },
+    { ...WEB_TEST_JOBS, web: "cloud cloud-server", webJobs: [...CLOUD_JOBS] },
   ],
   [
     "the Keycloak realms of the cloud tests",
     ["packages/web-tests/keycloak/aula-realm.json"],
-    { ...WEB_TEST_JOBS, web: "cloud", webJobs: [...CLOUD_JOBS] },
+    { ...WEB_TEST_JOBS, web: "cloud cloud-server", webJobs: [...CLOUD_JOBS] },
   ],
   [
     "the player",
@@ -157,10 +162,12 @@ test("the cloud group runs one test at a time", () => {
   expect(GROUPS.find((g) => g.name === "cloud")?.workers).toBe(1);
 });
 
-test("each spec file of web-tests is in one group, and each group in one Chromium shard", () => {
+test("each spec file of web-tests is in a group, and each group in one Chromium shard", () => {
   const specs = readdirSync(new URL("../../web-tests/tests", import.meta.url)).filter((f) => f.endsWith(".spec.ts"));
-  expect(GROUPS.flatMap((g) => g.testMatch).toSorted()).toEqual(specs.toSorted());
-  expect(CHROMIUM_SHARDS.flat().toSorted()).toEqual(GROUPS.map((g) => g.name).toSorted());
+  // `cloud.spec.ts` is in two groups: it tests two servers.
+  expect([...new Set(GROUPS.flatMap((g) => g.testMatch))].toSorted()).toEqual(specs.toSorted());
+  // The group `cloud-server` runs in the job that builds its image.
+  expect([...CHROMIUM_SHARDS.flat(), "cloud-server"].toSorted()).toEqual(GROUPS.map((g) => g.name).toSorted());
 });
 
 test("selectedGroups reads the groups of --project, or null for all groups", () => {
