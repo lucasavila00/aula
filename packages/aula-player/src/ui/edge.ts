@@ -7,7 +7,6 @@ import type { VoiceChoice } from "aula-voice";
 
 import { fillScreen, type LockWindow } from "../fill-screen.ts";
 import type { SettingStore, Speed } from "../settings.ts";
-import { isSideFocus, type SideFocus } from "../shell.ts";
 import type { UiDom } from "./render.ts";
 import type { FocusTarget } from "./state.ts";
 
@@ -63,25 +62,18 @@ export type FullscreenDocument = Pick<Document, "fullscreenElement" | "exitFulls
 };
 
 /** The edge of the page on `dom`, with what the app gives (`outside`). The page gives the output of
- * the sound (`volume`), its timers (`after`), and the focus in the side column (`sideFocus`) and
- * in the player (`playerFocus`): React renders both (src/pages/side.tsx, src/pages/settings.tsx),
- * and the page moves the focus there after React commits the new state (`focusSide` and
- * `focusPlayer` of view.ts). */
+ * the sound (`volume`), its timers (`after`), and the focus in the player (`focus`): React renders the
+ * settings menu (src/pages/settings.tsx), and the page moves the focus there after React commits the new
+ * state (`focusPlayer` of view.ts). */
 export function browserEdge(
   document: FullscreenDocument,
   dom: UiDom,
   outside: Outside,
-  page: Pick<UiEdge, "volume" | "after" | "now" | "toggle" | "jump"> & {
-    sideFocus(target: SideFocus): void;
-    playerFocus(target: FocusTarget): void;
-  },
+  page: Pick<UiEdge, "volume" | "after" | "now" | "toggle" | "jump" | "focus">,
 ): UiEdge {
   return {
     settings: outside.settings,
-    focus: (target) => {
-      if (isSideFocus(target)) page.sideFocus(target);
-      else page.playerFocus(target);
-    },
+    focus: page.focus,
     // The effect runs in the click: a request in a click that the browser allows does not fail.
     fullscreen: async () => {
       if (document.fullscreenElement) {

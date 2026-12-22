@@ -312,9 +312,6 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
     if (moment) page.render(moment);
   };
   capabilities.page.frame(tick);
-  // The header shows the site's title: the title of the page's HTML until the site list gives
-  // it, and on a page with no site list.
-  page.siteTitle(capabilities.document.title);
   /** Lists the videos: from the site list, which Node writes, so the list shows at once and no
    * chapter loads. When it has diagnostics, the build worker writes their texts. With no files,
    * the list is empty. A list that does not decode (#1314) goes up to the page's one handler. */
@@ -330,7 +327,6 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
     if (bundle != null) page.catalog(await bundle.catalog());
     // The kept pauses and mix (#1115), from the catalog, before the first video.
     built.tune(tuning(page.ui.state), player.place());
-    page.siteTitle(listing.right.title);
     send({ type: "listed", result: listing, site: listing.right.title });
   }
   /** Shows the list that came. */

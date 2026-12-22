@@ -9,7 +9,7 @@ The first two folders of the sidebar show how aula looks. Look at them first:
 | Folder                    | What it shows                                                                             |
 | ------------------------- | ----------------------------------------------------------------------------------------- |
 | **aula-cloud happy path** | One of three projects, from the home page to the published video, one story for each page |
-| **Player happy path**     | The player on its own, from the loading splash to the end of a video                      |
+| **Player happy path**     | The player on its own, from the loading splash and the list of the videos to the end of a video |
 
 The story **Overview** of each folder shows all its steps on one page.
 

@@ -1,52 +1,60 @@
-# ADR 37: One design system: Kumo for the cloud app, one palette for all
+# ADR 37: One design system: Kumo for the cloud app and the pages of the player, one palette for all
 
 ## Decision
 
-aula has one shared component library, `aula-ui`, and one stylesheet, its `app.css`. Every app imports the components from `aula-ui` and copies the one stylesheet. Cloudflare's Kumo is the design system of the aula-cloud web app. The player does not run Kumo's JavaScript.
+aula has one shared component library, `aula-ui`, and one stylesheet, its `app.css`. Every app imports the components from `aula-ui` and copies the one stylesheet. Cloudflare's Kumo is the design system of the aula-cloud web app and of all the parts of the player that are around the video. The box of the video has its own controls.
 
 | Where | Kumo | Why |
 | --- | --- | --- |
 | The aula-cloud web app (`packages/aula-cloud-client`) | Yes | It is a set of pages with forms, tables and menus. Kumo gives these with their keyboard and focus behavior. |
-| The top bar of `aula-ui` (the `.` entry) | Yes | Only the cloud app imports it. Kumo's `DropdownMenu` gives its profile menu the arrow keys, the close on an outside click and the return of the focus. |
-| The playlist of `aula-ui` (the `./playlist` entry) | No Kumo JavaScript | The player imports it. |
-| The player (full and lite) | No Kumo JavaScript | See [Why](#why). |
-| The MCP card | No Kumo JavaScript | It uses the style variables of its host. |
+| The parts that both apps show (`packages/aula-ui`: the head of a page, the playlist, the error screen) | Yes, where Kumo has the part | One component for the two apps. |
+| The pages of the player: the panel beside the video, the article, the slides, all videos, a playlist, the dialogs | Yes | A person goes from aula-cloud to the player and back. The two must look and behave as one product. |
+| The box of the video (`src/markup.ts` and the settings menu) | No | Its controls are over a picture, dark in both modes, and have their own checked palette. |
+| The loading splash and its error (`src/splash/`) | The look only | It shows before the stylesheet and the scripts, so it is plain HTML and CSS with the page tokens. |
+| The MCP card | No | It uses the style variables of its host. |
 
-"No Kumo JavaScript" means no import of `@cloudflare/kumo`. Kumo's CSS is in the one stylesheet, so every app ships it.
+### One owner of state and focus
+
+The UI state of the player (`src/ui/state.ts`) says which dialog and which tab is open. Kumo's components are controlled: they get `open` or `value` as a prop, and send an event of the player when the viewer closes a dialog or picks a tab.
+
+| Part | Owner of the state | Owner of the focus |
+| --- | --- | --- |
+| The settings menu | The UI state | The shell (`focusPlayer`), after React commits |
+| The dialogs | The UI state (`dialog`, `info`) | Kumo: the focus stays in the open dialog, and goes back to the settings button |
+| The tabs Chapters and Transcript | The UI state (`tab`) | Kumo: the arrow keys |
+| The views, chapters, playlists and videos | The URL | Links of the router: the middle button, Back and a shared address work |
+
+A dialog goes into `.dialogs`, an element in `.player`: in full screen, the browser shows only what is in the element that fills the screen. Each dialog gets this element as its `container` prop, so the player needs no provider of Kumo.
 
 ### One palette
 
-Kumo takes aula's colours. In the one `@theme` of `app.css`, Kumo's core tokens are bound to aula's page tokens (`PAGE_TOKENS` of `packages/aula-engine/src/page-tokens.ts`): `--color-kumo-brand` to the accent (`--aula-accent`), and the base, text and line tokens to the page background, the page text and the page line. The `app-*` tokens of the cloud app go: a class uses the `kumo-*` token. The rule of `app.css` holds for all apps: when two apps differ, the values of the player win.
+Kumo takes aula's colours. In the one `@theme` of `app.css`, Kumo's core tokens are bound to aula's page tokens (`PAGE_TOKENS` of `packages/aula-engine/src/page-tokens.ts`): `--color-kumo-brand` to the accent (`--aula-accent`), and the base, elevated, text and line tokens to the page background, the frame of a dialog, the page text and the page line. A class uses the `kumo-*` token.
 
-Kumo puts white text on its brand colour (the primary button has `!text-white`). So each token that Kumo puts under white text gets a WCAG contrast check of 4.5:1 or more, and its ratio is written beside it in `app.css`, as the tokens of the player have.
+The accent is the colour of text, lines and marks. The primary button has white text, so its fill is another token, `--aula-accent-fill`: the light accent in both modes.
 
-| Mode | Accent | White text on it | Result |
-| --- | --- | --- | --- |
-| Light | `#0b57d0` | 6.39:1 | Pass |
-| Dark | `#8ab4f8` | 2.11:1 | Fail |
+| Fill | White text on it | Used as a fill |
+| --- | --- | --- |
+| The light accent, `#0b57d0` | 6.39:1 | Yes, in both modes |
+| The dark accent, `#8ab4f8` | 2.11:1 | No |
 
-The cloud app uses the light accent under white text. The dark accent is suitable for text on a dark background, but fails as a fill under white text.
+A video can set its own accent (`theme.page.accent`). `@beff/aula` stops with `accent-contrast` when the light accent is less than 4.5:1 on the white page, so white text on that fill is 4.5:1 or more too.
+
+In dark mode the page (`--aula-page-canvas`) is darker than the panels on it.
 
 ## Why
 
-**One library and one stylesheet.** The player and the cloud app show the same things (the playlist, the top bar, the colours of the page). Two libraries or two stylesheets would let them drift, and a component moved from one to the other would change its look ([ADR 21](21-every-boundary-is-chosen.md): each thing has one copy).
+**One library and one stylesheet.** The player and the cloud app show the same things. Two libraries or two stylesheets would let them drift, and a component moved from one to the other would change its look ([ADR 21](21-every-boundary-is-chosen.md): each thing has one copy).
 
-**Kumo in the cloud app.** The cloud app is a dashboard. Kumo gives its menus, tables, inputs and banners with their accessibility done. A hand-made menu or table is more code to keep, and it has defects that Kumo does not have.
+**Kumo around the video.** A hand-made tab list, dialog or button is more code to keep, it has defects that Kumo does not have, and it looks like another product beside the cloud app.
 
-**No Kumo JavaScript in the player.** The boundary is chosen, for these reasons:
+**No Kumo in the box of the video.** Its controls are over a picture. Kumo's colours are for a page.
 
-1. **State and focus have one owner in the player.** The settings menu and the dialogs read one store and send `UiEvent`s. The shell moves the focus after React commits (`packages/aula-player/src/pages/settings.tsx`). A Kumo menu or dialog (Base UI) keeps its own open state and moves the focus itself. Two owners would break this rule.
-2. **The player has its own checked palette.** It is dark over the picture in both modes, with a WCAG ratio for each token. The theme of the video sets `--aula-accent` at run time. Kumo's tokens are static `light-dark()` pairs.
-3. **The player ships in every site of `aula build` and in a sandboxed `blob:` frame.** Its React part is small: one menu, two native dialogs and one tab list. Kumo adds `@base-ui/react` and `motion` for little gain.
-4. **Kumo needs React context for portals and strings** (`KumoPortalProvider`, `KumoLocaleProvider`). The player's menu must stay inside `.player` for full screen, and the player has three languages. This is possible, but it is more code than the menu itself.
-
-**One palette.** Kumo's default colours are close to aula's, but not equal: Kumo's brand blue is not aula's accent. Two palettes would give the player and the cloud app two blues for one meaning. When Kumo reads aula's tokens, a change of a page token changes both apps.
+**The dialogs load on demand.** A page that only plays a video, such as the video card in a chat, does not need them. Their file loads when the viewer opens the settings menu.
 
 ## Consequences
 
-- A new component of the cloud app uses Kumo when Kumo has it. A component that the player also shows goes in `aula-ui`, with no Kumo import.
-- A test of `packages/dev-scripts/test/boundary.test.ts` must fail on an import of `@cloudflare/kumo` in `packages/aula-player/src` or in `packages/aula-ui/src/playlist.tsx`.
+- A new component of the cloud app or of the pages of the player uses Kumo when Kumo has it. A component that both apps show goes in `aula-ui`.
+- `packages/dev-scripts/test/boundary.test.ts` fails on an import of `@cloudflare/kumo` in the player outside `src/pages/`, and in the settings menu.
 - The vendored Kumo blocks of `packages/aula-cloud-client/src/kumo/` are `kumo add` copies with aula's patches on top ([ADR 35](35-one-react-approach.md)).
 - The MCP card keeps the style variables of its host.
-- A new colour of the cloud app is a page token or a `kumo-*` token bound to one, not a new token.
-- Kumo's CSS is in the stylesheet of the player, though the player uses little of it.
+- A new colour is a page token or a `kumo-*` token bound to one.

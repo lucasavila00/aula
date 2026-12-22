@@ -41,7 +41,6 @@ const ROOT_VIDEO: Listing = { ...seriesListing("Intro", [VIDEOS[0] ?? video("int
 async function article(): Promise<TestPage> {
   const page = await openPage("intro/article/", { intro: LOADED }, undefined, [], "en");
   shown(() => {
-    page.page.siteTitle("Course");
     page.page.videos(COURSE);
     page.page.pick("intro");
     page.page.chapters(
@@ -69,9 +68,13 @@ const resolvedLinks = (rows: (string | null | undefined)[][], at: string): (stri
     return [row[0], url == null ? null : `${url.pathname}${url.hash}`, row[2]];
   });
 
-/** The first class of each child of the side column, in their order. */
-const sideOrder = (): string[] =>
-  [...(document.querySelector("main > .side")?.children ?? [])].map((child) => child.className.split(" ")[0] ?? "");
+/** The parts of the side column that a person reads from the top, in their order. */
+const sideOrder = (): string[] => {
+  const parts = ["up-link", "video-title", "views", "error", "tabs", "panel"];
+  return [...document.querySelectorAll(parts.map((part) => `.side .${part}`).join(","))].map(
+    (one) => parts.find((part) => one.classList.contains(part)) ?? "",
+  );
+};
 
 test("the article: the title of the video is its one h1, each chapter a section with its numbered h2 and a paragraph for each paragraph, with the ids of the sections; and the splash ends", async () => {
   open = await article();
@@ -126,34 +129,22 @@ test("the notice of the video (#1319, #1345) is in the title block, under the ti
     open?.page.notice("Confidential — do not share");
   });
   const block = document.querySelector(".side .title-block");
-  expect([...(block?.children ?? [])].map((child) => child.className.split(" ")[0])).toEqual([
-    "video-title",
-    "notice",
-    "views",
-  ]);
   expect(block?.querySelector(".notice")?.textContent).toBe("Confidential — do not share");
-  // The article notice (#1345): the first element of the article, before the h1, in the same
-  // text style as the notice of the title block (`text-note`, `text-page-fg-2`), as a bordered
-  // box across the article column. It has no `hidden`/`print:block`: it shows on the screen,
-  // and a print (which leaves the side column out) shows it once, at the top.
-  const top = document.querySelector("main article")?.firstElementChild;
+  expect(block?.querySelector(".notice")?.previousElementSibling).toBe(block?.querySelector(".video-title"));
+  // The article notice (#1345): the first element of the article, before the h1. It shows on the
+  // screen, and a print (which leaves the side column out) shows it once, at the top.
+  const top = document.querySelector("main article .notice");
   expect(top?.textContent).toBe("Confidential — do not share");
   expect(top?.nextElementSibling?.id).toBe("c0");
-  for (const name of ["w-full", "rounded-lg", "border", "border-page-line", "text-note", "text-page-fg-2"])
-    expect(top?.classList.contains(name)).toBe(true);
-  for (const name of ["hidden", "print:block"]) expect(top?.classList.contains(name)).toBe(false);
-  const sideNotice = block?.querySelector(".notice");
-  for (const name of ["text-note", "text-page-fg-2"]) expect(sideNotice?.classList.contains(name)).toBe(true);
   shown(() => {
     open?.page.notice(null);
   });
   expect(document.querySelectorAll(".notice")).toHaveLength(0);
 });
 
-test("the side column order (#1393): the link All videos, the playlist box, then the title block, the errors, then the tab bar and the panel", async () => {
+test("the side column order (#1393): the link up to the playlist, the title, the views, the errors, then the tab bar and the panels", async () => {
   open = await openPage("intro/", { intro: LOADED }, undefined, [], "en");
   shown(() => {
-    open?.page.siteTitle("Course");
     open?.page.videos(COURSE);
     open?.page.pick("intro");
     open?.page.chapters(
@@ -161,11 +152,11 @@ test("the side column order (#1393): the link All videos, the playlist box, then
       LOADED.titles.length,
     );
   });
-  const parts = ["flex", "playlist", "title-block", "error", "tabs", "panel", "panel"];
+  const parts = ["up-link", "video-title", "views", "error", "tabs", "panel", "panel"];
   expect(sideOrder()).toEqual(parts);
-  expect(document.querySelector(".side > :first-child > a.all-videos")?.getAttribute("href")).toBe("/site/");
-  expect(document.querySelector(".side .playlist .series-name")?.textContent).toBe("Course");
-  expect(document.querySelector(".side .title-block > h1.video-title")?.textContent).toBe("1. Intro");
+  // The site is one playlist, so its page is the root of the site.
+  expect(links(".side .up-link")).toEqual([["Course", "/site/", null]]);
+  expect(document.querySelector(".side .video-title")?.textContent).toBe("Intro");
   // The errors keep their place, after the title block, when one shows.
   shown(() => {
     open?.page.fail("Something failed", []);
@@ -175,11 +166,10 @@ test("the side column order (#1393): the link All videos, the playlist box, then
   expect(sideOrder()).toEqual(parts);
 });
 
-test("opened at the root with no `<base>`, a move to the article in the app keeps each link of the switch resolving to its page (the MD one to the Markdown of the article)", async () => {
+test("opened at the root with no `<base>`, a move to the article in the app keeps each link of the switch resolving to its page (the Markdown one to the Markdown of the article)", async () => {
   open = await openPage("", { intro: LOADED }, undefined, [], "en");
   const { router } = open;
   shown(() => {
-    open?.page.siteTitle("Course");
     open?.page.videos(ROOT_VIDEO);
     open?.page.pick("intro");
     open?.page.chapters(
@@ -189,7 +179,7 @@ test("opened at the root with no `<base>`, a move to the article in the app keep
     open?.page.article(LOADED.paragraphs, MARKDOWN);
   });
   // A click on the Article segment; it resolves when React shows the new place.
-  const segment = document.querySelector<HTMLElement>('nav[aria-label="Views"] a[href="/site/intro/article/"]');
+  const segment = document.querySelector<HTMLElement>('.views a[href="/site/intro/article/"]');
   if (!segment) throw new Error("the page has no Article segment");
   const { promise, resolve } = Promise.withResolvers<void>();
   const off = router.subscribe("onRendered", () => {
@@ -202,10 +192,10 @@ test("opened at the root with no `<base>`, a move to the article in the app keep
   // The URL in the history is the article's, and the page never loaded again: each href
   // resolved against it lands on its own page or file, none doubled below the article.
   const at = `https://host.example${router.history.location.pathname}`;
-  expect(resolvedLinks(links('.title-block nav[aria-label="Views"] a'), at)).toEqual([
+  expect(resolvedLinks(links(".title-block .views a"), at)).toEqual([
     ["Video", "/site/intro/", null],
     ["Article", "/site/intro/article/", "page"],
-    ["MD", "/site/intro/article/#markdown", null],
+    ["Markdown", "/site/intro/article/#markdown", null],
   ]);
 });
 
@@ -303,24 +293,24 @@ test("the Chapters panel scrolls itself to the current chapter (useReveal, #1554
   shown(() => {
     page.render(at(65, 100, 6, null));
   });
-  // Row 6 is at 300..350 in a box of 100: the box scrolls to show its bottom.
-  expect(panel.scrollTop).toBe(250);
+  // Row 6 is at 300..350 in a box of 100: the box scrolls to have it in its middle.
+  expect(panel.scrollTop).toBe(275);
   shown(() => {
     page.render(at(15, 100, 1, null));
   });
-  expect(panel.scrollTop).toBe(50);
+  expect(panel.scrollTop).toBe(25);
   shown(() => {
     element('[data-tab="transcript"]').click();
   });
   shown(() => {
     page.render(at(85, 100, 8, null));
   });
-  expect(panel.scrollTop).toBe(50);
+  expect(panel.scrollTop).toBe(25);
   // The tab selected again: the panel shows the current chapter at once.
   shown(() => {
     element('[data-tab="chapters"]').click();
   });
-  expect(panel.scrollTop).toBe(350);
+  expect(panel.scrollTop).toBe(375);
 });
 
 test("the Transcript panel follows the block at the position (useReveal, #1554), and shows it at once when its tab is selected", async () => {
@@ -355,29 +345,9 @@ test("the Transcript panel follows the block at the position (useReveal, #1554),
   shown(() => {
     element('[data-tab="transcript"]').click();
   });
-  expect(panel.scrollTop).toBe(200);
+  expect(panel.scrollTop).toBe(225);
   shown(() => {
     page.render(at(71, 80, 0, { chapter: 0, block: 7, word: 0 }));
   });
-  expect(panel.scrollTop).toBe(300);
-});
-
-test("the list of the playlist box opens on the chosen video (useReveal, #1554)", async () => {
-  open = await openPage("intro/", {}, undefined, [], "en");
-  const { page } = open;
-  const many: Video[] = Array.from({ length: 8 }, (_, index) =>
-    video(`video-${String(index)}`, `Video ${String(index)}`, ["video"]),
-  );
-  shown(() => {
-    page.videos(seriesListing("Course", many));
-    page.pick("video-5");
-  });
-  const list = element("#panel-videos");
-  layout(list, [...list.querySelectorAll<HTMLElement>("li > button")]);
-  expect(list.scrollTop).toBe(0);
-  shown(() => {
-    element(".side .series").click();
-  });
-  expect(list.scrollTop).toBe(200);
-  expect(document.activeElement?.getAttribute("data-id")).toBe("video-5");
+  expect(panel.scrollTop).toBe(325);
 });

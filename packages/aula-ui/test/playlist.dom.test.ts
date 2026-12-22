@@ -9,13 +9,8 @@ import { expect, test } from "vitest";
 import { Playlist, type PlaylistSeries, type PlaylistStrings } from "../src/playlist.tsx";
 
 const STRINGS: PlaylistStrings = {
-  play: "Play",
-  playFirst: "Play the first video",
-  seeSeries: "See the series",
-  nextSeries: "Next series",
   previousVideos: (series) => `Previous videos of ${series}`,
   moreVideos: (series) => `Next videos of ${series}`,
-  seriesCount: (count) => `${String(count)} series`,
   videosCount: (count) => `${String(count)} ${count === 1 ? "video" : "videos"}`,
   chaptersCount: (count) => `${String(count)} ${count === 1 ? "chapter" : "chapters"}`,
 };
@@ -50,7 +45,7 @@ test("the playlist draws the series heading, its videos with the still URL, and 
   });
   expect(box.querySelector(".series-row h2")?.textContent).toBe("Basics");
   expect(box.querySelector(".series-row h3")).toBeNull();
-  expect(box.querySelector(".see-series")?.getAttribute("href")).toBe("/basics/");
+  expect(box.querySelector(".series-link")?.getAttribute("href")).toBe("/basics/");
   expect(box.querySelectorAll(".card")).toHaveLength(2);
   expect(box.querySelector(".card .title")?.textContent).toBe("1. First");
   expect(box.querySelector(".card")?.textContent).toContain("3 chapters");
@@ -63,7 +58,7 @@ test("the playlist draws the series heading, its videos with the still URL, and 
   });
   expect(click.defaultPrevented).toBe(true);
   expect(played).toEqual(["first"]);
-  const series = box.querySelector<HTMLAnchorElement>(".see-series");
+  const series = box.querySelector<HTMLAnchorElement>(".series-link");
   if (series == null) throw new Error("the playlist has no series link");
   const seriesClick = new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 });
   flushSync(() => {

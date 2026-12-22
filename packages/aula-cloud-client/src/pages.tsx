@@ -93,11 +93,11 @@ import { VideoChapterChanges, VideoChanges, VideoDiffHead } from "./changes.tsx"
 import { FirstVideo } from "./first-video.tsx";
 import { pageLink, visitHref } from "./links.ts";
 import { NewProjectDialog } from "./new-project-dialog.tsx";
-import { PageHeader } from "./page-header.tsx";
+import { PageHeader } from "aula-ui/page-header";
 import { PLAYER_FRAME } from "./player-messages.ts";
 import { isPublished, PlaylistRows, ProjectCounts, ProjectMenu, ProjectPanel } from "./project.tsx";
 import { RenameDialog } from "./rename-dialog.tsx";
-import { SURFACE } from "./surface.ts";
+import { SURFACE } from "aula-ui/surface";
 import { Chevron, CodeId, VideoList } from "./videos.tsx";
 
 /** The namespace of the binding ARTIFACTS, as the handler of the Worker names it. */
@@ -367,7 +367,7 @@ function Shell({
 }) {
   const { url } = usePage();
   return (
-    <div className="min-h-dvh bg-kumo-tint">
+    <div className="min-h-dvh bg-page-canvas">
       <TopBar
         data={bar}
         actions={actions}
@@ -527,7 +527,7 @@ export function Repository({
       {isNew && <FirstVideo capabilities={capabilities} name={repositoryName} connector={connector} />}
       {isPublished(series) && (
         <div className={`overflow-hidden rounded-xl ${SURFACE}`}>
-          <PlaylistRows capabilities={capabilities} {...project} headingLevel="h2" />
+          <PlaylistRows capabilities={capabilities} {...project} headingLevel={2} />
         </div>
       )}
     </ProjectShell>

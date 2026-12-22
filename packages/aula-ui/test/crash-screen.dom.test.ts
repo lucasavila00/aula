@@ -48,9 +48,14 @@ test("the screen shows the error, the report in a closed block, and its buttons 
   expect(screen?.querySelector(".message")?.textContent).toBe("boom\ncaused by: the disk is full");
   expect(screen?.querySelector(".place")?.textContent).toBe("at a.js:1:2");
   expect(screen?.querySelector(".stack")?.textContent).toBe("at draw (a.js:1:2)");
-  const block = screen?.querySelector("details.report");
-  expect(block?.hasAttribute("open")).toBe(false);
-  expect(block?.querySelector("summary")?.textContent).toBe("Bug report");
+  const block = screen?.querySelector(".report");
+  const opens = block?.querySelector("button");
+  expect(opens?.textContent).toBe("Bug report");
+  expect(opens?.getAttribute("aria-expanded")).toBe("false");
+  expect(block?.querySelector("pre")).toBeNull();
+  flushSync(() => {
+    opens?.click();
+  });
   expect(block?.querySelector("pre")?.textContent).toBe("the report");
   screen?.querySelector<HTMLButtonElement>("button.reload")?.click();
   expect(reloads).toEqual(["reload"]);

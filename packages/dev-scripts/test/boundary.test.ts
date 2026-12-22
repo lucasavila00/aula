@@ -17,7 +17,7 @@
 //   `@import "tailwindcss"`, and the entry holds only `@import`, `@source`, `@theme` and
 //   `@custom-variant`, with no selector rules;
 // - the cloud app has one palette, Kumo's: no `app-` colour class or colour token;
-// - the player and the playlist of aula-ui import no `@cloudflare/kumo` (ADR 37).
+// - the player imports `@cloudflare/kumo` only in its pages around the video (ADR 37);
 // - the aula-cloud Worker imports the cloud component of aula-engine (`aula-engine/cloud`) and
 //   its helpers that load no engine, never the whole engine (#2261).
 import { execFileSync, spawnSync } from "node:child_process";
@@ -264,15 +264,20 @@ test("the cloud app has one palette: no app- colour class or token in packages/"
   expect(run.status).toBe(1);
 });
 
-test("the player and the playlist import no Kumo (ADR 37)", () => {
-  const run = spawnSync(
-    "git",
-    ["grep", "-n", "-F", "@cloudflare/kumo", "--", "packages/aula-player/src", "packages/aula-ui/src/playlist.tsx"],
-    { cwd: ROOT, encoding: "utf8" },
-  );
+test("the player imports Kumo only in its pages around the video, not in the box of the video (ADR 37)", () => {
+  const run = spawnSync("git", ["grep", "-l", "-F", "@cloudflare/kumo", "--", "packages/aula-player/src"], {
+    cwd: ROOT,
+    encoding: "utf8",
+  });
   expect(run.error).toBeUndefined();
-  expect(run.stdout.split("\n").filter((line) => line !== "")).toEqual([]);
-  expect(run.status).toBe(1);
+  const files = run.stdout.split("\n").filter((line) => line !== "");
+  // `settings.tsx` has the settings menu, which is in the box of the video.
+  const bad = files.filter(
+    (file) => !file.startsWith("packages/aula-player/src/pages/") || file.endsWith("/settings.tsx"),
+  );
+  expect(bad).toEqual([]);
+  // A guard against a check that reads nothing.
+  expect(files).toContain("packages/aula-player/src/pages/side.tsx");
 });
 
 test("each Kumo token of the @theme that Kumo's code reads with var() has the same value on the body (ADR 37)", () => {
@@ -295,6 +300,10 @@ test("each Kumo token of the @theme that Kumo's code reads with var() has the sa
   expect(readFileSync(path.join(ROOT, "packages/aula-cloud-worker/src/inertia.ts"), "utf8")).toMatch(
     /<body class="[^"]*\$\{KUMO_BODY\}"/,
   );
+  for (const page of ["index.html", "lite.html"])
+    expect(readFileSync(path.join(ROOT, "packages/aula-player", page), "utf8")).toMatch(
+      /<body\s+class="[^"]*%KUMO_BODY%"/,
+    );
 });
 
 test("only @beff/aula holds the global of a run: no other source imports engine, tts or music", () => {

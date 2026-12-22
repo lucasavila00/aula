@@ -9,8 +9,7 @@ import { fill, uiStrings } from "../src/ui-catalog/index.ts";
 import { expect, test } from "vitest";
 
 import { MENU_OPTIONS, MENU_ROWS } from "../src/settings.ts";
-import { splashMarkup } from "../src/splash/html.ts";
-import { splashScript, byLanguage } from "../src/splash/markup.ts";
+import { splashMarkup } from "../src/splash/markup.ts";
 
 test("the English strings are the labels and notes of MENU_ROWS and MENU_OPTIONS", () => {
   const english = uiStrings("en");
@@ -53,7 +52,7 @@ test("a pt-BR repository gets the Portuguese player, settings and splash text", 
     "Preparando a fala do capítulo 2… 1/3 falas",
   );
   expect(strings.splash.loadingAula).toBe("Carregando o aula…");
-  expect(strings.splash.appDidNotLoad).toBe("O aplicativo não carregou. Recarregue a página.");
+  expect(strings.splash.appDidNotLoad).toBe("O aplicativo não carregou.");
 });
 
 test("an es repository gets the Spanish player, settings and splash text (#1418)", () => {
@@ -62,7 +61,7 @@ test("an es repository gets the Spanish player, settings and splash text (#1418)
   expect(strings.menu.rows.captions).toBe("Subtítulos");
   expect(fill(strings.waits.voice, { name: "aula-voice", percent: 25 })).toBe("Cargando la voz aula-voice… 25%");
   expect(strings.splash.loadingAula).toBe("Cargando aula…");
-  expect(strings.splash.appDidNotLoad).toBe("La aplicación no cargó. Recarga la página.");
+  expect(strings.splash.appDidNotLoad).toBe("La aplicación no cargó.");
 });
 
 test("the splash that the build writes has each string in each language, and no slot (#1943)", () => {
@@ -71,12 +70,8 @@ test("the splash that the build writes has each string in each language, and no 
     'role="status"><span lang="en">Loading aula…</span><span lang="pt-BR">Carregando o aula…</span><span lang="es">Cargando aula…</span></p>',
   );
   expect(markup).not.toContain("{{aula:");
-  const script = splashScript(
-    byLanguage((strings) => strings.splash.appDidNotLoad),
-    true,
-  );
   for (const language of ["en", "pt-BR", "es"])
-    expect(script).toContain(JSON.stringify(uiStrings(language).splash.appDidNotLoad));
+    expect(markup).toContain(`<span lang="${language}">${uiStrings(language).splash.appDidNotLoad}</span>`);
 });
 
 test("the English strings are the strings every page showed", () => {

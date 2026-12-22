@@ -23,7 +23,7 @@ The page narrates in the browser. The page is the same with both commands.
 
 The entry module gives the videos and their order. It exports one of three values:
 
-- `AulaLibrary({ id, title, description, series })`: the site is a library. The root shows the landing page, with one row for each series.
+- `AulaLibrary({ id, title, description, series })`: the site is a library. The root shows the page of all videos, with one row for each series. The page calls a series a playlist.
 - `AulaSeries({ id, title, description, videos })`: the site is one series. The root shows the page of the series.
 - `AulaVideo`: the site is one video. The root shows its player.
 
@@ -40,7 +40,7 @@ export default AulaLibrary({ id: "course", title: "A Course", series: [basics, e
 - The order of `series` and `videos` is the order of the site. Folder and file names do not change it.
 - The `id` of a video or a series is its URL. The ids of a repository are one namespace: two with one id are an error. Titles can repeat.
 - The number of a video is its place in its series. Do not write a number in a title.
-- The player shows the series of its video. "Next" is the next video of the series, then the first video of the next series.
+- The page of a video has a link up to the page of its series. "Next" is the next video of the series, then the first video of the next series.
 
 ## Draft videos
 
@@ -77,7 +77,7 @@ A series that wants one look for its site gives `page` in the repository theme.
 `aula build <out>` writes a website of the repository as static files ([`build`](./cli.md#build)).
 
 - Deploy the whole output folder. Do not depend on a file name inside it.
-- The root of a library is its landing page. Each series of a library has a page at `<site>/<series>/`.
+- The root of a library is the page of all videos. Each series of a library has a page at `<site>/<series>/`.
 - A video is at `<site>/<video>/`, where `<video>` is its id. aula never changes or redirects an id: keep ids stable.
 - Each video also has views, if its theme leaves them on:
 

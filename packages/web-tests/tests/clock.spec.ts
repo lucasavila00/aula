@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { chaptersTab, videosTab, waitForPage } from "../test.ts";
+import { chaptersTab, openPlaylist, playlistItems, waitForPage } from "../test.ts";
 import { expect, test } from "@playwright/test";
 import { narratorSwap } from "../narrator-swap.ts";
 import { press } from "../controls.ts";
@@ -178,8 +178,8 @@ async function recorded(page: Page): Promise<void> {
 
 /** Plays the video until its sound plays. */
 async function play(page: Page): Promise<void> {
-  await videosTab(page);
-  await page.getByRole("list", { name: "Videos" }).getByRole("button", { name: VIDEO }).click();
+  await openPlaylist(page);
+  await playlistItems(page).filter({ hasText: VIDEO }).click();
   await expect(page.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
 }
 

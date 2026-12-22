@@ -3,7 +3,7 @@
 // with no load, no timer and no network.
 import { uiStrings } from "../../../aula-player/src/ui-catalog/index.ts";
 
-import { splashMarkup } from "../../../aula-player/src/splash/html.ts";
+import { splashMarkup } from "../../../aula-player/src/splash/markup.ts";
 import { endSplash, paintSplash } from "../../../aula-player/src/splash/splash.ts";
 import { SPLASH_STATES, type SplashStateName } from "./states.ts";
 
@@ -18,7 +18,6 @@ export function SplashFrame({ language, state }: SplashFrameProps) {
   // frame again from nothing.
   const paint = (element: HTMLDivElement | null | undefined): void => {
     if (!element) return;
-    const strings = uiStrings(language);
     element.innerHTML = splashMarkup();
     element.removeAttribute("data-state");
     element.removeAttribute("data-failed");
@@ -28,12 +27,10 @@ export function SplashFrame({ language, state }: SplashFrameProps) {
       // What the inline script of the head does (`splashScript` of markup.ts) when a script of
       // the page does not load.
       element.setAttribute("data-failed", "");
-      const line = element.querySelector(".splash-status");
-      if (line) line.textContent = strings.splash.appDidNotLoad;
       return;
     }
     if (state !== "start") element.setAttribute("data-live", "");
-    paintSplash(element, SPLASH_STATES[state], strings);
+    paintSplash(element, SPLASH_STATES[state], uiStrings(language));
     if (state === "done") endSplash(element);
   };
   return <div id="splash" lang={language} ref={paint} />;

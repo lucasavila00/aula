@@ -25,9 +25,12 @@
 import { useParams } from "@tanstack/react-router";
 import { useSelector } from "@tanstack/react-store";
 import { shallow } from "@tanstack/store";
+import { Button } from "@cloudflare/kumo";
 import { useRef } from "react";
 
-import { PAGE_FOCUS } from "../focus.ts";
+import { Icon } from "aula-ui/icon";
+
+import { PAGE_PART } from "../focus.ts";
 import { type SlideRef, slideRefs } from "../slide-text.ts";
 
 import { waitText } from "../view.ts";
@@ -86,10 +89,10 @@ export function Slides({ shell }: { shell: Pick<Shell, SlidesViewShell> }) {
   const afterChapter = groupChapters.find((chapter) => chapter > current.chapter);
   return (
     <div
-      className={`pr-gutter-right pb-end-6 pl-gutter-left medium:mx-auto medium:w-(--aula-column) medium:px-0 wide:col-start-1 wide:row-start-1 wide:w-full wide:pt-aula-6 wide:pr-aula-6 wide:pl-wide-left ${PAGE_FOCUS}`}
+      className={`max-medium:portrait:sticky max-medium:portrait:top-0 max-medium:portrait:z-5 max-wide:bg-kumo-base medium:mx-auto medium:w-(--aula-column) wide:col-start-1 wide:row-start-1 wide:self-center ${PAGE_PART}`}
     >
       <section
-        className="slides mx-auto w-full wide:max-w-none"
+        className="slides mx-auto flex w-full flex-col gap-3 columns:max-w-[calc((100dvh_-_88px)*var(--aula-ratio,16/9))]"
         aria-label={shell.strings.views.slides}
         data-slide={current.id}
         data-settled={settled ?? ""}
@@ -106,7 +109,7 @@ export function Slides({ shell }: { shell: Pick<Shell, SlidesViewShell> }) {
         }}
       >
         <div
-          className="slides-frame relative mt-aula-3 aspect-video w-full touch-none wide:mx-auto wide:w-auto wide:max-w-[calc((100dvh_-_280px)*var(--aula-ratio,16/9))]"
+          className="slides-frame relative aspect-video w-full touch-none overflow-hidden bg-stage medium:rounded-lg"
           aria-busy={waiting == null ? undefined : true}
         >
           <canvas
@@ -136,26 +139,26 @@ export function Slides({ shell }: { shell: Pick<Shell, SlidesViewShell> }) {
           </span>
         )}
         {embed ? (
-          <p className="embed-note mt-aula-2 text-body text-page-fg-2">{shell.strings.slides.embedNote}</p>
+          <p className="embed-note m-0 text-kumo-subtle max-medium:px-4">{shell.strings.slides.embedNote}</p>
         ) : null}
-        <div className="slides-controls mt-aula-3 flex w-full items-center gap-aula-2 wide:mx-auto wide:w-auto wide:max-w-[calc((100dvh_-_280px)*var(--aula-ratio,16/9))]">
-          <button
-            type="button"
-            className="previous-slide flex h-control w-control shrink-0 cursor-pointer items-center justify-center rounded-round border border-page-line text-title font-semibold text-page-fg hover:bg-page-hover disabled:cursor-default disabled:opacity-40"
+        <div className="slides-controls flex items-center gap-2 max-medium:px-4 max-medium:pb-3">
+          <Button
+            variant="secondary"
+            shape="square"
+            icon={<Icon name="caret-left" className="size-4" />}
+            className="previous-slide max-wide:size-11"
             disabled={index === 0}
             aria-label={shell.strings.slides.previous}
             onClick={() => {
               step(-1);
             }}
-          >
-            ‹
-          </button>
+          />
           <div
             className="slide-dots flex min-w-0 flex-1 items-center justify-center gap-aula-2"
             data-current-chapter={current.chapter}
           >
             {beforeChapter == null ? null : (
-              <span className="slide-chapter-before hidden shrink-0 text-row text-page-fg-2 max-medium:block">
+              <span className="slide-chapter-before hidden shrink-0 text-kumo-subtle tabular-nums max-medium:block">
                 {beforeChapter}
               </span>
             )}
@@ -164,7 +167,7 @@ export function Slides({ shell }: { shell: Pick<Shell, SlidesViewShell> }) {
               return (
                 <span
                   key={group.chapter}
-                  className={`slide-dots-group flex flex-none items-center ${
+                  className={`slide-dots-group flex flex-initial items-center ${
                     groupIndex > 0 ? "ml-aula-2" : ""
                   } ${currentGroup ? "max-medium:min-w-0 max-medium:flex-[1_1_auto] max-medium:justify-center" : "max-medium:hidden"}`}
                   data-chapter={group.chapter}
@@ -176,7 +179,7 @@ export function Slides({ shell }: { shell: Pick<Shell, SlidesViewShell> }) {
                       <button
                         key={slide.id}
                         type="button"
-                        className={`slide-dot group flex h-control min-w-4 flex-[0_1_20px] cursor-pointer items-center justify-center border-0 bg-transparent p-0 ${
+                        className={`slide-dot group flex h-control min-w-2.5 flex-[0_1_20px] cursor-pointer items-center justify-center border-0 bg-transparent p-0 ${
                           currentGroup ? "max-medium:max-w-6 max-medium:min-w-3 max-medium:flex-[1_1_0]" : ""
                         }`}
                         data-slide={slide.id}
@@ -204,22 +207,22 @@ export function Slides({ shell }: { shell: Pick<Shell, SlidesViewShell> }) {
               );
             })}
             {afterChapter == null ? null : (
-              <span className="slide-chapter-after hidden shrink-0 text-row text-page-fg-2 max-medium:block">
+              <span className="slide-chapter-after hidden shrink-0 text-kumo-subtle tabular-nums max-medium:block">
                 {afterChapter}
               </span>
             )}
           </div>
-          <button
-            type="button"
-            className="next-slide flex h-control w-control shrink-0 cursor-pointer items-center justify-center rounded-round border border-page-line text-title font-semibold text-page-fg hover:bg-page-hover disabled:cursor-default disabled:opacity-40"
+          <Button
+            variant="secondary"
+            shape="square"
+            icon={<Icon name="caret-right" className="size-4" />}
+            className="next-slide max-wide:size-11"
             disabled={index === slides.length - 1}
             aria-label={shell.strings.slides.next}
             onClick={() => {
               step(1);
             }}
-          >
-            ›
-          </button>
+          />
         </div>
       </section>
     </div>

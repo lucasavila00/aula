@@ -1,4 +1,4 @@
-import { chaptersTab, videosTab } from "../test.ts";
+import { chaptersTab, openPlaylist, playlistItems } from "../test.ts";
 import { expect, test } from "@playwright/test";
 import { fastNarrators } from "../fast-narrator.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
@@ -50,8 +50,8 @@ test("while a chapter plays, the page writes its DOM only when something that sh
   test.setTimeout(4 * 60_000);
   await fakeNarrator(page, fastNarrators, SPEAK_MS);
   await page.goto("/a-long-music-video/");
-  await videosTab(page);
-  await page.getByRole("list", { name: "Videos" }).getByRole("button", { name: VIDEO }).click();
+  await openPlaylist(page);
+  await playlistItems(page).filter({ hasText: VIDEO }).click();
   const main = page.locator("main");
   await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
   await expect(page.locator(".controls .captions")).toHaveAttribute("aria-pressed", "true");

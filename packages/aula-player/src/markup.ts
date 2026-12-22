@@ -1,8 +1,8 @@
 // The page's markup, the same in `aula dev` and on a site (#1039): `main` with the player, the one
 // island of the page that is not React (#1281). React renders the view of the URL and the side
-// column beside it in `main` (src/pages/), and the settings menu, the dialog of the voices and
-// the Info dialog in the player box, through a portal (src/pages/settings.tsx), from the tables
-// of settings.ts. The classes of the markup are Tailwind's, from the tokens of the one stylesheet
+// column beside it in `main` (src/pages/), and the settings menu in the player box, through a portal
+// (src/pages/settings.tsx), from the tables of settings.ts. The dialogs (src/pages/dialogs.tsx) go into
+// `.dialogs`: it is in the player box, so they show in full screen. The classes of the markup are Tailwind's, from the tokens of the one stylesheet
 // (#2156).
 //
 // The player is the banner of a picked voice that is not the initial narrator
@@ -12,11 +12,11 @@
 // center buttons of touch, the control bar (the seek bar with its ready parts, the part that is
 // being made and the label of a place, then a row of buttons with the settings button, the aula
 // link (aula's mark, #1532) and full screen), the player's own context menu (whose item opens
-// the Info dialog, as the Info row of the settings menu does), and the "Next" button at the end
-// of a video.
+// the Info dialog, as the Info row of the settings menu does), the "Next" button at the end
+// of a video, and the box of the dialogs.
 
 import { iconHtml } from "aula-ui/icon";
-import { PLAYER_FOCUS } from "./focus.ts";
+import { PAGE_PART, PLAYER_FOCUS } from "./focus.ts";
 import type { UiStrings } from "./ui-catalog/index.ts";
 
 /** The homepage of aula, where the aula link of the bar goes: the one URL that the viewer UI links
@@ -41,7 +41,7 @@ const WAITS =
 export function markup(strings: UiStrings): string {
   const controls = strings.controls;
   return `
-    <main data-build="idle" data-playback="idle" class="group/main relative flex min-h-dvh flex-col [--aula-ratio:16/9] [--aula-column:min(100%_-_48px,(100dvh_-_var(--aula-space-4))*var(--aula-ratio))] medium:pt-aula-4 wide:grid wide:min-h-dvh wide:grid-cols-[minmax(0,1fr)_360px] wide:pt-0 wide:[--aula-control:40px] wide:[--aula-seek-row:16px] wide:[--aula-seek-head:12px] wide:[--aula-column:min(100%_-_24px,100dvh*var(--aula-ratio))] short:block short:pt-0 print:[&:not([data-view=video])]:block">
+    <main data-build="idle" data-playback="idle" class="group/main relative flex min-h-dvh flex-col max-wide:[&:not([data-view=list])]:bg-page-bg [--aula-ratio:16/9] [--aula-column:min(100%_-_48px,(100dvh_-_var(--aula-space-4))*var(--aula-ratio))] medium:pt-aula-4 wide:grid wide:min-h-dvh wide:grid-cols-[minmax(0,1fr)_360px] wide:pt-0 wide:[--aula-control:40px] wide:[--aula-seek-row:16px] wide:[--aula-seek-head:12px] wide:[--aula-column:min(100%_-_24px,100dvh*var(--aula-ratio))] short:block short:pt-0 short:data-[view=article]:flex print:[&:not([data-view=video])]:block">
       <div class="player group/player relative z-5 grid grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] overflow-hidden rounded-lg bg-stage text-fg max-medium:rounded-none max-medium:portrait:sticky max-medium:portrait:top-0 medium:mx-auto medium:w-(--aula-column) wide:col-start-1 wide:row-start-1 wide:self-center short:m-0 short:h-dvh short:w-screen short:rounded-none [&:fullscreen]:m-0 [&:fullscreen]:h-screen [&:fullscreen]:w-screen [&:fullscreen]:rounded-none [&:fullscreen[data-controls=hidden]]:cursor-none ${PLAYER_FOCUS}" data-controls="shown" data-input="mouse">
         <div class="recommend col-start-1 row-start-1 flex flex-wrap items-center gap-aula-2 bg-bar px-aula-3 py-aula-2 text-[0.9rem]" role="status" hidden>
           <p class="recommend-text m-0 flex-1 max-medium:basis-full"></p>
@@ -106,6 +106,7 @@ export function markup(strings: UiStrings): string {
           <button class="block min-h-control w-full cursor-pointer border-0 bg-transparent px-aula-4 text-left text-inherit hover:bg-menu-hover focus-visible:-outline-offset-2 focus-visible:bg-menu-hover" type="button" role="menuitem" aria-haspopup="dialog">${controls.info}</button>
         </div>
         <button class="next absolute bottom-[calc(var(--aula-bar-height)_+_var(--aula-space-4))] right-aula-4 z-6 col-start-1 row-start-2 cursor-pointer rounded-m border-0 bg-page-bg px-aula-4 py-aula-2 font-semibold text-page-fg hover:bg-accent-soft" hidden></button>
+        <div class="dialogs absolute z-20 ${PAGE_PART}"></div>
       </div>
     </main>
 `;

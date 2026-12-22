@@ -130,7 +130,6 @@ function fakePlatform() {
 async function articleOn(fake: ReturnType<typeof fakePlatform>): Promise<TestPage> {
   const page = await openPage("intro/article/", { intro: LOADED }, undefined, [], "en", fake.platform);
   showSync(() => {
-    page.page.siteTitle("Course");
     page.page.videos(COURSE);
     page.page.pick("intro");
     page.page.chapters(
@@ -155,9 +154,7 @@ function nextRendered(router: TestPage["router"]): Promise<void> {
 /** Clicks the Views link to `href` and waits for its navigation to render. */
 async function clickView(router: TestPage["router"], href: string): Promise<void> {
   const rendered = nextRendered(router);
-  document
-    .querySelector(`nav[aria-label="Views"] a[href="${href}"]`)
-    ?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+  document.querySelector(`.views a[href="${href}"]`)?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
   await rendered;
 }
 

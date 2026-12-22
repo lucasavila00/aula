@@ -46,6 +46,26 @@ test("only the player full reaches the read of aula-voice's weight file, with a 
   expect(reached("lite.html")).not.toContain(WEIGHTS);
 });
 
+/** The manifest keys of each chunk that the page `page` loads at its start: its static imports. */
+function started(page: string): Set<string> {
+  const found = new Set<string>();
+  const visit = (key: string): void => {
+    if (found.has(key)) return;
+    found.add(key);
+    for (const next of manifest[key]?.imports ?? []) visit(next);
+  };
+  visit(page);
+  return found;
+}
+
+test("no page loads the file of the dialogs at its start: it comes when the viewer opens the menu", () => {
+  const dialogs = "src/pages/dialogs.tsx";
+  for (const page of ["index.html", "lite.html"]) {
+    expect(reached(page)).toContain(dialogs);
+    expect(started(page)).not.toContain(dialogs);
+  }
+});
+
 test("the player lite, the licenses and the service worker have the hash of their bytes in their names, and the build gives the names", () => {
   const files = readdirSync(SITE, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile())

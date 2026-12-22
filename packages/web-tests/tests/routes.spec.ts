@@ -4,7 +4,7 @@ import { expect, test } from "@playwright/test";
 import { fastNarrators } from "../fast-narrator.ts";
 import { BASE_PATH } from "../sites.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
-import { waitForPage } from "../test.ts";
+import { playlistItems, views, waitForPage } from "../test.ts";
 
 // The URL of each video (#904), on the site of fixtures/series that `aula build --base` made,
 // served under a base path (sites.ts). The site is one app (#1281): a click in the list puts the
@@ -22,52 +22,44 @@ test.beforeEach(async ({ page }) => {
 
 // The views of a video (#1260, #1261): the switch of a video whose theme turns its article off is
 // gone. The switch moves themselves are in deep-links.spec.ts.
-const views = (page: Page) => page.getByRole("navigation", { name: "Views" });
 
-test("the root of a root series is the page of the series: no trail, its list, Play; All videos of the player goes back to it", async ({
+test("the root of a root series is the page of the series: no link up, its list, Play; the link up of a video goes back to it", async ({
   page,
 }) => {
   await page.goto("");
-  const series = page.locator(".series-page");
+  const series = page.locator(".playlist-page");
   await expect(series.getByRole("heading", { level: 1 })).toHaveText("Series");
   await expect(page.locator("main")).toHaveAttribute("data-view", "list");
   await expect(page.locator("main > .player")).toBeHidden();
-  await expect(series.locator(".trail")).toHaveCount(0);
+  await expect(series.locator(".up-link")).toHaveCount(0);
   await expect(series.locator(".counts")).toHaveText("2 videos · 2 chapters");
-  // The draft (wip) is not in the list; the series is the only one: no next series.
+  // The draft (wip) is not in the list; the series is the only one: no next playlist.
   await expect(series.locator("ol.videos .item")).toHaveCount(2);
   await expect(series.locator("ol.videos .item").nth(0)).toHaveAttribute("data-id", "start-here");
   await expect(series.locator("ol.videos .item").nth(1)).toHaveAttribute("data-id", "next-steps");
-  await expect(series.locator(".next-series")).toHaveCount(0);
-  await series.locator(".play").click();
+  await expect(series.locator(".next-playlist")).toHaveCount(0);
+  await series.locator(".play-first").click();
   await expect(page).toHaveURL((url) => url.pathname === `${BASE_PATH}start-here/`);
   await expect(page.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
-  await page.locator(".all-videos").click();
+  await page.locator(".up-link").click();
   await expect(page).toHaveURL((url) => url.pathname === BASE_PATH);
-  await expect(page.locator(".series-page h1")).toHaveText("Series");
+  await expect(page.locator(".playlist-page h1")).toHaveText("Series");
   await expect(page.locator("main")).toHaveAttribute("data-playback", "paused");
 });
 
-test("the article has the playlist box of the player, open: its header closes the list and opens it with the focus on the current video, and a video with no article opens its player", async ({
+test("the article, the slides and the Markdown have the link up to the page of the playlist, and no list of its videos", async ({
   page,
 }) => {
-  await page.goto("start-here/article/");
-  const header = page.locator(".playlist .series");
-  await expect(header.locator(".series-name")).toHaveText("Series");
-  await expect(header.locator(".video-meta")).toHaveText("Video 1 of 2");
-  const list = page.getByRole("list", { name: "Videos" });
-  await expect(header).toHaveAttribute("aria-expanded", "true");
-  await expect(list).toBeVisible();
-  await expect(page.getByRole("list", { name: "Chapters" })).toBeVisible();
-  await header.click();
-  await expect(header).toBeFocused();
-  await expect(list).toBeHidden();
-  await header.click();
-  await expect(header).toHaveAttribute("aria-expanded", "true");
-  const current = list.getByRole("link", { name: "1. Start Here" });
-  await expect(current).toHaveAttribute("aria-current", "page");
-  await expect(current).toBeFocused();
-  await list.getByRole("link", { name: "2. Next Steps" }).click();
+  for (const path of ["start-here/article/", "start-here/slides/", "start-here/article/#markdown"]) {
+    await page.goto(path);
+    const up = page.locator(".side .up-link");
+    await expect(up, path).toHaveText("Series");
+    await expect(page.getByRole("list", { name: "Videos" }), path).toHaveCount(0);
+    await up.click();
+    await expect(page).toHaveURL((url) => url.pathname === BASE_PATH);
+    await expect(playlistItems(page)).toHaveCount(2);
+  }
+  await playlistItems(page).filter({ hasText: "Next Steps" }).click();
   await expect(page).toHaveURL((url) => url.pathname === `${BASE_PATH}next-steps/`);
 });
 
@@ -75,16 +67,16 @@ test("a chapter of the article moves to its section and puts its hash in the URL
   page,
 }) => {
   await page.goto("start-here/article/");
-  const chapters = page.getByRole("list", { name: "Chapters" });
+  const chapters = page.getByRole("navigation", { name: "Chapters" });
   await chapters.getByRole("link", { name: "1. A dot appears" }).click();
   await expect(page).toHaveURL((url) => url.pathname === `${BASE_PATH}start-here/article/` && url.hash === "#c1");
   await expect(page.locator("#c1")).toBeInViewport();
   await expect(chapters.getByRole("link", { name: "1. A dot appears" })).toHaveAttribute("aria-current", "page");
-  await expect(views(page).getByRole("link", { name: "Article" })).toHaveAttribute("aria-current", "page");
+  await expect(views(page).getByRole("tab", { name: "Article" })).toHaveAttribute("aria-current", "page");
   await page.goBack();
   await expect(page).toHaveURL((url) => url.pathname === `${BASE_PATH}start-here/article/` && url.hash === "");
   await chapters.getByRole("link", { name: "1. A dot appears" }).click();
-  await views(page).getByRole("link", { name: "Video" }).click();
+  await views(page).getByRole("tab", { name: "Video" }).click();
   await expect(page).toHaveURL((url) => url.pathname === `${BASE_PATH}start-here/` && url.hash === "");
 });
 
@@ -126,7 +118,7 @@ async function backKeepsScroll(
     })
     .toBe(true);
   const scrolled = await top();
-  const video = views(page).getByRole("link", { name: "Video" });
+  const video = views(page).getByRole("tab", { name: "Video" });
   await video.dispatchEvent("click");
   await expect(page).toHaveURL((url) => url.pathname === `${BASE_PATH}start-here/`);
   await page.goBack();
@@ -144,12 +136,14 @@ test("on a phone, a wheel over the chapter list of the article scrolls the page,
 }) => {
   // The side column is above the article: its chapter list is a part of the page, not a box with
   // its own scroll that keeps the wheel. A short scroll keeps the links of the views in view.
-  await backKeepsScroll(
-    page,
-    { width: 390, height: 600 },
-    (p) => p.locator(".side").getByRole("list", { name: "Chapters" }),
-    40,
-  );
+  const button = page.locator(".side .chapters-button");
+  await backKeepsScroll(page, { width: 390, height: 500 }, () => button, 40);
+  await button.click();
+  const list = page.locator(".side").getByRole("navigation", { name: "Chapters" });
+  await list.hover();
+  const before = await page.evaluate(() => window.scrollY);
+  await page.mouse.wheel(0, 60);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(before + 30);
 });
 
 test("a link into the article shows the text of that paragraph first on load, its still below the text, and the text does not move when the still is painted (#1265)", async ({
@@ -229,10 +223,10 @@ test("a video whose theme turns the article off has a switch with Video and Slid
   page,
 }) => {
   await page.goto("next-steps/");
-  await expect(page.locator(".video-title")).toHaveText("2. Next Steps", { timeout: 60_000 });
-  await expect(views(page).getByRole("link", { name: "Video" })).toBeVisible();
-  await expect(views(page).getByRole("link", { name: "Slides" })).toBeVisible();
-  await expect(views(page).getByRole("link", { name: "Article" })).toHaveCount(0);
+  await expect(page.locator(".video-title")).toHaveText("Next Steps", { timeout: 60_000 });
+  await expect(views(page).getByRole("tab", { name: "Video" })).toBeVisible();
+  await expect(views(page).getByRole("tab", { name: "Slides" })).toBeVisible();
+  await expect(views(page).getByRole("tab", { name: "Article" })).toHaveCount(0);
 });
 
 /** Waits until the slide `id` is settled (painted live on the canvas). */
@@ -318,9 +312,14 @@ test("the slides of a video: a cold link to a paragraph lands settled on it, its
       let above = 0;
       let dark = 0;
       let gold = 0;
+      // The frame has round corners of 12 px: the light page shows in them, not the picture. Each
+      // other pixel counts.
+      const inCorner = (x: number, y: number): boolean =>
+        Math.min(x, copy.width - 1 - x) < 12 && Math.min(y, copy.height - 1 - y) < 12;
       // Two pixels in from every edge: the screenshot carries the canvas's own border there.
       for (let y = 2; y < copy.height - 2; y++) {
         for (let x = 2; x < copy.width - 2; x++) {
+          if (inCorner(x, y)) continue;
           const at = (y * copy.width + x) * 4;
           const r = data[at] ?? 0;
           const g = data[at + 1] ?? 0;
@@ -358,7 +357,7 @@ test("the slides: Previous, the keys, Home and the progress dots move between sl
 }) => {
   await page.goto("start-here/");
   await expect(page.locator("main > .player")).toBeVisible();
-  await views(page).getByRole("link", { name: "Slides" }).click();
+  await views(page).getByRole("tab", { name: "Slides" }).click();
   await settled(page, "c0");
   await expect(page).toHaveURL((url) => url.pathname === `${BASE_PATH}start-here/slides/`);
   await slides(page).getByRole("button", { name: "Next slide" }).click();
@@ -474,8 +473,10 @@ test("the slides controls are one row under the frame at the wide, medium and ph
     expect(Math.abs(controls.x - frame.x)).toBeLessThanOrEqual(2);
     expect(Math.abs(controls.width - frame.width)).toBeLessThanOrEqual(2);
     // Next ends at the frame's right edge: it is under the frame, not in the side column
-    // (in the wide layout the side column is the 360 px at the right of the viewport).
-    expect(Math.abs(nextControl.x + nextControl.width - (frame.x + frame.width))).toBeLessThanOrEqual(2);
+    // (in the wide layout the side column is the 360 px at the right of the viewport). On a phone the
+    // frame has no space beside it, and the row has 16 px.
+    const beside = size.width < 600 ? 16 : 0;
+    expect(Math.abs(nextControl.x + nextControl.width + beside - (frame.x + frame.width))).toBeLessThanOrEqual(2);
     if (size.width >= 1100) {
       expect(nextControl.x + nextControl.width).toBeLessThanOrEqual(size.width - 360 + 2);
     }
@@ -593,7 +594,7 @@ test("toggling the views away and back while its chapter is still drawing (#1386
   );
   const clickView = async (ending: string): Promise<void> => {
     await page.evaluate((hrefEnding) => {
-      document.querySelector<HTMLAnchorElement>(`nav[aria-label="Views"] a[href$="${hrefEnding}"]`)?.click();
+      document.querySelector<HTMLAnchorElement>(`.views a[href$="${hrefEnding}"]`)?.click();
     }, ending);
   };
   await clickView("start-here/");
@@ -604,9 +605,9 @@ test("toggling the views away and back while its chapter is still drawing (#1386
   await expect(slides(page).locator("canvas")).toBeVisible();
   // And once more, settled this time: away to the article and back, the new page gives its
   // (new) canvas to the same render worker and paints again.
-  await views(page).getByRole("link", { name: "Article" }).click();
+  await views(page).getByRole("tab", { name: "Article" }).click();
   await expect(page.locator("main")).toHaveAttribute("data-view", "article");
-  await views(page).getByRole("link", { name: "Slides" }).click();
+  await views(page).getByRole("tab", { name: "Slides" }).click();
   await settled(page, "c0");
   await expect(page.locator(".crash")).toHaveCount(0);
   await expect(slides(page).locator("canvas")).toBeVisible();

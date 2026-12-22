@@ -22,7 +22,7 @@ import { Link } from "aula-inertia/react";
 
 import type { CloudInertiaCapability } from "./capabilities.ts";
 import { pageLink } from "./links.ts";
-import { SURFACE } from "./surface.ts";
+import { SURFACE } from "aula-ui/surface";
 
 const STATE: { readonly [State in VideoChange["state"]]: string } = {
   new: "new",

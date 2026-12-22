@@ -8,7 +8,7 @@ import { fakeNarrator } from "../narrator-swap.ts";
 import { manifestUrl, playerChunk } from "../site-names.ts";
 import { fileHeaders, sendFile, siteServer } from "../site-server.ts";
 import { PAGES_SITE } from "../sites.ts";
-import { test, videosTab } from "../test.ts";
+import { openPlaylist, playlistItems, test, views } from "../test.ts";
 
 // A site gets a new version while a page of it is open (ADR 43): the files of the old version are
 // not on the server any more. The page loads again when it must, and only then.
@@ -118,14 +118,14 @@ for (const change of ["player", "video"] as const) {
     await page.goto(`${site.url}${VIDEO}/`);
     await built(page);
     // With the same version, a move is no load.
-    await page.getByRole("navigation", { name: "Views" }).getByRole("link", { name: "Slides" }).click();
+    await views(page).getByRole("tab", { name: "Slides" }).click();
     await expect(page).toHaveURL(`${site.url}${VIDEO}/slides/`);
-    await page.getByRole("navigation", { name: "Views" }).getByRole("link", { name: "Video" }).click();
+    await views(page).getByRole("tab", { name: "Video" }).click();
     await expect(page.locator("main > .player")).toBeVisible();
     expect(loads()).toBe(1);
     site.deploy();
-    await videosTab(page);
-    await page.locator("nav ol button", { hasText: "A Second Music Video" }).first().click();
+    await openPlaylist(page);
+    await playlistItems(page).filter({ hasText: "A Second Music Video" }).first().click();
     await expect.poll(loads, { timeout: 30_000 }).toBe(2);
     await expect(page).toHaveURL((url) => url.pathname === `/${OTHER}/`);
     await built(page);
@@ -200,10 +200,10 @@ test("a video that is paused stays paused at its time when the page loads again"
   await page.getByRole("slider", { name: "Seek" }).fill("5");
   await expect.poll(() => seconds(page)).toBe(5);
   site.deploy();
-  await page.getByRole("navigation", { name: "Views" }).getByRole("link", { name: "Slides" }).click();
+  await views(page).getByRole("tab", { name: "Slides" }).click();
   await expect.poll(loads, { timeout: 30_000 }).toBe(2);
   await expect(page).toHaveURL(`${site.url}${VIDEO}/slides/?t=5.0`);
-  await page.getByRole("navigation", { name: "Views" }).getByRole("link", { name: "Video" }).click();
+  await views(page).getByRole("tab", { name: "Video" }).click();
   await built(page);
   await expect.poll(() => seconds(page)).toBe(5);
   await expect(main(page)).toHaveAttribute("data-playback", "paused");

@@ -4,11 +4,11 @@ import type { VoiceChoice } from "aula-voice";
 import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, expect, test } from "vitest";
+import { afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
 
 import { pageShell } from "../fixtures/page.ts";
 import { markup } from "../../src/markup.ts";
-import { PlayerDialogs } from "../../src/pages/settings.tsx";
+import { PlayerControls } from "../../src/pages/settings.tsx";
 import { readSettings, SETTINGS, type SettingStore, type VideoTheme } from "../../src/settings.ts";
 import { focusPlayer, Page } from "../../src/view.ts";
 import type { LockWindow } from "../../src/fill-screen.ts";
@@ -71,8 +71,6 @@ const fakeEdge = (settings: SettingStore) => {
   const clock = { now: 0 };
   /** The calls of the player: "toggle", and "jump <seconds>". */
   const player: string[] = [];
-  /** The targets of the focus in the side column (React moves the focus there). */
-  const focused: string[] = [];
   /** The window of the orientation lock: a phone held upright with no lock method, by default. */
   const window: { current: LockWindow } = {
     current: { innerWidth: 360, innerHeight: 740, screen: { orientation: { type: "portrait-primary" } } },
@@ -109,7 +107,7 @@ const fakeEdge = (settings: SettingStore) => {
       calls.push(`tune ${JSON.stringify(tuning)}`);
     },
   };
-  return { outside, calls, downloads, timers, levels, screen, clock, player, focused, window };
+  return { outside, calls, downloads, timers, levels, screen, clock, player, window };
 };
 type Fake = ReturnType<typeof fakeEdge>;
 
@@ -147,13 +145,13 @@ afterEach(() => {
 
 /** Renders the settings menu and its dialogs (src/pages/settings.tsx) with `props` on the page, in
  * the player box, as the app's React part does. No provider: the props carry the shell. */
-const mountDialogs = (props: Parameters<typeof PlayerDialogs>[0]): void => {
+const mountDialogs = (props: Parameters<typeof PlayerControls>[0]): void => {
   const container = document.createElement("div");
   document.body.append(container);
   mounted = createRoot(container);
   const root = mounted;
   flushSync(() => {
-    root.render(createElement(PlayerDialogs, props));
+    root.render(createElement(PlayerControls, props));
   });
 };
 
@@ -190,11 +188,8 @@ const open = (
     jump: (seconds) => {
       fake.player.push(`jump ${String(seconds)}`);
     },
-    sideFocus: (target) => {
-      fake.focused.push(target);
-    },
     // The page's own focus in the player: React commits the new state, then the element gets it.
-    playerFocus: (target) => {
+    focus: (target) => {
       focusPlayer(dom.player, target);
     },
   });
@@ -216,7 +211,7 @@ const open = (
   // Only the shell that the dialogs declare.
   mountDialogs({
     shell: {
-      mounts: { main, player: dom.player },
+      mounts: { main, player: dom.player, dialogs: dom.player.querySelector<HTMLElement>(".dialogs") ?? main },
       strings: uiStrings("en"),
       build: { voice: createStore<string | null | undefined>("aula/george") },
       ui: { state: ui.store, send },
@@ -273,12 +268,32 @@ const menuRow = (id: string): { value: string | null | undefined; choice: string
   value: document.body.querySelector(`[data-open=${id}] .value`)?.textContent,
   choice: document.body.querySelector(`[data-open=${id}]`)?.getAttribute("data-choice"),
 });
+const settingsButton = (): HTMLElement => document.body.querySelector<HTMLElement>(".settings-button") ?? document.body;
+/** The open dialog of the player: the voices or Info. A dialog that closes stays for its transition. */
+const dialog = (): HTMLElement | null | undefined =>
+  document.body.querySelector<HTMLElement>(".dialogs [role=dialog]:not([data-closed])");
+/** Escape in the open dialog. */
+const escape = (): void => {
+  flushSync(() => {
+    dialog()?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+  });
+};
+/** The list of the dialog of the voices: the Narrator row opens it when it is closed. */
+const voicesList = (): HTMLElement => {
+  if (dialog() == null) {
+    settingsButton().click();
+    menuItem("narrator").click();
+  }
+  const list = dialog()?.querySelector<HTMLElement>(".voices-list");
+  if (list == null) throw new Error("the dialog of the voices is not open");
+  return list;
+};
 /** The row of the dialog of the voices whose name is `name`. */
 const voiceRow = (name: string): HTMLElement =>
-  document.body.querySelector<HTMLElement>(`.voices-list [aria-label="${name}"]`) ?? document.body;
+  voicesList().querySelector<HTMLElement>(`[aria-label="${name}"]`) ?? document.body;
 /** The name of the current row of the dialog. */
 const currentVoice = (): string | null | undefined =>
-  document.body.querySelector(".voices-list [aria-current=true]")?.getAttribute("aria-label");
+  voicesList().querySelector("[aria-current=true]")?.getAttribute("aria-label");
 const toast = (): string | null | undefined => document.body.querySelector(".voice-toast")?.textContent;
 const banner = (): HTMLElement => document.body.querySelector<HTMLElement>(".recommend") ?? document.body;
 /** The result of a download that the test ended goes to the UI: through its `then`, a
@@ -286,6 +301,17 @@ const banner = (): HTMLElement => document.body.querySelector<HTMLElement>(".rec
 const settled = async (): Promise<void> => {
   for (let hop = 0; hop < 10; hop += 1) await Promise.resolve();
 };
+
+// The file of the dialogs loads with the first menu: after it, a dialog opens at the click.
+beforeAll(async () => {
+  open(fakeEdge(memory()), null);
+  settingsButton().click();
+  menuItem("narrator").click();
+  await vi.waitFor(() => {
+    if (dialog() == null) throw new Error("the dialog of the voices is not open");
+  });
+  unmountDialogs();
+});
 
 test("a click on the captions button keeps the viewer's value, even the video's own; 'Auto: the video's value' removes its key", () => {
   const store = memory();
@@ -587,7 +613,7 @@ const pageOn = (settings: SettingStore): Page => {
   return page;
 };
 
-test("the keys: Down from the Captions row is the Narrator row; it opens the dialog on the voice of the setting; Escape gives the focus back", () => {
+test("the keys: Down from the Captions row is the Narrator row; it opens the dialog of the voices in the player box; Escape and a pick close it", () => {
   const store = memory();
   const page = pageOn(store);
   page.send({
@@ -602,19 +628,15 @@ test("the keys: Down from the Captions row is the Narrator row; it opens the dia
   expect(document.activeElement).toBe(row);
   expect(row?.getAttribute("aria-label")).toBe("Narrator: Auto · Maeve");
   row?.click();
-  const dialog = document.body.querySelector("dialog");
-  expect(dialog?.open).toBe(true);
+  expect(dialog()?.closest(".player")).toBe(page.box);
   expect(page.settings.getAttribute("aria-expanded")).toBe("false");
-  expect(document.activeElement?.getAttribute("aria-label")).toBe("Use initial (Maeve)");
-  // Escape: the browser closes the dialog.
-  dialog?.close();
+  expect(currentVoice()).toBe("Use initial (Maeve)");
+  escape();
   expect(page.ui.state.dialog).toBe(false);
-  expect(document.activeElement).toBe(page.settings);
-  // A pick closes the dialog, and gives the focus back to the settings button.
-  row?.click();
+  expect(dialog()).toBeNull();
+  // A pick closes the dialog.
   voiceRow("George (male)").click();
-  expect(dialog?.open).toBe(false);
-  expect(document.activeElement).toBe(page.settings);
+  expect(dialog()).toBeNull();
 });
 
 /** A caption block of `text` from second `at` to the next, with no word times. */
@@ -722,7 +744,6 @@ test("'Use George' shows under the indicator while the player waits for a slow v
   expect(slow?.hidden).toBe(true);
 });
 
-const settingsButton = (): HTMLElement => document.body.querySelector<HTMLElement>(".settings-button") ?? document.body;
 const focused = (): string | null | undefined =>
   document.activeElement === settingsButton() ? "settings" : document.activeElement?.getAttribute("data-item");
 const press = (key: string): void => {
@@ -811,15 +832,14 @@ test("Left goes back to the row of the submenu; Up on the settings button opens 
   expect(settingsButton().getAttribute("aria-expanded")).toBe("false");
 });
 
-test("the Narrator row closes the menu and opens the dialog of the voices, with the focus on the voice of the setting", () => {
+test("the Narrator row closes the menu and opens the dialog of the voices, whose current row is the voice of the setting", () => {
   const store = memory();
   store.setItem(SETTINGS.narrator.key, '{"_tag":"picked","narrator":"phonon/hugh"}');
   open(fakeEdge(store), null);
   settingsButton().click();
   menuItem("narrator").click();
-  expect(document.body.querySelector("dialog")?.open).toBe(true);
   expect(settingsButton().getAttribute("aria-expanded")).toBe("false");
-  expect(document.activeElement?.getAttribute("aria-label")).toBe("Hugh (male)");
+  expect(currentVoice()).toBe("Hugh (male)");
 });
 
 /** The voice of each row of the dialog of the voices ("" is "Use initial"). */
@@ -829,7 +849,7 @@ const rows = (): (string | null | undefined)[] =>
 test("without a host the Narrator dialog opens for a live voice", () => {
   const ui = open(fakeEdge(memory()), null, ["aula/george"]);
   ui.send({ type: "video", name: "host", theme: themeOf("cloud-custom/name") });
-  expect(document.body.querySelector<HTMLDialogElement>("dialog.voices")?.open).toBe(true);
+  expect(dialog()).not.toBeNull();
   expect(rows()).toEqual(["aula/george"]);
   voiceRow("George (male)").click();
   expect(ui.state.dialog).toBe(false);
@@ -861,42 +881,20 @@ test("a site of aula build --copy-cdn lists only the voices it bundles in the di
   expect(rows()).toContain("phonon/maeve");
 });
 
-test("the dialog of the voices stays open when its opening moves the focus into it at once, as a browser does (focusin during showModal)", () => {
-  const ui = open(fakeEdge(memory()), null);
-  const dialog = document.body.querySelector<HTMLDialogElement>("dialog.voices");
-  if (!dialog) throw new Error("no dialog of the voices");
-  const show = dialog.showModal.bind(dialog);
-  dialog.showModal = () => {
-    show();
-    dialog.querySelector("button")?.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
-  };
-  let closed = 0;
-  dialog.addEventListener("close", () => {
-    closed += 1;
-  });
-  settingsButton().click();
-  menuItem("narrator").click();
-  expect(closed).toBe(0);
-  expect(dialog.open).toBe(true);
-  expect(ui.state.dialog).toBe(true);
-});
-
 test("the Info row of the settings menu and Info of the player's context menu open the Info dialog with the name of the voice; Close and Escape close it", () => {
   const ui = open(fakeEdge(memory()), null);
-  const info = document.body.querySelector<HTMLDialogElement>("dialog.info");
-  if (!info) throw new Error("no Info dialog");
   settingsButton().click();
   expect(menuItem("info").textContent.trim()).toBe("Info");
   menuItem("info").click();
-  expect(info.open).toBe(true);
+  const info = dialog();
+  if (info == null) throw new Error("no Info dialog");
   expect(settingsButton().getAttribute("aria-expanded")).toBe("false");
   // The name of the voice, as the Narrator row shows it: no versions, commit or voice id (#2422).
   expect(info.querySelector(".playing-voice")?.textContent).toBe("voice George");
   expect(info.querySelector(".made-with")?.textContent).toBe("Made with aula.");
   expect(info.querySelectorAll("a")).toHaveLength(0);
-  info.querySelector<HTMLElement>(".info-close")?.click();
-  expect(info.open).toBe(false);
-  expect(focused()).toBe("settings");
+  info.querySelector<HTMLElement>("[aria-label=Close]")?.click();
+  expect(dialog()).toBeNull();
   // A right-click on the picture: the player's menu, with the focus on its one item.
   const right = new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 20, clientY: 10 });
   document.body.querySelector(".stage")?.dispatchEvent(right);
@@ -913,11 +911,10 @@ test("the Info row of the settings menu and Info of the player's context menu op
     ?.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
   context?.querySelector("button")?.click();
   expect(context?.hidden).toBe(true);
-  expect(info.open).toBe(true);
-  // Escape: the browser closes the dialog.
-  info.close();
+  expect(dialog()?.querySelector(".made-with")).not.toBeNull();
+  escape();
   expect(ui.state.info).toBe(false);
-  expect(info.open).toBe(false);
+  expect(dialog()).toBeNull();
 });
 
 test("the mute button and the volume slider set the output level; the mute button shows the state", () => {

@@ -29,7 +29,7 @@ import {
   wranglerDev,
 } from "../cloud-setup.ts";
 import { wrongHashes } from "../../aula-cli/test/fixtures/hashed-names.ts";
-import { press } from "../controls.ts";
+import { expectPlayingVoice, press } from "../controls.ts";
 import { HOSTED_ORIGIN } from "../hosts.ts";
 import { plays } from "../host-page.ts";
 import { rpc, showInHost } from "../mcp-host.ts";
@@ -551,8 +551,8 @@ const linear = (v: number) => (v / 255 <= 0.040_45 ? v / 255 / 12.92 : ((v / 255
 const onWhite = ([r = 0, g = 0, b = 0]: number[]) =>
   1.05 / (0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b) + 0.05);
 
-/** Kumo's emphasis `button` ends its gradient on the colour of `token`, and its white text is
- * 4.5:1 or more on the top and the bottom of the gradient, at rest and on hover (ADR 37). */
+/** Kumo's emphasis `button` has the colour of `token` as its fill, and its white text is 4.5:1 or more
+ * on the top and the bottom of the gradient of the fill, at rest and on hover (ADR 37). */
 const expectWhiteText = async (button: Locator, token: string) => {
   const colours = () =>
     button.evaluate((element, name) => {
@@ -577,9 +577,9 @@ const expectWhiteText = async (button: Locator, token: string) => {
   const rest = await colours();
   await button.hover();
   const hover = await colours();
-  for (const { text, end, stops } of [rest, hover]) {
+  expect(rest.stops[1]).toEqual(rest.end);
+  for (const { text, stops } of [rest, hover]) {
     expect(text).toEqual([255, 255, 255]);
-    expect(stops[1]).toEqual(end);
     for (const stop of stops) expect(onWhite(stop)).toBeGreaterThanOrEqual(4.5);
   }
 };
@@ -1480,9 +1480,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     const frame = page.frameLocator("iframe");
     const player = frame.locator("main");
     await expect(player).toHaveAttribute("data-build", "done", { timeout: 120_000 });
-    await expect(frame.locator(".info .playing-voice")).toHaveText("voice Pandora", {
-      timeout: 120_000,
-    });
+    await expectPlayingVoice(page, "voice Pandora", frame, 120_000);
     // The page of the site is the player full: its Narrator row lists the voice of the build
     // first, as the initial voice.
     await press(frame.getByRole("button", { name: "Settings" }), frame);
@@ -1798,7 +1796,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await frame.getByRole("menuitem", { name: /^Narrator/ }).click();
     await expect(frame.locator(".voices-list [data-voice]")).toHaveCount(2);
     await expect(frame.locator(".voices-list section button")).toHaveAttribute("data-voice", "cloud-aura2/pandora");
-    await frame.locator(".voices-close").click();
+    await frame.getByRole("dialog", { name: "Narrator" }).getByRole("button", { name: "Close" }).click();
     // The link stays.
     await card.getByRole("link", { name: "Open in the app", exact: true }).click();
     await expect.poll(() => log.opened, { timeout: 30_000 }).toEqual([link]);
@@ -1959,10 +1957,9 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     // A writer publishes or closes an open draft: no approval step.
     await expect(page.getByText("Open", { exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Publish", exact: true })).toBeEnabled();
-    // Kumo's primary button ends its gradient on aula's accent, and its white text is 4.5:1 or
-    // more on the top and the bottom of the gradient, at rest and on hover (ADR 37).
+    // The primary button has the fill for white text (ADR 37).
     const publish = page.getByRole("button", { name: "Publish", exact: true });
-    await expectWhiteText(publish, "--aula-accent");
+    await expectWhiteText(publish, "--aula-accent-fill");
     await expect(page.getByRole("button", { name: "Close", exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Approve" })).toHaveCount(0);
     // A failed draft has no error details outside code mode: its banner links to the page of its

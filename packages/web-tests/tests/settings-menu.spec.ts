@@ -120,7 +120,7 @@ test("each row of the settings menu is one line at each width, and a value too l
     const menu = await openMenu(page);
     await narrator(menu).click();
     await expect(page.getByRole("dialog", { name: "Narrator" })).toBeVisible();
-    for (const [text, single] of await lines(page, ".voices .voice-name"))
+    for (const [text, single] of await lines(page, ".voices-list .voice-name"))
       expect(single, `"${text}" is one line`).toBe(true);
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog", { name: "Narrator" })).toBeHidden();
@@ -192,14 +192,21 @@ const pageMode = (target: Page): Promise<{ mode: string | null | undefined; back
     };
   });
 
-/** The colour of the selected tab (the accent of the page) and of the player box. */
+/** The accent of the page and the colour of the player box. */
 const themeColors = async (target: Page): Promise<{ accent: string; stage: string }> => ({
-  accent: await target.getByRole("tab", { selected: true }).evaluate((tab) => getComputedStyle(tab).color),
+  accent: await target.locator("main").evaluate((main) => {
+    const probe = document.createElement("span");
+    probe.style.color = "var(--aula-accent)";
+    main.append(probe);
+    const { color } = getComputedStyle(probe);
+    probe.remove();
+    return color;
+  }),
   stage: await target.locator(".player").evaluate((player) => getComputedStyle(player).backgroundColor),
 });
 
-const LIGHT = { mode: "light", background: "rgb(255, 255, 255)", scheme: "light" };
-const DARK = { mode: "dark", background: "rgb(18, 20, 23)", scheme: "dark" };
+const LIGHT = { mode: "light", background: "rgb(242, 242, 247)", scheme: "light" };
+const DARK = { mode: "dark", background: "rgb(8, 9, 11)", scheme: "dark" };
 
 // The Appearance row (#1214): Auto follows the browser's `prefers-color-scheme`, a pick keeps the
 // viewer's mode across pages, and the reset is Auto again. The page in dark has the dark tokens.
@@ -252,8 +259,45 @@ test("the splash shows in the viewer's mode before the app's script runs", async
       background: getComputedStyle(document.getElementById("splash") ?? document.body).backgroundColor,
     }));
   await page.goto("/");
-  expect(await splash()).toEqual({ mode: "dark", background: "rgb(18, 20, 23)" });
+  expect(await splash()).toEqual({ mode: "dark", background: "rgb(8, 9, 11)" });
   await page.evaluate(() => localStorage.setItem("/aula.mode", '{"mode":"light"}'));
   await page.reload();
-  expect(await splash()).toEqual({ mode: "light", background: "rgb(255, 255, 255)" });
+  expect(await splash()).toEqual({ mode: "light", background: "rgb(242, 242, 247)" });
+});
+
+test("a dialog opens with the focus in it, and gives the focus back to the settings button; in full screen it shows in the player, and Escape closes only the dialog", async () => {
+  // The test before this one stops the scripts of the page.
+  await page.unrouteAll();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/bank-funding-and-solvency/");
+  await ready(page);
+  const settings = page.getByRole("button", { name: "Settings" });
+  const voices = page.getByRole("dialog", { name: "Narrator" });
+  await test.step("the dialog of the voices, with the keyboard: the focus is on the current voice", async () => {
+    await settings.focus();
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("ArrowDown");
+    await expect(narrator(page.getByRole("menu", { name: "Settings" }))).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(voices.locator("[aria-current=true]")).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(voices).toBeHidden();
+    await expect(settings).toBeFocused();
+  });
+  await test.step("the Info dialog in full screen", async () => {
+    await press(page.getByRole("button", { name: "Full screen" }));
+    await expect.poll(() => page.evaluate(() => document.fullscreenElement != null)).toBe(true);
+    const menu = await openMenu(page);
+    await menu.getByRole("menuitem", { name: "Info" }).click();
+    const info = page.getByRole("dialog", { name: "Info" });
+    await expect(info).toBeVisible();
+    expect(await info.evaluate((dialog) => document.fullscreenElement?.contains(dialog))).toBe(true);
+    // Escape out of full screen is a key of the browser, and Playwright sends keys to the page: the
+    // dialog takes this one.
+    await page.keyboard.press("Escape");
+    await expect(info).toBeHidden();
+    await expect(settings).toBeFocused();
+    expect(await page.evaluate(() => document.fullscreenElement != null)).toBe(true);
+    await page.evaluate(() => document.exitFullscreen());
+  });
 });

@@ -1,4 +1,4 @@
-// The player on its own, from the loading splash to the end of a video. Each story but Loading is
+// The player on its own, from the loading splash and the list of the videos to the end of a video. Each story but Loading is
 // the real player with a fixture video, stopped at a fixed time (player.tsx).
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
@@ -20,16 +20,38 @@ const at = (name: string, moment: Moment) =>
 
 export const Overview: Story = {
   render: (_, { globals }) => (
-    <Steps title={TITLE} steps={{ Loading, Ready, Playing, Chapters, Settings, Info, End }} mode={modeOf(globals)} />
+    <Steps
+      title={TITLE}
+      steps={{
+        Loading,
+        AllVideos,
+        Playlist,
+        Ready,
+        Playing,
+        Transcript,
+        Settings,
+        Voices,
+        Info,
+        Article,
+        Slides,
+        End,
+      }}
+      mode={modeOf(globals)}
+    />
   ),
 };
 export const Loading = {
   name: "Loading",
   render: () => <SplashFrame language="en" state="engine runs the project" />,
 } satisfies Story;
+export const AllVideos = at("All videos", "allVideos");
+export const Playlist = at("Playlist", "playlist");
 export const Ready = at("Ready", "ready");
 export const Playing = at("Playing", "playing");
-export const Chapters = at("Chapters", "chapters");
+export const Transcript = at("Transcript", "transcript");
 export const Settings = at("Settings", "settings");
+export const Voices = at("Voices", "voices");
 export const Info = at("Info", "info");
+export const Article = at("Article", "article");
+export const Slides = at("Slides", "slides");
 export const End = at("End", "end");

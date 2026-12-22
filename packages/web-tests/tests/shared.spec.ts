@@ -1,4 +1,4 @@
-import { test, videosTab } from "../test.ts";
+import { openPlaylist, playlistItems, test } from "../test.ts";
 import { expect } from "@playwright/test";
 import { clickBrowser } from "../click-browser.ts";
 import { FIXTURES } from "../fixtures.ts";
@@ -24,9 +24,6 @@ const SITE_TITLE = "Aula fixtures";
  * real path (#1072). */
 const LOGO = "kit-logo/logo-kit/brand/logo.svg";
 
-/** The name of a video's button: its number, then its title. */
-const numbered = (name: string): RegExp => new RegExp(`^\\d+\\. ${name.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`);
-
 /** The series rows of fixtures/index.ts (an AulaLibrary) that these tests use: the heading of each row. */
 const USED_SERIES = ["Series", "Short", "Layouts and clips"];
 
@@ -38,12 +35,12 @@ test("the landing page of the library: its title, Play the first video, a row fo
   await expect(page).toHaveTitle(SITE_TITLE);
   const landing = page.locator(".landing");
   await expect(landing.getByRole("heading", { level: 1 })).toHaveText(SITE_TITLE);
-  await expect(landing.locator("header p")).toHaveText(
+  await expect(landing.locator("header p").first()).toHaveText(
     "The fixture videos of aula: the tests, the docs and the bench use them.",
   );
-  await expect(landing.locator("header .play")).toHaveText("Play the first video");
-  await expect(landing.locator("header .play")).toHaveAttribute("data-id", "bank-funding-and-solvency");
-  await expect(landing.locator("header .counts")).toHaveText(/^\d+ series · \d+ videos$/);
+  await expect(landing.locator(".play-first")).toHaveText("Play the first video");
+  await expect(landing.locator(".play-first")).toHaveAttribute("data-id", "bank-funding-and-solvency");
+  await expect(landing.locator(".counts")).toHaveText(/^\d+ playlists · \d+ videos$/);
   // A page of the list: the player is hidden, and no video is chosen.
   await expect(page.locator("main")).toHaveAttribute("data-view", "list");
   await expect(page.locator("main > .player")).toBeHidden();
@@ -56,8 +53,8 @@ test("the landing page of the library: its title, Play the first video, a row fo
       await expect(found).toHaveCount(1);
     }
     const row = landing.locator(".series-row").filter({ has: page.getByRole("heading", { name: "Series" }) });
-    await expect(row.locator(".see-series")).toHaveText("See the series");
-    await expect(row.locator(".see-series")).toHaveAttribute("href", "/series/");
+    await expect(row.locator(".series-link")).toHaveText("Series");
+    await expect(row.locator(".series-link")).toHaveAttribute("href", "/series/");
     // The draft of fixtures/series (wip) has no card.
     const cards = row.locator(".card");
     await expect(cards).toHaveCount(2);
@@ -106,19 +103,17 @@ test("the landing page of the library: its title, Play the first video, a row fo
     await expect(more).toBeFocused();
     await expect.poll(() => cards.evaluate((row) => row.scrollLeft)).toBeLessThanOrEqual(1);
   });
-  await test.step("a click on a card plays its video at its URL, with the series of the video in the playlist box", async () => {
+  await test.step("a click on a card plays its video at its URL, with a link up to its playlist, which has a link up to all videos", async () => {
     await landing.locator('.card[data-id="short-formula"]').click();
     await expect(page).toHaveURL((url) => url.pathname === "/short-formula/");
     await expect(page.locator("main")).toHaveAttribute("data-view", "video");
     await expect(page.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
-    await expect(page.locator(".playlist .series-name")).toHaveText("Short");
-    await expect(page.locator(".playlist .video-meta")).toHaveText("Video 2 of 2");
-    await videosTab(page);
-    const rows = page.getByRole("list", { name: "Videos" }).getByRole("button");
-    await expect(rows).toHaveCount(2);
-    await expect(rows.nth(0)).toHaveAccessibleName(numbered("Short Dot"));
-    await expect(rows.nth(0).locator(".chapters-count")).toHaveText("1 chapter");
-    await expect(page.locator(".all-videos")).toHaveText("All videos");
+    await expect(page.locator(".up-link")).toHaveText("Short");
+    await openPlaylist(page);
+    await expect(playlistItems(page)).toHaveCount(2);
+    await expect(playlistItems(page).nth(0)).toContainText("1. Short Dot");
+    await expect(playlistItems(page).nth(0)).toContainText("1 chapter");
+    await expect(page.locator(".playlist-page .up-link")).toHaveText("All videos");
   });
 });
 
@@ -149,10 +144,9 @@ test("a video plays the clips of its embed rows and the file of its kit, and the
   await page.goto("/own-logo/");
   await expect(page.locator("main")).toHaveAttribute("data-playback", /^(paused|idle)$/);
   // The title card of fixtures/kit-logo/talk draws the logo file of its kit.
-  await videosTab(page);
-  await page
-    .getByRole("list", { name: "Videos" })
-    .getByRole("button", { name: /A Kit Logo/ })
+  await openPlaylist(page);
+  await playlistItems(page)
+    .filter({ hasText: /A Kit Logo/ })
     .click();
   await expect(page.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
   const manifest = await manifestUrl(new URL("/talk/", page.url()).href, async (url) =>
@@ -163,8 +157,9 @@ test("a video plays the clips of its embed rows and the file of its kit, and the
   expect(logo).toMatch(/\/talk\/media\/.*\/logo-[0-9a-f]{8}\.svg$/);
   await expect.poll(() => read.filter((r) => r.path === logo).map((r) => r.status), { timeout: 60_000 }).toContain(200);
   // A project in a subfolder plays the clips of its embed rows, from its own folder (#593). It is
-  // in another series: "All videos" goes back to the landing page, where its card plays it.
-  await page.locator(".all-videos").click();
+  // in another series: the links up go to the page of all videos, where its card plays it.
+  await openPlaylist(page);
+  await page.locator(".playlist-page .up-link").click();
   await page.locator('.landing .card[data-id="embed-clip"]').click();
   const clip = page.locator("div.embed video");
   await expect(clip).toBeVisible({ timeout: 60_000 });
@@ -193,8 +188,8 @@ test.describe("cross-origin isolation (#933)", () => {
       if (request.resourceType() === "document") documents += 1;
     });
     await page.goto("/bank-funding-and-solvency/");
-    await videosTab(page);
-    await expect(page.locator("nav ol button").first()).toBeVisible({ timeout: 60_000 });
+    await openPlaylist(page);
+    await expect(playlistItems(page).first()).toBeVisible({ timeout: 60_000 });
     await expect.poll(() => page.evaluate(() => crossOriginIsolated), { timeout: 60_000 }).toBe(true);
     // `aula dev` sends the headers (dev.test.ts checks them): no service worker, and no load again.
     // isolation.spec.ts tests the service worker of a static host.

@@ -1,19 +1,16 @@
-// The settings menu, the dialog of the voices and the Info dialog (#987, #1203, #1281): React
-// components in the player box, through a portal into `.player` (the player's container element),
-// so they show in full screen and keep the place and the sheet and viewport-cover layouts of
-// their Tailwind classes. The player island itself stays TypeScript/DOM (view.ts). The UI state
+// The settings menu (#987, #1203, #1281): a React component in the player box, through a portal into
+// `.player` (the player's container element), so it shows in full screen and keeps the place and the
+// sheet layout of its Tailwind classes. The dialogs are in dialogs.tsx. The player island itself stays TypeScript/DOM (view.ts). The UI state
 // (src/ui/state.ts) is the one store (the shell's `ui`): each component selects it and sends the same
-// `UiEvent`s the hand-written rendering sent (`menu click`, `menu key`, `field input`, `field change`,
-// `voice click`, `dialog closed`, `info closed`). The rows, notes, options and resets come from
+// `UiEvent`s the hand-written rendering sent (`menu click`, `menu key`, `field input`, `field change`). The rows, notes, options and resets come from
 // the tables of settings.ts (`MENU_ROWS`, `MENU_OPTIONS`): no row list, option list, id or label
 // is copied here. The shell moves the focus that the state asks for (`focusPlayer` of view.ts),
-// after React commits the render that shows the panel or the dialog.
+// after React commits the render that shows the panel.
 
 import { useSelector } from "@tanstack/react-store";
-import { type ReactNode, useRef } from "react";
+import { lazy, Suspense, useState } from "react";
 import { createPortal } from "react-dom";
 
-import { catalogLanguage, type NarrationCatalog, type NarrationLanguage, type Voice } from "@beff/aula";
 import type { MusicMix } from "aula-music";
 import { Icon } from "aula-ui/icon";
 
@@ -36,22 +33,19 @@ import {
   type Panel,
   rowShown,
   setting,
+  shownName,
   type UiEvent,
   type UiState,
-  voiceName,
 } from "../ui/state.ts";
 import type { Shell } from "../shell.ts";
-import { useDialog } from "./dom-effects.ts";
+import type { DialogsShell } from "./dialogs.tsx";
 import type { Pauses } from "aula-project";
 import { fill, type UiStrings } from "../ui-catalog/index.ts";
 
 /** The classes of a row of the settings menu. */
 const MENU_BUTTON =
   "relative flex h-auto min-h-control w-full cursor-default items-center gap-aula-3 whitespace-nowrap rounded-none border-0 bg-transparent px-aula-4 py-0 text-left text-inherit hover:bg-menu-hover focus-visible:bg-menu-hover focus-visible:-outline-offset-2";
-/** The classes of a dialog of the player (the voices and Info): modal, in the colors of the menu. */
-const DIALOG =
-  "m-auto w-[min(480px,calc(100vw_-_var(--aula-space-4)*2))] max-h-[min(640px,calc(100vh_-_var(--aula-space-4)*2))] rounded-lg border-0 bg-menu p-0 text-[14px] text-fg backdrop:bg-caption-bg [&[open]]:flex [&[open]]:flex-col sheet:box-border sheet:h-dvh sheet:max-h-dvh sheet:w-screen sheet:max-w-screen sheet:rounded-none sheet:pt-[env(safe-area-inset-top,0px)] sheet:pr-[var(--aula-inset-right)] sheet:pb-[var(--aula-inset-bottom)] sheet:pl-[var(--aula-inset-left)]";
-/** The mark of the current choice before a value or a row of the voices dialog. */
+/** The mark of the current choice before a value. */
 const CURRENT_MARK = "before:absolute before:left-aula-4 before:text-focus before:[content:'✓'_/_'']";
 
 /** A row whose submenu is a group of options. */
@@ -140,10 +134,6 @@ const pausesText = ({ paragraphPauseSeconds, sentencePauseSeconds }: Pauses): st
 const mixText = (strings: UiStrings, { underVoiceLu }: MusicMix): string =>
   fill(strings.menu.level, { value: underVoiceLu });
 
-/** The name of the voice `id` in the menu and in the dialog of the voices: none before the app
- * reads the catalog of the site list, which comes with the list of the videos. */
-const shownName = (state: UiState, id: string): string => (state.catalog == null ? "" : voiceName(state, id));
-
 /** The text of the value of each setting in the menu: the label of its option in the table of the
  * settings, or its own text (the captions, the pauses, the mix and the narrator). */
 const texts = (strings: UiStrings, state: UiState): { [K in SettingName]: (value: SettingValues[K]) => string } => ({
@@ -176,9 +166,6 @@ const Chevron = () => <Icon name="caret-right" className="chevron size-[18px]" /
 
 /** The chevron of the Back row. */
 const ChevronBack = () => <Icon name="caret-left" className="chevron size-[18px]" />;
-
-/** The close cross of a dialog. */
-const Close = () => <Icon name="close" className="size-5" />;
 
 /** Shows the setting `name` in its row of a panel of the menu: "Auto · <value>" for the video's
  * value, else the viewer's value alone, with a mark (`data-choice="viewer"`). The row
@@ -543,282 +530,16 @@ function SettingsMenu({
   );
 }
 
-/** The heading of a group of voices, by the locale of its voices (`Voice.locale`): the one data
- * table a heading is looked up in, in the language of the page (#1459). */
-const GROUP_HEADINGS: Readonly<Record<string, (strings: UiStrings) => string>> = {
-  "en-GB": (strings) => strings.menu.british,
-  "en-US": (strings) => strings.menu.american,
-  "pt-BR": (strings) => strings.menu.brazilian,
-  "es-419": (strings) => strings.menu.spanishLatinAmerica,
-  "es-MX": (strings) => strings.menu.spanishLatinAmerica,
-  "es-ES": (strings) => strings.menu.spanishSpain,
-};
+/** The dialogs of the player, in a file of their own: it loads when the viewer can open one. */
+const Dialogs = lazy(async () => ({ default: (await import("./dialogs.tsx")).Dialogs }));
 
-/** The groups of the voices in the dialog of the voices, in order, for a video in `language`:
- * one group for each heading of the locales of the language in the engine's catalog. The aula,
- * Phonon and cloud voices of a locale are listed in its group. No branch on a language tag: a new
- * group is a catalog row and a heading row. */
-interface VoiceGroup {
-  language: string;
-  heading: string;
-  include: (voice: Voice) => boolean;
-}
-
-function voiceGroups(catalog: NarrationCatalog, language: NarrationLanguage, strings: UiStrings): VoiceGroup[] {
-  const groups = new Map<string, { id: string; heading: string; locales: Set<string> }>();
-  for (const locale of catalogLanguage(catalog, language).locales) {
-    const headingOf = GROUP_HEADINGS[locale];
-    if (headingOf == null) throw new Error(`the voices of ${locale} have no heading`);
-    const heading = headingOf(strings);
-    const found = groups.get(heading);
-    if (found != null) found.locales.add(locale);
-    else groups.set(heading, { id: locale, heading, locales: new Set([locale]) });
-  }
-  return [...groups.values()].map((group) => ({
-    language: group.id,
-    heading: group.heading,
-    include: (voice: Voice) => group.locales.has(voice.locale),
-  }));
-}
-
-/** One row of the dialog of the voices: "" is "Use initial". A voice shows its id after its
- * name, the value that `theme.narration.narrator` and `--voice` take. */
-function VoiceRow({
-  picked,
-  label,
-  description,
-  current,
-  onPick,
-}: {
-  picked: string | null | undefined;
-  label: string;
-  description: string;
-  current: boolean;
-  onPick: (picked: string | null | undefined) => void;
-}) {
-  const described = description === "" ? undefined : `voice-description-${(picked ?? "").replace("/", "-")}`;
-  return (
-    <button
-      type="button"
-      data-voice={picked ?? ""}
-      aria-label={label}
-      aria-describedby={described}
-      aria-current={current ? "true" : undefined}
-      onClick={() => {
-        onPick(picked);
-      }}
-      className={`relative flex min-h-control w-full cursor-pointer flex-col gap-0.5 rounded-none border-0 bg-transparent py-aula-2 pr-aula-4 pl-9 text-left text-inherit hover:bg-menu-hover focus-visible:bg-menu-hover focus-visible:-outline-offset-2 ${
-        current ? CURRENT_MARK : ""
-      }`}
-    >
-      <span className="voice-name overflow-hidden text-ellipsis whitespace-nowrap">
-        {label}
-        {picked == null ? null : <span className="voice-id text-[12px] text-fg-2"> {picked}</span>}
-      </span>
-      {described == null ? null : (
-        <span className="voice-description text-[12px] text-fg-2" id={described}>
-          {description}
-        </span>
-      )}
-    </button>
-  );
-}
-
-/** The React props of a native `dialog` that call `closed` when the browser closes it (Escape,
- * or a programmatic close from the state, which the state then ignores) and on a click on the
- * dialog itself (its backdrop). */
-const closing = (closed: () => void) => ({
-  onClose: closed,
-  onClick: (event: { target: EventTarget; currentTarget: EventTarget }) => {
-    if (event.target === event.currentTarget) closed();
-  },
-});
-
-/** The dialog of the voices that the Narrator row opens: "Use initial (<name>)", then a
- * section for each group (British English with aula-voice first, then American English), with
- * each voice of the table: its name, its gender ("non-commercial" too for a Phonon 40M voice,
- * #1438), its id and its description. The row of the
- * setting is the current one. A pick closes the dialog (the state); "Close", a click on the
- * backdrop or Escape closes it. */
-function VoicesDialog({
-  state,
-  send,
-  strings,
-}: {
-  state: UiState;
-  send: (event: UiEvent) => void;
-  strings: UiStrings;
-}) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useDialog(ref, state.dialog);
-  const initial = state.videoValues.narrator;
-  const current = state.settings.narrator._tag === "video" ? "" : state.settings.narrator.value;
-  const sections: ReactNode[] = [];
-  if (state.pre != null)
-    sections.push(
-      <section key="host">
-        {state.pre.map(({ id, name, description }) => (
-          <VoiceRow
-            key={id}
-            picked={id}
-            label={name}
-            description={description}
-            current={id === current}
-            onPick={(picked) => {
-              send({ type: "voice click", picked });
-            }}
-          />
-        ))}
-      </section>,
-    );
-
-  // A video shows the voices of its language (#1429, #1438): the aula voices and the Phonon
-  // voices of that language.
-  // The catalog comes with the list of the videos: before it, the dialog lists no voice.
-  const groups = state.catalog == null ? [] : voiceGroups(state.catalog, state.language, strings);
-  for (const [index, group] of groups.entries()) {
-    // The voices of the page (`PageData.voices`): with `aula build --copy-cdn`, only the voices
-    // that the site bundles (#1560).
-    const shown = (state.catalog?.voices ?? []).filter(
-      (voice) =>
-        group.include(voice) && state.voices.includes(voice.id) && !state.pre?.some((row) => row.id === voice.id),
-    );
-    if (shown.length === 0) continue;
-    const others = shown.filter((v) => v.provider !== "aula");
-    const sorted = [
-      ...shown.filter((v) => v.provider === "aula"),
-      ...others.filter((v) => v.gender === "female"),
-      ...others.filter((v) => v.gender !== "female"),
-    ];
-    sections.push(
-      <section key={group.language} aria-labelledby={`voices-group-${String(index)}`}>
-        <h3
-          id={`voices-group-${String(index)}`}
-          className="m-0 px-aula-4 pt-aula-3 pb-aula-1 text-[12px] font-normal tracking-[0.04em] text-fg-2 uppercase"
-        >
-          {group.heading}
-        </h3>
-        {sorted.map((voice) => {
-          const { id, name, gender, description } = voice;
-          return (
-            <VoiceRow
-              key={id}
-              picked={id}
-              label={fill(voice.notice != null ? strings.menu.voiceLabelNonCommercial : strings.menu.voiceLabel, {
-                name,
-                gender: gender === "female" ? strings.menu.female : strings.menu.male,
-              })}
-              description={description}
-              current={id === current}
-              onPick={(picked) => {
-                send({ type: "voice click", picked });
-              }}
-            />
-          );
-        })}
-      </section>,
-    );
-  }
-  return (
-    <dialog
-      ref={ref}
-      className={`voices ${DIALOG}`}
-      aria-labelledby="voices-title"
-      {...closing(() => {
-        send({ type: "dialog closed" });
-      })}
-    >
-      <div className="voices-head flex items-center border-b border-b-menu-hover py-aula-2 pr-aula-2 pl-aula-4">
-        <h2 id="voices-title" className="m-0 flex-1 text-[16px] font-semibold">
-          {strings.menu.narrator}
-        </h2>
-        <button
-          type="button"
-          className="voices-close grid size-control min-h-control cursor-pointer place-items-center rounded-m border-0 bg-transparent p-0 text-inherit hover:bg-menu-hover focus-visible:bg-menu-hover"
-          aria-label={strings.menu.close}
-          onClick={() => {
-            send({ type: "dialog closed" });
-          }}
-        >
-          <Close />
-        </button>
-      </div>
-      <div className="voices-list overflow-y-auto pb-aula-2">
-        {state.voices.includes(initial) && (
-          <VoiceRow
-            picked={null}
-            label={fill(strings.menu.useInitial, { name: shownName(state, initial) })}
-            description=""
-            current={current === ""}
-            onPick={(picked) => {
-              send({ type: "voice click", picked });
-            }}
-          />
-        )}
-        {sections}
-      </div>
-    </dialog>
-  );
-}
-
-/** The Info dialog (#1203): the "Made with aula" line, then the name of the voice that speaks the
- * video, as the Narrator row names it (#2422). The versions and the commit are in the bug report
- * only. "Close", a click on the backdrop or Escape closes it. */
-function InfoDialog({
-  state,
-  voice,
-  send,
-  strings,
-}: {
-  state: UiState;
-  voice: string | null | undefined;
-  send: (event: UiEvent) => void;
-  strings: UiStrings;
-}) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useDialog(ref, state.info);
-  return (
-    <dialog
-      ref={ref}
-      className={`info ${DIALOG}`}
-      aria-labelledby="info-title"
-      {...closing(() => {
-        send({ type: "info closed" });
-      })}
-    >
-      <div className="info-head flex items-center border-b border-b-menu-hover py-aula-2 pr-aula-2 pl-aula-4">
-        <h2 id="info-title" className="m-0 flex-1 text-[16px] font-semibold">
-          {strings.menu.info}
-        </h2>
-        <button
-          type="button"
-          className="info-close grid size-control min-h-control cursor-pointer place-items-center rounded-m border-0 bg-transparent p-0 text-inherit hover:bg-menu-hover focus-visible:bg-menu-hover"
-          aria-label={strings.menu.close}
-          onClick={() => {
-            send({ type: "info closed" });
-          }}
-        >
-          <Close />
-        </button>
-      </div>
-      <p className="made-with m-0 px-aula-4 pt-aula-4 leading-[1.5]">{strings.menu.madeWith}</p>
-      <p className="playing-voice m-0 p-aula-4 leading-[1.5]">
-        {voice == null || voice === "" ? null : fill(strings.menu.voiceTag, { voice: shownName(state, voice) })}
-      </p>
-    </dialog>
-  );
-}
-
-/** The settings menu and its dialogs, in the player box. The shell moves the focus where the UI
- * state asks (`focusPlayer` of view.ts), after the commit that shows it (the dialog's
- * `useDialog` opens it first). */
-/** What the settings menu and its dialogs use. */
-export type DialogsShell = "mounts" | "ui" | "strings" | "build";
-
-export function PlayerDialogs({ shell }: { shell: Pick<Shell, DialogsShell> }) {
+/** The settings menu, in the player box, and the dialogs. The shell moves the focus where the UI
+ * state asks (`focusPlayer` of view.ts), after the commit that shows it. */
+export function PlayerControls({ shell }: { shell: Pick<Shell, DialogsShell> }) {
   const state = useSelector(shell.ui.state, (now) => now, {
     compare: (before, after) =>
       before.menu === after.menu &&
+      before.context === after.context &&
       before.settings === after.settings &&
       before.videoValues === after.videoValues &&
       before.dialog === after.dialog &&
@@ -826,16 +547,20 @@ export function PlayerDialogs({ shell }: { shell: Pick<Shell, DialogsShell> }) {
       before.look === after.look &&
       before.catalog === after.catalog,
   });
-  const voice = useSelector(shell.build.voice, (value) => value);
+  /** The menu or a dialog opened one time: the file of the dialogs loads, and stays. */
+  const [wanted, setWanted] = useState(false);
+  if (!wanted && (state.menu.open || state.context != null || state.dialog || state.info)) setWanted(true);
   const send = (event: UiEvent): void => {
     shell.ui.send(event);
   };
-  return createPortal(
+  return (
     <>
-      <SettingsMenu state={state} send={send} strings={shell.strings} />
-      <VoicesDialog state={state} send={send} strings={shell.strings} />
-      <InfoDialog state={state} voice={voice} send={send} strings={shell.strings} />
-    </>,
-    shell.mounts.player,
+      {createPortal(<SettingsMenu state={state} send={send} strings={shell.strings} />, shell.mounts.player)}
+      {wanted ? (
+        <Suspense>
+          <Dialogs shell={shell} />
+        </Suspense>
+      ) : null}
+    </>
   );
 }

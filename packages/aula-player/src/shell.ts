@@ -18,20 +18,10 @@ import type { ShownDiagnostic } from "./build/protocol.ts";
 import type { Transcribed } from "./player.ts";
 import type { Slides } from "./slides.ts";
 import type { Stills } from "./stills.ts";
-import type { FocusTarget, UiEvent, UiState } from "./ui/state.ts";
-
-/** The targets of the focus that are in the side column: the shell moves the focus there after
- * React shows the new state (`focusSide` of view.ts). */
-export type SideFocus = Extract<FocusTarget, "playlist" | "current video" | `tab:${string}`>;
-
-/** True when the focus target `target` is in the side column. */
-export const isSideFocus = (target: FocusTarget): target is SideFocus =>
-  target === "playlist" || target === "current video" || target.startsWith("tab:");
+import type { UiEvent, UiState } from "./ui/state.ts";
 
 /** What the side column shows: the island writes it. */
 export interface SideState {
-  /** The title of the site. */
-  site: string;
   /** What the site lists: null while it loads. */
   listing: Listing | null | undefined;
   /** The chosen video: the player plays it, and the title block names it. */
@@ -62,7 +52,6 @@ export interface SideState {
 }
 
 export const SIDE_START: SideState = {
-  site: "",
   listing: null,
   chosen: null,
   error: null,
@@ -81,15 +70,15 @@ export const SIDE_START: SideState = {
  * prop. */
 export interface Shell {
   /** The parts of the page that React renders into: `main`, where the views and the side column go
-   * beside the player, and the player box (`.player`), where the settings menu and its dialogs go
-   * with a portal, so they show in full screen. */
-  mounts: { main: HTMLElement; player: HTMLElement };
+   * beside the player, the player box (`.player`), where the settings menu goes, and the box of the
+   * dialogs in it (`.dialogs`), so that the menu and the dialogs show in full screen. */
+  mounts: { main: HTMLElement; player: HTMLElement; dialogs: HTMLElement };
   /** The strings of the page in the language of its repository, resolved from its hosts. */
   strings: UiStrings;
   /** What the side column shows: the island writes it. */
   side: Readable<SideState>;
   /** The UI state of the controls (src/ui/), which the island writes, and the events of the viewer
-   * for it: a click or a key on a tab, a click on the playlist box, a pick in the settings menu. */
+   * for it: a tab, a pick in the settings menu, a dialog that closes. */
   ui: { state: Readable<UiState>; send(event: UiEvent): void };
   /** The player: `choose` plays the video that the viewer clicked, and `seek` plays from the
    * chapter, the block or the word that the viewer clicked. */

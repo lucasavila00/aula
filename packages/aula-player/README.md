@@ -37,14 +37,14 @@ The player keeps a viewer's pick when the video offers it. **Use initial** retur
 ## A host draws the top bar
 
 The player draws no top bar. A host that needs one, such as `@beff/aula-cloud`, draws it in its own
-page above the frame of the player. The player page is only the video, the side column and the
-article.
+page above the frame of the player. The player page is only the pages of the site: the video, the
+article, the slides, all videos and a playlist.
 
 ## How it works
 
 | Part | Code |
 | --- | --- |
-| The player | `src/view.ts`, a TypeScript island. React renders the side column and the article (`src/pages/`). The routes are in `src/pages/router.tsx` (TanStack Router). |
+| The player | `src/view.ts`, a TypeScript island. React renders the pages around it (`src/pages/`) with Kumo's components ([ADR 37](../../docs/adr/37-one-design-system.md)). The routes are in `src/pages/router.tsx` (TanStack Router). |
 | The site list and titles | `src/library.ts`, `src/views.ts`: the order of a site and the title of each video, the view list and the labels of the views. |
 | The slides | `src/slides.ts`: the slides of a video, their text scene and the navigation of the slides view. |
 | The player state | One pure function, `next(state, event)` in `src/playback.ts`. The effects are in `src/player.ts`. |
@@ -69,7 +69,7 @@ article.
 
 ## Rules
 
-- The React files use the React Compiler: write no manual `useMemo`, `useCallback` or `memo`. Tailwind classes use the page tokens (`--aula-*`, `PAGE_TOKENS` of `aula-engine`) only.
+- The React files use the React Compiler: write no manual `useMemo`, `useCallback` or `memo`. Tailwind classes use the page tokens (`--aula-*`, `PAGE_TOKENS` of `aula-engine`) and the `kumo-*` tokens bound to them only.
 - Each kept `localStorage` key has one shape, and a changed shape changes in place. The player ignores a value that it cannot parse, and keeps the key.
 - The build lowers the syntax to the browser list of `packages/aula-project/src/browsers.ts` and adds core-js polyfills (`virtual:polyfills`). Web APIs get no polyfill. `pnpm check:bundles` runs es-check on the build. `tests/no-dispose.spec.ts` covers a browser with no `Symbol.dispose`.
 - Build it with `pnpm --filter @beff/aula-player build` (`pnpm install` does it too). `siteFiles` of `packages/aula-cli/src/build.ts` makes the files of a site from the `site-files` list of the engine; each page is a `player-page`.

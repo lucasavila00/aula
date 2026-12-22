@@ -4,7 +4,7 @@ import { Button } from "@cloudflare/kumo";
 import { type ReactNode, useState } from "react";
 
 import type { ClipboardCapability } from "./capabilities.ts";
-import { SURFACE } from "./surface.ts";
+import { SURFACE } from "aula-ui/surface";
 
 /** A text to give to the agent, with its Copy button. The text wraps, so a person can read all of
  * it on a phone. */

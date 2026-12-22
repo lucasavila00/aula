@@ -38,7 +38,7 @@ import { crashOf, FileError, placeText } from "aula-ui/crash";
 import { showCrash } from "./crash.ts";
 import { frameHost } from "./frame-host.ts";
 import { pageDataOf } from "./page-data.ts";
-import { mountDialogs } from "./pages/mount.tsx";
+import { mountControls } from "./pages/mount.tsx";
 import { bugReport } from "./report.ts";
 import type { Place } from "./route.ts";
 import { createApp, type Platform } from "./services.ts";
@@ -177,4 +177,4 @@ app.start({
   slide: () => undefined,
   changed: () => undefined,
 });
-mountDialogs(app.shell, document);
+mountControls(app.shell, document);

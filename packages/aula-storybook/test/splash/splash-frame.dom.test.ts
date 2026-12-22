@@ -23,13 +23,15 @@ test("the frame paints its state when it mounts, and paints it again on a new st
   };
   const failed = show("en", "failed");
   expect(failed.hasAttribute("data-failed")).toBe(true);
-  expect(failed.querySelector(".splash-status")?.textContent).toBe(uiStrings("en").splash.appDidNotLoad);
+  expect(failed.querySelector(".splash-error [lang='en']")?.textContent).toBe(uiStrings("en").splash.appDidNotLoad);
   const started = show("en", "start");
   expect(started.hasAttribute("data-failed")).toBe(false);
   expect(started.hasAttribute("data-live")).toBe(false);
   const done = show("en", "done");
   expect(done.hasAttribute("data-live")).toBe(true);
   const portuguese = show("pt-BR", "failed");
-  expect(portuguese.querySelector(".splash-status")?.textContent).toBe(uiStrings("pt-BR").splash.appDidNotLoad);
+  expect(portuguese.querySelector(".splash-error [lang='pt-BR']")?.textContent).toBe(
+    uiStrings("pt-BR").splash.appDidNotLoad,
+  );
   root.unmount();
 });

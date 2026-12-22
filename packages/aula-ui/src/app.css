@@ -27,19 +27,20 @@
   /* The colours of the page and of aula (#1969): `PAGE_TOKENS` and `PAGE_STYLE` of page-tokens.ts
    * of aula-engine put the values inline in the page before this stylesheet, the player box
    * (`--aula-stage`) too. */
+  --color-page-canvas: var(--aula-page-canvas);
   --color-page-bg: var(--aula-page-bg);
   --color-page-fg: var(--aula-page-fg);
   --color-page-fg-2: var(--aula-page-fg-2);
   --color-page-line: var(--aula-page-line);
   --color-page-hover: var(--aula-page-hover);
   --color-accent: var(--aula-accent);
+  --color-accent-fill: var(--aula-accent-fill);
   --color-error: var(--aula-error);
 
   /* The tokens of the player and of the page (#1281): a class reads the token, so the colours, the
    * accent of the video and the contrast come from one place. */
   --color-accent-soft: var(--aula-accent-soft);
   --color-stage: var(--aula-stage);
-  --color-stage-line: var(--aula-stage-line);
   --color-bar: var(--aula-bar);
   --color-fg: var(--aula-fg);
   --color-fg-2: var(--aula-fg-2);
@@ -61,17 +62,19 @@
   --spacing-aula-4: var(--aula-space-4);
   --spacing-aula-6: var(--aula-space-6);
   --spacing-control: var(--aula-control);
-  /* The edges of the page: the gutters, and the ends of a panel and of the column above the safe
-   * areas of a phone. */
-  --spacing-gutter-left: var(--aula-gutter-left);
-  --spacing-gutter-right: var(--aula-gutter-right);
-  --spacing-end-2: calc(var(--aula-space-2) + var(--aula-inset-bottom));
+  /* The ends of a panel and of the column above the safe area of a phone. */
   --spacing-end-6: calc(var(--aula-space-6) + var(--aula-inset-bottom));
   --spacing-end-12: calc(var(--aula-space-6) * 2 + var(--aula-inset-bottom));
-  --spacing-wide-right: calc(var(--aula-space-2) + var(--aula-inset-right));
-  --spacing-wide-left: calc(var(--aula-space-6) + var(--aula-inset-left));
-  /* The line under the selected tab. */
-  --shadow-tab: inset 0 -2px 0 var(--aula-accent);
+  /* The space beside the text of a page of 24 px and of 40 px, or the safe area when it is wider. */
+  --spacing-side-left-6: max(var(--aula-space-6), var(--aula-inset-left));
+  --spacing-side-right-6: max(var(--aula-space-6), var(--aula-inset-right));
+  --spacing-side-left-10: max(calc(var(--aula-space-4) + var(--aula-space-6)), var(--aula-inset-left));
+  --spacing-side-right-10: max(calc(var(--aula-space-4) + var(--aula-space-6)), var(--aula-inset-right));
+  --spacing-inset-left: var(--aula-inset-left);
+  --spacing-inset-right: var(--aula-inset-right);
+  /* The space beside a panel in the wide layout. */
+  --spacing-panel-right: calc(var(--aula-space-3) + var(--aula-inset-right));
+  --spacing-panel-left: calc(var(--aula-space-3) + var(--aula-inset-left));
 
   /* The token set (#987): every colour, radius and spacing above comes from here. The page is
    * light here, and dark under `data-mode="dark"`; the player is dark in both. The contrast of each
@@ -79,8 +82,6 @@
    * focus ring 3:1 or more. The accent is the default of `theme.page.accent`; the UI sets the
    * accent of the theme of the video in the mode of the page (#1157). */
   --aula-accent-soft: color-mix(in srgb, var(--aula-accent) 12%, var(--aula-page-bg));
-  /* The lines between the thumbnails of the block of a series page. */
-  --aula-stage-line: #2a2e35;
   --aula-bar: #000;
   --aula-fg: #fff; /* 21:1 on the bar */
   --aula-fg-2: #b8bcc4; /* 11:1 on the bar: time, values in the menu */
@@ -112,19 +113,11 @@
   --aula-seek-head: 16px;
   /* The height of the control bar over the picture. */
   --aula-bar-height: calc(var(--aula-seek-row) + var(--aula-control) + var(--aula-space-2));
-  /* The space at the sides of the text of the page, with the safe areas of a phone. */
+  /* The safe areas of a phone. */
   --aula-inset-left: env(safe-area-inset-left, 0px);
   --aula-inset-right: env(safe-area-inset-right, 0px);
   --aula-inset-bottom: env(safe-area-inset-bottom, 0px);
-  --aula-gutter-left: calc(var(--aula-space-4) + var(--aula-inset-left));
-  --aula-gutter-right: calc(var(--aula-space-4) + var(--aula-inset-right));
-  /* The columns of a row of a list (the lead, the title, the trail) and of a block of the
-   * transcript (its time, its text), and the height of the open list of the playlist box. */
-  --aula-row-columns: 2.75rem minmax(0, 1fr) auto;
-  --aula-cue-columns: 3.25rem minmax(0, 1fr);
-  --aula-playlist-height: min(40dvh, 420px);
 
-  /* The type and the marks of the side column and of the article. */
   /* The layouts of the page (#1039, #1202): compact (under 420 px: the player hides its aula
    * link), medium (600 px or more) and wide (1100 px or more). The one copy of the widths: the
    * classes (`medium:`, `wide:`, `max-wide:`) and the rules below (`@variant`) read them. */
@@ -138,23 +131,9 @@
   --breakpoint-md: 48rem;
   --breakpoint-lg: 64rem;
   --breakpoint-xl: 80rem;
-  --text-note: 0.75rem;
-  --text-small: 0.8rem;
   --text-meta: 0.85rem;
-  --text-switch: 0.9rem;
-  --text-row: 0.95rem;
-  --text-body: 1rem;
-  --text-reading: 1.0625rem;
-  --text-title: 1.25rem;
-  --text-heading: 1.375rem;
-  --text-display: 1.75rem;
-  --leading-tight: 1.25;
   --leading-title: 1.3;
-  --leading-heading: 1.35;
-  --leading-reading: 1.6;
-  --tracking-caps: 0.06em;
   --radius-mark: 3px;
-  --container-reading: 70ch;
   /* The ring of a chapter that loads, and the stripes of the part that the build makes. */
   --spacing-ring: 0.8rem;
   --animate-ring: spin 0.9s linear infinite;
@@ -166,14 +145,16 @@
   --font-code: ui-monospace, SFMono-Regular, Menlo, monospace;
 
   /* Kumo takes aula's colours (ADR 37): its core tokens are the page tokens, so the cloud app and
-   * the player have one palette. The ratios are of the light page, the one mode of the cloud app.
-   * Kumo puts white text on its brand colour: the dark accent fails that (ADR 37). Kumo's own
-   * muted text (`oklch(55.6% 0 0)`) is 4.3:1 on its tint, under the 4.5:1 of WCAG AA. Kumo also
-   * reads these tokens with `var()`: `KUMO_BODY` of kumo.ts sets them on the body. */
-  /* White text on it 6.39:1; on the top of the primary button's gradient (15% white) 4.54:1, and
-   * on its hover top (`KUMO_BODY`: 10% black) 7.82:1. */
+   * the player have one palette. The ratios are of the light page, the one mode of the cloud app. Kumo's own muted text
+   * (`oklch(55.6% 0 0)`) is 4.3:1 on its tint, under the 4.5:1 of WCAG AA. Kumo also reads these
+   * tokens with `var()`: `KUMO_BODY` of kumo.ts sets them on the body.
+   *
+   * The brand is the colour of lines, marks and focus rings: the accent. The primary button has white
+   * text, so its fill is `--aula-accent-fill` in both modes (`KUMO_BODY`): white text on it is 6.39:1,
+   * and 7.82:1 on its hover top (10% black). */
   --color-kumo-brand: var(--aula-accent);
   --color-kumo-base: var(--aula-page-bg);
+  --color-kumo-elevated: var(--aula-page-elevated);
   --color-kumo-tint: var(--aula-page-hover);
   --color-kumo-line: var(--aula-page-line);
   --text-color-kumo-default: var(--aula-page-fg); /* 16.8:1 on the base, 15.1:1 on the tint */

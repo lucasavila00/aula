@@ -10,6 +10,10 @@
 // which wins over this default. The text of the page and of the splash is `--aula-page-fg` and
 // `--aula-page-fg-2` on `--aula-page-bg`: 4.5:1 or more in each mode (the splash's markup.test.ts
 // of aula-player, and player-look.spec.ts of web-tests).
+//
+// The panels, the lists and the dialogs are on `--aula-page-bg`, and the page behind them is
+// `--aula-page-canvas`: in each mode the canvas is darker than the panels. `--aula-page-elevated` is the
+// frame of a dialog around its white box.
 
 /** The player box: the default `theme.picture.background` (`m.theme` of `@beff/aula` reads it), the
  * same in each mode. The UI sets the background of the theme of the video (#1157), so the bars
@@ -18,23 +22,29 @@ const STAGE = "#0F1318";
 
 export const PAGE_TOKENS = {
   light: {
+    "--aula-page-canvas": "#f2f2f7",
+    "--aula-page-elevated": "#f8f8f8",
     "--aula-page-bg": "#ffffff",
     "--aula-page-fg": "#1d1d1f", // 16.8:1 on the page background
     "--aula-page-fg-2": "#5f6368", // 6.05:1: labels, numbers, build tag, the splash's rows
     "--aula-page-line": "#e5e5ea",
     "--aula-page-hover": "#f2f2f7",
     "--aula-accent": "#0b57d0", // 6.39:1; 5.3:1 on accent-soft
+    "--aula-accent-fill": "#0b57d0", // white text on it 6.39:1: the primary button
     "--aula-error": "#b3261e",
     "--aula-stage": STAGE,
     "--splash-mark": "#c7c7cc",
   },
   dark: {
+    "--aula-page-canvas": "#08090b",
+    "--aula-page-elevated": "#1a1d22",
     "--aula-page-bg": "#121417",
     "--aula-page-fg": "#e8eaed", // 15.3:1 on the page background
     "--aula-page-fg-2": "#9aa0a6", // 6.99:1: labels, numbers, build tag, the splash's rows
     "--aula-page-line": "#2a2e35",
     "--aula-page-hover": "#1e2228",
     "--aula-accent": "#8ab4f8", // 8.76:1; 7.1:1 on accent-soft
+    "--aula-accent-fill": "#0b57d0", // the light accent: white text on the dark accent is 2.11:1
     "--aula-error": "#f2b8b5", // 10.8:1: #b3261e is 2.8:1 here
     "--aula-stage": STAGE,
     "--splash-mark": "#5f6368",

@@ -2,7 +2,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import type { Page } from "@playwright/test";
 
 import { playerChunk } from "../site-names.ts";
-import { chaptersTab, videosTab } from "../test.ts";
+import { chaptersTab, openPlaylist, playlistItems, views } from "../test.ts";
 import { expect, test } from "@playwright/test";
 import { FIXTURES } from "../fixtures.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
@@ -70,7 +70,7 @@ const scenes = () =>
     .locator(".stage > canvas")
     .getAttribute("data-scenes")
     .then((s) => (s ?? "").split(" ").filter(Boolean));
-const chapters = () => page.getByRole("list", { name: "Chapters" }).getByRole("button");
+const chapters = () => page.getByRole("navigation", { name: "Chapters" }).getByRole("button");
 
 test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();
@@ -81,8 +81,8 @@ test.beforeAll(async ({ browser }) => {
   // same steps as those tests (seek into the last chapter, back to 0, then to the end at 2×),
   // kept as the waits they need.
   await expect(page.locator("#splash")).toBeHidden({ timeout: 3 * 60_000 });
-  await videosTab(page);
-  await page.locator("nav ol button", { hasText: title }).first().click();
+  await openPlaylist(page);
+  await playlistItems(page).filter({ hasText: title }).first().click();
   await chaptersTab(page);
   await expect(chapters()).not.toHaveCount(0);
   const target = (await chapters().count()) - 1;
@@ -155,10 +155,9 @@ test("an edit: the page builds the changed chapter again and shows it without a 
     expect(await scenes()).toHaveLength(pictures);
     // A move after the edit loads no page, and asks for none: `aula dev` has no version (ADR 43).
     // The root page gives the name of the new site list, one time for the edit.
-    const views = page.getByRole("navigation", { name: "Views" });
-    await views.getByRole("link", { name: "Slides" }).click();
+    await views(page).getByRole("tab", { name: "Slides" }).click();
     await expect(page).toHaveURL(/\/slides\//);
-    await views.getByRole("link", { name: "Video" }).click();
+    await views(page).getByRole("tab", { name: "Video" }).click();
     await expect(page.locator("main > .player")).toBeVisible();
     expect(asked.map((url) => new URL(url).pathname)).toEqual(["/"]);
     await expect(page.locator("body")).toHaveAttribute("data-mark", "same page");
