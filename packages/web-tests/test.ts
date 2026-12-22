@@ -1,13 +1,18 @@
 // Helpers of the web tests that several spec files use.
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
-/** Opens the list of videos of `page` with the header of the playlist box (#1260), when it is not
- * open. A click event, found with a CSS selector: it reaches the button under the splash too,
- * and reads no tree of roles. */
-export async function videosTab(page: Page): Promise<void> {
-  const series = page.locator(".playlist .series");
-  if ((await series.getAttribute("aria-expanded")) !== "true") await series.dispatchEvent("click");
+/** Goes from the page of a video up to the page of its playlist. A click event: it reaches the link
+ * under the splash too. */
+export async function openPlaylist(page: Page): Promise<void> {
+  await page.locator(".side .up-link").dispatchEvent("click");
+  await page.locator(".playlist-page").waitFor();
 }
+
+/** The rows of the videos on the page of a playlist: a click plays the video. */
+export const playlistItems = (page: Page): Locator => page.locator(".playlist-page .item");
+
+/** The view switch of the page of a video: its links have the role of a tab. */
+export const views = (page: Page): Locator => page.getByRole("tablist", { name: "Views" });
 
 /** Selects the Chapters tab of the video (#1202): its list of chapters shows. */
 export const chaptersTab = (page: Page): Promise<void> =>

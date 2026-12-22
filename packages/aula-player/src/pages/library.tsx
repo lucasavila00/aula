@@ -172,7 +172,7 @@ function useSettles(shell: Pick<Shell, "splash">): (element: HTMLElement | null 
 }
 
 /** The column of a page of the list. */
-const COLUMN = `mx-auto box-border flex w-full max-w-[1360px] flex-col gap-6 px-10 pt-8 pb-16 wide:col-span-2 upto640:gap-4 upto640:px-4 upto640:pt-5 ${PAGE_PART}`;
+const COLUMN = `mx-auto box-border flex w-full max-w-[1360px] flex-col gap-6 pr-side-right-10 pl-side-left-10 pt-8 pb-16 wide:col-span-2 upto640:gap-4 upto640:px-4 upto640:pt-5 ${PAGE_PART}`;
 
 /** The head of a page of the list: its title, its description, its counts, and the button `play`. */
 function Head({

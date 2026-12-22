@@ -1,6 +1,6 @@
 import type { Page, Route } from "@playwright/test";
 
-import { chaptersTab, videosTab } from "../test.ts";
+import { chaptersTab, openPlaylist, playlistItems } from "../test.ts";
 import { expect, test } from "@playwright/test";
 import { FIXTURES } from "../fixtures.ts";
 import { idleNarrators } from "../idle-narrator.ts";
@@ -86,7 +86,7 @@ const position = () => page.getByRole("slider", { name: "Seek" }).inputValue().t
 const playing = () => expect(page.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 3 * 60_000 });
 // The chapter on show: the canvas of the stage names it.
 const shownIndex = () => page.locator(".stage > canvas:not([hidden])").getAttribute("data-index").then(Number);
-const chapters = () => page.getByRole("list", { name: "Chapters" }).getByRole("button");
+const chapters = () => page.getByRole("navigation", { name: "Chapters" }).getByRole("button");
 
 test("one click plays; a seek into an unbuilt chapter builds and plays it", async () => {
   await test.step("the page narrates with the aula-voice worker, and gets its weight file from the server", async () => {
@@ -99,8 +99,8 @@ test("one click plays; a seek into an unbuilt chapter builds and plays it", asyn
   weightsHeld.resolve();
   await expect(page.locator("#splash")).toBeHidden({ timeout: 3 * 60_000 });
   // The first picture shows; the rest of the video is not narrated yet, and the seek comes first.
-  await videosTab(page);
-  await page.locator("nav ol button", { hasText: title }).first().click();
+  await openPlaylist(page);
+  await playlistItems(page).filter({ hasText: title }).first().click();
   // The chapters show at once, with estimated times; seek into the last one.
   await chaptersTab(page);
   await expect(chapters()).not.toHaveCount(0);
@@ -188,8 +188,8 @@ test("an error thrown in a build step stops the app with the error screen and it
   await expect(other.locator("#splash")).toHaveCount(0);
   // The button loads the page again: the app is back.
   await screen.getByRole("button", { name: "Reload" }).click();
-  await videosTab(other);
-  await expect(other.getByRole("list", { name: "Videos" }).getByRole("button", { name: title })).toBeVisible();
+  await openPlaylist(other);
+  await expect(playlistItems(other).filter({ hasText: title })).toBeVisible();
 });
 
 test("cold load, playback, and live edits never fetch esbuild or raw .ts sources", () => {

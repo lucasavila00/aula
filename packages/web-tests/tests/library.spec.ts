@@ -7,8 +7,8 @@ import { isSiteWeights } from "../hosts.ts";
 import { manifestUrl } from "../site-names.ts";
 
 // The pages of the list of a library (#1642), on the site that `aula build` made of fixtures/ (an
-// AulaLibrary, see sites.ts): the page of a series at `<site>/<series>/`, and the link "All
-// videos" of the player back to the landing page. A page of the list hides the player and builds
+// AulaLibrary, see sites.ts): the page of a series at `<site>/<series>/`, and the way
+// up from a video. A page of the list hides the player and builds
 // no video. shared.spec.ts checks the landing page on `aula dev`, and routes.spec.ts the page of a
 // root series. Only a page that plays a video downloads the voice. A fake narrator speaks silence
 // at once (fast-narrator.ts).
@@ -183,7 +183,7 @@ test("the landing page and the page of a series draw every thumbnail with no cha
   });
   for (const [path, boxes] of [
     ["", ".landing .thumbnail"],
-    ["basics/", ".series-page .mosaic .thumbnail"],
+    ["basics/", ".playlist-page .thumbnail"],
   ] as const) {
     await page.goto(path);
     const thumbnails = page.locator(boxes);
@@ -224,25 +224,23 @@ test("the player of one video loads the chapter files of that video only", async
   expect(chapters.filter((module) => !module.startsWith("bank-funding-and-solvency/"))).toEqual([]);
 });
 
-test("the page of a series: a trail to the landing page, its thumbnails, its title and counts, Play, the numbered list of its videos, and a link to the next series", async ({
+test("the page of a series: a link up to the page of all videos, its thumbnails, its title and counts, Play, the numbered list of its videos, and a link to the next series", async ({
   page,
 }) => {
   await page.goto("basics/");
-  const series = page.locator(".series-page");
+  const series = page.locator(".playlist-page");
   await expect(series.getByRole("heading", { level: 1 })).toHaveText("Basics");
   await expect(page).toHaveTitle("Basics");
   await expect(page.locator("main")).toHaveAttribute("data-view", "list");
   await expect(page.locator("main > .player")).toBeHidden();
-  const trail = series.locator(".trail");
-  await expect(trail.getByRole("link")).toHaveText("Aula fixtures");
-  await expect(trail.locator("[aria-current=page]")).toHaveText("Basics");
+  await expect(series.locator(".up-link")).toHaveText("All videos");
   await expect(series.locator(".counts")).toHaveText(/^\d+ videos? · \d+ chapters?$/);
   await expect(series).toContainText(
     "Whole videos with the kit: a first video, a formula and a bank, and a light theme.",
   );
-  await test.step("the thumbnails of its first four videos, drawn in the page", async () => {
-    const thumbnails = series.locator(".mosaic .thumbnail");
-    await expect(thumbnails).toHaveCount(4);
+  await test.step("the thumbnail of each video, drawn in the page", async () => {
+    const thumbnails = series.locator(".item .thumbnail");
+    await expect(thumbnails).toHaveCount(5);
     await expect(thumbnails.first()).toHaveAttribute("data-video", "bank-funding-and-solvency");
     const picture = thumbnails.first().locator("canvas");
     await expect(picture).toBeVisible({ timeout: 30_000 });
@@ -251,33 +249,30 @@ test("the page of a series: a trail to the landing page, its thumbnails, its tit
   await test.step("the list: a row for each video, with its number, its title and its count of chapters", async () => {
     const items = series.locator("ol.videos .item");
     await expect(items.first()).toHaveAttribute("data-id", "bank-funding-and-solvency");
-    await expect(items.first().locator(".number")).toHaveText("1.");
-    await expect(items.first().locator(".title")).toHaveText("Bank Funding and Solvency");
+    await expect(items.first().locator(".title")).toHaveText("1. Bank Funding and Solvency");
     await expect(items.first()).toContainText(/\d+ chapters?/);
   });
-  await test.step("Next series opens the page of the next series; Back returns", async () => {
-    const next = series.locator(".next-series");
-    await expect(next).toContainText("Short");
-    await expect(next).toContainText(/\d+ videos?/);
+  await test.step("the last link opens the page of the next playlist; Back returns", async () => {
+    const next = series.locator(".next-playlist");
+    await expect(next).toHaveText("Next playlist: Short");
     await next.click();
     await expect(page).toHaveURL((url) => url.pathname === "/short/");
-    await expect(page.locator(".series-page h1")).toHaveText("Short");
-    await expect(page.locator(".series-page .next-series")).toContainText("Layouts and clips");
+    await expect(page.locator(".playlist-page h1")).toHaveText("Short");
+    await expect(page.locator(".playlist-page .next-playlist")).toContainText("Layouts and clips");
     await page.goBack();
     await expect(page).toHaveURL((url) => url.pathname === "/basics/");
-    await expect(page.locator(".series-page h1")).toHaveText("Basics");
+    await expect(page.locator(".playlist-page h1")).toHaveText("Basics");
   });
-  await test.step("Play plays the first video of the series at its URL; its playlist box has only the series", async () => {
-    await page.locator(".series-page .play").click();
+  await test.step("Play plays the first video of the series at its URL, with a link up to the page", async () => {
+    await page.locator(".playlist-page .play-first").click();
     await expect(page).toHaveURL((url) => url.pathname === "/bank-funding-and-solvency/");
     await expect(page.locator("main")).toHaveAttribute("data-view", "video");
     await expect(page.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
-    await expect(page.locator(".playlist .series-name")).toHaveText("Basics");
-    await expect(page.locator(".playlist .video-meta")).toHaveText("Video 1 of 5");
+    await expect(page.locator(".side .up-link")).toHaveText("Basics");
   });
 });
 
-test("the link All videos of the player opens the landing page with no load of the page, and pauses the player; Back shows the player again", async ({
+test("the way up from a video: its link opens the page of the playlist, whose link opens the page of all videos, with no load of the page, and pauses the player; Back shows the player again", async ({
   page,
 }) => {
   await page.goto("equity-formula/");
@@ -289,7 +284,10 @@ test("the link All videos of the player opens the landing page with no load of t
   page.on("request", (request) => {
     if (request.resourceType() === "document") documents.push(request.url());
   });
-  const all = page.locator(".all-videos");
+  await page.locator(".side .up-link").click();
+  await expect(page).toHaveURL((url) => url.pathname === "/basics/");
+  await expect(page.locator(".playlist-page h1")).toHaveText("Basics");
+  const all = page.locator(".playlist-page .up-link");
   await expect(all).toHaveText("All videos");
   await all.click();
   await expect(page).toHaveURL((url) => url.pathname === "/");
@@ -298,6 +296,7 @@ test("the link All videos of the player opens the landing page with no load of t
   await expect(main).toHaveAttribute("data-view", "list");
   await expect(main.locator("> .player")).toBeHidden();
   await expect(main).toHaveAttribute("data-playback", "paused");
+  await page.goBack();
   await page.goBack();
   await expect(page).toHaveURL((url) => url.pathname === "/equity-formula/");
   await expect(main.locator("> .player")).toBeVisible();
@@ -322,7 +321,7 @@ test("the landing page and the page of a series do not download the voice; a mov
 }) => {
   const weights = weightRequests(page);
   await page.goto("basics/");
-  await expect(page.locator(".series-page .mosaic .thumbnail canvas").first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator(".playlist-page .thumbnail canvas").first()).toBeVisible({ timeout: 30_000 });
   await page.goto("");
   const card = page.locator('.landing .card[data-id="equity-formula"]');
   await expect(card.locator("canvas")).toBeVisible({ timeout: 30_000 });

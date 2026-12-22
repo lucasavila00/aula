@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 
-import { chaptersTab, videosTab } from "../test.ts";
+import { chaptersTab, openPlaylist, playlistItems } from "../test.ts";
 import { expect, test } from "@playwright/test";
 import { fastNarrators } from "../fast-narrator.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
@@ -41,8 +41,8 @@ test.afterAll(async () => {
 async function open(target: Page): Promise<void> {
   await fakeNarrator(target, fastNarrators, 50);
   await target.goto("/a-long-music-video/");
-  await videosTab(target);
-  await target.getByRole("list", { name: "Videos" }).getByRole("button", { name: VIDEO }).click();
+  await openPlaylist(target);
+  await playlistItems(target).filter({ hasText: VIDEO }).click();
   const main = target.locator("main");
   await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
   await expect(main).toHaveAttribute("data-build", "done", { timeout: 60_000 });
@@ -161,24 +161,6 @@ test("the colors of the player and of the page have the contrast of WCAG 2.2 AA"
     { name: "tab", fg: ['[role=tab][aria-selected="false"]', "color"], bg: "[role=tablist]", least: text },
     { name: "selected tab", fg: ['[role=tab][aria-selected="true"]', "color"], bg: "[role=tablist]", least: text },
     {
-      name: "video list: video",
-      fg: ["nav .row:not([aria-current])", "color"],
-      bg: "nav .row:not([aria-current])",
-      least: text,
-    },
-    {
-      name: "video list: chapters",
-      fg: ["nav .row:not([aria-current]) .chapters-count", "color"],
-      bg: ".playlist",
-      least: text,
-    },
-    {
-      name: "video list: chosen video",
-      fg: ["nav .row[aria-current=true]", "color"],
-      bg: "nav .row[aria-current=true]",
-      least: text,
-    },
-    {
       name: "chapter list: time",
       fg: [".chapters .row:not([aria-current]) .at", "color"],
       bg: ".chapters",
@@ -186,18 +168,11 @@ test("the colors of the player and of the page have the contrast of WCAG 2.2 AA"
     },
     { name: "chapter list: title", fg: [".chapters .row:not([aria-current])", "color"], bg: ".chapters", least: text },
     {
-      name: "chapter list: length",
-      fg: [".chapters .row:not([aria-current]) .trail", "color"],
-      bg: ".chapters",
-      least: text,
-    },
-    {
       name: "chapter list: current chapter",
       fg: [".chapters .row[aria-current=true]", "color"],
       bg: ".chapters .row[aria-current=true]",
       least: text,
     },
-    { name: "playlist header: series and place", fg: [".video-meta", "color"], bg: "main", least: text },
     { name: "view switch: view", fg: [".views a:not([aria-current])", "color"], bg: ".views", least: text },
     {
       name: "view switch: open view",
@@ -205,14 +180,12 @@ test("the colors of the player and of the page have the contrast of WCAG 2.2 AA"
       bg: '.views a[aria-current="page"]',
       least: text,
     },
-    { name: "all videos link", fg: [".all-videos", "color"], bg: "main", least: text },
-    { name: "playlist: series", fg: [".playlist .series-name", "color"], bg: ".playlist", least: text },
-    { name: "playlist: place", fg: [".playlist .video-meta", "color"], bg: ".playlist", least: text },
-    { name: "Info: voice", fg: [".info .playing-voice", "color"], bg: ".info .playing-voice", least: text },
+    { name: "link up", fg: [".up-link", "color"], bg: ".side", least: text },
+    { name: "Info: voice", fg: [".dialogs .playing-voice", "color"], bg: ".dialogs .playing-voice", least: text },
     // The splash (#1270): its text is the page tokens (`PAGE_TOKENS` of markup.ts), checked here
     // in the light mode and, below, in the dark mode. It has faded out by now, but its computed
     // colours are the ones it painted with; a row is put back to waiting, as it starts.
-    { name: "splash: name", fg: ["#splash .splash-name", "color"], bg: "#splash", least: text },
+    { name: "splash: error", fg: ["#splash .splash-error", "color"], bg: "#splash", least: text },
     { name: "splash: status", fg: ["#splash .splash-status", "color"], bg: "#splash", least: text },
     {
       name: "splash: waiting label",
@@ -230,14 +203,20 @@ test("the colors of the player and of the page have the contrast of WCAG 2.2 AA"
   await page.evaluate(() =>
     document.querySelector('#splash li[data-stage="engine"]')?.setAttribute("data-mode", "waiting"),
   );
+  // The Info dialog, for the text in it.
+  await press(page.getByRole("button", { name: "Settings" }));
+  await page.locator("#settings-menu [data-item=info]").click();
+  await expect(page.locator(".dialogs .playing-voice")).toBeVisible();
   const found = await contrasts(page, pairs);
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".dialogs .playing-voice")).toBeHidden();
 
   // The same splash text in the dark mode (#1214, #1270): Auto follows the browser's mode.
   await page.emulateMedia({ colorScheme: "dark" });
   await expect(page.locator("html")).toHaveAttribute("data-mode", "dark", { timeout: 10_000 });
   found.push(
     ...(await contrasts(page, [
-      { name: "splash (dark): name", fg: ["#splash .splash-name", "color"], bg: "#splash", least: text },
+      { name: "splash (dark): error", fg: ["#splash .splash-error", "color"], bg: "#splash", least: text },
       { name: "splash (dark): status", fg: ["#splash .splash-status", "color"], bg: "#splash", least: text },
       {
         name: "splash (dark): waiting label",
@@ -259,7 +238,7 @@ test("the colors of the player and of the page have the contrast of WCAG 2.2 AA"
   // The focus ring: on the bar, in the menu and on the page. A key before the focus makes it a
   // keyboard focus, which shows the ring.
   const ring = async (selector: string, bg: string, name: string, bar?: true | null | undefined): Promise<void> => {
-    // The first match, as `contrasts` takes it: the sidebar has more than one video that is not chosen.
+    // The first match, as `contrasts` takes it: the list has more than one chapter that is not current.
     const element = page.locator(selector).first();
     await page.keyboard.press("Shift");
     await element.focus();
@@ -279,7 +258,6 @@ test("the colors of the player and of the page have the contrast of WCAG 2.2 AA"
   await expect(page.getByRole("menu", { name: "Settings" })).toBeVisible();
   await ring("#settings-menu [data-open=captions]", "#settings-menu", "focus ring: menu");
   await page.keyboard.press("Escape");
-  await ring("nav .row:not([aria-current])", ".playlist", "focus ring: video list");
   await chaptersTab(page);
   await ring(".chapters button", ".chapters", "focus ring: chapter list");
 
@@ -560,4 +538,19 @@ test("the captions are drawn on the picture 8 % of it above its bottom edge, abo
     // The box fits 90 % of the width of the frame.
     expect(narrow.width).toBeLessThanOrEqual(0.9 * stage.width + 2);
   });
+});
+
+test("the text of the primary button has a contrast of 4.5:1 or more in the two modes", async () => {
+  await openPlaylist(page);
+  const button = ".playlist-page .play-first";
+  for (const mode of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: mode });
+    await expect(page.locator("html")).toHaveAttribute("data-mode", mode, { timeout: 10_000 });
+    // The colours of the button change with a transition: the check waits for its end.
+    await expect
+      .poll(
+        async () => (await contrasts(page, [{ name: mode, fg: [button, "color"], bg: button, least: 4.5 }]))[0]?.ratio,
+      )
+      .toBeGreaterThanOrEqual(4.5);
+  }
 });

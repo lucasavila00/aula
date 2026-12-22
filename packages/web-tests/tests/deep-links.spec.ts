@@ -1,6 +1,6 @@
-import type { Page, Route } from "@playwright/test";
+import type { Route } from "@playwright/test";
 
-import { videosTab } from "../test.ts";
+import { openPlaylist, playlistItems, views } from "../test.ts";
 import { expect, test } from "@playwright/test";
 import { fastNarrators } from "../fast-narrator.ts";
 import { isSiteWeights } from "../hosts.ts";
@@ -24,16 +24,14 @@ const rootOf = (baseURL: string | undefined | null): string => {
   return new URL(baseURL).pathname;
 };
 
-const views = (page: Page) => page.getByRole("navigation", { name: "Views" });
-
 test("the player of a video opens cold from its folder and from its index.html", async ({ page, baseURL }) => {
   const root = rootOf(baseURL);
   for (const path of ["start-here/", "start-here/index.html"]) {
     await page.goto(path);
     await expect(page).toHaveURL((url) => url.pathname === `${root}start-here/`);
-    await expect(page.locator("h1.video-title")).toHaveText(/Start Here$/, { timeout: 60_000 });
+    await expect(page.locator("h1.video-title")).toHaveText("Start Here", { timeout: 60_000 });
     await expect(page).toHaveTitle("Start Here");
-    await expect(views(page).getByRole("link", { name: "Video" })).toHaveAttribute("aria-current", "page");
+    await expect(views(page).getByRole("tab", { name: "Video" })).toHaveAttribute("aria-current", "page");
     await expect(page.locator("main > .player")).toBeVisible();
   }
 });
@@ -80,10 +78,10 @@ test("the article of a video opens cold from its folder and from its index.html,
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Start Here", { timeout: 60_000 });
   await expect(page.locator("#splash")).toBeHidden();
   await expect(page).toHaveTitle("Start Here · Article");
-  await expect(views(page).getByRole("link", { name: "Article" })).toHaveAttribute("aria-current", "page");
+  await expect(views(page).getByRole("tab", { name: "Article" })).toHaveAttribute("aria-current", "page");
   // The MD segment, opened cold on the article (its page has a `<base>` at the site root):
   // its href resolved against the URL of the page is the Markdown of the article.
-  const markdown = views(page).getByRole("link", { name: "MD" });
+  const markdown = views(page).getByRole("tab", { name: "Markdown" });
   await expect(markdown).toHaveAttribute("href", /#markdown$/);
   const markdownUrl = new URL((await markdown.getAttribute("href")) ?? "", page.url());
   expect(`${markdownUrl.pathname}${markdownUrl.hash}`).toBe(`${root}start-here/article/#markdown`);
@@ -97,14 +95,13 @@ test("a move between the videos and the views keeps the page: no load, the same 
   baseURL,
 }) => {
   const root = rootOf(baseURL);
-  /** The button of the chosen video in the list. */
-  const chosen = page.locator("nav ol button[aria-current=true]");
+  /** The title of the video that shows. */
+  const chosen = page.locator(".video-title");
   await page.goto("start-here/");
-  await expect(page.locator("h1.video-title")).toHaveText(/Start Here$/, { timeout: 60_000 });
+  await expect(page.locator("h1.video-title")).toHaveText("Start Here", { timeout: 60_000 });
   await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 60_000 });
-  await expect(views(page).getByRole("link", { name: "Video" })).toHaveAttribute("aria-current", "page");
-  await videosTab(page);
-  await expect(chosen).toHaveAccessibleName(/Start Here$/);
+  await expect(views(page).getByRole("tab", { name: "Video" })).toHaveAttribute("aria-current", "page");
+  await expect(chosen).toHaveText("Start Here");
   await page.evaluate(() => {
     Reflect.set(window, "aulaKept", document.querySelector(".player"));
   });
@@ -119,47 +116,52 @@ test("a move between the videos and the views keeps the page: no load, the same 
   const closed: string[] = [];
   const workers = page.workers();
   for (const worker of workers) worker.on("close", () => closed.push(worker.url()));
-  // A click in the list changes the URL; back returns to the list, forward opens the video again.
-  await page.getByRole("button", { name: /^\d+\. Next Steps$/ }).click();
+  // The link up opens the page of the playlist, and a click in it changes the URL; back returns to
+  // that page and to the first video, forward opens the next video again.
+  await openPlaylist(page);
+  await playlistItems(page).filter({ hasText: "Next Steps" }).click();
   await expect(page).toHaveURL((url) => url.pathname === `${root}next-steps/`);
-  await expect(page.locator("h1.video-title")).toHaveText(/Next Steps$/);
-  await expect(chosen).toHaveAccessibleName(/Next Steps$/);
+  await expect(chosen).toHaveText("Next Steps");
   await expect(page).toHaveTitle("Next Steps");
   await expect(page.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
   await page.goBack();
-  await videosTab(page);
+  await expect(playlistItems(page)).toHaveCount(2);
+  await page.goBack();
   await expect(page).toHaveURL((url) => url.pathname === `${root}start-here/`);
-  await expect(chosen).toHaveAccessibleName(/Start Here$/);
+  await expect(chosen).toHaveText("Start Here");
   await expect(page.locator("main")).not.toHaveAttribute("data-playback", "playing");
   await page.goForward();
-  await videosTab(page);
+  await expect(playlistItems(page)).toHaveCount(2);
+  await page.goForward();
   await expect(page).toHaveURL((url) => url.pathname === `${root}next-steps/`);
-  await expect(chosen).toHaveAccessibleName(/Next Steps$/);
+  await expect(chosen).toHaveText("Next Steps");
   // The files of the site still come from its root after the URL changed.
   await press(page.locator("main .play"));
   await expect(page.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
   await expect(page.getByRole("alert")).toBeHidden();
   await page.goBack();
+  await expect(playlistItems(page)).toHaveCount(2);
+  await page.goBack();
   await expect(page).toHaveURL((url) => url.pathname === `${root}start-here/`);
-  await expect(page.locator("h1.video-title")).toHaveText(/Start Here$/);
+  await expect(page.locator("h1.video-title")).toHaveText("Start Here");
   // The switch opens the article of the video, back returns to the player, and the switch of the
   // article opens the player.
-  await views(page).getByRole("link", { name: "Article" }).click();
+  await views(page).getByRole("tab", { name: "Article" }).click();
   await expect(page).toHaveURL((url) => url.pathname === `${root}start-here/article/`);
   await expect(page).toHaveTitle("Start Here · Article");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Start Here");
-  await expect(views(page).getByRole("link", { name: "Article" })).toHaveAttribute("aria-current", "page");
+  await expect(views(page).getByRole("tab", { name: "Article" })).toHaveAttribute("aria-current", "page");
   // After the move in the app, the MD href resolved against the article's URL is still the
   // Markdown of the article.
-  const markdown = views(page).getByRole("link", { name: "MD" });
+  const markdown = views(page).getByRole("tab", { name: "Markdown" });
   await expect(markdown).toHaveAttribute("href", /#markdown$/);
   const markdownUrl = new URL((await markdown.getAttribute("href")) ?? "", page.url());
   expect(`${markdownUrl.pathname}${markdownUrl.hash}`).toBe(`${root}start-here/article/#markdown`);
   await page.goBack();
   await expect(page).toHaveURL((url) => url.pathname === `${root}start-here/`);
-  await expect(page.locator(".video-title")).toHaveText(/Start Here$/, { timeout: 60_000 });
+  await expect(page.locator(".video-title")).toHaveText("Start Here", { timeout: 60_000 });
   await page.goForward();
-  await views(page).getByRole("link", { name: "Video" }).click();
+  await views(page).getByRole("tab", { name: "Video" }).click();
   await expect(page).toHaveURL((url) => url.pathname === `${root}start-here/` && url.hash === "");
   expect(documents).toEqual([]);
   expect(files).toEqual([]);

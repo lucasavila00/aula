@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 
-import { chaptersTab, videosTab, waitForPage } from "../test.ts";
+import { chaptersTab, openPlaylist, playlistItems, waitForPage } from "../test.ts";
 import { expect, test } from "@playwright/test";
 import { controlledNarrator } from "../controlled-narrator.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
@@ -84,7 +84,7 @@ const indicator = () => page.locator("main .player .busy");
 /** A text of the indicator while the player waits: each one names its step, with "…". */
 const WAITS = /…/;
 const rings = () => page.locator('main .chapters button[aria-busy="true"]');
-const chapters = () => page.getByRole("list", { name: "Chapters" }).getByRole("button");
+const chapters = () => page.getByRole("navigation", { name: "Chapters" }).getByRole("button");
 /** The icon that the play button shows: "pause" while the viewer wants playback. */
 const pauseIcon = () => page.locator("main .play .icon-pause");
 const position = () => page.getByRole("slider", { name: "Seek" }).inputValue().then(Number);
@@ -134,8 +134,8 @@ const waitsThenPlays = async (chapter: number, act: () => Promise<void>): Promis
  * narrator answers. */
 const firstPlay = async (): Promise<void> => {
   const before = await sounds();
-  await videosTab(page);
-  await page.getByRole("list", { name: "Videos" }).getByRole("button", { name: VIDEO }).click();
+  await openPlaylist(page);
+  await playlistItems(page).filter({ hasText: VIDEO }).click();
   // The rings are on the rows of the Chapters tab.
   await chaptersTab(page);
   await soundPlays(before);
@@ -146,8 +146,8 @@ const firstPlay = async (): Promise<void> => {
 test("the first play from the start: no indicator while paused; the title card plays at once; the indicator and the ring show chapter 1 while the build waits, and goes when the sound starts", async () => {
   // The narrator holds every speech but the title from the start (`beforeAll`): only the title card
   // is ready.
-  await videosTab(page);
-  await expect(page.getByRole("list", { name: "Videos" }).getByRole("button", { name: VIDEO })).toBeVisible({
+  await openPlaylist(page);
+  await expect(playlistItems(page).filter({ hasText: VIDEO })).toBeVisible({
     timeout: 60_000,
   });
   await expect(page.locator("#splash")).toBeHidden({ timeout: 60_000 });
@@ -225,8 +225,8 @@ test("a slow network: every file comes 300 ms late; the video plays, and the ind
     await route.continue();
   });
   await slow.goto("/bank-funding-and-solvency/");
-  await videosTab(slow);
-  const button = slow.getByRole("list", { name: "Videos" }).getByRole("button", { name: VIDEO });
+  await openPlaylist(slow);
+  const button = playlistItems(slow).filter({ hasText: VIDEO });
   await expect(button).toBeVisible({ timeout: 60_000 });
   await button.click();
   await waitForPage(slow, () => window.sounds.length > 0 && window.performance.now() >= (window.sounds[0] ?? 0), null, {

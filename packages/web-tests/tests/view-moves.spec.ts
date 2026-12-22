@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 
-import { videosTab, waitForPage } from "../test.ts";
+import { openPlaylist, playlistItems, views, waitForPage } from "../test.ts";
 import { expect, test } from "@playwright/test";
 import { fastNarrators } from "../fast-narrator.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
@@ -22,8 +22,6 @@ const rootOf = (baseURL: string | undefined | null): string => {
   if (baseURL == null) throw new Error("the project has no baseURL");
   return new URL(baseURL).pathname;
 };
-
-const views = (page: Page) => page.getByRole("navigation", { name: "Views" });
 
 /** The number of frames that the render worker painted (`aulaPaintTimes`, render-task.ts). */
 async function paints(page: Page): Promise<number> {
@@ -136,16 +134,15 @@ test("a video, its article, the article of another video, that video, its articl
   // Short Formula, then Short Dot: the two videos of the series "Short".
   await page.goto("short-formula/");
   await expect(main).toHaveAttribute("data-build", "done", { timeout: 60_000 });
-  await views(page).getByRole("link", { name: "Article" }).click();
+  await views(page).getByRole("tab", { name: "Article" }).click();
   await expect(page).toHaveURL((url) => url.pathname === `${root}short-formula/article/`);
-  await videosTab(page);
-  await page
-    .getByRole("list", { name: "Videos" })
-    .getByRole("link", { name: /Short Dot$/ })
-    .click();
+  await openPlaylist(page);
+  await playlistItems(page).filter({ hasText: "Short Dot" }).click();
+  await expect(page).toHaveURL((url) => url.pathname === `${root}short-dot/`);
+  await views(page).getByRole("tab", { name: "Article" }).click();
   await expect(page).toHaveURL((url) => url.pathname === `${root}short-dot/article/`);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Short Dot");
-  await views(page).getByRole("link", { name: "Video" }).click();
+  await views(page).getByRole("tab", { name: "Video" }).click();
   await expect(page).toHaveURL((url) => url.pathname === `${root}short-dot/`);
   await expect(main).toHaveAttribute("data-build", "done", { timeout: 60_000 });
   const target = Number(await seek.getAttribute("max")) * 0.5;
@@ -161,7 +158,7 @@ test("a video, its article, the article of another video, that video, its articl
       states.push(shown.dataset["build"] ?? "");
     }).observe(shown, { attributes: true, attributeFilter: ["data-build"] });
   });
-  await views(page).getByRole("link", { name: "Article" }).click();
+  await views(page).getByRole("tab", { name: "Article" }).click();
   await expect(page).toHaveURL((url) => url.pathname === `${root}short-dot/article/`);
   await expect(main.locator("> .player")).toBeHidden();
   await page.goBack();
@@ -213,7 +210,7 @@ test("a hidden player holds no wake lock and paints nothing, also when the windo
   await press(page.locator("main .play"));
   await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
   await expect.poll(locks).toBe(1);
-  await views(page).getByRole("link", { name: "Article" }).click();
+  await views(page).getByRole("tab", { name: "Article" }).click();
   await expect(main).toHaveAttribute("data-playback", "paused");
   await expect.poll(locks).toBe(0);
   await page.goBack();
@@ -241,7 +238,7 @@ test("a hidden player holds no wake lock and paints nothing, also when the windo
   await frames(page);
   const textures = await page.locator(".stage > canvas.frame").getAttribute("data-textures");
   // The article, and a change of the size of the window while the player is hidden.
-  await views(page).getByRole("link", { name: "Article" }).click();
+  await views(page).getByRole("tab", { name: "Article" }).click();
   await expect(main.locator("> .player")).toBeHidden();
   await frames(page);
   const before = await paints(page);

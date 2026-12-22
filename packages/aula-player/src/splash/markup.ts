@@ -105,6 +105,7 @@ export const SPLASH_STYLE = `
 #splash button{height:36px;padding:0 12px;border:0;border-radius:8px;background:var(--aula-accent-fill);color:white;font:inherit;font-weight:500;cursor:pointer}
 #splash button:hover{filter:brightness(.9)}
 #splash button:focus-visible{outline:2px solid var(--aula-accent);outline-offset:2px}
+@media (max-width:430px){#splash{padding-inline:8px}#splash .splash-box{padding-inline:12px}#splash .splash-stages{column-gap:8px}}
 @keyframes splash-spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){#splash[data-state="done"]{transition:none}#splash .splash-bar span{transition:none}#splash li[data-mode="loading"] .splash-mark{animation:none}}
 ${LANGUAGE_STYLE}

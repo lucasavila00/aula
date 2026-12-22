@@ -6,7 +6,7 @@ import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { join } from "node:path";
 
-import { videosTab, waitForPage } from "../test.ts";
+import { openPlaylist, playlistItems, waitForPage } from "../test.ts";
 import { expect, test } from "@playwright/test";
 import { isSiteWeights, SITE_WEIGHTS } from "../hosts.ts";
 import { fastNarrators } from "../fast-narrator.ts";
@@ -106,8 +106,9 @@ test("on a host with no isolation headers, the page is isolated after one load a
   await page.goto(`${ISOLATION_SITE}first-video/`);
   await waitForPage(page, () => crossOriginIsolated, undefined, { timeout: 30_000 });
   // The list shows on the isolated page (this check was in shared.spec.ts for the static site).
-  await videosTab(page);
-  await expect(page.locator("nav ol button").first()).toBeVisible({ timeout: 60_000 });
+  await openPlaylist(page);
+  await expect(playlistItems(page).first()).toBeVisible({ timeout: 60_000 });
+  await page.goBack();
   await plays(page);
   expect(documents.count).toBe(2);
   expect(await weights()).toBe(1);
@@ -182,8 +183,8 @@ test("the load again of the first visit shows no error screen, also when it stop
   const documents = loads(page, () => true);
   await page.goto(`${ISOLATION_SITE}first-video/`);
   await waitForPage(page, () => crossOriginIsolated, undefined, { timeout: 30_000 });
-  await videosTab(page);
-  await expect(page.locator("nav ol button").first()).toBeVisible({ timeout: 60_000 });
+  await openPlaylist(page);
+  await expect(playlistItems(page).first()).toBeVisible({ timeout: 60_000 });
   expect(documents.count).toBe(2);
   expect(await crashes()).toBeNull();
   await expect(page.getByRole("alert")).toBeHidden();

@@ -1,3 +1,4 @@
+import { views } from "../test.ts";
 import type { Locator, Page } from "@playwright/test";
 
 import { expect, test } from "@playwright/test";
@@ -40,7 +41,7 @@ const inside = (inner: Box, outer: Box): boolean =>
 
 const player = (page: Page): Locator => page.locator(".player");
 const picture = (page: Page): Locator => page.locator(".stage > canvas.frame");
-const chapterRows = (page: Page): Locator => page.getByRole("list", { name: "Chapters" }).getByRole("button");
+const chapterRows = (page: Page): Locator => page.locator(".chapters button");
 
 /** Opens the player of the first video of the fixtures, with its first picture drawn. */
 async function open(page: Page): Promise<void> {
@@ -71,29 +72,33 @@ async function sceneShape(page: Page): Promise<void> {
   expect(Math.abs(shown.width / shown.height - ratio)).toBeLessThan(0.02);
 }
 
-/** Checks the view switch (#1260): under the title, above the tab bar, in the title block and in
- * sight with no scroll; Video, Article and Slides (#1262) with a small MD segment (#1263), Video
+/** Checks the view switch (#1260): under the title, above the tab bar, in the title block, on one line and in
+ * sight with no scroll; Video, Article and Slides (#1262) and the Markdown (#1263), Video
  * open; each link `height` px high or more; no sideways scroll. */
 async function viewSwitch(page: Page, height: number): Promise<void> {
-  const nav = page.getByRole("navigation", { name: "Views" });
-  const links = nav.getByRole("link");
-  await expect(links).toHaveText(["Video", "Article", "Slides", "MD"]);
+  const nav = views(page);
+  const links = nav.getByRole("tab");
+  await expect(links).toHaveText(["Video", "Article", "Slides", "Markdown"]);
   await expect(links.first()).toHaveAttribute("aria-current", "page");
   const shown = await box(nav);
   const title = await box(page.locator(".video-title"));
-  const tabs = await box(page.getByRole("tablist"));
+  const tabs = await box(page.getByRole("tablist", { name: "Lists" }));
   expect(shown.y).toBeGreaterThanOrEqual(title.y + title.height - 0.5);
   expect(shown.y + shown.height).toBeLessThanOrEqual(tabs.y + 0.5);
   expect(inside(shown, await box(page.locator(".title-block")))).toBe(true);
   expect(shown.y + shown.height).toBeLessThanOrEqual(page.viewportSize()?.height ?? 0);
-  for (const link of await links.all()) expect((await box(link)).height).toBeGreaterThanOrEqual(height - 0.5);
+  for (const link of await links.all()) {
+    const found = await box(link);
+    expect(found.height).toBeGreaterThanOrEqual(height - 0.5);
+    expect(inside(found, shown), `${await link.innerText()} is in the row of the views`).toBe(true);
+  }
   await noScroll(page, "with the view switch");
 }
 
 /** Opens the article of the chosen video with the switch (#1261), checks that it has no sideways
  * scroll, and goes back to the player. */
 async function article(page: Page, check: () => Promise<void>): Promise<void> {
-  await page.getByRole("navigation", { name: "Views" }).getByRole("link", { name: "Article" }).click();
+  await views(page).getByRole("tab", { name: "Article" }).click();
   await expect(page).toHaveURL(/\/article\/(#.*)?$/);
   await expect(page.getByRole("main").getByRole("heading", { level: 2 }).first()).toBeVisible();
   await noScroll(page, "in the article");
@@ -107,38 +112,26 @@ async function article(page: Page, check: () => Promise<void>): Promise<void> {
 /** The panel of the selected tab: the one that shows. */
 const shownPanel = (page: Page): Locator => page.locator(".side .panel:not([hidden])");
 
-/** The boxes of the parts of each layout (#1202, #1393): the player, the playlist box, the title
+/** The boxes of the parts of each layout (#1202, #1393): the player, the title
  * block, the tab bar and the panel of the selected tab. */
 const parts = async (page: Page) => ({
   player: await box(player(page)),
-  playlist: await box(page.locator(".playlist")),
   title: await box(page.locator(".title-block")),
   tabs: await box(page.getByRole("tablist", { name: "Lists" })),
   panel: await box(shownPanel(page)),
 });
 
-/** Checks the levels of the side column (#1260, #1393) and the panel: the playlist box (its
- * header, `control` px high or more; open in the wide layout (`listOpen`), with the list of videos in
- * the box, else closed) first, then the title block, then the tab bar;
- * exactly one panel shows, 240 px high or more; the two tabs of the video fit in the bar, each
- * `control` px high or more (to half a pixel), with its name whole. */
-async function tabsAndPanel(page: Page, control: number, listOpen: boolean): Promise<void> {
+/** Checks the levels of the side column (#1260, #1393) and the panel: the title block with the link
+ * up, then the tab bar; exactly one panel shows, 240 px high or more; the two tabs of the video fit in
+ * the bar, each `control` px high or more (to half a pixel), with its name whole. */
+async function tabsAndPanel(page: Page, control: number): Promise<void> {
   const title = await box(page.locator(".title-block"));
-  const playlist = await box(page.locator(".playlist"));
-  const header = await box(page.locator(".playlist .series"));
-  expect(header.height).toBeGreaterThanOrEqual(control - 0.5);
-  expect(inside(header, playlist)).toBe(true);
-  const videos = page.getByRole("region", { name: "Videos" });
-  if (listOpen) {
-    await expect(videos).toBeVisible();
-    expect(inside(await box(videos), playlist)).toBe(true);
-  } else await expect(videos).toBeHidden();
-  expect(playlist.y + playlist.height).toBeLessThanOrEqual(title.y + 0.5);
-  expect(title.y + title.height).toBeLessThanOrEqual((await box(page.getByRole("tablist"))).y + 0.5);
+  expect(inside(await box(page.locator(".up-link")), title)).toBe(true);
+  expect(title.y + title.height).toBeLessThanOrEqual((await box(page.getByRole("tablist", { name: "Lists" }))).y + 0.5);
   await expect(page.locator(".side .panel")).toHaveCount(2);
   await expect(shownPanel(page)).toHaveCount(1);
   const bar = await box(page.getByRole("tablist", { name: "Lists" }));
-  const tabs = page.getByRole("tab");
+  const tabs = page.locator(".tabs [role=tab]");
   await expect(tabs).toHaveText(["Chapters", "Transcript"]);
   for (const tab of await tabs.all()) {
     const found = await box(tab);
@@ -152,18 +145,17 @@ async function tabsAndPanel(page: Page, control: number, listOpen: boolean): Pro
   expect((await box(shownPanel(page))).height).toBeGreaterThanOrEqual(240);
 }
 
-/** Checks the column of the narrow, medium and short layouts: the player, then the playlist box
- * directly under it, the title block, the tab bar and the panel, from the top, with no horizontal
+/** Checks the column of the narrow, medium and short layouts: the player, then the title block
+ * under it, the tab bar and the panel, from the top, with no horizontal
  * scroll. No header: the player is at the top of the page. The picture has the shape of the scene,
  * but in the short layout (`shaped` false). */
 async function oneColumn(page: Page, shaped: boolean): Promise<Awaited<ReturnType<typeof parts>>> {
   const found = await parts(page);
   await expect(page.locator(".site-header")).toHaveCount(0);
-  expect(found.player.y + found.player.height).toBeLessThanOrEqual(found.playlist.y);
-  expect(found.playlist.y + found.playlist.height).toBeLessThanOrEqual(found.title.y);
+  expect(found.player.y + found.player.height).toBeLessThanOrEqual(found.title.y);
   expect(found.title.y + found.title.height).toBeLessThanOrEqual(found.tabs.y);
   expect(found.tabs.y + found.tabs.height).toBeLessThanOrEqual(found.panel.y + 0.5);
-  await tabsAndPanel(page, 44, false);
+  await tabsAndPanel(page, 44);
   if (shaped) await sceneShape(page);
   await noScroll(page, "at the start");
   return found;
@@ -319,6 +311,10 @@ async function menus(page: Page, press: (target: Locator) => Promise<void>): Pro
   await press(main.getByRole("menuitem", { name: /^Narrator/ }));
   const dialog = page.getByRole("dialog", { name: "Narrator" });
   await expect(dialog).toBeVisible();
+  // The dialog opens with a move: its box is the one at the end of it.
+  await dialog.evaluate((element) =>
+    Promise.all(element.getAnimations({ subtree: true }).map((animation) => animation.finished)),
+  );
   const covered = await box(dialog);
   await noScroll(page, "with the voice dialog open");
   await press(dialog.getByRole("button", { name: "Close" }));
@@ -336,7 +332,7 @@ const touchDevice = { hasTouch: true, isMobile: true };
 test.describe("on a phone, 390 × 844, with touch", () => {
   test.use({ viewport: { width: 390, height: 844 }, ...touchDevice });
 
-  test("the narrow layout: one column edge to edge, the controls for touch, the sheet, the full-screen dialog, the safe areas; turned, the short layout", async ({
+  test("the narrow layout: one column edge to edge, the controls for touch, the sheets of the menu and of the dialog, the safe areas; turned, the short layout", async ({
     page,
   }) => {
     await open(page);
@@ -379,11 +375,12 @@ test.describe("on a phone, 390 × 844, with touch", () => {
       await expect.poll(async () => (await box(player(page))).width).toBe(390);
     });
 
-    await test.step("the settings menu is a sheet at the bottom of the viewport; the voice dialog covers it", async () => {
+    await test.step("the settings menu is a sheet at the bottom of the viewport, and the voice dialog too", async () => {
       const { menu, dialog } = await menus(page, tap);
       expect(menu).toMatchObject({ x: 0, width: 390 });
       expect(Math.abs(menu.y + menu.height - 844)).toBeLessThanOrEqual(1);
-      expect(dialog).toEqual({ x: 0, y: 0, width: 390, height: 844 });
+      expect(dialog).toMatchObject({ x: 0, width: 390 });
+      expect(Math.abs(dialog.y + dialog.height - 844)).toBeLessThanOrEqual(1);
     });
 
     // The safe areas of a page are set through DevTools.
@@ -463,12 +460,12 @@ test.describe("on a tablet, 768 × 1024, with touch", () => {
 test.describe("on a desktop, 1280 × 800, with a mouse", () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
-  test("the wide layout: the side column with the playlist box, the title block, the tabs and the panel, the controls for a mouse, the menu in the player", async ({
+  test("the wide layout: the side column with the title block, the tabs and the panel, the controls for a mouse, the menu in the player", async ({
     page,
   }) => {
     await open(page);
 
-    await test.step("no header; the player alone in its column, as high as the viewport; a side column of 360 px with the playlist box first, then the title block, the tab bar and the panel; the page does not scroll", async () => {
+    await test.step("no header; the player alone in its column, as high as the viewport; a side column of 360 px with the title block, the tab bar and the panel; the page does not scroll", async () => {
       await noScroll(page, "at the start");
       await expect(page.locator(".site-header")).toHaveCount(0);
       const found = await parts(page);
@@ -480,61 +477,25 @@ test.describe("on a desktop, 1280 × 800, with a mouse", () => {
       expect(found.player.x + found.player.width).toBeLessThanOrEqual(side.x);
       expect(Math.abs(found.player.x - (920 - found.player.x - found.player.width))).toBeLessThanOrEqual(1);
       expect(Math.abs(found.player.y - (800 - found.player.y - found.player.height))).toBeLessThanOrEqual(1);
-      for (const part of [found.playlist, found.title, found.tabs, found.panel])
+      for (const part of [found.title, found.tabs, found.panel])
         expect(part.x >= side.x && part.x + part.width <= side.x + side.width + 0.5).toBe(true);
-      expect(found.playlist.y + found.playlist.height).toBeLessThanOrEqual(found.title.y);
       expect(found.title.y + found.title.height).toBeLessThanOrEqual(found.tabs.y);
       expect(found.tabs.y + found.tabs.height).toBeLessThanOrEqual(found.panel.y + 0.5);
-      await tabsAndPanel(page, 40, true);
+      await tabsAndPanel(page, 40);
       await sceneShape(page);
       const { scroll } = await page.evaluate(() => ({ scroll: document.documentElement.scrollHeight }));
       expect(scroll, "the page does not scroll").toBeLessThanOrEqual(800);
     });
 
     await test.step("the view switch is in the side column, above the tabs; the article has the side column of 360 px", async () => {
-      await viewSwitch(page, 40);
+      await viewSwitch(page, 32);
       await article(page, async () => {
         const side = await box(page.locator('main[data-view="article"] > .side'));
         const width = await page.evaluate(() => document.documentElement.clientWidth);
         expect(side).toMatchObject({ y: 0, width: 360, height: 800 });
         expect(Math.abs(side.x + side.width - width)).toBeLessThanOrEqual(1);
-        await expect(page.getByRole("list", { name: "Chapters" })).toBeVisible();
+        await expect(page.getByRole("navigation", { name: "Chapters" })).toBeVisible();
       });
-    });
-
-    await test.step("the playlist box starts open; its header closes the list with the focus on the header, and opens it in the box with the focus on the current video; the list scrolls in the box; its rows share the columns of the number and of the title", async () => {
-      // The series of the video (Basics) has 5 videos: in a window 520 px high, still the wide
-      // layout, the open list is higher than the box shows (40% of the height).
-      await page.setViewportSize({ width: 1280, height: 520 });
-      const header = page.locator(".playlist .series");
-      const list = page.getByRole("region", { name: "Videos" });
-      await expect(header).toHaveAttribute("aria-expanded", "true");
-      await header.click();
-      await expect(header).toHaveAttribute("aria-expanded", "false");
-      await expect(header).toBeFocused();
-      await expect(list).toBeHidden();
-      await header.click();
-      await expect(header).toHaveAttribute("aria-expanded", "true");
-      await expect(list).toBeVisible();
-      await expect(page.locator(".playlist-list .row[aria-current=true]")).toBeFocused();
-      expect(inside(await box(list), await box(page.locator(".playlist")))).toBe(true);
-      await expect(page.getByRole("tablist", { name: "Lists" })).toBeVisible();
-      const title = await box(page.locator(".title-block"));
-      await list.evaluate((panel) => panel.scrollBy(0, 300));
-      await expect.poll(() => list.evaluate((panel) => panel.scrollTop)).toBeGreaterThan(0);
-      expect(await box(page.locator(".title-block"))).toEqual(title);
-      expect(await page.evaluate(() => window.scrollY)).toBe(0);
-      const columns = await list.evaluate((panel) => {
-        const left = (selector: string): number[] => [
-          ...new Set(
-            [...panel.querySelectorAll(selector)].map((element) => Math.round(element.getBoundingClientRect().left)),
-          ),
-        ];
-        return { numbers: left(".row .number"), titles: left(".row .title") };
-      });
-      expect(columns.numbers).toHaveLength(1);
-      expect(columns.titles).toHaveLength(1);
-      await page.setViewportSize({ width: 1280, height: 800 });
     });
 
     await test.step("the controls are over the picture; no center buttons", async () => {

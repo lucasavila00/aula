@@ -50,7 +50,7 @@ function shownView(leaf: { params: object; loaderData?: ViewData | undefined | n
 /** The route path of the view `view` of a video. */
 const routeOf = (view: ViewName) => `/$video/${viewOf(view).path}` as const;
 
-/** The look of a tab of the view switch: on a phone, 40 px high. The space at its sides (8 px) shrinks to
+/** The look of a tab of the view switch: with touch, 44 px high in a row of 48 px. The space at its sides (8 px) shrinks to
  * 4 px before the names of the views get a scroll: in Spanish they fill the panel with a wide font. */
 const VIEW_TAB =
   "min-w-0 justify-center px-1 before:w-1 before:min-w-0 before:content-[''] after:w-1 after:min-w-0 after:content-['']";
@@ -96,8 +96,8 @@ function ViewSwitch({ shell, video, view }: { shell: Pick<Shell, "strings">; vid
     <Tabs
       aria-label={shell.strings.side.views}
       value={markdown ? "markdown" : view}
-      className="views max-w-full self-start max-wide:h-10 max-wide:[&>[data-kumo-part=track]]:h-10"
-      listClassName="max-wide:h-10"
+      className="views max-w-full self-start max-wide:h-12 max-wide:[&>[data-kumo-part=track]]:h-12"
+      listClassName="max-wide:h-12"
       tabs={tabs}
     />
   );
@@ -365,7 +365,7 @@ function Lists({ shell }: { shell: Pick<Shell, "side" | "ui" | "strings" | "play
         className="tabs flex-none"
         // The line of the open tab is over the background of its hover.
         indicatorClassName="z-3"
-        listClassName="h-10 gap-1 border-kumo-line px-2 pb-0 max-wide:h-11"
+        listClassName="h-[41px] gap-1 border-kumo-line px-2 pb-0 max-wide:h-[45px]"
         tabs={TABS.map((id) => ({
           value: id,
           label: names[id],
@@ -525,7 +525,7 @@ export function Side({ shell }: { shell: Pick<Shell, SideColumnShell> }) {
     <aside
       className={`side flex shrink-0 grow flex-col wide:sticky wide:top-0 wide:col-start-2 wide:row-start-1 wide:m-0 wide:h-dvh wide:w-auto wide:py-3 wide:pr-panel-right short:static short:p-0 ${place} ${PAGE_PART}`}
     >
-      <div className="flex min-h-0 flex-1 flex-col bg-kumo-base wide:overflow-hidden wide:rounded-xl wide:border wide:border-page-fg-2/40 short:rounded-none short:border-0">
+      <div className="flex min-h-0 flex-1 flex-col bg-kumo-base pr-inset-right pl-inset-left wide:overflow-hidden wide:px-0 wide:rounded-xl wide:border wide:border-page-fg-2/40 short:rounded-none short:border-0 short:px-0">
         <header className="title-block flex flex-none flex-col gap-3 px-4 pt-2 pb-4">
           <div className="flex min-w-0 flex-col gap-1">
             <Up shell={shell} id={chosen} />

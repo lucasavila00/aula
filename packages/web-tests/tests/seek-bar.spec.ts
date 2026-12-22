@@ -1,7 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 
 import { BUFFER } from "../../aula-player/src/playback.ts";
-import { videosTab } from "../test.ts";
+import { openPlaylist, playlistItems } from "../test.ts";
 import { expect, test } from "@playwright/test";
 import { fakeNarrator } from "../narrator-swap.ts";
 
@@ -188,8 +188,8 @@ const tip = (): Locator => page.locator("main .track .tip");
 const slider = (): Locator => page.getByRole("slider", { name: "Seek" });
 
 test("a slow narrator: playback starts when the ready fill passes the position by the buffer, and the fill grows as the build makes the video", async () => {
-  await videosTab(page);
-  const video = page.getByRole("list", { name: "Videos" }).getByRole("button", { name: VIDEO });
+  await openPlaylist(page);
+  const video = playlistItems(page).filter({ hasText: VIDEO });
   await expect(video).toBeVisible({ timeout: 60_000 });
   // The splash stays while no chapter is drawn: the click goes under it.
   await video.evaluate((element) => {

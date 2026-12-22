@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 
 import { expect, test } from "@playwright/test";
-import { press } from "../controls.ts";
+import { expectPlayingVoice, press } from "../controls.ts";
 import { catalogLanguage } from "aula-engine";
 import { CATALOG } from "../hosts.ts";
 
@@ -10,9 +10,6 @@ import { CATALOG } from "../hosts.ts";
 // setting, the dialog, the toasts and the kept settings have tests with no browser (src/ui/ of
 // aula-player), and the reuse of the runtime and of the model in a worker has its own test
 // (dev-scripts/phonon.test.ts).
-
-/** The voice that speaks the video, as the Info dialog names it. */
-const playingVoice = (page: Page) => page.locator(".info .playing-voice");
 
 /** Picks the voice `name` in the dialog of the voices, from the Narrator row of the settings menu. */
 const pick = async (page: Page, name: string): Promise<void> => {
@@ -33,7 +30,7 @@ test("the recommended Phonon voice downloads, plays and seeks; a pick of a secon
   const main = page.locator("main");
   await test.step("the page downloads Maeve, starts her model in the workers of the pool, and builds", async () => {
     await expect(main).toHaveAttribute("data-build", "done", { timeout: 4 * 60_000 });
-    await expect(playingVoice(page)).toHaveText("voice Maeve");
+    await expectPlayingVoice(page, "voice Maeve");
     await expect(page.locator("main .player .voice-cancel")).toBeHidden();
   });
   await test.step("a seek with a Phonon voice plays at the new place in seconds", async () => {
@@ -68,7 +65,7 @@ test("the recommended Phonon voice downloads, plays and seeks; a pick of a secon
   });
   await test.step("a pick of Hugh downloads his voice file; the workers keep the runtime and the model, and the build ends in 2 minutes", async () => {
     await pick(page, "Hugh (male)");
-    await expect(playingVoice(page)).toHaveText("voice Hugh");
+    await expectPlayingVoice(page, "voice Hugh");
     await expect(main).toHaveAttribute("data-build", "done", { timeout: 2 * 60_000 });
     await page.getByRole("button", { name: "Play" }).first().click();
     await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 30_000 });

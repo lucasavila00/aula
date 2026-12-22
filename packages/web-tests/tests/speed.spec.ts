@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 
-import { videosTab, waitForPage } from "../test.ts";
+import { openPlaylist, playlistItems, waitForPage } from "../test.ts";
 import { expect, test } from "@playwright/test";
 import { fakeNarrator } from "../narrator-swap.ts";
 import { press } from "../controls.ts";
@@ -165,8 +165,8 @@ test("the Speed row of the settings menu: 2× is kept, and the video plays 2 sec
   await page.goto("/bank-funding-and-solvency/");
   const main = page.locator("main");
   await expect(main).toHaveAttribute("data-playback", /^(paused|idle)$/);
-  await videosTab(page);
-  await page.getByRole("list", { name: "Videos" }).getByRole("button", { name: VIDEO }).click();
+  await openPlaylist(page);
+  await playlistItems(page).filter({ hasText: VIDEO }).click();
   await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
   await press(main.locator("button.play"));
   await expect(main).toHaveAttribute("data-playback", "paused");
@@ -235,8 +235,8 @@ test("a pick of 2× during play, away from the start, with the build done: playb
   await page.goto("/bank-funding-and-solvency/");
   const main = page.locator("main");
   await expect(main).toHaveAttribute("data-playback", /^(paused|idle)$/);
-  await videosTab(page);
-  await page.getByRole("list", { name: "Videos" }).getByRole("button", { name: VIDEO }).click();
+  await openPlaylist(page);
+  await playlistItems(page).filter({ hasText: VIDEO }).click();
   await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
   const seek = page.getByRole("slider", { name: "Seek" });
   const target = Number(await seek.getAttribute("max")) * 0.5;

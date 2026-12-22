@@ -96,7 +96,7 @@ export function Article({ shell }: { shell: Pick<Shell, ArticleShell> }) {
     >
       <article
         ref={shows}
-        className={`article px-6 pt-10 pb-end-12 wide:min-h-full wide:rounded-xl wide:pb-10 upto640:px-4 upto640:pt-6 print:border-0! ${SURFACE} max-wide:border-0 max-wide:border-t`}
+        className={`article pr-side-right-6 pl-side-left-6 pt-10 pb-end-12 wide:min-h-full wide:rounded-xl wide:pb-10 upto640:px-4 upto640:pt-6 print:border-0! ${SURFACE} max-wide:border-0 max-wide:border-t`}
       >
         {asMarkdown ? (
           <pre

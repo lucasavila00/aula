@@ -65,6 +65,13 @@
   /* The ends of a panel and of the column above the safe area of a phone. */
   --spacing-end-6: calc(var(--aula-space-6) + var(--aula-inset-bottom));
   --spacing-end-12: calc(var(--aula-space-6) * 2 + var(--aula-inset-bottom));
+  /* The space beside the text of a page of 24 px and of 40 px, or the safe area when it is wider. */
+  --spacing-side-left-6: max(var(--aula-space-6), var(--aula-inset-left));
+  --spacing-side-right-6: max(var(--aula-space-6), var(--aula-inset-right));
+  --spacing-side-left-10: max(calc(var(--aula-space-4) + var(--aula-space-6)), var(--aula-inset-left));
+  --spacing-side-right-10: max(calc(var(--aula-space-4) + var(--aula-space-6)), var(--aula-inset-right));
+  --spacing-inset-left: var(--aula-inset-left);
+  --spacing-inset-right: var(--aula-inset-right);
   /* The space beside a panel in the wide layout. */
   --spacing-panel-right: calc(var(--aula-space-3) + var(--aula-inset-right));
   --spacing-panel-left: calc(var(--aula-space-3) + var(--aula-inset-left));

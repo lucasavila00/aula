@@ -1,4 +1,4 @@
-import { videosTab } from "../test.ts";
+import { openPlaylist, playlistItems } from "../test.ts";
 import { expect, test } from "@playwright/test";
 import { controlledNarrator } from "../controlled-narrator.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
@@ -30,17 +30,17 @@ test("the build makes about 180 s after the position, stops while the position d
   const main = page.locator("main");
   const seek = page.getByRole("slider", { name: "Seek" });
   const sum = (): number => asked.reduce((total, seconds) => total + seconds, 0);
-  await videosTab(page);
-  await page.getByRole("list", { name: "Videos" }).getByRole("button", { name: VIDEO }).click();
+  await openPlaylist(page);
+  await playlistItems(page).filter({ hasText: VIDEO }).click();
   await press(page.getByRole("button", { name: "Pause" }).first());
   // The Transcript tab before the first sound (#1252): the heading of each chapter, and the rows of
   // the chapters that are not narrated are grey, with no times.
   await page.getByRole("tab", { name: "Transcript" }).click();
   // The rows of the Chapters panel, which does not show now.
-  const chapters = page.locator("ol.chapters li");
+  const chapters = page.locator(".chapters li");
   await expect(chapters.first()).toBeAttached();
   const transcript = page.locator(".transcript");
-  await expect(transcript.locator("h3")).toHaveCount(await chapters.count());
+  await expect(transcript.locator("h2")).toHaveCount(await chapters.count());
   await expect(transcript.locator(".cue.untimed").first()).toBeAttached();
   await expect(main).toHaveAttribute("data-build", "done", { timeout: 60_000 });
   // The first chapter is drawn: its rows have times. A far chapter is not narrated yet.

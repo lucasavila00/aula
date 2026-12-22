@@ -87,24 +87,29 @@ for (const language of LANGUAGES) {
   }
 }
 
-// A script of the page that did not load: the line says so in full (it asks for a reload), at a
-// phone width, and the bar and the rows hide.
+// A script of the page that did not load: the line says so in full, at a phone width, with the Reload
+// button. The bar hides, and the row of the app says that it did not load.
 for (const language of LANGUAGES) {
-  test(`failed splash of ${language} at 360px: the whole line shows, with no bar and no rows`, async ({ page }) => {
+  test(`failed splash of ${language} at 360px: the whole line and Reload show, with no bar, and the row of the app says it`, async ({
+    page,
+  }) => {
     await page.setViewportSize({ width: 360, height: 700 });
     await page.setContent(
       `<!doctype html><html lang="${language}"><head><style>body{margin:0}${SPLASH_STYLE}</style></head><body><div id="splash" data-failed>${splashMarkup()}</div></body></html>`,
     );
-    const line = page.locator("#splash .splash-status");
-    await line.evaluate((element, text) => {
-      element.textContent = text;
-    }, uiStrings(language).splash.appDidNotLoad);
+    const { splash, crash } = uiStrings(language);
+    const line = page.locator("#splash .splash-error");
+    await expect(line).toHaveText(splash.appDidNotLoad, { useInnerText: true });
     const cut = await line.evaluate(
       (element) => element.scrollWidth > element.clientWidth || element.scrollHeight > element.clientHeight,
     );
     expect(cut, "the failed line is cut").toBe(false);
     await expect(page.locator("#splash .splash-bar")).toBeHidden();
-    await expect(page.locator("#splash .splash-stages")).toBeHidden();
+    await expect(page.locator("#splash .splash-status")).toBeHidden();
+    await expect(page.locator("#splash button")).toHaveText(crash.reload, { useInnerText: true });
+    const failed = page.locator("#splash [data-stage=app] .splash-failed");
+    await expect(failed).toHaveText(splash.didNotLoad, { useInnerText: true });
+    expect(await failed.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
   });
 }
 
