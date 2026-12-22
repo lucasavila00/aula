@@ -160,8 +160,8 @@ async function ran(one: Case, command: readonly [string, ...string[]], more: rea
       await fs.writeFile(path.join(bin, manager), one.script ?? INSTALLS, { mode: one.mode ?? 0o755 });
   }
   const before = await treeOf(folder);
-  const [file, ...given] = command;
-  const { status, stdout, stderr } = spawnSync(file, [...given, "install", ...(one.args ?? []), ...more], {
+  const [first, ...given] = command;
+  const { status, stdout, stderr } = spawnSync(first, [...given, "install", ...(one.args ?? []), ...more], {
     cwd: folder,
     encoding: "utf8",
     env: { ...process.env, PATH: bin },
