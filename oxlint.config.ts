@@ -310,6 +310,7 @@ export default defineConfig({
           "packages/dev-scripts/test/manim-parity.ts#noPoints",
           "packages/aula-engine/src/user-code.ts",
           "packages/aula-cli/src/bare/engine-files.ts",
+          "packages/aula-cli/src/bare/host-fs.ts#hostFs",
           "packages/aula-engine/src/errors.ts",
           "packages/aula-engine/src/engine-errors.ts",
           "packages/aula-engine/src/lazy.ts",

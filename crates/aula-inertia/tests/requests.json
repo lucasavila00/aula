@@ -1,0 +1,819 @@
+[
+  {
+    "name": "a first load is the document with the page in it",
+    "method": "GET",
+    "path": "/",
+    "answer": {
+      "status": 200,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "vary": "X-Inertia"
+      },
+      "body": "<html>{\"component\":\"Home\",\"props\":{\"errors\":{},\"title\":\"Home\"},\"url\":\"/\",\"version\":\"1\",\"flash\":{},\"rescuedProps\":[]}</html>"
+    }
+  },
+  {
+    "name": "a HEAD request of a page has no body",
+    "method": "HEAD",
+    "path": "/",
+    "answer": {
+      "status": 200,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "vary": "X-Inertia"
+      },
+      "body": ""
+    }
+  },
+  {
+    "name": "a visit is the page as JSON",
+    "method": "GET",
+    "path": "/",
+    "headers": {
+      "X-Inertia": "true",
+      "X-Inertia-Version": "1"
+    },
+    "answer": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json",
+        "vary": "X-Inertia",
+        "x-inertia": "true"
+      },
+      "body": {
+        "component": "Home",
+        "props": {
+          "errors": {},
+          "title": "Home"
+        },
+        "url": "/",
+        "version": "1",
+        "flash": {},
+        "rescuedProps": []
+      }
+    }
+  },
+  {
+    "name": "a number parameter, and the numbers of the document as JavaScript writes them",
+    "method": "GET",
+    "path": "/repositories/demo/jobs/abc/build/3",
+    "answer": {
+      "status": 200,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "vary": "X-Inertia"
+      },
+      "body": "<html>{\"component\":\"Job\",\"props\":{\"errors\":{},\"project\":\"demo\",\"commit\":\"abc\",\"kind\":\"build\",\"n\":3},\"url\":\"/repositories/demo/jobs/abc/build/3\",\"version\":\"1\",\"flash\":{},\"rescuedProps\":[]}</html>"
+    }
+  },
+  {
+    "name": "the document has no < of the props",
+    "method": "GET",
+    "path": "/repositories/%3C%2Fscript%3E/jobs/abc/build/3",
+    "answer": {
+      "status": 200,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "vary": "X-Inertia"
+      },
+      "body": "<html>{\"component\":\"Job\",\"props\":{\"errors\":{},\"project\":\"\\u003c/script>\",\"commit\":\"abc\",\"kind\":\"build\",\"n\":3},\"url\":\"/repositories/%3C%2Fscript%3E/jobs/abc/build/3\",\"version\":\"1\",\"flash\":{},\"rescuedProps\":[]}</html>"
+    }
+  },
+  {
+    "name": "a number parameter that is no number is no page",
+    "method": "GET",
+    "path": "/repositories/demo/jobs/abc/build/three",
+    "answer": {
+      "status": 404,
+      "headers": {
+        "content-type": "text/plain; charset=utf-8"
+      },
+      "body": "no page"
+    }
+  },
+  {
+    "name": "a path with more segments is no page",
+    "method": "GET",
+    "path": "/repositories/demo/jobs/abc/build/3/more",
+    "answer": {
+      "status": 404,
+      "headers": {
+        "content-type": "text/plain; charset=utf-8"
+      },
+      "body": "no page"
+    }
+  },
+  {
+    "name": "an encoded parameter, and an encoded URL",
+    "method": "GET",
+    "path": "/repositories/a%20b/jobs/%2Fc/%C3%A9/-1.5?x=<",
+    "headers": {
+      "X-Inertia": "true",
+      "X-Inertia-Version": "1"
+    },
+    "answer": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json",
+        "vary": "X-Inertia",
+        "x-inertia": "true"
+      },
+      "body": {
+        "component": "Job",
+        "props": {
+          "errors": {},
+          "project": "a b",
+          "commit": "/c",
+          "kind": "é",
+          "n": -1.5
+        },
+        "url": "/repositories/a%20b/jobs/%2Fc/%C3%A9/-1.5?x=%3C",
+        "version": "1",
+        "flash": {},
+        "rescuedProps": []
+      }
+    }
+  },
+  {
+    "name": "a parameter with a wrong encoding is no page",
+    "method": "GET",
+    "path": "/repositories/%zz/jobs/abc/build/3",
+    "answer": {
+      "status": 404,
+      "headers": {
+        "content-type": "text/plain; charset=utf-8"
+      },
+      "body": "no page"
+    }
+  },
+  {
+    "name": "a rest parameter is the rest of the path",
+    "method": "GET",
+    "path": "/projects/repo/drafts/feat/x",
+    "headers": {
+      "X-Inertia": "true",
+      "X-Inertia-Version": "1"
+    },
+    "answer": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json",
+        "vary": "X-Inertia",
+        "x-inertia": "true"
+      },
+      "body": {
+        "component": "Branch",
+        "props": {
+          "errors": {},
+          "repository": "repo",
+          "branch": "feat/x"
+        },
+        "url": "/projects/repo/drafts/feat/x",
+        "version": "1",
+        "flash": {},
+        "rescuedProps": []
+      }
+    }
+  },
+  {
+    "name": "an empty rest parameter is no page",
+    "method": "GET",
+    "path": "/projects/repo/drafts/",
+    "answer": {
+      "status": 404,
+      "headers": {
+        "content-type": "text/plain; charset=utf-8"
+      },
+      "body": "no page"
+    }
+  },
+  {
+    "name": "a query with a number and an enum; the first value of a name counts",
+    "method": "GET",
+    "path": "/projects/repo/commits/main?offset=30&view=videos&offset=1",
+    "headers": {
+      "X-Inertia": "true",
+      "X-Inertia-Version": "1"
+    },
+    "answer": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json",
+        "vary": "X-Inertia",
+        "x-inertia": "true"
+      },
+      "body": {
+        "component": "Commits",
+        "props": {
+          "errors": {},
+          "repository": "repo",
+          "branch": "main",
+          "offset": 30,
+          "view": "videos"
+        },
+        "url": "/projects/repo/commits/main?offset=30&view=videos&offset=1",
+        "version": "1",
+        "flash": {},
+        "rescuedProps": []
+      }
+    }
+  },
+  {
+    "name": "no query",
+    "method": "GET",
+    "path": "/projects/repo/commits/main?",
+    "headers": {
+      "X-Inertia": "true",
+      "X-Inertia-Version": "1"
+    },
+    "answer": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json",
+        "vary": "X-Inertia",
+        "x-inertia": "true"
+      },
+      "body": {
+        "component": "Commits",
+        "props": {
+          "errors": {},
+          "repository": "repo",
+          "branch": "main",
+          "offset": 0
+        },
+        "url": "/projects/repo/commits/main",
+        "version": "1",
+        "flash": {},
+        "rescuedProps": []
+      }
+    }
+  },
+  {
+    "name": "a partial reload gets the props that it asks for",
+    "method": "GET",
+    "path": "/projects/repo/commits/main",
+    "headers": {
+      "X-Inertia": "true",
+      "X-Inertia-Version": "1",
+      "X-Inertia-Partial-Component": "Commits",
+      "X-Inertia-Partial-Data": "offset,branch"
+    },
+    "answer": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json",
+        "vary": "X-Inertia",
+        "x-inertia": "true"
+      },
+      "body": {
+        "component": "Commits",
+        "props": {
+          "errors": {},
+          "branch": "main",
+          "offset": 0
+        },
+        "url": "/projects/repo/commits/main",
+        "version": "1",
+        "flash": {},
+        "rescuedProps": []
+      }
+    }
+  },
+  {
+    "name": "a partial reload of only the errors",
+    "method": "GET",
+    "path": "/projects/repo/commits/main",
+    "headers": {
+      "X-Inertia": "true",
+      "X-Inertia-Version": "1",
+      "X-Inertia-Partial-Component": "Commits",
+      "X-Inertia-Partial-Data": "errors"
+    },
+    "answer": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json",
+        "vary": "X-Inertia",
+        "x-inertia": "true"
+      },
+      "body": {
+        "component": "Commits",
+        "props": {
+          "errors": {}
+        },
+        "url": "/projects/repo/commits/main",
+        "version": "1",
+        "flash": {},
+        "rescuedProps": []
+      }
+    }
+  },
+  {
+    "name": "a partial reload of another component gets all the props",
+    "method": "GET",
+    "path": "/",
+    "headers": {
+      "X-Inertia": "true",
+      "X-Inertia-Version": "1",
+      "X-Inertia-Partial-Component": "Commits",
+      "X-Inertia-Partial-Data": "errors"
+    },
+    "answer": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json",
+        "vary": "X-Inertia",
+        "x-inertia": "true"
+      },
+      "body": {
+        "component": "Home",
+        "props": {
+          "errors": {},
+          "title": "Home"
+        },
+        "url": "/",
+        "version": "1",
+        "flash": {},
+        "rescuedProps": []
+      }
+    }
+  },
+  {
+    "name": "a wrong query names each field",
+    "method": "GET",
+    "path": "/projects/repo/commits/main?offset=no&view=x",
+    "headers": {
+      "X-Inertia": "true",
+      "X-Inertia-Version": "1"
+    },
+    "answer": {
+      "status": 400,
+      "headers": {
+        "content-type": "text/plain; charset=utf-8"
+      },
+      "body": "#0 (offset) Failed to decode one of (expected nullish value | expected number), received: \"no\" | #1 (view) Failed to decode one of (expected nullish value | expected \"changes\" | expected \"videos\"), received: \"x\""
+    }
+  },
+  {
+    "name": "a visit from another version loads the URL again",
+    "method": "GET",
+    "path": "/projects/repo/commits/main?offset=1",
+    "headers": {
+      "X-Inertia": "true",
+      "X-Inertia-Version": "0"
+    },
+    "answer": {
+      "status": 409,
+      "headers": {
+        "x-inertia-location": "https://app.example/projects/repo/commits/main?offset=1"
+      },
+      "body": ""
+    }
+  },
+  {
+    "name": "a first load needs no version",
+    "method": "GET",
+    "path": "/",
+    "headers": {
+      "X-Inertia-Version": "0"
+    },
+    "answer": {
+      "status": 200,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "vary": "X-Inertia"
+      }
+    }
+  },
+  {
+    "name": "a page with a wrong method",
+    "method": "POST",
+    "path": "/",
+    "answer": {
+      "status": 405,
+      "headers": {},
+      "body": ""
+    }
+  },
+  {
+    "name": "a path that is no page and no action",
+    "method": "GET",
+    "path": "/missing",
+    "answer": {
+      "status": 404,
+      "headers": {
+        "content-type": "text/plain; charset=utf-8"
+      },
+      "body": "no page"
+    }
+  },
+  {
+    "name": "the guard answers before the page",
+    "method": "GET",
+    "path": "/",
+    "headers": {
+      "X-Signed-Out": "true"
+    },
+    "answer": {
+      "status": 302,
+      "headers": {
+        "location": "/login?next=%2F"
+      },
+      "body": ""
+    }
+  },
+  {
+    "name": "the guard answers a visit before its version",
+    "method": "GET",
+    "path": "/",
+    "headers": {
+      "X-Inertia": "true",
+      "X-Inertia-Version": "0",
+      "X-Signed-Out": "true"
+    },
+    "answer": {
+      "status": 409,
+      "headers": {
+        "x-inertia-location": "/login?next=%2F"
+      },
+      "body": ""
+    }
+  },
+  {
+    "name": "an action with a wrong method",
+    "method": "GET",
+    "path": "/actions/draft/publish",
+    "answer": {
+      "status": 405,
+      "headers": {},
+      "body": ""
+    }
+  },
+  {
+    "name": "an action from another origin",
+    "method": "POST",
+    "path": "/actions/draft/publish",
+    "headers": {
+      "Origin": "https://other.example",
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "repository": "r",
+      "branch": "feat/x",
+      "commit": "c"
+    },
+    "answer": {
+      "status": 403,
+      "headers": {},
+      "body": ""
+    }
+  },
+  {
+    "name": "an action with no origin",
+    "method": "POST",
+    "path": "/actions/draft/publish",
+    "body": {
+      "repository": "r",
+      "branch": "feat/x",
+      "commit": "c"
+    },
+    "answer": {
+      "status": 403,
+      "headers": {},
+      "body": ""
+    }
+  },
+  {
+    "name": "a body that is not JSON",
+    "method": "POST",
+    "path": "/actions/draft/publish",
+    "headers": {
+      "Origin": "https://app.example",
+      "Content-Type": "application/json"
+    },
+    "body": "{",
+    "answer": {
+      "status": 400,
+      "headers": {
+        "content-type": "text/plain; charset=utf-8"
+      }
+    }
+  },
+  {
+    "name": "a body with one wrong field",
+    "method": "POST",
+    "path": "/actions/draft/publish",
+    "headers": {
+      "Origin": "https://app.example",
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "repository": "r",
+      "branch": "b"
+    },
+    "answer": {
+      "status": 400,
+      "headers": {
+        "content-type": "text/plain; charset=utf-8"
+      },
+      "body": "(commit) expected string, received: undefined"
+    }
+  },
+  {
+    "name": "a body that is no object",
+    "method": "POST",
+    "path": "/actions/draft/publish",
+    "headers": {
+      "Origin": "https://app.example",
+      "Content-Type": "application/json"
+    },
+    "body": [1],
+    "answer": {
+      "status": 400,
+      "headers": {
+        "content-type": "text/plain; charset=utf-8"
+      },
+      "body": "expected object, received: Array"
+    }
+  },
+  {
+    "name": "no body is an empty object",
+    "method": "POST",
+    "path": "/actions/draft/publish",
+    "headers": {
+      "Origin": "https://app.example",
+      "Content-Type": "application/json"
+    },
+    "body": "",
+    "answer": {
+      "status": 400,
+      "headers": {
+        "content-type": "text/plain; charset=utf-8"
+      },
+      "body": "#0 (branch) expected string, received: undefined | #1 (commit) expected string, received: undefined | #2 (repository) expected string, received: undefined"
+    }
+  },
+  {
+    "name": "a body with other types",
+    "method": "POST",
+    "path": "/actions/job/retry",
+    "headers": {
+      "Origin": "https://app.example",
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "n": "1",
+      "codeMode": null,
+      "redirect": "z"
+    },
+    "answer": {
+      "status": 400,
+      "headers": {
+        "content-type": "text/plain; charset=utf-8"
+      },
+      "body": "#0 (codeMode) expected boolean, received: null | #1 (n) expected number, received: \"1\" | #2 (redirect) expected one of \"build\", \"commit\", received: \"z\""
+    }
+  },
+  {
+    "name": "a body that has no fields",
+    "method": "POST",
+    "path": "/actions/leave",
+    "headers": {
+      "Origin": "https://app.example",
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "a": 1.5
+    },
+    "answer": {
+      "status": 400,
+      "headers": {
+        "content-type": "text/plain; charset=utf-8"
+      },
+      "body": "(a) expected never, received: 1.5"
+    }
+  },
+  {
+    "name": "redirect: 303",
+    "method": "POST",
+    "path": "/actions/draft/publish?reply=redirect",
+    "headers": {
+      "Origin": "https://app.example",
+      "Content-Type": "application/json",
+      "X-Inertia": "true",
+      "X-Inertia-Version": "1"
+    },
+    "body": {
+      "repository": "r",
+      "branch": "feat/x",
+      "commit": "c"
+    },
+    "answer": {
+      "status": 303,
+      "headers": {
+        "location": "/projects/r/commits/feat/x?offset=30"
+      },
+      "body": ""
+    }
+  },
+  {
+    "name": "away: 409 for a visit",
+    "method": "POST",
+    "path": "/actions/draft/publish?reply=away",
+    "headers": {
+      "Origin": "https://app.example",
+      "Content-Type": "application/json",
+      "X-Inertia": "true",
+      "X-Inertia-Version": "1"
+    },
+    "body": {
+      "repository": "r",
+      "branch": "feat/x",
+      "commit": "c"
+    },
+    "answer": {
+      "status": 409,
+      "headers": {
+        "x-inertia-location": "https://login.example/out",
+        "set-cookie": "session=; Max-Age=0"
+      },
+      "body": ""
+    }
+  },
+  {
+    "name": "away: 302 for another request",
+    "method": "POST",
+    "path": "/actions/draft/publish?reply=away",
+    "headers": {
+      "Origin": "https://app.example",
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "repository": "r",
+      "branch": "feat/x",
+      "commit": "c"
+    },
+    "answer": {
+      "status": 302,
+      "headers": {
+        "location": "https://login.example/out",
+        "set-cookie": "session=; Max-Age=0"
+      },
+      "body": ""
+    }
+  },
+  {
+    "name": "failure: the error page for a visit",
+    "method": "POST",
+    "path": "/actions/draft/publish?reply=failure",
+    "headers": {
+      "Origin": "https://app.example",
+      "Content-Type": "application/json",
+      "X-Inertia": "true",
+      "X-Inertia-Version": "1"
+    },
+    "body": {
+      "repository": "r",
+      "branch": "feat/x",
+      "commit": "c"
+    },
+    "answer": {
+      "status": 422,
+      "headers": {
+        "content-type": "application/json",
+        "vary": "X-Inertia",
+        "x-inertia": "true"
+      },
+      "body": {
+        "component": "Error",
+        "props": {
+          "errors": {},
+          "status": 422,
+          "message": "no"
+        },
+        "url": "/actions/draft/publish?reply=failure",
+        "version": "1",
+        "flash": {},
+        "rescuedProps": []
+      }
+    }
+  },
+  {
+    "name": "failure: text for another request",
+    "method": "POST",
+    "path": "/actions/draft/publish?reply=failure",
+    "headers": {
+      "Origin": "https://app.example",
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "repository": "r",
+      "branch": "feat/x",
+      "commit": "c"
+    },
+    "answer": {
+      "status": 422,
+      "headers": {
+        "content-type": "text/plain; charset=utf-8"
+      },
+      "body": "no"
+    }
+  },
+  {
+    "name": "a page at its own URL",
+    "method": "POST",
+    "path": "/actions/draft/publish?reply=page",
+    "headers": {
+      "Origin": "https://app.example",
+      "Content-Type": "application/json",
+      "X-Inertia": "true",
+      "X-Inertia-Version": "1"
+    },
+    "body": {
+      "repository": "r",
+      "branch": "feat/x",
+      "commit": "c"
+    },
+    "answer": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json",
+        "vary": "X-Inertia",
+        "x-inertia": "true"
+      },
+      "body": {
+        "component": "Branch",
+        "props": {
+          "errors": {},
+          "repository": "r",
+          "branch": "feat/x"
+        },
+        "url": "/projects/r/drafts/feat/x",
+        "version": "1",
+        "flash": {},
+        "rescuedProps": []
+      }
+    }
+  },
+  {
+    "name": "the errors of a page",
+    "method": "POST",
+    "path": "/actions/draft/publish?reply=errors",
+    "headers": {
+      "Origin": "https://app.example",
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "repository": "r",
+      "branch": "feat/x",
+      "commit": "c"
+    },
+    "answer": {
+      "status": 200,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "vary": "X-Inertia"
+      },
+      "body": "<html>{\"component\":\"Home\",\"props\":{\"errors\":{\"id\":\"taken\"},\"title\":\"Home\"},\"url\":\"/\",\"version\":\"1\",\"flash\":{},\"rescuedProps\":[]}</html>"
+    }
+  },
+  {
+    "name": "an action with no version does its work",
+    "method": "POST",
+    "path": "/actions/job/retry",
+    "headers": {
+      "Origin": "https://app.example",
+      "Content-Type": "application/json",
+      "X-Inertia": "true"
+    },
+    "body": {
+      "n": 3,
+      "codeMode": true,
+      "redirect": "build"
+    },
+    "answer": {
+      "status": 303,
+      "headers": {
+        "location": "/repositories/@a:b/jobs/x%2Fy%20z/build/3"
+      },
+      "body": ""
+    }
+  },
+  {
+    "name": "an action with an empty body",
+    "method": "POST",
+    "path": "/actions/leave",
+    "headers": {
+      "Origin": "https://app.example",
+      "Content-Type": "application/json"
+    },
+    "body": {},
+    "answer": {
+      "status": 303,
+      "headers": {
+        "location": "/"
+      },
+      "body": ""
+    }
+  }
+]
