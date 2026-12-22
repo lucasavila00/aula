@@ -1,8 +1,8 @@
 // The commands of aula with no Node (`run(args, host)`) are the commands of the Node CLI: this runs each
 // command line on a host and in Node, and compares stdout, stderr, the exit code and the files: the
-// pictures by their pixels, and each other file by its bytes. The host
-// is a program: `<host> <package> <arg> …` is `aula <arg> …`. bare.test.ts gives the host in Node
-// (host.ts), and the tests of crates/aula-build give theirs: `node commands.ts <host>`.
+// pictures by their pixels, and each other file by its bytes. The host is a command:
+// `<host> <arg> …` is `aula <arg> …`. bare.test.ts gives the host in Node (host.ts), and the tests of
+// crates/aula-cli give the aula program: `node commands.ts <program>`.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import * as fs from "node:fs/promises";
@@ -12,7 +12,6 @@ import { fileURLToPath } from "node:url";
 
 import { assetCache } from "aula-voice/node";
 
-import { writeBare } from "../../../scripts/build-bare.ts";
 import { decodePng, diff } from "../../png.ts";
 
 /** A program and its first arguments. */
@@ -97,12 +96,10 @@ function compareFiles(name: string, actual: Map<string, Buffer>, expected: Map<s
 
 type Env = Readonly<Record<string, string>>;
 
-/** Makes the package of the commands in the folder `work`, and gives how a command runs in Node and on
- * `host`: it writes its files to `out`. */
-async function commandsOf(host: Command, work: string) {
+/** How a command runs in Node and on `host`, with the folder `work`: it writes its files to `out`. */
+function commandsOf(host: Command, work: string) {
   const at = (name: string): string => path.join(work, name);
   const out = at("out");
-  await writeBare(at("package"));
   const ran = async ([program, ...given]: Command, cwd: string, input: string, env: Env): Promise<Ran> => {
     await fs.mkdir(out);
     const { status, stdout, stderr } = spawnSync(program, given, {
@@ -118,7 +115,8 @@ async function commandsOf(host: Command, work: string) {
   const inNode = (args: readonly string[], cwd: string, input: string, env: Env) =>
     ran([process.execPath, CLI, ...args], cwd, input, env);
   const inBare = (args: readonly string[], cwd: string, input: string, env: Env) =>
-    ran([...host, at("package"), ...args], cwd, input, { AULA_CACHE: at("cache"), ...env });
+    // By default, a PATH with a folder that is not there: the host finds no Node.
+    ran([...host, ...args], cwd, input, { AULA_CACHE: at("cache"), PATH: at("no-programs"), ...env });
   /** Gives the host the files that the Node CLI put in the asset cache, and no kept cue times: it times
    * the cues itself. */
   const linkCache = async (): Promise<void> => {
@@ -134,7 +132,7 @@ async function commandsOf(host: Command, work: string) {
 /** Compares the commands on `host` with those of the Node CLI. It throws at the first difference. */
 export async function compareCommands(host: Command): Promise<void> {
   await using work = await fs.mkdtempDisposable(path.join(await fs.realpath(os.tmpdir()), "aula-bare-"));
-  const { at, out, inNode, inBare, linkCache } = await commandsOf(host, work.path);
+  const { at, out, inNode, inBare, linkCache } = commandsOf(host, work.path);
   const good = await repositoryIn(at("good"), "good");
   const broken = await repositoryIn(at("broken"), "broken");
   const undrawable = await repositoryIn(at("undrawable"), "undrawable");
@@ -236,7 +234,7 @@ const linesOf = (text: string): string[] => [...new Set(text.slice(Math.max(0, t
 /** Compares `aula export` on `host` with that of the Node CLI. It throws at the first difference. */
 export async function compareExports(host: Command): Promise<void> {
   await using work = await fs.mkdtempDisposable(path.join(await fs.realpath(os.tmpdir()), "aula-bare-"));
-  const { at, out, inNode, inBare, linkCache } = await commandsOf(host, work.path);
+  const { at, out, inNode, inBare, linkCache } = commandsOf(host, work.path);
   // An ffmpeg that reads no frame and fails, none, and one with no loss.
   for (const folder of ["none", "failing", "lossless"]) {
     await fs.mkdir(at(folder));
@@ -299,7 +297,7 @@ export async function compareExports(host: Command): Promise<void> {
 
 if (import.meta.main) {
   const [host] = process.argv.slice(2);
-  if (host == null) throw new Error("usage: node commands.ts <host>");
+  if (host == null) throw new Error("usage: node commands.ts <program>");
   await compareCommands([host]);
   await compareExports([host]);
   console.log("each command gives the output, the files and the exit code of the Node CLI");

@@ -596,6 +596,7 @@ export default defineConfig({
         "packages/aula-cli/test/bare.test.ts",
         "packages/aula-cli/test/bare-export.test.ts",
         "packages/aula-cli/test/fixtures/bare/commands.ts",
+        "packages/aula-project/test/compare-install.ts",
         "packages/aula-cli/src/pool-worker.ts",
         "packages/aula-cli/test/pool-node.test.ts",
         "packages/aula-cli/test/fixtures/test-pool.ts",

@@ -1,6 +1,7 @@
 // Makes the commands of aula with no Node (`run(args, host)`, src/bare/run.ts):
-// `node scripts/build-bare.ts <out>` writes one self-contained ES module and the files that it
-// reads at run time into `<out>`, a package folder as npm has it (dist/ mirrors this package):
+// `pnpm build:bare` writes one self-contained ES module and the files that it reads at run time into
+// crates/aula-cli/dist, for the `aula` program. It is a package folder as npm has it (its dist/ mirrors
+// this package):
 // - `dist/src/run.js`: the entry, with no import;
 // - `dist/src/*.wasm`: esbuild and the Phonon runtime; `dist/src/generated/`: the engine and the G2P data;
 // - `dist/web/site/`: the player, for the site;
@@ -14,8 +15,8 @@
 // src/bare/ in place of `node:url` and `node:worker_threads`. A module of the CLI may
 // import another part of Node for a function that the entry does not use: the bundler drops the function
 // and the import. An import of Node that stays stops this script.
-import { cpSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
-import { join, resolve, sep } from "node:path";
+import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import * as esbuild from "esbuild-wasm";
@@ -76,7 +77,6 @@ export async function writeBare(out: string): Promise<void> {
 
   const copy = (from: string, to: string): void => cpSync(from, join(out, to), { recursive: true });
   mkdirSync(join(src, "generated"), { recursive: true });
-  copy(join(PACKAGE, "package.json"), "package.json");
   copy(fileURLToPath(import.meta.resolve("esbuild-wasm/esbuild.wasm")), "dist/src/esbuild.wasm");
   const phonon = "phonon_tts_simd_bg.wasm";
   copy(fileURLToPath(import.meta.resolve(`phonon-tts/wasm/${phonon}`)), `dist/src/${phonon}`);
@@ -87,11 +87,13 @@ export async function writeBare(out: string): Promise<void> {
     recursive: true,
     filter: (from) => !from.split(sep).includes(".vite"),
   });
+  // Last: a folder that has it is complete (crates/aula-cli/build.rs).
+  copy(join(PACKAGE, "package.json"), "package.json");
 }
 
 if (import.meta.main) {
-  const [out] = process.argv.slice(2);
-  if (out == null) throw new Error("usage: node scripts/build-bare.ts <out>");
-  await writeBare(resolve(out));
+  const out = join(PACKAGE, "../../crates/aula-cli/dist");
+  rmSync(out, { recursive: true, force: true });
+  await writeBare(out);
   await esbuild.stop();
 }

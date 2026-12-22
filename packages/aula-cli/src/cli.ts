@@ -92,7 +92,7 @@ using output = runLog(
   process.stderr.isTTY,
 );
 
-const { getEngineMemoized, memoryStorage, once, Problems } = await import("aula-engine");
+const { getEngineMemoized, memoryStorage, once } = await import("aula-engine");
 const { packagedFiles, requireTex } = await import("aula-engine/node");
 
 // The values of this run: the engine, the worker pool, the bundled repositories and the files of
@@ -220,7 +220,7 @@ const capabilities = Capabilities.create<CliCapability>({
 
 const { commandLine } = await import("./args.ts");
 const { repositoryOf, devOptions } = await import("./run.ts");
-const { prepare, runCommand, runLine, withErrors } = await import("./program.ts");
+const { prepare, printInstall, runCommand, runLine, withErrors } = await import("./program.ts");
 
 /** The working directory: the CLI names files from it. */
 const cwd = process.cwd();
@@ -238,7 +238,13 @@ async function start(command: CommandName, args: Args): Promise<number> {
   const version = await cliVersion(capabilities, PACKAGE);
   const { refreshLatest } = await import("aula-project/node");
   // `install` puts the three aula packages at one version: it runs on any versions.
-  if (!plan.checksVersion) return installAula(repositoryOf(cwd, args), version, args.flags.has("--dry-run"));
+  if (!plan.checksVersion) {
+    const { install: installAula } = await import("aula-project/node");
+    return printInstall(
+      capabilities,
+      await installAula(capabilities, repositoryOf(cwd, args), version, args.flags.has("--dry-run")),
+    );
+  }
   // The hosted files of the command come from the aula-cloud install of its repository, when its
   // aula.json names one.
   const { startCloud } = await import("./cloud.ts");
@@ -261,16 +267,6 @@ async function start(command: CommandName, args: Args): Promise<number> {
     refreshLatest(capabilities, fetch, Date.now(), latest, ended.signal),
   ]);
   return code;
-}
-
-/** Installs aula at `version` in `folder` (`aula install`): it prints each step that was done (or
- * would be done, with `dryRun`), and throws an error for each step that failed. */
-async function installAula(folder: string, version: string, dryRun: boolean): Promise<number> {
-  const project = await import("aula-project/node");
-  const installed = await project.install(capabilities, folder, version, dryRun);
-  for (const line of installed.lines) capabilities.log.out(line);
-  if (installed.failed.length > 0) throw new Problems([...installed.failed]);
-  return 0;
 }
 
 /** Runs the command `command` with its arguments `args`: the exit code. */

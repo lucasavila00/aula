@@ -7,6 +7,8 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use aula_build::{Env, Files, Host};
+use aula_diagnostic::Diagnostic;
+use aula_install::StepResult;
 
 /// What the code wrote.
 #[derive(Clone, Debug, Default)]
@@ -61,6 +63,13 @@ impl Host for TestHost {
     }
     fn read_line(&mut self) -> io::Result<Option<String>> {
         Ok(self.lines.pop().map(str::to_owned))
+    }
+    fn install(&mut self, folder: &str, version: &str, dry_run: bool) -> io::Result<StepResult> {
+        if dry_run {
+            return Err(io::Error::other("this host does not install"));
+        }
+        let failed = Diagnostic::error("no").code("install-failed").hint("do it");
+        Ok(StepResult { lines: vec![format!("{folder} {version}")], failed: vec![failed] })
     }
     fn files(&self) -> Arc<dyn Files> {
         Arc::clone(&self.files)

@@ -9,23 +9,23 @@ use std::path::Path;
 use std::process::Command;
 use std::time::{Duration, Instant};
 
-use aula_build::{Disk, Files, Folders, Program, RunError};
+use aula_build::{Disk, Files, Folders, Limits, Program, RunError};
 use aula_mobject::color::WHITE;
 use aula_mobject::shapes::square;
 use aula_scene::Recording;
 use support::{Output, host};
 
 const MEMORY: usize = 256 << 20;
-const TIME: Duration = Duration::from_secs(10);
+const LIMITS: Limits = Limits::Run { memory: MEMORY, time: Duration::from_secs(10) };
 
 /// Runs the modules `main.js`, with the source `main`, and `more`: the exit code and the output.
 fn run_with(
     main: &str,
     more: &[(&str, &str)],
-    time: Duration,
+    limits: Limits,
     files: impl Files + 'static,
 ) -> Result<(i32, Output), RunError> {
-    run_with_ffmpeg(None, main, more, time, files)
+    run_with_ffmpeg(None, main, more, limits, files)
 }
 
 /// As `run_with`. `ffmpeg` is the program that is ffmpeg.
@@ -33,7 +33,7 @@ fn run_with_ffmpeg(
     ffmpeg: Option<&'static str>,
     main: &str,
     more: &[(&str, &str)],
-    time: Duration,
+    limits: Limits,
     files: impl Files + 'static,
 ) -> Result<(i32, Output), RunError> {
     let modules: BTreeMap<String, String> = more
@@ -41,7 +41,7 @@ fn run_with_ffmpeg(
         .chain(&[("main.js", main)])
         .map(|(name, source)| ((*name).to_owned(), (*source).to_owned()))
         .collect();
-    let program = Program { modules: &modules, entry: "main.js", memory: MEMORY, time };
+    let program = Program { modules: &modules, entry: "main.js", limits };
     let (mut host, output) = host(files);
     host.ffmpeg = ffmpeg;
     let args = ["first".to_owned(), "é".to_owned()];
@@ -60,7 +60,7 @@ fn text_in(body: &str, files: impl Files + 'static) -> Result<String, RunError> 
             return 0;
         }}"
     );
-    run_with(&main, &[], TIME, files).map(|(_, output)| output.stdout.take())
+    run_with(&main, &[], LIMITS, files).map(|(_, output)| output.stdout.take())
 }
 
 /// Runs `body` as the body of `run`: the text that it returns.
@@ -108,7 +108,7 @@ fn an_import_finds_only_the_modules_of_the_program() {
         let dynamic = text(&format!("return import({name:?})"));
         assert_eq!(message(dynamic), expected, "{what}");
         let fixed = format!("import {name:?}; export const run = () => 0");
-        assert_eq!(message(run_with(&fixed, &[], TIME, folders(&[]))), expected, "{what}");
+        assert_eq!(message(run_with(&fixed, &[], LIMITS, folders(&[]))), expected, "{what}");
     }
 }
 
@@ -130,7 +130,7 @@ fn modules_import_each_other() {
         ("b.js", "export const b = await Promise.resolve('b');"),
         ("lib/lazy.js", "export default import.meta.url"),
     ];
-    let (_, output) = run_with(main, &more, TIME, folders(&[])).expect("the run passes");
+    let (_, output) = run_with(main, &more, LIMITS, folders(&[])).expect("the run passes");
     assert_eq!(*output.stdout.borrow(), "a1,b,file:///lib/lazy.js,true,file:///main.js");
 }
 
@@ -176,7 +176,7 @@ fn code_runs_the_modules_that_it_makes() {
             stdout(text.join('\\n'));
             return 0;
         }";
-    let (_, output) = run_with(main, &[], TIME, folders(&[])).expect("the run passes");
+    let (_, output) = run_with(main, &[], LIMITS, folders(&[])).expect("the run passes");
     let output = output.stdout.take();
     let lines: Vec<_> = output.lines().collect();
     assert_eq!(
@@ -235,8 +235,26 @@ fn garbage_is_not_over_the_memory() {
 }
 
 #[test]
+fn the_code_of_a_person_has_only_the_heap_limit_of_the_machine() {
+    let limits = Limits::Machine { memory: 256 << 20 };
+    let run = |body: &str| {
+        let main = format!("export async function run() {{ {body} }}");
+        run_with(&main, &[], limits, folders(&[])).map(|(code, _)| code)
+    };
+    assert_eq!(run("return new Uint8Array(1e9).fill(1)[9]"), Ok(1));
+    assert_eq!(run("await new Promise((done) => setTimeout(done, 50)); return 0"), Ok(0));
+    // The end of an asynchronous compilation is a task of V8: the run waits for it with no deadline.
+    let compile =
+        "await WebAssembly.compile(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0])); return 0";
+    assert_eq!(run(compile), Ok(0));
+    let full = run("const all = []; for (;;) all.push({ all })");
+    assert!(matches!(full, Err(RunError::Memory(_))), "{full:?}");
+}
+
+#[test]
 fn a_run_over_its_time_fails_and_the_host_continues() {
     let time = Duration::from_millis(300);
+    let limits = Limits::Run { memory: MEMORY, time };
     for (what, body) in [
         ("a loop", "for (;;);"),
         ("caught", "for (;;) try { for (;;); } catch {} finally { for (;;); }"),
@@ -251,7 +269,7 @@ fn a_run_over_its_time_fails_and_the_host_continues() {
     ] {
         let start = Instant::now();
         let main = format!("export async function run() {{ {body} }}");
-        let ran = run_with(&main, &[], time, folders(&[])).map(|(code, _)| code);
+        let ran = run_with(&main, &[], limits, folders(&[])).map(|(code, _)| code);
         assert_eq!(ran, Err(RunError::Time(time)), "{what}");
         assert!(start.elapsed() < Duration::from_secs(5), "{what}");
         the_host_continues();
@@ -280,7 +298,7 @@ fn an_error_ends_the_run() {
     }
     let handled = "const p = Promise.reject(1); try { await p } catch (e) { return e }";
     assert_eq!(text(handled).as_deref(), Ok("1"));
-    let failure = |main| message(run_with(main, &[], TIME, folders(&[])).map(|(code, _)| code));
+    let failure = |main| message(run_with(main, &[], LIMITS, folders(&[])).map(|(code, _)| code));
     assert_eq!(failure("export const run = () => 'a'"), "run of main.js gave no exit code");
     assert_eq!(failure("export const other = 1"), "main.js exports no function run");
 }
@@ -360,16 +378,19 @@ fn the_code_uses_the_host() {
         host.stdout(JSON.stringify([args, env, env.freeMemory()]));
         host.stdout('|');
         host.stdout([await host.readLine(), await host.readLine(), await host.readLine()].join());
+        host.stdout(JSON.stringify(host.install('/a', '1.0.0', false)));
+        try { host.install('/a', '1.0.0', true) } catch (error) { host.stdout(error.message) }
         console.log('a', 1, { b: [2] }, null, undefined);
         host.stderr('exact');
         console.error(new Error('no').message);
         return 3;
     }";
-    let (code, output) = run_with(main, &[], TIME, folders(&[])).expect("the run passes");
+    let (code, output) = run_with(main, &[], LIMITS, folders(&[])).expect("the run passes");
     assert_eq!(code, 3);
     let env = r#"{"cwd":"/work","home":"/home/a","temp":"/tmp","cores":4,"terminal":true,"variables":{"NAME":"é"}}"#;
+    let installed = r#"{"lines":["/a 1.0.0"],"failed":[{"message":"no","code":"install-failed","hint":"do it"}]}this host does not install, install"#;
     let expected = format!(
-        "[[\"first\",\"é\"],{env},21474836480]|one,é two,a 1 {{\"b\":[2]}} null undefined\n"
+        "[[\"first\",\"é\"],{env},21474836480]|one,é two,{installed}a 1 {{\"b\":[2]}} null undefined\n"
     );
     assert_eq!(*output.stdout.borrow(), expected);
     assert_eq!(*output.stderr.borrow(), "exactno\n");
@@ -699,7 +720,8 @@ fn the_jobs_stop_when_the_run_ends() {
     let time = Duration::from_millis(300);
     let main =
         format!("export async function run(args, host) {{ {jobs} await new Promise(() => {{}}) }}");
-    let ran = run_with(&main, &[], time, Disk).map(|(code, _)| code);
+    let ran =
+        run_with(&main, &[], Limits::Run { memory: MEMORY, time }, Disk).map(|(code, _)| code);
     assert_eq!(ran, Err(RunError::Time(time)));
     let count = drawn();
     assert!(count < 2000, "{count} jobs ran");
@@ -729,7 +751,7 @@ fn text_with(ffmpeg: Option<&'static str>, body: &str) -> String {
             return 0;
         }}"
     );
-    let ran = run_with_ffmpeg(ffmpeg, &main, &[], TIME, Disk).expect("the run passes");
+    let ran = run_with_ffmpeg(ffmpeg, &main, &[], LIMITS, Disk).expect("the run passes");
     ran.1.stdout.take()
 }
 
@@ -803,7 +825,9 @@ fn ffmpeg_ends_when_the_run_ends() {
         );
         let start = Instant::now();
         let time = Duration::from_secs(2);
-        let ran = run_with_ffmpeg(Some("sh"), &main, &[], time, Disk).map(|(code, _)| code);
+        let ran =
+            run_with_ffmpeg(Some("sh"), &main, &[], Limits::Run { memory: MEMORY, time }, Disk)
+                .map(|(code, _)| code);
         assert_eq!(ran.is_ok(), name == "returns", "{ran:?}");
         assert!(start.elapsed() < Duration::from_secs(8), "the run waits for ffmpeg");
         for n in 0..2 {

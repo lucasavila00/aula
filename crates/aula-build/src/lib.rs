@@ -17,8 +17,7 @@
 //! let program = aula_build::Program {
 //!     modules: &modules,
 //!     entry: "main.js",
-//!     memory: 2 << 30,
-//!     time: Duration::from_secs(60),
+//!     limits: aula_build::Limits::Run { memory: 2 << 30, time: Duration::from_secs(60) },
 //! };
 //! let exit_code = program.run(&["check".to_owned()], my_host)?;
 //! # Ok(())
@@ -38,6 +37,7 @@
 //! | --- | --- |
 //! | `env`, `stdout`, `stderr`, `readLine` | What the caller gives with the trait `Host` |
 //! | `fs` | The files that the caller gives |
+//! | `install(folder, version, dryRun)` | Installs aula in a folder, for `aula install`: the caller does it, or refuses |
 //! | `draw` | Draws the frames of a scene to PNG files and videos, in native code |
 //! | `ffmpeg(args)` | Runs ffmpeg, and gives a promise of its exit code and its output |
 //! | `importModule(url, source)` | Runs a module that the code made, and gives a promise of its exports |
@@ -77,18 +77,18 @@
 //! When the run ends, for an error or a limit too, each ffmpeg is killed. A signal that kills the caller
 //! ends no run: Ctrl-C in a terminal goes to ffmpeg too, and any other signal does not.
 //!
-//! ## The two limits
+//! ## The limits
 //!
-//! | Limit | What it counts |
-//! | --- | --- |
-//! | `memory` | The JavaScript heap, the array buffers and the WebAssembly memories |
-//! | `time` | The time since the start of the run |
+//! | `Limits` | For | Memory | Time |
+//! | --- | --- | --- | --- |
+//! | `Machine` | A person who runs their own code | The JavaScript heap has the limit of Node on that machine. The array buffers and the WebAssembly memories have none. | No limit |
+//! | `Run` | A server | `memory`: the JavaScript heap, the array buffers and the WebAssembly memories | `time`, since the start of the run |
 //!
 //! A run that goes over a limit ends with an error, and the host continues. The limits are for code
 //! that has a defect. They are not a wall against code that attacks the host:
 //!
-//! - The host looks each 10 ms, and only between two steps of the code. One call of a built-in function
-//!   on a very large value can go over the two limits before it ends.
+//! - The host looks at the limits of `Run` each 10 ms, and only between two steps of the code. One call
+//!   of a built-in function on a very large value can go over them before it ends.
 //! - V8 stops the process, and not only the isolate, when code asks for an array over its largest size
 //!   (`split("")` on a text of 268 million characters). Node does the same.
 //! - A `SharedArrayBuffer` is not counted, and the memory of the threads that draw and of ffmpeg is not.
@@ -122,6 +122,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 pub use files::{Disk, Files, Folders, Kind};
+pub use host::error_text;
+
+use aula_install::StepResult;
 
 /// A program: its code, and the limits of a run.
 #[derive(Clone, Copy, Debug)]
@@ -131,10 +134,25 @@ pub struct Program<'a> {
     pub modules: &'a BTreeMap<String, String>,
     /// The name of the module that exports `run`.
     pub entry: &'a str,
-    /// The most memory in bytes.
-    pub memory: usize,
-    /// The most time.
-    pub time: Duration,
+    /// The limits of a run.
+    pub limits: Limits,
+}
+
+/// The limits of a run.
+#[derive(Clone, Copy, Debug)]
+pub enum Limits {
+    /// The JavaScript heap that Node has on a machine with `memory` bytes, and no other limit.
+    Machine {
+        /// The memory of the machine in bytes.
+        memory: u64,
+    },
+    /// The most that a run can use.
+    Run {
+        /// The most memory in bytes.
+        memory: usize,
+        /// The most time.
+        time: Duration,
+    },
 }
 
 impl Program<'_> {
@@ -172,6 +190,13 @@ pub trait Host {
     ///
     /// The read fails.
     fn read_line(&mut self) -> io::Result<Option<String>>;
+    /// Installs aula at `version` in `folder` (`aula install`): the lines to print, and an error for each
+    /// step that failed. With `dry_run`, it changes nothing and gives what it would do.
+    ///
+    /// # Errors
+    ///
+    /// This host does not install.
+    fn install(&mut self, folder: &str, version: &str, dry_run: bool) -> io::Result<StepResult>;
     /// The files of the run: `Disk` or `Folders`.
     fn files(&self) -> Arc<dyn Files>;
     /// The command that starts ffmpeg, with no argument: `Command::new("ffmpeg")` for the one on the

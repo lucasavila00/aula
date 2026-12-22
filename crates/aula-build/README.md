@@ -20,8 +20,7 @@ let modules = BTreeMap::from([(
 let program = aula_build::Program {
     modules: &modules,
     entry: "main.js",
-    memory: 2 << 30,
-    time: Duration::from_secs(60),
+    limits: aula_build::Limits::Run { memory: 2 << 30, time: Duration::from_secs(60) },
 };
 let exit_code = program.run(&["check".to_owned()], my_host)?;
 ```
@@ -39,6 +38,7 @@ the caller: any other import is an error that names it.
 | --- | --- |
 | `env`, `stdout`, `stderr`, `readLine` | What the caller gives with the trait `Host` |
 | `fs` | The files that the caller gives |
+| `install(folder, version, dryRun)` | Installs aula in a folder, for `aula install`: the caller does it, or refuses |
 | `draw` | Draws the frames of a scene to PNG files and videos, in native code |
 | `ffmpeg(args)` | Runs ffmpeg, and gives a promise of its exit code and its output |
 | `importModule(url, source)` | Runs a module that the code made, and gives a promise of its exports |
@@ -78,18 +78,18 @@ caller gives it with `Host::ffmpeg`, or refuses it. It is a job, as the drawing 
 When the run ends, for an error or a limit too, each ffmpeg is killed. A signal that kills the caller
 ends no run: Ctrl-C in a terminal goes to ffmpeg too, and any other signal does not.
 
-### The two limits
+### The limits
 
-| Limit | What it counts |
-| --- | --- |
-| `memory` | The JavaScript heap, the array buffers and the WebAssembly memories |
-| `time` | The time since the start of the run |
+| `Limits` | For | Memory | Time |
+| --- | --- | --- | --- |
+| `Machine` | A person who runs their own code | The JavaScript heap has the limit of Node on that machine. The array buffers and the WebAssembly memories have none. | No limit |
+| `Run` | A server | `memory`: the JavaScript heap, the array buffers and the WebAssembly memories | `time`, since the start of the run |
 
 A run that goes over a limit ends with an error, and the host continues. The limits are for code
 that has a defect. They are not a wall against code that attacks the host:
 
-- The host looks each 10 ms, and only between two steps of the code. One call of a built-in function
-  on a very large value can go over the two limits before it ends.
+- The host looks at the limits of `Run` each 10 ms, and only between two steps of the code. One call
+  of a built-in function on a very large value can go over them before it ends.
 - V8 stops the process, and not only the isolate, when code asks for an array over its largest size
   (`split("")` on a text of 268 million characters). Node does the same.
 - A `SharedArrayBuffer` is not counted, and the memory of the threads that draw and of ffmpeg is not.

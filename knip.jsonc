@@ -98,6 +98,10 @@
       // pack-check.sh runs scripts/rust-licenses.ts by its path.
       "entry": ["src/host.ts", "scripts/rust-licenses.ts"]
     },
+    "packages/aula-project": {
+      // The tests of crates/aula-cli run it.
+      "entry": ["test/compare-install.ts"]
+    },
     "packages/aula-player": {
       // The service worker of cross-origin isolation: vite.ts builds it by its path as
       // isolation-<hash>.js, and the page registers it by URL. The head script's request for the weight
@@ -114,7 +118,7 @@
       "entry": [
         "src/pool-worker.ts",
         // The commands with no Node: scripts/build-bare.ts bundles these by their paths, and
-        // bare.test.ts starts the host of the test. The tests of crates/aula-build run commands.ts.
+        // bare.test.ts starts the host of the test. The tests of crates/aula-cli run commands.ts.
         "src/bare/{run,globals,node-url,node-worker-threads}.ts",
         "test/fixtures/bare/{host,commands}.ts",
         "src/*-task.ts",
