@@ -310,8 +310,7 @@ function providedModules(): Plugin {
 /** The notices of the third-party code and data in the wasm and data files that the page copies
  * (#1603), next to `LICENSES` (the packages that the build inlines), in the folder `NOTICES`: the
  * engine component (Skia PathOps, eSpeak NG and its data, the fonts), the G2P data (misaki, spaCy), the Rust crates of the wasm and the Phonon runtime's own
- * third-party code. The same sources as `dist/licenses/` of the npm packages, and the same names
- * with a hash (`npmFolder`). */
+ * third-party code. Each name has a hash (`npmFolder`). */
 function thirdPartyNotices(): Plugin {
   const notices: Record<string, string> = {
     "aula-voice-g2p-NOTICE.txt": here("../../crates/aula-voice-g2p/NOTICE"),
