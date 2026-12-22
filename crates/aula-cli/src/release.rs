@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use std::io;
 use std::path::{Component, Path, PathBuf};
 
-use aula_build::{Disk, Files, Kind};
+use aula_build::{Files, Kind};
 use rustix::io::Errno;
 
 // `static FILES`: the path of each file in the package, and its bytes (build.rs).
@@ -16,9 +16,9 @@ const PACKAGE: &str = "/dev/null/aula";
 /// The path of the module that exports `run`.
 pub const ENTRY: &str = "/dev/null/aula/dist/src/run.js";
 
-/// The files of the release below `PACKAGE`, and the disk for each other path. A write below `PACKAGE`
-/// goes to the disk, which refuses it: the release does not change.
-pub struct Release;
+/// The files of the release below `PACKAGE`, and those of `D` for each other path. A write below `PACKAGE`
+/// goes to `D`, which refuses it: the release does not change.
+pub struct Release<D>(pub D);
 
 /// The path in the package of `path`. `None` for a path of the disk.
 fn packaged(path: &Path) -> Option<&Path> {
@@ -43,18 +43,18 @@ fn entries(path: &Path) -> io::Result<Vec<(String, Kind)>> {
     if found.is_empty() { Err(Errno::NOENT.into()) } else { Ok(found.into_iter().collect()) }
 }
 
-impl Files for Release {
+impl<D: Files> Files for Release<D> {
     fn read(&self, path: &Path) -> io::Result<Vec<u8>> {
         match packaged(path) {
             Some(path) => file(path).map(<[u8]>::to_vec).ok_or_else(|| Errno::NOENT.into()),
-            None => Disk.read(path),
+            None => self.0.read(path),
         }
     }
     fn list(&self, path: &Path) -> io::Result<Vec<(String, Kind)>> {
-        packaged(path).map_or_else(|| Disk.list(path), entries)
+        packaged(path).map_or_else(|| self.0.list(path), entries)
     }
     fn stat(&self, path: &Path, follow: bool) -> io::Result<(Kind, u64)> {
-        let Some(path) = packaged(path) else { return Disk.stat(path, follow) };
+        let Some(path) = packaged(path) else { return self.0.stat(path, follow) };
         match file(path) {
             Some(bytes) => Ok((Kind::File, bytes.len() as u64)),
             None => entries(path).map(|_| (Kind::Folder, 0)),
@@ -64,22 +64,22 @@ impl Files for Release {
         match packaged(path) {
             // The package has no links.
             Some(_) => self.stat(path, true).map(|_| path.to_owned()),
-            None => Disk.real(path),
+            None => self.0.real(path),
         }
     }
     fn write(&self, path: &Path, bytes: &[u8]) -> io::Result<()> {
-        Disk.write(path, bytes)
+        self.0.write(path, bytes)
     }
     fn make_folder(&self, path: &Path) -> io::Result<()> {
-        Disk.make_folder(path)
+        self.0.make_folder(path)
     }
     fn remove_file(&self, path: &Path) -> io::Result<()> {
-        Disk.remove_file(path)
+        self.0.remove_file(path)
     }
     fn remove_folder(&self, path: &Path) -> io::Result<()> {
-        Disk.remove_folder(path)
+        self.0.remove_folder(path)
     }
     fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
-        Disk.rename(from, to)
+        self.0.rename(from, to)
     }
 }

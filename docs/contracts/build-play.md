@@ -83,6 +83,31 @@ The program is in the release `v<version>` of aula on GitHub: `https://github.co
 
 The host checks the SHA-256 of the archive before it uses the program. A build fails when a file is not there or has another SHA-256.
 
+#### The variable `AULA_SERVER`
+
+A host that runs the program with no other sandbox sets the environment variable `AULA_SERVER`. Its value is JSON:
+
+```ts
+interface AulaServer {
+  /** The origins that the program can send a request to, for example `https://videos.example.com`. */
+  origins: string[];
+  /** The most memory of the code in bytes: its JavaScript heap, array buffers and WebAssembly memories. */
+  memory: number;
+  /** The most time of the run in seconds. */
+  seconds: number;
+}
+```
+
+The program then permits only this to the code of the repository:
+
+| What | What the program permits |
+| --- | --- |
+| Files | The current folder, the folder of `AULA_CACHE` (the CDN files) and the folder of `TMPDIR`. The host gives the real path of each one. |
+| Requests | The `origins`. |
+| Other programs | None: no ffmpeg and no `aula install`. |
+
+A run that goes over a limit ends with an exit code that is not `0`. The host must also give the process a memory limit, and kill it at its deadline: the program does not count all of its own memory.
+
 ### The narration step
 
 The CLI gives the host the cue keys of each video in `BuildBuilt.cues`. The host pairs each key with the voice ID of each pre-narrator of that video.

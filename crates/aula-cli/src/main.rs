@@ -8,12 +8,16 @@
 //! | Path | Files |
 //! | --- | --- |
 //! | `/dev/null/aula/…` | The files of the release, from the memory of the program. No disk can have a file at such a path. |
-//! | Each other path | The disk |
+//! | Each other path | The disk, or the folders of a build on a server |
 //!
 //! `aula install` starts the package manager and makes links, which JavaScript cannot do here: this crate
 //! does the plan of [`aula-install`](../aula-install).
 //!
 //! `aula export` starts the `ffmpeg` on `PATH`. The program has no ffmpeg in it.
+//!
+//! With the variable `AULA_SERVER`, the program runs a build of a server, whose code other people wrote: it
+//! has only its folders, the servers that it needs, and its limits, and it starts no other program.
+//! [Contract 1](../../docs/contracts/build-play.md#the-variable-aula_server) has the variable.
 //!
 //! `aula --commit` prints the hash of the commit that the program is made from. It is the only argument
 //! that this crate reads.
@@ -25,7 +29,7 @@
 //!
 //! ## Limits
 //!
-//! A person runs their own code, so a command has no time limit. The JavaScript heap has the limit that
+//! `AULA_SERVER` gives the limits of a build on a server. A person runs their own code, so a command has no time limit. The JavaScript heap has the limit that
 //! Node has on the same machine (4 GB with 16 GB of memory or more). The array buffers and the
 //! WebAssembly memories have no limit, as in Node.
 //!
@@ -45,6 +49,7 @@
 
 mod install;
 mod release;
+mod server;
 
 use std::collections::BTreeMap;
 use std::io::{self, BufRead, ErrorKind, IsTerminal, Write};
@@ -53,19 +58,22 @@ use std::process::Command;
 use std::sync::Arc;
 use std::{env, process, thread};
 
-use aula_build::{Env, Files, Host, Limits, MayFetch, Program};
+use aula_build::{Disk, Env, Files, Host, Limits, MayFetch, Program};
 use aula_install::StepResult;
 use rustix::process::{getpriority_process, setpriority_process};
 use sysinfo::System;
 
 use release::{ENTRY, Release};
+use server::Server;
 
 /// The priority of the program (nice): the desktop and the other programs stay responsive.
 const LOW_PRIORITY: i32 = 10;
 
-/// The terminal and the environment of the person.
+/// The terminal and the environment of the person, or of the server that builds.
 struct Terminal {
     env: Env,
+    server: Option<Server>,
+    files: Arc<dyn Files>,
 }
 
 impl Host for Terminal {
@@ -73,7 +81,8 @@ impl Host for Terminal {
         self.env.clone()
     }
     fn free_memory(&self) -> u64 {
-        memory().available_memory()
+        let free = memory().available_memory();
+        self.server.as_ref().map_or(free, |server| free.min(server.memory as u64))
     }
     fn stdout(&mut self, text: &str) -> io::Result<()> {
         write(io::stdout().lock(), text)
@@ -85,16 +94,25 @@ impl Host for Terminal {
         io::stdin().lock().lines().next().transpose()
     }
     fn install(&mut self, folder: &str, version: &str, dry_run: bool) -> io::Result<StepResult> {
+        if self.server.is_some() {
+            return Err(server::refused("a build on a server does not install aula"));
+        }
         Ok(install::install(folder, version, dry_run))
     }
     fn files(&self) -> Arc<dyn Files> {
-        Arc::new(Release)
+        Arc::clone(&self.files)
     }
     fn ffmpeg(&self) -> io::Result<Command> {
+        if self.server.is_some() {
+            return Err(server::refused("a build on a server starts no program"));
+        }
         Ok(Command::new("ffmpeg"))
     }
     fn may_fetch(&self) -> MayFetch {
-        Arc::new(|_| true)
+        match &self.server {
+            Some(server) => server.may_fetch(),
+            None => Arc::new(|_| true),
+        }
     }
 }
 
@@ -152,13 +170,20 @@ fn aula(args: &[String]) -> Result<i32, Box<dyn std::error::Error>> {
     if getpriority_process(None)? < LOW_PRIORITY {
         setpriority_process(None, LOW_PRIORITY)?;
     }
-    let source = String::from_utf8(Release.read(Path::new(ENTRY))?)?;
-    let program = Program {
-        modules: &BTreeMap::from([(ENTRY.to_owned(), source)]),
-        entry: ENTRY,
-        limits: Limits::Machine { memory: most_memory() },
+    let env = environment()?;
+    let server = Server::of(&env)?;
+    let files: Arc<dyn Files> = match &server {
+        Some(_) => Arc::new(Release(server::folders(&env)?)),
+        None => Arc::new(Release(Disk)),
     };
-    Ok(program.run(args, Terminal { env: environment()? })?)
+    let limits = match &server {
+        Some(server) => server.limits(),
+        None => Limits::Machine { memory: most_memory() },
+    };
+    let source = String::from_utf8(files.read(Path::new(ENTRY))?)?;
+    let program =
+        Program { modules: &BTreeMap::from([(ENTRY.to_owned(), source)]), entry: ENTRY, limits };
+    Ok(program.run(args, Terminal { env, server, files })?)
 }
 
 fn main() {

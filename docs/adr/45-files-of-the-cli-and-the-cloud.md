@@ -8,7 +8,7 @@ The program that starts the isolate chooses the files:
 | Program | Files | Value |
 | --- | --- | --- |
 | The `aula` command | All the files of the disk that the person can read or write | `Disk` |
-| aula-cloud | Only the folders that the server gives | `Folders` |
+| The `aula` command that a server starts ([`AULA_SERVER`](../contracts/build-play.md#the-variable-aula_server)) | Only the folders that the server gives | `Folders` |
 
 ## The CLI
 

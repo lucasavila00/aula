@@ -25,7 +25,7 @@ import {
 // browser, and with an issuer that gives the discovery and the tokens of Cloudflare Access for SaaS, which
 // Keycloak cannot make. The Vitest tests of the Worker (session.test.ts, auth.test.ts) check the same there.
 
-/** A page of the app that needs a session. The server has no page yet: a person with a session gets 404. */
+/** A page that needs a session. Its project does not exist: a person with a session gets 404. */
 const PAGE = "/projects/finance?tab=commits&file=a%3Bb";
 
 const get = (path: string, headers: Record<string, string>) => fetch(`${APP}${path}`, { redirect: "manual", headers });
@@ -84,11 +84,15 @@ test("a person signs in at Keycloak, comes back to the link, and signs out", asy
     await page.locator("#password").fill("alice");
     await page.locator("#kc-login").click();
     await page.waitForURL(`${APP}${PAGE}`);
-    await expect(page.getByText("not found")).toBeVisible();
+    await expect(page.getByText("there is no repository finance")).toBeVisible();
     const cookies = await page.context().cookies(APP);
     expect(cookies.map(({ name }) => name)).toEqual(["aula-session"]);
     expect(cookies[0]).toMatchObject({ path: "/", httpOnly: true, sameSite: "Lax", secure: false });
     session = await webSession(page.context());
+
+    // The browser renders a page of the web app.
+    await page.goto(`${APP}/`);
+    await expect(page.getByRole("heading", { level: 1, name: "Projects", exact: true })).toBeVisible();
   }
 
   // A stop and a start of the server keep the session: it is in the volume `data`.

@@ -12,7 +12,8 @@
 # aula-engine (the engine component), aula-cloud (the cloud component: what the aula-cloud
 # Worker needs of the engine), aula-build (the build host: V8 that runs the build of a release),
 # aula-cli (the aula program: the commands and the files of a release in one executable file),
-# aula-git-server (the git server of aula-cloud, a native library),
+# aula-git-server (the git server of aula-cloud, a native library), aula-cloud-build (the build runner of
+# aula-cloud: the packages, the program and the limits of one build),
 # aula-inertia (the server half of Inertia for axum: the pages and the actions of a web app),
 # aula-cloud-server (the server of aula-cloud outside Cloudflare).
 [workspace]

@@ -853,8 +853,6 @@ export const mcp = (bearer: string | null | undefined, method: string, params: o
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
   });
 
-/** A call of the MCP server, with the token `bearer`. */
-
 /** The answer of the tool `name`: its text, and whether it refused. */
 export async function tool(bearer: string, name: string, args: object): Promise<{ text: string; refused: boolean }> {
   const answer = await mcp(bearer, "tools/call", { name, arguments: args });
