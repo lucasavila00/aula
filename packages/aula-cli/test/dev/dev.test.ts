@@ -443,7 +443,7 @@ const CACHE = assetCache(process.env, os.homedir());
 /** The JSON of the data of a page. */
 const DATA = new RegExp(`(?<=<script id="${PAGE_DATA_ID}"[^>]*>)[^<]*(?=</script>)`);
 /** The script that compares the version of a page with the server: only a static page has it. */
-const VERSION_SCRIPT = /\s*<script data-aula-host="static">[^]*?<\/script>/;
+const VERSION_SCRIPT = /<script data-aula-host="static">[^]*?<\/script>/;
 
 /** The data of the page `html`. */
 const dataOf = (html: string): PageData => JSON.parse(DATA.exec(html)?.[0] ?? "null");
