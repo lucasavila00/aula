@@ -18,7 +18,7 @@ concurrency:
 # A failed job shows as "failure", and the other jobs run to their end: nothing cancels the run
 # (#966), the other shards of the web matrix too.
 # Jobs in parallel: the Rust tests, the tests of the build host, the aula program, the Vitest tests (the narration
-# tests too), the lint and `aula check` with the npm packages from their tarballs, and the web player in Chromium in 3
+# tests too), the static checks of Rust, the lint and `aula check` with the npm packages from their tarballs, and the web player in Chromium in 3
 # shards and in Firefox and WebKit in 1 job each. Each job pays a fixed cost before its work
 # (the runner, the setup, the browser), and the account runs at most 20 jobs at once, so a short
 # suite is a step of a job, not a job of its own (#1177). The Rust tests and Vitest are 2 jobs:
@@ -27,7 +27,7 @@ concurrency:
 # Each job sets up the checkout with .github/actions/setup, and the rust job only Rust and Node.
 # The WebAssembly components come from a cache, under a key from their inputs
 # (packages/aula-engine/scripts/components.ts). `changes` looks the key up; on a miss, the job
-# `engine` builds the components once and saves them, and `build-host`, `program`, `vitest`, `lint` and
+# `engine` builds the components once and saves them, and `build-host`, `program`, `vitest`, `rust-lint`, `lint` and
 # `web` wait for it and restore them. On a hit, `engine` is skipped. If its save fails, the setup of each job
 # builds the components itself.
 # The aula program (`target/aula`) is built once for the run, in the job `program`. `vitest`, `lint`
@@ -40,7 +40,7 @@ concurrency:
 # A pull request runs only the jobs that its changed paths can affect. The first job, `changes`,
 # gives them (packages/dev-scripts/ci-jobs.ts):
 # - only the docs (docs/, .changeset/, a *.md at the root): no job;
-# - a workspace package: `lint`, Vitest of the package and of each package that uses it, to any
+# - a workspace package: `lint` and `rust-lint`, Vitest of the package and of each package that uses it, to any
 #   depth, the `aula check` of each root among them, and the groups of the web tests that test
 #   one of them (packages/web-tests/groups.ts). A change of aula-cloud alone runs only the `cloud`
 #   group, in one Chromium job. A change that reaches the fixtures or the example kit runs all of
@@ -222,7 +222,7 @@ jobs:
   # was cancelled. A job that the change does not affect is skipped, and a skipped job passes.
   checks:
     if: always()
-    needs: [changes, engine, program, rust, build-host, vitest, lint, web]
+    needs: [changes, engine, program, rust, build-host, vitest, rust-lint, lint, web]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
@@ -237,11 +237,12 @@ jobs:
             case "$result" in success | skipped) ;; *) exit 1 ;; esac
           done
 
-  # The formatting, the lint, the crate READMEs, `aula check` and the npm packages. The benchmark
-  # is bench.yml. `aula check` runs on the affected roots only, and the bundle, Storybook and pack
-  # checks when the change reaches a package of packages/.
-  lint:
-    needs: [changes, program]
+  # `pnpm check:static rust`: the static checks of Rust (packages/dev-scripts/check-static.ts): the formatting,
+  # clippy, the docs, cargo shear and the crate READMEs. Its own job: a change of Cargo.lock has no cache of
+  # its new crates, and clippy then takes minutes. aula-cli needs the files of `build:bare`, and they need the
+  # Node packages and the engine components.
+  rust-lint:
+    needs: [changes, engine]
     if: ${{ !cancelled() && !failure() && needs.changes.outputs.lint == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -253,6 +254,24 @@ jobs:
           rust: "true"
       - uses: ./.github/actions/v8
         timeout-minutes: 2
+      - uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
+        with:
+          tool: cargo-shear@1.14.1,cargo-rdme@2.2.3
+      - run: pnpm check:static rust
+        timeout-minutes: 8
+
+  # The formatting, the lint, `aula check` and the npm packages. The benchmark
+  # is bench.yml. `aula check` runs on the affected roots only, and the bundle, Storybook and pack
+  # checks when the change reaches a package of packages/.
+  lint:
+    needs: [changes, program]
+    if: ${{ !cancelled() && !failure() && needs.changes.outputs.lint == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: ./.github/actions/setup
+        timeout-minutes: 7
       - uses: ./.github/actions/program
         timeout-minutes: 2
       # `aula check` and `aula timeline` narrate, and narration downloads aula-voice's weight file
@@ -260,9 +279,6 @@ jobs:
       - uses: ./.github/actions/asset-cache
         with:
           files: lint
-      - uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
-        with:
-          tool: cargo-shear@1.14.1,cargo-rdme@2.2.3
 
       # What `tsc --incremental` writes for each package (less than 1 MB in all): the type check then
       # checks only the files that a change affects. An old cache is safe: tsc compares the hash of
@@ -277,11 +293,10 @@ jobs:
           key: typecheck-${{ github.sha }}
           restore-keys: typecheck-
 
-      # The static checks (packages/dev-scripts/check-static.ts): the formatting, clippy, the docs,
-      # cargo shear, the crate READMEs, the types, the lint, DIY and knip. The git pre-push hook
-      # runs the same command.
+      # The static checks of all but Rust (packages/dev-scripts/check-static.ts): the formatting, the
+      # types, the lint, DIY and knip.
       - name: Static checks
-        run: pnpm check:static
+        run: pnpm check:static js
         timeout-minutes: 6
       # No file of the web app's build uses a feature above the supported browsers
       # (packages/dev-scripts/check-bundles.ts). `pnpm install` built the site.
