@@ -22,6 +22,6 @@ Only [the queue](../../crates/aula-cloud-server/src/builds.rs) writes the rows. 
 
 ## The end
 
-An ended build is passed, failed, refused or stopped. The result file is written one time, before the row ends. An ended row does not change.
+An ended build is passed, failed, refused or stopped. The result file is written one time, before the row ends. An ended row changes in one case only: its files are gone.
 
-A server that stops leaves rows that are not ended. The next start ends them: a build with a result file gets the state of that result, and each other build is stopped. There are no automatic retries.
+A server that stops leaves rows that are not ended. The next start ends them: a build with a result file gets the state of that result, and each other build is stopped. It also stops each build that passed and whose files are not in the volume `builds`. The server makes no build by itself: a person retries. There are no automatic retries.

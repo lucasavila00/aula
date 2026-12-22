@@ -47,7 +47,8 @@ const MEMORY: u64 = 4 << 30;
 const TIME: Duration = Duration::from_secs(15 * 60);
 
 impl Server {
-    /// The server of `settings`, and its folders. The builds that ran when it stopped are ended.
+    /// The server of `settings`, and its folders. The builds that ran when it stopped, and those
+    /// whose files are gone, are stopped.
     pub async fn open(settings: Settings, web_app: WebApp) -> Result<Arc<Self>, Failure> {
         fs::create_dir_all(&settings.data)?;
         let database = database::open(&settings.data).await?;
@@ -80,7 +81,7 @@ impl Server {
             slots,
             ended: Notify::new(),
         };
-        builds::stop_interrupted(&server).await?;
+        builds::stop_unfinished(&server).await?;
         Ok(Arc::new(server))
     }
 }
