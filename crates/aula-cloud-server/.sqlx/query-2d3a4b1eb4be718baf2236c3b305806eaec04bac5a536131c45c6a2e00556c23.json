@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM oauth_grants WHERE (client = ? AND subject = ?) OR expires_at <= ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "2d3a4b1eb4be718baf2236c3b305806eaec04bac5a536131c45c6a2e00556c23"
+}

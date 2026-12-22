@@ -29,11 +29,32 @@ impl AdditionalClaims for Client {}
 type AccessToken =
     IdToken<Client, CoreGenderClaim, CoreJweContentEncryptionAlgorithm, CoreJwsSigningAlgorithm>;
 
+/// The answer of the issuer to a sign-in.
+pub struct Tokens {
+    pub person: Person,
+    /// The refresh token. An issuer can give none.
+    pub refresh: Option<String>,
+    /// The names of the fields of the answer.
+    pub fields: Vec<String>,
+}
+
+/// The answer of the issuer to a refresh token.
+pub enum Refreshed {
+    /// The person can still sign in. An issuer can give a new refresh token.
+    Signed {
+        refresh: Option<String>,
+    },
+    Refused,
+    /// The issuer has an error, with this status: it did not say no.
+    Unavailable(u16),
+}
+
 /// The person of an access token of the issuer that is for the app.
-pub struct Token {
+pub struct Person {
     /// The id of the person at the issuer.
     pub subject: String,
     pub email: Option<String>,
+    pub name: Option<String>,
     /// The end of the token, in seconds since 1970-01-01 UTC.
     pub expires_at: i64,
 }
@@ -88,45 +109,66 @@ impl<'a> Issuer<'a> {
         Some(url)
     }
 
-    /// The access token of the code of a sign-in.
-    pub async fn token(
+    /// The tokens of the code of a sign-in.
+    pub async fn tokens(
         &self,
         code: &str,
         verifier: &str,
-    ) -> Result<Result<Token, Refused>, Failure> {
+    ) -> Result<Result<Tokens, Refused>, Failure> {
         let settings = self.settings;
-        let endpoint = self.metadata.token_endpoint().ok_or("the issuer has no token_endpoint")?;
-        let answer = self
-            .http
-            .post(endpoint.url().clone())
-            .form(&[
+        let (status, tokens) = self
+            .ask(&[
                 ("grant_type", "authorization_code"),
                 ("code", code),
                 ("redirect_uri", &self.redirect()),
                 ("code_verifier", verifier),
-                ("client_id", &settings.client_id),
-                ("client_secret", &settings.client_secret),
             ])
-            .send()
             .await?;
-        let status = answer.status().as_u16();
-        let tokens: Value = if status == 200 { answer.json().await? } else { Value::Null };
         let Some(access) = tokens["access_token"].as_str() else {
             let reason = format!("the issuer gave no token for the code ({status})");
             return Ok(Err(Refused(reason)));
         };
-        Ok(self.check(access).ok_or_else(|| {
+        let person = self.check(access).ok_or_else(|| {
             Refused(format!(
                 "the token of {} is not for {}: give the client {} this audience",
                 settings.issuer, settings.app.url, settings.client_id
             ))
+        });
+        Ok(person.map(|person| Tokens {
+            person,
+            refresh: tokens["refresh_token"].as_str().map(str::to_owned),
+            fields: tokens.as_object().into_iter().flat_map(|all| all.keys().cloned()).collect(),
         }))
+    }
+
+    /// Asks whether the person of a refresh token can still sign in to the app.
+    pub async fn refresh(&self, refresh: &str) -> Result<Refreshed, Failure> {
+        let fields = [("grant_type", "refresh_token"), ("refresh_token", refresh)];
+        let (status, tokens) = self.ask(&fields).await?;
+        if status >= 500 {
+            return Ok(Refreshed::Unavailable(status));
+        }
+        let person = tokens["access_token"].as_str().and_then(|access| self.check(access));
+        Ok(person.map_or(Refreshed::Refused, |_| Refreshed::Signed {
+            refresh: tokens["refresh_token"].as_str().map(str::to_owned),
+        }))
+    }
+
+    /// The status and the tokens of the token endpoint: `null` when the status is not 200.
+    async fn ask(&self, fields: &[(&str, &str)]) -> Result<(u16, Value), Failure> {
+        let endpoint = self.metadata.token_endpoint().ok_or("the issuer has no token_endpoint")?;
+        let (id, secret) = (&self.settings.client_id, &self.settings.client_secret);
+        let client = [("client_id", id.as_str()), ("client_secret", secret.as_str())];
+        let form = [fields, &client].concat();
+        let answer = self.http.post(endpoint.url().clone()).form(&form).send().await?;
+        let status = answer.status().as_u16();
+        Ok((status, if status == 200 { answer.json().await? } else { Value::Null }))
     }
 
     /// The person of `access`, or `None` when it is not a valid token of the issuer for the app:
     /// its audience is the app or the client of the app, or its `client_id` is that client.
     /// Cloudflare Access sets the audience to the redirect URI, and the client in `client_id`.
-    fn check(&self, access: &str) -> Option<Token> {
+    fn check(&self, access: &str) -> Option<Person> {
         let token = AccessToken::from_str(access).ok()?;
         let verifier = IdTokenVerifier::new_public_client(
             ClientId::new(self.settings.client_id.clone()),
@@ -145,9 +187,16 @@ impl<'a> Issuer<'a> {
                 .audiences()
                 .iter()
                 .any(|audience| **audience == *client || **audience == self.settings.app.url);
-        ours.then(|| Token {
+        ours.then(|| Person {
             subject: claims.subject().to_string(),
             email: claims.email().map(|email| email.to_string()).filter(|email| !email.is_empty()),
+            name: claims
+                .name()
+                .and_then(|name| name.get(None))
+                .map(|name| name.to_string())
+                .filter(|name| !name.is_empty())
+                .or_else(|| claims.preferred_username().map(|name| name.to_string()))
+                .filter(|name| !name.is_empty()),
             expires_at: claims.expiration().timestamp(),
         })
     }

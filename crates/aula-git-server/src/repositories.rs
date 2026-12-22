@@ -46,7 +46,8 @@ pub struct Repositories {
 }
 
 impl Repositories {
-    /// The repositories in `folder`, which exists, of the aula-cloud at the URL `app`.
+    /// The repositories in `folder`, which exists, of the aula-cloud at the URL `app`. No other process
+    /// uses the folder: call it one time, at the start.
     pub fn open(folder: &Path, app: Url) -> io::Result<Self> {
         if app.host_str().is_none() {
             return Err(io::Error::new(
@@ -54,7 +55,16 @@ impl Repositories {
                 format!("the URL {app} of aula-cloud has no host"),
             ));
         }
-        Ok(Self { folder: fs::canonicalize(folder)?, app, lock: Arc::default() })
+        let repositories = Self { folder: fs::canonicalize(folder)?, app, lock: Arc::default() };
+        for repository in repositories.ids()? {
+            // Git leaves it when its maintenance is killed, and then never packs the repository again.
+            let lock = repositories.path(&repository).join("objects/maintenance.lock");
+            match fs::remove_file(lock) {
+                Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
+                _ => {}
+            }
+        }
+        Ok(repositories)
     }
 
     /// Makes a repository with no commit. A repository that is there does not change. It blocks its

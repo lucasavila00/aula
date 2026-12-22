@@ -3,6 +3,7 @@
 use std::path::{Path, PathBuf};
 use std::{env, fs};
 
+use aula_site::catalog;
 use jsonc_parser::ParseOptions;
 use serde::Deserialize;
 use url::Url;
@@ -19,6 +20,7 @@ struct File {
     media: Url,
     issuer: String,
     client_id: String,
+    language: String,
     data: PathBuf,
     builds: PathBuf,
 }
@@ -59,6 +61,8 @@ pub struct Settings {
     pub client_id: String,
     /// The secret of that client.
     pub client_secret: String,
+    /// The language of the repositories that the app builds: a tag of `aula.json`.
+    pub language: String,
     /// The volume of what nobody can make again: the database and the git repositories.
     pub data: PathBuf,
     /// The volume of what a build can make again: the stored files.
@@ -76,6 +80,10 @@ impl Settings {
         if app.host == media.host {
             return Err(wrong(path, "app and media must be two origins"));
         }
+        let languages: Vec<_> = catalog::languages().iter().map(|language| language.tag).collect();
+        if !languages.contains(&&*file.language) {
+            return Err(wrong(path, format!("language must be one of {}", languages.join(", "))));
+        }
         let client_secret = env::var(SECRET).unwrap_or_default();
         if client_secret.is_empty() {
             return Err(format!("the environment variable {SECRET} is not set").into());
@@ -86,6 +94,7 @@ impl Settings {
             issuer: file.issuer,
             client_id: file.client_id,
             client_secret,
+            language: file.language,
             data: file.data,
             builds: file.builds,
         })

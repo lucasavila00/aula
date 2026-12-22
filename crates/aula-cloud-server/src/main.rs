@@ -1,5 +1,6 @@
-//! The server of aula-cloud outside Cloudflare: one program with the web app, the sign-in, the
-//! database and the files. `docs/adr/46-cloud-server.md` has its design.
+//! The server of aula-cloud outside Cloudflare: one program with the web app, the sign-in, the OAuth
+//! server of the MCP clients, MCP, git, the database and the files. `docs/adr/46-cloud-server.md` has its
+//! design.
 //!
 //! It runs next to the Cloudflare Worker (`packages/aula-cloud-worker`) until it does the same. The
 //! web app, the player and the browser tests are the spec: this server gives them the status, the
@@ -58,7 +59,10 @@ mod answer;
 mod artifacts;
 mod database;
 mod files;
+mod git;
 mod issuer;
+mod mcp;
+mod oauth;
 mod pages;
 mod records;
 mod server;
@@ -112,11 +116,13 @@ async fn run() -> Result<(), Failure> {
     let program = env::current_exe()?;
     let web_app = WebApp::read(program.parent().ok_or("the program has no folder")?)?;
     let server = Arc::new(Server { settings, database, files, repositories, http, web_app });
+    server.name_new_drafts().await?;
+    let app = router(&server)?;
     let mut stop = signal(SignalKind::terminate())?;
     let mut interrupt = signal(SignalKind::interrupt())?;
     let listener = TcpListener::bind(("0.0.0.0", PORT)).await?;
     println!("aula-cloud is ready at {}", server.settings.app.url);
-    axum::serve(listener, router(server.clone()))
+    axum::serve(listener, app)
         // The requests that run get their answers.
         .with_graceful_shutdown(async move {
             tokio::select! { _ = stop.recv() => {}, _ = interrupt.recv() => {} }

@@ -1,6 +1,6 @@
 [package]
 name = "aula-cloud-server"
-description = "The server of aula-cloud outside Cloudflare: one program with the web app, the sign-in, SQLite and the files."
+description = "The server of aula-cloud outside Cloudflare: one program with the web app, the sign-in, MCP, git, SQLite and the files."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -12,13 +12,14 @@ aula-cdn.workspace = true
 aula-git-server.workspace = true
 aula-inertia.workspace = true
 aula-site.workspace = true
-axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio"] }
 chrono = { version = "0.4", default-features = false, features = ["alloc"] }
 base64 = "0.23"
 getrandom = "0.4"
 jsonc-parser = { version = "0.34", features = ["serde"] }
 openidconnect = { version = "4", default-features = false }
 percent-encoding = "2"
+rmcp = { version = "3", default-features = false, features = ["server", "transport-streamable-http-server"] }
 reqwest = { version = "0.13", default-features = false, features = ["form", "json", "rustls"] }
 serde = { version = "1", features = ["derive"] }
 serde_json.workspace = true
