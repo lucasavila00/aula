@@ -95,6 +95,9 @@ pub const REGISTRY: &str = "https://registry.npmjs.org/";
 /// The files of the releases of aula.
 pub const RELEASES: &str = "https://github.com/lucasavila00/aula/releases/download/";
 
+/// The language of the repositories that aula-cloud builds, as `aula.json` gives it.
+pub const LANGUAGE: &str = "en";
+
 /// What is the same for each build of a server.
 #[derive(Clone, Debug)]
 pub struct Install {
@@ -108,8 +111,6 @@ pub struct Install {
     pub programs: PathBuf,
     /// The origin of the web app. It serves the CDN files at `/aula-cdn/<key>`.
     pub app: Url,
-    /// The language of the repositories that the server builds: `en`, `es` or `pt-BR`.
-    pub language: String,
     /// The limits of a run of the program.
     pub limits: Limits,
 }
@@ -177,9 +178,10 @@ async fn site(
     let repository = work.join("repository");
     steps.start(Step::GitCheckout);
     source::checkout(commit, &work, &repository).await?;
+    source::check(install, &repository)?;
     steps.start(Step::NpmCi);
     packages::install(install, &work, &repository).await?;
-    let version = source::version(install, &repository)?;
+    let version = source::version(&repository)?;
     steps.start(Step::AulaProgram);
     let program = program::program(install, &version, &work).await?;
     steps.start(Step::AulaBuild);

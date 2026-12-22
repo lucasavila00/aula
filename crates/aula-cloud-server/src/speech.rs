@@ -37,14 +37,11 @@ pub struct VoiceName {
     pub description: String,
 }
 
-/// The cloud voices that the install offers. They are English: an install in another language has none.
-pub fn voices(settings: &Settings) -> Vec<VoiceName> {
-    let english = NarrationLanguage::En;
-    let voices = catalog::voices().iter().filter(|voice| {
-        settings.language == english.tag()
-            && voice.provider == Provider::Phonon
-            && voice.speaks(english)
-    });
+/// The cloud voices that the install offers.
+pub fn voices() -> Vec<VoiceName> {
+    let voices = catalog::voices()
+        .iter()
+        .filter(|voice| voice.provider == Provider::Phonon && voice.speaks(NarrationLanguage::En));
     voices
         .map(|voice| VoiceName {
             id: format!("{CLOUD}{}", voice.id),
@@ -55,17 +52,8 @@ pub fn voices(settings: &Settings) -> Vec<VoiceName> {
 }
 
 /// The voices of each video of a build, or why the install does not make their audio.
-pub fn picks(
-    settings: &Settings,
-    metadata: &Metadata,
-) -> Result<BTreeMap<String, NarratorPick>, String> {
-    let offered: Vec<_> = voices(settings).into_iter().map(|voice| voice.id).collect();
-    let language = &settings.language;
-    if metadata.cues.iter().any(|cue| !cue.key.language.eq_ignore_ascii_case(language)) {
-        return Err(format!(
-            "aula.json has another language: this install builds repositories in {language}"
-        ));
-    }
+pub fn picks(metadata: &Metadata) -> Result<BTreeMap<String, NarratorPick>, String> {
+    let offered: Vec<_> = voices().into_iter().map(|voice| voice.id).collect();
     let mut picks = BTreeMap::new();
     for video in &metadata.videos {
         let (id, narrator) = (&video.id, &video.narrator);
@@ -98,9 +86,9 @@ pub fn picks(
 }
 
 /// The voices that have audio in a build.
-pub fn prepared(settings: &Settings, picks: &BTreeMap<String, NarratorPick>) -> Vec<VoiceName> {
+pub fn prepared(picks: &BTreeMap<String, NarratorPick>) -> Vec<VoiceName> {
     let used = |id: &String| picks.values().any(|pick| pick.pre_narrators.contains(id));
-    voices(settings).into_iter().filter(|voice| used(&voice.id)).collect()
+    voices().into_iter().filter(|voice| used(&voice.id)).collect()
 }
 
 /// The speech of the sentence `text` in the cloud voice `voice`, as a WAV file, or why there is none.

@@ -13,7 +13,7 @@ use serde_json::Value;
 use tokio::process::Command;
 
 use crate::steps::within;
-use crate::{Commit, Failure, Install, Step};
+use crate::{Commit, Failure, Install, LANGUAGE, Step};
 
 /// The most time of the checkout.
 const TIME: Duration = Duration::from_secs(45);
@@ -82,8 +82,25 @@ struct Config {
     language: Option<String>,
 }
 
-/// The version of aula that the repository installed, when this server can build the repository.
-pub fn version(install: &Install, repository: &Path) -> Result<String, Failure> {
+/// Fails when aula-cloud does not build the repository.
+pub fn check(install: &Install, repository: &Path) -> Result<(), Failure> {
+    let config: Config = json(repository, "aula.json").map_err(Failure::failed)?;
+    if config.cloud.is_none() {
+        let app = install.app.origin().ascii_serialization();
+        return Err(Failure::failed(format!("aula.json has no cloud: set \"cloud\": \"{app}\"")));
+    }
+    let problem = match config.language {
+        Some(language) if language == LANGUAGE => return Ok(()),
+        Some(language) => format!("the repository is in {language}"),
+        None => "aula.json has no language".to_owned(),
+    };
+    Err(Failure::failed(format!(
+        "{problem}: aula-cloud supports only English for now. Set \"language\": \"{LANGUAGE}\" in aula.json"
+    )))
+}
+
+/// The version of aula that the repository installed, when it has a program.
+pub fn version(repository: &Path) -> Result<String, Failure> {
     const CLI: &str = "node_modules/@beff/aula-cli/package.json";
     let no_cli = "the repository has no @beff/aula-cli: add it to package.json";
     let cli = json::<Cli>(repository, CLI).map_err(|_| Failure::failed(no_cli))?;
@@ -100,16 +117,5 @@ pub fn version(install: &Install, repository: &Path) -> Result<String, Failure> 
             cli.version
         )));
     }
-    let config: Config = json(repository, "aula.json").map_err(Failure::failed)?;
-    if config.cloud.is_none() {
-        let app = install.app.origin().ascii_serialization();
-        return Err(Failure::failed(format!("aula.json has no cloud: set \"cloud\": \"{app}\"")));
-    }
-    let expected = &install.language;
-    match config.language {
-        Some(language) if language != *expected => Err(Failure::failed(format!(
-            "the repository is in {language}: this install builds repositories in {expected}"
-        ))),
-        _ => Ok(cli.version),
-    }
+    Ok(cli.version)
 }

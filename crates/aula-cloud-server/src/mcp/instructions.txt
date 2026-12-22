@@ -21,7 +21,7 @@ What a repository must have for its build. The build runs two commands at the to
 - aula.json at the top of the repository.
 - package.json and package-lock.json at the top: npm ci installs from them.
 - @beff/aula-cli in the dependencies of package.json: the build runs ./node_modules/.bin/aula.
-- The language of this app, {language}, as the "language" of aula.json. The app has the voice files of {language} only: the build of another language fails.
+- The language of this app, en, as the "language" of aula.json. aula-cloud supports only English for now: the build of another language fails.
 
 The build has no Internet. It can only read npm's registry (registry.npmjs.org) and get aula's hosted files. A dependency from a different host (a git URL, a different registry) and a script that downloads a file fail the build.
 

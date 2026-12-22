@@ -270,7 +270,6 @@ export async function installImage(
         media: MEDIA,
         issuer,
         clientId: CLIENT_ID,
-        language: "en",
         data: "/data",
         builds: "/builds",
         speech: "http://127.0.0.1:8080",

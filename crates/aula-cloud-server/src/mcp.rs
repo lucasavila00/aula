@@ -6,6 +6,7 @@
 use std::fmt::Write as _;
 use std::sync::Arc;
 
+use aula_cloud_build::LANGUAGE;
 use aula_git_server::{DraftState, RepositoryId, Version};
 use aula_site::catalog;
 use axum::http::request::Parts;
@@ -68,10 +69,8 @@ struct RetryInput {
 impl ServerHandler for Tools {
     fn get_info(&self) -> ServerConfig {
         let settings = &self.server.settings;
-        let instructions = include_str!("mcp/instructions.txt")
-            .trim_end()
-            .replace("{app}", &settings.app.url)
-            .replace("{language}", &settings.language);
+        let instructions =
+            include_str!("mcp/instructions.txt").trim_end().replace("{app}", &settings.app.url);
         ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
             .with_server_info(Implementation::new("aula-cloud", "1.0.0"))
             .with_instructions(instructions)
@@ -118,7 +117,7 @@ impl ServerHandler for Tools {
             person.ok_or_else(|| ErrorData::internal_error("the call has no person", None))?;
         let input = call.arguments.unwrap_or_default();
         let answer = match &*call.name {
-            "voices" => self.voices(),
+            "voices" => Self::voices(),
             "list" => self.list().await,
             "remote" => match read(input) {
                 Ok(input) => self.remote(person, input).await,
@@ -157,8 +156,8 @@ fn read<T: DeserializeOwned>(input: Map<String, Value>) -> Result<T, String> {
 }
 
 impl Tools {
-    /// The voices of the language of the install.
-    fn voices(&self) -> Answer {
+    /// The voices that a video on this install can name.
+    fn voices() -> Answer {
         #[derive(Serialize)]
         struct Offered<'a> {
             id: &'a str,
@@ -167,10 +166,9 @@ impl Tools {
             languages: [&'a str; 1],
             provider: &'a str,
         }
-        let settings = &self.server.settings;
-        let languages = [&*settings.language];
-        let cloud = speech::voices(settings);
-        let local = catalog::local_voices(&settings.language).map(|voice| Offered {
+        let languages = [LANGUAGE];
+        let cloud = speech::voices();
+        let local = catalog::local_voices(LANGUAGE).map(|voice| Offered {
             id: voice.id,
             name: voice.name,
             description: voice.description,
