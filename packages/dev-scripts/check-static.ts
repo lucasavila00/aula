@@ -1,6 +1,7 @@
 // `pnpm check:static`: the static checks of the repository: the formatting, the lint, the types,
-// the docs and the dead code of the Rust and the TypeScript code. CI's lint job and the git
-// pre-push hook (.githooks/pre-push) run this same command, so they cannot drift. It runs no
+// the docs and the dead code of the Rust and the TypeScript code. The git pre-push hook
+// (.githooks/pre-push) runs this command. CI runs it in two jobs, so they cannot drift: `pnpm check:static rust`
+// has only the Rust checks (the job `rust-lint`), and `pnpm check:static js` all the others (`lint`). It runs no
 // tests, and it builds only the files of the aula program (`pnpm build:bare`), which its crate needs.
 // Every check runs, also after a failure. The summary names each failed check and its fix.
 // The checks run in 3 lanes at the same time: the Rust checks; the types; the formatting, the
@@ -105,7 +106,10 @@ const knip: Check = {
 };
 /** The order of the summary. */
 const checks: Check[] = [format, ...rust, ...methodRuleTable, typecheck, lint, diy, knip];
-const lanes: Check[][] = [rust, [typecheck], [format, ...methodRuleTable, lint, diy, knip]];
+const jsLanes: Check[][] = [[typecheck], [format, ...methodRuleTable, lint, diy, knip]];
+const part = process.argv[2] ?? "all";
+const lanes = { all: [rust, ...jsLanes], rust: [rust], js: jsLanes }[part];
+if (lanes == null) throw new Error("usage: pnpm check:static [rust | js]");
 
 /** The result of `command`: null when it passed, else why it failed. Its output goes to `out`. */
 function run({ command, args, cwd, env }: Command, out: Buffer[]): Promise<string | null | undefined> {
