@@ -51,7 +51,7 @@ Do steps 1, 2 and 4 to 7 of [The first install](../OPERATING.md#the-first-instal
 | Check                                                                                                                                              | Expected                                                                                                       |
 | -------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
 | The output of `wrangler deploy`                                                                                                                    | It made the R2 bucket and the D1 database, and lists the hosts of `APP_URL` and `MEDIA_URL` as custom domains. |
-| `curl -s -o /dev/null -w "%{http_code}\n" <MEDIA_URL>/aula-npm/0000000000000000000000000000000000000000000000000000000000000000/` | `404`: no player has this id. The certificate of a new custom domain can take some minutes.                    |
+| `curl -s -o /dev/null -w "%{http_code}\n" <MEDIA_URL>/aula-npm/0.0.0/` | `404`: R2 has no player of this version. The certificate of a new custom domain can take some minutes.                    |
 | [Check a deploy](../OPERATING.md#check-a-deploy) of OPERATING.md                                                                                   | Each result as it shows.                                                                                       |
 
 ## 3. Test the web app

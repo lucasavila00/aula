@@ -48,10 +48,6 @@
       // The command of @beff/aula-cloud: scripts/build.ts bundles it by its path.
       "entry": ["src/main.ts"]
     },
-    "packages/aula-cloud-worker": {
-      // The Beff parser in generated/ imports @beff/client/runtime; knip ignores generated/.
-      "ignoreDependencies": ["@beff/client"]
-    },
     "packages/aula-cloud-client": {
       // scripts/build.ts bundles the view of show by its path, and vite.config.ts names the web
       // app's entry (src/main.tsx). Its Kumo block is a `kumo add` copy with aula's patches.

@@ -1,6 +1,6 @@
 // Stores the site of a build: one multipart upload of the tar of its `dist/` (but `aula-npm/` and
 // `aula-cdn/`) into R2 at sites/<id>.tar, and its record at sites/<id>.json last: what the metadata
-// file of the build said (contract 1), the id of its player (player-files.ts) and the index of its
+// file of the build said (contract 1) and the index of its
 // files. The Worker reads no file of the site: it checks that each video has its page. The id of a
 // site comes from the pipeline that made it (`siteId`): R2 is immutable (ADR 33), so a pipeline has one
 // site, written one time. The app runs none of the code of the site.
@@ -72,8 +72,8 @@ export async function keptSite(
 
 /** Stores the tar of `dist/` of the build `metadata` at sites/<id>.tar and checks the site, or
  * gives why it is refused as a `Left` (then nothing of it stays in R2). Each build of the app goes
- * through it: the output of a Container is user input. A path in `aula-npm/` (the player `player`,
- * which player-files.ts stores) or in `aula-cdn/` (the CDN files, hosted.ts) is refused. The record goes to
+ * through it: the output of a Container is user input. A path in `aula-npm/` (the player, which
+ * player-files.ts gets from npm) or in `aula-cdn/` (the CDN files, hosted.ts) is refused. The record goes to
  * sites/<id>.json last. R2 has no condition for a multipart upload, so the store fails when R2 has
  * the tar already: a tar with no record is of a store that stopped, and R2 never replaces an
  * object. */
@@ -82,7 +82,6 @@ export async function storeSite(
   body: ReadableStream<Uint8Array>,
   id: string,
   metadata: SiteBuild,
-  player: string,
 ): Promise<Either<Refusal, StoredSite>> {
   const config = settings(capabilities.bindings);
   const files = new Map<string, SiteTarFile>();
@@ -116,7 +115,7 @@ export async function storeSite(
   });
   if (read._tag === "Left") return read;
   const tarEnd = capabilities.clock.wall();
-  const site = check(files, metadata, player);
+  const site = check(files, metadata);
   if (site._tag === "Left") return site;
   const checked = capabilities.clock.wall();
   const completeStart = capabilities.clock.wall();
@@ -273,12 +272,8 @@ function indexedStream(
 const refused = (message: string): Either<Refusal, SiteRecord> => ({ _tag: "Left", left: new Refusal(400, message) });
 
 /** The checks of a site with the files `files` of the build `metadata`: the record of
- * sites/<id>.json, with the id of its player, or a refusal. */
-function check(
-  files: ReadonlyMap<string, SiteTarFile>,
-  metadata: SiteBuild,
-  player: string,
-): Either<Refusal, SiteRecord> {
+ * sites/<id>.json, or a refusal. */
+function check(files: ReadonlyMap<string, SiteTarFile>, metadata: SiteBuild): Either<Refusal, SiteRecord> {
   for (const video of metadata.videos) {
     if (!files.has(`${video.page}index.html`)) {
       return refused(`the site has no page ${video.page}index.html of the video ${video.id}`);
@@ -291,8 +286,6 @@ function check(
       aula: metadata.aula,
       site: metadata.site,
       videos: metadata.videos,
-      player,
-      lite: metadata.npm.lite,
       files: Object.fromEntries(files),
     },
   };

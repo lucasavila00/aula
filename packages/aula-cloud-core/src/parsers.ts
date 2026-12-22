@@ -98,12 +98,12 @@ export interface BuildVideo extends NarratorPick {
   readonly thumbnail: string | null | undefined;
 }
 
-/** The player of the site (the `aula-npm/` folder of `dist/`): its id, the SHA-256 of the lines
- * `<sha256>  <path>` of its files sorted by path (`npmId`), and the path of the page of the lite
- * player in that folder. */
-export interface BuildNpm {
-  readonly id: string;
+/** The field `aulaPlayer` of the package.json of `@beff/aula-cli`: the player that the package has.
+ * `lite` is the path in `aula-npm/` of the page of the lite player. `files` gives, for each path in
+ * `aula-npm/`, the path in the package of a file with its bytes, and their SHA-256. */
+export interface AulaPlayer {
   readonly lite: string;
+  readonly files: Readonly<Record<string, { readonly file: string; readonly sha256: string }>>;
 }
 
 /** A file of aula's CDN that a player of the site can load: its key on the CDN
@@ -134,7 +134,6 @@ export interface BuildBuilt {
   };
   readonly site: BuildSite;
   readonly videos: readonly BuildVideo[];
-  readonly npm: BuildNpm;
   readonly cdn: readonly BuildCdn[];
   readonly cues: readonly { readonly video: string; readonly key: BuildCueKey }[];
   readonly snapshot: Snapshot;

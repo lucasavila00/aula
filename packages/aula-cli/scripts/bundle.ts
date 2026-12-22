@@ -15,12 +15,15 @@
 // - phonon-tts: the runtime of the Phonon voices (#934); the narrator reads its wasm file next to
 //   its module.
 import { cpSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join, relative, sep } from "node:path";
+import { join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import * as esbuild from "esbuild-wasm";
 
-import { files, shareCopies } from "./share.ts";
+import type { AulaPlayer } from "aula-cloud-core";
+
+import type { PlayerFiles } from "../src/parsers.ts";
+import { playerFiles, shareCopies } from "./share.ts";
 
 const PACKAGE = fileURLToPath(new URL("..", import.meta.url));
 const DIST = join(PACKAGE, "dist");
@@ -71,7 +74,8 @@ cpSync(join(PACKAGE, "web/site"), join(DIST, "web/site"), {
 });
 // The licenses of the third-party code and data in the engine and renderer components, as in
 // @beff/aula (packages/aula/scripts/build.ts). The runtime of the Phonon voices (#934), whose JS
-// the web app has, is a dependency: its licenses are in the installed phonon-tts.
+// the web app has, is a dependency: its licenses are in the installed phonon-tts, and the page has
+// its notices.
 const ROOT = join(PACKAGE, "../..");
 const LICENSES: Record<string, string> = {
   "aula-voice-g2p-NOTICE.txt": "crates/aula-voice-g2p/NOTICE",
@@ -120,19 +124,11 @@ for (const name of readdirSync(ENGINE_GENERATED)) {
   if (/\.(wasm|bin)$/.test(name)) cpSync(join(ENGINE_GENERATED, name), join(DIST, "src/generated", name));
 }
 
-// Each file one time: the page reads the engine's files from src/generated/, the notices from
-// licenses/, and the files of the dependencies (the wasm and the notices of phonon-tts) from the
-// installed dependency, next to its package.json.
-const DEPENDENCIES: Record<string, string> = {};
-const runtime: unknown = Reflect.get(
-  Object(JSON.parse(readFileSync(join(PACKAGE, "package.json"), "utf8"))),
-  "dependencies",
-);
-for (const name of Object.keys(Object(runtime))) {
-  const folder = dirname(fileURLToPath(import.meta.resolve(`${name}/package.json`)));
-  for (const file of files(folder)) DEPENDENCIES[`${name}/${relative(folder, file).split(sep).join("/")}`] = file;
-}
-shareCopies(DIST, DEPENDENCIES);
+// Each file one time: the page reads the engine's files from src/generated/ and the notices from
+// licenses/.
+const shared = shareCopies(DIST);
+const page: PlayerFiles = JSON.parse(readFileSync(join(DIST, "web/site/.player.json"), "utf8"));
+const aulaPlayer: AulaPlayer = { lite: page.lite, files: playerFiles(DIST, shared) };
 
 // The manifest of the published package (`prepack` puts it in place of package.json): the bundle
 // and its runtime dependencies, with no development dependency and no private package.
@@ -152,5 +148,7 @@ const published = {
   engines: field("engines"),
   dependencies: field("dependencies"),
   publishConfig: { access: "public" },
+  // The player, for aula-cloud: it reads this field from the npm registry (contract 1).
+  aulaPlayer,
 };
 writeFileSync(join(PACKAGE, "package.publish.json"), JSON.stringify(published, null, 2) + "\n");

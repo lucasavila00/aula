@@ -11,7 +11,7 @@ With aula-cloud, your whole team makes videos with Claude and keeps them in one 
 
 Each pipeline builds the site and then makes audio for the voices each video requests. Use the MCP tool `voices` to list the voices of the install. To change the narrators of a video, edit `theme.narration` and push.
 
-An old video continues to play after an upgrade: each build stores the player files that its own aula wrote, and R2 keeps one copy of each file.
+An old video continues to play after an upgrade: R2 keeps the player of each aula version, and a video plays with the player of its own aula.
 
 ## Install it
 

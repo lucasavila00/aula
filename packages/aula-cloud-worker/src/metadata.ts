@@ -18,13 +18,22 @@ import { olderVersion } from "./behind.ts";
 /** The line of a repository whose `node_modules` has no `@beff/aula-cli`. */
 export const NO_CLI = "the repository has no @beff/aula-cli: add it to package.json";
 
+/** Whether `version` is exactly `x.y.z`, with an optional prerelease. The version comes from a file of
+ * the Container, and the Worker uses it in an address of npm and in a key of R2. */
+export const isVersion = (version: string): boolean =>
+  /^\d+\.\d+\.\d+(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$/.test(version);
+
+/** The line of an installed `@beff/aula-cli` whose version is not one. */
+export const NO_VERSION =
+  "the version of the installed @beff/aula-cli is not x.y.z: install @beff/aula-cli from npm again";
+
 /** The first aula that writes the contract of this install: the first release of CONTRACT_AULA.
  * Before a release writes it, the table has no entry and `install`, the aula of this install, is
  * the first. */
 const firstAula = (install: string): string => CONTRACT_AULA[CONTRACT]?.first ?? install;
 
 /** The line of an aula that is older than the first aula of the contract of this install, or null
- * when it is not older. A version that is not `x.y.z` is not refused here. */
+ * when it is not older. A version that is not `x.y.z` is not refused here (`isVersion`). */
 export function tooOldAula(version: string, install: string): string | null | undefined {
   const first = firstAula(install);
   if (!olderVersion(version, first)) return null;

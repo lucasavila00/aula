@@ -8,9 +8,9 @@
 // (`/aula-cdn/<key>`, hosted.ts: a repository whose aula.json has the app as its `cloud` downloads
 // them from here). The media origin (MEDIA_URL) serves each site at `/s/<id>/`: the files of its
 // `dist/` from R2 behind the access check, and its player at `/s/<id>/aula-npm/` from
-// npm/blobs/<sha256> of its player (player-files.ts) for anyone. The card of show (show.ts) reads
+// npm/<aula version>/ (player-files.ts) for anyone. The card of show (show.ts) reads
 // the same files at `/card/<token>/s/<id>/` (the token of the tool watch, media-auth.ts), the
-// player at `/aula-npm/<player id>/` and the CDN files at `/aula-cdn/<key>`, with CORS `*` and no
+// player at `/aula-npm/<aula version>/` and the CDN files at `/aula-cdn/<key>`, with CORS `*` and no
 // cookie. The first folder of a path gives its kind: `aula-npm/`, then `aula-cdn/`, then the tar.
 // On both routes the site has its host data (`aula-host.json`, contract 1: the player API of
 // docs/contracts/build-play.md), from its record: the voice of its cues, the folder of
@@ -47,7 +47,7 @@ import { sitePipeline } from "./records.ts";
 import { readPipeline } from "./build.ts";
 import { CUE_HASH, cueKey } from "./narration.ts";
 import { web } from "./web.ts";
-import { blobKey, readPlayer } from "./player-files.ts";
+import { playerObject } from "./player-files.ts";
 
 // The Durable Objects of the pipelines and the publish lock, the Workflow, and the entrypoints of the
 // Container's requests (build.ts). The gate of `buildsAtOnce` (gate.ts).
@@ -101,7 +101,7 @@ export default {
 } satisfies ExportedHandler<Env>;
 
 /** The headers of a file of the card URL (`/card/<token>/s/<id>/`) and of the player
- * (`/aula-npm/<player id>/`): the nested frame of the card has an opaque origin and sends no cookie, and the
+ * (`/aula-npm/<aula version>/`): the nested frame of the card has an opaque origin and sends no cookie, and the
  * token in the path (or none, for the player) is the access. */
 const OPEN = [
   ["Access-Control-Allow-Origin", "*"],
@@ -115,7 +115,7 @@ function opened(response: Response): Response {
   return open;
 }
 
-/** The media origin: the player at /aula-npm/<player id>/<path> and the CDN files at
+/** The media origin: the player at /aula-npm/<aula version>/<path> and the CDN files at
  * /aula-cdn/<key>, for anyone; /s/<id>/<path> with the grant or cookie of a site, and
  * /card/<token>/s/<id>/<path> with the token of a card URL, but the player of the site at
  * `aula-npm/<path>` of both, for anyone. */
@@ -124,7 +124,7 @@ async function media(
   request: Request,
   url: URL,
 ): Promise<Response> {
-  const player = /^\/aula-npm\/([0-9a-f]{64})\/(.*)$/.exec(url.pathname);
+  const player = /^\/aula-npm\/([^/]+)\/(.*)$/.exec(url.pathname);
   if (player?.[1] != null) return playerFile(capabilities, request, player[1], player[2] ?? "", OPEN);
   // The CDN files, as on the app: the card in Claude may connect only to this origin.
   if (url.pathname.startsWith(`/${CDN_FOLDER}`)) return cdnFile(capabilities, request, url.pathname);
@@ -133,7 +133,7 @@ async function media(
     const record = await readSite(capabilities, site[1]);
     if (record == null) return text(404, "no video at this link");
     const extra = url.pathname.startsWith("/card/") ? OPEN : [];
-    return playerFile(capabilities, request, record.player, site[2] ?? "", extra);
+    return playerFile(capabilities, request, record.aula, site[2] ?? "", extra);
   }
   const card = /^\/card\/([^/]+)\/s\/([a-z2-7]+)\/(.*)$/.exec(url.pathname);
   if (card?.[1] != null && card[2] != null) {
@@ -152,40 +152,23 @@ async function media(
   return siteResponse(capabilities, request, id, match?.[2] ?? "", setCookie, []);
 }
 
-/** The file at `path` of the player `id` (a path in `aula-npm/`): its blob in R2 and its headers,
- * or null when the player does not have it. The ETag is its SHA-256: a blob never changes. */
-async function playerBlob(
-  capabilities: Capabilities<BindingsCapability>,
-  id: string,
-  path: string,
-): Promise<{ readonly body: ReadableStream; readonly headers: Headers } | null | undefined> {
-  const player = await readPlayer(capabilities, id);
-  const file = player != null && Object.hasOwn(player, path) ? player[path] : null;
-  if (file == null) return null;
-  const object = await capabilities.bindings.BUNDLES.get(blobKey(file.sha256));
-  if (object == null) return null;
-  const headers = new Headers({ "Content-Type": file.type, ETag: JSON.stringify(file.sha256) });
-  for (const [name, value] of ISOLATION) headers.set(name, value);
-  return { body: object.body, headers };
-}
-
-/** A file of the player `id`, for anyone: its bytes are the bytes of the published CLI. At
- * `/aula-npm/<id>/`, each video with the same player bytes has the same URL, so a browser keeps one
- * copy of the engine. `extra` are the headers of the route, set last. */
+/** The file at `raw` of the player of aula `version`, for anyone: its bytes are the bytes of the
+ * published CLI. At `/aula-npm/<version>/`, each video with the same aula has the same URL, so a browser
+ * keeps one copy of the engine. `extra` are the headers of the route, set last. */
 async function playerFile(
   capabilities: Capabilities<BindingsCapability>,
   request: Request,
-  id: string,
+  version: string,
   raw: string,
   extra: readonly (readonly [string, string])[],
 ): Promise<Response> {
   const path = decodePath(raw);
-  const blob = path == null ? null : await playerBlob(capabilities, id, path);
-  if (path == null || blob == null) return text(404, "not found");
-  const { body, headers } = blob;
-  headers.set("Cache-Control", await cacheControl(path, false));
-  for (const [name, value] of extra) headers.set(name, value);
-  return whole(request, body, headers);
+  const object = path == null ? null : await playerObject(capabilities, version, path);
+  if (path == null || object == null) return text(404, "not found");
+  const headers = new Headers({ ETag: object.httpEtag, "Cache-Control": await cacheControl(path, false) });
+  object.writeHttpMetadata(headers);
+  for (const [name, value] of [...ISOLATION, ...extra]) headers.set(name, value);
+  return whole(request, object.body, headers);
 }
 
 /** A file of the site `id` after its access check: a file of its tar, its host data
