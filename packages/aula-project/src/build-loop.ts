@@ -1,7 +1,7 @@
 // The state of the build loop of the web app (#805): one state, and one pure function that
 // changes it.
 //
-// The build of the chosen video (videos.ts, `Build`) sends each event here: a seek, an edit, a
+// The build of the chosen video (videos.ts, `Build`) sends each event here: a seek, a new setting, a
 // halt, the end of a load, of a step or of a speech, a pass that failed, and an error that stopped
 // the build. `next(state, event)` gives the new state. It is the only place that changes the
 // state. It has no effects: each event carries the facts that it needs (`Facts`: is a step left,
@@ -16,17 +16,17 @@
 //
 // The states:
 //
-// - `loading`: the project and the script load. `stale`: an edit came during the load, so its
+// - `loading`: the project and the script load. `stale`: a new setting came during the load, so its
 //   result is dropped and the load starts again.
 // - `working`: a step is in progress, or the loop looks for the next step.
 // - `settling`: no step is left, and speeches are in progress. A seek to a window with a step
 //   starts the steps again (#805).
 // - `idle`: the build is done.
-// - `failed`: the code of the workspace has errors. The build waits for an edit.
+// - `failed`: the code of the workspace has errors. The build waits for a new setting.
 // - `halted`: the viewer chose another video, or the app stopped. It is final.
 //
 // `loading`, `working` and `settling` keep the errors of the pass before: the page shows them
-// until this pass ends, so an edit does not make them flash.
+// until this pass ends, so a new setting does not make them flash.
 
 import type { Diagnostic } from "aula-engine";
 
@@ -38,7 +38,7 @@ export type Loop =
   | { kind: "failed"; errors: Diagnostic[] }
   | { kind: "halted" };
 
-/** The state of a build that did not start: an edit (`refresh`) starts it. */
+/** The state of a build that did not start: `refresh` starts it. */
 export const IDLE: Loop = { kind: "idle" };
 
 /** What an event knows of the build. */
@@ -54,7 +54,8 @@ export type LoopEvent =
   /** The viewer moved the position (the build pruned its window before this event), or the player
    * started or stopped to play (a new limit of the requests). */
   | { type: "seek"; facts: Facts }
-  /** The files changed: the project and the script load again. */
+  /** The setting of the voice, the pauses or the mix changed, or the build starts: the script loads
+   * again. */
   | { type: "refresh" }
   /** The viewer chose another video, or the app stopped. */
   | { type: "halt" }
@@ -94,7 +95,7 @@ export function next(loop: Loop, event: LoopEvent): Loop {
   if (loop.kind === "halted") return loop;
   if (event.type === "halt" || event.type === "crashed") return { kind: "halted" };
   if (event.type === "refresh") {
-    // An edit during a load: the load in progress is dropped when it ends.
+    // A new setting during a load: the load in progress is dropped when it ends.
     if (loop.kind === "loading") return { ...loop, stale: true };
     return { kind: "loading", stale: false, errors: errorsOf(loop) };
   }
@@ -122,7 +123,7 @@ export function next(loop: Loop, event: LoopEvent): Loop {
       if (event.type === "seek" && event.facts.step) return { kind: "working", errors: [] };
       return loop;
     default:
-      // `failed` waits for an edit.
+      // `failed` waits for a new setting.
       return loop;
   }
 }

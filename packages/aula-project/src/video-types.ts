@@ -73,8 +73,8 @@ export interface PlayedVideo extends Omit<TimedVideo, "chapters"> {
 export interface BuildState {
   /** True while the build runs. */
   building: boolean;
-  /** The position of the build: the place of the last seek, or of the player at the last edit or
-   * change of the voice. The build makes the video in a window after it. When the build stops
+  /** The position of the build: the place of the last seek, or of the player at the last
+   * new setting. The build makes the video in a window after it. When the build stops
    * (`building` false, no errors), `BUFFER` seconds after it are ready: else the player waits
    * there for a build that does nothing. */
   place: Place;
@@ -164,7 +164,7 @@ export interface BuildWatcher {
 /** The build of the workspace's videos, which runs while a video plays. */
 export interface BuildLike {
   /** Builds `name`, and gives its state to `watcher` until the next watch, also after the build
-   * ends: after an edit, the build draws the chapters again and speaks the changed cues. The build
+   * ends: after a new setting, the build draws the chapters again and speaks the changed cues. The build
    * keeps one video: the build of another video stops after its request in progress, and its
    * drawings and sounds are dropped. */
   watch(name: string, watcher: BuildWatcher): void;

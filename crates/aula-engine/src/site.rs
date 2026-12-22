@@ -6,13 +6,13 @@ use crate::bindings::aula::engine::types::Diagnostic;
 use crate::bindings::aula::engine::types::NarrationLanguage;
 use crate::bindings::exports::aula::engine::site::{
     AulaJsonFields as WitAulaJsonFields, BedDucks, BedMix, BuiltSeries, BuiltVideo, BundleRead,
-    BundledVoices as WitBundledVoices, ChangeVideo, CodeText, CopyFile, DownloadFailure,
-    FileRepository, Gender, Guest, HostedFile, LanguageFiles, LanguageInfo,
-    ModuleKind as WitModuleKind, MusicInstrument, MusicTrack, NarrationCatalog, PagePath, Paths,
-    PinnedFile, PlayerPageData, PlayerPageOptions, Provider, RepositoryInput, RepositoryPlan,
-    SeriesPaths, SiteBuilt, SiteContent, SiteFile, SiteFilesOptions, SiteFilesResult, SiteHost,
-    SiteOptions, SiteRemoval as WitSiteRemoval, SiteRoot as WitSiteRoot, SiteSource,
-    SiteSourceVideo, SiteVideo, SpokenVoice, VideoPaths, Voice, VoicePins,
+    BundledVoices as WitBundledVoices, CodeText, CopyFile, DownloadFailure, FileRepository, Gender,
+    Guest, HostedFile, LanguageFiles, LanguageInfo, ModuleKind as WitModuleKind, MusicInstrument,
+    MusicTrack, NarrationCatalog, PagePath, Paths, PinnedFile, PlayerPageData, PlayerPageOptions,
+    Provider, RepositoryInput, RepositoryPlan, SeriesPaths, SiteBuilt, SiteContent, SiteFile,
+    SiteFilesOptions, SiteFilesResult, SiteHost, SiteOptions, SiteRemoval as WitSiteRemoval,
+    SiteRoot as WitSiteRoot, SiteSource, SiteSourceVideo, SiteVideo, SpokenVoice, VideoPaths,
+    Voice, VoicePins,
 };
 use aula_site::catalog;
 
@@ -112,7 +112,6 @@ fn site_host(host: SiteHost) -> aula_site::SiteHost {
     match host {
         SiteHost::StaticHost => aula_site::SiteHost::Static,
         SiteHost::Cloud(data) => aula_site::SiteHost::Cloud(data),
-        SiteHost::Dev => aula_site::SiteHost::Dev,
     }
 }
 
@@ -121,10 +120,11 @@ fn files_options(options: SiteFilesOptions) -> aula_site::SiteFilesOptions {
         None | Some(WitBundledVoices::All) => None,
         Some(WitBundledVoices::Ids(ids)) => Some(ids),
     };
+    let code = options.code;
     aula_site::SiteFilesOptions {
         aula: options.aula,
         base: options.base,
-        code: options.code.map(|code| aula_site::SiteCode {
+        code: aula_site::SiteCode {
             entry: code.entry,
             files: code
                 .files
@@ -141,17 +141,11 @@ fn files_options(options: SiteFilesOptions) -> aula_site::SiteFilesOptions {
             lazy: code.lazy.into_iter().map(|one| (one.module, one.imports)).collect(),
             provided: code.provided.into_iter().map(|one| (one.name, one.exports)).collect(),
             media: code.media.into_iter().map(|one| (one.path, one.bytes)).collect(),
-        }),
+        },
         bundled,
         local_assets: options.local_assets,
         cloud: options.cloud,
         host: site_host(options.host),
-        diagnostics: options
-            .diagnostics
-            .unwrap_or_default()
-            .into_iter()
-            .map(crate::convert::from_wit)
-            .collect(),
     }
 }
 
@@ -230,17 +224,16 @@ impl Guest for Component {
 
     fn site_files(
         videos: Vec<SiteSourceVideo>,
-        source: Option<SiteSource>,
+        source: SiteSource,
         page: String,
         page_files: Vec<String>,
         options: SiteFilesOptions,
     ) -> Result<SiteFilesResult, Diagnostic> {
         let videos: Vec<aula_site::SiteSourceVideo> =
             videos.into_iter().map(source_video).collect();
-        let source = source.map(self::source);
         let built = aula_site::site_files(
             &videos,
-            source.as_ref(),
+            &self::source(source),
             &page,
             &page_files,
             &files_options(options),
@@ -353,39 +346,8 @@ impl Guest for Component {
         DownloadFailure { message: failure.message, hint: failure.hint }
     }
 
-    fn default_host() -> String {
-        aula_site::DEFAULT_HOST.to_owned()
-    }
-
     fn hosted_origin() -> String {
         aula_cdn::HOSTED_ORIGIN.to_owned()
-    }
-
-    fn open_host(host: String) -> String {
-        aula_site::open_host(&host)
-    }
-
-    fn url_files(path: String) -> Option<Vec<String>> {
-        aula_site::url_files(&path)
-    }
-
-    fn change_lines(
-        repository: String,
-        before: Vec<ChangeVideo>,
-        after: Vec<ChangeVideo>,
-        paths: Vec<String>,
-    ) -> Vec<String> {
-        let listed = |videos: Vec<ChangeVideo>| -> Vec<aula_site::ChangeVideo> {
-            videos
-                .into_iter()
-                .map(|video| aula_site::ChangeVideo {
-                    id: video.id,
-                    title: video.title,
-                    folder: video.folder,
-                })
-                .collect()
-        };
-        aula_site::change_lines(&repository, &listed(before), &listed(after), &paths)
     }
 
     fn cache_control(path: String, signed_in: bool) -> String {

@@ -7,7 +7,7 @@
 // file, in a video and in a kit. Each module loader of aula has one rule for an import of a file
 // with an extension of `ASSET_EXTENSIONS`: its module is `assetModule`, whose default export is an
 // `Asset`, the file as the loader names it (the name of a stack frame of that file). The loaders
-// are the plugin of the bundler (the commands) and the plugin of the tests. The same functions give their errors: a
+// are the plugin of the bundler and the plugin of the tests. The same functions give their errors: a
 // file that is not there (`missingFile`) and a file that is neither a module nor an asset
 // (`unknownFile`), at the line of the import.
 //

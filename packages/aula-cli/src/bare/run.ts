@@ -34,9 +34,7 @@ import type {
   EnvCapability,
   FfmpegCapability,
   HostedFilesCapability,
-  ListenCapability,
   RepositoryModulesCapability,
-  WatchCapability,
 } from "../capabilities.ts";
 import { getCloud } from "../cloud.ts";
 import { cliVersion } from "../package.ts";
@@ -68,14 +66,12 @@ type HostCapability =
   | FsCapability
   | HostedFilesCapability
   | HttpCapability
-  | ListenCapability
   | LogCapability
   | NarratorCapability
   | PhononCapability
   | RepositoryModulesCapability
   | RunStorageCapability
-  | TexCapability
-  | WatchCapability;
+  | TexCapability;
 
 /** The text of a module that gives the exports `names` of the provided package `name`. The entry
  * exports `provided`, so the videos and the commands have one engine. */
@@ -146,8 +142,6 @@ export async function run(args: readonly string[], host: Host, provided: Provide
     },
     hostedFiles: (files) => hostedFiles(capabilities, cache, files),
     http,
-    listen: host.listen,
-    watch: host.watch,
     phonon: async () => {
       const runtime = await import("phonon-tts/raw");
       // scripts/build-bare.ts puts the one-thread build here.
@@ -193,7 +187,7 @@ export async function run(args: readonly string[], host: Host, provided: Provide
     return await startCommand(capabilities, cwd, command, given, {
       output,
       fetchLatest: (url, ended) => Promise.race([http(url), stopped(ended)]),
-      run: () => runCommand(capabilities, cwd, command, given, { lines, stopped: host.stopped }),
+      run: () => runCommand(capabilities, cwd, command, given, lines),
     });
   };
   async function* lines(): AsyncGenerator<string> {

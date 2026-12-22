@@ -160,7 +160,6 @@ test("a slide show before any canvas is given paints nothing instead of failing 
   await expect(
     slide(taskCapabilities, { kind: "show", key: "chapter-early", frame: 0, camera: 0, chrome: false, textKey: null }),
   ).resolves.toEqual({ frame: 0 });
-  await slide(taskCapabilities, { kind: "forget" });
   channel.port1.close();
   channel.port2.close();
 });
@@ -175,16 +174,14 @@ test("a slide whose picture does not decode fails the slide task with the decode
   await expect(
     slide(taskCapabilities, { kind: "show", key: "chapter-1", frame: 0, camera: 0, chrome: false, textKey: null }),
   ).rejects.toThrow(/^picture 0: PNG:/);
-  await slide(taskCapabilities, { kind: "forget" });
   channel.port1.close();
   channel.port2.close();
 });
 
-test("the take and slide tasks load the sampler module one time, kept in the runStorage of their worker", async () => {
+test("the take task loads the sampler module one time, kept in the runStorage of their worker", async () => {
   await using _run = await videoRun(await pageEngine());
   for (let i = 0; i < 3; i++) {
     await take(taskCapabilities, { kind: "clear" });
-    await slide(taskCapabilities, { kind: "forget" });
   }
   expect(samplerMakes).toBe(1);
 });

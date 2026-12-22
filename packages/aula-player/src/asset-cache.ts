@@ -4,7 +4,7 @@
 // after a deploy. So the page keeps each file in Cache Storage by its URL. The name of
 // the file has the hash of its content (`<name>-<hash>.<ext>`), so a kept copy is never old. The page
 // checks the full SHA-256 of each download (asset-check.ts) before it keeps it. A page that is not a secure
-// context (for example `aula dev` on a LAN address over http) has no Cache Storage and no
+// context (for example a site on a LAN address over http) has no Cache Storage and no
 // SubtleCrypto: it uses the network only.
 
 import type { Either } from "aula-engine";

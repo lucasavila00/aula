@@ -1,7 +1,5 @@
 // The files of a site (ADR 04): `siteFiles` makes the map from each path of a site to its media type
-// and its bytes. `aula build` writes the map to its output folder; `aula dev` serves it
-// (dev/server.ts). So the two have the same pages, the same site list and the same video bundles,
-// by construction.
+// and its bytes. `aula build` writes the map to its output folder.
 //
 // The engine makes the list (`site-files` of its `site` interface, crates/aula-site): every path of
 // the site, its media type, the HTML of each page (its title, its head and its language), the text of
@@ -15,14 +13,13 @@
 //   texts of the packages that its build inlines and the notices of its wasm and data files), or
 //   an imported file of a scene (`<video>/media/<path>-<hash>.<ext>`: clips, pictures and fonts,
 //   `import logo from "./logo.svg"`, in the bundle of each video that imports it);
-// - a hosted file (`aula-cdn/<key>`, only with `--copy-cdn` and in `aula dev`):
+// - a hosted file (`aula-cdn/<key>`, only with `--copy-cdn`):
 //   the files of the voices of the site, of the tagger of the language and the stems of the music
 //   beds, from the CLI's asset cache;
 // - a file of the code of a video (`<video>/code/`): the text that the engine made from the files of
 //   the `WorkspaceBundle` that the video loads (split at each `import()`, ADR 16): each file, its
 //   source map, and the module of each package that the player provides.
 // The name of each file that the engine makes, and of each imported file, has the hash of its bytes.
-// A site with diagnostics (`aula dev`) has the page and a site list that carries them.
 
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -40,7 +37,6 @@ import {
 } from "aula-cloud-core";
 import type { NarrationLanguage } from "@beff/aula";
 import {
-  type Either,
   fault,
   isAssetFile,
   parseJson,
@@ -100,35 +96,30 @@ interface SiteFileBytes {
 /** The files of a site (`siteFiles`) by path (`index.html`, `<video>/media/a/b.png`), how many of
  * them are copies (its media files and its hosted files), and what the site is (`built` of the
  * engine). */
-export interface Site {
+interface Site {
   files: ReadonlyMap<string, SiteFileBytes>;
   copied: number;
   built: SiteBuilt;
 }
 
 /** The videos of a folder and what its repository gives the site, as `resolveRepositoryProjects` gives
- * them, or the diagnostics of its code. */
-export type Resolved = Either<
-  Diagnostic[],
-  Pick<LoadedWorkspace, "root" | "title" | "description" | "series"> & {
-    projects: LocalVideo[];
-    bundle: WorkspaceBundle;
-    inputs: readonly string[];
-    bundled: "all" | readonly string[];
-    /** The `cloud` of the repository's `aula.json`: the aula-cloud install of the hosted files. */
-    cloud: string | null | undefined;
-    /** The `language` of the repository's `aula.json`. */
-    language: NarrationLanguage;
-  }
->;
+ * them. */
+type Resolved = Pick<LoadedWorkspace, "root" | "title" | "description" | "series"> & {
+  projects: LocalVideo[];
+  bundle: WorkspaceBundle;
+  inputs: readonly string[];
+  bundled: "all" | readonly string[];
+  /** The `cloud` of the repository's `aula.json`: the aula-cloud install of the hosted files. */
+  cloud: string | null | undefined;
+  /** The `language` of the repository's `aula.json`. */
+  language: NarrationLanguage;
+};
 
 /** How `siteFiles` makes a site: its base path (null: none), whether the page loads the hosted
- * files from `aula-cdn/<key>` of the site, and whether the site lists only the voices of
- * `bundle.voices`. */
-export interface SiteBuildOptions {
+ * files from `aula-cdn/<key>` of the site. */
+interface SiteBuildOptions {
   base: string | null | undefined;
   copyCdn: boolean;
-  bundleVoices: boolean;
   /** The program that serves the site. */
   host: SiteFilesOptions["host"];
 }
@@ -190,9 +181,8 @@ const text = (content: string) => (): Promise<Uint8Array> => Promise.resolve(new
 
 /** The files of the site of `folder` (ADR 04), as the engine lists them (`site-files`): the page, a
  * page for each video, the site list (`site-<hash>.json`), the bundle of each video and, with the
- * hosted files in the site (`copyCdn`), their copies. With diagnostics, the site has only
- * the page and the site list, which carries them. */
-export async function siteFiles(
+ * hosted files in the site (`copyCdn`), their copies. */
+async function siteFiles(
   capabilities: Capabilities<AssetsCapability | FsCapability | HostedFilesCapability | RunStorageCapability>,
   folder: string,
   resolved: Resolved,
@@ -201,33 +191,15 @@ export async function siteFiles(
   const engine = await getEngineMemoized(capabilities);
   const page = await pageFiles(capabilities);
   const index = await capabilities.fs.readFile(path.join(PAGE_FOLDER, "index.html"), "utf8");
-  const common = {
-    ...(options.base == null ? {} : { base: options.base }),
-    localAssets: options.copyCdn,
-    host: options.host,
-    aula: await cliVersion(capabilities),
-  };
-  const list = (
-    videos: SiteSourceVideo[],
-    source: SiteSource | null | undefined,
-    given: Omit<SiteFilesOptions, keyof typeof common>,
-  ) =>
-    planned(capabilities, () =>
-      engine.site.siteFiles(videos, source, index, [...page.keys()], { ...common, ...given }),
-    );
-  if (resolved._tag === "Left") {
-    const listed = list([], undefined, { diagnostics: resolved.left });
-    return filesOf(capabilities, listed, page, new Map());
-  }
-  const { projects, bundle, language } = resolved.right;
+  const { projects, bundle, language } = resolved;
   const tree = diskTree(capabilities, folder);
   const source: SiteSource = {
-    root: resolved.right.root,
-    title: resolved.right.title,
-    description: resolved.right.description,
-    descriptionPresent: typeof resolved.right.description !== "undefined",
+    root: resolved.root,
+    title: resolved.title,
+    description: resolved.description,
+    descriptionPresent: typeof resolved.description !== "undefined",
     language,
-    series: resolved.right.series.map((series) => ({
+    series: resolved.series.map((series) => ({
       id: series.id,
       title: series.title,
       description: series.description,
@@ -254,17 +226,17 @@ export async function siteFiles(
   });
   // A site with copies of the hosted files, or with a host, has only the voices of `bundle.voices`.
   const bundled =
-    options.bundleVoices || options.host.tag === "cloud"
-      ? resolved.right.bundled === "all"
+    options.copyCdn || options.host.tag === "cloud"
+      ? resolved.bundled === "all"
         ? ({ tag: "all" } as const)
-        : { tag: "ids" as const, val: Array.from(resolved.right.bundled) }
+        : { tag: "ids" as const, val: Array.from(resolved.bundled) }
       : undefined;
-  const { cloud } = resolved.right;
+  const { cloud } = resolved;
   // The files that the scenes import. A file of a package out of the folder
   // (`node_modules/<name>/…`) is read where the tree finds the package.
   const media = new Map(
     await Promise.all(
-      resolved.right.inputs
+      resolved.inputs
         .filter((file) => isAssetFile(file))
         .map(async (file): Promise<[string, Uint8Array]> => [
           file,
@@ -272,11 +244,19 @@ export async function siteFiles(
         ]),
     ),
   );
-  const listed = list(videos, source, {
-    code: siteCode(bundle, await providedModules(capabilities, page), media),
-    ...(bundled == null ? {} : { bundled }),
-    ...(cloud == null ? {} : { cloud }),
-  });
+  const code = siteCode(bundle, await providedModules(capabilities, page), media);
+  const aula = await cliVersion(capabilities);
+  const listed = planned(capabilities, () =>
+    engine.site.siteFiles(videos, source, index, [...page.keys()], {
+      ...(options.base == null ? {} : { base: options.base }),
+      code,
+      ...(bundled == null ? {} : { bundled }),
+      localAssets: options.copyCdn,
+      ...(cloud == null ? {} : { cloud }),
+      host: options.host,
+      aula,
+    }),
+  );
   return filesOf(capabilities, listed, page, media);
 }
 
@@ -348,10 +328,9 @@ async function writeSite(
     if (problems !== "") capabilities.log.err(problems.trimEnd());
     return null;
   }
-  const { files, copied, built } = await siteFiles(capabilities, folder, resolved, {
+  const { files, copied, built } = await siteFiles(capabilities, folder, resolved.right, {
     base,
     copyCdn,
-    bundleVoices: copyCdn,
     host: options.host ?? { tag: "static-host" },
   });
   // The bytes of each file, before the old site goes: a file that cannot be read stops the command

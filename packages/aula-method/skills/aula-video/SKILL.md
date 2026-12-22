@@ -73,4 +73,4 @@ A kept script keeps each spoken word. A new storyboard can split a `say` at a wo
 - Each kept asset is the same as in git before the change. For a kept script: the joined `say` texts of each paragraph.
 - Each asset that was made passed its check, or its open findings are listed for the person.
 - `aula check` has no error and no open move (and, with `warningsAreErrors`, no warning; refer to [Arguments](../../reference/cli.md#arguments)).
-- The person has the video: the `aula dev` address on their computer, or the MP4 of `aula export` in Claude chat or a cloud session (refer to [Watch](../../METHOD.md#watch)), and, after a research, the source files and the gaps.
+- The person has the video: the link of the site on their computer, or the MP4 of `aula export` in Claude chat or a cloud session (refer to [Watch](../../METHOD.md#watch)), and, after a research, the source files and the gaps.

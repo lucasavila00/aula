@@ -1,6 +1,5 @@
-// The entry file of the player full, the page of `aula build` and `aula dev` (ADR 04): the app with the files of the
-// site root (the site list that the page's data names, and the bundle of each video), and the change events of
-// `aula dev` (`changes`). aula-voice in the browser is its narrator. The page is one app (#1281):
+// The entry file of the player full, the page of `aula build` (ADR 04): the app with the files of the
+// site root (the site list that the page's data names, and the bundle of each video). aula-voice in the browser is its narrator. The page is one app (#1281):
 // its router (aula-player's src/pages/router.tsx) gives each view of each video its URL, and a move
 // between them does not load the page again, so the engine and the narrator start one time.
 
@@ -11,7 +10,7 @@ import { appRouter, siteRouter } from "./pages/router.tsx";
 import { createBrowserHistory } from "@beff/aula-player";
 import { mountPages } from "./pages/mount.tsx";
 import { pageHost } from "./host-data.ts";
-import { pageData, pageDataOf } from "./page-data.ts";
+import { pageData } from "./page-data.ts";
 import { frameHost } from "./frame-host.ts";
 import type { PlayerEventHandler } from "./player-events.ts";
 import { siteFiles } from "./site-bundle.ts";
@@ -39,15 +38,6 @@ const host =
 
 const files = siteFiles(
   async (url) => new Uint8Array(await (await download(new URL(url, root))).arrayBuffer()),
-  // Only `aula dev` has `changes`. After a change the site list has a new name: the root page, which
-  // has a fixed name, gives it.
-  (url, changed) => {
-    if (data.host.kind !== "dev") return;
-    new EventSource(new URL(url, root)).addEventListener(
-      "message",
-      () => void changed(async () => pageDataOf(document, await (await download(root)).text(), root).list),
-    );
-  },
   // The name of the site list, from the page's data.
   data.list,
   // The version of aula of this page (vite.ts): it plays a video bundle of this version only.
@@ -93,4 +83,4 @@ const app = await createApp(platform, {
 });
 const router = siteRouter(app.shell, root, createBrowserHistory(), window);
 app.start(appRouter(router), startMoment(window, root.href));
-mountPages(app.shell, document, router);
+mountPages(document, router);

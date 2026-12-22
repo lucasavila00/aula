@@ -188,10 +188,10 @@ async function servedNames(root: string, init: RequestInit): Promise<void> {
     return Buffer.from(await answer.arrayBuffer());
   };
   const list = /"list":"([^"]+)"/.exec((await read("")).toString("utf8"))?.[1] ?? "";
-  const { right }: SiteListRight = JSON.parse((await read(list)).toString("utf8"));
-  for (const page of right.paths.videos.flatMap((video) => video.views)) await read(page.href);
+  const siteList: SiteList = JSON.parse((await read(list)).toString("utf8"));
+  for (const page of siteList.paths.videos.flatMap((video) => video.views)) await read(page.href);
   const files = new Map<string, Buffer>();
-  for (const file of [list, ...right.files]) {
+  for (const file of [list, ...siteList.files]) {
     const bytes = await read(file);
     if (!/(^|\/)(index\.html|llms\.txt)$/.test(file)) files.set(file, bytes);
   }
@@ -208,8 +208,9 @@ async function servedNames(root: string, init: RequestInit): Promise<void> {
 }
 
 /** The part of a site list that `servedNames` reads. */
-interface SiteListRight {
-  right: { files: string[]; paths: { videos: { views: { href: string }[] }[] } };
+interface SiteList {
+  files: string[];
+  paths: { videos: { views: { href: string }[] }[] };
 }
 
 /** A token of `claims`, signed as the app signs one (token.ts of aula-cloud-worker). */

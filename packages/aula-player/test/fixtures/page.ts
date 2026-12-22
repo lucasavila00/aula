@@ -168,7 +168,6 @@ export function pageShell(
       });
     },
     blobUrl: () => Promise.resolve(`still:${String((painted.count += 1))}`),
-    dropUrl: () => undefined,
   });
   const page = new Page(
     document,
@@ -193,7 +192,6 @@ export function pageShell(
         settled.count += 1;
       },
     },
-    changes: { changed: () => undefined },
   });
   return {
     page,
@@ -243,7 +241,7 @@ export async function openPage(
   document.addEventListener("keydown", (event) => {
     slides.key(event);
   });
-  const root = flushSync(() => mountPages(shell, document, router));
+  const root = flushSync(() => mountPages(document, router));
   return {
     page,
     shell,

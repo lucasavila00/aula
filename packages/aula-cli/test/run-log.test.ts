@@ -27,15 +27,6 @@ test("a notice prints on stderr after each other line of the run, also after an 
   expect(written).toEqual(["out a result\n", "out a text", "err progress\n", "err aula is out of date\n"]);
 });
 
-test("flush prints the held notices now, one time", () => {
-  const { written, output } = kept();
-  output.notice("aula is out of date");
-  output.flush();
-  output.log.out("aula dev: open");
-  output[Symbol.dispose]();
-  expect(written).toEqual(["err aula is out of date\n", "out aula dev: open\n"]);
-});
-
 test("a terminal replaces one progress line and clears it before a result; a pipe has no progress", () => {
   const written: string[] = [];
   const output = runLog(

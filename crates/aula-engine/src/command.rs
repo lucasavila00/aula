@@ -175,15 +175,15 @@ mod tests {
         for command in ["check", "build", "preview", "export", "timeline"] {
             assert!(plan_command(command).narrates, "{command}");
         }
-        for command in ["install", "dev", "tokens"] {
+        for command in ["install", "tokens"] {
             assert!(!plan_command(command).narrates, "{command}");
         }
         assert!(!plan_command("install").checks_version);
-        for command in ["check", "build", "dev", "tokens", "preview", "export", "timeline"] {
+        for command in ["check", "build", "tokens", "preview", "export", "timeline"] {
             assert!(plan_command(command).checks_version, "{command}");
         }
         assert!(plan_command("build").checks_videos);
-        for command in ["check", "dev", "tokens", "install"] {
+        for command in ["check", "tokens", "install"] {
             assert!(!plan_command(command).checks_videos, "{command}");
         }
     }

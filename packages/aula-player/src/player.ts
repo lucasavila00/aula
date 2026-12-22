@@ -64,10 +64,10 @@
 // never waits for a frame. While a play command is on its way to the worklet, the position is the
 // position of the command.
 //
-// When the timeline moves (a chapter before the position is drawn, or an edit), the position keeps
+// When the timeline moves (a chapter before the position is drawn, or a new setting), the position keeps
 // its place in its chapter, and the worklet moves with it. The asked start of the video (`start` of
 // `choose`) is a time of the video, not a place in a chapter: until the sound plays, the viewer
-// seeks or the build ends, the position stays at that time when the timeline moves. An edit that
+// seeks or the build ends, the position stays at that time when the timeline moves. A new setting that
 // changes a sample that the worklet can play makes a new generation of its timeline: it cross-fades
 // to it (feed.ts). A new picture alone never touches the sound. The audio of a chapter before the position (its last
 // second, under the next chapter) plays to its end when the build drops that chapter.

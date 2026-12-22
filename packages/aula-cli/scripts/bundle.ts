@@ -28,7 +28,7 @@ const proxy = await esbuild.transform(readFileSync(join(PACKAGE, "src/proxy.ts")
 await esbuild.stop();
 writeFileSync(join(DIST, "proxy.js"), proxy.code, { mode: 0o755 });
 
-// The page of `aula build` and `aula dev` (packages/aula-player's build, made by `pnpm build`),
+// The page of `aula build` (packages/aula-player's build, made by `pnpm build`),
 // without the manifest of the build (`.vite/`), which only its tests read.
 const SITE = join(DIST, "web/site");
 cpSync(join(PACKAGE, "web/site"), SITE, {

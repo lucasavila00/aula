@@ -10,7 +10,6 @@
 
 import type { BuildLike, BuildWatcher, BuiltChapter, Place, Tuning } from "aula-project";
 import type { VoiceChoice } from "aula-voice";
-import type { Diagnostic } from "aula-engine";
 
 import type { FilesLike } from "../capabilities.ts";
 import type {
@@ -21,7 +20,6 @@ import type {
   FilesQuestion,
   FromBuild,
   LoadStage,
-  ShownDiagnostic,
   ToBuild,
 } from "./protocol.ts";
 
@@ -36,11 +34,6 @@ export interface BuildPort {
 /** The build in the worker. */
 export interface BuildClient {
   build: BuildLike;
-  /** `diagnostics` with their texts (`shown`): the diagnostics of a site list that is a Left. */
-  shown(diagnostics: Diagnostic[]): Promise<ShownDiagnostic[]>;
-  /** Files changed, with the player at `place` of its timeline: the build makes its chapters
-   * again, from that chapter on. */
-  refresh(place: Place): void;
   /** The player's setting of the voice is now `voices`, with the player at `place`: the build makes
    * the video again with the new effective voice. */
   voices(voices: VoiceChoice, place: Place): void;
@@ -66,7 +59,7 @@ export interface BuildClient {
   stop(): void;
 }
 
-/** The build at the other end of `worker`, over the workspace's files that `files` gives now
+/** The build at the other end of `worker`, over the workspace's files that `files` gives
  * (null: none). `onStage` gets each step of a project load (the engine, the project). */
 export function buildClient(
   worker: BuildPort,
@@ -76,10 +69,6 @@ export function buildClient(
   const post = (message: ToBuild, transfer: Transferable[]): void => {
     worker.postMessage(message, transfer);
   };
-  let asked = 0;
-  const texts = new Map<number, (diagnostics: ShownDiagnostic[]) => void>();
-  /** The files snapshot bound to each load id, so a load in progress reads one set of files. */
-  const trees = new Map<number, FilesLike | null | undefined>();
   /** The number of the current watch, and its watcher. */
   let watch = 0;
   let watcher: BuildWatcher | null | undefined = null;
@@ -94,16 +83,8 @@ export function buildClient(
   let thumbnailing = 0;
   const thumbnailed = new Map<number, (found: Thumbnailed) => void>();
 
-  const snapshot = (tree: number): FilesLike | null | undefined => {
-    if (!trees.has(tree)) {
-      for (const old of trees.keys()) if (old < tree - 4) trees.delete(old);
-      trees.set(tree, files());
-    }
-    return trees.get(tree);
-  };
-
-  const answer = async (tree: number, question: FilesQuestion): Promise<FilesAnswer> => {
-    const now = snapshot(tree);
+  const answer = async (question: FilesQuestion): Promise<FilesAnswer> => {
+    const now = files();
     if (question.kind === "videos") return { kind: "videos", result: now ? await now.videos() : null };
     if (now == null) throw new Error(`the page has no files: no ${question.path} of the video ${question.video}`);
     const read = await now.file(question.video, question.path);
@@ -138,10 +119,6 @@ export function buildClient(
   worker.addEventListener("message", (event) => {
     const message = event.data;
     switch (message.kind) {
-      case "shown":
-        texts.get(message.id)?.(message.diagnostics);
-        texts.delete(message.id);
-        return;
       case "state":
         take(message);
         return;
@@ -149,7 +126,7 @@ export function buildClient(
         // A stale site list (#1314) rejects here and goes up as an unhandled rejection, to the
         // page's one handler (services.ts), which stops the app with the reload screen: this
         // question then gets no answer, as the work has stopped.
-        void answer(message.tree, message.question).then((reply) => {
+        void answer(message.question).then((reply) => {
           post({ kind: "files", id: message.id, answer: reply }, []);
         });
         return;
@@ -173,13 +150,6 @@ export function buildClient(
   worker.start();
 
   return {
-    shown: (diagnostics) => {
-      const id = asked++;
-      const { promise, resolve } = Promise.withResolvers<ShownDiagnostic[]>();
-      texts.set(id, resolve);
-      post({ kind: "show", id, diagnostics }, []);
-      return promise;
-    },
     build: {
       watch: (name, watching) => {
         watch++;
@@ -193,9 +163,6 @@ export function buildClient(
       playing: (playing) => {
         post({ kind: "playing", playing }, []);
       },
-    },
-    refresh: (place) => {
-      post({ kind: "refresh", place }, []);
     },
     voices: (voices, place) => {
       post({ kind: "voices", voices, place }, []);

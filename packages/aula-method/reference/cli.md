@@ -9,9 +9,9 @@ The `aula` command is in `@beff/aula-cli`. Run it as `pnpm aula <command>`. `aul
 - `<chapter>` is the number of the chapter in the chapter list of the page: `1` is the first item of `chapters`, and `0` is the title card. A command loads only the chapters that it names.
 - On a series, `timeline`, `preview` and `export` need `--video <id>`.
 
-When a newer aula is on npm, `check`, `timeline`, `preview`, `export`, `build` and `dev` print one line on stderr: `aula <version> is out of date`. Refer to [Update aula](../METHOD.md#update-aula).
+When a newer aula is on npm, `check`, `timeline`, `preview`, `export` and `build` print one line on stderr: `aula <version> is out of date`. Refer to [Update aula](../METHOD.md#update-aula).
 
-`check`, `timeline` and `preview` make no sound. They time the moves on aula-voice's predicted clock, whatever the voice. `export` and `aula dev` narrate with the real voice, so a timing finding near a limit can move a little.
+`check`, `timeline` and `preview` make no sound. They time the moves on aula-voice's predicted clock, whatever the voice. `export` and the page of a site narrate with the real voice, so a timing finding near a limit can move a little.
 
 ## What to use for each check
 
@@ -20,7 +20,7 @@ When a newer aula is on npm, `check`, `timeline`, `preview`, `export`, `build` a
 | Errors, open moves, timing warnings | `aula check` |
 | The text, the moves in order, each finding at its item | `aula timeline` |
 | The pictures | `aula preview` |
-| The narration and the whole video, with sound | the person, in `aula dev` or in the MP4 of `aula export` |
+| The narration and the whole video, with sound | the person, on the page of `aula build` or in the MP4 of `aula export` |
 
 Do not use `export` for your own checks. It is the slowest command, and it shows nothing new.
 
@@ -110,6 +110,7 @@ Open each contact sheet with your image tool. Refer to the picture review of [RE
 - It writes a site: the videos as static files for any host.
 - It runs `check` first. An error writes no file and exits with 1.
 - The output folder must be outside the repository.
+- To show the site to a person on this computer, serve the folder with a static file server ([Watch](../METHOD.md#watch)).
 - A draft has no row and no page, but its code stays in the files. To keep a video out, remove its import from the entry module ([Draft videos](./site.md#draft-videos)).
 - With `--copy-cdn`, the site holds the aula voice, the music stems that the videos use, and the voices in `bundle.voices` of `aula.json` (a list of ids, or `"all"`), each at `aula-cdn/<key>`. A voice that a theme names must be in `bundle.voices`.
 - It writes one bundle folder for each video: its manifest, its code and its media files.

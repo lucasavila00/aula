@@ -17,10 +17,6 @@ files:
 `aula install` starts the package manager and makes links, which JavaScript cannot do here: this crate
 does the plan of [`aula-install`](../aula-install).
 
-It also does the parts of `aula dev` that need the system: the HTTP server, the watch of the folders,
-and the signals. The first SIGINT or SIGTERM ends `aula dev` in order, and the next one ends the program
-at once.
-
 `aula export` starts the `ffmpeg` on `PATH`. The program has no ffmpeg in it.
 
 `aula --commit` prints the hash of the commit that the program is made from. It is the only argument

@@ -1,4 +1,4 @@
-// A prebuilt site (`aula build`, `aula dev`) as the page's build worker reads it: the files of the
+// A prebuilt site (`aula build`) as the page's build worker reads it: the files of the
 // page (the site list, and the bundle of each video: its manifest, its code and the files that the
 // engine reads), the modules of the bundles and the stages of a load are I/O of the bag. The
 // listed projects of a load are a function of the bag.
@@ -42,11 +42,10 @@ export interface SiteBundles {
   videos: readonly ListedBundle[];
 }
 
-/** One snapshot of the files of the page: its site list (null when the page has no files; a Left
- * has the diagnostics of the code), and the bytes of a file of the bundle of a video, by its path
+/** The files of the page: its site list (null when the page has no files), and the bytes of a file of the bundle of a video, by its path
  * from the folder of the bundle (`aula-bundle-<hash>.json`, `media/a-<hash>.png`). */
 export interface WorkspaceFiles {
-  videos(): Promise<Either<Diagnostic[], SiteBundles> | null | undefined>;
+  videos(): Promise<SiteBundles | null | undefined>;
   file(video: string, path: string): Promise<Uint8Array>;
 }
 
@@ -79,8 +78,8 @@ export async function openBundle(
   };
 }
 
-/** The files of the page: each load of the projects and each thumbnail reads one snapshot. */
-export type WorkspaceCapability = Capability<"workspace", { open(): WorkspaceFiles }>;
+/** The files of the page. */
+export type WorkspaceCapability = Capability<"workspace", WorkspaceFiles>;
 
 /** Imports the files of the bundle, by their paths from the site root. */
 export type ModulesCapability = Capability<"modules", LoadFile>;
@@ -126,7 +125,7 @@ export async function wordsReady(
   await capabilities.tex(capabilities);
 }
 
-/** The listed projects of a snapshot of the page's files: the videos of the site list. A video
+/** The listed projects of the page's files: the videos of the site list. A video
  * loads from its bundle when it is built, one time (a keyed lazy of `lazies`, ADR 17): the build
  * imports the entry file of the bundle, takes the video, loads its chapters and reads its clips
  * then. */
@@ -135,26 +134,21 @@ export async function listedWorkspace(
     AssetsCapability | ModulesCapability | RunStorageCapability | StageCapability | TexCapability | WorkspaceCapability
   >,
   lazies: ReturnType<typeof Lazy.scope>,
-): Promise<Either<Diagnostic[], ListedWorkspace>> {
-  const files = capabilities.workspace.open();
-  // The run is open and the engine loaded: its texts are ready for any Left of the site list.
+): Promise<ListedWorkspace> {
+  const files = capabilities.workspace;
   const site = await files.videos();
   capabilities.stage("engine");
   // No files: no videos.
   if (site == null) {
     capabilities.stage("project");
-    return { _tag: "Right", right: { ids: [], project: () => null } };
-  }
-  if (site._tag === "Left") {
-    capabilities.stage("project");
-    return site;
+    return { ids: [], project: () => null };
   }
   // The script comes first, so the first request to the narrator goes at once: `readScript` runs
   // it, reads the clips that the `embed` items asked for, and runs it again only while a clip is
   // missing. A chapter reads its pictures (`m.Image`: a move makes them) just before it is drawn
   // (`readChapter` runs its moves with no clock). A path that was read is not asked for again.
   const opened = lazies.keyed(async (id: string): Promise<Either<Diagnostic[], LocalVideo>> => {
-    const bundle = await openBundle(capabilities, files, site.right, id);
+    const bundle = await openBundle(capabilities, files, site, id);
     if (bundle._tag === "Left") {
       capabilities.stage("project");
       return bundle;
@@ -187,8 +181,8 @@ export async function listedWorkspace(
       },
     };
   });
-  const ids = site.right.videos.map((one) => one.id);
+  const ids = site.videos.map((one) => one.id);
   const project = (id: string): Promise<Either<Diagnostic[], LocalVideo>> | null | undefined =>
     ids.includes(id) ? opened(id) : null;
-  return { _tag: "Right", right: { ids, project } };
+  return { ids, project };
 }

@@ -30,12 +30,11 @@ export type PackageExports = string | null | PackageExports[] | { [key: string]:
  *   player and of the videos: the open page compares it with the server.
  * - `cloud`: a host that follows the contract of aula-cloud (`aula build --json-metadata`). `data` is
  *   the URL of its host data from the site root (`aula-host.json`), which the player reads when the
- *   page opens.
- * - `dev`: `aula dev`, which sends each change to the open page. */
-type PageDataHost = { kind: "static"; version: string } | { kind: "cloud"; data: string } | { kind: "dev" };
+ *   page opens. */
+type PageDataHost = { kind: "static"; version: string } | { kind: "cloud"; data: string };
 
 /** The data of a page of a site, in the element `PAGE_DATA_ID` of the engine of its HTML: `aula
- * build` and `aula dev` write it, and the page reads it before its site list. `list` is the
+ * build` writes it, and the page reads it before its site list. `list` is the
  * name of the site list at the site root, `weights` the weight file of aula-voice in the
  * language of the repository: its URL (from the site root, or absolute), which the early script
  * downloads, and its pin.

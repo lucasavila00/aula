@@ -116,8 +116,6 @@ element.textContent = JSON.stringify({ ...data, voices: [] });
 
 const files = siteFiles(
   async (url) => new Uint8Array(await (await download(new URL(url, root))).arrayBuffer()),
-  // The card has no changes.
-  () => undefined,
   data.list,
   typeof import.meta.env.AULA_VERSION === "string" ? import.meta.env.AULA_VERSION : "",
   root,

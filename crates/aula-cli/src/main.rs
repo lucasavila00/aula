@@ -13,10 +13,6 @@
 //! `aula install` starts the package manager and makes links, which JavaScript cannot do here: this crate
 //! does the plan of [`aula-install`](../aula-install).
 //!
-//! It also does the parts of `aula dev` that need the system: the HTTP server, the watch of the folders,
-//! and the signals. The first SIGINT or SIGTERM ends `aula dev` in order, and the next one ends the program
-//! at once.
-//!
 //! `aula export` starts the `ffmpeg` on `PATH`. The program has no ffmpeg in it.
 //!
 //! `aula --commit` prints the hash of the commit that the program is made from. It is the only argument
@@ -49,41 +45,27 @@
 
 mod install;
 mod release;
-mod serve;
-mod stop;
-mod watch;
 
-use std::any::Any;
 use std::collections::BTreeMap;
 use std::io::{self, BufRead, ErrorKind, IsTerminal, Write};
-use std::net::SocketAddr;
 use std::path::Path;
 use std::process::Command;
 use std::sync::Arc;
 use std::{env, process, thread};
 
-use aula_build::{Changed, Env, Files, Host, Limits, MayFetch, Program, Requests, Server};
+use aula_build::{Env, Files, Host, Limits, MayFetch, Program};
 use aula_install::StepResult;
-use rustix::process::{
-    Resource, Rlimit, getpriority_process, getrlimit, setpriority_process, setrlimit,
-};
+use rustix::process::{getpriority_process, setpriority_process};
 use sysinfo::System;
 
 use release::{ENTRY, Release};
-use watch::Watcher;
 
 /// The priority of the program (nice): the desktop and the other programs stay responsive.
 const LOW_PRIORITY: i32 = 10;
 
-/// The files that the program can have open at one time, if the system permits as many. A terminal of macOS
-/// starts a program with a limit of 256, and FSEvents then watches 21 folders. Node raises the limit too.
-const OPEN_FILES: u64 = 10_240;
-
 /// The terminal and the environment of the person.
 struct Terminal {
     env: Env,
-    /// `None` before the first watch.
-    watcher: Option<Watcher>,
 }
 
 impl Host for Terminal {
@@ -113,19 +95,6 @@ impl Host for Terminal {
     }
     fn may_fetch(&self) -> MayFetch {
         Arc::new(|_| true)
-    }
-    fn listen(&mut self, at: SocketAddr, requests: Requests) -> io::Result<Server> {
-        serve::listen(at, requests)
-    }
-    fn watch(&mut self, folder: &Path, changed: Changed) -> io::Result<Option<Box<dyn Any>>> {
-        let watcher = match self.watcher.take() {
-            Some(watcher) => watcher,
-            None => Watcher::new()?,
-        };
-        self.watcher.insert(watcher).watch(folder, changed)
-    }
-    fn stopped(&mut self, then: Box<dyn FnOnce() + Send>) -> io::Result<()> {
-        stop::on_signal(then)
     }
 }
 
@@ -174,17 +143,6 @@ fn environment() -> io::Result<Env> {
     })
 }
 
-/// Raises the limit of the open files to `OPEN_FILES`, or to the most that the system permits.
-fn permit_open_files() -> io::Result<()> {
-    let Rlimit { current, maximum } = getrlimit(Resource::Nofile);
-    let wanted = maximum.map_or(OPEN_FILES, |most| most.min(OPEN_FILES));
-    // `None` is no limit.
-    if current.is_some_and(|current| current < wanted) {
-        setrlimit(Resource::Nofile, Rlimit { current: Some(wanted), maximum })?;
-    }
-    Ok(())
-}
-
 /// Runs `aula <args>`: the exit code.
 fn aula(args: &[String]) -> Result<i32, Box<dyn std::error::Error>> {
     if args == ["--commit"] {
@@ -194,14 +152,13 @@ fn aula(args: &[String]) -> Result<i32, Box<dyn std::error::Error>> {
     if getpriority_process(None)? < LOW_PRIORITY {
         setpriority_process(None, LOW_PRIORITY)?;
     }
-    permit_open_files()?;
     let source = String::from_utf8(Release.read(Path::new(ENTRY))?)?;
     let program = Program {
         modules: &BTreeMap::from([(ENTRY.to_owned(), source)]),
         entry: ENTRY,
         limits: Limits::Machine { memory: most_memory() },
     };
-    Ok(program.run(args, Terminal { env: environment()?, watcher: None })?)
+    Ok(program.run(args, Terminal { env: environment()? })?)
 }
 
 fn main() {

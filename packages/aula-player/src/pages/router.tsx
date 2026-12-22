@@ -7,7 +7,7 @@
 //   video: a series and a video share the one namespace of the ids, and the list of the site
 //   tells which one an id is (`useListPage` of library.tsx);
 // - `<root>/<video>/<path>` for each view of `VIEWS` (aula-video, the one list of the views
-//   and their paths, which `aula build` and `aula dev` read too): the player at `<video>/`, the
+//   and their paths, which `aula build` reads too): the player at `<video>/`, the
 //   article at `<video>/article/`, the slides at `<video>/slides/`. Each route names its view in its static data. A view reads
 //   the loaded video, as the player does (#1283): no route reads a file of its own.
 //
@@ -267,16 +267,8 @@ function keepRestoredScroll(router: SiteRouter, platform: ScrollPlatform): void 
     });
   }
   router.subscribe("onBeforeLoad", (event) => {
-    const was = chase;
     stop();
-    if (!event.fromLocation) return;
-    const fromKey = keyOf(event.fromLocation);
-    // A reload of the very entry a chase is restoring (a change of the site's files in
-    // `aula dev` invalidates the route) arrives here with the scroll still clamped short
-    // of its target, or anchored away from it: saving that transient place would overwrite
-    // the target, and the new chase would then restore only as far as the transient.
-    if (was && was.key === fromKey && keyOf(event.toLocation) === fromKey) return;
-    saved.set(fromKey, platform.scrollY);
+    if (event.fromLocation) saved.set(keyOf(event.fromLocation), platform.scrollY);
   });
   router.subscribe("onRendered", (event) => {
     stop();

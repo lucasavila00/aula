@@ -1,7 +1,7 @@
 // What the loading splash says (markup.ts has its HTML, splash.ts draws this into it): the state of
 // the four loads of a cold start, as plain data, and the text, the rows and the progress that
 // follow from it. A state only moves forward: a message that comes late, or a second load of the
-// projects after an edit, never takes a stage back.
+// projects, never takes a stage back.
 
 import { fill, plural, type UiStrings } from "../ui-catalog/index.ts";
 

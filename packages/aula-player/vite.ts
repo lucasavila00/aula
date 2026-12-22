@@ -196,8 +196,7 @@ const ISOLATION = "isolation.js";
 /** The service worker of cross-origin isolation (src/isolation/isolation-worker.ts), at the root of
  * the output, so its scope is the whole site (#933). It is an entry chunk with no import and no export: a classic script. Its headers come from the engine
  * (`isolationHeaders` of its `site` interface) at build time, as the constant
- * `AULA_ISOLATION_HEADERS` (`appBuild`). `aula dev` sends the headers itself, so its page never
- * registers it. */
+ * `AULA_ISOLATION_HEADERS` (`appBuild`). */
 function isolationWorker(): Plugin {
   return {
     name: "aula-isolation-worker",

@@ -1,6 +1,6 @@
 // The start of cross-origin isolation (#933). The inline script of the page's head (vite.ts, the
 // bundle of src/narrator/voice-request.ts) calls `registerIsolation` before the early download of
-// the weight file. A page that its server sends with the isolation headers (`aula dev`) is
+// the weight file. A page that its server sends with the isolation headers is
 // isolated at once, and this does nothing. On a static host (GitHub Pages), it registers the
 // service worker `isolation-<hash>.js` (isolation-worker.ts), which adds the headers, and loads the page
 // again one time when the worker controls it. When the page cannot be isolated and will not load

@@ -1,13 +1,13 @@
-//! The files of a site: the list of every file of `aula build` and `aula dev`, with its media type
+//! The files of a site: the list of every file of `aula build`, with its media type
 //! and where its bytes come from, and the HTML of each page. The shell reads the built page, gives
-//! it here with what its repository says, and writes or serves each file of the list.
+//! it here with what its repository says, and writes each file of the list.
 //!
 //! The built page is a template with three slots (`{{aula:<name>}}`): the language of the page
 //! (`<html lang="{{aula:lang}}">`), its title (`<title>{{aula:title}}</title>`) and its data
 //! (`{{aula:data}}`, the JSON of the page's data element). The page carries the text of each
 //! language, and shows the text of its `lang`: no host gives a string. Another slot is an error.
 
-use aula_diagnostic::{Diagnostic, Severity};
+use aula_diagnostic::Diagnostic;
 use aula_media::is_asset_file;
 use aula_stage::markdown;
 
@@ -261,8 +261,6 @@ pub enum SiteHost {
     /// A host that follows the contract of aula-cloud (`aula build --json-metadata`), with the URL
     /// of its host data from the site root (`aula-host.json`).
     Cloud(String),
-    /// `aula dev`, which sends each change to the open page.
-    Dev,
 }
 
 /// What a site is made with besides its videos and its page.
@@ -272,8 +270,8 @@ pub struct SiteFilesOptions {
     pub aula: String,
     /// The base path of the site; none: each page has its own.
     pub base: Option<String>,
-    /// The code of the repository (none: a site of diagnostics).
-    pub code: Option<SiteCode>,
+    /// The code of the repository.
+    pub code: SiteCode,
     /// The voices of `bundle.voices` of `aula.json` (`--copy-cdn`); none: every voice.
     pub bundled: Option<Vec<String>>,
     /// True when the page loads the hosted files from the site, which has copies of them.
@@ -283,8 +281,6 @@ pub struct SiteFilesOptions {
     pub cloud: Option<String>,
     /// The program that serves the site.
     pub host: SiteHost,
-    /// The diagnostics of a site that has them: the site list carries them.
-    pub diagnostics: Vec<Diagnostic>,
 }
 
 /// The files of a site, how many of them are copies (its media files and its hosted files), and
@@ -615,7 +611,6 @@ fn page_data(data: &PageData, template: &str) -> String {
             format!("{{\"kind\":\"static\",\"version\":{}}}", json_string(&version))
         }
         SiteHost::Cloud(url) => format!("{{\"kind\":\"cloud\",\"data\":{}}}", json_string(url)),
-        SiteHost::Dev => "{\"kind\":\"dev\"}".to_owned(),
     };
     out.push_str(&format!(",\"host\":{host}}}"));
     out
@@ -638,15 +633,13 @@ pub struct PlayerPage {
 }
 
 /// The HTML of `page`: the template `template` (the `index.html` of a player, with its slots
-/// `{{aula:<name>}}`) with every slot filled. `aula build`, `aula dev` and a host of players write
-/// each page with it. An error when the template is not one of this version.
+/// `{{aula:<name>}}`) with every slot filled. `aula build` and a host of players write each page
+/// with it. An error when the template is not one of this version.
 pub fn player_page(template: &str, page: &PlayerPage) -> Result<String, Diagnostic> {
     let data = page_data(&page.data, template);
     let template = match page.data.host {
         SiteHost::Static => Template::new(template, &data)?,
-        SiteHost::Cloud(_) | SiteHost::Dev => {
-            Template::new(&without_static_script(template)?, &data)?
-        }
+        SiteHost::Cloud(_) => Template::new(&without_static_script(template)?, &data)?,
     };
     Ok(template.page(
         page.data.language.tag(),
@@ -782,14 +775,13 @@ struct HtmlPage<'a> {
 /// are `page_files` (paths from its folder): each file of the page, the root page, the site list,
 /// the page of each series and of each view of each video, the bundle of each video (its
 /// manifest, its code and its media files), `llms.txt` and, with
-/// `local_assets`, the copies of the hosted files. `source` is what the repository gives the site:
-/// none for a site of diagnostics. An error when the page is not a template of this version, when
+/// `local_assets`, the copies of the hosted files. `source` is what the repository gives the site. An error when the page is not a template of this version, when
 /// `--base` does not start and end with `/`, when a video needs a voice that the site does not
-/// bundle, or when `narrator` is not a voice of aula of the language of the site. With no videos
-/// and no diagnostics, the site has no files.
+/// bundle, or when `narrator` is not a voice of aula of the language of the site. With no videos,
+/// the site has no files.
 pub fn site_files(
     projects: &[SiteSourceVideo],
-    source: Option<&SiteSource>,
+    source: &SiteSource,
     page: &str,
     page_files: &[String],
     options: &SiteFilesOptions,
@@ -801,8 +793,7 @@ pub fn site_files(
             .code("wrong-argument")
             .hint("for example --base /aula/"));
     }
-    let diagnostics = !options.diagnostics.is_empty();
-    if !diagnostics && projects.is_empty() && source.is_some() {
+    if projects.is_empty() {
         let built = SiteBuilt {
             root: SiteRoot::Series,
             series: Vec::new(),
@@ -811,40 +802,19 @@ pub fn site_files(
         };
         return Ok(SiteFiles { files: Vec::new(), code: Vec::new(), copied: 0, built });
     }
-    let empty = SiteSource {
-        root: SiteRoot::Series,
-        title: "aula".to_owned(),
-        description: None,
-        description_present: false,
-        language: NarrationLanguage::En,
-        series: Vec::new(),
-    };
-    let source = match source {
-        Some(source) if !diagnostics => source,
-        _ => &empty,
-    };
     let language = source.language;
-    let listing = site_listing(source, if diagnostics { &[] } else { projects });
-    let page_videos: Vec<PageVideo> = if diagnostics {
-        Vec::new()
-    } else {
-        projects.iter().map(page_video).collect::<Result<_, _>>()?
-    };
+    let listing = site_listing(source, projects);
+    let page_videos: Vec<PageVideo> = projects.iter().map(page_video).collect::<Result<_, _>>()?;
     let videos = &page_videos;
     let (hosted, weights) = hosted_files(videos, options, language)?;
-    let code = match &options.code {
-        Some(code) if !diagnostics => Some((code, named_code(code)?)),
-        _ => None,
-    };
+    let named = named_code(&options.code)?;
     let mut bundles: Vec<SiteFile> = Vec::new();
     let mut site_videos: Vec<SiteVideo> = Vec::new();
     for video in videos {
         let mut site_video = video.video.clone();
-        if let Some((code, named)) = &code {
-            let bundle = video_bundle(video, &listing, code, named, options)?;
-            site_video.manifest = bundle.manifest;
-            bundles.extend(bundle.files);
-        }
+        let bundle = video_bundle(video, &listing, &options.code, &named, options)?;
+        site_video.manifest = bundle.manifest;
+        bundles.extend(bundle.files);
         site_videos.push(site_video);
     }
     let page_series: &[SiteListedSeries] =
@@ -932,7 +902,7 @@ pub fn site_files(
         .map(|one| one.path.clone())
         .chain(pages.iter().map(|page| page.path.to_owned()))
         .collect();
-    let list = site_list_json(&listing, &paths, &every, options);
+    let list = site_list_json(&listing, &paths, &every);
     let data = PageData {
         list: list_name(&list),
         weights_url: url.to_owned(),
@@ -985,14 +955,12 @@ pub fn site_files(
             .collect(),
         hosted: paths.hosted.clone(),
     };
-    let code = code.map_or_else(Vec::new, |(_, named)| {
-        let NamedCode { provided, files } = named;
-        provided
-            .into_iter()
-            .chain(files.into_iter().flat_map(|(file, map)| [file, map]))
-            .map(|one| (one.path, one.text))
-            .collect()
-    });
+    let code = named
+        .provided
+        .into_iter()
+        .chain(named.files.into_iter().flat_map(|(file, map)| [file, map]))
+        .map(|one| (one.path, one.text))
+        .collect();
     Ok(SiteFiles { files, code, copied, built })
 }
 
@@ -1537,90 +1505,10 @@ fn push_catalog(out: &mut String) {
     ));
 }
 
-/// A diagnostic as JSON.
-fn push_diagnostic(out: &mut String, diagnostic: &Diagnostic) {
-    out.push_str("{\"severity\":");
-    push_string(
-        out,
-        match diagnostic.severity {
-            Severity::Error => "error",
-            Severity::Warning => "warning",
-        },
-    );
-    if let Some(code) = &diagnostic.code {
-        out.push_str(",\"code\":");
-        push_string(out, code);
-    }
-    out.push_str(",\"message\":");
-    push_string(out, &diagnostic.message);
-    if let Some(location) = &diagnostic.location {
-        out.push_str(&format!(
-            ",\"location\":{{\"file\":{},\"line\":{},\"col\":{}}}",
-            serde_json::to_string(&location.file).unwrap_or_default(),
-            location.line,
-            location.col
-        ));
-    }
-    if let Some(source) = &diagnostic.source {
-        out.push_str(",\"source\":");
-        push_string(out, source);
-    }
-    out.push_str(",\"stack\":[");
-    for (index, frame) in diagnostic.stack.iter().enumerate() {
-        if index > 0 {
-            out.push(',');
-        }
-        out.push_str("{\"function\":");
-        push_string(out, &frame.function);
-        out.push_str(&format!(
-            ",\"location\":{{\"file\":{},\"line\":{},\"col\":{}}}}}",
-            serde_json::to_string(&frame.location.file).unwrap_or_default(),
-            frame.location.line,
-            frame.location.col
-        ));
-    }
-    out.push(']');
-    if let Some(hint) = &diagnostic.hint {
-        out.push_str(",\"hint\":");
-        push_string(out, hint);
-    }
-    out.push_str(",\"related\":[");
-    for (index, (label, location)) in diagnostic.related.iter().enumerate() {
-        if index > 0 {
-            out.push(',');
-        }
-        out.push_str("{\"label\":");
-        push_string(out, label);
-        out.push_str(&format!(
-            ",\"location\":{{\"file\":{},\"line\":{},\"col\":{}}}}}",
-            serde_json::to_string(&location.file).unwrap_or_default(),
-            location.line,
-            location.col
-        ));
-    }
-    out.push_str("]}");
-}
-
-/// The site list as JSON, with the paths `files` of the other files of the site: a `Right` with the site, or a `Left` with its diagnostics.
-fn site_list_json(
-    listing: &SiteListing,
-    paths: &SitePaths,
-    files: &[String],
-    options: &SiteFilesOptions,
-) -> String {
+/// The site list as JSON, with the paths `files` of the other files of the site.
+fn site_list_json(listing: &SiteListing, paths: &SitePaths, files: &[String]) -> String {
     let mut out = String::new();
-    if !options.diagnostics.is_empty() {
-        out.push_str("{\"_tag\":\"Left\",\"left\":[");
-        for (index, diagnostic) in options.diagnostics.iter().enumerate() {
-            if index > 0 {
-                out.push(',');
-            }
-            push_diagnostic(&mut out, diagnostic);
-        }
-        out.push_str("]}");
-        return out;
-    }
-    out.push_str("{\"_tag\":\"Right\",\"right\":{\"root\":");
+    out.push_str("{\"root\":");
     push_string(&mut out, listing.root.name());
     out.push_str(",\"title\":");
     push_string(&mut out, &listing.title);
@@ -1664,7 +1552,7 @@ fn site_list_json(
     push_catalog(&mut out);
     out.push_str(",\"files\":");
     push_strings(&mut out, files);
-    out.push_str("}}");
+    out.push('}');
     out
 }
 
@@ -1687,12 +1575,9 @@ pub fn earlier_files(bundle: &str) -> Result<Vec<String>, Diagnostic> {
     };
     let json: serde_json::Value = serde_json::from_str(bundle)
         .map_err(|_| error("the site list in the output folder is not JSON"))?;
-    let files = json
-        .pointer("/right/files")
-        .and_then(serde_json::Value::as_array)
-        .ok_or_else(|| {
-            error("the site list in the output folder does not list its files: an older aula wrote it")
-        })?;
+    let files = json.get("files").and_then(serde_json::Value::as_array).ok_or_else(|| {
+        error("the site list in the output folder does not list its files: an older aula wrote it")
+    })?;
     files
         .iter()
         .map(|one| match one.as_str() {
@@ -1784,7 +1669,7 @@ mod tests {
             base: None,
             // The entry imports a chunk; each video has one chapter, and the chapter of
             // start-here imports a picture.
-            code: Some(SiteCode {
+            code: SiteCode {
                 entry: "index-AAAAAAA1.js".into(),
                 files: vec![
                     output("index-AAAAAAA1.js", None, &["chunk-AAAAAAA2.js"], &["index.ts"]),
@@ -1800,12 +1685,11 @@ mod tests {
                 lazy: vec![],
                 provided: vec![("@beff/aula".into(), vec!["m".into(), "say".into()])],
                 media: vec![("intro/logo.svg".into(), b"<svg/>".to_vec())],
-            }),
+            },
             bundled: Some(vec!["phonon/maeve".into()]),
             local_assets: true,
             cloud: None,
             host: SiteHost::Static,
-            diagnostics: vec![],
         }
     }
 
@@ -1882,9 +1766,9 @@ mod tests {
         for bundle in [
             "not json",
             r#"{"videos":[{"id":"old"}]}"#,
-            r#"{"_tag":"Right","right":{"files":["../x"]}}"#,
-            r#"{"_tag":"Right","right":{"files":["/etc/x"]}}"#,
-            r#"{"_tag":"Right","right":{"files":["a\\b"]}}"#,
+            r#"{"files":["../x"]}"#,
+            r#"{"files":["/etc/x"]}"#,
+            r#"{"files":["a\\b"]}"#,
         ] {
             let error = earlier_files(bundle).unwrap_err();
             assert_eq!(error.code.as_deref(), Some("site-bundle"), "{bundle}");
@@ -1913,7 +1797,7 @@ mod tests {
             host: SiteHost::Cloud("aula-host.json".into()),
             ..options()
         };
-        let site = site_files(&videos, Some(&source()), PAGE, &page_files(), &options).unwrap();
+        let site = site_files(&videos, &source(), PAGE, &page_files(), &options).unwrap();
         assert!(
             text(&site.files, "index.html")
                 .contains("\"host\":{\"kind\":\"cloud\",\"data\":\"aula-host.json\"}}")
@@ -1950,8 +1834,7 @@ mod tests {
     #[test]
     fn the_files_of_a_site_of_two_videos_with_copies_of_the_hosted_files() {
         let videos = [video("start-here", true), video("next", false)];
-        let files =
-            site_files(&videos, Some(&source()), PAGE, &page_files(), &options()).unwrap().files;
+        let files = site_files(&videos, &source(), PAGE, &page_files(), &options()).unwrap().files;
         assert_eq!(
             masked(&listing(&files)),
             concat!(
@@ -2018,7 +1901,7 @@ mod tests {
     #[test]
     fn each_file_has_the_hash_of_its_bytes_in_its_name_and_names_only_files_of_the_site() {
         let videos = [video("start-here", true), video("next", false)];
-        let site = site_files(&videos, Some(&source()), PAGE, &page_files(), &options()).unwrap();
+        let site = site_files(&videos, &source(), PAGE, &page_files(), &options()).unwrap();
         let bytes = |file: &SiteFile| match &file.content {
             SiteContent::Text(text) => text.clone(),
             SiteContent::Code(path) => {
@@ -2065,8 +1948,7 @@ mod tests {
     #[test]
     fn a_player_reads_a_manifest_of_its_format_and_version_only() {
         let videos = [video("start-here", true)];
-        let files =
-            site_files(&videos, Some(&source()), PAGE, &page_files(), &options()).unwrap().files;
+        let files = site_files(&videos, &source(), PAGE, &page_files(), &options()).unwrap().files;
         let at = files.iter().find(|file| file.path.contains("/aula-bundle-")).unwrap();
         let manifest = text(&files, &at.path);
         assert!(
@@ -2111,7 +1993,7 @@ mod tests {
         let videos = [video("a", false)];
         let unknown = PAGE.replace("</body>", "{{aula:splash.loadingAula}}</body>");
         let error =
-            site_files(&videos, Some(&source()), &unknown, &page_files(), &options()).unwrap_err();
+            site_files(&videos, &source(), &unknown, &page_files(), &options()).unwrap_err();
         assert_eq!(error.code.as_deref(), Some("site-page"));
         assert!(error.message.contains("`{{aula:splash.loadingAula}}`"), "{}", error.message);
     }
@@ -2156,15 +2038,11 @@ mod tests {
             },
         };
         assert!(player_page(PAGE, &page(SiteHost::Static)).unwrap().contains(script));
-        for host in [SiteHost::Dev, SiteHost::Cloud("aula-host.json".into())] {
-            let html = player_page(PAGE, &page(host.clone())).unwrap();
-            assert!(!html.contains("check()") && !html.contains("version"), "{html}");
-            let old = PAGE.replace(script, "");
-            assert_eq!(
-                player_page(&old, &page(host)).unwrap_err().code.as_deref(),
-                Some("site-page")
-            );
-        }
+        let host = SiteHost::Cloud("aula-host.json".into());
+        let html = player_page(PAGE, &page(host.clone())).unwrap();
+        assert!(!html.contains("check()") && !html.contains("version"), "{html}");
+        let old = PAGE.replace(script, "");
+        assert_eq!(player_page(&old, &page(host)).unwrap_err().code.as_deref(), Some("site-page"));
     }
 
     #[test]

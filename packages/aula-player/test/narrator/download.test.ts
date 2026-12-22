@@ -118,7 +118,6 @@ function host(answers: Map<string, () => Response>) {
       onServer: unused,
       onError: unused,
       blobUrl: unused,
-      dropUrl: unused,
       channel: unused,
       userAgent: "test",
       isolated: false,

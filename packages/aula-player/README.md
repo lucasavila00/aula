@@ -2,7 +2,7 @@
 
 The web app of aula: the player, the build of a video in the browser, and the narrator in the browser. It is a shell. It has the DOM, the audio and the workers, and it asks the core packages for every decision.
 
-Its one build (`vite build`) has two pages, the player full and the player lite. The player full (`src/main.ts`) is the page of the sites of `aula build`, which `aula dev` serves too (ADR 04). The page reads its files from the site root: the site list that its data names, the bundle folder of each video (its manifest, `code/`, `media/`) at the URL that the list gives and, in `aula dev`, the change events. After a change event it reads the root page again: its data has the name of the new site list. A page of a site of `aula build` reads the host data (`aula-host.json`, contract 1, `src/host-data.ts`) when it opens: it loads the hosted files and the cues of the pre-narrators from its URLs. The build writes into `packages/aula-cli/web/site/`. The player files go into `aula-npm/`. Only `index.html` and `isolation-<hash>.js` stay at the root. A `<hash>` is of the content of its file ([ADR 44](../../docs/adr/44-each-name-has-a-hash.md)): `nameFiles` of `aula-engine/web` gives the names after the build, and the code gets the name of each file that it loads by URL as a constant (`src/file-names.d.ts`).
+Its one build (`vite build`) has two pages, the player full and the player lite. The player full (`src/main.ts`) is the page of the sites of `aula build` (ADR 04). The page reads its files from the site root: the site list that its data names, and the bundle folder of each video (its manifest, `code/`, `media/`) at the URL that the list gives. A page of a site of `aula build` reads the host data (`aula-host.json`, contract 1, `src/host-data.ts`) when it opens: it loads the hosted files and the cues of the pre-narrators from its URLs. The build writes into `packages/aula-cli/web/site/`. The player files go into `aula-npm/`. Only `index.html` and `isolation-<hash>.js` stay at the root. A `<hash>` is of the content of its file ([ADR 44](../../docs/adr/44-each-name-has-a-hash.md)): `nameFiles` of `aula-engine/web` gives the names after the build, and the code gets the name of each file that it loads by URL as a constant (`src/file-names.d.ts`).
 
 It is private: the CLI holds the build, and `aula build` copies it into each site. The build is:
 
@@ -22,7 +22,7 @@ The two pages share one code: the same components and the same `createApp` of `s
 
 | | Player full | Player lite |
 | --- | --- | --- |
-| Where | A site, `aula dev`, the web app of aula-cloud | The card of the tool `show` of aula-cloud in Claude |
+| Where | A site, the web app of aula-cloud | The card of the tool `show` of aula-cloud in Claude |
 | Page | `index.html` (`src/main.ts`) | `lite-<hash>.html` (`src/main-lite.ts`), at `/aula-npm/<aula version>/` of aula-cloud |
 | Narrator | Each pre-narrator of the video and the live voices of the site | Each pre-narrator of the video. The same Narrator row and "Use initial" choice as the full player |
 | Voice model (the weight file of the default aula voice) | Downloaded when a video uses the narrator's aula voice | Never: `src/narrator/weights.ts` is a dynamic import of `src/main.ts` only. `test/vite.test.ts` checks the chunks of the build |
@@ -52,9 +52,9 @@ article, the slides, all videos and a playlist.
 | The settings | `src/settings.ts`. A viewer's pick keeps a key in `localStorage`, after the path of the site root (`/aula/en/aula.mode`). Read and write them with `siteStore`. |
 | The narrator | Each cue is a task on the page's worker pool (`src/services.ts`), with at most 2 narrator workers. `voiceScript` of `early.ts` starts the weight download at the first byte of the HTML. |
 | The player lite | `src/main-lite.ts`: the same app with other capabilities (`PageEntry` of `src/services.ts`). Each pool worker starts from a `blob:` URL. It has no router: it plays one video. |
-| Cross-origin isolation | `src/isolation/`. `aula dev` sends the headers (`packages/aula-cli/src/dev/server.ts`). On a static host, `isolation-<hash>.js` adds them and the page reloads once (`sessionStorage` flag `aula-isolation-reload`). |
+| Cross-origin isolation | `src/isolation/`. On a static host, `isolation-<hash>.js` adds them and the page reloads once (`sessionStorage` flag `aula-isolation-reload`). |
 | A file of the player | `src/player-file.ts` loads each one after the entry script, in the page and in a worker. The build (`vite.ts`) puts it around each `import()`. A file that does not load is a `FileError`, which goes to the handler of the page. |
-| The events for the host | `src/player-events.ts`: `src/app.ts` sends an event when another page is open and when a file did not load. The entry gives the one handler, picked from `host` of the page data ([ADR 43](../../docs/adr/43-a-new-version-loads-in-full.md)). `aula dev` has none. |
+| The events for the host | `src/player-events.ts`: `src/app.ts` sends an event when another page is open and when a file did not load. The entry gives the one handler, picked from `host` of the page data ([ADR 43](../../docs/adr/43-a-new-version-loads-in-full.md)). |
 | The handler of a static site | `src/site-version.ts` compares the open page with the server and loads the page in full. `versionScript` of `early.ts` calls it too, inline in the head, when a file of the first load is missing. |
 | The handler of a frame of aula-cloud | `src/frame-host.ts` sends each event as a message to the page that shows the frame ([the contract](../../docs/contracts/build-play.md#the-messages-of-a-player-in-a-frame)). |
 | The model files | `src/asset-cache.ts` and `src/asset-check.ts` keep each file in Cache Storage by its URL and check its SHA-256. A new file gets a new URL. |

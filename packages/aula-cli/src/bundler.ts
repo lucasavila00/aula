@@ -1,5 +1,5 @@
-// The bundler capability (`Bundler`) and the workspace tree (`diskTree`) of `aula build`, `aula dev`
-// and `aula check`.
+// The bundler capability (`Bundler`) and the workspace tree (`diskTree`) of `aula build` and
+// `aula check`.
 //
 // `getBundlerMemoized` is the bundler of the run, kept in its `runStorage`: it loads esbuild on the
 // first build, and the close of the run stops it, also after an error.

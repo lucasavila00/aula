@@ -82,11 +82,6 @@ export const OPTIONS = {
     value: "<url>",
     about: "export: for a host (contract 1), the base URL that gives the finished cues and keeps the chapter videos",
   },
-  "--port": { value: "<port>", number: true, about: "the port to listen on (default: a free port)" },
-  "--host": {
-    value: "<host>",
-    about: "the host to listen on (default: 127.0.0.1; 0.0.0.0 listens on all interfaces)",
-  },
   "--base": {
     value: "<path>",
     about: "pin the site to a base path such as /aula/ (default: the site works at any path)",
@@ -170,14 +165,7 @@ export const COMMANDS = {
     options: ["--video", "--include-drafts", "--captions", "--resolution", "--fps", "--voice", "--host-url"],
     summary: "The video file to send to a person, never a check: narrated in this run.",
     description:
-      "The video file to send to a person: narrated in this run, H.264 at 1280x720 and 60 fps by default (--resolution <720|1080|1440|2160> gives the height in pixels, and the width is the height × 16 / 9; --fps <30|60> gives the frame rate) and AAC-LC at 48 kHz, with the captions as a subtitle track in the MP4 by default (--captions draws them in the picture, writes an SRT file or removes them). It prints the report of check, then one line with the file, its duration and its music. It needs ffmpeg. It is only to give a file to a person, never a check: use check, timeline, preview or dev. A person who cannot open the address of aula dev (Claude chat, a cloud session) watches this file. It needs one video: on a series, give --video <id>.",
-  },
-  dev: {
-    arguments: [],
-    options: ["--include-drafts", "--port", "--host"],
-    summary: "The web app of the videos: the page narrates in the browser.",
-    description:
-      "The web app of the videos, in the order of the series. The page narrates in the browser. When a file changes, it builds the video again. Its address opens only on this machine: for a person in Claude chat or a cloud session, use export.",
+      "The video file to send to a person: narrated in this run, H.264 at 1280x720 and 60 fps by default (--resolution <720|1080|1440|2160> gives the height in pixels, and the width is the height × 16 / 9; --fps <30|60> gives the frame rate) and AAC-LC at 48 kHz, with the captions as a subtitle track in the MP4 by default (--captions draws them in the picture, writes an SRT file or removes them). It prints the report of check, then one line with the file, its duration and its music. It needs ffmpeg. It is only to give a file to a person, never a check: use check, timeline or preview. A person who cannot open an address of this machine (Claude chat, a cloud session) watches this file. It needs one video: on a series, give --video <id>.",
   },
   narrate: {
     arguments: [
@@ -194,7 +182,7 @@ export const COMMANDS = {
     options: ["--include-drafts", "--json-metadata", "--thumbnails", "--base", "--copy-cdn"],
     summary: "A website of the videos, as plain files for any static host.",
     description:
-      "A website of the videos, with the same page as aula dev: the files that the entry module imports with their packages, and the web app, as plain files in <out> for any static host. The title is the title of the entry module. With --json-metadata <file>, it writes the metadata file of contract 1, with the snapshot. A check error is then not a failed command: the file has the errors, and the exit code is 0. With --thumbnails <folder>, it draws a PNG of each video into <folder>/<id>.png. A thumbnail that cannot be drawn gives result failed in the metadata file.",
+      "A website of the videos: the files that the entry module imports with their packages, and the web app, as plain files in <out> for any static host. To show it on this machine, start a file server (`python3 -m http.server --directory <out>`), and give the person its address. After an edit, build again, and tell the person to load the page again. The title is the title of the entry module. With --json-metadata <file>, it writes the metadata file of contract 1, with the snapshot. A check error is then not a failed command: the file has the errors, and the exit code is 0. With --thumbnails <folder>, it draws a PNG of each video into <folder>/<id>.png. A thumbnail that cannot be drawn gives result failed in the metadata file.",
   },
   diff: {
     arguments: [

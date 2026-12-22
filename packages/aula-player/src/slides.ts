@@ -78,18 +78,13 @@ const SLIDES_START: SlidesState = { at: 0, settled: null, info: null, waiting: n
 
 /** The slides of the videos of the site. */
 export interface Slides {
-  /** The number of the files: it grows at each change of the files of the site. */
-  revision: Readable<number>;
   /** What the page shows of timeline chapter `chapter` (0: the title card) of the video
-   * `name`, with the files as they are now: the same request gives the same promise, until the
-   * files change. A chapter that fails to load is a Left. */
+   * `name`: the same request gives the same promise. A chapter that fails to load is a Left. */
   chapter(name: string, chapter: number): Promise<Either<unknown, ChapterSlidesMeta | null | undefined>>;
   /** Paints one slide frame on the slides canvas, live. */
   show(message: ToSlide): Promise<{ frame: number }>;
   /** The next animation frame: its time, in milliseconds (#1350). */
   frame(): Promise<number>;
-  /** The files changed: the kept chapters go, and `revision` grows. */
-  forget(): void;
   /** What the slides view shows of the navigation. */
   state: Readable<SlidesState>;
   // The members below are functions, not methods: the view passes them on unbound (a ref
@@ -172,26 +167,15 @@ function videoSlides(capabilities: SlidesCapabilities): Slides {
     new Promise((resolve) => {
       capabilities.page.frame(resolve);
     });
-  const revision = createStore(0);
-  /** The chapters of the files as they are now: a change of the files makes new ones (a lazy does
-   * not forget). A key is `<chapter>/<name>`: the name is last, so it may have a `/`. */
-  const kept = () => {
-    const lazies = Lazy.scope();
-    const chapters = lazies.keyed((key: string) => {
-      const [at = "", ...name] = key.split("/");
-      const video = name.join("/");
-      return getBuildClientMemoized(capabilities).slides(
-        video,
-        Number(at),
-        slideChapterKey(revision.state, video, Number(at)),
-      );
-    });
-    return { lazies, chapters };
-  };
-  let files = kept();
+  /** The chapters. A key is `<chapter>/<name>`: the name is last, so it may have a `/`. */
+  const chapters = Lazy.scope().keyed((key: string) => {
+    const [at = "", ...name] = key.split("/");
+    const video = name.join("/");
+    return getBuildClientMemoized(capabilities).slides(video, Number(at), slideChapterKey(video, Number(at)));
+  });
   const state = createStore<SlidesState>(SLIDES_START);
   const chapter = (name: string, at: number): Promise<Either<unknown, ChapterSlidesMeta | null | undefined>> =>
-    settled(files.chapters(`${String(at)}/${name}`));
+    settled(chapters(`${String(at)}/${name}`));
   /** The canvas of the slides view: null while the view does not show. */
   let canvasNow: HTMLCanvasElement | null | undefined = null;
   /** The canvas given to the render worker (once): StrictMode attaches a ref twice, and a
@@ -351,7 +335,7 @@ function videoSlides(capabilities: SlidesCapabilities): Slides {
     target = dest;
     const seq = ++move;
     set({ at: slides.findIndex((slide) => slide.id === dest.id) });
-    if (from == null || from.key !== slideChapterKey(revision.state, video, dest.chapter)) {
+    if (from == null || from.key !== slideChapterKey(video, dest.chapter)) {
       startWaiting(seq, dest.chapter);
     } else {
       endWaiting(seq);
@@ -402,18 +386,9 @@ function videoSlides(capabilities: SlidesCapabilities): Slides {
   };
 
   return {
-    revision,
     chapter,
     show: slideTask,
     frame: nextFrame,
-    forget: () => {
-      const before = files;
-      revision.setState((count) => count + 1);
-      files = kept();
-      void before.lazies[Symbol.asyncDispose]();
-      // The render worker drops the kept chapter bytes with them (#1324).
-      void slideTask({ kind: "forget" });
-    },
     state,
     canvas: (element) => {
       canvasNow = element;

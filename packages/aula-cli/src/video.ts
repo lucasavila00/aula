@@ -14,11 +14,6 @@ import type { FsCapability } from "aula-voice/program";
 
 import type { DiskTree } from "./bundler.ts";
 
-/** True when `file` exists. */
-export function exists(capabilities: Capabilities<FsCapability>, file: string | URL): boolean {
-  return capabilities.fs.existsSync(file);
-}
-
 const SELF = new URL(import.meta.url).pathname;
 
 /** What the repository host takes besides its folders: the source-mapped frames of a bundle,

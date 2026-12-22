@@ -147,22 +147,6 @@ export async function run(
   }
 }
 
-/** The options of `dev`: the repository (absolute), the port, the listen host (none: the engine's
- * default), and `--include-drafts`. */
-export function devOptions(
-  cwd: string,
-  args: Args,
-): { repository: string; port: number; host: string | null | undefined; includeDrafts: boolean } {
-  const port = args.values.get("--port");
-  const host = args.values.get("--host");
-  return {
-    repository: repositoryOf(cwd, args),
-    port: typeof port === "number" ? port : 0,
-    host: typeof host === "string" ? host : undefined,
-    includeDrafts: args.flags.has("--include-drafts"),
-  };
-}
-
 /** The options of `build`: the repository and the output folder (absolute), the base path (null: the
  * site works at any path), `--include-drafts`, `--copy-cdn`, and the optional cloud options
  * `--json-metadata` and `--thumbnails`. */

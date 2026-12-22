@@ -38,10 +38,10 @@ export async function manifestUrl(page: string, get: Get): Promise<string> {
   const id = decodeURIComponent(pathname.split("/").at(-2) ?? "");
   const list = /"list":"([^"]+)"/.exec(await get(page))?.[1];
   if (list == null) throw new Error(`the page ${page} names no site list`);
-  const json: { right: { paths: { videos: { id: string; manifest: string }[] } } } = JSON.parse(
+  const json: { paths: { videos: { id: string; manifest: string }[] } } = JSON.parse(
     await get(new URL(`../${list}`, page).href),
   );
-  const video = json.right.paths.videos.find((one) => one.id === id);
+  const video = json.paths.videos.find((one) => one.id === id);
   if (video == null) throw new Error(`the site list ${list} has no video ${id}`);
   return new URL(video.manifest, page).href;
 }

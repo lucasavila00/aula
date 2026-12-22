@@ -84,13 +84,11 @@ export interface Shell {
    * chapter, the block or the word that the viewer clicked. */
   playback: { choose(name: string): void; seek(seconds: number): void };
   /** The stills of the paragraphs of the articles and the thumbnails of the lists (stills.ts). */
-  stills: () => Pick<Stills, "revision" | "still" | "thumbnail">;
+  stills: () => Pick<Stills, "still" | "thumbnail">;
   /** The slides of the videos (slides.ts): their chapters and the live painting of the slide. */
   slides: () => Slides;
   /** The view of the URL shows its content: the loading splash goes. */
   splash: { settled(): void };
   /** The voice that speaks the video, in the Info dialog (null before its first build). */
   build: { voice: Readable<string | null | undefined> };
-  /** Calls `listener` after each change of the files of the site (`aula dev`). */
-  changes: { changed(listener: () => void): void };
 }

@@ -63,7 +63,6 @@ export const PORTUGUESE_CATALOG: UiCatalog = {
     browserError: "o navegador relatou o erro {code} ao carregá-lo",
   },
   app: {
-    videosCouldNotLoad: "Os vídeos não puderam ser carregados.",
     isolationError: "Esta página não está isolada entre origens, então as vozes não podem funcionar.",
     videoNotInList: "Este vídeo não está na lista.",
     videoCouldNotBeBuilt: "O vídeo não pôde ser montado.",

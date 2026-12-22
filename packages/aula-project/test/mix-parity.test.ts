@@ -99,7 +99,7 @@ async function webAudio(project: Parameters<typeof localProject>[1], files: Host
       },
     }),
     { picked: null },
-    () => Promise.resolve({ _tag: "Right", right: listedOf([local]) }),
+    () => Promise.resolve(listedOf([local])),
     () => Promise.resolve({ _tag: "Right", right: stems }),
   );
   built.rate(24_000);

@@ -25,7 +25,13 @@ const WEIGHTS = weightsAt("aula-assets/0123/aula-voice.avw");
 
 /** The data of a page in `language`, with the weight file `weights`. */
 const data = (weights: unknown, language: unknown) =>
-  JSON.stringify({ list: "site-ab.json", weights, language, voices: ["aula/george"], host: { kind: "dev" } });
+  JSON.stringify({
+    list: "site-ab.json",
+    weights,
+    language,
+    voices: ["aula/george"],
+    host: { kind: "static", version: "ab" },
+  });
 
 test("a relative weights URL resolves against the site root of the page, and an absolute one stays", () => {
   expect(pageData(page("https://example.org/site/", data(WEIGHTS, "en")))).toEqual({
@@ -33,7 +39,7 @@ test("a relative weights URL resolves against the site root of the page, and an 
     weights: weightsAt("https://example.org/site/aula-assets/0123/aula-voice.avw"),
     language: "en",
     voices: ["aula/george"],
-    host: { kind: "dev" },
+    host: { kind: "static", version: "ab" },
   });
   const absolute = "https://voice.example.com/0123/aula-voice.avw";
   expect(pageData(page("https://example.org/site/", data(weightsAt(absolute), "es"))).weights.url).toBe(absolute);
@@ -56,7 +62,12 @@ test("a page with no data element is an error", () => {
 test("the data is parsed with `Parsers.PageData`: a missing or wrong-typed field is one error of its failures", () => {
   const at = "https://example.org/";
   expect(() =>
-    pageData(page(at, JSON.stringify({ weights: WEIGHTS, language: "en", voices: [], host: { kind: "dev" } }))),
+    pageData(
+      page(
+        at,
+        JSON.stringify({ weights: WEIGHTS, language: "en", voices: [], host: { kind: "static", version: "ab" } }),
+      ),
+    ),
   ).toThrow(`the page's data (#${PAGE_DATA_ID}): (list) expected string, received: undefined`);
   expect(() => pageData(page(at, data(3, "en")))).toThrow(
     `the page's data (#${PAGE_DATA_ID}): (weights) expected object, received: 3`,
@@ -73,7 +84,10 @@ test("the data is parsed with `Parsers.PageData`: a missing or wrong-typed field
 test("the page data names the program that serves the site", () => {
   const at = "https://example.org/site/";
   const built = { list: "site-ab.json", weights: WEIGHTS, language: "en", voices: [] };
-  const hosts = [{ kind: "static", version: "ab" }, { kind: "cloud", data: "aula-host.json" }, { kind: "dev" }];
+  const hosts = [
+    { kind: "static", version: "ab" },
+    { kind: "cloud", data: "aula-host.json" },
+  ];
   for (const host of hosts) expect(pageData(page(at, JSON.stringify({ ...built, host }))).host).toEqual(host);
   expect(() => pageData(page(at, JSON.stringify({ ...built, host: { kind: "static" } })))).toThrow("(host.version)");
 });

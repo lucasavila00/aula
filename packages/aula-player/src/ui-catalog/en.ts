@@ -68,7 +68,6 @@ export const ENGLISH_CATALOG = {
     browserError: "the browser reported error {code} while loading it",
   },
   app: {
-    videosCouldNotLoad: "The videos could not load.",
     isolationError: "This page is not cross-origin isolated, so the voices cannot run.",
     videoNotInList: "This video is not in the list.",
     videoCouldNotBeBuilt: "The video could not be built.",
