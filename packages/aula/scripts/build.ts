@@ -26,16 +26,9 @@ mkdirSync(DIST, { recursive: true });
 execFileSync("pnpm", ["exec", "tsc", "-p", "tsconfig.build.json"], { cwd: ENGINE, stdio: "inherit" });
 cpSync(join(ENGINE, "src/generated"), join(ENGINE, "dist/generated"), { recursive: true });
 
-const entries = {
-  index: join(PACKAGE, "src/index.ts"),
-  // MathJax, at a fixed name next to the entries: Node loads it with `require` at the first
-  // formula (`requireTex` of aula-engine). It is not an entry of the package.
-  "tex-mathjax": join(ENGINE, "src/tex-mathjax.ts"),
-};
-
 {
   await using bundle = await rolldown({
-    input: entries,
+    input: { index: join(PACKAGE, "src/index.ts") },
     platform: "node",
     // A dependency of the package: the project and aula share one copy of DIY.
     external: ["@beff/diy"],

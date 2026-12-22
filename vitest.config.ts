@@ -125,7 +125,7 @@ export function testsIn(folder?: string): ViteUserConfig {
       exclude: EXCLUDE,
       tags: [
         { name: "program", description: "Starts aula as a program (packages/aula-cli/test/program.ts)." },
-        { name: "rust", description: "Runs a binary of crates/ with cargo (packages/aula-cli/test/draw-frames.ts)." },
+        { name: "rust", description: "Runs a binary of crates/ with cargo (packages/dev-scripts/test/draw-frames.ts)." },
       ],
       // A test or a hook that hangs fails with its name in the log. A slow test sets its own, larger
       // timeout.

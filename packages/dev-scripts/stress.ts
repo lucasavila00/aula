@@ -101,7 +101,7 @@ function outcomeOf(
 ): Outcome {
   if (code === 0) return { kind: "ok" };
   if (signal === "SIGKILL" && seconds >= TIMEOUT_SECONDS) return { kind: "timeout" };
-  const error = /^error\[[^\]]+\]: .*$/m.exec(output)?.[0];
+  const error = /error\[[^\]]+\]: .*/.exec(output)?.[0];
   if (code === 1 && error != null) return { kind: "diagnostic", message: error };
   return { kind: "exit", message: `${signal ?? `exit code ${String(code)}`}: ${lastLines(output)}` };
 }

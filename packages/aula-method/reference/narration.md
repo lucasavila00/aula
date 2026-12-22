@@ -1,6 +1,6 @@
 # Narration
 
-The narration is the clock of the chapters. aula speaks each text in its engine (WebAssembly), in Node and in the browser.
+The narration is the clock of the chapters. aula speaks each text in its engine, in the command and in the browser.
 
 ## Voices
 
@@ -64,7 +64,7 @@ Write math as words in `say`, and draw the formula with `m.MathTex`. A `say` wit
 
 ## Requirements
 
-Narration needs only Node. It needs no API key. The first run downloads the weight file of the narrator ([The model file](./site.md#the-model-file)).
+Narration needs no API key. The first run downloads the weight file of the narrator ([The model file](./site.md#the-model-file)).
 
 ## Word timings
 

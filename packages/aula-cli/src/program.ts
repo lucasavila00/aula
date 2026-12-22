@@ -1,5 +1,4 @@
-// What the entries of the commands share: the Node CLI (cli.ts) and the entry with no Node
-// (bare/run.ts). Each entry makes the bag of the run. Here are the steps of a run on that bag.
+// The steps of a run of a command, on the bag that its entry (bare/run.ts) makes.
 
 import { basename, relative } from "node:path";
 
@@ -108,7 +107,7 @@ export async function runLine(
 }
 
 /** Starts the voice of the language that the `aula.json` of `folder` declares
- * (`Narrators.files`): one worker of the pool loads aula-voice of that language. */
+ * (`Narrators.files`). */
 async function startVoice(
   capabilities: Capabilities<AssetsCapability | FsCapability | NarratorCapability | RunStorageCapability>,
   cwd: string,
@@ -294,17 +293,7 @@ export async function runCommand(
       const targets = command === "preview" ? args.positional.slice(1) : args.positional;
       const only = command === "export" ? null : targetChapters(capabilities, picked, targets, command === "preview");
       const video = await resolveChapters(picked, only);
-      const ok = await run(
-        capabilities,
-        cwd,
-        repository,
-        command,
-        video,
-        args.positional,
-        args.flags,
-        args.values,
-        built.host,
-      );
+      const ok = await run(capabilities, cwd, command, video, args.positional, args.flags, args.values, built.host);
       return { _tag: "Right", right: ok };
     },
   );

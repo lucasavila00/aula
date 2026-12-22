@@ -1,4 +1,4 @@
-// aula-voice in Node, for the aula command, with the parts that need Node:
+// The parts of aula-voice that only the aula command uses:
 // - The asset cache: the first use downloads each pinned file from its host into the cache
 //   (`<cache>/<sha256>/<file>`, with the full SHA-256) and checks its SHA-256. A file gets its
 //   place only after that check, so a file at its place is not hashed again. `hostedBytes` is the
@@ -102,7 +102,7 @@ export async function writeAtomic(
  * One try, with no retry and no fallback (#1530): a download that fails in transport, with an
  * HTTP error, short or with another SHA-256 is a Left that names the URL and the reason. Only a
  * whole file with the pinned SHA-256 is kept, written to a temporary file in the same folder and
- * renamed into place (`writeAtomic`): several processes (the workers of the CLI's pool, the test
+ * renamed into place (`writeAtomic`): several processes (two commands, the test
  * workers) can ask for the same file at once, and each sees a whole file or none. */
 async function download(
   capabilities: DownloadCapabilities,

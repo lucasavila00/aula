@@ -1,7 +1,7 @@
 // `pnpm golden:update`: makes the golden frames again (#925), after a change that changes a
 // frame on purpose. Look at the diff images of the failed CI run first.
 //
-// 1. The export's frames (packages/aula-cli/test/fixtures/golden-frames/): Vitest draws them
+// 1. The export's frames (packages/dev-scripts/test/fixtures/golden-frames/): Vitest draws them
 //    again here. The export gives the same pixels on every machine.
 // 2. The player's baselines (packages/web-tests/tests/golden.spec.ts-snapshots/): the browsers of
 //    this machine can draw other pixels than the browsers of CI, so CI makes them. The script
@@ -48,7 +48,7 @@ const given = runAt === -1 ? undefined : args[runAt + 1];
 
 if (given == null) {
   console.log("The export's golden frames:");
-  run("pnpm", ["exec", "vitest", "run", "packages/aula-cli/test/golden-frames.test.ts"], { AULA_GOLDEN: "update" });
+  run("pnpm", ["exec", "vitest", "run", "packages/dev-scripts/test/golden-frames.test.ts"], { AULA_GOLDEN: "update" });
 }
 
 if (!args.includes("--export")) {

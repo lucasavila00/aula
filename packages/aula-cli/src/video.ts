@@ -12,7 +12,7 @@ import type { Host, MediaSource, RunStorageCapability } from "aula-engine";
 import { diskPath, host as nodeHost } from "aula-project/node";
 import type { FsCapability } from "aula-voice/node";
 
-import type { NodeTree } from "./bundler.ts";
+import type { DiskTree } from "./bundler.ts";
 
 /** True when `file` exists. */
 export function exists(capabilities: Capabilities<FsCapability>, file: string | URL): boolean {
@@ -25,7 +25,7 @@ const SELF = new URL(import.meta.url).pathname;
  * the tree of the bundle for its files and names, and the glue files that have no name. */
 interface RepositoryHostOptions {
   frames?: Host["frames"] | null | undefined;
-  tree?: Pick<NodeTree, "diskPath"> | null | undefined;
+  tree?: Pick<DiskTree, "diskPath"> | null | undefined;
   glue?: readonly string[] | null | undefined;
 }
 

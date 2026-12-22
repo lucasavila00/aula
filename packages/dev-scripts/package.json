@@ -16,6 +16,7 @@
     "phonon-tts": "0.8.5",
     "@beff/aula": "workspace:*",
     "aula-music": "workspace:*",
+    "aula-video": "workspace:*",
     "aula-voice": "workspace:*"
   },
   "devDependencies": {}

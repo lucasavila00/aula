@@ -4,6 +4,8 @@
   "ignoreBinaries": [
     // The Manim comparison starts uv; it is not an npm package.
     "uv",
+    // The program tests read the videos that `aula export` writes with ffprobe and ffmpeg.
+    "ffmpeg",
     // The cargo commands of the scripts use sccache when it is installed (cargo-env.ts).
     "sccache",
     // The engine build asks rustc for its sysroot, to remap the paths of the standard library.
@@ -107,37 +109,18 @@
       "ignoreDependencies": ["core-js"]
     },
     "packages/aula-cli": {
-      // The check-series fixture: check-series.test.ts checks the folder by its path. Its
-      // 04-unlisted video is in no series: the test shows that a series lists only its imports.
       "entry": [
         // The `aula` command of the npm package: scripts/bundle.ts writes it by its path.
         "src/proxy.ts",
         // The commands of the aula program: scripts/build-bare.ts bundles these by their paths.
         "src/bare/{run,globals,node-url}.ts",
-        "test/fixtures/check-series/index.ts",
-        "test/fixtures/check-series/04-unlisted/index.ts",
-        // The fixture of chapter-static-import: check-series.test.ts and build.test.ts run it by its path.
-        "test/fixtures/static-chapter/index.ts",
-        // The isolation fixture: check-series.test.ts checks the folder by its path.
-        "test/fixtures/isolated/index.ts",
-        // The asset fixtures that a test loads by its folder path (the kit errors: the test
-        // installs kit-src/ in node_modules of the fixture first).
-        "test/fixtures/assets/*/index.ts",
-        "test/fixtures/assets/kit-src/card.js",
-        "test/fixtures/assets/kit-src/missing.js",
+        // The repositories that the tests of test/program/ give to the program by their paths.
+        "test/fixtures/findings/{index,theme}.ts",
+        "test/fixtures/findings/wip/index.ts",
+        "test/fixtures/large-morph/{index,repository-theme}.ts",
         // The site of the web tests' offline.spec.ts: `aula build` makes it by its folder path.
-        "test/fixtures/offline-site/index.ts",
-        // The embed-items fixture: export.test.ts encodes the folder by its path.
-        "test/fixtures/embed-items/index.ts",
-        // The draft fixture: check-series.test.ts checks the folder by its path.
-        "test/fixtures/draft/index.ts",
-        // The voice-language fixture: check-series.test.ts checks the folder by its path.
-        "test/fixtures/voice-language/index.ts",
-        // The theme modules that the aula.json of a fixture repository names.
-        "test/fixtures/**/repository-theme.ts"
-      ],
-      // asset-error-kit: assets.test.ts installs it in node_modules of its fixtures.
-      "ignoreDependencies": ["asset-error-kit"]
+        "test/fixtures/offline-site/{index,repository-theme}.ts"
+      ]
     },
     "packages/web-tests": {
       // The harness of pool.spec.ts: pool-harness/serve.ts bundles the page and the worker by their

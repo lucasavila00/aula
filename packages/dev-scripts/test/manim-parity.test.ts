@@ -13,7 +13,7 @@ import { fileURLToPath } from "node:url";
 import { expect, test } from "vitest";
 
 import { aulaPixels, aulaReport, bitmapMiss, misses, pixelMiss, type ParityReport } from "./manim-parity.ts";
-import type { Bitmap } from "./png.ts";
+import type { Bitmap } from "../../aula-cli/test/png.ts";
 import { videoRun } from "@beff/aula";
 import { pageEngine } from "aula-engine/test";
 

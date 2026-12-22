@@ -1,13 +1,11 @@
-// The cue task of aula's worker pool (`aula-project`): one cue of the narration, made
-// by the narrator of the worker (one instance of the voice for each worker, loaded on its first
-// cue). The main process splits the narration into cues and joins their results in the order of
-// the script, so the cues of a video are made in parallel. The task runs the same code on the same
-// inputs as one process does, so each cue gives the same bytes on any worker and with any pool
-// size. It uses no Node API: the player runs it in a Web Worker of its pool too (#939).
+// The cue task of the player's worker pool (`aula-project`): one cue of the narration, made by the
+// narrator of the worker (one instance of the voice for each worker, loaded on its first cue). The page
+// splits the narration into cues and joins their results in the order of the script. Each cue gives the
+// same bytes on any worker and with any pool size.
 
 import type { Capabilities, Capability } from "@beff/diy";
 import type { NarrationLanguage } from "@beff/aula";
-import type { SpeechTiming, Timing } from "./aula-voice.ts";
+import type { Timing } from "./aula-voice.ts";
 import type { Narrators, Speech, TextCue } from "./narrator.ts";
 
 /** The narrators of the worker of a cue task: one for each voice, loaded on its first cue. */
@@ -33,29 +31,4 @@ export function speak(capabilities: CueTaskCapabilities, cue: Cue): Promise<Spee
 /** The clock of a cue, with no samples. */
 export function time(capabilities: CueTaskCapabilities, cue: Cue): Promise<Timing> {
   return capabilities.narrator.of(cue.voice, cue.language).time(cue.words, cue.text);
-}
-
-/** The clock of the sound of a cue, by its narrator: `no-speech` when it has no spoken sound.
- * Only the narrators use it; `aula check` times its cues with the predicted clock. */
-export function soundTime(capabilities: CueTaskCapabilities, cue: Cue): Promise<SpeechTiming> {
-  return capabilities.narrator.of(cue.voice, cue.language).tryTime(cue.words, cue.text);
-}
-
-/** The predicted clock of a cue for `aula check` (#1362): aula-voice's duration predictor alone,
- * whatever the voice of the cue, in the language of the cue. `no-speech` when it has no spoken sound.
- * The engine keeps the readings of the worker. */
-export function predict(capabilities: CueTaskCapabilities, cue: Cue): Promise<SpeechTiming> {
-  return capabilities.narrator.of(cue.voice, cue.language).predict(cue.words, cue.text);
-}
-
-/** Loads aula-voice of `language` in the worker (the engine, the G2P data and the model) with no
- * cue: the voice start of a command runs it on the worker of the predicted clock of the language,
- * before its first cue. It runs the duration predictor alone, so no sound is made for it. */
-export async function prepare(
-  capabilities: CueTaskCapabilities,
-  cue: { voice: string; language: NarrationLanguage },
-): Promise<void> {
-  await capabilities.narrator
-    .of(cue.voice, cue.language)
-    .predict(["Ready."], { plain: ["Ready."], sentences: [0], sentencePause: 0 });
 }

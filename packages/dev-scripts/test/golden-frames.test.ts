@@ -30,7 +30,7 @@ import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
 import { drawFrame } from "./draw-frames.ts";
-import { type Bitmap, decodePng, diff, encodePng } from "./png.ts";
+import { type Bitmap, decodePng, diff, encodePng } from "../../aula-cli/test/png.ts";
 import { pageEngine } from "aula-engine/test";
 
 /** The root bag of a test. */

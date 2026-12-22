@@ -10,7 +10,7 @@ Each Playwright project is a group of tests in one browser: `<group>-<browser>`,
 
 On a pull request, CI runs only the groups that the change can affect (`packages/dev-scripts/ci-jobs.ts`): a group runs when a change reaches one of its packages, or a package that they use. On main, all the groups run: Chromium in 3 shards of groups (`CHROMIUM_SHARDS`), Firefox and WebKit in 1 job each. A browser with no selected group has no job. The two cloud groups run in separate Chromium jobs, because they use the same ports.
 
-`AULA_PROGRAM=<file> pnpm test:web` builds the sites and serves `aula dev` with another aula program than the CLI in Node (`packages/aula-cli/test/program.ts`), for example `target/aula`.
+The tests build their sites with `target/aula`: run `pnpm build:aula` first.
 
 `tests/playback.spec.ts` goes through each path of the player (play, a click on a chapter, pause, seek, the end, a reload, an error, a slow network) and checks what the viewer sees: the loading indicator, the ring on the chapter that loads and the play button.
 
@@ -20,11 +20,11 @@ On a pull request, CI runs only the groups that the change can affect (`packages
 
 ## Golden frames
 
-`packages/aula-cli/test/fixtures/golden-frames/frames.json` lists the golden frames: 427×240 PNG files of the fixtures.
+`packages/dev-scripts/test/fixtures/golden-frames/frames.json` lists the golden frames: 427×240 PNG files of the fixtures.
 
 | Test                                           | Compares                                                                                                      |
 | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `packages/aula-cli/test/golden-frames.test.ts` | The export's frames, exactly.                                                                                 |
+| `packages/dev-scripts/test/golden-frames.test.ts` | The export's frames, exactly.                                                                                 |
 | `tests/golden.spec.ts`                         | The player's canvas with the baseline of each browser, exactly, and with the export within a small tolerance. |
 
 A failure writes the actual picture, the expected one and a diff. CI keeps them as artifacts (`golden-frames-export`, `web-results-<browser>-<shard>`). Look at them before you update.
@@ -37,7 +37,7 @@ To update after an intended change:
 
 Never make the baselines with your own browsers. To add a frame, add it to `frames.json` and run `pnpm golden:update`.
 
-`packages/aula-cli/test/m-gallery.test.ts` compares one still of each chapter of `fixtures/m-gallery` with `fixtures/m-gallery/stills/<chapter>.png`. After an intended change, run `pnpm aula preview <out> --video m-gallery --no-guides` in `fixtures/`, copy `<out>/<chapter>/stills/L*.png` to `stills/<chapter>.png`, look at each changed picture and commit it.
+`packages/aula-cli/test/program/commands.test.ts` compares one still of each chapter of `fixtures/m-gallery` with `fixtures/m-gallery/stills/<chapter>.png`. After an intended change, run `pnpm aula preview <out> --video m-gallery --no-guides` in `fixtures/`, copy `<out>/<chapter>/stills/L*.png` to `stills/<chapter>.png`, look at each changed picture and commit it.
 
 ## Rules
 

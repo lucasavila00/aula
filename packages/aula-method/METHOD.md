@@ -244,7 +244,16 @@ The project's kit can add checks in code: its theme gives its own rules in `rule
 
 ## Set up a repository
 
-aula needs Node 26 or later. aula does not install Node. When `node --version` is older, put Node 26 first on `PATH`: `export PATH="$(dirname "$(npx -y node@26 -p process.execPath)"):$PATH"`. Then run `npx -y @beff/aula-cli@latest install`. It installs the three aula packages at one version, writes a `tsconfig.json` and links the skills into `.claude/skills/` and `.agents/skills/`. When a step fails, the error tells why and what to do next. Give it to the person.
+aula needs Node 26 or later. aula does not install Node. When `node --version` is older, put Node 26 first on `PATH`: `export PATH="$(dirname "$(npx -y node@26 -p process.execPath)"):$PATH"`. Then run `npx -y @beff/aula-cli@latest install`.
+
+aula is a native program, and the package `@beff/aula-cli` runs it from `PATH`. When the program of its version is not there, the command prints the address of the release, the name of the file for the system and the name that the program must have on `PATH`. Do these steps one time for each aula version:
+
+1. Download the file and `SHA256SUMS` from that address.
+2. Check the SHA-256 of the file.
+3. Unpack the file, and put the program in a folder of `PATH` under the printed name.
+4. Run the command again.
+
+`install` installs the three aula packages at one version, writes a `tsconfig.json` and links the skills into `.claude/skills/` and `.agents/skills/`. When a step fails, the error tells why and what to do next. Give it to the person.
 
 A repository has these files:
 
@@ -264,7 +273,7 @@ The files of a first video are in [Chapters](reference/chapters.md#the-chapter-m
 
 1. The line `aula <version> is out of date` prints on each run until the packages are updated. An agent that another agent started does not update. It puts the line in its report. The agent that talks to the person updates.
 2. Write down the version now (`npx aula --version`).
-3. Run `npx -y @beff/aula-cli@latest install`.
+3. Run `npx -y @beff/aula-cli@latest install`. The new version needs its own program: refer to [Set up a repository](#set-up-a-repository).
 4. Read `node_modules/@beff/aula/CHANGELOG.md`, `node_modules/@beff/aula-cli/CHANGELOG.md` and `node_modules/@beff/aula-method/CHANGELOG.md`: each section above the section of the old version.
 5. Change the code of the repository as the entries say. Change nothing else in a video that exists.
 6. Read the skill, METHOD.md and RULES.md again: they changed too. Run `aula check` in each repository, and fix the new errors with the changelogs.

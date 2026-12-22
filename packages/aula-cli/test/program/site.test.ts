@@ -10,6 +10,8 @@ import { wrongHashes } from "../fixtures/hashed-names.ts";
 import { aulaJson, NO_THEME, videoModule, writtenRepository } from "./written.ts";
 
 const LOGO = '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>';
+/** The hash in the name of a file. */
+const HASHED = /-[0-9a-f]{8}(?=\.)/;
 const NONE = { head: "", fields: "", chapters: "" };
 /** A video that imports the logo of the kit. */
 const WITH_LOGO = { ...NONE, head: 'import logo from "a-kit";\nexport const picture = logo;' };
@@ -64,7 +66,7 @@ export default AulaLibrary({
             await fs.readFile(path.join(file.parentPath, file.name)),
           );
       const own = [...files.keys()].filter((name) => !name.startsWith("aula-npm/")).toSorted();
-      return { code, files, own, names: own.map((name) => name.replace(/-[0-9a-f]{8}(?=\.)/, "")) };
+      return { code, files, own, names: own.map((name) => name.replace(HASHED, "")) };
     };
 
     const library = await build("--base", "/videos/");
@@ -100,20 +102,45 @@ export default AulaLibrary({
     expect(page("last/index.html")).toContain("<title>The last series</title>");
     expect(page("last/index.html")).toContain('<base href="/videos/" />');
     expect(page("one/index.html")).toContain('<meta property="og:title" content="The video one" />');
-    expect(await wrongHashes(library.files)).toEqual([]);
+    const hashed = new Map([...library.files].filter(([file]) => library.own.includes(file) && HASHED.test(file)));
+    expect(await wrongHashes(hashed)).toEqual([]);
 
     // The same repository gives the same files. A new picture changes its name and the files that name it.
     expect((await build("--base", "/videos/")).own).toEqual(library.own);
     await written.write({ "kit/brand/logo.svg": LOGO.replace('width="1"', 'width="2"') });
     const picture = await build("--base", "/videos/");
-    expect(
-      picture.own.filter((name) => !library.own.includes(name)).map((name) => name.replace(/-[0-9a-f]{8}/, "")),
-    ).toMatchInlineSnapshot();
+    expect(picture.own.filter((name) => !library.own.includes(name)).map((name) => name.replace(HASHED, "")))
+      .toMatchInlineSnapshot(`
+      [
+        "one/aula-bundle.json",
+        "one/media/kit/brand/logo.svg",
+        "site.json",
+        "two/aula-bundle.json",
+        "two/media/kit/brand/logo.svg",
+      ]
+    `);
 
     // A series has no page of its own: it is the root page. No file of the library stays.
     await written.write({ "index.ts": series(["one", "wip"]) });
     const one = await build("--include-drafts");
-    expect(one.names.filter((name) => !name.includes("/code/"))).toMatchInlineSnapshot();
+    expect(one.names.filter((name) => !name.includes("/code/"))).toMatchInlineSnapshot(`
+      [
+        "index.html",
+        "isolation.js",
+        "llms.txt",
+        "one/article/index.html",
+        "one/aula-bundle.json",
+        "one/index.html",
+        "one/media/kit/brand/logo.svg",
+        "one/slides/index.html",
+        "site.json",
+        "wip/article/index.html",
+        "wip/aula-bundle.json",
+        "wip/index.html",
+        "wip/media/kit/brand/logo.svg",
+        "wip/slides/index.html",
+      ]
+    `);
     expect(String(one.files.get("index.html"))).toContain("<title>A &amp; &quot;B&quot; &lt;c&gt;</title>");
     expect(String(one.files.get("one/index.html"))).toContain('<base href="../" />');
     const folders = (await fs.readdir(out, { recursive: true, withFileTypes: true })).filter((f) => f.isDirectory());

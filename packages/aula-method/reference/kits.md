@@ -160,34 +160,9 @@ A kit gives the words of its domain in `narration.lexicon` of its part. Refer to
 - The card must end before the first word of the first paragraph. A later end makes the narration wait.
 - `m.chapterCard` and `m.dockedHeading` are the two pictures of the default card.
 
-## Tests
+## Checks
 
-Kit tests use [Vitest](https://vitest.dev):
-
-```ts
-// vitest.config.ts
-import { aulaFiles } from "@beff/aula/node";
-import { defineConfig } from "vitest/config";
-
-export default defineConfig({
-  plugins: [aulaFiles()],
-});
-```
-
-A test that makes Mobjects opens an aula run first:
-
-```ts
-import { videoRun } from "@beff/aula";
-import { nodeEngine } from "@beff/aula/node";
-
-test("equity is derived", async () => {
-  await using run = await videoRun(await nodeEngine());
-  const sheet = kit.BalanceSheet(loans(), deposits());
-  expect(sheet.equity()).toBe(15.0);
-});
-```
-
-- Make Mobjects in a test or a function, not at the top level of a module: outside a run, `m.*` is an error.
-- A component test needs no chapter. Call the component and assert on the result.
-- To test a rule, run `aula check --json --repository <fixture>` on a small fixture video. It exits with 1 on an error, and the JSON is still on stdout.
-- Assert on `code`, never on `message`.
+- `tsc` checks the types of the kit and of the videos.
+- `aula check` finds the errors of a video. To test a rule of the kit, run `aula check --json --repository <fixture>` on a small fixture video. It exits with 1 on an error, and the JSON is still on stdout. Read `code`, never `message`.
+- Look at the pictures of a component in the stills of `aula preview`.
+- Make Mobjects in a function, not at the top level of a module: outside a run, `m.*` is an error.

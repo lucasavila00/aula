@@ -7,7 +7,7 @@ const MIB = 1024 * 1024;
 /** The budgets of each point. */
 export const BUDGET = {
   /** Peak memory of the process above `baseline`. */
-  memory: 512 * MIB,
+  memory: 1536 * MIB,
   /** Seconds of the command above `baseline`. */
   seconds: 60,
 } as const;

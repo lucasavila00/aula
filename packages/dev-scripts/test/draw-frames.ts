@@ -7,7 +7,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { cargoEnv } from "../../aula-engine/scripts/cargo-env.ts";
-import type { Bitmap } from "./png.ts";
+import type { Bitmap } from "../../aula-cli/test/png.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 

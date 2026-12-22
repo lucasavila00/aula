@@ -8,7 +8,7 @@
 // prints it when the lane ends, so the output of two lanes does not mix.
 // The root is the current folder (`pnpm` runs scripts in the folder of the package.json). The
 // Rust checks run only when the root has a Cargo.toml.
-// The types, the lint, knip and the aula program read the engine and renderer components (`pnpm install`
+// The types, the lint, knip and the aula program read the engine component (`pnpm install`
 // or `pnpm build:engine` makes them). Without them, these checks would report false errors: outside
 // CI they are skipped, with a message. In CI the setup always makes the components.
 import { spawn } from "node:child_process";
