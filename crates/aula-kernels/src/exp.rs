@@ -1,11 +1,11 @@
 //! Exp and the softmax's exp as ONNX Runtime's MLAS computes them (onnxruntime 1.31.1), step by
-//! step in float32. packages/engine/test/parity/reference.ts has the same steps. Erf and GELU live
-//! in `aula-kernels`.
+//! step in float32. packages/engine/test/parity/reference.ts has the same steps. Erf and GELU
+//! are in `gelu.rs`.
 //!
 //! Each function computes all of its branches and then selects, so the compiler can run four or
 //! eight values at once.
 
-use crate::simd::V4;
+use crate::V4;
 
 const LOG2E: f32 = core::f64::consts::LOG2_E as f32;
 const SHIFT: f32 = 12_582_912.0;
@@ -90,9 +90,6 @@ pub fn softmax_exp4(x: V4) -> V4 {
     }
     p.mul(biased.biased_pow2())
 }
-
-/// GELU lives in `aula-kernels`. Do not copy it back into this file.
-pub use aula_kernels::gelu;
 
 #[cfg(test)]
 mod tests {

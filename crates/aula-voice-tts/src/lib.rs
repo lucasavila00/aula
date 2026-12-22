@@ -9,12 +9,9 @@ mod align;
 mod config;
 mod engine;
 mod fft;
-mod json;
 mod kernels;
-mod mlas;
 mod model;
 mod musl;
-mod simd;
 mod tables;
 #[cfg(test)]
 mod tests;

@@ -4,13 +4,18 @@
 /// A JSON value.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Value {
+    /// `null`.
     Null,
+    /// `true` or `false`.
     Bool(bool),
     /// A number: its value if it is a whole number from 0 to 2^32 written in digits only, else
     /// None; then its value as the nearest float64.
     Number(Option<u64>, f64),
+    /// A string.
     String(String),
+    /// An array.
     Array(Vec<Value>),
+    /// An object: its keys and values in their order.
     Object(Vec<(String, Value)>),
 }
 

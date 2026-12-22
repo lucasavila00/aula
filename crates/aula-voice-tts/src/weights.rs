@@ -23,17 +23,20 @@
 
 use crate::Error;
 use crate::config;
-use crate::json::{self, Value};
+use aula_kernels::json::{self, Value};
+use aula_kernels::safetensors;
+pub use aula_kernels::transformer::CHANNELS;
+use aula_kernels::transformer::Shape;
 
 /// The kind in the header of a weight file: the aula-voice student (a ConvNeXt head and an
 /// inverse STFT, 300 samples a frame).
 pub const KIND: &str = "student";
 
-/// The channels of the body.
-pub const CHANNELS: usize = 192;
 pub(crate) const FEEDFORWARD: usize = 640;
 /// The kernel of the depthwise convolution of a transformer block.
 pub(crate) const KERNEL: usize = 7;
+/// The blocks of the transformer stacks.
+pub(crate) const STACK: Shape = Shape { feedforward: FEEDFORWARD, kernel: KERNEL };
 pub(crate) const ENCODER_LAYERS: usize = 4;
 pub(crate) const PROSODY_LAYERS: usize = 2;
 pub(crate) const ACOUSTIC_LAYERS: usize = 5;
@@ -63,31 +66,10 @@ pub fn tensor_list(vocab: usize, voices: usize, head_blocks: usize) -> Vec<(Stri
     let c = CHANNELS;
     let mut list: Vec<(String, Vec<usize>)> = Vec::new();
     let mut add = |name: String, shape: &[usize]| list.push((name, shape.to_vec()));
-    let stack = |add: &mut dyn FnMut(String, &[usize]), prefix: &str, layers: usize| {
-        for b in 0..layers {
-            let p = format!("{prefix}.blocks.{b}");
-            add(format!("{p}.norm1.weight"), &[c]);
-            add(format!("{p}.norm1.bias"), &[c]);
-            add(format!("{p}.attention.qkv.weight"), &[c, 3 * c]);
-            add(format!("{p}.attention.qkv.bias"), &[3 * c]);
-            add(format!("{p}.attention.out.weight"), &[c, c]);
-            add(format!("{p}.attention.out.bias"), &[c]);
-            add(format!("{p}.norm2.weight"), &[c]);
-            add(format!("{p}.norm2.bias"), &[c]);
-            add(format!("{p}.depthwise.weight"), &[KERNEL, c]);
-            add(format!("{p}.depthwise.bias"), &[c]);
-            add(format!("{p}.expand.weight"), &[c, FEEDFORWARD]);
-            add(format!("{p}.expand.bias"), &[FEEDFORWARD]);
-            add(format!("{p}.project.weight"), &[FEEDFORWARD, c]);
-            add(format!("{p}.project.bias"), &[c]);
-        }
-        add(format!("{prefix}.norm.weight"), &[c]);
-        add(format!("{prefix}.norm.bias"), &[c]);
-    };
     let s = |x: &str| x.to_string();
     add(s("model.tokens.weight"), &[vocab, c]);
     add(s("model.voices.weight"), &[voices, c]);
-    stack(&mut add, "model.encoder", ENCODER_LAYERS);
+    STACK.tensors("model.encoder", ENCODER_LAYERS, &mut add);
     let p = PREDICTOR;
     for (name, shape) in [
         ("conv1.weight", vec![3, c, p]),
@@ -106,12 +88,12 @@ pub fn tensor_list(vocab: usize, voices: usize, head_blocks: usize) -> Vec<(Stri
     add(s("model.frame_voices.weight"), &[voices, c]);
     add(s("model.frame_position.weight"), &[3, c]);
     add(s("model.frame_position.bias"), &[c]);
-    stack(&mut add, "model.prosody_stack", PROSODY_LAYERS);
+    STACK.tensors("model.prosody_stack", PROSODY_LAYERS, &mut add);
     add(s("model.prosody_head.weight"), &[c, 3]);
     add(s("model.prosody_head.bias"), &[3]);
     add(s("model.prosody_projection.weight"), &[3, c]);
     add(s("model.prosody_projection.bias"), &[c]);
-    stack(&mut add, "model.acoustic_stack", ACOUSTIC_LAYERS);
+    STACK.tensors("model.acoustic_stack", ACOUSTIC_LAYERS, &mut add);
     add(s("model.head.embed.weight"), &[HEAD_KERNEL, c + 3, HEAD]);
     add(s("model.head.embed.bias"), &[HEAD]);
     add(s("model.head.norm_in.weight"), &[HEAD]);
@@ -268,33 +250,13 @@ enum Dtype {
 fn decode(dtype: Dtype, bytes: &[u8], channels: usize) -> Result<Vec<f32>, Error> {
     Ok(match dtype {
         Dtype::F32 => aula_kernels::decode_f32_le(bytes).map_err(bad)?,
-        Dtype::F16 => {
-            bytes.as_chunks::<2>().0.iter().map(|b| f16_to_f32(u16::from_le_bytes(*b))).collect()
-        }
+        Dtype::F16 => aula_kernels::decode_f16_le(bytes),
         Dtype::I8 => {
             let (scales, codes) = bytes.split_at(channels * 4);
             let scales = aula_kernels::decode_f32_le(scales).map_err(bad)?;
             codes.iter().enumerate().map(|(i, &c)| c as i8 as f32 * scales[i % channels]).collect()
         }
     })
-}
-
-/// The `f32` of the IEEE 754 half float `h` (exact: each half float is an `f32`).
-pub(crate) fn f16_to_f32(h: u16) -> f32 {
-    let sign = u32::from(h >> 15) << 31;
-    let exponent = u32::from((h >> 10) & 0x1f);
-    let mantissa = u32::from(h & 0x3ff);
-    let bits = match exponent {
-        0 if mantissa == 0 => sign,
-        // A subnormal: mantissa × 2^-24, exact in f32.
-        0 => {
-            let magnitude = mantissa as f32 * f32::from_bits(0x3380_0000);
-            return if sign == 0 { magnitude } else { -magnitude };
-        }
-        0x1f => sign | 0x7f80_0000 | (mantissa << 13),
-        _ => sign | ((exponent + 112) << 23) | (mantissa << 13),
-    };
-    f32::from_bits(bits)
 }
 
 /// The engine's weight file of the student, all tensors `"f32"`, from the raw files of its
@@ -329,8 +291,12 @@ pub fn weight_file(model: &[u8], config: &[u8]) -> Result<Vec<u8>, Error> {
             .collect::<Result<_, _>>()?,
         _ => return Err(raw("config.json has no tokens.vowel_ids".into())),
     };
-    let tensors = safetensors(model)?;
-    let shape_of = |name: &str| tensors.iter().find(|t| t.0 == name).map(|t| &t.1);
+    let tensors =
+        safetensors::read(model).map_err(|m| raw(format!("model.safetensors {m}")))?.tensors;
+    if let Some(t) = tensors.iter().find(|t| t.dtype != safetensors::Dtype::F32) {
+        return Err(raw(format!("the tensor \"{}\" is not F32", t.name)));
+    }
+    let shape_of = |name: &str| tensors.iter().find(|t| t.name == name).map(|t| &t.shape);
     let (Some(tokens), Some(voices)) = (shape_of("tokens.weight"), shape_of("voices.weight"))
     else {
         return Err(raw("model.safetensors has no tokens.weight or voices.weight".into()));
@@ -339,7 +305,7 @@ pub fn weight_file(model: &[u8], config: &[u8]) -> Result<Vec<u8>, Error> {
     let (vocab, channels, voices) = (at(tokens, 0), at(tokens, 1), at(voices, 0));
     let mut blocks: Vec<&str> = tensors
         .iter()
-        .filter_map(|t| t.0.strip_prefix("head.blocks."))
+        .filter_map(|t| t.name.strip_prefix("head.blocks."))
         .filter_map(|rest| rest.split('.').next())
         .collect();
     blocks.sort_unstable();
@@ -358,7 +324,7 @@ pub fn weight_file(model: &[u8], config: &[u8]) -> Result<Vec<u8>, Error> {
     let names: Vec<&str> =
         list.iter().map(|(name, _)| name.strip_prefix("model.").unwrap_or(name)).collect();
     let unused: Vec<&str> =
-        tensors.iter().map(|t| t.0.as_str()).filter(|n| !names.contains(n)).collect();
+        tensors.iter().map(|t| t.name.as_str()).filter(|n| !names.contains(n)).collect();
     if !unused.is_empty() {
         return Err(raw(format!(
             "model.safetensors has tensors that the student does not use: {}",
@@ -375,11 +341,11 @@ pub fn weight_file(model: &[u8], config: &[u8]) -> Result<Vec<u8>, Error> {
             laid.push((name, vec![vocab], vowels));
             continue;
         }
-        let (_, shape, bytes) = tensors
+        let tensor = tensors
             .iter()
-            .find(|t| t.0 == *raw_name)
+            .find(|t| t.name == *raw_name)
             .ok_or_else(|| raw(format!("model.safetensors has no tensor \"{raw_name}\"")))?;
-        let (shape, bytes) = engine_layout(raw_name, shape, bytes);
+        let (shape, bytes) = tensor.engine_layout();
         laid.push((name, shape, bytes));
     }
     let entries: Vec<String> = laid
@@ -407,88 +373,6 @@ pub fn weight_file(model: &[u8], config: &[u8]) -> Result<Vec<u8>, Error> {
         file.resize(pad(file.len()), 0);
     }
     Ok(file)
-}
-
-/// The F32 tensors of a safetensors file, in the order of its header: name, shape, bytes.
-fn safetensors(file: &[u8]) -> Result<Vec<(String, Vec<usize>, Vec<u8>)>, Error> {
-    let fail = |m: String| Error::new(format!("model.safetensors {m}"));
-    let length = file.get(..8).ok_or_else(|| fail("is truncated in its header length".into()))?;
-    let length = u64::from_le_bytes(length.try_into().unwrap_or([0; 8])) as usize;
-    let text = file
-        .get(8..8usize.saturating_add(length))
-        .ok_or_else(|| fail("is truncated in its header".into()))?;
-    let header =
-        json::parse(text).map_err(|e| fail(format!("has a header that is not JSON: {e}")))?;
-    let Value::Object(entries) = header else {
-        return Err(fail("has a header that is not an object".into()));
-    };
-    let data = &file[8 + length..];
-    let mut out = Vec::with_capacity(entries.len());
-    for (name, entry) in entries {
-        if name == "__metadata__" {
-            continue;
-        }
-        let bad = || Error::new(format!("the tensor \"{name}\" is not valid"));
-        let counts = |v: Option<&Value>| -> Option<Vec<usize>> {
-            v?.as_array()?.iter().map(Value::as_count).collect()
-        };
-        let dtype = entry.get("dtype").and_then(Value::as_str).ok_or_else(bad)?;
-        let shape = counts(entry.get("shape")).ok_or_else(bad)?;
-        let offsets = counts(entry.get("data_offsets")).filter(|o| o.len() == 2).ok_or_else(bad)?;
-        if dtype != "F32" {
-            return Err(Error::new(format!("the tensor \"{name}\" is not F32")));
-        }
-        let (start, end) = (offsets[0], offsets[1]);
-        let count: usize = shape.iter().product();
-        if end < start || end - start != count * 4 || end > data.len() {
-            return Err(Error::new(format!(
-                "the data offsets of \"{name}\" do not fit its shape or the file"
-            )));
-        }
-        out.push((name, shape, data[start..end].to_vec()));
-    }
-    Ok(out)
-}
-
-/// The tensor `name` (shape `shape`, float32 `bytes`) in the engine's layout: a linear weight
-/// [out, in] becomes [in, out], a convolution [out, in, kernel] becomes [kernel, in, out], and a
-/// depthwise convolution [channels, 1, kernel] becomes [kernel, channels]. Embeddings and vectors
-/// stay. The values move as bytes.
-fn engine_layout(name: &str, shape: &[usize], bytes: &[u8]) -> (Vec<usize>, Vec<u8>) {
-    let mut out = vec![0u8; bytes.len()];
-    let mut put = |to: usize, from: usize| {
-        out[to * 4..to * 4 + 4].copy_from_slice(&bytes[from * 4..from * 4 + 4])
-    };
-    let embedding = name.ends_with("tokens.weight") || name.ends_with("voices.weight");
-    match *shape {
-        [a, 1, c] if name.contains("depthwise") => {
-            for ch in 0..a {
-                for k in 0..c {
-                    put(k * a + ch, ch * c + k);
-                }
-            }
-            (vec![c, a], out)
-        }
-        [a, b, c] => {
-            for o in 0..a {
-                for i in 0..b {
-                    for k in 0..c {
-                        put((k * b + i) * a + o, (o * b + i) * c + k);
-                    }
-                }
-            }
-            (vec![c, b, a], out)
-        }
-        [a, b] if !embedding => {
-            for o in 0..a {
-                for i in 0..b {
-                    put(i * a + o, o * b + i);
-                }
-            }
-            (vec![b, a], out)
-        }
-        _ => (shape.to_vec(), bytes.to_vec()),
-    }
 }
 
 /// `value` as JavaScript's `JSON.stringify` writes it: no spaces, the keys in their order.

@@ -10,9 +10,10 @@
 //! is an error too: a new setting of aula-voice can change the sound (as `source_fade` did,
 //! aula-voice PR #139), so the engine must learn it before it loads such a model.
 
+use aula_kernels::json::Value;
+use aula_kernels::transformer::HEADS;
+
 use crate::Error;
-use crate::json::Value;
-use crate::kernels::HEADS;
 use crate::model::{
     F0_MAX, F0_MIN, FFT, HARMONIC_LIMIT, HOP, PITCH_REF, SAMPLE_RATE, SOURCE_FADE, UNVOICED_NOISE,
 };
@@ -164,7 +165,7 @@ pub(crate) fn check(settings: &Value, vocab: usize, head_blocks: usize) -> Resul
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::json;
+    use aula_kernels::json;
 
     use crate::weights::STUDENT_CONFIG as FITS;
 

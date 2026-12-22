@@ -141,7 +141,7 @@ fn the_model_always_speaks_at_speed_1() {
     let at_speed_1: Vec<u32> = logits
         .iter()
         .map(|&x| {
-            ((crate::mlas::exp(x.clamp(0.0, crate::model::TOP_LOGIT)) - 1.0).round_ties_even()
+            ((aula_kernels::exp(x.clamp(0.0, crate::model::TOP_LOGIT)) - 1.0).round_ties_even()
                 as u32)
                 .max(1)
         })
@@ -325,10 +325,10 @@ fn a_release_that_does_not_fit_the_student_gives_errors() {
             .contains("vocab_size")
     );
     assert!(error(&model[..100], &config).contains("truncated"));
-    let mut f16 = model.clone();
-    let at = f16.windows(5).position(|w| w == b"\"F32\"").unwrap();
-    f16[at + 1..at + 4].copy_from_slice(b"F16");
-    assert!(error(&f16, &config).contains("is not F32"));
+    let mut f64 = model.clone();
+    let at = f64.windows(5).position(|w| w == b"\"F32\"").unwrap();
+    f64[at + 1..at + 4].copy_from_slice(b"F64");
+    assert!(error(&f64, &config).contains("of the type F64"));
 }
 
 /// The random weight file with the tensor `name` stored as `dtype`, with the bytes `bytes`
@@ -378,25 +378,8 @@ fn an_i8_tensor_is_its_codes_times_the_scale_of_each_output_channel() {
 }
 
 #[test]
-fn each_f16_code_decodes_to_its_value() {
-    use crate::weights::f16_to_f32;
-    for h in 0..=u16::MAX {
-        let (sign, exponent, mantissa) = (h >> 15, (h >> 10) & 0x1f, f64::from(h & 0x3ff));
-        let magnitude = match exponent {
-            0 => mantissa * 2f64.powi(-24),
-            0x1f if mantissa == 0.0 => f64::INFINITY,
-            0x1f => f64::NAN,
-            e => (1.0 + mantissa / 1024.0) * 2f64.powi(i32::from(e) - 15),
-        };
-        let expected = if sign == 1 { -magnitude } else { magnitude };
-        let got = f16_to_f32(h);
-        if expected.is_nan() {
-            assert!(got.is_nan(), "{h:#06x}");
-        } else {
-            assert_eq!(got.to_bits(), (expected as f32).to_bits(), "{h:#06x}");
-        }
-    }
-    // An f16 tensor in a file: each finite code.
+fn an_f16_tensor_has_its_values() {
+    // Each finite code.
     let name = "model.head.out.weight";
     let n = 256 * 903;
     let codes: Vec<u16> =
@@ -404,9 +387,7 @@ fn each_f16_code_decodes_to_its_value() {
     let bytes: Vec<u8> = codes.iter().flat_map(|c| c.to_le_bytes()).collect();
     let weights = crate::weights::Weights::read(&with_tensor(name, "f16", &bytes)).unwrap();
     let values = &weights.tensors[index_of(name)];
-    for (v, &c) in values.iter().zip(&codes) {
-        assert_eq!(v.to_bits(), f16_to_f32(c).to_bits());
-    }
+    assert_eq!(values, &aula_kernels::decode_f16_le(&bytes));
 }
 
 #[test]

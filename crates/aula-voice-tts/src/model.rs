@@ -1,17 +1,18 @@
 //! The model: the aula-voice student. Its body (the text encoder, the duration predictor and the
 //! frame transformers) and its head (ConvNeXt with a seeded harmonic source, then an inverse STFT).
 
-use crate::fft::Plan;
-use crate::kernels::{
-    Arena, BLOCK_TENSORS, StackWork, SumOrder, conv, depthwise, fill, fill_blocks, gemm,
-    im2col_weight, layer_norm, linear, pack, predictor, stack, take,
+use aula_kernels::transformer::{BLOCK_TENSORS, StackWork, depthwise, fill, linear, stack, take};
+use aula_kernels::{
+    Arena, SumOrder, exp, fill_blocks, gelu, gemm, layer_norm_welford as layer_norm, pack,
 };
-use crate::mlas::{exp, gelu};
+
+use crate::fft::Plan;
+use crate::kernels::{PredictorWork, conv, im2col_weight, predictor};
 use crate::musl;
 use crate::tables::STUDENT_WINDOW;
 use crate::weights::{
-    ACOUSTIC_LAYERS, CHANNELS, ENCODER_LAYERS, HEAD, HEAD_INNER as INNER, HEAD_KERNEL,
-    PROSODY_LAYERS, Weights, tensor_list,
+    ACOUSTIC_LAYERS, CHANNELS, ENCODER_LAYERS, FEEDFORWARD, HEAD, HEAD_INNER as INNER, HEAD_KERNEL,
+    PROSODY_LAYERS, STACK, Weights, tensor_list,
 };
 
 // The head (aula-voice v0.2.0, head "convnext-src"; the window of 600 from v0.2.6; the source limit
@@ -137,6 +138,7 @@ pub struct Scratch {
     /// The block that holds the duration-model buffers. Sized in [`Scratch::prepare`].
     arena: Arena,
     stack: StackWork,
+    predictor: PredictorWork,
     embed: Vec<f32, Arena>,
     pub hidden: Vec<f32, Arena>,
     pub logits: Vec<f32, Arena>,
@@ -177,6 +179,7 @@ impl Default for Scratch {
         Self {
             arena: arena.clone(),
             stack: StackWork::default(),
+            predictor: PredictorWork::default(),
             embed: Vec::new_in(arena.clone()),
             hidden: Vec::new_in(arena.clone()),
             logits: Vec::new_in(arena.clone()),
@@ -243,7 +246,11 @@ impl Scratch {
             + self.complex.capacity()
             + self.columns.capacity()
             + self.zeros.capacity();
-        4 * (floats + self.stack.floats() + self.owner.capacity() + self.duration_out.capacity())
+        4 * (floats
+            + self.stack.floats()
+            + self.predictor.floats()
+            + self.owner.capacity()
+            + self.duration_out.capacity())
     }
 
     /// Sizes the duration-model work space for `tokens` time steps, and the matrix product for
@@ -251,7 +258,8 @@ impl Scratch {
     pub fn prepare(&mut self, tokens: usize, columns: usize) {
         let bytes = (tokens * CHANNELS * 2 + tokens) * 4
             + tokens * std::mem::size_of::<u32>()
-            + StackWork::bytes_for(tokens, columns);
+            + StackWork::bytes_for(tokens, columns, FEEDFORWARD)
+            + PredictorWork::bytes_for(tokens);
         let arena = Arena::with_bytes(bytes);
         self.embed = fill(&arena, tokens * CHANNELS);
         self.hidden = fill(&arena, tokens * CHANNELS);
@@ -259,7 +267,8 @@ impl Scratch {
         let mut durations = Vec::with_capacity_in(tokens, arena.clone());
         durations.resize(tokens, 0);
         self.duration_out = durations;
-        self.stack.reserve(tokens, columns, &arena);
+        self.stack.reserve(tokens, columns, FEEDFORWARD, &arena);
+        self.predictor.reserve(tokens, &arena);
         self.arena = arena;
     }
 }
@@ -437,6 +446,7 @@ impl Model {
         }
         let hidden = take(&mut s.hidden, count * CHANNELS);
         stack(
+            STACK,
             &t[l.encoder..l.encoder + stack_tensors(ENCODER_LAYERS)],
             ENCODER_LAYERS,
             x,
@@ -453,7 +463,8 @@ impl Model {
             count,
             1,
             logits,
-            &mut s.stack,
+            &mut s.predictor,
+            &mut s.stack.gemm,
         );
     }
 
@@ -515,6 +526,7 @@ impl Model {
         // Frame transformer A and the prosody head.
         let prosody_hidden = take(&mut s.prosody_hidden, total * CHANNELS);
         stack(
+            STACK,
             &t[l.prosody..l.prosody + stack_tensors(PROSODY_LAYERS)],
             PROSODY_LAYERS,
             x,
@@ -564,6 +576,7 @@ impl Model {
         );
         let acoustic = take(&mut s.acoustic, total * CHANNELS);
         stack(
+            STACK,
             &t[l.acoustic..l.acoustic + stack_tensors(ACOUSTIC_LAYERS)],
             ACOUSTIC_LAYERS,
             prosody_hidden,
@@ -617,7 +630,7 @@ impl Model {
         let update = take(&mut s.head_update, frames * HEAD);
         for b in 0..self.head_blocks {
             let w = &t[first + 4 + b * HEAD_BLOCK..first + 4 + (b + 1) * HEAD_BLOCK];
-            depthwise(x, frames, HEAD, &w[0], &w[1], y, &mut s.zeros);
+            depthwise::<HEAD_KERNEL, _>(x, frames, HEAD, &w[0], &w[1], y, &mut s.zeros);
             layer_norm(y, frames, HEAD, &w[2], &w[3]);
             linear(y, frames, HEAD, &w[4], &w[5], INNER, inner, false, &mut s.stack.gemm);
             gelu(inner);
