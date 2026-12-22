@@ -1,5 +1,4 @@
-// What the tests of aula-cloud (tests/cloud.spec.ts, tests/cloud-sign-in.spec.ts,
-// tests/cloud-git.spec.ts) use: a real Keycloak in
+// What the tests of aula-cloud (tests/cloud.spec.ts, tests/cloud-sign-in.spec.ts) use: a real Keycloak in
 // Docker (the realm of keycloak/), an install of the server of the Playwright project, a fake of aula's
 // CDN, a fake npm registry that has the packed aula, a fake GitHub that has the release of its program,
 // the sign-in of an MCP client at the OAuth server of the app, and the calls of the MCP server and of git.
@@ -9,7 +8,7 @@
 //   @beff/aula-cloud, `npm install`, `npx aula-cloud wrangler`. `wrangler dev` (cloud-dev.ts) runs it, with
 //   the local URLs in .dev.vars and its Containers in Docker.
 // - `image`: the Docker image of crates/aula-cloud-server (`pnpm build:cloud-image`), with a settings file
-//   and two volumes.
+//   and two volumes. The speech server of the voices is crates/phonon-native-en.
 //
 // The ports are fixed: the realm puts the app's URL in the audience of its tokens, and
 // both servers serve the app at http://localhost:8787. So the cloud projects of
@@ -20,16 +19,18 @@ import { createHash, randomBytes } from "node:crypto";
 import { once } from "node:events";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { copyFile, cp, mkdir, mkdtempDisposable, readFile, rename, writeFile } from "node:fs/promises";
-import { createServer, type Server } from "node:http";
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import process from "node:process";
+import { text as textOf } from "node:stream/consumers";
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { type BrowserContext, expect, test as base } from "@playwright/test";
 
 import { AULA } from "../aula-cli/test/program.ts";
+import { PROGRAM_TARGET } from "../dev-scripts/program-target.ts";
 
 export const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const REALMS = fileURLToPath(new URL("keycloak", import.meta.url));
@@ -111,6 +112,17 @@ interface Running extends AsyncDisposable {
   readonly log: () => string;
 }
 
+/** A sentence that a server asked its provider of voices to speak. */
+export interface SpeechCall {
+  /** The id of the cloud voice. */
+  readonly voice: string;
+  readonly text: string;
+}
+
+/** A word that no provider of voices of the tests speaks: `DevAI` of `aula-cloud wrangler --dev` has the
+ * same. */
+const UNSPOKEN = /xyzzy/i;
+
 /** `server`, whose output goes to the file `log` of the test's results when it stops. */
 const logged = (server: Running, log: string): Running => ({
   log: server.log,
@@ -166,6 +178,8 @@ interface Install extends AsyncDisposable {
   readonly state: LocalState;
   /** Starts the server on the data of the install. */
   start(): Promise<Running>;
+  /** Deploys the server again, as version `to` of aula-cloud in place of `from`. It runs. */
+  deploy(from: string, to: string): Promise<void>;
 }
 
 const objectsOf = (rows: readonly unknown[]): Record<string, unknown>[] =>
@@ -248,7 +262,7 @@ export async function installImage(
   app: string,
   issuer: string,
   limits: InstallLimits,
-  fakes: Fakes | null | undefined,
+  fakes: (Fakes & { readonly speech: string }) | null | undefined,
 ): Promise<Install> {
   const data = join(app, "data");
   const builds = join(app, "builds");
@@ -273,7 +287,7 @@ export async function installImage(
         language: "en",
         data: "/data",
         builds: "/builds",
-        speech: "http://127.0.0.1:8080",
+        speech: fakes?.speech ?? "http://127.0.0.1:9",
         limits,
         sources,
       },
@@ -292,21 +306,72 @@ export async function installImage(
     `${builds}:/builds`,
   ];
   const env = { ...process.env, OIDC_CLIENT_SECRET: CLIENT_SECRET };
+  // `docker run` gives the container the signal that stops it.
+  const container = () =>
+    started("docker", ["run", ...options, ...mounts, "aula-cloud"], { env }, "aula-cloud is ready", () => undefined);
+  let running: Running | null | undefined;
+  let before = "";
   return {
     state: volumesState(data, builds),
-    start: async () =>
-      logged(
-        // `docker run` gives the container the signal that stops it.
-        await started(
-          "docker",
-          ["run", ...options, ...mounts, "aula-cloud"],
-          { env },
-          "aula-cloud is ready",
-          () => undefined,
-        ),
+    start: async () => {
+      running = await container();
+      return logged(
+        {
+          log: () => before + (running?.log() ?? ""),
+          [Symbol.asyncDispose]: async () => running?.[Symbol.asyncDispose](),
+        },
         "aula-cloud.log",
-      ),
+      );
+    },
+    // The image of the new version: this one, with another version of the web app.
+    deploy: async (from, to) => {
+      const about = "/opt/aula-cloud/app.json";
+      const text = execFileSync("docker", ["run", "--rm", "--entrypoint", "cat", "aula-cloud", about], {
+        encoding: "utf8",
+      });
+      const next = text.replace(`"version":"${from}"`, `"version":"${to}"`);
+      if (next === text) throw new Error(`the image is not of aula-cloud ${from}`);
+      await writeFile(join(app, "app.json"), next);
+      mounts.push("-v", `${join(app, "app.json")}:${about}:ro`);
+      await running?.[Symbol.asyncDispose]();
+      before += running?.log() ?? "";
+      running = await container();
+    },
     [Symbol.asyncDispose]: () => Promise.resolve(),
+  };
+}
+
+/** The speech server of the voices of the image: phonon-native-en, behind a server that records each
+ * sentence and does not speak `UNSPOKEN`. Its files are in the asset cache. */
+async function speechServer(): Promise<{
+  url: string;
+  calls: SpeechCall[];
+  [Symbol.asyncDispose]: () => Promise<void>;
+}> {
+  const program = join(ROOT, "target", PROGRAM_TARGET, "release/phonon-native-en");
+  const phonon = await started(program, ["127.0.0.1:0", ASSETS], {}, "listening on ", () => undefined);
+  const origin = /listening on (\S+)/.exec(phonon.output)?.[1] ?? "";
+  const calls: SpeechCall[] = [];
+  const speak = async (request: IncomingMessage, response: ServerResponse) => {
+    const text = await textOf(request);
+    calls.push({ voice: `cloud-${new URL(request.url ?? "", origin).searchParams.get("voice") ?? ""}`, text });
+    if (UNSPOKEN.test(text)) {
+      response.writeHead(500).end(`the dev AI fails the text "${text}"`);
+      return;
+    }
+    const answer = await fetch(`${origin}${request.url ?? ""}`, { method: request.method ?? "GET", body: text });
+    response.writeHead(answer.status, { "Content-Type": answer.headers.get("content-type") ?? "text/plain" });
+    response.end(Buffer.from(await answer.arrayBuffer()));
+  };
+  const server = createServer((request, response) => void speak(request, response));
+  const { url, [Symbol.asyncDispose]: close } = await listening(server);
+  return {
+    url,
+    calls,
+    [Symbol.asyncDispose]: async () => {
+      await close();
+      await phonon[Symbol.asyncDispose]();
+    },
   };
 }
 
@@ -357,13 +422,15 @@ export async function listening(server: Server): Promise<{ url: string; [Symbol.
 }
 
 /** npm's registry of the cloud tests: it has the packed aula and CLI of this checkout at their version,
- * which npm does not have or has with other bytes. Each other request goes on to npm. */
+ * which npm does not have or has with other bytes, and the kit of the videos. Each other request goes on
+ * to npm. */
 export interface FakeNpm {
   readonly url: string;
   /** The paths requested, in order. */
   readonly requests: string[];
-  /** Publishes the package of the archive `tgz`. Gives its package.json. */
-  publish(tgz: string): Promise<object>;
+  /** Publishes the package of the archive `tgz`, as `version` when it has another one in its package.json.
+   * Gives its package.json. */
+  publish(tgz: string, version?: string | null | undefined): Promise<object>;
 }
 
 const NPM = "https://registry.npmjs.org";
@@ -373,6 +440,8 @@ async function fakeNpm(): Promise<{ npm: FakeNpm; [Symbol.asyncDispose]: () => P
   const requests: string[] = [];
   /** The answer of each path of the published packages. */
   const published = new Map<string, string | Uint8Array>();
+  /** The published versions of each package. */
+  const packages = new Map<string, Record<string, object>>();
   const server = createServer((request, response) => {
     const path = decodeURIComponent(request.url ?? "");
     requests.push(path);
@@ -381,30 +450,39 @@ async function fakeNpm(): Promise<{ npm: FakeNpm; [Symbol.asyncDispose]: () => P
       response.end(own);
       return;
     }
+    const versions = packages.get(path.slice(1));
     void fetch(`${NPM}${request.url ?? ""}`, { headers: { accept: request.headers.accept ?? "*/*" } }).then(
       async (answer) => {
+        const bytes = Buffer.from(await answer.arrayBuffer());
+        if (versions != null) {
+          // The versions of npm too: a repository can have a released aula.
+          const released: unknown = answer.ok
+            ? Reflect.get(Object(JSON.parse(bytes.toString("utf8"))), "versions")
+            : {};
+          const [latest] = Object.keys(versions);
+          const all = { ...Object(released), ...versions };
+          response.end(JSON.stringify({ name: path.slice(1), "dist-tags": { latest }, versions: all }));
+          return;
+        }
         response.writeHead(answer.status, { "Content-Type": answer.headers.get("content-type") ?? "text/plain" });
-        response.end(Buffer.from(await answer.arrayBuffer()));
+        response.end(bytes);
       },
     );
   });
   const { url, [Symbol.asyncDispose]: close } = await listening(server);
-  const publish = async (tgz: string): Promise<object> => {
+  const publish = async (tgz: string, as?: string | null | undefined): Promise<object> => {
     const manifest: unknown = JSON.parse(
       execFileSync("tar", ["-xOzf", tgz, "package/package.json"], { encoding: "utf8" }),
     );
     const bytes = await readFile(tgz);
     const name = String(Reflect.get(Object(manifest), "name"));
-    const version = String(Reflect.get(Object(manifest), "version"));
+    const version = as ?? String(Reflect.get(Object(manifest), "version"));
     const archive = `/${name}/-/${name.split("/").at(-1) ?? ""}-${version}.tgz`;
     const integrity = `sha512-${createHash("sha512").update(bytes).digest("base64")}`;
-    const answer = { ...Object(manifest), dist: { tarball: `${NPM}${archive}`, integrity } };
+    const answer = { ...Object(manifest), version, dist: { tarball: `${NPM}${archive}`, integrity } };
     published.set(archive, bytes);
     published.set(`/${name}/${version}`, JSON.stringify(answer));
-    published.set(
-      `/${name}`,
-      JSON.stringify({ name, "dist-tags": { latest: version }, versions: { [version]: answer } }),
-    );
+    packages.set(name, { ...packages.get(name), [version]: answer });
     return Object(manifest);
   };
   return { npm: { url, requests, publish }, [Symbol.asyncDispose]: close };
@@ -420,6 +498,9 @@ export interface FakeReleases {
 
 /** A version of aula that npm does not have, and whose program has other bytes than its release says. */
 export const BAD_PROGRAM = "99.0.1";
+
+/** The version of example-kit on the fake npm registry. */
+export const KIT_VERSION = "1.0.0";
 
 /** The archive of the program of aula `version`. */
 const archiveOf = (version: string): string => `aula-${version}-linux-x64.tar.gz`;
@@ -515,17 +596,25 @@ async function packCloud(folder: string): Promise<string> {
   return cloud;
 }
 
-/** Builds and packs @beff/aula and @beff/aula-cli into `folder`. No step changes a package.json of the
- * workspace: the other groups run next to the cloud tests. */
-async function packAula(folder: string): Promise<{ aula: string; cli: string }> {
+/** Builds and packs @beff/aula, @beff/aula-cli and example-kit into `folder`. No step changes a package.json of
+ * the workspace: the other groups run next to the cloud tests. */
+async function packPackages(folder: string): Promise<{ aula: string; cli: string; kit: string }> {
   const aula = join(folder, "aula.tgz");
   const cli = join(folder, "aula-cli.tgz");
+  const kit = join(folder, "example-kit.tgz");
   await Promise.all([
     runAsync("pnpm", ["--filter", "@beff/aula", "build"], ROOT),
     runAsync("node", ["packages/aula-cli/scripts/bundle.ts"], ROOT),
   ]);
-  await Promise.all([packPublished("aula", folder, aula), packPublished("aula-cli", folder, cli)]);
-  return { aula, cli };
+  const from = join(ROOT, "examples/example-kit");
+  const files = readdirSync(from).filter((file) => file.endsWith(".ts"));
+  const manifest = { name: "example-kit", version: KIT_VERSION, type: "module", exports: { ".": "./index.ts" } };
+  await Promise.all([
+    packPublished("aula", folder, aula),
+    packPublished("aula-cli", folder, cli),
+    packCopy(from, files, JSON.stringify(manifest), folder, kit),
+  ]);
+  return { aula, cli, kit };
 }
 
 /** The server that a project tests. */
@@ -544,8 +633,12 @@ export interface Cloud extends Fakes {
   readonly issuer: Promise<{ output: string }>;
   /** Makes an install of the server in the folder `app`. */
   install(app: string, limits: InstallLimits): Promise<Install>;
-  /** Builds and packs @beff/aula and @beff/aula-cli, for a root in git. */
-  aulaCli(): Promise<{ aula: string; cli: string }>;
+  /** The sentences that the voices of the image spoke so far. The Worker logs its calls. */
+  readonly speechCalls: readonly SpeechCall[];
+  /** Builds and packs what a repository in git installs: @beff/aula, @beff/aula-cli and example-kit. */
+  packages(): Promise<{ aula: string; cli: string; kit: string }>;
+  /** Packs @beff/aula-cli with only its package.json, with `version`. */
+  otherCli(manifest: object, version: string): Promise<string>;
 }
 
 /** The test of aula-cloud, with the fixture `cloud` of its worker: the server of the project, the fake
@@ -561,38 +654,33 @@ export const test = base.extend<object, { server: CloudServer; cloud: Cloud }>({
       await using host = await fakeHost();
       await using npm = await fakeNpm();
       await using github = await fakeReleases(folder.path);
+      await using speech = server === "image" ? await speechServer() : null;
       const fakes: Fakes = { host: host.host, npm: npm.npm, releases: github.releases };
       await use({
         ...fakes,
         server,
         issuer,
         install: (app, limits) =>
-          packed == null ? installImage(app, ISSUER, limits, fakes) : installWrangler(app, packed, limits, fakes),
-        aulaCli: () => packAula(folder.path),
+          packed == null
+            ? installImage(app, ISSUER, limits, speech == null ? null : { ...fakes, speech: speech.url })
+            : installWrangler(app, packed, limits, fakes),
+        speechCalls: speech?.calls ?? [],
+        packages: () => packPackages(folder.path),
+        otherCli: async (manifest, version) => {
+          await using empty = await mkdtempDisposable(join(folder.path, "cli-"));
+          const out = join(folder.path, `aula-cli-${createHash("sha256").update(version).digest("hex")}.tgz`);
+          // Not npm: it does not pack a version that is not x.y.z.
+          await mkdir(join(empty.path, "package"));
+          const bare = { ...manifest, version, bin: {}, dependencies: {}, peerDependencies: {} };
+          await writeFile(join(empty.path, "package/package.json"), JSON.stringify(bare));
+          await runAsync("tar", ["-czf", out, "package"], empty.path);
+          return out;
+        },
       });
     },
     { scope: "worker", timeout: 300_000 },
   ],
 });
-
-/** The last step of cloud.spec.ts that the image can do. Each pull request of its server moves it on. */
-const LAST_STEP = "with no project, the home page says what a project is, and New project asks for a name";
-
-/** Runs a step of the long test of cloud.spec.ts. */
-export type Step = (title: string, body: () => Promise<void>) => Promise<void>;
-
-/** Runs the long test `body`, one spec for both servers: on the image, it ends after LAST_STEP. */
-export async function inSteps(server: CloudServer, body: (step: Step) => Promise<void>): Promise<void> {
-  const end = new Error(`the image does no step after "${LAST_STEP}"`);
-  try {
-    await body(async (title, work) => {
-      await test.step(title, work);
-      if (server === "image" && title === LAST_STEP) throw end;
-    });
-  } catch (error) {
-    if (error !== end) throw error;
-  }
-}
 
 /** The Wrangler config that `npx aula-cloud wrangler` writes in an install. */
 const GENERATED_CONFIG = ".aula-cloud/wrangler.jsonc";
@@ -663,6 +751,10 @@ async function writeWrangler(app: string): Promise<void> {
   await writeFile(join(app, GENERATED_CONFIG), named);
 }
 
+/** The constant of the Inertia version `semver` in the bundled worker.js of @beff/aula-cloud
+ * (cloudVersion of aula-cloud-worker's inertia.ts). */
+const versionInWorker = (semver: string): string => `var cloudVersion = () => ${JSON.stringify(semver)};`;
+
 /** An install in `app`, as a company makes it: a copy of example/ of @beff/aula-cloud, with
  * `cloud` (the packed @beff/aula-cloud) in place of the one on npm, after `npm install` and `npx
  * aula-cloud wrangler`, the tables of the local D1 database, and the .dev.vars of `wrangler dev`.
@@ -684,7 +776,18 @@ async function installWrangler(app: string, cloud: string, limits: InstallLimits
   const local = ["--local", "--persist-to", ".wrangler/state", "--config", GENERATED_CONFIG];
   run("npx", ["wrangler", "d1", "migrations", "apply", "DB", ...local], app);
   const state = await wranglerState(app);
-  return { state, start: () => wranglerDev(app, fakes), [Symbol.asyncDispose]: state[Symbol.asyncDispose] };
+  return {
+    state,
+    start: () => wranglerDev(app, fakes),
+    // `wrangler dev` loads the Worker again when its file changes.
+    deploy: async (from, to) => {
+      const file = join(app, "node_modules/@beff/aula-cloud/dist/worker.js");
+      const code = await readFile(file, "utf8");
+      expect(code.split(versionInWorker(from)).length - 1).toBe(1);
+      await writeFile(file, code.replace(versionInWorker(from), versionInWorker(to)));
+    },
+    [Symbol.asyncDispose]: state[Symbol.asyncDispose],
+  };
 }
 
 /** aula's asset cache (`AULA_CACHE`, or ~/.cache/aula/assets): CI keeps it between runs. */

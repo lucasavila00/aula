@@ -295,6 +295,10 @@ impl Server {
     }
 
     fn passed(&self, build: &Build) -> io::Result<Option<Passed>> {
+        // The database says how a build ended.
+        if build.site.is_none() {
+            return Ok(None);
+        }
         let Some(BuildResult { end: End::Passed { videos, .. }, .. }) = self.result(build)? else {
             return Ok(None);
         };

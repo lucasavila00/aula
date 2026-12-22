@@ -16,7 +16,7 @@ use tokio::task::spawn_blocking;
 use url::Url;
 
 use crate::steps::within;
-use crate::{Failure, Install, Step};
+use crate::{Failure, Install, State, Step};
 
 /// The most time of the download.
 const TIME: Duration = Duration::from_secs(90);
@@ -36,8 +36,14 @@ async fn get(install: &Install, version: &str, work: &Path, program: &Path) -> R
     let file = |name: &str| {
         Url::parse(&format!("{}v{version}/{name}", install.releases)).map_err(Failure::stopped)
     };
+    let none = |failure: Failure| match failure.state {
+        State::Failed => {
+            Failure::failed(format!("aula {version} has no program: {}", failure.errors))
+        }
+        State::Stopped => failure,
+    };
     let sums = work.join("SHA256SUMS");
-    download(&install.http, &file("SHA256SUMS")?, &sums, |_| ()).await?;
+    download(&install.http, &file("SHA256SUMS")?, &sums, |_| ()).await.map_err(none)?;
     let sums = std::fs::read_to_string(sums)?;
     let mut lines = sums.lines().filter_map(|line| line.split_once("  "));
     let Some((wanted, _)) = lines.find(|(_, file)| *file == name) else {
@@ -45,7 +51,9 @@ async fn get(install: &Install, version: &str, work: &Path, program: &Path) -> R
     };
     let archive = work.join(&name);
     let mut hash = Sha256::new();
-    download(&install.http, &file(&name)?, &archive, |bytes| hash.update(bytes)).await?;
+    download(&install.http, &file(&name)?, &archive, |bytes| hash.update(bytes))
+        .await
+        .map_err(none)?;
     if format!("{:x}", hash.finalize()) != wanted {
         return Err(Failure::failed(format!(
             "{name} of the release of aula {version} does not have its SHA-256"
