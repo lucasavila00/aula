@@ -65,9 +65,11 @@
 // position of the command.
 //
 // When the timeline moves (a chapter before the position is drawn, or an edit), the position keeps
-// its place in its chapter, and the worklet moves with it. An edit that changes a sample that the
-// worklet can play makes a new generation of its timeline: it cross-fades to it (feed.ts). A new
-// picture alone never touches the sound. The audio of a chapter before the position (its last
+// its place in its chapter, and the worklet moves with it. The asked start of the video (`start` of
+// `choose`) is a time of the video, not a place in a chapter: until the sound plays, the viewer
+// seeks or the build ends, the position stays at that time when the timeline moves. An edit that
+// changes a sample that the worklet can play makes a new generation of its timeline: it cross-fades
+// to it (feed.ts). A new picture alone never touches the sound. The audio of a chapter before the position (its last
 // second, under the next chapter) plays to its end when the build drops that chapter.
 //
 // No sound starts or stops at full level: that is an audible click. The worklet's gain rises from
@@ -314,7 +316,8 @@ const transcriptOf = (current: Video): Transcribed[] =>
 /** The video being watched: its name, the build's timeline and, per drawn chapter (by index), its
  * picture and its sounds. */
 interface Video {
-  /** The video second where the video starts, until its timeline has it. */
+  /** The video second where the video starts, until its sound plays, the viewer seeks or the build
+   * ends. Null after that, and with no asked start. */
   start: number | null | undefined;
   name: string;
   /** The build's video timeline: the times of the chapters, of their cues and of their clips. */
@@ -562,6 +565,8 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View, strin
     state = next(old, event);
     // The waits for speech of this video count for the button of a slow voice.
     watching = watch(watching, { type: "step", video: current.name, state, now: capabilities.audio.now() });
+    // The asked start counts until the sound plays or the video ends there.
+    if (state.kind === "playing" || state.kind === "ended") current.start = null;
     // The sound follows the state: it stops when playback stops, and it plays from the position of
     // each new start. A stall and a new state of the build do not start it again: the worklet
     // plays on when the ready part grows.
@@ -613,6 +618,12 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View, strin
   /** Sends a click to the state; nothing before a video is chosen. */
   const click = (event: (facts: Facts) => Event): void => {
     if (video) dispatch(video, event(facts(video)));
+  };
+
+  /** Sends a seek of the viewer to the state: the asked start of the video does not count any more. */
+  const seek = (type: "seek" | "chapter", to: number): void => {
+    if (video) video.start = null;
+    click((known) => ({ type, to, facts: known }));
   };
 
   /** Shows the frame of video second `now`, or nothing while its chapter is not drawn. A clip plays
@@ -730,11 +741,12 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View, strin
     view.transcript(transcriptOf(current));
     view.article(current.paragraphs, current.markdown);
     refresh(current, speed);
-    // The timeline is long enough for the asked start (or the build ended): the video goes there.
-    if (current.start != null && (current.duration >= current.start || !current.building)) {
-      const to = current.start;
-      current.start = null;
-      dispatch(current, { type: "seek", to, facts: facts(current) });
+    // The video goes to its asked start, and goes there again after each move of the timeline. A
+    // start after the end of the video is its end.
+    if (current.start != null && (current.chapters.length > 0 || !current.building)) {
+      const to = Math.min(current.start, current.duration);
+      if (!current.building) current.start = null;
+      if (position() !== to) dispatch(current, { type: "seek", to, facts: facts(current) });
     }
     if (build.errors.length > 0) {
       const missing = build.errors.find((d) => d.code === NOT_LISTED_CODE);
@@ -797,10 +809,10 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View, strin
       click((known) => ({ type: "pause", facts: known }));
     },
     seek: (to) => {
-      click((known) => ({ type: "seek", to, facts: known }));
+      seek("seek", to);
     },
     chapter: (to) => {
-      click((known) => ({ type: "chapter", to, facts: known }));
+      seek("chapter", to);
     },
     position: () => video?.start ?? position(),
     plays: () => wants(state),

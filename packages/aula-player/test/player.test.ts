@@ -889,6 +889,47 @@ describe("the player", () => {
     expect(player.tick()?.playback).toBe("playing");
   });
 
+  test("a video with a start stays at that time when a chapter before it gets its length, until the viewer seeks", async () => {
+    await using _run = await videoRun(await nodeEngine());
+    const { player, publish, timeline, seeks } = setup();
+    player.choose("a", false, 5);
+    publish(timeline([4, 4], [null, null], true, null, 1));
+    expect(player.tick()).toMatchObject({ now: 5, playback: "paused" });
+    // The drawing of the first chapter is shorter than its estimate.
+    publish(timeline([3.5, 4], [done(3.5, 0), null], true, null, 1));
+    expect(player.tick()).toMatchObject({ now: 5, playback: "paused" });
+    expect(seeks.at(-1)).toEqual({ chapter: 1, seconds: 1.5 });
+    // The place of a seek is in its chapter: it moves with the chapter.
+    player.seek(6);
+    publish(timeline([4, 4], [done(4, 1), null], true, null, 1));
+    expect(player.tick()).toMatchObject({ now: 6.5, playback: "paused" });
+  });
+
+  test("a video with a start plays from that time when a chapter before it gets its length first, then the position keeps its place in its chapter", async () => {
+    await using _run = await videoRun(await nodeEngine());
+    const { player, publish, timeline, plays } = setup();
+    player.choose("a", true, 5);
+    publish(timeline([4, 4], [null, null], true, null, 1));
+    publish(timeline([3.5, 4], [done(3.5, 0), null], true, null, 1));
+    publish(timeline([3.5, 4], [done(3.5, 0), done(4, 0)], true, null, 1));
+    expect(plays()).toEqual([5]);
+    publish(timeline([4, 4], [done(4, 1), done(4, 0)], true, null, 1));
+    expect(player.tick()).toMatchObject({ now: 5.5, playback: "playing" });
+    expect(plays()).toEqual([5]);
+  });
+
+  test("a start after the end of the video is its end, and a play from there starts the video again", async () => {
+    await using _run = await videoRun(await nodeEngine());
+    const { player, publish, timeline, plays } = setup();
+    player.choose("a", true, 7.8);
+    publish(timeline([4, 4], [null, null], true, null, 1));
+    publish(timeline([4, 3.5], [null, done(3.5, 0)], true, null, 1));
+    expect(player.tick()).toMatchObject({ now: 7.5, playback: "ended" });
+    player.play();
+    publish(timeline([4, 3.5], [done(4, 0), done(3.5, 0)], true, null, 1));
+    expect(plays()).toEqual([0]);
+  });
+
   test("a chosen video is starting until its first sound, then playing; a later wait stays playing", async () => {
     await using _run = await videoRun(await nodeEngine());
     const { player, publish, timeline, plays } = setup();
