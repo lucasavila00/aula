@@ -80,9 +80,9 @@
 //!
 //! ## Work on this crate
 //!
-//! `pnpm test build-host` runs the tests. It needs `pnpm install`: the tests compare the speech that the
-//! isolate makes with that of the Node CLI. Cargo downloads the prebuilt library of V8
-//! (40 MB) on the first build.
+//! `pnpm test build-host` runs the tests. It needs `pnpm install`: the tests compare the commands and the
+//! speech of the isolate with those of the Node CLI. Cargo downloads the prebuilt library of V8 (40 MB)
+//! on the first build.
 
 mod files;
 mod host;
