@@ -71,6 +71,10 @@ For each HTTP request, make a `Request` and call `Inertia::fetch`. It gives `Non
 that is no page and no action. `Inertia::reply` answers these requests: with `failure`, or with `page_here`
 for a page that has no path in the declaration.
 
+A declaration with many pages can have its handlers in a struct: a `PageHandler` for each page and an
+`ActionHandler` for each action. The functions `page_handler` and `action_handler` make them. A missing
+handler is then an error of the compiler.
+
 ## The types
 
 | Type | Fields |

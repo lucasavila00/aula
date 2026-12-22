@@ -9,7 +9,6 @@
     "./playlist": "./src/playlist.tsx",
     "./page-header": "./src/page-header.tsx",
     "./surface": "./src/surface.ts",
-    "./data": "./src/parsers.ts",
     "./kumo": "./src/kumo.ts",
     "./crash": "./src/crash.ts",
     "./crash-screen": "./src/crash-screen.tsx",
@@ -17,15 +16,14 @@
     "./icon": "./src/icon.tsx"
   },
   "scripts": {
-    "prepare": "beff -p beff.json && node scripts/css.ts",
-    "build:parsers": "beff -p beff.json",
+    "prepare": "node scripts/css.ts",
     "build:css": "node scripts/css.ts",
     "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo && tsc --noEmit -p tsconfig.scripts.json"
   },
   "dependencies": {
-    "@beff/client": "^1.0.1",
     "@cloudflare/kumo": "2.22.0",
     "@phosphor-icons/react": "2.1.10",
+    "aula-cloud-core": "workspace:*",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

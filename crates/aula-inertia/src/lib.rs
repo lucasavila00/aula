@@ -67,6 +67,10 @@
 //! that is no page and no action. `Inertia::reply` answers these requests: with `failure`, or with `page_here`
 //! for a page that has no path in the declaration.
 //!
+//! A declaration with many pages can have its handlers in a struct: a `PageHandler` for each page and an
+//! `ActionHandler` for each action. The functions `page_handler` and `action_handler` make them. A missing
+//! handler is then an error of the compiler.
+//!
 //! # The types
 //!
 //! | Type | Fields |
@@ -93,4 +97,4 @@ mod server;
 pub use page::Props;
 pub use path::{Action, Page};
 pub use reply::{Fault, Reply, away, failure, page_at, page_here, redirect};
-pub use server::{App, Inertia, Request};
+pub use server::{ActionHandler, App, Inertia, PageHandler, Request, action_handler, page_handler};
