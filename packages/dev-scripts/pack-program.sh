@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # `bash packages/dev-scripts/pack-program.sh <folder>`: builds the aula program of a release for the
 # system that it runs on (`pnpm build:aula`), and packs it into <folder> as
-# aula-<version>-<linux|macos>-<x64|arm64>.tar.gz, with one file in it: aula-<version>. Then it unpacks
+# aula-<version>-<linux-x64|linux-arm64|macos-arm64>.tar.gz, with one file in it: aula-<version>. Then it unpacks
 # the program as a person does, and starts it.
 # .github/workflows/program.yml runs it on each system.
 set -euo pipefail
@@ -18,7 +18,6 @@ cd "$root"
 case "$(uname -sm)" in
   "Linux x86_64") system=linux-x64 ;;
   "Linux aarch64") system=linux-arm64 ;;
-  "Darwin x86_64") system=macos-x64 ;;
   "Darwin arm64") system=macos-arm64 ;;
   *)
     echo "pack-program.sh: aula has no program for $(uname -sm)" >&2

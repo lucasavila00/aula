@@ -28,8 +28,6 @@ runs:
         b983a214c4ae807bb3cf733ac77f252c2c21f00ec32fd145036dc429db21021f  src_binding_release_x86_64-unknown-linux-musl.rs
         7ce87b62fb255d922c232852517847ee990b8f7d232299f54b45c854306e4edf  librusty_v8_release_aarch64-unknown-linux-musl.a.gz
         b983a214c4ae807bb3cf733ac77f252c2c21f00ec32fd145036dc429db21021f  src_binding_release_aarch64-unknown-linux-musl.rs
-        7df8397d1e516232b0d773368c346f9d1e242bc6819a1304391d3e565708e603  librusty_v8_release_x86_64-apple-darwin.a.gz
-        9dc8fb82f9bc3b815396f4a0a59755aa3600192df0602167de801cad2c007506  src_binding_release_x86_64-apple-darwin.rs
         f122dc10a7007ed2f7473c3f99abef18d728f78b12bbc110ebf3254bd5d21985  librusty_v8_release_aarch64-apple-darwin.a.gz
         9dc8fb82f9bc3b815396f4a0a59755aa3600192df0602167de801cad2c007506  src_binding_release_aarch64-apple-darwin.rs
         SUMS

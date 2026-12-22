@@ -31,9 +31,9 @@ that this crate reads.
 | System | CPU | The oldest version |
 | --- | --- | --- |
 | Linux | x64, arm64 | Each distribution: the program is static, with musl in it |
-| macOS | x64, arm64 | macOS 13 |
+| macOS | arm64 | macOS 15 |
 
-There is no program for Windows: WSL runs the Linux one.
+There is no program for Windows (WSL runs the Linux one) and none for a Mac with an Intel processor.
 `packages/dev-scripts/pack-program.sh` builds the program of a release for its system, and CI runs the
 tests of this crate and of `aula-build` on each system.
 

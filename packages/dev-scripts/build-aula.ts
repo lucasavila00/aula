@@ -14,8 +14,8 @@ const root = fileURLToPath(new URL("../..", import.meta.url));
 const env = {
   ...process.env,
   ...cargoEnv(root, process.env),
-  // The oldest macOS of the program: that of the library of V8. Linux does not read it.
-  MACOSX_DEPLOYMENT_TARGET: "13.0",
+  // The oldest macOS of the program: the one that CI tests. Linux does not read it.
+  MACOSX_DEPLOYMENT_TARGET: "15.0",
 };
 for (const [command, args] of [
   ["pnpm", ["--silent", "build:bare"]],

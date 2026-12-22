@@ -128,8 +128,9 @@ of the system, and kills the process at the deadline.
 
 ### Systems
 
-The crate works on Linux and macOS, on x64 and arm64: V8 has a prebuilt library for each one. On Linux
-its target is musl (`packages/dev-scripts/program-target.ts`). The frames of two systems can differ by the rounding of a colour.
+The crate works on Linux (x64 and arm64) and macOS (arm64): V8 has a prebuilt library for each
+one. On Linux its target is musl (`packages/dev-scripts/program-target.ts`). The frames of two
+systems can differ by the rounding of a colour.
 
 ### Work on this crate
 

@@ -1,9 +1,9 @@
 name: aula program
 
 # The aula program of a release, built one time for a run, for each system of `systems`: linux-x64,
-# linux-arm64, macos-x64 and macos-arm64. Each job builds the program on its own system, packs it and
+# linux-arm64 and macos-arm64. Each job builds the program on its own system, packs it and
 # starts it (packages/dev-scripts/pack-program.sh), and gives the artifact `program-<system>`. The jobs of a
-# workflow that calls this one get the program with .github/actions/program. publish.yml puts the four
+# workflow that calls this one get the program with .github/actions/program. publish.yml puts the three
 # in the release.
 on:
   workflow_call:
@@ -19,8 +19,8 @@ permissions:
 jobs:
   program:
     name: ${{ matrix.system }}
-    # The oldest macOS that GitHub has: the program is for macOS 13 and later.
-    runs-on: ${{ fromJSON('{"linux-x64":"ubuntu-24.04","linux-arm64":"ubuntu-24.04-arm","macos-x64":"macos-15-intel","macos-arm64":"macos-15"}')[matrix.system] }}
+    # macOS 15 is the oldest macOS of the program (packages/dev-scripts/build-aula.ts).
+    runs-on: ${{ fromJSON('{"linux-x64":"ubuntu-24.04","linux-arm64":"ubuntu-24.04-arm","macos-arm64":"macos-15"}')[matrix.system] }}
     timeout-minutes: 10
     strategy:
       matrix:

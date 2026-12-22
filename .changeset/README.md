@@ -31,7 +31,7 @@ The files of a GitHub release:
 
 | File | What is in it |
 | --- | --- |
-| `aula-<version>-<linux or macos>-<x64 or arm64>.tar.gz` | One executable file, `aula-<version>` |
+| `aula-<version>-<system>.tar.gz`, where the system is `linux-x64`, `linux-arm64` or `macos-arm64` | One executable file, `aula-<version>` |
 | `SHA256SUMS` | The SHA-256 of each `.tar.gz` file, as `sha256sum` writes it |
 
 `packages/dev-scripts/pack-check.sh` builds, packs and checks the four tarballs: no tests or sources, the changelogs, the licenses, an install with an example kit, version skew, the types and `wrangler deploy --dry-run` of the example install of aula-cloud. CI's lint job runs it on each PR.

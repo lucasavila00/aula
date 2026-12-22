@@ -1,6 +1,6 @@
 name: Publish to npm
 
-# A pushed tag `v<version>` (for example `v0.49.0`) makes the whole release: the four programs on GitHub
+# A pushed tag `v<version>` (for example `v0.49.0`) makes the whole release: the three programs on GitHub
 # Releases and the four packages on npm, at the versions in the tagged commit. Refer to
 # .changeset/README.md. The jobs run in order, and the first one that fails stops the release. The npm
 # trusted publisher uses the name of this file.
@@ -30,7 +30,7 @@ jobs:
     needs: check
     uses: ./.github/workflows/program.yml
     with:
-      systems: '["linux-x64", "linux-arm64", "macos-x64", "macos-arm64"]'
+      systems: '["linux-x64", "linux-arm64", "macos-arm64"]'
 
   # Build, pack and check the four npm packages (packages/dev-scripts/pack-check.sh), with the program of
   # this release on the PATH. CI runs the same script on each pull request.
@@ -91,11 +91,11 @@ jobs:
         with:
           name: packages
           path: packages
-      - name: Write the checksums of the four programs
+      - name: Write the checksums of the three programs
         working-directory: programs
         run: |
           version=${GITHUB_REF_NAME#v}
-          sha256sum "aula-$version"-{linux,macos}-{x64,arm64}.tar.gz > SHA256SUMS
+          sha256sum "aula-$version"-{linux-x64,linux-arm64,macos-arm64}.tar.gz > SHA256SUMS
           cat SHA256SUMS
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
