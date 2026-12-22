@@ -30,6 +30,8 @@ pub struct WebApp {
     pub commit: String,
     /// The HTML document of a page, with `<!--page-->` at the place of its data.
     pub document: String,
+    /// The HTML of the cards of the tool `show`.
+    pub card: String,
 }
 
 impl WebApp {

@@ -54,7 +54,7 @@ const previewConfig = fileURLToPath(new URL("vite-preview.config.ts", import.met
 //   app builds in Containers, plays the links and publishes it. It is one of the first groups: the
 //   slowest.
 // - "cloud-server": the same spec on the Docker image of the server in Rust (`pnpm build:cloud-image`), and
-//   cloud-sign-in.spec.ts, the sign-in of that server.
+//   cloud-sign-in.spec.ts and cloud-git.spec.ts, the sign-in and the git of that server.
 // - "base": the site of fixtures/series, served under a base path (`--base`). routes.spec.ts
 //   opens the URL of each video, and moves back and forward between the list and the videos;
 //   deep-links.spec.ts opens the links to a chapter and a time.

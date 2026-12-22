@@ -62,7 +62,7 @@ export const GROUPS: readonly Group[] = [
     name: "cloud-server",
     packages: ["packages/aula-cloud-client", "packages/aula-cloud-core"],
     workers: 1,
-    testMatch: ["cloud.spec.ts", "cloud-sign-in.spec.ts"],
+    testMatch: ["cloud.spec.ts", "cloud-sign-in.spec.ts", "cloud-git.spec.ts"],
   },
   {
     name: "player",

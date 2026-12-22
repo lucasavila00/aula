@@ -1,0 +1,230 @@
+//! The cards of the videos in a chat (MCP Apps): what the tools `show` and `watch` answer.
+//!
+//! `show` gives a card for each link, and its line of text for the agent. A click on Play in a card calls
+//! `watch`: the URL of the player, and the video with a token of one hour. The view of the cards is
+//! `packages/aula-cloud-client/src/card.ts`, and `packages/aula-cloud-core` has the types of the two.
+
+use std::collections::BTreeSet;
+
+use aula_cloud_build::CONTRACT;
+use aula_git_server::{CommitId, RepositoryId};
+use serde_json::{Value, json};
+use url::Url;
+
+use crate::answer::Failure;
+use crate::grants::card_url;
+use crate::pages::changes::base_of;
+use crate::pages::view::{Project, behind};
+use crate::players;
+use crate::records::{current, name_of, newest};
+use crate::server::Server;
+use crate::stored::{End, Site};
+
+/// The most links of one call: a larger result may not reach the view.
+pub const MOST: usize = 8;
+
+/// What a tool answers: its text, and its data for the view.
+pub struct Told {
+    pub text: String,
+    pub data: Value,
+}
+
+/// A link of a video of this app.
+struct Linked {
+    repository: RepositoryId,
+    /// `None` for a link of `main`.
+    commit: Option<CommitId>,
+    /// The video in its site. Empty for the video at the top.
+    video: String,
+    state: State,
+}
+
+/// The state of the build of a link.
+enum State {
+    Ready { id: String, site: Site },
+    Loading,
+    Error,
+}
+
+/// The cards of `links`, or why some of them are no video.
+pub async fn show(server: &Server, links: &[String]) -> Result<Result<Told, String>, Failure> {
+    if !(1..=MOST).contains(&links.len()) {
+        return Ok(Err(format!("show takes 1 to {MOST} links, not {}", links.len())));
+    }
+    let (mut cards, mut lines, mut refused) = (Vec::new(), Vec::new(), Vec::new());
+    for link in links {
+        match read(server, link).await? {
+            Ok(linked) => {
+                let Told { text, data } = card(server, link, linked).await?;
+                lines.push(text);
+                cards.push(data);
+            }
+            Err(why) => refused.push(why),
+        }
+    }
+    if !refused.is_empty() {
+        return Ok(Err(refused.join("\n")));
+    }
+    Ok(Ok(Told { text: lines.join("\n"), data: json!({ "cards": cards }) }))
+}
+
+/// What plays the video of `link` in its card, or the state of its build.
+pub async fn watch(server: &Server, link: &str) -> Result<Result<Told, String>, Failure> {
+    let linked = match read(server, link).await? {
+        Ok(linked) => linked,
+        Err(why) => return Ok(Err(why)),
+    };
+    let (id, site) = match linked.state {
+        State::Ready { id, site } => (id, site),
+        State::Loading => return Ok(Ok(state("loading"))),
+        State::Error => return Ok(Ok(state("error"))),
+    };
+    let Some(video) = site.video(&linked.video) else {
+        return Err(format!("the site {id} has no video {}", linked.video).into());
+    };
+    let player = players::lite(&server.files, &site.aula)?;
+    let player = format!("{}/aula-npm/{}/{player}", server.settings.media.url, site.aula);
+    let (site, page) = (card_url(server, &id, "")?, &video.page);
+    Ok(Ok(Told {
+        text: format!("{site}{page}\n{player}"),
+        data: json!({
+            "state": "ready",
+            "player": player,
+            "start": { "contract": CONTRACT, "site": site, "video": video.id, "page": page },
+        }),
+    }))
+}
+
+fn state(state: &str) -> Told {
+    Told { text: state.to_owned(), data: json!({ "state": state }) }
+}
+
+/// Reads a link, or says why it is not one of a video. A link whose build runs or failed is one: its card
+/// says so.
+async fn read(server: &Server, link: &str) -> Result<Result<Linked, String>, Failure> {
+    let app = &server.settings.app;
+    let no = |why: String| Ok(Err(format!("{link} {why}")));
+    let url = Url::parse(link).ok().filter(|url| {
+        let more = [url.query(), url.fragment()];
+        url.origin() == app.root.origin() && more.into_iter().flatten().all(str::is_empty)
+    });
+    let Some(url) = url else {
+        return no(format!(
+            "is not a link of this app: give a link of a video that list gave ({}/…)",
+            app.url
+        ));
+    };
+    let Some((repository, commit, video)) = parts(url.path()) else {
+        return no("is not a link of a video of this app".to_owned());
+    };
+    if server.archived().await?.contains(repository.as_str()) {
+        return no(format!("is no video: the repository {repository} is archived"));
+    }
+    let at = match &commit {
+        Some(commit) => Some(commit.clone()),
+        None => {
+            let project = server.project(&repository, String::new())?;
+            project.and_then(|project| project.refs.main().cloned())
+        }
+    };
+    let Some(at) = at else {
+        return no(format!("is no video: {repository} has no published video"));
+    };
+    let builds = server.builds_of(repository.as_str(), at.as_str()).await?;
+    let state = if let Some(build) = current(&builds) {
+        let result = server.result(build)?.map(|result| result.end);
+        let (Some(End::Passed { site: id, videos, .. }), Some(site)) =
+            (result, server.site(build)?)
+        else {
+            return Err(format!("the build {} passed, and has no site", build.id).into());
+        };
+        if !videos.iter().any(|one| one == video) {
+            return no(format!("is no video: the build of {at} has no video {video}"));
+        }
+        State::Ready { id, site }
+    } else if newest(&builds).is_none_or(|build| build.is_active()) {
+        State::Loading
+    } else {
+        State::Error
+    };
+    let video = video.to_owned();
+    Ok(Ok(Linked { repository, commit, video, state }))
+}
+
+/// `/r/<repository>/@<commit>/<video>/`, with no commit for `main` and no video for the one at the top.
+fn parts(path: &str) -> Option<(RepositoryId, Option<CommitId>, &str)> {
+    let (repository, rest) = path.strip_prefix("/r/")?.split_once('/')?;
+    let (commit, rest) = match rest.strip_prefix('@') {
+        Some(rest) => {
+            let (commit, rest) = rest.split_once('/')?;
+            (Some(CommitId::parse(commit)?), rest)
+        }
+        None => (None, rest),
+    };
+    let video = if rest.is_empty() { "" } else { rest.strip_suffix('/')? };
+    let whole = !video.contains('/') && (rest.is_empty() || !video.is_empty());
+    whole.then_some((RepositoryId::parse(repository)?, commit, video))
+}
+
+/// The card of a link. Its line has the ids of git, which the card does not show.
+async fn card(server: &Server, link: &str, linked: Linked) -> Result<Told, Failure> {
+    let Linked { repository, commit, video, state } = linked;
+    let id = repository.as_str();
+    let name = name_of(&server.repository_names().await?, id);
+    let site = match &state {
+        State::Ready { site, .. } => Some(site),
+        State::Loading | State::Error => None,
+    };
+    let title = match site.and_then(|site| site.video(&video)) {
+        Some(video) => &video.title,
+        None if video.is_empty() => &name,
+        None => &video,
+    };
+    let Some(commit) = commit else {
+        return Ok(Told {
+            text: format!("{title} ({name}, published): {link}"),
+            data: json!({
+                "kind": "main", "link": link, "title": title,
+                "repository": id, "repositoryName": name,
+            }),
+        });
+    };
+    let project = server.project(&repository, name.clone())?;
+    let branches = match &project {
+        Some(project) => branches_at(project, &commit),
+        None => Vec::new(),
+    };
+    let base = match &project {
+        Some(project) => base_of(project, &project.versions()?, commit.as_str())?,
+        None => None,
+    };
+    let names = server.draft_names(id).await?;
+    let mut known = BTreeSet::new();
+    let mut drafts: Vec<_> = branches.iter().map(|branch| name_of(&names, branch)).collect();
+    // Two drafts can have one name.
+    drafts.retain(|name| known.insert(name.clone()));
+    let behind = behind(server, site);
+    let state = if branches.is_empty() {
+        "not published".to_owned()
+    } else {
+        branches.iter().map(|branch| format!("draft {branch}")).collect::<Vec<_>>().join(", ")
+    };
+    let base = base.as_deref().unwrap_or("none");
+    let warning = behind.as_ref().map(|behind| format!("\n{behind}")).unwrap_or_default();
+    Ok(Told {
+        text: format!("{title} ({name} · {state} · base {base}): {link}{warning}"),
+        data: json!({
+            "kind": "commit", "link": link, "title": title,
+            "repository": id, "repositoryName": name, "drafts": drafts, "behind": behind,
+        }),
+    })
+}
+
+/// The drafts whose head is `commit`, by name.
+fn branches_at<'a>(project: &'a Project, commit: &CommitId) -> Vec<&'a str> {
+    let heads = project.refs.branches();
+    let at = heads.filter(|(branch, head)| *branch != "main" && *head == commit);
+    let mut branches: Vec<_> = at.map(|(branch, _)| branch).collect();
+    branches.sort_unstable();
+    branches
+}

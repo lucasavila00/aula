@@ -2,6 +2,7 @@
 
 use std::io;
 
+use aula_cloud_build::Root;
 use aula_inertia::{Reply, Request};
 
 use super::WebApp;
@@ -78,7 +79,11 @@ fn series_of(server: &Server, build: &Build) -> io::Result<Published> {
             .collect(),
     });
     Ok(Published {
-        kind: site.root,
+        kind: match site.root {
+            Root::Video => SiteRoot::Video,
+            Root::Series => SiteRoot::Series,
+            Root::Library => SiteRoot::Library,
+        },
         series: series.filter(|series| !series.videos.is_empty()).collect(),
     })
 }

@@ -5,9 +5,9 @@
 
 mod actions;
 mod builds;
-mod changes;
+pub mod changes;
 mod code;
-mod drafts;
+pub mod drafts;
 mod history;
 mod projects;
 pub mod props;
@@ -39,7 +39,7 @@ pub struct WebApp {
 }
 
 /// The pages and the actions, each with its handler.
-static PAGES: LazyLock<Inertia<WebApp>> = LazyLock::new(|| {
+pub static PAGES: LazyLock<Inertia<WebApp>> = LazyLock::new(|| {
     Inertia::new()
         .page(props::VIDEOS, projects::videos)
         .page(props::REPOSITORY, projects::repository)
@@ -65,6 +65,8 @@ static PAGES: LazyLock<Inertia<WebApp>> = LazyLock::new(|| {
         .action(actions::ARCHIVE, actions::archive)
         .action(actions::RENAME_DRAFT, actions::rename_draft)
         .action(actions::CLOSE, actions::close)
+        .action(actions::PUBLISH, actions::publish)
+        .action(actions::RETRY, actions::retry)
         .action(actions::CODE_MODE, actions::code_mode)
         .action(session::SIGN_OUT, session::sign_out)
 });

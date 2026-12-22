@@ -12,7 +12,7 @@ use gix::object::Kind;
 use gix::object::tree::EntryKind;
 use gix::objs::{CommitRef, TreeRef};
 
-use crate::git::{BRANCH, MAIN};
+use crate::git::{BRANCH, Git, MAIN};
 use crate::ids::{CommitId, RepositoryId};
 use crate::repositories::Repositories;
 
@@ -246,6 +246,16 @@ impl Repository {
             }
         }
         Ok(commits)
+    }
+
+    /// The first new commit of the draft `draft`: the oldest one along its first parents that no other
+    /// branch has, or its head when each branch has it. It runs git.
+    pub fn first_new(&self, draft: &str) -> io::Result<Option<Commit>> {
+        let Some(head) = self.refs()?.branch(draft).cloned() else { return Ok(None) };
+        let other = format!("--exclude={draft}");
+        let args = ["rev-list", "--first-parent", "--reverse", head.as_str(), "--not", &other];
+        let new = Git::In(&self.folder).run(&[&args[..], &["--branches"]].concat(), "")?;
+        self.commit(&new.lines().next().and_then(CommitId::parse).unwrap_or(head))
     }
 
     /// The versions of `main`, newest first.

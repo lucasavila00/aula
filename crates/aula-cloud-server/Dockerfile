@@ -2,7 +2,7 @@
 # first, and gives them as the build context: this file compiles nothing.
 FROM alpine:3.23@sha256:469c9ea410b9215eaee7976ba6c0639039b444be8e5d638f7abbada189971eb2
 # The server runs /usr/bin/git. tini is the first process: it ends the git processes that have no parent.
-RUN apk add --no-cache ca-certificates git=2.52.1-r0 tini=0.19.0-r3 \
+RUN apk add --no-cache ca-certificates git~2.52 tini~0.19 \
   && adduser -D -H -u 1000 aula \
   && install -d -o aula -g aula /data /builds
 COPY aula-cloud-server app.json /opt/aula-cloud/

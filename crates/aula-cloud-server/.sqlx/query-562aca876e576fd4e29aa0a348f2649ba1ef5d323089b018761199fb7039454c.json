@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO builds (id, repository, branch, \"commit\", n, state, pushed_by, created_at)\n           SELECT ?1, ?2, ?3, ?4, ?5, 'accepted', ?6, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')\n           WHERE ?5 = 1 + (SELECT COALESCE(MAX(n), 0) FROM builds\n               WHERE repository = ?2 AND \"commit\" = ?4)\n             AND NOT EXISTS (SELECT 1 FROM builds WHERE repository = ?2 AND \"commit\" = ?4\n               AND state IN ('accepted', 'queued', 'running'))\n           ON CONFLICT DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 6
+    },
+    "nullable": []
+  },
+  "hash": "562aca876e576fd4e29aa0a348f2649ba1ef5d323089b018761199fb7039454c"
+}
