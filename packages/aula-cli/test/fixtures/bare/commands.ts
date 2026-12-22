@@ -9,6 +9,8 @@ import path from "node:path";
 
 import { type Command, compareRan, linkCache, NO_PROGRAMS, NODE_CLI, ran, repositoryIn } from "./ways.ts";
 
+const CLI_PACKAGE = new URL("../../../package.json", import.meta.url);
+
 /** Compares the commands on `host` with those of the Node CLI. It throws at the first difference. */
 export async function compareCommands(host: Command): Promise<void> {
   await using work = await fs.mkdtempDisposable(path.join(await fs.realpath(os.tmpdir()), "aula-bare-"));
@@ -59,6 +61,21 @@ export async function compareCommands(host: Command): Promise<void> {
     assert.ok(expected.files.size >= files, `the number of files of ${name}`);
     compareRan(name, await inBare(args, cwd, input ?? ""), expected);
   }
+
+  // An install that is out of date: its cache file has a newer version.
+  const install = path.join(good, "node_modules");
+  const { version }: { version: string } = JSON.parse(await fs.readFile(CLI_PACKAGE, "utf8"));
+  await fs.mkdir(path.join(install, "@beff/aula"), { recursive: true });
+  await fs.writeFile(path.join(install, "@beff/aula/package.json"), JSON.stringify({ version }));
+  await fs.mkdir(path.join(install, ".cache/aula"), { recursive: true });
+  await fs.writeFile(
+    path.join(install, ".cache/aula/update.json"),
+    JSON.stringify({ checked: Date.now(), latest: "999.0.0" }),
+  );
+  const none = ["check", "--video", "none"];
+  const outdated = await inNode(none, good, "");
+  assert.match(outdated.stderr, /\naula \S+ is out of date: 999\.0\.0 is the latest\..*\n$/s);
+  compareRan("an install that is out of date", await inBare(none, good, ""), outdated);
 
   assert.deepEqual(await inBare(["check", "--nope"], good, ""), {
     code: 1,

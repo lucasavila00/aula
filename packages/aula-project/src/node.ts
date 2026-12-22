@@ -143,4 +143,4 @@ export function host(
   };
 }
 
-export { oneVersion } from "./versions.ts";
+export { latestFile, oneVersion } from "./versions.ts";

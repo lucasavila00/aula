@@ -13,6 +13,10 @@
 //! `aula install` starts the package manager and makes links, which JavaScript cannot do here: this crate
 //! does the plan of [`aula-install`](../aula-install).
 //!
+//! It also does the parts of `aula dev` that need the system: the HTTP server, the watch of the folders,
+//! and the signals. The first SIGINT or SIGTERM ends `aula dev` in order, and the next one ends the program
+//! at once.
+//!
 //! `aula --commit` prints the hash of the commit that the program is made from. It is the only argument
 //! that this crate reads.
 //!
@@ -34,34 +38,44 @@
 //! build stops when `dist` is not there, or when git does not give the commit.
 //!
 //! `pnpm test build-host` makes the files and runs the tests: they compare each command with the Node
-//! CLI.
+//! CLI. No test uses the internet.
 
 mod install;
 mod release;
+mod serve;
+mod stop;
+mod watch;
 
+use std::any::Any;
 use std::collections::BTreeMap;
 use std::io::{self, BufRead, ErrorKind, IsTerminal, Write};
+use std::net::SocketAddr;
 use std::path::Path;
 use std::process::Command;
 use std::sync::Arc;
 use std::{env, process, thread};
 
-use aula_build::{Env, Files, Host, Limits, Program};
+use aula_build::{Changed, Env, Files, Host, Limits, MayFetch, Program, Requests, Server};
 use aula_install::StepResult;
 use rustix::process::{getpriority_process, setpriority_process};
 use sysinfo::System;
 
 use release::{ENTRY, Release};
+use watch::Watcher;
 
 /// The priority of the program (nice): the desktop and the other programs stay responsive.
 const LOW_PRIORITY: i32 = 10;
 
 /// The terminal and the environment of the person.
-struct Terminal(Env);
+struct Terminal {
+    env: Env,
+    /// `None` before the first watch.
+    watcher: Option<Watcher>,
+}
 
 impl Host for Terminal {
     fn env(&self) -> Env {
-        self.0.clone()
+        self.env.clone()
     }
     fn free_memory(&self) -> u64 {
         memory().available_memory()
@@ -83,6 +97,22 @@ impl Host for Terminal {
     }
     fn ffmpeg(&self) -> io::Result<Command> {
         Ok(Command::new("ffmpeg"))
+    }
+    fn may_fetch(&self) -> MayFetch {
+        Arc::new(|_| true)
+    }
+    fn listen(&mut self, at: SocketAddr, requests: Requests) -> io::Result<Server> {
+        serve::listen(at, requests)
+    }
+    fn watch(&mut self, folder: &Path, changed: Changed) -> io::Result<Option<Box<dyn Any>>> {
+        let watcher = match self.watcher.take() {
+            Some(watcher) => watcher,
+            None => Watcher::new()?,
+        };
+        self.watcher.insert(watcher).watch(folder, changed)
+    }
+    fn stopped(&mut self, then: Box<dyn FnOnce() + Send>) -> io::Result<()> {
+        stop::on_signal(then)
     }
 }
 
@@ -146,7 +176,7 @@ fn aula(args: &[String]) -> Result<i32, Box<dyn std::error::Error>> {
         entry: ENTRY,
         limits: Limits::Machine { memory: most_memory() },
     };
-    Ok(program.run(args, Terminal(environment()?))?)
+    Ok(program.run(args, Terminal { env: environment()?, watcher: None })?)
 }
 
 fn main() {

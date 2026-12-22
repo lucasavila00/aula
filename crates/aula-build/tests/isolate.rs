@@ -1,66 +1,23 @@
 //! What code in the isolate can do, and what it cannot.
 
+#[path = "support/runs.rs"]
+mod runs;
 mod support;
 
-use std::collections::BTreeMap;
 use std::fs;
 use std::os::unix::fs::symlink;
 use std::path::Path;
 use std::process::Command;
 use std::time::{Duration, Instant};
 
-use aula_build::{Disk, Files, Folders, Limits, Program, RunError};
+use aula_build::{Disk, Files, Folders, Limits, RunError};
 use aula_mobject::color::WHITE;
 use aula_mobject::shapes::square;
 use aula_scene::Recording;
-use support::{Output, host};
-
-const MEMORY: usize = 256 << 20;
-const LIMITS: Limits = Limits::Run { memory: MEMORY, time: Duration::from_secs(10) };
-
-/// Runs the modules `main.js`, with the source `main`, and `more`: the exit code and the output.
-fn run_with(
-    main: &str,
-    more: &[(&str, &str)],
-    limits: Limits,
-    files: impl Files + 'static,
-) -> Result<(i32, Output), RunError> {
-    run_with_ffmpeg(None, main, more, limits, files)
-}
-
-/// As `run_with`. `ffmpeg` is the program that is ffmpeg.
-fn run_with_ffmpeg(
-    ffmpeg: Option<&'static str>,
-    main: &str,
-    more: &[(&str, &str)],
-    limits: Limits,
-    files: impl Files + 'static,
-) -> Result<(i32, Output), RunError> {
-    let modules: BTreeMap<String, String> = more
-        .iter()
-        .chain(&[("main.js", main)])
-        .map(|(name, source)| ((*name).to_owned(), (*source).to_owned()))
-        .collect();
-    let program = Program { modules: &modules, entry: "main.js", limits };
-    let (mut host, output) = host(files);
-    host.ffmpeg = ffmpeg;
-    let args = ["first".to_owned(), "é".to_owned()];
-    program.run(&args, host).map(|code| (code, output))
-}
+use runs::{LIMITS, MEMORY, run_with, run_with_ffmpeg, text_in};
 
 fn folders(roots: &[&Path]) -> Folders {
     Folders::open(roots).expect("the folders open")
-}
-
-/// Runs `body` as the body of `run`, with the files `files`: the text that it returns.
-fn text_in(body: &str, files: impl Files + 'static) -> Result<String, RunError> {
-    let main = format!(
-        "export async function run(args, host) {{
-            host.stdout(String(await (async () => {{ {body} }})()));
-            return 0;
-        }}"
-    );
-    run_with(&main, &[], LIMITS, files).map(|(_, output)| output.stdout.take())
 }
 
 /// Runs `body` as the body of `run`: the text that it returns.
@@ -332,6 +289,14 @@ fn the_web_functions_are_those_of_the_web() {
         (
             "const r = crypto.getRandomValues(new Uint32Array(8)); return r.length + ':' + r.some((n) => n > 65535)",
             "8:true",
+        ),
+        (
+            "const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('xabc').subarray(1)); return [hash instanceof ArrayBuffer, new Uint8Array(hash).toHex()]",
+            "true,ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+        ),
+        (
+            "try { crypto.subtle.digest('SHA-1', new Uint8Array(1)) } catch (e) { return String(e) }",
+            "TypeError: crypto.subtle.digest: there is only SHA-256",
         ),
         (
             "const at = []; const no = setTimeout(() => at.push('no'), 1); setTimeout((x) => at.push(x), 20, 'b'); setTimeout(() => at.push('a'), 5); clearTimeout(no); await new Promise((d) => setTimeout(d, 30)); return at",

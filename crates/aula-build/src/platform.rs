@@ -1,5 +1,5 @@
 //! V8 in this process: its start, the work that other threads give to the thread of an isolate (the end
-//! of an asynchronous WebAssembly compilation, the result of a job), and the size of the WebAssembly memories, which is in no
+//! of an asynchronous WebAssembly compilation, the result of a job, the answer of a server), and the size of the WebAssembly memories, which is in no
 //! statistic of V8.
 
 use std::cell::RefCell;
@@ -10,15 +10,12 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Condvar, Mutex, MutexGuard, Once, PoisonError};
 use std::time::{Duration, Instant};
 
-use crate::host::Failure;
-use crate::jobs::Done;
-
 /// Work for the thread of an isolate.
 pub enum Arrival {
     /// A task of V8.
     Task(v8::Task),
-    /// The result of the job with this id.
-    Job(u32, Result<Done, Failure>),
+    /// A call of another thread.
+    Call(Box<dyn FnOnce(&mut v8::PinScope<'_, '_>) + Send>),
 }
 
 /// The waiting work of each isolate, by its address, with the time when it can run.
@@ -102,9 +99,9 @@ fn post(isolate: usize, work: Arrival, due: Instant) {
     ARRIVED.notify_all();
 }
 
-/// Gives the result of the job `id` to the thread of `isolate`.
-pub fn post_result(isolate: usize, id: u32, result: Result<Done, Failure>) {
-    post(isolate, Arrival::Job(id, result), Instant::now());
+/// Calls `work` on the thread of `isolate`, with its context.
+pub fn post_call(isolate: usize, work: impl FnOnce(&mut v8::PinScope<'_, '_>) + Send + 'static) {
+    post(isolate, Arrival::Call(Box::new(work)), Instant::now());
 }
 
 struct Tasks;

@@ -24,6 +24,21 @@ function beffFolder(capabilities: Capabilities<FsCapability>, repository: string
   }
 }
 
+/** The file in the install of `repository` that keeps the latest version of aula on npm (update.ts):
+ * `.cache/aula/update.json` of the first `node_modules` from `repository` upwards that has aula. Nothing
+ * when there is no install: `@beff/aula` of a source checkout of aula is a link out of `node_modules`. */
+export async function latestFile(
+  capabilities: Capabilities<FsCapability>,
+  repository: string,
+): Promise<string | undefined | null> {
+  const folder = beffFolder(capabilities, repository);
+  if (folder == null) return undefined;
+  const aula = path.join(folder, "aula");
+  if (!capabilities.fs.existsSync(aula)) return undefined;
+  const installed = (await capabilities.fs.realpath(aula)).split(path.sep).includes("node_modules");
+  return installed ? path.join(path.dirname(folder), ".cache", "aula", "update.json") : undefined;
+}
+
 /** The version of the installed package `name` in `folder` (a `node_modules/@beff` folder), or
  * nothing when it is not there or its package.json gives no version. */
 async function installedVersion(

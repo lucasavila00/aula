@@ -16,11 +16,11 @@ use crate::jobs::{self, Done};
 use crate::modules::import_module;
 use crate::run::{State, string};
 use crate::web::{IN_HEAP, bytes, method, number, throw_type};
-use crate::{Env, draw};
+use crate::{Env, draw, outside};
 
-type Scope<'a, 's, 'i> = &'a mut v8::PinScope<'s, 'i>;
-type Args<'s> = v8::FunctionCallbackArguments<'s>;
-type Return<'s> = v8::ReturnValue<'s>;
+pub type Scope<'a, 's, 'i> = &'a mut v8::PinScope<'s, 'i>;
+pub type Args<'s> = v8::FunctionCallbackArguments<'s>;
+pub type Return<'s> = v8::ReturnValue<'s>;
 
 /// Makes `host`.
 pub fn object<'s>(scope: &mut v8::PinScope<'s, '_>) -> v8::Local<'s, v8::Object> {
@@ -32,6 +32,10 @@ pub fn object<'s>(scope: &mut v8::PinScope<'s, '_>) -> v8::Local<'s, v8::Object>
     method(scope, host, "readLine", read_line);
     method(scope, host, "importModule", import_module);
     method(scope, host, "install", install);
+    method(scope, host, "fetch", outside::fetch);
+    method(scope, host, "listen", outside::listen);
+    method(scope, host, "watch", outside::watch);
+    method(scope, host, "stopped", outside::stopped);
 
     let fs = v8::Object::new(scope);
     method(scope, fs, "readFile", read_file);
@@ -54,7 +58,7 @@ pub fn object<'s>(scope: &mut v8::PinScope<'s, '_>) -> v8::Local<'s, v8::Object>
     host
 }
 
-fn set(
+pub fn set(
     scope: &v8::PinScope<'_, '_>,
     on: v8::Local<'_, v8::Object>,
     name: &str,
@@ -82,24 +86,25 @@ fn env<'s>(scope: &mut v8::PinScope<'s, '_>) -> v8::Local<'s, v8::Object> {
 }
 
 /// Why a function of the host failed: the JavaScript error, as another thread can make it.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Failure {
-    code: Option<Errno>,
-    message: String,
+    pub code: Option<String>,
+    pub message: String,
 }
 
 impl Failure {
     /// The failure of the work `call` on a file, with the `code` and the message of Node
     /// (`ENOENT: no such file or directory, open '/a'`).
     pub fn of_file(error: &io::Error, call: &str) -> Self {
-        Self { code: code_of(error), message: error_text(error, call) }
+        let code = code_of(error).map(|code| format!("{code:?}"));
+        Self { code, message: error_text(error, call) }
     }
 
     /// The JavaScript error.
     pub fn error<'s>(&self, scope: &v8::PinScope<'s, '_>) -> v8::Local<'s, v8::Value> {
         let error = v8::Exception::error(scope, string(scope, &self.message));
-        if let (Some(code), Ok(error)) = (self.code, error.try_cast()) {
-            set(scope, error, "code", string(scope, &format!("{code:?}")).into());
+        if let (Some(code), Ok(error)) = (&self.code, error.try_cast()) {
+            set(scope, error, "code", string(scope, code).into());
         }
         error
     }
@@ -117,7 +122,7 @@ pub fn give<T>(scope: &v8::PinScope<'_, '_>, result: io::Result<T>, call: &str) 
 }
 
 /// As `give`, of a failure that is made.
-fn settled<T>(scope: &v8::PinScope<'_, '_>, result: Result<T, Failure>) -> Option<T> {
+pub fn settled<T>(scope: &v8::PinScope<'_, '_>, result: Result<T, Failure>) -> Option<T> {
     result
         .inspect_err(|failure| {
             scope.throw_exception(failure.error(scope));
@@ -126,7 +131,7 @@ fn settled<T>(scope: &v8::PinScope<'_, '_>, result: Result<T, Failure>) -> Optio
 }
 
 /// The error of the system that `error` is.
-fn code_of(error: &io::Error) -> Option<Errno> {
+pub fn code_of(error: &io::Error) -> Option<Errno> {
     // `Folders` refuses a path with no error of the system.
     let refused = error.kind() == ErrorKind::PermissionDenied;
     error.raw_os_error().or(refused.then_some(Errno::EACCES as i32)).map(Errno::from_raw)
@@ -143,8 +148,9 @@ pub fn error_text(error: &io::Error, call: &str) -> String {
 }
 
 /// The text of Node for `code`. It is the text of the system in lower case, but for some codes.
-fn message_of(code: Errno) -> String {
+pub fn message_of(code: Errno) -> String {
     match code {
+        Errno::EADDRNOTAVAIL => "address not available",
         Errno::EBUSY => "resource busy or locked",
         Errno::EEXIST => "file already exists",
         Errno::EISDIR => "illegal operation on a directory",
@@ -167,7 +173,7 @@ fn look(files: &dyn Files, path: &Path, follow: bool) -> io::Result<Option<(Kind
 }
 
 /// The argument `i`, a text.
-fn text(scope: &v8::PinScope<'_, '_>, args: &Args<'_>, i: i32) -> Option<String> {
+pub fn text(scope: &v8::PinScope<'_, '_>, args: &Args<'_>, i: i32) -> Option<String> {
     let text = args.get(i);
     if text.is_string() {
         return Some(text.to_rust_string_lossy(scope));

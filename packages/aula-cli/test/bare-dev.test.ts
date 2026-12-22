@@ -1,150 +1,17 @@
-// `aula dev` of `run(args, host)`: the test sends the same requests to a server in a bare V8 context and
-// to the one of the Node CLI, changes the same files, stops both, and compares all that they gave.
-import { spawn } from "node:child_process";
-import { once } from "node:events";
-import { createHash } from "node:crypto";
+// The answers of `aula dev` with no Node, in a bare V8 context of Node (fixtures/bare/host.ts), are those of
+// the Node CLI (fixtures/bare/dev.ts).
 import * as fs from "node:fs/promises";
-import http from "node:http";
 import os from "node:os";
 import path from "node:path";
-import { createInterface } from "node:readline";
-import { buffer } from "node:stream/consumers";
 
-import type { SiteListJson } from "aula-engine";
 import { expect, test } from "vitest";
 
 import { writeBare } from "../scripts/build-bare.ts";
-import { startServer } from "./fixtures/bare/server.ts";
-import { type Command, NODE_CLI, nodeHost, repositoryIn } from "./fixtures/bare/ways.ts";
-
-/** An answer: its headers without the time. */
-interface Got {
-  status: number | null | undefined;
-  headers: http.IncomingHttpHeaders;
-  body: string;
-}
-
-/** Sends a request with the target `target` as it is (`fetch` changes a path with `..`): the answer when
- * its headers came. */
-async function open(port: number, method: string, target: string): Promise<http.IncomingMessage> {
-  const answered = Promise.withResolvers<http.IncomingMessage>();
-  http.request({ host: "127.0.0.1", port, method, path: target, agent: false }, answered.resolve).end();
-  return await answered.promise;
-}
-
-const headersOf = ({ headers: { date: _date, ...headers } }: http.IncomingMessage): http.IncomingHttpHeaders => headers;
-
-/** The answer to a request, with all its body. */
-async function ask(port: number, method: string, target: string): Promise<Got> {
-  const response = await open(port, method, target);
-  return {
-    status: response.statusCode,
-    headers: headersOf(response),
-    body: (await buffer(response)).toString("latin1"),
-  };
-}
-
-/** `got` with the SHA-256 of a long body. */
-const short = (got: Got): Got =>
-  got.body.length < 2000 ? got : { ...got, body: createHash("sha256").update(got.body).digest("hex") };
-
-/** Starts `aula dev` of `command` in `cwd`, uses its server as a person does, and gives all that came. */
-async function used([program, ...given]: Command, cwd: string): Promise<unknown> {
-  const chapter = path.join(cwd, "a-bank-in-two-columns.ts");
-  const source = await fs.readFile(chapter, "utf8");
-  const child = spawn(program, [...given, "dev"], { cwd, stdio: ["ignore", "pipe", "pipe"] });
-  await using _stopped = { [Symbol.asyncDispose]: async () => void child.kill("SIGKILL") };
-  const closed = once(child, "close");
-  const lines: string[] = [];
-  const errors: string[] = [];
-  createInterface({ input: child.stderr }).on("line", (line) => errors.push(line));
-  const out = createInterface({ input: child.stdout });
-  out.on("line", (line) => lines.push(line));
-  await once(out, "line");
-  const port = Number(/:(\d+)\//.exec(lines[0] ?? "")?.[1]);
-
-  const events = await open(port, "GET", "/changes");
-  const parts = events.setEncoding("utf8").iterator();
-  /** The next event of the stream. */
-  const event = async (): Promise<unknown> => (await parts.next()).value;
-  const opened = await event();
-  // A client that goes away: the next event goes to the others only.
-  const left = await open(port, "GET", "/changes");
-  left.destroy();
-
-  /** The pages, the site list and the bundle of the video, and paths that are not there. */
-  const site = async (): Promise<Record<string, Got>> => {
-    const got: Record<string, Got> = {};
-    const get = async (method: string, target: string): Promise<string> => {
-      const answered = await ask(port, method, target);
-      got[`${method} ${target}`] = short(answered);
-      return answered.body;
-    };
-    const list = /site-[0-9a-f]{8}\.json/.exec(await get("GET", "/"))?.[0] ?? "";
-    const read: SiteListJson = JSON.parse(await get("GET", `/${list}`));
-    for (const file of read._tag === "Right" ? read.right.files : []) {
-      await get("HEAD", `/${file}`);
-      if (/two-columns|aula-voice/.test(file)) await get("GET", `/${file}`);
-    }
-    await get("HEAD", "/");
-    await get("GET", "/two-columns/?a=1#b");
-    await get("GET", "/none.js");
-    await get("GET", "/..%2Faula.json");
-    await get("GET", "/../aula.json");
-    await get("POST", "/");
-    await get("OPTIONS", "/changes");
-    return got;
-  };
-  const steps: unknown[] = [await site()];
-  /** Writes `text` in the chapter, and gives the event and the site after it. */
-  const change = async (text: string): Promise<void> => {
-    await fs.writeFile(chapter, text);
-    steps.push([await event(), await site()]);
-  };
-  await change(source.replace("it owes deposits.", "it owes money."));
-  await change(source.replace("AulaChapter({", "AulaChapter(({"));
-  await change(source);
-
-  child.kill("SIGINT");
-  const [code, signal] = await closed;
-  const end = await event();
-  const port0 = (line: string): string => line.replaceAll(String(port), "<port>");
-  return {
-    code,
-    signal,
-    end,
-    opened,
-    eventHeaders: headersOf(events),
-    steps,
-    lines: lines.map(port0),
-    errors: errors.map(port0),
-  };
-}
+import { compareDev } from "./fixtures/bare/dev.ts";
+import { nodeHost } from "./fixtures/bare/ways.ts";
 
 test("run(args, host) serves aula dev as the Node CLI", { timeout: 300_000 }, async () => {
-  await using work = await fs.mkdtempDisposable(path.join(await fs.realpath(os.tmpdir()), "aula-bare-"));
-  const at = (name: string): string => path.join(work.path, name);
-  const good = await repositoryIn(at("good"), "good");
-  await writeBare(at("package"));
-
-  const expected = await used(NODE_CLI, good);
-  expect(expected).toMatchObject({ code: 0, signal: null, errors: [], opened: ": watching\n\n" });
-  expect(expected).toHaveProperty("steps.1.0", "data: changed\n\n");
-  expect(expected).toMatchObject({
-    steps: [{ "GET /": { status: 200, headers: { "cross-origin-embedder-policy": expect.any(String) } } }, {}, {}, {}],
-  });
-  expect(await used(nodeHost(at("package")), good)).toEqual(expected);
-
-  // A port that is in use.
-  await using server = await startServer(async (_request, response) => void response.end());
-  const busy = ["dev", "--port", new URL(server.url).port];
-  const failures = await Promise.all(
-    [NODE_CLI, nodeHost(at("package"))].map(async ([program, ...given]) => {
-      const child = spawn(program, [...given, ...busy], { cwd: good, stdio: ["ignore", "ignore", "pipe"] });
-      const [parts, [code]] = await Promise.all([child.stderr.setEncoding("utf8").toArray(), once(child, "close")]);
-      return { code, stderr: parts.join("") };
-    }),
-  );
-  expect(failures[0]).toMatchObject({ code: 1, stderr: expect.stringContaining("EADDRINUSE") });
-  expect(failures[1]).toEqual(failures[0]);
+  await using out = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-package-"));
+  await writeBare(out.path);
+  await expect(compareDev(nodeHost(out.path))).resolves.toBeUndefined();
 });

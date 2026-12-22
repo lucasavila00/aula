@@ -1,7 +1,7 @@
 // What the entries of the commands share: the Node CLI (cli.ts) and the entry with no Node
 // (bare/run.ts). Each entry makes the bag of the run. Here are the steps of a run on that bag.
 
-import { basename, join, relative, sep } from "node:path";
+import { basename, relative } from "node:path";
 
 import type { Capabilities } from "@beff/diy";
 
@@ -21,7 +21,13 @@ import {
   type TexCapability,
 } from "aula-engine";
 import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
-import { type FetchLatest, getDeclaredRepositoryMemoized, oneVersion, refreshLatest } from "aula-project/node";
+import {
+  type FetchLatest,
+  getDeclaredRepositoryMemoized,
+  latestFile,
+  oneVersion,
+  refreshLatest,
+} from "aula-project/node";
 import { targetChapters } from "aula-video";
 import type { NarratorCapability } from "aula-voice";
 import type { FsCapability } from "aula-voice/node";
@@ -146,8 +152,6 @@ async function prepare(
 
 /** What an entry gives to a command, next to its bag. */
 export interface CommandEntry {
-  /** The path of the file that runs. */
-  readonly here: string;
   readonly output: RunLog;
   /** The request of the latest version (`refreshLatest`). */
   readonly fetchLatest: FetchLatest;
@@ -170,7 +174,7 @@ export async function startCommand(
   cwd: string,
   command: CommandName,
   args: Args,
-  { here, output, fetchLatest, run: runHere }: CommandEntry,
+  { output, fetchLatest, run: runHere }: CommandEntry,
 ): Promise<number> {
   if (command === "narrate") {
     const { narrate } = await import("./cloud-narration.ts");
@@ -181,12 +185,10 @@ export async function startCommand(
   const version = await cliVersion(capabilities, PACKAGE);
   // The hosted files of the command come from the aula-cloud install of its repository, when its
   // aula.json names one.
-  await startCloud(capabilities, cwd, repositoryOf(cwd, args));
-  // The cache file of the latest version. A source checkout of aula has no install: it has no
-  // cache file, and it asks nothing.
-  const install = here.indexOf(`${sep}node_modules${sep}`);
-  const latest =
-    install < 0 ? undefined : join(here.slice(0, install), "node_modules", ".cache", "aula", "update.json");
+  const repository = repositoryOf(cwd, args);
+  await startCloud(capabilities, cwd, repository);
+  // With no install, there is no cache file, and the command asks nothing.
+  const latest = await latestFile(capabilities, repository);
   // The out-of-date notice is held before the command starts: it prints last, also after an error.
   const outdated = latest == null ? undefined : engine.updateNotice(command, latest, version);
   if (outdated != null) output.notice(outdated);

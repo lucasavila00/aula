@@ -23,7 +23,6 @@ import net from "node:net";
 import { Worker } from "node:worker_threads";
 import os from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { createInterface } from "node:readline";
 
 import type { AssetsCapability, Either, PinnedFile, RunStorageCapability, TexCapability } from "aula-engine";
@@ -254,7 +253,6 @@ async function start(command: CommandName, args: Args): Promise<number> {
     );
   }
   return await startCommand(capabilities, cwd, command, args, {
-    here: fileURLToPath(import.meta.url),
     output,
     fetchLatest,
     run: () => runCommand(capabilities, cwd, command, args, { lines: readLines, stopped }),

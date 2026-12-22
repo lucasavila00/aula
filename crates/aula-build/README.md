@@ -29,8 +29,8 @@ let exit_code = program.run(&["check".to_owned()], my_host)?;
 
 The isolate has JavaScript, WebAssembly, and these functions: `console`, `TextEncoder`,
 `TextDecoder` (UTF-8 and UTF-16), `URL` (read-only), `performance.now`, `setTimeout`,
-`clearTimeout`, `queueMicrotask` and `crypto.getRandomValues`. An import finds only the modules of
-the caller: any other import is an error that names it.
+`clearTimeout`, `queueMicrotask`, `crypto.getRandomValues` and `crypto.subtle.digest` (SHA-256). An
+import finds only the modules of the caller: any other import is an error that names it.
 
 `run` gets `host`, and no global has it:
 
@@ -41,6 +41,8 @@ the caller: any other import is an error that names it.
 | `install(folder, version, dryRun)` | Installs aula in a folder, for `aula install`: the caller does it, or refuses |
 | `draw` | Draws the frames of a scene to PNG files and videos, in native code |
 | `ffmpeg(args)` | Runs ffmpeg, and gives a promise of its exit code and its output |
+| `fetch(url, { method, headers, body })` | Sends a request to a URL that the caller permits |
+| `listen`, `watch`, `stopped` | A server, the changes of a folder, and the signal that stops the program, for `aula dev`: the caller does them, or refuses |
 | `importModule(url, source)` | Runs a module that the code made, and gives a promise of its exports |
 
 #### `fs`
@@ -78,6 +80,31 @@ caller gives it with `Host::ffmpeg`, or refuses it. It is a job, as the drawing 
 When the run ends, for an error or a limit too, each ffmpeg is killed. A signal that kills the caller
 ends no run: Ctrl-C in a terminal goes to ffmpeg too, and any other signal does not.
 
+#### `fetch`
+
+It is HTTP/1.1, and TLS with rustls. An answer and an error are those of `fetch` in Node:
+`packages/aula-cli/src/bare/host.ts` has the contract. Many requests can run at the same time, and the
+end of the run ends them.
+
+`Host::may_fetch` gives a function that permits a URL or refuses it. It gets the URL of the request, and
+the URL of each redirect.
+
+The trusted certificates are the list of Mozilla in `webpki-roots`. Node has the same list in its
+program. Neither reads the certificates of the system. The variable `NODE_EXTRA_CA_CERTS` of `Env` names
+a PEM file of `Host::files` with more trusted certificates, as in Node: a server decides both. With a
+file that it cannot use, the run writes a warning and goes on.
+
+With the variable `NODE_USE_ENV_PROXY=1` of `Env`, the requests go through a proxy, by the rules of
+`fetch` in Node. The names in lower case are first.
+
+| Variable | Value |
+| --- | --- |
+| `HTTP_PROXY` | The URL of the proxy of `http:` URLs, for example `http://user:password@proxy:8080` |
+| `HTTPS_PROXY` | The URL of the proxy of `https:` URLs. Without it, they use the one of `HTTP_PROXY`. |
+| `NO_PROXY` | The hosts that need no proxy: names, addresses or `*`, each with a port or not. A name has the hosts below it. |
+
+`Host::may_fetch` gets the URL of the request, and not that of the proxy. A SOCKS proxy is an error.
+
 ### The limits
 
 | `Limits` | For | Memory | Time |
@@ -93,6 +120,7 @@ that has a defect. They are not a wall against code that attacks the host:
 - V8 stops the process, and not only the isolate, when code asks for an array over its largest size
   (`split("")` on a text of 268 million characters). Node does the same.
 - A `SharedArrayBuffer` is not counted, and the memory of the threads that draw and of ffmpeg is not.
+- The body of an answer is counted only when the code has it.
 - A picture that a thread draws at the end of the time is drawn first.
 
 So a server that builds code of other people runs each build in its own process, with a memory limit

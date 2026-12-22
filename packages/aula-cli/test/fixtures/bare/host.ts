@@ -101,28 +101,19 @@ const inContext: <A extends unknown[], R>(call: (...args: A) => R) => (...args: 
   }`,
   context,
 );
-/** As `inContext`, of a promise. */
+/** `call`, which gives a promise, with an error of the context, which has the same cause. */
 const later: <A extends unknown[], R>(call: (...args: A) => Promise<R>) => (...args: A) => Promise<R> = vm.runInContext(
   `(call) => async (...args) => {
-      try { return await call(...args); }
-      catch (error) { throw Object.assign(new Error(error.message), { code: error.code }); }
-    }`,
-  context,
-);
-/** What the contact sheets of the Node CLI use: they draw for this host. */
-const drawing = { ...(await nodeEngine()), fs: testFs };
-/** `call`, which gives a promise, with an error of the context, which has the same cause. */
-const inContextLater: <A extends unknown[], R>(call: (...args: A) => Promise<R>) => (...args: A) => Promise<R> =
-  vm.runInContext(
-    `(call) => async (...args) => {
       try { return await call(...args); }
       catch ({ message, code, cause }) {
         if (cause == null) throw Object.assign(new Error(message), { code });
         throw new TypeError(message, { cause: Object.assign(new Error(cause?.message), { code: cause?.code }) });
       }
     }`,
-    context,
-  );
+  context,
+);
+/** What the contact sheets of the Node CLI use: they draw for this host. */
+const drawing = { ...(await nodeEngine()), fs: testFs };
 const kindOf = (entry: fs.Dirent | fs.Stats): "file" | "folder" | "link" => {
   if (entry.isSymbolicLink()) return "link";
   return entry.isDirectory() ? "folder" : "file";
@@ -179,8 +170,7 @@ const host: Host = {
     ),
     renderer: later(async () => bytesOf(await testDrawing.renderer())),
   },
-  ffmpeg: later(testFfmpeg),
-  fetch: inContextLater(async (url, { method, headers, body }) => {
+  fetch: later(async (url, { method, headers, body }) => {
     const response = await fetch(url, { method, headers, body: body == null ? null : new Uint8Array(body) });
     return {
       status: response.status,
@@ -188,7 +178,7 @@ const host: Host = {
       body: bytesOf(new Uint8Array(await response.arrayBuffer())),
     };
   }),
-  listen: inContextLater(nodeListen),
+  listen: later(nodeListen),
   watch: (folder, changed) => {
     if (!fs.existsSync(folder)) return { close: () => undefined };
     const watcher = fs.watch(folder, (_event, file) => changed(file == null ? folder : path.join(folder, file)));
@@ -196,6 +186,7 @@ const host: Host = {
     return { close: () => watcher.close() };
   },
   stopped: () => new Promise((resolve) => void process.once("SIGINT", () => resolve())),
+  ffmpeg: later(testFfmpeg),
   importModule: async (url, source) => (await importModule(url, source)).namespace,
 };
 

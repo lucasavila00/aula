@@ -1,5 +1,5 @@
 // The out-of-date notice of the aula command (#1651, #1755). The latest version of
-// `@beff/aula-cli` is kept in a cache file of the install (`node_modules/.cache/aula/update.json`).
+// `@beff/aula-cli` is kept in a cache file of the install (`latestFile` of versions.ts).
 // The engine reads that file (`update-notice` and `update-due`) and writes it (`keep-latest`); the
 // request to the npm registry stays here, because the network is a capability of the entry.
 

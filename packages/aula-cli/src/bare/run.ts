@@ -50,20 +50,6 @@ import { hostFs } from "./host-fs.ts";
 import type { Host } from "./host.ts";
 import { isolateThread } from "./isolate-thread.ts";
 
-/** The commands that this entry runs. */
-const COMMANDS: readonly CommandName[] = [
-  "build",
-  "check",
-  "dev",
-  "diff",
-  "export",
-  "install",
-  "narrate",
-  "preview",
-  "timeline",
-  "tokens",
-];
-
 /** The scheme of the modules of `@beff/aula` and `@beff/aula-method` for the videos. */
 const PROVIDED = "aula-provided:";
 
@@ -201,8 +187,6 @@ export async function run(args: readonly string[], host: Host, provided: Provide
   };
 
   const start = async (command: CommandName, given: Args): Promise<number> => {
-    if (!COMMANDS.includes(command))
-      fault(`aula ${command} does not run in this aula yet`, "run it with @beff/aula-cli in Node");
     // `install` puts the three aula packages at one version: it runs on any versions.
     if (command === "install") {
       const version = await cliVersion(capabilities, PACKAGE);
@@ -213,7 +197,6 @@ export async function run(args: readonly string[], host: Host, provided: Provide
       });
     }
     return await startCommand(capabilities, cwd, command, given, {
-      here: fileURLToPath(import.meta.url),
       output,
       fetchLatest: (url, ended) => Promise.race([http(url), stopped(ended)]),
       run: () => runCommand(capabilities, cwd, command, given, { lines, stopped: host.stopped }),
