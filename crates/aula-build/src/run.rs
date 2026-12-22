@@ -4,9 +4,10 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::Instant;
 
-use crate::jobs::{self, Jobs};
+use crate::jobs::Jobs;
 use crate::limits::Watch;
 use crate::modules::{self, Modules};
+use crate::outside::Outside;
 use crate::platform::Arrival;
 use crate::{Files, Host, Limits, Program, RunError, host, platform, web};
 
@@ -22,6 +23,7 @@ pub struct State {
     pub host: Box<dyn Host>,
     pub files: Arc<dyn Files>,
     pub jobs: Jobs,
+    pub outside: Outside,
     pub modules: Modules,
     /// The waiting timers, by their time and their id.
     pub timers: BTreeMap<(Instant, u32), Timer>,
@@ -75,6 +77,7 @@ pub fn run(program: &Program<'_>, args: &[String], host: Box<dyn Host>) -> Resul
             start: Instant::now(),
             files: host.files(),
             jobs: Jobs::new(address, host.env().cores),
+            outside: Outside::new(address),
             host,
             modules: Modules::new(program.modules.iter().map(|(k, v)| (k.clone(), v.clone()))),
             timers: BTreeMap::new(),
@@ -136,7 +139,7 @@ fn call(
         .map_err(|_| format!("run of {entry} gave no exit code"))
 }
 
-/// Runs the promises, the tasks of V8, the results of the jobs and the timers until `promise` has its value.
+/// Runs the promises, the tasks of V8, the calls of other threads and the timers until `promise` has its value.
 fn settle<'s>(
     scope: &mut v8::PinScope<'s, '_>,
     promise: v8::Local<'s, v8::Promise>,
@@ -164,7 +167,9 @@ fn settle<'s>(
             return Err(error);
         }
         // Asked before the look at the tasks: work that ends between the two is a task.
-        let working = scope.has_pending_background_tasks() || State::of(scope).jobs.any();
+        let State { jobs, outside, .. } = State::of(scope);
+        let working = jobs.any() || outside.any();
+        let working = working || scope.has_pending_background_tasks();
         let timer = State::of(scope).timers.keys().next().copied();
         let until = match timer {
             Some((due, _)) => Some(limits.deadline().map_or(due, |end| due.min(end))),
@@ -176,7 +181,10 @@ fn settle<'s>(
             for work in arrived {
                 match work {
                     Arrival::Task(task) => task.run(),
-                    Arrival::Job(id, result) => jobs::finish(scope, id, result),
+                    Arrival::Call(call) => {
+                        v8::scope!(let scope, scope);
+                        call(scope);
+                    }
                 }
             }
         } else if let Some(key) = timer {
@@ -189,20 +197,31 @@ fn settle<'s>(
     }
 }
 
-/// Calls the function of the timer `key`. An error of it is an error that no code caught.
+/// Calls the function of the timer `key`.
 fn fire(scope: &mut v8::PinScope<'_, '_>, key: (Instant, u32)) {
     let Some(Timer { call, args }) = State::of(scope).timers.remove(&key) else {
         return;
     };
     v8::scope!(let scope, scope);
+    let call = v8::Local::new(scope, call);
+    let args: Vec<_> = args.iter().map(|arg| v8::Local::new(scope, arg)).collect();
+    call_function(scope, call, &args);
+}
+
+/// Calls `call`, which the host calls and no code: an error of it is an error that no code caught.
+pub fn call_function<'s>(
+    scope: &mut v8::PinScope<'s, '_>,
+    call: v8::Local<'_, v8::Function>,
+    args: &[v8::Local<'_, v8::Value>],
+) -> Option<v8::Local<'s, v8::Value>> {
     v8::tc_scope!(let tc, scope);
-    let call = v8::Local::new(tc, call);
-    let args: Vec<_> = args.iter().map(|arg| v8::Local::new(tc, arg)).collect();
     let nothing = v8::undefined(tc).into();
-    if call.call(tc, nothing, &args).is_none() {
+    let result = call.call(tc, nothing, args);
+    if result.is_none() {
         let error = thrown!(tc);
         State::of(tc).uncaught.get_or_insert(error);
     }
+    result
 }
 
 /// The text of a thrown value: the stack of an error, which starts with its message. It is empty when

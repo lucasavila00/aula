@@ -17,6 +17,10 @@ files:
 `aula install` starts the package manager and makes links, which JavaScript cannot do here: this crate
 does the plan of [`aula-install`](../aula-install).
 
+It also does the parts of `aula dev` that need the system: the HTTP server, the watch of the folders,
+and the signals. The first SIGINT or SIGTERM ends `aula dev` in order, and the next one ends the program
+at once.
+
 `aula --commit` prints the hash of the commit that the program is made from. It is the only argument
 that this crate reads.
 
@@ -38,6 +42,6 @@ After a change to the JavaScript, the WebAssembly or the player, run the last tw
 build stops when `dist` is not there, or when git does not give the commit.
 
 `pnpm test build-host` makes the files and runs the tests: they compare each command with the Node
-CLI.
+CLI. No test uses the internet.
 
 <!-- cargo-rdme end -->

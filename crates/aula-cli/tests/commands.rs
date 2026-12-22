@@ -19,6 +19,16 @@ fn the_commands_are_those_of_the_node_cli() {
 }
 
 #[test]
+fn the_downloads_and_narrate_are_those_of_the_node_cli() {
+    compare("aula-cli/test/fixtures/bare/network.ts");
+}
+
+#[test]
+fn dev_is_that_of_the_node_cli() {
+    compare("aula-cli/test/fixtures/bare/dev.ts");
+}
+
+#[test]
 fn install_is_that_of_the_node_cli() {
     compare("aula-project/test/compare-install.ts");
 }

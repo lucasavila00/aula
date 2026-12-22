@@ -3,6 +3,7 @@
 
 use std::time::{Duration, Instant};
 
+use sha2::{Digest, Sha256};
 use url::Url;
 
 use crate::host::give;
@@ -38,6 +39,9 @@ pub fn install(scope: &mut v8::PinScope<'_, '_>) {
 
     let crypto = v8::Object::new(scope);
     method(scope, crypto, "getRandomValues", get_random_values);
+    let subtle = v8::Object::new(scope);
+    method(scope, subtle, "digest", digest);
+    put(scope, crypto, "subtle", subtle.into());
     put(scope, global, "crypto", crypto.into());
 
     method(scope, global, "setTimeout", set_timeout);
@@ -187,6 +191,34 @@ fn get_random_values(scope: Scope<'_, '_, '_>, args: Args<'_>, mut given: Return
     given.set(view.into());
 }
 
+/// `crypto.subtle.digest("SHA-256", data)`: a promise of the hash, an `ArrayBuffer`.
+fn digest(scope: Scope<'_, '_, '_>, args: Args<'_>, mut given: Return<'_>) {
+    if args.get(0).to_rust_string_lossy(scope) != "SHA-256" {
+        return throw_type(scope, "crypto.subtle.digest: there is only SHA-256");
+    }
+    let Some(data) = view(scope, args.get(1)) else {
+        return throw_type(scope, "crypto.subtle.digest: give an ArrayBuffer or a view of one");
+    };
+    let hash = Sha256::digest(data.get_contents(&mut [0; IN_HEAP]));
+    if let (Some(hash), Some(promise)) = (bytes(scope, &hash), v8::PromiseResolver::new(scope))
+        && let Some(hash) = hash.buffer(scope)
+    {
+        promise.resolve(scope, hash.into());
+        given.set(promise.get_promise(scope).into());
+    }
+}
+
+/// The bytes of `data`: an `ArrayBuffer`, or a view of one.
+fn view<'s>(
+    scope: &v8::PinScope<'s, '_>,
+    data: v8::Local<'s, v8::Value>,
+) -> Option<v8::Local<'s, v8::ArrayBufferView>> {
+    if let Ok(buffer) = v8::Local::<v8::ArrayBuffer>::try_from(data) {
+        return v8::Uint8Array::new(scope, buffer, 0, buffer.byte_length()).map(Into::into);
+    }
+    data.try_into().ok()
+}
+
 /// Writes `bytes` at the start of `view`, which has the room for them.
 #[expect(unsafe_code, reason = "V8 gives the memory of an array as a raw pointer")]
 fn write(view: v8::Local<'_, v8::ArrayBufferView>, bytes: &[u8]) {
@@ -311,14 +343,10 @@ fn option(scope: &v8::PinScope<'_, '_>, options: v8::Local<'_, v8::Value>, name:
 /// `decoder.decode(bytes)`: the text of UTF-8 bytes.
 fn decode(scope: Scope<'_, '_, '_>, args: Args<'_>, mut given: Return<'_>) {
     let input = args.get(0);
-    let view = if input.is_undefined() {
+    if input.is_undefined() {
         return given.set_empty_string();
-    } else if let Ok(buffer) = v8::Local::<v8::ArrayBuffer>::try_from(input) {
-        v8::Uint8Array::new(scope, buffer, 0, buffer.byte_length()).map(Into::into)
-    } else {
-        v8::Local::<v8::ArrayBufferView>::try_from(input).ok()
-    };
-    let Some(view) = view else {
+    }
+    let Some(view) = view(scope, input) else {
         return throw_type(scope, "TextDecoder.decode: give an ArrayBuffer or a view of one");
     };
     if option(scope, args.get(1), "stream") {

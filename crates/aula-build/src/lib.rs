@@ -28,8 +28,8 @@
 //!
 //! The isolate has JavaScript, WebAssembly, and these functions: `console`, `TextEncoder`,
 //! `TextDecoder` (UTF-8 and UTF-16), `URL` (read-only), `performance.now`, `setTimeout`,
-//! `clearTimeout`, `queueMicrotask` and `crypto.getRandomValues`. An import finds only the modules of
-//! the caller: any other import is an error that names it.
+//! `clearTimeout`, `queueMicrotask`, `crypto.getRandomValues` and `crypto.subtle.digest` (SHA-256). An
+//! import finds only the modules of the caller: any other import is an error that names it.
 //!
 //! `run` gets `host`, and no global has it:
 //!
@@ -39,6 +39,8 @@
 //! | `fs` | The files that the caller gives |
 //! | `install(folder, version, dryRun)` | Installs aula in a folder, for `aula install`: the caller does it, or refuses |
 //! | `draw` | Draws the frames of a scene to PNG files, in native code |
+//! | `fetch(url, { method, headers, body })` | Sends a request to a URL that the caller permits |
+//! | `listen`, `watch`, `stopped` | A server, the changes of a folder, and the signal that stops the program, for `aula dev`: the caller does them, or refuses |
 //! | `importModule(url, source)` | Runs a module that the code made, and gives a promise of its exports |
 //!
 //! ### `fs`
@@ -69,6 +71,18 @@
 //! The number of threads follows `Env::cores` and `Host::free_memory`. When the run ends, a job stops
 //! at its next picture, and the jobs that wait do not start.
 //!
+//! ### `fetch`
+//!
+//! It is HTTP/1.1, and TLS with rustls. An answer and an error are those of `fetch` in Node:
+//! `packages/aula-cli/src/bare/host.ts` has the contract. Many requests can run at the same time, and the
+//! end of the run ends them.
+//!
+//! `Host::may_fetch` gives a function that permits a URL or refuses it. It gets the URL of the request, and
+//! the URL of each redirect.
+//!
+//! The trusted certificates are the list of Mozilla in `webpki-roots`. Node has the same list in its
+//! program. Neither reads the certificates of the system.
+//!
 //! ## The limits
 //!
 //! | `Limits` | For | Memory | Time |
@@ -84,6 +98,7 @@
 //! - V8 stops the process, and not only the isolate, when code asks for an array over its largest size
 //!   (`split("")` on a text of 268 million characters). Node does the same.
 //! - A `SharedArrayBuffer` is not counted, and the memory of the threads that draw is not.
+//! - The body of an answer is counted only when the code has it.
 //! - A picture that a thread draws at the end of the time is drawn first.
 //!
 //! So a server that builds code of other people runs each build in its own process, with a memory limit
@@ -101,13 +116,18 @@ mod host;
 mod jobs;
 mod limits;
 mod modules;
+mod network;
+mod outside;
 mod platform;
 mod run;
 mod web;
 
+use std::any::Any;
 use std::collections::BTreeMap;
 use std::fmt;
 use std::io;
+use std::net::SocketAddr;
+use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -115,6 +135,7 @@ pub use files::{Disk, Files, Folders, Kind};
 pub use host::error_text;
 
 use aula_install::StepResult;
+use tokio::sync::{mpsc, oneshot};
 
 /// A program: its code, and the limits of a run.
 #[derive(Clone, Copy, Debug)]
@@ -189,6 +210,78 @@ pub trait Host {
     fn install(&mut self, folder: &str, version: &str, dry_run: bool) -> io::Result<StepResult>;
     /// The files of the run: `Disk` or `Folders`.
     fn files(&self) -> Arc<dyn Files>;
+    /// The URLs that the code can send a request to.
+    fn may_fetch(&self) -> MayFetch;
+    /// Serves HTTP at the address (port 0 picks a free port) until the drop of `running`, and gives each
+    /// request to `requests`.
+    ///
+    /// # Errors
+    ///
+    /// The port cannot be had, or this host does not serve.
+    fn listen(&mut self, at: SocketAddr, requests: Requests) -> io::Result<Server>;
+    /// Watches the files directly in `folder` until the drop of the value: calls `changed` with the path of
+    /// a file that is written, made, removed or renamed, or with `folder` when the change has no file or the
+    /// folder went away. `None`: the folder is not there.
+    ///
+    /// # Errors
+    ///
+    /// The folder cannot be watched, or this host does not watch.
+    fn watch(&mut self, folder: &Path, changed: Changed) -> io::Result<Option<Box<dyn Any>>>;
+    /// Calls `then` one time when the person stops the program.
+    ///
+    /// # Errors
+    ///
+    /// No person can stop this host.
+    fn stopped(&mut self, then: Box<dyn FnOnce() + Send>) -> io::Result<()>;
+}
+
+/// Whether the code can send a request to a URL, which has its scheme and its host in lower case. It is
+/// asked for the URL of each redirect too.
+pub type MayFetch = Arc<dyn Fn(&str) -> bool + Send + Sync>;
+
+/// Gives a request to the code.
+pub type Requests = Box<dyn Fn(Request) + Send + Sync>;
+
+/// Gives the path of a change to the code.
+pub type Changed = Box<dyn Fn(&Path) + Send>;
+
+/// A server that listens.
+pub struct Server {
+    /// The port that it has.
+    pub port: u16,
+    /// The drop closes the port, and each connection.
+    pub running: Box<dyn Any>,
+}
+
+/// A request to a server.
+#[derive(Debug)]
+pub struct Request {
+    /// `GET`.
+    pub method: String,
+    /// The path and the query.
+    pub target: String,
+    /// Takes the answer. The drop of its receiver says that the client went away.
+    pub answer: oneshot::Sender<Answer>,
+}
+
+/// The answer to a request.
+#[derive(Debug)]
+pub struct Answer {
+    /// The status code.
+    pub status: u16,
+    /// The headers, by name.
+    pub headers: Vec<(String, String)>,
+    /// The body.
+    pub body: Body,
+}
+
+/// The body of an answer.
+#[derive(Debug)]
+pub enum Body {
+    /// All the bytes.
+    All(Vec<u8>),
+    /// The parts, as the code writes them. The drop of the receiver says that the client went away.
+    Open(mpsc::UnboundedReceiver<String>),
 }
 
 /// The environment of a run.

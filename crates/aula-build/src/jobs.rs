@@ -112,7 +112,7 @@ fn work(isolate: usize, waiting: &Mutex<Receiver<(u32, Work)>>, stop: &Stop) {
         }
         let result = catch_unwind(AssertUnwindSafe(|| job(stop)))
             .unwrap_or_else(|panic| Err(text_of_panic(&*panic).into()));
-        platform::post_result(isolate, id, result);
+        platform::post_call(isolate, move |scope| finish(scope, id, result));
     }
 }
 
@@ -142,8 +142,7 @@ pub fn start(
 }
 
 /// Gives the `result` of the job `id` to its promise.
-pub fn finish(scope: &mut v8::PinScope<'_, '_>, id: u32, result: Result<Done, Failure>) {
-    v8::scope!(let scope, scope);
+fn finish(scope: &mut v8::PinScope<'_, '_>, id: u32, result: Result<Done, Failure>) {
     let State { host, jobs, .. } = State::of(scope);
     let Some(promise) = jobs.promises.remove(&id) else { return };
     jobs.grow(host.free_memory());

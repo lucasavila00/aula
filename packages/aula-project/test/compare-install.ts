@@ -3,7 +3,8 @@
 // `node compare-install.ts <program>`: the tests of crates/aula-cli give the aula program. The package
 // managers are shell scripts, so nothing uses the network.
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
+import { once } from "node:events";
 import * as fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -182,5 +183,32 @@ for (const one of CASES) {
     else assert.ok((expected.stdout + expected.stderr).includes(one.has), JSON.stringify(expected));
     assert.deepEqual((await ran(one, [program], more)).result, expected);
   }
+}
+
+/** The signal that ends `command` when the terminal sends `signal` to it and to its package manager. */
+async function stoppedBy(command: readonly [string, ...string[]], signal: NodeJS.Signals): Promise<unknown> {
+  await fs.mkdir(folder);
+  await fs.mkdir(bin);
+  await fs.writeFile(path.join(bin, "npm"), "#!/bin/sh\necho started\nexec /bin/sleep 60\n", { mode: 0o755 });
+  const [first, ...given] = command;
+  const child = spawn(first, [...given, "install"], {
+    cwd: folder,
+    detached: true,
+    env: { ...process.env, PATH: bin },
+    stdio: ["ignore", "pipe", "ignore"],
+  });
+  // The output closes when the last process that has it ends: the package manager too.
+  const ends = once(child, "close", { signal: AbortSignal.timeout(30_000) });
+  await once(child.stdout, "data");
+  if (child.pid == null) throw new Error("the program did not start");
+  process.kill(-child.pid, signal);
+  const [, ended]: unknown[] = await ends;
+  await fs.rm(folder, { recursive: true });
+  await fs.rm(bin, { recursive: true });
+  return ended;
+}
+for (const signal of ["SIGINT", "SIGTERM"] as const) {
+  assert.equal(await stoppedBy([process.execPath, CLI], signal), signal);
+  assert.equal(await stoppedBy([program], signal), signal);
 }
 console.log("aula install gives the output, the files and the exit code of the Node CLI");

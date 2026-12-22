@@ -192,7 +192,6 @@ export async function run(args: readonly string[], host: Host, provided: Provide
       });
     }
     return await startCommand(capabilities, cwd, command, given, {
-      here: fileURLToPath(import.meta.url),
       output,
       fetchLatest: (url, ended) => Promise.race([http(url), stopped(ended)]),
       run: () => runCommand(capabilities, cwd, command, given, { lines, stopped: host.stopped }),

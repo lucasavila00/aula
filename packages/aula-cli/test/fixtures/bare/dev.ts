@@ -11,6 +11,7 @@ import os from "node:os";
 import path from "node:path";
 import { createInterface } from "node:readline";
 import { buffer } from "node:stream/consumers";
+import { setTimeout as sleep } from "node:timers/promises";
 
 import type { SiteListJson } from "aula-engine";
 
@@ -116,14 +117,16 @@ async function used([program, ...given]: Command, cwd: string, env: Env): Promis
     return got;
   };
   const steps: Used["steps"] = [{ event: null, site: await site() }];
-  /** Writes `text` in the chapter, and gives the event and the site after it. */
-  const change = async (text: string): Promise<void> => {
-    await fs.writeFile(chapter, text);
+  /** Writes `text` in the file `at`, which is or becomes the chapter: the event and the site after it. */
+  const change = async (text: string, at: string): Promise<void> => {
+    await fs.writeFile(at, text);
+    if (at !== chapter) await fs.rename(at, chapter);
     steps.push({ event: await event(), site: await site() });
   };
-  await change(source.replace("it owes deposits.", "it owes money."));
-  await change(source.replace("AulaChapter({", "AulaChapter(({"));
-  await change(source);
+  await change(source.replace("it owes deposits.", "it owes money."), chapter);
+  await change(source.replace("AulaChapter({", "AulaChapter(({"), chapter);
+  // As an editor that writes a new file and renames it.
+  await change(source, `${chapter}~`);
 
   child.kill("SIGINT");
   const [code, signal] = await closed;
@@ -164,9 +167,24 @@ export async function compareDev(host: Command): Promise<void> {
   compareRan("aula dev of a port in use", await ran(host, args, { ...given, env: NO_PROGRAMS }), busy);
 }
 
+/** The first signal lets `aula dev` finish its build, and the second one ends the program. */
+async function stopTwice([program, ...given]: Command): Promise<void> {
+  await using work = await fs.mkdtempDisposable(path.join(await fs.realpath(os.tmpdir()), "aula-bare-"));
+  const good = await repositoryIn(path.join(work.path, "good"), "good");
+  const child = spawn(program, [...given, "dev"], { cwd: good, stdio: ["ignore", "pipe", "ignore"] });
+  const closed = once(child, "close");
+  // The server listens, and the first build starts.
+  await once(child.stdout, "data");
+  child.kill("SIGINT");
+  await sleep(100);
+  child.kill("SIGINT");
+  assert.deepEqual(await closed, [null, "SIGINT"]);
+}
+
 if (import.meta.main) {
   const [host] = process.argv.slice(2);
   if (host == null) throw new Error("usage: node dev.ts <program>");
   await compareDev([host]);
+  await stopTwice([host]);
   console.log("aula dev is that of the Node CLI");
 }

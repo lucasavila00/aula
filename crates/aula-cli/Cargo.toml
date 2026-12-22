@@ -14,9 +14,14 @@ path = "src/main.rs"
 [dependencies]
 aula-build.workspace = true
 aula-install.workspace = true
+hyper = { version = "1", default-features = false, features = ["http1", "server"] }
+hyper-util = { version = "0.1", default-features = false, features = ["tokio"] }
 nix = { version = "0.32", default-features = false }
+notify = { version = "9", default-features = false, features = ["macos_fsevent"] }
 rustix = { version = "1", features = ["process"] }
+signal-hook = "0.4"
 sysinfo = { version = "0.38", default-features = false, features = ["system"] }
+tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "sync", "time"] }
 
 [lints]
 workspace = true

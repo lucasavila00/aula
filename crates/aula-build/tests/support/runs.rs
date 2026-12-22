@@ -1,0 +1,40 @@
+//! The runs of the code of a test.
+
+use std::collections::BTreeMap;
+use std::time::Duration;
+
+use aula_build::{Files, Limits, Program, RunError};
+
+use crate::support::{Output, host};
+
+pub const MEMORY: usize = 256 << 20;
+pub const LIMITS: Limits = Limits::Run { memory: MEMORY, time: Duration::from_secs(10) };
+
+/// Runs the modules `main.js`, with the source `main`, and `more`: the exit code and the output.
+pub fn run_with(
+    main: &str,
+    more: &[(&str, &str)],
+    limits: Limits,
+    files: impl Files + 'static,
+) -> Result<(i32, Output), RunError> {
+    let modules: BTreeMap<String, String> = more
+        .iter()
+        .chain(&[("main.js", main)])
+        .map(|(name, source)| ((*name).to_owned(), (*source).to_owned()))
+        .collect();
+    let program = Program { modules: &modules, entry: "main.js", limits };
+    let (host, output) = host(files);
+    let args = ["first".to_owned(), "é".to_owned()];
+    program.run(&args, host).map(|code| (code, output))
+}
+
+/// Runs `body` as the body of `run`, with the files `files`: the text that it returns.
+pub fn text_in(body: &str, files: impl Files + 'static) -> Result<String, RunError> {
+    let main = format!(
+        "export async function run(args, host) {{
+            host.stdout(String(await (async () => {{ {body} }})()));
+            return 0;
+        }}"
+    );
+    run_with(&main, &[], LIMITS, files).map(|(_, output)| output.stdout.take())
+}
