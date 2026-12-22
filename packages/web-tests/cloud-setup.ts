@@ -248,7 +248,7 @@ export async function installImage(
   app: string,
   issuer: string,
   limits: InstallLimits,
-  fakes: Fakes | null,
+  fakes: Fakes | null | undefined,
 ): Promise<Install> {
   const data = join(app, "data");
   const builds = join(app, "builds");
