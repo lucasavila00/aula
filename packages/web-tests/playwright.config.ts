@@ -45,7 +45,8 @@ const previewConfig = fileURLToPath(new URL("vite-preview.config.ts", import.met
 //   which starts Keycloak in Docker one time (cloud-setup.ts). cloud.spec.ts runs the Docker image of the
 //   server (`pnpm build:cloud-image`) with the speech server phonon-native-en, pushes a repository in git,
 //   which the server builds, plays the links and publishes it. cloud-sign-in.spec.ts: the sign-in of the
-//   server. cloud-app.spec.ts: the web app and the card when a file is missing.
+//   server. cloud-conformance.spec.ts: the official MCP tests against the server. cloud-app.spec.ts: the web
+//   app and the card when a file is missing.
 // - "base": the site of fixtures/series, served under a base path (`--base`). routes.spec.ts
 //   opens the URL of each video, and moves back and forward between the list and the videos;
 //   deep-links.spec.ts opens the links to a chapter and a time.

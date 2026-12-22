@@ -170,7 +170,8 @@ impl ServerHandler for Tools {
     ) -> Result<ReadResourceResponse, ErrorData> {
         if request.uri != CARD_URI {
             let message = format!("Resource {} not found", request.uri);
-            return Err(ErrorData::resource_not_found(message, None));
+            let data = json!({ "uri": request.uri });
+            return Err(ErrorData::resource_not_found(message, Some(data)));
         }
         let Server { web_app, settings, .. } = &*self.server;
         // A card loads the player and the video from the media origin only.
