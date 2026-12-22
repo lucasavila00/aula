@@ -1,34 +1,20 @@
 // Level 2 of the home page: a project is a white panel. Its header has the name, the counts, the
 // link of its drafts and its menu. Its playlists are rows under the header.
-import { Button, DropdownMenu } from "@cloudflare/kumo";
 import { plural } from "aula-cloud-core";
-import { Icon } from "aula-ui/icon";
 
 import type { ProjectData } from "./data.ts";
 import { PlaylistRow } from "./playlist-row.tsx";
+import { ProjectMenu } from "./project-menu.tsx";
 
-function ProjectMenu({ name }: { readonly name: string }) {
-  return (
-    <DropdownMenu>
-      <DropdownMenu.Trigger
-        render={
-          <Button
-            variant="ghost"
-            shape="square"
-            icon={<Icon name="dots" className="size-5" />}
-            aria-label={`More about ${name}`}
-          />
-        }
-      />
-      <DropdownMenu.Content align="end" sideOffset={6}>
-        <DropdownMenu.Item>Rename</DropdownMenu.Item>
-        <DropdownMenu.Item variant="danger">Archive</DropdownMenu.Item>
-      </DropdownMenu.Content>
-    </DropdownMenu>
-  );
-}
-
-export function ProjectPanel({ id, name, playlists }: ProjectData) {
+export function ProjectPanel({
+  id,
+  name,
+  playlists,
+  onOpen,
+}: ProjectData & {
+  /** Called on a click on the name: the host opens the page of the project. */
+  readonly onOpen?: (() => void) | null | undefined;
+}) {
   const videos = playlists.reduce((sum, playlist) => sum + playlist.videos.length, 0);
   return (
     <section
@@ -38,7 +24,7 @@ export function ProjectPanel({ id, name, playlists }: ProjectData) {
       <header className="flex items-start gap-2 p-6 pr-4 upto640:p-4 upto640:pr-2">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <h2 id={`project-${id}`} className="m-0 text-[24px] leading-8 font-bold tracking-tight upto640:text-[22px]">
-            <a href={`#${id}`} className="text-kumo-default no-underline hover:underline">
+            <a href={`#${id}`} className="text-kumo-default no-underline hover:underline" onClick={() => onOpen?.()}>
               {name}
             </a>
           </h2>
