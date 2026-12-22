@@ -26,6 +26,7 @@
     "knip": "knip",
     "check:static": "node packages/dev-scripts/check-static.ts",
     "check:bundles": "node packages/dev-scripts/check-bundles.ts",
+    "check:stylesheet": "node packages/dev-scripts/check-stylesheet.ts",
     "check": "pnpm check:static && pnpm test",
     "version-packages": "changeset version && node packages/dev-scripts/contract-aula-version.ts && pnpm install --lockfile-only",
     "build:css": "pnpm --filter aula-ui build:css"

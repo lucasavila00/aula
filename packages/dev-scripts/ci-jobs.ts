@@ -81,7 +81,7 @@ function isEverything(file: string, folder: string | null | undefined): boolean 
 export type CiJobs = {
   rust: boolean;
   lint: boolean;
-  /** The bundle check, the Storybook build and the pack check of the job `lint`. */
+  /** The bundle check, the Storybook build, the pack check and the stylesheet check of the job `lint`. */
   pack: boolean;
   /** The roots of `aula check`, separated by spaces. */
   roots: string;
