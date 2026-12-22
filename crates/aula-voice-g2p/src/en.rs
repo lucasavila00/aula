@@ -1229,40 +1229,6 @@ impl G2p {
         Ok(self.tokenizer.tokenize(&text).len())
     }
 
-    /// The tagger's tokens of each word of `words` (the text and the tag of each token, in order),
-    /// the words tagged as one text with one space between them. A word is split as spaCy splits
-    /// the run of a text with no space, so each token belongs to one word.
-    pub fn word_tags(&self, words: &[&str]) -> Res<Vec<Vec<(String, &'static str)>>> {
-        let mut spacy = Vec::new();
-        let mut owner = Vec::new();
-        for (i, word) in words.iter().enumerate() {
-            let mut tokens = self.tokenizer.tokenize(word);
-            if let Some(last) = tokens.last_mut() {
-                last.whitespace = i + 1 < words.len();
-            }
-            owner.extend(std::iter::repeat_n(i, tokens.len()));
-            spacy.extend(tokens);
-        }
-        fits_tagger(spacy.len())?;
-        let inputs: Vec<crate::tagger::TagInput> = spacy
-            .iter()
-            .map(|t| crate::tagger::TagInput {
-                text: &t.text,
-                norm: &t.norm,
-                whitespace: t.whitespace,
-            })
-            .collect();
-        let tags = {
-            let mut scratch = self.tag_scratch.borrow_mut();
-            self.tagger.tag(&inputs, &mut scratch).to_vec()
-        };
-        let mut out = vec![Vec::new(); words.len()];
-        for ((token, tag), i) in spacy.into_iter().zip(tags).zip(owner) {
-            out[i].push((token.text, tag));
-        }
-        Ok(out)
-    }
-
     fn tokenize(
         &self,
         text: &str,

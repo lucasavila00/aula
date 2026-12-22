@@ -8,7 +8,7 @@ data), the site list (`site-<hash>.json`) and `llms.txt` as text, the bundle of 
 (`<video>/`: its manifest `aula-bundle-<hash>.json`, its code and its media files), the paths
 of the site (the page of each view of each video and of each series, the folder of each video
 bundle, the name of its manifest), the hosted files that a site has and the place of each, and the headers of cross-origin isolation. It also has the one registry of the narration languages and
-of the voices (`catalog`), the tagger files (`taggers`) and the music stem library (`stems`):
+of the voices (`catalog`) and the music stem library (`stems`):
 a site lists them, and each hosted file is pinned there. It reads and checks `aula.json`
 (`aula_json`) with that catalog, and writes its diagnostics. It diffs two snapshots
 of `aula check --snapshot` (`snapshot`), for `aula diff` and aula-cloud.
@@ -23,7 +23,7 @@ entry file. It also reads the folder of an earlier site through the engine's `fi
 (`out::earlier_files_in`), checks that the repository folder and the output folder do not hold each other,
 and writes the summary line of `aula build`. The id of a video or of a series is percent-encoded
 in a URL as `encodeURIComponent` does, and stays as written in the name of a file. A hosted
-file (a weight file of a voice, a stem of the music, a file of a tagger) is at
+file (a weight file of a voice, a stem of the music) is at
 `<origin>/aula-cdn/<key>` on its origin (`key` is `<prefix><name>-<hash>.<ext>`), so its URL never
 changes and a copy kept by its URL cannot be old. Each file of aula's host is a row of the
 manifest of `aula-cdn`, which has the origin of the host. No drawing code.

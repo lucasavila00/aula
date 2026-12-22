@@ -4,7 +4,7 @@
 //! (`<video>/`: its manifest `aula-bundle-<hash>.json`, its code and its media files), the paths
 //! of the site (the page of each view of each video and of each series, the folder of each video
 //! bundle, the name of its manifest), the hosted files that a site has and the place of each, and the headers of cross-origin isolation. It also has the one registry of the narration languages and
-//! of the voices (`catalog`), the tagger files (`taggers`) and the music stem library (`stems`):
+//! of the voices (`catalog`) and the music stem library (`stems`):
 //! a site lists them, and each hosted file is pinned there. It reads and checks `aula.json`
 //! (`aula_json`) with that catalog, and writes its diagnostics. It diffs two snapshots
 //! of `aula check --snapshot` (`snapshot`), for `aula diff` and aula-cloud.
@@ -19,7 +19,7 @@
 //! (`out::earlier_files_in`), checks that the repository folder and the output folder do not hold each other,
 //! and writes the summary line of `aula build`. The id of a video or of a series is percent-encoded
 //! in a URL as `encodeURIComponent` does, and stays as written in the name of a file. A hosted
-//! file (a weight file of a voice, a stem of the music, a file of a tagger) is at
+//! file (a weight file of a voice, a stem of the music) is at
 //! `<origin>/aula-cdn/<key>` on its origin (`key` is `<prefix><name>-<hash>.<ext>`), so its URL never
 //! changes and a copy kept by its URL cannot be old. Each file of aula's host is a row of the
 //! manifest of `aula-cdn`, which has the origin of the host. No drawing code.
@@ -31,7 +31,6 @@ mod files;
 pub mod out;
 pub mod snapshot;
 pub mod stems;
-pub mod taggers;
 mod voices;
 
 pub use code::{BundledContent, BundledFile, NamedFile, named_files};
@@ -332,7 +331,6 @@ mod tests {
         let hosted = vec![
             pinned("https://voice.example/aula-cdn/v1/", "aula-voice-ab12.avw"),
             pinned("https://music.example/aula-cdn/", "major-125-bass-ab12.wav"),
-            pinned("https://models.example/aula-cdn/spacy/", "tagger_pt-ab12.bin"),
         ];
         let public = SiteOptions {
             series: vec![],
@@ -347,14 +345,12 @@ mod tests {
             vec![
                 "https://voice.example/aula-cdn/v1/aula-voice-ab12.avw",
                 "https://music.example/aula-cdn/major-125-bass-ab12.wav",
-                "https://models.example/aula-cdn/spacy/tagger_pt-ab12.bin",
             ]
         );
         let cloud = SiteOptions { cloud: Some("https://videos.example".into()), ..public.clone() };
         let files = site_paths(&[], &cloud).hosted;
         assert_eq!(files[0].url, "https://videos.example/aula-cdn/v1/aula-voice-ab12.avw");
         assert_eq!(files[1].url, "https://videos.example/aula-cdn/major-125-bass-ab12.wav");
-        assert_eq!(files[2].url, "https://videos.example/aula-cdn/spacy/tagger_pt-ab12.bin");
         let local = SiteOptions { local_assets: true, ..cloud };
         let files = site_paths(&[], &local).hosted;
         assert_eq!(files[0].url, "aula-cdn/v1/aula-voice-ab12.avw");

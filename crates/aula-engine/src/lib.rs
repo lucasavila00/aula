@@ -7,6 +7,7 @@
 //! know nothing of WebAssembly or of JavaScript.
 
 mod caption;
+mod caption_words;
 mod chapter;
 mod check;
 mod command;
@@ -2980,15 +2981,6 @@ impl Guest for Component {
         symbols: Vec<u8>,
     ) -> Result<(), Diagnostic> {
         text::load_g2p_data(gold, silver, spacy, tagger, symbols)
-    }
-    fn load_tagger(
-        language: crate::bindings::aula::engine::types::NarrationLanguage,
-        spacy: Vec<u8>,
-        tagger: Vec<u8>,
-        labels: Vec<u8>,
-        symbols: Vec<u8>,
-    ) -> Result<(), Diagnostic> {
-        text::load_tagger(language.into(), spacy, tagger, labels, symbols)
     }
     fn check_title(
         language: crate::bindings::aula::engine::types::NarrationLanguage,

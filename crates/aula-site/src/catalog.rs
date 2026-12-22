@@ -288,16 +288,12 @@ mod tests {
 
     use super::*;
     use crate::stems;
-    use crate::taggers;
 
     #[test]
-    fn a_language_a_voice_a_tagger_or_a_track_names_each_file_of_the_role_engine() {
+    fn a_voice_or_a_track_names_each_file_of_the_role_engine() {
         let mut named = BTreeSet::new();
         for voice in voices() {
             named.extend(voice.all_files().into_iter().map(|file| file.sha256));
-        }
-        for (_, tagger) in taggers::taggers() {
-            named.extend(tagger.files().into_iter().map(|file| file.sha256));
         }
         for track in stems::tracks() {
             for instrument in track.instruments {

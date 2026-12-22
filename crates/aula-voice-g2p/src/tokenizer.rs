@@ -1,5 +1,4 @@
-//! spaCy's tokenizer (spaCy 3.8, with the data of `en_core_web_sm` 3.8.0, `pt_core_news_sm` 3.8.0
-//! or `es_core_news_sm` 3.8.0), as `nlp.tokenizer(text)` runs it.
+//! spaCy's tokenizer (spaCy 3.8, with the data of `en_core_web_sm` 3.8.0), as `nlp.tokenizer(text)` runs it.
 //!
 //! The steps of `spacy/tokenizer.pyx`:
 //!

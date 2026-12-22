@@ -34,10 +34,10 @@ The host grows with each new file. Correct a mistake by publishing a new key. Ke
 | `sha256`, `bytes` | The SHA-256 and the size of the bytes. |
 | `type` | The `Content-Type` of the object. |
 | `license` | The license of the file (SPDX). |
-| `source` | Where the same bytes come from: a URL, a file of this repository (`repo:<path>`), or a recipe of this page (`recipe:<name>`). |
+| `source` | Where the same bytes come from: a URL, or a file of this repository (`repo:<path>`). |
 | `role` | `engine`: a registry of `crates/aula-site` names the file. `notice`: nothing loads it (a license file, a notice, `voices.jsonl`). |
 
-The manifest is append-only: a row is added, and no row is removed. Only a `role` changes: to `notice`, when no registry names the file any more. An object of the bucket whose key has another shape keeps its row for the bucket checks, and no registry names it.
+The manifest is append-only: a row is added, and no row is removed. Only two columns change: the `role`, to `notice`, when no registry names the file any more; and the `source`, to a URL at a commit, when this repository no longer has the file. An object of the bucket whose key has another shape keeps its row for the bucket checks, and no registry names it.
 
 ### The licenses
 
@@ -50,8 +50,6 @@ Each license text and each notice is one time below the prefix of the files that
 | `aula-models/spacy/<model>-3.8.0/` | The license of the model | `LICENSE-<hash>`, and `LICENSES_SOURCES-<hash>` for its training data | `NOTICE-<hash>` |
 | `aula-ost/stems/` | `Apache-2.0` | `LICENSE-<hash>` | `NOTICE-<hash>` |
 | `aula-voice/models/<family>/` | `Apache-2.0` | `LICENSE-<hash>` | `NOTICE-<hash>` |
-
-A site with copies of the CDN files has the three texts of each tagger that it copies.
 
 ### Readers and checks
 
@@ -75,16 +73,9 @@ The [asset tool](../../crates/aula-cdn/README.md) checks both the bucket invento
 
 The weights, the tokenizer and the config of Phonon 31M (English, Apache-2.0) and of Phonon 40M (Portuguese and Spanish, CC BY-NC 4.0), the file of each voice, and `voices.jsonl`, the catalogue of the voices. Each row has a Hugging Face URL that is pinned by commit. The license files and the notices are the Apache-2.0 license of Phonon 31M, `packages/dev-scripts/phonon/LICENSE-CC-BY-NC-4.0`, and the two notices `NOTICE-<hash>` and `NOTICE-CC-BY-NC-4.0-<hash>` of `packages/dev-scripts/phonon/`. A notice gives the name of its license file, so a new license file needs a new notice.
 
-#### The taggers (`aula-models/spacy/<model>-3.8.0/`)
+#### The spaCy taggers (`aula-models/spacy/<model>-3.8.0/`)
 
-`recipe:tagger`. The weights and the labels of spaCy's `pt_core_news_sm` 3.8.0 (CC BY-SA 4.0) and `es_core_news_sm` 3.8.0 (GPL-3.0). In `crates/aula-voice-g2p`:
-
-```bash
-uv run --frozen --project tools python -I tools/export_tagger.py pt_core_news_sm data
-uv run --frozen --project tools python -I tools/export_tagger.py es_core_news_sm data
-```
-
-`tools/uv.lock` pins the models. `LICENSE` and `LICENSES_SOURCES` are the files of the same name in the folder of the model package that uv installs (`<model>/<model>-3.8.0/`). The `NOTICE` of each model is `crates/aula-voice-g2p/NOTICE-<model>`.
+The weights and the labels of the taggers of spaCy's `pt_core_news_sm` 3.8.0 (CC BY-SA 4.0) and `es_core_news_sm` 3.8.0 (GPL-3.0), with their license files. No registry names them. Each row has a URL of this repository that is pinned by commit.
 
 #### aula-voice (`aula-voice/models/<family>/`)
 

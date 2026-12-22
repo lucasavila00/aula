@@ -45,7 +45,6 @@ import {
   type RunStorageCapability,
   getCatalogMemoized,
   getEngineMemoized,
-  getTaggerMemoized,
 } from "aula-engine";
 import { loadMusicBed, musicStems, pickBed, seriesChecks } from "aula-music";
 import { type NarratedChapter, projectNarrator, type NarratorCapability } from "aula-voice";
@@ -784,7 +783,6 @@ export async function exportVideo(
     }
     // The audio: each chapter mixed by the engine, with the waits of its narration and its music.
     const { samples, sampleRate } = await videoAudio(capabilities, project, narrated, drawn);
-    await getTaggerMemoized(capabilities, project.language);
     const video = engine.engine.videoTimeline(
       drawn.map((val) => ({ tag: "drawn", val })),
       format.fps,

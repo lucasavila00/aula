@@ -1,6 +1,6 @@
 // The names of the shared values of the page (`BrowserPoolOptions.shared`): the URL of the site
 // root, and aula's own files: the files of its packages, their compiled modules, and the hosted
-// files of the voices that are not aula-voice, of the taggers and of the music. The page reads a
+// files of the voices that are not aula-voice, and of the music. The page reads a
 // file when a worker asks for it.
 
 import { fault, type FileUrl, type PinnedFile } from "aula-engine";

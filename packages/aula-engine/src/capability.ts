@@ -64,8 +64,6 @@ export const G2P_DATA: Readonly<Record<string, URL>> = {
   "spacy_en.bin": new URL("./generated/spacy_en.bin", import.meta.url),
   "tagger.bin": new URL("./generated/tagger.bin", import.meta.url),
   "symbols.bin": new URL("./generated/symbols.bin", import.meta.url),
-  "spacy_pt.bin": new URL("./generated/spacy_pt.bin", import.meta.url),
-  "spacy_es.bin": new URL("./generated/spacy_es.bin", import.meta.url),
 };
 
 /** The names of the G2P data files. */

@@ -1,6 +1,5 @@
 //! The part-of-speech tagger of spaCy's `en_core_web_sm` 3.8.0 (the `tok2vec` and `tagger`
-//! components) and of `pt_core_news_sm` 3.8.0 and `es_core_news_sm` 3.8.0 (the `tok2vec` and
-//! `morphologizer` components), computed as thinc computes them. The models have the same network:
+//! components), computed as thinc computes them. The network:
 //!
 //! - six hash embeddings of each token (NORM, PREFIX, SUFFIX, SHAPE, SPACY, IS_SPACE): the
 //!   attribute's string id goes through MurmurHash3 (x86, 128 bits) with the seeds 8 to 13, and
@@ -31,17 +30,10 @@ const PACKED_K: usize = 256;
 /// with the old four-sum dot. If a tag changes, this becomes [`SumOrder::Four`].
 const ORDER: SumOrder = SumOrder::Block;
 
-/// The tag of a label of the labels file: the value of its `POS` feature for a morphologizer
-/// label (`Gender=Masc|Number=Sing|POS=NOUN` is `NOUN`), else the label (`NN`).
-pub(crate) fn tag_of(label: &str) -> &str {
-    label.split('|').find_map(|feature| feature.strip_prefix("POS=")).unwrap_or(label)
-}
-
-/// The label of each output of the linear layer, from the labels file (one label on each line):
-/// the tag of an English label, the tag and the features of a morphologizer label.
+/// The label of each output of the linear layer, from the labels file (one label on each line).
 fn tags_of(labels: &'static str) -> Result<Vec<&'static str>, String> {
     let tags: Vec<&'static str> = labels.lines().collect();
-    if tags.is_empty() || tags.iter().any(|t| tag_of(t).is_empty()) {
+    if tags.is_empty() || tags.iter().any(|t| t.is_empty()) {
         return Err("tagger labels: the file has no labels, or an empty label".into());
     }
     Ok(tags)
@@ -393,8 +385,7 @@ impl Tagger {
         murmur64a(text.as_bytes(), 1)
     }
 
-    /// The label of each token of one document: its tag, with its features for a morphologizer
-    /// (`tag_of` gives the tag). The labels live in `scratch`.
+    /// The tag of each token of one document. The tags live in `scratch`.
     /// One call allocates nothing when `scratch` was sized for this document.
     /// A longer document is an error.
     pub fn tag<'a>(

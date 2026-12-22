@@ -8,7 +8,7 @@ publish.workspace = true
 license.workspace = true
 
 [features]
-# The test helpers of the crate (`G2p::new`, `G2p::phonemize`, `PosTagger::of`): tests turn this on.
+# The test helpers of the crate (`G2p::new` and `G2p::phonemize`): tests turn this on.
 test-support = []
 
 [dependencies]
