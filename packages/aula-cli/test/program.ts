@@ -3,9 +3,11 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 
-export const AULA = path.join(import.meta.dirname, "../../../target/release/aula");
+import { PROGRAM } from "../scripts/program-file.ts";
 
-if (!existsSync(AULA)) throw new Error(`${AULA} is not there: run \`pnpm build:aula\``);
+export { PROGRAM as AULA };
+
+if (!existsSync(PROGRAM)) throw new Error(`${PROGRAM} is not there: run \`pnpm build:aula\``);
 
 /** A program and its first arguments. */
 export type Command = readonly [string, ...string[]];

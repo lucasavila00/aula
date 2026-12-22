@@ -37,7 +37,7 @@ cd "$root"
 
 program="aula-$(node -p 'require("./packages/aula-cli/package.json").version')"
 if [ "$("$program" --commit)" != "$(git rev-parse HEAD)" ]; then
-  echo "pack-check.sh: PATH has no $program of this commit: run \`pnpm build:aula\` and link target/release/aula to it" >&2
+  echo "pack-check.sh: PATH has no $program of this commit: run \`pnpm build:aula\` and link target/aula to it" >&2
   exit 1
 fi
 

@@ -31,7 +31,7 @@ concurrency:
 # `engine` builds the components once and saves them, and `build-host`, `program`, `vitest`, `lint` and
 # `web` wait for it and restore them. On a hit, `engine` is skipped. If its save fails, the setup of each job
 # builds the components itself.
-# The aula program (`target/release/aula`) is built once for the run, in the job `program`. `vitest`, `lint`
+# The aula program (`target/aula`) is built once for the run, in the job `program`. `vitest`, `lint`
 # and `web` wait for it and get it with .github/actions/program.
 # The narrator here is aula-voice on aula's engine (aula-voice-tts, WebAssembly), the one narrator of the
 # CLI.
@@ -314,10 +314,7 @@ jobs:
       # lint step failed.
       - name: Pack the npm packages and check the tarballs
         if: ${{ !cancelled() && needs.changes.outputs.pack == 'true' }}
-        run: |
-          mkdir "$RUNNER_TEMP/bin"
-          ln -s "$PWD/target/release/aula" "$RUNNER_TEMP/bin/aula-$(target/release/aula --version)"
-          PATH="$RUNNER_TEMP/bin:$PATH" bash packages/dev-scripts/pack-check.sh "$RUNNER_TEMP/pack"
+        run: bash packages/dev-scripts/pack-check.sh "$RUNNER_TEMP/pack"
         timeout-minutes: 6
 
   # The web player in Chromium, Firefox and WebKit (the engine of Safari). Chromium runs every

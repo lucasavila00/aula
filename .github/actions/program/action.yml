@@ -1,6 +1,7 @@
 name: Get the aula program
 description: >
-  `target/release/aula` of this commit, from the job `program` of the run (.github/workflows/program.yml).
+  The aula program of this commit, from the job `program` of the run (.github/workflows/program.yml), in
+  the place of `pnpm build:aula`. PATH gets it as `aula-<version>`, for the `aula` command of the npm package.
 
 runs:
   using: composite
@@ -8,7 +9,11 @@ runs:
     - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
       with:
         name: aula-program
-        path: target/release
+        path: target
     # An artifact keeps no file mode.
     - shell: bash
-      run: chmod +x target/release/aula
+      run: |
+        chmod +x target/aula
+        mkdir -p "$RUNNER_TEMP/bin"
+        ln -s "$PWD/target/aula" "$RUNNER_TEMP/bin/aula-$(target/aula --version)"
+        echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
