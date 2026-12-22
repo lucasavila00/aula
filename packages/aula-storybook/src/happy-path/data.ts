@@ -1,7 +1,7 @@
-// The one data set of the aula-cloud happy path: one project, one draft that changes one video, and
-// its publish as version 3. The videos are the series "Basics" of `fixtures/`, with the thumbnails
-// that `aula build` draws (build-player-site.ts), so each page shows the video that the player plays.
-// The people and the rest are made up.
+// The one data set of the aula-cloud happy path: three projects, and in "Explainer videos" one draft
+// that changes one video, and its publish as version 3. The videos are those of `videos/`, with the
+// thumbnails that `aula build` draws (build-player-site.ts), so each page shows the video that the
+// player plays. The people and the rest are made up.
 import type {
   BranchesProps,
   BranchProps,
@@ -35,30 +35,168 @@ const DRAFT = "Explain the money above the insured line";
 const BRANCH = "ana-insured-line-1219";
 const VIDEO = "bank-funding-and-solvency";
 const VIDEO_TITLE = "Bank Funding and Solvency";
+/** The chapter that the draft changes. */
+const CHANGED_CHAPTER = "Insured up to a line";
 const TIME = "2026-12-19T14:05:00Z";
 const PUBLISHED = "2026-12-19T15:10:00Z";
 
-/** The videos of the series, each with the id, the heading and the length of its chapters. */
-const VIDEOS = [
+type StoryVideo = {
+  readonly id: string;
+  readonly title: string;
+  /** The heading and the seconds of each chapter. */
+  readonly chapters: readonly (readonly [heading: string, seconds: number])[];
+};
+type StorySeries = { readonly title: string; readonly videos: readonly StoryVideo[] };
+
+/** The playlists of the project that the happy path follows. */
+const EXPLAINERS: readonly StorySeries[] = [
   {
-    id: VIDEO,
-    title: VIDEO_TITLE,
-    chapters: [
-      ["a-bank-in-two-columns", "A bank in two columns", 87.5],
-      ["how-a-run-feeds-itself", "How a run feeds itself", 113.2],
-      ["insured-up-to-a-line", "Insured up to a line", 99.8],
-      ["who-absorbs-the-loss", "Who absorbs the loss", 102.5],
-      ["the-contract-and-the-court", "The contract and the court", 65.6],
+    title: "How banks work",
+    videos: [
+      {
+        id: VIDEO,
+        title: VIDEO_TITLE,
+        chapters: [
+          ["A bank in two columns", 87.5],
+          ["How a run feeds itself", 113.2],
+          [CHANGED_CHAPTER, 99.8],
+          ["Who absorbs the loss", 102.5],
+          ["The contract and the court", 65.6],
+        ],
+      },
+      {
+        id: "bank-reserves",
+        title: "Why Banks Keep a Reserve",
+        chapters: [
+          ["Most of the money is lent", 48.3],
+          ["A small part stays", 52.1],
+          ["When everyone asks at once", 61.7],
+        ],
+      },
+      {
+        id: "compound-interest",
+        title: "How Interest Compounds",
+        chapters: [
+          ["Interest on interest", 58.4],
+          ["Ten years, then thirty", 71.9],
+        ],
+      },
+      {
+        id: "card-payment",
+        title: "What Happens Between the Moment You Tap Your Card and the Moment the Shop Gets Its Money",
+        chapters: [
+          ["The tap", 39.6],
+          ["Two banks talk", 74.2],
+          ["The shop waits", 55.8],
+          ["The money moves at night", 66.3],
+        ],
+      },
+      {
+        id: "mortgage",
+        title: "How a Mortgage Is Paid Off",
+        chapters: [
+          ["The same payment each month", 44.7],
+          ["Mostly interest at first", 63.5],
+          ["The loan shrinks faster", 57.2],
+        ],
+      },
+      {
+        id: "central-bank",
+        title: "What a Central Bank Does",
+        chapters: [
+          ["The bank of the banks", 51.4],
+          ["One rate for all", 68.8],
+          ["Slow down or speed up", 72.6],
+          ["The lender of last resort", 59.1],
+        ],
+      },
     ],
   },
-  { id: "equity-formula", title: "Equity Formula", chapters: [["equity-as-a-formula", "Equity as a formula", 11.6]] },
-  { id: "first-video", title: "First Video", chapters: [["double-the-side", "Double the side", 15.2]] },
-  { id: "first-video-draft", title: "First Video (draft)", chapters: [["double-the-side", "Double the side", 15.2]] },
-  { id: "light-theme", title: "A light theme", chapters: [["ink-on-paper", "Ink on paper", 11.6]] },
-] as const;
+  {
+    title: "Reading the numbers",
+    videos: [
+      { id: "equity-in-one-line", title: "Equity in One Line", chapters: [["Equity as a formula", 46.2]] },
+      {
+        id: "cash-is-not-profit",
+        title: "Cash Is Not Profit",
+        chapters: [
+          ["A good year on paper", 49.9],
+          ["The customers pay later", 62.4],
+          ["Out of cash", 53.3],
+        ],
+      },
+      {
+        id: "three-statements",
+        title: "The Three Statements",
+        chapters: [
+          ["What it owns", 57.6],
+          ["What it earned", 54.8],
+          ["What came in", 50.5],
+        ],
+      },
+    ],
+  },
+  {
+    title: "Markets",
+    videos: [
+      {
+        id: "bond-prices",
+        title: "Why Bond Prices Fall When Rates Rise",
+        chapters: [
+          ["A bond is a promise", 60.9],
+          ["A better promise next door", 77.4],
+        ],
+      },
+    ],
+  },
+];
+const VIDEOS = EXPLAINERS.flatMap(({ videos }) => videos);
+
+const ONBOARDING: readonly StorySeries[] = [
+  {
+    title: "Your first week",
+    videos: [
+      {
+        id: "first-day",
+        title: "Your First Day",
+        chapters: [
+          ["Before you start", 35.2],
+          ["Your accounts", 48.6],
+          ["Who to ask", 31.4],
+        ],
+      },
+      {
+        id: "plan-the-week",
+        title: "How We Plan the Week",
+        chapters: [
+          ["The board", 52.7],
+          ["Monday and Friday", 44.1],
+        ],
+      },
+      {
+        id: "bug-report",
+        title: "Write a Bug Report That Helps",
+        chapters: [
+          ["What you did", 38.8],
+          ["What you saw", 41.5],
+          ["What you expected", 33.9],
+        ],
+      },
+      {
+        id: "safe-account",
+        title: "Keep Your Account Safe",
+        chapters: [
+          ["One password for each site", 47.3],
+          ["The second step", 42.9],
+        ],
+      },
+    ],
+  },
+];
 
 const still = (id: string): string => playerFile(`thumbnails/${id}.png`);
-const videoLink = (id: string): string => `/r/${REPOSITORY}/${id}/`;
+const videoLinkOf = (repository: string, id: string): string => `/r/${repository}/${id}/`;
+const videoLink = (id: string): string => videoLinkOf(REPOSITORY, id);
 const draftLink = (id: string): string => `/r/${REPOSITORY}/@${HEAD}/${id}/`;
 
 const params = { repository: REPOSITORY };
@@ -81,26 +219,40 @@ const homePage = page([{ kind: "projects", name: "Projects", href: "/" }]);
 const projectPath: PageProps["bar"]["path"] = [{ kind: "project", name: PROJECT_NAME, href: projectHref }];
 const projectPage = { ...page(projectPath), repository: REPOSITORY, repositoryName: PROJECT_NAME };
 
-const row: VideosProps["repositories"][number] = {
+type Row = VideosProps["repositories"][number];
+
+const seriesOf = (repository: string, series: readonly StorySeries[]): Row["series"] =>
+  series.map(({ title, videos }) => ({
+    title,
+    videos: videos.map(({ id, title: videoTitle, chapters }) => ({
+      video: id,
+      title: videoTitle,
+      description: null,
+      chapters: chapters.length,
+      link: videoLinkOf(repository, id),
+      still: still(id),
+    })),
+  }));
+
+const row: Row = {
   repository: REPOSITORY,
   name: PROJECT_NAME,
   kind: "library",
-  series: [
-    {
-      title: "Basics",
-      videos: VIDEOS.map(({ id, title, chapters }) => ({
-        video: id,
-        title,
-        description: null,
-        chapters: chapters.length,
-        link: videoLink(id),
-        still: still(id),
-      })),
-    },
-  ],
+  series: seriesOf(REPOSITORY, EXPLAINERS),
 };
+const repositories: readonly Row[] = [
+  row,
+  {
+    repository: "team-onboarding",
+    name: "Team onboarding",
+    kind: "library",
+    series: seriesOf("team-onboarding", ONBOARDING),
+  },
+  // Nothing is published: the server knows no playlist.
+  { repository: "product-launch", name: "Product launch", kind: "series", series: [] },
+];
 
-export const home: VideosProps = { ...homePage, repositories: [row], errors: {} };
+export const home: VideosProps = { ...homePage, repositories, errors: {} };
 /** The home page of an install with no project: it shows the form. */
 export const newProject: VideosProps = { ...homePage, repositories: [], errors: {} };
 export const project: RepositoryProps = { ...projectPage, kind: row.kind, series: row.series };
@@ -147,6 +299,9 @@ const BASE = "9075750f6b71311e13f7a5855a7b885d36ed9a58";
 const HEAD = "b287b8f164171a1ddac622dc9ea1248a43abfb76";
 const VERSION_3 = "5b7e2c9a41d80f36e2b19c7d5a04f8e3c61b92d7";
 
+/** The id of a chapter: "Insured up to a line" is `insured-up-to-a-line`. */
+const idOf = (heading: string): string => heading.toLowerCase().replaceAll(/[^a-z]+/g, "-");
+
 /** The videos of the build of `commit`, each played by `linkOf`. */
 const videosOf = (commit: string, time: string, linkOf: (id: string) => string): TabVideos => ({
   commit,
@@ -159,10 +314,10 @@ const videosOf = (commit: string, time: string, linkOf: (id: string) => string):
       title,
       link: linkOf(id),
       still: still(id),
-      chapters: chapters.map(([chapter, heading, seconds]) => {
+      chapters: chapters.map(([heading, seconds]) => {
         const from = start;
         start += seconds;
-        return { id: chapter, heading, start: from, link: videoAt(linkOf(id), from) };
+        return { id: idOf(heading), heading, start: from, link: videoAt(linkOf(id), from) };
       }),
       seconds: start,
     };
@@ -172,7 +327,7 @@ const videosOf = (commit: string, time: string, linkOf: (id: string) => string):
 /** What the draft changes, with the links of `linkOf`. */
 const changesWith = (linkOf: (id: string) => string): Changes => {
   const chapterOf = (id: string, heading: string, seconds: number): ChapterChange => {
-    const changed = id === "insured-up-to-a-line";
+    const changed = heading === CHANGED_CHAPTER;
     const link = videoAt(linkOf(VIDEO), seconds);
     return {
       id,
@@ -355,7 +510,7 @@ export const history: HistoryProps = {
       publishedBy: BEN,
       date: "2026-12-17T11:00:00Z",
       commit: BASE,
-      summary: "5 videos: 1 new, 4 unchanged.",
+      summary: "10 videos: 1 new, 9 unchanged.",
     },
     {
       ...version3,
@@ -364,7 +519,7 @@ export const history: HistoryProps = {
       draft: "ana-first-videos-1212",
       date: "2026-12-12T11:00:00Z",
       commit: "91c3f0d27be64a58f1709ce2d4b86a35e07f1c9d",
-      summary: "4 videos: 4 new.",
+      summary: "9 videos: 9 new.",
     },
   ],
 };
