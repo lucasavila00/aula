@@ -4,8 +4,8 @@ Every Worker write uses [the same condition](../../packages/aula-cloud-worker/sr
 
 | What identifies the object | Examples |
 | --- | --- |
-| The bytes | Player files under `npm/blobs/`, [CDN copies](38-asset-host.md) under `cdn/`, and the thumbnails of each repository under `stills/` |
-| The inputs | A player's file list identifies its manifest. The [cue key and voice](32-cloud-narration-made-once-kept-by-cue.md) identify a narration result. |
+| The bytes | [CDN copies](38-asset-host.md) under `cdn/`, and the thumbnails of each repository under `stills/` |
+| The inputs | The version of aula identifies its player under `npm/`: npm never changes a published version. The [cue key and voice](32-cloud-narration-made-once-kept-by-cue.md) identify a narration result. |
 | The build | Build results under `builds/`, and site archives and records under `sites/` |
 
 A new build can build the same commit with a different result. Its build id separates those writes while identical files and cues can be shared. Storage grows as the install accepts new objects.

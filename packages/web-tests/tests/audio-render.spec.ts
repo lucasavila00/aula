@@ -1,8 +1,9 @@
 import { readdirSync } from "node:fs";
 import path from "node:path";
 
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 import { FIXTURES_SITE } from "../sites.ts";
+import { test } from "../test.ts";
 
 // What the player's sound processor renders in each browser (#1109, #1110): the built module of
 // the player's audio worklet (aula-player's player-worklet.ts) in an audio context, with the gain

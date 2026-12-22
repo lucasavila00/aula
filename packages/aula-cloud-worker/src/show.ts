@@ -4,12 +4,12 @@
 // on Play of a card plays the video in the card, in a nested sandboxed frame of the lite page of the
 // player (the player lite). The link Open in the app is `ui/open-link`. The card does not publish.
 // The tool watch, that only the card calls on Play, gives the URL of the lite page of its player
-// (`/aula-npm/<player id>/<npm.lite>`) and the lite start data of the video (contract 1):
+// (`/aula-npm/<aula version>/<lite page>`) and the lite start data of the video (contract 1):
 // the card URL of its site (media-auth.ts), the video and its page. The result of show holds no
 // token.
 
 import type { Capabilities } from "@beff/diy";
-import { type Card, cardLine, CONTRACT, type Watched } from "aula-cloud-core";
+import { type Card, cardLine, CONTRACT, NPM_FOLDER, type Watched } from "aula-cloud-core";
 
 import { baseCommitOf } from "./changes-for.ts";
 import { behindOfSite } from "./behind.ts";
@@ -23,6 +23,7 @@ import { cardUrl } from "./media-auth.ts";
 import { displayNameOf } from "./names.ts";
 import { validRepository } from "./repos.ts";
 import { displayRepositoryName } from "./repository-names.ts";
+import { readPlayer } from "./player-files.ts";
 import { readSite } from "./site.ts";
 
 /** The HTML of the view: scripts/build.ts defines it. */
@@ -159,7 +160,7 @@ export async function show(
 }
 
 /** The answer of watch to a link: the state of its build, and when it is ready, the URL of the
- * lite page of its player (the same for each video with the same player bytes) and its lite start
+ * lite page of its player (the same for each video with the same aula) and its lite start
  * data, with the card URL of its site (one hour). A refusal is why the link is not a video of this
  * app. */
 export async function watch(
@@ -173,9 +174,11 @@ export async function watch(
   const stored = await readSite(capabilities, site);
   const video = stored?.videos.find((one) => one.id === inspected.video);
   if (stored == null || video == null) return { refused: `${link} is no video: its site is missing` };
+  const player = await readPlayer(capabilities, stored.aula);
+  if (player == null) return { refused: `${link} is no video: its player is missing` };
   return {
     state: "ready",
-    player: `${settings(capabilities.bindings).media.origin}/aula-npm/${stored.player}/${stored.lite}`,
+    player: `${settings(capabilities.bindings).media.origin}/${NPM_FOLDER}${stored.aula}/${player.lite}`,
     start: {
       contract: CONTRACT,
       site: await cardUrl(capabilities, site, ""),

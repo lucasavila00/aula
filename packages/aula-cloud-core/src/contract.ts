@@ -38,24 +38,12 @@ export const METADATA_FILE = "aula-build.json";
 export const HOST_FILE = "aula-host.json";
 
 /** The folder of the player in a site: the files of the npm package of the CLI. A path in it is of
- * the player; aula-cloud keeps one copy of each player and serves it to anyone. */
+ * the player; aula-cloud keeps the player of each version of aula one time and serves it to anyone. */
 export const NPM_FOLDER = "aula-npm/";
 
 /** The folder of the copies of aula's CDN files in a site, and the path of the CDN files on an
  * aula-cloud install: a file is at `aula-cdn/<key>`. */
 export const CDN_FOLDER = "aula-cdn/";
-
-/** The id of the player of `files` (each file of `aula-npm/`: its path in that folder and its
- * SHA-256): the SHA-256 of the lines `<sha256>  <path>`, sorted by path (the output of
- * `sha256sum`). */
-export async function npmId(files: readonly { readonly path: string; readonly sha256: string }[]): Promise<string> {
-  const lines = files
-    .toSorted((a, b) => (a.path < b.path ? -1 : 1))
-    .map(({ path, sha256 }) => `${sha256}  ${path}\n`)
-    .join("");
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(lines));
-  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
-}
 
 /** The line of a contract mismatch: an aula that writes another contract than this install reads
  * (`aula`), or a host that follows another contract than this player (`host`). */

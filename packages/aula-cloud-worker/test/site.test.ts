@@ -56,8 +56,6 @@ test("readSite keeps the record in memory, and fileBody serves a sub-range of th
   const file = { offset: 100, size: json.length, type: "application/json" };
   const record = {
     aula: "1.2.3",
-    player: "0".repeat(64),
-    lite: "lite.html",
     files: { "v/aula-bundle-0a1b2c3d.json": file },
   };
   const { bucket, getCount } = bucketWith({
@@ -68,7 +66,7 @@ test("readSite keeps the record in memory, and fileBody serves a sub-range of th
   const r2 = bucket as unknown as R2Bucket;
   const capabilities = bindingsOf({ BUNDLES: r2 });
   const site = await readSite(capabilities, "abc");
-  expect(site).toMatchObject({ id: "abc", aula: "1.2.3", lite: "lite.html" });
+  expect(site).toMatchObject({ id: "abc", aula: "1.2.3" });
   if (site == null) throw new Error("no site");
   expect(await readSite(capabilities, "abc")).toBe(site);
   expect(getCount()).toBe(1);

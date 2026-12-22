@@ -10,7 +10,8 @@ An aula-cloud install stores its data in Cloudflare D1, R2, KV and Artifacts. [A
 | `<commit>` | A commit id: 40 lowercase hexadecimal characters. | `3f2a…` |
 | `<build id>` | The id of a build: `<repository>@<commit>/<n>`. `<n>` is 1 for the first build of that commit, 2 for a retry, and so on. | `finance@3f2a…/1` |
 | `<site id>` | The id of the site that a build made: the SHA-256 of `<build id>`, in lowercase base32 (52 characters). | `k3j…` |
-| `<npm id>` | The id of a player: `npm.id` of the metadata file (`docs/contracts/build-play.md`). | `5e9a…` |
+| `<aula version>` | The version of the aula CLI that made a site. It is the id of the player of the site. | `0.46.0` |
+| `<path>` | The path of a player file in `aula-npm/`. | `assets/index-3f9a1c2b.js` |
 | `<key>` | The key of a CDN file (`docs/contracts/cdn.md`). | `aula-ost/stems/major-125-pad-0-4c1e09ab.wav` |
 | `<hash>` | The hash of a narration cue: 64 lowercase hexadecimal characters. | `0a7f…` |
 | `<video>` | The id of a video. | `first-week` |
@@ -126,8 +127,8 @@ aula-cloud writes each key one time. It never changes or deletes a key.
 | `stills/<repository>/<thumbnail>` | The thumbnail of a video. Builds of one repository that make the same picture share the file. | PNG |
 | `sites/<site id>.tar` | The user content of a site: each file of `dist/` but `aula-npm/` and `aula-cdn/`. | tar |
 | `sites/<site id>.json` | The index of that tar. | JSON, `SiteRecord` |
-| `npm/<npm id>.json` | The list of the files of a player. | JSON, `Player` |
-| `npm/blobs/<sha256>` | One file of a player. | The bytes |
+| `npm/<aula version>/<path>` | One file of the player of an aula version, from npm. | The bytes |
+| `npm/<aula version>.json` | The record of that player, written after all its files. If it exists, R2 has the complete player. | JSON, `Player` |
 | `cdn/<key>` | A copy of a CDN file. | The bytes |
 | `aula-cue/<hash>` | One finished narration cue for one voice. | Audio |
 
@@ -172,22 +173,21 @@ type BuildState = "accepted" | "queued" | "running" | "passed" | "failed" | "sto
 interface SiteRecord {
   /** The contract of the build. */
   contract: number;
-  /** The aula version of the build. */
+  /** The <aula version> of the build, and so of its player. */
   aula: string;
   /** `site` of the metadata file. */
   site: BuildSite;
   /** `videos` of the metadata file. `thumbnail` is the name <thumbnail>, not the path of the build. */
   videos: (BuildVideo & { thumbnail: string })[];
-  /** <npm id> of the player of the site. */
-  player: string;
-  /** The path of the lite page in aula-npm/. */
-  lite: string;
   /** Each path of the site, and where its bytes are in the tar. */
   files: Record<string, { offset: number; size: number; type: string }>;
 }
 
-/** npm/<npm id>.json: each path in aula-npm/, and its file in npm/blobs/. */
-type Player = Record<string, { sha256: string; size: number; type: string }>;
+/** npm/<aula version>.json */
+interface Player {
+  /** The <path> of the page of the lite player. */
+  lite: string;
+}
 ```
 
 `BuildSite`, `BuildVideo` and `NarratorPick` are in `docs/contracts/build-play.md`. `Snapshot` is in `aula-cloud-core/src/diff.ts`.

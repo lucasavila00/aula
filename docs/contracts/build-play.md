@@ -142,8 +142,6 @@ interface BuildBuilt {
   site: BuildSite;
   /** Each video of the site, in the order of the site. One or more. */
   videos: BuildVideo[];
-  /** The player: the files of aula-npm/. */
-  npm: BuildNpm;
   /** Each CDN file that a player of this site can load. */
   cdn: BuildCdn[];
   cues: { video: string; key: BuildCueKey }[];
@@ -189,14 +187,6 @@ interface BuildVideo {
   thumbnail: string | null;
 }
 
-/** The player of the site. */
-interface BuildNpm {
-  /** The SHA-256 of the lines `<sha256>  <path>` of the files of aula-npm/, sorted by path (the output of sha256sum). */
-  id: string;
-  /** The path of the page of the lite player in aula-npm/. */
-  lite: string;
-}
-
 /** One CDN file. */
 interface BuildCdn {
   /** The CDN key without the aula-cdn/ path segment. */
@@ -214,9 +204,33 @@ The first folder of a path in `dist/` tells what the file is.
 
 | Path | What it is |
 | --- | --- |
-| `aula-npm/` | The player files identified by `npm.id`. |
+| `aula-npm/` | The player of this aula version. The host does not use these files: it gets [the player](#the-player-on-npm) from npm. |
 | `aula-cdn/<key>` | A copy of a CDN file. The host command above omits these files. |
 | Every other path | Site content. |
+
+### The player on npm
+
+The version of aula fixes its player. The host gets the player from the npm package `@beff/aula-cli` of the version that the repository installed, one time for each version. The host refuses a version that is not exactly `x.y.z`, with an optional prerelease (`x.y.z-<prerelease>`).
+
+The `package.json` of the package has the field `aulaPlayer`. `https://registry.npmjs.org/@beff/aula-cli/<version>` gives this `package.json`, and the URL of the archive in `dist.tarball`.
+
+```ts
+/** The field aulaPlayer of package.json. */
+interface AulaPlayer {
+  /** The path of the page of the lite player in aula-npm/. */
+  lite: string;
+  /** Each path in aula-npm/, and the file of the package that has its bytes. */
+  files: Record<string, AulaPlayerFile>;
+}
+
+/** One file of the player. */
+interface AulaPlayerFile {
+  /** The path from the root of the package. Two paths of the player can have the same file. */
+  file: string;
+  /** The SHA-256 of its bytes, in lowercase hexadecimal. */
+  sha256: string;
+}
+```
 
 ## Play
 
