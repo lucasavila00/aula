@@ -60,9 +60,13 @@ fn main() -> ExitCode {
     libtest_mimic::run(&Arguments::from_args(), trials).exit_code()
 }
 
-/// The pushes that the server told of.
+/// What the server asked and told.
 #[derive(Default)]
 struct Pushes {
+    /// The number of requests that asked who has a token.
+    asked: Mutex<usize>,
+    asks: Condvar,
+    /// The pushes that moved a draft.
     all: Mutex<Vec<Push>>,
     added: Condvar,
 }
@@ -72,6 +76,8 @@ struct People(Arc<Pushes>);
 
 impl Host for People {
     async fn access(&self, repository: &RepositoryId, token: &str) -> Access {
+        *self.0.asked.lock().unwrap() += 1;
+        self.0.asks.notify_all();
         let (email, permission) = match token {
             _ if repository.as_str() == "old" => return Access::Archived,
             "ana" => (ANA, Permission::Write),
@@ -132,6 +138,8 @@ impl Site {
             .args(["clone", "-q"])
             .args(["-c", &format!("{}={}", self.header(), bearer(person))])
             .args(["-c", &format!("user.name={person}")])
+            // `git fsck` of a clone fails when the maintenance packs its objects at the same time.
+            .args(["-c", "maintenance.auto=false"])
             .args(["-c", &format!("user.email={person}@acme.com")])
             .arg(format!("{}/git/finance.git", self.app))
             .arg(&clone.0)
@@ -151,22 +159,19 @@ impl Site {
         ok.then(|| output.trim().to_owned())
     }
 
-    /// Each ref and each file of an object of the repository on the server.
-    fn state(&self) -> (String, BTreeSet<PathBuf>) {
-        fn walk(folder: &Path, files: &mut BTreeSet<PathBuf>) {
-            for entry in fs::read_dir(folder).unwrap() {
-                let path = entry.unwrap().path();
-                if path.is_dir() {
-                    walk(&path, files);
-                }
-                files.insert(path);
-            }
-        }
-        let mut files = BTreeSet::new();
-        walk(&self.bare().join("objects"), &mut files);
-        let (ok, refs) = run(git(&self.bare()).args(["for-each-ref"]));
-        assert!(ok);
-        (refs, files)
+    /// Each ref and each object of the repository on the server, and each folder where git keeps the
+    /// objects of a push apart. The maintenance that git starts after a push packs the objects and has
+    /// its own files at any time: they are not here.
+    fn state(&self) -> (String, BTreeSet<String>) {
+        let server = Checkout(self.bare());
+        let refs = server.git(&["for-each-ref"]);
+        let objects =
+            server.git(&["cat-file", "--batch-all-objects", "--batch-check=%(objectname)"]);
+        let apart = fs::read_dir(self.bare().join("objects"))
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+            .filter(|name| name.starts_with("tmp_objdir-"));
+        (refs, objects.lines().map(str::to_owned).chain(apart).collect())
     }
 
     /// Runs a push that must fail with `message`, and checks that nothing stays on the server.
@@ -601,10 +606,18 @@ fn the_client_goes_away() {
         .unwrap()
         .stdout;
     let body = push_body(&commit, "report-status side-band-64k", &pack);
-    // The connection closes here, and nothing reads the answer.
-    drop(send(&site, "POST", RECEIVE_PACK, &[&bearer("ana")], &body));
-    let pushes = site.pushes.all.lock().unwrap();
     let minute = Duration::from_secs(60);
+    let before = *site.pushes.asked.lock().unwrap();
+    let connection = send(&site, "POST", RECEIVE_PACK, &[&bearer("ana")], &body);
+    // A server that did not start the request can drop it with its connection. From here it runs.
+    let asked = site.pushes.asked.lock().unwrap();
+    let (asked, _) =
+        site.pushes.asks.wait_timeout_while(asked, minute, |asked| *asked == before).unwrap();
+    assert_eq!(*asked, before + 1, "the server did not start the push");
+    drop(asked);
+    // Nothing reads the answer.
+    drop(connection);
+    let pushes = site.pushes.all.lock().unwrap();
     let (pushes, _) =
         site.pushes.added.wait_timeout_while(pushes, minute, |all| all.is_empty()).unwrap();
     assert_eq!(pushes.len(), 1, "the server told of no push");
@@ -650,7 +663,9 @@ fn two_pushes_at_the_same_time() {
         let [winner] = winners[..] else {
             panic!("one push must win: {pushed:?}");
         };
-        assert!(pushed[1 - winner].1.contains("rejected] base -> base ("), "{pushed:?}");
+        // The server refuses it, or the client does when it already sees the other push.
+        let loser = &pushed[1 - winner].1;
+        assert!(loser.contains("rejected]") && loser.contains(" base -> base ("), "{pushed:?}");
         assert_eq!(site.at("refs/heads/base"), Some(commits[winner].clone()));
         assert_eq!(site.pushes.all.lock().unwrap().len(), events + 1);
         for clone in clones {
@@ -728,7 +743,8 @@ fn publish_makes_versions() {
         .unwrap();
     let three = published.commit.to_string();
     assert_eq!(show("%an <%ae>", &three), "user-7 <user-7@127.0.0.1>");
-    server.git(&["fsck", "--strict"]);
+    ana.git(&["fetch", "-q", "origin"]);
+    ana.git(&["fsck", "--strict"]);
 }
 
 fn publish_refusals() {

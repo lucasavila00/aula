@@ -18,6 +18,11 @@ pub(crate) const BRANCH: &str = "refs/heads/";
 /// sync the refs and the objects of a small push.
 const ON_DISK: &str = "core.fsync=committed,reference";
 
+/// Git reads each commit from its object. The maintenance that git starts after a push can pack a
+/// commit while another command runs. With a commit graph, that command then fails: "commit … exists
+/// in commit-graph but not in the object database".
+const NO_GRAPH: &str = "core.commitGraph=false";
+
 /// The command git with an empty environment: no configuration of the machine or the user.
 pub(crate) fn command() -> Command {
     let mut command = Command::new(GIT);
@@ -25,7 +30,7 @@ pub(crate) fn command() -> Command {
         .env_clear()
         .env("GIT_CONFIG_NOSYSTEM", "1")
         .env("GIT_CONFIG_GLOBAL", "/dev/null")
-        .args(["-c", ON_DISK]);
+        .args(["-c", ON_DISK, "-c", NO_GRAPH]);
     command
 }
 
