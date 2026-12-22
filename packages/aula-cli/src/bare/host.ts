@@ -31,15 +31,6 @@ export interface HostFs {
   readonly realpath: (path: string) => string;
 }
 
-/** The answer of a server. */
-export interface HostResponse {
-  readonly status: number;
-  /** The headers that came, by their names in lowercase, `content-encoding` too. */
-  readonly headers: Readonly<Record<string, string>>;
-  /** The whole body, with no content encoding (gzip) left on it. */
-  readonly body: Uint8Array;
-}
-
 /** A `Clip` with plain arrays: a caption has the two lists of its draw commands (`Overlay`). */
 interface HostClip extends Omit<Clip, "frames" | "captions"> {
   readonly frames: readonly number[];
@@ -49,6 +40,15 @@ interface HostClip extends Omit<Clip, "frames" | "captions"> {
     readonly commands: readonly number[];
     readonly geometry: readonly number[];
   }[];
+}
+
+/** The answer of a server. */
+export interface HostResponse {
+  readonly status: number;
+  /** The headers that came, by their names in lowercase, `content-encoding` too. */
+  readonly headers: Readonly<Record<string, string>>;
+  /** The whole body, with no content encoding (gzip) left on it. */
+  readonly body: Uint8Array;
 }
 
 export interface Host {

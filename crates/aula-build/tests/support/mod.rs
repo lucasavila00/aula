@@ -80,6 +80,9 @@ impl Host for TestHost {
     fn files(&self) -> Arc<dyn Files> {
         Arc::clone(&self.files)
     }
+    fn ffmpeg(&self) -> io::Result<Command> {
+        self.ffmpeg.map(Command::new).ok_or_else(|| io::ErrorKind::PermissionDenied.into())
+    }
     fn may_fetch(&self) -> MayFetch {
         Arc::new(|url| !url.contains("refused"))
     }
@@ -91,8 +94,5 @@ impl Host for TestHost {
     }
     fn stopped(&mut self, _: Box<dyn FnOnce() + Send>) -> io::Result<()> {
         Err(io::Error::other("no person stops this host"))
-    }
-    fn ffmpeg(&self) -> io::Result<Command> {
-        self.ffmpeg.map(Command::new).ok_or_else(|| io::ErrorKind::PermissionDenied.into())
     }
 }

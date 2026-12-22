@@ -789,8 +789,10 @@ fn ffmpeg_ends_when_the_run_ends() {
             }}"
         );
         let start = Instant::now();
-        let limits = Limits::Run { memory: MEMORY, time: Duration::from_secs(2) };
-        let ran = run_with_ffmpeg(Some("sh"), &main, &[], limits, Disk).map(|(code, _)| code);
+        let time = Duration::from_secs(2);
+        let ran =
+            run_with_ffmpeg(Some("sh"), &main, &[], Limits::Run { memory: MEMORY, time }, Disk)
+                .map(|(code, _)| code);
         assert_eq!(ran.is_ok(), name == "returns", "{ran:?}");
         assert!(start.elapsed() < Duration::from_secs(8), "the run waits for ffmpeg");
         for n in 0..2 {

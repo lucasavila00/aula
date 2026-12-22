@@ -19,13 +19,13 @@ fn the_commands_are_those_of_the_node_cli() {
 }
 
 #[test]
-fn the_exports_are_those_of_the_node_cli() {
-    compare("aula-cli/test/fixtures/bare/export.ts");
+fn the_downloads_and_narrate_are_those_of_the_node_cli() {
+    compare("aula-cli/test/fixtures/bare/network.ts");
 }
 
 #[test]
-fn the_downloads_and_narrate_are_those_of_the_node_cli() {
-    compare("aula-cli/test/fixtures/bare/network.ts");
+fn export_is_that_of_the_node_cli() {
+    compare("aula-cli/test/fixtures/bare/export.ts");
 }
 
 #[test]

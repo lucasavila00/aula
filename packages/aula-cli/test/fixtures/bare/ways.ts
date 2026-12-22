@@ -4,14 +4,17 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import * as fs from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import * as consumers from "node:stream/consumers";
 import { fileURLToPath } from "node:url";
 
+import { assetCache } from "aula-voice/node";
+
 import { decodePng, diff } from "../../png.ts";
 import type { Command } from "../../program.ts";
 
-const ROOT = fileURLToPath(new URL("../../../../..", import.meta.url));
+export const ROOT = fileURLToPath(new URL("../../../../..", import.meta.url));
 const HOST = fileURLToPath(new URL("host.ts", import.meta.url));
 
 /** The host in Node, with the package in the folder `release` (scripts/build-bare.ts). */
@@ -81,7 +84,7 @@ async function filesOf(folder: string): Promise<Map<string, Buffer>> {
 }
 
 /** Compares the files `actual` of the command `name` with the files `expected` of the Node CLI. */
-function compareFiles(name: string, actual: Map<string, Buffer>, expected: Map<string, Buffer>): void {
+export function compareFiles(name: string, actual: Map<string, Buffer>, expected: Map<string, Buffer>): void {
   assert.deepEqual([...actual.keys()].toSorted(), [...expected.keys()].toSorted(), `the files of ${name}`);
   for (const [file, bytes] of expected) {
     const own = actual.get(file);
@@ -90,6 +93,16 @@ function compareFiles(name: string, actual: Map<string, Buffer>, expected: Map<s
     const [drawn, wanted] = [decodePng(own), decodePng(bytes)];
     assert.deepEqual([drawn.width, drawn.height], [wanted.width, wanted.height], `the size of ${file} of ${name}`);
     assert.equal(diff(drawn, wanted, ROUNDING).count, 0, `the other pixels of ${file} of ${name}`);
+  }
+}
+
+/** Makes the asset cache `folder` for a host: the files that the Node CLI put in its own cache, and no kept
+ * cue times, so the host times the cues itself. */
+export async function linkCache(folder: string): Promise<void> {
+  const cache = assetCache(process.env, os.homedir());
+  await fs.mkdir(folder);
+  for (const name of await fs.readdir(cache)) {
+    if (name !== "cues") await fs.symlink(path.join(cache, name), path.join(folder, name));
   }
 }
 
