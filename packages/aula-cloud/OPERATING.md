@@ -232,7 +232,7 @@ In claude.ai, add a custom connector with the URL `<APP_URL>/mcp`, and nothing i
 
 To cut a person off, remove them from the policy of the issuer, or revoke their session there. Their client can still call the app until its access token expires: one hour at most.
 
-The MCP tools are `list`, `remote`, `publish`, `retry(build)` and `show`. `list` shows each draft as `<name> (<branch>) @<commit>`. `publish` takes the branch id, the draft commit and the base shown by `list` (`none` for the first publish), and uses the draft name as the version title. `retry(build)` starts a new build of the commit of the build id `<project>@<commit>/<n>`; it refuses while the newest build of that commit is not ended. Use it to retry a build that stopped or failed because of the install, not one whose video has errors.
+The MCP tools are `list`, `remote`, `retry(build)` and `show`. `list` shows each open draft as `<name> (<branch>) @<commit>`, with the link of its page in the web app. No tool publishes: a person opens that page and clicks **Publish**. `retry(build)` starts a new build of the commit of the build id `<project>@<commit>/<n>`; it refuses while the newest build of that commit is not ended. Use it to retry a build that stopped or failed because of the install, not one whose video has errors.
 
 ## The Cloudflare account
 

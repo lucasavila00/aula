@@ -24,7 +24,7 @@ import { type PackCommit, packCommits } from "./pack.ts";
 import { descends, MAIN, repository as openRepository, tokenEmail, validRepository } from "./repos.ts";
 import { concat, FLUSH, pkt } from "./pkt.ts";
 
-const PROTECTED = "main is protected: push a draft, then publish";
+const PROTECTED = "main is protected: push a draft, and a person publishes it in the web app";
 /** Why the guard refuses a push of more than one ref. */
 const ONE_DRAFT = "push one draft at a time: git push origin <draft>";
 /** The id of no commit: the old side of a new ref, the new side of a deletion. */
@@ -464,7 +464,7 @@ async function pushStart(reader: ReadableStreamDefaultReader<Uint8Array>): Promi
 
 /** The answer of receive-pack that refuses each command of a push, with the reason of each
  * refused ref, so that git shows "! [remote rejected] HEAD -> main (main is protected: push a
- * draft, then publish)". An HTTP error would show only "RPC failed". */
+ * draft, and a person publishes it in the web app)". An HTTP error would show only "RPC failed". */
 function refuse({ commands, features }: PushStart, refused: ReadonlyMap<string, string>): Response {
   const report = concat([
     pkt("unpack ok\n"),

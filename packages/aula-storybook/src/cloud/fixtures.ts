@@ -623,8 +623,7 @@ export const branchPublishRefused: BranchProps = {
   name: "Add the docs page and its screenshots",
   changes: null,
   changesFrom: "version 3",
-  refused:
-    "publish refused: 7c9d46d conflicts with main in intro/index.ts: pull main, merge it into the draft (never rebase), fix these files, push and publish again",
+  refused: "publish refused: main moved: merge main into the draft, then review the new diff",
 };
 
 // The changes of a version: each case of the section.

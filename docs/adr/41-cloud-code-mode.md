@@ -39,6 +39,8 @@ Code mode is off by default, and it usually stays off. A person turns it on in t
 
 The agent always works in code mode. The MCP tools have no modes: they give the agent the branches, the commits, the build ids and the errors, because it writes the code and pushes it with git.
 
+No MCP tool publishes. The agent gives the person the link of the draft page, and the person publishes there.
+
 The video card of the MCP tools is for the person in the chat. It always follows the regular mode, and it has no switch.
 
 ## Where the rule does not apply
