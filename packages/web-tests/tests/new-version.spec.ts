@@ -1,14 +1,14 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 
 import { fastNarrators } from "../fast-narrator.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
 import { manifestUrl, playerChunk } from "../site-names.ts";
 import { fileHeaders, sendFile, siteServer } from "../site-server.ts";
 import { PAGES_SITE } from "../sites.ts";
-import { videosTab } from "../test.ts";
+import { test, videosTab } from "../test.ts";
 
 // A site gets a new version while a page of it is open (ADR 43): the files of the old version are
 // not on the server any more. The page loads again when it must, and only then.

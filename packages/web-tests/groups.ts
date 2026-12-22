@@ -14,7 +14,8 @@ export const BROWSER_NAMES: readonly Browser[] = ["chromium", "firefox", "webkit
 // narrator in WebAssembly (offline), the audio processor at each sample rate (audio-render), and
 // in WebKit the pixels (golden) and the missing `Symbol.dispose` (no-dispose). Routes, layouts,
 // menus, requests and bundles are the same React and engine code in each browser: a file that is
-// not here runs only in the `*-chromium` projects.
+// not here runs only in the `*-chromium` projects. A file that runs in WebKit uses the `test` of
+// test.ts.
 const BROWSERS_OF: Readonly<Record<string, readonly Browser[]>> = {
   "pages.spec.ts": ["chromium", "firefox", "webkit"],
   "shared.spec.ts": ["chromium", "firefox", "webkit"],
