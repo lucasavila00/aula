@@ -4,7 +4,6 @@
 
 The server half of [Inertia](https://inertiajs.com) for axum: the typed declaration of the pages
 and the actions of a web app, and the protocol that the client of `packages/aula-inertia` speaks.
-It gives the same answers as `packages/aula-inertia/src/server.ts`.
 
 It is our own because the Inertia crates of crates.io (`axum-inertia` and `inertia-axum`, for
 example) have no typed pages and actions, and their page JSON is not the one of our client.
@@ -72,6 +71,10 @@ For each HTTP request, make a `Request` and call `Inertia::fetch`. It gives `Non
 that is no page and no action. `Inertia::reply` answers these requests: with `failure`, or with `page_here`
 for a page that has no path in the declaration.
 
+A declaration with many pages can have its handlers in a struct: a `PageHandler` for each page and an
+`ActionHandler` for each action. The functions `page_handler` and `action_handler` make them. A missing
+handler is then an error of the compiler.
+
 ## The types
 
 | Type | Fields |
@@ -83,11 +86,10 @@ for a page that has no path in the declaration.
   only at the end. The parameters are the fields of the type of the path: `Inertia::page` checks it.
 - A page with no parameters or no query has the type `()` for it.
 - A body that has no fields is a struct with no fields.
-- A value of the wrong type gets 400, with the text that the parsers of the TypeScript server give.
+- A value of the wrong type gets 400, with the text that the Beff parsers give.
 
 ## The tests
 
-`tests/requests.json` has requests and their answers. `tests/protocol.rs` and
-`packages/aula-inertia/test/server.test.ts` send the same requests to the two servers.
+`tests/requests.json` has requests and their answers. `tests/protocol.rs` sends the requests.
 
 <!-- cargo-rdme end -->

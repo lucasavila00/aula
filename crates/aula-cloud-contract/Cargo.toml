@@ -1,0 +1,16 @@
+[package]
+name = "aula-cloud-contract"
+description = "The pages and the actions of the web app of aula-cloud: their paths and the types of their data, in Rust and in TypeScript."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+aula-inertia.workspace = true
+serde = { version = "1", features = ["derive"] }
+ts-rs = "12"
+
+[lints]
+workspace = true

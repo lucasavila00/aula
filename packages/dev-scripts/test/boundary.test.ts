@@ -17,9 +17,7 @@
 //   `@import "tailwindcss"`, and the entry holds only `@import`, `@source`, `@theme` and
 //   `@custom-variant`, with no selector rules;
 // - the cloud app has one palette, Kumo's: no `app-` colour class or colour token;
-// - the player imports `@cloudflare/kumo` only in its pages around the video (ADR 37);
-// - the aula-cloud Worker imports the cloud component of aula-engine (`aula-engine/cloud`) and
-//   its helpers that load no engine, never the whole engine (#2261).
+// - the player imports `@cloudflare/kumo` only in its pages around the video (ADR 37).
 import { execFileSync, spawnSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -43,8 +41,6 @@ type Layer = "shell" | "core" | "userspace" | "tooling";
 const LAYERS: Readonly<Record<string, Layer>> = {
   "packages/aula-cli": "shell",
   "packages/aula-player": "shell",
-  "packages/aula-cloud": "shell",
-  "packages/aula-cloud-worker": "shell",
   "packages/aula-cloud-client": "shell",
   "packages/aula-cloud-core": "core",
   "packages/aula-homepage": "shell",
@@ -118,21 +114,7 @@ test("the check sees the imports of the packages", () => {
   expect(all).toContain("packages/aula-cli -> packages/aula-video");
   expect(all).toContain("packages/aula-player -> packages/aula-project");
   expect(all).toContain("packages/aula-cloud-client -> packages/aula-cloud-core");
-  expect(all).toContain("packages/aula-cloud-worker -> packages/aula-cloud-core");
-  expect(all).toContain("packages/aula-cloud -> packages/aula-cloud-core");
   expect(all).toContain("fixtures -> examples/example-kit");
-});
-
-test("aula-cloud-client imports no file of aula-cloud-worker", () => {
-  const bad = EDGES.filter(
-    ({ from, to }) => from === "packages/aula-cloud-client" && to === "packages/aula-cloud-worker",
-  );
-  expect(bad.map(({ where }) => where)).toEqual([]);
-});
-
-test("aula-cloud imports no file of aula-cloud-worker", () => {
-  const bad = EDGES.filter(({ from, to }) => from === "packages/aula-cloud" && to === "packages/aula-cloud-worker");
-  expect(bad.map(({ where }) => where)).toEqual([]);
 });
 
 /** The spec of an import line of `where` (`<file>: <spec>`), or null for a package.json. */
@@ -140,25 +122,6 @@ function specOf(where: string): string | null | undefined {
   const at = where.indexOf(": ");
   return at < 0 ? null : where.slice(at + 2);
 }
-
-/** What aula-cloud-worker may import of aula-engine: the cloud component, and the types and
- * helpers that load no engine. */
-const WORKER_ENGINE_ENTRIES = [
-  "aula-engine/cloud",
-  "aula-engine/errors",
-  "aula-engine/capability",
-  "aula-engine/run-storage",
-  "aula-engine/page-tokens",
-  "aula-engine/mark",
-];
-
-test("the aula-cloud Worker loads the cloud component, never the whole engine", () => {
-  const specs = EDGES.filter(({ from, to }) => from === "packages/aula-cloud-worker" && to === "packages/aula-engine")
-    .map(({ where }) => specOf(where))
-    .filter((spec) => spec != null);
-  expect(specs).toContain("aula-engine/cloud");
-  expect(specs.filter((spec) => !WORKER_ENGINE_ENTRIES.includes(spec))).toEqual([]);
-});
 
 test("only tooling reaches into another package by a relative path", () => {
   const bad = EDGES.filter(
@@ -297,7 +260,7 @@ test("each Kumo token of the @theme that Kumo's code reads with var() has the sa
   expect(read.filter(([, token, value]) => !body.includes(`[${token}:${value}]`)).map(([line]) => line.trim())).toEqual(
     [],
   );
-  expect(readFileSync(path.join(ROOT, "packages/aula-cloud-worker/src/inertia.ts"), "utf8")).toMatch(
+  expect(readFileSync(path.join(ROOT, "packages/dev-scripts/build-cloud-image.ts"), "utf8")).toMatch(
     /<body class="[^"]*\$\{KUMO_BODY\}"/,
   );
   for (const page of ["index.html", "lite.html"])
@@ -383,18 +346,9 @@ test("no hand-written type mirrors a WIT type", () => {
 function entries(folder: string): string[] {
   const manifest: unknown = JSON.parse(readFileSync(path.join(ROOT, folder, "package.json"), "utf8"));
   const exported: unknown = typeof manifest === "object" && manifest != null ? Reflect.get(manifest, "exports") : {};
-  // An entry with conditions (`aula-engine/cloud`) has a file for each.
   return Object.values(typeof exported === "object" && exported != null ? exported : {})
-    .flatMap((value: unknown) => (typeof value === "object" && value != null ? Object.values(value) : [value]))
     .filter((file): file is string => typeof file === "string" && file.endsWith(".ts"))
     .map((file) => path.join(folder, file));
-}
-
-/** Whether `file` imports a WebAssembly module. A Worker bundler compiles those imports to
- * `WebAssembly.Module` values; Node's require cannot load them, so the top-level-await probe
- * skips such entries. The Worker build checks that its compiled modules load. */
-function importsWasm(file: string): boolean {
-  return /^\s*import\s+.*\s+from\s+["'][^"']*\.wasm["']/m.test(readFileSync(path.join(ROOT, file), "utf8"));
 }
 
 // One Node process requires each entry file: its module graph must not await at the top level.
@@ -405,7 +359,7 @@ test("an import of a core package does no async work: no top-level await", { tim
   // module graph (ERR_REQUIRE_ASYNC_MODULE). The engine and any other wasm load on their first
   // use instead.
   const core = Object.keys(LAYERS).filter((folder) => LAYERS[folder] === "core");
-  const files = core.flatMap(entries).filter((file) => !importsWasm(file));
+  const files = core.flatMap(entries);
   expect(files).toContain("packages/aula/src/index.ts");
   expect(files).toContain("packages/aula-voice/src/index.ts");
   const probe = [

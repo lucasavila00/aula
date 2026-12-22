@@ -1,13 +1,15 @@
 //! The aula program of a version, from its GitHub release (contract 1, "The program").
 
+use std::error::Error;
 use std::fs::{File, Permissions};
 use std::io::{self, BufReader, ErrorKind};
+use std::iter::successors;
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use flate2::read::GzDecoder;
-use reqwest::{Client, StatusCode};
+use reqwest::{Client, ClientBuilder, StatusCode};
 use sha2::{Digest as _, Sha256};
 use tar::Archive;
 use tempfile::NamedTempFile;
@@ -16,7 +18,7 @@ use tokio::task::spawn_blocking;
 use url::Url;
 
 use crate::steps::within;
-use crate::{Failure, Install, Step};
+use crate::{Failure, Install, State, Step};
 
 /// The most time of the download.
 const TIME: Duration = Duration::from_secs(90);
@@ -36,8 +38,14 @@ async fn get(install: &Install, version: &str, work: &Path, program: &Path) -> R
     let file = |name: &str| {
         Url::parse(&format!("{}v{version}/{name}", install.releases)).map_err(Failure::stopped)
     };
+    let none = |failure: Failure| match failure.state {
+        State::Failed => {
+            Failure::failed(format!("aula {version} has no program: {}", failure.errors))
+        }
+        State::Stopped => failure,
+    };
     let sums = work.join("SHA256SUMS");
-    download(&install.http, &file("SHA256SUMS")?, &sums, |_| ()).await?;
+    download(&install.http, &file("SHA256SUMS")?, &sums, |_| ()).await.map_err(none)?;
     let sums = std::fs::read_to_string(sums)?;
     let mut lines = sums.lines().filter_map(|line| line.split_once("  "));
     let Some((wanted, _)) = lines.find(|(_, file)| *file == name) else {
@@ -45,7 +53,9 @@ async fn get(install: &Install, version: &str, work: &Path, program: &Path) -> R
     };
     let archive = work.join(&name);
     let mut hash = Sha256::new();
-    download(&install.http, &file(&name)?, &archive, |bytes| hash.update(bytes)).await?;
+    download(&install.http, &file(&name)?, &archive, |bytes| hash.update(bytes))
+        .await
+        .map_err(none)?;
     if format!("{:x}", hash.finalize()) != wanted {
         return Err(Failure::failed(format!(
             "{name} of the release of aula {version} does not have its SHA-256"
@@ -78,17 +88,32 @@ fn unpack(archive: &Path, program: &Path) -> io::Result<()> {
     Err(io::Error::other(format!("{} has no {}", archive.display(), name.display())))
 }
 
+/// A client for the servers of others. A server closes a connection that has no request for some seconds
+/// (Node: 5), and a request that is sent at that moment is lost. So a request never uses a connection that
+/// was idle for more than one second.
+pub fn client() -> ClientBuilder {
+    Client::builder().pool_idle_timeout(Duration::from_secs(1))
+}
+
+/// An error and its causes, in one line.
+pub fn causes(error: &dyn Error) -> String {
+    let causes = successors(Some(error), |&error| error.source());
+    causes.map(ToString::to_string).collect::<Vec<_>>().join(": ")
+}
+
 /// Writes the answer of `url` to the new file `to`, and gives its bytes to `see`.
+///
+/// # Errors
+///
+/// The failure is of the repository when `url` gives 404. Another status or an error of the network stops
+/// the build.
 pub async fn download(
     http: &Client,
     url: &Url,
     to: &Path,
     mut see: impl FnMut(&[u8]),
 ) -> Result<(), Failure> {
-    let lost = |error: reqwest::Error| {
-        let why = std::error::Error::source(&error).map(ToString::to_string);
-        Failure::stopped(format!("{error}: {}", why.unwrap_or_default()))
-    };
+    let lost = |error: reqwest::Error| Failure::stopped(causes(&error));
     let mut answer = http.get(url.clone()).send().await.map_err(lost)?;
     match answer.status() {
         StatusCode::OK => {}

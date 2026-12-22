@@ -1,7 +1,7 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    // The core runs in the Worker and in the browser: no Node globals or types.
+    // The core runs in the browser and in Node: no Node globals or types.
     "lib": ["es2024", "dom"],
     "types": []
   },

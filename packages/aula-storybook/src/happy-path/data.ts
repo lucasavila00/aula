@@ -9,16 +9,16 @@ import type {
   ChapterChange,
   Changes,
   HistoryProps,
-  PageProps,
   BuildRow,
   RepositoryProps,
   TabVideos,
+  TopBarData,
   Version,
   VersionProps,
   VideoProps,
   VideosProps,
 } from "aula-cloud-core";
-import { changesLine, cloudApp, videoAt } from "aula-cloud-core";
+import { changesLine, cloudApp } from "aula-cloud-core";
 
 import { storyHttpOf } from "../cloud/fixtures.ts";
 
@@ -203,7 +203,7 @@ const params = { repository: REPOSITORY };
 const projectHref = cloudApp.href({ to: "/projects/{repository}", params });
 
 /** The bar of a page of the project. */
-const page = (path: PageProps["bar"]["path"]): PageProps => ({
+const page = (path: TopBarData["path"]): { readonly bar: TopBarData } => ({
   bar: {
     home: "/",
     path,
@@ -223,7 +223,7 @@ const page = (path: PageProps["bar"]["path"]): PageProps => ({
   },
 });
 const homePage = page([{ kind: "projects", name: "Projects", href: "/" }]);
-const projectPath: PageProps["bar"]["path"] = [{ kind: "project", name: PROJECT_NAME, href: projectHref }];
+const projectPath: TopBarData["path"] = [{ kind: "project", name: PROJECT_NAME, href: projectHref }];
 const projectPage = { ...page(projectPath), repository: REPOSITORY, repositoryName: PROJECT_NAME };
 
 type Row = VideosProps["repositories"][number];
@@ -347,6 +347,9 @@ const videosOf = (commit: string, time: string, linkOf: (id: string) => string):
     };
   }),
 });
+
+/** A video link that starts at `seconds`. */
+const videoAt = (link: string, seconds: number): string => `${link}?t=${String(Math.floor(seconds))}`;
 
 /** What the draft changes, with the links of `linkOf`. */
 const changesWith = (linkOf: (id: string) => string): Changes => {

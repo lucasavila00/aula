@@ -303,8 +303,6 @@ export default defineConfig({
           "packages/aula-player/src/webaudio.ts",
           "packages/aula-player/src/isolation/register.ts",
           "packages/aula-cli/src/program.ts",
-          // The command of aula-cloud: its one top-level handler.
-          "packages/aula-cloud/src/main.ts",
           "packages/aula-cli/src/commands.ts",
           "packages/aula-cli/src/problems.ts",
           "packages/dev-scripts/test/manim-parity.ts#noPoints",
@@ -326,27 +324,8 @@ export default defineConfig({
           "packages/aula-player/src/fill-screen.ts",
           "packages/aula-player/src/view.ts#embed",
           "packages/aula-player/src/narrator/voice-request.ts#startVoiceRequest",
-          // The long test of aula-cloud ends in the middle on the server that cannot do the rest.
-          "packages/web-tests/cloud-setup.ts#inSteps",
           "packages/web-tests/pool-harness/tasks.ts",
           "packages/web-tests/pool-harness/page.ts",
-          // The Worker of aula-cloud: Cloudflare's and jose's errors that a caller handles, and an
-          // error of the upload of a site, which errors the stream of its tar.
-          "packages/aula-cloud-worker/src/auth.ts#validToken",
-          "packages/aula-cloud-worker/src/env.ts#decodePath",
-          "packages/aula-cloud-worker/src/oauth.ts#shown",
-          "packages/aula-cloud-worker/src/repos.ts#repository",
-          "packages/aula-cloud-worker/src/repos.ts#makeRepository",
-          "packages/aula-cloud-worker/src/upload.ts#indexedStream",
-          // A failed stop of a Container is no error, and a command timeout is the result of the command
-          // rather than an unhandled error.
-          "packages/aula-cloud-worker/src/container.ts#stopContainer",
-          "packages/aula-cloud-worker/src/container.ts#runCommand",
-          "packages/aula-cloud-worker/src/hosted.ts#putChecked",
-          // A failed call of Cloudflare AI is the error of the narration of the build.
-          "packages/aula-cloud-worker/src/narration.ts#speak",
-          // A body of POST /preferences that is not JSON is a 400, not a crash of the Worker.
-          "packages/aula-cloud-worker/src/preferences.ts#preferenceBody",
           "packages/aula-inertia/src/index.ts#decode",
         ],
       },
@@ -602,7 +581,6 @@ export default defineConfig({
         "packages/aula-engine/test/page-engine.ts",
         "packages/aula-engine/scripts/components-cache.ts",
         "packages/aula-engine/scripts/rust-licenses.ts",
-        "packages/aula-cloud-worker/scripts/build.ts",
         "packages/aula/scripts/*.ts",
         "packages/aula-method/scripts/*.ts",
         "packages/dev-scripts/*.ts",
@@ -616,15 +594,9 @@ export default defineConfig({
         "packages/web-tests/tests/cloud.spec.ts",
         "packages/web-tests/tests/cloud-sign-in.spec.ts",
         "packages/web-tests/cloud-setup.ts",
-        "packages/web-tests/cloud-dev.ts",
         "packages/web-tests/pool-harness/page.ts",
         "packages/aula-player/src/main.ts",
         "packages/aula-player/src/main-lite.ts",
-        // The Worker of aula-cloud: the bag of its entries (the fetch handler and the classes that
-        // workerd calls) is the only file that touches the globals.
-        "packages/aula-cloud-worker/src/capabilities.ts",
-        // The command of aula-cloud: its entry.
-        "packages/aula-cloud/src/main.ts",
         // The script of the MCP card of aula-cloud: its entry.
         "packages/aula-cloud-client/src/card.ts",
         // The web app of aula-cloud: its entry.
@@ -677,6 +649,7 @@ export default defineConfig({
         "packages/aula-engine/src/errors.ts",
         "packages/aula-cli/src/proxy.ts",
         "packages/aula-cloud-client/vite.config.ts",
+        "packages/aula-storybook/build-player-site.ts",
         "packages/aula-player/src/splash/markup.ts",
       ],
       rules: {

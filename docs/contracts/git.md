@@ -104,7 +104,7 @@ The title must be nonempty and have no leading or trailing whitespace. Each trai
 
 Each published commit must produce the record below. Number the first commit 1. Increase the number by one for each subsequent commit on the first-parent history of `main`. Return the newest version first.
 
-The [writer and parser](../../packages/aula-cloud-core/src/version.ts) must conform to this definition.
+The [writer](../../crates/aula-git-server/src/publish.rs) and the [reader](../../crates/aula-git-server/src/read.rs) must conform to this definition.
 
 ```ts
 interface Version {

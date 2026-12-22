@@ -2,30 +2,36 @@
 
 use std::io;
 
-use aula_inertia::{Reply, Request};
-
-use super::WebApp;
-use super::props::{
+use aula_cloud_build::Root;
+use aula_cloud_contract::{
     ProjectErrors, Published, RepositoryPath, RepositoryProps, RepositoryRow, Series, SiteRoot,
     VideosProps,
 };
+use aula_inertia::{Reply, Request};
+
+use super::WebApp;
 use super::view::{Project, View};
 use crate::records::{Build, current};
 use crate::server::Server;
 
 pub async fn videos(app: WebApp, request: Request, (): (), (): ()) -> Result<VideosProps, Reply> {
     let view = View::of(&app, &request).await?;
+    videos_page(&view, ProjectErrors::default()).await
+}
+
+/// The home page. `errors` say why a new project is refused.
+pub async fn videos_page(view: &View, errors: ProjectErrors) -> Result<VideosProps, Reply> {
     let mut repositories = Vec::new();
     for id in &view.projects {
         let project = view.project(id.as_str())?;
         repositories.push(RepositoryRow {
-            published: published(&app.server, &project).await?,
+            published: published(&view.server, &project).await?,
             repository: project.id,
             name: project.name,
         });
     }
-    let (bar, app) = (view.bar_of_home(), app.server.settings.app.url.clone());
-    Ok(VideosProps { bar, app, repositories, errors: ProjectErrors::default() })
+    let (bar, app) = (view.bar_of_home(), view.server.settings.app.url.clone());
+    Ok(VideosProps { bar, app, repositories, errors })
 }
 
 pub async fn repository(
@@ -73,7 +79,11 @@ fn series_of(server: &Server, build: &Build) -> io::Result<Published> {
             .collect(),
     });
     Ok(Published {
-        kind: site.root,
+        kind: match site.root {
+            Root::Video => SiteRoot::Video,
+            Root::Series => SiteRoot::Series,
+            Root::Library => SiteRoot::Library,
+        },
         series: series.filter(|series| !series.videos.is_empty()).collect(),
     })
 }

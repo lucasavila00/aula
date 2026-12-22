@@ -1,11 +1,11 @@
 //! The files that builds and players keep: `files/<key>` of the volume `builds`. The keys are those of
-//! `docs/contracts/stored-data.md`. A file is written one time and never changes (ADR 33).
+//! `docs/contracts/stored-data.md`. A file is written one time and never changes (ADR 46).
 
 use std::fs::{self, File};
 use std::io::{self, Write as _};
 use std::path::{Component, Path, PathBuf};
 
-use tempfile::NamedTempFile;
+use tempfile::{NamedTempFile, TempDir, TempPath};
 
 /// The path of the file `name` in `folder`, or `None` when it is not in the folder. A name can come
 /// from a URL.
@@ -17,7 +17,6 @@ pub fn inside(folder: &Path, name: &str) -> Option<PathBuf> {
 
 /// The file store. Its functions block their thread.
 #[derive(Clone)]
-#[cfg_attr(not(test), expect(dead_code, reason = "the stored sites, players and narration use it"))]
 pub struct Files {
     folder: PathBuf,
     /// The files that are being written: on the same disk, so that a move is one step.
@@ -37,31 +36,42 @@ impl Files {
         Ok(Self { folder, pending })
     }
 
-    /// Writes the file `key`. If there is one, it stays: the first write wins.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the stored sites, players and narration use it")
-    )]
-    pub fn write(&self, key: &str, bytes: &[u8]) -> io::Result<()> {
+    /// A new empty folder on the disk of the store, for a build or a download.
+    pub fn work(&self) -> io::Result<TempDir> {
+        TempDir::new_in(&self.pending)
+    }
+
+    /// Moves `file`, on the disk of the store, to the file `key`. If there is one, it stays: the first
+    /// write wins.
+    pub fn keep(&self, key: &str, file: TempPath) -> io::Result<()> {
         let path = inside(&self.folder, key).ok_or(io::ErrorKind::InvalidInput)?;
         if let Some(parent) = path.parent() {
             fs::create_dir_all(parent)?;
         }
-        let mut file = NamedTempFile::new_in(&self.pending)?;
-        file.write_all(bytes)?;
-        file.as_file().sync_all()?;
+        File::open(&file)?.sync_all()?;
         match file.persist_noclobber(path) {
             Err(error) if error.error.kind() != io::ErrorKind::AlreadyExists => Err(error.error),
             _ => Ok(()),
         }
     }
 
-    /// The file `key`, or `None` when there is none.
+    /// Writes the file `key`. If there is one, it stays: the first write wins.
+    pub fn write(&self, key: &str, bytes: &[u8]) -> io::Result<()> {
+        let mut file = NamedTempFile::new_in(&self.pending)?;
+        file.write_all(bytes)?;
+        self.keep(key, file.into_temp_path())
+    }
+
+    /// Whether the store has the file `key`.
+    pub fn has(&self, key: &str) -> bool {
+        inside(&self.folder, key).is_some_and(|path| path.is_file())
+    }
+
+    /// The file `key`, or `None` when there is none. A key can come from a URL.
     pub fn read(&self, key: &str) -> io::Result<Option<File>> {
-        let Some(path) = inside(&self.folder, key) else { return Ok(None) };
-        match File::open(path) {
-            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
-            file => file.map(Some),
+        match inside(&self.folder, key).filter(|path| path.is_file()) {
+            Some(path) => File::open(path).map(Some),
+            None => Ok(None),
         }
     }
 }

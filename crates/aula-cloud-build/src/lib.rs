@@ -83,8 +83,9 @@ use reqwest::Client;
 use url::Url;
 
 pub use metadata::{
-    Cdn, CueKey, CueOfVideo, Metadata, MissingCue, Root, Series, SiteList, Times, Video,
+    CONTRACT, Cdn, CueKey, CueOfVideo, Metadata, MissingCue, Root, Series, SiteList, Times, Video,
 };
+pub use program::{causes, client, download};
 pub use steps::{Failure, Report, State, Step, StepTime};
 
 use steps::Steps;
@@ -176,9 +177,10 @@ async fn site(
     let repository = work.join("repository");
     steps.start(Step::GitCheckout);
     source::checkout(commit, &work, &repository).await?;
+    source::check(install, &repository)?;
     steps.start(Step::NpmCi);
     packages::install(install, &work, &repository).await?;
-    let version = source::version(install, &repository)?;
+    let version = source::version(&repository)?;
     steps.start(Step::AulaProgram);
     let program = program::program(install, &version, &work).await?;
     steps.start(Step::AulaBuild);

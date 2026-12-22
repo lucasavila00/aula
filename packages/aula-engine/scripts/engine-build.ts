@@ -1,18 +1,16 @@
-// Builds the two WebAssembly components of a checkout: a Rust crate (wasm32-unknown-unknown)
+// Builds the engine, the WebAssembly component of a checkout: a Rust crate (wasm32-unknown-unknown)
 // -> a component (`jco new`) -> the components it imports plugged in (crates/aula-compose, as
 // `wac plug`) -> JS + core wasm in a `generated` folder (`jco transpile`).
 // - the engine: crates/aula-engine -> packages/aula-engine/src/generated, as an `instantiate` function
 //   that does nothing at import time: src/load.ts compiles its core wasm files and passes the
 //   host (src/host.ts) in `engineClient()`. eSpeak NG (crates/aula-voice-g2p/espeak/espeak.wasm,
-//   built by its own build.sh and committed) is plugged in;
-// - the cloud component: crates/aula-cloud (the world `cloud` of engine.wit) ->
-//   packages/aula-engine/src/cloud/generated, as an `instantiate` function too: the aula-cloud
-//   Worker loads only it (src/cloud/).
+//   built by its own build.sh and committed) is plugged in.
 // It also builds the sampler of the scene (crates/aula-sampler) as a plain core module, with no
 // component: packages/aula-engine/src/generated/sampler.wasm. The render worker of the web app
 // loads it (src/sampler.ts). The native `constants` binary of the engine
-// (crates/aula-engine/src/bin/constants.rs) gives generated/constants.ts. Last, the license
-// texts of the Rust crates in the three wasm files: generated/rust-crates-LICENSES.txt
+// (crates/aula-engine/src/bin/constants.rs) gives generated/constants.ts. The program of
+// crates/aula-cloud-contract gives packages/aula-cloud-core/src/generated/contract.ts. Last, the license
+// texts of the Rust crates in the two wasm files: generated/rust-crates-LICENSES.txt
 // (rust-licenses.ts).
 // `pnpm build:engine` and the package's `prepare` run it. A published package ships the built
 // components.
@@ -28,33 +26,8 @@ import { writeSccacheConfig } from "./sccache-config.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
-interface Component {
-  /** The crate that is the component. */
-  crate: string;
-  /** The folder of the jco output, and the module name. */
-  out: string;
-  name: string;
-  /** True for a component that loads only when it is called, with no top-level await. */
-  lazy?: boolean | null | undefined;
-  /** Components that satisfy some of its imports. */
-  plugs?: string[] | null | undefined;
-}
-
-const COMPONENTS: Component[] = [
-  {
-    crate: "aula-engine",
-    out: join(ROOT, COMPONENT_OUTPUTS.engine),
-    name: "aula",
-    lazy: true,
-    plugs: [join(ROOT, "crates/aula-voice-g2p/espeak/espeak.wasm")],
-  },
-  {
-    crate: "aula-cloud",
-    out: join(ROOT, COMPONENT_OUTPUTS.cloud),
-    name: "aula-cloud",
-    lazy: true,
-  },
-];
+/** The folder of the engine component. */
+const ENGINE = join(ROOT, COMPONENT_OUTPUTS.engine);
 
 // No path of the build machine in the shipped wasm (the panic locations): the crates of the
 // registry, of the checkout and of the standard library (its sources, when the toolchain has the
@@ -379,16 +352,16 @@ function plugInto(socket: Uint8Array, plug: string): Uint8Array {
   return readFileSync(join(dir, "out.wasm"));
 }
 
-/** Builds one component and its JS bindings. */
-async function build(component: Component): Promise<void> {
-  // jco is a development dependency: only a checkout builds the components. The cache key of the
-  // components has the locked versions of these packages (COMPONENT_PACKAGES of components.ts).
+/** Builds the engine component and its JS bindings. */
+async function buildEngine(): Promise<void> {
+  // jco is a development dependency: only a checkout builds the component. The cache key of the
+  // component has the locked versions of these packages (COMPONENT_PACKAGES of components.ts).
   const { componentNew } = await import("@bytecodealliance/jco");
   const { transpileBytes } = await import("@bytecodealliance/jco-transpile");
   // The G2P's data files (#600): `build.rs` copies them where the env says, and the copies
-  // reach `generated/` with the components (below).
+  // reach `generated/` with the component (below).
   const dataDir = join(ROOT, "target", "aula-voice-g2p-data");
-  if (component.crate === "aula-engine") process.env.AULA_G2P_DATA_OUT = dataDir;
+  process.env.AULA_G2P_DATA_OUT = dataDir;
   cargo(
     [
       "rustc",
@@ -398,26 +371,29 @@ async function build(component: Component): Promise<void> {
       "--target",
       "wasm32-unknown-unknown",
       "-p",
-      component.crate,
+      "aula-engine",
       "--lib",
       "--crate-type",
       "cdylib",
     ],
-    `build crates/${component.crate}`,
+    "build crates/aula-engine",
   );
-  const wasm = join(ROOT, "target/wasm32-unknown-unknown/release", `${component.crate.replace("-", "_")}.wasm`);
-  let built = await componentNew(readFileSync(wasm));
-  for (const plug of component.plugs ?? []) built = plugInto(built, plug);
+  const wasm = join(ROOT, "target/wasm32-unknown-unknown/release", "aula_engine.wasm");
+  const built = plugInto(
+    await componentNew(readFileSync(wasm)),
+    join(ROOT, "crates/aula-voice-g2p/espeak/espeak.wasm"),
+  );
   const { files } = await transpileBytes(built, {
-    name: component.name,
-    ...(component.lazy === true ? { instantiation: "async" as const } : {}),
+    name: "aula",
+    // It loads only when it is called, with no top-level await.
+    instantiation: "async",
     // The runtime with no diagnostics: the glue of the debug profile calls `debugLog` (it reads
     // `process.env.JCO_DEBUG`) on each call into the engine.
     runtimeProfile: "checked",
   });
-  rmSync(component.out, { recursive: true, force: true });
+  rmSync(ENGINE, { recursive: true, force: true });
   for (const [name, bytes] of Object.entries(files)) {
-    const path = join(component.out, name);
+    const path = join(ENGINE, name);
     mkdirSync(dirname(path), { recursive: true });
     // jco writes a top-level `"use components";` for browser telemetry. It has no
     // effect at run time. Bundlers warn that they may drop it, so remove it here.
@@ -432,10 +408,8 @@ async function build(component: Component): Promise<void> {
       writeFileSync(path, name.endsWith(".wasm") ? stripNames(bytes) : bytes);
     }
   }
-  if (component.crate === "aula-engine") {
-    for (const name of ["spacy_pt.bin", "spacy_es.bin", "symbols.bin"]) {
-      copyFileSync(join(dataDir, name), join(component.out, name));
-    }
+  for (const name of ["spacy_pt.bin", "spacy_es.bin", "symbols.bin"]) {
+    copyFileSync(join(dataDir, name), join(ENGINE, name));
   }
 }
 
@@ -454,29 +428,37 @@ function buildSampler(): void {
   ];
   cargo(args, "build crates/aula-sampler");
   const wasm = join(ROOT, "target/wasm32-unknown-unknown/release/aula_sampler.wasm");
-  const dir = join(ROOT, COMPONENT_OUTPUTS.engine);
   const bytes = stripNames(readFileSync(wasm));
-  writeFileSync(join(dir, "sampler.wasm"), bytes);
-  writeFileSync(join(dir, "sampler-exports.ts"), samplerExportsSource(bytes));
+  writeFileSync(join(ENGINE, "sampler.wasm"), bytes);
+  writeFileSync(join(ENGINE, "sampler-exports.ts"), samplerExportsSource(bytes));
 }
 
-/** Runs the native `constants` binary of crates/aula-engine and writes its JSON as the
- * TypeScript values into the engine's generated folder. */
+/** What the native program `bin` of the crate `crate` prints. */
+function printed(crate: string, bin: string): string {
+  const args = ["run", "--release", "--locked", "--quiet", "-p", crate, "--bin", bin];
+  const run = spawnSync("cargo", args, { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] });
+  if (run.status !== 0) throw new Error(`cargo could not run ${bin} of crates/${crate} (see the errors above)`);
+  return run.stdout;
+}
+
+/** Writes the JSON of the native `constants` binary of crates/aula-engine as the TypeScript values
+ * into the engine's generated folder. */
 function writeConstants(): void {
-  const run = spawnSync(
-    "cargo",
-    ["run", "--release", "--locked", "--quiet", "-p", "aula-engine", "--bin", "constants"],
-    { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] },
-  );
-  if (run.status !== 0)
-    throw new Error("cargo could not run the constants of crates/aula-engine (see the errors above)");
-  const constants: GeneratedConstants = JSON.parse(run.stdout);
-  writeFileSync(join(ROOT, COMPONENT_OUTPUTS.engine, "constants.ts"), constantsSource(constants));
+  const constants: GeneratedConstants = JSON.parse(printed("aula-engine", "constants"));
+  writeFileSync(join(ENGINE, "constants.ts"), constantsSource(constants));
+}
+
+/** Writes the types of the pages and the actions of aula-cloud (crates/aula-cloud-contract). */
+function writeCloudContract(): void {
+  const dir = join(ROOT, COMPONENT_OUTPUTS.contract);
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, "contract.ts"), printed("aula-cloud-contract", "aula-cloud-contract"));
 }
 
 writeSccacheConfig(ROOT, process.env);
-for (const component of COMPONENTS) await build(component);
+await buildEngine();
 writeConstants();
+writeCloudContract();
 buildSampler();
-// The licenses of the Rust crates in the three wasm files (rust-licenses.ts).
-writeRustLicenses(ROOT, join(ROOT, COMPONENT_OUTPUTS.engine, RUST_LICENSES_FILE), WASM);
+// The licenses of the Rust crates in the two wasm files (rust-licenses.ts).
+writeRustLicenses(ROOT, join(ENGINE, RUST_LICENSES_FILE), WASM);

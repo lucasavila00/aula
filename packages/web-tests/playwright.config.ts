@@ -1,13 +1,7 @@
-import { spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
-import { existsSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { defineConfig, devices } from "@playwright/test";
 
-import type { CloudServer } from "./cloud-setup.ts";
 import { type Browser, GROUPS, runsIn, selectedGroups } from "./groups.ts";
 import {
   BASE_PATH,
@@ -47,14 +41,11 @@ const previewConfig = fileURLToPath(new URL("vite-preview.config.ts", import.met
 //   another folder, or with a manifest that the player refuses; player-package.spec.ts plays two
 //   bundles from the built page under another path, as a host of players serves it;
 //   library.spec.ts the page of a series and the link "All videos" (#1642).
-// - "cloud": aula-cloud, with the site of the fixtures, one test at a time (it uses the ports of
-//   `wrangler dev` and Keycloak) in one worker, which packs the packages and starts Keycloak one
-//   time (cloud-setup.ts). cloud.spec.ts makes an install of the packed @beff/aula-cloud from its
-//   example/ and `aula-cloud wrangler`, runs `wrangler dev` with a Keycloak in Docker, pushes a repository in git, which the
-//   app builds in Containers, plays the links and publishes it. It is one of the first groups: the
-//   slowest.
-// - "cloud-server": the same spec on the Docker image of the server in Rust (`pnpm build:cloud-image`), and
-//   cloud-sign-in.spec.ts, the sign-in of that server.
+// - "cloud": aula-cloud, one test at a time (it uses the ports of the server and of Keycloak) in one worker,
+//   which starts Keycloak in Docker one time (cloud-setup.ts). cloud.spec.ts runs the Docker image of the
+//   server (`pnpm build:cloud-image`) with the speech server phonon-native-en, pushes a repository in git,
+//   which the server builds, plays the links and publishes it. cloud-sign-in.spec.ts: the sign-in of the
+//   server. cloud-app.spec.ts: the web app and the card when a file is missing.
 // - "base": the site of fixtures/series, served under a base path (`--base`). routes.spec.ts
 //   opens the URL of each video, and moves back and forward between the list and the videos;
 //   deep-links.spec.ts opens the links to a chapter and a time.
@@ -82,7 +73,6 @@ const BROWSERS: readonly [Browser, (typeof devices)[string]][] = [
 /** The server of each group (groups.ts has its files, its browsers and the packages it tests). */
 const SERVERS: Readonly<Record<string, { port: number | string; path?: string | null | undefined }>> = {
   cloud: { port: site },
-  "cloud-server": { port: site },
   player: { port: site },
   pages: { port: pages },
   site: { port: site },
@@ -98,68 +88,7 @@ const SELECTED = selectedGroups([
 const usesServerOf = (...groups: readonly string[]): boolean =>
   SELECTED == null || groups.some((group) => SELECTED.has(group));
 
-/** A C preload for Chromium's Linux address tracker: its multicast NETLINK subscription sees the
- * Docker interfaces that the containers of the cloud test create and remove, and Chromium aborts
- * requests in flight (over loopback too) with `net::ERR_NETWORK_CHANGED`. Refusing the
- * subscription leaves the address tracker in its forced-online fallback, so the cloud tests do
- * not lose a page or module fetch while `wrangler dev` starts or stops a Container. Other
- * sockets and a NETLINK bind without groups keep their behavior. */
-const NETWORK_CHANGE_PRELOAD = String.raw`
-#define _GNU_SOURCE
-#include <dlfcn.h>
-#include <errno.h>
-#include <linux/netlink.h>
-#include <stddef.h>
-#include <sys/socket.h>
-
-typedef int (*bind_fn)(int, const struct sockaddr *, socklen_t);
-
-int bind(int fd, const struct sockaddr *addr, socklen_t len) {
-  static bind_fn real = NULL;
-  if (real == NULL) {
-    real = (bind_fn)dlsym(RTLD_NEXT, "bind");
-  }
-  if (addr != NULL && addr->sa_family == AF_NETLINK && len >= sizeof(struct sockaddr_nl)) {
-    const struct sockaddr_nl *nl = (const struct sockaddr_nl *)addr;
-    if (nl->nl_groups != 0) {
-      errno = EACCES;
-      return -1;
-    }
-  }
-  return real(fd, addr, len);
-}
-`;
-
-/** The compiled preload of the cloud project on Linux, or null when cc cannot build it
- * (the tests then run as before, without protection from Docker network changes). */
-function networkChangePreload(): string | null | undefined {
-  if (process.platform !== "linux") return null;
-  const hash = createHash("sha256").update(`${process.arch}\n${NETWORK_CHANGE_PRELOAD}`).digest("hex").slice(0, 16);
-  const library = join(tmpdir(), `aula-chromium-network-change-${hash}.so`);
-  if (existsSync(library)) return library;
-  const source = join(tmpdir(), `aula-chromium-network-change-${hash}-${String(process.pid)}.c`);
-  const pending = `${library}.${String(process.pid)}.tmp`;
-  writeFileSync(source, NETWORK_CHANGE_PRELOAD);
-  const compiled = spawnSync("cc", ["-shared", "-fPIC", "-O2", "-o", pending, source, "-ldl"], {
-    encoding: "utf8",
-  });
-  rmSync(source, { force: true });
-  if (compiled.status !== 0) {
-    rmSync(pending, { force: true });
-    console.warn(
-      `playwright.config.ts: no Chromium network-change preload (${compiled.error?.message ?? compiled.stderr.trim()})`,
-    );
-    return null;
-  }
-  renameSync(pending, library);
-  return library;
-}
-
-/** The cloud group starts Docker Containers during its test: Chromium must ignore the machine's
- * interface changes (groups.ts runs the cloud group in a shard of its own for the same reason). */
-const CLOUD_PRELOAD = usesServerOf("cloud", "cloud-server") ? networkChangePreload() : undefined;
-
-export default defineConfig<object, { server: CloudServer }>({
+export default defineConfig({
   testDir: "tests",
   // A stuck test fails after 1 minute. The slowest test with no limit of its own takes about 40 s
   // in CI; a test that needs more (a build from scratch, a long playback) sets its own limit.
@@ -191,18 +120,6 @@ export default defineConfig<object, { server: CloudServer }>({
           use: {
             ...device,
             baseURL: `http://127.0.0.1:${String(port)}${path ?? "/"}`,
-            ...(name === "cloud-server" ? { server: "image" } : {}),
-            ...(name.startsWith("cloud") && browser === "chromium" && CLOUD_PRELOAD != null
-              ? {
-                  launchOptions: {
-                    env: {
-                      ...process.env,
-                      LD_PRELOAD:
-                        process.env.LD_PRELOAD == null ? CLOUD_PRELOAD : `${CLOUD_PRELOAD}:${process.env.LD_PRELOAD}`,
-                    },
-                  },
-                }
-              : {}),
           },
         },
       ];

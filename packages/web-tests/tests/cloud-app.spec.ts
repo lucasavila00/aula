@@ -16,7 +16,7 @@ import { PAGES_SITE } from "../sites.ts";
 // The web app and the card of aula-cloud when a file is missing (ADR 43). The server here is only
 // the Inertia protocol, the files of the web app and the host of a chat, with the pages of the
 // Storybook. The media origin is a second server, with a built site and its real player.
-// cloud.spec.ts tests the real Worker.
+// cloud.spec.ts tests the real server.
 
 const CLIENT = fileURLToPath(new URL("../../aula-cloud-client/", import.meta.url));
 const CODE = "/projects/demo-videos/code";

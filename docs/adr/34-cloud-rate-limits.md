@@ -6,7 +6,7 @@ Pushes and retries can start expensive builds. A per-person allowance limits rep
 
 ## Decision
 
-Each install sets its limits in the required field `limits` of `aula-cloud.jsonc`. There is no default: `npx aula-cloud wrangler` refuses a config without `limits`, or with a field missing, zero or not a whole number, and names the field.
+Each install sets its limits in the required field `limits` of `aula-cloud.jsonc`. There is no default: the server does not start when a field is missing, zero or not a whole number, and the error names the field.
 
 | Field | Limits |
 | --- | --- |
@@ -17,8 +17,8 @@ Each install sets its limits in the required field `limits` of `aula-cloud.jsonc
 
 ## Enforcement
 
-D1 counts queued starts by person over a rolling hour. A retry counts against the person who requests it. A build over the hourly limit ends as `refused` before it starts a Container. It needs a new request to run again.
+The database counts queued starts by person over a rolling hour. A retry counts against the person who requests it. A build over the hourly limit ends as `refused` before it runs. It needs a new request to run again.
 
-One `BuildGate` Durable Object coordinates the install because separate Workers cannot count active builds in shared memory. It grants slots in queue order. The [build owner](39-cloud-build-states.md) holds a slot while the build runs and releases it on completion or interruption.
+The server gives the slots of `buildsAtOnce` in queue order. A build holds its slot until it ends ([ADR 39](39-cloud-build-states.md)).
 
-D1 also records starts for each kind of [token or tool request](../../packages/aula-cloud-worker/src/rate.ts). An over-limit request gets HTTP 429 and the time to try again.
+The database also records the starts of each kind of [token or tool request](../../crates/aula-cloud-server/src/limits.rs). An over-limit request gets HTTP 429 and the time to try again.

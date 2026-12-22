@@ -10,7 +10,8 @@ target/
 .cargo/sccache.toml
 node_modules/
 .pnpm-store/
-# The engine and renderer components (jco output) and the Beff validators, made by `pnpm install`.
+# The engine and renderer components (jco output), the types of aula-cloud-contract and the Beff validators,
+# made by `pnpm install`.
 generated/
 # The compiled npm packages (`pnpm --filter <package> build`).
 dist/
@@ -26,7 +27,6 @@ packages/aula-engine/dist
 packages/aula/package.publish.json
 packages/aula-cli/package.publish.json
 packages/aula-method/package.publish.json
-packages/aula-cloud/package.publish.json
 # The static build of the Storybook (`pnpm build-storybook`).
 packages/aula-storybook/storybook-static/
 # The player and the fixture videos of its happy path stories (build-player-site.ts).
@@ -35,6 +35,3 @@ packages/aula-storybook/player-site/
 packages/aula/LICENSE
 packages/aula-cli/LICENSE
 packages/aula-method/LICENSE
-packages/aula-cloud/LICENSE
-# The JSON schema of aula-cloud.jsonc that the build of @beff/aula-cloud writes.
-packages/aula-cloud/install-schema.json

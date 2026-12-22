@@ -18,7 +18,7 @@ A voice id is `<provider>/<voice>`.
 - `theme.narration.narrator` is the initial narrator. It defaults to the voice of the language. A viewer can select another voice. `aula export --voice <id>` overrides the initial narrator.
 - `theme.narration.preNarrators` lists the voices for which a host makes cues before playback. It defaults to the initial narrator alone. A list without that narrator gives `narrator-not-pre-narrated`.
 - Each field comes from the video, then its series, then the theme of `aula.json`. A host can override both for a built site.
-- A host id has the form `cloud-<provider>/<voice>`, for example `cloud-aura2/pandora`. Only the host checks availability. Without a host, pick a local narrator in the player or give `--voice` to export.
+- A host id has the form `cloud-<provider>/<voice>`, for example `cloud-phonon/zoey`. Only the host checks availability. Without a host, pick a local narrator in the player or give `--voice` to export.
 - If `aula.json` sets `cloud`, each video must start with a cloud voice that the install offers. Include it in `preNarrators`.
 - If `aula.json` sets `cloud`, pre-narrate only cloud voices: a local voice narrates live in the full player. A local voice in `preNarrators` gives `cloud-local-pre-narrator`. aula's host builds only a repository that sets `cloud`.
 - A voice id never changes its weights: a new model is a new voice. A release can retire a voice: new videos cannot select it (`voice-unknown`), and a kept player setting with that id is ignored. Old files stay on aula's host.

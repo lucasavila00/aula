@@ -113,7 +113,7 @@ export async function narrate(
     hashes.add(hash);
   }
   await capabilities.fs.mkdir(folder, { recursive: true });
-  /** The speech of one sentence, from Cloudflare AI through the service. */
+  /** The speech of one sentence, from the host. */
   const sound =
     (voice: string) =>
     async (text: string): Promise<Float32Array> => {

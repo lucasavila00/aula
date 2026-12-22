@@ -6,8 +6,8 @@ People share the links of aula-cloud, and pages embed them. Each URL in this doc
 
 | Term | Meaning | Example |
 | --- | --- | --- |
-| `<app>` | The origin of the web app: the variable `APP_URL` of the install. | `https://videos.example.com` |
-| `<media>` | The origin of the sites: the variable `MEDIA_URL` of the install. The code of a video runs only on this origin. | `https://media.example.com` |
+| `<app>` | The origin of the web app: the setting `app` of the install. | `https://videos.example.com` |
+| `<media>` | The origin of the sites: the setting `media` of the install. The code of a video runs only on this origin. | `https://media.example.com` |
 | `<repository>` | The name of a repository (`docs/contracts/git.md`). | `finance` |
 | `<commit>` | A commit id: 40 lowercase hexadecimal characters. | `3f2a…` |
 | `<video>` | The id of a video (`BuildVideo.id`, `docs/contracts/build-play.md`). | `first-week` |

@@ -1,0 +1,463 @@
+//! Builds of a small repository with the aula program of this checkout, from the push to the player.
+//! npm, the CDN and the speech are those of the tests of `crates/aula-cloud-build`.
+
+#[expect(dead_code, reason = "the tests of the build runner use the rest")]
+#[path = "../../../aula-cloud-build/tests/support/mod.rs"]
+mod support;
+
+use std::fs;
+use std::path::Path;
+use std::process::Command;
+use std::sync::Arc;
+
+use aula_git_server::{CommitId, RepositoryId};
+use axum::http::{HeaderMap, StatusCode, header};
+use reqwest::redirect::Policy;
+use serde_json::{Value, json};
+use sha2::{Digest as _, Sha256};
+use tokio::net::TcpListener;
+use url::Url;
+
+use super::{Pushed, accept, retry};
+use crate::grants::{card_url, frame_url};
+use crate::server::{Server, router};
+use crate::settings::{Limits, Origin, Settings, Sources};
+use crate::web_app::WebApp;
+
+const ANA: &str = "ana@acme.com";
+const VOICE: &str = "cloud-phonon/zoey";
+
+struct Install {
+    server: Arc<Server>,
+    fakes: support::Server,
+    http: reqwest::Client,
+}
+
+impl Install {
+    /// An install that listens, with a repository `finance`. A person has `hourly` builds in an hour.
+    async fn new(hourly: u32) -> Self {
+        let mut fakes = support::Server::start().await;
+        fakes.keep_program();
+        let page = b"<p>the lite player</p>";
+        let version = support::version();
+        let program = json!({ "version": version, "aulaProgram": { "commit": "" } }).to_string();
+        let archive = support::tarball(&[
+            ("package/package.json", program.as_bytes()),
+            ("package/dist/lite.html", page),
+        ]);
+        fakes.lock("@beff/aula-cli", &archive, |_| ());
+        let sha256 = format!("{:x}", Sha256::digest(page));
+        let about = json!({
+            "dist": { "tarball": "https://registry.npmjs.org/@beff/aula-cli/-/package-1.0.0.tgz" },
+            "aulaPlayer": {
+                "lite": "lite.html",
+                "files": { "lite.html": { "file": "dist/lite.html", "sha256": sha256 } },
+            },
+        });
+        let path = format!("/registry/@beff/aula-cli/{version}");
+        fakes.shared.files.lock().unwrap().insert(path, about.to_string().into_bytes());
+
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let origin = |host: &str| {
+            let host = format!("{host}:{port}");
+            let url = format!("http://{host}");
+            Origin { root: Url::parse(&url).unwrap(), url, host }
+        };
+        let limits = Limits {
+            builds_per_person_per_hour: hourly.try_into().unwrap(),
+            builds_at_once: 1.try_into().unwrap(),
+            tokens_per_person_per_hour: 1.try_into().unwrap(),
+            tool_calls_per_person_per_hour: 5.try_into().unwrap(),
+        };
+        let settings = Settings {
+            app: origin("127.0.0.1"),
+            media: origin("localhost"),
+            issuer: "http://issuer.test".to_owned(),
+            client_id: "aula".to_owned(),
+            client_secret: "secret".to_owned(),
+            data: fakes.at("data"),
+            builds: fakes.at("builds"),
+            language: "en".to_owned(),
+            speech: fakes.install.app.clone(),
+            limits,
+            sources: Sources {
+                npm: fakes.install.registry.clone(),
+                releases: fakes.install.releases.clone(),
+                cdn: fakes.install.app.clone(),
+            },
+        };
+        let server = Server::open(settings, web_app()).await.unwrap();
+        // The program of this checkout is in no release.
+        let kept = server.install.programs.join(format!("aula-{version}"));
+        std::os::unix::fs::symlink(support::aula(), kept).unwrap();
+        let app = router(&server).unwrap();
+        tokio::spawn(async move { axum::serve(listener, app).await });
+        server.repositories.create(&finance()).unwrap();
+        fakes.files = {
+            let mut files = support::repository(Some(&server.settings.app.url));
+            for name in ["package.json", "package-lock.json"] {
+                files.insert(name.to_owned(), fakes.files[name].clone());
+            }
+            files
+        };
+        let http = reqwest::Client::builder().redirect(Policy::none()).build().unwrap();
+        let mut install = Self { server, fakes, http };
+        install.narrator(VOICE);
+        install
+    }
+
+    fn narrator(&mut self, voice: &str) {
+        let theme = format!(
+            "export default {{ narration: {{ narrator: \"{voice}\", preNarrators: [\"{voice}\"] }} }};"
+        );
+        self.fakes.files.insert("theme.ts".to_owned(), theme);
+    }
+
+    /// Commits the files of the repository, pushes them and starts their build: the commit.
+    async fn push(&self) -> String {
+        let (repository, commit) = self.fakes.commit(|_| ());
+        let bare = self.server.settings.data.join("repositories/finance.git");
+        let refs = format!("{commit}:refs/heads/draft");
+        let pushed = Command::new("git")
+            .args(["--git-dir", repository.to_str().unwrap(), "push", "--quiet"])
+            .args([bare.to_str().unwrap(), &refs])
+            .status();
+        assert!(pushed.unwrap().success());
+        self.accept(&commit).await;
+        commit
+    }
+
+    async fn accept(&self, commit: &str) {
+        let pushed = Pushed {
+            repository: finance(),
+            branch: "draft".to_owned(),
+            commit: CommitId::parse(commit).unwrap(),
+            person: ANA.to_owned(),
+        };
+        accept(&self.server, pushed).await.unwrap();
+    }
+
+    /// The build `id` when it ended: its state and its error.
+    async fn ended(&self, id: &str) -> (String, String) {
+        let build = super::ended(&self.server, id).await.unwrap();
+        (format!("{:?}", build.state), build.error.unwrap_or_default())
+    }
+
+    async fn get(&self, url: &str, headers: &[(&str, &str)]) -> (StatusCode, HeaderMap, Vec<u8>) {
+        let mut request = self.http.get(url);
+        for (name, value) in headers {
+            request = request.header(*name, *value);
+        }
+        let answer = request.send().await.unwrap();
+        let (status, headers) = (answer.status(), answer.headers().clone());
+        (status, headers, answer.bytes().await.unwrap().into())
+    }
+}
+
+fn finance() -> RepositoryId {
+    RepositoryId::parse("finance").unwrap()
+}
+
+fn web_app() -> WebApp {
+    WebApp {
+        folder: Path::new("/none").to_owned(),
+        version: support::version(),
+        commit: "f".repeat(40),
+        document: "<!--page-->".to_owned(),
+        card: "<p>the cards</p>".to_owned(),
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_push_gives_a_video_that_a_person_with_a_grant_watches() {
+    let install = Install::new(10).await;
+    let commit = install.push().await;
+    install.accept(&commit).await;
+    let id = format!("finance@{commit}/1");
+    let result = || {
+        fs::read_to_string(install.server.settings.builds.join(format!("files/builds/{id}.json")))
+    };
+    assert_eq!(install.ended(&id).await.0, "Passed", "{:?}", result());
+    let result: Value = serde_json::from_str(&result().unwrap()).unwrap();
+    let steps: Vec<_> = result["steps"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|step| step["step"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        steps,
+        [
+            "wait",
+            "git checkout",
+            "npm ci",
+            "aula program",
+            "aula check",
+            "aula build",
+            "hosted files",
+            "store",
+            "narration",
+        ]
+    );
+    let speech = install.fakes.shared.requests.lock().unwrap().iter().any(|request| {
+        request.starts_with(&format!("POST /speech?voice={} ", VOICE[6..].replace('/', "%2F")))
+    });
+    assert!(speech, "the speech server gets the voice with no `cloud-`");
+    let site = result["site"].as_str().unwrap();
+
+    // A site with no grant and no cookie, or with those of another site, is refused.
+    let media = install.server.settings.media.url.clone();
+    let page = format!("{media}/s/{site}/");
+    let (status, _, body) = install.get(&page, &[]).await;
+    assert_eq!((status, &*body), (StatusCode::FORBIDDEN, &b"sign in to watch this video\n"[..]));
+    let other = "a".repeat(52);
+    let grant = frame_url(&install.server, &other, "").await.unwrap();
+    let grant = grant.split_once('?').unwrap().1;
+    assert_eq!(install.get(&format!("{page}?{grant}"), &[]).await.0, StatusCode::FORBIDDEN);
+
+    // A grant works one time, and gives the cookie of the site.
+    let grant = frame_url(&install.server, site, "").await.unwrap();
+    let (status, headers, _) = install.get(&format!("{grant}&t=4"), &[]).await;
+    assert_eq!(status, StatusCode::FOUND);
+    assert_eq!(headers[header::LOCATION], format!("/s/{site}/?t=4").as_str());
+    let set = headers[header::SET_COOKIE].to_str().unwrap();
+    assert!(set.contains(&format!("; Path=/s/{site}/; ")) && set.contains("HttpOnly"), "{set}");
+    let cookie = [("cookie", set.split_once(';').unwrap().0)];
+    assert_eq!(install.get(&grant, &[]).await.0, StatusCode::FORBIDDEN);
+    let old = frame_url(&install.server, site, "").await.unwrap();
+    sqlx::query("UPDATE media_grants SET expires_at = expires_at - 60")
+        .execute(&install.server.database)
+        .await
+        .unwrap();
+    assert_eq!(install.get(&old, &[]).await.0, StatusCode::FORBIDDEN);
+
+    // The files of the site.
+    let (status, headers, body) = install.get(&page, &cookie).await;
+    assert_eq!(
+        (status, &headers[header::CONTENT_TYPE] == "text/html; charset=utf-8"),
+        (StatusCode::OK, true)
+    );
+    let part = install.get(&page, &[cookie[0], ("range", "bytes=1-4")]).await;
+    assert_eq!((part.0, &*part.2), (StatusCode::PARTIAL_CONTENT, &body[1..5]));
+    let tag = headers[header::ETAG].to_str().unwrap();
+    let known = install.get(&page, &[cookie[0], ("if-none-match", tag)]).await;
+    assert_eq!(known.0, StatusCode::NOT_MODIFIED);
+    let (_, headers, host) = install.get(&format!("{page}aula-host.json"), &cookie).await;
+    assert_eq!(headers[header::CACHE_CONTROL], "no-store");
+    let host: Value = serde_json::from_slice(&host).unwrap();
+    assert_eq!(host["narration"]["narrators"][0]["id"], VOICE);
+    assert_eq!(host["narration"]["videos"]["one"]["narrator"], VOICE);
+    for cue in fs::read_dir(install.server.settings.builds.join("files/aula-cue")).unwrap() {
+        let cue = cue.unwrap().file_name().into_string().unwrap();
+        let url = format!("{page}aula-cue/{cue}");
+        assert_eq!(install.get(&url, &cookie).await.0, StatusCode::OK);
+        assert_eq!(install.get(&url, &[]).await.0, StatusCode::FORBIDDEN);
+    }
+    let lite = install.get(&format!("{page}aula-npm/lite.html"), &[]).await;
+    assert_eq!((lite.0, &*lite.2), (StatusCode::OK, &b"<p>the lite player</p>"[..]));
+
+    // The card of a chat has no cookie.
+    let card = card_url(&install.server, site, "").unwrap();
+    let (status, headers, _) = install.get(&card, &[]).await;
+    assert_eq!(
+        (status, &headers[header::ACCESS_CONTROL_ALLOW_ORIGIN] == "*"),
+        (StatusCode::OK, true)
+    );
+    let wrong = card.replace(site, &other);
+    assert_eq!(install.get(&wrong, &[]).await.0, StatusCode::FORBIDDEN);
+
+    // The same commit again: the audio and the player are in the store.
+    install.fakes.shared.requests.lock().unwrap().clear();
+    let next = retry(&install.server, &id, ANA.to_owned()).await.unwrap().unwrap();
+    assert_eq!(next, format!("finance@{commit}/2"));
+    assert_eq!(install.ended(&next).await.0, "Passed");
+    let requests = install.fakes.shared.requests.lock().unwrap().clone();
+    assert!(!requests.iter().any(|request| request.contains("/speech")), "{requests:?}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_build_that_does_not_run_or_pass_says_why() {
+    let mut install = Install::new(2).await;
+    install.narrator("cloud-aura2/pandora");
+    let commit = install.push().await;
+    let id = format!("finance@{commit}/1");
+    let active = retry(&install.server, &id, ANA.to_owned()).await.unwrap().unwrap_err();
+    assert!(active.contains("has a build that is not ended"), "{active}");
+    let (state, error) = install.ended(&id).await;
+    assert_eq!(state, "Failed");
+    assert!(error.contains("asks for the narrator cloud-aura2/pandora: choose a voice"), "{error}");
+    assert!(retry(&install.server, "finance@0/1", ANA.to_owned()).await.unwrap().is_err());
+
+    // The server stops while a build runs. The next start ends it.
+    sqlx::query("UPDATE builds SET state = 'running', ended_at = NULL")
+        .execute(&install.server.database)
+        .await
+        .unwrap();
+    let result = install.server.settings.builds.join(format!("files/builds/{id}.json"));
+    fs::remove_file(result).unwrap();
+    super::stop_interrupted(&install.server).await.unwrap();
+    let (state, error) = install.ended(&id).await;
+    assert_eq!(state, "Stopped");
+    assert!(error.contains("the server stopped"), "{error}");
+
+    // The two builds of this hour, then one more.
+    let second = retry(&install.server, &id, ANA.to_owned()).await.unwrap().unwrap();
+    assert_eq!(install.ended(&second).await.0, "Failed");
+    let third = retry(&install.server, &second, ANA.to_owned()).await.unwrap().unwrap();
+    let (state, error) = install.ended(&third).await;
+    assert_eq!(state, "Refused");
+    assert_eq!(
+        error,
+        format!("Build limit reached: 2 builds in one hour (buildsPerPersonPerHour) for {ANA}.")
+    );
+}
+
+impl Install {
+    /// The answer to the action at `path` of the web app, for the person `ana`: its status, and the link
+    /// to go to or the page.
+    async fn act(&self, path: &str, body: Value) -> (StatusCode, Value) {
+        let app = &self.server.settings.app.url;
+        let request = self.http.post(format!("{app}/actions/{path}"));
+        let request = request.header("origin", app).header("cookie", "aula-session=ana");
+        let answer = request.header("x-inertia", "true").json(&body).send().await.unwrap();
+        let status = answer.status();
+        match answer.headers().get(header::LOCATION) {
+            Some(link) => (status, json!(link.to_str().unwrap())),
+            None => (status, answer.json().await.unwrap()),
+        }
+    }
+
+    /// The answer of `/mcp` to the client of `ana`: the result, or the text of a refused request.
+    async fn mcp(&self, method: &str, params: Value) -> (StatusCode, Value) {
+        let request = self.http.post(format!("{}/mcp", self.server.settings.app.url));
+        let request = request
+            .header("authorization", "Bearer ana")
+            .header("accept", "application/json, text/event-stream")
+            .json(&json!({ "jsonrpc": "2.0", "id": 1, "method": method, "params": params }));
+        let answer = request.send().await.unwrap();
+        let (status, text) = (answer.status(), answer.text().await.unwrap());
+        let json = text.lines().map(|line| line.strip_prefix("data: ").unwrap_or(line));
+        let mut json = json.filter_map(|line| serde_json::from_str::<Value>(line).ok());
+        let result = json.next_back().map(|mut answer| answer["result"].take());
+        (status, result.unwrap_or(json!(text)))
+    }
+
+    async fn tool(&self, name: &str, arguments: Value) -> (StatusCode, Value) {
+        self.mcp("tools/call", json!({ "name": name, "arguments": arguments })).await
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
+    const SEE: StatusCode = StatusCode::SEE_OTHER;
+    const DRAFT: &str = "/projects/finance/drafts/draft";
+    let install = Install::new(10).await;
+    let (server, app) = (&install.server, install.server.settings.app.url.clone());
+    let ana = format!("{:x}", Sha256::digest("ana"));
+    let rows = format!(
+        r#"INSERT INTO sessions (id, "user", email, expires_at) VALUES ('{ana}', '{ANA}', '{ANA}', 9000000000);
+           INSERT INTO oauth_grants (id, client, subject, "user", name, redirect_uri, scope, code, upstream, expires_at)
+             VALUES (1, 'chat', 'ana', '{ANA}', 'Ana', '', '', '', '', 9000000000);
+           INSERT INTO oauth_tokens (id, "grant", expires_at) VALUES ('{ana}', 1, 9000000000);"#
+    );
+    sqlx::raw_sql(sqlx::AssertSqlSafe(rows)).execute(&server.database).await.unwrap();
+
+    // Before the build passed.
+    let commit = install.push().await;
+    let id = format!("finance@{commit}/1");
+    let draft =
+        json!({ "repository": "finance", "branch": "draft", "commit": commit, "base": "none" });
+    let (status, page) = install.act("draft/publish", draft.clone()).await;
+    assert_eq!((status, &page["url"]), (StatusCode::OK, &json!(DRAFT)));
+    assert_eq!(
+        page["props"]["refused"],
+        "publish refused: the build of the draft has not ended: publish the draft when its build passes"
+    );
+    let link = format!("{app}/r/finance/@{commit}/one/");
+    let loading = crate::card::watch(server, &link).await.unwrap().ok().unwrap();
+    assert_eq!(loading.data, json!({ "state": "loading" }));
+    assert_eq!(install.ended(&id).await.0, "Passed");
+
+    // Publish starts no build: the commit of main has the site of the draft.
+    assert_eq!(install.act("draft/publish", draft.clone()).await, (SEE, json!(DRAFT)));
+    let project = server.project(&finance(), String::new()).unwrap().unwrap();
+    let main = project.refs.main().unwrap().as_str().to_owned();
+    let of = async |commit: &str| server.builds_of("finance", commit).await.unwrap().remove(0);
+    let (copied, built) = (of(&main).await, of(&commit).await);
+    assert_eq!((&*copied.id, &*copied.branch), (&*format!("finance@{main}/1"), "main"));
+    assert_eq!(copied.site, built.site);
+    assert!(server.files.result(&copied.id).unwrap().unwrap().steps.is_empty());
+    let (_, page) = install.act("draft/publish", draft).await;
+    let why = page["props"]["refused"].as_str().unwrap();
+    assert!(why.starts_with("publish refused: main moved"), "{why}");
+
+    // A crash after git moved main: the next start gives main its build.
+    let lost = sqlx::query("DELETE FROM builds WHERE branch = 'main'");
+    lost.execute(&server.database).await.unwrap();
+    server.take_lost_pushes().await.unwrap();
+    assert_eq!(of(&main).await.site, built.site);
+
+    // Retry of the web app. Two at the same time start one build, and that one answers when it is ended.
+    let mut again =
+        json!({ "repository": "finance", "commit": commit, "n": 1, "redirect": "build" });
+    let retry = || install.act("build/retry", again.clone());
+    let (one, two) = tokio::join!(retry(), retry());
+    let (made, refused) = if one.0 == SEE { (one, two) } else { (two, one) };
+    assert_eq!(made, (SEE, json!(format!("/projects/finance/builds/{commit}/2"))));
+    let message = json!("this build cannot run again now: load its page again");
+    assert_eq!((refused.0, &refused.1["props"]["message"]), (StatusCode::CONFLICT, &message));
+    // The newest build has a site: it passed.
+    assert!(of(&commit).await.site.is_some());
+    again["n"] = json!(7);
+    assert_eq!(install.act("build/retry", again).await.0, StatusCode::NOT_FOUND);
+
+    // The view of the cards.
+    let (_, tools) = install.mcp("tools/list", json!({})).await;
+    let tools = tools["tools"].as_array().unwrap();
+    let watch = tools.iter().find(|tool| tool["name"] == "watch").unwrap();
+    let ui = json!({ "resourceUri": "ui://aula-cloud/videos.html", "visibility": ["app"] });
+    assert_eq!(watch["_meta"]["ui"], ui);
+    let (_, view) = install.mcp("resources/read", json!({ "uri": ui["resourceUri"] })).await;
+    let view = &view["contents"][0];
+    assert_eq!(view["text"], "<p>the cards</p>");
+    assert_eq!(view["mimeType"], "text/html;profile=mcp-app");
+    let media = [&server.settings.media.url];
+    let csp = json!({ "resourceDomains": media, "connectDomains": media });
+    assert_eq!(view["_meta"]["ui"]["csp"], csp);
+
+    // The cards of the draft and of the published video.
+    let links = json!({ "links": [link, format!("{app}/r/finance/one/")] });
+    let (_, shown) = install.tool("show", links).await;
+    let cards = &shown["structuredContent"]["cards"];
+    assert_eq!((&cards[0]["kind"], &cards[1]["kind"]), (&json!("commit"), &json!("main")));
+    assert_eq!(cards[0]["drafts"], json!(["One"]));
+    let text = shown["content"][0]["text"].as_str().unwrap();
+    assert!(text.contains(" (finance · draft draft · base none): "), "{text}");
+    assert!(text.contains(" (finance, published): "), "{text}");
+    let (_, watched) = install.tool("watch", json!({ "link": link })).await;
+    let part = |path: &str| {
+        watched["structuredContent"].pointer(path).unwrap().as_str().unwrap().to_owned()
+    };
+    let page = part("/start/site") + &part("/start/page");
+    assert_eq!(install.get(&page, &[]).await.0, StatusCode::OK, "{page}");
+    let player = install.get(&part("/player"), &[]).await;
+    assert_eq!((player.0, &*player.2), (StatusCode::OK, &b"<p>the lite player</p>"[..]));
+    let none = json!({ "links": [format!("{app}/r/finance/two/")] });
+    let (_, refused) = install.tool("show", none).await;
+    assert_eq!(refused["isError"], true);
+    let text = refused["content"][0]["text"].as_str().unwrap();
+    assert!(text.ends_with(&format!("the build of {main} has no video two")), "{text}");
+
+    // The limits: 1 token and 5 calls of a tool. The second `remote` is the fifth call.
+    let remote = json!({ "repository": "finance" });
+    assert_eq!(install.tool("remote", remote.clone()).await.0, StatusCode::OK);
+    for limit in [
+        "Token limit reached: 1 write token in one hour (tokensPerPersonPerHour) for ana@acme.com.\nTry again after ",
+        "Tool call limit reached: 5 MCP tool calls in one hour (toolCallsPerPersonPerHour) for ana@acme.com.\nTry again after ",
+    ] {
+        let (status, text) = install.tool("remote", remote.clone()).await;
+        assert_eq!(status, StatusCode::TOO_MANY_REQUESTS);
+        assert!(text.as_str().unwrap().starts_with(limit), "{text}");
+    }
+}

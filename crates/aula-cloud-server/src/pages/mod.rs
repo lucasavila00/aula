@@ -1,15 +1,15 @@
-//! The web app: its pages, and the pictures of its videos. `packages/aula-cloud-core/src/app.ts`
-//! declares the pages, and the browser renders them.
+//! The web app: its pages, its actions, and the pictures of its videos. `aula-cloud-contract` declares the
+//! pages and the actions, and the browser renders them.
 //!
 //! Each page reads git, the database and the stored files again: nothing is kept between two requests.
 
+mod actions;
 mod builds;
-mod changes;
+pub mod changes;
 mod code;
-mod drafts;
+pub mod drafts;
 mod history;
 mod projects;
-pub mod props;
 #[cfg(test)]
 mod tests;
 mod video;
@@ -18,14 +18,14 @@ pub mod view;
 use std::io::Read as _;
 use std::sync::{Arc, LazyLock};
 
-use aula_inertia::{App, Fault, Inertia, Reply, away, failure};
+use aula_cloud_contract::{Actions, ErrorProps, Pages, web_app};
+use aula_inertia::{App, Fault, Inertia, Reply, action_handler, away, failure, page_handler};
 use axum::extract::{Request, State};
 use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, header};
 use axum::response::{IntoResponse as _, Response};
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, percent_decode_str, utf8_percent_encode};
 use url::Url;
 
-use self::props::ErrorProps;
 use self::view::{View, reading};
 use crate::answer::{Failure, text};
 use crate::server::Server;
@@ -38,28 +38,40 @@ pub struct WebApp {
 }
 
 /// The pages and the actions, each with its handler.
-static PAGES: LazyLock<Inertia<WebApp>> = LazyLock::new(|| {
-    Inertia::new()
-        .page(props::VIDEOS, projects::videos)
-        .page(props::REPOSITORY, projects::repository)
-        .page(props::DRAFTS, drafts::drafts)
-        .page(props::DRAFT, drafts::draft)
-        .page(props::DRAFT_VIDEO, drafts::video)
-        .page(props::COMMITS, drafts::commits)
-        .page(props::COMMIT, drafts::commit)
-        .page(props::HISTORY, history::history)
-        .page(props::VERSION, history::version)
-        .page(props::VERSION_VIDEO, history::video)
-        .page(props::TREE_ROOT, code::root)
-        .page(props::TREE, code::folder)
-        .page(props::BLOB, code::file)
-        .page(props::REPOSITORY_BUILDS, builds::repository_builds)
-        .page(props::REPOSITORY_DEPLOYMENTS, builds::repository_deployments)
-        .page(props::BUILDS, builds::builds)
-        .page(props::DEPLOYMENTS, builds::deployments)
-        .page(props::BUILD, builds::build)
-        .page(props::VIDEO, video::video)
-        .action(session::SIGN_OUT, session::sign_out)
+pub static PAGES: LazyLock<Inertia<WebApp>> = LazyLock::new(|| {
+    let pages = Pages {
+        VIDEOS: page_handler(projects::videos),
+        REPOSITORY: page_handler(projects::repository),
+        DRAFTS: page_handler(drafts::drafts),
+        DRAFT: page_handler(drafts::draft),
+        DRAFT_VIDEO: page_handler(drafts::video),
+        COMMITS: page_handler(drafts::commits),
+        COMMIT: page_handler(drafts::commit),
+        HISTORY: page_handler(history::history),
+        VERSION: page_handler(history::version),
+        VERSION_VIDEO: page_handler(history::video),
+        TREE_ROOT: page_handler(code::root),
+        TREE: page_handler(code::folder),
+        BLOB: page_handler(code::file),
+        REPOSITORY_BUILDS: page_handler(builds::repository_builds),
+        REPOSITORY_DEPLOYMENTS: page_handler(builds::repository_deployments),
+        BUILDS: page_handler(builds::builds),
+        DEPLOYMENTS: page_handler(builds::deployments),
+        BUILD: page_handler(builds::build),
+        VIDEO: page_handler(video::video),
+    };
+    let actions = Actions {
+        CREATE_PROJECT: action_handler(actions::create),
+        RENAME_PROJECT: action_handler(actions::rename),
+        ARCHIVE_PROJECT: action_handler(actions::archive),
+        RENAME_DRAFT: action_handler(actions::rename_draft),
+        CLOSE_DRAFT: action_handler(actions::close),
+        PUBLISH_DRAFT: action_handler(actions::publish),
+        RETRY_BUILD: action_handler(actions::retry),
+        SET_CODE_MODE: action_handler(actions::code_mode),
+        SIGN_OUT: action_handler(session::sign_out),
+    };
+    web_app(pages, actions)
 });
 
 impl App for WebApp {

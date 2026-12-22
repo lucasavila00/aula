@@ -2,8 +2,8 @@
 // React Compiler plugin as the player (aula-engine/web), the one Tailwind build of the repository
 // (generated/app.css of aula-ui, #2156), which the build copies, and the license texts of the
 // packages that the app inlines. The build writes app-<hash>.js and app-<hash>.css at the root of
-// dist/app/, and Vite's manifest, which gives their names to the build of the Worker. The git views are Cloudflare's Kumo (`src/kumo/`), which
-// is not compiled. It writes in the version of @beff/aula-cloud as AULA_CLOUD_VERSION, for the bug
+// dist/app/, and Vite's manifest, which gives their names to the image of the server. The git views are Cloudflare's Kumo (`src/kumo/`), which
+// is not compiled. It writes in the version of aula as AULA_CLOUD_VERSION, for the bug
 // report of the error screen (src/main.tsx).
 import { cpSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -13,9 +13,9 @@ import { nameFiles, reactCompiler } from "aula-engine/web";
 import { defineConfig, type Plugin } from "vite";
 
 const PACKAGE = fileURLToPath(new URL(".", import.meta.url));
-const cloudManifest: unknown = JSON.parse(readFileSync(join(PACKAGE, "../aula-cloud/package.json"), "utf8"));
-const cloudVersion: unknown = Reflect.get(Object(cloudManifest), "version");
-if (typeof cloudVersion !== "string") throw new Error("the package.json of @beff/aula-cloud has no version");
+const aula: unknown = JSON.parse(readFileSync(join(PACKAGE, "../aula/package.json"), "utf8"));
+const version: unknown = Reflect.get(Object(aula), "version");
+if (typeof version !== "string") throw new Error("the package.json of @beff/aula has no version");
 
 /** The license file of each package that the app inlines: its file in the package's folder, and
  * its name in dist/licenses/ (packages with the same text share one file). A package with no
@@ -88,7 +88,7 @@ export default defineConfig({
   root: PACKAGE,
   base: "./",
   plugins: [reactCompiler(), stylesheet(), licenses(), names()],
-  define: { AULA_CLOUD_VERSION: JSON.stringify(cloudVersion) },
+  define: { AULA_CLOUD_VERSION: JSON.stringify(version) },
   oxc: { jsx: { runtime: "automatic", importSource: "react" } },
   build: {
     outDir: join(PACKAGE, "dist/app"),

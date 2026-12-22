@@ -1,9 +1,9 @@
-name: Publish to npm
+name: Publish a release
 
 # A pushed tag `v<version>` (for example `v0.49.0`) makes the whole release: the program on GitHub
-# Releases and the four packages on npm, at the versions in the tagged commit. Refer to
-# .changeset/README.md. The jobs run in order, and the first one that fails stops the release. The npm
-# trusted publisher uses the name of this file.
+# Releases, the image of aula-cloud on ghcr.io and the three packages on npm, at the versions in the tagged
+# commit. Refer to .changeset/README.md. The first job that fails stops the release. The npm trusted
+# publisher uses the name of this file.
 on:
   push:
     tags: ["v*"]
@@ -48,19 +48,42 @@ jobs:
           path: ${{ runner.temp }}/packages/*.tgz
           if-no-files-found: error
 
+  # Build the image of aula-cloud with the steps of the job `cloud` of ci.yml, which tests it.
+  image:
+    needs: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: ./.github/actions/setup
+        with:
+          rust: "true"
+      # musl-gcc: the server has C code (SQLite and aws-lc-rs).
+      - uses: ./.github/actions/v8
+      - run: pnpm build:cloud-image
+      - run: docker save --output "$RUNNER_TEMP/aula-cloud.tar" aula-cloud
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: image
+          path: ${{ runner.temp }}/aula-cloud.tar
+          if-no-files-found: error
+          retention-days: 1
+
   # The one job that can write. It runs no code of the repository. The program is on GitHub before the
-  # packages are on npm: the proxy on npm points to it.
+  # packages are on npm: the proxy on npm points to it. The image is on ghcr.io before the release is public.
   release:
-    needs: [program, packages]
+    needs: [program, packages, image]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       contents: write # the GitHub release
       id-token: write # npm trusted publishing (OIDC) and provenance, and the attestations
       attestations: write
+      packages: write # the image on ghcr.io
     env:
       GH_REPO: ${{ github.repository }}
       GH_TOKEN: ${{ github.token }}
+      IMAGE: ghcr.io/lucasavila00/aula-cloud
     steps:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
@@ -84,6 +107,10 @@ jobs:
         with:
           name: packages
           path: packages
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: image
+          path: image
       - name: Write the checksum of the program
         working-directory: program
         run: |
@@ -96,9 +123,23 @@ jobs:
         run: >
           gh release create "$GITHUB_REF_NAME" --verify-tag --draft --generate-notes
           --title "$GITHUB_REF_NAME" program/*.tar.gz program/SHA256SUMS
+      - name: Push the image of aula-cloud
+        id: image
+        run: |
+          image="$IMAGE:${GITHUB_REF_NAME#v}"
+          docker load --input image/aula-cloud.tar
+          docker tag aula-cloud "$image"
+          docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<< "$GH_TOKEN"
+          docker push "$image"
+          digest=$(docker buildx imagetools inspect "$image" --format '{{.Manifest.Digest}}')
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.image.outputs.digest }}
       - name: Publish to npm with OIDC
         run: |
-          for package in aula aula-cli aula-method aula-cloud; do
+          for package in aula aula-cli aula-method; do
             npm publish "./packages/$package.tgz" --access public
           done
       - name: Publish the release

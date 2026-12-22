@@ -1,17 +1,17 @@
 # Contract: the cloud narrators
 
-A cloud narrator is a voice that only aula-cloud speaks. A video names it by its id in its source, and an install of aula-cloud makes its narration. The source of a video lives for many releases, so each id in this document keeps the same voice after v1.
+A cloud narrator is a voice that only aula-cloud speaks. A video names it by its id in its source, and an install of aula-cloud makes its narration. The source of a video lives for many releases, so each id of a cloud voice keeps the same voice after v1.
 
 ## Terms
 
 | Term | Meaning | Example |
 | --- | --- | --- |
-| `<voice id>` | The id of a voice. A video names a voice by this id. | `cloud-aura2/pandora` |
-| `<family>` | The first part of the id of a cloud voice. It names the group of AI models that speak the voice. | `aura2` |
-| `<speaker>` | The last part of the id of a cloud voice. It names the voice in its family. | `pandora` |
+| `<voice id>` | The id of a voice. A video names a voice by this id. | `cloud-phonon/zoey` |
+| `<family>` | The first part of the id of a cloud voice. It names the group of AI models that speak the voice. | `phonon` |
+| `<speaker>` | The last part of the id of a cloud voice. It names the voice in its family. | `zoey` |
 | `<language>` | The language of an install: the setting `language` of `aula-cloud.jsonc`. | `en` |
-| narrator | The voice that a video plays when it starts: `theme.narration.narrator`. | `cloud-aura2/pandora` |
-| pre-narrators | The voices whose narration aula-cloud makes before a person watches: `theme.narration.preNarrators`. | `["cloud-aura2/pandora"]` |
+| narrator | The voice that a video plays when it starts: `theme.narration.narrator`. | `cloud-phonon/zoey` |
+| pre-narrators | The voices whose narration aula-cloud makes before a person watches: `theme.narration.preNarrators`. | `["cloud-phonon/zoey"]` |
 | local voice | A voice that aula speaks in the browser, with no server. Its id does not start with `cloud-`. | `aula/george` |
 
 ## The voice id
@@ -24,17 +24,17 @@ The id of a cloud voice is `cloud-<family>/<speaker>`.
 
 ## The voices
 
-| Voice id | Name | Description | Languages | Cloudflare AI model | Speaker of the model |
-| --- | --- | --- | --- | --- | --- |
-| `cloud-aura2/pandora` | Pandora | English · Aura 2 | `en` | `@cf/deepgram/aura-2-en` | `pandora` |
-| `cloud-aura2/aquila` | Aquila | Spanish · Aura 2 | `es` | `@cf/deepgram/aura-2-es` | `aquila` |
-| `cloud-gemini/kore` | Kore | Multilingual · Gemini | `en`, `es`, `pt-BR` | `google/gemini-3.8-flash-tts` | `Kore` |
+aula-cloud offers the English voices of Phonon. Their ids come from the voices of aula: `cloud-` before the id of the local voice.
+
+| Voice id | Name and description | Who speaks it |
+| --- | --- | --- |
+| `cloud-phonon/<speaker>`, for example `cloud-phonon/zoey` | Those of the local voice `phonon/<speaker>`, which speaks English. | [`crates/phonon-native-en`](../../crates/phonon-native-en) |
 
 - The players and the MCP tool `voices` show the name and the description. The install cannot change them.
 - An install offers a voice only when the voice speaks the language of the install.
-- An install can offer fewer voices: `narration.providers` of `aula-cloud.jsonc` lists the voices that it offers. The MCP tool `voices` gives the voices of one install.
+- The MCP tool `voices` gives the voices of one install.
 
-The table is `VOICE_TABLE` of `packages/aula-cloud-core/src/voices.ts`. This document and that table must agree.
+The voices of Phonon are in `crates/aula-site/src/voices.rs`, and `crates/aula-cloud-server/src/speech.rs` offers them.
 
 ## What a video can name
 
@@ -54,9 +54,3 @@ interface Narration {
 | Any other host (`aula build`, `aula export`) | Local voices only. | aula refuses a cloud voice with `only aula-cloud speaks <voice id>`. |
 
 The lite player (`card.html`) plays only the pre-narrators. The full player plays the pre-narrators and the local voices.
-
-## Add a voice
-
-1. Add a row to `VOICE_TABLE` with a new id. Do not change or remove a row.
-2. If the voice uses a new model, add an adapter for the model to `MODEL_ADAPTERS` of `packages/aula-cloud-worker/src/narration.ts`.
-3. Add the voice to the table in this document.

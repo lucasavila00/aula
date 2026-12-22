@@ -3,7 +3,8 @@
 import { createHash } from "node:crypto";
 import path from "node:path";
 
-import { cloud } from "aula-engine/cloud";
+import { getEngine } from "aula-engine";
+import { pageEngine } from "aula-engine/test";
 
 const sha256 = (bytes: Buffer): string => createHash("sha256").update(bytes).digest("hex");
 
@@ -12,7 +13,7 @@ const sha256 = (bytes: Buffer): string => createHash("sha256").update(bytes).dig
  * gives each the hash of all their texts, and gives a file with its last name the same name again. */
 export async function wrongHashes(files: ReadonlyMap<string, Buffer>): Promise<string[]> {
   const all = [...files];
-  const named = (await cloud()).namedFiles(
+  const named = getEngine(await pageEngine()).site.namedFiles(
     all.map(([file, bytes]) => ({
       path: file,
       content: /\.(js|css|json)$/.test(file)

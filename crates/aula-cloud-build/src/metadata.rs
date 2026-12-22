@@ -11,8 +11,8 @@ use sha2::{Digest as _, Sha256};
 
 use crate::{Failure, Step, StepTime};
 
-/// The contract that this server reads.
-const CONTRACT: u64 = 1;
+/// The contract of the build and of the player that this server follows.
+pub const CONTRACT: u64 = 1;
 
 /// The metadata of a build that passed.
 #[derive(Clone, Debug, Serialize, Deserialize)]

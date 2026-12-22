@@ -9,7 +9,7 @@ import type { InertiaCapability } from "aula-inertia/react";
 /** The visits and the actions of the web app. */
 export type CloudInertiaCapability = InertiaCapability<CloudDecl>;
 
-/** The network: the `fetch` of the browser. The git views read the Worker with it. */
+/** The network: the `fetch` of the browser. The git views read the server with it. */
 export type HttpCapability = Capability<"http", Window["fetch"]>;
 
 /** The clipboard of the browser. */

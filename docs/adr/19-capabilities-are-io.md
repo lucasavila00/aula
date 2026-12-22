@@ -26,17 +26,6 @@ The [engine loader](../../packages/aula-engine/src/load.ts) also stores the reso
 
 `runStorage` is in memory. It lives for one run. A value that must outlive the run is a file.
 
-### The entries of the server code
-
-Two entries of the [Worker](../../packages/aula-cloud-worker/README.md) of aula-cloud have a `runStorage`:
-
-| Entry | The run |
-| --- | --- |
-| A page request | From the request to its answer |
-| A call of the agent tool `list` | From the call to its answer |
-
-Each one makes its bag with `createRequest` and has its own `runStorage`. Two requests thus share no value. The code that writes calls the functions that do not use `runStorage`, because it must read the newest value.
-
 ### A test
 
 ```ts

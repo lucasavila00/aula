@@ -2,12 +2,11 @@
 
 <!-- cargo-rdme start -->
 
-The server of aula-cloud outside Cloudflare: one program with the web app, the sign-in, the
-database and the files. `docs/adr/46-cloud-server.md` has its design.
+The server of aula-cloud: one program with the web app, the sign-in, the OAuth server of the MCP
+clients, MCP, git, the database and the files. `docs/adr/46-cloud-server.md` has its design.
 
-It runs next to the Cloudflare Worker (`packages/aula-cloud-worker`) until it does the same. The
-web app, the player and the browser tests are the spec: this server gives them the status, the
-headers and the body that the Worker gives.
+The web app is `packages/aula-cloud-client`. The player is in the package `@beff/aula-cli` of the
+version that a repository pins.
 
 ## Run it
 
@@ -21,7 +20,11 @@ docker run -p 8787:8787 -e OIDC_CLIENT_SECRET \
   -v aula-cloud-data:/data -v aula-cloud-builds:/builds aula-cloud
 ```
 
-`example/aula-cloud.jsonc` has each setting. The two origins, `app` and `media`, go to the same
+A release publishes the image: [the install page](../../docs/cloud/install.md) is for the person who
+runs it.
+
+`example/aula-cloud.jsonc` has each setting. aula-cloud supports only English for now: the server does
+not start with another `language`. The two origins, `app` and `media`, go to the same
 port: the server tells them apart by the `Host` header, so a proxy in front of it must keep that
 header.
 
@@ -35,7 +38,21 @@ needs no backup.
 | `data` | `aula-cloud.sqlite` | The database. |
 | `data` | `repositories/<project>.git` | The git repository of each project. |
 | `builds` | `files/<key>` | The files that never change. The keys are those of `docs/contracts/stored-data.md`. |
-| `builds` | `tmp/` | The files that are being written. |
+| `builds` | `programs/aula-<version>` | The aula program of each version that a repository pins. |
+| `builds` | `tmp/` | The files that are being written, and the work folder of each build. |
+
+## The builds
+
+`src/builds.rs` is the queue, `src/making.rs` makes one build, and `src/media.rs` serves it. The
+server that speaks the cloud voices is another program: `speech` of the settings has its URL.
+
+## What a person does
+
+`src/pages/actions.rs` has the actions of the web app: a project, a draft, Publish and Retry. Publish
+makes no build: the new commit of `main` has the files of the draft, so it takes the build of the draft.
+
+`src/mcp.rs` has the tools of the agent, and `src/card.rs` the cards that the tool `show` puts in a
+chat. `src/limits.rs` counts the calls of the tools.
 
 ## Change a query or a table
 
@@ -51,11 +68,12 @@ cargo sqlx prepare
 
 ## Tests
 
-`src/pages/tests.rs` sends the requests of the web app to a project with a version and a draft. It also
-compares the pages with those that the web app declares (`packages/aula-cloud-core/src/app.ts`).
+`src/pages/tests.rs` sends the requests of the web app to a project with a version and a draft.
 
-The browser tests run the image: the Playwright project `cloud-server-chromium`
-(`packages/web-tests`). `cloud.spec.ts` is one spec for the Worker and for this server. It stops
-after the step `LAST_STEP` of `cloud-setup.ts` here.
+`src/builds/tests.rs` builds a repository from the push to the player, publishes it, and reads its cards
+over MCP. It starts `target/aula`: run `pnpm build:aula` first, then `pnpm test cloud-build`.
+
+The browser tests run the image with the speech server `phonon-native-en`: the Playwright project
+`cloud-chromium` (`packages/web-tests`).
 
 <!-- cargo-rdme end -->

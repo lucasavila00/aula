@@ -39,10 +39,6 @@ const PLAYER_JOBS = [
     select: "--project=player-webkit --project=pages-webkit --project=site-webkit --project=offline-webkit --workers=1",
   },
 ] as const;
-/** The cloud group: one Chromium job. */
-const CLOUD_JOBS = [
-  { browser: "chromium", shard: 1, shards: 1, select: "--project=cloud-chromium --workers=1" },
-] as const;
 const WEB_TEST_JOBS = { ...NONE, lint: true, pack: true, vitest: "packages/dev-scripts/ packages/tts-tests/" } as const;
 
 test.each<[string, string[], CiJobs]>([
@@ -77,39 +73,14 @@ test.each<[string, string[], CiJobs]>([
     },
   ],
   [
-    "aula-cloud",
-    ["packages/aula-cloud/example/wrangler.jsonc"],
-    {
-      ...NONE,
-      lint: true,
-      pack: true,
-      vitest: "packages/aula-cloud/ packages/aula-cloud-worker/",
-      web: "cloud",
-      webJobs: [...CLOUD_JOBS],
-    },
-  ],
-  [
-    "the Worker of aula-cloud",
-    ["packages/aula-cloud-worker/src/x.ts"],
-    {
-      ...NONE,
-      lint: true,
-      pack: true,
-      vitest: "packages/aula-cloud/ packages/aula-cloud-worker/",
-      web: "cloud",
-      webJobs: [...CLOUD_JOBS],
-    },
-  ],
-  [
     "the client of aula-cloud",
     ["packages/aula-cloud-client/src/x.ts"],
     {
       ...NONE,
       lint: true,
       pack: true,
-      vitest: "packages/aula-cloud/ packages/aula-cloud-client/ packages/aula-cloud-worker/ packages/aula-storybook/",
-      web: "cloud cloud-server",
-      webJobs: [...CLOUD_JOBS],
+      vitest: "packages/aula-cloud-client/ packages/aula-storybook/",
+      web: "cloud",
     },
   ],
   ["the core of aula-cloud", ["packages/aula-cloud-core/src/x.ts"], { ...ALL_JOBS, rust: false }],
@@ -118,25 +89,12 @@ test.each<[string, string[], CiJobs]>([
     ["packages/aula-storybook/src/cloud/videos.stories.tsx"],
     { ...NONE, lint: true, pack: true, vitest: "packages/aula-storybook/" },
   ],
-  [
-    "a test of aula-cloud",
-    ["packages/web-tests/tests/cloud.spec.ts"],
-    { ...WEB_TEST_JOBS, web: "cloud cloud-server", webJobs: [...CLOUD_JOBS] },
-  ],
-  [
-    "the sign-in test of the image of aula-cloud: only the job of the image",
-    ["packages/web-tests/tests/cloud-sign-in.spec.ts"],
-    { ...WEB_TEST_JOBS, web: "cloud-server", webJobs: [] },
-  ],
-  [
-    "the shared setup of the cloud tests",
-    ["packages/web-tests/cloud-setup.ts"],
-    { ...WEB_TEST_JOBS, web: "cloud cloud-server", webJobs: [...CLOUD_JOBS] },
-  ],
+  ["a test of aula-cloud", ["packages/web-tests/tests/cloud.spec.ts"], { ...WEB_TEST_JOBS, web: "cloud" }],
+  ["the shared setup of the cloud tests", ["packages/web-tests/cloud-setup.ts"], { ...WEB_TEST_JOBS, web: "cloud" }],
   [
     "the Keycloak realms of the cloud tests",
     ["packages/web-tests/keycloak/aula-realm.json"],
-    { ...WEB_TEST_JOBS, web: "cloud cloud-server", webJobs: [...CLOUD_JOBS] },
+    { ...WEB_TEST_JOBS, web: "cloud" },
   ],
   [
     "the player",
@@ -148,11 +106,10 @@ test.each<[string, string[], CiJobs]>([
   expect(ciJobs(paths, FOLDERS, EDGES, WITH_TESTS)).toEqual(jobs);
 });
 
-test("on main, the web matrix has 3 Chromium shards, Firefox and WebKit", () => {
+test("on main, the web matrix has 2 Chromium shards, Firefox and WebKit", () => {
   expect(ALL_JOBS.webJobs.map((j) => `${j.browser} ${String(j.shard)}/${String(j.shards)}`)).toEqual([
-    "chromium 1/3",
-    "chromium 2/3",
-    "chromium 3/3",
+    "chromium 1/2",
+    "chromium 2/2",
     "firefox 1/1",
     "webkit 1/1",
   ]);
@@ -164,10 +121,9 @@ test("the cloud group runs one test at a time", () => {
 
 test("each spec file of web-tests is in a group, and each group in one Chromium shard", () => {
   const specs = readdirSync(new URL("../../web-tests/tests", import.meta.url)).filter((f) => f.endsWith(".spec.ts"));
-  // `cloud.spec.ts` is in two groups: it tests two servers.
-  expect([...new Set(GROUPS.flatMap((g) => g.testMatch))].toSorted()).toEqual(specs.toSorted());
-  // The group `cloud-server` runs in the job that builds its image.
-  expect([...CHROMIUM_SHARDS.flat(), "cloud-server"].toSorted()).toEqual(GROUPS.map((g) => g.name).toSorted());
+  expect(GROUPS.flatMap((g) => g.testMatch).toSorted()).toEqual(specs.toSorted());
+  // The group `cloud` runs in the job that builds its image.
+  expect([...CHROMIUM_SHARDS.flat(), "cloud"].toSorted()).toEqual(GROUPS.map((g) => g.name).toSorted());
 });
 
 test("selectedGroups reads the groups of --project, or null for all groups", () => {

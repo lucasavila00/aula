@@ -1,7 +1,7 @@
-// The web app in the browser: Inertia shows the component of each page that the Worker sends,
+// The web app in the browser: Inertia shows the component of each page that the server sends,
 // with its props. `resolve` of aula-inertia checks the props with the parser of the page in
 // `cloudApp`, and gives the page the bag. It has no routes and no data of its own. After a deploy,
-// the next visit of an open tab gets 409 from the Worker (the version of its web app is old) and
+// the next visit of an open tab gets 409 from the server (the version of its web app is old) and
 // loads the page in full. A missing chunk and a message of the player make such a visit (ADR 43).
 import type { Capabilities } from "@beff/diy";
 import { createInertiaApp, router } from "@inertiajs/react";
@@ -15,10 +15,10 @@ import { pages } from "./pages.tsx";
 import { playerMessage } from "./player-messages.ts";
 import { appRoot } from "./root.tsx";
 
-/** The version of `@beff/aula-cloud`: vite.config.ts defines it. */
+/** The version of aula: vite.config.ts defines it. */
 declare const AULA_CLOUD_VERSION: string;
 
-// The bag of the web app: the entry makes it one time, as `create` does in the Worker.
+// The bag of the web app: the entry makes it one time.
 const capabilities: Capabilities<CloudAppCapability> = {
   inertia: inertia(cloudApp, router),
   http: (input, init) => fetch(input, init),
@@ -58,7 +58,7 @@ window.addEventListener("message", (event) => {
   playerMessage(document, event, ask);
 });
 
-// The frame URL of a Video page holds a single-use grant: back or forward to one asks the Worker
+// The frame URL of a Video page holds a single-use grant: back or forward to one asks the server
 // for the page again, with a new grant.
 router.on("navigate", (event) => {
   if (event.detail.type === "history" && event.detail.page.component === "Video") router.reload();

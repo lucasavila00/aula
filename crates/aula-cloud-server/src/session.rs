@@ -6,18 +6,19 @@ use std::fmt::Write as _;
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use aula_inertia::{Action, Reply, Request, away};
+use aula_cloud_contract::SignOut;
+use aula_inertia::{Reply, Request, away};
 use axum::extract::{RawQuery, State};
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::Response;
 use base64::Engine as _;
 use base64::prelude::BASE64_URL_SAFE_NO_PAD;
-use serde::Deserialize;
 use sha2::{Digest as _, Sha256};
 use url::form_urlencoded;
 
 use crate::answer::{Failure, found, text};
 use crate::issuer::{Issuer, Refused};
+use crate::oauth;
 use crate::pages::WebApp;
 use crate::server::Server;
 
@@ -43,39 +44,40 @@ pub async fn login(
     Ok(answer)
 }
 
-/// `/callback?code=…&state=…`: takes the token of the code, and starts the session.
+/// `/callback?code=…&state=…`: takes the token of the code, and starts the session. A state that is not
+/// the one of the web app is of the sign-in of an MCP client.
 pub async fn callback(
     State(server): State<Arc<Server>>,
     RawQuery(query): RawQuery,
     headers: HeaderMap,
 ) -> Result<Response, Failure> {
     let query = query.as_deref();
+    let pending = cookie(&headers, LOGIN).unwrap_or_default();
+    let mut parts = pending.splitn(3, '.');
+    let (state, verifier, next) = (parts.next(), parts.next(), parts.next());
+    let ours = state.is_some_and(|state| {
+        !state.is_empty() && parameter(query, "state").as_deref() == Some(state)
+    });
+    let Some(verifier) = verifier.filter(|_| ours) else {
+        return oauth::callback(&server, &headers, query).await;
+    };
     if let Some(error) = parameter(query, "error") {
         let issuer = &server.settings.issuer;
         let reason = format!("the sign-in at {issuer} failed: {error}");
         return Ok(text(StatusCode::FORBIDDEN, reason));
     }
-    let pending = cookie(&headers, LOGIN).unwrap_or_default();
-    let mut parts = pending.splitn(3, '.');
-    let (state, verifier, next) = (parts.next(), parts.next(), parts.next());
-    let (Some(state), Some(verifier)) = (state.filter(|state| !state.is_empty()), verifier) else {
-        return Ok(foreign());
-    };
-    if parameter(query, "state").as_deref() != Some(state) {
-        return Ok(foreign());
-    }
     let Some(code) = parameter(query, "code") else {
         return Ok(text(StatusCode::BAD_REQUEST, "the issuer gave no code"));
     };
     let issuer = Issuer::discover(&server.settings, &server.http).await?;
-    let token = match issuer.token(&code, verifier).await? {
-        Ok(token) => token,
+    let person = match issuer.tokens(&code, verifier).await? {
+        Ok(tokens) => tokens.person,
         Err(Refused(reason)) => return Ok(text(StatusCode::FORBIDDEN, reason)),
     };
 
     let session = random()?;
     let id = id_of(&session);
-    let user = token.email.as_deref().unwrap_or(&token.subject);
+    let user = person.email.as_deref().unwrap_or(&person.subject);
     let now = now()?;
     sqlx::query!("DELETE FROM sessions WHERE expires_at <= ?", now)
         .execute(&server.database)
@@ -84,26 +86,16 @@ pub async fn callback(
         r#"INSERT INTO sessions (id, "user", email, expires_at) VALUES (?, ?, ?, ?)"#,
         id,
         user,
-        token.email,
-        token.expires_at,
+        person.email,
+        person.expires_at,
     )
     .execute(&server.database)
     .await?;
     let mut answer = found(&back_to(next))?;
-    set_cookie(&server, answer.headers_mut(), SESSION, &session, "/", token.expires_at - now)?;
+    set_cookie(&server, answer.headers_mut(), SESSION, &session, "/", person.expires_at - now)?;
     set_cookie(&server, answer.headers_mut(), LOGIN, "", "/callback", 0)?;
     Ok(answer)
 }
-
-fn foreign() -> Response {
-    text(StatusCode::BAD_REQUEST, "this sign-in did not start here: open the app again")
-}
-
-/// The body of the action **Sign out**: nothing.
-#[derive(Deserialize)]
-pub struct SignOut {}
-
-pub const SIGN_OUT: Action<SignOut> = Action::new("/actions/sign-out");
 
 /// The action **Sign out** of the web app: ends the session here and at the issuer, which comes
 /// back to the app. With an issuer that has no sign-out, the browser goes to `/signed-out`: the app
@@ -151,30 +143,32 @@ impl Server {
     }
 }
 
-/// The id of a session in the database.
-fn id_of(session: &str) -> String {
-    format!("{:x}", Sha256::digest(session))
+/// The id in the database of a secret: a session, a token or a code.
+pub fn id_of(secret: &str) -> String {
+    format!("{:x}", Sha256::digest(secret))
 }
 
-fn random() -> Result<String, Failure> {
+/// A new secret, of characters that a URL and a cookie can have.
+pub fn random() -> Result<String, Failure> {
     let mut bytes = [0; 32];
     getrandom::fill(&mut bytes)?;
     Ok(BASE64_URL_SAFE_NO_PAD.encode(bytes))
 }
 
-fn now() -> Result<i64, Failure> {
+/// The time, in seconds since 1970-01-01 UTC.
+pub fn now() -> Result<i64, Failure> {
     Ok(SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs().try_into()?)
 }
 
 /// The value of `name` in the query of a URL.
-fn parameter(query: Option<&str>, name: &str) -> Option<String> {
+pub fn parameter(query: Option<&str>, name: &str) -> Option<String> {
     form_urlencoded::parse(query?.as_bytes())
         .find(|(key, _)| key == name)
         .map(|(_, value)| value.into_owned())
 }
 
 /// The value of the cookie `name` of a request.
-fn cookie<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
+pub fn cookie<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
     let cookies = headers.get_all(header::COOKIE).iter().filter_map(|value| value.to_str().ok());
     cookies
         .flat_map(|value| value.split(';'))

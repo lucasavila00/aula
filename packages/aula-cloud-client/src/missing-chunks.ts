@@ -1,5 +1,5 @@
 // The chunks of the web app that do not load (ADR 43). Vite sends `vite:preloadError` for each, and
-// its `import()` then rejects with the same error. The error waits for the answer of the Worker.
+// its `import()` then rejects with the same error. The error waits for the answer of the server.
 
 import type { AskVersion } from "./new-version.ts";
 

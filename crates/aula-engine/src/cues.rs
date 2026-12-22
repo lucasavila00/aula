@@ -1,6 +1,6 @@
 //! The kept cue times (#1755): the SHA-256 of a build, the hash, the file name and JSON record of
 //! a cue, and the checks of a kept file. The finished cues of the cloud voice on aula-cloud: their
-//! bytes, and the samples of the speech that Cloudflare AI gives. The voice runs on a worker, so the TypeScript side keeps only
+//! bytes, and the samples of the speech that the speech server gives. The voice runs on a worker, so the TypeScript side keeps only
 //! the `once` wrapper and the `make` of a cue; these rules live in the engine.
 
 use std::path::{Path, PathBuf};

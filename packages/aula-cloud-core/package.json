@@ -2,20 +2,22 @@
   "name": "aula-cloud-core",
   "version": "0.0.0",
   "private": true,
+  "description": "The data of aula-cloud's pages and cards, the declaration of its web app, and the link formats of the web app and the player.",
+  "license": "MIT",
   "type": "module",
   "exports": {
     ".": "./src/index.ts"
   },
-  "description": "The data of aula-cloud's pages and cards, the declaration of its web app, and the link formats that its Worker and web app share.",
-  "license": "MIT",
   "scripts": {
-    "prepare": "beff -p beff.json",
-    "build:parsers": "beff -p beff.json",
+    "prepare": "beff -p beff.json && beff -p beff.contract.json",
+    "build:parsers": "beff -p beff.json && beff -p beff.contract.json",
     "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo"
   },
   "dependencies": {
     "@beff/client": "^1.0.1",
-    "aula-ui": "workspace:*",
     "aula-inertia": "workspace:*"
+  },
+  "devDependencies": {
+    "aula-engine": "workspace:*"
   }
 }

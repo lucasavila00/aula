@@ -1,7 +1,7 @@
 // `pnpm check:stylesheet`: the player, the aula-cloud web app, its MCP card, the Storybook and the
 // homepage ship the one Tailwind build of the repository (generated/app.css of aula-ui, #2156) byte
 // for byte. It reads the builds that exist: `pnpm install` makes the player, `pnpm build-storybook`
-// the Storybook, and the build of @beff/aula-cloud (pack-check.sh) the web app and the card. It
+// the Storybook, and pack-check.sh the web app and the card. It
 // builds only the homepage, which takes about a second. CI's lint job runs it after these builds.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";

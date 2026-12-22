@@ -1,11 +1,11 @@
 // `pnpm build`: builds the web app (src/main.tsx) with Vite into dist/app/ (`app-<hash>.js`, its
 // chunks, `app-<hash>.css`, the manifest with the two names, and the licenses of the packages that
 // it inlines in dist/licenses/), then bundles the view of the tool show (src/card.html with
-// src/card.ts inside) into dist/card.html, which the Worker gets as the constant CARD_HTML
-// (src/show.ts of aula-cloud-worker). Both carry the one Tailwind build of the repository (#2156):
+// src/card.ts inside) into dist/card.html, which the server gives
+// the chat. Both carry the one Tailwind build of the repository (#2156):
 // dist/app/app-<hash>.css is a copy of it, and card.html inlines its exact text. A package with no
 // license file gets a note of its license field; a package with neither stops the build.
-// aula-cloud-worker's build copies this output into the dist/ of @beff/aula-cloud.
+// `pnpm build:cloud-image` puts this output in the image of the server.
 import { readFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";

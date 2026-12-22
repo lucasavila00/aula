@@ -1,6 +1,6 @@
 # Contract: aula-cloud stored data
 
-An aula-cloud install stores its data in Cloudflare D1, R2, KV and Artifacts. [ADR 42](../adr/42-cloud-forward-migrations.md) says which data a new release keeps. Before v1, an install can reset its data ([ADR 27](../adr/27-cloud-reset-before-v1.md)).
+An aula-cloud install stores its data in two volumes: `data` and `builds`. [ADR 46](../adr/46-cloud-server.md#the-migrations) says which data a new release keeps. Before v1, an install can reset its data ([ADR 27](../adr/27-cloud-reset-before-v1.md)).
 
 ## Terms
 
@@ -20,27 +20,21 @@ An aula-cloud install stores its data in Cloudflare D1, R2, KV and Artifacts. [A
 
 ## The places
 
-| Binding | Service | What it keeps | Can it be emptied? |
+| Volume | Path | What it keeps | Can it be emptied? |
 | --- | --- | --- | --- |
-| `DB` | D1 | The builds, the archived repositories, the names of the repositories and of the drafts, the preferences, and the starts of the hourly limits. | No. |
-| `BUNDLES` | R2 | The results of the builds, the sites, the players, the copies of CDN files, and the narration cues. | No. |
-| `ARTIFACTS` | Artifacts | One git repository for each repository. | No. |
-| `CACHE` | KV | A cache of the refs and versions of git. aula-cloud fills it again from `ARTIFACTS`. | Yes, at any time. |
-| `OAUTH_KV` | KV | OAuth clients, grants and tokens, Git token associations and pending media grants. | Clearing it requires clients to sign in again, breaks active Git token associations and invalidates pending media grants. |
+| `data` | `aula-cloud.sqlite` | The database. | No. |
+| `data` | `repositories/<repository>.git` | One git repository for each repository, with the [refs and published commits](git.md). | No. |
+| `builds` | `files/<key>` | [The files](#the-files): the results of the builds, the sites, the players, the copies of CDN files, and the narration cues. | A new build makes them again. Until then, no video plays. |
+| `builds` | `programs/aula-<aula version>` | The aula program of each version that a repository pins. | Yes. A build gets it again. |
+| `builds` | `tmp/` | The files that are being written, and the work folder of each build. | When the server is stopped. |
 
-The library `@cloudflare/workers-oauth-provider` owns the format of the OAuth records. If you clear this store, every MCP client must sign in again. Git token associations last one hour. A browser can exchange a media grant once within 60 seconds. Keep both across a deploy until they expire. The OAuth library manages its own records.
+## The database
 
-### Work in progress
-
-A Builder holds its deadline and alarm while a build is active. The BuildGate tracks occupied slots. After a deploy, the Worker must finish or stop interrupted work and release its slot.
-
-## D1
-
-The migration files in `packages/aula-cloud/migrations/` make these tables.
+The database is SQLite. The migration files in `crates/aula-cloud-server/migrations/` make its tables.
 
 ### `builds`
 
-One row for each build. A row that is not ended belongs to the Builder of the build ([ADR 39](../adr/39-cloud-build-states.md)).
+One row for each build. The rows are the queue of the builds ([ADR 39](../adr/39-cloud-build-states.md)).
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
@@ -117,7 +111,33 @@ The starts of the hourly limits. aula-cloud deletes a row when it is older than 
 
 Index `starts_kind_person_at` on (`kind`, `person`, `at`).
 
-## R2
+### `sessions`
+
+The sessions of the web app.
+
+| Column | Type | Null | Meaning |
+| --- | --- | --- | --- |
+| `id` | `TEXT`, primary key | No | The SHA-256 of the cookie, in hexadecimal. |
+| `"user"` | `TEXT` | No | The email of the person, or the subject from the identity provider. |
+| `email` | `TEXT` | Yes | The email of the person. |
+| `expires_at` | `INTEGER` | No | The end of the access token of the issuer, in seconds since 1970-01-01 UTC. |
+
+### The tokens
+
+These tables have only the SHA-256 of each secret, code and token of aula-cloud. The comments of the migration files give the meaning of each column.
+
+| Table | One row for each | When it ends |
+| --- | --- | --- |
+| `oauth_clients` | MCP client that registered | `expires_at` |
+| `oauth_requests` | Sign-in of an MCP client that is not complete | `expires_at` |
+| `oauth_grants` | Person who allowed an MCP client. It has the refresh token of the issuer, as it is. | 30 days after the sign-in |
+| `oauth_tokens` | Access token of an MCP client | 1 hour |
+| `git_tokens` | Write token of the MCP tool `remote` | 1 hour |
+| `media_grants` | Grant of the media origin, which works one time | 60 seconds |
+
+If you delete these rows, each person signs in again, and each MCP client registers again.
+
+## The files
 
 aula-cloud writes each key one time. It never changes or deletes a key.
 
@@ -128,7 +148,7 @@ aula-cloud writes each key one time. It never changes or deletes a key.
 | `sites/<site id>.tar` | The user content of a site: each file of `dist/` but `aula-npm/` and `aula-cdn/`. | tar |
 | `sites/<site id>.json` | The index of that tar. | JSON, `SiteRecord` |
 | `npm/<aula version>/<path>` | One file of the player of an aula version, from npm. | The bytes |
-| `npm/<aula version>.json` | The record of that player, written after all its files. If it exists, R2 has the complete player. | JSON, `Player` |
+| `npm/<aula version>.json` | The record of that player, written after all its files. If it exists, the complete player is there. | JSON, `Player` |
 | `cdn/<key>` | A copy of a CDN file. | The bytes |
 | `aula-cue/<hash>` | One finished narration cue for one voice. | Audio |
 
@@ -190,18 +210,4 @@ interface Player {
 }
 ```
 
-`BuildSite`, `BuildVideo` and `NarratorPick` are in `docs/contracts/build-play.md`. `Snapshot` is in `aula-cloud-core/src/diff.ts`.
-
-## Artifacts
-
-Each repository is one git repository with the same name. Preserve the [refs and published commits](git.md). The Worker can rebuild the ref and version cache from this history.
-
-## KV `CACHE`
-
-This is a cache. aula-cloud can empty it at any time and fill it again from git.
-
-| Key | Value | Metadata |
-| --- | --- | --- |
-| `ref:<repository>:<ref>` | Empty | The commit of the ref and the time of the push. |
-| `filled:<repository>` | Empty | None. The key tells that the refs of the repository are in the cache. |
-| `versions:<repository>:<commit of main>` | JSON: the list of `Version` (`docs/contracts/git.md`) | None. |
+`BuildSite`, `BuildVideo` and `NarratorPick` are in `docs/contracts/build-play.md`. `Snapshot` is in `aula-cloud-core/src/snapshot.ts`.

@@ -1,6 +1,6 @@
 // The fixture props of the aula-cloud web app's pages and MCP card for Storybook, and the fake
 // `fetch` of the Kumo Artifacts blocks: an in-memory `@cloudflare/artifacts/mock` repository with
-// the file tree, a file and the branch diff. The props and types are those of the Worker's
+// the file tree, a file and the branch diff. The props and types are those of the server's
 // Inertia pages (`aula-cloud-core`).
 import type { Capabilities } from "@beff/diy";
 import { createMockArtifactsTransport, type MockRepoFixture } from "@cloudflare/artifacts/mock";
@@ -22,10 +22,11 @@ import type {
   ErrorProps,
   HistoryProps,
   TabVideos,
+  TopBarData,
+  TopBarLevel,
   BuildDetail,
   BuildProps,
   BuildRow,
-  PageProps,
   RepositoryBuildsProps,
   RepositoryDeploymentsProps,
   RepositoryProps,
@@ -37,8 +38,7 @@ import type {
   VideoProps,
   VideosProps,
 } from "aula-cloud-core";
-import { ARTIFACTS_API, behindWarning, changesLine, cloudApp, libraryArtifactsPath } from "aula-cloud-core";
-import type { TopBarLevel } from "aula-ui/data";
+import { ARTIFACTS_API, changesLine, cloudApp } from "aula-cloud-core";
 
 import type { HttpCapability } from "../../../aula-cloud-client/src/capabilities.ts";
 
@@ -248,9 +248,10 @@ export function storyHttpOf(repos: Record<string, MockRepoFixture>): Capabilitie
       typeof input === "string" ? input : input instanceof URL ? input.href : input.url,
       "https://storybook.test",
     );
-    const libraryPath = libraryArtifactsPath(url.pathname);
-    if (libraryPath == null) return new Response("not found", { status: 404 });
-    const path = libraryPath.slice(ARTIFACTS_API.length);
+    // The web app reads the route `log` of the library at `commits` (`appArtifactsUrl`).
+    const path = url.pathname
+      .slice(ARTIFACTS_API.length)
+      .replace(/^(\/namespaces\/[^/]+\/repos\/[^/]+)\/commits$/, "$1/log");
     const query = Object.fromEntries(url.searchParams);
     const result = await transport.request({ method: "GET", path, query });
     if (path.includes("/raw/") || path.includes("/blob/") || path.endsWith("/file")) {
@@ -270,7 +271,11 @@ export function storyHttpOf(repos: Record<string, MockRepoFixture>): Capabilitie
 
 export const storyHttp = storyHttpOf(mockRepos);
 
-type PageBase = Pick<PageProps, "bar">;
+/** The warning of a build that was made with an older aula than the app. */
+const BEHIND =
+  "Made with aula 0.38.0. This app is on 0.41.0, so this video misses newer player features. Update @beff/aula-cli to 0.41.0.";
+
+type PageBase = { readonly bar: TopBarData };
 
 type PageOptions = {
   readonly user?: string | null | undefined;
@@ -893,7 +898,7 @@ export const branchChangesWholeAndRemoved: BranchProps = {
 export const branchNoChange: BranchProps = { ...branchTypicalWriter, changes: noChanges, view: "changes" };
 export const branchOlderAula: BranchProps = {
   ...branchTypicalWriter,
-  behind: behindWarning("0.38.0", "0.41.0"),
+  behind: BEHIND,
 };
 
 // The Commits page.
@@ -1070,7 +1075,7 @@ export const commitBuildingWriter: CommitProps = {
 };
 export const commitOlderAula: CommitProps = {
   ...commitTypicalWriter,
-  behind: behindWarning("0.38.0", "0.41.0"),
+  behind: BEHIND,
 };
 export const commitCodeModeOff: CommitProps = {
   ...page(projectPath("demo-videos"), {
@@ -1371,7 +1376,7 @@ export const buildStopped: BuildProps = {
     state: "stopped",
     step: null,
     error: "the build stopped:",
-    errors: "the build stopped:\nthe Container stopped in the middle of the narration",
+    errors: "the build stopped:\nthe server stopped in the middle of the narration",
   },
   name: "Add the docs page and its screenshots",
   retryable: true,
@@ -1562,7 +1567,7 @@ export const cardDraft: Card = {
 };
 export const cardOlderAula: Card = {
   ...cardDraft,
-  behind: behindWarning("0.38.0", "0.41.0"),
+  behind: BEHIND,
 };
 export const cardPublished: Card = {
   kind: "main",

@@ -19,14 +19,14 @@ concurrency:
 # (#966), the other shards of the web matrix too.
 # Jobs in parallel: the Rust tests, the tests of the build host, the aula program, the Vitest tests (the narration
 # tests too), the static checks of Rust, the lint and `aula check` with the npm packages from their tarballs,
-# the web player in Chromium in 3 shards and in Firefox and WebKit in 1 job each, and the Docker image of
+# the web player in Chromium in 2 shards and in Firefox and WebKit in 1 job each, and the Docker image of
 # aula-cloud. Each job pays a fixed cost before its work
 # (the runner, the setup, the browser), and the account runs at most 20 jobs at once, so a short
 # suite is a step of a job, not a job of its own (#1177). The Rust tests and Vitest are 2 jobs:
 # each uses the 4 cores of its runner for minutes (a Rust build with no cache takes about 4
 # minutes), so one after the other they went over the limit of 10 minutes.
 # Each job sets up the checkout with .github/actions/setup, and the jobs `rust` and `phonon-native-en` only Rust and Node.
-# The WebAssembly components come from a cache, under a key from their inputs
+# The WebAssembly component comes from a cache, under a key from their inputs
 # (packages/aula-engine/scripts/components.ts). `changes` looks the key up; on a miss, the job
 # `engine` builds the components once and saves them, and `build-host`, `program`, `vitest`, `rust-lint`, `lint` and
 # `web` wait for it and restore them. On a hit, `engine` is skipped. If its save fails, the setup of each job
@@ -43,8 +43,8 @@ concurrency:
 # - only the docs (docs/, .changeset/, a *.md at the root): no job;
 # - a workspace package: `lint` and `rust-lint`, Vitest of the package and of each package that uses it, to any
 #   depth, the `aula check` of each root among them, and the groups of the web tests that test
-#   one of them (packages/web-tests/groups.ts). A change of aula-cloud alone runs only the `cloud`
-#   group, in one Chromium job. A change that reaches the fixtures or the example kit runs all of
+#   one of them (packages/web-tests/groups.ts). A change of the web app of aula-cloud alone
+#   runs only the group `cloud`. A change that reaches the fixtures or the example kit runs all of
 #   Vitest;
 # - the engine (the inputs of the components), .github/, .githooks/, packages/dev-scripts/, a
 #   root file that is not *.md, or a path with no rule: all the jobs. Only these run `rust`,
@@ -116,8 +116,8 @@ jobs:
           path: ${{ steps.components-cache.outputs.paths }}
           key: ${{ steps.components-cache.outputs.key }}
 
-  # `pnpm test rust`: `cargo test --workspace` without aula-build, aula-cli and aula-cloud-build. It needs no Node packages and no
-  # engine components, so it sets up only Rust and Node. No debug info: the tests build about 10% faster,
+  # `pnpm test rust`: `cargo test --workspace` without aula-build, aula-cli, aula-cloud-build and
+  # aula-cloud-server. It needs no Node packages and no engine components, so it sets up only Rust and Node. No debug info: the tests build about 10% faster,
   # and the target folder (the Rust cache) is 4 times smaller. A failed test still names its file
   # and line.
   # No link-time optimization inside each crate (Cargo does it by default for an optimized crate):
@@ -152,7 +152,7 @@ jobs:
 
   # `pnpm test build-host`: the tests of crates/aula-build and crates/aula-cli. Its own job: they link
   # V8, and they need the Node packages and the engine components. Then `pnpm test cloud-build`: the tests of
-  # crates/aula-cloud-build, which start the aula program. The tests of the commands of the
+  # crates/aula-cloud-build and crates/aula-cloud-server, which start the aula program. The tests of the commands of the
   # program are in Vitest (the tag `program`). The golden frames need a scene of the engine and a binary
   # of crates/, so the job runs also for a change that only `vitest` sees.
   build-host:
@@ -182,7 +182,7 @@ jobs:
       - uses: ./.github/actions/program
         timeout-minutes: 2
       - run: pnpm test cloud-build
-        timeout-minutes: 4
+        timeout-minutes: 7
       # The test that draws with a binary of crates/ (the tag `rust`): the golden frames of the export. By its
       # file: the other test files are of the job `vitest`.
       - run: pnpm exec vitest run packages/dev-scripts/test/golden-frames.test.ts
@@ -197,10 +197,10 @@ jobs:
           if-no-files-found: ignore
 
   # `pnpm test phonon-native-en`: the speech server, with real requests. Its own job: it has its own flags of the
-  # compiler. It needs no Node packages and no engine components.
+  # compiler. It needs no Node packages and no engine components. The job `cloud` gets the program.
   phonon-native-en:
     needs: changes
-    if: needs.changes.outputs.rust == 'true'
+    if: needs.changes.outputs.rust == 'true' || contains(needs.changes.outputs.web, 'cloud')
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
@@ -221,6 +221,14 @@ jobs:
           node-version: "26"
       - run: pnpm test phonon-native-en
         timeout-minutes: 8
+      - run: pnpm build:phonon-native-en
+        timeout-minutes: 6
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: phonon-native-en
+          path: target/x86_64-unknown-linux-musl/release/phonon-native-en
+          if-no-files-found: error
+          retention-days: 1
 
   # `pnpm test vitest`: the Vitest projects (node, dom, the narration tests and the kit) in one
   # run, so the long narration files share the workers with the other files. When the change
@@ -240,11 +248,6 @@ jobs:
         timeout-minutes: 2
       - uses: ./.github/actions/test-tools
         timeout-minutes: 5
-      # The checkout has no tag. The test of the migration files of aula-cloud compares them with the
-      # last release.
-      - run: |
-          tag=$(git ls-remote --refs --sort=-v:refname origin 'refs/tags/v*' | head -n 1 | cut -f 2)
-          git fetch --depth=1 origin "$tag:$tag"
       - run: pnpm test vitest --tags-filter '!rust' $FILTERS
         timeout-minutes: 7
         env:
@@ -254,7 +257,7 @@ jobs:
   # was cancelled. A job that the change does not affect is skipped, and a skipped job passes.
   checks:
     if: always()
-    needs: [changes, engine, program, rust, build-host, phonon-native-en, vitest, rust-lint, lint, web, cloud-server]
+    needs: [changes, engine, program, rust, build-host, phonon-native-en, vitest, rust-lint, lint, web, cloud]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
@@ -380,10 +383,9 @@ jobs:
   # spec file; Firefox and WebKit run only the files where the browser engine changes the result
   # (packages/web-tests/groups.ts). Each job has its own runner and servers.
   # The matrix is the `webJobs` output of the job `changes` (packages/dev-scripts/ci-jobs.ts): the
-  # Playwright projects of the selected groups (`--project`), in Chromium in 3 shards of groups
-  # (`CHROMIUM_SHARDS` of groups.ts: `cloud` alone, and the player groups in 2 shards of about the
-  # same time) and in Firefox and WebKit in 1 job each. A shard or a browser with no selected
-  # group has no job. On main, all 5 jobs run.
+  # Playwright projects of the selected groups (`--project`), in Chromium in 2 shards of groups
+  # (`CHROMIUM_SHARDS` of groups.ts, of about the same time) and in Firefox and WebKit in 1 job each. A shard or a browser with no selected
+  # group has no job. On main, all 4 jobs run.
   # Chromium and Firefox run two tests at a time (`--workers=2` in their select): most of a test's
   # time is waiting on builds and playback, so the runner's other cores are idle then (measured on
   # 4 cores: a shard's wall time falls by about a third, its CPU time unchanged). WebKit keeps one
@@ -450,14 +452,15 @@ jobs:
           if-no-files-found: ignore
 
   # The Docker image of the server of aula-cloud (crates/aula-cloud-server), built once here, and the
-  # aula-cloud tests on it: the group `cloud-server` of packages/web-tests/groups.ts.
-  cloud-server:
-    needs: [changes, program]
-    if: ${{ !cancelled() && !failure() && contains(needs.changes.outputs.web, 'cloud-server') }}
+  # aula-cloud tests on it, with the voices of phonon-native-en: the group `cloud` of
+  # packages/web-tests/groups.ts.
+  cloud:
+    needs: [changes, program, phonon-native-en]
+    if: ${{ !cancelled() && !failure() && contains(needs.changes.outputs.web, 'cloud') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
-      SELECT: --project=cloud-server-chromium
+      SELECT: --project=cloud-chromium
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: ./.github/actions/setup
@@ -475,15 +478,25 @@ jobs:
           browser: chromium
       - run: pnpm build:cloud-image
         timeout-minutes: 6
-      # Two sites of the fixtures, and the hosted files that the fake host of the tests serves.
+      # The files of the voices.
+      - uses: ./.github/actions/asset-cache
+        with:
+          files: phonon-native-en
+      # The sites of the fixtures, and the hosted files that the fake host of the tests serves.
       - run: pnpm --filter web-tests sites
         timeout-minutes: 4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: phonon-native-en
+          path: target/x86_64-unknown-linux-musl/release
+      # An artifact does not keep the mode of a file.
+      - run: chmod +x target/x86_64-unknown-linux-musl/release/phonon-native-en
       - run: pnpm --filter web-tests exec playwright test $SELECT
-        timeout-minutes: 6
+        timeout-minutes: 7
       - if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: cloud-server-results
+          name: cloud-results
           path: |
             packages/web-tests/test-results/**/*.log
             packages/web-tests/test-results/**/trace.zip

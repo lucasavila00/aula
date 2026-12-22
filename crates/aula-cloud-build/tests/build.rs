@@ -9,9 +9,13 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use aula_cloud_build::{Failure, State, Step, narrate};
+use aula_cloud_build::{Failure, State, Step, client, download, narrate};
 use serde_json::json;
 use support::{Server, Shared, assets, by_hand, serve, tarball, version, video, write};
+use tempfile::TempDir;
+use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
+use tokio::net::TcpListener;
+use url::Url;
 
 /// The bytes of each file below `folder`.
 fn files(folder: &Path) -> BTreeMap<String, Vec<u8>> {
@@ -102,6 +106,49 @@ async fn a_package_that_is_not_as_npm_has_it_is_refused() {
     let mut server = Server::start().await;
     server.files.insert("package.json".into(), r#"{ "dependencies": { "b": "2" } }"#.into());
     assert!(server.errors().await.contains("package-lock.json does not have b 2 of package.json"));
+
+    // Another language fails before the packages are looked at.
+    let mut server = Server::start().await;
+    server.files.insert("package.json".into(), r#"{ "dependencies": { "b": "2" } }"#.into());
+    let config = server.files["aula.json"].replace(r#""language":"en""#, r#""language":"pt-BR""#);
+    server.files.insert("aula.json".into(), config);
+    assert_eq!(
+        server.errors().await,
+        r#"the repository is in pt-BR: this install builds repositories in en. Set "language": "en" in aula.json"#
+    );
+}
+
+/// A server that loses a request on a connection that was idle for more than 1.5 s, as npm's registry can.
+async fn closes_idle_connections() -> Url {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap()).parse().unwrap();
+    tokio::spawn(async move {
+        while let Ok((mut connection, _)) = listener.accept().await {
+            tokio::spawn(async move {
+                let mut request = [0; 4096];
+                let mut idle = Instant::now();
+                while connection.read(&mut request).await.is_ok_and(|bytes| bytes > 0) {
+                    if idle.elapsed() > Duration::from_millis(1500) {
+                        return;
+                    }
+                    let answer = b"HTTP/1.1 200 OK\r\ncontent-length: 2\r\n\r\nok";
+                    connection.write_all(answer).await.unwrap();
+                    idle = Instant::now();
+                }
+            });
+        }
+    });
+    url
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_download_does_not_use_an_old_connection() {
+    let (url, folder) = (closes_idle_connections().await, TempDir::new().unwrap());
+    let http = client().build().unwrap();
+    for file in ["one", "two"] {
+        download(&http, &url, &folder.path().join(file), |_| ()).await.unwrap();
+        tokio::time::sleep(Duration::from_secs(2)).await;
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]

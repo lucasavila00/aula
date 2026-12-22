@@ -2,6 +2,7 @@
 
 use std::collections::HashMap;
 use std::pin::Pin;
+use std::sync::Arc;
 
 use axum::body::{Body, Bytes};
 use axum::extract::FromRequest;
@@ -93,11 +94,39 @@ type Answer = Pin<Box<dyn Future<Output = Reply> + Send>>;
 /// The handler of a page, with the parameters of its path.
 type Run<A> = Box<dyn FnOnce(A, Request) -> Answer + Send>;
 
-/// A page of the web app: its path, its component, and its handler for a path that matches.
-struct Shown<A> {
-    path: &'static str,
-    component: &'static str,
-    run: Box<dyn Fn(&str) -> Option<Run<A>> + Send + Sync>,
+/// A page of the web app: gives its handler for a path that matches.
+type Shown<A> = Box<dyn Fn(&str) -> Option<Run<A>> + Send + Sync>;
+
+/// The handler of a page of a table of handlers: [`page_handler`] makes it.
+pub type PageHandler<A, P, S, T> = Box<
+    dyn Fn(A, Request, P, S) -> Pin<Box<dyn Future<Output = Result<T, Reply>> + Send>>
+        + Send
+        + Sync,
+>;
+
+/// The handler of an action of a table of handlers: [`action_handler`] makes it.
+pub type ActionHandler<A, B> = Box<
+    dyn Fn(A, Request, B) -> Pin<Box<dyn Future<Output = Result<Reply, Reply>> + Send>>
+        + Send
+        + Sync,
+>;
+
+/// The handler of a page, for a table.
+pub fn page_handler<A, P, S, T, F, R>(handler: F) -> PageHandler<A, P, S, T>
+where
+    F: Fn(A, Request, P, S) -> R + Send + Sync + 'static,
+    R: Future<Output = Result<T, Reply>> + Send + 'static,
+{
+    Box::new(move |app, request, params, search| Box::pin(handler(app, request, params, search)))
+}
+
+/// The handler of an action, for a table.
+pub fn action_handler<A, B, F, R>(handler: F) -> ActionHandler<A, B>
+where
+    F: Fn(A, Request, B) -> R + Send + Sync + 'static,
+    R: Future<Output = Result<Reply, Reply>> + Send + 'static,
+{
+    Box::new(move |app, request, body| Box::pin(handler(app, request, body)))
 }
 
 /// The pages and the actions of a web app, with their handlers.
@@ -131,7 +160,7 @@ impl<A: App> Inertia<A> {
         P: DeserializeOwned + Send + 'static,
         S: DeserializeOwned + Send + 'static,
         T: Props + 'static,
-        F: Fn(A, Request, P, S) -> R + Clone + Send + Sync + 'static,
+        F: Fn(A, Request, P, S) -> R + Send + Sync + 'static,
         R: Future<Output = Result<T, Reply>> + Send + 'static,
     {
         let path = page.path;
@@ -140,6 +169,7 @@ impl<A: App> Inertia<A> {
         params.sort_unstable();
         assert_eq!(fields, params, "the parameters of {path} are the fields of its type");
         needed::<S>();
+        let handler = Arc::new(handler);
         let run = move |pathname: &str| -> Option<Run<A>> {
             let texts =
                 matches(path, pathname)?.into_iter().map(|(name, text)| (name.to_owned(), text));
@@ -158,7 +188,7 @@ impl<A: App> Inertia<A> {
                 })
             }))
         };
-        self.pages.push(Shown { path, component: T::COMPONENT, run: Box::new(run) });
+        self.pages.push(Box::new(run));
         self
     }
 
@@ -186,11 +216,6 @@ impl<A: App> Inertia<A> {
         };
         self.actions.insert(action.path, Box::new(run));
         self
-    }
-
-    /// The path and the component of each page, for a test that compares them with those of the client.
-    pub fn pages(&self) -> impl Iterator<Item = (&'static str, &'static str)> {
-        self.pages.iter().map(|page| (page.path, page.component))
     }
 
     /// The answer of the page or the action at the path of `request`, or `None` when it is no path of the
@@ -226,7 +251,7 @@ impl<A: App> Inertia<A> {
                 Ok(body) => action(app.clone(), request.clone(), body).await,
                 Err(error) => Reply(Kind::Refused(error.to_string())),
             }
-        } else if let Some(run) = self.pages.iter().find_map(|page| (page.run)(pathname)) {
+        } else if let Some(run) = self.pages.iter().find_map(|page| page(pathname)) {
             if let Err(reply) = app.guard(request).await {
                 return self.reply(app, request, reply).await.map(Some);
             }

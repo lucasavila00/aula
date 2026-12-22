@@ -4,19 +4,19 @@
 use std::collections::{HashMap, HashSet};
 use std::io;
 use std::ops::Deref;
+use std::path::Path;
 use std::sync::Arc;
 
+use aula_cloud_contract::{
+    BuildRow, BuildState, Check, RepositoryPath, Squashed, TabChapter, TabVideo, TabVideos,
+    TopBarAbout, TopBarCommit, TopBarData, TopBarKind, TopBarLevel, TopBarProject, Video,
+    VideoLink,
+};
 use aula_git_server::{Refs, Repository, RepositoryId, Version};
 use aula_inertia::{Reply, Request, failure};
 use axum::http::StatusCode;
 use chrono::{DateTime, SecondsFormat, Utc};
-use serde::de::DeserializeOwned;
 
-use super::props::{
-    self, BuildRow, BuildState, Check, RepositoryPath, Squashed, TabChapter, TabVideo, TabVideos,
-    TopBarAbout, TopBarCommit, TopBarData, TopBarKind, TopBarLevel, TopBarProject, Video,
-    VideoLink,
-};
 use super::{COMPONENT, WebApp};
 use crate::records::{Build, current, name_of};
 use crate::server::Server;
@@ -46,7 +46,7 @@ pub fn missing(message: impl Into<String>) -> Reply {
 
 /// The link of a project.
 pub fn project_href(repository: &str) -> String {
-    props::REPOSITORY.href(&RepositoryPath { repository: repository.to_owned() }, &())
+    aula_cloud_contract::REPOSITORY.href(&RepositoryPath { repository: repository.to_owned() }, &())
 }
 
 /// A time of git as the web app reads it: `2026-12-18T14:05:00.000Z`.
@@ -68,8 +68,8 @@ pub fn relative_time(time: &str) -> String {
 }
 
 /// The version of the pages.
-pub fn version_of(version: &Version) -> props::Version {
-    props::Version {
+pub fn version_of(version: &Version) -> aula_cloud_contract::Version {
+    aula_cloud_contract::Version {
         number: version.number,
         title: version.title.clone(),
         draft: version.draft.clone(),
@@ -87,19 +87,23 @@ pub fn squashed_of(squashed: &aula_git_server::Squashed) -> Squashed {
     Squashed { commit: squashed.commit.to_string(), subject: squashed.subject.clone() }
 }
 
-/// The warning of a site that was made with an older aula than that of this server.
-pub fn behind(server: &Server, site: Option<&Site>) -> Option<String> {
+/// Whether a site was made with an older aula than that of this server.
+pub fn is_behind(server: &Server, site: &Site) -> bool {
     let parts = |version: &str| {
         let numbers: Option<Vec<u64>> = version.split('.').map(|part| part.parse().ok()).collect();
         numbers.filter(|numbers| numbers.len() == 3)
     };
-    let (made, app) = (&site?.aula, &server.web_app.aula);
-    (parts(made)? < parts(app)?).then(|| {
-        format!(
-            "Made with aula {made}. This app is on {app}, so this video misses newer player features. \
-             Update @beff/aula-cli to {app}."
-        )
-    })
+    parts(&site.aula).zip(parts(&server.web_app.version)).is_some_and(|(made, app)| made < app)
+}
+
+/// The warning of a site that is behind.
+pub fn behind(server: &Server, site: Option<&Site>) -> Option<String> {
+    let site = site.filter(|site| is_behind(server, site))?;
+    let (made, app) = (&site.aula, &server.web_app.version);
+    Some(format!(
+        "Made with aula {made}. This app is on {app}, so this video misses newer player features. \
+         Update @beff/aula-cli to {app}."
+    ))
 }
 
 /// A project that a page shows: its git repository.
@@ -144,6 +148,11 @@ impl View {
         name_of(&self.names, repository)
     }
 
+    /// The key of the data of the person who asks. The guard lets only a person through.
+    pub fn user(&self) -> &str {
+        self.person.as_ref().map_or("", |person| &person.user)
+    }
+
     pub fn is_archived(&self, repository: &str) -> bool {
         self.archived.contains(repository)
     }
@@ -153,13 +162,12 @@ impl View {
         const RULE: &str =
             "An ID has 1 to 63 letters, digits, - and _, and starts with a letter or a digit";
         let repository = RepositoryId::parse(id).ok_or_else(|| missing(RULE))?;
-        let read = |repository| -> io::Result<_> {
-            let Some(git) = self.server.repositories.read(repository)? else { return Ok(None) };
-            Ok(Some((git.refs()?, git)))
+        let found = if self.is_archived(id) {
+            None
+        } else {
+            self.server.project(&repository, self.name_of(id))?
         };
-        let found = if self.is_archived(id) { None } else { reading(|| read(&repository))? };
-        let (refs, git) = found.ok_or_else(|| missing(format!("there is no repository {id}")))?;
-        Ok(Project { id: id.to_owned(), name: self.name_of(id), refs, git })
+        found.ok_or_else(|| missing(format!("there is no repository {id}")))
     }
 
     /// The top bar of a page at `path`: it shows the last level.
@@ -185,7 +193,7 @@ impl View {
                     href: format!("https://github.com/lucasavila00/aula/commit/{}", web_app.commit),
                 },
             },
-            sign_in: (),
+            sign_in: None,
         }
     }
 
@@ -265,26 +273,32 @@ struct Passed {
     site: Site,
 }
 
-/// The reads of the stored files of the builds.
+/// The reads of git and of the stored files of the builds.
 impl Server {
-    fn stored<T: DeserializeOwned>(&self, key: &str) -> io::Result<Option<T>> {
+    /// The project of a repository. It can be archived.
+    pub fn project(&self, id: &RepositoryId, name: String) -> io::Result<Option<Project>> {
         reading(|| {
-            let Some(file) = self.files.read(key)? else { return Ok(None) };
-            Ok(Some(serde_json::from_reader(io::BufReader::new(file))?))
+            let Some(git) = self.repositories.read(id)? else { return Ok(None) };
+            Ok(Some(Project { id: id.as_str().to_owned(), name, refs: git.refs()?, git }))
         })
     }
 
     /// The result of a build that is ended.
     pub fn result(&self, build: &Build) -> io::Result<Option<BuildResult>> {
-        self.stored(&format!("builds/{}.json", build.id))
+        reading(|| self.files.result(&build.id))
     }
 
     /// The site of a build that passed.
     pub fn site(&self, build: &Build) -> io::Result<Option<Site>> {
-        build.site.as_ref().map_or(Ok(None), |site| self.stored(&format!("sites/{site}.json")))
+        let Some(site) = &build.site else { return Ok(None) };
+        reading(|| self.files.site(site))
     }
 
     fn passed(&self, build: &Build) -> io::Result<Option<Passed>> {
+        // The database says how a build ended.
+        if build.site.is_none() {
+            return Ok(None);
+        }
         let Some(BuildResult { end: End::Passed { videos, .. }, .. }) = self.result(build)? else {
             return Ok(None);
         };
@@ -379,8 +393,9 @@ fn no_video(build: &Build, video: &str) -> io::Error {
     io::Error::other(format!("the site of the build {} has no video {video}", build.id))
 }
 
-fn still_url(repository: &str, name: &str) -> String {
-    let name = percent_encoding::utf8_percent_encode(name, COMPONENT);
+fn still_url(repository: &str, name: &Path) -> String {
+    let name = name.to_string_lossy();
+    let name = percent_encoding::utf8_percent_encode(&name, COMPONENT);
     format!("/stills/{repository}/{name}")
 }
 
