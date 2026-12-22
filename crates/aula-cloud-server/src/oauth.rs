@@ -7,7 +7,8 @@
 //! 3. Each refresh of a token of the app first refreshes at the issuer. When the issuer refuses, the app
 //!    refuses too and deletes the grant: the client signs in again.
 //!
-//! It is our own because `oxide-auth`, the OAuth server of crates.io, has no release since June 2024.
+//! It is our own: the core of `oxide-auth` has had no release since June 2024, and the newer crates have
+//! almost no users.
 
 mod authorize;
 mod client;
