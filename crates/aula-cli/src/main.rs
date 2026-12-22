@@ -42,6 +42,7 @@ mod release;
 use std::collections::BTreeMap;
 use std::io::{self, BufRead, ErrorKind, IsTerminal, Write};
 use std::path::Path;
+use std::process::Command;
 use std::sync::Arc;
 use std::{env, process, thread};
 
@@ -79,6 +80,9 @@ impl Host for Terminal {
     }
     fn files(&self) -> Arc<dyn Files> {
         Arc::new(Release)
+    }
+    fn ffmpeg(&self) -> io::Result<Command> {
+        Ok(Command::new("ffmpeg"))
     }
 }
 

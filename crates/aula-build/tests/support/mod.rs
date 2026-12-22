@@ -2,6 +2,7 @@
 
 use std::cell::RefCell;
 use std::io;
+use std::process::Command;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -20,13 +21,20 @@ pub struct TestHost {
     files: Arc<dyn Files>,
     output: Output,
     lines: Vec<&'static str>,
+    /// The program that is ffmpeg.
+    pub ffmpeg: Option<&'static str>,
 }
 
 /// A host whose code reaches `files`.
 pub fn host(files: impl Files + 'static) -> (TestHost, Output) {
     let output = Output::default();
     (
-        TestHost { files: Arc::new(files), output: output.clone(), lines: vec!["é two", "one"] },
+        TestHost {
+            files: Arc::new(files),
+            output: output.clone(),
+            lines: vec!["é two", "one"],
+            ffmpeg: None,
+        },
         output,
     )
 }
@@ -65,5 +73,8 @@ impl Host for TestHost {
     }
     fn files(&self) -> Arc<dyn Files> {
         Arc::clone(&self.files)
+    }
+    fn ffmpeg(&self) -> io::Result<Command> {
+        self.ffmpeg.map(Command::new).ok_or_else(|| io::ErrorKind::PermissionDenied.into())
     }
 }

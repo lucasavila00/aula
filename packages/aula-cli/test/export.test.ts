@@ -25,6 +25,7 @@ import { expect, test } from "vitest";
 import type {
   DrawCapability,
   EnvCapability,
+  FfmpegCapability,
   RepositoryModulesCapability,
   ThreadCapability,
 } from "../src/capabilities.ts";
@@ -34,10 +35,10 @@ import { collectingLog, fakeNarrator, oneNarrator, testFs } from "./fixtures/cap
 import { exportVideo } from "../src/commands.ts";
 import { theme } from "./fixtures/errors/theme.ts";
 import { missingGlyph } from "./fixtures/rules.ts";
-import { ffmpeg, ffmpegFed } from "../src/media.ts";
+import { ffmpeg } from "../src/media.ts";
 import { fixtureVideo } from "./repository-video.ts";
 import { run } from "../src/process.ts";
-import { testDrawing } from "./fixtures/drawing.ts";
+import { testDrawing, testFfmpeg } from "./fixtures/drawing.ts";
 import { threads } from "./fixtures/test-pool.ts";
 import { exportFormat, run as runCommand } from "../src/run.ts";
 import { EN, lazy, resolvedVideo } from "./test-inputs.ts";
@@ -124,17 +125,6 @@ const project = await resolvedVideo(
   }),
 );
 
-/** `spawn` with an empty PATH: no program is on it. */
-const noPath = (command: string, args: readonly string[], options: SpawnOptions): ChildProcess =>
-  spawn(command, args, { ...options, env: { PATH: "" } });
-
-test("a missing ffmpeg is one clear error", async () => {
-  await using _opened = await videoRun(await nodeEngine());
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- run() calls spawn as (command, args, options)
-  const empty = Capabilities.create<SpawnCapability>({ spawn: noPath as typeof spawn });
-  await expect(ffmpeg(empty, ["-version"])).rejects.toThrow("ffmpeg is not on the PATH");
-});
-
 test("the export format: the default is 1280x720 at 60 fps; --resolution gives the height (the width is the height × 16 / 9)", async () => {
   await using _opened = await videoRun(await nodeEngine());
   expect(formatOf([])).toEqual(VIDEO);
@@ -183,13 +173,13 @@ async function streams(capabilities: Capabilities<SpawnCapability>, file: string
     ["-v", "error", "-of", "json", "-show_entries", `${entries}:stream_tags=language:stream_disposition=default`, file],
     {},
   );
-  return JSON.parse(probe.stdout);
+  return JSON.parse(probe?.stdout ?? "");
 }
 
 /** The subtitle track of `file`, read back as SRT text. */
 async function track(capabilities: Capabilities<SpawnCapability>, file: string): Promise<string> {
   const read = await run(capabilities, "ffmpeg", ["-v", "error", "-i", file, "-map", "0:s:0", "-f", "srt", "-"], {});
-  return read.stdout;
+  return read?.stdout ?? "";
 }
 
 /** The resampler of the export, in ffmpeg (swresample). */
@@ -198,7 +188,7 @@ const resample = (rate: number): string => `aresample=${String(rate)}:filter_siz
 /** The audio track of `file`, decoded and resampled to `rate`, as float samples (through the
  * file `raw`). */
 async function decoded(
-  capabilities: Capabilities<FsCapability | SpawnCapability>,
+  capabilities: Capabilities<FfmpegCapability | FsCapability>,
   file: string,
   rate: number,
   raw: string,
@@ -293,7 +283,7 @@ test.skipIf(!media && process.env["CI"] == null)(
   { timeout: 60_000 },
   async () => {
     await using _opened = await videoRun(await nodeEngine());
-    const capabilities = Capabilities.create<SpawnCapability>({ spawn });
+    const capabilities = Capabilities.create<FfmpegCapability>({ ffmpeg: testFfmpeg });
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), "aula-resample-"));
     const sound = cueSound(2);
     const length = sound.length + RATE;
@@ -360,18 +350,19 @@ test.skipIf(!media && process.env["CI"] == null)(
   },
 );
 
-/** A spawn that cannot start: it asks for a folder that is not there, so every child fails to start. */
-const missingFfmpeg = (command: string, args: readonly string[], options: SpawnOptions): ChildProcess =>
-  spawn(command, args, { ...options, cwd: "/aula-no-such-folder-1269" });
+/** `spawn` with an empty PATH: no program is on it. */
+const noPath = (command: string, args: readonly string[], options: SpawnOptions): ChildProcess =>
+  spawn(command, args, { ...options, env: { PATH: "" } });
 
-test("a missing ffmpeg is the same AulaError with and without a stdin feeder", async () => {
+test("a missing ffmpeg is the same AulaError with and without frames", async () => {
   await using _opened = await videoRun(await nodeEngine());
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the fake spawn keeps spawn's shape, with another binary
-  const capabilities = Capabilities.create<SpawnCapability>({ spawn: missingFfmpeg as typeof spawn });
-  const plain = await settled(ffmpeg(capabilities, ["-version"]));
-  const fed = await settled(ffmpegFed(capabilities, ["-version"], async () => undefined));
-  const lefts = [plain, fed].map((outcome) => (outcome._tag === "Left" ? outcome.left : null));
-  for (const left of lefts) {
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- run() calls spawn as (command, args, options)
+  const empty = Capabilities.create<SpawnCapability>({ spawn: noPath as typeof spawn });
+  const plain = await run(empty, "ffmpeg", ["-version"], {});
+  const fed = await run(empty, "ffmpeg", ["-version"], { feed: async () => undefined });
+  for (const ran of [plain, fed]) {
+    const outcome = await settled(ffmpeg(Capabilities.create<FfmpegCapability>({ ffmpeg: async () => ran }), []));
+    const left = outcome._tag === "Left" ? outcome.left : null;
     expect(left).toBeInstanceOf(AulaError);
     expect(left).toMatchObject({ message: "ffmpeg is not on the PATH", hint: "install ffmpeg" });
   }
@@ -387,11 +378,13 @@ test.skipIf(!media && process.env["CI"] == null)(
       children.push(child);
       return child;
     };
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- ffmpegFed calls spawn as (command, args, options)
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- run() calls spawn as (command, args, options)
     const capabilities = Capabilities.create<SpawnCapability>({ spawn: recording as typeof spawn });
     // ffmpeg reads raw frames from its stdin: without the input's end, it waits.
     const args = ["-f", "rawvideo", "-pix_fmt", "rgba", "-s", "2x2", "-i", "-", "-f", "null", "-"];
-    await expect(ffmpegFed(capabilities, args, failingFrames)).rejects.toThrow("the frame cannot be drawn");
+    await expect(run(capabilities, "ffmpeg", args, { feed: failingFrames })).rejects.toThrow(
+      "the frame cannot be drawn",
+    );
     const [child] = children;
     if (child == null) throw new Error("ffmpeg did not start");
     expect(child.pid).toBeTypeOf("number");
@@ -425,6 +418,7 @@ test.skipIf(!media && process.env["CI"] == null)(
       | ClockCapability
       | DrawCapability
       | EnvCapability
+      | FfmpegCapability
       | FsCapability
       | RepositoryModulesCapability
       | HttpCapability
@@ -441,6 +435,7 @@ test.skipIf(!media && process.env["CI"] == null)(
       repositoryModules: nodeModules,
       http: noHttp,
       log: collectingLog(out, out),
+      ffmpeg: testFfmpeg,
       spawn,
     });
     const capabilities = Capabilities.extend(
@@ -557,6 +552,7 @@ test.skipIf(!media && process.env["CI"] == null)(
       | ClockCapability
       | DrawCapability
       | EnvCapability
+      | FfmpegCapability
       | FsCapability
       | RepositoryModulesCapability
       | HttpCapability
@@ -575,6 +571,7 @@ test.skipIf(!media && process.env["CI"] == null)(
       repositoryModules: nodeModules,
       http: noHttp,
       log: collectingLog(out, out),
+      ffmpeg: testFfmpeg,
       spawn,
       narrator: oneNarrator(narrator),
       ...threads(),
@@ -649,7 +646,7 @@ function changed(x: Uint8Array | null | undefined, y: Uint8Array | null | undefi
 
 /** The grey pixels (one byte each) of the frame of `file` at second `at`. */
 async function greyFrame(
-  capabilities: Capabilities<FsCapability | SpawnCapability>,
+  capabilities: Capabilities<FfmpegCapability | FsCapability>,
   file: string,
   at: number,
 ): Promise<Uint8Array> {
@@ -682,6 +679,7 @@ test.skipIf(!media && process.env["CI"] == null)(
       | ClockCapability
       | DrawCapability
       | EnvCapability
+      | FfmpegCapability
       | FsCapability
       | RepositoryModulesCapability
       | HttpCapability
@@ -700,6 +698,7 @@ test.skipIf(!media && process.env["CI"] == null)(
       repositoryModules: nodeModules,
       http: noHttp,
       log: collectingLog([], []),
+      ffmpeg: testFfmpeg,
       spawn,
       narrator: oneNarrator(narrator),
       ...threads(),
@@ -761,7 +760,7 @@ const EMBED_ITEMS = fileURLToPath(new URL("fixtures/embed-items", import.meta.ur
  * (the centre of the frame by default) is the green of the pictures of `fixtures/embed-clip`
  * (RGB 45, 106, 79, within the rounding of the encoder). */
 async function greenSeconds(
-  capabilities: Capabilities<FsCapability | SpawnCapability>,
+  capabilities: Capabilities<FfmpegCapability | FsCapability>,
   file: string,
   x: number,
   y: number,
@@ -799,7 +798,9 @@ test.skipIf(!media && process.env["CI"] == null)(
     const base = Capabilities.create<
       | AssetsCapability
       | ClockCapability
+      | DrawCapability
       | EnvCapability
+      | FfmpegCapability
       | FsCapability
       | RepositoryModulesCapability
       | HttpCapability
@@ -815,6 +816,8 @@ test.skipIf(!media && process.env["CI"] == null)(
       repositoryModules: nodeModules,
       http: noHttp,
       log: collectingLog(out, out),
+      draw: testDrawing,
+      ffmpeg: testFfmpeg,
       spawn,
     });
     const capabilities = Capabilities.extend(
@@ -858,7 +861,9 @@ test.skipIf(!media && process.env["CI"] == null)(
     const base = Capabilities.create<
       | AssetsCapability
       | ClockCapability
+      | DrawCapability
       | EnvCapability
+      | FfmpegCapability
       | FsCapability
       | RepositoryModulesCapability
       | HttpCapability
@@ -881,6 +886,8 @@ test.skipIf(!media && process.env["CI"] == null)(
       repositoryModules: nodeModules,
       http: noHttp,
       log: collectingLog(out, out),
+      draw: testDrawing,
+      ffmpeg: testFfmpeg,
       spawn,
     });
     const capabilities = Capabilities.extend(
@@ -914,7 +921,7 @@ test.skipIf(!media && process.env["CI"] == null)(
           ["-v", "error", "-of", "json", "-show_entries", "format_tags=comment,copyright", file],
           {},
         )
-      ).stdout;
+      )?.stdout ?? "";
     expect(JSON.parse(await tagsOf(noticed))).toMatchObject({
       format: { tags: { comment: notice, copyright: notice } },
     });
@@ -948,7 +955,9 @@ test.skipIf(!media && process.env["CI"] == null)(
     const base = Capabilities.create<
       | AssetsCapability
       | ClockCapability
+      | DrawCapability
       | EnvCapability
+      | FfmpegCapability
       | FsCapability
       | RepositoryModulesCapability
       | HttpCapability
@@ -964,6 +973,8 @@ test.skipIf(!media && process.env["CI"] == null)(
       repositoryModules: nodeModules,
       http: noHttp,
       log: collectingLog(out, out),
+      draw: testDrawing,
+      ffmpeg: testFfmpeg,
       spawn,
     });
     const capabilities = Capabilities.extend(
@@ -1006,7 +1017,9 @@ test("export stops at check on an open move", async () => {
   const capabilities = Capabilities.create<
     | AssetsCapability
     | ClockCapability
+    | DrawCapability
     | EnvCapability
+    | FfmpegCapability
     | FsCapability
     | RepositoryModulesCapability
     | HttpCapability
@@ -1024,6 +1037,8 @@ test("export stops at check on an open move", async () => {
     repositoryModules: nodeModules,
     http: noHttp,
     log: collectingLog(out, out),
+    draw: testDrawing,
+    ffmpeg: testFfmpeg,
     spawn,
     narrator: oneNarrator(narrator),
     ...threads(),
@@ -1069,7 +1084,9 @@ test("export stops at check on an error of a rule of the theme (#1330)", async (
   const capabilities = Capabilities.create<
     | AssetsCapability
     | ClockCapability
+    | DrawCapability
     | EnvCapability
+    | FfmpegCapability
     | FsCapability
     | RepositoryModulesCapability
     | HttpCapability
@@ -1087,6 +1104,8 @@ test("export stops at check on an error of a rule of the theme (#1330)", async (
     repositoryModules: nodeModules,
     http: noHttp,
     log: collectingLog(out, out),
+    draw: testDrawing,
+    ffmpeg: testFfmpeg,
     spawn,
     narrator: oneNarrator(narrator),
     ...threads(),
@@ -1130,6 +1149,7 @@ test("a video path that does not end in .mp4 is an error before the narration", 
     | ClockCapability
     | DrawCapability
     | EnvCapability
+    | FfmpegCapability
     | FsCapability
     | RepositoryModulesCapability
     | HttpCapability
@@ -1148,6 +1168,7 @@ test("a video path that does not end in .mp4 is an error before the narration", 
     repositoryModules: nodeModules,
     http: noHttp,
     log: collectingLog(out, out),
+    ffmpeg: testFfmpeg,
     spawn,
     narrator: oneNarrator(silent),
     ...threads(),

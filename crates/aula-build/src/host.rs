@@ -7,7 +7,10 @@ use std::sync::Arc;
 
 use aula_install::StepResult;
 use nix::errno::Errno;
+use serde::de::DeserializeOwned;
+use sha2::{Digest, Sha256};
 
+use crate::ffmpeg::{Ran, cannot_run};
 use crate::files::{Files, Kind};
 use crate::jobs::{self, Done};
 use crate::modules::import_module;
@@ -44,7 +47,10 @@ pub fn object<'s>(scope: &mut v8::PinScope<'s, '_>) -> v8::Local<'s, v8::Object>
     let draw = v8::Object::new(scope);
     method(scope, draw, "pictures", pictures);
     method(scope, draw, "firstFrame", first_frame);
+    method(scope, draw, "clip", clip);
+    method(scope, draw, "renderer", renderer);
     set(scope, host, "draw", draw.into());
+    method(scope, host, "ffmpeg", ffmpeg);
     host
 }
 
@@ -348,13 +354,17 @@ fn realpath(scope: Scope<'_, '_, '_>, args: Args<'_>, mut given: Return<'_>) {
     }
 }
 
+/// The first argument of the function `name`, as JSON gives it. `None`: V8 has the exception.
+fn json<T: DeserializeOwned>(scope: Scope<'_, '_, '_>, args: &Args<'_>, name: &str) -> Option<T> {
+    let value = v8::json::stringify(scope, args.get(0))?;
+    serde_json::from_str(&value.to_rust_string_lossy(scope))
+        .inspect_err(|error| throw_type(scope, &format!("{name}: {error}")))
+        .ok()
+}
+
 /// `draw.pictures(job)`: a promise of the path of the contact sheet.
 fn pictures(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
-    let Some(job) = v8::json::stringify(scope, args.get(0)) else { return };
-    let job: draw::Pictures = match serde_json::from_str(&job.to_rust_string_lossy(scope)) {
-        Ok(job) => job,
-        Err(error) => return throw_type(scope, &format!("draw.pictures: {error}")),
-    };
+    let Some(job) = json::<draw::Pictures>(scope, &args, "draw.pictures") else { return };
     let files = Arc::clone(&State::of(scope).files);
     jobs::start(scope, given, move |stop| draw::pictures(&*files, &job, stop).map(Done::Text));
 }
@@ -366,4 +376,40 @@ fn first_frame(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
     };
     let scene = scene.get_contents(&mut [0; IN_HEAP]).to_vec();
     jobs::start(scope, given, move |_| draw::first_frame(scene).map(Done::Bytes));
+}
+
+/// The value of the promise of a job that ran ffmpeg.
+fn ended(ran: Option<Ran>) -> Result<Done, Failure> {
+    serde_json::to_string(&ran).map(Done::Json).map_err(|error| error.to_string().into())
+}
+
+/// `draw.clip(job)`: a promise of how ffmpeg ended, or null.
+fn clip(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
+    let Some(job) = json::<draw::Clip>(scope, &args, "draw.clip") else { return };
+    let State { host, files, .. } = State::of(scope);
+    let (command, files) = (host.ffmpeg(), Arc::clone(files));
+    jobs::start(scope, given, move |stop| {
+        let command = command.map_err(|error| cannot_run(&error))?;
+        ended(draw::clip(&*files, &job, command, stop)?)
+    });
+}
+
+/// `draw.renderer()`: a promise of the SHA-256 of this program. The code that draws is in it.
+fn renderer(scope: Scope<'_, '_, '_>, _: Args<'_>, given: Return<'_>) {
+    jobs::start(scope, given, |_| {
+        let program = std::env::current_exe().and_then(std::fs::read);
+        let program = program.map_err(|error| Failure::of_file(&error, "the program"))?;
+        Ok(Done::Bytes(Sha256::digest(program).to_vec()))
+    });
+}
+
+/// `ffmpeg(args)`: a promise of how ffmpeg ended, or null.
+fn ffmpeg(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
+    let Some(args) = json::<Vec<String>>(scope, &args, "ffmpeg") else { return };
+    let command = State::of(scope).host.ffmpeg();
+    jobs::start(scope, given, move |stop| {
+        let mut command = command.map_err(|error| cannot_run(&error))?;
+        command.args(args);
+        ended(stop.run(command, None)?)
+    });
 }
