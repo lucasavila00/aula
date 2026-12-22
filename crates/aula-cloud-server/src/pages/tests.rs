@@ -63,6 +63,7 @@ impl Install {
                 issuer: "http://issuer.test".to_owned(),
                 client_id: "aula".to_owned(),
                 client_secret: "secret".to_owned(),
+                language: "en".to_owned(),
                 data,
                 builds,
             },
@@ -151,7 +152,7 @@ impl Install {
             request = request.header(*name, *value);
         }
         let request = request.body(Body::empty()).unwrap();
-        router(self.server.clone()).oneshot(request).await.unwrap()
+        router(&self.server).unwrap().oneshot(request).await.unwrap()
     }
 
     /// The answer to a person with a session.

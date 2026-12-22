@@ -124,8 +124,8 @@ test.each<[string, string[], CiJobs]>([
     { ...WEB_TEST_JOBS, web: "cloud cloud-server", webJobs: [...CLOUD_JOBS] },
   ],
   [
-    "the sign-in test of the image of aula-cloud: only the job of the image",
-    ["packages/web-tests/tests/cloud-sign-in.spec.ts"],
+    "the sign-in and git tests of the image of aula-cloud: only the job of the image",
+    ["packages/web-tests/tests/cloud-sign-in.spec.ts", "packages/web-tests/tests/cloud-git.spec.ts"],
     { ...WEB_TEST_JOBS, web: "cloud-server", webJobs: [] },
   ],
   [

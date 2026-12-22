@@ -140,6 +140,7 @@ components! {
     "Video": VideoProps,
     "VideoDiff": VideoDiffProps,
     "Error": ErrorProps,
+    "Authorize": AuthorizeProps,
 }
 
 /// The path of a page of a repository.
@@ -780,6 +781,15 @@ data! {
         pub name: String,
         /// Whether the newest build of the commit is ended: Retry is enabled then.
         pub retryable: bool,
+    }
+    /// The consent page of the OAuth server of the MCP clients: the name that the client registered (not
+    /// verified), the host that gets the tokens, whether that host is this computer, and the handle that
+    /// the form sends back. The page has no path in the table.
+    pub struct AuthorizeProps {
+        pub client: String,
+        pub redirect_host: String,
+        pub local: bool,
+        pub handle: String,
     }
     /// An error answer of the app: the HTTP status and the message.
     pub struct ErrorProps {

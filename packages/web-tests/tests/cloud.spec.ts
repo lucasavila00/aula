@@ -28,6 +28,11 @@ import {
   appToken,
   CLIENT_SECRET,
   BAD_PROGRAM,
+  git,
+  gitOk,
+  gitShellOk,
+  remoteGit,
+  tool,
 } from "../cloud-setup.ts";
 import { wrongHashes } from "../../aula-cli/test/fixtures/hashed-names.ts";
 import { AULA } from "../../aula-cli/test/program.ts";
@@ -464,77 +469,6 @@ async function http(method, url, { limit, hash } = {}) {
   process.exit(1);
 })();
 `;
-
-/** The answer of the tool `name`: its text, and whether it refused. */
-async function tool(bearer: string, name: string, args: object): Promise<{ text: string; refused: boolean }> {
-  const answer = await mcp(bearer, "tools/call", { name, arguments: args });
-  expect(answer.status).toBe(200);
-  const body = await answer.text();
-  // A JSON answer, or a stream of server-sent events with one message.
-  const json =
-    body
-      .split("\n")
-      .find((line) => line.startsWith("data: "))
-      ?.slice("data: ".length) ?? body;
-  const result: unknown = Reflect.get(Object(JSON.parse(json)), "result");
-  const content: unknown = Reflect.get(Object(result), "content");
-  const text = Array.isArray(content) ? String(Reflect.get(Object(content[0]), "text")) : "";
-  return { text, refused: Reflect.get(Object(result), "isError") === true };
-}
-
-/** The git URL, write token and clone command that the tool `remote` gives for `repository`. The
- * URL is plain, and the token is in the Authorization header of the command. */
-async function remoteGit(bearer: string, repository: string): Promise<{ url: string; token: string; command: string }> {
-  const { text, refused } = await tool(bearer, "remote", { repository });
-  expect(refused, text).toBe(false);
-  const url = new RegExp(`${APP}/git/${repository}\\.git`).exec(text)?.[0];
-  if (url == null) throw new Error(`the tool remote gave no git URL: ${text}`);
-  const command = /^git clone -c .+$/m.exec(text)?.[0];
-  if (command == null) throw new Error(`the tool remote gave no clone command: ${text}`);
-  const writeToken = /Authorization: Bearer ([^"]+)"/.exec(command)?.[1];
-  if (writeToken == null) throw new Error(`the clone command of remote has no write token: ${text}`);
-  expect(url).not.toContain("@");
-  expect(url).not.toContain(writeToken);
-  expect(command).toContain(`http.${APP}/git/.extraHeader="Authorization: Bearer ${writeToken}"`);
-  return { url, token: writeToken, command };
-}
-
-/** The environment of `git` in `cwd`, with no config of this machine or of a person: the
- * clone command of `remote` sets the user.name and user.email of each clone. */
-function gitEnv() {
-  return {
-    ...process.env,
-    GIT_CONFIG_GLOBAL: "/dev/null",
-    GIT_CONFIG_NOSYSTEM: "1",
-    GIT_TERMINAL_PROMPT: "0",
-  };
-}
-
-/** `git` in `cwd`, with no config of this machine: its exit code and its output. */
-function git(cwd: string, ...args: string[]): { status: number | null | undefined; output: string } {
-  const done = spawnSync("git", args, { cwd, env: gitEnv(), encoding: "utf8", timeout: 60_000 });
-  return { status: done.status, output: done.stdout + done.stderr };
-}
-
-/** `git` that must succeed: its standard output, trimmed. */
-function gitOk(cwd: string, ...args: string[]): string {
-  const { status, output } = git(cwd, ...args);
-  expect(status, `git ${args.join(" ")}\n${output}`).toBe(0);
-  return output.trim();
-}
-
-/** A shell script that runs a command the tool `remote` gave, in `cwd`. */
-function gitShell(cwd: string, script: string): { status: number | null | undefined; output: string } {
-  const done = spawnSync("sh", ["-c", script], { cwd, env: gitEnv(), encoding: "utf8", timeout: 60_000 });
-  return { status: done.status, output: done.stdout + done.stderr };
-}
-
-/** A shell script that runs a git command: its standard output, trimmed. */
-function gitShellOk(cwd: string, script: string): string {
-  const { status, output } = gitShell(cwd, script);
-  expect(status, `${script}\n${output}`).toBe(0);
-  return output.trim();
-}
 
 /** The ref `ref` of the repository in `cwd`, as git lists it ("" when there is none). */
 const refOf = (cwd: string, ref: string) => git(cwd, "ls-remote", "origin", ref).output.split("\t")[0] ?? "";

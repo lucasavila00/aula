@@ -6,7 +6,7 @@
 mod builds;
 mod changes;
 mod code;
-mod drafts;
+pub mod drafts;
 mod history;
 mod projects;
 #[cfg(test)]
@@ -37,7 +37,7 @@ pub struct WebApp {
 }
 
 /// The pages and the actions, each with its handler.
-static PAGES: LazyLock<Inertia<WebApp>> = LazyLock::new(|| {
+pub static PAGES: LazyLock<Inertia<WebApp>> = LazyLock::new(|| {
     Inertia::new()
         .page(aula_cloud_contract::VIDEOS, projects::videos)
         .page(aula_cloud_contract::REPOSITORY, projects::repository)
