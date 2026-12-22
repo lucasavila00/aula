@@ -1,8 +1,8 @@
 {
   "name": "fixture-videos",
   "private": true,
-  "description": "The fixtures and test fixtures of aula: index.ts lists every video. The kit is its own package, in ../examples/example-kit.",
   "type": "module",
+  "description": "The fixtures and test fixtures of aula: index.ts lists every video. The kit is its own package, in ../examples/example-kit.",
   "exports": {
     "./bank-funding-and-solvency": "./bank-funding-and-solvency/index.ts"
   },
@@ -10,10 +10,10 @@
     "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo"
   },
   "dependencies": {
-    "@beff/aula": "workspace:*",
-    "@beff/aula-method": "workspace:*",
-    "aula-engine": "workspace:*",
     "example-kit": "workspace:*",
+    "@beff/aula-method": "workspace:*",
+    "@beff/aula": "workspace:*",
+    "aula-engine": "workspace:*",
     "logo-kit": "workspace:*"
   }
 }
