@@ -203,6 +203,7 @@ export const PORTUGUESE_CATALOG: UiCatalog = {
     play: "Reproduzir",
     seeSeries: "Ver a série",
     nextSeries: "Próxima série",
+    previousVideos: "Vídeos anteriores de {series}",
     moreVideos: "Próximos vídeos de {series}",
     trail: "Trilha",
     seriesCount: { one: "{count} série", other: "{count} séries" },

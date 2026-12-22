@@ -13,6 +13,7 @@ const STRINGS: PlaylistStrings = {
   playFirst: "Play the first video",
   seeSeries: "See the series",
   nextSeries: "Next series",
+  previousVideos: (series) => `Previous videos of ${series}`,
   moreVideos: (series) => `Next videos of ${series}`,
   seriesCount: (count) => `${String(count)} series`,
   videosCount: (count) => `${String(count)} ${count === 1 ? "video" : "videos"}`,

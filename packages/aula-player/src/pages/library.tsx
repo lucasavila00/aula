@@ -53,6 +53,7 @@ function playlistStrings(strings: UiStrings): PlaylistStrings {
     playFirst: strings.library.playFirst,
     seeSeries: strings.library.seeSeries,
     nextSeries: strings.library.nextSeries,
+    previousVideos: (series) => fill(strings.library.previousVideos, { series }),
     moreVideos: (series) => fill(strings.library.moreVideos, { series }),
     seriesCount: count(strings.library.seriesCount),
     videosCount: count(strings.library.videosCount),

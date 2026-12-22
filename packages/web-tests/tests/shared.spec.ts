@@ -68,17 +68,43 @@ test("the landing page of the library: its title, Play the first video, a row fo
     await expect(landing.locator('.card[data-id="wip"]')).toHaveCount(0);
     for (const example of FIXTURES) await expect(landing.locator(`.card[data-id="${example.name}"]`)).toHaveCount(1);
   });
-  await test.step("a row with more cards than fit has an arrow that moves it; a row whose cards fit has none", async () => {
+  await test.step("a row with more cards than fit has an arrow at each edge with cards past it; a row whose cards fit has none", async () => {
     const layouts = landing
       .locator(".series-row")
       .filter({ has: page.getByRole("heading", { name: "Layouts and clips" }) });
     const short = landing.locator(".series-row").filter({ has: page.getByRole("heading", { name: "Short" }) });
     await expect(short.locator(".more")).toBeHidden();
+    await expect(short.locator(".previous")).toBeHidden();
     const more = layouts.locator(".more");
     await expect(more).toBeVisible();
     await expect(more).toHaveAccessibleName("Next videos of Layouts and clips");
-    await more.click();
-    await expect.poll(() => layouts.locator(".cards").evaluate((cards) => cards.scrollLeft)).toBeGreaterThan(0);
+    const previous = layouts.locator(".previous");
+    const cards = layouts.locator(".cards");
+    // At the start, only the right arrow.
+    await expect(previous).toBeHidden();
+    // In the middle, the two arrows.
+    await cards.evaluate((row) => {
+      row.scrollLeft = (row.scrollWidth - row.clientWidth) / 2;
+    });
+    await expect(previous).toBeVisible();
+    await expect(previous).toHaveAccessibleName("Previous videos of Layouts and clips");
+    await expect(more).toBeVisible();
+    // Enter on the right arrow goes to the end: that arrow goes away, and the left one gets the focus.
+    await more.press("Enter");
+    await expect(more).toBeHidden();
+    await expect(previous).toBeFocused();
+    await expect
+      .poll(() => cards.evaluate((row) => row.scrollWidth - row.clientWidth - row.scrollLeft))
+      .toBeLessThanOrEqual(1);
+    // The left arrow goes back to the start in the same way.
+    await cards.evaluate((row) => {
+      row.scrollLeft = row.clientWidth / 2;
+    });
+    await expect(more).toBeVisible();
+    await previous.press("Enter");
+    await expect(previous).toBeHidden();
+    await expect(more).toBeFocused();
+    await expect.poll(() => cards.evaluate((row) => row.scrollLeft)).toBeLessThanOrEqual(1);
   });
   await test.step("a click on a card plays its video at its URL, with the series of the video in the playlist box", async () => {
     await landing.locator('.card[data-id="short-formula"]').click();
@@ -107,7 +133,7 @@ test("on a phone, the rows of the landing page have no arrow: they move with the
   const rows = await page.locator(".landing .series-row").count();
   expect(rows).toBeGreaterThanOrEqual(USED_SERIES.length);
   await expect(page.locator(".landing .more")).toHaveCount(rows);
-  for (const more of await page.locator(".landing .more").all()) await expect(more).toBeHidden();
+  for (const arrow of await page.locator(".landing :is(.previous, .more)").all()) await expect(arrow).toBeHidden();
   // The page itself does not scroll sideways.
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
