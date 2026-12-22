@@ -35,7 +35,7 @@ import { expectPlayingVoice, press } from "../controls.ts";
 import { HOSTED_ORIGIN } from "../hosts.ts";
 import { plays } from "../host-page.ts";
 import { rpc, showInHost } from "../mcp-host.ts";
-import { fixtureSiteList, manifestUrl } from "../site-names.ts";
+import { manifestUrl, siteListOf } from "../site-names.ts";
 import { FIXTURES_SITE } from "../sites.ts";
 
 // aula-cloud end to end, as a company runs it (../cloud-setup.ts): a copy of example/ of
@@ -242,16 +242,26 @@ async function frameUrlOf(link: string, session: string): Promise<string> {
   return frame;
 }
 
-/** The title of a published video, from its bundle, with the signed-in `session`. */
-async function title(video: string, session: string): Promise<string> {
-  const frame = await frameUrlOf(published(video), session);
+/** The page of the frame of the video at `link`, with the signed-in `session`, and what reads a file of its
+ * site. */
+async function sitePage(
+  link: string,
+  session: string,
+): Promise<{ page: string; get: (url: string) => Promise<string> }> {
+  const frame = await frameUrlOf(link, session);
   const moved = await fetch(frame, { redirect: "manual" });
   expect(moved.status).toBe(302);
   const media = /^aula-media=([^;]+)/.exec(moved.headers.get("set-cookie") ?? "")?.[1] ?? "";
   expect(media).not.toBe("");
   const get = async (url: string): Promise<string> =>
     await (await fetch(url, { headers: { Cookie: `aula-media=${media}` } })).text();
-  const manifest: unknown = JSON.parse(await get(await manifestUrl(frame.replace(/\?.*$/, ""), get)));
+  return { page: frame.replace(/\?.*$/, ""), get };
+}
+
+/** The title of a published video, from its bundle, with the signed-in `session`. */
+async function title(video: string, session: string): Promise<string> {
+  const { page, get } = await sitePage(published(video), session);
+  const manifest: unknown = JSON.parse(await get(await manifestUrl(page, get)));
   return String(Reflect.get(Object(manifest), "title"));
 }
 
@@ -301,15 +311,9 @@ function weightsOfFixtures(): { url: string; sha256: string; name: string } {
   return { url: `${field("host")}${field("name")}`, sha256: field("sha256"), name: field("name") };
 }
 
-/** The CDN keys of the hosted files of the site of the fixtures: the
- * test repositories name the same files (two of its videos, with `phonon/maeve`). */
-function hostedOfFixtures(): string[] {
-  return fixtureSiteList().list.paths.hosted.map((file) => file.key);
-}
-
-/** The path of each hosted file of the voice `id` on aula's host, as the fake host receives it. */
-function hostedPathsOfVoice(id: string): string[] {
-  const voice = fixtureSiteList().list.catalog.voices.find((one) => one.id === id);
+/** The path of each hosted file of the voice `id` of `list` on aula's host, as the fake host receives it. */
+function hostedPathsOfVoice(list: SiteList, id: string): string[] {
+  const voice = list.catalog.voices.find((one) => one.id === id);
   if (voice == null) throw new Error(`the site list has no voice ${id}`);
   return voice.files.map((file) => `${new URL(file.host).pathname}${file.name}`);
 }
@@ -608,7 +612,6 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
   await install(app, packed.cloud, HIGH_LIMITS);
   await using local = await localState(app);
   const { url: hostedUrl, sha256: hostedSha256, name: hostedName } = weightsOfFixtures();
-  const siteHosted = hostedOfFixtures();
   await test.step("the install starts with no hosted file in R2", async () => {
     expect(await local.r2Has(`cdn/${keyOfHostedUrl(hostedUrl)}`)).toBe(false);
     expect(cloud.host.requests).toEqual([]);
@@ -1028,6 +1031,8 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
   // The other branches start from the first commit: their builds run at the same time.
   const base = commits["maria/two-columns"] ?? "";
   let firstHosted: string[] = [];
+  /** The site list of the first build. */
+  let firstList: SiteList;
   await test.step("the first build gets each hosted file that its site names from aula's host one time, and stores one player", async () => {
     await expect
       .poll(
@@ -1044,7 +1049,10 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     firstHosted = [...cloud.host.requests];
     expect(new Set(firstHosted).size, firstHosted.join("\n")).toBe(firstHosted.length);
     expect(firstHosted).toContain(new URL(hostedUrl).pathname);
-    for (const key of siteHosted) {
+    const { page: videoPage, get } = await sitePage(preview("maria/two-columns", "two-columns"), session);
+    firstList = await siteListOf(videoPage, get);
+    expect(firstList.paths.hosted.length).toBeGreaterThan(1);
+    for (const { key } of firstList.paths.hosted) {
       expect(firstHosted, key).toContain(`/${CDN_FOLDER}${key}`);
       expect(await local.r2Has(`cdn/${key}`), key).toBe(true);
     }
@@ -1114,7 +1122,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await branch("portuguese", base, () => edit("aula.json", '"language": "en"', '"language": "pt-BR"'));
     // The fake host gives other bytes for the files of this voice: the build fails, and R2 keeps
     // none of them.
-    for (const path of hostedPathsOfVoice("phonon/zoey")) cloud.host.corrupt.add(path);
+    for (const path of hostedPathsOfVoice(firstList, "phonon/zoey")) cloud.host.corrupt.add(path);
     await branch("zoey", base, () => edit("aula.json", '"phonon/maeve"', '"phonon/zoey"'));
     // Code of the repository changes the player files of its site, or says that its aula has another
     // version: one with no release, one whose program has other bytes, or one that is not a version.
@@ -1586,7 +1594,8 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect((await fetch(`${MEDIA}/aula-npm/${VERSION}/two-columns/index.html`)).status).toBe(404);
     // No other path serves the player or a CDN file: not /public/player/<version>/, and not /<key>.
     expect((await fetch(`${MEDIA}/public/player/${VERSION}/${npmPath}`)).status).toBe(404);
-    const [weights = ""] = siteHosted;
+    const weights = firstList.paths.hosted[0]?.key ?? "";
+    expect(weights).not.toBe("");
     for (const origin of [APP, MEDIA]) {
       const answer = await fetch(`${origin}/${weights}`);
       expect(answer.status, `${origin}/${weights}`).toBe(404);
@@ -2031,8 +2040,8 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await expect(menu).toBeHidden();
     await expect(profile).toBeFocused();
 
-    // About shows the version of @beff/aula-cloud. The build of the test has no commit, so there is
-    // no link. Escape closes the dialog and gives the focus back to the profile button.
+    // About shows the version of @beff/aula-cloud and the commit of its build, with its link. Escape
+    // closes the dialog and gives the focus back to the profile button.
     await profile.click();
     await about.click();
     const dialog = page.getByRole("dialog", { name: "About" });
@@ -2040,7 +2049,11 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await expect(
       dialog.getByText(`aula-cloud ${String(Reflect.get(Object(release), "version"))}`, { exact: true }),
     ).toBeVisible();
-    await expect(dialog.getByRole("link")).toHaveCount(0);
+    const built = gitOk(ROOT, "rev-parse", "HEAD");
+    await expect(dialog.getByRole("link", { name: built.slice(0, 7), exact: true })).toHaveAttribute(
+      "href",
+      `https://github.com/lucasavila00/aula/commit/${built}`,
+    );
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
     await expect(profile).toBeFocused();

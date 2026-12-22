@@ -40,18 +40,20 @@ export function fixtureSiteList(): { name: string; list: SiteList } {
 /** Gets the text at a URL. */
 type Get = (url: string) => Promise<string>;
 
-/** The URL of the manifest of the bundle of the video whose page is at `page` (`<site>/<video>/`): the
- * page names the site list, and the list names the manifest. `get` reads a file of the site. */
+/** The site list that the page at `page` (`<site>/<video>/`) names. `get` reads a file of the site. */
+export async function siteListOf(page: string, get: Get): Promise<SiteList> {
+  const list = /"list":"([^"]+)"/.exec(await get(page))?.[1];
+  if (list == null) throw new Error(`the page ${page} names no site list`);
+  return JSON.parse(await get(new URL(`../${list}`, page).href));
+}
+
+/** The URL of the manifest of the bundle of the video whose page is at `page` (`<site>/<video>/`), from the
+ * site list. `get` reads a file of the site. */
 export async function manifestUrl(page: string, get: Get): Promise<string> {
   const { pathname } = new URL(page);
   const id = decodeURIComponent(pathname.split("/").at(-2) ?? "");
-  const list = /"list":"([^"]+)"/.exec(await get(page))?.[1];
-  if (list == null) throw new Error(`the page ${page} names no site list`);
-  const json: { paths: { videos: { id: string; manifest: string }[] } } = JSON.parse(
-    await get(new URL(`../${list}`, page).href),
-  );
-  const video = json.paths.videos.find((one) => one.id === id);
-  if (video == null) throw new Error(`the site list ${list} has no video ${id}`);
+  const video = (await siteListOf(page, get)).paths.videos.find((one) => one.id === id);
+  if (video == null) throw new Error(`the site list of ${page} has no video ${id}`);
   return new URL(video.manifest, page).href;
 }
 
