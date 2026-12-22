@@ -38,6 +38,7 @@ the caller: any other import is an error that names it.
 | --- | --- |
 | `env`, `stdout`, `stderr`, `readLine` | What the caller gives with the trait `Host` |
 | `fs` | The files that the caller gives |
+| `install(folder, version, dryRun)` | Installs aula in a folder, for `aula install`: the caller does it, or refuses |
 | `draw` | Draws the frames of a scene to PNG files, in native code |
 | `importModule(url, source)` | Runs a module that the code made, and gives a promise of its exports |
 

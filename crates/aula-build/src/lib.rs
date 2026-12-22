@@ -37,6 +37,7 @@
 //! | --- | --- |
 //! | `env`, `stdout`, `stderr`, `readLine` | What the caller gives with the trait `Host` |
 //! | `fs` | The files that the caller gives |
+//! | `install(folder, version, dryRun)` | Installs aula in a folder, for `aula install`: the caller does it, or refuses |
 //! | `draw` | Draws the frames of a scene to PNG files, in native code |
 //! | `importModule(url, source)` | Runs a module that the code made, and gives a promise of its exports |
 //!
@@ -111,6 +112,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 pub use files::{Disk, Files, Folders, Kind};
+pub use host::error_text;
+
+use aula_install::StepResult;
 
 /// A program: its code, and the limits of a run.
 #[derive(Clone, Copy, Debug)]
@@ -176,6 +180,13 @@ pub trait Host {
     ///
     /// The read fails.
     fn read_line(&mut self) -> io::Result<Option<String>>;
+    /// Installs aula at `version` in `folder` (`aula install`): the lines to print, and an error for each
+    /// step that failed. With `dry_run`, it changes nothing and gives what it would do.
+    ///
+    /// # Errors
+    ///
+    /// This host does not install.
+    fn install(&mut self, folder: &str, version: &str, dry_run: bool) -> io::Result<StepResult>;
     /// The files of the run: `Disk` or `Folders`.
     fn files(&self) -> Arc<dyn Files>;
 }

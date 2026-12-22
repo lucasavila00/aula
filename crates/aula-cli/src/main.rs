@@ -10,6 +10,9 @@
 //! | `/dev/null/aula/…` | The files of the release, from the memory of the program. No disk can have a file at such a path. |
 //! | Each other path | The disk |
 //!
+//! `aula install` starts the package manager and makes links, which JavaScript cannot do here: this crate
+//! does the plan of [`aula-install`](../aula-install).
+//!
 //! `aula --commit` prints the hash of the commit that the program is made from. It is the only argument
 //! that this crate reads.
 //!
@@ -33,6 +36,7 @@
 //! `pnpm test build-host` makes the files and runs the tests: they compare each command with the Node
 //! CLI.
 
+mod install;
 mod release;
 
 use std::collections::BTreeMap;
@@ -42,6 +46,7 @@ use std::sync::Arc;
 use std::{env, process, thread};
 
 use aula_build::{Env, Files, Host, Limits, Program};
+use aula_install::StepResult;
 use rustix::process::{getpriority_process, setpriority_process};
 use sysinfo::System;
 
@@ -68,6 +73,9 @@ impl Host for Terminal {
     }
     fn read_line(&mut self) -> io::Result<Option<String>> {
         io::stdin().lock().lines().next().transpose()
+    }
+    fn install(&mut self, folder: &str, version: &str, dry_run: bool) -> io::Result<StepResult> {
+        Ok(install::install(folder, version, dry_run))
     }
     fn files(&self) -> Arc<dyn Files> {
         Arc::new(Release)
