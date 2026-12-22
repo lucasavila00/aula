@@ -1,4 +1,4 @@
-// `pnpm test`: the Rust tests, the tests of the build host, then Vitest, with one summary. Vitest runs its three projects in
+// `pnpm test`: the Rust tests, the tests of the build host and the aula program, then Vitest, with one summary. Vitest runs its three projects in
 // one run: "node", "dom" and "narration" (reproducibility, the series check on the pool, the same
 // word times of aula-voice in the CLI and in the browser, the clock of each cue is the clock of
 // its speech, and the rate of the estimate). The tests get the model and music files as a
@@ -16,20 +16,31 @@ const root = fileURLToPath(new URL("../..", import.meta.url));
 // The suite `rust` runs every crate's parallel suite and aula-bench's serial
 // alloc-peak target (`tests/alloc_peak.rs`, harness = false; #616). Do not move peak
 // asserts into unit tests.
-const all: { id: string; name: string; command: string; args: string[]; cwd: string }[] = [
-  // The build host has its own suite: it links V8, and it compares the isolate with the Node CLI.
+const all: {
+  id: string;
+  name: string;
+  /** The script of the root package.json that makes what the suite needs. */
+  before?: string | null | undefined;
+  command: string;
+  args: string[];
+  cwd: string;
+}[] = [
+  // The build host and the aula program have their own suite: they link V8, and their tests compare
+  // them with the Node CLI.
   {
     id: "rust",
     name: "Rust",
     command: "cargo",
-    args: ["test", "--workspace", "--exclude", "aula-build", "--locked"],
+    args: ["test", "--workspace", "--exclude", "aula-build", "--exclude", "aula-cli", "--locked"],
     cwd: root,
   },
   {
     id: "build-host",
     name: "Build host",
+    // The program has the files of `build:bare` in it.
+    before: "build:bare",
     command: "cargo",
-    args: ["test", "-p", "aula-build", "--locked"],
+    args: ["test", "-p", "aula-build", "-p", "aula-cli", "--locked"],
     cwd: root,
   },
   {
@@ -56,7 +67,9 @@ for (const suite of suites) {
   console.log(`\n== ${suite.name}: ${suite.command} ${suite.args.join(" ")}`);
   const start = performance.now();
   const env = suite.command === "cargo" ? { ...process.env, ...cargoEnv(root, process.env) } : process.env;
-  const run = spawnSync(suite.command, suite.args, { cwd: suite.cwd, stdio: "inherit", env });
+  const options = { cwd: suite.cwd, stdio: "inherit", env } as const;
+  const before = suite.before == null ? null : spawnSync("pnpm", [suite.before], options);
+  const run = before == null || before.status === 0 ? spawnSync(suite.command, suite.args, options) : before;
   const seconds = ((performance.now() - start) / 1000).toFixed(1);
   const ok = run.status === 0;
   failed ||= !ok;

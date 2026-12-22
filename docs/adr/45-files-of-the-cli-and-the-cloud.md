@@ -11,6 +11,8 @@ The program that starts the isolate chooses the files:
 
 ## The CLI
 
+The files of aula itself (its JavaScript, its WebAssembly and the player) are in the program ([`crates/aula-cli`](../../crates/aula-cli)). It gives them from its memory, at a path that no disk can have. All the other paths are those of the disk.
+
 Links that leave the repository work: `npm link`, the store of pnpm and absolute links.
 
 Why: the person trusts their own repository, and a command must work in each folder where Node and the package managers work.

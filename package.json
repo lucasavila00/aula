@@ -7,6 +7,7 @@
   "scripts": {
     "prepare": "sh .githooks/install",
     "aula": "aula",
+    "build:bare": "pnpm --filter @beff/aula-cli build:bare",
     "build:engine": "pnpm --filter aula-engine build:engine",
     "test": "node packages/dev-scripts/test.ts",
     "bench": "node packages/dev-scripts/bench.ts",
