@@ -242,7 +242,8 @@ test("the OAuth server refuses a code, a token and a browser that are not the ri
   let refresh: string | null | undefined = "the refresh token of the issuer";
   await using temp = await mkdtempDisposable(join(tmpdir(), "aula-cloud-oauth-"));
   await using issuer = await accessIssuer(() => ({ client: CLIENT_ID, status, refresh }));
-  await using installed = await installImage(temp.path, issuer.url, LOW_LIMITS, null);
+  const limits = { ...LOW_LIMITS, toolCallsPerPersonPerHour: 1000 };
+  await using installed = await installImage(temp.path, issuer.url, limits, null);
   await using _stopped = await installed.start();
 
   expect(await register({ redirect_uris: ["http://elsewhere.example/"] })).toMatchObject({
