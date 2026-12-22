@@ -6,16 +6,19 @@ use std::fmt::Write as _;
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use aula_inertia::{Action, Reply, Request, away};
 use axum::extract::{RawQuery, State};
-use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, header};
-use axum::response::{IntoResponse as _, Response};
+use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
+use axum::response::Response;
 use base64::Engine as _;
 use base64::prelude::BASE64_URL_SAFE_NO_PAD;
+use serde::Deserialize;
 use sha2::{Digest as _, Sha256};
 use url::form_urlencoded;
 
-use crate::answer::{Failure, away, found, text};
+use crate::answer::{Failure, found, text};
 use crate::issuer::{Issuer, Refused};
+use crate::pages::WebApp;
 use crate::server::Server;
 
 /// The cookie of a session: a random id.
@@ -36,7 +39,7 @@ pub async fn login(
     // state and verifier are base64url: they have no ".".
     let next = back_to(parameter(query.as_deref(), "next").as_deref());
     let pending = format!("{state}.{verifier}.{next}");
-    set_cookie(&server, &mut answer, LOGIN, &pending, "/callback", LOGIN_SECONDS)?;
+    set_cookie(&server, answer.headers_mut(), LOGIN, &pending, "/callback", LOGIN_SECONDS)?;
     Ok(answer)
 }
 
@@ -87,8 +90,8 @@ pub async fn callback(
     .execute(&server.database)
     .await?;
     let mut answer = found(&back_to(next))?;
-    set_cookie(&server, &mut answer, SESSION, &session, "/", token.expires_at - now)?;
-    set_cookie(&server, &mut answer, LOGIN, "", "/callback", 0)?;
+    set_cookie(&server, answer.headers_mut(), SESSION, &session, "/", token.expires_at - now)?;
+    set_cookie(&server, answer.headers_mut(), LOGIN, "", "/callback", 0)?;
     Ok(answer)
 }
 
@@ -96,27 +99,24 @@ fn foreign() -> Response {
     text(StatusCode::BAD_REQUEST, "this sign-in did not start here: open the app again")
 }
 
+/// The body of the action **Sign out**: nothing.
+#[derive(Deserialize)]
+pub struct SignOut {}
+
+pub const SIGN_OUT: Action<SignOut> = Action::new("/actions/sign-out");
+
 /// The action **Sign out** of the web app: ends the session here and at the issuer, which comes
 /// back to the app. With an issuer that has no sign-out, the browser goes to `/signed-out`: the app
 /// would sign it in again at once.
-pub async fn sign_out(
-    State(server): State<Arc<Server>>,
-    method: Method,
-    headers: HeaderMap,
-) -> Result<Response, Failure> {
-    if method != Method::POST {
-        return Ok(StatusCode::METHOD_NOT_ALLOWED.into_response());
-    }
-    if headers.get(header::ORIGIN).is_none_or(|origin| origin != server.settings.app.url.as_str()) {
-        return Ok(StatusCode::FORBIDDEN.into_response());
-    }
+pub async fn sign_out(app: WebApp, request: Request, _: SignOut) -> Result<Reply, Reply> {
+    let server = &app.server;
     let issuer = Issuer::discover(&server.settings, &server.http).await?;
-    let id = id_of(cookie(&headers, SESSION).unwrap_or_default());
+    let id = id_of(cookie(&request.headers, SESSION).unwrap_or_default());
     sqlx::query!("DELETE FROM sessions WHERE id = ?", id).execute(&server.database).await?;
+    let mut headers = HeaderMap::new();
+    set_cookie(server, &mut headers, SESSION, "", "/", 0)?;
     let end = issuer.sign_out();
-    let mut answer = away(&headers, end.as_ref().map_or("/signed-out", |url| url.as_str()))?;
-    set_cookie(&server, &mut answer, SESSION, "", "/", 0)?;
-    Ok(answer)
+    Ok(away(end.map_or_else(|| "/signed-out".to_owned(), String::from), headers))
 }
 
 /// `/signed-out`: the page after a sign-out at an issuer that has no sign-out of its own.
@@ -127,7 +127,6 @@ pub async fn signed_out(State(server): State<Arc<Server>>) -> Response {
 }
 
 /// The signed-in person of a request.
-#[expect(dead_code, reason = "the pages and the actions of the web app use it")]
 pub struct Person {
     /// The key of the person's data: the email, or the subject of the issuer when it gives no email.
     pub user: String,
@@ -184,7 +183,7 @@ fn cookie<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
 
 fn set_cookie(
     server: &Server,
-    answer: &mut Response,
+    headers: &mut HeaderMap,
     name: &str,
     value: &str,
     path: &str,
@@ -195,7 +194,7 @@ fn set_cookie(
     if server.settings.app.secure() {
         text.write_str("; Secure")?;
     }
-    answer.headers_mut().append(header::SET_COOKIE, HeaderValue::from_str(&text)?);
+    headers.append(header::SET_COOKIE, HeaderValue::from_str(&text)?);
     Ok(())
 }
 

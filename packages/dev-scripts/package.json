@@ -11,6 +11,7 @@
     "aula-engine": "workspace:*",
     "aula-cloud-core": "workspace:*",
     "@beff/diy": "^0.0.39",
+    "aula-ui": "workspace:*",
     "es-check": "^9.9.1",
     "esbuild-wasm": "^0.28.2",
     "phonon-tts": "0.8.5",
