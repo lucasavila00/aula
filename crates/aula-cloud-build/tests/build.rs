@@ -1,0 +1,199 @@
+//! Builds of a small repository with the aula program of this checkout.
+
+mod support;
+
+use std::collections::BTreeMap;
+use std::fs;
+use std::os::unix::fs::symlink;
+use std::path::Path;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use aula_cloud_build::{Failure, State, Step, narrate};
+use serde_json::json;
+use support::{Server, Shared, assets, by_hand, serve, tarball, version, video, write};
+
+/// The bytes of each file below `folder`.
+fn files(folder: &Path) -> BTreeMap<String, Vec<u8>> {
+    let mut found = BTreeMap::new();
+    let mut folders = vec![folder.to_owned()];
+    while let Some(next) = folders.pop() {
+        for entry in fs::read_dir(next).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                folders.push(path);
+            } else {
+                let name = path.strip_prefix(folder).unwrap().to_str().unwrap().to_owned();
+                found.insert(name, fs::read(path).unwrap());
+            }
+        }
+    }
+    found
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_commit_gives_the_site_of_aula_build_and_its_audio() {
+    let server = Server::start().await;
+    server.release(&version(), &fs::read(support::aula()).unwrap(), false);
+    let commit = server.commit(|_| ());
+    // Two builds at the same time get the program.
+    let (one, two) = tokio::join!(server.build(&commit, "one"), server.build(&commit, "two"));
+    assert!(two.result.is_ok(), "{two:?}");
+    let steps: Vec<Step> = one.steps.iter().map(|time| time.step).collect();
+    let expected =
+        [Step::GitCheckout, Step::NpmCi, Step::AulaProgram, Step::AulaCheck, Step::AulaBuild];
+    assert_eq!(steps, expected);
+    let site = one.result.unwrap();
+    assert_eq!(fs::read_dir(&server.install.programs).unwrap().count(), 1);
+
+    let hand = server.at("hand");
+    write(&hand, &server.files);
+    by_hand(&hand, &["build", "dist", "--json-metadata", "aula-build.json"], assets());
+    let (made, expected) = (files(&site.folder), files(&hand.join("dist")));
+    assert_eq!(made.keys().collect::<Vec<_>>(), expected.keys().collect::<Vec<_>>());
+    assert!(made == expected, "a file has other bytes");
+    assert_eq!(site.metadata.videos.len(), 1);
+
+    let cues = site.cues().unwrap();
+    assert_eq!(cues.len(), 3);
+    server.shared.requests.lock().unwrap().clear();
+    let report = narrate(&server.install, &site, &cues, &server.install.app).await;
+    let audio = report.result.unwrap();
+    for cue in &cues {
+        assert!(fs::metadata(audio.join(&cue.hash)).unwrap().len() > 1000);
+    }
+    let mut requests = server.shared.requests.lock().unwrap().clone();
+    requests.sort();
+    let sentences = ["A square.", "The first video.", "Vello draws a square."];
+    let expected = sentences.map(|text| format!("POST /speech?voice=cloud-aura2%2Fpandora {text}"));
+    assert_eq!(requests, expected);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_package_that_is_not_as_npm_has_it_is_refused() {
+    let good = tarball(&[("package/index.js", b"")]);
+    let outside = tarball(&[("package/../../../outside", b"")]);
+    let changes: [(&[u8], _, &str); 4] = [
+        (
+            &good,
+            json!({ "integrity": "sha512-b3RoZXI=" }),
+            "does not have the integrity of node_modules/a",
+        ),
+        (
+            &good,
+            json!({ "resolved": "git+ssh://git@github.com/a/a.git#1" }),
+            "node_modules/a is from \"git+ssh://git@github.com/a/a.git#1\": aula-cloud installs only packages of https://registry.npmjs.org/",
+        ),
+        (&good, json!({ "link": true }), "node_modules/a is a folder of the repository"),
+        (
+            &outside,
+            json!({}),
+            "package/../../../outside of the tarball leaves the folder of the package",
+        ),
+    ];
+    for (archive, change, expected) in changes {
+        let mut server = Server::start().await;
+        server.lock("a", archive, |entry| {
+            entry.as_object_mut().unwrap().extend(change.as_object().unwrap().clone());
+        });
+        let errors = server.errors().await;
+        assert!(errors.starts_with("npm ci failed:\n") && errors.contains(expected), "{errors}");
+    }
+    let mut server = Server::start().await;
+    server.files.insert("package.json".into(), r#"{ "dependencies": { "b": "2" } }"#.into());
+    assert!(server.errors().await.contains("package-lock.json does not have b 2 of package.json"));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_program_with_another_hash_is_refused() {
+    let mut server = Server::start().await;
+    server.release(&version(), b"a program", true);
+    let expected = format!(
+        "aula-{0}-linux-x64.tar.gz of the release of aula {0} does not have its SHA-256",
+        version()
+    );
+    assert_eq!(server.errors().await, expected);
+    assert_eq!(fs::read_dir(&server.install.programs).unwrap().count(), 0);
+
+    let old = json!({ "version": "0.40.0" });
+    server = Server::start().await;
+    server.package("@beff/aula-cli", &old);
+    assert!(server.errors().await.starts_with("aula 0.40.0 has no program"));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_code_of_a_video_reaches_only_its_build() {
+    let other = Arc::<Shared>::default();
+    let elsewhere = serve(Arc::clone(&other)).await;
+    let secret = "work/secret.ts";
+    for (what, code, expected) in [
+        ("a file", "import \"../secret.ts\";".to_owned(), "secret.ts"),
+        ("a package", "import \"a-package\";".to_owned(), "cannot find the package \"a-package\""),
+        ("a process", "import \"node:child_process\";".to_owned(), "node:child_process"),
+        ("a connection", format!("await fetch({elsewhere:?});"), "fetch is not defined"),
+    ] {
+        let mut server = Server::start().await;
+        server.keep_program();
+        server.files.insert("index.ts".into(), video(&code));
+        let commit = server.commit(|_| ());
+        // The file is next to the folder of the repository.
+        let (built, ()) = tokio::join!(server.build(&commit, "work"), async {
+            while fs::write(server.at(secret), "export {};").is_err() {
+                tokio::task::yield_now().await;
+            }
+        });
+        let errors = built.result.expect_err(what).errors;
+        assert!(
+            errors.starts_with("aula build failed:\n") && errors.contains(expected),
+            "{errors}"
+        );
+    }
+
+    // The voice files come only from the server that builds.
+    let mut server = Server::start().await;
+    server.keep_program();
+    server.files.extend(support::repository(Some(&elsewhere)));
+    let errors = server.errors().await;
+    assert!(errors.contains("this run may not fetch"), "{errors}");
+    assert!(other.requests.lock().unwrap().is_empty());
+
+    // The links of a commit.
+    let outside = server.at("outside");
+    fs::create_dir(&outside).unwrap();
+    fs::write(outside.join("aula.json"), "a secret").unwrap();
+    let mut server = Server::start().await;
+    server.keep_program();
+    server.files.remove("aula.json");
+    let commit = server.commit(|folder| {
+        symlink(&outside, folder.join("node_modules")).unwrap();
+        symlink(outside.join("aula.json"), folder.join("aula.json")).unwrap();
+    });
+    let errors = server.build(&commit, "work").await.result.unwrap_err().errors;
+    assert!(errors.starts_with("aula.json: "), "{errors}");
+    assert_eq!(files(&outside).len(), 1);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_build_over_a_limit_ends() {
+    let forever = "for (;;);";
+    // The program does not count the second one: the runner does.
+    let heap = "const all = []; for (;;) all.push({ all: [1, 2, 3] });";
+    let shared =
+        "const all = []; for (;;) all.push(new Uint8Array(new SharedArrayBuffer(1e7)).fill(1));";
+    for (code, memory, seconds, expected) in [
+        (forever, 2 << 30, 3, "the run took more than its 3s"),
+        (heap, 700 << 20, 60, "the run used more than its 700 MB of memory"),
+        (shared, 700 << 20, 60, "the run used more than its 700 MB of memory"),
+    ] {
+        let mut server = Server::start().await;
+        server.keep_program();
+        server.install.limits.memory = memory;
+        server.install.limits.time = Duration::from_secs(seconds);
+        server.files.insert("index.ts".into(), video(code));
+        let start = Instant::now();
+        let errors = server.build(&server.commit(|_| ()), "work").await.result.unwrap_err();
+        let expected = format!("aula build failed:\n{expected}");
+        assert_eq!(errors, Failure { state: State::Failed, errors: expected });
+        assert!(start.elapsed() < Duration::from_secs(30));
+    }
+}

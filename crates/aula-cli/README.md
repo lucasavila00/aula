@@ -12,12 +12,16 @@ files:
 | Path | Files |
 | --- | --- |
 | `/dev/null/aula/…` | The files of the release, from the memory of the program. No disk can have a file at such a path. |
-| Each other path | The disk |
+| Each other path | The disk, or the folders of a build on a server |
 
 `aula install` starts the package manager and makes links, which JavaScript cannot do here: this crate
 does the plan of [`aula-install`](../aula-install).
 
 `aula export` starts the `ffmpeg` on `PATH`. The program has no ffmpeg in it.
+
+With the variable `AULA_SERVER`, the program runs a build of a server, whose code other people wrote: it
+has only its folders, the servers that it needs, and its limits, and it starts no other program.
+[Contract 1](../../docs/contracts/build-play.md#the-variable-aula_server) has the variable.
 
 `aula --commit` prints the hash of the commit that the program is made from. It is the only argument
 that this crate reads.
@@ -29,7 +33,7 @@ musl in it. `packages/dev-scripts/pack-program.sh` builds the program of a relea
 
 ### Limits
 
-A person runs their own code, so a command has no time limit. The JavaScript heap has the limit that
+`AULA_SERVER` gives the limits of a build on a server. A person runs their own code, so a command has no time limit. The JavaScript heap has the limit that
 Node has on the same machine (4 GB with 16 GB of memory or more). The array buffers and the
 WebAssembly memories have no limit, as in Node.
 

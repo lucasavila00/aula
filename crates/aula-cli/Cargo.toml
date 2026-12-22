@@ -16,6 +16,8 @@ aula-build.workspace = true
 aula-install.workspace = true
 nix = { version = "0.32", default-features = false }
 rustix = { version = "1", features = ["process"] }
+serde = { version = "1", features = ["derive"] }
+serde_json.workspace = true
 sysinfo = { version = "0.38", default-features = false, features = ["system"] }
 
 [lints]
