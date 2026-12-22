@@ -37,14 +37,23 @@
 //! | Part | What it does |
 //! | --- | --- |
 //! | `env`, `stdout`, `stderr`, `readLine` | What the caller gives with the trait `Host` |
-//! | `fs` | The files in the folders of the caller (`Folders`), and no other file |
+//! | `fs` | The files that the caller gives |
 //! | `importModule(url, source)` | Runs a module that the code made, and gives a promise of its exports |
 //!
 //! ### `fs`
 //!
-//! A path is absolute. A path that leaves the folders, through `..` or a link, is an error
-//! ([cap-std](https://docs.rs/cap-std) resolves each path). A link is followed only when it is
-//! relative and stays in the folder of the caller that has it.
+//! The caller gives one of two values:
+//!
+//! | Value | What the code reaches |
+//! | --- | --- |
+//! | `Disk` | The disk, as a program of the person: for the `aula` command |
+//! | `Folders` | The files in some folders: for the code of other people |
+//!
+//! With `Folders`, a path is absolute. A path that leaves the folders, through `..` or a link, is an
+//! error ([cap-std](https://docs.rs/cap-std) resolves each path). A link is followed only when it is
+//! relative and stays in its folder.
+//!
+//! An error has the path in its message, and the `code` that Node gives (`ENOENT`).
 //!
 //! ### `importModule`
 //!
@@ -82,7 +91,7 @@
 //! isolate makes with that of the Node CLI. Cargo downloads the prebuilt library of V8
 //! (40 MB) on the first build.
 
-mod folders;
+mod files;
 mod host;
 mod limits;
 mod modules;
@@ -95,7 +104,7 @@ use std::fmt;
 use std::io;
 use std::time::Duration;
 
-pub use folders::Folders;
+pub use files::{Disk, Files, Folders, Kind};
 
 /// A program: its code, and the limits of a run.
 #[derive(Clone, Copy, Debug)]
@@ -146,8 +155,8 @@ pub trait Host {
     ///
     /// The read fails.
     fn read_line(&mut self) -> io::Result<Option<String>>;
-    /// The folders that `host.fs` reaches.
-    fn folders(&self) -> &Folders;
+    /// The files of `host.fs`: `Disk` or `Folders`.
+    fn files(&self) -> &dyn Files;
 }
 
 /// The environment of a run.

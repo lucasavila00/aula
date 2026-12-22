@@ -7,7 +7,7 @@ use std::fs;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use aula_build::{Program, RunError};
+use aula_build::{Disk, Files, Folders, Program, RunError};
 use support::{Output, host};
 
 const MEMORY: usize = 256 << 20;
@@ -18,7 +18,7 @@ fn run_with(
     main: &str,
     more: &[(&str, &str)],
     time: Duration,
-    roots: &[&Path],
+    files: impl Files + 'static,
 ) -> Result<(i32, Output), RunError> {
     let modules: BTreeMap<String, String> = more
         .iter()
@@ -26,25 +26,29 @@ fn run_with(
         .map(|(name, source)| ((*name).to_owned(), (*source).to_owned()))
         .collect();
     let program = Program { modules: &modules, entry: "main.js", memory: MEMORY, time };
-    let (host, output) = host(roots);
+    let (host, output) = host(files);
     let args = ["first".to_owned(), "é".to_owned()];
     program.run(&args, host).map(|code| (code, output))
 }
 
-/// Runs `body` as the body of `run`, with the folders `roots`: the text that it returns.
-fn text_in(body: &str, roots: &[&Path]) -> Result<String, RunError> {
+fn folders(roots: &[&Path]) -> Folders {
+    Folders::open(roots).expect("the folders open")
+}
+
+/// Runs `body` as the body of `run`, with the files `files`: the text that it returns.
+fn text_in(body: &str, files: impl Files + 'static) -> Result<String, RunError> {
     let main = format!(
         "export async function run(args, host) {{
             host.stdout(String(await (async () => {{ {body} }})()));
             return 0;
         }}"
     );
-    run_with(&main, &[], TIME, roots).map(|(_, output)| output.stdout.take())
+    run_with(&main, &[], TIME, files).map(|(_, output)| output.stdout.take())
 }
 
 /// Runs `body` as the body of `run`: the text that it returns.
 fn text(body: &str) -> Result<String, RunError> {
-    text_in(body, &[])
+    text_in(body, folders(&[]))
 }
 
 /// The message of the error of `result`, with no stack.
@@ -87,7 +91,7 @@ fn an_import_finds_only_the_modules_of_the_program() {
         let dynamic = text(&format!("return import({name:?})"));
         assert_eq!(message(dynamic), expected, "{what}");
         let fixed = format!("import {name:?}; export const run = () => 0");
-        assert_eq!(message(run_with(&fixed, &[], TIME, &[])), expected, "{what}");
+        assert_eq!(message(run_with(&fixed, &[], TIME, folders(&[]))), expected, "{what}");
     }
 }
 
@@ -109,7 +113,7 @@ fn modules_import_each_other() {
         ("b.js", "export const b = await Promise.resolve('b');"),
         ("lib/lazy.js", "export default import.meta.url"),
     ];
-    let (_, output) = run_with(main, &more, TIME, &[]).expect("the run passes");
+    let (_, output) = run_with(main, &more, TIME, folders(&[])).expect("the run passes");
     assert_eq!(*output.stdout.borrow(), "a1,b,file:///lib/lazy.js,true,file:///main.js");
 }
 
@@ -155,7 +159,7 @@ fn code_runs_the_modules_that_it_makes() {
             stdout(text.join('\\n'));
             return 0;
         }";
-    let (_, output) = run_with(main, &[], TIME, &[]).expect("the run passes");
+    let (_, output) = run_with(main, &[], TIME, folders(&[])).expect("the run passes");
     let output = output.stdout.take();
     let lines: Vec<_> = output.lines().collect();
     assert_eq!(
@@ -230,7 +234,7 @@ fn a_run_over_its_time_fails_and_the_host_continues() {
     ] {
         let start = Instant::now();
         let main = format!("export async function run() {{ {body} }}");
-        let ran = run_with(&main, &[], time, &[]).map(|(code, _)| code);
+        let ran = run_with(&main, &[], time, folders(&[])).map(|(code, _)| code);
         assert_eq!(ran, Err(RunError::Time(time)), "{what}");
         assert!(start.elapsed() < Duration::from_secs(5), "{what}");
         the_host_continues();
@@ -259,7 +263,7 @@ fn an_error_ends_the_run() {
     }
     let handled = "const p = Promise.reject(1); try { await p } catch (e) { return e }";
     assert_eq!(text(handled).as_deref(), Ok("1"));
-    let failure = |main| message(run_with(main, &[], TIME, &[]).map(|(code, _)| code));
+    let failure = |main| message(run_with(main, &[], TIME, folders(&[])).map(|(code, _)| code));
     assert_eq!(failure("export const run = () => 'a'"), "run of main.js gave no exit code");
     assert_eq!(failure("export const other = 1"), "main.js exports no function run");
 }
@@ -344,7 +348,7 @@ fn the_code_uses_the_host() {
         console.error(new Error('no').message);
         return 3;
     }";
-    let (code, output) = run_with(main, &[], TIME, &[]).expect("the run passes");
+    let (code, output) = run_with(main, &[], TIME, folders(&[])).expect("the run passes");
     assert_eq!(code, 3);
     let env = r#"{"cwd":"/work","home":"/home/a","temp":"/tmp","cores":4,"terminal":true,"variables":{"NAME":"é"}}"#;
     let expected = format!(
@@ -366,7 +370,17 @@ fn folder(name: &str) -> std::path::PathBuf {
 
 #[test]
 fn the_code_uses_the_files_of_its_folders() {
-    let folder = folder("inside");
+    use_files("in-folders", |one, two| folders(&[one, two]));
+}
+
+#[test]
+fn the_code_uses_the_files_of_the_disk() {
+    use_files("on-disk", |_, _| Disk);
+}
+
+/// Each function of `host.fs`, in the folders `in` and `out` of the test `name`.
+fn use_files<F: Files + 'static>(name: &str, files: impl FnOnce(&Path, &Path) -> F) {
+    let folder = folder(name);
     let (one, two) = (folder.join("in"), folder.join("out"));
     let body = format!(
         "const {{ fs }} = host;
@@ -381,6 +395,15 @@ fn the_code_uses_the_files_of_its_folders() {
         seen.push(JSON.stringify([fs.readdir(one), fs.readdir(one + '/link')]));
         seen.push(JSON.stringify(['/a/b/small', '/link', '/no', '/a/b/small/no'].map((at) => fs.stat(one + at))));
         seen.push(fs.stat(one).kind, fs.realpath(one + '/link/small') === one + '/a/b/small', fs.realpath(one) === one);
+        const code = (call) => {{ try {{ call() }} catch (error) {{ return error.code + error.message.startsWith(one) }} }};
+        seen.push(
+            code(() => fs.readFile(one + '/no')), code(() => fs.readFile(one + '/a')),
+            code(() => fs.readFile(one + '/a/b/small/no')), code(() => fs.writeFile(one + '/no/file', new Uint8Array())),
+            code(() => fs.writeFile(one + '/a', new Uint8Array())), code(() => fs.readdir(one + '/no')),
+            code(() => fs.readdir(one + '/a/b/small')), code(() => fs.mkdir(one + '/a/b/small')),
+            code(() => fs.realpath(one + '/no')), code(() => fs.symlink('a', one + '/link')),
+            code(() => fs.rename(one + '/no', one + '/yes')), code(() => fs.rename(one + '/a/b', one + '/a/b/c')),
+        );
         fs.rename(one + '/a/b/small', two + '/moved');
         seen.push(fs.readFile(two + '/moved'), fs.stat(one + '/a/b/small'));
         fs.rm(one + '/link');
@@ -390,8 +413,34 @@ fn the_code_uses_the_files_of_its_folders() {
         seen.push(fs.readdir(one).length);
         return seen.join(' ');"
     );
-    let expected = r#"100000 1,2 [[{"name":"a","kind":"folder"},{"name":"link","kind":"link"}],[{"name":"large","kind":"file"},{"name":"small","kind":"file"}]] [{"kind":"file","size":2},{"kind":"link","size":3},null,null] folder true true 1,2  100000 0"#;
-    assert_eq!(text_in(&body, &[&one, &two]).as_deref(), Ok(expected));
+    let expected = r#"100000 1,2 [[{"name":"a","kind":"folder"},{"name":"link","kind":"link"}],[{"name":"large","kind":"file"},{"name":"small","kind":"file"}]] [{"kind":"file","size":2},{"kind":"link","size":3},null,null] folder true true ENOENTtrue EISDIRtrue ENOTDIRtrue ENOENTtrue EISDIRtrue ENOENTtrue ENOTDIRtrue EEXISTtrue ENOENTtrue EEXISTtrue ENOENTtrue EINVALtrue 1,2  100000 0"#;
+    assert_eq!(text_in(&body, files(&one, &two)).as_deref(), Ok(expected));
+}
+
+#[test]
+fn the_disk_has_the_links_of_a_repository() {
+    let folder = folder("links");
+    let (repository, elsewhere) = (folder.join("in"), folder.join("out"));
+    fs::create_dir_all(elsewhere.join("kit/lib")).expect("the folder is made");
+    fs::write(elsewhere.join("kit/lib/index.js"), "kit").expect("the file is made");
+    fs::write(repository.join("theme.js"), "theme").expect("the file is made");
+    fs::create_dir(repository.join("node_modules")).expect("the folder is made");
+    let body = format!(
+        "const {{ fs }} = host;
+        const [repository, elsewhere] = [{repository:?}, {elsewhere:?}];
+        fs.symlink(repository + '/theme.js', repository + '/absolute.js');
+        fs.symlink(elsewhere + '/kit', repository + '/node_modules/linked');
+        fs.symlink('../../out/kit', repository + '/node_modules/relative');
+        const read = (at) => new TextDecoder().decode(fs.readFile(repository + at));
+        return [
+            read('/absolute.js'), read('/node_modules/linked/lib/index.js'), read('/node_modules/relative/lib/index.js'),
+            fs.readdir(repository + '/node_modules').map((one) => one.kind), fs.readdir(repository + '/node_modules/linked/lib')[0].name,
+            fs.realpath(repository + '/absolute.js') === repository + '/theme.js',
+            fs.realpath(repository + '/node_modules/linked/lib') === elsewhere + '/kit/lib',
+        ].join(' ');"
+    );
+    let expected = "theme kit kit link,link index.js true true";
+    assert_eq!(text_in(&body, Disk).as_deref(), Ok(expected));
 }
 
 #[test]
@@ -447,11 +496,11 @@ fn the_code_reaches_no_file_outside_its_folders() {
         ] {
             let body = format!(
                 "const [path, own] = [{path:?}, {own:?}];
-                try {{ host.fs.{call} }} catch (error) {{ return error.constructor.name }}
+                try {{ host.fs.{call} }} catch (error) {{ return error.code }}
                 return 'no error'"
             );
-            let result = text_in(&body, &[&inside]);
-            assert_eq!(result.as_deref(), Ok("Error"), "{call} of {path}");
+            let result = text_in(&body, folders(&[&inside]));
+            assert_eq!(result.as_deref(), Ok("EACCES"), "{call} of {path}");
         }
     }
     // A link itself is in the folder: to remove it does not touch its target.
@@ -460,7 +509,7 @@ fn the_code_reaches_no_file_outside_its_folders() {
         inside.join("folder"),
         inside.join("relative")
     );
-    text_in(&body, &[&inside]).expect("the links go");
+    text_in(&body, folders(&[&inside])).expect("the links go");
     let list = |folder: &Path| fs::read_dir(folder).expect("the folder reads").count();
     assert_eq!((list(&outside), list(&inside)), (1, 5));
     assert_eq!(fs::read(&secret).expect("the file is there"), b"secret");

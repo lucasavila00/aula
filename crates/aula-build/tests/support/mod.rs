@@ -2,10 +2,9 @@
 
 use std::cell::RefCell;
 use std::io;
-use std::path::Path;
 use std::rc::Rc;
 
-use aula_build::{Env, Folders, Host};
+use aula_build::{Env, Files, Host};
 
 /// What the code wrote.
 #[derive(Clone, Debug, Default)]
@@ -15,16 +14,18 @@ pub struct Output {
 }
 
 pub struct TestHost {
-    folders: Folders,
+    files: Box<dyn Files>,
     output: Output,
     lines: Vec<&'static str>,
 }
 
-/// A host whose code reaches the folders `roots`.
-pub fn host(roots: &[&Path]) -> (TestHost, Output) {
-    let folders = Folders::open(roots).expect("the folders open");
+/// A host whose code reaches `files`.
+pub fn host(files: impl Files + 'static) -> (TestHost, Output) {
     let output = Output::default();
-    (TestHost { folders, output: output.clone(), lines: vec!["é two", "one"] }, output)
+    (
+        TestHost { files: Box::new(files), output: output.clone(), lines: vec!["é two", "one"] },
+        output,
+    )
 }
 
 impl Host for TestHost {
@@ -52,7 +53,7 @@ impl Host for TestHost {
     fn read_line(&mut self) -> io::Result<Option<String>> {
         Ok(self.lines.pop().map(str::to_owned))
     }
-    fn folders(&self) -> &Folders {
-        &self.folders
+    fn files(&self) -> &dyn Files {
+        &*self.files
     }
 }

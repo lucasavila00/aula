@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
 
-use aula_build::Program;
+use aula_build::{Disk, Program};
 use support::host;
 
 /// The files in `folder`, by their name.
@@ -45,9 +45,8 @@ fn the_voices_speak_as_in_node() {
         memory: 2 << 30,
         time: Duration::from_secs(120),
     };
-    let out = out.canonicalize().expect("the folder is there");
     let args = ["files", "isolate"].map(|name| out.join(name).display().to_string());
-    let (host, output) = host(&[&out]);
+    let (host, output) = host(Disk);
     let code = program.run(&args, host).unwrap_or_else(|error| panic!("{error}"));
     assert_eq!(code, 0, "{}", output.stderr.borrow());
 
