@@ -11,13 +11,11 @@ import { join } from "node:path";
 
 import { expect, test } from "vitest";
 
-import type { BuildBuilt } from "aula-cloud-core";
-
-import { keptSite, siteId, storeSite, type StorePartSession } from "../src/upload.ts";
+import { keptSite, siteId, type SiteBuild, storeSite, type StorePartSession } from "../src/upload.ts";
 import { bindingsOf, clockAt, NOW } from "./capabilities.ts";
 
 /** The metadata file of a build of one video, `v`. */
-const metadata: BuildBuilt = {
+const metadata: SiteBuild = {
   contract: 1,
   aula: "1.2.3",
   result: "built",
@@ -31,7 +29,7 @@ const metadata: BuildBuilt = {
       description: null,
       chapters: 1,
       page: "v/",
-      thumbnail: null,
+      thumbnail: "v-3f9a1c2b.png",
     },
   ],
   npm: { id: "0".repeat(64), lite: "lite.html" },

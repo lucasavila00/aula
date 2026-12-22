@@ -53,7 +53,7 @@ const ICON_BUTTON =
 const MENU_ROW = "min-h-9 gap-3 px-3 text-[14px] leading-5";
 /** A row of the sheet: 48 px, the full width of the sheet. */
 const SHEET_ROW =
-  "flex min-h-12 w-full cursor-pointer items-center gap-3 border-0 bg-transparent p-0 text-left text-[16px] leading-6 no-underline [font:inherit]";
+  "flex min-h-12 w-full cursor-pointer items-center gap-3 border-0 bg-transparent p-0 text-left text-[16px] leading-6 no-underline [font-family:inherit]";
 /** The text of the "Switch project" label, in the menu and in the sheet. */
 const GROUP_LABEL = "text-[12px] leading-4 font-medium text-kumo-subtle";
 

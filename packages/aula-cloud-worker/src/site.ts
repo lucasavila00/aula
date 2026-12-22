@@ -19,6 +19,12 @@ export interface SiteTarFile {
   readonly type: string;
 }
 
+/** A video of a site: what the metadata file said, with the name of its thumbnail in R2
+ * (`<video>-<hash>.png`) in place of the path in the Container. */
+export interface StoredVideo extends BuildVideo {
+  readonly thumbnail: string;
+}
+
 /** What sites/<id>.json keeps: the contract and the aula of its build, what the site lists, its
  * videos, the id of its player (npm/<id>.json) and the path of its lite page in it,
  * and its files. */
@@ -26,7 +32,7 @@ export interface SiteRecord {
   readonly contract: number;
   readonly aula: string;
   readonly site: BuildSite;
-  readonly videos: readonly BuildVideo[];
+  readonly videos: readonly StoredVideo[];
   readonly player: string;
   readonly lite: string;
   readonly files: Readonly<Record<string, SiteTarFile>>;
