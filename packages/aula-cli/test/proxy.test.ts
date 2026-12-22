@@ -29,7 +29,7 @@ async function installed(programs: Readonly<Record<string, string>>) {
   }
   const PATH = [at("path"), path.dirname(process.execPath), "/usr/bin", "/bin"].join(path.delimiter);
   const start = (...args: string[]) => spawn(at("aula"), args, { cwd: temp.path, env: { PATH, ANSWER: "42" } });
-  const run = async (args: string[], input = "") => {
+  const run = async (args: string[], input: string) => {
     const child = start(...args);
     child.stdin.end(input);
     let stdout = "";
@@ -79,12 +79,12 @@ test("the program is the process of the command: it gets each signal", async () 
 
 test("with no program of its version, the package says where it is and exits with 1", async () => {
   await using aula = await installed({ "aula-1.2.4": "echo another version" });
-  expect(await aula.run(["install"])).toEqual({ code: 1, stdout: "", stderr: text });
+  expect(await aula.run(["install"], "")).toEqual({ code: 1, stdout: "", stderr: text });
 });
 
 test("a program of another commit is refused", async () => {
   await using aula = await installed({ "aula-1.2.3": "echo another" });
-  expect(await aula.run(["check"])).toEqual({
+  expect(await aula.run(["check"], "")).toEqual({
     code: 1,
     stdout: "",
     stderr: `The aula-1.2.3 on PATH is the build of commit another, not of ${COMMIT}.\n${text}`,

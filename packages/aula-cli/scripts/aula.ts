@@ -9,4 +9,4 @@ if (!existsSync(program)) {
   console.error(`${program} is not there: run \`pnpm build:aula\``);
   process.exit(1);
 }
-process.execve(program, [program, ...process.argv.slice(2)]);
+process.execve?.(program, [program, ...process.argv.slice(2)]);

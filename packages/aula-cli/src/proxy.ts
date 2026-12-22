@@ -33,6 +33,10 @@ ${file}`);
 }
 
 if (process.platform === "win32") missing();
+if (process.execve == null) {
+  console.error("aula needs Node 26 or later");
+  process.exit(1);
+}
 // A program that is not on PATH, or that this system cannot run, gives no output.
 const found = spawnSync(program, ["--commit"], { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] });
 if (found.status !== 0) missing();
