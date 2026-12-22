@@ -1,7 +1,7 @@
 // The commands of aula with no Node (`run(args, host)`) are the commands of the Node CLI: this runs each
 // command line on a host and in Node, and compares stdout, stderr, the exit code and the files. The host
-// is a program: `<host> <package> <arg> …` is `aula <arg> …`. bare.test.ts gives the host in Node
-// (host.ts), and the tests of crates/aula-build give theirs: `node commands.ts <host>`.
+// is a command: `<host> <arg> …` is `aula <arg> …`. bare.test.ts gives the host in Node (host.ts), and
+// the tests of crates/aula-cli give the aula program: `node commands.ts <program>`.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -11,8 +11,6 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { assetCache } from "aula-voice/node";
-
-import { writeBare } from "../../../scripts/build-bare.ts";
 
 /** A program and its first arguments. */
 type Command = readonly [string, ...string[]];
@@ -66,7 +64,6 @@ export async function compareCommands(host: Command): Promise<void> {
   const at = (name: string): string => path.join(work.path, name);
   const good = await repositoryIn(at("good"), false);
   const broken = await repositoryIn(at("broken"), true);
-  await writeBare(at("package"));
   const out = at("out");
 
   const ran = async (
@@ -89,8 +86,10 @@ export async function compareCommands(host: Command): Promise<void> {
   const inNode = (args: readonly string[], cwd: string, input: string) =>
     ran([process.execPath, CLI, ...args], cwd, input, {});
   const inBare = (args: readonly string[], cwd: string, input: string) =>
-    ran([...host, at("package"), ...args], cwd, input, {
+    ran([...host, ...args], cwd, input, {
       AULA_CACHE: at("cache"),
+      // A folder that is not there: the host finds no Node.
+      PATH: at("no-programs"),
     });
 
   // The first command of the CLI puts the files of the voice in the asset cache.
@@ -148,7 +147,7 @@ export async function compareCommands(host: Command): Promise<void> {
 
 if (import.meta.main) {
   const [host] = process.argv.slice(2);
-  if (host == null) throw new Error("usage: node commands.ts <host>");
+  if (host == null) throw new Error("usage: node commands.ts <program>");
   await compareCommands([host]);
   console.log("each command gives the output, the files and the exit code of the Node CLI");
 }

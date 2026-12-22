@@ -114,7 +114,7 @@
       "entry": [
         "src/pool-worker.ts",
         // The commands with no Node: scripts/build-bare.ts bundles these by their paths, and
-        // bare.test.ts starts the host of the test. The tests of crates/aula-build run commands.ts.
+        // bare.test.ts starts the host of the test. The tests of crates/aula-cli run commands.ts.
         "src/bare/{run,globals,node-url,node-worker-threads}.ts",
         "test/fixtures/bare/{host,commands}.ts",
         "src/*-task.ts",

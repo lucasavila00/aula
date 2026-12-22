@@ -1,0 +1,26 @@
+//! The commands of the `aula` program give the output, the files and the exit codes of the Node CLI.
+
+use std::path::Path;
+use std::process::Command;
+
+#[test]
+fn the_commands_are_those_of_the_node_cli() {
+    let commands = "../../packages/aula-cli/test/fixtures/bare/commands.ts";
+    let compared = Command::new("node")
+        .arg(Path::new(env!("CARGO_MANIFEST_DIR")).join(commands))
+        .arg(env!("CARGO_BIN_EXE_aula"))
+        .status()
+        .expect("node is on PATH");
+    assert!(compared.success(), "a command differs: the output above names it");
+}
+
+#[test]
+fn the_commit_is_that_of_the_checkout() {
+    let text = |command: &mut Command| {
+        let output = command.output().expect("the program runs");
+        assert!(output.status.success());
+        String::from_utf8(output.stdout).expect("a text")
+    };
+    let head = text(Command::new("git").args(["rev-parse", "HEAD"]));
+    assert_eq!(text(Command::new(env!("CARGO_BIN_EXE_aula")).arg("--commit")), head);
+}

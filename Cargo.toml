@@ -11,6 +11,7 @@
 # (text -> phonemes), aula-voice-tts (the narrator's inference engine: tokens -> audio),
 # aula-engine (the engine component), aula-cloud (the cloud component: what the aula-cloud
 # Worker needs of the engine), aula-build (the build host: V8 that runs the build of a release),
+# aula-cli (the aula program: the commands and the files of a release in one executable file),
 # aula-git-server (the git server of aula-cloud, a native library).
 [workspace]
 resolver = "3"
@@ -25,6 +26,7 @@ license = "MIT"
 
 [workspace.dependencies]
 aula-bench = { path = "crates/aula-bench" }
+aula-build = { path = "crates/aula-build" }
 aula-cdn = { path = "crates/aula-cdn" }
 aula-mobject = { path = "crates/aula-mobject" }
 aula-diagnostic = { path = "crates/aula-diagnostic" }
