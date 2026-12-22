@@ -340,7 +340,7 @@ const playerAulaOf = (player: string): string =>
   new RegExp(`^${MEDIA}/aula-npm/(\\d+\\.\\d+\\.\\d+)/lite-[0-9a-f]{8}\\.html$`).exec(player)?.[1] ?? "";
 
 /** Writes the package-lock.json of the package.json in `repository`, from the npm registry `registry`. */
-const lock = (repository: string, registry: string) =>
+const writeLock = (repository: string, registry: string) =>
   // Not `run`: the fake registry answers from this process.
   promisify(execFile)("npm", ["install", "--package-lock-only", "--no-audit", "--no-fund", "--registry", registry], {
     cwd: repository,
@@ -384,7 +384,7 @@ async function testRepository(
   };
   await writeFile(join(repository, "package.json"), JSON.stringify(manifest, null, 2) + "\n");
   await writeFile(join(repository, ".gitignore"), "node_modules/\n");
-  await lock(repository, cloud.npm.url);
+  await writeLock(repository, cloud.npm.url);
   // A file of 2 MiB that does not compress: a push over 1 MiB.
   await writeFile(join(repository, "recording.bin"), randomBytes(2 * 1024 * 1024));
   return repository;
@@ -1090,7 +1090,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await cloud.npm.publish(await cloud.otherCli(cliManifest, version), npmVersion);
       await branch(name, base, async () => {
         await edit("package.json", `"@beff/aula-cli": "${VERSION}"`, `"@beff/aula-cli": "${npmVersion}"`);
-        await lock(work, cloud.npm.url);
+        await writeLock(work, cloud.npm.url);
       });
     }
     await branch("local-initial", base, () => edit("theme.ts", voice.id, "aula/george"));

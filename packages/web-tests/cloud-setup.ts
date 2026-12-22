@@ -19,7 +19,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { once } from "node:events";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { copyFile, cp, mkdir, mkdtempDisposable, readFile, rename, writeFile } from "node:fs/promises";
-import { createServer, type Server } from "node:http";
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import process from "node:process";
@@ -307,14 +307,14 @@ export async function installImage(
   ];
   const env = { ...process.env, OIDC_CLIENT_SECRET: CLIENT_SECRET };
   // `docker run` gives the container the signal that stops it.
-  const run = () =>
+  const container = () =>
     started("docker", ["run", ...options, ...mounts, "aula-cloud"], { env }, "aula-cloud is ready", () => undefined);
   let running: Running | null | undefined;
   let before = "";
   return {
     state: volumesState(data, builds),
     start: async () => {
-      running = await run();
+      running = await container();
       return logged(
         {
           log: () => before + (running?.log() ?? ""),
@@ -335,7 +335,7 @@ export async function installImage(
       mounts.push("-v", `${join(app, "app.json")}:${about}:ro`);
       await running?.[Symbol.asyncDispose]();
       before += running?.log() ?? "";
-      running = await run();
+      running = await container();
     },
     [Symbol.asyncDispose]: () => Promise.resolve(),
   };
@@ -352,19 +352,18 @@ async function speechServer(): Promise<{
   const phonon = await started(program, ["127.0.0.1:0", ASSETS], {}, "listening on ", () => undefined);
   const origin = /listening on (\S+)/.exec(phonon.output)?.[1] ?? "";
   const calls: SpeechCall[] = [];
-  const server = createServer((request, response) => {
-    void (async () => {
-      const text = await textOf(request);
-      calls.push({ voice: `cloud-${new URL(request.url ?? "", origin).searchParams.get("voice") ?? ""}`, text });
-      if (UNSPOKEN.test(text)) {
-        response.writeHead(500).end(`the dev AI fails the text "${text}"`);
-        return;
-      }
-      const answer = await fetch(`${origin}${request.url ?? ""}`, { method: request.method ?? "GET", body: text });
-      response.writeHead(answer.status, { "Content-Type": answer.headers.get("content-type") ?? "text/plain" });
-      response.end(Buffer.from(await answer.arrayBuffer()));
-    })();
-  });
+  const speak = async (request: IncomingMessage, response: ServerResponse) => {
+    const text = await textOf(request);
+    calls.push({ voice: `cloud-${new URL(request.url ?? "", origin).searchParams.get("voice") ?? ""}`, text });
+    if (UNSPOKEN.test(text)) {
+      response.writeHead(500).end(`the dev AI fails the text "${text}"`);
+      return;
+    }
+    const answer = await fetch(`${origin}${request.url ?? ""}`, { method: request.method ?? "GET", body: text });
+    response.writeHead(answer.status, { "Content-Type": answer.headers.get("content-type") ?? "text/plain" });
+    response.end(Buffer.from(await answer.arrayBuffer()));
+  };
+  const server = createServer((request, response) => void speak(request, response));
   const { url, [Symbol.asyncDispose]: close } = await listening(server);
   return {
     url,
