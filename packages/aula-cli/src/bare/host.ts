@@ -30,7 +30,7 @@ export interface HostFs {
 /** The answer of a server. */
 export interface HostResponse {
   readonly status: number;
-  /** The headers that came, by their names in lowercase. */
+  /** The headers that came, by their names in lowercase, `content-encoding` too. */
   readonly headers: Readonly<Record<string, string>>;
   /** The whole body, with no content encoding (gzip) left on it. */
   readonly body: Uint8Array;
