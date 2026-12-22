@@ -28,14 +28,17 @@ import badTitle from "./bad-title.ts";
 import errors from "./index.ts";
 import { theme } from "./theme.ts";
 import { resolvedVideo } from "../../test-inputs.ts";
+import type { RepositoryModulesCapability } from "../../../src/capabilities.ts";
+import { nodeModules } from "../../../src/node-modules.ts";
 
 let printed: string[] = [];
 const tested = await nodeEngine();
 const capabilities = Capabilities.create<
-  AssetsCapability | FsCapability | RunStorageCapability | LogCapability | TexCapability
+  AssetsCapability | FsCapability | RepositoryModulesCapability | RunStorageCapability | LogCapability | TexCapability
 >({
   ...tested,
   fs: { ...fs, existsSync, statSync, readFileSync },
+  repositoryModules: nodeModules,
   log: {
     out: (line) => void printed.push(line),
     write: () => undefined,

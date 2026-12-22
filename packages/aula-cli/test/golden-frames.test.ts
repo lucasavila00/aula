@@ -29,20 +29,26 @@ import { fixtureVideo } from "./repository-video.ts";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
-import { render } from "../src/generated/aula-render.js";
+import { getRendererMemoized } from "../src/renderer.ts";
 import { testFs } from "./fixtures/capabilities.ts";
 import { type Bitmap, decodePng, encodePng } from "./png.ts";
 import { nodeEngine } from "@beff/aula/node";
+import type { RepositoryModulesCapability } from "../src/capabilities.ts";
+import { nodeModules } from "../src/node-modules.ts";
 
 /** The root bag of a test. */
 const tested = await nodeEngine();
+const render = await getRendererMemoized(tested);
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const GOLDEN = fileURLToPath(new URL("fixtures/golden-frames/", import.meta.url));
 const RESULTS = path.join(ROOT, "test-results/golden-frames");
-const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability>({
+const capabilities = Capabilities.create<
+  AssetsCapability | FsCapability | RepositoryModulesCapability | RunStorageCapability
+>({
   ...tested,
   fs: testFs,
+  repositoryModules: nodeModules,
 });
 
 /** `AULA_GOLDEN=update` writes the files again instead of comparing. */

@@ -32,7 +32,7 @@ import {
   type Video,
 } from "aula-engine";
 import { catalogLanguage, catalogVoice, resolveChapters, renderChapter, videoRun } from "@beff/aula";
-import type { EnvCapability, HostedFilesCapability } from "../src/capabilities.ts";
+import type { EnvCapability, HostedFilesCapability, RepositoryModulesCapability } from "../src/capabilities.ts";
 import type { ClockCapability, Http, HttpCapability, LogCapability } from "aula-engine/capability";
 import { type BuildBuilt, cueHash, Parsers as CloudParsers, readMetadata } from "aula-cloud-core";
 import type { NarratorCapability } from "aula-voice";
@@ -47,6 +47,7 @@ import { narrate } from "../src/cloud-narration.ts";
 import { buildSite, runBuild } from "../src/build.ts";
 import { withRepository } from "../src/workspace-load.ts";
 import { nodeEngine } from "@beff/aula/node";
+import { nodeModules } from "../src/node-modules.ts";
 
 /** The engine of the tests. */
 /** The root bag of a test. */
@@ -78,6 +79,7 @@ type SiteCapabilities =
   | RunStorageCapability
   | TexCapability
   | FsCapability
+  | RepositoryModulesCapability
   | HostedFilesCapability
   | LogCapability;
 
@@ -90,6 +92,7 @@ function capabilities(lines: string[], errLines?: string[] | null | undefined): 
   return Capabilities.create<SiteCapabilities>({
     ...tested,
     fs: testFs,
+    repositoryModules: nodeModules,
     hostedFiles: (files) => Promise.resolve(files.map((file) => new TextEncoder().encode(file.path))),
     log: lineLog(lines, errLines),
   });
@@ -1667,6 +1670,7 @@ type BuildCaps =
   | ClockCapability
   | EnvCapability
   | FsCapability
+  | RepositoryModulesCapability
   | HostedFilesCapability
   | HttpCapability
   | LogCapability
@@ -1695,6 +1699,7 @@ function commandCapabilities(
     clock,
     env: { variables: {}, temp: work, cores: 4, freeMemory: () => Number.POSITIVE_INFINITY },
     fs: testFs,
+    repositoryModules: nodeModules,
     hostedFiles: (files) => Promise.resolve(files.map((file) => new TextEncoder().encode(file.path))),
     log: collectingLog(lines, errLines),
     narrator: oneNarrator(fakeNarrator(2400)),

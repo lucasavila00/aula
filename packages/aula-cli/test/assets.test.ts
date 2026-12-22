@@ -57,6 +57,8 @@ import subfolderWritten from "./fixtures/assets/subfolder/index.ts";
 import titleLogoWritten from "./fixtures/assets/title-logo/index.ts";
 import { lazy, resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
+import type { RepositoryModulesCapability } from "../src/capabilities.ts";
+import { nodeModules } from "../src/node-modules.ts";
 
 /** The root bag of a test. */
 const tested = await nodeEngine();
@@ -71,9 +73,12 @@ const titleLogo = await resolvedVideo(titleLogoWritten);
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const FIXTURES = "packages/aula-cli/test/fixtures/assets";
-const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
+const capabilities = Capabilities.create<
+  AssetsCapability | FsCapability | RepositoryModulesCapability | RunStorageCapability | TexCapability
+>({
   ...tested,
   fs: testFs,
+  repositoryModules: nodeModules,
 });
 const disk: Host = host(capabilities, ROOT);
 

@@ -35,15 +35,20 @@ import type { FsCapability } from "aula-voice/node";
 import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
 import { fixtureVideo } from "./fixture-video.ts";
+import type { RepositoryModulesCapability } from "../../aula-cli/src/capabilities.ts";
+import { nodeModules } from "../../aula-cli/src/node-modules.ts";
 
 /** The root bag of a test. */
 const tested = await nodeEngine();
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url)).replace(/\/$/, "");
 const FIXTURE = "fixtures/video-lexicon";
-const DISK = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
+const DISK = Capabilities.create<
+  AssetsCapability | FsCapability | RepositoryModulesCapability | RunStorageCapability | TexCapability
+>({
   ...tested,
   fs: { ...fs, existsSync, statSync, readFileSync },
+  repositoryModules: nodeModules,
 });
 
 /** The cues of the CLI's script. */

@@ -3,7 +3,6 @@
 // (`AulaVideo` in @beff/aula: its id, its title, its theme and its chapters in order) or a
 // series (`AulaSeries`: its videos, in order) or a library (`AulaLibrary`: its series, in order).
 
-import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -84,12 +83,8 @@ export function getDeclaredRepositoryMemoized(
 function gluePaths(): string[] {
   const here = fileURLToPath(import.meta.url);
   const dir = path.dirname(here);
-  const out = [here, `${dir}${path.sep}`];
-  for (const name of ["aula-engine", "aula"] as const) {
-    const root = path.resolve(dir, "..", "..", name);
-    if (existsSync(path.join(root, "package.json"))) out.push(`${root}${path.sep}`);
-  }
-  return out;
+  const packages = here.endsWith(".ts") ? ["aula-engine", "aula"] : [];
+  return [here, `${dir}${path.sep}`, ...packages.map((name) => `${path.resolve(dir, "..", "..", name)}${path.sep}`)];
 }
 
 const GLUE = gluePaths();

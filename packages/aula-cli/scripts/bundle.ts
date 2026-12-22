@@ -62,7 +62,7 @@ await esbuild.stop();
 const copy = (from: string, to: string): void => {
   cpSync(join(PACKAGE, from), join(DIST, to), { recursive: true });
 };
-// The renderer component (jco output) reads its core wasm files next to the module.
+// The core wasm files of the renderer component (src/renderer.ts), next to its module.
 for (const name of readdirSync(join(PACKAGE, "src/generated"))) {
   if (name.endsWith(".wasm")) copy(join("src/generated", name), join("src", name));
 }
