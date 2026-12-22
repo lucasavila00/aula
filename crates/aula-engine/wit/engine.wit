@@ -2425,7 +2425,8 @@ interface music {
 interface site {
   use types.{diagnostic, narration-language};
   /// A file that aula loads from a host, as it is pinned: its host (the base URL of its CDN folder
-  /// on the host, which ends with `/`), its name on the host, its size and its SHA-256.
+  /// on the host, which ends with `/`), its name on the host (with the hash of its content), its size
+  /// and its SHA-256.
   record pinned-file { host: string, name: string, bytes: u32, sha256: string }
   /// The duck of each instrument of a bed under speech and clips, in decibels.
   record bed-ducks { pulse: f64, piano: f64, pad: f64, bass: f64 }
@@ -2449,7 +2450,7 @@ interface site {
   record music-track { id: string, instruments: list<music-instrument> }
   /// A hosted file where it is loaded from: `path` is `<sha256>/<name>` (its place in the asset
   /// cache), `url` is `<origin>/aula-cdn/<key>`, and `key` is its key on aula's CDN
-  /// (`<prefix><sha256>/<name>`, ADR 38); aula-cloud serves it at `aula-cdn/<key>`.
+  /// (`<prefix><name>`, ADR 38); aula-cloud serves it at `aula-cdn/<key>`.
   record hosted-file { path: string, url: string, key: string, bytes: u32, sha256: string }
   /// A video of a site: its id, the path of each of its views below its folder (`""` for the
   /// player, `"article/"`), and the name of the manifest of its bundle.
@@ -2867,4 +2868,7 @@ world cloud {
   export diff-snapshots: func(base: option<string>, head: string) -> result<string, diagnostic>;
   /// The `hosted-origin` of `site`: the origin of aula's host.
   export hosted-origin: func() -> string;
+  /// The SHA-256 of the file `key` of aula's CDN, in hex; none for a key that the manifest of this
+  /// release does not have.
+  export hosted-sha256: func(key: string) -> option<string>;
 }

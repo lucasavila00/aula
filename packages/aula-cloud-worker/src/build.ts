@@ -1117,7 +1117,7 @@ export class Hosted extends WorkerEntrypoint<Env> {
     const hosted = key != null && request.method === "GET" ? await readCdn(this.capabilities, key) : null;
     if (hosted == null) return new Response("the Container may only get aula's hosted files\n", { status: 403 });
     if ("refused" in hosted) return new Response(`${hosted.refused.message}\n`, { status: 404 });
-    return new Response(hosted.object.body);
+    return new Response(hosted.file.body);
   }
 }
 

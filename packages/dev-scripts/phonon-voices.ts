@@ -21,7 +21,7 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 
-/** A row of the manifest at `<prefix><sha256>/<file>`. */
+/** A row of the manifest at `<prefix><name>-<hash>.<ext>`; `file` is `<name>.<ext>`. */
 interface Row {
   key: string;
   sha256: string;
@@ -35,12 +35,13 @@ const rows: Row[] = readFileSync(`${ROOT}/crates/aula-cdn/hosted.tsv`, "utf8")
   .split("\n")
   .slice(1)
   .filter((line) => line.startsWith(CDN))
-  .map((line) => {
+  .flatMap((line) => {
     const [full = "", sha256 = "", , , , source = "", role = ""] = line.split("\t");
     const key = full.slice(CDN.length);
-    return { key, sha256, file: key.slice(key.lastIndexOf("/") + 1), source, role };
-  })
-  .filter((r) => r.key.endsWith(`/${r.sha256}/${r.file}`));
+    const name = key.slice(key.lastIndexOf("/") + 1);
+    const hash = `-${sha256.slice(0, 8)}.`;
+    return name.includes(hash) ? [{ key, sha256, file: name.replace(hash, "."), source, role }] : [];
+  });
 /** The row of the Phonon file `file`: of the Hugging Face repository `repo` when one is given. */
 const row = (file: string, repo?: string | null | undefined): Row => {
   const found = rows.find(
@@ -190,7 +191,7 @@ const LANGUAGES = [
 /** The weight file of aula-voice at `prefix` of the manifest: its row of the role `engine`. */
 const aulaVoice = (prefix: string): Row => {
   const found = rows.find(
-    (r) => r.role === "engine" && r.key.startsWith(prefix) && r.key.split("/").length === prefix.split("/").length + 1,
+    (r) => r.role === "engine" && r.key.startsWith(prefix) && r.key.split("/").length === prefix.split("/").length,
   );
   if (found == null) throw new Error(`hosted.tsv has no weight file at ${prefix}`);
   return found;

@@ -76,7 +76,14 @@ function olderEnglishWeights(): PinnedFile[] {
     .map((line) => line.split("\t"))
     .flatMap(([key = "", sha256 = "", bytes = ""]) =>
       key.startsWith(folder) && key.endsWith("/aula-voice.avw")
-        ? [{ host: `${HOSTED_ORIGIN}/${folder}`, name: "aula-voice.avw", bytes: Number(bytes), sha256 }]
+        ? [
+            {
+              host: `${HOSTED_ORIGIN}/${key.slice(0, key.lastIndexOf("/") + 1)}`,
+              name: "aula-voice.avw",
+              bytes: Number(bytes),
+              sha256,
+            },
+          ]
         : [],
     );
 }

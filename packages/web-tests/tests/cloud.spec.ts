@@ -244,8 +244,9 @@ async function hostPacked(local: LocalState, origin: string, packed: { aula: str
     const bytes = await readFile(path);
     const sha256 = createHash("sha256").update(bytes).digest("hex");
     if (name === "aula-cli") await local.r2Put(`dev/@beff/aula-cli/-/aula-cli-${VERSION}.tgz`, bytes);
-    await local.r2Put(`cdn/npm/${sha256}/${name}.tgz`, bytes);
-    hosted[name] = { path, url: `${origin}/${CDN_FOLDER}npm/${sha256}/${name}.tgz` };
+    const key = `npm/${name}-${sha256.slice(0, 8)}.tgz`;
+    await local.r2Put(`cdn/${key}`, bytes);
+    hosted[name] = { path, url: `${origin}/${CDN_FOLDER}${key}` };
   }
   return hosted;
 }
@@ -266,10 +267,10 @@ function weightsOfFixtures(): { url: string; sha256: string; name: string } {
   );
   const weights: unknown = Reflect.get(Object(data), "weights");
   const field = (key: string) => String(Reflect.get(Object(weights), key));
-  return { url: `${field("host")}${field("sha256")}/${field("name")}`, sha256: field("sha256"), name: field("name") };
+  return { url: `${field("host")}${field("name")}`, sha256: field("sha256"), name: field("name") };
 }
 
-/** The CDN keys (`<prefix><sha256>/<name>`) of the hosted files of the site of the fixtures: the
+/** The CDN keys of the hosted files of the site of the fixtures: the
  * test repositories name the same files (two of its videos, with `phonon/maeve`). */
 function hostedOfFixtures(): string[] {
   const list = fixtureSiteList();
@@ -294,11 +295,8 @@ function hostedPathsOfVoice(id: string): string[] {
   const files: unknown = Reflect.get(Object(voice), "files");
   return (Array.isArray(files) ? files : []).flatMap((file: unknown) => {
     const host: unknown = Reflect.get(Object(file), "host");
-    const sha256: unknown = Reflect.get(Object(file), "sha256");
     const name: unknown = Reflect.get(Object(file), "name");
-    return typeof host === "string" && typeof sha256 === "string" && typeof name === "string"
-      ? [`${new URL(host).pathname}${sha256}/${name}`]
-      : [];
+    return typeof host === "string" && typeof name === "string" ? [`${new URL(host).pathname}${name}`] : [];
   });
 }
 
@@ -419,8 +417,8 @@ async function http(method, url, hash) {
     ["GET", "https://registry.npmjs.org/left-pad"],
     ["PUT", "https://registry.npmjs.org/left-pad"],
     ["GET", "${HOSTED_ORIGIN}/"],
-    ["GET", "${HOSTED_ORIGIN}/aula-cdn/aula-voice/models/aula-voice/${"0".repeat(64)}/aula-voice.avw"],
-    ["GET", "${HOSTED_ORIGIN}/aula-voice/models/aula-voice/${"0".repeat(64)}/aula-voice.avw"],
+    ["GET", "${HOSTED_ORIGIN}/aula-cdn/aula-voice/models/aula-voice/aula-voice-${"0".repeat(8)}.avw"],
+    ["GET", "${HOSTED_ORIGIN}/aula-voice/models/aula-voice/aula-voice-${"0".repeat(8)}.avw"],
     ["GET", ${JSON.stringify(hosted)}, true],
     ["POST", "http://source/finance.git/git-receive-pack"],
   ]) {
@@ -599,8 +597,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
   // from the local fixture assets, so the browser never needs the external host.
   await page.context().route(`${HOSTED_ORIGIN}/**`, async (route) => {
     const path = new URL(route.request().url()).pathname;
-    const match = path.startsWith(`/${CDN_FOLDER}`) ? /\/([0-9a-f]{64})\/([^/]+)$/.exec(path) : null;
-    const file = match == null ? null : findHosted(`${match[1] ?? ""}/${match[2] ?? ""}`);
+    const file = findHosted(path);
     if (file == null) {
       await route.fulfill({
         status: 404,
@@ -1205,9 +1202,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     // A hosted file with other bytes fails the build before it passes, and R2 does not keep it.
     const zoey = await listed("finance", "zoey");
     expect(zoey).toContain("hosted files failed");
-    const wrong = new RegExp(
-      `${cloud.host.url}/${CDN_FOLDER}(\\S+/([0-9a-f]{64}/[^/\\s]+)) does not have its SHA-256`,
-    ).exec(zoey);
+    const wrong = new RegExp(`${cloud.host.url}/${CDN_FOLDER}(\\S+) does not have its SHA-256`).exec(zoey);
     expect(wrong, zoey).not.toBeNull();
     expect(await local.r2Has(`cdn/${wrong?.[1] ?? ""}`)).toBe(false);
     expect(zoey).not.toContain(APP);
@@ -1279,8 +1274,8 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       "GET https://registry.npmjs.org/left-pad 200",
       "PUT https://registry.npmjs.org/left-pad 403",
       `GET ${HOSTED_ORIGIN}/ 403`,
-      `GET ${HOSTED_ORIGIN}/aula-cdn/aula-voice/models/aula-voice/${"0".repeat(64)}/aula-voice.avw 404`,
-      `GET ${HOSTED_ORIGIN}/aula-voice/models/aula-voice/${"0".repeat(64)}/aula-voice.avw 403`,
+      `GET ${HOSTED_ORIGIN}/aula-cdn/aula-voice/models/aula-voice/aula-voice-${"0".repeat(8)}.avw 404`,
+      `GET ${HOSTED_ORIGIN}/aula-voice/models/aula-voice/aula-voice-${"0".repeat(8)}.avw 403`,
       `GET ${hostedUrl} 200 ${hostedSha256}`,
       "POST http://source/finance.git/git-receive-pack 403",
     ]) {
@@ -1346,7 +1341,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await plays(page);
     cue = (await cueRequest).url().split("/").pop() ?? "";
     page.off("request", ask);
-    expect(pageRequests.filter((url) => url.includes(hostedSha256))).toEqual([]);
+    expect(pageRequests.filter((url) => url.endsWith(`/${hostedName}`))).toEqual([]);
     // The video plays with no request to aula's host.
     expect(cloud.host.requests.length).toBe(hostRequests);
     // The built site serves a Range request of a file of its tar and a 404 for a missing path.
@@ -1481,7 +1476,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       expect(answer.status, `${origin}/aula-cdn/${weights}`).toBe(200);
       expect(answer.headers.get("access-control-allow-origin")).toBe("*");
       await answer.body?.cancel();
-      const missing = `${origin}/aula-cdn/aula-voice/models/aula-voice/${"0".repeat(64)}/aula-voice.avw`;
+      const missing = `${origin}/aula-cdn/aula-voice/models/aula-voice/aula-voice-${"0".repeat(8)}.avw`;
       expect((await fetch(missing)).status, missing).toBe(404);
     }
     // A changed token, an expired token and a token of another site get 403.
@@ -1706,10 +1701,10 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     // and the music stems.
     expect(log.requests.filter((url) => !url.startsWith(`${MEDIA}/`))).toEqual([]);
     expect(log.requests.some((url) => /\/aula-cue\/[0-9a-f]{64}$/.test(url))).toBe(true);
-    expect(log.requests.filter((url) => /\/[0-9a-f]{64}\/[\w-]+\.wav$/.test(url)).length).toBeGreaterThan(0);
+    expect(log.requests.filter((url) => /\/[\w-]+-[0-9a-f]{8}\.wav$/.test(url)).length).toBeGreaterThan(0);
     // No voice model file, and no chunk of the code that reads it.
     expect(
-      log.requests.filter((url) => url.includes(hostedSha256) || /\/assets\/weights-[\w-]+\.js$/.test(url)),
+      log.requests.filter((url) => url.endsWith(`/${hostedName}`) || /\/assets\/weights-[\w-]+\.js$/.test(url)),
     ).toEqual([]);
     expect(log.blocked).toEqual([]);
   });

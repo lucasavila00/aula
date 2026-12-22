@@ -38,9 +38,9 @@ const bagOf = (urls: string[], lines: string[]) =>
     },
   });
 
-/** How many of the fetched URLs end with `/${file}`. */
+/** How many of the fetched URLs are of the file `<name>-<hash>.<ext>`, given as `<name>.<ext>`. */
 const fetched = (urls: readonly string[], file: string): number =>
-  urls.filter((url) => url.endsWith(`/${file}`)).length;
+  urls.filter((url) => (url.split("/").pop() ?? "").replace(/-[0-9a-f]{8}(?=\.)/, "") === file).length;
 
 test("two voices at the same time fetch aula-voice.avw once, with no downloading line", async () => {
   await using _run = await videoRun(await nodeEngine());

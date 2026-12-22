@@ -97,7 +97,7 @@ A series that wants one look for its site gives `page` in the repository theme.
 | Path | What it has |
 | --- | --- |
 | `aula-npm/` | The player, `lite-<hash>.html` and the license texts: `third-party-licenses-<hash>.md` and the folder `third-party-licenses/`. The same files for each repository. |
-| `aula-cdn/<key>` | A copy of a CDN file. Only with `--copy-cdn`. The path is the key of aula's CDN. |
+| `aula-cdn/<key>` | A copy of a CDN file. Only with `--copy-cdn`. The path is the key of aula's CDN: `<prefix><name>-<hash>.<ext>`. |
 | `isolation-<hash>.js`, the pages, `site-<hash>.json`, `<video>/`, `llms.txt` | Always. |
 
 A `<hash>` is of the content of its file: new content has a new name, and the content of a name never changes. Only the pages and `llms.txt` have a fixed name.
@@ -126,7 +126,6 @@ The bundle of a video has these files:
 | The pages (`index.html`) and `llms.txt` | `no-cache` |
 | Each file with a `<hash>` in its name | a long `max-age`, with `immutable` |
 | `aula-npm/` | a long `max-age`, with `immutable` |
-| `aula-cdn/` | a long `max-age`, with `immutable` |
 
 ### Phonon voices on a static host
 

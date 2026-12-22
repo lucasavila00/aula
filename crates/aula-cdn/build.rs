@@ -1,11 +1,9 @@
-//! Reads `hosted.tsv`, the manifest of aula's host, into a table of the files that are at
-//! `aula-cdn/<prefix><sha256>/<name>`. The rows whose key starts with `aula-cdn/` are the files that a
-//! registry names; the older rows that stay in the manifest are checked too. It fails on a bad
+//! Reads `hosted.tsv`, the manifest of aula's host, into two tables: the files that a registry
+//! names (the rows of the role `engine` at `aula-cdn/<prefix><name>-<hash>.<ext>`, where the hash is
+//! the first 8 hex digits of the SHA-256 of the file), and the SHA-256 of each key. It fails on a bad
 //! manifest: a header that is not the one of `docs/adr/38-asset-host.md`, a row with another
 //! number of columns, a bad SHA-256, size or role, two rows with one key, rows that are not sorted
-//! by key, a row with the role `engine` whose key (without `aula-cdn/`) is not
-//! `<prefix><sha256>/<name>`, and two rows of the same set (the files of `aula-cdn/`, or the old
-//! rows) with one SHA-256.
+//! by key, and two files of the first table with one SHA-256.
 
 use std::collections::BTreeSet;
 use std::env;
@@ -14,8 +12,19 @@ use std::fs;
 use std::path::Path;
 
 const HEADER: &str = "key\tsha256\tbytes\ttype\tlicense\tsource\trole";
-/// The folder of the files that a registry names, and of the URL path of a CDN file.
+/// The folder of the files that aula loads, and of the URL path of a CDN file.
 const CDN: &str = "aula-cdn/";
+
+/// True when `name` is `<name>-<hash>.<ext>`, or `<name>-<hash>` for a file with no extension,
+/// where the hash is the first 8 digits of `sha256`.
+fn has_hash(name: &str, sha256: &str) -> bool {
+    let hash = format!("-{}", &sha256[..8]);
+    let stem = match name.rsplit_once('.') {
+        Some((stem, _)) if stem.ends_with(&hash) => stem,
+        _ => name,
+    };
+    stem.strip_suffix(&hash).is_some_and(|name| !name.is_empty())
+}
 
 fn main() {
     println!("cargo::rerun-if-changed=hosted.tsv");
@@ -26,12 +35,10 @@ fn main() {
         Some(HEADER),
         "hosted.tsv: the first line must be the header {HEADER:?}"
     );
-    let mut keys = BTreeSet::new();
     let mut named = BTreeSet::new();
-    let mut old_named = BTreeSet::new();
     let mut last = String::new();
-    let mut table = String::new();
-    let mut count = 0;
+    let (mut files, mut file_count) = (String::new(), 0);
+    let (mut keys, mut key_count) = (String::new(), 0);
     for (index, line) in lines.enumerate() {
         let at = format!("hosted.tsv line {}", index + 2);
         let columns: Vec<&str> = line.split('\t').collect();
@@ -53,44 +60,33 @@ fn main() {
             role == "engine" || role == "notice",
             "{at}: the role {role:?} is not engine or notice"
         );
-        assert!(keys.insert(key.to_owned()), "{at}: a second row of the key {key}");
-        assert!(key > last.as_str(), "{at}: the rows are not sorted by key");
+        assert!(key > last.as_str(), "{at}: the rows are not sorted by key, or two have one key");
         last = key.to_owned();
-        let (active, logical) = match key.strip_prefix(CDN) {
-            Some(logical) => (true, logical),
-            None => (false, key),
-        };
+        let Some(key) = key.strip_prefix(CDN) else { continue };
+        writeln!(keys, "    ({key:?}, {sha256:?}),").expect("write the table of the keys");
+        key_count += 1;
         let (folder, name) =
-            logical.rsplit_once('/').unwrap_or_else(|| panic!("{at}: the key {key} has no folder"));
-        match folder.strip_suffix(sha256).filter(|prefix| prefix.ends_with('/')) {
-            Some(prefix) => {
-                let names = if active { &mut named } else { &mut old_named };
-                assert!(
-                    names.insert(sha256.to_owned()),
-                    "{at}: a second row at {}<prefix>{sha256}/<name>",
-                    if active { CDN } else { "" }
-                );
-                if active {
-                    let engine = role == "engine";
-                    writeln!(
-                        table,
-                        "    Row {{ pin: Pin {{ prefix: {prefix:?}, name: {name:?}, bytes: {bytes}, sha256: {sha256:?} }}, engine: {engine} }},"
-                    )
-                    .expect("write the table");
-                    count += 1;
-                }
-            }
-            None => assert_eq!(
-                role, "notice",
-                "{at}: a row of the role engine is at <prefix><sha256>/<name>"
-            ),
+            key.rsplit_once('/').unwrap_or_else(|| panic!("{at}: the key {key} has no folder"));
+        if role == "engine" && has_hash(name, sha256) {
+            assert!(named.insert(sha256.to_owned()), "{at}: a second file of the SHA-256 {sha256}");
+            let prefix = format!("{folder}/");
+            writeln!(
+                files,
+                "    Pin {{ prefix: {prefix:?}, name: {name:?}, bytes: {bytes}, sha256: {sha256:?} }},"
+            )
+            .expect("write the table of the files");
+            file_count += 1;
         }
     }
     let out = Path::new(&env::var("OUT_DIR").expect("OUT_DIR")).join("hosted.rs");
     fs::write(
         out,
         format!(
-            "/// The active files of the manifest, at `aula-cdn/<prefix><sha256>/<name>`.\npub const HOSTED: [Row; {count}] = [\n{table}];\n"
+            "/// The files that a registry names: the rows of the role `engine` at\n\
+             /// `aula-cdn/<prefix><name>-<hash>.<ext>`.\n\
+             pub const HOSTED: [Pin; {file_count}] = [\n{files}];\n\n\
+             /// The key and the SHA-256 of each row at `aula-cdn/<key>`, sorted by key.\n\
+             static KEYS: [(&str, &str); {key_count}] = [\n{keys}];\n"
         ),
     )
     .expect("write hosted.rs");

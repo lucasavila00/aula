@@ -1,9 +1,9 @@
 // aula-voice in Node, for the aula command, with the parts that need Node:
 // - The asset cache: the first use downloads each pinned file from its host into the cache
-//   (`<cache>/<sha256>/<file>`, the layout of the hosts) and checks its SHA-256. A file gets its
+//   (`<cache>/<sha256>/<file>`, with the full SHA-256) and checks its SHA-256. A file gets its
 //   place only after that check, so a file at its place is not hashed again. `hostedBytes` is the
 //   `assets.hosted` of each Node entry. With `cloud` (the `cloud` field of the root's aula.json),
-//   each file comes from that aula-cloud install, at the same path.
+//   each file comes from that aula-cloud install, at the same key.
 // - The token path of `aula tokens` (`tokenBatches` of the engine).
 // - `requirePhonon`: the `phonon` of each Node entry, the one-thread build of the Phonon runtime.
 // - The checks of the files of a voice (`checkVoiceFiles`): `aula` reports a file that cannot be had
@@ -174,8 +174,8 @@ async function download(
 export const assetCache = (env: Readonly<Record<string, string | undefined | null>>, home: string): string =>
   env["AULA_CACHE"] ?? path.join(home, ".cache/aula/assets");
 
-/** The place of `file` in the asset cache `cache`: `<cache>/<sha256>/<file>`, the path of the file
- * on its host (`hostedFiles` of the engine's `site`). */
+/** The place of `file` in the asset cache `cache`: `<cache>/<sha256>/<file>`, with the full
+ * SHA-256 (`path` of `hostedFiles` of the engine's `site`). */
 export const cachedAsset = (cache: string, file: Pick<HostedFile, "path">): string => path.join(cache, file.path);
 
 /** The bytes of `file`, kept in the asset cache `cache`: downloaded from its URL only when it is

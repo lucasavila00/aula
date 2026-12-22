@@ -20,7 +20,7 @@
 //! and writes the summary line of `aula build`. The id of a video or of a series is percent-encoded
 //! in a URL as `encodeURIComponent` does, and stays as written in the name of a file. A hosted
 //! file (a weight file of a voice, a stem of the music, a file of a tagger) is at
-//! `<origin>/aula-cdn/<key>` on its origin (`key` is `<prefix><sha256>/<name>`), so its URL never
+//! `<origin>/aula-cdn/<key>` on its origin (`key` is `<prefix><name>-<hash>.<ext>`), so its URL never
 //! changes and a copy kept by its URL cannot be old. Each file of aula's host is a row of the
 //! manifest of `aula-cdn`, which has the origin of the host. No drawing code.
 
@@ -52,7 +52,8 @@ pub const SITE_NPM: &str = "aula-npm/";
 pub const SITE_CDN: &str = "aula-cdn/";
 
 /// A file that aula loads from a host, as it is pinned: its host (the base URL of its CDN folder
-/// on the host, which ends with `/`), its name on the host, its size and its SHA-256.
+/// on the host, which ends with `/`), its name on the host (with the hash of its content), its size
+/// and its SHA-256.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PinnedFile {
     /// The base URL of its CDN folder on the host.
@@ -67,7 +68,7 @@ pub struct PinnedFile {
 
 /// A hosted file where it is loaded from: `path` is `<sha256>/<name>` (its place in the asset
 /// cache), `url` is `<origin>/aula-cdn/<key>` (ADR 38), and `key` is its key on aula's host
-/// (`<prefix><sha256>/<name>`). A site copies the file to `aula-cdn/<key>` and aula-cloud serves
+/// (`<prefix><name>`, where the name has the hash of the content). A site copies the file to `aula-cdn/<key>` and aula-cloud serves
 /// it at `aula-cdn/<key>`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct HostedFile {
@@ -75,7 +76,7 @@ pub struct HostedFile {
     pub path: String,
     /// `<origin>/aula-cdn/<key>`.
     pub url: String,
-    /// Its key on aula's host (ADR 38): `<prefix><sha256>/<name>`.
+    /// Its key on aula's host (ADR 38): `<prefix><name>`.
     pub key: String,
     /// Its size in bytes.
     pub bytes: u32,
@@ -85,19 +86,18 @@ pub struct HostedFile {
 
 /// `file` at `<origin>/aula-cdn/<key>`, the one URL shape of a CDN file: `origin` is the `cloud`
 /// (the `cloud` field of `aula.json`) when one is given, else the origin of `file.host`; `key` is
-/// `<prefix><sha256>/<name>`, where the prefix is the path of `file.host` in `aula-cdn/`. The
+/// `<prefix><name>`, where the prefix is the path of `file.host` in `aula-cdn/`. The
 /// aula-cloud install gets a file that it does not have from the same path on aula's host.
 pub fn hosted_file(file: &PinnedFile, cloud: Option<&str>) -> HostedFile {
-    let path = format!("{}/{}", file.sha256, file.name);
     let host_path = host_path(&file.host);
     let in_origin = host_path.strip_prefix('/').unwrap_or(host_path);
     let prefix = in_origin.strip_prefix(SITE_CDN).unwrap_or(in_origin);
-    let key = format!("{prefix}{path}");
+    let key = format!("{prefix}{}", file.name);
     let origin = cloud.unwrap_or_else(|| host_origin(&file.host));
     HostedFile {
         url: format!("{origin}/{SITE_CDN}{key}"),
         key,
-        path,
+        path: format!("{}/{}", file.sha256, file.name),
         bytes: file.bytes,
         sha256: file.sha256.clone(),
     }
@@ -385,12 +385,11 @@ mod tests {
     }
 
     #[test]
-    fn a_hosted_file_of_each_kind_is_at_its_sha256_in_the_cdn_folder_of_its_origin_or_in_the_site()
-    {
+    fn a_hosted_file_of_each_kind_is_at_its_name_in_the_cdn_folder_of_its_origin_or_in_the_site() {
         let hosted = vec![
-            pinned("https://voice.example/aula-cdn/v1/", "aula-voice.avw"),
-            pinned("https://music.example/aula-cdn/", "major-125/a/bass.wav"),
-            pinned("https://models.example/aula-cdn/spacy/", "tagger_pt.bin"),
+            pinned("https://voice.example/aula-cdn/v1/", "aula-voice-ab12.avw"),
+            pinned("https://music.example/aula-cdn/", "major-125-bass-ab12.wav"),
+            pinned("https://models.example/aula-cdn/spacy/", "tagger_pt-ab12.bin"),
         ];
         let public = SiteOptions {
             series: vec![],
@@ -403,21 +402,21 @@ mod tests {
         assert_eq!(
             urls,
             vec![
-                "https://voice.example/aula-cdn/v1/ab12/aula-voice.avw",
-                "https://music.example/aula-cdn/ab12/major-125/a/bass.wav",
-                "https://models.example/aula-cdn/spacy/ab12/tagger_pt.bin",
+                "https://voice.example/aula-cdn/v1/aula-voice-ab12.avw",
+                "https://music.example/aula-cdn/major-125-bass-ab12.wav",
+                "https://models.example/aula-cdn/spacy/tagger_pt-ab12.bin",
             ]
         );
         let cloud = SiteOptions { cloud: Some("https://videos.example".into()), ..public.clone() };
         let files = site_paths(&[], &cloud).hosted;
-        assert_eq!(files[0].url, "https://videos.example/aula-cdn/v1/ab12/aula-voice.avw");
-        assert_eq!(files[1].url, "https://videos.example/aula-cdn/ab12/major-125/a/bass.wav");
-        assert_eq!(files[2].url, "https://videos.example/aula-cdn/spacy/ab12/tagger_pt.bin");
+        assert_eq!(files[0].url, "https://videos.example/aula-cdn/v1/aula-voice-ab12.avw");
+        assert_eq!(files[1].url, "https://videos.example/aula-cdn/major-125-bass-ab12.wav");
+        assert_eq!(files[2].url, "https://videos.example/aula-cdn/spacy/tagger_pt-ab12.bin");
         let local = SiteOptions { local_assets: true, ..cloud };
         let files = site_paths(&[], &local).hosted;
-        assert_eq!(files[0].url, "aula-cdn/v1/ab12/aula-voice.avw");
-        assert_eq!(files[0].path, "ab12/aula-voice.avw");
-        assert_eq!(files[0].key, "v1/ab12/aula-voice.avw");
+        assert_eq!(files[0].url, "aula-cdn/v1/aula-voice-ab12.avw");
+        assert_eq!(files[0].path, "ab12/aula-voice-ab12.avw");
+        assert_eq!(files[0].key, "v1/aula-voice-ab12.avw");
         assert_eq!((files[1].bytes, files[1].sha256.as_str()), (3, "ab12"));
     }
 }
