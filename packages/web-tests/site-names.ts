@@ -1,10 +1,32 @@
 // The names of the files of a site as a page finds them: each name has the hash of the content of its
 // file, so a test reads it from the file that names it.
+import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { FIXTURES_SITE } from "./sites.ts";
+
+/** The built page of the CLI: each site has its files. */
+const PLAYER = fileURLToPath(new URL("../aula-cli/web/site/", import.meta.url));
+
+/** A file of the manifest: a chunk has a name. */
+interface ManifestChunk {
+  name?: string | null | undefined;
+  file: string;
+  isEntry?: boolean | null | undefined;
+  isDynamicEntry?: boolean | null | undefined;
+}
+
+/** The path in a site of the player's chunk `name` (`pool-worker`), from the manifest of its build. */
+export function playerChunk(name: string): string {
+  const manifest: Record<string, ManifestChunk> = JSON.parse(readFileSync(join(PLAYER, ".vite/manifest.json"), "utf8"));
+  const chunk = Object.values(manifest).find(
+    (one) => one.name === name && (one.isEntry === true || one.isDynamicEntry === true),
+  );
+  if (chunk == null) throw new Error(`the build of the player has no chunk ${name}`);
+  return `aula-npm/${chunk.file}`;
+}
 
 /** Gets the text at a URL. */
 type Get = (url: string) => Promise<string>;

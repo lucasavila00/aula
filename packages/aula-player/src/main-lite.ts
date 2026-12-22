@@ -147,8 +147,8 @@ const platform = window as unknown as Platform;
 const app = await createApp(platform, {
   page: "lite",
   files: { files: () => files },
-  // A worker of the pool: the entry chunk `assets/<id>/pool-worker.js`, beside this file's chunk.
-  worker: new URL(/* @vite-ignore */ "./pool-worker.js", import.meta.url),
+  // A worker of the pool: the entry chunk `pool-worker` (vite.ts).
+  worker: new URL(/* @vite-ignore */ AULA_FILE_POOL_WORKER, import.meta.url),
   // A classic `blob:` worker that imports the worker of the pool with `import()`. Chromium fails a
   // module worker from a `blob:` URL of an opaque origin before it runs; the CSP of Claude has no
   // `data:` in `worker-src`. The pool sends a task only after the worker says it is ready. An

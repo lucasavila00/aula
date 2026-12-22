@@ -93,9 +93,7 @@ export type PageEntry = EntryParts & ({ page: "full"; weights: ReadWeights } | {
 interface EntryParts {
   /** The files of the site. */
   files: FilesModule;
-  /** The URL of a worker of the pool: the entry chunk `assets/<id>/pool-worker.js` (vite.ts),
-   * beside the entry file's chunk. This file's code is in a shared chunk in `assets/`, so the
-   * entry file gives the URL. */
+  /** The URL of a worker of the pool: the entry chunk `pool-worker` (vite.ts). */
   worker: URL;
   /** Starts the worker at `url` (a module worker), named `name` in the browser's tools. */
   startWorker(url: URL, name: string): Worker;
@@ -193,7 +191,7 @@ export async function createApp(platform: Platform, entry: PageEntry): Promise<A
     ),
     thread: {
       start: (name) => entry.startWorker(entry.worker, name),
-      folder: new URL("./", entry.worker).href,
+      script: entry.worker.href,
       cores: platform.navigator.hardwareConcurrency,
       memory: platform.navigator.deviceMemory,
     },

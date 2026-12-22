@@ -182,15 +182,16 @@ async function pageFiles(capabilities: Capabilities<FsCapability | RunStorageCap
   );
 }
 
-/** The module of each package that the player provides (`aula-npm/assets/<build>/provided.json` of
- * the page, which its build writes): the code of a video bundle imports them. */
+/** The module of each package that the player provides (`provided` of `PlayerFiles`): the code of a
+ * video bundle imports them. */
 async function providedModules(
   capabilities: Capabilities<FsCapability>,
   page: ReadonlyMap<string, URL>,
 ): Promise<ProvidedModules> {
+  const { provided } = await playerNames(capabilities);
   const at =
-    [...page].find(([file]) => /^aula-npm\/assets\/[^/]+\/provided\.json$/.test(file))?.[1] ??
-    fault("the site page has no provided.json", "run `pnpm --filter @beff/aula-player build`");
+    page.get(`aula-npm/${provided}`) ??
+    fault(`the site page has no ${provided}`, "run `pnpm --filter @beff/aula-player build`");
   const json = parseJson(await capabilities.fs.readFile(at, "utf8"));
   if (json._tag === "Left") throw json.left;
   const parsed = Parsers.ProvidedModules.safeParse(json.right);

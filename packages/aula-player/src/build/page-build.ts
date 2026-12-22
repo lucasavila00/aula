@@ -54,7 +54,6 @@ function openBuild(
       port: channel.port1,
       slidePort: getSlidesChannelMemoized(capabilities).port1,
       narrator,
-      folder: capabilities.thread.folder,
       voices,
       workers: narratorWorkers(capabilities),
     },

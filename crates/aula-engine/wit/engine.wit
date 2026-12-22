@@ -2704,6 +2704,10 @@ interface site {
   /// The headers of a cross-origin isolated page: `aula dev` sends them, and the service worker
   /// of a static site adds them to each response.
   isolation-headers: func() -> list<tuple<string, string>>;
+  /// The `Cache-Control` of the answer at `path`: a file whose name has a hash of its content is
+  /// immutable (`private` when a person must sign in to get it), and the browser asks the server
+  /// each time for a fixed name.
+  cache-control: func(path: string, signed-in: bool) -> string;
 
   /// The voices that `bundle.voices` of `aula.json` bundles (#1560): every voice, or the ids it
   /// names.
@@ -2863,7 +2867,7 @@ world aula {
 
 /// The cloud component (crates/aula-cloud): everything that the aula-cloud Worker needs of the
 /// engine, and nothing else. It calls the same Rust as the engine. A new need of the Worker is a
-/// new function here.
+/// new function here. The Vite builds of the web apps call `named-files`, with no engine.
 world cloud {
   /// The local voices of a language tag, as id, name and description.
   export local-voices: func(tag: string) -> list<tuple<string, string, string>>;
@@ -2875,4 +2879,19 @@ world cloud {
   /// The SHA-256 of the file `key` of aula's CDN, in hex; none for a key that the manifest of this
   /// release does not have.
   export hosted-sha256: func(key: string) -> option<string>;
+  /// The `cache-control` of `site`.
+  export cache-control: func(path: string, signed-in: bool) -> string;
+  /// The content of a file of a bundler: its text, which can name other files, or the SHA-256 of a
+  /// file that names no file, in hex.
+  variant bundled-content { text(string), sha256(string) }
+  /// A file that a bundler wrote: its path, `<name>-<hash>.<ext>` with a hash of the bundler.
+  record bundled-file { path: string, content: bundled-content }
+  /// A file of a bundler with its last name, and its text with the last names of the files that it
+  /// names (none: a file with no text).
+  record named-file { path: string, text: option<string> }
+  /// `files` with the hash of their content in place of the hash of the bundler, in the same order:
+  /// 8 hex digits of the SHA-256 of the file. A file that names itself, or files that name each
+  /// other in a circle, have the hash of all their texts together. Files with their last names keep
+  /// them. An error (`site-page`) when a path has no hash of a bundler.
+  export named-files: func(files: list<bundled-file>) -> result<list<named-file>, diagnostic>;
 }

@@ -9,7 +9,7 @@ import { cpSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "nod
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { reactCompiler } from "aula-engine/web";
+import { nameFiles, reactCompiler } from "aula-engine/web";
 import { defineConfig, type Plugin } from "vite";
 
 const PACKAGE = fileURLToPath(new URL(".", import.meta.url));
@@ -72,10 +72,22 @@ function stylesheet(): Plugin {
   };
 }
 
+/** Gives each file the hash of its content in its name (ADR 44), and the manifest the names. */
+function names(): Plugin {
+  return {
+    name: "aula-cloud-client-names",
+    apply: "build",
+    async writeBundle(output) {
+      if (output.dir == null) this.error("the build has no output folder");
+      await nameFiles(output.dir, [join(output.dir, ".vite/manifest.json")], new Map());
+    },
+  };
+}
+
 export default defineConfig({
   root: PACKAGE,
   base: "./",
-  plugins: [reactCompiler(), stylesheet(), licenses()],
+  plugins: [reactCompiler(), stylesheet(), licenses(), names()],
   define: { AULA_CLOUD_VERSION: JSON.stringify(cloudVersion) },
   oxc: { jsx: { runtime: "automatic", importSource: "react" } },
   build: {

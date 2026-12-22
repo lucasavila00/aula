@@ -163,7 +163,7 @@ export function fakePageBag(given: FakePage): PageCapabilities {
     settings: { getItem: () => null, setItem: () => undefined, removeItem: () => undefined },
     thread: {
       start: () => taskWorker(given.render),
-      folder: "https://host.example/site/assets/test/",
+      script: "https://host.example/site/assets/pool-worker.js",
       cores: 2,
       memory: null,
     },

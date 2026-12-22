@@ -18,6 +18,7 @@ import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } f
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { cloud } from "aula-engine/cloud";
 import { faviconLink } from "aula-engine/mark";
 import * as esbuild from "esbuild-wasm";
 
@@ -85,13 +86,15 @@ rmSync(join(DIST, "public/app/.vite"), { recursive: true });
 // each file has a hash of its content, so a browser keeps it. Each file has its own rule: a rule for
 // `/app/*` also sets its headers on the 404 of an unknown file, which a browser must not keep.
 // Cloudflare reads 100 rules at most.
-const headers = [["Cache-Control", "public, max-age=31536000, immutable"], ...ISOLATION]
-  .map(([name, value]) => `  ${name}: ${value}\n`)
-  .join("");
+const headers = async (file: string): Promise<string> =>
+  [["Cache-Control", (await cloud()).cacheControl(file, false)], ...ISOLATION]
+    .map(([name, value]) => `  ${name ?? ""}: ${value ?? ""}\n`)
+    .join("");
 const appFiles = readdirSync(join(DIST, "public/app"), { recursive: true, withFileTypes: true })
   .filter((entry) => entry.isFile())
   .map((entry) => relative(join(DIST, "public"), join(entry.parentPath, entry.name)));
-writeFileSync(join(DIST, "public/_headers"), appFiles.map((file) => `/${file}\n${headers}`).join(""));
+const rules = await Promise.all(appFiles.map(async (file) => `/${file}\n${await headers(file)}`));
+writeFileSync(join(DIST, "public/_headers"), rules.join(""));
 cpSync(join(CLIENT, "licenses"), join(DIST, "licenses"), { recursive: true });
 mkdirSync(join(DIST, "licenses"), { recursive: true });
 // The licenses of the Rust crates in the wasm of the cloud component that the Worker ships: it

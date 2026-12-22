@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import { createRequire } from "node:module";
-import { dirname, join, parse } from "node:path";
+import { basename, dirname, join, parse } from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 
@@ -17,7 +17,7 @@ import { buildTag } from "./src/build-tag.ts";
 import { versionScript, voiceScript } from "./early.ts";
 import { byLanguage, SPLASH_STYLE, splashScript } from "./src/splash/markup.ts";
 import { faviconHref, getEngine, PAGE_DATA_ID, PAGE_STYLE } from "aula-engine";
-import { reactCompiler } from "aula-engine/web";
+import { nameFiles, reactCompiler } from "aula-engine/web";
 import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
 
@@ -43,9 +43,12 @@ function commitSha(): string {
 /** The hash of `bytes` in the name of a file: 8 hex digits of its SHA-256. */
 const contentHash = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex").slice(0, 8);
 
-/** The name of the build's folder in `assets/` while Rollup writes the chunks. The
- * `aula-build-folder` plugin replaces it with the build's id. */
-const FOLDER = "aula-build-folder-id";
+/** The name of the file `name` (an entry chunk, or `PROVIDED`) in the code while Rolldown writes the
+ * chunks: the code makes the URL of the file at run time, and `nameFiles` puts its last name. */
+const fileSlot = (name: string): string => `{{aula-file:${name}}}`;
+
+/** The list of the modules that the player provides (`providedModules`). */
+const PROVIDED = "provided";
 
 /** The source of aula's mark (#1532): the favicon derives its form from it. */
 const MARK = readFileSync(createRequire(import.meta.url).resolve("aula-engine/mark.svg"), "utf8");
@@ -230,46 +233,8 @@ function isolationWorker(): Plugin {
  * (the page of the card of aula-cloud, src/main-lite.ts). */
 const PAGES = ["index.html", "lite.html"];
 
-/** The manifest of the build (`build.manifest`): it names the build's folder too. */
+/** The manifest of the build (`build.manifest`): it names the files of `assets/` too. */
 const MANIFEST = ".vite/manifest.json";
-
-/** Gives the build's folder its id: 8 hex digits of the SHA-256 of all the build's files, which
- * Rollup wrote with the name `FOLDER` for the folder. The id is the same for the same files, and
- * it changes when one file changes. Only the pages (`PAGES`) and the manifest name the folder: the entry chunks name
- * each other with `./`. A chunk with a hashed name that named the folder would keep its name
- * when the id changes, so the build stops on it. Rolldown writes no new name of a chunk from
- * `generateBundle`, so the plugin renames the folder after the write. */
-function buildFolder(): Plugin {
-  let id = "";
-  return {
-    name: "aula-build-folder",
-    apply: "build",
-    enforce: "post",
-    generateBundle: {
-      order: "post",
-      handler(_, bundle) {
-        const files = Object.values(bundle).toSorted((a, b) => (a.fileName < b.fileName ? -1 : 1));
-        const hash = createHash("sha256");
-        for (const file of files) hash.update(file.fileName).update(file.type === "chunk" ? file.code : file.source);
-        id = hash.digest("hex").slice(0, 8);
-        for (const file of files) {
-          if (file.type === "chunk") {
-            if (file.code.includes(FOLDER) && !file.fileName.startsWith(`assets/${FOLDER}/`))
-              this.error(`${file.fileName} has a hashed name and names the build's folder`);
-          } else if (typeof file.source === "string" && file.source.includes(FOLDER)) {
-            if (!PAGES.includes(file.fileName) && file.fileName !== MANIFEST)
-              this.error(`${file.fileName} names the build's folder`);
-            file.source = file.source.replaceAll(FOLDER, id);
-          }
-        }
-      },
-    },
-    async writeBundle(output) {
-      if (output.dir == null) this.error("the build has no output folder");
-      await fs.rename(join(output.dir, "assets", FOLDER), join(output.dir, "assets", id));
-    },
-  };
-}
 
 /** The license texts of the packages that the build inlines (`build.license`). */
 const LICENSES = "third-party-licenses.md";
@@ -290,20 +255,34 @@ async function hashName(folder: string, name: string): Promise<string> {
   return hashed;
 }
 
-/** Puts the player in `aula-npm/`. The page template (`index.html`) and the service worker of
+/** Names the files of `assets/` (`nameFiles`) and puts the player in `aula-npm/`. The page template (`index.html`) and the service worker of
  * isolation stay at the root: the worker controls only the pages below its own folder. The
  * root page names the files of `aula-npm/`.
  *
  * Then no file of the player changes, so the player lite, the licenses and the worker get the hash
  * of their bytes in their names. The page and the manifest name the worker, and `PLAYER_FILES`
- * names the player lite. */
+ * names the player lite and the list of the provided modules. */
 function npmFolder(): Plugin {
   return {
     name: "aula-npm-folder",
     apply: "build",
     enforce: "post",
-    async writeBundle(output) {
+    async writeBundle(output, bundle) {
       if (output.dir == null) this.error("the build has no output folder");
+      const out = output.dir;
+      const list = Object.values(bundle).find(
+        (file) => file.type === "asset" && file.names.includes(`${PROVIDED}.json`),
+      );
+      if (list == null) this.error("the build has no list of the provided modules");
+      const slots = new Map([[fileSlot(PROVIDED), basename(list.fileName)]]);
+      for (const file of Object.values(bundle))
+        if (file.type === "chunk" && file.isEntry) slots.set(fileSlot(file.name), basename(file.fileName));
+      const names = await nameFiles(
+        join(out, "assets"),
+        [...PAGES, MANIFEST].map((file) => join(out, file)),
+        slots,
+      );
+      const provided = `assets/${names.get(basename(list.fileName)) ?? this.error("the list has no name")}`;
       const keep = new Set(["index.html", ISOLATION, "aula-npm"]);
       const npm = join(output.dir, "aula-npm");
       await fs.mkdir(npm, { recursive: true });
@@ -312,7 +291,7 @@ function npmFolder(): Plugin {
         await fs.rename(join(output.dir, name), join(npm, name));
       }
       const lite = await hashName(npm, "lite.html");
-      await fs.writeFile(join(output.dir, PLAYER_FILES), JSON.stringify({ lite }));
+      await fs.writeFile(join(output.dir, PLAYER_FILES), JSON.stringify({ lite, provided }));
       await hashName(npm, LICENSES);
       for (const name of await fs.readdir(join(npm, NOTICES))) await hashName(join(npm, NOTICES), name);
       const isolation = await hashName(output.dir, ISOLATION);
@@ -327,11 +306,11 @@ function npmFolder(): Plugin {
 }
 
 /** The packages that the player provides to the code of a video bundle, by the name of their
- * entry chunk (`assets/<id>/<name>.js`). */
+ * entry chunk. */
 const PROVIDED_CHUNKS: Readonly<Record<string, string>> = { "@beff/aula": "aula", "@beff/aula-method": "aula-method" };
 
-/** Writes `assets/<id>/provided.json`: for each package that the player provides, the file of its
- * entry chunk in the build's folder and the names that it exports. `aula build` writes a module of
+/** Writes `assets/provided-<hash>.json`: for each package that the player provides, the file of its
+ * entry chunk beside it and the names that it exports. `aula build` writes a module of
  * each video bundle from it, and the build worker puts each module on `globalThis` from it. */
 function providedModules(): Plugin {
   return {
@@ -342,10 +321,10 @@ function providedModules(): Plugin {
       const provided = Object.fromEntries(
         Object.entries(PROVIDED_CHUNKS).map(([name, chunk]) => {
           const found = chunks.find((one) => one.name === chunk) ?? this.error(`no entry chunk ${chunk}`);
-          return [name, { file: found.fileName.slice(found.fileName.lastIndexOf("/") + 1), exports: found.exports }];
+          return [name, { file: fileSlot(chunk), exports: found.exports }];
         }),
       );
-      this.emitFile({ type: "asset", fileName: `assets/${FOLDER}/provided.json`, source: JSON.stringify(provided) });
+      this.emitFile({ type: "asset", name: `${PROVIDED}.json`, source: JSON.stringify(provided) });
     },
   };
 }
@@ -383,15 +362,15 @@ function thirdPartyNotices(): Plugin {
 
 /** A build of the app from the package in `root` (its index.html and entry file) into
  * `outDir`. The engine and the framework package are entry chunks of their own,
- * `assets/<id>/aula.js` and `assets/<id>/aula-method.js`, so the workspace's bundles import the
+ * `aula` and `aula-method`, so the workspace's bundles import the
  * very modules that the build task runs (aula-project). The worker of the pool is an entry
- * chunk too, `assets/<id>/pool-worker.js`, not a Vite worker bundle: so it shares those modules with
+ * chunk too, `pool-worker`, not a Vite worker bundle: so it shares those modules with
  * the bundles, and the projects' code calls the engine that the worker loaded. The page's entry
- * is `assets/<id>/index.js`, beside the worker of the pool; the entry of the player lite
- * (`lite.html`, src/main-lite.ts) is `assets/<id>/lite.js`.
+ * is `index`; the entry of the player lite (`lite.html`, src/main-lite.ts) is `lite`.
  *
- * `<id>` is the build's id (`buildFolder`). The other chunks and assets have a hash of their
- * content in their names, in `assets/`. The player lite, the licenses and the service worker of
+ * Each chunk and asset is in `assets/`, with a hash of its content in its name (`nameFiles`). The
+ * code gets the names of the entry chunks that it loads by URL, and of the list of the provided
+ * modules, as constants (`AULA_FILE_*`). The player lite, the licenses and the service worker of
  * isolation have one too (`npmFolder`). Thus a browser that has an old copy of a file in its cache
  * never mixes it with the files of a new build (#504). The build copies the one Tailwind CSS file of the repository (#2156). The React
  * part of the page (src/pages/, #1281) goes through the React Compiler (Babel, before Oxc strips
@@ -418,6 +397,9 @@ export async function appBuild(options: { root: string; outDir: string }): Promi
       // The version of aula that the page plays: it plays a video bundle of this version only.
       "import.meta.env.AULA_VERSION": JSON.stringify(aulaPackageVersion()),
       AULA_ISOLATION_HEADERS: JSON.stringify(isolationHeaders),
+      AULA_FILE_POOL_WORKER: JSON.stringify(`./${fileSlot("pool-worker")}`),
+      AULA_FILE_POOL_WORKER_MAIN: JSON.stringify(`./${fileSlot("pool-worker-main")}`),
+      AULA_FILE_PROVIDED: JSON.stringify(`./${fileSlot(PROVIDED)}`),
     },
     plugins: [
       reactCompiler(),
@@ -428,7 +410,6 @@ export async function appBuild(options: { root: string; outDir: string }): Promi
       isolationWorker(),
       phononSimdOnly(),
       providedModules(),
-      buildFolder(),
       npmFolder(),
       thirdPartyNotices(),
     ],
@@ -463,15 +444,10 @@ export async function appBuild(options: { root: string; outDir: string }): Promi
           "aula-method": here("../aula-method/src/index.ts"),
           "pool-worker": here("src/pool/pool-worker.ts"),
           "pool-worker-main": here("src/pool/pool-worker-main.ts"),
-          // The task modules of the pool: they import the entry chunks, so they are entry chunks in
-          // the build's folder too (a chunk with a hashed name must not name the folder).
-          "build-task": here("src/build/build-task.ts"),
-          "render-task": here("src/render/render-task.ts"),
-          "cue-task": here("../aula-voice/src/cue-task.ts"),
         },
         preserveEntrySignatures: "exports-only",
         output: {
-          entryFileNames: `assets/${FOLDER}/[name].js`,
+          entryFileNames: "assets/[name]-[hash].js",
         },
       },
     },
