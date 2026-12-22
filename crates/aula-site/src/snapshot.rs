@@ -1,7 +1,6 @@
 //! The diff of two snapshots of `aula check --snapshot` (`aula diff`): what changed from a base
 //! snapshot to a head snapshot, for each video and chapter, with the narration of each chapter as
-//! paragraphs and the changed words. The engine (`diff-snapshots`) and the cloud component of the
-//! aula-cloud Worker both give it.
+//! paragraphs and the changed words. The engine (`diff-snapshots`) and aula-cloud both give it.
 
 use aula_diagnostic::Diagnostic;
 use serde_json::{Value, json};

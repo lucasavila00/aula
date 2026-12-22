@@ -1,6 +1,6 @@
 [package]
 name = "aula-cloud-server"
-description = "The server of aula-cloud outside Cloudflare: one program with the web app, the sign-in, MCP, git, SQLite and the files."
+description = "The server of aula-cloud: one program with the web app, the sign-in, MCP, git, SQLite and the files."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

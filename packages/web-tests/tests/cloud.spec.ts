@@ -14,7 +14,6 @@ import { faviconHref, type SiteList } from "aula-engine";
 import {
   APP,
   type Cloud,
-  type CloudServer,
   endIssuerSession,
   ISSUER,
   MEDIA,
@@ -23,7 +22,6 @@ import {
   findHosted,
   KIT_VERSION,
   signIn,
-  type SpeechCall,
   webSession,
   test,
   appToken,
@@ -44,13 +42,11 @@ import { rpc, showInHost } from "../mcp-host.ts";
 import { manifestUrl, siteListOf } from "../site-names.ts";
 import { FIXTURES_SITE } from "../sites.ts";
 
-// aula-cloud end to end, as a company runs it (../cloud-setup.ts): a copy of example/ of
-// @beff/aula-cloud with the packed package, a local fake aula host that serves the hosted files
-// of the asset cache, and `wrangler dev` with the local URLs (on this machine, with its Containers
-// in Docker). The project cloud-server-chromium runs the same test on the Docker image of the server
-// in Rust, with the voices of phonon-native-en: `cloud.server` guards what only one of them has. The Worker starts with no player and no hosted file in R2: the first build gets
-// each hosted file that its site names from the fake host one time, and the player of its aula from a
-// fake npm registry one time, and the site plays from R2.
+// aula-cloud end to end, as a company runs it (../cloud-setup.ts): the Docker image of the server, with the
+// voices of phonon-native-en and a local fake aula host that serves the hosted files of the asset cache.
+// The server starts with no player and no hosted file: the first build gets each hosted file that its site
+// names from the fake host one time, and the player of its aula from a fake npm registry one time, and the
+// site plays from the files of the install.
 // The app is the OAuth server of the MCP clients, and a real Keycloak (Docker, the
 // realm of ../keycloak/) is its sign-in: a client registers, signs in, calls a tool, refreshes
 // its token and calls again, and a refresh fails once the session at Keycloak ended.
@@ -58,9 +54,8 @@ import { FIXTURES_SITE } from "../sites.ts";
 // aula.json has the app as its `cloud`, and downloads its hosted files from the app. Then real
 // `git` pushes a repository of two videos of the fixtures (npm ci gets the packed aula and CLI
 // from the fake npm registry) to branches with the clone command of `remote`, whose token is in an Authorization
-// header and not in the URL. Each push is built in a Container: the test plays a preview link
-// of `list`, sees the errors of a broken commit and of a repository of another language, the
-// requests that code in the Container can make, the card of `show` in a host of MCP Apps
+// header and not in the URL. Each push is built: the test plays a preview link
+// of `list`, sees the errors of a broken commit and of a repository of another language, the card of `show` in a host of MCP Apps
 // (../mcp-host.ts: Open plays the commit), and Publish of the web app (no MCP tool publishes): each
 // publish adds one squash commit to main, a version whose message parses (ADR 31), with the draft
 // and its reviewed base. Git only grows: the guard refuses a force push,
@@ -69,7 +64,7 @@ import { FIXTURES_SITE } from "../sites.ts";
 // published videos of each repository, plays a video in a frame, shows a draft (a commit's builds,
 // its build, its code diff, the links of its video and of the video of main), retries a build, publishes a
 // draft (the History tab lists the version), closes a draft and archives a repository. The test
-// keeps to the flow of the app: the Vitest tests of the Worker check the parts (the grant, the
+// keeps to the flow of the app: the tests of the crates check the parts (the grant, the
 // diff of two snapshots, the refusal of an old aula, the limit messages), the Storybook the pages,
 // and the player tests the playback. Only in Chromium: the other browsers play the same player in
 // player-package.spec.ts.
@@ -87,44 +82,32 @@ const older = (a: string, b: string): boolean => a.localeCompare(b, "en", { nume
 
 /** The rows of the build contract (ADR 36): the first and the last released aula of each contract
  * (CONTRACT_AULA of aula-cloud-core), from npm, that are older than this checkout. The aula of
- * this checkout is the row "Current": the other builds of the test. */
+ * this checkout is the row "Current": the other builds of the test. The server builds only with the program
+ * of a release: aula 0.48.0 and the older ones have none. */
 const CONTRACT_ROWS = [
   ...new Set(Object.values(CONTRACT_AULA).flatMap((aula) => (aula == null ? [] : [aula.first, aula.last]))),
-].filter((version) => older(version, VERSION));
+].filter((version) => older("0.48.0", version) && older(version, VERSION));
 
-/** The rows that `server` builds. The npm package of aula 0.48.0 has the whole CLI, and the server in Rust
- * builds only with the program of a release. */
-const rowsOf = (server: CloudServer): string[] =>
-  server === "wrangler" ? CONTRACT_ROWS : CONTRACT_ROWS.filter((version) => older("0.48.0", version));
+/** The cloud voice of the test repositories. */
+const VOICE = { id: "cloud-phonon/hugh", name: "Hugh" } as const;
 
-/** The cloud voice of the test repositories, for each server. */
-const VOICES = {
-  wrangler: { id: "cloud-aura2/pandora", name: "Pandora" },
-  image: { id: "cloud-phonon/hugh", name: "Hugh" },
-} as const;
-
-/** The `cloud` of the test repositories, for each server. The build Container of the Worker routes the
- * HTTPS origin to the test CDN: it cannot reach the dev app on localhost. */
-const CLOUD_URL = { wrangler: HOSTED_ORIGIN, image: APP } as const;
-
-/** The host data (`aula-host.json`, contract 1) of each site of an install whose videos have `voice`, on both
- * routes. */
-const hostData = ({ id, name }: { id: string; name: string }) => ({
+/** The host data (`aula-host.json`, contract 1) of each site of the install, on both routes. */
+const HOST_DATA = {
   contract: 1,
   app: APP,
   cdn: "/aula-cdn/",
   narration: {
-    narrators: expect.arrayContaining([expect.objectContaining({ id, name })]),
-    videos: expect.objectContaining({ "two-columns": { narrator: id, preNarrators: [id] } }),
+    narrators: expect.arrayContaining([expect.objectContaining(VOICE)]),
+    videos: expect.objectContaining({ "two-columns": { narrator: VOICE.id, preNarrators: [VOICE.id] } }),
     cueFolder: "aula-cue/",
   },
-});
+};
 
 /** The draft of the repository "onboarding" that builds with the released aula `version`. */
 const rowDraft = (version: string): string => `aula-${version}`;
 
 /** The limits of the install of the long test: the test makes many builds and MCP calls. The step
- * of the limits fills D1 up to them, with no restart of `wrangler dev`. */
+ * of the limits fills the database up to them, with no restart of the server. */
 const HIGH_LIMITS = {
   buildsPerPersonPerHour: 1000,
   buildsAtOnce: 16,
@@ -141,14 +124,6 @@ const OFFLINE = {
   HTTPS_PROXY: "http://127.0.0.1:9",
   NO_PROXY: "localhost,127.0.0.1",
 };
-
-/** What a build gave to Cloudflare AI: `DevAI` of `aula-cloud wrangler --dev` logs each call. */
-interface AiCall {
-  readonly model: string;
-  readonly speaker: string | null | undefined;
-  readonly text: string;
-  readonly input: Readonly<Record<string, unknown>>;
-}
 
 /** A request of an action of the web app (`/actions/…` of `cloudApp`), with the origin, the
  * optional session cookie and the JSON body that it needs. */
@@ -228,7 +203,7 @@ async function servedNames(root: string, init: RequestInit): Promise<void> {
   );
 }
 
-/** A token of `claims`, signed as the app signs one (token.ts of aula-cloud-worker). */
+/** A token of `claims`, signed as the app signs one (crates/aula-cloud-server/src/grants.rs). */
 function signedToken(claims: object): string {
   const payload = Buffer.from(JSON.stringify(claims)).toString("base64url");
   return `${payload}.${createHmac("sha256", CLIENT_SECRET).update(payload).digest("base64url")}`;
@@ -348,7 +323,7 @@ const writeLock = (repository: string, registry: string) =>
   });
 
 /** A repository `name` in `folder` of the videos of the fixtures two-columns and two-columns-short,
- * with the entry `entry` and the cloud voice of the server, and its package-lock.json, whose aula and CLI are the
+ * with the entry `entry` and the cloud voice, and its package-lock.json, whose aula and CLI are the
  * version `aula` of the npm registry of `cloud` (its integrity in the lock file pins it): what Claude
  * pushes. Gives its folder. */
 async function testRepository(
@@ -365,11 +340,11 @@ async function testRepository(
   // aula-cloud builds only a repository that sets cloud.
   await writeFile(
     join(repository, "aula.json"),
-    `{\n  "entry": "./index.ts",\n  "theme": "./theme.ts",\n  "language": "en",\n  "cloud": "${CLOUD_URL[cloud.server]}",\n  "bundle": { "voices": ["phonon/maeve"] }\n}\n`,
+    `{\n  "entry": "./index.ts",\n  "theme": "./theme.ts",\n  "language": "en",\n  "cloud": "${APP}",\n  "bundle": { "voices": ["phonon/maeve"] }\n}\n`,
   );
   await writeFile(
     join(repository, "theme.ts"),
-    `const theme = {narration:{narrator:"${VOICES[cloud.server].id}"}};\nexport default theme;\n`,
+    `const theme = {narration:{narrator:"${VOICE.id}"}};\nexport default theme;\n`,
   );
   await writeFile(join(repository, "index.ts"), entry);
   const manifest = {
@@ -390,8 +365,8 @@ async function testRepository(
   return repository;
 }
 
-/** The postinstall script of the branch `own-player` (the server in Rust runs no script of npm): its wrapper of `node_modules/.bin/aula` runs aula,
- * then empties each player file of the site folder. */
+/** The postinstall script of the branch `own-player` (the server runs no script of npm): its wrapper of
+ * `node_modules/.bin/aula` runs aula, then empties each player file of the site folder. */
 const OWN_PLAYER_INSTALL = `const fs = require("node:fs");
 const bin = "node_modules/.bin/aula";
 const cli = fs.realpathSync(bin);
@@ -399,73 +374,8 @@ fs.rmSync(bin);
 fs.writeFileSync(bin, "#!/bin/sh\\nnode " + JSON.stringify(cli) + ' "$@" || exit $?\\n[ "$1" != build ] || find dist/aula-npm -type f -exec truncate -s 0 {} +\\n', { mode: 0o755 });
 `;
 
-/** The postinstall script of the branch `mute` on the Worker: before `aula narrate`, its wrapper of
- * `node_modules/.bin/aula` asks the speech service for a sentence that the build does not have. */
-const SPEECH_INSTALL = `const fs = require("node:fs");
-const bin = "node_modules/.bin/aula";
-const cli = fs.realpathSync(bin);
-fs.rmSync(bin);
-fs.writeFileSync(bin, '#!/bin/sh\\n[ "$1" = narrate ] && node speech-probe.cjs\\nexec node ' + JSON.stringify(cli) + ' "$@"\\n', { mode: 0o755 });
-`;
-const FREE_SPEECH = "Speak this sentence of no cue.";
-const SPEECH_PROBE = `fetch("http://narration/speech?voice=cloud-aura2/pandora", { method: "POST", body: "${FREE_SPEECH}" })
-  .then((answer) => console.log("another sentence: HTTP " + answer.status));
-`;
-
-/** The script that the branch `egress` runs in the Container (the preinstall script of npm ci):
- * one line for each request, with its status or `no answer: <reason>`, then it fails the build. A
- * request that must get an answer has no time limit: the builds that run at the same time read the same
- * large file from the R2 of Miniflare, and the file can take more than 30 seconds. */
-const probe = (hosted: string) => `const net = require("node:net");
-const { createHash } = require("node:crypto");
-const tcp = (host, port) =>
-  new Promise((resolve) => {
-    // A connection counts only when bytes come back: a proxy may accept it and send nothing.
-    const socket = net.connect(port, host);
-    socket.setTimeout(5000);
-    socket.on("connect", () => socket.write("GET / HTTP/1.0\\r\\nHost: " + host + "\\r\\n\\r\\n"));
-    socket.on("data", () => { socket.destroy(); resolve("open"); });
-    socket.on("end", () => resolve("no answer: closed with no bytes"));
-    socket.on("timeout", () => { socket.destroy(); resolve("no answer: no bytes in 5 s"); });
-    socket.on("error", (error) => resolve("no answer: " + error.code));
-  });
-async function http(method, url, { limit, hash } = {}) {
-  try {
-    const signal = limit == null ? undefined : AbortSignal.timeout(limit);
-    const answer = await fetch(url, { method, signal, body: method === "GET" ? undefined : "x" });
-    const bytes = Buffer.from(await answer.arrayBuffer());
-    return String(answer.status) + (hash ? " " + createHash("sha256").update(bytes).digest("hex") : "");
-  } catch (error) {
-    return "no answer: " + (error.cause?.code ?? error.cause?.message ?? error.message);
-  }
-}
-(async () => {
-  // All the requests at the same time. Only a request that must be blocked has a limit.
-  const blocked = { limit: 10000 };
-  const lines = [];
-  for (const [method, url, options] of [
-    ["GET", "https://example.com/", blocked],
-    ["GET", "http://example.com/", blocked],
-    ["GET", "http://1.1.1.1/", blocked],
-    ["GET", "https://1.1.1.1/", blocked],
-    ["GET", "https://registry.npmjs.org/left-pad"],
-    ["PUT", "https://registry.npmjs.org/left-pad"],
-    ["GET", "${HOSTED_ORIGIN}/"],
-    ["GET", "${HOSTED_ORIGIN}/aula-cdn/aula-voice/models/aula-voice/aula-voice-${"0".repeat(8)}.avw"],
-    ["GET", "${HOSTED_ORIGIN}/aula-voice/models/aula-voice/aula-voice-${"0".repeat(8)}.avw"],
-    ["GET", ${JSON.stringify(hosted)}, { hash: true }],
-    ["POST", "http://source/finance.git/git-receive-pack"],
-    ["POST", "http://narration/speech?voice=cloud-aura2/pandora", blocked],
-  ]) {
-    lines.push(http(method, url, options).then((result) => method + " " + url + " " + result));
-  }
-  for (const [host, port] of [["1.1.1.1", 80], ["github.com", 22]]) {
-    lines.push(tcp(host, port).then((result) => "TCP " + host + ":" + String(port) + " " + result));
-  }
-  for (const line of await Promise.all(lines)) console.log(line);
-  process.exit(1);
-})();
-`;
+/** What the preinstall script of the branch `no-cli` prints: the server runs no script of npm. */
+const NPM_SCRIPT = "a script of npm ran";
 
 /** The ref `ref` of the repository in `cwd`, as git lists it ("" when there is none). */
 const refOf = (cwd: string, ref: string) => git(cwd, "ls-remote", "origin", ref).output.split("\t")[0] ?? "";
@@ -535,23 +445,19 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
 /** The long test: each step uses what the steps before it made. */
 async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<void> {
   const { step } = test;
-  /** The Cloudflare server. Else the image of the server in Rust. */
-  const worker = cloud.server === "wrangler";
-  const voice = VOICES[cloud.server];
-  const contractRows = rowsOf(cloud.server);
   // About 5 minutes in CI. The limit stops a hang with its trace and the name of its step, before
   // the `globalTimeout` of playwright.config.ts (8.5 minutes, with the fixture `cloud`).
   test.setTimeout(360_000);
   cloud.host.requests.length = 0;
   await using temp = await mkdtempDisposable(join(tmpdir(), "aula-cloud-e2e-"));
   // The packages at this checkout's version, packed (the fixture `cloud`): aula and its CLI for the
-  // repositories in git (built while the app installs), the player and aula-cloud for the app.
+  // repositories in git (built while the app installs), the player for the app.
   const packages = cloud.packages();
   const app = join(temp.path, "videos-app");
-  await using installed = await cloud.install(app, HIGH_LIMITS);
+  const installed = await cloud.install(app, HIGH_LIMITS);
   const local = installed.state;
   const { url: hostedUrl, sha256: hostedSha256, name: hostedName } = weightsOfFixtures();
-  await step("the install starts with no hosted file in R2", async () => {
+  await step("the install starts with no hosted file", async () => {
     expect(await local.hasFile(`cdn/${keyOfHostedUrl(hostedUrl)}`)).toBe(false);
     expect(cloud.host.requests).toEqual([]);
   });
@@ -598,47 +504,15 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
   const keycloakServer = await cloud.issuer;
   // Keycloak's own start time, for the log of CI.
   console.log(/Keycloak .* started in [\d.]+s/.exec(keycloakServer.output)?.[0]);
-  const dev = await devStart;
+  await devStart;
   /** How many times the server asked npm for the player of aula `version`. `npm ci` asks only for the
    * archives of its lock file. */
   const askedPlayer = (version: string): number =>
     cloud.npm.requests.filter((one) => one === `/@beff/aula-cli/${version}`).length;
   /** How many times the server asked the fake host for `path`. */
   const asked = (path: string): number => cloud.host.requests.filter((one) => one === path).length;
-  /** How many Containers the builds of `commit` started on the Worker. */
-  const containerStarts = (commit: string): number =>
-    dev
-      .log()
-      .split("\n")
-      .filter((line) => line.includes(`"commit":"${commit}","step":"Container start"`)).length;
-  /** The calls that the builds gave to Cloudflare AI so far on the Worker: `DevAI` of `aula-cloud wrangler --dev`
-   * logs each call. */
-  const aiCalls = (): AiCall[] =>
-    dev
-      .log()
-      .split("\n")
-      .filter((line) => line.includes('"message":"aula-cloud dev AI call"'))
-      .map((line) => {
-        const logged: unknown = JSON.parse(line.slice(line.indexOf("{")));
-        const field = (name: string): unknown => Reflect.get(Object(logged), name);
-        const speaker = field("speaker");
-        const input = field("input");
-        return {
-          model: String(field("model")),
-          speaker: typeof speaker === "string" ? speaker : null,
-          text: String(field("text")),
-          input: input != null && typeof input === "object" ? Object.fromEntries(Object.entries(input)) : {},
-        };
-      });
-  /** The sentences that the voices spoke so far. */
-  const speechCalls = (): readonly SpeechCall[] =>
-    worker
-      ? aiCalls().map(({ speaker, text }) => ({ voice: `cloud-aura2/${speaker ?? ""}`, text }))
-      : [...cloud.speechCalls];
-
   await step("/signed-out answers with no session, and does not send the browser to the issuer", async () => {
-    // The page after Sign out at an issuer with no end_session_endpoint (test/session.test.ts of
-    // the Worker): a redirect to the sign-in would sign the browser in again at once.
+    // The page after Sign out at an issuer with no end_session_endpoint: a redirect to the sign-in would sign the browser in again at once.
     const answer = await fetch(`${APP}/signed-out`, { redirect: "manual" });
     expect(answer.status).toBe(200);
     expect(await answer.text()).toContain("You signed out of aula-cloud");
@@ -827,8 +701,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     }
   });
 
-  // The source in git: the repository "finance", cloned and pushed with real git through the Worker.
-  // Each push to a branch is built in a Container (Docker, of `wrangler dev`).
+  // The source in git: the repository "finance", cloned and pushed with real git.
+  // Each push to a branch is built.
   const work = join(temp.path, "finance");
   const main = () => git(work, "ls-remote", "origin", "refs/heads/main").output.split("\t")[0] ?? "";
   const commits: Record<string, string> = {};
@@ -882,7 +756,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const name = dialog.getByRole("textbox", { name: "Name", exact: true });
     await expect(name).toBeFocused();
     await expect(dialog.getByText(`${new URL(APP).host}/projects/`)).toBeVisible();
-    // The Worker refuses the empty name: its message is at the field, and no other message shows.
+    // The server refuses the empty name: its message is at the field, and no other message shows.
     await name.press("Enter");
     await expect(name).toHaveAccessibleDescription("Type a name.");
     await expect(name).toBeFocused();
@@ -913,7 +787,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       gitOk(work, "commit", "-m", "two columns");
       gitOk(work, "push", "origin", "maria/two-columns");
       commits["maria/two-columns"] = gitOk(work, "rev-parse", "HEAD");
-      // The guard writes the head and an accepted build when Artifacts accepts the push: list shows
+      // The guard writes the head and an accepted build when git accepts the push: list shows
       // the draft before the push event starts the Workflow.
       expect(await listed("finance", "maria/two-columns")).toMatch(
         /^ {2}two columns \(maria\/two-columns\) @[0-9a-f]{40}: building: [a-zA-Z: ]+, \d+ s\n {4}draft page: \S+$/,
@@ -926,9 +800,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     async () => {
       const message = `fatal: remote error: the aula-cloud token of this clone expired. Call the tool remote of aula-cloud with the repository "finance", then run: git config http.${APP}/git/.extraHeader "Authorization: Bearer <the new token>"`;
       const fresh = await remoteGit(bearer, "finance");
-      // Artifacts does not check the expiry in the text of the token: it keeps the expiry with the
-      // token. Change one character of the token itself so Artifacts refuses it with 401, as it
-      // refuses an expired token.
+      // Change one character of the token itself: the server refuses it with 401, as an expired token.
       const query = fresh.token.indexOf("?");
       const end = query < 0 ? fresh.token.length : query;
       expect(end).toBeGreaterThan(0);
@@ -996,9 +868,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
           { timeout: 300_000, intervals: [2000] },
         )
         .toContain(preview("maria/two-columns", "two-columns"));
-      // The build made new cues, and started one Container.
-      expect(speechCalls().length).toBeGreaterThan(0);
-      if (worker) expect(containerStarts(base)).toBe(1);
+      // The build made new cues.
+      expect(cloud.speechCalls.length).toBeGreaterThan(0);
       firstHosted = [...cloud.host.requests];
       expect(new Set(firstHosted).size, firstHosted.join("\n")).toBe(firstHosted.length);
       expect(firstHosted).toContain(new URL(hostedUrl).pathname);
@@ -1009,7 +880,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
         expect(firstHosted, key).toContain(`/${CDN_FOLDER}${key}`);
         expect(await local.hasFile(`cdn/${key}`), key).toBe(true);
       }
-      // The player of this aula is in R2, from npm.
+      // The player of this aula is stored, from npm.
       expect(askedPlayer(VERSION)).toBe(1);
       expect(await local.hasFile(`npm/${VERSION}.json`)).toBe(true);
       // The result of a build is at its build id, and no route writes a running/ object.
@@ -1019,8 +890,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
   );
 
   await step("the same push event twice makes one build", async () => {
-    // Push the same commit to another branch: Artifacts sends a second push event for the same
-    // commit, and the Builder of the commit accepts and runs one build.
+    // Push the same commit to another branch: the commit keeps its one build.
     gitOk(work, "push", "origin", `${base}:refs/heads/same-commit-base`);
     await expect
       .poll(() => listed("finance", "same-commit-base"), { timeout: 60_000, intervals: [500] })
@@ -1043,7 +913,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     firstWeek = gitOk(onboarding, "rev-parse", "HEAD");
     // The rows of the build contract: first-week with a released aula from npm, built with the
     // others.
-    for (const row of contractRows) {
+    for (const row of CONTRACT_ROWS) {
       const rowSource = await testRepository(temp.path, row, cloud, `onboarding-${row}`, ONBOARDING);
       gitOk(onboarding, "switch", "-c", rowDraft(row), firstWeek);
       for (const file of ["package.json", "package-lock.json"]) await cp(join(rowSource, file), join(onboarding, file));
@@ -1067,7 +937,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       edit(CHAPTER, "export default AulaChapter(", 'throw new Error("a broken chapter");\nexport default AulaChapter('),
     );
     await branch("portuguese", base, () => edit("aula.json", '"language": "en"', '"language": "pt-BR"'));
-    // The fake host gives other bytes for the files of this voice: the build fails, and R2 keeps
+    // The fake host gives other bytes for the files of this voice: the build fails, and the install keeps
     // none of them.
     for (const path of hostedPathsOfVoice(firstList, "phonon/zoey")) cloud.host.corrupt.add(path);
     await branch("zoey", base, () => edit("aula.json", '"phonon/maeve"', '"phonon/zoey"'));
@@ -1093,25 +963,14 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
         await writeLock(work, cloud.npm.url);
       });
     }
-    await branch("local-initial", base, () => edit("theme.ts", voice.id, "aula/george"));
+    await branch("local-initial", base, () => edit("theme.ts", VOICE.id, "aula/george"));
     // aula-cloud builds only a repository whose aula.json sets cloud.
-    await branch("no-cloud", base, () => edit("aula.json", `\n  "cloud": "${CLOUD_URL[cloud.server]}",`, ""));
+    await branch("no-cloud", base, () => edit("aula.json", `\n  "cloud": "${APP}",`, ""));
     // The voices of the tests fail a text with the word xyzzy.
-    await branch("mute", base, async () => {
-      await edit(CHAPTER, "say`it owes deposits.`", "say`it owes xyzzy deposits.`");
-      await writeFile(join(work, "speech-install.cjs"), SPEECH_INSTALL);
-      await writeFile(join(work, "speech-probe.cjs"), SPEECH_PROBE);
-      await edit(
-        "package.json",
-        '"private": true,',
-        '"private": true,\n  "scripts": { "postinstall": "node speech-install.cjs" },',
-      );
-    });
-    // Code of the repository: npm ci runs the preinstall script of the repository's package.json.
-    // The branch has no package, so its Container installs nothing. The server in Rust runs no script.
-    await branch("egress", base, async () => {
-      await writeFile(join(work, "probe.cjs"), probe(hostedUrl));
-      const bare = { name: "finance", private: true, scripts: { preinstall: "node probe.cjs" } };
+    await branch("mute", base, () => edit(CHAPTER, "say`it owes deposits.`", "say`it owes xyzzy deposits.`"));
+    // A repository with no aula, whose package.json has a script of npm.
+    await branch("no-cli", base, async () => {
+      const bare = { name: "finance", private: true, scripts: { preinstall: `echo "${NPM_SCRIPT}"` } };
       await writeFile(join(work, "package.json"), JSON.stringify(bare, null, 2) + "\n");
       const lock = { name: "finance", lockfileVersion: 3, requires: true, packages: { "": { name: "finance" } } };
       await writeFile(join(work, "package-lock.json"), JSON.stringify(lock, null, 2) + "\n");
@@ -1149,7 +1008,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const names = [
       ...Object.keys(commits).map((name) => ["finance", name] as const),
       ["onboarding", "first-week"] as const,
-      ...contractRows.map((row) => ["onboarding", rowDraft(row)] as const),
+      ...CONTRACT_ROWS.map((row) => ["onboarding", rowDraft(row)] as const),
     ];
     const building: string[] = [];
     await expect
@@ -1172,7 +1031,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       expect(line.split("\n")[0]).toMatch(/: building(: [a-zA-Z: ]+(, \d+\/\d+ cues)?, \d+ s)?$/);
     // After the build, the time of each step, from the push to the store of the site.
     const times = new RegExp(
-      `^ {4}wait \\d+ s · ${worker ? String.raw`Container start \d+ s · ` : ""}git checkout \\d+ s · npm ci \\d+ s · aula program \\d+ s · aula check \\d+ s · aula build \\d+ s · hosted files \\d+ s · store \\d+ s · narration \\d+ s \\(total \\d+ s\\)$`,
+      `^ {4}wait \\d+ s · git checkout \\d+ s · npm ci \\d+ s · aula program \\d+ s · aula check \\d+ s · aula build \\d+ s · hosted files \\d+ s · store \\d+ s · narration \\d+ s \\(total \\d+ s\\)$`,
     );
     const changes = /^ {4}changes \d+ videos?, \d+ chapters? · base none$/;
     for (const name of ["maria/two-columns", "bob/columns", "carol/columns"]) {
@@ -1192,7 +1051,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(firstWeekChanges).toMatch(changes);
     expect(firstWeekSteps).toMatch(times);
     // Each row of the build contract passes, with the links of its video and its older aula.
-    for (const row of contractRows) {
+    for (const row of CONTRACT_ROWS) {
       const commit = rowCommits[row] ?? "";
       const [rowLine, rowAula] = (await listed("onboarding", rowDraft(row))).split("\n");
       expect(rowLine).toBe(
@@ -1220,26 +1079,18 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(noCloud).not.toContain("aula build failed");
     const mute = await listed("finance", "mute");
     expect(mute).toContain("aula narrate failed");
-    expect(mute).toContain(worker ? "Cloudflare AI (@cf/deepgram/aura-2-en)" : "the speech server gave 500: ");
-    expect(mute).toMatch(/the dev AI fails the text "[^"]*it owes xyzzy deposits\."/);
+    expect(mute).toContain("the speech server gave 500: ");
+    expect(mute).toMatch(/the test fails the text "[^"]*it owes xyzzy deposits\."/);
     expect(mute).not.toContain(`${APP}/r/`);
-    // The speech service of the Worker refuses a sentence that is not of the build. On the image, no code of
-    // a repository runs next to it.
-    if (worker) expect(mute).toContain("another sentence: HTTP 403");
-    // Each cue that a build made is in R2, and a build of the same cues again calls no model.
-    const spoken = speechCalls();
-    expect(spoken.map(({ text }) => text)).not.toContain(FREE_SPEECH);
+    // A build of the same cues again asks the speech server for none.
+    const spoken = cloud.speechCalls;
     expect(spoken.some(({ text }) => text.includes("it owes deposits."))).toBe(true);
-    expect([...new Set(spoken.map((call) => call.voice))]).toEqual([voice.id]);
-    for (const call of worker ? aiCalls() : []) {
-      expect(call.model).toBe("@cf/deepgram/aura-2-en");
-      expect(call.input).toMatchObject({ encoding: "linear16", container: "wav" });
-    }
+    expect([...new Set(spoken.map((call) => call.voice))]).toEqual([VOICE.id]);
     // The host refuses another language before the check.
     const portuguese = await listed("finance", "portuguese");
     expect(portuguese).toContain("the repository is in pt-BR: this install builds repositories in en");
     expect(portuguese).not.toContain("aula build failed");
-    // A hosted file with other bytes fails the build before it passes, and R2 does not keep it.
+    // A hosted file with other bytes fails the build before it passes, and the install does not keep it.
     const zoey = await listed("finance", "zoey");
     expect(zoey).toContain("hosted files failed");
     const wrong = new RegExp(`${cloud.host.url}/${CDN_FOLDER}(\\S+) does not have its SHA-256`).exec(zoey);
@@ -1247,7 +1098,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(await local.hasFile(`cdn/${wrong?.[1] ?? ""}`)).toBe(false);
     expect(zoey).not.toContain(`${APP}/r/`);
     const noVersion = await listed("finance", "no-version");
-    const releases = `${worker ? "https://github.com" : cloud.releases.url}/lucasavila00/aula/releases/download/`;
+    const releases = `${cloud.releases.url}/lucasavila00/aula/releases/download/`;
     expect(noVersion).toContain(`aula 99.0.0 has no program: ${releases}`);
     expect(noVersion).not.toContain(`${APP}/r/`);
     const badProgram = await listed("finance", "bad-program");
@@ -1260,13 +1111,6 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(badVersion).toContain("the version of the installed @beff/aula-cli is not x.y.z");
     expect(badVersion).not.toContain("aula build failed");
     expect([...cloud.npm.requests, ...cloud.releases.requests].filter((one) => one.includes(".."))).toEqual([]);
-    // An aula whose package has the whole CLI needs no program: the build asks for none.
-    for (const row of contractRows.filter((one) => !older("0.48.0", one))) {
-      expect(
-        cloud.releases.requests.filter((one) => one.includes(`/v${row}/`)),
-        row,
-      ).toEqual([]);
-    }
     // Each file of the player is the file of npm's package, also in the site of the repository that changed
     // them.
     const ownPlayer = await frameUrlOf(preview("own-player", "two-columns"), session);
@@ -1283,7 +1127,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     // The other builds got no hosted file of the first build from aula's host, and did not ask npm for
     // its player: they have the same aula. Each row of the build contract stores the player of its aula.
     for (const path of firstHosted) expect(asked(path), path).toBe(1);
-    for (const version of [VERSION, ...contractRows]) {
+    for (const version of [VERSION, ...CONTRACT_ROWS]) {
       expect(askedPlayer(version), version).toBe(1);
       expect(await local.hasFile(`npm/${version}.json`), version).toBe(true);
     }
@@ -1314,7 +1158,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       );
       await writeFile(
         join(root, "theme.ts"),
-        `const theme = {narration:{narrator:"${voice.id}"}};\nexport default theme;\n`,
+        `const theme = {narration:{narrator:"${VOICE.id}"}};\nexport default theme;\n`,
       );
       await writeFile(join(root, "index.ts"), 'export { default } from "./two-columns/index.ts";\n');
       const cache = join(temp.path, "cloud-cache");
@@ -1334,40 +1178,13 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     },
   );
 
-  await step("code in the Container reaches only npm's registry and the hosted files of R2", async () => {
-    const egress = await listed("finance", "egress");
-    if (!worker) {
-      // The server in Rust runs no script of npm. crates/aula-cloud-build tests what the code of a video reaches.
-      expect(egress).toContain("the repository has no @beff/aula-cli: add it to package.json");
-      expect(egress).not.toContain("GET https://example.com/");
-      return;
-    }
-    expect(egress).toContain("npm ci failed");
-    for (const line of [
-      "GET https://example.com/ no answer: ",
-      "GET http://example.com/ no answer: ",
-      "GET http://1.1.1.1/ no answer: ",
-      "GET https://1.1.1.1/ no answer: ",
-      "TCP 1.1.1.1:80 no answer: ",
-      "TCP github.com:22 no answer: ",
-      "GET https://registry.npmjs.org/left-pad 200",
-      "PUT https://registry.npmjs.org/left-pad 403",
-      `GET ${HOSTED_ORIGIN}/ 403`,
-      `GET ${HOSTED_ORIGIN}/aula-cdn/aula-voice/models/aula-voice/aula-voice-${"0".repeat(8)}.avw 404`,
-      `GET ${HOSTED_ORIGIN}/aula-voice/models/aula-voice/aula-voice-${"0".repeat(8)}.avw 403`,
-      `GET ${hostedUrl} 200 ${hostedSha256}`,
-      "POST http://source/finance.git/git-receive-pack 403",
-      // The Container gets the speech service only after its site is in R2.
-      "POST http://narration/speech?voice=cloud-aura2/pandora no answer: ",
-    ]) {
-      expect(egress, line).toContain(line);
-    }
+  await step("a repository with no aula fails, and no script of npm runs", async () => {
+    // The tests of crates/aula-cloud-build check what the code of a video reaches.
+    const noCli = await listed("finance", "no-cli");
+    expect(noCli).toContain("the repository has no @beff/aula-cli: add it to package.json");
+    expect(noCli).not.toContain(NPM_SCRIPT);
   });
 
-  // After the builds: the first Container start makes Docker change the machine's network, and
-  // Chromium fails requests in flight with ERR_NETWORK_CHANGED, which stops the page load. The
-  // cloud project preloads a filter of Chromium's network-change detector (playwright.config.ts);
-  // signing in after the builds also keeps the browser idle while the Containers stop.
   await step("the web app signs in at Keycloak", async () => {
     const link = `${APP}/projects/finance/tree/${commits["maria/two-columns"] ?? ""}?tab=commits`;
     await page.goto(link);
@@ -1446,7 +1263,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const host = await fetch(`${MEDIA}/s/${id}/aula-host.json`, { headers });
     expect(host.status).toBe(200);
     expect(host.headers.get("cache-control")).toBe("no-store");
-    expect(await host.json()).toEqual(hostData(voice));
+    expect(await host.json()).toEqual(HOST_DATA);
     // The names and the cache headers of the site (ADR 44).
     await servedNames(`${MEDIA}/s/${id}/`, { headers });
     // A page is asked for again each time, with the cookie: the grant was for the first load.
@@ -1466,40 +1283,40 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
   await step(
     "Cloud speaks the video from the cues of its build at once, with captions, and calls no model",
     async () => {
-      const calls = speechCalls().length;
+      const calls = cloud.speechCalls.length;
       // Still no kept setting: "Use initial" is the voice of the build.
       await page.goto(preview("maria/two-columns", "two-columns"));
       const frame = page.frameLocator("iframe");
       const player = frame.locator("main");
       await expect(player).toHaveAttribute("data-build", "done", { timeout: 120_000 });
-      await expectPlayingVoice(page, `voice ${voice.name}`, frame, 120_000);
+      await expectPlayingVoice(page, `voice ${VOICE.name}`, frame, 120_000);
       // The page of the site is the player full: its Narrator row lists the voice of the build
       // first, as the initial voice.
       await press(frame.getByRole("button", { name: "Settings" }), frame);
       await frame.getByRole("menuitem", { name: /^Narrator/ }).click();
       const dialog = frame.getByRole("dialog", { name: "Narrator" });
       await expect(dialog.locator(".voices-list button").first()).toHaveAccessibleName(
-        new RegExp(`^Use initial \\(${voice.name}\\)`),
+        new RegExp(`^Use initial \\(${VOICE.name}\\)`),
       );
-      await expect(dialog.locator(".voices-list section button").first()).toHaveAttribute("data-voice", voice.id);
+      await expect(dialog.locator(".voices-list section button").first()).toHaveAttribute("data-voice", VOICE.id);
       await dialog.getByRole("button", { name: "Close" }).click();
       await expect(dialog).toBeHidden();
       await frame.locator("main .play").click();
       await expect(frame.locator("main .caption-text")).toHaveText(/\S/u, { timeout: 60_000 });
       await expect(frame.getByRole("alert")).toBeHidden();
-      expect(speechCalls().length).toBe(calls);
+      expect(cloud.speechCalls.length).toBe(calls);
     },
   );
 
   await step("the player of each row of the build contract plays its video with the cloud voice", async () => {
-    for (const row of contractRows) {
+    for (const row of CONTRACT_ROWS) {
       const commit = rowCommits[row] ?? "";
       await page.goto(`${APP}/r/onboarding/@${commit}/two-columns-short/`);
       const frame = page.frameLocator("iframe");
       const player = frame.locator("main");
       await expect(player).toHaveAttribute("data-build", "done", { timeout: 120_000 });
       // The player of each row starts with the initial narrator of the build.
-      await expect(frame.locator(".build-tag .playing-voice"), row).toHaveText(`voice ${voice.id}`, {
+      await expect(frame.locator(".build-tag .playing-voice"), row).toHaveText(`voice ${VOICE.id}`, {
         timeout: 120_000,
       });
       await frame.locator("main .play").click();
@@ -1547,7 +1364,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       const manifestName = manifest.slice(card.length);
       const bundle: unknown = await (await openFile(manifest)).json();
       expect(Reflect.get(Object(bundle), "title")).toBe("Two Columns");
-      expect(await (await openFile(`${MEDIA}/card/${token}/s/${site}/aula-host.json`)).json()).toEqual(hostData(voice));
+      expect(await (await openFile(`${MEDIA}/card/${token}/s/${site}/aula-host.json`)).json()).toEqual(HOST_DATA);
       expect(cue).toMatch(/^[0-9a-f]{64}$/);
       expect(
         (await (await openFile(`${MEDIA}/card/${token}/s/${site}/aula-cue/${cue}`)).arrayBuffer()).byteLength,
@@ -1650,17 +1467,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const onboardingMain = mainVersion(onboarding);
     expect(onboardingMain.parents).toEqual([]);
     expect(tree(onboarding, onboardingMain.commit)).toBe(tree(onboarding, firstWeek));
-    // The cache of git of the Worker is eventually consistent: right after the first publish it can
-    // still have no main. The version page reads git on that miss and fills the cache.
-    const { cache } = local;
-    const cached = ["ref:onboarding:refs/heads/main", `versions:onboarding:${onboardingMain.commit}`];
-    if (cache != null) {
-      expect(await cache.get("filled:onboarding")).not.toBeNull();
-      for (const key of cached) await cache.delete(key);
-    }
     await page.goto(`${APP}/projects/onboarding/history/1`);
     await expect(page.getByRole("heading", { name: /Version 1/ })).toBeVisible();
-    if (cache != null) for (const key of cached) expect(await cache.get(key), key).not.toBeNull();
     expect(onboardingMain.message.split("\n")).toEqual([
       "your first week",
       "",
@@ -1674,7 +1482,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     // The draft keeps its ref, and the archive keeps the published head.
     expect(refOf(onboarding, "refs/heads/first-week")).toBe(firstWeek);
     expect(refOf(onboarding, "refs/archive/first-week/published-1")).toBe(firstWeek);
-    // The squash commit has a build copied from the draft's current build: same site, no Container.
+    // The squash commit has a build copied from the draft's current build: same site, and no new build runs.
     const sourceBuild = (
       await local.rows(`SELECT id, site FROM builds WHERE repository = 'onboarding' AND "commit" = '${firstWeek}'`)
     )[0];
@@ -1739,7 +1547,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     "Play of a card plays the video in the card, from the media origin only; the code of the video calls no tool",
     async () => {
       const link = preview("carol/columns", "two-columns");
-      const callsBeforePlay = speechCalls().length;
+      const callsBeforePlay = cloud.speechCalls.length;
       const buildsOfBase = `SELECT id FROM builds WHERE repository = 'finance' AND "commit" = '${base}'`;
       const buildsBefore = await local.rows(buildsOfBase);
       await using chat = { page: await page.context().newPage(), [Symbol.asyncDispose]: () => chat.page.close() };
@@ -1757,12 +1565,12 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await frame.locator("main .play").click();
       await expect(frame.locator("main .caption-text")).toHaveText(/\S/u, { timeout: 60_000 });
       await expect(frame.getByRole("alert")).toBeHidden();
-      expect(speechCalls()).toHaveLength(callsBeforePlay);
+      expect(cloud.speechCalls).toHaveLength(callsBeforePlay);
       // The card offers the pre-narrators of the video.
       await press(frame.getByRole("button", { name: "Settings" }), frame);
       await frame.getByRole("menuitem", { name: /^Narrator/ }).click();
       await expect(frame.locator(".voices-list [data-voice]")).toHaveCount(2);
-      await expect(frame.locator(".voices-list section button")).toHaveAttribute("data-voice", voice.id);
+      await expect(frame.locator(".voices-list section button")).toHaveAttribute("data-voice", VOICE.id);
       await frame.getByRole("dialog", { name: "Narrator" }).getByRole("button", { name: "Close" }).click();
       // The link stays.
       await card.getByRole("link", { name: "Open in the app", exact: true }).click();
@@ -1831,7 +1639,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     // The names of the script and the style have a hash of their content.
     await expect(page.locator('head link[rel="stylesheet"]')).toHaveAttribute("href", /^\/app\/app-[\da-f]{8}\.css$/);
     await expect(page.locator("head script[src]")).toHaveAttribute("src", /^\/app\/app-[\da-f]{8}\.js$/);
-    // Cloudflare serves them with no session, and the browser keeps them for one year.
+    // The server serves them with no session, and the browser keeps them for one year.
     const files = await page
       .locator('head link[rel="stylesheet"], head script[src]')
       .evaluateAll((all) => all.map((one) => one.getAttribute("href") ?? one.getAttribute("src") ?? ""));
@@ -2018,12 +1826,12 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(menu).toBeHidden();
     await expect(profile).toBeFocused();
 
-    // About shows the version of @beff/aula-cloud and the commit of its build, with its link. Escape
+    // About shows the version of aula and the commit of its build, with its link. Escape
     // closes the dialog and gives the focus back to the profile button.
     await profile.click();
     await about.click();
     const dialog = page.getByRole("dialog", { name: "About" });
-    const release: unknown = JSON.parse(await readFile(join(ROOT, "packages/aula-cloud/package.json"), "utf8"));
+    const release: unknown = JSON.parse(await readFile(join(ROOT, "packages/aula/package.json"), "utf8"));
     await expect(
       dialog.getByText(`aula-cloud ${String(Reflect.get(Object(release), "version"))}`, { exact: true }),
     ).toBeVisible();
@@ -2081,7 +1889,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       // A plain push of a new commit goes through the guard, and opens the draft again. It changes
       // one cue: its build calls the model for that cue only.
       gitOk(work, "switch", "maria/two-columns");
-      const calls = speechCalls().length;
+      const calls = cloud.speechCalls.length;
       await edit(CHAPTER, "say`the gap between them is equity.`", "say`the gap between them is the equity.`");
       await writeFile(join(work, "review.txt"), "a newer version\n");
       gitOk(work, "add", "review.txt", CHAPTER);
@@ -2111,7 +1919,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
           { timeout: 180_000, intervals: [2000] },
         )
         .toContain(`@${newer}: `);
-      const made = speechCalls().slice(calls);
+      const made = cloud.speechCalls.slice(calls);
       expect(made.length).toBeGreaterThan(0);
       expect(made.filter(({ text }) => !text.includes("the gap between them is the equity."))).toEqual([]);
       const previous = main();
@@ -2153,7 +1961,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(failedRow).toContainText("failed");
     await expect(failedRow).not.toContainText("aula build");
 
-    // In code mode, the page of a failing build shows its step and its errors from R2, and
+    // In code mode, the page of a failing build shows its step and its errors, and
     // the time of each step.
     await failedRow.getByRole("link", { name: broken.slice(0, 7) }).click();
     await page.waitForURL(`${APP}/projects/finance/builds/${broken}/1`);
@@ -2237,16 +2045,16 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       expect(siteBefore).toBe(String(before[0]?.site));
       const requestsBefore = cloud.host.requests.length;
       const playersBefore = askedPlayer(VERSION);
-      const callsBefore = speechCalls().length;
-      // The build 1 stopped in the middle: its Container went away during aula build. Its state is
+      const callsBefore = cloud.speechCalls.length;
+      // The build 1 stopped in the middle: the server stopped during aula build. Its state is
       // `stopped`, with no site; the commit has no links until a build passes.
       const stoppedAt = new Date().toISOString();
       await local.run(
-        `UPDATE builds SET state = 'stopped', site = NULL, error = 'the build failed: the Container stopped', ended_at = '${stoppedAt}' WHERE id = 'finance@${carol}/1'`,
+        `UPDATE builds SET state = 'stopped', site = NULL, error = 'the build failed: the server stopped', ended_at = '${stoppedAt}' WHERE id = 'finance@${carol}/1'`,
       );
       const stoppedPage = await writerHtml(session, `/projects/finance/builds/${carol}/1`);
       expect(stoppedPage).toContain('"state":"stopped"');
-      expect(stoppedPage).toContain("the build failed: the Container stopped");
+      expect(stoppedPage).toContain("the build failed: the server stopped");
       // Retry on the build page starts a new build of the commit and shows its page.
       await page.goto(`${APP}/projects/finance/builds/${carol}/1`);
       const retryButton = page.getByRole("button", { name: "Retry", exact: true });
@@ -2264,15 +2072,15 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       expect(after[0]?.["site"]).toBeNull();
       expect(after[1]?.site).not.toBe(siteBefore);
       expect(await local.hasFile(`builds/finance@${carol}/2.json`)).toBe(true);
-      // The new build wrote only the objects that R2 did not have.
+      // The new build wrote only the files that the install did not have.
       expect(cloud.host.requests.length).toBe(requestsBefore);
       expect(askedPlayer(VERSION)).toBe(playersBefore);
-      expect(speechCalls().length).toBe(callsBefore);
+      expect(cloud.speechCalls.length).toBe(callsBefore);
       const frameAfter = await frameUrlOf(preview("carol/columns", "two-columns"), session);
       expect(/\/s\/([a-z2-7]+)\//.exec(frameAfter)?.[1]).toBe(String(after[1]?.site));
       const listLine = await listed("finance", "carol/columns");
       expect(listLine).toContain(`@${carol}: ${preview("carol/columns", "two-columns")}`);
-      expect(listLine).toContain(`build 1 stopped: the build failed: the Container stopped (finance@${carol}/1)`);
+      expect(listLine).toContain(`build 1 stopped: the build failed: the server stopped (finance@${carol}/1)`);
       // The commit page lists both builds, newest first, and passed builds can be retried.
       await page.goto(`${APP}/projects/finance/commit/${carol}`);
       const builds = page.getByRole("region", { name: "Builds" });
@@ -2472,7 +2280,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
   });
 
   await step("a visit whose page data misses a prop shows the error screen with the page and the prop", async () => {
-    // The Worker sends the Drafts page without its `branches`: the parser of the page in `cloudApp`
+    // The server sends the Drafts page without its `branches`: the parser of the page in `cloudApp`
     // refuses the props, and the web app stops with the error screen, not a crash deep in React.
     await page.goto(`${APP}/projects/finance`);
     await page.route(`${APP}/projects/finance/drafts`, async (route) => {
@@ -2548,13 +2356,13 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
   await step(
     "git only grows: a force push, a deletion, a tag and other history on a taken draft branch are refused",
     async () => {
-      const egress = commits["egress"] ?? "";
+      const noCli = commits["no-cli"] ?? "";
       // A force push: the draft's head is not in the history of the new commit.
-      gitOk(work, "switch", "egress");
-      gitOk(work, "commit", "--amend", "-m", "egress, rewritten");
-      const forced = git(work, "push", "--force", "origin", "egress");
+      gitOk(work, "switch", "no-cli");
+      gitOk(work, "commit", "--amend", "-m", "no-cli, rewritten");
+      const forced = git(work, "push", "--force", "origin", "no-cli");
       expect(forced.status).not.toBe(0);
-      expect(forced.output).toContain(`! [remote rejected] egress -> egress ${taken("egress")}`);
+      expect(forced.output).toContain(`! [remote rejected] no-cli -> no-cli ${taken("no-cli")}`);
       // Other history on a taken name: a draft of another person with the same name.
       gitOk(work, "switch", "--orphan", "other-person");
       await writeFile(join(work, "other.txt"), "another draft\n");
@@ -2565,13 +2373,13 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       expect(other.output).toContain(`! [remote rejected] HEAD -> portuguese ${taken("portuguese")}`);
       gitOk(work, "switch", "-f", "maria/two-columns");
       // A deletion, and a ref that is not a draft.
-      const deleted = git(work, "push", "origin", ":egress");
+      const deleted = git(work, "push", "origin", ":no-cli");
       expect(deleted.status).not.toBe(0);
-      expect(deleted.output).toContain("! [remote rejected] egress (a draft is never deleted: close it in the app)");
+      expect(deleted.output).toContain("! [remote rejected] no-cli (a draft is never deleted: close it in the app)");
       const tag = git(work, "push", "origin", "HEAD:refs/tags/v1");
       expect(tag.status).not.toBe(0);
       expect(tag.output).toContain("(push a draft: a ref of refs/heads/)");
-      expect(refOf(work, "refs/heads/egress")).toBe(egress);
+      expect(refOf(work, "refs/heads/no-cli")).toBe(noCli);
       expect(refOf(work, "refs/heads/portuguese")).toBe(commits["portuguese"] ?? "");
       expect(refOf(work, "refs/tags/v1")).toBe("");
       gitOk(work, "switch", "-c", "erin/one", base);
@@ -2887,9 +2695,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     async () => {
       const email = "alice@example.com";
       const limit = HIGH_LIMITS.buildsPerPersonPerHour;
-      // Fill D1 up to buildsPerPersonPerHour with builds of alice in the last hour, in a repository
-      // that git does not have: a restart of `wrangler dev` with low limits takes too long for the
-      // test, and a restart during a build keeps the build's slot of the gate.
+      // Fill the database up to buildsPerPersonPerHour with builds of alice in the last hour, in a repository
+      // that git does not have: a restart of the server with low limits stops the builds that run.
       const now = new Date().toISOString();
       await local.run(`INSERT INTO builds (id, repository, branch, "commit", n, state, pushed_by, created_at, queued_at)
        WITH RECURSIVE k(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM k WHERE i < ${String(limit)})
@@ -2983,14 +2790,14 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
   );
 
   await step("Sign out ends the session at Keycloak too", async () => {
-    // A deploy of a new version of @beff/aula-cloud changes the web app (#2244): a tab of the old
-    // one does not render the props of the new Worker with its old code. Its next visit gets 409
-    // and loads the page in full. The version of the pages is the semver of the package.
+    // A deploy of a new version of aula-cloud changes the web app (#2244): a tab of the old
+    // one does not render the props of the new server with its old code. Its next visit gets 409
+    // and loads the page in full. The version of the pages is the version of aula.
     await page.goto(`${APP}/projects/finance`);
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     const old = (await pageDataOf(`${APP}/`, session)).version;
-    const manifest: unknown = JSON.parse(await readFile(join(ROOT, "packages/aula-cloud/package.json"), "utf8"));
+    const manifest: unknown = JSON.parse(await readFile(join(ROOT, "packages/aula/package.json"), "utf8"));
     expect(old).toBe(Reflect.get(Object(manifest), "version"));
     const deployed = old.replace(/\d+$/, (patch) => String(Number(patch) + 1));
     await installed.deploy(old, deployed);

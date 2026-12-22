@@ -360,7 +360,7 @@ impl Tools {
             let links = videos.iter().map(|video| server.video_link(&project.id, of, video));
             let mut text = format!("{} ({id})", links.collect::<Vec<_>>().join(" "));
             if let Some(site) = server.site(shown)?.filter(|site| is_behind(server, site)) {
-                let app = &server.web_app.aula;
+                let app = &server.web_app.version;
                 write!(text, "\n    aula {} (the app is on {app})", site.aula)?;
             }
             if draft

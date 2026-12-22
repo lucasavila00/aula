@@ -46,7 +46,6 @@ const SITE_OF_GROUP: Readonly<Record<string, readonly Site[]>> = {
   offline: ["offline"],
   // The pages site puts the music stems in the asset cache: the fake aula host of the cloud tests serves them.
   cloud: ["fixtures", "pages"],
-  "cloud-server": ["fixtures", "pages"],
 };
 
 /** Runs `aula build <args>` in the repository `repository`; resolves to null when it succeeds, else to
@@ -91,7 +90,7 @@ function olderEnglishWeights(): PinnedFile[] {
     );
 }
 
-if (groups == null || groups.has("cloud") || groups.has("cloud-server")) {
+if (groups == null || groups.has("cloud")) {
   const bag = Capabilities.create<AssetsCapability | FsCapability | HttpCapability | RunStorageCapability>({
     runStorage: memoryStorage(),
     assets: {

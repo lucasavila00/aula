@@ -22,10 +22,8 @@ use crate::server::Server;
 pub struct WebApp {
     #[serde(skip)]
     pub folder: PathBuf,
-    /// The version of aula-cloud, and so of the pages.
+    /// The version of aula: of the server, and so of the pages.
     pub version: String,
-    /// The version of aula that goes with it.
-    pub aula: String,
     /// The commit of aula that it was built from.
     pub commit: String,
     /// The HTML document of a page, with `<!--page-->` at the place of its data.

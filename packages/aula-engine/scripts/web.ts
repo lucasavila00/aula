@@ -10,7 +10,8 @@ import { basename, join, relative } from "node:path";
 import babel from "@rolldown/plugin-babel";
 import reactCompilerPlugin from "babel-plugin-react-compiler";
 
-import { cloud } from "../src/cloud/node.ts";
+import { getEngine } from "../src/load.ts";
+import { pageEngine } from "../test/page-engine.ts";
 
 /** The React Compiler plugin of a Vite build: it compiles every `.ts` and `.tsx` file under
  * `packages/`, so a new React file or package needs no change here. It skips `node_modules` and
@@ -62,7 +63,7 @@ export async function nameFiles(
     }),
   );
   const names = new Map<string, string>();
-  const named = (await cloud()).namedFiles(bundled);
+  const named = getEngine(await pageEngine()).site.namedFiles(bundled);
   for (const [index, { path, text }] of named.entries()) {
     const before = paths[index] ?? "";
     names.set(basename(before), basename(path));
