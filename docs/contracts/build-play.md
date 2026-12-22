@@ -19,7 +19,7 @@ Each reader accepts only its own contract number (`CONTRACT`, currently `1`). Th
 | The player | The web app in `aula-npm/` of a built site. It plays the videos. | |
 | `<hash>` | The hash of a narration cue: 64 lowercase hexadecimal characters. The host and the player use the same hash. | `0a7f…` |
 | `<site>` | The URL of the root of a site. It ends with `/`. | `https://media.example.com/s/k3j…/` |
-| `<key>` | The key of a [CDN file](cdn.md). | `aula-ost/stems/4c1e…/pad-0.wav` |
+| `<key>` | The key of a [CDN file](cdn.md). | `aula-ost/stems/major-125-pad-0-4c1e09ab.wav` |
 | `<id>` | The id of a video. | `first-week` |
 
 ## Build
@@ -173,7 +173,9 @@ interface BuildNpm {
 interface BuildCdn {
   /** The CDN key without the aula-cdn/ path segment. */
   key: string;
+  /** The SHA-256 of the bytes of the file. Check a download with it: the key has only its first 8 characters. */
   sha256: string;
+  /** The size in bytes. */
   bytes: number;
 }
 ```

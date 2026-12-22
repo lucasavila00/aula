@@ -59,7 +59,10 @@ test(
     const portuguese = site.voiceFiles("aula/dora-pt", "pt-br");
     expect(portuguese.files).toEqual(catalogVoice(catalog, "aula/dora-pt").files);
     expect(portuguese.files.map((file) => [file.host, file.name])).toEqual([
-      [`${site.hostedOrigin()}/aula-cdn/aula-voice/models/aula-voice-pt-br/`, "aula-voice.avw"],
+      [
+        `${site.hostedOrigin()}/aula-cdn/aula-voice/models/aula-voice-pt-br/`,
+        expect.stringMatching(/^aula-voice-[0-9a-f]{8}\.avw$/),
+      ],
     ]);
     expect(portuguese.key).not.toBe(site.voiceFiles("aula/dora-es", "es").key);
     expect(() => site.voiceFiles("aula/george", "pt-br")).toThrow("--voice aula/george cannot speak a pt-BR video");

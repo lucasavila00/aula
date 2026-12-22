@@ -1,9 +1,9 @@
 //! aula's host of files ([ADR 38](../../docs/adr/38-asset-host.md)): its origin, and the files of
-//! its manifest `hosted.tsv` that are at `aula-cdn/<prefix><sha256>/<name>`. A file has one URL
-//! shape on its origin: `<origin>/aula-cdn/<key>`. A registry of `aula-site` (the voices, the
-//! taggers, the stems) names a file by its SHA-256 with `hosted`: a file that is not in the
-//! manifest with the role `engine` does not compile. The older rows of the manifest stay for the
-//! old objects and their checks; `hosted` reads only the rows whose key starts with `aula-cdn/`.
+//! its manifest `hosted.tsv`. A file has one URL shape on its origin: `<origin>/aula-cdn/<key>`. The
+//! key is `<prefix><name>-<hash>.<ext>`, where the hash is the first 8 hex digits of the SHA-256 of
+//! the file. A registry of `aula-site` (the voices, the taggers, the stems) names a file by its
+//! SHA-256 with `hosted`: a file that is not in the manifest with such a key and the role `engine`
+//! does not compile. `hosted_sha256` gives the full SHA-256 of a key, to check a download.
 //!
 //! The binary of the crate is the tool of the host: `cargo run -p aula-cdn -- <command>`.
 //!
@@ -21,27 +21,18 @@
 /// origin is this one or the `cloud` of `aula.json`.
 pub const HOSTED_ORIGIN: &str = "https://aula.lucasavila.com";
 
-/// A pinned file of a registry: its key on aula's host is `<prefix><sha256>/<name>`, which is the
-/// row key of the manifest without `aula-cdn/`.
+/// A pinned file of a registry: its key on aula's host is `<prefix><name>`, which is the row
+/// key of the manifest without `aula-cdn/`.
 #[derive(Clone, Copy, Debug)]
 pub struct Pin {
     /// The prefix of its key (`aula-ost/stems/`).
     pub prefix: &'static str,
-    /// Its name on the host.
+    /// Its name on the host, with the hash of its content (`major-125-pad-0-<hash>.wav`).
     pub name: &'static str,
     /// Its size in bytes.
     pub bytes: u32,
     /// Its SHA-256, in hex.
     pub sha256: &'static str,
-}
-
-/// A file of the manifest at `aula-cdn/<prefix><sha256>/<name>`, with its key `<prefix><sha256>/<name>`,
-/// and whether its role is `engine` (a registry names it) or `notice` (nothing loads it).
-pub struct Row {
-    /// The file.
-    pub pin: Pin,
-    /// True for the role `engine`.
-    pub engine: bool,
 }
 
 include!(concat!(env!("OUT_DIR"), "/hosted.rs"));
@@ -51,12 +42,18 @@ include!(concat!(env!("OUT_DIR"), "/hosted.rs"));
 pub const fn hosted(sha256: &str) -> Pin {
     let mut index = 0;
     while index < HOSTED.len() {
-        if HOSTED[index].engine && same(HOSTED[index].pin.sha256, sha256) {
-            return HOSTED[index].pin;
+        if same(HOSTED[index].sha256, sha256) {
+            return HOSTED[index];
         }
         index += 1;
     }
     panic!("hosted.tsv has no file of this SHA-256");
+}
+
+/// The SHA-256 of the file at `aula-cdn/<key>`, if the manifest has it: the key has only the first
+/// digits of it.
+pub fn hosted_sha256(key: &str) -> Option<&'static str> {
+    KEYS.binary_search_by(|(one, _)| one.cmp(&key)).ok().map(|at| KEYS[at].1)
 }
 
 /// True when `a` and `b` are the same text.

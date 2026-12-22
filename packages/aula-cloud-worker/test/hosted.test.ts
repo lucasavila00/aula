@@ -1,6 +1,9 @@
-// The mirror of aula's CDN (src/hosted.ts): a key that aula's CDN has is stored at cdn/<key> with
-// the SHA-256 of the key and read from R2 after, a key that it does not have or that has no SHA-256
-// is refused (the route answers 404), and a path that is not a key is not looked up.
+// The mirror of aula's CDN (src/hosted.ts): a key of the manifest is stored at cdn/<key> with its
+// full SHA-256 and read from R2 after, a key that the manifest does not have (of a newer aula) gets
+// the answer of aula's CDN and is not stored, a key that aula's CDN does not have is refused (the
+// route answers 404), and a path that is not a key is not looked up.
+
+import { readFileSync } from "node:fs";
 
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
@@ -32,9 +35,18 @@ class FakeR2 {
   }
 }
 
-const KEY = `fake/stems/${"a".repeat(64)}/pad.wav`;
+/** A stem of the manifest: its key and its SHA-256. */
+const [KEY = "", SHA256 = ""] = (
+  readFileSync(new URL("../../../crates/aula-cdn/hosted.tsv", import.meta.url), "utf8")
+    .split("\n")
+    .find((line) => /^aula-cdn\/\S+-[0-9a-f]{8}\.wav\t/.test(line)) ?? ""
+)
+  .replace(/^aula-cdn\//, "")
+  .split("\t");
+/** A key that the manifest does not have. */
+const NEWER = "fake/stems/pad-aaaaaaaa.wav";
 
-/** A fake CDN at https://cdn.example that has only KEY, and the URLs asked. */
+/** A fake CDN at https://cdn.example that has only KEY and NEWER, and the URLs asked. */
 function cdn(): { readonly asked: string[]; readonly capabilities: Capabilities<FetchCapability> } {
   const asked: string[] = [];
   return {
@@ -43,14 +55,15 @@ function cdn(): { readonly asked: string[]; readonly capabilities: Capabilities<
       http: async (input) => {
         const url = input instanceof Request ? input.url : input.toString();
         asked.push(url);
-        if (url !== `https://cdn.example/aula-cdn/${KEY}`) return new Response("not found", { status: 404 });
+        if (![KEY, NEWER].some((key) => url === `https://cdn.example/aula-cdn/${key}`))
+          return new Response("not found", { status: 404 });
         return new Response(new Response("pad").body);
       },
     }),
   };
 }
 
-test("a key of aula's CDN is stored at cdn/<key> and read from R2 after; another key is refused", async () => {
+test("a key of the manifest is stored at cdn/<key> and read from R2 after; another key is not stored", async () => {
   const bucket = new FakeR2();
   const fake = cdn();
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a fake R2 bucket with the calls that the mirror uses
@@ -59,23 +72,23 @@ test("a key of aula's CDN is stored at cdn/<key> and read from R2 after; another
   const text = async (key: string): Promise<string> => {
     const read = await readCdn(capabilities, key);
     if (read == null || "refused" in read) throw new Error(`no file ${key}`);
-    return new Response(read.object.body).text();
+    return new Response(read.file.body).text();
   };
   expect(await text(KEY)).toBe("pad");
   expect([...bucket.objects.keys()]).toEqual([`cdn/${KEY}`]);
-  expect(bucket.sha256).toEqual(["a".repeat(64)]);
+  expect(bucket.sha256).toEqual([SHA256]);
   expect(await text(KEY)).toBe("pad");
   expect(fake.asked).toEqual([`https://cdn.example/aula-cdn/${KEY}`]);
+
+  expect(await text(NEWER)).toBe("pad");
+  expect([...bucket.objects.keys()]).toEqual([`cdn/${KEY}`]);
 
   const refused = async (key: string): Promise<string | null | undefined> => {
     const read = await readCdn(capabilities, key);
     return read != null && "refused" in read ? read.refused.message : null;
   };
-  const other = `fake/stems/${"b".repeat(64)}/other.wav`;
+  const other = "fake/stems/other-bbbbbbbb.wav";
   expect(await refused(other)).toBe(`https://cdn.example/aula-cdn/${other} gave 404`);
-  expect(await refused("fake/stems/LICENSE")).toBe(
-    "fake/stems/LICENSE is not a key <prefix><sha256>/<name> of aula's CDN",
-  );
   expect([...bucket.objects.keys()]).toEqual([`cdn/${KEY}`]);
   for (const key of ["", "../x", "a//b", "a/./b"]) expect(await readCdn(capabilities, key)).toBeNull();
 });

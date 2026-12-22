@@ -254,7 +254,7 @@ describe("aula dev", () => {
       const weightsRes = await fetch(`${url}${servedAt(aulaVoiceWeights())}`);
       expect(weightsRes.status).toBe(200);
       expect(await weightsRes.text()).toBe(`voice ${weights?.path ?? ""}`);
-      expect((await fetch(`${url}/aula-cdn/${"0".repeat(64)}/${aulaVoiceWeights().name}`)).status).toBe(404);
+      expect((await fetch(`${url}/aula-cdn/${aulaVoiceWeights().name}`)).status).toBe(404);
       // An en repository: the weight files of the other languages are not in the site.
       for (const language of ["pt-br", "es"] as const) {
         expect((await fetch(`${url}${servedAt(defaultVoiceFile(language))}`)).status).toBe(404);

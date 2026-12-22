@@ -9,7 +9,7 @@ import { instantiate, type Root } from "./generated/aula-cloud.js";
 
 /** The functions of the cloud component. A WIT `result` error throws its diagnostic as an
  * AulaError, as the engine does. */
-export type CloudClient = Pick<Root, "diffSnapshots" | "hostedOrigin" | "localVoices">;
+export type CloudClient = Pick<Root, "diffSnapshots" | "hostedOrigin" | "hostedSha256" | "localVoices">;
 
 /** The part of the WebAssembly API that the load uses (the lib of this package has none). */
 declare const WebAssembly: { Module: abstract new (...args: never[]) => CoreModule };
@@ -25,6 +25,7 @@ export async function cloudClient(core: unknown): Promise<CloudClient> {
   return surface({
     diffSnapshots: (base, head) => root.diffSnapshots(base, head),
     hostedOrigin: () => root.hostedOrigin(),
+    hostedSha256: (key) => root.hostedSha256(key),
     localVoices: (tag) => root.localVoices(tag),
   });
 }

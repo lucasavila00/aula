@@ -22,7 +22,7 @@ import { nodeEngine } from "@beff/aula/node";
 const tested = await nodeEngine();
 
 const BYTES = new TextEncoder().encode("the bytes of a stem");
-const NAME = "pulse-0.wav";
+const NAME = "pulse-0-ab12cd34.wav";
 
 /** The host of the stems in the catalog, and the pinned stem `NAME`. */
 function stemOfRun(): { stem: StemFile; url: string } {
@@ -34,7 +34,7 @@ function stemOfRun(): { stem: StemFile; url: string } {
     bytes: BYTES.length,
     sha256: createHash("sha256").update(BYTES).digest("hex"),
   };
-  return { stem, url: `${host}${stem.sha256}/${NAME}` };
+  return { stem, url: `${host}${NAME}` };
 }
 
 test("an HTTP 404 writes no line, asks once, and fails with the file and its URL", async () => {
@@ -57,7 +57,7 @@ test("an HTTP 404 writes no line, asks once, and fails with the file and its URL
     log: collectingLog([], errLines),
   });
   await expect(hostedFiles(capabilities, cacheFolder.path, [file])).rejects.toThrow(
-    `cannot download pulse-0.wav from ${url}: HTTP 404`,
+    `cannot download ${NAME} from ${url}: HTTP 404`,
   );
   expect(calls).toBe(1);
   expect(errLines).toEqual([]);

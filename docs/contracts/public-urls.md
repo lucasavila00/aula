@@ -16,7 +16,7 @@ People share the links of aula-cloud, and pages embed them. Each URL in this doc
 | `<path>` | A path in a site, from its root. | `first-week/` |
 | `<hash>` | The hash of a narration cue: 64 lowercase hexadecimal characters. | `0a7f…` |
 | `<npm id>` | The id of a player (`docs/contracts/build-play.md`). | `5e9a…` |
-| `<key>` | The key of a CDN file (`docs/contracts/cdn.md`). | `aula-ost/stems/4c1e…/pad-0.wav` |
+| `<key>` | The key of a CDN file (`docs/contracts/cdn.md`). | `aula-ost/stems/major-125-pad-0-4c1e09ab.wav` |
 | `<token>` | A signed token that the MCP tool `watch` makes for one site. It is valid for one hour. | |
 
 ## App pages

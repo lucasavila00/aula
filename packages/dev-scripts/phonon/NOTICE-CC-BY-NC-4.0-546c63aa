@@ -1,0 +1,19 @@
+Phonon 40M (Brazilian Portuguese and Spanish)
+Phonon 40M by Gradium (CC BY-NC 4.0), built on Pocket TTS and Mimi by Kyutai.
+https://huggingface.co/gradium/phonon-40m-pt
+https://huggingface.co/gradium/phonon-40m-es
+
+Copyright Gradium. Licensed under Creative Commons Attribution-NonCommercial
+4.0 International (CC BY-NC 4.0): the file LICENSE-CC-BY-NC-4.0-41003d4a in the
+same folder as this notice, https://creativecommons.org/licenses/by-nc/4.0/
+
+NOT FOR COMMERCIAL USE. A video narrated with a Phonon 40M voice may not be
+used commercially. aula shows this notice on each such video.
+
+The files come unchanged from the Hugging Face repository, at a pinned commit:
+- https://huggingface.co/gradium/phonon-40m-pt (commit ad0847cbc01113a323a027963e1ee5fe9bc1b2d6):
+  model.q8.gguf, tokenizer.json, config.json.
+- https://huggingface.co/gradium/phonon-40m-es (commit 10ebf088aa5f45982b1c418ecba239e6198efa40):
+  model.q8.gguf, tokenizer.json, config.json.
+The model repository has no LICENSE file; LICENSE-CC-BY-NC-4.0 is the legal
+code from https://creativecommons.org/licenses/by-nc/4.0/legalcode.txt.

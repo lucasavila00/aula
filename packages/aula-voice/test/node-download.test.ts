@@ -30,11 +30,11 @@ const tested = await nodeEngine();
 const BYTES = new TextEncoder().encode("the bytes of a stem");
 const FILE: PinnedFile = {
   host: "https://assets.example/aula-cdn/aula-ost/stems/",
-  name: "pulse-0.wav",
+  name: "pulse-0-ab12cd34.wav",
   bytes: BYTES.length,
   sha256: createHash("sha256").update(BYTES).digest("hex"),
 };
-const URL_OF_FILE = `https://assets.example/aula-cdn/aula-ost/stems/${FILE.sha256}/pulse-0.wav`;
+const URL_OF_FILE = `https://assets.example/aula-cdn/aula-ost/stems/${FILE.name}`;
 
 /** A `fetch` rejection as undici gives it: `fetch failed`, with the code in its cause. */
 const fetchFailed = (code: string): TypeError =>
@@ -69,7 +69,7 @@ test("a download that succeeds keeps the file and writes no line", async () => {
   const got = counted(() => Promise.resolve(new Response(BYTES)));
   expect(await hostedBytes(bagOf(got.fetch), cacheFolder.path, null, FILE)).toEqual({ _tag: "Right", right: BYTES });
   expect(got.calls()).toBe(1);
-  expect(await folderOf(cacheFolder.path)).toEqual(["pulse-0.wav"]);
+  expect(await folderOf(cacheFolder.path)).toEqual([FILE.name]);
   // A second ask reads the kept file: no download.
   expect(await hostedBytes(bagOf(got.fetch), cacheFolder.path, null, FILE)).toEqual({ _tag: "Right", right: BYTES });
   expect(got.calls()).toBe(1);
@@ -157,7 +157,7 @@ for (const { name, answer, reason } of [
     const got = counted(answer);
     expect(await hostedBytes(bagOf(got.fetch), cacheFolder.path, null, FILE)).toEqual({
       _tag: "Left",
-      left: `cannot download pulse-0.wav from ${URL_OF_FILE}: ${reason}`,
+      left: `cannot download ${FILE.name} from ${URL_OF_FILE}: ${reason}`,
     });
     expect(got.calls()).toBe(1);
     expect(existsSync(path.dirname(path.join(cacheFolder.path, FILE.sha256, FILE.name)))).toBe(false);
@@ -189,7 +189,7 @@ test("two workers that ask for the same file at once both download it, and one w
   expect(asked).toHaveLength(2);
   expect(first).toEqual({ _tag: "Right", right: BYTES });
   expect(second).toEqual({ _tag: "Right", right: BYTES });
-  expect(await folderOf(cacheFolder.path)).toEqual(["pulse-0.wav"]);
+  expect(await folderOf(cacheFolder.path)).toEqual([FILE.name]);
   expect(new Uint8Array(await fs.readFile(path.join(cacheFolder.path, FILE.sha256, FILE.name)))).toEqual(BYTES);
 });
 
@@ -203,7 +203,7 @@ test("checkVoiceFiles keeps a failed check: a later voice does not download the 
   const second = await checkVoiceFiles(bag, cacheFolder.path, null, "aula/george", "en");
   expect(first).toEqual({
     _tag: "Left",
-    left: { url: expect.stringContaining("/aula-voice.avw"), status: null, reason: "ECONNRESET" },
+    left: { url: expect.stringMatching(/\/aula-voice-[0-9a-f]{8}\.avw$/), status: null, reason: "ECONNRESET" },
   });
   expect(second).toEqual(first);
   expect(got.calls()).toBe(1);
