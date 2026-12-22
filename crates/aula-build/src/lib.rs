@@ -81,7 +81,9 @@
 //! the URL of each redirect.
 //!
 //! The trusted certificates are the list of Mozilla in `webpki-roots`. Node has the same list in its
-//! program. Neither reads the certificates of the system.
+//! program. Neither reads the certificates of the system. The variable `NODE_EXTRA_CA_CERTS` of `Env` names
+//! a PEM file of `Host::files` with more trusted certificates, as in Node: a server decides both. With a
+//! file that it cannot use, the run writes a warning and goes on.
 //!
 //! ## The limits
 //!

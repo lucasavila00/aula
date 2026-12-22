@@ -8,16 +8,17 @@ use std::net::{IpAddr, SocketAddr};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 
+use rustls::RootCertStore;
 use tokio::runtime::{self, Runtime};
 use tokio::sync::{mpsc, oneshot};
 use tokio::task::AbortHandle;
 
 use crate::host::{Args, Failure, Return, Scope, code_of, give, message_of, set, settled, text};
-use crate::network::{self, Client, Response, addresses};
+use crate::network::{self, Client, Response, addresses, certificates};
 use crate::platform;
 use crate::run::{State, call_function, string};
 use crate::web::{IN_HEAP, bytes, number, throw_type};
-use crate::{Answer, Body, Request, Server};
+use crate::{Answer, Body, Files, Host, Request, Server};
 
 /// The way back to the thread of a run, for other threads.
 #[derive(Clone)]
@@ -178,10 +179,10 @@ pub fn fetch(scope: Scope<'_, '_, '_>, args: Args<'_>, mut given: Return<'_>) {
     let body = body.ok().map(|body| body.get_contents(&mut [0; IN_HEAP]).to_vec());
     let request = network::Request { url, method, headers, body };
 
-    let State { host, outside, .. } = State::of(scope);
+    let State { host, files, outside, .. } = State::of(scope);
     let client = match outside.client.take() {
         Some(client) => Ok(client),
-        None => Client::new(host.may_fetch()),
+        None => new_client(&mut **host, &**files),
     };
     let started = client.and_then(|client| {
         outside.client = Some(client.clone());
@@ -193,6 +194,24 @@ pub fn fetch(scope: Scope<'_, '_, '_>, args: Args<'_>, mut given: Return<'_>) {
         let result = client.fetch(request).await;
         thread.call(move |scope| fetched(scope, id, result));
     });
+}
+
+/// The client of a run, with the certificates of its variable `NODE_EXTRA_CA_CERTS`. As Node, it warns
+/// about a file that it cannot use, and goes on.
+fn new_client(host: &mut dyn Host, files: &dyn Files) -> Result<Client, Failure> {
+    let mut extra = RootCertStore::empty();
+    let path = host.env().variables.remove("NODE_EXTRA_CA_CERTS").filter(|path| !path.is_empty());
+    if let Some(path) = path {
+        match certificates(files, &path) {
+            Ok(found) => extra = found,
+            Err(why) => {
+                let warning =
+                    format!("Warning: Ignoring extra certs from `{path}`, load failed: {why}\n");
+                host.stderr(&warning).map_err(|error| Failure::of_file(&error, "write"))?;
+            }
+        }
+    }
+    Client::new(host.may_fetch(), extra)
 }
 
 fn fetched(scope: &mut v8::PinScope<'_, '_>, id: u32, result: Result<Response, Failure>) {

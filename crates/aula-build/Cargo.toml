@@ -32,6 +32,7 @@ webpki-roots = "1"
 aula-diagnostic.workspace = true
 aula-mobject.workspace = true
 aula-scene.workspace = true
+rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs", "pem"] }
 
 [lints]
 workspace = true

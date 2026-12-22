@@ -17,10 +17,12 @@ use reqwest::header::{
 use reqwest::redirect::{Attempt, Policy};
 use reqwest::{Method, Url};
 use rustls::crypto::aws_lc_rs;
+use rustls::pki_types::CertificateDer;
+use rustls::pki_types::pem::PemObject;
 use rustls::{ClientConfig, RootCertStore};
 
-use crate::MayFetch;
-use crate::host::{Failure, code_of};
+use crate::host::{Failure, code_of, read};
+use crate::{Files, MayFetch};
 
 /// The most redirects of a request, and the most time to connect and between two parts of an answer: those
 /// of Node.
@@ -51,8 +53,10 @@ pub struct Client {
 }
 
 impl Client {
-    pub fn new(may_fetch: MayFetch) -> Result<Self, Failure> {
-        let roots = RootCertStore { roots: webpki_roots::TLS_SERVER_ROOTS.to_vec() };
+    /// Trusts the certificates of Mozilla and `extra`.
+    pub fn new(may_fetch: MayFetch, extra: RootCertStore) -> Result<Self, Failure> {
+        let mut roots = extra;
+        roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
         let tls = ClientConfig::builder_with_provider(Arc::new(aws_lc_rs::default_provider()))
             .with_safe_default_protocol_versions()
             .map_err(|error| error.to_string())?
@@ -106,6 +110,17 @@ impl Client {
         let headers = headers.keys().map(|name| (name.to_string(), value(&headers, name)));
         Ok(Response { status, headers: headers.collect(), body })
     }
+}
+
+/// The certificates of the PEM file `path` (`NODE_EXTRA_CA_CERTS`): all of them, or an error.
+pub fn certificates(files: &dyn Files, path: &str) -> Result<RootCertStore, String> {
+    let file = read(files, path).map_err(|failure| failure.message)?;
+    let mut roots = RootCertStore::empty();
+    for certificate in CertificateDer::pem_slice_iter(&file) {
+        let certificate = certificate.map_err(|error| error.to_string())?;
+        roots.add(certificate).map_err(|error| error.to_string())?;
+    }
+    Ok(roots)
 }
 
 fn permit(may_fetch: &MayFetch, url: &Url) -> Result<(), String> {

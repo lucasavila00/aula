@@ -2,6 +2,7 @@
 
 use std::any::Any;
 use std::cell::RefCell;
+use std::collections::BTreeMap;
 use std::io;
 use std::net::SocketAddr;
 use std::path::Path;
@@ -23,13 +24,19 @@ pub struct TestHost {
     files: Arc<dyn Files>,
     output: Output,
     lines: Vec<&'static str>,
+    pub variables: BTreeMap<String, String>,
 }
 
 /// A host whose code reaches `files`.
 pub fn host(files: impl Files + 'static) -> (TestHost, Output) {
     let output = Output::default();
     (
-        TestHost { files: Arc::new(files), output: output.clone(), lines: vec!["é two", "one"] },
+        TestHost {
+            files: Arc::new(files),
+            output: output.clone(),
+            lines: vec!["é two", "one"],
+            variables: [("NAME".to_owned(), "é".to_owned())].into(),
+        },
         output,
     )
 }
@@ -42,7 +49,7 @@ impl Host for TestHost {
             temp: "/tmp".to_owned(),
             cores: 4,
             terminal: true,
-            variables: [("NAME".to_owned(), "é".to_owned())].into(),
+            variables: self.variables.clone(),
         }
     }
     fn free_memory(&self) -> u64 {
