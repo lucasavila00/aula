@@ -1,8 +1,7 @@
 // What a version changes, as text: the videos and chapters (new, removed, changed, unchanged),
 // and the narration of each changed chapter as prose, with the changed words marked. A reviewer
 // who reads no code reads this section; it names videos and chapters by their titles and
-// headings. Code mode adds the ids and the hashes. The Worker gives the paragraphs (changes.ts
-// of aula-cloud-worker); this file only shows them.
+// headings. Code mode adds the ids and the hashes. The server gives the paragraphs; this file only shows them.
 import type { Capabilities } from "@beff/diy";
 import { Badge, Collapsible, LinkButton, Text } from "@cloudflare/kumo";
 import {

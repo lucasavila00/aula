@@ -1,5 +1,5 @@
 // The messages of the player in the frame of a video page (docs/contracts/build-play.md). The code
-// of the video runs in that frame too, so a message can do one thing: ask the Worker if it has a new
+// of the video runs in that frame too, so a message can do one thing: ask the server if it has a new
 // version of the web app.
 
 import { readPlayerMessage } from "aula-cloud-core";

@@ -7,6 +7,7 @@ RUN apk add --no-cache ca-certificates git~2.52 tini~0.19 \
   && install -d -o aula -g aula /data /builds
 COPY aula-cloud-server app.json /opt/aula-cloud/
 COPY app /opt/aula-cloud/app
+COPY licenses /opt/aula-cloud/licenses
 # GitHub links the package of the image to this repository.
 LABEL org.opencontainers.image.source=https://github.com/lucasavila00/aula
 USER 1000:1000

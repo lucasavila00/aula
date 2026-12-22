@@ -11,8 +11,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { cueHash, HOST_FILE, type HostData, type MissingCue, readMetadata } from "aula-cloud-core";
-import { parseJson } from "aula-engine";
+import { type BuildMetadata, cueHash, HOST_FILE, type HostData, type MissingCue } from "aula-cloud-core";
 
 const OUT = fileURLToPath(new URL("player-site/", import.meta.url));
 /** The videos that the stories show (src/happy-path/data.ts). */
@@ -34,11 +33,7 @@ ${stdout}${stderr}`);
 
 mkdirSync(CUES, { recursive: true });
 aula("build", SITE, "--json-metadata", METADATA, "--thumbnails", path.join(OUT, "thumbnails"));
-const json = parseJson(readFileSync(METADATA, "utf8"));
-if (json._tag === "Left") throw json.left;
-const read = readMetadata(json.right, "of this repository");
-if ("refused" in read) throw new Error(read.refused);
-const built = read.value;
+const built: BuildMetadata = JSON.parse(readFileSync(METADATA, "utf8"));
 if (built.result === "failed") throw new Error(built.errors.map(({ message }) => message).join("\n"));
 const { videos } = built;
 const cues = new Map<string, MissingCue>();

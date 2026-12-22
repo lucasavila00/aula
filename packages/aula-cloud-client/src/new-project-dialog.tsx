@@ -1,5 +1,5 @@
 // The dialog New project of the home page. It asks for the name only. The address of the project
-// follows the name, and Edit opens it as a field. The Worker checks both: each refusal shows at its
+// follows the name, and Edit opens it as a field. The server checks both: each refusal shows at its
 // field. After the creation, the page of the project opens, with the focus on its title.
 import type { Capabilities } from "@beff/diy";
 import { Input, LayerDialog } from "@cloudflare/kumo";

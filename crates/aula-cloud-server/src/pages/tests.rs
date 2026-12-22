@@ -45,8 +45,7 @@ impl Install {
         let app = origin("http://app.test");
         let web_app = WebApp {
             folder: folder.path().join("app"),
-            version: "2.0.0".to_owned(),
-            aula: "1.10.0".to_owned(),
+            version: "1.10.0".to_owned(),
             commit: "f".repeat(40),
             document: "<html><!--page--></html>".to_owned(),
             card: String::new(),
@@ -175,8 +174,11 @@ impl Install {
 
     /// The component and the props of the page at `path`.
     async fn page(&self, path: &str) -> (String, Value) {
-        let headers =
-            [("cookie", "aula-session=ana"), ("x-inertia", "true"), ("x-inertia-version", "2.0.0")];
+        let headers = [
+            ("cookie", "aula-session=ana"),
+            ("x-inertia", "true"),
+            ("x-inertia-version", "1.10.0"),
+        ];
         let answer = self.send(path, &headers).await;
         let body = to_bytes(answer.into_body(), usize::MAX).await.unwrap();
         let mut page: Value = serde_json::from_slice(&body)

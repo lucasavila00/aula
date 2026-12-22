@@ -1,112 +1,9 @@
-// Contract 1 of aula-cloud-core: the metadata file of `aula build` (a union on `result`), the
-// bodies of the narration service, the host data and the lite start data, each read with its
-// contract number first and refused in one line.
+// Contract 1 of aula-cloud-core: the host data and the lite start data, each read with its contract
+// number first and refused in one line.
 
 import { expect, test } from "vitest";
 
-import { contractMismatch, readHostData, readLiteStart, readMetadata } from "../src/contract.ts";
-
-const snapshot = {
-  aula: "0.44.0",
-  videos: [
-    {
-      id: "first-week",
-      title: "Your first week",
-      head: "a".repeat(64),
-      chapters: [
-        {
-          id: "one",
-          heading: "One",
-          fingerprint: "b".repeat(64),
-          picture: "c".repeat(64),
-          items: [{ kind: "say", seconds: 1.5, text: "Hello.", timing: null }],
-        },
-      ],
-    },
-  ],
-};
-
-const built = {
-  contract: 1,
-  aula: "0.44.0",
-  result: "built",
-  times: { check: 5120, site: 3100 },
-  site: { root: "series", series: [{ title: "Onboarding", videos: ["first-week"] }] },
-  videos: [
-    {
-      id: "first-week",
-      title: "Your first week",
-      description: null,
-      chapters: 4,
-      page: "first-week/",
-      thumbnail: null,
-      narrator: "aula/george",
-      preNarrators: ["aula/george"],
-    },
-  ],
-  cdn: [{ key: `aula-ost/stems/${"4".repeat(64)}/pad-1.opus`, sha256: "4".repeat(64), bytes: 512_000 }],
-  cues: [],
-  snapshot,
-};
-
-const failed = {
-  contract: 1,
-  aula: "0.44.0",
-  result: "failed",
-  times: { check: 5120 },
-  errors: [{ video: "first-week", chapter: 2, message: "the move has no target", fix: "name a node of the scene" }],
-};
-
-test("a built and a failed metadata file parse", () => {
-  expect(readMetadata(built, "0.44.0")).toEqual({ value: built });
-  expect(readMetadata(failed, "0.44.0")).toEqual({ value: failed });
-  // An error of the repository has no video and no chapter.
-  const repository = { ...failed, errors: [{ video: null, chapter: null, message: "no entry", fix: null }] };
-  expect(readMetadata(repository, "0.44.0")).toEqual({ value: repository });
-});
-
-test("a metadata file of another contract is refused in one line, with the aula that wrote it", () => {
-  expect(readMetadata({ ...built, contract: 2, aula: "0.50.0" }, "0.44.0")).toEqual({
-    refused: "aula 0.50.0 writes contract 2: this install reads contract 1: update aula-cloud",
-  });
-  expect(readMetadata({ contract: 0 }, "0.42.0")).toEqual({
-    refused: "aula 0.42.0 writes contract 0: this install reads contract 1: update aula-cloud",
-  });
-});
-
-test("a metadata file that is not of its type is refused with the first error of the parser", () => {
-  const { aula: _, ...noAula } = built;
-  const refusals = [
-    readMetadata(noAula, "0.44.0"),
-    readMetadata({ ...built, errors: failed.errors, times: { check: 1 } }, "0.44.0"),
-    readMetadata({ ...failed, errors: [] }, "0.44.0"),
-    readMetadata({ ...built, videos: [] }, "0.44.0"),
-    readMetadata({ ...built, videos: [{ ...built.videos[0], page: "first-week" }] }, "0.44.0"),
-    readMetadata({ contract: 1, aula: "0.44.0", videos: ["first-week"] }, "0.44.0"),
-  ];
-  for (const refusal of refusals) {
-    expect(refusal).toEqual({
-      refused: expect.stringMatching(/^aula build wrote no metadata file of contract 1 \(aula-build\.json\): \S/),
-    });
-    expect("refused" in refusal && refusal.refused.includes("\n")).toBe(false);
-  }
-  expect(refusals.at(-2)).toEqual({
-    refused:
-      "aula build wrote no metadata file of contract 1 (aula-build.json): the page first-week of first-week does not end with /",
-  });
-});
-
-test("a built metadata file with no thumbnail, or cues is refused", () => {
-  const { thumbnail: _thumbnail, ...noThumbnail } = built.videos[0] ?? {};
-  const { cues: _cues, ...noNarration } = built;
-  const refusals = [readMetadata({ ...built, videos: [noThumbnail] }, "0.44.0"), readMetadata(noNarration, "0.44.0")];
-  for (const refusal of refusals) {
-    expect(refusal).toEqual({
-      refused: expect.stringMatching(/^aula build wrote no metadata file of contract 1 \(aula-build\.json\): \S/),
-    });
-    expect("refused" in refusal && refusal.refused.includes("\n")).toBe(false);
-  }
-});
+import { readHostData, readLiteStart } from "../src/contract.ts";
 
 const host = {
   contract: 1,
@@ -127,7 +24,6 @@ test("the host data and the lite start data parse", () => {
 
 test("a host of another contract is refused in one line; a record not of its type names the first error", () => {
   const line = "aula-cloud follows contract 2: the player of this video follows contract 1: build the video again";
-  expect(contractMismatch({ host: 2 })).toBe(line);
   expect(readHostData({ ...host, contract: 2 })).toEqual({ refused: line });
   expect(readLiteStart({ contract: 2 })).toEqual({ refused: line });
   expect(readHostData({ ...host, narration: { narrator: "x" } })).toEqual({

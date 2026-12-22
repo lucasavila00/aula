@@ -9,14 +9,13 @@
 # aula-highlight (syntax highlighting of m.Code), aula-install (the plan of `aula install`),
 # aula-kernels (the shared float kernels of the narrator and the tagger), aula-voice-g2p
 # (text -> phonemes), aula-voice-tts (the narrator's inference engine: tokens -> audio),
-# aula-engine (the engine component), aula-cloud (the cloud component: what the aula-cloud
-# Worker needs of the engine), aula-build (the build host: V8 that runs the build of a release),
+# aula-engine (the engine component), aula-build (the build host: V8 that runs the build of a release),
 # aula-cli (the aula program: the commands and the files of a release in one executable file),
 # aula-git-server (the git server of aula-cloud, a native library), aula-cloud-build (the build runner of
 # aula-cloud: the packages, the program and the limits of one build),
 # aula-inertia (the server half of Inertia for axum: the pages and the actions of a web app),
 # aula-cloud-contract (the pages and the actions of aula-cloud, in Rust and in TypeScript),
-# aula-cloud-server (the server of aula-cloud outside Cloudflare),
+# aula-cloud-server (the server of aula-cloud),
 # phonon-native-en (the speech server: a program of its own, that no other crate uses).
 [workspace]
 resolver = "3"

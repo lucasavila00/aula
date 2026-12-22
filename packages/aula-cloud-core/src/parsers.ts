@@ -25,7 +25,6 @@ import type {
   VideoSearch,
   ViewSearch,
 } from "./actions.ts";
-import type { Diff, Snapshot } from "./diff.ts";
 import type {
   AuthorizeProps,
   BranchesProps,
@@ -46,9 +45,7 @@ import type {
   VideoProps,
   VideosProps,
 } from "./pages.ts";
-
-/** A language that aula-cloud narrates: the `language` of an `aula.json`. */
-export type CloudLanguage = "en" | "es" | "pt-BR";
+import type { Snapshot } from "./snapshot.ts";
 
 /** A cue before the host picks a voice. */
 export interface BuildCueKey {
@@ -203,15 +200,12 @@ interface PlayerFileMissing {
 export type PlayerMessage = PlayerPageOpened | PlayerFileMissing;
 
 export const Parsers = parse.buildParsers<{
-  BuildBuilt: BuildBuilt;
-  BuildFailed: BuildFailed;
   MissingCues: readonly MissingCue[];
   HostData: HostData;
   LiteStart: LiteStart;
   Watched: Watched;
   PlayerMessage: PlayerMessage;
   Snapshot: Snapshot;
-  Diff: Diff;
   AuthorizeProps: AuthorizeProps;
   VideosProps: VideosProps;
   RepositoryProps: RepositoryProps;

@@ -23,8 +23,8 @@ import {
 } from "../cloud-setup.ts";
 
 // The sign-in of the Docker image of aula-cloud (crates/aula-cloud-server): with a real Keycloak in a
-// browser, and with an issuer that gives the discovery and the tokens of Cloudflare Access for SaaS, which
-// Keycloak cannot make. The Vitest tests of the Worker (session.test.ts, auth.test.ts) check the same there.
+// browser, and with an issuer that has no sign-out page and names the client in `client_id`, which Keycloak
+// cannot do.
 
 /** A page that needs a session. Its project does not exist: a person with a session gets 404. */
 const PAGE = "/projects/finance?tab=commits&file=a%3Bb";
@@ -37,7 +37,7 @@ const signOut = (origin: string, headers: Record<string, string>) =>
 test("a person signs in at Keycloak, comes back to the link, and signs out", async ({ page, cloud }) => {
   test.setTimeout(120_000);
   await using temp = await mkdtempDisposable(join(tmpdir(), "aula-cloud-sign-in-"));
-  await using installed = await installImage(temp.path, ISSUER, LOW_LIMITS, null);
+  const installed = await installImage(temp.path, ISSUER, LOW_LIMITS, null);
   await cloud.issuer;
   // The server does not start in another language.
   const settings = join(temp.path, "aula-cloud.jsonc");
@@ -125,10 +125,10 @@ test("a person signs in at Keycloak, comes back to the link, and signs out", asy
 /** A part of a JWT. */
 const encode = (part: object): string => Buffer.from(JSON.stringify(part)).toString("base64url");
 
-/** An issuer like Cloudflare Access for SaaS: it has no page of its own for the sign-out, and the
+/** An issuer that is not like Keycloak: it has no page of its own for the sign-out, and the
  * audience of its access token is the redirect URI. `next` gives the next answer of its token endpoint: the
  * client and the refresh token, and the status. */
-async function accessIssuer(
+async function plainIssuer(
   next: () => { client: string; refresh?: string | null | undefined; status?: number | null | undefined },
 ) {
   const { publicKey, privateKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
@@ -174,11 +174,11 @@ async function accessIssuer(
   return await listening(server);
 }
 
-test("a person signs in at an issuer like Cloudflare Access", async () => {
+test("a person signs in at an issuer with no sign-out page", async () => {
   let client = CLIENT_ID;
   await using temp = await mkdtempDisposable(join(tmpdir(), "aula-cloud-sign-in-"));
-  await using issuer = await accessIssuer(() => ({ client }));
-  await using installed = await installImage(temp.path, issuer.url, LOW_LIMITS, null);
+  await using issuer = await plainIssuer(() => ({ client }));
+  const installed = await installImage(temp.path, issuer.url, LOW_LIMITS, null);
   await using _stopped = await installed.start();
 
   /** The answer of /callback to a sign-in that goes back to `next`. */
@@ -257,9 +257,9 @@ test("the OAuth server refuses a code, a token and a browser that are not the ri
   let status = 200;
   let refresh: string | null | undefined = "the refresh token of the issuer";
   await using temp = await mkdtempDisposable(join(tmpdir(), "aula-cloud-oauth-"));
-  await using issuer = await accessIssuer(() => ({ client: CLIENT_ID, status, refresh }));
+  await using issuer = await plainIssuer(() => ({ client: CLIENT_ID, status, refresh }));
   const limits = { ...LOW_LIMITS, toolCallsPerPersonPerHour: 1000 };
-  await using installed = await installImage(temp.path, issuer.url, limits, null);
+  const installed = await installImage(temp.path, issuer.url, limits, null);
   await using _stopped = await installed.start();
 
   expect(await register({ redirect_uris: ["http://elsewhere.example/"] })).toMatchObject({

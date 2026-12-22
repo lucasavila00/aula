@@ -11,9 +11,7 @@
     // The engine build asks rustc for its sysroot, to remap the paths of the standard library.
     "rustc",
     // The table of the voices (dev-scripts/phonon-voices.ts) is Rust, formatted by rustfmt.
-    "rustfmt",
-    // The C compiler builds the network-change preload of the cloud web tests (playwright.config.ts).
-    "cc"
+    "rustfmt"
   ],
   // What Git ignores too (.gitignore): Claude Code's checkouts. Knip reads .gitignore by default;
   // listing them keeps them out even without it.
@@ -49,10 +47,6 @@
         "build-host/speech.ts",
         "build-host/speech-fixture.ts"
       ]
-    },
-    "packages/aula-cloud": {
-      // The command of @beff/aula-cloud: scripts/build.ts bundles it by its path.
-      "entry": ["src/main.ts"]
     },
     "packages/aula-cloud-client": {
       // scripts/build.ts bundles the view of show by its path, and vite.config.ts names the web

@@ -53,7 +53,7 @@ The site and the metadata omit draft videos.
 | The check found errors, or a thumbnail cannot be drawn. | `0` | `result: "failed"`, with the errors. | Ignore any files. |
 | A defect of aula, or a wrong argument. | Not `0` | None. | Undefined. The last line of the output says why. |
 
-Use the site and thumbnails only after exit code `0` and a valid `built` result. The host checks that `BuildBuilt.aula` matches the installed CLI version. On failure, a folder can contain files from a previous run or files written before a thumbnail failed. The host uses the [snapshot](../../packages/aula-cloud-core/src/diff.ts) in a successful result to compare builds and publish a version.
+Use the site and thumbnails only after exit code `0` and a valid `built` result. The host checks that `BuildBuilt.aula` matches the installed CLI version. On failure, a folder can contain files from a previous run or files written before a thumbnail failed. The host uses the [snapshot](../../packages/aula-cloud-core/src/snapshot.ts) in a successful result to compare builds and publish a version.
 
 In the snapshot, the `head` of a video and the `fingerprint` of each of its chapters change when the video changes: what it shows, what it says, its captions, its notice and its music. Two builds with the same version of aula, the same `head` and the same list of fingerprints give the same MP4 for the narrator of the theme.
 

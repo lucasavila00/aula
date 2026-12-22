@@ -1,6 +1,6 @@
 // aula-cloud-core: the data of aula-cloud's pages and cards, the declaration of its web app
-// (`cloudApp`), contract 1 with the aula of a video, and the link formats that the Worker, the web
-// app and the player share. No I/O, no React and no Worker API.
+// (`cloudApp`), contract 1 with the aula of a video, and the link formats that the web app and
+// the player share. No I/O and no React.
 export { cloudApp } from "./app.ts";
 export type { CloudDecl } from "./app.ts";
 export type {
@@ -21,21 +21,15 @@ export type {
   VideoSearch,
   ViewSearch,
 } from "./actions.ts";
-export { appArtifactsUrl, ARTIFACTS_API, libraryArtifactsPath } from "./artifacts.ts";
-export { cardLine } from "./card.ts";
+export { appArtifactsUrl, ARTIFACTS_API } from "./artifacts.ts";
 export {
   CONTRACT,
-  CDN_FOLDER,
   CONTRACT_AULA,
-  contractMismatch,
   HOST_FILE,
-  METADATA_FILE,
-  noMetadata,
   NPM_FOLDER,
   cueHash,
   readHostData,
   readLiteStart,
-  readMetadata,
   readPlayerMessage,
 } from "./contract.ts";
 export type { ContractAula, Read } from "./contract.ts";
@@ -53,33 +47,14 @@ export type {
   NarratorPick,
   BuildSite,
   BuildVideo,
-  CloudLanguage,
   HostData,
   LiteStart,
   PlayerMessage,
   Watched,
 } from "./parsers.ts";
-export { isLimit, LIMIT_VARS, limitsOf } from "./limits.ts";
-export type { Limits, LimitsOf, LimitVar } from "./limits.ts";
-export { parseVersion, versionMessage, versionsOf } from "./version.ts";
-export type { MainCommit, Squashed, Version, VersionMessage } from "./version.ts";
 export type { Card } from "./card.ts";
-export type {
-  Diff,
-  DiffChapter,
-  DiffChapterState,
-  DiffParagraph,
-  DiffSpan,
-  DiffVideo,
-  DiffVideoState,
-  Snapshot,
-  SnapshotChapterEntry,
-  SnapshotItem,
-  SnapshotVideoEntry,
-} from "./diff.ts";
+export type { Snapshot } from "./snapshot.ts";
 export {
-  behindListLine,
-  behindWarning,
   changesLine,
   clockOf,
   codeUrl,
@@ -87,13 +62,8 @@ export {
   countLine,
   dayTime,
   plural,
-  manyChanges,
   shortTime,
-  splitCodePath,
-  stillUrl,
-  videoAt,
   videoChangesLine,
-  videoLinks,
   videoRowLine,
 } from "./pages.ts";
 export type {
@@ -134,13 +104,14 @@ export type {
   ChangeSpan,
   ParagraphChange,
   Series,
+  Squashed,
   Video,
   VideoChange,
   VideoLink,
   VideoDiffProps,
   VideoProps,
   VideosProps,
+  Version,
   VersionProps,
   VersionRow,
 } from "./pages.ts";
-export { VOICE_TABLE, type CloudVoice } from "./voices.ts";

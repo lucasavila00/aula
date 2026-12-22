@@ -91,7 +91,7 @@ impl<'a> Issuer<'a> {
             .append_pair("response_type", "code")
             .append_pair("client_id", &self.settings.client_id)
             .append_pair("redirect_uri", &self.redirect())
-            // offline_access: Cloudflare Access gives a refresh token only for this scope.
+            // offline_access: some issuers give a refresh token only for this scope.
             .append_pair("scope", "openid offline_access")
             .append_pair("state", state)
             .append_pair("code_challenge", challenge.as_str())
@@ -167,7 +167,7 @@ impl<'a> Issuer<'a> {
 
     /// The person of `access`, or `None` when it is not a valid token of the issuer for the app:
     /// its audience is the app or the client of the app, or its `client_id` is that client.
-    /// Cloudflare Access sets the audience to the redirect URI, and the client in `client_id`.
+    /// Some issuers set the audience to the redirect URI, and the client in `client_id`.
     fn check(&self, access: &str) -> Option<Person> {
         let token = AccessToken::from_str(access).ok()?;
         let verifier = IdTokenVerifier::new_public_client(

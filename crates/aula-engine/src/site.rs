@@ -6,12 +6,13 @@ use crate::bindings::aula::engine::types::Diagnostic;
 use crate::bindings::aula::engine::types::NarrationLanguage;
 use crate::bindings::exports::aula::engine::site::{
     AulaJsonFields as WitAulaJsonFields, BedDucks, BedMix, BuiltSeries, BuiltVideo, BundleRead,
-    BundledVoices as WitBundledVoices, CodeText, CopyFile, DownloadFailure, FileRepository, Gender,
-    Guest, HostedFile, LanguageFiles, LanguageInfo, MusicInstrument, MusicTrack, NarrationCatalog,
-    PagePath, Paths, PinnedFile, PlayerPageData, PlayerPageOptions, Provider, RepositoryInput,
-    RepositoryPlan, SeriesPaths, SiteBuilt, SiteContent, SiteFile, SiteFilesOptions,
-    SiteFilesResult, SiteHost, SiteOptions, SiteRemoval as WitSiteRemoval, SiteRoot as WitSiteRoot,
-    SiteSource, SiteSourceVideo, SiteVideo, SpokenVoice, VideoPaths, Voice, VoicePins,
+    BundledContent, BundledFile, BundledVoices as WitBundledVoices, CodeText, CopyFile,
+    DownloadFailure, FileRepository, Gender, Guest, HostedFile, LanguageFiles, LanguageInfo,
+    MusicInstrument, MusicTrack, NamedFile, NarrationCatalog, PagePath, Paths, PinnedFile,
+    PlayerPageData, PlayerPageOptions, Provider, RepositoryInput, RepositoryPlan, SeriesPaths,
+    SiteBuilt, SiteContent, SiteFile, SiteFilesOptions, SiteFilesResult, SiteHost, SiteOptions,
+    SiteRemoval as WitSiteRemoval, SiteRoot as WitSiteRoot, SiteSource, SiteSourceVideo, SiteVideo,
+    SpokenVoice, VideoPaths, Voice, VoicePins,
 };
 use aula_site::catalog;
 
@@ -349,8 +350,22 @@ impl Guest for Component {
         aula_cdn::HOSTED_ORIGIN.to_owned()
     }
 
-    fn cache_control(path: String, signed_in: bool) -> String {
-        aula_cdn::cache_control(&path, signed_in).to_owned()
+    fn named_files(files: Vec<BundledFile>) -> Result<Vec<NamedFile>, Diagnostic> {
+        let files: Vec<aula_site::BundledFile> = files
+            .into_iter()
+            .map(|file| aula_site::BundledFile {
+                path: file.path,
+                content: match file.content {
+                    BundledContent::Text(text) => aula_site::BundledContent::Text(text),
+                    BundledContent::Sha256(sha256) => aula_site::BundledContent::Sha256(sha256),
+                },
+            })
+            .collect();
+        Ok(aula_site::named_files(&files)
+            .map_err(|error| crate::convert::diagnostic(&error))?
+            .into_iter()
+            .map(|file| NamedFile { path: file.path, text: file.text })
+            .collect())
     }
 
     fn isolation_headers() -> Vec<(String, String)> {

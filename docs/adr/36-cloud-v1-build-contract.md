@@ -6,4 +6,4 @@ The [build and play contract](../contracts/build-play.md) covers the exchanges b
 
 Each [reader](../../packages/aula-cloud-core/src/contract.ts) checks the contract number before interpreting the record. A mismatch fails with a diagnostic and a fix. Matching the contract lets a host support multiple releases without guessing the format from the package version.
 
-The [cloud tests](../../packages/web-tests/tests/cloud.spec.ts) exercise the first and last released aula of each listed contract against the current Worker. The [release script](../../packages/dev-scripts/contract-aula.ts) maintains those endpoints.
+The [cloud tests](../../packages/web-tests/tests/cloud.spec.ts) exercise the first and last released aula of each listed contract against the current server. The [release script](../../packages/dev-scripts/contract-aula.ts) maintains those endpoints.

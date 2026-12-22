@@ -7,7 +7,6 @@ import { createHash } from "node:crypto";
 /** The output folders of the engine build, from the root of the checkout. */
 export const COMPONENT_OUTPUTS = {
   engine: "packages/aula-engine/src/generated",
-  cloud: "packages/aula-engine/src/cloud/generated",
   // Not a component: the pages and the actions of aula-cloud as TypeScript, from crates/aula-cloud-contract.
   contract: "packages/aula-cloud-core/src/generated",
 } as const;

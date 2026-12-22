@@ -13,7 +13,7 @@ function Broken(): never {
   throw new TypeError("props.drafts is undefined");
 }
 
-/** A page with the `#app` element of the Worker's HTML, and its root. */
+/** A page with the `#app` element of the server's HTML, and its root. */
 const page = () => {
   document.body.innerHTML = '<div id="app"></div>';
   let url = "http://localhost:8787/projects/finance";

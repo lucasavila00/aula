@@ -93,13 +93,13 @@ pub fn is_behind(server: &Server, site: &Site) -> bool {
         let numbers: Option<Vec<u64>> = version.split('.').map(|part| part.parse().ok()).collect();
         numbers.filter(|numbers| numbers.len() == 3)
     };
-    parts(&site.aula).zip(parts(&server.web_app.aula)).is_some_and(|(made, app)| made < app)
+    parts(&site.aula).zip(parts(&server.web_app.version)).is_some_and(|(made, app)| made < app)
 }
 
 /// The warning of a site that is behind.
 pub fn behind(server: &Server, site: Option<&Site>) -> Option<String> {
     let site = site.filter(|site| is_behind(server, site))?;
-    let (made, app) = (&site.aula, &server.web_app.aula);
+    let (made, app) = (&site.aula, &server.web_app.version);
     Some(format!(
         "Made with aula {made}. This app is on {app}, so this video misses newer player features. \
          Update @beff/aula-cli to {app}."

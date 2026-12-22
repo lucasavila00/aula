@@ -17,8 +17,7 @@ function gitFiles(patterns: readonly string[], folder: string): string[] {
 }
 
 /** The workspace package folders (pnpm-workspace.yaml: packages/*, examples/*, projects/*, fixtures).
- * In a `:(glob)` pattern, `*` does not match `/`: the example install in packages/aula-cloud/example/
- * is not a workspace package. */
+ * In a `:(glob)` pattern, `*` does not match `/`: a package.json in a deeper folder is not of a workspace package. */
 function workspaceFolders(): string[] {
   return gitFiles(
     [

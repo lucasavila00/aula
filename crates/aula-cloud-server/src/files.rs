@@ -1,5 +1,5 @@
 //! The files that builds and players keep: `files/<key>` of the volume `builds`. The keys are those of
-//! `docs/contracts/stored-data.md`. A file is written one time and never changes (ADR 33).
+//! `docs/contracts/stored-data.md`. A file is written one time and never changes (ADR 46).
 
 use std::fs::{self, File};
 use std::io::{self, Write as _};

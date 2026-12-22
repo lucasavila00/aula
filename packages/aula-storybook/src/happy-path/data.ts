@@ -18,7 +18,7 @@ import type {
   VideoProps,
   VideosProps,
 } from "aula-cloud-core";
-import { changesLine, cloudApp, videoAt } from "aula-cloud-core";
+import { changesLine, cloudApp } from "aula-cloud-core";
 
 import { storyHttpOf } from "../cloud/fixtures.ts";
 
@@ -347,6 +347,9 @@ const videosOf = (commit: string, time: string, linkOf: (id: string) => string):
     };
   }),
 });
+
+/** A video link that starts at `seconds`. */
+const videoAt = (link: string, seconds: number): string => `${link}?t=${String(Math.floor(seconds))}`;
 
 /** What the draft changes, with the links of `linkOf`. */
 const changesWith = (linkOf: (id: string) => string): Changes => {

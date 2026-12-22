@@ -36,7 +36,7 @@ The player keeps a viewer's pick when the video offers it. **Use initial** retur
 
 ## A host draws the top bar
 
-The player draws no top bar. A host that needs one, such as `@beff/aula-cloud`, draws it in its own
+The player draws no top bar. A host that needs one, such as aula-cloud, draws it in its own
 page above the frame of the player. The player page is only the pages of the site: the video, the
 article, the slides, all videos and a playlist.
 
