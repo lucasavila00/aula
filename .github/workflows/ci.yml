@@ -166,7 +166,7 @@ jobs:
       - uses: ./.github/actions/ffmpeg
         timeout-minutes: 2
       - run: pnpm test build-host
-        timeout-minutes: 7
+        timeout-minutes: 8
 
   # `pnpm test vitest`: the Vitest projects (node, dom, the narration tests and the kit) in one
   # run, so the long narration files share the workers with the other files. When the change

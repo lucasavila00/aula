@@ -128,8 +128,8 @@ of the system, and kills the process at the deadline.
 
 ### Work on this crate
 
-`pnpm test build-host` runs the tests. It needs `pnpm install`: the tests compare the commands and the
-speech of the isolate with those of the Node CLI. Cargo downloads the prebuilt library of V8 (40 MB)
-on the first build.
+`pnpm test build-host` runs the tests. It needs `pnpm install`: one test compares the speech of the voices
+in the isolate with that in Node, and the tests of `aula-cli` compare the commands. Cargo downloads the
+prebuilt library of V8 (40 MB) on the first build.
 
 <!-- cargo-rdme end -->
