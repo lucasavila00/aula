@@ -3,7 +3,7 @@
 // `Build`, which asks the Durable Object `Pipeline` of the first pipeline of the commit to accept it (the git
 // proxy accepted it already when the push came through it) and to run it. The Pipeline owns its pipeline
 // (pipeline.ts, ADR 39): its states, its deadlines and its row. The Pipeline starts a Container (container/Dockerfile of @beff/aula-cloud) that runs the
-// normal CLI: `npm ci`, then `aula build dist --json-metadata
+// normal CLI: `npm ci` (or it unpacks the packages of an earlier build, packages.ts), then `aula build dist --json-metadata
 // aula-build.json --thumbnails /tmp/aula-thumbnails`, the build API of contract 1
 // (docs/contracts/build-play.md). Before `aula build`, the Worker reads the version of
 // the installed @beff/aula-cli: an aula older than the first of contract 1 cannot write a metadata
@@ -69,6 +69,7 @@ import { hostedHost, mirrorCdn, readCdn } from "./hosted.ts";
 import { readPlayer, storePlayer } from "./player-files.ts";
 import { cueKey, voices, preparedVoices, invalidPick } from "./narration.ts";
 import { ifAbsent } from "./r2.ts";
+import { packagesOf } from "./packages.ts";
 import { pipelineOwner, type Results } from "./pipeline.ts";
 import {
   archivedRepository,
@@ -254,6 +255,8 @@ const ENV: Record<string, string> = {
 /** The Container of one pipeline, with a read token of the repository in the Worker. Dispose of it. */
 interface Box extends AsyncDisposable {
   readonly container: Container;
+  /** The image of the Container: its name with its digest. */
+  readonly image: string;
 }
 
 /** What a pipeline logs on each line: the build it is. */
@@ -623,7 +626,7 @@ ${tail(made.output)}`);
     const { repository, commit, id: pipelineId } = row;
     await steps.next("Container start");
     await using box = await this.box(repository);
-    const { container } = box;
+    const { container, image } = box;
     // The first command waits for the Container to run.
     const ready = await run(container, ["true"], "/", COMMAND_TIMEOUT_MS);
     if (ready.code !== 0) {
@@ -685,8 +688,13 @@ ${tail(made.output)}`);
         },
       };
     }
+    const packages = await packagesOf(this.capabilities, container, SOURCE, repository, image);
     let aulaVersion: string | null | undefined = null;
     for (const [name, command] of STEPS) {
+      if (name === "npm ci" && packages?.archive != null) {
+        await steps.next("unpack packages");
+        if (await packages.unpack(packages.archive)) continue;
+      }
       await steps.next(name);
       if (name === "aula build") {
         aulaVersion = await containerAulaVersion(container);
@@ -737,6 +745,11 @@ ${tail(made.output)}`);
         return {
           built: { errors: `${name} failed:\n${tail(ran.output)}`, state: "failed", steps: steps.end() },
         };
+      }
+      // Before `aula build` runs the code of the repository.
+      if (name === "npm ci" && packages != null && packages.archive == null) {
+        await steps.next("store packages");
+        await packages.store();
       }
     }
     if (aulaVersion == null) throw new Error("the step aula build ran with no aula");
@@ -891,6 +904,7 @@ ${tail(made.output)}`);
     container.start({ image, enableInternet: false, instance: "standard-2", env: ENV });
     return {
       container,
+      image,
       [Symbol.asyncDispose]: async () => {
         await using _revoke = {
           [Symbol.asyncDispose]: async () => {

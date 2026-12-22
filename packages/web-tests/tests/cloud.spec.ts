@@ -48,7 +48,7 @@ import { FIXTURES_SITE } from "../sites.ts";
 // With no route to aula's host, the CLI of this checkout checks a repository whose
 // aula.json has the app as its `cloud`, and downloads its hosted files from the app. Then real
 // `git` pushes a repository of two videos of the fixtures (npm ci gets the packed aula and CLI
-// from R2) to branches with the clone command of `remote`, whose token is in an Authorization
+// from R2; the next build with the same packages unpacks them) to branches with the clone command of `remote`, whose token is in an Authorization
 // header and not in the URL. Each push is built in a Container: the test plays a preview link
 // of `list`, sees the errors of a broken commit and of a repository of another language, the
 // requests that code in the Container can make, the card of `show` in a host of MCP Apps
@@ -341,8 +341,9 @@ async function testRepository(folder: string, aula: RepositoryAula, name: string
     'const theme = {narration:{narrator:"cloud-aura2/pandora"}};\nexport default theme;\n',
   );
   await writeFile(join(repository, "index.ts"), entry);
+  // Two repositories with the same aula have the same package.json and package-lock.json.
   const manifest = {
-    name,
+    name: "videos",
     private: true,
     type: "module",
     dependencies: {
@@ -560,6 +561,12 @@ const expectWhiteText = async (button: Locator, token: string) => {
 
 /** The name of the link of a video card on the home page: its place, its title and its chapters. */
 const videoCard = (video: string) => new RegExp(`^\\d+\\. ${video} \\d+ chapters?$`);
+
+/** The line of `list` with the time of each step of a build, whose packages are from the steps `packages`. */
+const stepTimes = (packages: string) =>
+  new RegExp(
+    String.raw`^ {4}wait \d+ s · Container start \d+ s · git checkout \d+ s · ${packages} · aula check \d+ s · aula build \d+ s · hosted files \d+ s · store \d+ s · narration \d+ s \(total \d+ s\)$`,
+  );
 
 const shellQuote = (value: string): string => `'${value.replaceAll("'", `'\\''`)}'`;
 
@@ -1061,7 +1068,11 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       rowCommits[row] = gitOk(onboarding, "rev-parse", "HEAD");
     }
     gitOk(onboarding, "switch", "first-week");
-    await branch("bob/columns", base, () => edit(COLUMNS, "say`Two Columns`", "say`Two Columns by Bob`"));
+    // Bob's package-lock.json has another content: his build does not use the packages of the first one.
+    await branch("bob/columns", base, async () => {
+      await edit(COLUMNS, "say`Two Columns`", "say`Two Columns by Bob`");
+      await writeFile(join(work, "package-lock.json"), `${await readFile(join(work, "package-lock.json"), "utf8")}\n`);
+    });
     // Carol's chapter also has code that asks every window above it to publish: the card of show
     // plays it, and the host gets no such call. Her video has music: the card plays its stems, which
     // the site list names on the app. The track and the seed of a video of the pages fixtures pick
@@ -1158,8 +1169,14 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     // queue" before it has a slot) and the seconds since the push.
     for (const line of building) expect(line).toMatch(/: building(: [a-zA-Z: ]+(, \d+\/\d+ cues)?, \d+ s)?$/);
     // After the build, the time of each step, from the push to the store of the site.
-    const times =
-      /^ {4}wait \d+ s · Container start \d+ s · git checkout \d+ s · npm ci \d+ s · aula check \d+ s · aula build \d+ s · hosted files \d+ s · store \d+ s · narration \d+ s \(total \d+ s\)$/;
+    // The first build of a package-lock.json in a repository runs npm ci and stores the packages. The next
+    // one (carol) unpacks them. A repository with the same packages (onboarding) does not get them.
+    const installed = "npm ci \\d+ s · store packages \\d+ s";
+    const packages: Record<string, string> = {
+      "maria/two-columns": installed,
+      "bob/columns": installed,
+      "carol/columns": "unpack packages \\d+ s",
+    };
     const changes = /^ {4}changes \d+ videos?, \d+ chapters? · base none$/;
     for (const name of ["maria/two-columns", "bob/columns", "carol/columns"]) {
       const [line, changesLine, steps] = (await listed("finance", name)).split("\n");
@@ -1168,14 +1185,14 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
         `  ${draftName} (${name}) @${commits[name] ?? ""}: ${preview(name, "two-columns")} ${preview(name, "two-columns-short")} (finance@${commits[name] ?? ""}/build/1)`,
       );
       expect(changesLine).toMatch(changes);
-      expect(steps).toMatch(times);
+      expect(steps).toMatch(stepTimes(packages[name] ?? ""));
     }
     const [firstWeekLine, firstWeekChanges, firstWeekSteps] = (await listed("onboarding", "first-week")).split("\n");
     expect(firstWeekLine).toBe(
       `  your first week (first-week) @${firstWeek}: ${APP}/r/onboarding/@${firstWeek}/two-columns-short/ (onboarding@${firstWeek}/build/1)`,
     );
     expect(firstWeekChanges).toMatch(changes);
-    expect(firstWeekSteps).toMatch(times);
+    expect(firstWeekSteps).toMatch(stepTimes(installed));
     // Each row of the build contract passes, with the links of its video and its older aula.
     for (const row of CONTRACT_ROWS) {
       const commit = rowCommits[row] ?? "";

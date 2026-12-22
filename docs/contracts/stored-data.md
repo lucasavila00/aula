@@ -16,6 +16,7 @@ An aula-cloud install stores its data in Cloudflare D1, R2, KV and Artifacts. [A
 | `<hash>` | The hash of a narration cue: 64 lowercase hexadecimal characters. | `0a7f…` |
 | `<video>` | The id of a video. | `first-week` |
 | `<thumbnail>` | The name of a thumbnail: `<video>-<8 hex digits>.png`. The digits are the first 8 of the SHA-256 of the PNG. | `first-week-3f9a1c2b.png` |
+| `<packages>` | The packages of a commit: 64 lowercase hexadecimal characters. See [The packages](#the-packages). | `9c1d…` |
 | `<draft>` | The name of a draft branch (`docs/contracts/git.md`). | `ana-intro-1219` |
 
 ## The places
@@ -23,7 +24,7 @@ An aula-cloud install stores its data in Cloudflare D1, R2, KV and Artifacts. [A
 | Binding | Service | What it keeps | Can it be emptied? |
 | --- | --- | --- | --- |
 | `DB` | D1 | The pipelines, the archived repositories, the names of the repositories and of the drafts, the preferences, and the starts of the hourly limits. | No. |
-| `BUNDLES` | R2 | The results of the pipelines, the sites, the players, the copies of CDN files, and the narration cues. | No. |
+| `BUNDLES` | R2 | The results of the pipelines, the sites, the players, the copies of CDN files, the narration cues, and the packages of the repositories. | No. |
 | `ARTIFACTS` | Artifacts | One git repository for each repository. | No. |
 | `CACHE` | KV | A cache of the refs and versions of git. aula-cloud fills it again from `ARTIFACTS`. | Yes, at any time. |
 | `OAUTH_KV` | KV | OAuth clients, grants and tokens, Git token associations and pending media grants. | Clearing it requires clients to sign in again, breaks active Git token associations and invalidates pending media grants. |
@@ -152,10 +153,28 @@ aula-cloud writes each key one time. It never changes or deletes a key.
 | `npm/blobs/<sha256>` | One file of a player. | The bytes |
 | `cdn/<key>` | A copy of a CDN file. | The bytes |
 | `aula-cue/<hash>` | One finished narration cue for one voice. | Audio |
+| `packages/<repository>/<packages>.tar` | Each `node_modules` folder that `npm ci` made. Only the builds of this repository read it. | tar, no compression |
 
 - The first pipeline that makes a site gives its id. A retry of the step `narration`, or a publish of the same tree, reuses that site. Its step `site` then has `copiedFrom`.
 - The host reads the newest passed pipeline of a site for its narrators. While another pipeline of the site runs or after it fails, the narrators of the older pipeline stay.
 - Both players read the prepared voices of the step `narration` through `aula-host.json`. The saved names and descriptions stay when the install no longer offers a voice.
+
+### The packages
+
+`<packages>` is the SHA-256 of these inputs:
+
+- The image of the Container.
+- The path and the content of each `package.json`, `package-lock.json`, `npm-shrinkwrap.json` and `.npmrc` of the commit.
+
+A build with the same packages unpacks the file and does not run `npm ci`. A file that the Worker cannot read or store does not stop the build: the log of the Worker has the error, and the build uses `npm ci`.
+
+The file has the `node_modules` folder of each npm workspace. A repository has no file, and each build runs `npm ci`, in these conditions:
+
+| Condition | Reason |
+| --- | --- |
+| A `package.json` of the repository has an install script (`preinstall`, `install`, `postinstall`, `prepublish`, `preprepare`, `prepare` or `postprepare`). | The script can read each file of the commit. |
+| An `.npmrc` of the repository has `install-links`. | npm copies folders of the commit into `node_modules`. |
+| `npm ci` changed a file that is not in a `node_modules` folder. | The tar does not have that file. |
 
 ## The pipeline types
 

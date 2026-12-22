@@ -5,7 +5,7 @@ Every Worker write uses [the same condition](../../packages/aula-cloud-worker/sr
 | What identifies the object | Examples |
 | --- | --- |
 | The bytes | Player files under `npm/blobs/`, [CDN copies](38-asset-host.md) under `cdn/`, and the thumbnails of each repository under `stills/` |
-| The inputs | A player's file list identifies its manifest. The [cue key and voice](32-cloud-narration-made-once-kept-by-cue.md) identify a narration result. |
+| The inputs | A player's file list identifies its manifest. The [cue key and voice](32-cloud-narration-made-once-kept-by-cue.md) identify a narration result. The manifests of a commit and the image of the Container identify the [packages](../contracts/stored-data.md#the-packages) of a repository under `packages/`. |
 | The pipeline | Build results and snapshots under `pipelines/`, and site archives and records under `sites/` |
 
 A new pipeline can build the same commit with a different result. Its pipeline id separates those writes while identical files and cues can be shared. Storage grows as the install accepts new objects.

@@ -202,7 +202,7 @@ To restore an archived repository, delete its row in D1. It keeps its name:
 npx wrangler d1 execute DB --remote --config .aula-cloud/wrangler.jsonc --command "DELETE FROM archived_repositories WHERE repository = '<repository id>'"
 ```
 
-To delete an archived repository for good, delete its git repository in Artifacts, its objects in R2 and its two rows in D1. `npx wrangler r2 bucket list` names the bucket of the Worker; the keys are `pipelines/<project>@<commit>/<kind>/<n>…`, the `sites/<id>.tar` and `sites/<id>.json` of its pipelines, and its thumbnails `stills/<project>/<video>-<hash>.png`:
+To delete an archived repository for good, delete its git repository in Artifacts, its objects in R2 and its two rows in D1. `npx wrangler r2 bucket list` names the bucket of the Worker; the keys are `pipelines/<project>@<commit>/<kind>/<n>…`, the `sites/<id>.tar` and `sites/<id>.json` of its pipelines, its thumbnails `stills/<project>/<video>-<hash>.png`, and its packages `packages/<project>/<hash>.tar`:
 
 ```bash
 npx wrangler artifacts repos delete <repository id> --namespace default -y
@@ -210,6 +210,7 @@ npx wrangler r2 object delete <bucket>/pipelines/<project>@<commit>/build/1.json
 npx wrangler r2 object delete <bucket>/sites/<id>.tar
 npx wrangler r2 object delete <bucket>/sites/<id>.json
 npx wrangler r2 object delete <bucket>/stills/<project>/<video>-<hash>.png
+npx wrangler r2 object delete <bucket>/packages/<project>/<hash>.tar
 npx wrangler d1 execute DB --remote --config .aula-cloud/wrangler.jsonc --command "DELETE FROM archived_repositories WHERE repository = '<repository id>'"
 npx wrangler d1 execute DB --remote --config .aula-cloud/wrangler.jsonc --command "DELETE FROM repository_names WHERE repository = '<repository id>'"
 ```
@@ -452,12 +453,13 @@ A page reads the D1 database many times. When the database is far from the peopl
 | The logs of the Worker     | `npx wrangler tail aula-cloud`, with the two Cloudflare settings in the environment.                                                                                                                                                                                                |
 | The logs of `wrangler dev` | Its output.                                                                                                                                                                                                                                                                         |
 
-For each pushed commit, the site Container runs `npm ci` and `aula build`. The narration step reads the script and checks the cue cache. If cues are missing, a separate Container runs `aula narrate` without the repository.
+For each pushed commit, the site Container runs `npm ci` and `aula build`. After `npm ci`, the build stores the packages in R2. The next build of the repository with the same packages unpacks them and does not run `npm ci`: its step is `unpack packages`. [The packages](../../docs/contracts/stored-data.md#the-packages) lists when a repository has no stored packages. The narration step reads the script and checks the cue cache. If cues are missing, a separate Container runs `aula narrate` without the repository.
 
 ```
 aula-cloud build finance@1a2b3c4: Container start 2.1 s
 aula-cloud build finance@1a2b3c4: git checkout 0.8 s
 aula-cloud build finance@1a2b3c4: npm ci 41.3 s
+aula-cloud build finance@1a2b3c4: store packages 1.2 s
 aula-cloud build finance@1a2b3c4: aula build 146.8 s
 aula-cloud build finance@1a2b3c4: hosted files 0.3 s
 aula-cloud build finance@1a2b3c4: store 0.8 s
