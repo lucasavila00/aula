@@ -98,9 +98,28 @@ pnpm test:web         # Playwright
 - Use few GitHub API calls. The account has 5,000 REST calls an hour, and every agent shares them. `gh run watch` and `gh pr checks --watch` poll every 3 seconds by default: always pass `--interval 60`, run one watch for each CI run, in the background, and wait for its completion notice. Do not run `gh pr checks`, `gh pr view` or `gh run list` again and again to see if something changed.
 - Push over SSH, with git: `git push git@github.com:lucasavila00/aula.git HEAD:<branch>`. SSH can push every file, `.github/workflows/` too, and it uses no API call.
 - If a `gh` call fails with "API rate limit exceeded", stop the `gh` calls until the reset time (`gh api rate_limit`) and do local work.
-- Add a changeset (`pnpm changeset`) to each PR that changes a published package. A change to a private package that the CLI bundles is a change to `@beff/aula-cli`. [.changeset/README.md](.changeset/README.md) has the releases.
+- Add a changeset (`pnpm changeset`) to each PR that changes a published package. A change to a private package that the CLI bundles is a change to `@beff/aula-cli`.
 - Write issues and PR descriptions for a reader who does not know the conversation.
 - Do not force push to `main` or rewrite its history.
+
+### Releases
+
+A pushed tag makes the whole release ([ADR 49](docs/adr/49-a-tag-makes-a-release.md)). Make a release only when the owner asks for it.
+
+1. Make a branch from `main`, run `pnpm version-packages`, and open the PR "Version packages". The owner merges it.
+2. Wait until CI of that commit of `main` is green.
+3. Push the tag of the version on that commit:
+
+   ```sh
+   git fetch origin main
+   git tag v<version> <commit of main>
+   git push git@github.com:lucasavila00/aula.git v<version>
+   ```
+
+4. Watch the run of `publish.yml`. The release is done when the GitHub release is public.
+
+- Do not run `npm publish`, and do not make a release on the GitHub website or with `gh release create`.
+- Do not move a tag, and do not use one again. When a release fails, read [the release steps](.changeset/README.md#release), then fix it with a new version.
 
 ### Worktrees
 
