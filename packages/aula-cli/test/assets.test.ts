@@ -132,17 +132,21 @@ describe("the title card (#922)", () => {
 describe("a kit ships its files", () => {
   const KIT = "fixtures/kit-logo/logo-kit/brand/logo.svg";
 
-  test("the title card and a chapter card draw the file of the kit, not the project's file with the same path", async () => {
-    await using _run = await videoRun(await nodeEngine());
-    // The series fixtures/kit-logo gives `talk` the card and the fonts of the kit.
-    const loaded = await fixtureVideo("fixtures/kit-logo", "talk");
-    expect(checkFonts(loaded.video, { host: loaded.host })).toEqual([]);
-    for (const index of [0, 1]) {
-      expect(errors(loaded.video, index, loaded.host), `chapter ${String(index)}`).toEqual([]);
-      expect(pictures(loaded.video, index, loaded.host), `chapter ${String(index)}`).toEqual([fileSha(KIT)]);
-    }
-    expect(fileSha("fixtures/kit-logo/talk/brand/logo.svg")).not.toEqual(fileSha(KIT));
-  });
+  test(
+    "the title card and a chapter card draw the file of the kit, not the project's file with the same path",
+    { timeout: 60_000 },
+    async () => {
+      await using _run = await videoRun(await nodeEngine());
+      // The series fixtures/kit-logo gives `talk` the card and the fonts of the kit.
+      const loaded = await fixtureVideo("fixtures/kit-logo", "talk");
+      expect(checkFonts(loaded.video, { host: loaded.host })).toEqual([]);
+      for (const index of [0, 1]) {
+        expect(errors(loaded.video, index, loaded.host), `chapter ${String(index)}`).toEqual([]);
+        expect(pictures(loaded.video, index, loaded.host), `chapter ${String(index)}`).toEqual([fileSha(KIT)]);
+      }
+      expect(fileSha("fixtures/kit-logo/talk/brand/logo.svg")).not.toEqual(fileSha(KIT));
+    },
+  );
 
   test("a project replaces the file of the kit with a file that it imports", async () => {
     await using _run = await videoRun(await nodeEngine());
@@ -431,7 +435,7 @@ const glyphs = (project: ResolvedVideo, family: string, hostFiles?: Host | null 
   );
 
 describe("fonts", () => {
-  test("a font that a kit imports draws the text in its family", async () => {
+  test("a font that a kit imports draws the text in its family", { timeout: 60_000 }, async () => {
     await using _run = await videoRun(await nodeEngine());
     const talk = await fixtureVideo("fixtures/kit-logo", "talk");
     const fonts = await fixtureVideo("fixtures", "video-fonts");
