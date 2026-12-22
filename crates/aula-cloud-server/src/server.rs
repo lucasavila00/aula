@@ -8,7 +8,7 @@ use aula_cloud_build::{Install, Limits};
 use aula_git_server::Repositories;
 use axum::Router;
 use axum::extract::Request;
-use axum::http::{HeaderValue, StatusCode, header};
+use axum::http::{HeaderValue, header};
 use axum::middleware;
 use axum::response::Response;
 use axum::routing::any;
@@ -18,7 +18,7 @@ use sqlx::SqlitePool;
 use tokio::sync::{Notify, Semaphore};
 use tower::ServiceExt as _;
 
-use crate::answer::{Failure, ISOLATION, text};
+use crate::answer::{Failure, ISOLATION};
 use crate::files::Files;
 use crate::settings::Settings;
 use crate::web_app::{self, WebApp};

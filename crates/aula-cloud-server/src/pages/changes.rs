@@ -2,7 +2,6 @@
 //! the links.
 
 use aula_git_server::Version;
-use aula_inertia::Reply;
 use serde::Deserialize;
 
 use super::props::{
