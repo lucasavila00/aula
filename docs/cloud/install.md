@@ -21,7 +21,7 @@ The server must reach these addresses:
 | The speech server | The audio of the videos. |
 | `registry.npmjs.org` | The packages of a repository, and the player. |
 | `github.com`, and the hosts to which it redirects a download | The `aula` program of each version. |
-| `aula.lucasavila.com` | The voice files and the music. |
+| aula's CDN: the constant `HOSTED_ORIGIN` in [`lib.rs`](../../crates/aula-cdn/src/lib.rs) | The voice files and the music. |
 
 ## Install it
 
