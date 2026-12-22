@@ -2,7 +2,7 @@
 // place of the Container. The test of the whole build is packages/web-tests/tests/cloud.spec.ts.
 
 import { spawn, spawnSync } from "node:child_process";
-import { cp, link, mkdir, mkdtempDisposable, open, rm, stat, writeFile } from "node:fs/promises";
+import { cp, link, mkdir, mkdtempDisposable, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Writable } from "node:stream";
@@ -93,10 +93,10 @@ test("the archive has the node_modules of each workspace, and its tools run afte
   const file = await packPackages(MACHINE, repository);
   if (file == null) throw new Error("no tar");
   await using _stop = { [Symbol.asyncDispose]: () => rm(file.path) };
-  await using tar = await open(file.path);
-  expect((await tar.stat()).size).toBe(file.size);
+  const tar = await readFile(file.path);
+  expect(tar.length).toBe(file.size);
   expect(run(temp.path, "sha256sum", file.path)).toBe(`${file.sha256}  ${file.path}\n`);
-  await unpackPackages(MACHINE, clean, tar.readableWebStream());
+  await unpackPackages(MACHINE, clean, new Blob([tar]).stream());
 
   expect(run(clean, "node_modules/.bin/tool")).toBe("tool 1.0.0\n");
   expect(run(clean, "kit/node_modules/.bin/tool")).toBe("tool 2.0.0\n");
