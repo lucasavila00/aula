@@ -260,7 +260,7 @@ jobs:
       # runs the same command.
       - name: Static checks
         run: pnpm check:static
-        timeout-minutes: 3
+        timeout-minutes: 6
       # No file of the web app's build uses a feature above the supported browsers
       # (packages/dev-scripts/check-bundles.ts). `pnpm install` built the site.
       - name: Bundle check
