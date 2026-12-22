@@ -1,6 +1,5 @@
 //! The pages of an install with one project: `finance` has a version and a draft with a change.
 
-use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::num::NonZeroU32;
 use std::path::Path;
@@ -10,64 +9,20 @@ use std::sync::Arc;
 use aula_git_server::{CommitId, Publish, RepositoryId};
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, Response, StatusCode, header};
-use serde::Deserialize;
 use serde_json::{Value, json};
 use sha2::{Digest as _, Sha256};
 use tempfile::TempDir;
 use tower::ServiceExt as _;
 use url::Url;
 
-use super::{PAGES, props};
+use super::PAGES;
 use crate::server::{Server, router};
 use crate::settings::{Limits, Origin, Settings, Sources};
 use crate::web_app::WebApp;
 
-/// The pages, the components, the actions and the fields of their data that the web app declares. The test of
-/// `packages/aula-cloud-core/test/app.test.ts` writes the file.
 #[test]
-fn the_pages_are_those_of_the_web_app() {
-    #[derive(Deserialize)]
-    struct Declaration {
-        pages: BTreeMap<String, String>,
-        components: BTreeMap<String, BTreeSet<String>>,
-        actions: BTreeMap<String, BTreeSet<String>>,
-    }
-    let declared: Declaration = serde_json::from_str(include_str!("declaration.json")).unwrap();
-    let pages: BTreeMap<_, _> =
-        PAGES.pages().map(|(path, component)| (path.to_owned(), component.to_owned())).collect();
-    assert_eq!(pages, declared.pages);
-    let actions: BTreeMap<_, _> = PAGES
-        .actions()
-        .map(|(path, fields)| (path.to_owned(), fields.iter().cloned().collect()))
-        .collect();
-    assert_eq!(actions, declared.actions);
-    let mut components = BTreeMap::new();
-    for (component, schema) in props::schemas() {
-        let mut fields = BTreeSet::new();
-        add_fields(schema.as_value(), schema.as_value(), "", &mut fields);
-        components.insert(component.to_owned(), fields);
-    }
-    assert_eq!(components, declared.components);
-}
-
-/// Adds the name of each field of `schema`, with the fields that it is in: `builds.n`.
-fn add_fields(root: &Value, schema: &Value, start: &str, fields: &mut BTreeSet<String>) {
-    if let Some(name) = schema["$ref"].as_str() {
-        let name = name.strip_prefix('#').unwrap();
-        return add_fields(root, root.pointer(name).unwrap(), start, fields);
-    }
-    if !schema.is_object() {
-        return;
-    }
-    for (name, part) in schema["properties"].as_object().into_iter().flatten() {
-        fields.insert(format!("{start}{name}"));
-        add_fields(root, part, &format!("{start}{name}."), fields);
-    }
-    let parts = ["items", "additionalProperties", "anyOf", "oneOf", "allOf"];
-    for part in parts.map(|name| &schema[name]) {
-        let parts = part.as_array().map_or(std::slice::from_ref(part), Vec::as_slice);
-        parts.iter().for_each(|part| add_fields(root, part, start, fields));
-    }
+fn each_page_of_the_contract_has_a_handler() {
+    assert_eq!(PAGES.pages().collect::<Vec<_>>(), aula_cloud_contract::PAGES);
 }
 
 struct Install {

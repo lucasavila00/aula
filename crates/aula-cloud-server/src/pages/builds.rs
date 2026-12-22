@@ -2,15 +2,15 @@
 
 use std::collections::HashMap;
 
+use aula_cloud_contract::{
+    BuildDetail, BuildPath, BuildProps, BuildRow, BuildsProps, BuildsQuery, DeploymentRow,
+    DeploymentsProps, RepositoryBuildsProps, RepositoryDeploymentsProps, RepositoryPath,
+};
 use aula_git_server::{CommitId, RepositoryId, Version};
 use aula_inertia::{Reply, Request};
 
 use super::WebApp;
 use super::drafts::whole;
-use super::props::{
-    BuildDetail, BuildPath, BuildProps, BuildRow, BuildsProps, BuildsQuery, DeploymentRow,
-    DeploymentsProps, RepositoryBuildsProps, RepositoryDeploymentsProps, RepositoryPath,
-};
 use super::view::{View, links_of, missing, relative_time};
 use crate::records::{Build, newest};
 use crate::stored::End;
@@ -71,7 +71,7 @@ pub async fn builds(
 ) -> Result<BuildsProps, Reply> {
     let view = View::of(&app, &request).await?;
     let builds = build_rows(&view, None, &query).await?;
-    Ok(BuildsProps { bar: view.bar_of_home(), repository: (), builds })
+    Ok(BuildsProps { bar: view.bar_of_home(), repository: None, builds })
 }
 
 pub async fn deployments(
@@ -82,7 +82,7 @@ pub async fn deployments(
 ) -> Result<DeploymentsProps, Reply> {
     let view = View::of(&app, &request).await?;
     let deployments = deployment_rows(&view, None, &query).await?;
-    Ok(DeploymentsProps { bar: view.bar_of_home(), repository: (), deployments })
+    Ok(DeploymentsProps { bar: view.bar_of_home(), repository: None, deployments })
 }
 
 pub async fn repository_builds(

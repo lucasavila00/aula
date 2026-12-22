@@ -5,11 +5,11 @@ use std::collections::BTreeMap;
 use std::io::{self, BufReader};
 
 use aula_cloud_build::{SiteList, Video};
+use aula_cloud_contract::{BuildStep, NarratorPick};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
 use crate::files::Files;
-use crate::pages::props::{BuildStep, NarratorPick};
 use crate::sites::Place;
 use crate::speech::VoiceName;
 

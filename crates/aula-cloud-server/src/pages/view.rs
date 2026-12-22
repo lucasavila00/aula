@@ -7,16 +7,16 @@ use std::ops::Deref;
 use std::path::Path;
 use std::sync::Arc;
 
+use aula_cloud_contract::{
+    BuildRow, BuildState, Check, RepositoryPath, Squashed, TabChapter, TabVideo, TabVideos,
+    TopBarAbout, TopBarCommit, TopBarData, TopBarKind, TopBarLevel, TopBarProject, Video,
+    VideoLink,
+};
 use aula_git_server::{Refs, Repository, RepositoryId, Version};
 use aula_inertia::{Reply, Request, failure};
 use axum::http::StatusCode;
 use chrono::{DateTime, SecondsFormat, Utc};
 
-use super::props::{
-    self, BuildRow, BuildState, Check, RepositoryPath, Squashed, TabChapter, TabVideo, TabVideos,
-    TopBarAbout, TopBarCommit, TopBarData, TopBarKind, TopBarLevel, TopBarProject, Video,
-    VideoLink,
-};
 use super::{COMPONENT, WebApp};
 use crate::records::{Build, current, name_of};
 use crate::server::Server;
@@ -46,7 +46,7 @@ pub fn missing(message: impl Into<String>) -> Reply {
 
 /// The link of a project.
 pub fn project_href(repository: &str) -> String {
-    props::REPOSITORY.href(&RepositoryPath { repository: repository.to_owned() }, &())
+    aula_cloud_contract::REPOSITORY.href(&RepositoryPath { repository: repository.to_owned() }, &())
 }
 
 /// A time of git as the web app reads it: `2026-12-18T14:05:00.000Z`.
@@ -68,8 +68,8 @@ pub fn relative_time(time: &str) -> String {
 }
 
 /// The version of the pages.
-pub fn version_of(version: &Version) -> props::Version {
-    props::Version {
+pub fn version_of(version: &Version) -> aula_cloud_contract::Version {
+    aula_cloud_contract::Version {
         number: version.number,
         title: version.title.clone(),
         draft: version.draft.clone(),
@@ -193,7 +193,7 @@ impl View {
                     href: format!("https://github.com/lucasavila00/aula/commit/{}", web_app.commit),
                 },
             },
-            sign_in: (),
+            sign_in: None,
         }
     }
 
