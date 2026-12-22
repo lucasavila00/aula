@@ -13,7 +13,9 @@
 use crate::Error;
 use crate::json::Value;
 use crate::kernels::HEADS;
-use crate::model::{F0_MAX, F0_MIN, FFT, HARMONIC_LIMIT, HOP, PITCH_REF, SAMPLE_RATE, SOURCE_FADE};
+use crate::model::{
+    F0_MAX, F0_MIN, FFT, HARMONIC_LIMIT, HOP, PITCH_REF, SAMPLE_RATE, SOURCE_FADE, UNVOICED_NOISE,
+};
 use crate::weights::{
     ACOUSTIC_LAYERS, CHANNELS, ENCODER_LAYERS, FEEDFORWARD, HEAD, HEAD_INNER, HEAD_KERNEL, KERNEL,
     PREDICTOR, PROSODY_LAYERS,
@@ -84,6 +86,11 @@ pub(crate) const SETTINGS: &[(&str, Setting)] = &[
 /// not have.
 pub(crate) const ADDED: &[(&str, Setting)] = &[("context", Setting::Flag(false))];
 
+/// The key of the noise rule of the head ([`UNVOICED_NOISE`]), a frequency in Hz. 0 is a model
+/// without the rule. The exports of the older releases do not have the key: their models have no
+/// such rule.
+const NOISE_RULE: &str = "unvoiced_noise";
+
 /// The keys of `student_config` that do not change the engine's output: training settings, and settings that the weight file has in another form
 /// (`voiced_vowels` is the vowel table, `n_fft` is the window of the labels, not of the head).
 pub(crate) const NOT_USED: &[&str] = &[
@@ -104,8 +111,9 @@ pub(crate) const NOT_USED: &[&str] = &[
 ];
 
 /// Checks the model's settings (`student_config` of its config.json) against the engine's
-/// constants, and its `vocab_size` and `head_blocks` against the weight file's header.
-pub(crate) fn check(settings: &Value, vocab: usize, head_blocks: usize) -> Result<(), Error> {
+/// constants, and its `vocab_size` and `head_blocks` against the weight file's header. Returns
+/// whether the model has the noise rule of the head ([`NOISE_RULE`]).
+pub(crate) fn check(settings: &Value, vocab: usize, head_blocks: usize) -> Result<bool, Error> {
     let Value::Object(fields) = settings else {
         return Err(Error::new("the model's config.json: student_config is not an object"));
     };
@@ -114,6 +122,7 @@ pub(crate) fn check(settings: &Value, vocab: usize, head_blocks: usize) -> Resul
         SETTINGS.iter().any(|&(k, _)| k == key)
             || header.iter().any(|&(k, _)| k == key)
             || ADDED.iter().any(|&(k, _)| k == key)
+            || key == NOISE_RULE
             || NOT_USED.contains(&key)
     };
     for &(key, want) in ADDED {
@@ -142,7 +151,14 @@ pub(crate) fn check(settings: &Value, vocab: usize, head_blocks: usize) -> Resul
         };
         return Err(Error::new(message));
     }
-    Ok(())
+    match settings.get(NOISE_RULE) {
+        None => Ok(false),
+        Some(got) if Setting::Number(0.0).matches(got) => Ok(false),
+        Some(got) if Setting::Number(UNVOICED_NOISE).matches(got) => Ok(true),
+        Some(got) => Err(Error::new(format!(
+            "the model's config.json has {NOISE_RULE} {got}; the engine has 0 or {UNVOICED_NOISE}"
+        ))),
+    }
 }
 
 #[cfg(test)]
@@ -211,6 +227,19 @@ mod tests {
             message(&with("context", Some("true"))),
             "the model's config.json has context true; the engine has false"
         );
+    }
+
+    #[test]
+    fn the_noise_rule_is_off_or_at_the_frequency_of_the_engine() {
+        let rule = |value| check(&with(NOISE_RULE, value), 178, 8);
+        for (value, on) in [(None, false), (Some("0.0"), false), (Some("4000.0"), true)] {
+            assert_eq!(rule(value).unwrap(), on, "{value:?}");
+        }
+        assert_eq!(
+            rule(Some("5000")).unwrap_err().to_string(),
+            "the model's config.json has unvoiced_noise 5000; the engine has 0 or 4000"
+        );
+        assert!(rule(Some("true")).is_err());
     }
 
     #[test]

@@ -16,8 +16,8 @@ use crate::weights::{
 
 // The head (aula-voice v0.2.0, head "convnext-src"; the window of 600 from v0.2.6; the source limit
 // of 2.5 kHz from v0.2.8; the soft edge of the source from v0.2.11; the aperiodic noise in time from
-// v0.2.12). The values that config.json also has are checked against the model's
-// config.json when the engine loads it (config.rs, aula issue #792).
+// v0.2.12; the noise rule from v0.0.2-george). The values that config.json also has are checked
+// against the model's config.json when the engine loads it (config.rs, aula issue #792).
 pub const HOP: usize = 300;
 /// The window of the head's STFT and inverse STFT (`head_fft` of config.json, aula issue #746).
 pub(crate) const FFT: usize = 600;
@@ -77,6 +77,17 @@ const INPUT_BAND_FROM: usize = 128;
 const _: () = {
     let edge = SOURCE_TOP * FFT as f64 + 2.0;
     assert!(INPUT_BAND_FROM as f64 > edge && (INPUT_BAND_FROM - 1) as f64 <= edge);
+};
+/// The noise rule of the head, in Hz (`unvoiced_noise` of config.json; a model has it or not): in
+/// a frame with voicing 0, the bins above this frequency are the noise in time only, at the level
+/// of the two parts together.
+pub(crate) const UNVOICED_NOISE: f64 = 4000.0;
+/// The first bin above UNVOICED_NOISE.
+const NOISE_FROM: usize = 101;
+const _: () = {
+    let hz = SAMPLE_RATE / FFT as f64;
+    assert!(NOISE_FROM as f64 * hz > UNVOICED_NOISE);
+    assert!((NOISE_FROM - 1) as f64 * hz <= UNVOICED_NOISE);
 };
 
 /// The model's `speed` input: always 1: the durations as the model predicts them. The engine gives no
@@ -258,6 +269,7 @@ pub struct Model {
     pub vocab: usize,
     pub voices: usize,
     head_blocks: usize,
+    unvoiced_noise: bool,
     t: Vec<Vec<f32>>,
     l: Layout,
     conv1: Vec<f32>,
@@ -380,6 +392,7 @@ impl Model {
             vocab: w.vocab,
             voices: w.voices,
             head_blocks: w.head_blocks,
+            unvoiced_noise: w.unvoiced_noise,
             t,
             l,
             conv1,
@@ -746,14 +759,22 @@ impl Model {
             // The noise of frame t: its re parts, then its im parts.
             self.time_noise_frame(t, s);
             let noise = &s.noise[..2 * BINS];
+            let unvoiced = s.condition[3 * t + 1] < 0.5;
+            let noise_from = if self.unvoiced_noise && unvoiced { NOISE_FROM } else { BINS };
             for k in 0..BINS {
                 let magnitude = exp(s.head_out[t * BINS3 + k].min(6.0));
+                let aperiodic = exp(s.head_out[t * BINS3 + 2 * BINS + k].min(6.0));
+                if k >= noise_from {
+                    let level = libm::sqrtf(magnitude * magnitude + aperiodic * aperiodic);
+                    s.complex[t * 2 * BINS + k] = level * noise[k];
+                    s.complex[t * 2 * BINS + BINS + k] = level * noise[BINS + k];
+                    continue;
+                }
                 let phase = s.head_out[t * BINS3 + BINS + k];
                 let corr_re = magnitude * libm::cosf(phase);
                 let corr_im = magnitude * libm::sinf(phase);
                 let pr = s.source_phasor[t * 2 * BINS + k];
                 let pi = s.source_phasor[t * 2 * BINS + BINS + k];
-                let aperiodic = exp(s.head_out[t * BINS3 + 2 * BINS + k].min(6.0));
                 s.complex[t * 2 * BINS + k] = corr_re * pr - corr_im * pi + aperiodic * noise[k];
                 s.complex[t * 2 * BINS + BINS + k] =
                     corr_re * pi + corr_im * pr + aperiodic * noise[BINS + k];
@@ -866,17 +887,23 @@ mod tests {
         assert!(mean.abs() < 0.01 && (squares / count as f64 - mean * mean - 1.0).abs() < 0.01);
     }
 
-    fn time_noise_rows(frames: usize) -> Vec<Vec<f32>> {
+    /// A model with no head blocks and weights of 0.
+    fn empty_model(unvoiced_noise: bool) -> Model {
         let weights = crate::weights::Weights {
             vocab: 1,
             voices: 1,
             head_blocks: 0,
+            unvoiced_noise,
             tensors: tensor_list(1, 1, 0)
                 .iter()
                 .map(|(_, s)| vec![0.0; s.iter().product()])
                 .collect(),
         };
-        let model = Model::new(weights);
+        Model::new(weights)
+    }
+
+    fn time_noise_rows(frames: usize) -> Vec<Vec<f32>> {
+        let model = empty_model(false);
         let mut s = Scratch::default();
         (0..frames)
             .map(|t| {
@@ -913,5 +940,38 @@ mod tests {
             .sum::<f64>()
             / (400 * BINS) as f64;
         assert!((power - 1.0).abs() < 0.02, "mean power {power}");
+    }
+
+    /// aula-voice's rule `Config.unvoiced_noise`: only the highs of the unvoiced frames change, and
+    /// there each bin is the noise at the level of the harmonic and the aperiodic part together.
+    #[test]
+    fn the_noise_rule_changes_only_the_highs_of_unvoiced_frames() {
+        const FRAMES: usize = 6;
+        let unvoiced = |t: usize| t % 3 == 1;
+        let mut s = Scratch {
+            condition: (0..FRAMES).flat_map(|t| [0.0, f32::from(!unvoiced(t)), 0.0]).collect(),
+            head_out: (0..FRAMES * BINS3).map(|i| (i % 7) as f32 / 2.0 - 1.5).collect(),
+            source_phasor: vec![0.6; FRAMES * 2 * BINS],
+            ..Scratch::default()
+        };
+        let mut spectrum = |rule: bool| {
+            empty_model(rule).combine(FRAMES, &mut s);
+            s.complex.clone()
+        };
+        let (plain, rule) = (spectrum(false), spectrum(true));
+        let noise = time_noise_rows(FRAMES);
+        for (t, row) in noise.iter().enumerate() {
+            for (i, &value) in row.iter().enumerate() {
+                let (at, k) = (t * 2 * BINS + i, i % BINS);
+                if !unvoiced(t) || k as f64 * SAMPLE_RATE / FFT as f64 <= UNVOICED_NOISE {
+                    assert_eq!(rule[at].to_bits(), plain[at].to_bits(), "frame {t} bin {k}");
+                    continue;
+                }
+                let log = |part: usize| s.head_out[t * BINS3 + part * BINS + k] as f64;
+                let level = ((2.0 * log(0)).exp() + (2.0 * log(2)).exp()).sqrt();
+                let want = level * value as f64;
+                assert!((rule[at] as f64 - want).abs() < 1e-5, "frame {t} bin {k}");
+            }
+        }
     }
 }

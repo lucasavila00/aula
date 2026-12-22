@@ -226,6 +226,23 @@ fn a_model_with_other_settings_does_not_load() {
     );
 }
 
+#[test]
+fn the_noise_rule_of_the_config_changes_the_audio_and_not_the_durations() {
+    use crate::weights::{STUDENT_CONFIG, synthetic_weight_file_with};
+    let speak = |hz: &str| {
+        let key = format!("\"unvoiced_noise\": {hz}, \"vocab_size\"");
+        let settings = STUDENT_CONFIG.replace("\"vocab_size\"", &key);
+        let mut e = Engine::new(&synthetic_weight_file_with(&settings, |_, _| {})).unwrap();
+        e.speak(&IDS, &Options::default()).unwrap()
+    };
+    let without = engine().speak(&IDS, &Options::default()).unwrap();
+    assert_eq!(speak("0.0"), without);
+    let with = speak("4000.0");
+    assert_eq!(with.durations, without.durations);
+    assert_ne!(with.audio, without.audio);
+    assert_eq!(speak("4000.0"), with);
+}
+
 /// The raw files of a release whose model has the tensors of `file` (an engine weight file):
 /// `model.safetensors` with each tensor in its PyTorch layout, and `config.json`.
 fn raw_release(file: &[u8]) -> (Vec<u8>, Vec<u8>) {
