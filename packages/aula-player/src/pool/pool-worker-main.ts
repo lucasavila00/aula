@@ -3,7 +3,7 @@
 // of `@beff/aula` with the entry chunk `aula`, which the workspace's bundles import.
 //
 // It runs the task modules of the player (`TaskModules`): the cues of the narration (cue-task.ts of
-// aula-voice, the module of the CLI's pool), the build (build-task.ts) and the frames
+// aula-voice), the build (build-task.ts) and the frames
 // (render-task.ts). Each task gets the narrators of this worker: aula-voice and each Phonon voice,
 // each loaded on its first cue from the files that the page downloaded (`hostedFileName`). The worker of
 // the module `cue-threads` runs Phonon's thread build; the others its one-thread build. The page
@@ -91,35 +91,30 @@ const postBuild = (build: BuildStart, message: FromBuild, transfer: Transferable
 /** The questions about the page's files that wait for their answer, by their id. */
 let asked = 0;
 const answers = new Map<number, (answer: FilesAnswer) => void>();
-const ask = (tree: number, question: FilesQuestion): Promise<FilesAnswer> => {
+const ask = (question: FilesQuestion): Promise<FilesAnswer> => {
   const send = (build: BuildStart): Promise<FilesAnswer> => {
     const id = asked++;
     const { promise, resolve } = Promise.withResolvers<FilesAnswer>();
     answers.set(id, resolve);
-    postBuild(build, { kind: "files", id, tree, question }, []);
+    postBuild(build, { kind: "files", id, question }, []);
     return promise;
   };
   return openBuild == null ? buildPorts.promise.then(send) : send(openBuild);
 };
 
-/** The snapshots of the page's files: the page answers each question from the files of its
- * snapshot. */
-let trees = 0;
-const files = (): WorkspaceFiles => {
-  const tree = trees++;
-  return {
-    videos: async () => {
-      const answer = await ask(tree, { kind: "videos" });
-      if (answer.kind !== "videos") throw new Error(`the page answered ${answer.kind} to a question of the site list`);
-      return answer.result;
-    },
-    file: async (video, path) => {
-      const answer = await ask(tree, { kind: "file", video, path });
-      if (answer.kind !== "file")
-        throw new Error(`the page answered ${answer.kind} to a read of ${path} of the video ${video}`);
-      return answer.bytes;
-    },
-  };
+/** The page's files: the page answers each question. */
+const files: WorkspaceFiles = {
+  videos: async () => {
+    const answer = await ask({ kind: "videos" });
+    if (answer.kind !== "videos") throw new Error(`the page answered ${answer.kind} to a question of the site list`);
+    return answer.result;
+  },
+  file: async (video, path) => {
+    const answer = await ask({ kind: "file", video, path });
+    if (answer.kind !== "file")
+      throw new Error(`the page answered ${answer.kind} to a read of ${path} of the video ${video}`);
+    return answer.bytes;
+  },
 };
 
 /** The ports of the build, or the slot when the build has not opened yet. */
@@ -194,11 +189,6 @@ const capabilities: Capabilities<BuildTaskIo | CloudCuesCapability | NarratorCap
     clock: {
       now: () => performance.now(),
       wall: () => Date.now(),
-      timeout: (seconds) => AbortSignal.timeout(Math.ceil(seconds * 1000)),
-      pause: () =>
-        new Promise<void>((done) => {
-          setTimeout(done, 0);
-        }),
       after: (seconds, then) => {
         const id = setTimeout(then, seconds * 1000);
         return {
@@ -208,7 +198,7 @@ const capabilities: Capabilities<BuildTaskIo | CloudCuesCapability | NarratorCap
         };
       },
     },
-    tex: { async: importTex },
+    tex: importTex,
     voice: {
       speak: async (cue, voice) => voiceOf(await whenOpened()).speak(cue, voice),
       workers: (provider) => {
@@ -216,7 +206,7 @@ const capabilities: Capabilities<BuildTaskIo | CloudCuesCapability | NarratorCap
         return voiceOf(openBuild).workers(provider);
       },
     },
-    workspace: { open: files },
+    workspace: files,
     modules,
     stage: (stage) => {
       const send = (build: BuildStart): void => {

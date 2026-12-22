@@ -26,7 +26,6 @@ function stillsOf() {
    * byte is its place in this list. */
   const drawn: { name: string; answer: () => void }[] = [];
   const painted: number[][] = [];
-  const dropped: string[] = [];
   const closed: number[] = [];
   let made = 0;
   const capabilities = fakePageBag({
@@ -71,11 +70,8 @@ function stillsOf() {
       slide: unused,
     },
     blobUrl: () => Promise.resolve(`blob:${String((made += 1))}`),
-    dropUrl: (url) => {
-      dropped.push(url);
-    },
   });
-  return { stills: getStillsMemoized(capabilities), asked, painted, dropped, drawn, closed };
+  return { stills: getStillsMemoized(capabilities), asked, painted, drawn, closed };
 }
 
 test("a still is its chapter's picture with its alt text; the same request is the same promise, and each chapter is asked for and painted one time", async () => {
@@ -91,25 +87,15 @@ test("a still is its chapter's picture with its alt text; the same request is th
   expect(await stills.still("intro", 1, 0)).toBeUndefined();
 });
 
-test("a change of the files drops the URLs of the kept stills and adds one to the revision: the next request asks the build again", async () => {
-  const { stills, asked, dropped } = stillsOf();
-  await stills.still("intro", 0, 0);
-  stills.forget();
-  expect(stills.revision.get()).toBe(1);
-  await stills.still("intro", 0, 0);
-  expect(dropped).toEqual(["blob:1", "blob:2"]);
-  expect(asked).toEqual(["intro/0", "intro/0"]);
-});
-
 test("thumbnails go to the build 8 at a time in the order of the asks; a box that leaves before its turn leaves the queue; an error is its message", async () => {
   const { stills, painted, drawn, closed } = stillsOf();
-  const first = stills.thumbnail("a", 0);
-  const broken = stills.thumbnail("broken", 0);
+  const first = stills.thumbnail("a");
+  const broken = stills.thumbnail("broken");
   // A second box of the same video waits for the same build.
-  const twin = stills.thumbnail("a", 0);
-  const more = ["c", "d", "e", "f", "g", "h"].map((name) => stills.thumbnail(name, 0));
-  const gone = stills.thumbnail("gone", 0);
-  void stills.thumbnail("last", 0);
+  const twin = stills.thumbnail("a");
+  const more = ["c", "d", "e", "f", "g", "h"].map((name) => stills.thumbnail(name));
+  const gone = stills.thumbnail("gone");
+  void stills.thumbnail("last");
   // Eight in flight; "gone" and "last" wait.
   expect(drawn.map((one) => one.name)).toEqual(["a", "broken", "c", "d", "e", "f", "g", "h"]);
   gone.leave();
@@ -124,16 +110,12 @@ test("thumbnails go to the build 8 at a time in the order of the asks; a box tha
   expect(await broken.image).toEqual({ problem: "no mobject" });
   drawn[2]?.answer();
   expect((await more[0]?.image)?.picture?.width).toBe(2);
-  // The files change: the same video is drawn again.
-  stills.forget();
-  void stills.thumbnail("a", 1);
-  expect(drawn.at(-1)?.name).toBe("a");
   expect(closed).toEqual([]);
 });
 
 test("a box that leaves the view closes its bitmap; when it comes back, the kept scene is painted again", async () => {
   const { stills, drawn, closed } = stillsOf();
-  const first = stills.thumbnail("a", 0);
+  const first = stills.thumbnail("a");
   drawn[0]?.answer();
   const shown = await first.image;
   expect(shown.picture?.width).toBe(0);
@@ -143,14 +125,14 @@ test("a box that leaves the view closes its bitmap; when it comes back, the kept
   await Promise.resolve();
   expect(closed).toEqual([0]);
   // Back in the view: a new bitmap of the same scene, with no new build.
-  const again = stills.thumbnail("a", 0);
+  const again = stills.thumbnail("a");
   const back = await again.image;
   expect(back.picture).not.toBe(shown.picture);
   // The kept scene was not given away by the first paint.
   expect(back.picture?.height).toBe(4);
   expect(drawn.map((one) => one.name)).toEqual(["a"]);
   // A box that leaves before its picture comes closes it when it comes.
-  const early = stills.thumbnail("b", 0);
+  const early = stills.thumbnail("b");
   early.leave();
   drawn[1]?.answer();
   await early.image;
@@ -189,7 +171,7 @@ test("the build of the next thumbnail starts when the scene of one in flight com
     }),
   );
   const names = ["a", "b", "c", "d", "e", "f", "g", "h", "i"];
-  const asks = names.map((name) => stills.thumbnail(name, 0));
+  const asks = names.map((name) => stills.thumbnail(name));
   expect(built).toEqual(names.slice(0, 8));
   await painting.promise;
   // The paint of "a" has not ended, and the build has the ninth.

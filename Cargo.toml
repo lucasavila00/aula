@@ -2,7 +2,7 @@
 # Crates: aula-mobject (shapes, text, animations), aula-stage (narration clock, camera,
 # audits), aula-script (script and storyboard check), aula-diagnostic (the one error format), aula-scene (a chapter run -> the scene, and frame k ->
 # draw commands), aula-sampler (the sampler as a small core wasm module for the web app),
-# aula-render (the renderer component: the frames of a scene with vello_cpu, contact sheets),
+# aula-render (the renderer: the frames of a scene with vello_cpu, contact sheets),
 # aula-texture (the textures of the pictures, which aula-render and aula-sampler share).
 # aula-media (what a picture or a clip file is, from its header).
 # aula-site (the paths of a site: its pages, its bundle and its hosted files).

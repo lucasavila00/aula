@@ -604,14 +604,3 @@ pub fn missing_module(
         .at(Location::new(shown, 1, 0))
         .hint(format!("create the {kind} module, or fix the {kind} field of aula.json"))
 }
-
-/// The `bad-entry` diagnostic of a `theme` package specifier (#1444) that no resolver resolves
-/// from `folder`; both paths are display paths.
-pub fn unresolved_theme(shown: &str, folder: &str, specifier: &str) -> Diagnostic {
-    Diagnostic::error(format!(
-        "{shown} declares theme \"{specifier}\", but it cannot be resolved from {folder}"
-    ))
-    .code("bad-entry")
-    .at(Location::new(shown, 1, 0))
-    .hint("install the package that provides the theme, or fix the theme field of aula.json")
-}

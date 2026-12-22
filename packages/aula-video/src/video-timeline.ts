@@ -29,15 +29,7 @@ import {
   getTaggerMemoized,
   type RunStorageCapability,
 } from "aula-engine";
-import {
-  checkedChapter,
-  checkTimed,
-  type Clocked,
-  clockPredicted,
-  narrationAt,
-  NO_FINDINGS,
-  type Pause,
-} from "./check.ts";
+import { checkedChapter, checkTimed, type Clocked, clockPredicted, narrationAt, NO_FINDINGS } from "./check.ts";
 
 import { type NarratorCapability, projectNarrator } from "aula-voice";
 
@@ -197,23 +189,12 @@ export async function videoTimeline(
   project: ResolvedVideo,
   host: Host,
   given: readonly string[],
-  pause: Pause,
   parts: readonly Diagnostic[],
   warningsAreErrors: boolean,
   openMovesAreErrors: boolean,
 ): Promise<VideoTimeline> {
   return (
-    await checkTimelineOf(
-      capabilities,
-      project,
-      host,
-      given,
-      pause,
-      parts,
-      warningsAreErrors,
-      openMovesAreErrors,
-      false,
-    )
+    await checkTimelineOf(capabilities, project, host, given, parts, warningsAreErrors, openMovesAreErrors, false)
   ).model;
 }
 
@@ -223,7 +204,6 @@ async function checkTimelineOf(
   project: ResolvedVideo,
   host: Host,
   given: readonly string[],
-  pause: Pause,
   parts: readonly Diagnostic[],
   warningsAreErrors: boolean,
   openMovesAreErrors: boolean,
@@ -243,7 +223,6 @@ async function checkTimelineOf(
     project,
     host,
     only,
-    pause,
     (script) => predictedClock(capabilities, project, host, script, only),
     parts,
   );
@@ -327,11 +306,10 @@ export function checkModel(
   project: ResolvedVideo,
   host: Host,
   given: readonly string[],
-  pause: Pause,
   parts: readonly Diagnostic[],
   openMovesAreErrors: boolean,
 ): Promise<VideoTimeline> {
-  return videoTimeline(capabilities, project, host, given, pause, parts, project.warningsAreErrors, openMovesAreErrors);
+  return videoTimeline(capabilities, project, host, given, parts, project.warningsAreErrors, openMovesAreErrors);
 }
 
 /** The model of `check` of `project` and the snapshot data of the same run (`aula check
@@ -342,7 +320,6 @@ export function checkModelSnapshot(
   project: ResolvedVideo,
   host: Host,
   given: readonly string[],
-  pause: Pause,
   parts: readonly Diagnostic[],
   openMovesAreErrors: boolean,
 ): Promise<SnapshotCheck> {
@@ -351,7 +328,6 @@ export function checkModelSnapshot(
     project,
     host,
     given,
-    pause,
     parts,
     project.warningsAreErrors,
     openMovesAreErrors,

@@ -31,19 +31,19 @@ import { loadMusicBed } from "aula-music";
 import { expect, test } from "vitest";
 
 import { texts, exportAudio } from "aula-video";
-import type { FsCapability } from "aula-voice/node";
+import type { FsCapability } from "aula-voice/program";
 import { loadFixture } from "./bundled-repository.ts";
 import type { BuildState, VoiceCapability } from "../src/video-types.ts";
 import { videoBuild } from "../src/videos.ts";
 import { localProject } from "../src/workspace.ts";
 import { listedOf } from "./listed.ts";
-import { nodeEngine } from "@beff/aula/node";
+import { pageEngine } from "aula-engine/test";
 
 import { fakeClock } from "./clock.ts";
 import type { ClockCapability } from "aula-engine/capability";
 
 /** The engine of the tests. */
-const tested = await nodeEngine();
+const tested = await pageEngine();
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const catalog = getEngine(tested).site.catalog();
@@ -99,7 +99,7 @@ async function webAudio(project: Parameters<typeof localProject>[1], files: Host
       },
     }),
     { picked: null },
-    () => Promise.resolve({ _tag: "Right", right: listedOf([local]) }),
+    () => Promise.resolve(listedOf([local])),
     () => Promise.resolve({ _tag: "Right", right: stems }),
   );
   built.rate(24_000);
@@ -177,7 +177,7 @@ test.each(FIXTURES)(
   "%s: the web app and aula export give the same samples for each chapter",
   { timeout: 120_000 },
   async (folder, want, chapters) => {
-    await using _run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await pageEngine());
     const loaded = await loadFixture(
       capabilities,
       path.dirname(path.join(ROOT, folder)),

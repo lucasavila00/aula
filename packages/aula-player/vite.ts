@@ -1,11 +1,11 @@
 // The Vite configuration of the app's one build (packages/aula-player, ADR 04): its
 // vite.config.ts calls `appBuild` with its folder and output.
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import { createRequire } from "node:module";
 import { basename, dirname, join, parse } from "node:path";
-import process from "node:process";
 import { fileURLToPath } from "node:url";
 
 import { AULA_VOICE_RELEASE } from "aula-voice";
@@ -20,7 +20,7 @@ import { faviconHref, getEngine, PAGE_DATA_ID, PAGE_STYLE } from "aula-engine";
 import { nameFiles, reactCompiler } from "aula-engine/web";
 import { KUMO_BODY } from "aula-ui/kumo";
 import { videoRun } from "@beff/aula";
-import { nodeEngine } from "@beff/aula/node";
+import { pageEngine } from "aula-engine/test";
 
 const here = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
 
@@ -34,12 +34,10 @@ function aulaPackageVersion(): string {
   return version;
 }
 
-/** The git commit SHA for the bug report: the Pages and the npm workflows set `AULA_COMMIT_SHA`. A
- * local build leaves it unset. */
-function commitSha(): string {
-  const value = process.env["AULA_COMMIT_SHA"];
-  return typeof value === "string" ? value : "";
-}
+/** The git commit of the checkout, for the bug report. It is in the hash of the files: the player in the
+ * aula program and the player of the npm package are two builds of one commit, and aula-cloud serves the
+ * files of the second to a page of the first. */
+const commitSha = (): string => execFileSync("git", ["rev-parse", "HEAD"], { cwd: here("."), encoding: "utf8" }).trim();
 
 /** The hash of `bytes` in the name of a file: 8 hex digits of its SHA-256. */
 const contentHash = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex").slice(0, 8);
@@ -198,8 +196,7 @@ const ISOLATION = "isolation.js";
 /** The service worker of cross-origin isolation (src/isolation/isolation-worker.ts), at the root of
  * the output, so its scope is the whole site (#933). It is an entry chunk with no import and no export: a classic script. Its headers come from the engine
  * (`isolationHeaders` of its `site` interface) at build time, as the constant
- * `AULA_ISOLATION_HEADERS` (`appBuild`). `aula dev` sends the headers itself, so its page never
- * registers it. */
+ * `AULA_ISOLATION_HEADERS` (`appBuild`). */
 function isolationWorker(): Plugin {
   return {
     name: "aula-isolation-worker",
@@ -313,8 +310,7 @@ function providedModules(): Plugin {
 /** The notices of the third-party code and data in the wasm and data files that the page copies
  * (#1603), next to `LICENSES` (the packages that the build inlines), in the folder `NOTICES`: the
  * engine component (Skia PathOps, eSpeak NG and its data, the fonts), the G2P data (misaki, spaCy), the Rust crates of the wasm and the Phonon runtime's own
- * third-party code. The same sources as `dist/licenses/` of the npm packages, and the same names
- * with a hash (`npmFolder`). */
+ * third-party code. Each name has a hash (`npmFolder`). */
 function thirdPartyNotices(): Plugin {
   const notices: Record<string, string> = {
     "aula-voice-g2p-NOTICE.txt": here("../../crates/aula-voice-g2p/NOTICE"),
@@ -327,7 +323,7 @@ function thirdPartyNotices(): Plugin {
     "fonts-OFL-JetBrainsMono.txt": here("../../crates/aula-mobject/fonts/OFL-JetBrainsMono.txt"),
     "fonts-OFL-NotoSans.txt": here("../../crates/aula-mobject/fonts/OFL-NotoSans.txt"),
     "phonon-tts-THIRD_PARTY_LICENSES.md": here("node_modules/phonon-tts/THIRD_PARTY_LICENSES.md"),
-    // The Rust crates of the engine and renderer wasm (aula-engine/scripts/rust-licenses.ts).
+    // The Rust crates of the engine wasm (aula-engine/scripts/rust-licenses.ts).
     "rust-crates-LICENSES.txt": here("../aula-engine/src/generated/rust-crates-LICENSES.txt"),
   };
   return {
@@ -362,7 +358,7 @@ function thirdPartyNotices(): Plugin {
 export async function appBuild(options: { root: string; outDir: string }): Promise<UserConfig> {
   // The headers of an isolated page, from the engine: the service worker adds them to each
   // response of a static site.
-  const bag = await nodeEngine();
+  const bag = await pageEngine();
   await using _run = await videoRun(bag);
   const isolationHeaders = getEngine(bag).site.isolationHeaders();
   return {
@@ -370,7 +366,7 @@ export async function appBuild(options: { root: string; outDir: string }): Promi
     base: "./",
     appType: "mpa",
     // The footer build tag: aula from packages/aula/package.json, aula-voice from the pinned
-    // release, and an optional commit SHA (`AULA_COMMIT_SHA`; empty in a local build).
+    // release, and the commit (`commitSha`).
     define: {
       "import.meta.env.AULA_BUILD_TAG": JSON.stringify(buildTag(aulaPackageVersion(), AULA_VOICE_RELEASE)),
       "import.meta.env.AULA_COMMIT_SHA": JSON.stringify(commitSha()),

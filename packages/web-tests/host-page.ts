@@ -1,14 +1,15 @@
 // A host of players, as the tests make one: the list of the videos of the site of the fixtures
 // with each bundle at a path of the host, and the built page's `index.html` filled with
 // `player-page` of the engine that points at the list (player-package.spec.ts).
-import { readdir, readFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { expect, type FrameLocator, type Page } from "@playwright/test";
-import { getEngine, memoryStorage, type PinnedFile } from "aula-engine";
-import { packagedFiles, requireTex } from "aula-engine/node";
+import { importTex, getEngine, memoryStorage, type PinnedFile, type SiteList } from "aula-engine";
+import { diskFiles } from "aula-engine/test";
 
 import { videoRun } from "../aula/src/run-engine.ts";
+import { fixtureSiteList } from "./site-names.ts";
 import { FIXTURES_SITE } from "./sites.ts";
 
 /** Where the host puts what the page loads: its base (the folder of the player), its list, the
@@ -22,15 +23,10 @@ export interface HostPaths {
 }
 
 /** The list of the host and the page (`player` is the folder of a player). */
-export async function hostPage(player: string, paths: HostPaths): Promise<{ list: unknown; html: string }> {
-  const name = (await readdir(FIXTURES_SITE)).find((file) => /^site-[0-9a-f]+\.json$/.test(file));
-  if (name == null) throw new Error(`the site in ${FIXTURES_SITE} has no site list`);
-  const list: unknown = JSON.parse(await readFile(join(FIXTURES_SITE, name), "utf8"));
-  const sitePaths: unknown = Reflect.get(Object(Reflect.get(Object(list), "right")), "paths");
-  const videos: { id: string; bundle: string }[] = Reflect.get(Object(sitePaths), "videos");
-  for (const video of videos) video.bundle = paths.bundles[video.id] ?? "/nowhere/";
-  const hostedFiles: { url: string }[] = Reflect.get(Object(sitePaths), "hosted");
-  for (const file of hostedFiles) file.url = `${paths.hosted}${file.url.replace(/^aula-cdn\//, "")}`;
+export async function hostPage(player: string, paths: HostPaths): Promise<{ list: SiteList; html: string }> {
+  const { list } = fixtureSiteList();
+  for (const video of list.paths.videos) video.bundle = paths.bundles[video.id] ?? "/nowhere/";
+  for (const file of list.paths.hosted) file.url = `${paths.hosted}${file.url.replace(/^aula-cdn\//, "")}`;
   // The weight file and the voices of the site of the fixtures.
   const site = await readFile(join(FIXTURES_SITE, "index.html"), "utf8");
   const data: unknown = JSON.parse(
@@ -65,10 +61,10 @@ export async function playerPage(
   const bag = {
     runStorage: memoryStorage(),
     assets: {
-      ...packagedFiles((url) => readFile(url)),
+      ...diskFiles,
       hosted: (file: PinnedFile) => Promise.resolve({ _tag: "Left" as const, left: `no hosted file (${file.name})` }),
     },
-    tex: { sync: requireTex },
+    tex: importTex,
   };
   await using _run = await videoRun(bag);
   const template = await readFile(join(player, "index.html"), "utf8");

@@ -1,10 +1,8 @@
 // The video build of the web app: one object over the workspace's projects and the narrator. The
 // build keeps one video, the chosen one, and the player watches the state of its build.
 //
-// The build loads the workspace's projects (the project modules, bundled from the files) one time
-// for each change of the files, and keeps them: an edit (`refresh`) drops them. A pass uses the
-// kept projects, and loads them only when there are none. A video loads its chapters only when it
-// is built. The page lists the videos from the site list, which Node writes: the build lists
+// The build loads the workspace's projects (the project modules of the bundles) one time. A video loads
+// its chapters only when it is built. The page lists the videos from the site list, so the build lists
 // nothing.
 //
 // The clock of a cue is its speech: the narrator gives the length and the word times of a cue
@@ -37,7 +35,7 @@
 // music is one download at the start of each video: all its stems, and no other rule (ADR 06).
 //
 // The state of the loop is one value (`Build.loop`), and `next` of build-loop.ts is the only
-// function that changes it: each seek, edit, halt, and the end of each load, step and speech is an
+// function that changes it: each seek, new setting, halt, and the end of each load, step and speech is an
 // event. The loop runs while the build is building (`loading`, `working`, `settling`), and starts
 // when the state comes into one of them. A seek while the loop waits for its speeches gives it new
 // steps (#805).
@@ -81,9 +79,8 @@
 //
 // The build keeps the clock and the speech of each cue of the chosen video by the key of the cue:
 // the key of the voice that speaks the video (`VoiceLike.effective`) and its words (with the
-// readings of `pronounce` and of the lexicons). After an edit
-// (`refresh`), it loads the workspace again and runs the loop again from the player's position.
-// It draws the chapters of the kept part again, and the narrator gets a request only for a cue with
+// readings of `pronounce` and of the lexicons). After a new setting of the voice, the pauses or the
+// mix, it runs the loop again from the player's position. It draws the chapters of the kept part again, and the narrator gets a request only for a cue with
 // no speech. A drawing whose hash matches the published one is not published again. After a pass, the
 // build drops the keys that the script no longer has.
 
@@ -161,7 +158,7 @@ export interface ListedWorkspace {
 
 /** The workspace's projects, loaded from the files now on each call; a Left has the diagnostics of
  * the workspace's code. */
-export type LoadProjects = () => Promise<Either<Diagnostic[], ListedWorkspace>>;
+export type LoadProjects = () => Promise<ListedWorkspace>;
 
 export type BuildCapabilities = Capabilities<
   AssetsCapability | RunStorageCapability | ClockCapability | VoiceCapability
@@ -348,7 +345,7 @@ class Build {
   /** The chapters that this pass drew (cleared when a chapter is dropped outside the window). */
   drawn: boolean[] = [];
   kept = new Map<string, Kept>();
-  /** The position: the place of the last seek, or of the player at the last edit. */
+  /** The position: the place of the last seek, or of the player at the last new setting. */
   place: Place = { chapter: 0, seconds: 0 };
   /** The speeches in progress, by the key of their cue. */
   speaking = new Map<string, Promise<void>>();
@@ -373,7 +370,7 @@ class Build {
   loading: string | null | undefined = null;
   /** How many stems of the bed are loaded, while they load. */
   stems = { done: 0, total: 0 };
-  /** The stems did not load: an error that each pass keeps, until an edit loads them again. */
+  /** The stems did not load: an error that each pass keeps. */
   musicError: Diagnostic | null | undefined = null;
 
   /** The music of the loaded project: false before it loads. */
@@ -599,7 +596,7 @@ class Build {
     const window = this.window(capabilities);
     const kept = this.keptPart(capabilities);
     // A chapter of the window, or a chapter of the kept part that has a drawing from an earlier
-    // pass (an edit draws it again).
+    // pass (a new setting draws it again).
     const drawable = [...window, ...[...kept].filter((index) => !window.includes(index) && this.drawings[index])];
     for (const chapter of drawable) {
       if (!this.drawn[chapter] && this.clocked(chapter)) return { kind: "draw", chapter };
@@ -940,9 +937,8 @@ export function videoBuild(
   loadStems: LoadStems,
 ): {
   build: BuildLike;
-  /** The projects of the last load, or a load when there is none: the stills and the slides read
-   * them. */
-  projects(): Promise<Either<Diagnostic[], ListedWorkspace>>;
+  /** The projects: the stills and the slides read them. */
+  projects(): Promise<ListedWorkspace>;
   /** The player's setting of the voice is now `value`, with the player at `place` of its
    * timeline: the build speaks and draws the chapters with the voice that it chooses for the
    * project, without resolving the entry again. */
@@ -959,12 +955,6 @@ export function videoBuild(
    * as a new voice does: the sound stops at once, the script gets the new pauses, and the music the
    * new mix. */
   tune(value: Tuning, place: Place): void;
-  /** Files changed, with the player at `place` of its timeline: the kept projects are dropped, and
-   * the build loads them again and runs its loop again from that place. */
-  refresh(place: Place): void;
-  /** Stops the build after its request in progress, and drops it: the viewer chose a video that
-   * the files do not have yet. */
-  halt(): void;
   /** Stops the build after its request in progress, for good: an error stopped the app. */
   stop(): void;
   /** The loop in progress, then the mixes of its drawings (resolved when none runs). It rejects
@@ -986,12 +976,9 @@ export function videoBuild(
   let stopped = false;
   /** The player's setting of the voice now. */
   let choice = voices;
-  /** The projects of the last load: `list` loads them again, `refresh` drops them. */
-  let loaded: Promise<Either<Diagnostic[], ListedWorkspace>> | null | undefined = null;
-  const loadVideos = (): Promise<Either<Diagnostic[], ListedWorkspace>> => {
-    loaded = loadProjects();
-    return loaded;
-  };
+  /** The projects, loaded one time. */
+  let loaded: Promise<ListedWorkspace> | null | undefined = null;
+  const getProjects = (): Promise<ListedWorkspace> => (loaded ??= loadProjects());
 
   /** Gives `event` to the loop of `build`, and runs the effects of the change: the loop starts
    * when the build starts building, the build drops the cues that the script no longer has at the
@@ -1029,15 +1016,13 @@ export function videoBuild(
     send(build, { type: "spoken", facts: build.facts(capabilities) });
   };
 
-  /** The project and the script of `build`, from the files now. A Left has the diagnostics of the
-   * workspace's code: the player shows them until an edit. Null when an edit or a halt came during
-   * the load. */
+  /** The project and the script of `build`. A Left has the diagnostics of the workspace's code: the
+   * player shows them. Null when a new setting or a halt came during the load. */
   const read = async (build: Build): Promise<Either<Diagnostic[], [LocalVideo, ScriptCue[][]]> | null | undefined> => {
     const fresh = (): boolean => build.loop.kind === "loading" && !build.loop.stale;
-    const projects = await (loaded ?? loadVideos());
+    const projects = await getProjects();
     if (!fresh()) return null;
-    if (projects._tag === "Left") return projects;
-    const loading = projects.right.project(build.name);
+    const loading = projects.project(build.name);
     // A bad route alone must not crash the app: a draft that the list skipped, a rename, a
     // removal, or an empty list. The player shows the diagnostic and keeps running.
     if (loading == null) {
@@ -1047,7 +1032,7 @@ export function videoBuild(
           error(notListedMessage(build.name), {
             code: NOT_LISTED_CODE,
             hint:
-              projects.right.ids.length === 0
+              projects.ids.length === 0
                 ? "The list has no video. Pass --include-drafts when every video is a draft."
                 : "Choose a video in the list, or pass --include-drafts when the video is a draft.",
           }),
@@ -1072,7 +1057,7 @@ export function videoBuild(
   const load = async (build: Build): Promise<void> => {
     const result = await read(build);
     if (result == null) {
-      // The load is dropped: the loop loads again after an edit, and stops after a halt.
+      // The load is dropped: the loop loads again after a new setting, and stops after a halt.
       send(build, { type: "loaded" });
       return;
     }
@@ -1174,7 +1159,7 @@ export function videoBuild(
     }
     if (made.kind === "draw") {
       await project.readChapter?.(made.chapter);
-      // An edit or a halt during the read: the drawing is not made.
+      // A new setting or a halt during the read: the drawing is not made.
       if (build.loop.kind === "working") {
         const drawn = build.draw(capabilities, project, made.chapter);
         if (drawn._tag === "Left") {
@@ -1277,19 +1262,8 @@ export function videoBuild(
     });
   };
 
-  const refresh = (place: Place): void => {
-    loaded = null;
-    const build = current;
-    if (stopped || !build) return;
-    build.place = place;
-    // An edit tries the stems again.
-    build.musicError = null;
-    send(build, { type: "refresh" });
-  };
-
   return {
-    projects: () => loaded ?? loadVideos(),
-    refresh,
+    projects: getProjects,
     voices: (value, place) => {
       choice = value;
       const build = current;
@@ -1297,14 +1271,6 @@ export function videoBuild(
       build.place = place;
       // The same loaded project and script: only the voice and the notice change.
       send(build, { type: "refresh" });
-    },
-    halt: () => {
-      loaded = null;
-      if (!current) return;
-      current.watcher = null;
-      current.left = true;
-      send(current, { type: "halt" });
-      current = null;
     },
     stop: () => {
       stopped = true;

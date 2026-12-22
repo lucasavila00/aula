@@ -18,7 +18,7 @@ import {
 } from "aula-engine";
 import type { HttpCapability, LogCapability } from "aula-engine/capability";
 import { getCueBuildMemoized, cueKeyOf, type NarratorCapability, warpedSpeech } from "aula-voice";
-import type { FsCapability } from "aula-voice/node";
+import type { FsCapability } from "aula-voice/program";
 import { texts } from "aula-video";
 
 import type { RepositoryModulesCapability } from "./capabilities.ts";

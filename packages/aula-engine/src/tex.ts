@@ -1,9 +1,7 @@
-// LaTeX to glyph paths for m.MathTex and m.Tex. MathJax lives in `tex-mathjax.ts`, and it loads
-// only when a formula needs it: a video or a test with no math does not pay for it (#626).
-// `MathTex` and `Tex` are sync, so the first formula cannot await a load. In Node, the entry
-// gives `{ sync: requireTex }` (node.ts): the first formula loads MathJax with `require`. A browser
-// has no sync load: there the entry gives `{ async: importTex }`, and the run awaits it when it
-// opens, before the sync chapter code. `videoRun` keeps the client in `runStorage`.
+// LaTeX to glyph paths for m.MathTex and m.Tex. MathJax lives in `tex-mathjax.ts`, a chunk of its own.
+// `MathTex` and `Tex` are sync, so a formula cannot await a load: the entry gives `importTex`, and
+// `videoRun` awaits it when the run opens, before the sync chapter code, and keeps the client in
+// `runStorage`.
 import type { Capabilities, Capability } from "@beff/diy";
 
 import { fault } from "./errors.ts";
@@ -26,18 +24,12 @@ export interface TexClient {
   ): Glyph[][];
 }
 
-/** The load of MathJax: a new client on each call. `sync`: the first formula of a run calls it,
- * so a run with no formula does not load MathJax. `async`: the run awaits it when it opens. */
-export type TexSource =
-  | { readonly sync: (capabilities: Capabilities<RunStorageCapability>) => TexClient }
-  | { readonly async: (capabilities: Capabilities<RunStorageCapability>) => Promise<TexClient> };
-
-/** The MathJax client of a run (`TexSource`). */
-export type TexCapability = Capability<"tex", TexSource>;
+/** The load of MathJax for a run: a new client on each call. The run awaits it when it opens. */
+export type TexCapability = Capability<"tex", (capabilities: Capabilities<RunStorageCapability>) => Promise<TexClient>>;
 
 /** The client of `mathjax`: the engine of each call shapes the text parts, and its errors are
  * AulaErrors. */
-export function texClientOf(capabilities: Capabilities<RunStorageCapability>, mathjax: MathjaxClient): TexClient {
+function texClientOf(capabilities: Capabilities<RunStorageCapability>, mathjax: MathjaxClient): TexClient {
   return {
     texGlyphs: (name, parts, separators, fontSize) =>
       mathjax.texGlyphs(

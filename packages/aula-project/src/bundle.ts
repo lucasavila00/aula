@@ -1,16 +1,12 @@
 // `aula-project`: bundles TypeScript modules with esbuild (WebAssembly): from one entry module, it follows the
 // imports through the `tree` (the files of a folder), strips the types, and writes one ES module
 // with its source map and the list of the files it read. The `aula` command runs it on the disk
-// (`aula build`, `aula dev`), and the web app runs the bundle. `@beff/aula` and `@beff/aula-method` stay external: the import map
+// (`aula build`), and the web app runs the bundle. `@beff/aula` and `@beff/aula-method` stay external: the import map
 // (`imports`) gives each of them the URL of its module, so every bundle shares one engine. A kit
 // is a package like any other: the bundle has it.
 //
 // A workspace is the entry module that the `aula.json` of a folder names, and the modules that
 // it imports: a video (`AulaVideo`) or a series (`AulaSeries`). No folder is scanned.
-//
-// esbuild strips types a little more permissively than Node's type stripping (it accepts
-// enums and parameter properties, for example). The CLI under Node, and CI, stay the
-// authority on what a chapter may contain.
 
 import type { BuildOptions, BuildResult, Metafile, Plugin } from "esbuild-wasm";
 
@@ -47,7 +43,7 @@ export interface Tree {
   real?: ((folder: string) => Promise<string | null | undefined>) | null | undefined;
 }
 
-/** Host-provided bundler capability (esbuild-wasm in Node). */
+/** Host-provided bundler capability (esbuild-wasm). */
 export interface Bundler {
   build(options: BuildOptions & { write: false }): Promise<BuildResult<BuildOptions & { write: false }>>;
 }
@@ -96,8 +92,8 @@ const PROVIDED: readonly string[] = ["@beff/aula", "@beff/aula-method"];
  * links them to its own module URLs when it writes the files (`link-bundle` of the engine). */
 export const PROVIDED_IMPORTS: ImportMap = Object.fromEntries(PROVIDED.map((name) => [name, `aula-provide:${name}`]));
 
-/** The canonical prebuilt bundle of a workspace, consumed identically by `aula dev`, `aula build`
- * and Node: its files, with the canonical `PROVIDED_IMPORTS` externals, which each host links to
+/** The canonical prebuilt bundle of a workspace, consumed identically by `aula build` and the other
+ * commands: its files, with the canonical `PROVIDED_IMPORTS` externals, which each host links to
  * its own URLs (`link-bundle` of the engine) when it writes them. */
 export interface WorkspaceBundle extends Omit<Bundle, "inputs"> {
   /** The workspace folder or zip name. */
@@ -105,8 +101,8 @@ export interface WorkspaceBundle extends Omit<Bundle, "inputs"> {
 }
 
 /** The output of `bundleWorkspace`: the canonical `WorkspaceBundle` and the workspace-relative
- * input file paths esbuild read: the modules and the imported files of the scenes (`aula dev`
- * watches them, and the site carries the files). */
+ * input file paths esbuild read: the modules and the imported files of the scenes
+ * (the site carries the files). */
 export interface BundledWorkspace {
   bundle: WorkspaceBundle;
   inputs: string[];
@@ -687,7 +683,7 @@ export const ENTRY_HINT =
 
 /** Bundles the module `entry` (a path from the root of `tree`) of `tree`, with the modules that
  * it imports, into one canonical `WorkspaceBundle` using the host-provided `bundler`. Used by
- * `aula build`, `aula dev`, and (for `.zip` files) the browser. Throws when the tree has no
+ * `aula build` and (for `.zip` files) the browser. Throws when the tree has no
  * `entry` module. */
 export async function bundleWorkspace(
   bundler: Bundler,

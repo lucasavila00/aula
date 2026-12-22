@@ -1,4 +1,4 @@
-// `pnpm build`, after `tsc` compiles src/ into dist/: writes the manifest of the published package
+// `pnpm build`, after `tsc` writes the types of src/ into dist/: writes the manifest of the published package
 // (package.publish.json, which `prepack` puts in place of package.json): no development
 // dependency, no script and no private package. @beff/aula is a peer dependency pinned to its
 // workspace version, so a project has one engine: the version of the project's own @beff/aula
@@ -28,9 +28,8 @@ const published = {
   repository: field("repository"),
   files: field("files"),
   exports: {
-    ".": { types: "./dist/index.d.ts", default: "./dist/index.js" },
+    ".": { types: "./dist/index.d.ts" },
   },
-  engines: field("engines"),
   peerDependencies: { "@beff/aula": aulaVersion },
   publishConfig: { access: "public" },
 };

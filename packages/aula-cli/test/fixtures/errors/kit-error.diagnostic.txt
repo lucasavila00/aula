@@ -1,2 +1,0 @@
-packages/aula-cli/test/fixtures/errors/kit-error.ts
-  14:13 error[thrown]: video errors, chapter 1: thing: no "colr"; use color or size

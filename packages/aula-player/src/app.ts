@@ -1,4 +1,4 @@
-// The app, the same in `aula dev` and on a site: the player and its page, the build of the workspace's videos
+// The app of a site: the player and its page, the build of the workspace's videos
 // on the worker pool, and the narrator of the build (cue tasks on the same pool). `pageApp` takes the bag of the
 // page (src/services.ts) and what the page's data says of the site (`Site`).
 //
@@ -11,8 +11,7 @@
 //
 // The page opens with the first video of the list (or the video of its URL) chosen and
 // paused at 0:00: its build runs, so the first-use work (the engine, the narrator) is done
-// before the first click. A click on a video goes to the player at once. The page lists the projects each time the set of files
-// changes, and the build keeps that load until an edit.
+// before the first click. A click on a video goes to the player at once. The page lists the videos one time.
 //
 // The page's thread keeps only the DOM, the frame clock and the scheduling of the sound (the render
 // worker, src/render/, samples and paints the frames): the
@@ -48,7 +47,6 @@ import { setting, tuning, voiceChoice } from "./ui/state.ts";
 import { Page } from "./view.ts";
 import {
   type WorkspaceEffect,
-  type List,
   next,
   pageView,
   start as startWorkspace,
@@ -79,8 +77,7 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
   const splash = getSplashMemoized(capabilities);
   // The splash stays: the app's markup goes beside it.
   capabilities.document.body.insertAdjacentHTML("afterbegin", markup(strings));
-  // Vite's `appBuild` inlines the version tag and an optional commit SHA (the Pages and the npm
-  // workflows set `AULA_COMMIT_SHA`; a local build leaves it empty). The bug report names them.
+  // Vite's `appBuild` inlines the version tag and the commit. The bug report names them.
   const tagEnv = import.meta.env.AULA_BUILD_TAG;
   const commitEnv = import.meta.env.AULA_COMMIT_SHA;
   const tag = typeof tagEnv === "string" ? tagEnv : "";
@@ -170,13 +167,8 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
   /** Runs `effect` of an event of the workspace. */
   const run = (effect: WorkspaceEffect): void => {
     switch (effect.kind) {
-      case "refresh":
-        // After an edit, the build makes its chapters again, from the chapter that plays.
-        page.forgetClips();
-        built.refresh(player.place());
-        return;
       case "show":
-        show(effect.list);
+        show(effect.listing);
         return;
       case "choose":
         // The player full reads aula-voice's weight file now, but not on a page whose host
@@ -312,51 +304,32 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
     if (moment) page.render(moment);
   };
   capabilities.page.frame(tick);
-  /** Lists the videos: from the site list, which Node writes, so the list shows at once and no
-   * chapter loads. When it has diagnostics, the build worker writes their texts. With no files,
-   * the list is empty. A list that does not decode (#1314) goes up to the page's one handler. */
+  /** Lists the videos, from the site list: so the list shows at once and no chapter loads. With no
+   * files, the list is empty. A list that does not decode (#1314) goes up to the page's one
+   * handler. */
   async function list(): Promise<void> {
     const bundle = capabilities.files.files();
-    const listing = (await bundle?.listing()) ?? { _tag: "Right", right: NO_VIDEOS };
-    if (listing._tag === "Left") {
-      send({ type: "listed", result: { _tag: "Left", left: await built.shown(listing.left) }, site: null });
-      return;
-    }
+    const listing = (await bundle?.listing()) ?? NO_VIDEOS;
     // The catalog of the voices comes with the list, from the same site list: the settings name
     // the voices from it.
     if (bundle != null) page.catalog(await bundle.catalog());
     // The kept pauses and mix (#1115), from the catalog, before the first video.
     built.tune(tuning(page.ui.state), player.place());
-    send({ type: "listed", result: listing, site: listing.right.title });
+    send({ type: "listed", listing, site: listing.title });
   }
   /** Shows the list that came. */
-  function show(listed: Exclude<List, { kind: "loading" }>): void {
-    if (listed.kind === "failed") page.fail(strings.app.videosCouldNotLoad, listed.errors);
-    const listing = listed.kind === "listed" ? listed.listing : null;
-    const count = listing == null ? 0 : listedVideos(listing).length;
+  function show(listing: Listing): void {
+    const count = listedVideos(listing).length;
     splash.videos(count);
     if (count === 0) splash.end();
     page.videos(listing);
   }
-  /** The listeners of the changes of the files: the React part of the page (`changes`). */
-  const changes: (() => void)[] = [];
-  capabilities.files.files()?.watch(() => {
-    send({ type: "module changed" });
-    getStillsMemoized(capabilities).forget();
-    getSlidesMemoized(capabilities).forget();
-    for (const changed of changes) changed();
-  });
   const shell = page.shell({
     stills: () => getStillsMemoized(capabilities),
     slides: () => getSlidesMemoized(capabilities),
     splash: {
       settled: () => {
         splash.end();
-      },
-    },
-    changes: {
-      changed: (listener) => {
-        changes.push(listener);
       },
     },
   });

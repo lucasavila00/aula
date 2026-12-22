@@ -12,10 +12,10 @@ import { expect, test } from "vitest";
 import { difference, integers, randomWeights, sha256 } from "../src/fixtures.ts";
 import { load, options } from "../src/narrator.ts";
 import { durations, encoderAndLogits, musl, weightsFrom } from "../src/reference.ts";
-import { nodeEngine } from "@beff/aula/node";
+import { pageEngine } from "aula-engine/test";
 
 /** The root bag of the tests. */
-const tested = await nodeEngine();
+const tested = await pageEngine();
 
 /** How far the optimized build may be from the parity build (audio against audio, the same durations). */
 const TOLERANCE = { snr: 100, maxAbs: 1e-5 };
@@ -32,7 +32,7 @@ test(
   "the optimized build has the parity build's durations, and its audio within the tolerance",
   { timeout: 60_000 },
   async () => {
-    await using _run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await pageEngine());
     const optimized = load(tested, new Uint8Array(weights()));
     optimized.setParity(false);
     const parity = load(tested, new Uint8Array(weights()));
@@ -51,7 +51,7 @@ test(
 );
 
 test("the parity build's encoder, logits and durations are ONNX Runtime's bytes (reference copy)", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   const file = weights();
   const reference = weightsFrom(file);
   const narrator = load(tested, new Uint8Array(file));
@@ -68,7 +68,7 @@ test("the parity build's encoder, logits and durations are ONNX Runtime's bytes 
 });
 
 test("the model always gets speed 1: the durations are the graph's durations at speed 1", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   // About 8 frames a token, so that another speed changes some durations.
   const file = randomWeights({ durationBias: Math.log1p(8) });
   const reference = weightsFrom(file);

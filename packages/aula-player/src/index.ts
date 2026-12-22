@@ -1,4 +1,4 @@
-// aula-player: the web app of `aula dev` and of the sites that `aula build` makes (ADR 04). Its one
+// aula-player: the web app of the sites that `aula build` makes (ADR 04). Its one
 // build (packages/aula-player) has an entry file that makes the router of the site
 // (`siteRouter`) from the app that `createApp` makes with `window` and the files of the site
 // (`siteFiles`), starts the app on the router, and renders the React part of the page beside the

@@ -4,14 +4,14 @@ This file is for the contributor to aula. [README.md](README.md) has what aula i
 
 ## Setup
 
-Install Rust with [rustup](https://rustup.rs), and [sccache](https://github.com/mozilla/sccache) 0.20 or later (all worktrees then share `~/.cache/aula/sccache`). Then:
+Install Rust with [rustup](https://rustup.rs), and [sccache](https://github.com/mozilla/sccache) 0.20 or later (all worktrees then share `~/.cache/aula/sccache`). On Linux, install the C compiler of musl too (`musl-tools` on Debian and Ubuntu): the `aula` program is static. Then:
 
 ```bash
 corepack enable
 pnpm install
 ```
 
-- `pnpm install` builds the two WebAssembly components (the engine and the renderer), the Beff validators and the colour palette (`generated/`). TypeScript imports each component through bindings generated from its WIT file: the WIT file is the whole interface.
+- `pnpm install` builds the two WebAssembly components (the engine and `crates/aula-cloud`), the Beff validators and the colour palette (`generated/`). TypeScript imports each component through bindings generated from its WIT file: the WIT file is the whole interface.
 - After a change to a crate or a WIT file, run `pnpm build:engine`. Chapter and kit edits need no build.
 
 ## Code
@@ -27,7 +27,7 @@ pnpm install
 - Every effect (files, time, child processes, the environment) is a DIY capability that the entry point passes in. Only entry files touch `process`, `Date`, `performance` or `globalThis` (`oxlint.config.ts`).
 - A value that must be closed (a folder, a bundler, a mixer) has `[Symbol.dispose]` or `[Symbol.asyncDispose]`. Close it with `using` or `await using`, not with `try` / `finally`: an error then also closes it. In a test, make a temporary folder with `fs.mkdtempDisposable`.
 - Beff validates data that aula did not write (JSON files, OPFS, HTTP from other servers). Data that aula writes in the same run is read as its type.
-- Keep inference imports lazy (`packages/aula-voice/src/node.ts`).
+- Keep inference imports lazy (`packages/aula-voice/src/program.ts`).
 - Hard-wire good defaults. Do not add settings, flags or version fields unless something must vary.
 - Dead code fails CI (knip, `cargo shear`, rustc's `dead_code`): delete it. Make a Rust item `pub` only when another crate uses it.
 - Until aula v1, we can reset an aula-cloud install ([ADR 27](docs/adr/27-cloud-reset-before-v1.md)): write no code that supports the R2 files or the links of an older release. Change the R2 layout or a link format in place.
@@ -42,7 +42,7 @@ An error is one of two kinds:
 | A failure that goes up to the top | Throw it where it happens, with its fix (`fault(message, fix)` of `aula-engine`), or let the library error go. Nothing catches or wraps it on the way, except `inStep(name, run)`. |
 | A failure that a caller handles | Return an `Either` (of `aula-engine`), or `null` when it needs no message. The caller branches. `tryRun(task, arg)` on the worker pool gives a task's result as an `Either<Error, R>`. |
 
-- Each process has one top-level handler: the CLI entry, the render child, the `aula dev` request handler, the player (`packages/aula-player/src/services.ts`) and the aula-cloud web app (`packages/aula-cloud-client/src/main.tsx`). The player and the web app show the same error screen and bug report (`packages/aula-ui/src/crash-screen.tsx`).
+- Each process has one top-level handler: the CLI entry, the player (`packages/aula-player/src/services.ts`) and the aula-cloud web app (`packages/aula-cloud-client/src/main.tsx`). The player and the web app show the same error screen and bug report (`packages/aula-ui/src/crash-screen.tsx`).
 - `parseJson(text)` (`packages/aula-engine/src/errors.ts`) is the one adapter of `JSON.parse` in `packages/*/src`.
 - `aula/no-catch` rejects `catch`, `.catch(`, `.then(ok, fail)` and `Promise.allSettled`. Its `files` option in `oxlint.config.ts` lists the files (or `<file>#<function>`) that may catch. Do not disable it with a comment.
 - `aula/no-own-error-check` keeps `instanceof` checks of aula's own errors in the top-level handler files. `aula/keep-cause` wants `{ cause }` on a `new Error(…)` in a catch.
@@ -126,5 +126,4 @@ Open limits that we keep. Do not report them again. If one causes a real problem
 | aula-voice-tts runs on one thread (30× real time is enough). | #366 |
 | aula does not stop chapter code that uses `Math.random()`, `Date` or outside state. | #414 |
 | Playwright's WebKit on Linux sometimes freezes during playback. Re-run the job. Remove this row when Playwright ships WebKit r2411. | #1565 |
-| Each pool worker holds its own G2P data and voice weights: the component model has no shared memory. | #948 |
 | eSpeak NG reads some words badly (for example a hyphenated or dotted word such as `aula-cloud`). The fix is a lexicon entry in the video, not a change to the engine. | #2012 |

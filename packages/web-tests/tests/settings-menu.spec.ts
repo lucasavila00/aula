@@ -5,8 +5,8 @@ import { clickBrowser } from "../click-browser.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
 import { press } from "../controls.ts";
 
-// The settings menu of the player keeps each row on one line (#1026), on the isolated page of
-// `aula dev` in fixtures, which runs every voice. The narrator is a fake that answers at once, so CI
+// The settings menu of the player keeps each row on one line (#1026), on the site of
+// the fixtures. The narrator is a fake that answers at once, so CI
 // downloads no model. The page opens on its first video, whose project recommends no voice: the
 // player uses the default aula voice, George. The
 // values of the rows come from a kept setting: the values, their names and their tooltips are

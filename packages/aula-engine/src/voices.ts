@@ -1,7 +1,7 @@
 // The narration languages and the voices: one registry, in Rust (crates/aula-site/src/voices.rs,
 // written by packages/dev-scripts/phonon-voices.ts), which the engine gives through WIT
 // (`catalog`, `voice-files`, `run-voice` and `run-notice` of the `site` interface). Its types are the WIT types.
-// TypeScript has no table and no rule of its own: Node reads the catalog of the engine
+// TypeScript has no table and no rule of its own: a command reads the catalog of the engine
 // (`getCatalogMemoized`), and the page reads it from the site list. A voice id is
 // `<provider>/<voice>`: `aula/<name>` (the model aula-voice) and `phonon/<name>`.
 
@@ -34,8 +34,3 @@ export function catalogLanguage(catalog: NarrationCatalog, language: NarrationLa
   if (found == null) throw new Error(`the catalog has no language ${language}`);
   return found;
 }
-
-/** The language whose tag (the `language` of `aula.json`) is `tag`, or undefined for a tag that
- * `catalog` does not have. */
-export const taggedLanguage = (catalog: NarrationCatalog, tag: string): NarrationLanguage | undefined | null =>
-  catalog.languages.find((row) => row.tag === tag)?.language;

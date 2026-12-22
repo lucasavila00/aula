@@ -14,7 +14,7 @@
 // speed starts a new generation.
 //
 // A change that can touch a sample that the processor can play (between the position and the
-// limit) starts a new generation of the timeline: an edit, a chapter before the position that
+// limit) starts a new generation of the timeline: a new setting, a chapter before the position that
 // moves the timeline (`shift`), or the tail of a chapter that comes under the position. The page
 // sends all the chapters of the new generation, and the processor cross-fades to it at its
 // position. A new generation is always safe; it costs a copy of the samples.

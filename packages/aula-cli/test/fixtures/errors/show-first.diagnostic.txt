@@ -1,3 +1,0 @@
-packages/aula-cli/test/fixtures/errors/show-first.ts
-  8:43 error[show-before-say]: video errors, chapter 1: show: called before the first say of its paragraph
-       fix: a move starts on the first word of the say above it: put this show below the first say

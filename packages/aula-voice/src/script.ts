@@ -78,9 +78,8 @@ export function timeChapter(
 
 /** Starts `make` for each item of `items` at once, and gives the results in the order of
  * `items`, whatever order they end in. The narrator decides how many cues it makes at the same
- * time: the CLI's narrator gives them to the worker pool (`pooledAulaVoice`). `reading` gets the
- * index of each item before its result is read. The first failure is the error: on the pool, a cue
- * that fails stops the other cues with its error. No rejection is left unhandled. */
+ * time. `reading` gets the index of each item before its result is read. The first failure is the
+ * error. No rejection is left unhandled. */
 export async function inScriptOrder<T, R>(
   items: readonly T[],
   make: (item: T) => Promise<R>,

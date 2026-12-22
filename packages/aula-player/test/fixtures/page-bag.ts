@@ -103,7 +103,7 @@ function taskWorker(render: FakeRender): Worker {
     postMessage: (message: ToWorker): void => {
       if (message.kind !== "task") return;
       void runTask(render, message.module, message.name, message.arg).then((value) => {
-        reply({ kind: "result", id: message.id, value, memory: 0 });
+        reply({ kind: "result", id: message.id, value });
       });
     },
     addEventListener: (type: string, listen: (event: MessageEvent<FromWorker>) => void): void => {
@@ -126,7 +126,7 @@ export const pageDataJson = (language: NarrationLanguage, voices: readonly strin
     weights: { url: "aula-voice.avw", host: "https://host.example/", name: "aula-voice.avw", bytes: 0, sha256: "" },
     language,
     voices,
-    host: { kind: "dev" },
+    host: { kind: "static", version: "ab" },
   });
 
 /** A document with only the page's data of a site in `language`, and no splash. */
@@ -151,7 +151,6 @@ export interface FakePage {
   /** A URL of a blob. */
   blobUrl?: ((blob: Blob) => Promise<string>) | null | undefined;
   /** The end of a URL of a blob. */
-  dropUrl?: ((url: string) => void) | null | undefined;
 }
 
 /** The bag of a page with no files and no voice, whose build and render worker are `given`'s. */
@@ -170,7 +169,7 @@ export function fakePageBag(given: FakePage): PageCapabilities {
     narrator: { speak: unused },
     http: unused,
     log: { out: () => undefined, write: () => undefined, err: () => undefined },
-    clock: { now: unused, wall: unused, timeout: unused, pause: unused, after: unused },
+    clock: { now: unused, wall: unused, after: unused },
     assets: { packaged: unused, wasm: unused, hosted: unused, cache: { caches: null, subtle: null } },
     audio: {
       resume: unused,
@@ -193,7 +192,6 @@ export function fakePageBag(given: FakePage): PageCapabilities {
       },
       frame: given.frame ?? unused,
       blobUrl: given.blobUrl ?? unused,
-      dropUrl: given.dropUrl ?? unused,
       holdWake: unused,
       copy: unused,
       reload: unused,

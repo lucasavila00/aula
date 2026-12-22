@@ -13,14 +13,15 @@
 //! `aula install` starts the package manager and makes links, which JavaScript cannot do here: this crate
 //! does the plan of [`aula-install`](../aula-install).
 //!
-//! It also does the parts of `aula dev` that need the system: the HTTP server, the watch of the folders,
-//! and the signals. The first SIGINT or SIGTERM ends `aula dev` in order, and the next one ends the program
-//! at once.
-//!
 //! `aula export` starts the `ffmpeg` on `PATH`. The program has no ffmpeg in it.
 //!
 //! `aula --commit` prints the hash of the commit that the program is made from. It is the only argument
 //! that this crate reads.
+//!
+//! ## System
+//!
+//! The program is for Linux on x64, and for Windows in WSL. It runs on each distribution: it is static, with
+//! musl in it. `packages/dev-scripts/pack-program.sh` builds the program of a release.
 //!
 //! ## Limits
 //!
@@ -32,39 +33,32 @@
 //!
 //! ```sh
 //! pnpm install
-//! pnpm build:bare                  # writes crates/aula-cli/dist: the files of the release
-//! cargo build --release -p aula-cli
+//! pnpm build:aula                  # makes target/aula
 //! ```
 //!
-//! After a change to the JavaScript, the WebAssembly or the player, run the last two commands again. The
-//! build stops when `dist` is not there, or when git does not give the commit.
+//! It writes the files of the release into `crates/aula-cli/dist` (`pnpm build:bare`), and then it builds
+//! this crate. The build of the crate stops when `dist` is not there, or when git does not give the commit.
 //!
-//! `pnpm test build-host` makes the files and runs the tests: they compare each command with the Node
-//! CLI, and run the tests of the CLI that start it (the tag `program` of Vitest) with this program. No
-//! test uses the internet.
+//! `pnpm test build-host` runs the tests of `aula-build`. The tests of the commands (the tag `program` of
+//! Vitest, `packages/aula-cli/test/program/`) start `target/aula`: run `pnpm build:aula` first. No test
+//! uses the internet.
 
 mod install;
 mod release;
-mod serve;
-mod stop;
-mod watch;
 
-use std::any::Any;
 use std::collections::BTreeMap;
 use std::io::{self, BufRead, ErrorKind, IsTerminal, Write};
-use std::net::SocketAddr;
 use std::path::Path;
 use std::process::Command;
 use std::sync::Arc;
 use std::{env, process, thread};
 
-use aula_build::{Changed, Env, Files, Host, Limits, MayFetch, Program, Requests, Server};
+use aula_build::{Env, Files, Host, Limits, MayFetch, Program};
 use aula_install::StepResult;
 use rustix::process::{getpriority_process, setpriority_process};
 use sysinfo::System;
 
 use release::{ENTRY, Release};
-use watch::Watcher;
 
 /// The priority of the program (nice): the desktop and the other programs stay responsive.
 const LOW_PRIORITY: i32 = 10;
@@ -72,8 +66,6 @@ const LOW_PRIORITY: i32 = 10;
 /// The terminal and the environment of the person.
 struct Terminal {
     env: Env,
-    /// `None` before the first watch.
-    watcher: Option<Watcher>,
 }
 
 impl Host for Terminal {
@@ -103,19 +95,6 @@ impl Host for Terminal {
     }
     fn may_fetch(&self) -> MayFetch {
         Arc::new(|_| true)
-    }
-    fn listen(&mut self, at: SocketAddr, requests: Requests) -> io::Result<Server> {
-        serve::listen(at, requests)
-    }
-    fn watch(&mut self, folder: &Path, changed: Changed) -> io::Result<Option<Box<dyn Any>>> {
-        let watcher = match self.watcher.take() {
-            Some(watcher) => watcher,
-            None => Watcher::new()?,
-        };
-        self.watcher.insert(watcher).watch(folder, changed)
-    }
-    fn stopped(&mut self, then: Box<dyn FnOnce() + Send>) -> io::Result<()> {
-        stop::on_signal(then)
     }
 }
 
@@ -179,7 +158,7 @@ fn aula(args: &[String]) -> Result<i32, Box<dyn std::error::Error>> {
         entry: ENTRY,
         limits: Limits::Machine { memory: most_memory() },
     };
-    Ok(program.run(args, Terminal { env: environment()?, watcher: None })?)
+    Ok(program.run(args, Terminal { env: environment()? })?)
 }
 
 fn main() {

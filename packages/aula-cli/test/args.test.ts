@@ -18,6 +18,7 @@ import {
   parseArgs,
   usageLine,
 } from "../src/args.ts";
+import { AULA } from "./program.ts";
 
 const ROOT = new URL("../../../", import.meta.url);
 
@@ -129,14 +130,14 @@ describe("aula", () => {
     expectFails(["-j"], "unknown option -j");
   });
 
-  test("a value: a missing value and a port that is not a number", () => {
-    expectFails(["dev", "--port"], "missing <port> after --port");
-    expectFails(["dev", "--port", "x"], "--port x is not a number");
-    expect(parseArgs("dev", ["--port", "8080", "--host", "0.0.0.0"])).toEqual({
-      positional: [],
+  test("a value: a missing value and a number that is not one", () => {
+    expectFails(["export", "--fps"], "missing <30|60> after --fps");
+    expectFails(["export", "--fps", "x"], "--fps x is not a number");
+    expect(parseArgs("export", ["out.mp4", "--fps", "30", "--voice", "aula/george"])).toEqual({
+      positional: ["out.mp4"],
       values: new Map<string, number | string>([
-        ["--port", 8080],
-        ["--host", "0.0.0.0"],
+        ["--fps", 30],
+        ["--voice", "aula/george"],
       ]),
       flags: new Set(),
     });
@@ -152,7 +153,7 @@ describe("aula", () => {
         "fixtures",
       );
     }
-    expectFails(["dev", "fixtures"], "unexpected argument fixtures");
+    expectFails(["tokens", "fixtures"], "unexpected argument fixtures");
     expect(commandList()).not.toContain("--repository");
   });
 
@@ -177,11 +178,10 @@ describe("aula", () => {
     });
   });
 
-  test("the entry point: bare aula, --version and check --help", { timeout: 60_000 }, async () => {
-    const cli = fileURLToPath(new URL("../src/cli.ts", import.meta.url));
+  test("the entry point: bare aula, --version and check --help", { timeout: 60_000, tags: "program" }, async () => {
     const run = (args: string[]) =>
       new Promise<{ code: number | null | undefined; stdout: string; stderr: string }>((resolve) => {
-        const child = spawn("node", [cli, ...args], { cwd: fileURLToPath(ROOT), stdio: ["ignore", "pipe", "pipe"] });
+        const child = spawn(AULA, args, { cwd: fileURLToPath(ROOT), stdio: ["ignore", "pipe", "pipe"] });
         let stdout = "";
         let stderr = "";
         child.stdout.on("data", (chunk: Buffer) => (stdout += chunk.toString()));

@@ -283,12 +283,17 @@ export class Page implements View {
   private listed: Listing | null | undefined = null;
   /** The clip of the `embed` item that shows now. */
   private clip: ShownClip | null | undefined = null;
-  /** True while the error that shows is a clip's (`failClip`): the clip files changed (`forgetClips`)
-   * clears it, so a clip that reads again after an edit does not leave its old error standing. */
-  private shownClipError = false;
-  /** The blob URL of each clip file that was read (null for no file), a lazy of the scope of the
-   * clip files now: `forgetClips` closes it, and its close revokes the URLs. */
-  private clips = this.clipFiles();
+  /** The blob URL of the clip file at a path, null when there is no such file, or the read's Left.
+   * Each file is read once. */
+  private readonly url = Lazy.scope().keyed(
+    async (path: string): Promise<Either<unknown, string | null | undefined>> => {
+      const got = await this.bytes(path);
+      if (got._tag === "Left") return got;
+      const bytes = got.right;
+      const url = bytes ? URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: mime(path) })) : null;
+      return { _tag: "Right", right: url };
+    },
+  );
   /** Reads the bytes of a workspace file for the clips (`reads` sets it). */
   private bytes: (path: string) => Promise<Either<unknown, Uint8Array | null | undefined>> = () =>
     Promise.resolve({ _tag: "Right", right: null });
@@ -339,7 +344,7 @@ export class Page implements View {
   }
 
   /** The shell of the page: this island, and what the app gives in `app`. */
-  shell(app: Pick<Shell, "changes" | "slides" | "splash" | "stills">): Shell {
+  shell(app: Pick<Shell, "slides" | "splash" | "stills">): Shell {
     return {
       mounts: { main: this.main, player: this.box, dialogs: find(this.box, ".dialogs", HTMLElement) },
       strings: this.strings,
@@ -362,7 +367,6 @@ export class Page implements View {
       slides: app.slides,
       splash: app.splash,
       build: { voice: this.voiceInUse },
-      changes: app.changes,
     };
   }
 
@@ -607,47 +611,6 @@ export class Page implements View {
     this.bytes = bytes;
   }
 
-  /** The clip files changed: the next clip reads them again. An error that a clip of the old files
-   * showed goes with them: the next clip of the same path reads the file again, and fails again if
-   * it is still missing or unplayable. */
-  forgetClips(): void {
-    const before = this.clips;
-    this.clips = this.clipFiles();
-    void before.lazies[Symbol.asyncDispose]();
-    this.embed(null);
-    if (this.shownClipError) this.recover();
-  }
-
-  /** The blob URLs of the clip files as they are now, by path: each file is read once. */
-  private clipFiles() {
-    const lazies = Lazy.scope();
-    const urls = lazies.keyed(async (path: string) => {
-      const got = await this.bytes(path);
-      if (got._tag === "Left") {
-        return {
-          url: got,
-          [Symbol.dispose]: (): void => undefined,
-        };
-      }
-      const bytes = got.right;
-      const url = bytes ? URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: mime(path) })) : null;
-      return {
-        url: { _tag: "Right" as const, right: url },
-        [Symbol.dispose]: (): void => {
-          if (url != null) URL.revokeObjectURL(url);
-        },
-      };
-    });
-    return { lazies, urls };
-  }
-
-  /** The blob URL of the clip file `path`, or null when there is no such file, or the read's
-   * Left. A read is kept until the files change (`forgetClips`): an edit that brings the file
-   * goes through it. */
-  private async url(path: string): Promise<Either<unknown, string | null | undefined>> {
-    return (await this.clips.urls(path)).url;
-  }
-
   /** The notice of the video that the build loaded (`BuildState.theme.notice`, null for none):
    * the side column shows it. The clips of the video always stop above the reserved notice band. */
   notice(text: string | null | undefined): void {
@@ -661,7 +624,6 @@ export class Page implements View {
   private failClip(clip: ShownClip, reason: string): void {
     if (clip.failed) return;
     clip.failed = true;
-    this.shownClipError = true;
     this.fail(fill(this.strings.clip.failed, { path: clip.path, reason }), []);
   }
 
@@ -729,8 +691,8 @@ export class Page implements View {
       if (clip.kind === "sound") element.append(media);
       this.stage.append(element);
       this.clip = state;
-      // The required clip file: no file at that path is the maker's defect, shown naming the path
-      // (and not kept as a cached null, `url` above), never a silent poster. A failed read shows its
+      // The required clip file: no file at that path is the maker's defect, shown naming the path,
+      // never a silent poster. A failed read shows its
       // reason the same way.
       void this.url(clip.path).then((found) => {
         if (this.clip !== state) return;
@@ -774,7 +736,6 @@ export class Page implements View {
 
   clear(): void {
     this.clip = null;
-    this.shownClipError = false;
     this.post({ kind: "clear" });
     this.loaded.clear();
     this.mark();
@@ -894,7 +855,6 @@ export class Page implements View {
   }
 
   recover(): void {
-    this.shownClipError = false;
     this.publish({ error: null });
   }
 

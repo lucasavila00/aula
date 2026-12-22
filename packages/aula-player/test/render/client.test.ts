@@ -3,12 +3,12 @@ import { expect, test } from "vitest";
 import { renderClient } from "../../src/render/client.ts";
 import type { Rendered, ToRender } from "../../src/render/protocol.ts";
 import { videoRun } from "@beff/aula";
-import { nodeEngine } from "@beff/aula/node";
+import { pageEngine } from "aula-engine/test";
 
 const noScenes = (): void => undefined;
 
 test("a frame waits for the frame that paints, and only the last frame that waits goes", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   const ran: ToRender[] = [];
   const done: (() => void)[] = [];
   const client = renderClient((message) => {
@@ -30,7 +30,7 @@ test("a frame waits for the frame that paints, and only the last frame that wait
 });
 
 test("while a task says that textures wait, one texture task at a time goes, and each texture reaches the page", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   const ran: ToRender[] = [];
   let left = 3;
   const client = renderClient((message) => {

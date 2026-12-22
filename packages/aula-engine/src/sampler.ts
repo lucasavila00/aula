@@ -69,7 +69,7 @@ export interface TextureLevel {
 }
 
 /** The part of the WebAssembly API that the load uses (the lib of this package has no
- * WebAssembly types, and it runs in Node and in the browser). */
+ * WebAssembly types). */
 declare const WebAssembly: {
   instantiate(module: CoreModule): Promise<{ exports: unknown }>;
 };

@@ -1,8 +1,8 @@
-// The browser transport of the worker pool (`aula-project`, #939): each worker is a
+// The transport of the worker pool (`aula-project`, #939): each worker is a
 // Web Worker (`type: "module"`, the entry pool-worker.ts) that lives for many tasks. The page and
 // a worker talk with `postMessage`; the buffers of the typed arrays, the ports, the canvases and
 // the bitmaps in a message move (transfer.ts). The core (the queue, the state of each worker, the
-// task protocol, the errors) is the one of the CLI.
+// task protocol, the errors) is in aula-project.
 //
 // - Shared values: a worker asks the page for a value by its name (`shared`) on its first use, for
 //   example the compiled modules of the engine (`getEngineModulesMemoized` of aula-engine) or the
@@ -17,8 +17,7 @@
 //   thread, and not more than half the device memory holds, where the browser gives it
 //   (`browserSize`): the narrator workers must not crowd out the page, the render worker and the
 //   audio worklet on a real machine. The pool grows by need up to it
-//   (`workersToStart` of the core). A browser frees
-//   the memory of a worker only when the worker ends, so no worker is recycled after a task.
+//   (`workersToStart` of the core).
 // - `run` in a worker of the pool throws `task-in-task`: a task never waits for another task.
 
 import type { Capabilities, Capability } from "@beff/diy";
@@ -141,17 +140,16 @@ export function browserPool(options: BrowserPoolOptions): Pool {
         return {
           send(message) {
             post(message);
-            if (message.kind === "shutdown") end({ type: "exit", code: 0, signal: null, stderr: [] });
+            if (message.kind === "shutdown") end({ type: "exit" });
           },
           kill() {
-            end({ type: "exit", code: null, signal: "terminate", stderr: [] });
+            end({ type: "exit" });
           },
         };
       },
     },
     {
       size: Math.max(1, options.size),
-      recycleAt: Number.POSITIVE_INFINITY,
       inWorker,
       log: (line) => {
         options.log(line);

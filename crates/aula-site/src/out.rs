@@ -16,27 +16,12 @@ pub struct SiteRemoval {
     pub folders: Vec<String>,
 }
 
-/// The kind of a path, as the engine's `files` import gives it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum PathKind {
-    /// A regular file.
-    File,
-    /// A folder.
-    Folder,
-    /// A symbolic link.
-    Link,
-    /// Nothing there.
-    Nothing,
-}
-
 /// What `earlier-files` reads through the engine's `files` import.
 pub trait Folder {
     /// The names of the entries of `folder`, or none when there is no such folder.
     fn list(&self, folder: &str) -> Result<Option<Vec<String>>, String>;
     /// The bytes of `path`, or none when there is no such file.
     fn read(&self, path: &str) -> Result<Option<Vec<u8>>, String>;
-    /// The kind of `path`.
-    fn kind(&self, path: &str) -> Result<PathKind, String>;
 }
 
 /// True when `name` is the name of a site list: `site-<hash>.json`, its hash in lowercase hex.
@@ -90,10 +75,6 @@ pub fn earlier_files_in<F: Folder>(folder: &F, out: &str) -> Result<SiteRemoval,
             continue;
         }
         let path = joined(out, &name);
-        match folder.kind(&path).map_err(Diagnostic::error)? {
-            PathKind::File => {}
-            _ => continue,
-        }
         let bytes = folder
             .read(&path)
             .map_err(Diagnostic::error)?

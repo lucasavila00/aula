@@ -3,17 +3,21 @@ import {
   type AulaChapter,
   type AulaVideo,
   type Lazy,
+  readChapter,
+  renderChapter,
   resolveChapters,
   resolveVideo,
   type ResolvedVideo,
   type VideoInputs,
   videoRun,
 } from "@beff/aula";
+import type { Capabilities } from "@beff/diy";
+import { chapterNarration, narrationScript, type RunStorageCapability } from "aula-engine";
 import type { NarratedChapter } from "aula-voice";
-import { nodeEngine } from "@beff/aula/node";
+import { pageEngine } from "aula-engine/test";
 
 /** The inputs of an English repository with no `aula.json` theme. */
-export const EN: VideoInputs = {
+const EN: VideoInputs = {
   repositoryTheme: {},
   language: "en",
   warningsAreErrors: false,
@@ -21,7 +25,7 @@ export const EN: VideoInputs = {
 
 /** `video` alone, resolved for `EN` in an aula run, with its chapters. */
 export async function resolvedVideo(video: AulaVideo): Promise<ResolvedVideo> {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   return await resolveChapters(resolveVideo(video, EN));
 }
 
@@ -30,6 +34,29 @@ export const lazy =
   (chapter: AulaChapter): Lazy<AulaChapter> =>
   () =>
     Promise.resolve({ default: chapter });
+
+/** Reads and draws each chapter of `project` with a narration that no narrator made: each cue takes
+ * `seconds`, with a word each 0.2 s. `drawn` is called after each chapter. */
+export function drawChapters(
+  capabilities: Capabilities<RunStorageCapability>,
+  project: ResolvedVideo,
+  seconds: number,
+  drawn: () => void,
+): void {
+  for (let index = 1; index <= project.chapters.length; index++) {
+    const { value: text } = readChapter(project, index, {});
+    if (text == null) throw new Error(`chapter ${String(index)} did not read`);
+    const cues = narrationScript(capabilities, project, [text])[1] ?? [];
+    const spoken = cues.map((cue) => ({
+      samples: seconds * 1000,
+      words: Uint32Array.from(cue.words, (_, i) => i * 200),
+    }));
+    const narration = chapterNarration(capabilities, cues, spoken, 1000);
+    const { value } = renderChapter(project, index, { voice: "aula/george", narration });
+    if (value == null) throw new Error(`chapter ${String(index)} did not draw`);
+    drawn();
+  }
+}
 
 /** The speech of each cue of `chapter` at its place in its narration (`speechStartFrame`), with
  * silence between: the audio of a chapter with no wait, no clip and no music, at full level. */

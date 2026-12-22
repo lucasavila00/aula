@@ -5,10 +5,10 @@ import { expect, test } from "vitest";
 import { AulaThumbnail, AulaVideo, m, renderChapter, say, videoRun } from "../src/index.ts";
 import { estimateNarration, narrationScript } from "aula-engine";
 import { resolvedVideo } from "./test-inputs.ts";
-import { nodeEngine } from "../src/node.ts";
+import { pageEngine } from "aula-engine/test";
 
 /** The root bag of the tests. */
-const tested = await nodeEngine();
+const tested = await pageEngine();
 
 const theme: m.ThemePart = {
   picture: {
@@ -61,7 +61,7 @@ async function timings(
 }
 
 test("each animation plays for its own run time; the play ends with the longest", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   expect(await timings((s, probe) => s.play(probe("one"), probe("two", { runTime: 2 })))).toMatchInlineSnapshot(`
     [
       "one    0.02 0.03 0.05 0.07 0.08 0.10 0.12 0.13 0.15 0.17 0.18 0.20 0.22 0.23 0.25 0.27 0.28 0.30 0.32 0.33 0.35 0.37 0.38 0.40 0.42 0.43 0.45 0.47 0.48 0.50 0.52 0.53 0.55 0.57 0.58 0.60 0.62 0.63 0.65 0.67 0.68 0.70 0.72 0.73 0.75 0.77 0.78 0.80 0.82 0.83 0.85 0.87 0.88 0.90 0.92 0.93 0.95 0.97 0.98 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00",
@@ -71,7 +71,7 @@ test("each animation plays for its own run time; the play ends with the longest"
 });
 
 test("the run time of s.play replaces the run time of every animation", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   expect(await timings((s, probe) => s.play(probe("half", { runTime: 0.5 }), probe("play"), { runTime: 1.5 })))
     .toMatchInlineSnapshot(`
       [
@@ -82,7 +82,7 @@ test("the run time of s.play replaces the run time of every animation", async ()
 });
 
 test("AnimationGroup: each child for its run time, the group as long as the longest", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   expect(
     await timings((s, probe) => s.play(m.AnimationGroup(probe("a", { runTime: 0.5 }), probe("b", { runTime: 1.5 })))),
   ).toMatchInlineSnapshot(`
@@ -94,7 +94,7 @@ test("AnimationGroup: each child for its run time, the group as long as the long
 });
 
 test("LaggedStart: each child starts lagRatio of the run time of the one before it", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   expect(
     await timings((s, probe) =>
       s.play(m.LaggedStart(probe("a", { runTime: 2 }), probe("b"), probe("c"), { lagRatio: 0.5 })),
@@ -109,7 +109,7 @@ test("LaggedStart: each child starts lagRatio of the run time of the one before 
 });
 
 test("a run time on a group stretches the whole group", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   expect(
     await timings((s, probe) =>
       s.play(m.LaggedStart(probe("a"), probe("b"), { lagRatio: 1, runTime: 1 }), probe("whole", { runTime: 1 })),
@@ -124,7 +124,7 @@ test("a run time on a group stretches the whole group", async () => {
 });
 
 test("s.play's run time stretches a group", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   expect(
     await timings((s, probe) => s.play(m.AnimationGroup(probe("a"), probe("b", { runTime: 0.5 })), { runTime: 2 })),
   ).toMatchInlineSnapshot(`
@@ -136,7 +136,7 @@ test("s.play's run time stretches a group", async () => {
 });
 
 test("Succession: one after another, each for its run time, with a Wait between", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   expect(
     await timings((s, probe) =>
       s.play(m.Succession(probe("a", { runTime: 0.5 }), m.Wait(1), probe("b", { runTime: 0.5 }))),

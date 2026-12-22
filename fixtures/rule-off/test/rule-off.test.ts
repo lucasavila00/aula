@@ -18,10 +18,10 @@ import ruleOff from "../index.ts";
 import chapter from "../one.ts";
 import repositoryTheme from "../../theme.ts";
 import { EN, lazy } from "../../test/test-inputs.ts";
-import { nodeEngine } from "@beff/aula/node";
+import { pageEngine } from "aula-engine/test";
 
 /** The root bag of the tests. */
-const tested = await nodeEngine();
+const tested = await pageEngine();
 
 /** The codes of the findings on the narrator's clock of chapter 1 of `project`. */
 async function clockCodes(project: ResolvedVideo): Promise<(string | null | undefined)[]> {
@@ -32,7 +32,7 @@ async function clockCodes(project: ResolvedVideo): Promise<(string | null | unde
 }
 
 test("a video turns off slow-move of the repository theme with its rules; the same chapter without it warns", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using run = await videoRun(await pageEngine());
   const resolved = (video: AulaVideo) => resolveChapters(resolveVideo(video, { ...EN, repositoryTheme }));
   const off = await resolved(ruleOff);
   expect(off.theme.rules["slow-move"]?.severity).toBe("off");

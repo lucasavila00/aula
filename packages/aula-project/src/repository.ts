@@ -10,10 +10,16 @@ import path from "node:path";
 import type { Capabilities } from "@beff/diy";
 
 import type { NarrationLanguage } from "@beff/aula";
-import type { FsCapability } from "aula-voice/node";
+import type { FsCapability } from "aula-voice/program";
 
-import { type AssetsCapability, engineCall, getEngineMemoized, Problems, type RunStorageCapability } from "aula-engine";
-import { read } from "./effects.ts";
+import {
+  type AssetsCapability,
+  engineCall,
+  getEngineMemoized,
+  Problems,
+  type RunStorageCapability,
+  settled,
+} from "aula-engine";
 
 /** The `aula.json` that governs a folder: the file, its folder (the declared repository), and the
  * entry and theme modules it declares (absolute paths, with the paths as written). */
@@ -64,7 +70,7 @@ export async function declaredRepository(
   const file = path.join(dir, "aula.json");
   if (!capabilities.fs.existsSync(file)) return null;
   const shown = path.relative(repository, file) || file;
-  const text = await read(capabilities, file, "utf8");
+  const text = await settled(capabilities.fs.readFile(file, "utf8"));
   const engine = await getEngineMemoized(capabilities);
   const parsed = engineCall(capabilities, () =>
     engine.site.aulaJson(shown, text._tag === "Right" ? text.right : undefined),

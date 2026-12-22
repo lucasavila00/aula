@@ -1,10 +1,10 @@
-// The engine side of a run, for the CLI's runner (in Node) and the web app's in-browser build
+// The engine side of a run, for the commands and the web app's in-browser build
 // alike: stack frames, the host, and every failure turned into a diagnostic at its chapter line
 // (an engine rule, a kit error, a JS error). The engine reads the stacks and makes the
 // diagnostics; this module gives it what the host reads.
 //
 // The core keeps an Error at each call that needs a place, and the host reads its frames
-// (`frames`) when the chapter runs: in Node, from the text of its stack (`stackFrames`, the
+// (`frames`) when the chapter runs: in a command, from the text of its stack (`stackFrames`, the
 // default); in the browser, the app maps the bundle's frames back to the checkout's files. The
 // host also says how a frame's file is named in diagnostics (`name`). Frames that `name` drops
 // (the engine, the runner) are glue, never a chapter place. It also says if a file exists
@@ -80,8 +80,8 @@ export function stackFrames(capabilities: Capabilities<RunStorageCapability>, ma
 /** A location as the fields of a frame. */
 const place = (at: Location): Omit<StackFrame, "function"> => ({ file: at.file, line: at.line, col: at.col });
 
-/** The host of Node: the frames of the stack text, each file named by its path, and each path taken as a file. */
-export const nodeHost = (capabilities: Capabilities<RunStorageCapability>): Host => ({
+/** The host with no files: the frames of the stack text, each file named by its path, and each path taken as a file. */
+export const stackHost = (capabilities: Capabilities<RunStorageCapability>): Host => ({
   frames: (made) => stackFrames(capabilities, made),
   name: (file) => file,
   exists: () => true,

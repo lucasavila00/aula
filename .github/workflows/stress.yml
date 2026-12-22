@@ -16,19 +16,21 @@ permissions:
 jobs:
   stress:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      # The same setup as the bench job of bench.yml, with no model cache: the job does no narration.
-      - run: rustup show active-toolchain || rustup toolchain install
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      # The same setup and caches as ci.yml. The previews time the narration with aula-voice.
+      - uses: ./.github/actions/setup
+        timeout-minutes: 7
         with:
-          node-version: "26"
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-        timeout-minutes: 5
+          rust: "true"
+      - uses: ./.github/actions/v8
+        timeout-minutes: 2
+      - uses: ./.github/actions/asset-cache
+        with:
+          files: bench
+      - run: pnpm build:aula
+        timeout-minutes: 8
       # The names are split at the spaces on purpose.
       - run: pnpm bench:stress $CASES
         timeout-minutes: 8

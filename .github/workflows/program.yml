@@ -1,0 +1,29 @@
+name: aula program
+
+# The aula program of a release, for Linux x64, built one time for a run: it builds the program, packs it and
+# starts it (packages/dev-scripts/pack-program.sh), and gives the artifact `program`. The jobs of a workflow
+# that calls this one get the program with .github/actions/program. publish.yml puts it in the release.
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  program:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: ./.github/actions/setup
+        with:
+          rust: "true"
+      - uses: ./.github/actions/v8
+      - run: bash packages/dev-scripts/pack-program.sh "$RUNNER_TEMP/program"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: program
+          path: ${{ runner.temp }}/program/*.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1

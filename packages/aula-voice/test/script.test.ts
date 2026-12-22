@@ -4,10 +4,10 @@ import type { Speech } from "../src/narrator.ts";
 import { narratedChapter, narrateScript, timeChapter } from "../src/script.ts";
 import type { ScriptCue } from "aula-engine";
 import { videoRun } from "@beff/aula";
-import { nodeEngine } from "@beff/aula/node";
+import { pageEngine } from "aula-engine/test";
 
 /** The root bag of the tests. */
-const tested = await nodeEngine();
+const tested = await pageEngine();
 
 const CUES: ScriptCue[] = [
   {
@@ -56,7 +56,7 @@ const speak = (words: readonly string[]): Promise<Speech> =>
 const speeches = (): Promise<Speech[]> => Promise.all(CUES.map((c) => speak(c.words)));
 
 test("each cue has its speech, word times and pause, from sample 0", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   const narrated = narratedChapter(tested, CUES, await speeches());
   expect({
     sampleRate: narrated.narration.sampleRate,
@@ -80,14 +80,14 @@ test("each cue has its speech, word times and pause, from sample 0", async () =>
 const silent: Speech = { samples: new Float32Array(0), sampleRate: 10, sentences: undefined, words: new Uint32Array() };
 
 test("empty audio is an error", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   expect(() => narratedChapter(tested, CUES, [silent])).toThrowErrorMatchingInlineSnapshot(
     `[Error: the narrator returned empty or invalid audio for "One heading."]`,
   );
 });
 
 test("the narrator speaks the words of the cue, and the word times are on the written words", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   const cue: ScriptCue = {
     text: "🙂 The file is 4 GB, not 3.",
     words: ["🙂", "The", "file", "is", "4", "[GB](/ɡˈɪɡə bˌIts/),", "not", "3."],
@@ -147,7 +147,7 @@ test("the narrator speaks the words of the cue, and the word times are on the wr
 });
 
 test("a narrator that gives another number of word starts is an error", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   // The narrator leaves out the first word of each cue.
   await expect(
     narrateScript(
@@ -160,7 +160,7 @@ test("a narrator that gives another number of word starts is an error", async ()
 });
 
 test("the start of each sentence of a speech reaches its cue, and the clock gives the same", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   const cue: ScriptCue = {
     text: "It runs. Then stops.",
     words: ["It", "runs.", "Then", "stops."],

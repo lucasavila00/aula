@@ -1,0 +1,141 @@
+// The golden frames of the export (#925): a few frames of the fixtures, drawn by the renderer of
+// `aula export` (crates/aula-render, vello_cpu), compared pixel by pixel with the committed PNG
+// files of fixtures/golden-frames/. The export is the same on every run, so each pixel must be
+// the same: a change that moves a shape, drops a glyph, changes a colour or breaks the camera
+// fails here.
+//
+// fixtures/golden-frames/frames.json lists the frames: the example, the chapter (0 is the title
+// card) and the frame (60 a second). Each chapter is drawn on the clock of the fast narrator of
+// the web tests (packages/web-tests/fast-narrator.ts): word i of a cue starts at 0.3·i seconds.
+// So packages/web-tests/tests/golden.spec.ts shows the same frames in the web player, and
+// compares them with these files.
+//
+// The frames are 427×240 (half of 854×480), so the files stay small. A failed frame writes its
+// actual picture, the expected one and a diff (the changed pixels in red) to
+// test-results/golden-frames/, and CI keeps them. `pnpm golden:update` writes the files again
+// (packages/web-tests/README.md).
+
+import { existsSync, readFileSync, statSync } from "node:fs";
+import * as fs from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { renderChapter, videoRun } from "@beff/aula";
+import { narrationScript, type AssetsCapability, type RunStorageCapability, type TexCapability } from "aula-engine";
+import { timeChapter, type Timing } from "aula-voice";
+import { texts } from "aula-video";
+import type { FsCapability } from "aula-voice/program";
+import { loadFixture } from "../../aula-project/test/bundled-repository.ts";
+import { Capabilities } from "@beff/diy";
+import { expect, test } from "vitest";
+
+import { drawFrame } from "./draw-frames.ts";
+import { type Bitmap, decodePng, diff, encodePng } from "../../aula-cli/test/png.ts";
+import { pageEngine } from "aula-engine/test";
+
+/** The root bag of a test. */
+const tested = await pageEngine();
+
+const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
+const GOLDEN = fileURLToPath(new URL("fixtures/golden-frames/", import.meta.url));
+const RESULTS = path.join(ROOT, "test-results/golden-frames");
+const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
+  ...tested,
+  fs: { ...fs, existsSync, statSync, readFileSync },
+});
+
+/** `AULA_GOLDEN=update` writes the files again instead of comparing. */
+const UPDATE = process.env["AULA_GOLDEN"] === "update";
+
+/** The size of a golden frame: half of the 854×480 frame of the scene. */
+const WIDTH = 427;
+const HEIGHT = 240;
+
+/** One golden frame. */
+interface Golden {
+  /** The name of its file: `<name>.png`. */
+  name: string;
+  /** The folder of the example in fixtures/. */
+  example: string;
+  /** The chapter: 0 is the title card. */
+  chapter: number;
+  /** The frame of the chapter's scene. */
+  frame: number;
+  /** What the frame shows. */
+  shows: string;
+}
+
+const isGolden = (value: unknown): value is Golden =>
+  typeof value === "object" &&
+  value != null &&
+  "name" in value &&
+  typeof value.name === "string" &&
+  "example" in value &&
+  typeof value.example === "string" &&
+  "chapter" in value &&
+  typeof value.chapter === "number" &&
+  "frame" in value &&
+  typeof value.frame === "number";
+
+const listed: unknown = JSON.parse(readFileSync(path.join(GOLDEN, "frames.json"), "utf8"));
+if (!Array.isArray(listed) || !listed.every(isGolden)) throw new Error("frames.json is not a list of golden frames");
+const FRAMES: Golden[] = listed;
+
+/** The clock of a cue from the fast narrator of the web tests (fast-narrator.ts). */
+const clock = (words: readonly string[]): Timing => ({
+  samples: Math.round(24_000 * 0.3 * Math.max(1, words.length)),
+  sampleRate: 24_000,
+  words: Uint32Array.from({ length: words.length }, (_, i) => i * 7200),
+});
+
+/** The scene of chapter `chapter` of the example `example`, on the clock of the fast narrator. */
+async function sceneOf(example: string, chapter: number): Promise<Uint8Array> {
+  const loaded = await loadFixture(capabilities, path.join(ROOT, "fixtures"), example);
+  const project = loaded.project;
+  const disk = loaded.host;
+  const cues = narrationScript(tested, project, texts(project, disk))[chapter] ?? [];
+  const narration = timeChapter(
+    tested,
+    cues,
+    cues.map((cue) => clock(cue.words)),
+  );
+  const drawn = renderChapter(project, chapter, { voice: "aula/george", host: disk, narration });
+  if (drawn.value == null) throw new Error(drawn.diagnostics.map((d) => d.message).join("\n"));
+  return drawn.value.scene;
+}
+
+/** The golden frame `golden`, drawn as `aula export` draws it, at WIDTH×HEIGHT. */
+async function draw(golden: Golden): Promise<Bitmap> {
+  return drawFrame(await sceneOf(golden.example, golden.chapter), golden.frame, WIDTH, HEIGHT);
+}
+
+test.skipIf(UPDATE)("frames.json lists each golden file, and each golden file is listed", async () => {
+  await using _run = await videoRun(await pageEngine());
+  const files = (await fs.readdir(GOLDEN)).filter((f) => f.endsWith(".png")).toSorted();
+  expect(files).toEqual(FRAMES.map((g) => `${g.name}.png`).toSorted());
+});
+
+test.each(FRAMES)(
+  "the export draws the golden frame $name: $shows",
+  { tags: ["rust"], timeout: 120_000 },
+  async (golden) => {
+    await using _run = await videoRun(await pageEngine());
+    const file = path.join(GOLDEN, `${golden.name}.png`);
+    const actual = await draw(golden);
+    if (UPDATE) {
+      await fs.writeFile(file, encodePng(actual));
+      return;
+    }
+    const expected = decodePng(await fs.readFile(file));
+    expect([expected.width, expected.height]).toEqual([WIDTH, HEIGHT]);
+    // The export is the same on every run: no pixel may change.
+    const { image, count } = diff(actual, expected, 0);
+    if (count > 0) {
+      await fs.mkdir(RESULTS, { recursive: true });
+      await fs.writeFile(path.join(RESULTS, `${golden.name}-actual.png`), encodePng(actual));
+      await fs.writeFile(path.join(RESULTS, `${golden.name}-expected.png`), encodePng(expected));
+      await fs.writeFile(path.join(RESULTS, `${golden.name}-diff.png`), encodePng(image));
+    }
+    expect(count, `pixels that changed (see ${path.relative(ROOT, RESULTS)}/${golden.name}-diff.png)`).toBe(0);
+  },
+);

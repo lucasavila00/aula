@@ -27,40 +27,55 @@ import {
   type TexCapability,
 } from "@beff/aula";
 
-import type { FsCapability } from "aula-voice/node";
+import type { FsCapability } from "aula-voice/program";
 
-import { caseNamed, draw, hostOf } from "../stress-cases.ts";
-import { fixtureVideo } from "./fixture-video.ts";
-import { lazy, resolvedVideo } from "./test-inputs.ts";
-import { nodeEngine } from "@beff/aula/node";
-import type { RepositoryModulesCapability } from "../../aula-cli/src/capabilities.ts";
-import { nodeModules } from "../../aula-cli/src/node-modules.ts";
+import { loadFixture } from "../../aula-project/test/bundled-repository.ts";
+import { drawChapters, lazy, resolvedVideo } from "./test-inputs.ts";
+import { pageEngine } from "aula-engine/test";
 
 /** The root bag of the tests. */
-const tested = await nodeEngine();
-
-const host = hostOf(tested);
+const tested = await pageEngine();
 
 test("the engine memory after 20 chapters is that after 2", { timeout: 120_000 }, async () => {
-  await using _run = await videoRun(await nodeEngine());
-  const c = caseNamed("many-chapters");
-  if (c == null) throw new Error("no case many-chapters");
-  const memory: number[] = [];
-  const drawn = draw(
-    tested,
-    c.build(20, 0),
-    0,
-    () => 0,
-    () => memory.push(getEngine(tested).memoryBytes()),
+  await using _run = await videoRun(await pageEngine());
+  const project = await resolvedVideo(
+    AulaVideo({
+      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
+      id: "many-chapters",
+      music: false,
+      title: say`Many chapters`,
+      chapters: Array.from({ length: 20 }, (_, i) =>
+        lazy(
+          AulaChapter({
+            id: `chapter-${String(i)}`,
+            heading: say`A chapter`,
+            metaphor: "a text in a box",
+            camera: "off",
+            timeline: () => {
+              const text = m.Text("before the change");
+              return [
+                paragraph({}, {}),
+                say`The text changes.`,
+                show`the text morphs``25%`((s) => {
+                  s.play(m.Write(text));
+                  s.play(m.Transform(text, m.Text("after the change")));
+                }),
+              ];
+            },
+          }),
+        ),
+      ),
+    }),
   );
-  expect(drawn.error).toBeUndefined();
+  const memory: number[] = [];
+  drawChapters(tested, project, 3, () => memory.push(getEngine(tested).memoryBytes()));
   expect(memory).toHaveLength(20);
   const [second, last] = [memory[1] ?? 0, memory[19] ?? 0];
   expect(last).toBeLessThanOrEqual(1.1 * second);
 });
 
 test("an object of a run that ended is an error", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   let kept: m.Mobject | undefined | null;
   const chapter = (id: string, heading: SayTimelineItem) =>
     AulaChapter({
@@ -88,20 +103,20 @@ test("an object of a run that ended is an error", async () => {
       chapters: [lazy(chapter("first", say`First`)), lazy(chapter("second", say`Second`))],
     }),
   );
-  expect(readChapter(project, 1, { host }).ok).toBe(true);
-  const second = readChapter(project, 2, { host });
+  expect(readChapter(project, 1, {}).ok).toBe(true);
+  const second = readChapter(project, 2, {});
   expect(second.ok).toBe(false);
   expect(second.diagnostics.map((d) => d.message)).toEqual([
     `video runs, chapter 2: ${kept?.name ?? ""}: this object was made by a run of a chapter that ended, and the engine freed it`,
   ]);
   // The objects of a new run work.
   kept = undefined;
-  const text = readChapter(project, 1, { host });
+  const text = readChapter(project, 1, {});
   expect(text.ok).toBe(true);
 });
 
 test("a run that an error stops also frees its objects", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   let kept: m.Mobject | undefined | null;
   const chapter = (id: string, heading: SayTimelineItem, fail: boolean) =>
     AulaChapter({
@@ -129,10 +144,10 @@ test("a run that an error stops also frees its objects", async () => {
       chapters: [lazy(chapter("first", say`First`, true)), lazy(chapter("second", say`Second`, false))],
     }),
   );
-  const first = readChapter(project, 1, { host });
+  const first = readChapter(project, 1, {});
   expect(first.ok).toBe(false);
   expect(first.diagnostics.map((d) => d.message)).toEqual(["video runs, chapter 1: the rows stopped"]);
-  const second = readChapter(project, 2, { host });
+  const second = readChapter(project, 2, {});
   expect(second.diagnostics.map((d) => d.message)).toEqual([
     `video runs, chapter 2: ${kept?.name ?? ""}: this object was made by a run of a chapter that ended, and the engine freed it`,
   ]);
@@ -143,28 +158,25 @@ test("two engine clients one after the other run chapters with objects of their 
   await using firstStorage = memoryStorage();
   await using secondStorage = memoryStorage();
   const bag = (runStorage: typeof firstStorage) =>
-    Capabilities.create<
-      AssetsCapability | FsCapability | RepositoryModulesCapability | RunStorageCapability | TexCapability
-    >({
+    Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
       ...tested,
       fs: { ...fs, existsSync, statSync, readFileSync },
-      repositoryModules: nodeModules,
       runStorage,
     });
   const first = bag(firstStorage);
   const second = bag(secondStorage);
-  let loaded: Awaited<ReturnType<typeof fixtureVideo>>;
+  let loaded: Awaited<ReturnType<typeof loadFixture>>;
   {
     await using _run = await videoRun(first);
-    loaded = await fixtureVideo(first, ROOT, path.join(ROOT, "fixtures"), "two-columns");
-    const errors = checkChapter(loaded.video, 1, { host: loaded.host })
+    loaded = await loadFixture(first, path.join(ROOT, "fixtures"), "two-columns");
+    const errors = checkChapter(loaded.project, 1, { host: loaded.host })
       .diagnostics.filter((d) => d.severity === "error")
       .map((d) => d.message);
     expect(errors).toEqual([]);
   }
   {
     await using _run = await videoRun(second);
-    const errors = checkChapter(loaded.video, 1, { host: loaded.host })
+    const errors = checkChapter(loaded.project, 1, { host: loaded.host })
       .diagnostics.filter((d) => d.severity === "error")
       .map((d) => d.message);
     expect(errors).toEqual([]);

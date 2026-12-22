@@ -33,12 +33,12 @@ import {
 import { expect, test } from "vitest";
 
 import { texts } from "aula-video";
-import type { FsCapability } from "aula-voice/node";
+import type { FsCapability } from "aula-voice/program";
 import { loadFixture } from "./bundled-repository.ts";
-import { nodeEngine } from "@beff/aula/node";
+import { pageEngine } from "aula-engine/test";
 
 /** The root bag of a test. */
-const tested = await nodeEngine();
+const tested = await pageEngine();
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const FIXTURE = path.join(ROOT, "fixtures/video-fonts");
@@ -130,7 +130,7 @@ test(
   "fixtures/video-fonts: aula check passes, and with no fonts each chapter draws another scene",
   { timeout: 120_000 },
   async () => {
-    await using _run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await pageEngine());
     const loaded = await loadFixture(capabilities, path.join(ROOT, "fixtures"), "video-fonts");
     const project = loaded.project;
     const disk = loaded.host;
@@ -157,7 +157,7 @@ test(
 );
 
 test("fixtures/video-fonts: no kind of text has a glyph of a built-in face", { timeout: 120_000 }, async () => {
-  await using _opened = await videoRun(await nodeEngine());
+  await using _opened = await videoRun(await pageEngine());
   const loaded = await loadFixture(capabilities, path.join(ROOT, "fixtures"), "video-fonts");
   const project = loaded.project;
   const disk = loaded.host;

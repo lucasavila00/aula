@@ -1,5 +1,4 @@
-// What the entries of the commands share: the Node CLI (cli.ts) and the entry with no Node
-// (bare/run.ts). Each entry makes the bag of the run. Here are the steps of a run on that bag.
+// The steps of a run of a command, on the bag that its entry (bare/run.ts) makes.
 
 import { basename, relative } from "node:path";
 
@@ -17,7 +16,6 @@ import {
   Problems,
   type RunStorageCapability,
   settled,
-  type StepResult,
   type TexCapability,
 } from "aula-engine";
 import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
@@ -27,10 +25,10 @@ import {
   latestFile,
   oneVersion,
   refreshLatest,
-} from "aula-project/node";
+} from "aula-project/program";
 import { targetChapters } from "aula-video";
 import type { NarratorCapability } from "aula-voice";
-import type { FsCapability } from "aula-voice/node";
+import type { FsCapability } from "aula-voice/program";
 
 import { argumentAt, type Args, type CommandLine, type CommandName } from "./args.ts";
 import type {
@@ -38,16 +36,14 @@ import type {
   EnvCapability,
   FfmpegCapability,
   HostedFilesCapability,
-  ListenCapability,
   RepositoryModulesCapability,
-  WatchCapability,
 } from "./capabilities.ts";
 import { startCloud } from "./cloud.ts";
 import { checkRepository, diffSnapshots, tokens } from "./commands.ts";
-import { cliVersion, PACKAGE } from "./package.ts";
+import { cliVersion } from "./package.ts";
 import { runJson } from "./problems.ts";
 import type { RunLog } from "./run-log.ts";
-import { buildOptions, checkOptions, devOptions, diffOptions, repositoryOf, run } from "./run.ts";
+import { buildOptions, checkOptions, diffOptions, repositoryOf, run } from "./run.ts";
 import { tokensFor } from "./tokens.ts";
 import { host } from "./video.ts";
 import { selectVideo, withRepository } from "./workspace-load.ts";
@@ -62,12 +58,10 @@ type CommandCapability =
   | FsCapability
   | HostedFilesCapability
   | HttpCapability
-  | ListenCapability
   | LogCapability
   | NarratorCapability
   | RepositoryModulesCapability
-  | RunStorageCapability
-  | WatchCapability;
+  | RunStorageCapability;
 
 /** Runs `task` in the aula run of `capabilities`. An error that stops it goes to the log, and the
  * exit code is 1. */
@@ -102,7 +96,7 @@ export async function runLine(
     return line.error ? 1 : 0;
   }
   if (line.kind === "version") {
-    capabilities.log.out(await cliVersion(capabilities, PACKAGE));
+    capabilities.log.out(await cliVersion(capabilities));
     return 0;
   }
   const { command, args } = line;
@@ -113,7 +107,7 @@ export async function runLine(
 }
 
 /** Starts the voice of the language that the `aula.json` of `folder` declares
- * (`Narrators.files`): one worker of the pool loads aula-voice of that language. */
+ * (`Narrators.files`). */
 async function startVoice(
   capabilities: Capabilities<AssetsCapability | FsCapability | NarratorCapability | RunStorageCapability>,
   cwd: string,
@@ -125,9 +119,15 @@ async function startVoice(
   await settled(capabilities.narrator.files(site.defaultVoice(declared.right.language), declared.right.language));
 }
 
+/** What the host gives of `aula install`: the lines to print, and the errors of the steps that failed. */
+export interface Installed {
+  readonly lines: readonly string[];
+  readonly failed: readonly Diagnostic[];
+}
+
 /** Prints each step of `aula install` that was done (or would be done, in a dry run), and throws an error
  * for each step that failed: the exit code. */
-export function printInstall(capabilities: Capabilities<LogCapability>, { lines, failed }: StepResult): number {
+export function printInstall(capabilities: Capabilities<LogCapability>, { lines, failed }: Installed): number {
   for (const line of lines) capabilities.log.out(line);
   if (failed.length > 0) throw new Problems([...failed]);
   return 0;
@@ -182,7 +182,7 @@ export async function startCommand(
     return 0;
   }
   const { engine } = await getEngineMemoized(capabilities);
-  const version = await cliVersion(capabilities, PACKAGE);
+  const version = await cliVersion(capabilities);
   // The hosted files of the command come from the aula-cloud install of its repository, when its
   // aula.json names one.
   const repository = repositoryOf(cwd, args);
@@ -194,8 +194,6 @@ export async function startCommand(
   if (outdated != null) output.notice(outdated);
   await prepare(capabilities, cwd, command, args, version);
   if (latest == null) return runHere();
-  // `dev` runs until it is stopped: its notice prints before it serves.
-  if (command === "dev") output.flush();
   // The request of the latest version runs next to the command, and ends when the command ends.
   const { promise: ended, resolve: end } = Promise.withResolvers<void>();
   const [code] = await Promise.all([
@@ -205,29 +203,16 @@ export async function startCommand(
   return code;
 }
 
-/** What a command gets from the person who runs it. */
-export interface Person {
-  /** The lines of stdin (`tokens`). */
-  readonly lines: () => AsyncIterable<string>;
-  /** Resolves when the person stops the command: SIGINT or SIGTERM (`dev`). From this call on, the
-   * first signal does not end the program. */
-  readonly stopped: () => Promise<void>;
-}
-
-/** Runs the command `command` with its arguments `args`: the exit code. `install` is the entry's. */
+/** Runs the command `command` with its arguments `args`: the exit code. `lines` gives the lines of
+ * stdin (`tokens`). `install` is the entry's. */
 export async function runCommand(
   capabilities: Capabilities<CommandCapability>,
   cwd: string,
   command: CommandName,
   args: Args,
-  { lines, stopped }: Person,
+  lines: () => AsyncIterable<string>,
 ): Promise<number> {
   const engine = await getEngineMemoized(capabilities);
-  if (command === "dev") {
-    const { serve } = await import("./dev/server.ts");
-    await serve(capabilities, { ...devOptions(cwd, args), stopped: stopped() });
-    return 0;
-  }
   if (command === "build") {
     const { runBuild } = await import("./build.ts");
     const options = buildOptions(cwd, args);
@@ -308,17 +293,7 @@ export async function runCommand(
       const targets = command === "preview" ? args.positional.slice(1) : args.positional;
       const only = command === "export" ? null : targetChapters(capabilities, picked, targets, command === "preview");
       const video = await resolveChapters(picked, only);
-      const ok = await run(
-        capabilities,
-        cwd,
-        repository,
-        command,
-        video,
-        args.positional,
-        args.flags,
-        args.values,
-        built.host,
-      );
+      const ok = await run(capabilities, cwd, command, video, args.positional, args.flags, args.values, built.host);
       return { _tag: "Right", right: ok };
     },
   );

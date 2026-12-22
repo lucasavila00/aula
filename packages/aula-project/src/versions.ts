@@ -6,7 +6,7 @@ import path from "node:path";
 
 import type { Capabilities } from "@beff/diy";
 import { type AssetsCapability, getEngineMemoized, parseJson, Problems, type RunStorageCapability } from "aula-engine";
-import type { FsCapability } from "aula-voice/node";
+import type { FsCapability } from "aula-voice/program";
 
 import { Parsers } from "./parsers.ts";
 

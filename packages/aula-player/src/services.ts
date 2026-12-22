@@ -167,11 +167,6 @@ export async function createApp(platform: Platform, entry: PageEntry): Promise<A
     clock: {
       now: () => platform.performance.now(),
       wall: () => platform.Date.now(),
-      timeout: (seconds) => AbortSignal.timeout(Math.ceil(seconds * 1000)),
-      pause: () =>
-        new Promise<void>((done) => {
-          platform.setTimeout(done, 0);
-        }),
       after: (seconds, then) => {
         const id = platform.setTimeout(then, seconds * 1000);
         return {
@@ -243,9 +238,6 @@ export async function createApp(platform: Platform, entry: PageEntry): Promise<A
         image.src = url;
         await image.decode();
         return url;
-      },
-      dropUrl: (url) => {
-        platform.URL.revokeObjectURL(url);
       },
       channel: () => new MessageChannel(),
       userAgent: platform.navigator.userAgent,

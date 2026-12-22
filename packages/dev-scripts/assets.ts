@@ -8,9 +8,11 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import os from "node:os";
+import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
 import {
+  importTex,
   memoryStorage,
   type AssetsCapability,
   type RunStorage,
@@ -18,12 +20,14 @@ import {
   type TexCapability,
 } from "aula-engine";
 import type { HttpCapability, LogCapability } from "aula-engine/capability";
-import { packagedFiles, requireTex } from "aula-engine/node";
+import { diskFiles } from "aula-engine/test";
 import type { PhononCapability } from "aula-voice";
-import { assetCache, type FsCapability, hostedBytes, requirePhonon } from "aula-voice/node";
+import { assetCache, type FsCapability, hostedBytes } from "aula-voice/program";
 
 /** aula's asset cache: the CLI and the tests keep the pinned files here. */
 export const ASSETS = assetCache(process.env, os.homedir());
+
+const PHONON_WASM = fileURLToPath(import.meta.resolve("phonon-tts/wasm/phonon_tts_simd_bg.wasm"));
 
 /** What a test that narrates uses. */
 export type VoiceBag = Capabilities<
@@ -41,6 +45,13 @@ export type VoiceBag = Capabilities<
  * give `memoryStorage()` of their own. */
 export const sharedStorage = memoryStorage();
 
+/** The WebAssembly of Phonon on one thread, as the voice worker of the player loads it. */
+const loadPhonon = async () => {
+  const runtime = await import("phonon-tts/raw");
+  await runtime.default({ module_or_path: readFileSync(PHONON_WASM) });
+  return runtime;
+};
+
 /** The bag of a test that narrates, with the values of the run in `runStorage`: aula's packages,
  * the hosted files in `ASSETS` as the CLI gets them (a line for each download: a run with a warm
  * cache prints none), the files, the network and the Phonon runtime. */
@@ -56,10 +67,10 @@ export function voiceBag(runStorage: RunStorage): VoiceBag {
   >({
     runStorage,
     assets: {
-      ...packagedFiles((url) => fs.readFile(url)),
+      ...diskFiles,
       hosted: (file) => hostedBytes(bag, ASSETS, null, file),
     },
-    tex: { sync: requireTex },
+    tex: importTex,
     fs: { ...fs, existsSync, statSync, readFileSync },
     http: (url, init) => fetch(url, init?.headers == null ? {} : { headers: init.headers }),
     log: {
@@ -73,7 +84,7 @@ export function voiceBag(runStorage: RunStorage): VoiceBag {
         console.error(`${line} into ${ASSETS}`);
       },
     },
-    phonon: requirePhonon,
+    phonon: loadPhonon,
   });
   return bag;
 }

@@ -1,0 +1,658 @@
+{
+  "name": "errors",
+  "errors": 9,
+  "warnings": 0,
+  "openMoves": 0,
+  "findings": [
+    {
+      "severity": "error",
+      "code": "before-first-paragraph",
+      "message": "video errors, chapter 1: say: called before the first paragraph()",
+      "location": {
+        "file": "errors/say-first.ts",
+        "line": 8,
+        "col": 20
+      },
+      "stack": [],
+      "hint": "start the paragraph first: paragraph()",
+      "related": []
+    },
+    {
+      "severity": "error",
+      "code": "paragraph-no-say",
+      "message": "video errors, chapter 2: the paragraph before has no say",
+      "location": {
+        "file": "errors/empty-paragraph.ts",
+        "line": 8,
+        "col": 20
+      },
+      "stack": [],
+      "hint": "each paragraph is one narration cue: give it at least one say",
+      "related": [
+        {
+          "label": "next paragraph",
+          "location": {
+            "file": "errors/empty-paragraph.ts",
+            "line": 8,
+            "col": 39
+          }
+        }
+      ]
+    },
+    {
+      "severity": "error",
+      "code": "show-before-say",
+      "message": "video errors, chapter 3: show: called before the first say of its paragraph",
+      "location": {
+        "file": "errors/show-first.ts",
+        "line": 8,
+        "col": 39
+      },
+      "stack": [],
+      "hint": "a move starts on the first word of the say above it: put this show below the first say",
+      "related": []
+    },
+    {
+      "severity": "error",
+      "code": "pronounce-word",
+      "message": "pronounce: the written part must be one word: \"lead pipes\"",
+      "location": {
+        "file": "errors/bad-heading.ts",
+        "line": 5,
+        "col": 12
+      },
+      "stack": [],
+      "hint": "give one word with no space and no square bracket, and put a space or a mark between it and the words around it",
+      "related": []
+    },
+    {
+      "severity": "error",
+      "code": "pronounce-symbols",
+      "message": "pronounce: the reading of \"GB\" has symbols that are not in Kokoro's token table: \"/\"",
+      "location": {
+        "file": "errors/bad-heading.ts",
+        "line": 5,
+        "col": 12
+      },
+      "stack": [],
+      "hint": "write the phonemes with misaki's symbols (`A` = eɪ, `I` = aɪ, `Q` = əʊ, `W` = aʊ, `Y` = ɔɪ), as `aula tokens` shows them, or give the reading as { say: \"…\" }",
+      "related": []
+    },
+    {
+      "severity": "error",
+      "code": "pronounce-empty",
+      "message": "pronounce: the reading of \"x\" has no phonemes",
+      "location": {
+        "file": "errors/bad-heading.ts",
+        "line": 5,
+        "col": 12
+      },
+      "stack": [],
+      "hint": "give the phonemes, or the words, that the narrator must say",
+      "related": []
+    },
+    {
+      "severity": "error",
+      "code": "asset-kind",
+      "message": "embed: \"errors/shot.png\" is not a clip: MP4 or WebM video, WAV or MP3 sound",
+      "location": {
+        "file": "errors/picture-as-clip.ts",
+        "line": 10,
+        "col": 52
+      },
+      "stack": [],
+      "hint": "a picture goes with a sound: embed`note`(sound, { image: picture })",
+      "related": []
+    },
+    {
+      "severity": "error",
+      "code": "api-error",
+      "message": "video errors, chapter 6: embed: give an imported file, not the string \"clips/demo.mp4\"",
+      "location": {
+        "file": "errors/path-as-clip.ts",
+        "line": 12,
+        "col": 5
+      },
+      "stack": [],
+      "hint": "import the file at the top of the module, and give its default export: import file from \"./clips/demo.mp4\"",
+      "related": []
+    },
+    {
+      "severity": "error",
+      "code": "paragraph-no-spoken",
+      "message": "paragraph \"...\" has no spoken words",
+      "location": {
+        "file": "errors/silent-paragraph.ts",
+        "line": 8,
+        "col": 20
+      },
+      "stack": [],
+      "hint": "give the say items words that the narrator can say",
+      "related": []
+    }
+  ],
+  "notes": [
+    {
+      "word": "GB](/ɡ/b",
+      "kind": "reader",
+      "reading": "text",
+      "uses": 1,
+      "place": "errors/bad-heading.ts:5"
+    }
+  ]
+}
+{
+  "name": "move-errors",
+  "errors": 9,
+  "warnings": 0,
+  "openMoves": 0,
+  "findings": [
+    {
+      "severity": "error",
+      "code": "bad-argument",
+      "message": "video move-errors, chapter 1: Circle: radius must be a finite number; got the number NaN",
+      "location": {
+        "file": "move-errors/not-finite.ts",
+        "line": 12,
+        "col": 15
+      },
+      "stack": [],
+      "related": []
+    },
+    {
+      "severity": "error",
+      "code": "thrown",
+      "message": "video move-errors, chapter 2: the updater broke",
+      "location": {
+        "file": "move-errors/updater-throws.ts",
+        "line": 15,
+        "col": 17
+      },
+      "stack": [],
+      "related": []
+    },
+    {
+      "severity": "error",
+      "code": "thrown",
+      "message": "video move-errors, chapter 3: thing: no \"colr\"; use color or size",
+      "location": {
+        "file": "move-errors/kit-error.ts",
+        "line": 14,
+        "col": 13
+      },
+      "stack": [
+        {
+          "function": "thing",
+          "location": {
+            "file": "move-errors/thing.ts",
+            "line": 5,
+            "col": 50
+          }
+        }
+      ],
+      "related": []
+    },
+    {
+      "severity": "error",
+      "code": "api-error",
+      "message": "video move-errors, chapter 4: MathTex: part 2, \"\\frac{b}\", does not parse: Missing argument for \\frac",
+      "location": {
+        "file": "move-errors/bad-latex.ts",
+        "line": 12,
+        "col": 15
+      },
+      "stack": [],
+      "hint": "each argument and each {{ }} group must be LaTeX that parses alone (MathJax); colour parts with setColorByTex",
+      "related": []
+    },
+    {
+      "severity": "error",
+      "code": "api-error",
+      "message": "video move-errors, chapter 5: say: called while a move runs",
+      "location": {
+        "file": "move-errors/item-in-move.ts",
+        "line": 13,
+        "col": 7
+      },
+      "stack": [],
+      "hint": "items are the entries of the list that timeline returns; a move only changes the picture",
+      "related": []
+    },
+    {
+      "severity": "error",
+      "code": "asset-path",
+      "message": "video move-errors, chapter 6: m.Image: give an imported file, not the string \"pictures/photo.png\"",
+      "location": {
+        "file": "move-errors/not-a-file.ts",
+        "line": 13,
+        "col": 15
+      },
+      "stack": [],
+      "hint": "import the file at the top of the module, and give its default export: import file from \"./pictures/photo.png\"",
+      "related": []
+    },
+    {
+      "severity": "error",
+      "code": "asset-kind",
+      "message": "video move-errors, chapter 7: m.Image: \"move-errors/clip.mp4\" is not a picture: PNG, JPEG, WebP, GIF or SVG",
+      "location": {
+        "file": "move-errors/not-a-picture.ts",
+        "line": 14,
+        "col": 15
+      },
+      "stack": [],
+      "hint": "give m.Image a picture: PNG, JPEG, WebP, GIF or SVG",
+      "related": []
+    },
+    {
+      "severity": "error",
+      "code": "asset-file",
+      "message": "video move-errors, chapter 8: m.Image: \"move-errors/broken.png\" has an unknown format: aula draws PNG, JPEG, WebP, GIF (its first frame) or SVG",
+      "location": {
+        "file": "move-errors/broken-picture.ts",
+        "line": 14,
+        "col": 15
+      },
+      "stack": [],
+      "related": []
+    },
+    {
+      "severity": "error",
+      "code": "asset-missing",
+      "message": "video move-errors, chapter 9: m.Image: no file \"move-errors/gone.png\"",
+      "location": {
+        "file": "move-errors/gone-picture.ts",
+        "line": 16,
+        "col": 15
+      },
+      "stack": [],
+      "hint": "add the file, or correct the path of its import",
+      "related": []
+    }
+  ],
+  "notes": []
+}
+{
+  "name": "unloaded",
+  "errors": 1,
+  "warnings": 1,
+  "openMoves": 0,
+  "findings": [
+    {
+      "severity": "warning",
+      "code": "fixture-good-ran",
+      "message": "the good chapter ran",
+      "location": {
+        "file": "unloaded/good.ts",
+        "line": 13,
+        "col": 9
+      },
+      "stack": [],
+      "related": []
+    },
+    {
+      "severity": "error",
+      "code": "type-error",
+      "message": "video unloaded, chapter 2: m.Nothing is not a function",
+      "location": {
+        "file": "unloaded/broken.ts",
+        "line": 10,
+        "col": 11
+      },
+      "stack": [],
+      "hint": "run tsc: it finds wrong names before aula runs",
+      "related": []
+    }
+  ],
+  "notes": []
+}
+{
+  "name": "notes",
+  "errors": 1,
+  "warnings": 0,
+  "openMoves": 0,
+  "findings": [
+    {
+      "severity": "error",
+      "code": "test-missing-glyph",
+      "message": "no glyph for 日本: ok 日本",
+      "location": {
+        "file": "notes/decided.ts",
+        "line": 13,
+        "col": 9
+      },
+      "stack": [],
+      "related": []
+    }
+  ],
+  "notes": [
+    {
+      "word": "vello",
+      "kind": "unknown",
+      "reading": "vˈɛlQ",
+      "uses": 3,
+      "place": null
+    },
+    {
+      "word": "Lottie",
+      "kind": "reader",
+      "reading": "text",
+      "uses": 2,
+      "place": "notes/words.ts:6"
+    },
+    {
+      "word": "Manim",
+      "kind": "unknown",
+      "reading": "mˈanɪm",
+      "uses": 2,
+      "place": "notes/words.ts:10"
+    },
+    {
+      "word": "sin",
+      "kind": "ambiguous",
+      "reading": "sine",
+      "uses": 1,
+      "place": "notes/words.ts:10"
+    },
+    {
+      "word": "GB",
+      "kind": "ambiguous",
+      "reading": "gigabytes",
+      "uses": 1,
+      "place": "notes/words.ts:16"
+    }
+  ]
+}
+{
+  "name": "camera",
+  "errors": 1,
+  "warnings": 0,
+  "openMoves": 0,
+  "findings": [
+    {
+      "severity": "error",
+      "code": "chapter-no-camera",
+      "message": "AulaChapter: the chapter has no camera mode",
+      "location": {
+        "file": "camera/none.ts",
+        "line": 6,
+        "col": 12
+      },
+      "stack": [],
+      "hint": "give the chapter a camera mode, one of `push-in`, `drift`, `breathe`, `off`: AulaChapter({ heading, metaphor, camera: \"push-in\", timeline }); see Camera modes in the Chapters page",
+      "related": []
+    }
+  ],
+  "notes": []
+}
+{
+  "name": "long-paragraph",
+  "errors": 1,
+  "warnings": 0,
+  "openMoves": 0,
+  "findings": [
+    {
+      "severity": "error",
+      "code": "limit-narration-text",
+      "message": "this paragraph is too long to narrate: \"It starts here, word word word word word…\" has 4 203 words and 4 204 tokens (words and marks); the narrator reads at most 4 096 tokens at one time",
+      "location": {
+        "file": "long-paragraph/long.ts",
+        "line": 16,
+        "col": 5
+      },
+      "stack": [],
+      "hint": "split this paragraph into shorter ones: each paragraph is one narration cue",
+      "related": [
+        {
+          "label": "its longest say",
+          "location": {
+            "file": "long-paragraph/long.ts",
+            "line": 18,
+            "col": 5
+          }
+        }
+      ]
+    }
+  ],
+  "notes": []
+}
+{
+  "name": "held-picture",
+  "errors": 0,
+  "warnings": 3,
+  "openMoves": 0,
+  "findings": [
+    {
+      "severity": "warning",
+      "code": "test-clock",
+      "message": "the chapter speaks 22 words",
+      "location": {
+        "file": "held-picture/held.ts",
+        "line": 5,
+        "col": 12
+      },
+      "stack": [],
+      "related": []
+    },
+    {
+      "severity": "warning",
+      "code": "test-clock",
+      "message": "20 words in 9 s, word times true, says at 2.5 7.2 11.1",
+      "location": {
+        "file": "held-picture/held.ts",
+        "line": 9,
+        "col": 5
+      },
+      "stack": [],
+      "related": []
+    },
+    {
+      "severity": "warning",
+      "code": "test-clock",
+      "message": "the move runs 1.2 s, 1.0 s in Manim",
+      "location": {
+        "file": "held-picture/held.ts",
+        "line": 13,
+        "col": 5
+      },
+      "stack": [],
+      "related": []
+    }
+  ],
+  "notes": [
+    {
+      "word": "Node.js",
+      "kind": "unknown",
+      "reading": "nˈQd dˈɒt ʤˌAˈɛs",
+      "uses": 2,
+      "place": "held-picture/held.ts:9"
+    }
+  ]
+}
+{
+  "name": "voice-language",
+  "errors": 1,
+  "warnings": 0,
+  "openMoves": 0,
+  "findings": [
+    {
+      "severity": "error",
+      "code": "voice-language",
+      "message": "AulaVideo: theme.narration.narrator: \"phonon/debora\" cannot speak a en video",
+      "location": {
+        "file": "voice-language/index.ts",
+        "line": 6,
+        "col": 16
+      },
+      "stack": [],
+      "hint": "give a voice of en: \"aula/george\", \"phonon/zoey\", \"phonon/juniper\", \"phonon/everly\", \"phonon/harper\", \"phonon/hadley\", \"phonon/delia\", \"phonon/easton\", \"phonon/micah\", \"phonon/trevor\", \"phonon/russell\", \"phonon/preston\", \"phonon/miles\", \"phonon/maeve\", \"phonon/freya\", \"phonon/pippa\", \"phonon/elodie-rose\", \"phonon/imogen\", \"phonon/lottie\", \"phonon/alfie\", \"phonon/hugh\", \"phonon/edwin\", \"phonon/spencer\", \"phonon/toby\", \"phonon/teddy\", \"phonon/bryony\"",
+      "related": []
+    }
+  ],
+  "notes": []
+}
+{
+  "name": "bad-font",
+  "errors": 1,
+  "warnings": 0,
+  "openMoves": 0,
+  "findings": [
+    {
+      "severity": "error",
+      "code": "font-file",
+      "message": "fonts: \"bad-font/notes.ttf\" is not a font file: aula reads TTF and OTF files",
+      "location": {
+        "file": "bad-font/index.ts",
+        "line": 6,
+        "col": 16
+      },
+      "stack": [],
+      "hint": "give each face of a family one TTF or OTF file: fonts: [{ family, file, weight, style }]",
+      "related": []
+    }
+  ],
+  "notes": []
+}
+{
+  "name": "bad-title",
+  "errors": 3,
+  "warnings": 0,
+  "openMoves": 0,
+  "findings": [
+    {
+      "severity": "error",
+      "code": "pronounce-word",
+      "message": "pronounce: the written part must be one word: \"lead pipes\"",
+      "location": {
+        "file": "bad-title/index.ts",
+        "line": 9,
+        "col": 10
+      },
+      "stack": [],
+      "hint": "give one word with no space and no square bracket, and put a space or a mark between it and the words around it",
+      "related": []
+    },
+    {
+      "severity": "error",
+      "code": "pronounce-symbols",
+      "message": "pronounce: the reading of \"GB\" has symbols that are not in Kokoro's token table: \"/\"",
+      "location": {
+        "file": "bad-title/index.ts",
+        "line": 9,
+        "col": 10
+      },
+      "stack": [],
+      "hint": "write the phonemes with misaki's symbols (`A` = eɪ, `I` = aɪ, `Q` = əʊ, `W` = aʊ, `Y` = ɔɪ), as `aula tokens` shows them, or give the reading as { say: \"…\" }",
+      "related": []
+    },
+    {
+      "severity": "error",
+      "code": "pronounce-empty",
+      "message": "pronounce: the reading of \"x\" has no phonemes",
+      "location": {
+        "file": "bad-title/index.ts",
+        "line": 9,
+        "col": 10
+      },
+      "stack": [],
+      "hint": "give the phonemes, or the words, that the narrator must say",
+      "related": []
+    }
+  ],
+  "notes": [
+    {
+      "word": "GB](/ɡ/b",
+      "kind": "reader",
+      "reading": "text",
+      "uses": 1,
+      "place": null
+    }
+  ]
+}
+{
+  "name": "bad-lexicon",
+  "errors": 2,
+  "warnings": 0,
+  "openMoves": 0,
+  "findings": [
+    {
+      "severity": "error",
+      "code": "lexicon-key",
+      "message": "lexicon: the key \"two words\" is not one word",
+      "location": {
+        "file": "bad-lexicon/index.ts",
+        "line": 4,
+        "col": 16
+      },
+      "stack": [],
+      "hint": "write one word with no space, no square bracket and no mark at its start or end: the match finds the marks around the word and a possessive `'s`",
+      "related": []
+    },
+    {
+      "severity": "error",
+      "code": "thumbnail-invalid",
+      "message": "video bad-lexicon, thumbnail: the thumbnail does not give a mobject: its module gives no AulaThumbnail, or its function no mobject",
+      "location": {
+        "file": "bad-lexicon/thumbnail.ts",
+        "line": 4,
+        "col": 16
+      },
+      "stack": [],
+      "hint": "write `export default AulaThumbnail((theme) => ...)` and give one mobject: m.VGroup(a, b) for more",
+      "related": []
+    }
+  ],
+  "notes": []
+}
+{
+  "name": "clean",
+  "errors": 0,
+  "warnings": 0,
+  "openMoves": 0,
+  "findings": [],
+  "notes": []
+}
+{
+  "name": "open",
+  "errors": 0,
+  "warnings": 0,
+  "openMoves": 1,
+  "findings": [],
+  "notes": []
+}
+{
+  "name": "findings",
+  "errors": 0,
+  "warnings": 2,
+  "openMoves": 0,
+  "findings": [
+    {
+      "severity": "warning",
+      "code": "repository-layout",
+      "message": "the module rules.ts is not in a video folder or shared/",
+      "location": {
+        "file": "held-picture/index.ts",
+        "line": 4,
+        "col": 23
+      },
+      "stack": [],
+      "hint": "move it into shared/ or the folder of a video, or make it the entry or the theme",
+      "related": []
+    },
+    {
+      "severity": "warning",
+      "code": "repository-import",
+      "message": "video held-picture: the module held-picture/index.ts imports rules.ts, outside held-picture/ and shared/",
+      "location": {
+        "file": "held-picture/index.ts",
+        "line": 4,
+        "col": 23
+      },
+      "stack": [],
+      "hint": "import only files of held-picture/, shared/ and packages",
+      "related": []
+    }
+  ],
+  "notes": []
+}
+exit 1

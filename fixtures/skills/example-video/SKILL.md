@@ -13,4 +13,4 @@ This skill wraps the skill `aula-video` of `@beff/aula-method` (`packages/aula-m
 - Sources: files of this repository, as paths from that folder. `aula check` checks that each path is a file. Research (`aula-video-research`) is not used here.
 - More blocking items of the text review and the picture review: when the video has a guide, each picture obeys it: for the bank video, each balance sheet obeys the accounting rule, and a general mechanism is drawn on an unnamed institution.
 - Text gate: none.
-- Watch gate: a maintainer watches the video in `pnpm aula dev` on the branch of the pull request that changes it.
+- Watch gate: a maintainer watches the video on the site of `pnpm aula build` of the branch of the pull request that changes it.

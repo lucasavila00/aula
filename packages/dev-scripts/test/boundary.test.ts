@@ -5,7 +5,7 @@
 //   its sources. A relative import that leaves its package counts as an import of the package
 //   where it lands. Tooling may import any package, and no other package imports tooling;
 // - only tooling reaches into another package by a relative path: the others import its entry;
-// - an import of a package names an entry of its `exports` (`.`, `./node`): no other subpath;
+// - an import of a package names an entry of its `exports` (`.`, `./program`): no other subpath;
 // - `@beff/aula` holds the global of the open run, private to it: no source of another package
 //   reads it. Every other package gets the engine from the bag (`getEngineMemoized` or `getEngine`),
 //   and no source imports `engine`, `tts` or `music` from aula-engine;
@@ -407,7 +407,6 @@ test("an import of a core package does no async work: no top-level await", { tim
   const core = Object.keys(LAYERS).filter((folder) => LAYERS[folder] === "core");
   const files = core.flatMap(entries).filter((file) => !importsWasm(file));
   expect(files).toContain("packages/aula/src/index.ts");
-  expect(files).toContain("packages/aula/src/node.ts");
   expect(files).toContain("packages/aula-voice/src/index.ts");
   const probe = [
     "const bad = [];",

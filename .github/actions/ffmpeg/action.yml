@@ -1,17 +1,18 @@
 name: Set up ffmpeg
 description: >
-  ffmpeg and ffprobe on the PATH, from the Actions cache: the tests of `aula export` run them.
+  ffmpeg and ffprobe on the PATH, from the Actions cache: the tests of `aula export` run
+  them.
 
 runs:
   using: composite
   steps:
-    # The static Linux x86-64 builds of ffmpeg 7.0.2 (johnvansickle.com) from the release b6.1.1 of
-    # github.com/eugeneware/ffmpeg-static, pinned by SHA-256 and kept in the Actions cache. No apt-get: it took about 15 minutes.
+    # The static builds of the release b6.1.1 of github.com/eugeneware/ffmpeg-static, pinned by SHA-256
+    # and kept in the Actions cache: ffmpeg 7.0.2 of johnvansickle.com. No apt-get: it took about 15 minutes.
     - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
       id: ffmpeg-cache
       with:
         path: ~/.cache/ffmpeg
-        key: ffmpeg-b6.1.1-linux-x64-bfe8a8fc511530457b528c48d77b5737527b504a3797a9bc4866aeca69c2dffa-25d9b6ccb05e3d9de9e04e31e2506d8dd7f9f0418981965ac6df12e8d3afd067
+        key: ffmpeg-${{ hashFiles('.github/actions/ffmpeg/action.yml') }}
     - name: Install ffmpeg
       if: steps.ffmpeg-cache.outputs.cache-hit != 'true'
       shell: bash
@@ -19,14 +20,17 @@ runs:
         mkdir -p ~/.cache/ffmpeg
         cd ~/.cache/ffmpeg
         base=https://github.com/eugeneware/ffmpeg-static/releases/download/b6.1.1
-        curl -fsSL --retry 3 -o ffmpeg.gz "$base/ffmpeg-linux-x64.gz"
-        curl -fsSL --retry 3 -o ffprobe.gz "$base/ffprobe-linux-x64.gz"
-        sha256sum -c - <<'SUMS'
-        bfe8a8fc511530457b528c48d77b5737527b504a3797a9bc4866aeca69c2dffa  ffmpeg.gz
-        25d9b6ccb05e3d9de9e04e31e2506d8dd7f9f0418981965ac6df12e8d3afd067  ffprobe.gz
+        cat > SHA256SUMS <<'SUMS'
+        bfe8a8fc511530457b528c48d77b5737527b504a3797a9bc4866aeca69c2dffa  ffmpeg-linux-x64.gz
+        25d9b6ccb05e3d9de9e04e31e2506d8dd7f9f0418981965ac6df12e8d3afd067  ffprobe-linux-x64.gz
         SUMS
-        gunzip ffmpeg.gz ffprobe.gz
-        chmod +x ffmpeg ffprobe
+        while read -r _ file; do curl -fsSL --retry 3 --remote-name "$base/$file"; done < SHA256SUMS
+        sha256sum --check SHA256SUMS
+        for name in ffmpeg ffprobe; do
+          gunzip -c "$name-linux-x64.gz" > "$name"
+          rm "$name-linux-x64.gz"
+          chmod +x "$name"
+        done
     - name: Put ffmpeg on the PATH
       shell: bash
       run: |

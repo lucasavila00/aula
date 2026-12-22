@@ -13,8 +13,7 @@
 // Checks and renders are the `aula` command (`aula check`, `aula preview`, …). readChapter,
 // checkChapter and renderChapter run a chapter, as the CLI and the web app do; renderScene runs a
 // Manim construct, with no narration. They and `m.*` work inside an aula run:
-// `await using run = await videoRun(capabilities)`. `./node` has the bag of a test (`nodeEngine`) and
-// the Vite plugin of the imported files (`aulaFiles`).
+// `await using run = await videoRun(capabilities)`.
 /** The Manim-style API of aula: mobjects, animations, rate functions, colours, vectors, the
  * theme and the chapter card (`m.Circle`, `m.FadeIn`, `m.theme`). */
 export * as m from "./manim.ts";
@@ -91,7 +90,6 @@ export type {
   PinnedFile,
   TexCapability,
   TexClient,
-  TexSource,
 } from "aula-engine";
 export type { Asset } from "aula-engine";
 export { catalogLanguage, catalogVoice } from "aula-engine";

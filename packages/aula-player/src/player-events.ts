@@ -1,7 +1,6 @@
 // The events that the player sends to the host that shows it (ADR 43). The entry of the page gives
 // the one handler (`PageLike.events`): the check of the version on a static host (site-version.ts),
-// or a message to the page that shows the player in a frame (frame-host.ts). A page of `aula dev`
-// has none. The other code of the player sends the events and does not know what the host does.
+// or a message to the page that shows the player in a frame (frame-host.ts). The other code of the player sends the events and does not know what the host does.
 
 import type { Crash } from "aula-ui/crash";
 

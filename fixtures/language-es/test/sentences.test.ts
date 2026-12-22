@@ -7,13 +7,13 @@ import { narrationScript } from "aula-engine";
 
 import video from "../index.ts";
 import theme from "../theme.ts";
-import { nodeEngine } from "@beff/aula/node";
+import { pageEngine } from "aula-engine/test";
 
 /** The root bag of the tests. */
-const tested = await nodeEngine();
+const tested = await pageEngine();
 
 test("¿ and ¡ stay with the first word of their sentence", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using run = await videoRun(await pageEngine());
   const project = await resolveChapters(
     resolveVideo(video, {
       repositoryTheme: theme,

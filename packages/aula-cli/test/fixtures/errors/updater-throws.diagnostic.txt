@@ -1,2 +1,0 @@
-packages/aula-cli/test/fixtures/errors/updater-throws.ts
-  15:17 error[thrown]: video errors, chapter 1: the updater broke

@@ -18,11 +18,11 @@ import { expect, test } from "vitest";
 import { getPhononNarratorMemoized, phononLanguage, type PhononModel } from "../src/phonon.ts";
 import { speechNarrator, timingOf } from "../src/speech-narrator.ts";
 import type { Narrator, Speech } from "../src/narrator.ts";
-import { textTokens } from "../src/node.ts";
-import { nodeEngine } from "@beff/aula/node";
+import { textTokens } from "../src/program.ts";
+import { pageEngine } from "aula-engine/test";
 
 /** The engine of the tests. */
-const bag = await nodeEngine();
+const bag = await pageEngine();
 
 const words = ["Hi", "you."];
 const text = { plain: words, sentences: [0], sentencePause: 0 };

@@ -500,7 +500,7 @@ impl Path {
 /// The real roots of the polynomial of `coefficients` (the lowest power first), by the
 /// Durand-Kerner method: 500 steps from the powers of 0.4 + 0.9i. A root is real when its
 /// imaginary part is below 1e-7.
-pub fn real_roots(coefficients: &[f64]) -> Vec<f64> {
+fn real_roots(coefficients: &[f64]) -> Vec<f64> {
     type Z = [f64; 2];
     let mut c = coefficients;
     while c.len() > 1 && c[c.len() - 1] == 0.0 {

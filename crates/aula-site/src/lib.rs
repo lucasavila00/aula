@@ -1,4 +1,4 @@
-//! The files of a site of `aula build` and `aula dev`: every file of a site, its media type and
+//! The files of a site of `aula build`: every file of a site, its media type and
 //! where its bytes come from, the HTML of each page (its title, its head, its language and its
 //! data), the site list (`site-<hash>.json`) and `llms.txt` as text, the bundle of each video
 //! (`<video>/`: its manifest `aula-bundle-<hash>.json`, its code and its media files), the paths
@@ -11,7 +11,7 @@
 //!
 //! It is a separate crate because every file and every path of a site is made here and only here.
 //! The CLI reads the built page, gives it here with what its repository says (`site_files`), and writes
-//! or serves each file of the list; the page reads the paths from the site list and builds
+//! each file of the list; the page reads the paths from the site list and builds
 //! none. A video bundle has the same bytes at every URL: its code imports each package that the
 //! player provides from a module of its own bundle, which reads it from the page. A player of the
 //! same version of aula reads its manifest, checks its format and its version, and imports its
@@ -34,8 +34,6 @@ pub mod stems;
 pub mod taggers;
 mod voices;
 
-pub mod changes;
-pub use changes::{ChangeVideo, change_lines};
 pub use code::{BundledContent, BundledFile, NamedFile, named_files};
 pub use files::{
     BundleRead, CodeOutput, CopyFile, FileRepository, PageData, PlayerPage, SiteCode, SiteContent,
@@ -45,11 +43,8 @@ pub use files::{
 };
 pub use out::SiteRemoval;
 
-/// The folder of the player in a site: each file of the npm package of the CLI.
-pub const SITE_NPM: &str = "aula-npm/";
-
-/// The folder of the copies of the CDN files in a site (`aula build --copy-cdn`) and in
-/// `aula dev`, which serves them from the CLI's asset cache. A copy is at `aula-cdn/<key>`.
+/// The folder of the copies of the CDN files in a site (`aula build --copy-cdn`). A copy is at
+/// `aula-cdn/<key>`.
 pub const SITE_CDN: &str = "aula-cdn/";
 
 /// A file that aula loads from a host, as it is pinned: its host (the base URL of its CDN folder
@@ -139,59 +134,6 @@ pub fn download_failure(url: &str, reason: &str) -> DownloadFailure {
     DownloadFailure {
         message: format!("cannot download {file} from {url}: {reason}"),
         hint: "run the command again; if it fails again, report it".to_owned(),
-    }
-}
-
-/// The host that `aula dev` listens on when `--host` is not given.
-pub const DEFAULT_HOST: &str = "127.0.0.1";
-
-/// The URL host to open in a browser for the listen host `host`: `0.0.0.0` and `::` map to
-/// loopback so the printed address is clickable.
-pub fn open_host(host: &str) -> String {
-    if host == "0.0.0.0" {
-        return "127.0.0.1".to_owned();
-    }
-    if host == "::" || host == "[::]" {
-        return "[::1]".to_owned();
-    }
-    if host.contains(':') && !host.starts_with('[') { format!("[{host}]") } else { host.to_owned() }
-}
-
-/// The candidates of a file of a site for the URL path `path` (a pathname that starts with `/`),
-/// in the order to try them: a path that ends with `/` (or is `/`) is its `index.html`; another
-/// path is the path itself and then its `index.html`, as a static host serves a bare folder path.
-/// None when a percent-escape is malformed or not UTF-8.
-pub fn url_files(path: &str) -> Option<Vec<String>> {
-    let rest = path.strip_prefix('/')?;
-    let bytes = rest.as_bytes();
-    let mut decoded = Vec::with_capacity(bytes.len());
-    let mut at = 0;
-    while at < bytes.len() {
-        if bytes[at] == b'%' {
-            let high = hex_digit(*bytes.get(at + 1)?)?;
-            let low = hex_digit(*bytes.get(at + 2)?)?;
-            decoded.push(high * 16 + low);
-            at += 3;
-        } else {
-            decoded.push(bytes[at]);
-            at += 1;
-        }
-    }
-    let file = String::from_utf8(decoded).ok()?;
-    if file.is_empty() || file.ends_with('/') {
-        Some(vec![format!("{file}index.html")])
-    } else {
-        Some(vec![file.clone(), format!("{file}/index.html")])
-    }
-}
-
-/// The value of the hex digit `byte`, or none when it is not a hex digit.
-fn hex_digit(byte: u8) -> Option<u8> {
-    match byte {
-        b'0'..=b'9' => Some(byte - b'0'),
-        b'a'..=b'f' => Some(byte - b'a' + 10),
-        b'A'..=b'F' => Some(byte - b'A' + 10),
-        _ => None,
     }
 }
 
@@ -332,8 +274,8 @@ pub fn site_paths(videos: &[SiteVideo], options: &SiteOptions) -> SitePaths {
     }
 }
 
-/// The headers of a page that is cross-origin isolated: `aula dev` sends them, and the service
-/// worker of a static site adds them to each response of the site. aula's pages load files of
+/// The headers of a page that is cross-origin isolated: the service worker of a static site adds
+/// them to each response of the site. aula's pages load files of
 /// their own origin, and the hosted files with CORS (`fetch`), which `require-corp` accepts. So
 /// `require-corp` blocks nothing, and it works in Safari, which has no `credentialless`.
 pub fn isolation_headers() -> Vec<(String, String)> {

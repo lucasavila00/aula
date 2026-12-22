@@ -166,7 +166,7 @@ function folder(name: string, center: m.Point): { group: m.Mobject; frame: m.Mob
   return { group: m.VGroup(tab, b.group), frame: b.frame };
 }
 
-/** The model call and the speak call of the narrator, as the CLI (packages/aula-voice/src/node.ts)
+/** The model call and the speak call of the narrator, as the CLI (packages/aula-voice/src/program.ts)
  * and the page's worker (packages/aula-voice/src/narrator.ts) make them, shortened. */
 const SPEAK_CALL = ["const model = await aulaVoiceModel(…);", "speakCue(model, language, words, text);"].join("\n");
 

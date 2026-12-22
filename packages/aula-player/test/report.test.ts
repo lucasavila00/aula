@@ -47,17 +47,17 @@ test("the report of a crash with a cause has the build, the page, the voice, the
   );
 });
 
-test("a build with no commit says so, and a report with one error has no list of later errors", () => {
+test("a report with one error has no list of later errors", () => {
   const report = bugReport({
     tag: "aula v0.15.2 · aula-voice v1.0.0",
-    commit: "",
+    commit: "abc",
     url: "http://localhost:8765/",
     voice: "aula-voice (setting: initial)",
     browser: "a browser",
     crash: { message: "boom", place: null, stack: [] },
     later: [],
   });
-  expect(report).toContain("- aula: aula v0.15.2 · aula-voice v1.0.0, commit none (a local build)\n");
+  expect(report).toContain("- aula: aula v0.15.2 · aula-voice v1.0.0, commit abc\n");
   expect(report).toContain("```text\nboom\n```\n");
   expect(report).not.toContain("Errors after the first one");
 });

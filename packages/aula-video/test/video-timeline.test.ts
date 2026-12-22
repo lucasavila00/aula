@@ -15,10 +15,10 @@ import {
   type Diagnostic,
   type Pace,
 } from "aula-engine";
-import { nodeEngine } from "@beff/aula/node";
+import { pageEngine } from "aula-engine/test";
 
 /** The root bag of the tests. */
-const tested = await nodeEngine();
+const tested = await pageEngine();
 
 const place = (line: number) => ({ file: "chapter.ts", line, col: 1 });
 
@@ -134,7 +134,7 @@ const warning = (message: string, line: number): Diagnostic => ({
 });
 
 test("the chapter view has its items with their lines and notes, and the count line", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   const video = check([chapterOf(sampleText(), "01-a", [], null)], [], {});
   const lines = getEngine(tested).engine.timelineText(video).split("\n");
   const at = lines.indexOf("## 01-a");
@@ -161,7 +161,7 @@ test("the chapter view has its items with their lines and notes, and the count l
 });
 
 test("a finding is under its item with no source block, and with its place only when its line is not the item's", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   const video = check(
     [
       chapterOf(
@@ -197,24 +197,13 @@ test("a finding is under its item with no source block, and with its place only 
   // With no timing there is no pace.
   expect(text).not.toContain("Pace");
   expect(text.endsWith("\nv: 2 errors, 3 warnings, 0 open moves, 0 notes\n")).toBe(true);
-  expect(
-    getEngine(tested)
-      .engine.checkFindings(video)
-      .map((d) => d.message),
-  ).toEqual([
-    "the fonts are missing",
-    "AulaChapter: no metaphor",
-    "on the show line",
-    "inside the move function",
-    "a line after the show",
-  ]);
   expect(getEngine(tested).engine.countLine(video.name, video.errors, video.warnings, video.openMoves, 0)).toBe(
     "v: 2 errors, 3 warnings, 0 open moves, 0 notes",
   );
 });
 
 test("a part of a chapter (<chapter>:<line>) has the items of its paragraph and no pace", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   const video = check([chapterOf(sampleText(), "01-a", [], chapterPace("a.ts", 12))], [], {
     targets: [{ chapter: 0, line: 21, cue: 2 }],
   });
@@ -224,7 +213,7 @@ test("a part of a chapter (<chapter>:<line>) has the items of its paragraph and 
 });
 
 test("an embed item has its clip and the name of its still", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   const text: ChapterText = {
     heading: "Clip",
     headingSpoken: "Clip",
@@ -302,7 +291,7 @@ function chapterPace(file: string, words: number): Pace {
 }
 
 test("the model has the pace of each chapter and of the video, and --json gives the same numbers", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   const text = sampleText();
   const video = check(
     [chapterOf(text, "01-a", [], chapterPace("a.ts", 12)), chapterOf(text, "02-b", [], chapterPace("b.ts", 18))],

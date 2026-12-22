@@ -1,12 +1,12 @@
 // The aula-cloud install of a run: the `cloud` field of the aula.json of the repository of the command.
 // The hosted files of the run (the voice weights, the taggers) come from it, not from aula's host.
-// The CLI reads it one time, when the command starts (`startCloud`); the downloads of the main
-// thread and each worker of the pool get it from there (`getCloud`). A run that no command started
+// The CLI reads it one time, when the command starts (`startCloud`); the downloads get it from
+// there (`getCloud`). A run that no command started
 // (a test) has none: its hosted files come from aula's host.
 
 import type { Capabilities } from "@beff/diy";
 import { type AssetsCapability, once, type RunStorageCapability, settled } from "aula-engine";
-import type { FsCapability } from "aula-voice/node";
+import type { FsCapability } from "aula-voice/program";
 
 const KEY = "cloud";
 
@@ -19,7 +19,7 @@ export function startCloud(
   folder: string,
 ): Promise<string | null | undefined> {
   return once(capabilities, KEY, async () => {
-    const { getDeclaredRepositoryMemoized } = await import("aula-project/node");
+    const { getDeclaredRepositoryMemoized } = await import("aula-project/program");
     const declared = await settled(getDeclaredRepositoryMemoized(capabilities, cwd, folder));
     return declared._tag === "Right" ? declared.right?.cloud : null;
   });

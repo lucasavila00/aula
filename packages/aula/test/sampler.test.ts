@@ -4,10 +4,10 @@ import { expect, test } from "vitest";
 import { m, videoRun } from "../src/index.ts";
 import { renderScene } from "../src/chapter-run.ts";
 import { OP, OP_WORDS, getSamplerMemoized, type FrameCommands, type SceneSampler, memoryStorage } from "aula-engine";
-import { nodeEngine } from "../src/node.ts";
+import { pageEngine } from "aula-engine/test";
 
 /** The root bag of a test. */
-const tested = await nodeEngine();
+const tested = await pageEngine();
 
 interface Fill {
   id: number;
@@ -67,7 +67,7 @@ function fills(frame: FrameCommands): Fill[] {
 }
 
 test("an error in the scope of a sampler frees the sampler", async () => {
-  await using _opened = await videoRun(await nodeEngine());
+  await using _opened = await videoRun(await pageEngine());
   const run = renderScene((s) => {
     s.play(m.FadeIn(m.Circle({ radius: 1, color: m.RED })), { runTime: 1 });
   }, {});
@@ -87,7 +87,7 @@ test("an error in the scope of a sampler frees the sampler", async () => {
 });
 
 test("a slide frame splits in two: its picture scaled into the top, its text in a solid band (#1262, #1311)", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   const picture = renderScene((s) => {
     s.play(m.FadeIn(m.Circle({ radius: 1, color: "#FF0000" })), { runTime: 1 });
   }, {});
@@ -96,7 +96,7 @@ test("a slide frame splits in two: its picture scaled into the top, its text in 
     s.add(m.Text("Hello", { color: m.WHITE }));
     s.wait(0.1);
   }, {});
-  const module = await getSamplerMemoized(await nodeEngine());
+  const module = await getSamplerMemoized(await pageEngine());
   using pic = module.load(picture.scene);
   using words = module.load(text.scene);
   const { info } = pic;

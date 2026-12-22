@@ -6,8 +6,6 @@ export function fakeClock(now: () => number): Clock {
   return {
     now,
     wall: now,
-    timeout: () => new AbortController().signal,
-    pause: () => Promise.resolve(),
     after: () => ({ [Symbol.dispose]: () => undefined }),
   };
 }

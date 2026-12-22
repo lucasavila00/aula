@@ -22,7 +22,7 @@ The engine runs each chapter in three passes (`chapter`):
 
 A move takes the timing of its `show`: its plays share that time in proportion to their run
 times, and the picture holds until the next `say`. `aula preview` and `aula export` draw the
-frames of the scene in the renderer component (`aula-render`).
+frames of the scene in the renderer (`aula-render`).
 
 A change to the recorder or the sampler: run `packages/dev-scripts/test/oracle-frames.test.ts`
 and `scene-prune.test.ts`.

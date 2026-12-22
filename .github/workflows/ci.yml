@@ -16,9 +16,8 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # A failed job shows as "failure", and the other jobs run to their end: nothing cancels the run
-# (#966). On a pull request, a failed shard of the web matrix stops the other web shards
-# (`fail-fast`); they show as "cancelled". On main, all the jobs run to the end.
-# Jobs in parallel: the Rust tests, the tests of the build host, the Vitest tests (the narration
+# (#966), the other shards of the web matrix too.
+# Jobs in parallel: the Rust tests, the tests of the build host, the aula program, the Vitest tests (the narration
 # tests too), the lint and `aula check` with the npm packages from their tarballs, and the web player in Chromium in 3
 # shards and in Firefox and WebKit in 1 job each. Each job pays a fixed cost before its work
 # (the runner, the setup, the browser), and the account runs at most 20 jobs at once, so a short
@@ -26,12 +25,13 @@ concurrency:
 # each uses the 4 cores of its runner for minutes (a Rust build with no cache takes about 4
 # minutes), so one after the other they went over the limit of 10 minutes.
 # Each job sets up the checkout with .github/actions/setup, and the rust job only Rust and Node.
-# The engine and renderer components come from a cache, under a key from their inputs
+# The WebAssembly components come from a cache, under a key from their inputs
 # (packages/aula-engine/scripts/components.ts). `changes` looks the key up; on a miss, the job
-# `engine` builds the components once and saves them, and `build-host`, `vitest`, `lint` and `web`
-# wait for it
-# and restore them. On a hit, `engine` is skipped. If its save fails, the setup of each job
+# `engine` builds the components once and saves them, and `build-host`, `program`, `vitest`, `lint` and
+# `web` wait for it and restore them. On a hit, `engine` is skipped. If its save fails, the setup of each job
 # builds the components itself.
+# The aula program (`target/aula`) is built once for the run, in the job `program`. `vitest`, `lint`
+# and `web` wait for it and get it with .github/actions/program.
 # The narrator here is aula-voice on aula's engine (aula-voice-tts, WebAssembly), the one narrator of the
 # CLI.
 # Time limits: a run that takes more than 10 minutes fails (#966). Each job has `timeout-minutes`
@@ -46,8 +46,8 @@ concurrency:
 #   group, in one Chromium job. A change that reaches the fixtures or the example kit runs all of
 #   Vitest;
 # - the engine (the inputs of the components), .github/, .githooks/, packages/dev-scripts/, a
-#   root file that is not *.md, or a path with no rule: all the jobs. Only these run `rust` and
-#   `build-host`.
+#   root file that is not *.md, or a path with no rule: all the jobs. Only these run `rust`
+#   and `build-host`.
 # On main, all the jobs run. `checks` is the one result of the run.
 jobs:
   # The jobs that this run runs, from the changed paths of the pull request: `git diff` of the
@@ -84,7 +84,7 @@ jobs:
           key: ${{ steps.components-cache.outputs.key }}
           lookup-only: true
 
-  # The engine and renderer components (`pnpm build:engine`), built once on a miss of their cache
+  # The engine component (`pnpm build:engine`), built once on a miss of their cache
   # and saved to it, before the jobs that use them start. It runs only when a job that sets up
   # the checkout runs.
   engine:
@@ -141,13 +141,23 @@ jobs:
       - run: pnpm test rust
         timeout-minutes: 7
 
+  # The aula program, for the jobs that run it.
+  program:
+    needs: [changes, engine]
+    if: >-
+      ${{ !cancelled() && !failure() && (needs.changes.outputs.vitest != '' ||
+      needs.changes.outputs.lint == 'true' || needs.changes.outputs.web != '') }}
+    uses: ./.github/workflows/program.yml
+
   # `pnpm test build-host`: the tests of crates/aula-build and crates/aula-cli. Its own job: they link
-  # V8, and they need the Node packages and the engine components: they compare the two programs, and run
-  # the tests of Vitest that start the CLI (the tag `program`) with the aula program. The job `vitest` runs
-  # these with the Node CLI.
+  # V8, and they need the Node packages and the engine components. The tests of the commands of the
+  # program are in Vitest (the tag `program`). The golden frames need a scene of the engine and a binary
+  # of crates/, so the job runs also for a change that only `vitest` sees.
   build-host:
     needs: [changes, engine]
-    if: ${{ !cancelled() && !failure() && needs.changes.outputs.rust == 'true' }}
+    if: >-
+      ${{ !cancelled() && !failure() &&
+      (needs.changes.outputs.rust == 'true' || needs.changes.outputs.vitest != '') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
@@ -167,32 +177,10 @@ jobs:
         timeout-minutes: 2
       - run: pnpm test build-host
         timeout-minutes: 8
-
-  # `pnpm test vitest`: the Vitest projects (node, dom, the narration tests and the kit) in one
-  # run, so the long narration files share the workers with the other files. When the change
-  # does not reach the fixtures, only the test files of the affected folders run: the folders are
-  # file filters of Vitest.
-  # Each job that waits for `engine` runs also when `engine` is skipped (a cache hit).
-  vitest:
-    needs: [changes, engine]
-    if: ${{ !cancelled() && !failure() && needs.changes.outputs.vitest != '' }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - uses: ./.github/actions/setup
-        timeout-minutes: 7
-      - uses: ./.github/actions/test-tools
-        timeout-minutes: 5
-      # The checkout has no tag. The test of the migration files of aula-cloud compares them with the
-      # last release.
-      - run: |
-          tag=$(git ls-remote --refs --sort=-v:refname origin 'refs/tags/v*' | head -n 1 | cut -f 2)
-          git fetch --depth=1 origin "$tag:$tag"
-      - run: pnpm test vitest $FILTERS
-        timeout-minutes: 7
-        env:
-          FILTERS: ${{ needs.changes.outputs.vitest != 'all' && needs.changes.outputs.vitest || '' }}
+      # The test that draws with a binary of crates/ (the tag `rust`): the golden frames of the export. By its
+      # file: other test files need the aula program, which this job does not have.
+      - run: pnpm exec vitest run packages/dev-scripts/test/golden-frames.test.ts
+        timeout-minutes: 3
       # A golden frame of the export that changed (golden-frames.test.ts) writes its actual
       # picture, the expected one and their diff.
       - if: failure()
@@ -202,11 +190,39 @@ jobs:
           path: test-results/golden-frames/
           if-no-files-found: ignore
 
+  # `pnpm test vitest`: the Vitest projects (node, dom, the narration tests and the kit) in one
+  # run, so the long narration files share the workers with the other files. When the change
+  # does not reach the fixtures, only the test files of the affected folders run: the folders are
+  # file filters of Vitest.
+  # `!cancelled() && !failure()`: the job runs also when `engine` is skipped (a cache hit).
+  vitest:
+    needs: [changes, program]
+    if: ${{ !cancelled() && !failure() && needs.changes.outputs.vitest != '' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: ./.github/actions/setup
+        timeout-minutes: 7
+      - uses: ./.github/actions/program
+        timeout-minutes: 2
+      - uses: ./.github/actions/test-tools
+        timeout-minutes: 5
+      # The checkout has no tag. The test of the migration files of aula-cloud compares them with the
+      # last release.
+      - run: |
+          tag=$(git ls-remote --refs --sort=-v:refname origin 'refs/tags/v*' | head -n 1 | cut -f 2)
+          git fetch --depth=1 origin "$tag:$tag"
+      - run: pnpm test vitest --tags-filter '!rust' $FILTERS
+        timeout-minutes: 7
+        env:
+          FILTERS: ${{ needs.changes.outputs.vitest != 'all' && needs.changes.outputs.vitest || '' }}
+
   # The one result of the run: it fails when `changes` did not pass, or when another job failed or
   # was cancelled. A job that the change does not affect is skipped, and a skipped job passes.
   checks:
     if: always()
-    needs: [changes, engine, rust, build-host, vitest, lint, web]
+    needs: [changes, engine, program, rust, build-host, vitest, lint, web]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
@@ -225,7 +241,7 @@ jobs:
   # is bench.yml. `aula check` runs on the affected roots only, and the bundle, Storybook and pack
   # checks when the change reaches a package of packages/.
   lint:
-    needs: [changes, engine]
+    needs: [changes, program]
     if: ${{ !cancelled() && !failure() && needs.changes.outputs.lint == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -236,6 +252,8 @@ jobs:
         with:
           rust: "true"
       - uses: ./.github/actions/v8
+        timeout-minutes: 2
+      - uses: ./.github/actions/program
         timeout-minutes: 2
       # `aula check` and `aula timeline` narrate, and narration downloads aula-voice's weight file
       # on first use.
@@ -319,12 +337,12 @@ jobs:
   # test at a time: a timing test flaked under two workers locally.
   web:
     name: web (${{ matrix.browser }} ${{ matrix.shard }}/${{ matrix.shards }})
-    needs: [changes, engine]
+    needs: [changes, program]
     if: ${{ !cancelled() && !failure() && needs.changes.outputs.web != '' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     strategy:
-      fail-fast: ${{ github.event_name == 'pull_request' }}
+      fail-fast: false
       matrix:
         include: ${{ fromJSON(needs.changes.outputs.webJobs) }}
     env:
@@ -333,6 +351,8 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: ./.github/actions/setup
         timeout-minutes: 7
+      - uses: ./.github/actions/program
+        timeout-minutes: 2
       # Its apt cache hit takes about 1 minute (.github/actions/playwright).
       - uses: ./.github/actions/playwright
         timeout-minutes: 4

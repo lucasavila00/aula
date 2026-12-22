@@ -28,7 +28,7 @@ export type RunCapabilities = Capabilities<AssetsCapability | RunStorageCapabili
 interface OpenRun {
   readonly capabilities: RunCapabilities;
   readonly engine: ReturnType<typeof getEngine>;
-  readonly tex: () => TexClient;
+  readonly tex: TexClient;
   readonly lexicon: (video: LexiconOf) => ProjectLexicon;
   open: number;
   readonly random: () => number;
@@ -39,11 +39,10 @@ let run: OpenRun | undefined | null;
 /** The catalog of the last run opened, or undefined before one. */
 let catalog: NarrationCatalog | null | undefined;
 
-const OUTSIDE_HINT =
-  "open a run first: await using run = await videoRun(capabilities); a test takes await nodeEngine() of @beff/aula/node";
+const OUTSIDE_HINT = "call it in the code of a chapter, which aula runs";
 
-/** Opens an aula run on the engine and the MathJax of `capabilities` (it awaits an `async`
- * MathJax before it opens): the authoring API (`m.*`) and the run functions (`readChapter`,
+/** Opens an aula run on the engine and the MathJax of `capabilities` (it awaits
+ * both before it opens): the authoring API (`m.*`) and the run functions (`readChapter`,
  * `checkChapter`, `renderChapter`, …) work only while it is open. Close it with
  * `await using run = await videoRun(capabilities)`. A run inside a run of the same engine is
  * permitted; a run of another engine while one is open is a fault. */
@@ -52,18 +51,7 @@ export async function videoRun(capabilities: RunCapabilities): Promise<AsyncDisp
   if (run != null && run.engine !== given) {
     fault("an aula run started with a second engine while a run of another engine is open", "report it");
   }
-  const tex =
-    "sync" in capabilities.tex
-      ? texOnce(capabilities, () => {
-          if (!("sync" in capabilities.tex)) fault("the MathJax of the run is async", "report it");
-          return capabilities.tex.sync(capabilities);
-        })
-      : constant(
-          await once(capabilities, "tex", async () => {
-            if ("sync" in capabilities.tex) fault("the MathJax of the run is sync", "report it");
-            return capabilities.tex.async(capabilities);
-          }),
-        );
+  const tex = await once(capabilities, "tex", () => capabilities.tex(capabilities));
   run ??= {
     // diy-ignore-next-line -- the open run stores the bag of its entry for the authoring API
     capabilities,
@@ -89,17 +77,6 @@ export async function videoRun(capabilities: RunCapabilities): Promise<AsyncDisp
   };
 }
 
-/** The sync MathJax client of `load`, loaded at its first call and kept in `runStorage`. */
-const texOnce =
-  (capabilities: Capabilities<RunStorageCapability>, load: () => TexClient): (() => TexClient) =>
-  () =>
-    once(capabilities, "tex", load);
-
-const constant =
-  <T>(value: T): (() => T) =>
-  () =>
-    value;
-
 /** The open run. */
 export const currentRun = (): OpenRun => run ?? fault("the authoring API (m.*) ran outside an aula run", OUTSIDE_HINT);
 
@@ -120,8 +97,8 @@ export const runDefaultVoice = (language?: NarrationLanguage | null | undefined)
 /** The project lexicon of `video` in the open run (`getLexiconMemoized`). */
 export const runLexicon = (video: LexiconOf): ProjectLexicon => currentRun().lexicon(video);
 
-/** The MathJax client of the open run: the first call may load MathJax. */
-export const runTex = (): TexClient => currentRun().tex();
+/** The MathJax client of the open run. */
+export const runTex = (): TexClient => currentRun().tex;
 
 /** The next number of `randomColor` in the open run, from 0 to 1. */
 export const runRandom = (): number => currentRun().random();

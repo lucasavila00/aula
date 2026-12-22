@@ -1,7 +1,7 @@
 // The options of each command from its parsed arguments (args.ts), and the dispatch to the
 // commands of one video.
 
-import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
+import type { HttpCapability, LogCapability } from "aula-engine/capability";
 import path from "node:path";
 
 import type { Capabilities } from "@beff/diy";
@@ -17,7 +17,7 @@ import {
 } from "aula-engine";
 import type { DrawCapability, EnvCapability, FfmpegCapability } from "./capabilities.ts";
 import type { NarratorCapability } from "aula-voice";
-import type { FsCapability } from "aula-voice/node";
+import type { FsCapability } from "aula-voice/program";
 import { argumentAt, type Args } from "./args.ts";
 import * as commands from "./commands.ts";
 
@@ -30,7 +30,7 @@ export function repositoryOf(cwd: string, args: Args): string {
 /** The voice of the run (`--voice <voice>`), when the command line gives one. The engine checks
  * it (`run-voice`). With none, the run uses the initial narrator;
  * `aula check` checks the theme, not this option. */
-export function voiceOption(values: ReadonlyMap<string, number | string>): string | undefined | null {
+function voiceOption(values: ReadonlyMap<string, number | string>): string | undefined | null {
   const value = values.get("--voice");
   return value == null ? undefined : String(value);
 }
@@ -73,7 +73,7 @@ export function diffOptions(cwd: string, args: Args): { base: string | undefined
 
 /** The format of `aula export` (the engine's `exportFormat`) of `--resolution` and `--fps`, as
  * numbers by `parseArgs`, which checks them against their choices in args.ts. */
-export function exportFormat(
+function exportFormat(
   capabilities: Capabilities<RunStorageCapability>,
   values: ReadonlyMap<string, number | string>,
 ): VideoFormat {
@@ -91,7 +91,6 @@ export function exportFormat(
 export async function run(
   capabilities: Capabilities<
     | AssetsCapability
-    | ClockCapability
     | DrawCapability
     | EnvCapability
     | FfmpegCapability
@@ -102,13 +101,12 @@ export async function run(
     | NarratorCapability
   >,
   cwd: string,
-  folder: string,
   command: string,
   project: ResolvedVideo,
   rest: readonly string[],
   flags: ReadonlySet<string>,
   values: ReadonlyMap<string, number | string>,
-  files?: Host | null | undefined,
+  files: Host,
 ): Promise<boolean> {
   const [first = "", ...more] = rest;
   switch (command) {
@@ -117,7 +115,6 @@ export async function run(
       return commands.preview(
         capabilities,
         cwd,
-        folder,
         project,
         path.resolve(cwd, first),
         more,
@@ -133,7 +130,6 @@ export async function run(
       return commands.exportVideo(
         capabilities,
         cwd,
-        folder,
         project,
         first,
         format,
@@ -145,26 +141,10 @@ export async function run(
     }
     case "timeline":
       // `timeline` has no voice (#1384): it times the cues with aula-voice's durations only.
-      return commands.timeline(capabilities, cwd, folder, project, rest, flags.has("--json"), files);
+      return commands.timeline(capabilities, project, rest, flags.has("--json"), files);
     default:
       throw new Error(`aula ${command} is not a command of one video`);
   }
-}
-
-/** The options of `dev`: the repository (absolute), the port, the listen host (none: the engine's
- * default), and `--include-drafts`. */
-export function devOptions(
-  cwd: string,
-  args: Args,
-): { repository: string; port: number; host: string | null | undefined; includeDrafts: boolean } {
-  const port = args.values.get("--port");
-  const host = args.values.get("--host");
-  return {
-    repository: repositoryOf(cwd, args),
-    port: typeof port === "number" ? port : 0,
-    host: typeof host === "string" ? host : undefined,
-    includeDrafts: args.flags.has("--include-drafts"),
-  };
 }
 
 /** The options of `build`: the repository and the output folder (absolute), the base path (null: the

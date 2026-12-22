@@ -1,27 +1,18 @@
-import type { ClockCapability, LogCapability } from "aula-engine/capability";
 import { createHash } from "node:crypto";
-import { readFile } from "node:fs/promises";
-import { Worker } from "node:worker_threads";
-
-import { Capabilities } from "@beff/diy";
 
 import { expect, test } from "@playwright/test";
-import type * as cue from "aula-voice/cue-task";
-import { CUE_TASK } from "aula-voice/node";
 import { CATALOG, ENGLISH_WEIGHTS, siteUrl } from "../hosts.ts";
 import { hostedFileName } from "../../aula-player/src/pool/voice-files.ts";
 import { PHONON_WASM } from "../../aula-player/src/pool/phonon-wasm.ts";
-import { taskRef } from "aula-project";
-import { type AssetsCapability, catalogVoice, type RunStorageCapability, memoryStorage } from "aula-engine";
-import type { EnvCapability, ThreadCapability } from "../../aula-cli/src/capabilities.ts";
-import { getPoolMemoized } from "../../aula-cli/src/pool-node.ts";
+import { catalogVoice, memoryStorage } from "aula-engine";
+import { voiceNarrator } from "aula-voice";
+import { voiceBag } from "../../dev-scripts/assets.ts";
 import { playerChunk } from "../site-names.ts";
 import { serveHarness } from "../pool-harness/serve.ts";
 import { waitForPage } from "../test.ts";
-import { packagedFiles } from "aula-engine/node";
 
-// The browser transport of the worker pool (#939), in Chromium, on the origin of `aula dev`
-// (the node group: the server has aula-voice's weight file). The harness (pool-harness/) puts the
+// The browser transport of the worker pool (#939), in Chromium, on the site of the
+// fixtures (it has aula-voice's weight file). The harness (pool-harness/) puts the
 // transport of aula-player in a page; the cue test runs the player's own worker of the pool.
 
 declare global {
@@ -58,48 +49,16 @@ interface Hashed {
   words: unknown;
 }
 
-/** The worker of the pool of the app that `aula dev` serves. */
+/** The worker of the pool of the app of the site. */
 const appWorker = (): string => `/${playerChunk("pool-worker")}`;
-
-/** The path of the hosted files on the server of `aula dev`. */
 
 const WORDS = ["The", "same", "cue,", "in", "Node", "and", "in", "the", "browser."];
 
-/** The same cue in a worker thread of the CLI's pool (Node's transport), with `voice`. */
+/** The same cue in this process, with `voice`. */
 async function nodeSpeech(voice: "aula/george" | "phonon/maeve"): Promise<Hashed> {
-  // The values of this cue: its pool closes with them.
   await using runStorage = memoryStorage();
-  const capabilities = Capabilities.create<
-    AssetsCapability | EnvCapability | RunStorageCapability | LogCapability | ThreadCapability | ClockCapability
-  >({
-    runStorage,
-    assets: {
-      ...packagedFiles((url) => readFile(url)),
-      hosted: () => Promise.resolve({ _tag: "Left" as const, left: "no hosted file in this test" }),
-    },
-    log: { out: () => undefined, write: () => undefined, err: () => undefined },
-    thread: (entry, options) => new Worker(entry, options),
-    env: { variables: {}, temp: "", cores: 1, freeMemory: () => Number.POSITIVE_INFINITY },
-    clock: {
-      now: () => 0,
-      wall: () => 0,
-      timeout: () => new AbortController().signal,
-      pause: () => Promise.resolve(),
-      after: () => ({ [Symbol.dispose]: () => undefined }),
-    },
-  });
-  const pool = getPoolMemoized(capabilities);
   const text = { plain: WORDS, sentences: [0], sentencePause: 1 };
-  const speech = await pool.run(
-    taskRef<typeof cue.speak>(CUE_TASK, "speak"),
-    {
-      words: WORDS,
-      voice,
-      language: "en",
-      text,
-    },
-    {},
-  );
+  const speech = await voiceNarrator(voiceBag(runStorage), voice, "en").speak(WORDS, text);
   const bytes = new Uint8Array(speech.samples.buffer, speech.samples.byteOffset, speech.samples.byteLength);
   return {
     sha256: createHash("sha256").update(bytes).digest("hex"),

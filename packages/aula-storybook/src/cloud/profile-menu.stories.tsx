@@ -1,6 +1,6 @@
 // The profile menu of the top bar (Kumo's DropdownMenu), in both states of code mode: who is
-// signed in, the Code mode switch, About and Sign out. About opens its dialog: with the commit of a
-// release, and with no commit (a local build).
+// signed in, the Code mode switch, About and Sign out. About opens its dialog, with the commit
+// of the build.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { screen } from "storybook/test";
 
@@ -63,8 +63,3 @@ const openAbout: Story["play"] = async ({ canvas, userEvent }) => {
 };
 
 export const About: Story = { play: openAbout };
-
-export const AboutWithoutCommit: Story = {
-  args: { data: { ...data, about: { ...data.about, commit: null } } },
-  play: openAbout,
-};

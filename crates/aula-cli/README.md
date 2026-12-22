@@ -17,14 +17,15 @@ files:
 `aula install` starts the package manager and makes links, which JavaScript cannot do here: this crate
 does the plan of [`aula-install`](../aula-install).
 
-It also does the parts of `aula dev` that need the system: the HTTP server, the watch of the folders,
-and the signals. The first SIGINT or SIGTERM ends `aula dev` in order, and the next one ends the program
-at once.
-
 `aula export` starts the `ffmpeg` on `PATH`. The program has no ffmpeg in it.
 
 `aula --commit` prints the hash of the commit that the program is made from. It is the only argument
 that this crate reads.
+
+### System
+
+The program is for Linux on x64, and for Windows in WSL. It runs on each distribution: it is static, with
+musl in it. `packages/dev-scripts/pack-program.sh` builds the program of a release.
 
 ### Limits
 
@@ -36,15 +37,14 @@ WebAssembly memories have no limit, as in Node.
 
 ```sh
 pnpm install
-pnpm build:bare                  # writes crates/aula-cli/dist: the files of the release
-cargo build --release -p aula-cli
+pnpm build:aula                  # makes target/aula
 ```
 
-After a change to the JavaScript, the WebAssembly or the player, run the last two commands again. The
-build stops when `dist` is not there, or when git does not give the commit.
+It writes the files of the release into `crates/aula-cli/dist` (`pnpm build:bare`), and then it builds
+this crate. The build of the crate stops when `dist` is not there, or when git does not give the commit.
 
-`pnpm test build-host` makes the files and runs the tests: they compare each command with the Node
-CLI, and run the tests of the CLI that start it (the tag `program` of Vitest) with this program. No
-test uses the internet.
+`pnpm test build-host` runs the tests of `aula-build`. The tests of the commands (the tag `program` of
+Vitest, `packages/aula-cli/test/program/`) start `target/aula`: run `pnpm build:aula` first. No test
+uses the internet.
 
 <!-- cargo-rdme end -->

@@ -1,14 +1,12 @@
 // The files that the page loads from aula's hosts on a site with no copy (#956): aula-voice's
 // weight files (the hosts of the engine's catalog), the stems and the Phonon files. The web tests
-// never download from the internet (#1530): `aula dev` serves those files from the CLI's asset
-// cache, and each site of the tests is built with `aula build --copy-cdn` (build-sites.ts), so
-// it serves them from its own `aula-cdn/`. Both fill the asset cache with the product's
+// never download from the internet (#1530): each site of the tests is built with
+// `aula build --copy-cdn` (build-sites.ts), so it serves them from its own `aula-cdn/`. The build fills the asset cache with the product's
 // download, and the page loads each file with its own code.
-
-import { readFile } from "node:fs/promises";
 
 import type { Capabilities } from "@beff/diy";
 import {
+  importTex,
   catalogLanguage,
   catalogVoice,
   getEngine,
@@ -16,10 +14,10 @@ import {
   memoryStorage,
   type RunStorageCapability,
 } from "aula-engine";
-import { packagedFiles, requireTex } from "aula-engine/node";
+import { diskFiles } from "aula-engine/test";
 import { videoRun } from "../aula/src/run-engine.ts";
 
-/** Where a site with copies and `aula dev` serve `file`, from the site root (`site-paths` of the
+/** Where a site with copies serves `file`, from the site root (`site-paths` of the
  * engine): `aula-cdn/<key>`. */
 async function siteUrlOf(capabilities: Capabilities<RunStorageCapability>, file: PinnedFile): Promise<string> {
   const options = { series: [], hosted: [file], localAssets: true };
@@ -31,11 +29,11 @@ async function siteUrlOf(capabilities: Capabilities<RunStorageCapability>, file:
 const bag = {
   runStorage: memoryStorage(),
   assets: {
-    ...packagedFiles((url) => readFile(url)),
+    ...diskFiles,
     hosted: (file: PinnedFile) =>
       Promise.resolve({ _tag: "Left" as const, left: `no hosted file in this test (${file.name})` }),
   },
-  tex: { sync: requireTex },
+  tex: importTex,
 };
 await using _run = await videoRun(bag);
 
@@ -50,7 +48,7 @@ const englishWeights = catalogVoice(CATALOG, catalogLanguage(CATALOG, "en").defa
 if (englishWeights == null) throw new Error("the English default voice has no weight file");
 export const ENGLISH_WEIGHTS = englishWeights;
 
-/** The path of aula-voice's weight file on a site or on `aula dev`, from the site root. */
+/** The path of aula-voice's weight file on a site, from the site root. */
 export const SITE_WEIGHTS = await siteUrlOf(bag, ENGLISH_WEIGHTS);
 
 const SITE_URLS = new Map<string, string>([[ENGLISH_WEIGHTS.sha256, SITE_WEIGHTS]]);
@@ -58,14 +56,14 @@ for (const voice of CATALOG.voices) {
   for (const file of voice.files) SITE_URLS.set(file.sha256, await siteUrlOf(bag, file));
 }
 
-/** Where a site with copies and `aula dev` serve `file`, from the site root. */
+/** Where a site with copies serves `file`, from the site root. */
 export function siteUrl(file: PinnedFile): string {
   const url = SITE_URLS.get(file.sha256);
   if (url == null) throw new Error(`no place for ${file.name}`);
   return url;
 }
 
-/** Whether `url` is aula-voice's weight file of a site or of `aula dev`. */
+/** Whether `url` is aula-voice's weight file of a site. */
 export const isSiteWeights = (url: string): boolean => new URL(url).pathname.endsWith(`/${SITE_WEIGHTS}`);
 
 /** Whether `url` is on a host of aula, outside the site. */

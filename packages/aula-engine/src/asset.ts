@@ -7,8 +7,7 @@
 // file, in a video and in a kit. Each module loader of aula has one rule for an import of a file
 // with an extension of `ASSET_EXTENSIONS`: its module is `assetModule`, whose default export is an
 // `Asset`, the file as the loader names it (the name of a stack frame of that file). The loaders
-// are the hooks of the CLI in Node (`aula check`, `preview`, `export`), the plugin of the bundler
-// (`aula dev`, `aula build`), and the plugin of the tests. The same functions give their errors: a
+// are the plugin of the bundler and the plugin of the tests. The same functions give their errors: a
 // file that is not there (`missingFile`) and a file that is neither a module nor an asset
 // (`unknownFile`), at the line of the import.
 //
@@ -18,7 +17,7 @@
 
 import type { Capabilities } from "@beff/diy";
 
-import { AulaError, fault } from "./errors.ts";
+import { fault } from "./errors.ts";
 import { getEngine } from "./load.ts";
 import type { RunStorageCapability } from "./run-storage.ts";
 import type { Diagnostic, Location } from "./generated/interfaces/aula-engine-types.js";
@@ -31,8 +30,8 @@ const MARK = "aula.asset";
 /** A file of the video or of a kit: the default export of an import of the file (`import logo
  * from "./brand/logo.svg"`). `m.Image`, `embed` and the fonts of a theme take it. */
 export interface Asset {
-  /** The file, as the module loader names it: an absolute path in Node, a path from the root of
-   * the bundle in the web app. */
+  /** The file, as the module loader names it: an absolute path in a command, a path from the
+   * root of the bundle in the web app. */
   readonly file: string;
 }
 
@@ -108,33 +107,6 @@ export function unknownFile(specifier: string): ImportProblem {
     message: `${JSON.stringify(specifier)} is not a module or a file that aula loads`,
     hint: `import a module (${MODULE_EXTENSIONS.map((e) => `.${e}`).join(", ")}) or a file with one of these extensions: ${ASSET_EXTENSIONS.join(", ")}`,
   };
-}
-
-/** The place of the import of `specifier` in the module text `source`: the first line that has
- * the specifier in quotes (line and column from 1), or undefined. */
-function importAt(source: string, specifier: string): { line: number; col: number } | undefined | null {
-  for (const [index, line] of source.split("\n").entries()) {
-    const col = Math.max(line.indexOf(`"${specifier}"`), line.indexOf(`'${specifier}'`));
-    if (col >= 0) return { line: index + 1, col: col + 1 };
-  }
-  return undefined;
-}
-
-/** The error of the import of `specifier` in the module `importer` (a file as the stack frames
- * name it), whose text is `source`: at the line of the import, for a module loader to throw. */
-export function importError(
-  problem: ImportProblem,
-  importer: string,
-  source: string | undefined | null,
-  specifier: string,
-): AulaError {
-  const { code, message, hint } = problem;
-  const place = source == null ? undefined : importAt(source, specifier);
-  return new AulaError({ severity: "error", code, message, hint, stack: [], related: [] }, undefined, {
-    file: importer,
-    line: place?.line ?? 1,
-    col: place?.col ?? 1,
-  });
 }
 
 /** What takes a file: `m.Image`, the clip of an `embed`, the `image` of an `embed`, or a font of

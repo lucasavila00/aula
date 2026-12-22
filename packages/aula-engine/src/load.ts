@@ -9,7 +9,6 @@ import type { Capabilities } from "@beff/diy";
 
 import { instantiate } from "./generated/aula.js";
 import type * as EngineExports from "./generated/interfaces/aula-engine-engine.js";
-import type * as InstallExports from "./generated/interfaces/aula-engine-install.js";
 import type * as MusicExports from "./generated/interfaces/aula-engine-music.js";
 import type * as SiteExports from "./generated/interfaces/aula-engine-site.js";
 import type * as TtsExports from "./generated/interfaces/aula-engine-tts.js";
@@ -17,7 +16,7 @@ import * as host from "./host.ts";
 import { CORE, G2P_DATA } from "./capability.ts";
 import { diagnosticErrors } from "./engine-errors.ts";
 import { AulaError, fault } from "./errors.ts";
-import { browserFiles, nodeFiles, type EngineFileHost, type EngineFs, type AssetsCapability } from "./files.ts";
+import { browserFiles, type AssetsCapability, type EngineFiles } from "./files.ts";
 import type { Diagnostic, NarrationLanguage } from "./generated/interfaces/aula-engine-types.js";
 import { once, type RunStorageCapability } from "./run-storage.ts";
 
@@ -27,8 +26,8 @@ type Root = Awaited<ReturnType<typeof instantiate>>;
 export interface CoreModule {
   // The fields of the wasm module are the generated glue's business; aula only passes it on.
 }
-/** The part of the WebAssembly API that the load uses: the lib of this package (es2024, Node)
- * has no WebAssembly types, and it runs in Node and in the browser. */
+/** The part of the WebAssembly API that the load uses: the lib of this package (es2024)
+ * has no WebAssembly types. */
 declare const WebAssembly: {
   instantiate(module: CoreModule, imports?: Record<string, unknown> | null | undefined): Promise<CoreInstance>;
   Memory: abstract new (...args: never[]) => CoreMemory;
@@ -45,15 +44,13 @@ interface CoreMemory {
 }
 
 /** The engine component: its functions (`engine`), the narrator's inference engine (`tts`,
- * crates/aula-voice-tts), the music bed (`music`, crates/aula-stage/src/music.rs), the paths
- * of a site (`site`, the crate of the site paths) and the plan of `aula install` (`install`,
- * crates/aula-install). Each client is a new instance: two clients share no state. */
+ * crates/aula-voice-tts), the music bed (`music`, crates/aula-stage/src/music.rs) and
+ * the paths of a site (`site`, the crate of the site paths). Each client is a new instance: two clients share no state. */
 export interface EngineClient {
   readonly engine: typeof EngineExports;
   readonly tts: typeof TtsExports;
   readonly music: typeof MusicExports;
   readonly site: typeof SiteExports;
-  readonly install: typeof InstallExports;
   /** True when `value` is the error of the `diagnostic` that a WIT `result` of this engine
    * returned: each call of the engine throws that diagnostic as an AulaError. */
   isEngineError(value: unknown): value is Error & { readonly diagnostic: Diagnostic };
@@ -63,18 +60,16 @@ export interface EngineClient {
   memoryBytes(): number;
 }
 
-/** The capabilities that load the engine: its files, and, when its bag has them, the synchronous
- * file operations of `capabilities.fs` for its `files` import. A bag with no `fs` (a browser, a
- * test that reads no file) gets the browser's `files` import, whose calls return errors. */
+/** The capabilities that load the engine: its own files, and, in the bag of the program, `engineFiles`
+ * for its `files` import. A browser has none: its `files` import only returns errors. */
 type EngineCapabilities = Capabilities<AssetsCapability | RunStorageCapability>;
 
-/** Whether a capability bag has a file system: `fs` (a `FsCapability` or `EngineFsCapability`) is
- * not in every bag (a browser or a test that reads no file has none). */
-// diy-ignore-next-line -- checks the optional fs capability outside the declared union
-function hasEngineFs(capabilities: EngineCapabilities): capabilities is EngineCapabilities & {
-  readonly fs?: EngineFs | null | undefined;
+/** Whether the bag has the files of the engine: only that of the program has. */
+// diy-ignore-next-line -- checks the optional engineFiles capability outside the declared union
+function hasEngineFiles(capabilities: EngineCapabilities): capabilities is EngineCapabilities & {
+  readonly engineFiles: EngineFiles;
 } {
-  return "fs" in capabilities;
+  return "engineFiles" in capabilities;
 }
 
 /** The compiled core modules of the engine, by the `href` of each file (`getEngineModulesMemoized`). A
@@ -83,14 +78,9 @@ function hasEngineFs(capabilities: EngineCapabilities): capabilities is EngineCa
 export type EngineModules = Readonly<Record<string, unknown>>;
 
 /** A new instance of the engine from its compiled core modules (`getEngineModulesMemoized`) and its
- * `files` import (none: the browser's). It keeps no state outside the client.
+ * `files` import. It keeps no state outside the client.
  */
-export async function engineClient(
-  modules: EngineModules,
-  files?: EngineFileHost | EngineFs | null | undefined,
-): Promise<EngineClient> {
-  const source = files ?? browserFiles;
-  const fileHost: EngineFileHost = typeof source === "object" && "read" in source ? source : nodeFiles(source);
+export async function engineClient(modules: EngineModules, files: EngineFiles): Promise<EngineClient> {
   const memories = new Set<CoreMemory>();
   const coreModule = (name: string): CoreModule => {
     const module = modules[CORE[name]?.href ?? name];
@@ -102,7 +92,7 @@ export async function engineClient(
   const root: Root = await Promise.resolve(
     instantiate(
       async (path) => coreModule(path),
-      { "aula:engine/files": fileHost, "aula:engine/host": host, "aula:engine/types": {} },
+      { "aula:engine/files": files, "aula:engine/host": host, "aula:engine/types": {} },
       async (module: CoreModule, imports?: Record<string, unknown> | null | undefined) => {
         const instance = await WebAssembly.instantiate(module, imports);
         for (const value of Object.values<unknown>(instance.exports)) {
@@ -119,7 +109,6 @@ export async function engineClient(
     tts: surface(root.tts),
     music: surface(root.music),
     site: surface(root.site),
-    install: surface(root.install),
     isEngineError: (value): value is AulaError => value instanceof AulaError && thrown.has(value),
     memoryBytes: () => {
       let sum = 0;
@@ -155,8 +144,8 @@ export function getEngineModulesMemoized(capabilities: EngineCapabilities): Prom
 export function getEngineMemoized(capabilities: EngineCapabilities): Promise<EngineClient> {
   return once(capabilities, "engine", async () => {
     const modules = await getEngineModulesMemoized(capabilities);
-    const fs = hasEngineFs(capabilities) ? capabilities.fs : undefined;
-    const client = await engineClient(modules, fs == null ? browserFiles : nodeFiles(fs));
+    const files = hasEngineFiles(capabilities) ? capabilities.engineFiles : browserFiles;
+    const client = await engineClient(modules, files);
     capabilities.runStorage.set("engine:loaded", client);
     return client;
   });

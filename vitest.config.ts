@@ -4,7 +4,7 @@ import { relative } from "node:path";
 import { defineConfig, type Plugin, type TestProjectInlineConfiguration, type ViteUserConfig } from "vitest/config";
 import { BaseSequencer, type TestSpecification } from "vitest/node";
 
-import { aulaFiles } from "./packages/aula/src/node.ts";
+import { assetModule, isAssetFile } from "./packages/aula-engine/src/asset.ts";
 
 /** In CI the runner has 4 cores and the main process does no test work: Vitest's default leaves
  * one core idle (`availableParallelism() - 1`), which makes the CPU-bound files a quarter slower.
@@ -41,7 +41,7 @@ class SlowestFirstSequencer extends BaseSequencer {
 // (oxlint.config.ts): tests pass plain fake DIY capabilities.
 //
 // Three projects. "node": every test in Node; a test that runs the authoring API opens its own
-// aula run (`await using run = await videoRun(await nodeEngine())`). "dom": the
+// aula run (`await using run = await videoRun(await pageEngine())`). "dom": the
 // render tests of the app (`*.dom.test.ts`, #1049) in happy-dom, a DOM with no browser; they do
 // not use the engine, so they do not load it. "narration": the long tests that run the voice
 // model. `pnpm test vitest` runs the three projects in one run, so the long narration files share
@@ -50,12 +50,9 @@ class SlowestFirstSequencer extends BaseSequencer {
 // from a project.
 const DOM_TESTS = ["packages/*/**/*.dom.test.ts", "packages/*/**/*.dom.test.tsx"];
 const NARRATION_TESTS = [
-  "packages/aula-cli/test/check-pool.test.ts",
-  "packages/dev-scripts/test/same-times.test.ts",
   "packages/dev-scripts/test/estimate-rate.test.ts",
   "packages/dev-scripts/test/music-level.test.ts",
   "packages/dev-scripts/test/true-peak.test.ts",
-  "packages/dev-scripts/test/cue-pool.test.ts",
   "packages/dev-scripts/test/phonon.test.ts",
   "packages/dev-scripts/test/sound-margins.test.ts",
 ];
@@ -71,6 +68,19 @@ function rawText(): Plugin {
     load(id) {
       const [file, query] = id.split("?");
       return query === "raw" && file != null ? `export default ${JSON.stringify(readFileSync(file, "utf8"))};` : null;
+    },
+  };
+}
+
+/** An import of a file that a scene loads (`import logo from "./logo.svg"`) is its `Asset`, as in the
+ * bundles of the videos (`assetModule`). */
+function aulaFiles(): Plugin {
+  return {
+    name: "aula-files",
+    enforce: "pre",
+    load(id) {
+      const file = id.split("?")[0] ?? id;
+      return isAssetFile(file) ? assetModule(file) : null;
     },
   };
 }
@@ -107,22 +117,16 @@ export function testsIn(folder?: string): ViteUserConfig {
   if (narration.length > 0) {
     projects.push({ extends: true, test: { ...CI_WORKERS, name: "narration", include: narration } });
   }
-  if (only == null) {
-    // The example kit, with its own config: the one of a user's kit (reference/kits.md of aula-method, "Tests").
-    projects.push({
-      extends: "examples/example-kit/vitest.config.ts",
-      test: { ...CI_WORKERS, name: "kit", root: "examples/example-kit", isolate: false },
-    });
-  }
   return defineConfig({
     // The workspace root, also when Vitest runs in a package folder.
     root: import.meta.dirname,
-    // An import of a file that a scene loads (`import logo from "./logo.svg"`) is its `Asset`, as in
-    // a kit's Vitest (`@beff/aula/node`): a test imports a chapter as the CLI does.
     plugins: [rawText(), aulaFiles()],
     test: {
       exclude: EXCLUDE,
-      tags: [{ name: "program", description: "Starts aula as a program (packages/aula-cli/test/program.ts)." }],
+      tags: [
+        { name: "program", description: "Starts aula as a program (packages/aula-cli/test/program.ts)." },
+        { name: "rust", description: "Runs a binary of crates/ with cargo (packages/dev-scripts/test/draw-frames.ts)." },
+      ],
       // A test or a hook that hangs fails with its name in the log. A slow test sets its own, larger
       // timeout.
       testTimeout: 5_000,
@@ -130,7 +134,7 @@ export function testsIn(folder?: string): ViteUserConfig {
       teardownTimeout: 10_000,
       // Each worker keeps its modules from file to file (Vitest's "Improving Performance" guide):
       // the engine, the G2P data and MathJax load one time for each worker, not for each file
-      // (`nodeEngine()` of `@beff/aula/node`; the first formula loads MathJax).
+      // (`pageEngine()` of `aula-engine/test`).
       isolate: false,
       sequence: { sequencer: SlowestFirstSequencer },
       projects,

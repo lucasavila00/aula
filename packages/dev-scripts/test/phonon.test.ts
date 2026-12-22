@@ -1,4 +1,4 @@
-// The Phonon voices in Node (#934): the narrator of the CLI on the voice phonon/maeve. It gets the
+// The Phonon voices (#934): the narrator of the CLI on the voice phonon/maeve. It gets the
 // files as the CLI does (assets.ts: the asset cache, downloaded on first use). It runs the model. `pnpm test` runs it with the narration tests.
 
 import { createHash } from "node:crypto";
@@ -34,10 +34,10 @@ import { beforeAll, expect, test } from "vitest";
 import { voiceNarrator } from "aula-voice";
 import { PHONON_SECOND_VOICE, PHONON_TEST_VOICE, sharedStorage, voiceBag } from "../assets.ts";
 import { lazy, resolvedVideo } from "./test-inputs.ts";
-import { nodeEngine } from "@beff/aula/node";
+import { pageEngine } from "aula-engine/test";
 
 /** The root bag of the tests. */
-const tested = await nodeEngine();
+const tested = await pageEngine();
 
 /** The SHA-256 of the samples of `x`. */
 const hash = (x: Float32Array): string => createHash("sha256").update(new Uint8Array(x.buffer)).digest("hex");
@@ -65,7 +65,7 @@ beforeAll(async () => {
 
 /** The bytes of a file of the voice of the tests, from the asset cache (`assets.hosted`). */
 const file = async (index: number): Promise<Uint8Array> => {
-  const catalog = await getCatalogMemoized(await nodeEngine());
+  const catalog = await getCatalogMemoized(await pageEngine());
   const pinned = catalogVoice(catalog, PHONON_TEST_VOICE).files[index];
   if (!pinned) throw new Error(`the voice has no file ${String(index)}`);
   await using runStorage = memoryStorage();
@@ -78,8 +78,8 @@ test(
   "the runtime speaks a sentence of SENTENCE_WORDS of the longest words in one piece",
   { timeout: 300_000 },
   async () => {
-    await using _run = await videoRun(await nodeEngine());
-    const SENTENCE_WORDS = (await getCatalogMemoized(await nodeEngine())).sentenceWords;
+    await using _run = await videoRun(await pageEngine());
+    const SENTENCE_WORDS = (await getCatalogMemoized(await pageEngine())).sentenceWords;
     const [weights, tokenizer, config, voice] = await Promise.all([0, 1, 2, 3].map(file));
     if (!weights || !tokenizer || !config || !voice) throw new Error("a file is missing");
     const model = await runtime.Model.load(weights, tokenizer, config, "q8", "en", "default", [], "cpu");
@@ -95,7 +95,7 @@ test(
   "a cue of three sentences gets each word start within 120 ms of a forced aligner",
   { timeout: 600_000 },
   async () => {
-    await using _run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await pageEngine());
     const words = LONG.split(" ");
     const sentences = [0, 19, 30];
     const speech = await voiceNarrator(voiceBag(sharedStorage), PHONON_TEST_VOICE, "en").speak(words, {
@@ -139,7 +139,7 @@ const cueOf = async (item: TimelineItem, lexicon: Lexicon) => {
 // A reading has a say for every provider and phonemes for aula (#1132): the voices of aula speak
 // the phonemes, and the voices of Phonon the say.
 test("each voice speaks the reading of the lexicon for its provider", { timeout: 600_000 }, async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   const lexicon: Lexicon = { Felix: { say: "Fee-lix", phonemes: { aula: "fˈilɪks" } } };
   const both = await cueOf(say`Felix runs.`, lexicon);
   const written = await cueOf(say`Felix runs.`, {});
@@ -162,8 +162,8 @@ test(
   "the narrators of one worker speak Maeve, then Hugh, with one runtime and one model",
   { timeout: 600_000 },
   async () => {
-    await using _run = await videoRun(await nodeEngine());
-    const catalog = await getCatalogMemoized(await nodeEngine());
+    await using _run = await videoRun(await pageEngine());
+    const catalog = await getCatalogMemoized(await pageEngine());
     const filesOf = (voice: string) => catalogVoice(catalog, voice).files;
     await using runStorage = memoryStorage();
     const base = voiceBag(runStorage);

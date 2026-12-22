@@ -11,7 +11,7 @@ use crate::bindings::aula::engine::types::Diagnostic;
 const CHECK_EVERY: f64 = 24.0 * 60.0 * 60.0 * 1000.0;
 
 /// The commands that print the out-of-date notice (#1651).
-const NOTICES: [&str; 6] = ["check", "timeline", "preview", "export", "build", "dev"];
+const NOTICES: [&str; 5] = ["check", "timeline", "preview", "export", "build"];
 
 /// The error of a cache file with no stable code.
 fn failure(message: String) -> Diagnostic {

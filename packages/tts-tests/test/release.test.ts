@@ -58,7 +58,7 @@ import {
   type ModelFile,
   speakCue,
 } from "aula-voice";
-import { hostedBytes, hostedFiles } from "aula-voice/node";
+import { hostedBytes, hostedFiles } from "aula-voice/program";
 import * as ort from "onnxruntime-web";
 import { videoRun } from "@beff/aula";
 import { expect, test } from "vitest";
@@ -68,11 +68,11 @@ import { LOG_MEL_GATES, logMelDifference } from "../src/mel.ts";
 import { ASSETS, sharedStorage, voiceBag } from "../../dev-scripts/assets.ts";
 import { AULA_VOICE_ONNX, AULA_VOICE_ONNX_ES, AULA_VOICE_ONNX_PT, releaseFile } from "../src/release-files.ts";
 import { load, options } from "../src/narrator.ts";
-import { nodeEngine } from "@beff/aula/node";
+import { pageEngine } from "aula-engine/test";
 import { catalogLanguage, catalogVoice, getEngine, getCatalogMemoized } from "aula-engine";
 
 /** The root bag of the tests. */
-const tested = await nodeEngine();
+const tested = await pageEngine();
 
 /** Real cues: a heading, and paragraphs with numbers and a question; the last one is
  * longer than one model call. */
@@ -157,7 +157,7 @@ test(
   "the weight files are the releases' models: the float32 file gives ONNX Runtime's output, the hosted file passes the gates",
   { timeout: 900_000 },
   async () => {
-    await using _run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await pageEngine());
     const cases = [
       {
         name: "en",

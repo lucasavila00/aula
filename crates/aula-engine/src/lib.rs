@@ -13,7 +13,6 @@ mod command;
 mod convert;
 mod cues;
 mod files;
-mod install;
 mod lexicon;
 mod mobject;
 mod music;
@@ -1183,9 +1182,6 @@ impl Guest for Component {
         aula_mobject::geometry::label_point(&rings, precision)
             .map(point)
             .map_err(|e| crate::convert::err_code(format!("{l}: {e}"), None, "bad-argument"))
-    }
-    fn real_roots(coefficients: Vec<f64>) -> Vec<f64> {
-        aula_mobject::path::real_roots(&coefficients)
     }
     fn markup(text: String) -> Result<MarkedText, Diagnostic> {
         let m = aula_mobject::markup::markup(&text).map_err(|e| {
@@ -2855,12 +2851,6 @@ impl Guest for Component {
     fn words(text: String) -> Vec<String> {
         text::words(&text)
     }
-    fn paragraph_at(t: bindings::aula::engine::types::ChapterText, line: u32) -> Option<u32> {
-        convert::chapter_text(t).paragraph_at(line).map(|i| i as u32)
-    }
-    fn render_diagnostic(d: Diagnostic) -> String {
-        convert::from_wit(d).render()
-    }
     fn render_diagnostics(findings: Vec<Diagnostic>) -> String {
         check::render_diagnostics_text(&findings)
     }
@@ -2908,9 +2898,6 @@ impl Guest for Component {
     ) -> Result<bindings::exports::aula::engine::engine::CheckedVideo, Diagnostic> {
         check::video_check(chapters, options)
     }
-    fn check_findings(v: bindings::exports::aula::engine::engine::CheckedVideo) -> Vec<Diagnostic> {
-        check::findings(&v)
-    }
     fn static_chapters(
         graph: bindings::exports::aula::engine::engine::BundleGraph,
         videos: Vec<bindings::exports::aula::engine::engine::BundleVideo>,
@@ -2947,15 +2934,6 @@ impl Guest for Component {
     ) -> Diagnostic {
         check::cue_no_spoken(&cue, chapter)
     }
-    fn check_report(report: bindings::exports::aula::engine::engine::CheckReportInput) -> String {
-        check::check_report(
-            &report.label,
-            &report.videos,
-            report.skipped,
-            &report.series,
-            report.site,
-        )
-    }
     fn word_notes(
         language: crate::bindings::aula::engine::types::NarrationLanguage,
         script: Vec<Vec<bindings::exports::aula::engine::engine::ScriptCue>>,
@@ -2963,9 +2941,6 @@ impl Guest for Component {
         unclear: Vec<Vec<Vec<bindings::exports::aula::engine::engine::UnclearWord>>>,
     ) -> Vec<bindings::exports::aula::engine::engine::WordNote> {
         check::check_notes(language, script, scope, unclear)
-    }
-    fn check_json(v: bindings::exports::aula::engine::engine::CheckedVideo) -> String {
-        check::check_json(&v)
     }
     fn check_error_json(name: String, findings: Vec<Diagnostic>) -> String {
         check::check_error_json(name, findings)

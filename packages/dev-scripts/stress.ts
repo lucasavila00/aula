@@ -1,23 +1,21 @@
-// `pnpm bench:stress [<case>...]`: the stress bench. It runs the cases of stress-cases.ts in the
-// WebAssembly engine, each at its sizes and lengths, one Node process for each point, and judges
-// each case (stress-verdict.ts). It runs every point also after a failure, and exits with 1 when a
-// case failed. It writes a Markdown table to stdout and to $GITHUB_STEP_SUMMARY, and the data to
+// `pnpm bench:stress [<case>...]`: the stress bench. It runs `aula preview` on the cases of
+// stress-cases.ts, each at its sizes and lengths, one command and one repository for each point, and
+// judges each case (stress-verdict.ts). It runs every point also after a failure, and exits with 1
+// when a case failed. It writes a Markdown table to stdout and to $GITHUB_STEP_SUMMARY, and the data to
 // `.cache/stress/stress.json` and `.cache/stress/stress.md`. The workflow
-// `.github/workflows/stress.yml` runs it by hand only.
-//
-//   node stress.ts point <case|baseline> <n> <t> [above]
-//       one point, in this process: one JSON line on stdout. A failure that is not a
-//       diagnostic stops the process: the runner reads its exit and its stderr.
+// `.github/workflows/stress.yml` runs it by hand only. It reads the memory of the command from
+// `/proc`, so it runs only on Linux.
 import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { readFileSync } from "node:fs";
 import * as fs from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { videoRun } from "@beff/aula";
-import { nodeEngine } from "@beff/aula/node";
-import { getEngine } from "aula-engine";
-import { getRendererMemoized } from "../aula-cli/src/renderer.ts";
-import { type Built, CASES, type StressCase, baseline, caseNamed, draw } from "./stress-cases.ts";
+import { PROGRAM } from "../aula-cli/scripts/program-file.ts";
+import { BASELINE, CASES, type StressCase } from "./stress-cases.ts";
+import { writeStress } from "./stress-repository.ts";
 import {
   BUDGET,
   type Outcome,
@@ -32,30 +30,22 @@ import {
 } from "./stress-verdict.ts";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
-const SELF = fileURLToPath(import.meta.url);
 const OUT = path.join(root, ".cache/stress");
 /** The longest time of one point. */
 const TIMEOUT_SECONDS = 180;
 
-/** What a point process writes: its outcome and measures (the engine memory not yet less the
- * baseline). */
+/** The case named `name`. */
+const caseNamed = (name: string): StressCase => {
+  const found = CASES.find((one) => one.name === name);
+  if (found == null) throw new Error(`no stress case ${name}: the cases are ${CASES.map((c) => c.name).join(", ")}`);
+  return found;
+};
+
+/** A command that ran: its outcome, its peak memory in bytes and its seconds. */
 interface Measured {
   readonly outcome: Outcome;
-  readonly memory?: number | null | undefined;
-  readonly scene?: number | null | undefined;
-  readonly seconds?: number | null | undefined;
-  readonly stills?: number | null | undefined;
-  readonly rss?: number | null | undefined;
-}
-
-/** A wasm trap or a stack overflow, from the text of an error. */
-const TRAP =
-  /wasm trap|RuntimeError|memory access out of bounds|unreachable|cannot enter component instance|call stack|out of memory/i;
-
-/** The outcome of the error diagnostic `message` with code `code`. */
-function outcomeOf(code: string, message: string): Outcome {
-  if (code === "unreachable" || code === "range-error" || TRAP.test(message)) return { kind: "trap", message };
-  return { kind: "diagnostic", message };
+  readonly memory: number;
+  readonly seconds: number;
 }
 
 /** The expectations of `c` for the verdict. */
@@ -63,84 +53,57 @@ const expectedOf = (c: StressCase) => ({
   sizes: c.sizes,
   lengths: c.lengths,
   order: c.order,
-  sceneBudget: c.sceneBudget,
   limit: c.limit?.message,
   above: c.limit == null ? undefined : { n: c.limit.n, t: c.limit.t },
 });
 
-/** Runs one point in this process and writes its JSON line. */
-async function point(name: string, n: number, t: number, above: boolean): Promise<void> {
-  const c = caseNamed(name);
-  let stills = 0;
-  const bag = await nodeEngine();
-  const render = await getRendererMemoized(bag);
-  await using _opened = await videoRun(bag);
-  let built: Built;
-  if (name === "baseline") built = baseline();
-  else if (c == null) throw new Error(`no stress case ${name}`);
-  else built = above && c.limit?.build != null ? c.limit.build(n, t) : c.build(n, t);
-  const drawn = draw(
-    bag,
-    built,
-    t,
-    () => performance.now(),
-    (scene) => {
-      const start = performance.now();
-      const player = render.Player.load(scene);
-      const last = Math.max(player.frames() - 1, 0);
-      for (const frame of [0, Math.floor(last / 2), last]) {
-        using still = player.still(frame, true);
-        still.png();
-      }
-      stills += (performance.now() - start) / 1000;
-    },
+/** The peak memory of the process `pid` so far, in bytes: 0 when it has none (it ended). */
+const peakMemory = (pid: number): number => {
+  const status = readFileSync(`/proc/${String(pid)}/status`, "utf8");
+  return Number(/^VmHWM:\s+(\d+) kB$/m.exec(status)?.[1] ?? 0) * 1024;
+};
+
+/** Runs `aula preview` on the case `c` at `place`. */
+async function measure(c: StressCase, place: Place): Promise<Measured> {
+  await using folder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-stress-"));
+  const count = c.chapters === true ? place.n : 1;
+  await writeStress(
+    folder.path,
+    Array.from({ length: count }, () => ({ name: c.name, place })),
   );
-  const outcome: Outcome =
-    drawn.error == null ? { kind: "ok" } : outcomeOf(drawn.error.code ?? "", drawn.error.message);
-  const measured: Measured = {
-    outcome,
-    memory: getEngine(bag).memoryBytes(),
-    scene: Math.max(0, ...drawn.scenes),
-    seconds: drawn.seconds,
-    stills,
-    rss: process.resourceUsage().maxRSS * 1024,
-  };
-  process.stdout.write(`${JSON.stringify(measured)}\n`);
+  const start = performance.now();
+  const child = spawn(PROGRAM, ["preview", "out"], {
+    cwd: folder.path,
+    stdio: ["ignore", "pipe", "pipe"],
+    timeout: TIMEOUT_SECONDS * 1000,
+    killSignal: "SIGKILL",
+  });
+  let output = "";
+  child.stdout.setEncoding("utf8").on("data", (text: string) => (output += text));
+  child.stderr.setEncoding("utf8").on("data", (text: string) => (output += text));
+  let memory = 0;
+  // The process keeps its peak, so only the growth of the last 20 ms can be lost.
+  const timer = setInterval(() => {
+    if (child.pid != null && child.exitCode == null) memory = Math.max(memory, peakMemory(child.pid));
+  }, 20);
+  await once(child, "close");
+  clearInterval(timer);
+  const seconds = (performance.now() - start) / 1000;
+  return { outcome: outcomeOf(child.exitCode, child.signalCode, seconds, output), memory, seconds };
 }
 
-/** Runs one point in a new Node process: its measures, or the failure of the process. */
-function spawnPoint(name: string, place: Place): Promise<Measured> {
-  const args = [SELF, "point", name, String(place.n), String(place.t), ...(place.above ? ["above"] : [])];
-  return new Promise((resolve) => {
-    const child = spawn(process.execPath, args, { cwd: root, stdio: ["ignore", "pipe", "pipe"] });
-    let stdout = "";
-    let stderr = "";
-    let timedOut = false;
-    child.stdout.setEncoding("utf8").on("data", (d: string) => (stdout += d));
-    child.stderr.setEncoding("utf8").on("data", (d: string) => (stderr += d));
-    const timer = setTimeout(() => {
-      timedOut = true;
-      child.kill("SIGKILL");
-    }, TIMEOUT_SECONDS * 1000);
-    child.on("close", (code, signal) => {
-      clearTimeout(timer);
-      if (timedOut) return resolve({ outcome: { kind: "timeout" } });
-      const line = stdout.trim().split("\n").at(-1) ?? "";
-      if (code === 0 && line.startsWith("{")) {
-        // This script wrote the line in the child: it is read as its type.
-        const measured: Measured = JSON.parse(line);
-        return resolve(measured);
-      }
-      const message =
-        stderr
-          .trim()
-          .split("\n")
-          .find((l) => TRAP.test(l)) ?? lastLines(stderr);
-      const kind = TRAP.test(stderr) ? "trap" : "exit";
-      const why = signal == null ? `exit code ${String(code)}` : `signal ${signal}`;
-      resolve({ outcome: { kind, message: kind === "trap" ? message : `${why}: ${message}` } });
-    });
-  });
+/** The outcome of a command that ended with `code` or `signal` after `seconds`. */
+function outcomeOf(
+  code: number | null | undefined,
+  signal: string | null | undefined,
+  seconds: number,
+  output: string,
+): Outcome {
+  if (code === 0) return { kind: "ok" };
+  if (signal === "SIGKILL" && seconds >= TIMEOUT_SECONDS) return { kind: "timeout" };
+  const error = /error\[[^\]]+\]: .*/.exec(output)?.[0];
+  if (code === 1 && error != null) return { kind: "diagnostic", message: error };
+  return { kind: "exit", message: `${signal ?? `exit code ${String(code)}`}: ${lastLines(output)}` };
 }
 
 /** The last 2 lines of `text`, on one line. */
@@ -160,84 +123,62 @@ const order = (o: { value: number; judged: boolean } | undefined | null): string
   o == null ? "-" : `${o.value.toFixed(2)}${o.judged ? "" : " (small)"}`;
 
 /** The Markdown table of the run. */
-function table(baselineBytes: number, results: readonly CaseResult[]): string {
+function table(baseline: Measured, results: readonly CaseResult[]): string {
   const lines = [
-    `Engine memory is above \`baseline\` (${mib(baselineBytes)}). Budgets: engine memory ${mib(BUDGET.memory)}, renderChapter ${String(BUDGET.seconds)} s, scene bytes for each case.`,
+    `The memory and the time of \`aula preview\` are above \`${BASELINE}\` (${mib(baseline.memory)}, ${seconds(baseline.seconds)}). Budgets: ${mib(BUDGET.memory)}, ${String(BUDGET.seconds)} s.`,
     "",
-    "| Case | n | t | Result | Engine memory | Scene bytes | renderChapter | Stills | Process memory |",
-    "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+    "| Case | n | t | Result | Memory | Time |",
+    "| --- | --- | --- | --- | --- | --- |",
   ];
   for (const r of results) {
-    const c = caseNamed(r.name);
     for (const p of r.points) {
-      const failure = c == null ? undefined : pointFailure(p, expectedOf(c));
+      const failure = pointFailure(p, expectedOf(caseNamed(r.name)));
       const result = `${p.above ? "above limit: " : ""}${describe(p.outcome)}${failure == null ? "" : " **FAIL**"}`;
       lines.push(
-        `| ${r.name} | ${String(p.n)} | ${String(p.t)} | ${result.replaceAll("|", "\\|").replaceAll("\n", " ")} | ${cell(p.memory, mib)} | ${cell(p.scene, mib)} | ${cell(p.seconds, seconds)} | ${cell(p.stills, seconds)} | ${cell(p.rss, mib)} |`,
+        `| ${r.name} | ${String(p.n)} | ${String(p.t)} | ${result.replaceAll("|", "\\|").replaceAll("\n", " ")} | ${cell(p.memory, mib)} | ${cell(p.seconds, seconds)} |`,
       );
     }
   }
-  lines.push(
-    "",
-    "| Case | Memory order n / t | Scene order n / t | Time order n / t | Verdict |",
-    "| --- | --- | --- | --- | --- |",
-  );
+  lines.push("", "| Case | Memory order n / t | Time order n / t | Verdict |", "| --- | --- | --- | --- |");
   for (const r of results) {
     const v = r.verdict;
-    const both = (key: "memory" | "scene" | "seconds"): string => `${order(v.n[key])} / ${order(v.t?.[key])}`;
+    const both = (key: "memory" | "seconds"): string => `${order(v.n[key])} / ${order(v.t?.[key])}`;
     const pass = v.causes.length === 0 ? "pass" : `**FAIL**: ${v.causes.join("; ").replaceAll("|", "\\|")}`;
-    lines.push(`| ${r.name} | ${both("memory")} | ${both("scene")} | ${both("seconds")} | ${pass} |`);
+    lines.push(`| ${r.name} | ${both("memory")} | ${both("seconds")} | ${pass} |`);
   }
   return `${lines.join("\n")}\n`;
 }
 
 /** Runs the cases named `names` (all with none), and writes the table and the data. */
 async function run(names: readonly string[]): Promise<boolean> {
-  const unknown = names.filter((name) => caseNamed(name) == null);
-  if (unknown.length > 0) {
-    throw new Error(`no stress case ${unknown.join(", ")}: the cases are ${CASES.map((c) => c.name).join(", ")}`);
-  }
-  const cases = names.length === 0 ? CASES : CASES.filter((c) => names.includes(c.name));
-  console.log("baseline");
-  const base = await spawnPoint("baseline", { n: 0, t: 0, above: false });
-  if (base.outcome.kind !== "ok") throw new Error(`the baseline point failed: ${describe(base.outcome)}`);
-  const baselineBytes = base.memory ?? 0;
+  const cases = names.length === 0 ? CASES.filter((c) => c.name !== BASELINE) : names.map(caseNamed);
+  console.log(BASELINE);
+  const baseline = await measure(caseNamed(BASELINE), { n: 1, t: 0, above: false });
+  if (baseline.outcome.kind !== "ok") throw new Error(`the baseline point failed: ${describe(baseline.outcome)}`);
   const results: CaseResult[] = [];
   for (const c of cases) {
     const points: Point[] = [];
     for (const place of pointsOf(expectedOf(c))) {
-      const measured = await spawnPoint(c.name, place);
+      const measured = await measure(c, place);
       const p: Point = {
         ...place,
-        ...measured,
-        ...(measured.memory == null ? {} : { memory: Math.max(0, measured.memory - baselineBytes) }),
+        outcome: measured.outcome,
+        memory: Math.max(0, measured.memory - baseline.memory),
+        seconds: Math.max(0, measured.seconds - baseline.seconds),
       };
       points.push(p);
       console.log(`${c.name} (${String(p.n)}, ${String(p.t)})${p.above ? " above" : ""}: ${describe(p.outcome)}`);
     }
     results.push({ name: c.name, points, verdict: verdict(points, expectedOf(c)) });
   }
-  const markdown = table(baselineBytes, results);
+  const markdown = table(baseline, results);
   await fs.mkdir(OUT, { recursive: true });
   await fs.writeFile(path.join(OUT, "stress.md"), markdown);
-  await fs.writeFile(
-    path.join(OUT, "stress.json"),
-    `${JSON.stringify({ baseline: baselineBytes, cases: results }, null, 2)}\n`,
-  );
+  await fs.writeFile(path.join(OUT, "stress.json"), `${JSON.stringify({ baseline, cases: results }, null, 2)}\n`);
   console.log(`\n${markdown}`);
   const summary = process.env["GITHUB_STEP_SUMMARY"];
   if (summary != null) await fs.appendFile(summary, `## Stress\n\n${markdown}`);
   return results.every((r) => r.verdict.causes.length === 0);
 }
 
-const [first, ...rest] = process.argv.slice(2);
-if (first === "point") {
-  const [name, n, t, above] = rest;
-  if (name == null || n == null || t == null) {
-    throw new Error("usage: stress.ts point <case> <n> <t> [above]");
-  }
-  await point(name, Number(n), Number(t), above === "above");
-} else {
-  const passed = await run(first == null ? [] : [first, ...rest]);
-  process.exitCode = passed ? 0 : 1;
-}
+process.exitCode = (await run(process.argv.slice(2))) ? 0 : 1;

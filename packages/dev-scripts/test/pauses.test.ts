@@ -19,10 +19,10 @@ import { beforeAll, expect, test } from "vitest";
 import { narrateScript, voiceNarrator } from "aula-voice";
 import { PHONON_TEST_VOICE, sharedStorage, voiceBag } from "../assets.ts";
 import { lazy, resolvedVideo, spokenSamples } from "./test-inputs.ts";
-import { nodeEngine } from "@beff/aula/node";
+import { pageEngine } from "aula-engine/test";
 
 /** The root bag of the tests. */
-const tested = await nodeEngine();
+const tested = await pageEngine();
 
 beforeAll(async () => {
   const wasm = createRequire(import.meta.url).resolve("phonon-tts/wasm/phonon_tts_simd_bg.wasm");
@@ -91,7 +91,7 @@ test.each(["aula/george", PHONON_TEST_VOICE] as const)(
   "%s: the pauses that the viewer hears are the set pauses",
   { timeout: 600_000 },
   async (voice) => {
-    await using _run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await pageEngine());
     await using _lazies = Lazy.scope();
     const cues = await paragraphs();
     expect(cues.map((cue) => [cue.sentences.length, cue.sentencePause])).toEqual([

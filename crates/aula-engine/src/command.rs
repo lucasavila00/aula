@@ -1,5 +1,5 @@
 //! The command-line rules of the CLI: the plan of a command, the language option of
-//! `aula tokens`, the one version of the aula packages and the Node package paths. TypeScript
+//! `aula tokens`, the one version of the aula packages and the package paths. TypeScript
 //! only does the I/O and passes the values here.
 
 use aula_diagnostic as d;
@@ -146,7 +146,7 @@ pub(crate) fn package_path(path: &str) -> Option<PackageParts> {
     Some(PackageParts { prefix: prefix.to_string(), name, inside, folder })
 }
 
-/// The name of `file` as the host of Node gives it from `repository` (`host-file-name`).
+/// The name of `file` as the host over the disk gives it from `repository` (`host-file-name`).
 pub(crate) fn host_file_name(repository: &str, file: &str, glue: &[String]) -> HostName {
     let unnamed = |name| HostName { name, package: None };
     if !file.starts_with('/') || glue.iter().any(|g| file.starts_with(g)) {
@@ -175,15 +175,15 @@ mod tests {
         for command in ["check", "build", "preview", "export", "timeline"] {
             assert!(plan_command(command).narrates, "{command}");
         }
-        for command in ["install", "dev", "tokens"] {
+        for command in ["install", "tokens"] {
             assert!(!plan_command(command).narrates, "{command}");
         }
         assert!(!plan_command("install").checks_version);
-        for command in ["check", "build", "dev", "tokens", "preview", "export", "timeline"] {
+        for command in ["check", "build", "tokens", "preview", "export", "timeline"] {
             assert!(plan_command(command).checks_version, "{command}");
         }
         assert!(plan_command("build").checks_videos);
-        for command in ["check", "dev", "tokens", "install"] {
+        for command in ["check", "tokens", "install"] {
             assert!(!plan_command(command).checks_videos, "{command}");
         }
     }

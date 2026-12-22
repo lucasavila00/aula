@@ -16,11 +16,11 @@
 //   that plays at 1× (#1247). The processor still writes
 //   one sample of the timeline for each output sample, and the position moves `k` video seconds in
 //   each second: a sample of the timeline is `k / rate` video seconds. A new speed is a new
-//   generation, so a change of speed is a cross-fade at the position, as an edit, and a new
+//   generation, so a change of speed is a cross-fade at the position, as a new voice, and a new
 //   segment of the clock.
 // - The limit: the processor never plays a sample at or after the limit. A new spoken cue changes
 //   only the samples from its start, at or after the limit, so the page never changes a sample
-//   that the processor can play. An edit that changes a sample before the limit is a new
+//   that the processor can play. A new setting that changes a sample before the limit is a new
 //   generation of the timeline: the processor goes from the old generation to the new one with a
 //   cross-fade of `CROSS`, at the position where it plays.
 // - The transport: one gain moves to its target at a fixed slope (0 to 1 in `FADE`). A pause makes
@@ -39,7 +39,7 @@
 
 /** Seconds of a rise or a fall of the transport's gain: no click. */
 export const FADE = 0.01;
-/** Seconds of the cross-fade from one generation of the timeline to the next one (an edit). */
+/** Seconds of the cross-fade from one generation of the timeline to the next one (a new setting). */
 export const CROSS = 0.05;
 /** The name of the processor. */
 export const PROCESSOR = "aula-player";

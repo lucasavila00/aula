@@ -9,7 +9,7 @@ import { promisify } from "node:util";
 
 import { expect, type Locator } from "@playwright/test";
 import { CDN_FOLDER, CONTRACT_AULA } from "aula-cloud-core";
-import { faviconHref } from "aula-engine";
+import { faviconHref, type SiteList } from "aula-engine";
 
 import {
   APP,
@@ -27,14 +27,15 @@ import {
   appToken,
   CLIENT_SECRET,
   wranglerDev,
+  BAD_PROGRAM,
 } from "../cloud-setup.ts";
 import { wrongHashes } from "../../aula-cli/test/fixtures/hashed-names.ts";
-import { AULA, AULA_ARGS } from "../../aula-cli/test/program.ts";
+import { AULA } from "../../aula-cli/test/program.ts";
 import { expectPlayingVoice, press } from "../controls.ts";
 import { HOSTED_ORIGIN } from "../hosts.ts";
 import { plays } from "../host-page.ts";
 import { rpc, showInHost } from "../mcp-host.ts";
-import { manifestUrl } from "../site-names.ts";
+import { manifestUrl, siteListOf } from "../site-names.ts";
 import { FIXTURES_SITE } from "../sites.ts";
 
 // aula-cloud end to end, as a company runs it (../cloud-setup.ts): a copy of example/ of
@@ -187,10 +188,10 @@ async function servedNames(root: string, init: RequestInit): Promise<void> {
     return Buffer.from(await answer.arrayBuffer());
   };
   const list = /"list":"([^"]+)"/.exec((await read("")).toString("utf8"))?.[1] ?? "";
-  const { right }: SiteListRight = JSON.parse((await read(list)).toString("utf8"));
-  for (const page of right.paths.videos.flatMap((video) => video.views)) await read(page.href);
+  const siteList: SiteList = JSON.parse((await read(list)).toString("utf8"));
+  for (const page of siteList.paths.videos.flatMap((video) => video.views)) await read(page.href);
   const files = new Map<string, Buffer>();
-  for (const file of [list, ...right.files]) {
+  for (const file of [list, ...siteList.files]) {
     const bytes = await read(file);
     if (!/(^|\/)(index\.html|llms\.txt)$/.test(file)) files.set(file, bytes);
   }
@@ -204,11 +205,6 @@ async function servedNames(root: string, init: RequestInit): Promise<void> {
       }),
     ),
   );
-}
-
-/** The part of a site list that `servedNames` reads. */
-interface SiteListRight {
-  right: { files: string[]; paths: { videos: { views: { href: string }[] }[] } };
 }
 
 /** A token of `claims`, signed as the app signs one (token.ts of aula-cloud-worker). */
@@ -246,16 +242,26 @@ async function frameUrlOf(link: string, session: string): Promise<string> {
   return frame;
 }
 
-/** The title of a published video, from its bundle, with the signed-in `session`. */
-async function title(video: string, session: string): Promise<string> {
-  const frame = await frameUrlOf(published(video), session);
+/** The page of the frame of the video at `link`, with the signed-in `session`, and what reads a file of its
+ * site. */
+async function sitePage(
+  link: string,
+  session: string,
+): Promise<{ page: string; get: (url: string) => Promise<string> }> {
+  const frame = await frameUrlOf(link, session);
   const moved = await fetch(frame, { redirect: "manual" });
   expect(moved.status).toBe(302);
   const media = /^aula-media=([^;]+)/.exec(moved.headers.get("set-cookie") ?? "")?.[1] ?? "";
   expect(media).not.toBe("");
   const get = async (url: string): Promise<string> =>
     await (await fetch(url, { headers: { Cookie: `aula-media=${media}` } })).text();
-  const manifest: unknown = JSON.parse(await get(await manifestUrl(frame.replace(/\?.*$/, ""), get)));
+  return { page: frame.replace(/\?.*$/, ""), get };
+}
+
+/** The title of a published video, from its bundle, with the signed-in `session`. */
+async function title(video: string, session: string): Promise<string> {
+  const { page, get } = await sitePage(published(video), session);
+  const manifest: unknown = JSON.parse(await get(await manifestUrl(page, get)));
   return String(Reflect.get(Object(manifest), "title"));
 }
 
@@ -305,34 +311,11 @@ function weightsOfFixtures(): { url: string; sha256: string; name: string } {
   return { url: `${field("host")}${field("name")}`, sha256: field("sha256"), name: field("name") };
 }
 
-/** The CDN keys of the hosted files of the site of the fixtures: the
- * test repositories name the same files (two of its videos, with `phonon/maeve`). */
-function hostedOfFixtures(): string[] {
-  const list = fixtureSiteList();
-  const paths: unknown = Reflect.get(Object(Reflect.get(Object(list), "right")), "paths");
-  const hosted: unknown = Reflect.get(Object(paths), "hosted");
-  return (Array.isArray(hosted) ? hosted : []).map((file: unknown) => String(Reflect.get(Object(file), "key")));
-}
-
-/** The site list of the fixtures site. */
-function fixtureSiteList(): unknown {
-  const name = readdirSync(FIXTURES_SITE).find((file) => /^site-[0-9a-f]+\.json$/.test(file));
-  if (name == null) throw new Error(`the site in ${FIXTURES_SITE} has no site list`);
-  return JSON.parse(readFileSync(join(FIXTURES_SITE, name), "utf8"));
-}
-
-/** The path of each hosted file of the voice `id` on aula's host, as the fake host receives it. */
-function hostedPathsOfVoice(id: string): string[] {
-  const list = fixtureSiteList();
-  const catalog: unknown = Reflect.get(Object(Reflect.get(Object(list), "right")), "catalog");
-  const voices: unknown = Reflect.get(Object(catalog), "voices");
-  const voice = (Array.isArray(voices) ? voices : []).find((one: unknown) => Reflect.get(Object(one), "id") === id);
-  const files: unknown = Reflect.get(Object(voice), "files");
-  return (Array.isArray(files) ? files : []).flatMap((file: unknown) => {
-    const host: unknown = Reflect.get(Object(file), "host");
-    const name: unknown = Reflect.get(Object(file), "name");
-    return typeof host === "string" && typeof name === "string" ? [`${new URL(host).pathname}${name}`] : [];
-  });
+/** The path of each hosted file of the voice `id` of `list` on aula's host, as the fake host receives it. */
+function hostedPathsOfVoice(list: SiteList, id: string): string[] {
+  const voice = list.catalog.voices.find((one) => one.id === id);
+  if (voice == null) throw new Error(`the site list has no voice ${id}`);
+  return voice.files.map((file) => `${new URL(file.host).pathname}${file.name}`);
 }
 
 /** The aula version of the URL of `watch`'s lite page (`/aula-npm/<version>/lite-<hash>.html`). */
@@ -629,14 +612,13 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
   await install(app, packed.cloud, HIGH_LIMITS);
   await using local = await localState(app);
   const { url: hostedUrl, sha256: hostedSha256, name: hostedName } = weightsOfFixtures();
-  const siteHosted = hostedOfFixtures();
   await test.step("the install starts with no hosted file in R2", async () => {
     expect(await local.r2Has(`cdn/${keyOfHostedUrl(hostedUrl)}`)).toBe(false);
     expect(cloud.host.requests).toEqual([]);
   });
   // `wrangler dev` starts while the test publishes the packed aula and CLI on the fake npm registry and
   // makes the repositories.
-  const devStart = wranglerDev(app, "wrangler-dev.log", cloud.host.url, cloud.npm.url);
+  const devStart = wranglerDev(app, "wrangler-dev.log", cloud.host.url, cloud.npm.url, cloud.releases.url);
   await using _stopped = {
     [Symbol.asyncDispose]: async () => {
       await (await devStart)[Symbol.asyncDispose]();
@@ -1049,6 +1031,8 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
   // The other branches start from the first commit: their builds run at the same time.
   const base = commits["maria/two-columns"] ?? "";
   let firstHosted: string[] = [];
+  /** The site list of the first build. */
+  let firstList: SiteList;
   await test.step("the first build gets each hosted file that its site names from aula's host one time, and stores one player", async () => {
     await expect
       .poll(
@@ -1065,7 +1049,10 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     firstHosted = [...cloud.host.requests];
     expect(new Set(firstHosted).size, firstHosted.join("\n")).toBe(firstHosted.length);
     expect(firstHosted).toContain(new URL(hostedUrl).pathname);
-    for (const key of siteHosted) {
+    const { page: videoPage, get } = await sitePage(preview("maria/two-columns", "two-columns"), session);
+    firstList = await siteListOf(videoPage, get);
+    expect(firstList.paths.hosted.length).toBeGreaterThan(1);
+    for (const { key } of firstList.paths.hosted) {
       expect(firstHosted, key).toContain(`/${CDN_FOLDER}${key}`);
       expect(await local.r2Has(`cdn/${key}`), key).toBe(true);
     }
@@ -1135,13 +1122,14 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await branch("portuguese", base, () => edit("aula.json", '"language": "en"', '"language": "pt-BR"'));
     // The fake host gives other bytes for the files of this voice: the build fails, and R2 keeps
     // none of them.
-    for (const path of hostedPathsOfVoice("phonon/zoey")) cloud.host.corrupt.add(path);
+    for (const path of hostedPathsOfVoice(firstList, "phonon/zoey")) cloud.host.corrupt.add(path);
     await branch("zoey", base, () => edit("aula.json", '"phonon/maeve"', '"phonon/zoey"'));
     // Code of the repository changes the player files of its site, or says that its aula has another
-    // version: one that npm does not have, or one that is not a version.
+    // version: one with no release, one whose program has other bytes, or one that is not a version.
     for (const [name, script] of [
       ["own-player", OWN_PLAYER_INSTALL],
       ["no-version", versionInstall("99.0.0")],
+      ["bad-program", versionInstall(BAD_PROGRAM)],
       ["bad-version", versionInstall("../x")],
     ] as const) {
       await branch(name, base, async () => {
@@ -1232,7 +1220,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       expect(line.split("\n")[0]).toMatch(/: building(: [a-zA-Z: ]+(, \d+\/\d+ cues)?, \d+ s)?$/);
     // After the build, the time of each step, from the push to the store of the site.
     const times =
-      /^ {4}wait \d+ s · Container start \d+ s · git checkout \d+ s · npm ci \d+ s · aula check \d+ s · aula build \d+ s · hosted files \d+ s · store \d+ s · narration \d+ s \(total \d+ s\)$/;
+      /^ {4}wait \d+ s · Container start \d+ s · git checkout \d+ s · npm ci \d+ s · aula program \d+ s · aula check \d+ s · aula build \d+ s · hosted files \d+ s · store \d+ s · narration \d+ s \(total \d+ s\)$/;
     const changes = /^ {4}changes \d+ videos?, \d+ chapters? · base none$/;
     for (const name of ["maria/two-columns", "bob/columns", "carol/columns"]) {
       const [line, changesLine, steps, draftPage] = (await listed("finance", name)).split("\n");
@@ -1306,14 +1294,25 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(await local.r2Has(`cdn/${wrong?.[1] ?? ""}`)).toBe(false);
     expect(zoey).not.toContain(`${APP}/r/`);
     const noVersion = await listed("finance", "no-version");
-    expect(noVersion).toContain("the player failed");
-    expect(noVersion).toContain("npm has no @beff/aula-cli@99.0.0");
+    expect(noVersion).toContain("aula 99.0.0 has no program: https://github.com/lucasavila00/aula/releases/download/");
     expect(noVersion).not.toContain(`${APP}/r/`);
+    const badProgram = await listed("finance", "bad-program");
+    expect(badProgram).toContain(
+      `aula-${BAD_PROGRAM}-linux-x64.tar.gz of the release of aula ${BAD_PROGRAM} does not have its SHA-256`,
+    );
+    expect(badProgram).not.toContain(`${APP}/r/`);
     expect(await local.r2Has("npm/99.0.0.json")).toBe(false);
     const badVersion = await listed("finance", "bad-version");
     expect(badVersion).toContain("the version of the installed @beff/aula-cli is not x.y.z");
     expect(badVersion).not.toContain("aula build failed");
-    expect(cloud.npm.requests.filter((one) => one.includes(".."))).toEqual([]);
+    expect([...cloud.npm.requests, ...cloud.releases.requests].filter((one) => one.includes(".."))).toEqual([]);
+    // An aula whose package has the whole CLI needs no program: the build asks for none.
+    for (const row of CONTRACT_ROWS) {
+      expect(
+        cloud.releases.requests.filter((one) => one.includes(`/v${row}/`)),
+        row,
+      ).toEqual([]);
+    }
     // Each file of the player is the file of npm's package, also in the site of the repository that changed
     // them.
     const ownPlayer = await frameUrlOf(preview("own-player", "two-columns"), session);
@@ -1366,7 +1365,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     );
     expect(blocked.status).toBe(3);
     const aula = (...args: string[]) => {
-      const done = spawnSync(AULA, [...AULA_ARGS, ...args], { cwd: root, env, encoding: "utf8", timeout: 300_000 });
+      const done = spawnSync(AULA, args, { cwd: root, env, encoding: "utf8", timeout: 300_000 });
       expect(done.status, done.stdout + done.stderr).toBe(0);
     };
     aula("check");
@@ -1595,7 +1594,8 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect((await fetch(`${MEDIA}/aula-npm/${VERSION}/two-columns/index.html`)).status).toBe(404);
     // No other path serves the player or a CDN file: not /public/player/<version>/, and not /<key>.
     expect((await fetch(`${MEDIA}/public/player/${VERSION}/${npmPath}`)).status).toBe(404);
-    const [weights = ""] = siteHosted;
+    const weights = firstList.paths.hosted[0]?.key ?? "";
+    expect(weights).not.toBe("");
     for (const origin of [APP, MEDIA]) {
       const answer = await fetch(`${origin}/${weights}`);
       expect(answer.status, `${origin}/${weights}`).toBe(404);
@@ -2040,8 +2040,8 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await expect(menu).toBeHidden();
     await expect(profile).toBeFocused();
 
-    // About shows the version of @beff/aula-cloud. The build of the test has no commit, so there is
-    // no link. Escape closes the dialog and gives the focus back to the profile button.
+    // About shows the version of @beff/aula-cloud and the commit of its build, with its link. Escape
+    // closes the dialog and gives the focus back to the profile button.
     await profile.click();
     await about.click();
     const dialog = page.getByRole("dialog", { name: "About" });
@@ -2049,7 +2049,11 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await expect(
       dialog.getByText(`aula-cloud ${String(Reflect.get(Object(release), "version"))}`, { exact: true }),
     ).toBeVisible();
-    await expect(dialog.getByRole("link")).toHaveCount(0);
+    const built = gitOk(ROOT, "rev-parse", "HEAD");
+    await expect(dialog.getByRole("link", { name: built.slice(0, 7), exact: true })).toHaveAttribute(
+      "href",
+      `https://github.com/lucasavila00/aula/commit/${built}`,
+    );
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
     await expect(profile).toBeFocused();
@@ -2175,7 +2179,9 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await expect(page.getByText("failed", { exact: true }).first()).toBeVisible();
     await expect(page.locator("dl").getByText("aula build", { exact: true })).toBeVisible();
     await expect(page.locator("pre")).toContainText("a broken chapter");
-    await expect(page.getByRole("region", { name: "Steps" })).toContainText(/npm ci\s*\d+ s\s*aula check\s*\d+ s/);
+    await expect(page.getByRole("region", { name: "Steps" })).toContainText(
+      /npm ci\s*\d+ s\s*aula program\s*\d+ s\s*aula check\s*\d+ s/,
+    );
     await expect(page.locator("dl").getByRole("link", { name: "finance", exact: true })).toHaveAttribute(
       "href",
       "/projects/finance",

@@ -10,6 +10,12 @@ export const PAGES_SITE = here("site/pages");
 /** The fixture videos, as fixtures/index.ts lists them: `aula build` in fixtures. */
 export const FIXTURES_SITE = here("site/fixtures");
 
+/** The Spanish fixture: `aula build` in fixtures/language-es. */
+export const SPANISH_SITE = here("site/spanish");
+
+/** The port of the server of `SPANISH_SITE`. */
+export const SPANISH_PORT = "8771";
+
 /** The series of two videos, as a host serves it under a base path: `aula build --base /videos/` in
  * fixtures/series. */
 export const BASE_SITE = here("site/base");

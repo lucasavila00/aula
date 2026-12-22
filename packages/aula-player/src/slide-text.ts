@@ -4,7 +4,7 @@
 // (`renderScene` of `aula-engine`, its glyphs shaped in Rust), with no shadow; the sampler
 // of a slide paints it in the bottom band of the picture's last frame, scaled into the top
 // part, in the same frame (`SceneSampler.slide` of `aula-engine`). No
-// program in Node draws slides: this module only makes the text's outlines, in the build
+// command draws slides: this module only makes the text's outlines, in the build
 // worker of the page, one paragraph at a time, as the card makes a chapter's heading. All
 // the paragraph slides of one video share one text size and line break (`slideLayout` of the
 // engine), computed once from all its paragraphs, so the size does not jump from slide to slide.

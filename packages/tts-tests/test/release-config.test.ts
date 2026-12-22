@@ -6,7 +6,7 @@
 // (`hostedFiles`: the asset cache, downloaded on first use and checked by its SHA-256).
 
 import { AULA_VOICE_FILES, AULA_VOICE_RELEASE } from "aula-voice";
-import { hostedFiles } from "aula-voice/node";
+import { hostedFiles } from "aula-voice/program";
 import { videoRun } from "@beff/aula";
 import { expect, test } from "vitest";
 
@@ -14,11 +14,11 @@ import { ASSETS, voiceBag } from "../../dev-scripts/assets.ts";
 import { randomWeights } from "../src/fixtures.ts";
 import { load } from "../src/narrator.ts";
 import { releaseFile } from "../src/release-files.ts";
-import { nodeEngine } from "@beff/aula/node";
+import { pageEngine } from "aula-engine/test";
 import { memoryStorage } from "aula-engine";
 
 /** The root bag of the tests. */
-const tested = await nodeEngine();
+const tested = await pageEngine();
 
 /** The bag of the tests: the hosted files in the asset cache, as the CLI gets them. The values
  * of the run live as long as the test file. */
@@ -34,7 +34,7 @@ async function pinnedConfig(): Promise<Uint8Array> {
 }
 
 test("the engine's constants are the settings of the pinned release's config.json", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   const json: unknown = JSON.parse(new TextDecoder().decode(await pinnedConfig()));
   const settings: unknown = typeof json === "object" && json != null ? Reflect.get(json, "student_config") : null;
   if (typeof settings !== "object" || settings == null) throw new Error("config.json has no student_config");

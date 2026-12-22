@@ -37,10 +37,10 @@ import {
 } from "aula-voice";
 import { PHONON_TEST_VOICE, sharedStorage, voiceBag } from "../assets.ts";
 import { spokenSamples } from "./test-inputs.ts";
-import { nodeEngine } from "@beff/aula/node";
+import { pageEngine } from "aula-engine/test";
 
 /** The root bag of the tests. */
-const tested = await nodeEngine();
+const tested = await pageEngine();
 
 /** Sentences with soft onsets and soft ends. */
 const SENTENCES = ["He has a plan.", "Five steps follow.", "Shapes move.", "All of it.", "So the model learns."];
@@ -132,7 +132,7 @@ test.each(["aula/george", PHONON_TEST_VOICE] as const)(
   "%s: the cut keeps the quiet sound around each sentence and changes no sample of its sound",
   { timeout: 600_000 },
   async (voice) => {
-    await using _run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await pageEngine());
     const bag = voiceBag(sharedStorage);
     /** The model sound of each sentence, from a narrator (Phonon) or the raw model call (aula). */
     let audioOf: (sentence: string) => Promise<Float32Array>;
@@ -209,7 +209,7 @@ test.each(["aula/george", PHONON_TEST_VOICE] as const)(
   "%s: a wait at the first word of a later sentence comes before the margin of that sentence",
   { timeout: 600_000 },
   async (voice) => {
-    await using _run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await pageEngine());
     const narrator = voiceNarrator(voiceBag(sharedStorage), voice, "en");
     const lead = Math.round(LEAD_MARGIN * RATE);
     // Two sentences with soft onsets: the wait placement is the same for every sentence.

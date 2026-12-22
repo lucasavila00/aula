@@ -812,7 +812,7 @@ test("in a listed public file, no parameter default is reported -- exported, pri
 
 test("in an unlisted file, every parameter default is reported, in the same shapes", () => {
   const cwd = "/repo";
-  const unlisted = path.join(cwd, "packages/aula-project/src/node.ts");
+  const unlisted = path.join(cwd, "packages/aula-project/src/program.ts");
   expect(defaults(cwd, unlisted).run([], defaultedShapes())).toHaveLength(8);
 });
 
@@ -823,7 +823,7 @@ test("an optional (?) parameter with an initializer is a default: clean in a lis
   const circle = fake("FunctionDeclaration", { id: id("Circle"), params: [optionalDefault("radius")] });
   const helper = fake("FunctionDeclaration", { id: id("helper"), params: [optionalDefault("x")] });
   expect(defaults(cwd, engineFile(cwd)).run([], [circle, helper])).toEqual([]);
-  const unlisted = path.join(cwd, "packages/aula-project/src/node.ts");
+  const unlisted = path.join(cwd, "packages/aula-project/src/program.ts");
   expect(defaults(cwd, unlisted).run([], [circle, helper])).toHaveLength(2);
 });
 
@@ -832,7 +832,7 @@ test("a direct default is reported outside the surface, and a function without o
   const cwd = folder.path;
   const fn = fake("FunctionDeclaration", { id: id("f"), params: [defaultedParam("a"), id("b")] });
   const plain = fake("FunctionDeclaration", { id: id("g"), params: [id("a")] });
-  const filename = path.join(cwd, "packages/aula-project/src/node.ts");
+  const filename = path.join(cwd, "packages/aula-project/src/program.ts");
   expect(defaults(cwd, filename).run([], [fn, plain])).toHaveLength(1);
 });
 
@@ -847,7 +847,7 @@ test("an optional (?) parameter with no initializer is not reported, in a listed
     params: [fake("Identifier", { name: "opts", optional: true })],
   });
   expect(defaults(cwd, engineFile(cwd)).run([], [circle, helper])).toEqual([]);
-  const unlisted = path.join(cwd, "packages/aula-project/src/node.ts");
+  const unlisted = path.join(cwd, "packages/aula-project/src/program.ts");
   expect(defaults(cwd, unlisted).run([], [circle, helper])).toEqual([]);
 });
 

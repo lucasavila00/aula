@@ -1,7 +1,7 @@
 // The fonts of a project on the web app's path (#886): the build worker (`buildHost`) asks the page
 // for the font files as bytes, and runs a chapter again until it has them. The test drives the
 // real `buildHost` with `fixtures/video-fonts`: the page gives the bundle of the example, as
-// `aula dev` makes it, and the files from the disk, and a fake narrator gives the clock of each cue. Each chapter that the build draws must
+// `aula build` makes it, and the files from the disk, and a fake narrator gives the clock of each cue. Each chapter that the build draws must
 // be the scene of `aula export` (`renderChapter`) on the same clock, bit for bit.
 
 import { existsSync, readFileSync, statSync } from "node:fs";
@@ -34,16 +34,16 @@ import {
 } from "aula-project";
 import { timeChapter, type Timing } from "aula-voice";
 import { plainFrames, texts } from "aula-video";
-import type { FsCapability } from "aula-voice/node";
-import { writtenBundle } from "aula-project/node";
+import type { FsCapability } from "aula-voice/program";
+import { writtenBundle } from "aula-project/program";
 
 import type { NarratorAnswer } from "../../src/narrator/protocol.ts";
 import { type BuildWorkerIo, buildHost } from "../../src/build/host.ts";
 import { portNarrator } from "../../src/narrator/port.ts";
-import { nodeEngine } from "@beff/aula/node";
+import { pageEngine } from "aula-engine/test";
 
 /** The root bag of a test. */
-const tested = await nodeEngine();
+const tested = await pageEngine();
 
 /** The clock of the tests: the time stands still. */
 const stillClock = {
@@ -109,14 +109,10 @@ const MANIFEST = "aula-bundle-0a1b2c3d.json";
 
 /** The page's files: the site list with the one video of the example, its bundle at the site
  * root (its manifest names the entry file of the prebuilt bundle and each input as a media file,
- * as `aula dev` serves it), and the bytes of a media file from the disk. `asked` gets the path of
+ * as `aula build` writes it), and the bytes of a media file from the disk. `asked` gets the path of
  * each media file read. */
 const pageFiles = (bundle: WorkspaceBundle, inputs: readonly string[], asked: string[]): WorkspaceFiles => ({
-  videos: () =>
-    Promise.resolve({
-      _tag: "Right",
-      right: { aula: "0.34.0", videos: [{ id: NAME, bundle: "", manifest: MANIFEST }] },
-    }),
+  videos: () => Promise.resolve({ aula: "0.34.0", videos: [{ id: NAME, bundle: "", manifest: MANIFEST }] }),
   file: async (_video, file) => {
     if (file === MANIFEST) {
       const manifest = {
@@ -166,7 +162,7 @@ test(
     timeout: 240_000,
   },
   async () => {
-    await using _run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await pageEngine());
     const scratch = await fs.mkdtemp(path.join(os.tmpdir(), "aula-fonts-web-"));
     const asked: string[] = [];
     const scenes = new Map<number, Uint8Array>();
@@ -191,7 +187,7 @@ test(
       Capabilities.create<BuildWorkerIo>({
         ...tested,
         clock: stillClock,
-        workspace: { open: () => pageFiles(bundle, bundled.right.inputs, asked) },
+        workspace: pageFiles(bundle, bundled.right.inputs, asked),
         stage: () => undefined,
         // The files of the bundle, written with the provided packages, as `aula build` writes them.
         modules: await writtenBundle(

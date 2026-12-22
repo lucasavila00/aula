@@ -5,7 +5,7 @@
 // its scratch files for the run in `runStorage`.
 //
 // The host reads the files of the repository for `exists` and `media`, and names each file of the
-// bundle from the working directory, as Node's own host did; its stack frames map back to the
+// bundle from the working directory; its stack frames map back to the
 // files of the tree through the source map of the bundle. One resolver turns a repository folder into
 // the list of videos; the engine's `run-videos` filters drafts.
 
@@ -31,8 +31,8 @@ import {
   loadProject,
   type LocalVideo,
 } from "aula-project";
-import { type DeclaredRepository, declaredRepository, writtenBundle } from "aula-project/node";
-import type { FsCapability } from "aula-voice/node";
+import { type DeclaredRepository, declaredRepository, writtenBundle } from "aula-project/program";
+import type { FsCapability } from "aula-voice/program";
 import { bundleFrames, getSourceMapsMemoized } from "aula-video";
 import {
   definedAt,
@@ -52,7 +52,7 @@ import {
   type RunVideo,
 } from "aula-engine";
 
-import { getBundlerMemoized, nodeTree, type NodeTree } from "./bundler.ts";
+import { getBundlerMemoized, diskTree, type DiskTree } from "./bundler.ts";
 import type { RepositoryModulesCapability } from "./capabilities.ts";
 
 import { tempFolder } from "./temp.ts";
@@ -61,7 +61,7 @@ import { repositoryHost } from "./video.ts";
 /** What the videos of a repository load as: the options of a run that change the resolved videos. */
 export interface RepositoryLoadOptions {
   /** Keep the `rules` of each theme (`aula check`, `preview`, `export`, `timeline`); false for
-   * `aula build` and `aula dev`, which check nothing. */
+   * `aula build`, which checks nothing. */
   rules: boolean;
   /** How a missing `aula.json` names the folder; the repository folder itself when not given. */
   folderLabel?: string | null | undefined;
@@ -74,15 +74,7 @@ export interface RepositoryLoadOptions {
   one?: boolean | null | undefined;
 }
 
-/** What picks one video of a repository: the engine's `run-videos` only. */
-export interface VideoPickOptions {
-  command: string;
-  only?: string | null | undefined;
-  includeDrafts: boolean;
-  one: boolean;
-}
-
-/** The videos of a repository as `aula build`, `aula dev`, and every command load them: the bundle of
+/** The videos of a repository as every command loads them: the bundle of
  * its entry module, the bundle's files written to a scratch folder and imported. */
 export interface BuiltRepository {
   /** The working directory: the host names files from it. */
@@ -105,8 +97,7 @@ export interface BuiltRepository {
   host: Host;
 }
 
-/** A bundle of one repository, written to its scratch folder: the files stay until the run ends or the
- * repository changes (`invalidateRepository`), so the lazy thunks of its videos still import them. */
+/** A bundle of one repository, written to its scratch folder: the files stay until the run ends, so the lazy thunks of its videos still import them. */
 interface PreparedRepository {
   key: string;
   bundle: WorkspaceBundle;
@@ -115,20 +106,15 @@ interface PreparedRepository {
   close(): Promise<void>;
 }
 
-interface CacheEntry {
-  folder: string;
-  promise: Promise<Either<Diagnostic[], PreparedRepository>>;
-}
-
 /** The bundles of the repositories of one run, kept in `runStorage`. */
 class RepositoryCache implements AsyncDisposable {
-  readonly entries = new Map<string, CacheEntry>();
+  readonly entries = new Map<string, Promise<Either<Diagnostic[], PreparedRepository>>>();
 
   async [Symbol.asyncDispose](): Promise<void> {
     const entries = [...this.entries.values()];
     this.entries.clear();
     for (const entry of entries) {
-      const result = await settled(entry.promise);
+      const result = await settled(entry);
       if (result._tag === "Right" && result.right._tag === "Right") await result.right.right.close();
     }
   }
@@ -158,31 +144,11 @@ function repositoryCache(capabilities: Capabilities<RunStorageCapability>): Repo
   return made;
 }
 
-/** Drops the bundle of `folder` from the run and removes its scratch folder: `aula dev` calls it
- * after a file changed, so the next load bundles the files again. */
-export async function invalidateRepository(
-  capabilities: Capabilities<RunStorageCapability>,
-  folder: string,
-): Promise<void> {
-  const cache = repositoryCache(capabilities);
-  const at = path.resolve(folder);
-  const removed: CacheEntry[] = [];
-  for (const [key, entry] of cache.entries) {
-    if (entry.folder !== at) continue;
-    cache.entries.delete(key);
-    removed.push(entry);
-  }
-  for (const entry of removed) {
-    const result = await settled(entry.promise);
-    if (result._tag === "Right" && result.right._tag === "Right") await result.right.right.close();
-  }
-}
-
 /** Builds and writes the bundle of the repository `folder` for the scratch folder of a prepared repository. */
 async function prepareRepository(
   capabilities: Capabilities<AssetsCapability | FsCapability | RepositoryModulesCapability | RunStorageCapability>,
   folder: string,
-  tree: NodeTree,
+  tree: DiskTree,
   modules: DeclaredModules,
   key: string,
 ): Promise<Either<Diagnostic[], PreparedRepository>> {
@@ -230,16 +196,16 @@ async function prepareRepository(
 async function getPreparedRepository(
   capabilities: Capabilities<AssetsCapability | FsCapability | RepositoryModulesCapability | RunStorageCapability>,
   folder: string,
-  tree: NodeTree,
+  tree: DiskTree,
   treeRoot: string,
   modules: DeclaredModules,
 ): Promise<{ key: string; result: Either<Diagnostic[], PreparedRepository> }> {
   const key = `${path.resolve(folder)}|${path.resolve(treeRoot)}|${JSON.stringify(modules)}`;
   const cache = repositoryCache(capabilities);
   const existing = cache.entries.get(key);
-  if (existing != null) return { key, result: await existing.promise };
+  if (existing != null) return { key, result: await existing };
   const promise = prepareRepository(capabilities, folder, tree, modules, key);
-  cache.entries.set(key, { folder: path.resolve(folder), promise });
+  cache.entries.set(key, promise);
   return { key, result: await promise };
 }
 
@@ -276,7 +242,7 @@ export async function withRepository<T>(
   });
   if (plan.missing != null) return { _tag: "Left", left: [plan.missing] };
   const treeRoot = plan.treeRoot;
-  const tree = nodeTree(capabilities, treeRoot);
+  const tree = diskTree(capabilities, treeRoot);
   const rel = (at: string): string => path.relative(treeRoot, at).split(path.sep).join("/");
   const modules: DeclaredModules = {
     file: rel(declared.file),
@@ -393,35 +359,6 @@ export function selectVideo(built: Pick<BuiltRepository, "workspace" | "run">): 
   return found;
 }
 
-/** The one video of a command of `folder`, loaded through `withRepository` and picked by the engine's
- * `run-videos` only (`selectVideo`). Throws Problems when the repository or the pick fails. */
-export async function pickVideo(
-  capabilities: Capabilities<AssetsCapability | FsCapability | RepositoryModulesCapability | RunStorageCapability>,
-  repository: string,
-  folder: string,
-  options: RepositoryLoadOptions & VideoPickOptions,
-): Promise<LazyVideo> {
-  const found = await withRepository(
-    capabilities,
-    repository,
-    folder,
-    options.includeDrafts,
-    {
-      rules: options.rules,
-      folderLabel: options.folderLabel,
-      command: options.command,
-      only: options.only,
-      one: options.one,
-    },
-    async (built): Promise<Either<Diagnostic[], LazyVideo>> => ({
-      _tag: "Right",
-      right: selectVideo(built),
-    }),
-  );
-  if (found._tag === "Left") throw new Problems(found.left);
-  return found.right;
-}
-
 /** The findings of the lazy parts of the listed videos `ids` of an open repository, by id (ADR 16):
  * the `chapter-static-import` errors of the bundle (`partFindings`), the error of a thumbnail
  * module that does not load, and with `thumbnails` the errors of each thumbnail, drawn here
@@ -506,30 +443,6 @@ export async function repositoryLayoutWarnings(
   });
 }
 
-/** The findings of the lazy parts of the listed videos `ids` of `repository`, by id (ADR 16):
- * `repositoryPartFindingsOf` on the bundle of `repository`. It loads the chapters of `ids` only. */
-export async function repositoryPartFindings(
-  capabilities: Capabilities<AssetsCapability | FsCapability | RepositoryModulesCapability | RunStorageCapability>,
-  repository: string,
-  includeDrafts: boolean,
-  ids: readonly string[],
-  thumbnails: boolean,
-): Promise<Map<string, Diagnostic[]>> {
-  const found = await withRepository(
-    capabilities,
-    repository,
-    repository,
-    includeDrafts,
-    { rules: false, folderLabel: repository },
-    async (built): Promise<Either<Diagnostic[], Map<string, Diagnostic[]>>> => ({
-      _tag: "Right",
-      right: await repositoryPartFindingsOf(capabilities, built, ids, thumbnails),
-    }),
-  );
-  if (found._tag === "Left") throw new Problems(found.left);
-  return found.right;
-}
-
 /** The videos of a repository and what it gives the site, after `resolveRepositoryProjects`. */
 interface ResolvedRepository {
   root: LoadedWorkspace["root"];
@@ -549,8 +462,8 @@ interface ResolvedRepository {
   cloud: string | null | undefined;
 }
 
-/** The videos of the entry module of `repository` after draft filtering, with their chapters: one shared
- * path for `dev` and `build`. Left with the diagnostics of a repository that does not load, and the
+/** The videos of the entry module of `repository` after draft filtering, with their chapters: for
+ * `aula build`. Left with the diagnostics of a repository that does not load, and the
  * `chapter-static-import` errors (ADR 16). An empty `projects` means every video was a draft. The
  * bundle keeps the drafts, and the page leaves them out unless `includeDrafts`. */
 export async function resolveRepositoryProjects(

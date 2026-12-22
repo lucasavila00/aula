@@ -4,11 +4,11 @@ import { videoRun } from "@beff/aula";
 import { phonemize as enginePhonemes } from "aula-engine";
 import { expect, test } from "vitest";
 
-import { textTokens } from "../src/node.ts";
-import { nodeEngine } from "@beff/aula/node";
+import { textTokens } from "../src/program.ts";
+import { pageEngine } from "aula-engine/test";
 
 /** The engine as a capability. */
-const engineCapabilities = await nodeEngine();
+const engineCapabilities = await pageEngine();
 
 /** The token batches of `text` in English. */
 const tokens = textTokens(engineCapabilities, {}, "en");

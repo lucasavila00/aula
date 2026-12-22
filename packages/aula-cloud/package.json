@@ -46,6 +46,7 @@
     "postpack": "node ../dev-scripts/postpack.ts"
   },
   "devDependencies": {
+    "aula-engine": "workspace:*",
     "@beff/client": "^1.0.1",
     "aula-cloud-core": "workspace:*",
     "esbuild-wasm": "^0.28.2",

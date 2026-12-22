@@ -10,7 +10,7 @@
 //   with nothing else.
 
 import { AULA_VOICE_FILES, AULA_VOICE_RELEASE, speakCue } from "aula-voice";
-import { hostedFiles } from "aula-voice/node";
+import { hostedFiles } from "aula-voice/program";
 import * as ort from "onnxruntime-web";
 import { videoRun } from "@beff/aula";
 import { expect, test } from "vitest";
@@ -19,11 +19,11 @@ import { ASSETS, sharedStorage, voiceBag } from "../../dev-scripts/assets.ts";
 import { AULA_VOICE_ONNX, releaseFile } from "../src/release-files.ts";
 import { load, options } from "../src/narrator.ts";
 import { LOG_MEL_GATES, logMelDifference } from "../src/mel.ts";
-import { nodeEngine } from "@beff/aula/node";
+import { pageEngine } from "aula-engine/test";
 import { catalogLanguage, catalogVoice, getEngine, getCatalogMemoized } from "aula-engine";
 
 /** The root bag of the tests. */
-const tested = await nodeEngine();
+const tested = await pageEngine();
 
 const TEXT = "Every run of the model gives the same sound, with no noise and no sampling.";
 const RATE = 24_000;
@@ -48,7 +48,7 @@ test(
   "the narration goes from the model to the mixer with only the cut, the fades and the gain",
   { timeout: 120_000 },
   async () => {
-    await using _run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await pageEngine());
     const [rawModel, rawConfig] = await hostedFiles(capabilities, ASSETS, [
       releaseFile(tested, AULA_VOICE_FILES.model, AULA_VOICE_RELEASE),
       releaseFile(tested, AULA_VOICE_FILES.config, AULA_VOICE_RELEASE),

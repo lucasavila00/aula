@@ -4,7 +4,7 @@
 import { readFile } from "node:fs/promises";
 
 import type { Assets } from "../../src/files.ts";
-import { packagedFiles } from "../../src/node.ts";
+import { diskFiles } from "../page-engine.ts";
 
 const TAGGERS = new URL("../../../../crates/aula-voice-g2p/data/", import.meta.url);
 
@@ -15,7 +15,7 @@ const nameOf = (path: string): string => path.split("/").at(-1) ?? path;
  * reads. */
 export function countingAssets(): Assets & { readonly reads: string[] } {
   const reads: string[] = [];
-  const files = packagedFiles((url) => readFile(url));
+  const files = diskFiles;
   return {
     reads,
     packaged: (url) => {

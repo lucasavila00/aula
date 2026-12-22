@@ -26,18 +26,16 @@ import { expect, test } from "vitest";
 
 import { narratedChapter, type Speech, voiceNarrator } from "aula-voice";
 import { loadMusicBed, pickBed, musicStems } from "aula-music";
-import { type FsCapability } from "aula-voice/node";
+import { type FsCapability } from "aula-voice/program";
 import { sharedStorage, voiceBag } from "../assets.ts";
 import { texts } from "../../aula-video/src/chapters.ts";
 import { exportAudio } from "../../aula-video/src/export.ts";
-import { fixtureVideo } from "./fixture-video.ts";
+import { loadFixture } from "../../aula-project/test/bundled-repository.ts";
 import { loudness, truePeak } from "./loudness.ts";
-import { nodeEngine } from "@beff/aula/node";
-import type { RepositoryModulesCapability } from "../../aula-cli/src/capabilities.ts";
-import { nodeModules } from "../../aula-cli/src/node-modules.ts";
+import { pageEngine } from "aula-engine/test";
 
 /** The root bag of a test. */
-const tested = await nodeEngine();
+const tested = await pageEngine();
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 /** The seed of the bed. */
@@ -51,23 +49,20 @@ const VOICES = [
   { voice: "aula/dora-pt", language: "pt-br", folder: "fixtures/language-pt-br", video: "language-pt-br" },
 ] as const;
 
-const capabilities = Capabilities.create<
-  AssetsCapability | FsCapability | RepositoryModulesCapability | RunStorageCapability | TexCapability
->({
+const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
   ...tested,
   fs: { ...fs, existsSync, statSync, readFileSync },
-  repositoryModules: nodeModules,
 });
 
 test.each(VOICES)(
   "$voice: the mixed audio of a video has a true peak of -1 dBTP or lower in each track",
   { timeout: 1_800_000 },
   async ({ voice, language, folder, video }) => {
-    await using _run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await pageEngine());
     const MIX = getEngine(tested).site.catalog().mix;
     await using _lazies = Lazy.scope();
-    const loaded = await fixtureVideo(capabilities, ROOT, path.join(ROOT, folder), video);
-    const project = loaded.video;
+    const loaded = await loadFixture(capabilities, path.join(ROOT, folder), video);
+    const project = loaded.project;
     const hosted = loaded.host;
     const script = narrationScript(tested, project, texts(project, hosted));
     const narrator = voiceNarrator(voiceBag(sharedStorage), voice, language);

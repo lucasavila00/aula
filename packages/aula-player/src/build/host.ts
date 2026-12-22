@@ -2,7 +2,7 @@
 // aula-video (`localVideos`) over the page's workspace and the narrator, with its state
 // posted to the page.
 //
-// `aula build` and `aula dev` supply a prebuilt bundle for each video: the build worker loads the
+// `aula build` supplies a prebuilt bundle for each video: the build worker loads the
 // engine and runs the bundle of the video. The browser never bundles code.
 //
 // The page gets a state after each change of the build, with only what changed: the animation of
@@ -102,8 +102,7 @@ export function buildHost(
   const loadedProject = async (name: string, what: string): Promise<LocalVideo | null | undefined> => {
     const loaded = await built.projects();
     await wordsReady(capabilities);
-    if (loaded._tag === "Left") return null;
-    const found = loaded.right.project(name);
+    const found = loaded.project(name);
     if (found == null) throw new Error(`the ${what} of the video ${name}, which the workspace does not have`);
     const project = await found;
     return project._tag === "Left" ? null : project.right;
@@ -136,8 +135,7 @@ export function buildHost(
    * waits for the engine and MathJax only: it loads no chapter. */
   const prepareThumbnail = async (name: string): Promise<ThumbnailDraw> => {
     await wordsReady(capabilities);
-    const files = capabilities.workspace.open();
-    const site = await files.videos();
+    const site = await capabilities.workspace.videos();
     const failed = (problems: readonly Diagnostic[]): Thumbnailed => ({
       scene: null,
       problem: problems[0]?.message ?? `the thumbnail of the video ${name} has an error`,
@@ -147,8 +145,7 @@ export function buildHost(
       () =>
         Promise.resolve(failed(problems));
     if (site == null) return error([]);
-    if (site._tag === "Left") return error(site.left);
-    const bundle = await openBundle(capabilities, files, site.right, name);
+    const bundle = await openBundle(capabilities, site, name);
     if (bundle._tag === "Left") return error(bundle.left);
     const { media, read } = fileReader(bundle.right);
     const host = workspaceHost(await plainFrames(capabilities), media);
@@ -293,9 +290,6 @@ export function buildHost(
 
   return (message) => {
     switch (message.kind) {
-      case "show":
-        post({ kind: "shown", id: message.id, diagnostics: shown(capabilities, message.diagnostics) }, []);
-        return;
       case "watch":
         sent = [];
         built.build.watch(message.name, {
@@ -309,9 +303,6 @@ export function buildHost(
         return;
       case "playing":
         built.build.playing(message.playing);
-        return;
-      case "refresh":
-        built.refresh(message.place);
         return;
       case "voices":
         choice = message.voices;

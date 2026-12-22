@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 
 import { CROSS, FADE, type FromProcessor, type Patch, playerProcessor, type ToProcessor } from "../src/worklet.ts";
 import { videoRun } from "@beff/aula";
-import { nodeEngine } from "@beff/aula/node";
+import { pageEngine } from "aula-engine/test";
 
 // The processor of the player's sound, in Node: the test calls `process()` with fake globals of
 // the audio worklet scope (`sampleRate`, `currentFrame`) and a fake port. No AudioContext, so no
@@ -120,7 +120,7 @@ const segments = (received: FromProcessor[]) =>
 
 describe("the processor of the player's sound", () => {
   test("chapters with tails: the output is `join` of the same parts, sample for sample", async () => {
-    await using _opened = await videoRun(await nodeEngine());
+    await using _opened = await videoRun(await pageEngine());
     const lengths = [300, 200, 250];
     const tails = [100, 100, 0];
     const parts = lengths.map((length, c) => ({
@@ -148,7 +148,7 @@ describe("the processor of the player's sound", () => {
   });
 
   test("pause, play, seek and a chapter jump, also during a fall or a rise: no step larger than the samples and the slope", async () => {
-    await using _opened = await videoRun(await nodeEngine());
+    await using _opened = await videoRun(await pageEngine());
     const length = 5000;
     const tone = toneOf(20, 0.5);
     const samples = chapterOf(length, 0, tone);
@@ -176,7 +176,7 @@ describe("the processor of the player's sound", () => {
   });
 
   test("each fall and each rise is exactly `FADE` long", async () => {
-    await using _opened = await videoRun(await nodeEngine());
+    await using _opened = await videoRun(await pageEngine());
     const { send, run, out } = processor(RATE);
     send(audio(1, [level(10_000)], 10, 0, [], 1));
     send({ kind: "play", id: 1, at: 0, limit: 10 });
@@ -200,7 +200,7 @@ describe("the processor of the player's sound", () => {
   });
 
   test("the limit: the sound is 0 exactly at the limit, it says that it stalled, and it rises again when the limit moves", async () => {
-    await using _opened = await videoRun(await nodeEngine());
+    await using _opened = await videoRun(await pageEngine());
     const { send, run, out, received } = processor(RATE);
     const limit = 500;
     send(audio(1, [level(2000)], limit / RATE, 0, [], 1));
@@ -221,7 +221,7 @@ describe("the processor of the player's sound", () => {
   });
 
   test("new samples after the limit do not change the output before the limit", async () => {
-    await using _opened = await videoRun(await nodeEngine());
+    await using _opened = await videoRun(await pageEngine());
     const tone = toneOf(13, 0.4);
     const run = (patch: boolean): number[] => {
       const it = processor(RATE);
@@ -241,7 +241,7 @@ describe("the processor of the player's sound", () => {
   });
 
   test("a new generation: a cross-fade of `CROSS` at the position", async () => {
-    await using _opened = await videoRun(await nodeEngine());
+    await using _opened = await videoRun(await pageEngine());
     const { send, run, out, received } = processor(RATE);
     send(audio(1, [level(5000)], 5, 0, [], 1));
     send({ kind: "play", id: 1, at: 0, limit: 5 });
@@ -262,7 +262,7 @@ describe("the processor of the player's sound", () => {
   });
 
   test("a new generation that moves the timeline: the position moves with it", async () => {
-    await using _opened = await videoRun(await nodeEngine());
+    await using _opened = await videoRun(await pageEngine());
     const { send, run, out, received } = processor(RATE);
     send(audio(1, [{ index: 0, start: 0, from: 0, samples: chapterOf(3000, 0, ramp) }], 3, 0, [], 1));
     send({ kind: "play", id: 1, at: 0, limit: 3 });
@@ -276,7 +276,7 @@ describe("the processor of the player's sound", () => {
   });
 
   test("the clock: each segment gives the exact sample that the processor played at each frame", async () => {
-    await using _opened = await videoRun(await nodeEngine());
+    await using _opened = await videoRun(await pageEngine());
     // The value of each sample is its index: the output says the position.
     const { send, run, out, received } = processor(RATE);
     const total = 4000;
@@ -317,7 +317,7 @@ describe("the processor of the player's sound", () => {
   });
 
   test("at speed 2 a chapter plays in half its real time: the clock moves 2 video seconds a second, at the sample of the position", async () => {
-    await using _opened = await videoRun(await nodeEngine());
+    await using _opened = await videoRun(await pageEngine());
     // A chapter of 4 video seconds at speed 2: its stretched sound has 2000 samples, whose value
     // says their index. Its next chapter starts at video second 4: sample 2000.
     const { send, run, out, received } = processor(RATE);
@@ -354,7 +354,7 @@ describe("the processor of the player's sound", () => {
   });
 
   test("a new speed is a new generation: a cross-fade at the same video second", async () => {
-    await using _opened = await videoRun(await nodeEngine());
+    await using _opened = await videoRun(await pageEngine());
     const { send, run, out, received } = processor(RATE);
     // The same sound at speed 1 (4000 samples of value 0.5) and at speed 2 (2000 samples of 0.5).
     send(audio(1, [{ index: 0, start: 0, from: 0, samples: chapterOf(4000, 0, () => 0.5) }], 4, 0, [], 1));
@@ -383,7 +383,7 @@ describe("the processor of the player's sound", () => {
   });
 
   test("a play at another place: each segment of the play is at its place, also the stop of the fall before it", async () => {
-    await using _opened = await videoRun(await nodeEngine());
+    await using _opened = await videoRun(await pageEngine());
     const { send, run, received } = processor(RATE);
     const total = 4000;
     send(audio(1, [level(total)], total / RATE, 0, [], 1));
@@ -404,7 +404,7 @@ describe("the processor of the player's sound", () => {
   });
 
   test("a dropped chapter plays its tail under the position to its end", async () => {
-    await using _opened = await videoRun(await nodeEngine());
+    await using _opened = await videoRun(await pageEngine());
     const { send, run, out } = processor(RATE);
     const first = { index: 0, start: 0, from: 0, samples: chapterOf(100, 100, () => 0.25) };
     const second = { index: 1, start: 100, from: 0, samples: chapterOf(300, 0, () => 0.5) };
@@ -419,7 +419,7 @@ describe("the processor of the player's sound", () => {
   });
 
   test("audio at another rate than the output is an error: the processor does not resample", async () => {
-    await using _run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await pageEngine());
     const { send } = processor(3 * RATE);
     expect(() => {
       send(audio(1, [level(100)], 0.1, 0, [], 1));

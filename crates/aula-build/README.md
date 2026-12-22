@@ -42,7 +42,6 @@ import finds only the modules of the caller: any other import is an error that n
 | `draw` | Draws the frames of a scene to PNG files and videos, in native code |
 | `ffmpeg(args)` | Runs ffmpeg, and gives a promise of its exit code and its output |
 | `fetch(url, { method, headers, body })` | Sends a request to a URL that the caller permits |
-| `listen`, `watch`, `stopped` | A server, the changes of a folder, and the signal that stops the program, for `aula dev`: the caller does them, or refuses |
 | `importModule(url, source)` | Runs a module that the code made, and gives a promise of its exports |
 
 #### `fs`
@@ -126,10 +125,15 @@ that has a defect. They are not a wall against code that attacks the host:
 So a server that builds code of other people runs each build in its own process, with a memory limit
 of the system, and kills the process at the deadline.
 
+### System
+
+The crate works on Linux x64. Its target is musl (`packages/dev-scripts/program-target.ts`). The frames
+of two CPUs can differ by the rounding of a colour.
+
 ### Work on this crate
 
 `pnpm test build-host` runs the tests. It needs `pnpm install`: one test compares the speech of the voices
-in the isolate with that in Node, and the tests of `aula-cli` compare the commands. Cargo downloads the
+in the isolate with that in Node. The tests of the commands are in `packages/aula-cli/test/program/`. Cargo downloads the
 prebuilt library of V8 (40 MB) on the first build.
 
 <!-- cargo-rdme end -->

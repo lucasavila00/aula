@@ -7,7 +7,7 @@ import { kit } from "example-kit";
 const { ENGINE, TEXT, FAINT, GREY, HOST, arrow, box, engineBox, label, timelineColumn, segment, tick, timeLine } =
   kit.aula;
 
-const SERVER = "../../packages/aula-cli/src/dev/server.ts";
+const SERVER = "from-chapter-module-to-video/server.ts.txt";
 const WEB = "../../packages/aula-player/README.md";
 const BUNDLE = "../../packages/aula-project/src/bundle.ts";
 const WORKSPACE = "../../packages/aula-project/src/workspace.ts";

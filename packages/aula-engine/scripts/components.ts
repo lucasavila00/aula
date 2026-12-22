@@ -8,7 +8,6 @@ import { createHash } from "node:crypto";
 export const COMPONENT_OUTPUTS = {
   engine: "packages/aula-engine/src/generated",
   cloud: "packages/aula-engine/src/cloud/generated",
-  renderer: "packages/aula-cli/src/generated",
 } as const;
 
 /** The files that the components come from, as globs from the root of the checkout. */

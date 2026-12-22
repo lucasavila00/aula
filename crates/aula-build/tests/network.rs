@@ -8,8 +8,8 @@ use std::collections::BTreeMap;
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::sync::mpsc::{Receiver, channel};
-use std::sync::{Arc, Barrier};
 use std::time::Duration;
 use std::{env, fs, process, thread};
 
@@ -153,50 +153,6 @@ fn an_answer_is_that_of_node() {
 }
 
 #[test]
-fn requests_run_at_the_same_time() {
-    // Each answer waits for the three requests.
-    let all = Barrier::new(3);
-    let url = serve(move |Got { line, .. }| {
-        all.wait();
-        format!("HTTP/1.1 200 OK\r\n\r\n{line}").into_bytes()
-    });
-    assert_eq!(
-        text(&url, "return (await Promise.all(['/a', '/b', '/c'].map((path) => get(path)))).map(text).join()").as_deref(),
-        Ok("GET /a HTTP/1.1,GET /b HTTP/1.1,GET /c HTTP/1.1")
-    );
-}
-
-#[test]
-fn a_failure_has_the_code_of_node() {
-    let closed = TcpListener::bind("127.0.0.1:0").and_then(|free| free.local_addr());
-    let closed = closed.expect("a free port");
-    assert_eq!(
-        text(&format!("http://{closed}"), "return failure('/')"),
-        Ok(format!(
-            "TypeError | fetch failed | true | ECONNREFUSED | connect ECONNREFUSED {closed}"
-        ))
-    );
-    // A label of a name has at most 63 characters: the system asks no server for this one.
-    let name = "a".repeat(64);
-    assert_eq!(
-        text(&format!("http://{name}"), "return failure('/')"),
-        Ok(format!("TypeError | fetch failed | true | ENOTFOUND | getaddrinfo ENOTFOUND {name}"))
-    );
-    let url = serve(|Got { line, .. }| {
-        if line.contains("/half") {
-            b"HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\nhalf".to_vec()
-        } else {
-            Vec::new()
-        }
-    });
-    let reset = "TypeError | fetch failed | true | ECONNRESET | read ECONNRESET";
-    assert_eq!(
-        text(&url, "return [await failure('/half'), await failure('/none')].join()"),
-        Ok(format!("{reset},{reset}"))
-    );
-}
-
-#[test]
 fn the_caller_permits_each_url() {
     let url = serve(|Got { line, .. }| {
         assert!(!line.contains("refused"), "the request was sent");
@@ -293,6 +249,7 @@ fn the_variable_of_node_gives_more_certificates() {
     let (port, authority) = serve_tls();
     let folder = env::temp_dir().join(format!("aula-build-certificates-{}", process::id()));
     fs::create_dir_all(&folder).expect("the temporary folder is open");
+    let folder = folder.canonicalize().expect("the folder is there");
     let own = folder.join("own.pem");
     fs::write(&own, format!("The company\n{authority}")).expect("the folder is open");
     let broken = folder.join("broken.pem");
@@ -374,6 +331,7 @@ fn the_variables_of_node_give_a_proxy() {
     let (port, authority) = serve_tls();
     let folder = env::temp_dir().join(format!("aula-build-proxy-{}", process::id()));
     fs::create_dir_all(&folder).expect("the temporary folder is open");
+    let folder = folder.canonicalize().expect("the folder is there");
     let own = folder.join("own.pem");
     fs::write(&own, authority).expect("the folder is open");
     let own = ("NODE_EXTRA_CA_CERTS", &*own.to_string_lossy());

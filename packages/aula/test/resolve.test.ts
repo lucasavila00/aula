@@ -4,10 +4,10 @@ import { expect, test } from "vitest";
 
 import { AulaThumbnail, AulaVideo, m, resolveVideo, say, videoRun } from "../src/index.ts";
 import { EN } from "./test-inputs.ts";
-import { nodeEngine } from "../src/node.ts";
+import { pageEngine } from "aula-engine/test";
 
 test("each input changes the resolved video", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   const video = AulaVideo({
     thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
     id: "v",

@@ -1,15 +1,13 @@
-// The aula that the tests start as a program: the CLI in Node, from its sources, or the program that
-// `AULA_PROGRAM` names. The tests of crates/aula-cli set it, and run each test of Vitest that has the
-// tag `program`: a test that starts AULA has it. What fixtures/bare/ compares needs no such test.
-import { fileURLToPath } from "node:url";
+// The aula program of this checkout, which the tests start: `pnpm build:aula` makes it. A test of Vitest
+// that starts it has the tag `program`.
+import { existsSync } from "node:fs";
 
-/** A program and its first arguments. */
-export type Command = readonly [string, ...string[]];
+import { PROGRAM } from "../scripts/program-file.ts";
 
-/** The CLI in Node. */
-export const NODE_CLI: Command = [process.execPath, fileURLToPath(new URL("../src/cli.ts", import.meta.url))];
+function made(file: string): string {
+  if (!existsSync(file)) throw new Error(`${file} is not there: run \`pnpm build:aula\``);
+  return file;
+}
 
-const given = process.env["AULA_PROGRAM"];
-
-/** The program, and the arguments that go before those of `aula`. */
-export const [AULA, ...AULA_ARGS]: Command = given == null ? NODE_CLI : [given];
+/** The aula program. */
+export const AULA = made(PROGRAM);

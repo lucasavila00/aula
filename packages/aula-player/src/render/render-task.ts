@@ -420,8 +420,7 @@ function renderWorker(capabilities: Capabilities<AssetsCapability | ClockCapabil
   // The chapter bytes never cross the page's thread (#1324): the build worker sends each
   // chapter's scene and text scenes straight to this worker over a `MessagePort` between the
   // two, with their buffers transferred (`slidePort`, installed one time). This worker keeps
-  // the transferred bytes by their key until the files change (`forget`), as the page kept
-  // the chapters until then before; only the bytes are kept, one sampler at a time. The page
+  // the transferred bytes by their key; only the bytes are kept, one sampler at a time. The page
   // sends only small messages that name a chapter (`show` with its key and frame), and a
   // `show` whose chapter has not arrived yet waits here for its bytes: the build worker sends
   // the bytes before it tells the page the chapter is ready, but the two messages travel to
@@ -441,9 +440,9 @@ function renderWorker(capabilities: Capabilities<AssetsCapability | ClockCapabil
   /** The last slide shown: its paint again on a resize. */
   let slideShown: Extract<ToSlide, { kind: "show" }> | null | undefined = null;
   /** The chapter bytes this worker has received, by their key, and the `show`s that wait for a
-   * key's bytes. Kept until the files change, as the page kept the chapters until then. */
+   * key's bytes. */
   const slideChapters = new Map<string, SlideChapterBytes>();
-  const slideWaiters = new Map<string, ((chapter: SlideChapterBytes | undefined | null) => void)[]>();
+  const slideWaiters = new Map<string, ((chapter: SlideChapterBytes) => void)[]>();
 
   /** Keeps a chapter's bytes and wakes the `show`s that wait for them. */
   function rememberChapter(chapter: SlideChapterBytes): void {
@@ -456,7 +455,7 @@ function renderWorker(capabilities: Capabilities<AssetsCapability | ClockCapabil
 
   /** The bytes of chapter `key`, when they arrive: the metadata reached the page and its
    * `show` came here, but the bytes travel from the build worker on their own port (#1324). */
-  function chapterBytes(key: string): Promise<SlideChapterBytes | undefined | null> {
+  function chapterBytes(key: string): Promise<SlideChapterBytes> {
     const found = slideChapters.get(key);
     if (found != null) return Promise.resolve(found);
     return new Promise((resolve) => {
@@ -473,18 +472,6 @@ function renderWorker(capabilities: Capabilities<AssetsCapability | ClockCapabil
       rememberChapter(event.data);
     });
     port.start();
-  }
-
-  /** Drops every kept chapter byte and wakes the `show`s that wait for them with none: the
-   * files changed, so a wait for the old files' chapter paints nothing. */
-  function forgetSlides(): void {
-    slideChapters.clear();
-    for (const waiters of slideWaiters.values()) for (const wake of waiters) wake(undefined);
-    slideWaiters.clear();
-    slideText?.sampler.release();
-    slideText = null;
-    slideShown = null;
-    dropSlidePicture();
   }
 
   /** Frees the picture scene of the slide canvas and its textures. */
@@ -593,9 +580,6 @@ function renderWorker(capabilities: Capabilities<AssetsCapability | ClockCapabil
         paintSlide(message, module);
         return { frame: message.frame };
       }
-      case "forget":
-        forgetSlides();
-        return { frame: -1 };
       default:
         return message satisfies never;
     }

@@ -8,6 +8,7 @@ import {
   type AssetsCapability,
   fault,
   type FileUrl,
+  importTex,
   memoryStorage,
   type RunStorageCapability,
   type TexCapability,
@@ -44,7 +45,7 @@ export async function run([from, to]: readonly string[], { fs }: Host): Promise<
       await runtime.default({ module_or_path: read("phonon_tts_simd_bg.wasm") });
       return runtime;
     },
-    tex: { sync: () => fault("the cue of this test has no formula") },
+    tex: importTex,
   });
   await using _run = await videoRun(capabilities);
 

@@ -6,7 +6,7 @@
 // Web Audio. Both sides are aula's code, in the same run: the messages are read as their types.
 
 import type { Capabilities } from "@beff/diy";
-import { type Either, type Diagnostic, getEngine, type RunStorageCapability } from "aula-engine";
+import { type Diagnostic, getEngine, type RunStorageCapability } from "aula-engine";
 import type { BuildState, BuiltChapter, Place, SiteBundles, Tuning } from "aula-project";
 import type { VoiceChoice } from "aula-voice";
 
@@ -39,14 +39,11 @@ export type FilesQuestion = { kind: "videos" } | { kind: "file"; video: string; 
 
 /** The answer to a `FilesQuestion`, by its kind. The list is null when the page has no files. */
 export type FilesAnswer =
-  | { kind: "videos"; result: Either<Diagnostic[], SiteBundles> | null | undefined }
+  | { kind: "videos"; result: SiteBundles | null | undefined }
   | { kind: "file"; bytes: Uint8Array };
 
 /** Page to build worker. */
 export type ToBuild =
-  /** The texts of the diagnostics of a site list that is a Left (`shown`): the engine writes
-   * them, and it runs in the worker only. */
-  | { kind: "show"; id: number; diagnostics: Diagnostic[] }
   /** Watch video `name`: the states of its build come back with `watch`, the number of this
    * watch. */
   | { kind: "watch"; watch: number; name: string }
@@ -54,9 +51,6 @@ export type ToBuild =
   /** The player plays now, or not (#1172): the build limits its requests to the narrator only
    * while it plays. */
   | { kind: "playing"; playing: boolean }
-  /** The files changed, with the player at `place` of its timeline: the build starts its loop
-   * there. */
-  | { kind: "refresh"; place: Place }
   /** The player's setting of the voice changed, with the player at `place`: the build makes the
    * video again with the new effective voice, from there (#934). */
   | { kind: "voices"; voices: VoiceChoice; place: Place }
@@ -95,12 +89,11 @@ export interface ChapterStills {
   alts: string[];
 }
 
-/** The key of timeline chapter `chapter` of video `name` at files `revision` (#1324): the
+/** The key of timeline chapter `chapter` of video `name` (#1324): the
  * name of its scene and of its text scenes in the render worker. One key is made in one place:
  * the page makes it (`slides.ts`), the build worker sends the chapter's bytes under it to the
  * render worker, and the page's small `show` messages name it (`render/protocol.ts`). */
-export const slideChapterKey = (revision: number, name: string, chapter: number): string =>
-  JSON.stringify([revision, name, chapter]);
+export const slideChapterKey = (name: string, chapter: number): string => JSON.stringify([name, chapter]);
 
 /** What the slides page shows of a chapter, without its bytes: the key of its scene in the
  * render worker; the frame of its card (the title or chapter slide) and of each paragraph's
@@ -140,7 +133,6 @@ export type LoadStage = "engine" | "project";
 
 /** Build worker to page. */
 export type FromBuild =
-  | { kind: "shown"; id: number; diagnostics: ShownDiagnostic[] }
   /** The new state of the build of watch `watch`: its `count` chapters, and each chapter that
    * changed by its index (undefined: not drawn). The build posts each animation one time and each
    * audio one time, and transfers the samples. */
@@ -151,7 +143,7 @@ export type FromBuild =
       count: number;
       chapters: [number, ChapterMessage | undefined | null][];
     }
-  | { kind: "files"; id: number; tree: number; question: FilesQuestion }
+  | { kind: "files"; id: number; question: FilesQuestion }
   /** A step of the load of a project: the engine is ready, the project's code
    * ran. The page's splash shows them (src/splash/). */
   | { kind: "stage"; stage: LoadStage }

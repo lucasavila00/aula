@@ -1,9 +1,11 @@
 // The names of the files of a site as a page finds them: each name has the hash of the content of its
 // file, so a test reads it from the file that names it.
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+
+import type { SiteList } from "aula-engine";
 
 import { FIXTURES_SITE } from "./sites.ts";
 
@@ -28,21 +30,30 @@ export function playerChunk(name: string): string {
   return `aula-npm/${chunk.file}`;
 }
 
+/** The site list of the site of the fixtures, with the name of its file. */
+export function fixtureSiteList(): { name: string; list: SiteList } {
+  const name = readdirSync(FIXTURES_SITE).find((file) => /^site-[0-9a-f]+\.json$/.test(file));
+  if (name == null) throw new Error(`the site in ${FIXTURES_SITE} has no site list`);
+  return { name, list: JSON.parse(readFileSync(join(FIXTURES_SITE, name), "utf8")) };
+}
+
 /** Gets the text at a URL. */
 type Get = (url: string) => Promise<string>;
 
-/** The URL of the manifest of the bundle of the video whose page is at `page` (`<site>/<video>/`): the
- * page names the site list, and the list names the manifest. `get` reads a file of the site. */
+/** The site list that the page at `page` (`<site>/<video>/`) names. `get` reads a file of the site. */
+export async function siteListOf(page: string, get: Get): Promise<SiteList> {
+  const list = /"list":"([^"]+)"/.exec(await get(page))?.[1];
+  if (list == null) throw new Error(`the page ${page} names no site list`);
+  return JSON.parse(await get(new URL(`../${list}`, page).href));
+}
+
+/** The URL of the manifest of the bundle of the video whose page is at `page` (`<site>/<video>/`), from the
+ * site list. `get` reads a file of the site. */
 export async function manifestUrl(page: string, get: Get): Promise<string> {
   const { pathname } = new URL(page);
   const id = decodeURIComponent(pathname.split("/").at(-2) ?? "");
-  const list = /"list":"([^"]+)"/.exec(await get(page))?.[1];
-  if (list == null) throw new Error(`the page ${page} names no site list`);
-  const json: { right: { paths: { videos: { id: string; manifest: string }[] } } } = JSON.parse(
-    await get(new URL(`../${list}`, page).href),
-  );
-  const video = json.right.paths.videos.find((one) => one.id === id);
-  if (video == null) throw new Error(`the site list ${list} has no video ${id}`);
+  const video = (await siteListOf(page, get)).paths.videos.find((one) => one.id === id);
+  if (video == null) throw new Error(`the site list of ${page} has no video ${id}`);
   return new URL(video.manifest, page).href;
 }
 

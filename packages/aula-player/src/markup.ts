@@ -1,4 +1,4 @@
-// The page's markup, the same in `aula dev` and on a site (#1039): `main` with the player, the one
+// The page's markup (#1039): `main` with the player, the one
 // island of the page that is not React (#1281). React renders the view of the URL and the side
 // column beside it in `main` (src/pages/), and the settings menu in the player box, through a portal
 // (src/pages/settings.tsx), from the tables of settings.ts. The dialogs (src/pages/dialogs.tsx) go into

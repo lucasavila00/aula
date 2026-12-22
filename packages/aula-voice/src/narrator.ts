@@ -1,7 +1,7 @@
 // The narrators of the voices, with no platform in them: aula-voice on aula's engine, and the Phonon
 // voices on their runtime. Each loads on its first cue from the files of `assets.hosted` (the CLI:
 // the asset cache; a worker of the page: the bytes that the page downloaded), so a cue gives the
-// same bytes in Node and in the browser. The narrator of each voice is kept in `runStorage`.
+// same bytes in a command and in the browser. The narrator of each voice is kept in `runStorage`.
 
 import type { NarrationLanguage } from "@beff/aula";
 import type { Capabilities, Capability } from "@beff/diy";
@@ -64,7 +64,7 @@ export interface TextCue extends SentencePace {
 }
 
 /** The key of the cue `words` (`text`) of `voice` in `language` (none: the predicted clock): the
- * key of a kept cue time in Node, and of a finished cue of the cloud voice on aula-cloud (its
+ * key of a kept cue time of a command, and of a finished cue of the cloud voice on aula-cloud (its
  * `voice` is then the voice of the install). The engine hashes it (`cueHash`). */
 export function cueKeyOf(
   voice: string | null | undefined,

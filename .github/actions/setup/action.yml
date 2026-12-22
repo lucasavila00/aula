@@ -1,6 +1,6 @@
 name: Set up the checkout
 description: >
-  Node, pnpm and the dependencies, and the engine and renderer components. The components come
+  Node, pnpm and the dependencies, and the WebAssembly components. The components come
   from a cache when no Rust input changed; else Rust builds them (`pnpm build:engine`).
 
 inputs:

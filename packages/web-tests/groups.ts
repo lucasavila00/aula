@@ -8,8 +8,8 @@ export type Browser = "chromium" | "firefox" | "webkit";
 export const BROWSER_NAMES: readonly Browser[] = ["chromium", "firefox", "webkit"];
 
 // The spec files that run in more than Chromium: where the browser engine changes the result for
-// aula. The player from click to sound with the audio interruptions (pages), cross-origin
-// isolation and the embed clips (shared), the pool worker and Cache Storage (workers),
+// aula. The player from click to sound with the audio interruptions (pages), the embed clips
+// (landing), the pool worker and Cache Storage (workers),
 // the full load of a new version of the site (new-version), the real
 // narrator in WebAssembly (offline), the audio processor at each sample rate (audio-render), and
 // in WebKit the pixels (golden) and the missing `Symbol.dispose` (no-dispose). Routes, layouts,
@@ -18,7 +18,7 @@ export const BROWSER_NAMES: readonly Browser[] = ["chromium", "firefox", "webkit
 // test.ts.
 const BROWSERS_OF: Readonly<Record<string, readonly Browser[]>> = {
   "pages.spec.ts": ["chromium", "firefox", "webkit"],
-  "shared.spec.ts": ["chromium", "firefox", "webkit"],
+  "landing.spec.ts": ["chromium", "firefox", "webkit"],
   "workers.spec.ts": ["chromium", "firefox", "webkit"],
   "new-version.spec.ts": ["chromium", "firefox", "webkit"],
   "offline.spec.ts": ["chromium", "firefox", "webkit"],
@@ -31,8 +31,8 @@ const BROWSERS_OF: Readonly<Record<string, readonly Browser[]>> = {
 export const runsIn = (file: string, browser: Browser): boolean =>
   (BROWSERS_OF[file] ?? ["chromium"]).includes(browser);
 
-/** The packages of the player groups: they serve the fixtures with `aula dev` or `aula build` of the
- * CLI, which bundles the player. */
+/** The packages of the player groups: they serve the fixtures with `aula build` of the CLI, which
+ * bundles the player. */
 const PLAYER = ["packages/aula-cli", "fixtures"];
 
 /** The packages of the cloud groups: aula-cloud ships the Worker, which copies the client, and the
@@ -49,8 +49,6 @@ export type Group = {
   /** The workspace package folders that the group tests. A change of one of them, or of a package
    * that they use (to any depth), runs the group. */
   packages: readonly string[];
-  /** The group whose project of the same browser runs first. */
-  after?: string | null | undefined;
   workers?: number | null | undefined;
   testMatch: readonly string[];
 };
@@ -60,11 +58,11 @@ export type Group = {
 export const GROUPS: readonly Group[] = [
   { name: "cloud", packages: CLOUD, workers: 1, testMatch: ["cloud.spec.ts", "cloud-app.spec.ts"] },
   {
-    name: "node",
+    name: "player",
     packages: PLAYER,
     testMatch: [
-      "shared.spec.ts",
-      "node.spec.ts",
+      "landing.spec.ts",
+      "first-play.spec.ts",
       "notice.spec.ts",
       "pool.spec.ts",
       "voices.spec.ts",
@@ -73,7 +71,6 @@ export const GROUPS: readonly Group[] = [
       "splash-layout.spec.ts",
     ],
   },
-  { name: "edit", packages: PLAYER, after: "node", testMatch: ["edit.spec.ts"] },
   {
     name: "pages",
     packages: PLAYER,
@@ -125,12 +122,10 @@ export function groupsOfFile(file: string): readonly string[] {
 /** The CI jobs of the web tests in Chromium: 3 shards of these groups. The `cloud` group runs in a
  * shard of its own: its Container starts change the machine's network, and Chromium fails requests
  * in flight with `ERR_NETWORK_CHANGED` (cloud.spec.ts), so the other groups cannot run next to it.
- * The `node` group and `edit`, which depends on it, share a shard: in another shard, `node` would
- * run again as that dependency. `pages` is in their shard so that the two player shards take
- * about the same time. */
+ * The other groups are in the shards so that the two take about the same time. */
 export const CHROMIUM_SHARDS: readonly (readonly string[])[] = [
   ["cloud"],
-  ["node", "edit", "pages"],
+  ["player", "pages"],
   ["site", "base", "offline"],
 ];
 

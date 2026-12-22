@@ -6,7 +6,6 @@ export {
   assetModule,
   assetName,
   fileAsset,
-  importError,
   isAsset,
   isAssetFile,
   isDiagnostic,
@@ -23,7 +22,7 @@ export { diagnosticsOf, planned, wrongArgument } from "./diagnostics.ts";
 export { AulaError, Problems, aulaError, fault, inStep, parseJson, settled } from "./errors.ts";
 export type { Either } from "./errors.ts";
 export { PAGE_DATA_ID } from "./site.ts";
-export type { Listing, Series, SiteListJson, Video } from "./site.ts";
+export type { Listing, Series, Video } from "./site.ts";
 export type {
   Animation,
   Chapter,
@@ -136,20 +135,12 @@ export {
   getEngineMemoized,
   engineClient,
   getEngineModulesMemoized,
-  getG2pMemoized,
   getTaggerMemoized,
   textEngine,
 } from "./load.ts";
-export type { CoreModule, EngineClient, EngineModules, TaggerLanguage } from "./load.ts";
-export type { Assets, AssetsCapability, EngineFs, EngineFsCapability, FileUrl } from "./files.ts";
+export type { CoreModule, EngineClient, TaggerLanguage } from "./load.ts";
+export type { Assets, AssetsCapability, EngineFiles, EngineFilesCapability, FileUrl } from "./files.ts";
 export type { BedPick } from "./generated/interfaces/aula-engine-music.js";
-export type {
-  ApplyFailure,
-  Effect,
-  InstallStep,
-  ShownEffect,
-  StepResult,
-} from "./generated/interfaces/aula-engine-install.js";
 export type {
   CueKey,
   CuePhonemes,
@@ -166,7 +157,6 @@ export type {
   LanguageFiles,
   MusicInstrument,
   MusicTrack,
-  ChangeVideo,
   DownloadFailure,
   PageMusic,
   PagePath,
@@ -197,7 +187,7 @@ export { faviconHref, faviconLink, inlineMark } from "./mark.ts";
 export { PAGE_STYLE, PAGE_STYLE_MEDIA, PAGE_TOKENS } from "./page-tokens.ts";
 export {
   FPS,
-  nodeHost,
+  stackHost,
   TITLE,
   chapterNames,
   definedAt,
@@ -236,8 +226,8 @@ export {
   VIDEO_PAGE_MARK,
   WHITE,
 } from "./generated/constants.ts";
-export { importTex, texClientOf } from "./tex.ts";
-export type { TexCapability, TexClient, TexSource } from "./tex.ts";
+export { importTex } from "./tex.ts";
+export type { TexCapability, TexClient } from "./tex.ts";
 export {
   chapterNarration,
   estimateNarration,
@@ -252,7 +242,7 @@ export {
   videoPace,
 } from "./text.ts";
 export { importUserModule, runUserCode } from "./user-code.ts";
-export { catalogLanguage, catalogVoice, getCatalogMemoized, taggedLanguage } from "./voices.ts";
+export { catalogLanguage, catalogVoice, getCatalogMemoized } from "./voices.ts";
 export type { NarrationLanguage } from "./generated/interfaces/aula-engine-types.js";
 export type {
   Gender,

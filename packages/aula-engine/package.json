@@ -14,13 +14,14 @@
     ".": "./src/index.ts",
     "./page-tokens": "./src/page-tokens.ts",
     "./mark": "./src/mark.ts",
-    "./node": "./src/node.ts",
+    "./test": "./test/page-engine.ts",
     "./lazy": "./src/lazy.ts",
     "./errors": "./src/errors.ts",
     "./capability": "./src/capability.ts",
     "./run-storage": "./src/run-storage.ts",
     "./mark.svg": "./src/mark.svg",
     "./web": "./scripts/web.ts",
+    "./npm-licenses": "./scripts/npm-licenses.ts",
     "./cloud": {
       "workerd": "./src/cloud/worker.ts",
       "default": "./src/cloud/node.ts"
@@ -29,7 +30,6 @@
   "scripts": {
     "prepare": "node scripts/engine-build.ts",
     "build:engine": "node scripts/engine-build.ts",
-    "build": "tsc -p tsconfig.build.json && node scripts/dist.ts",
     "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo"
   },
   "dependencies": {

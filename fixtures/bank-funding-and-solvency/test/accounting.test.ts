@@ -5,7 +5,7 @@ import { paragraph } from "@beff/aula-method";
 import { theme } from "example-kit";
 import { accounting } from "../accounting.ts";
 import { lazy, resolvedVideo } from "../../test/test-inputs.ts";
-import { nodeEngine } from "@beff/aula/node";
+import { pageEngine } from "aula-engine/test";
 
 /** The findings of the accounting rule of `check` on a one-paragraph chapter with these open
  * moves, each under its own say: the rule runs when the chapter is checked. */
@@ -37,7 +37,7 @@ async function findings(...moves: OpenMove[]): Promise<string[]> {
 }
 
 test("cash that leaves needs an equal liability or equity change", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using run = await videoRun(await pageEngine());
   expect(await findings(show`the cash slice drains``25%`)).toMatchInlineSnapshot(`
     [
       "cash leaves and no liability or equity changes in this paragraph: show the equal change (the accounting rule of the bank project's GUIDE.md)",

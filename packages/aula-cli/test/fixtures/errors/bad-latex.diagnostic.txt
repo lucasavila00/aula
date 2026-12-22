@@ -1,3 +1,0 @@
-packages/aula-cli/test/fixtures/errors/bad-latex.ts
-  12:15 error[api-error]: video errors, chapter 1: MathTex: part 2, "\frac{b}", does not parse: Missing argument for \frac
-        fix: each argument and each {{ }} group must be LaTeX that parses alone (MathJax); colour parts with setColorByTex

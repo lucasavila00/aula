@@ -21,9 +21,9 @@ import {
 } from "aula-engine";
 import { bundleFrames, getSourceMapsMemoized } from "aula-video";
 import { bundleWorkspace, noAulaJson, SOURCE_PREFIX, type Tree, type WorkspaceBundle } from "../src/bundle.ts";
-import { declaredRepository, writtenBundle } from "../src/node.ts";
+import { declaredRepository, writtenBundle } from "../src/program.ts";
 import { declaredEntryTree, loadBuiltVideos, REPOSITORY_ENTRY, workspaceHost } from "../src/workspace.ts";
-import type { FsCapability } from "aula-voice/node";
+import type { FsCapability } from "aula-voice/program";
 
 const ROOT = path.resolve(fileURLToPath(new URL("../../..", import.meta.url)));
 
@@ -55,13 +55,28 @@ const player = () => ({
   "@beff/aula-method": new URL("../../aula-method/src/index.ts", import.meta.url).href,
 });
 
-/** The project `videoId` (or the one video) of the repository `folder`, loaded through its bundle, and
- * the host of its files. */
+type LoadCapabilities = Capabilities<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>;
+
+/** The project `videoId` (or the first video) of the repository `folder` (`loadFixtures`), and the host
+ * of its files. */
 export async function loadFixture(
-  capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>,
+  capabilities: LoadCapabilities,
   folder: string,
   videoId?: string | null | undefined,
 ): Promise<{ project: ResolvedVideo; host: Host }> {
+  const { projects, host } = await loadFixtures(capabilities, folder, videoId);
+  const [project] = projects;
+  if (project == null) throw new Error(`the repository has no video ${String(videoId)}`);
+  return { project, host };
+}
+
+/** The projects of the repository `folder`, drafts too, or the one with the id `videoId`, loaded through
+ * its bundle, and the host of its files. */
+export async function loadFixtures(
+  capabilities: LoadCapabilities,
+  folder: string,
+  videoId?: string | null | undefined,
+): Promise<{ projects: ResolvedVideo[]; host: Host }> {
   const repository = path.resolve(folder);
   const declared = await declaredRepository(capabilities, ROOT, repository);
   if (declared == null) throw new Problems([noAulaJson(repository)]);
@@ -109,7 +124,6 @@ export async function loadFixture(
   await using _run = await videoRun(capabilities);
   const loaded = await loadBuiltVideos(capabilities, parts, host, load, true);
   if (loaded._tag === "Left") throw new Problems(loaded.left);
-  const video = loaded.right.videos.find((each) => (videoId == null ? true : each.id === videoId));
-  if (video == null) throw new Error(`the repository has no video ${String(videoId)}`);
-  return { project: await resolveChapters(video), host };
+  const videos = loaded.right.videos.filter((each) => videoId == null || each.id === videoId);
+  return { projects: await Promise.all(videos.map((video) => resolveChapters(video))), host };
 }

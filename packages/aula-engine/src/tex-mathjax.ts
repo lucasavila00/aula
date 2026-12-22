@@ -1,7 +1,6 @@
-// MathJax (TeX input, SVG output, the lite DOM) for m.MathTex and m.Tex. Loaded only when a
-// chapter needs TeX (tex.ts), so a video with no math does not download it (#626). It imports no
-// module of aula, only types: Node loads it with `require` at the first formula (node.ts),
-// also where another module loader runs the rest of aula (Vitest). The caller gives the engine.
+// MathJax (TeX input, SVG output, the lite DOM) for m.MathTex and m.Tex. A chunk of its
+// own, which a run loads when it opens (tex.ts). It imports no module of aula, only types: the caller
+// gives the engine.
 // Each `texClient()` has its own MathJax document and its own caches: the module has no state.
 //
 // MathJax lays out the formula and draws the math glyphs in its TeX font. The text parts

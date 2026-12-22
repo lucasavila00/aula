@@ -109,19 +109,12 @@ interface host {
 /// check. Synchronous, because the engine calls them from a synchronous export. Big files (sites,
 /// scenes, WAV, downloads) stay in TypeScript. A link is not followed by `kind` (lstat).
 interface files {
-  /// The kind of a path: a regular file, a folder, a symbolic link, or nothing.
-  enum path-kind { file, folder, link, nothing }
-
   /// The bytes of `path`, or none when there is no such file.
   read: func(path: string) -> result<option<list<u8>>, string>;
   /// Writes `bytes` to `path` atomically: a temporary sibling folder, then a rename into place.
   write-atomic: func(path: string, bytes: list<u8>) -> result<_, string>;
   /// The names of the entries of `folder`, or none when there is no such folder.
   %list: func(folder: string) -> result<option<list<string>>, string>;
-  /// Removes `path` and, when it is a folder, what it holds.
-  remove: func(path: string) -> result<_, string>;
-  /// The kind of `path` (lstat: a link is not followed).
-  kind: func(path: string) -> result<path-kind, string>;
 }
 
 interface engine {
@@ -641,8 +634,6 @@ interface engine {
   /// `polylabel`). The first ring is the outline; the others are holes.
   /// The precision defaults to 0.01.
   label-point: func(rings: list<list<point>>, precision: option<f64>) -> result<point, diagnostic>;
-  /// The real roots of the polynomial of `coefficients`, the lowest power first (Durand-Kerner).
-  real-roots: func(coefficients: list<f64>) -> list<f64>;
   /// The plain text of Pango markup (Manim `MarkupText`) and what its tags set, by the slice
   /// `"[start:end]"` of the text that each tag covers, in the order in which the tags open.
   markup: func(text: string) -> result<marked-text, diagnostic>;
@@ -1777,9 +1768,6 @@ interface engine {
   /// of one word. The engine's one word splitter (`narration-script` gives the words of each
   /// cue); for a text that is not a cue of a script.
   words: func(text: string) -> list<string>;
-  paragraph-at: func(text: chapter-text, line: u32) -> option<u32>;
-  /// The one-line form of a diagnostic: `<line>[:<col>] <severity>[<code>]: <message>`.
-  render-diagnostic: func(d: diagnostic) -> string;
   /// The findings `findings` as a report: each file under its path, each finding one line, and
   /// each fix once below the first finding that has it.
   render-diagnostics: func(findings: list<diagnostic>) -> string;
@@ -1963,16 +1951,6 @@ interface engine {
   record check-lines { out: list<string>, err: list<string> }
   /// The lines at the end of a check, and whether it found no error.
   record check-end { lines: check-lines, ok: bool }
-  /// What a check report needs: the label of the repository, the checked videos in order, the
-  /// number of skipped drafts, the findings of the series checks and whether it is the report of
-  /// `aula build` (no `next:` line).
-  record check-report-input {
-    label: string,
-    videos: list<checked-video>,
-    skipped: u32,
-    series: list<diagnostic>,
-    site: bool,
-  }
   /// The result of a check run: its videos, the lines of each step, its counts and its exit sense.
   resource check-run {
     /// A check of `videos` (the result of `run-videos`) with the repository `label`: their ids,
@@ -2034,8 +2012,6 @@ interface engine {
   /// (paths from `host-repository`), all names from the folder `folder` of `aula.json`. The
   /// thumbnail findings come before `parts`: the module's when they are there, else the scene's.
   part-findings: func(parts: list<diagnostic>, module: list<diagnostic>, scene: list<diagnostic>, tree-root: string, host-repository: string, folder: string) -> list<diagnostic>;
-  /// The findings of a check, in the order of the timeline.
-  check-findings: func(v: checked-video) -> list<diagnostic>;
   /// The findings of a check with no model (`aula preview`, whose drawing of a chapter is its
   /// `timing`) and their counts: `video`, the title card, then each chapter of `chapters`, each
   /// joined as `video-check` joins it.
@@ -2045,11 +2021,6 @@ interface engine {
   /// The error `cue-no-spoken` of `cue` of chapter `chapter` (0 is the title card): its text has
   /// no word that the narrator can say. At the line of the cue.
   cue-no-spoken: func(cue: script-cue, chapter: u32) -> diagnostic;
-  /// The text of a check run from its checked videos: the findings of each file under its path,
-  /// each fix once, at most 5 lines of each code of a video with the rest in one line, the count
-  /// line of each video that is not clean, the total line of a run of more than one video, and
-  /// the `next:` line when it is not clean (unless `site`).
-  check-report: func(report: check-report-input) -> string;
   /// The notes of the words of `script` in `scope`: the word notes and the reader notes, as
   /// `video-check` gives them. `unclear` is the unclear words of each cue.
   word-notes: func(
@@ -2058,8 +2029,6 @@ interface engine {
     scope: option<list<u32>>,
     unclear: list<list<list<unclear-word>>>,
   ) -> list<word-note>;
-  /// `aula check --json`: the counts, the findings and the notes.
-  check-json: func(v: checked-video) -> string;
   /// `aula check --json` for an error that stops the command: one JSON object with the finding
   /// `findings` of the video `name`, as a check with no chapters prints it.
   check-error-json: func(name: string, findings: list<diagnostic>) -> string;
@@ -2163,69 +2132,16 @@ interface engine {
   /// with `node_modules/`, else the last `node_modules` folder of an absolute path (`/`
   /// separators). None when there is no package there or no name after it.
   package-path: func(path: string) -> option<package-parts>;
-  /// The package whose folder a host of Node remembers, and its folder.
+  /// The package whose folder a host remembers, and its folder.
   record host-package { name: string, folder: string }
-  /// How the host of Node names a file for diagnostics: `name` is none for a file that is not
+  /// How the host over the disk names a file for diagnostics: `name` is none for a file that is not
   /// an absolute path, for a file of `glue`, or for a file of an `@beff/aula` package;
   /// otherwise `node_modules/<name>/<inside>` for a file of a package, or its path from
   /// `repository`. `package` is the package to remember when the file is of a package.
   record host-name { name: option<string>, %package: option<host-package> }
-  /// The name of `file` as the host of Node gives it from `repository`, with `glue` its glue
+  /// The name of `file` as the host over the disk gives it from `repository`, with `glue` its glue
   /// paths.
   host-file-name: func(repository: string, file: string, glue: list<string>) -> host-name;
-}
-
-/// The plan of `aula install` (#1758): the package manager of the lockfiles, the `tsconfig.json`
-/// of a new folder and the links of the skills of `@beff/aula-method`. It reads through `files`
-/// (lstat: a link is a link) and writes nothing: the TypeScript side applies the effects. The
-/// plan comes in two parts, because the skills are read after the packages are installed.
-interface install {
-  use types.{diagnostic};
-
-  /// A command of a package manager, in `cwd`.
-  record run { command: string, args: list<string>, cwd: string }
-  /// One change to the files or to a process. `write` is `(file, text)`; `link` is `(at,
-  /// target)`, with absolute paths.
-  variant effect {
-    run(run),
-    write(tuple<string, string>),
-    remove(string),
-    link(tuple<string, string>),
-  }
-  /// An effect and the text that describes it from the folder of the install:
-  /// `link .claude/skills/x to node_modules/…/x`.
-  record shown-effect { effect: effect, text: string }
-  /// Effects to apply in order. `hint` is for the error when one of them fails. `lines` are the
-  /// lines of the step of a real run that succeeded: `done: <text>` for each effect.
-  record apply { effects: list<shown-effect>, hint: string, lines: list<string> }
-  /// A step that the plan cannot do before the steps above it are applied.
-  record wait { does: string, failed: diagnostic }
-  /// One step of the plan: the effects to apply, a refused link, a step after the packages, or
-  /// the lines of a dry run.
-  variant install-step { apply(apply), refuse(diagnostic), wait(wait), lines(list<string>) }
-  /// The effect that failed in a step of a real install: its index in the effects and the reason.
-  record apply-failure { effect: u32, reason: string }
-  /// The result of a step of a real install: the lines to print and the errors of the step.
-  record step-result { lines: list<string>, failed: list<diagnostic> }
-  /// The result of the step `step` of a real install: its lines, and the error of the effect
-  /// `failure.effect` when the effect failed with `failure.reason` and no later effect ran.
-  step-outcome: func(step: install-step, failure: option<apply-failure>) -> step-result;
-  /// The reason of a `run` effect whose command is not on the PATH: `<command> is not on the PATH`.
-  run-missing: func(command: string) -> string;
-  /// The reason of a `run` effect that could not start: `cannot run <command>: <message>`.
-  run-error: func(command: string, message: string) -> string;
-  /// The reason of a `run` effect that stopped with exit code `code`: `it stopped with exit code`.
-  run-exit: func(code: u32) -> string;
-
-  /// The steps that install the three aula packages at `version` in `folder`, and write
-  /// `tsconfig.json` when there is none. It reads the lockfiles from `folder` up and
-  /// `tsconfig.json` through `files` (`kind`). With `dry-run`, each step has its lines.
-  install-packages: func(folder: string, version: string, dry-run: bool) -> list<install-step>;
-  /// The steps that link each skill of `node_modules/@beff/aula-method/skills` into
-  /// `.claude/skills` and `.agents/skills`. It reads the skills folder (`list` and `kind`) and
-  /// each link path (`kind`). Call it after `install-packages`, when the skills are installed.
-  /// With `dry-run`, each step has its lines.
-  install-skills: func(folder: string, dry-run: bool) -> list<install-step>;
 }
 
 /// The narrator aula-voice: its inference engine (crates/aula-voice-tts) and the speech of a cue,
@@ -2431,9 +2347,9 @@ interface music {
   wav-file: func(samples: list<f32>, rate: u32) -> list<u8>;
 }
 
-/// The files of a site of `aula build` and `aula dev` (crates/aula-site): every file and every path
-/// of a site, and the HTML of each page, are made here. The CLI reads the built page, writes or
-/// serves the files, and writes the paths into the site list; the page reads them and never
+/// The files of a site of `aula build` (crates/aula-site): every file and every path
+/// of a site, and the HTML of each page, are made here. The CLI reads the built page, writes
+/// the files, and writes the paths into the site list; the page reads them and never
 /// calls this interface.
 interface site {
   use types.{diagnostic, narration-language};
@@ -2582,27 +2498,25 @@ interface site {
   record site-code { entry: string, files: list<code-output>, lazy: list<lazy-imports>, provided: list<provided-package>, media: list<media-file> }
   /// The program that serves a site: a static host (`aula build`), a host that follows the contract
   /// of aula-cloud (`aula build --json-metadata`), with the URL of its host data from the site root
-  /// (`aula-host.json`), or `aula dev`.
-  variant site-host { static-host, cloud(string), dev }
+  /// (`aula-host.json`).
+  variant site-host { static-host, cloud(string) }
   /// What a site is made with besides its videos and its page: its base path (none: each page
-  /// has its own), the code of its repository (none: a site of diagnostics), the voices of
+  /// has its own), the code of its repository, the voices of
   /// `bundle.voices` of `aula.json` (none: every voice of the catalog; the default voice of the
   /// language is in every site, and its file is the page's weight file), and whether the
   /// page loads the hosted files from the site's copies. The taggers and the stems are in the
   /// catalog (`catalog`). `aula` is the version of aula that makes the site: each video bundle
-  /// names it. `diagnostics` are the diagnostics of a site that has them: the site list carries
-  /// them. `cloud` is the aula-cloud install of the root (`cloud` of `aula.json`): the page loads
+  /// names it. `cloud` is the aula-cloud install of the root (`cloud` of `aula.json`): the page loads
   /// the hosted files that are not in the site from it, and the copies come from it. `host`
   /// is the program that serves the site.
   record site-files-options {
     base: option<string>,
-    code: option<site-code>,
+    code: site-code,
     bundled: option<bundled-voices>,
     local-assets: bool,
     cloud: option<string>,
     host: site-host,
     aula: string,
-    diagnostics: option<list<diagnostic>>,
   }
   /// Where a copied file comes from: the built page, or the repository (an imported file of a scene).
   enum file-repository { page, repository }
@@ -2618,12 +2532,11 @@ interface site {
   /// The text of a file of the code of the bundles: its path in the folder `code/`, and its text.
   record code-text { path: string, text: string }
 
-  /// The files of the site of the raw `videos` of its repository and `source` (none for a site of
-  /// diagnostics), with the built page `page` (its `index.html`, a template with the slots
+  /// The files of the site of the raw `videos` of its repository and `source`, with the built page `page` (its `index.html`, a template with the slots
   /// `{{aula:lang}}`, `{{aula:title}}` and `{{aula:data}}`), whose files are `page-files`. Each
   /// page is a `player-page`. The name of each file but a page, `llms.txt` and a copy of the page's or
-  /// of a host has the start of the SHA-256 of its bytes: `<name>-<hash>.<ext>`. The site list and `llms.txt` are text of this call. With no videos
-  /// and no diagnostics, the site has no files. An error when the page is not the template of
+  /// of a host has the start of the SHA-256 of its bytes: `<name>-<hash>.<ext>`. The site list and `llms.txt` are text of this call. With no videos,
+  /// the site has no files. An error when the page is not the template of
   /// this version, when `--base` does not start and end with `/`, when a video needs a voice
   /// that the site does not bundle, or when `narrator` is not a voice of the language of the site.
   /// `built` is what the site is: `aula build` writes it in its metadata file.
@@ -2637,7 +2550,7 @@ interface site {
   /// the site, and each hosted file that a player of the site can load (the voices of the site in
   /// the language of each video, the taggers and the stems).
   record site-built { root: site-root, series: list<built-series>, videos: list<built-video>, hosted: list<hosted-file> }
-  site-files: func(videos: list<site-source-video>, source: option<site-source>, page: string, page-files: list<string>, options: site-files-options) -> result<site-files-result, diagnostic>;
+  site-files: func(videos: list<site-source-video>, source: site-source, page: string, page-files: list<string>, options: site-files-options) -> result<site-files-result, diagnostic>;
   /// The data of a page (`PageData` of aula-project): the URL of its site list and of its weight
   /// file (from the site root, or absolute), the pin of the weight file (the file of the
   /// language's default voice), its language, the live voices, and the program that serves
@@ -2684,7 +2597,7 @@ interface site {
   /// The files to remove before a site is written, and their parent folders, deepest first.
   record site-removal { files: list<string>, folders: list<string> }
   /// An error when the output folder and the repository folder hold each other (`site-out` of the
-  /// engine). `aula build` checks its two folders with it, and `aula dev` too.
+  /// engine). `aula build` checks its two folders with it.
   site-out: func(repository: string, out: string) -> result<_, diagnostic>;
   /// The line that prints after `aula build` wrote the site: `<out>: N videos, N files, N kB`.
   site-line: func(out: string, videos: u32, copied: u32, bytes: u64) -> string;
@@ -2693,29 +2606,11 @@ interface site {
   record download-failure { message: string, hint: string }
   /// The message and hint of a failed download of `url` with the reason `reason`.
   download-error: func(url: string, reason: string) -> download-failure;
-  /// The host that `aula dev` listens on when `--host` is not given: `127.0.0.1`.
-  default-host: func() -> string;
   /// The origin of aula's host (`https://` and a host name, with no `/` at the end): every URL of
   /// a hosted file is this origin, or the `cloud` of `aula.json`, and a key of its manifest.
   hosted-origin: func() -> string;
-  /// The URL host to open in a browser for the listen host `host`: `0.0.0.0` and `::` map to
-  /// loopback so the printed address is clickable.
-  open-host: func(host: string) -> string;
-  /// The candidates of a file of a site for the URL path `path` (a pathname that starts with
-  /// `/`), in the order to try them: a path that ends with `/` (or is `/`) is its `index.html`;
-  /// another path is the path itself and then its `index.html`, as a static host serves a bare
-  /// folder path. None when a percent-escape is malformed or not UTF-8.
-  url-files: func(path: string) -> option<list<string>>;
-  /// One video in the list that `aula dev` compares from one change to the next: its id, title
-  /// and the folder of the file of its `AulaVideo` call, on disk.
-  record change-video { id: string, title: string, folder: string }
-  /// The lines that `aula dev` prints after a change, one for each fact: videos added and
-  /// removed, a change of order or titles, the changed files of each video
-  /// (`<id> changed: ...`) and each changed file in no video folder
-  /// (`changed, no video uses it: ...`).
-  change-lines: func(repository: string, before: list<change-video>, after: list<change-video>, paths: list<string>) -> list<string>;
-  /// The headers of a cross-origin isolated page: `aula dev` sends them, and the service worker
-  /// of a static site adds them to each response.
+  /// The headers of a cross-origin isolated page: the service worker of a static site
+  /// adds them to each response.
   isolation-headers: func() -> list<tuple<string, string>>;
   /// The `Cache-Control` of the answer at `path`: a file whose name has a hash of its content is
   /// immutable (`private` when a person must sign in to get it), and the browser asks the server
@@ -2740,21 +2635,12 @@ interface site {
     warnings-are-errors: bool,
     cloud: option<string>,
   }
-  /// The module that an `aula.json` names: its entry module or its theme module.
-  enum module-kind { entry, theme }
 
   /// The `aula.json` `shown` from its text (`text` is none when the file cannot be read): its
   /// fields, or the `bad-aula-json` diagnostic of the first problem in this order: the text is
   /// JSON, it has the six fields with their types, `language` is a tag of the catalog, each id
   /// of `bundle.voices` is a voice of the catalog, and `cloud` is an http or https URL.
   aula-json: func(shown: string, text: option<string>) -> result<aula-json-fields, diagnostic>;
-  /// The `bad-entry` diagnostic of the module `written` that `aula.json` `shown` names as `kind`:
-  /// it does not exist. `module` is the display path of the module, none for a `theme` package
-  /// specifier.
-  missing-module: func(shown: string, kind: module-kind, written: string, module: option<string>) -> diagnostic;
-  /// The `bad-entry` diagnostic of a theme package specifier (#1444) that no resolver resolves
-  /// from `folder`; both paths are display paths.
-  unresolved-theme: func(shown: string, folder: string, specifier: string) -> diagnostic;
 
   /// What the repository of a folder declares, as `withRepository` reads its `aula.json`.
   record repository-input {
@@ -2878,7 +2764,6 @@ world aula {
   export tts;
   export music;
   export site;
-  export install;
 }
 
 /// The cloud component (crates/aula-cloud): everything that the aula-cloud Worker needs of the

@@ -70,13 +70,7 @@ export function serveWorker(
     });
   const load = (module: string): Promise<Record<string, unknown>> =>
     once(capabilities, `task-module:${module}`, () => options.load(module));
-  const serve = serveTasks(
-    options.services(shared),
-    post,
-    () => 0,
-    load,
-    () => scope.close(),
-  );
+  const serve = serveTasks(options.services(shared), post, load, () => scope.close());
   scope.addEventListener("message", (event) => {
     const message = event.data;
     if (message.kind === "shared") {

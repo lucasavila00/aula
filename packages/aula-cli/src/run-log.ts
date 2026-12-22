@@ -14,8 +14,6 @@ export interface RunLog extends Disposable {
   readonly log: Log;
   /** Holds the line `line` for the end of the run. */
   notice(line: string): void;
-  /** Prints the held notices now: for a command that does not end (`aula dev`). */
-  flush(): void;
 }
 
 /** The output of one run, on `stdout` and `stderr` (each writes a text). `terminal` is true when
@@ -27,10 +25,6 @@ export function runLog(stdout: (text: string) => void, stderr: (text: string) =>
     if (!showing) return;
     showing = false;
     stderr("\r\x1b[2K");
-  };
-  const flush = (): void => {
-    clear();
-    for (const line of notices.splice(0)) stderr(`${line}\n`);
   };
   const progress = terminal
     ? (line: string | null | undefined): void => {
@@ -59,7 +53,9 @@ export function runLog(stdout: (text: string) => void, stderr: (text: string) =>
       ...(progress == null ? {} : { progress }),
     },
     notice: (line) => void notices.push(line),
-    flush,
-    [Symbol.dispose]: flush,
+    [Symbol.dispose]: () => {
+      clear();
+      for (const line of notices.splice(0)) stderr(`${line}\n`);
+    },
   };
 }

@@ -33,9 +33,6 @@ pub fn object<'s>(scope: &mut v8::PinScope<'s, '_>) -> v8::Local<'s, v8::Object>
     method(scope, host, "importModule", import_module);
     method(scope, host, "install", install);
     method(scope, host, "fetch", outside::fetch);
-    method(scope, host, "listen", outside::listen);
-    method(scope, host, "watch", outside::watch);
-    method(scope, host, "stopped", outside::stopped);
 
     let fs = v8::Object::new(scope);
     method(scope, fs, "readFile", read_file);
@@ -69,19 +66,17 @@ pub fn set(
 }
 
 fn env<'s>(scope: &mut v8::PinScope<'s, '_>) -> v8::Local<'s, v8::Object> {
-    let Env { cwd, home, temp, cores, terminal, variables } = State::of(scope).host.env();
+    let Env { cwd, home, temp, terminal, variables, .. } = State::of(scope).host.env();
     let env = v8::Object::new(scope);
     for (name, value) in [("cwd", cwd), ("home", home), ("temp", temp)] {
         set(scope, env, name, string(scope, &value).into());
     }
-    set(scope, env, "cores", number(scope, cores.into()).into());
     set(scope, env, "terminal", v8::Boolean::new(scope, terminal).into());
     let all = v8::Object::new(scope);
     for (name, value) in variables {
         set(scope, all, &name, string(scope, &value).into());
     }
     set(scope, env, "variables", all.into());
-    method(scope, env, "freeMemory", free_memory);
     env
 }
 
@@ -148,9 +143,8 @@ pub fn error_text(error: &io::Error, call: &str) -> String {
 }
 
 /// The text of Node for `code`. It is the text of the system in lower case, but for some codes.
-pub fn message_of(code: Errno) -> String {
+fn message_of(code: Errno) -> String {
     match code {
-        Errno::EADDRNOTAVAIL => "address not available",
         Errno::EBUSY => "resource busy or locked",
         Errno::EEXIST => "file already exists",
         Errno::EISDIR => "illegal operation on a directory",
@@ -193,11 +187,6 @@ fn with_path<T>(
     let path = PathBuf::from(text(scope, args, 0)?);
     let done = work(&*State::of(scope).files, &path);
     give(scope, done, &format!("{call} '{}'", path.display()))
-}
-
-fn free_memory(scope: Scope<'_, '_, '_>, _: Args<'_>, mut given: Return<'_>) {
-    let free = State::of(scope).host.free_memory();
-    given.set(number(scope, free).into());
 }
 
 fn stdout(scope: Scope<'_, '_, '_>, args: Args<'_>, _: Return<'_>) {

@@ -1,0 +1,104 @@
+// Runs the aula program of this checkout on a repository in a temporary folder, for the tests of the program.
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import * as fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import * as consumers from "node:stream/consumers";
+import { fileURLToPath } from "node:url";
+
+import { AULA } from "../program.ts";
+
+export const ROOT = fileURLToPath(new URL("../../../..", import.meta.url));
+
+/** `PATH` is a folder that is not there: the program needs no Node and no other program. */
+export const NO_PROGRAMS = { PATH: "/nonexistent" };
+
+/** The largest difference of a channel of a pixel (of 255) of two pictures that are the same. The program uses
+ * the vector instructions of the CPU, which can round in another way on another CPU. */
+export const ROUNDING = 2;
+
+/** The result of a command. */
+export interface Ran {
+  code: number | null | undefined;
+  /** The output, with `<out>` in place of the folder of the results. */
+  stdout: string;
+  stderr: string;
+  /** Each file that it wrote, by its path. */
+  files: Map<string, Buffer>;
+}
+
+/** A new temporary folder. */
+export async function temporary() {
+  const folder = await fs.mkdtempDisposable(path.join(await fs.realpath(os.tmpdir()), "aula-program-"));
+  return {
+    at: (...names: string[]): string => path.join(folder.path, ...names),
+    [Symbol.asyncDispose]: () => folder[Symbol.asyncDispose](),
+  };
+}
+
+/** Makes a repository of one video in `folder`: one-frame-streak for `short`, else two-columns. The chapter of
+ * `broken` has one say with no text, and the chapter of `undrawable` has a picture file that ends too
+ * early. */
+export async function repositoryIn(folder: string, kind: "good" | "broken" | "undrawable" | "short"): Promise<string> {
+  await fs.cp(path.join(ROOT, "fixtures", kind === "short" ? "one-frame-streak" : "two-columns"), folder, {
+    recursive: true,
+  });
+  await fs.mkdir(path.join(folder, "node_modules"));
+  await fs.symlink(path.join(ROOT, "examples/example-kit"), path.join(folder, "node_modules/example-kit"));
+  await fs.writeFile(
+    path.join(folder, "aula.json"),
+    JSON.stringify({ entry: "./index.ts", theme: "./theme.ts", language: "en" }),
+  );
+  await fs.writeFile(path.join(folder, "theme.ts"), "export default {};\n");
+  if (kind === "good" || kind === "short") return folder;
+  const chapter = path.join(folder, "a-bank-in-two-columns.ts");
+  const text = await fs.readFile(chapter, "utf8");
+  if (kind === "broken") await fs.writeFile(chapter, text.replace("say`it owes deposits.`", "say``"));
+  if (kind === "undrawable") {
+    const photo = await fs.readFile(path.join(ROOT, "fixtures/image-scene/pictures/photo.png"));
+    await fs.writeFile(path.join(folder, "photo.png"), photo.subarray(0, photo.length / 2));
+    const drawn = text.replace("s.add(sheet);", "s.add(sheet, m.Image(photo, { height: 1 }));");
+    await fs.writeFile(chapter, `import photo from "./photo.png";\n${drawn}`);
+  }
+  return folder;
+}
+
+/** Writes `files` in `folder`: their texts by their paths. */
+export async function writeFiles(folder: string, files: Readonly<Record<string, string>>): Promise<void> {
+  for (const [file, text] of Object.entries(files)) {
+    await fs.mkdir(path.dirname(path.join(folder, file)), { recursive: true });
+    await fs.writeFile(path.join(folder, file), text);
+  }
+}
+
+/** The files under `folder`. */
+async function filesOf(folder: string): Promise<Map<string, Buffer>> {
+  const found = new Map<string, Buffer>();
+  for await (const file of fs.glob("**/*", { cwd: folder, withFileTypes: true })) {
+    if (!file.isFile()) continue;
+    const at = path.join(file.parentPath, file.name);
+    found.set(path.relative(folder, at), await fs.readFile(at));
+  }
+  return found;
+}
+
+/** Runs `aula <args>` in `cwd` with `input` on its stdin. It writes its files in `out`, which is not there
+ * before the call and after it. */
+export async function aula(
+  args: readonly string[],
+  { cwd, out, input, env }: { cwd: string; out: string; input: string; env: Readonly<Record<string, string>> },
+): Promise<Ran> {
+  await fs.mkdir(out);
+  const child = spawn(AULA, args, { cwd, env: { ...process.env, ...env } });
+  child.stdin.on("error", () => undefined);
+  child.stdin.end(input);
+  const [stdout, stderr, [code]] = await Promise.all([
+    consumers.text(child.stdout),
+    consumers.text(child.stderr),
+    once(child, "close"),
+  ]);
+  const files = await filesOf(out);
+  await fs.rm(out, { recursive: true });
+  return { code, stdout: stdout.replaceAll(out, "<out>"), stderr: stderr.replaceAll(out, "<out>"), files };
+}

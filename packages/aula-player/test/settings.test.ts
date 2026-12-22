@@ -93,7 +93,7 @@ test("a narrator value that does not parse here, or an id that is not a voice of
 });
 
 test("a kept voice that does not speak the language of the repository is the video's value, and its key stays (#1528)", () => {
-  // Another repository that `aula dev` served at the same origin and path kept it.
+  // Another repository that a server had at the same origin and path kept it.
   for (const language of LANGUAGES)
     for (const narrator of CATALOG.voices.map((voice) => voice.id).filter((id) => !pageVoices(language).includes(id))) {
       const text = JSON.stringify({ _tag: "picked", narrator });

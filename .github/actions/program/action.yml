@@ -1,0 +1,21 @@
+name: Get the aula program
+description: >
+  `target/aula` of this commit, from the workflow program.yml that the run called. It is
+  the program of a release, unpacked. PATH gets it as `aula-<version>`, for the `aula` command of the npm
+  package.
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+      with:
+        name: program
+        path: ${{ runner.temp }}/program
+    - shell: bash
+      run: |
+        mkdir -p target "$RUNNER_TEMP/bin"
+        version=$(node -p 'require("./packages/aula-cli/package.json").version')
+        tar -xzOf "$RUNNER_TEMP"/program/*.tar.gz "aula-$version" > target/aula
+        chmod +x target/aula
+        ln -s "$PWD/target/aula" "$RUNNER_TEMP/bin/aula-$version"
+        echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"

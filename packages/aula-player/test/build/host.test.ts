@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 
 import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, say, show, videoRun } from "@beff/aula";
-import { error, getSamplerMemoized } from "aula-engine";
+import { getSamplerMemoized } from "aula-engine";
 
 import { Capabilities } from "@beff/diy";
 import type { LoadFile } from "aula-project";
@@ -11,16 +11,16 @@ import { type NarratorWorkers, portNarrator } from "../../src/narrator/port.ts";
 import type { NarratorAnswer } from "../../src/narrator/protocol.ts";
 import type { SlideChapterBytes } from "../../src/render/protocol.ts";
 import type { FromBuild, LoadStage } from "../../src/build/protocol.ts";
-import { nodeEngine } from "@beff/aula/node";
+import { pageEngine } from "aula-engine/test";
 
 /** The output frames of the scene `scene`, read by the sampler. */
 async function framesOf(scene: Uint8Array): Promise<number> {
-  using loaded = (await getSamplerMemoized(await nodeEngine())).load(scene);
+  using loaded = (await getSamplerMemoized(await pageEngine())).load(scene);
   return loaded.info.frames;
 }
 
 /** The root bag of a test. */
-const tested = await nodeEngine();
+const tested = await pageEngine();
 
 /** The clock of the tests: the time stands still. */
 const stillClock = {
@@ -81,21 +81,19 @@ function buildBag(
     ...tested,
     clock: stillClock,
     workspace: {
-      open: () => ({
-        videos: () => {
-          asked.questions.push("videos");
-          return Promise.resolve({
-            _tag: "Right",
-            right: { aula: "0.34.0", videos: [{ id: "demo", bundle: "demo/", manifest: "aula-bundle-0a1b2c3d.json" }] },
-          });
-        },
-        file: (_video, path) => {
-          asked.questions.push(path);
-          return path === "aula-bundle-0a1b2c3d.json"
-            ? Promise.resolve(new TextEncoder().encode(MANIFEST))
-            : Promise.reject(new Error(`no ${path}`));
-        },
-      }),
+      videos: () => {
+        asked.questions.push("videos");
+        return Promise.resolve({
+          aula: "0.34.0",
+          videos: [{ id: "demo", bundle: "demo/", manifest: "aula-bundle-0a1b2c3d.json" }],
+        });
+      },
+      file: (_video, path) => {
+        asked.questions.push(path);
+        return path === "aula-bundle-0a1b2c3d.json"
+          ? Promise.resolve(new TextEncoder().encode(MANIFEST))
+          : Promise.reject(new Error(`no ${path}`));
+      },
     },
     modules,
     stage: (stage) => {
@@ -106,40 +104,11 @@ function buildBag(
 }
 
 describe("buildHost", () => {
-  test("the diagnostics of a site list that is a Left get their texts, and the build reads no file", async () => {
-    await using _run = await videoRun(await nodeEngine());
-    const posted: string[] = [];
-    const asked = nothingAsked();
-    const shown = Promise.withResolvers<Extract<FromBuild, { kind: "shown" }>>();
-    const send = buildHost(
-      buildBag(
-        () => Promise.reject(new Error("no module loads to show diagnostics")),
-        asked,
-        new MessageChannel().port1,
-        ONE_WORKER,
-      ),
-      (message) => {
-        posted.push(message.kind);
-        if (message.kind === "shown") shown.resolve(message);
-      },
-      () => undefined,
-      { picked: null },
-    );
-
-    send({ kind: "show", id: 1, diagnostics: [error("the entry does not load", { code: "test" })] });
-    const result = await shown.promise;
-    expect(result.id).toBe(1);
-    expect(result.diagnostics.map((d) => d.message)).toEqual(["the entry does not load"]);
-    expect(result.diagnostics[0]?.text).toContain("the entry does not load");
-    expect(posted).toEqual(["shown"]);
-    expect(asked).toEqual(nothingAsked());
-  });
-
   test.each([
     ["aula/george", 3],
     ["phonon/maeve", 2],
   ] as const)("with %s, the build has as many requests in work as the voice has workers", async (voice, count) => {
-    await using _run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await pageEngine());
     const chapter = AulaChapter({
       id: "many",
       heading: say`Many`,
@@ -201,7 +170,7 @@ describe("buildHost", () => {
   });
 
   test("the thumbnail modules of a wave are all asked for before the build draws any of them", async () => {
-    await using _run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await pageEngine());
     const modules: ReturnType<typeof Promise.withResolvers<{ default: AulaThumbnail }>>[] = [];
     const project = AulaVideo({
       thumbnail: () => {
@@ -240,7 +209,7 @@ describe("buildHost", () => {
   });
 
   test("the stills of a chapter (#1265): its scene on the estimated clock, the frame of each paragraph's still in it, and the notes of its show rows; a chapter that the video does not have has none", async () => {
-    await using _run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await pageEngine());
     const chapter = AulaChapter({
       id: "dots",
       heading: say`Dots`,
@@ -292,7 +261,7 @@ describe("buildHost", () => {
   });
 
   test("the slides of a chapter (#1324): its scene and text scenes go straight to the render worker under the page's key, and the page gets only what it shows", async () => {
-    await using _run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await pageEngine());
     const chapter = AulaChapter({
       id: "dots",
       heading: say`Dots`,

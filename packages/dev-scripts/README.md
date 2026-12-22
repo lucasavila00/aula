@@ -8,18 +8,18 @@ It is a separate package because it is tooling. It can import every package, and
 
 | Command | Measures |
 | --- | --- |
-| `pnpm bench [<folder>]` | `aula check`, the scene build, `aula preview` and the narration of one video. CI: `gh workflow run bench.yml [-f video=<folder>]`. |
-| `pnpm bench:fps [<folder>...]` | Scene size and paint times at the built frame rate (`FPS`). To try another rate, change `FPS` in `crates/aula-stage/src/chapter.rs` and `packages/aula-engine/src/run.ts`, and do not commit it. |
+| `pnpm bench [<folder>]` | `aula check` and `aula preview` of one video. CI: `gh workflow run bench.yml [-f video=<folder>]`. |
+| `pnpm bench:fps [<folder>...]` | The build of the page and the paint times at the built frame rate (`FPS`). To try another rate, change `FPS` in `crates/aula-stage/src/chapter.rs` and `packages/aula-engine/src/run.ts`, and do not commit it. |
 | `cargo run --release -p aula-bench` | The native Rust engine on a fixed workload: time and allocations. |
 
 None of them keeps a history: compare the artifacts of two runs.
 
 ## The stress bench
 
-`pnpm bench:stress [<case>...]` (`stress.ts`) runs chapters at growing sizes to find traps, stack overflows, and memory or time that grows too fast. The cases are in `stress-cases.ts`. CI runs it only by hand: `gh workflow run stress.yml [-f cases="<names>"]`.
+`pnpm bench:stress [<case>...]` (`stress.ts`) runs `aula preview` on chapters at growing sizes to find panics, stack overflows, and memory or time that grows too fast. The cases are in `stress-cases.ts`. CI runs it only by hand: `gh workflow run stress.yml [-f cases="<names>"]`.
 
 - A case of kind (a) must grow linearly. A case of kind (b) has a limit, and above it the engine must give a clear error.
-- The budgets at each point: engine memory 512 MiB above `baseline`, scene 32 MiB (`redraw`: 64 MiB), `renderChapter` 60 s.
+- The budgets at each point, above `baseline`: memory 1.5 GiB of the process, 60 s.
 - When a case fails, keep the case and its budget, and open an issue. Do not raise a budget.
 
 ## The allocation checks
@@ -28,7 +28,7 @@ Each allocation check is its own Cargo test target with `harness = false`, in th
 
 ## Manim parity
 
-`packages/aula-cli/test/manim-parity.test.ts` compares `m` with Manim CE. It runs only with `AULA_MANIM_PARITY=1` and `AULA_MANIM_PYTHON` set to the Python of `packages/aula-cli/manim/` (`uv sync --frozen`). CI runs it only by hand: `gh workflow run manim.yml`. These variables are for development only: do not name them in other docs.
+`packages/dev-scripts/test/manim-parity.test.ts` compares `m` with Manim CE. It runs only with `AULA_MANIM_PARITY=1` and `AULA_MANIM_PYTHON` set to the Python of `packages/dev-scripts/manim/` (`uv sync --frozen`). CI runs it only by hand: `gh workflow run manim.yml`. These variables are for development only: do not name them in other docs.
 
 ## The fixtures of the cloud pages
 

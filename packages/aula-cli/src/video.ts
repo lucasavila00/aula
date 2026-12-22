@@ -1,4 +1,4 @@
-// The host of a Node run and the repository host of the commands: the commands of a repository
+// The repository host of the commands: the commands of a repository
 // loaded from its bundle take their host from `withRepository` (workspace-load.ts); this host
 // names files from the fault handler and of a project made in code. One host resolves a file
 // that exists from the folder of `aula.json` and reads a file by its name from the working
@@ -9,15 +9,10 @@ import path from "node:path";
 import type { Capabilities } from "@beff/diy";
 
 import type { Host, MediaSource, RunStorageCapability } from "aula-engine";
-import { diskPath, host as nodeHost } from "aula-project/node";
-import type { FsCapability } from "aula-voice/node";
+import { diskPath, host as diskHost } from "aula-project/program";
+import type { FsCapability } from "aula-voice/program";
 
-import type { NodeTree } from "./bundler.ts";
-
-/** True when `file` exists. */
-export function exists(capabilities: Capabilities<FsCapability>, file: string | URL): boolean {
-  return capabilities.fs.existsSync(file);
-}
+import type { DiskTree } from "./bundler.ts";
 
 const SELF = new URL(import.meta.url).pathname;
 
@@ -25,7 +20,7 @@ const SELF = new URL(import.meta.url).pathname;
  * the tree of the bundle for its files and names, and the glue files that have no name. */
 interface RepositoryHostOptions {
   frames?: Host["frames"] | null | undefined;
-  tree?: Pick<NodeTree, "diskPath"> | null | undefined;
+  tree?: Pick<DiskTree, "diskPath"> | null | undefined;
   glue?: readonly string[] | null | undefined;
 }
 
@@ -40,7 +35,7 @@ export function repositoryHost(
   folder: string,
   options?: RepositoryHostOptions | null | undefined,
 ): Host {
-  const base = nodeHost(capabilities, repository, options?.glue ?? [SELF]);
+  const base = diskHost(capabilities, repository, options?.glue ?? [SELF]);
   const tree = options?.tree;
   const baseName = base.name.bind(base);
   const baseFrames: Host["frames"] = base.frames.bind(base);

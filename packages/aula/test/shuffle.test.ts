@@ -17,10 +17,10 @@ import {
 } from "../src/index.ts";
 import { estimateNarration, narrationScript } from "aula-engine";
 import { resolvedVideo, lazy } from "./test-inputs.ts";
-import { nodeEngine } from "../src/node.ts";
+import { pageEngine } from "aula-engine/test";
 
 /** The root bag of the tests. */
-const tested = await nodeEngine();
+const tested = await pageEngine();
 
 const theme: m.ThemePart = {
   picture: {
@@ -36,7 +36,7 @@ const theme: m.ThemePart = {
 };
 
 test("shuffle gives the same order in each run of a chapter", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   const orders: string[] = [];
   const project = await resolvedVideo(
     AulaVideo({

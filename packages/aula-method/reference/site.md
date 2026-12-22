@@ -2,22 +2,16 @@
 
 The web app builds and plays the videos of a repository in the browser. For the viewer, refer to [Watch and change](https://lucasavila00.github.io/aula/docs/watch/).
 
-| Command | What it does |
-| --- | --- |
-| `aula dev` | Serves the app for the repository. It bundles the videos in Node, serves the media and the model files, and rebuilds when a file changes. |
-| `aula build <out>` ([A site](#a-site)) | Writes the same app as static files. |
-
-The page narrates in the browser. The page is the same with both commands.
+`aula build <out>` writes the app and the videos as static files ([A site](#a-site)). Any static file server serves them, on a computer or on a host. The page narrates in the browser.
 
 ## The page
 
 - Supported browsers: Chrome and Edge 132, Firefox 134, Safari and iOS Safari 18.2, and later.
 - The page reads only the files of the repository folder. A package that a video imports must be in the `node_modules` of the repository or of the video.
-- The page accepts some TypeScript that Node does not run. `aula check` is the authority on what a chapter can contain.
 - No sound plays before a click. The browser does not allow it.
-- A build error shows the diagnostic with its `file:line:col`. A chapter that fails stops its video. Any other error stops the app and shows the error screen.
+- An error stops the app and shows the error screen. An error in the code of a video does not get to the page: `aula build` prints it and writes no site.
 - The page does not show timing warnings. Run `aula timeline` to see them.
-- When you save a file, `aula dev` rebuilds without a reload and keeps the position. It narrates only the cues whose words changed.
+- After an edit, run `aula build` again. The page shows the change after a reload.
 
 ## The order of the videos
 
@@ -44,13 +38,13 @@ export default AulaLibrary({ id: "course", title: "A Course", series: [basics, e
 
 ## Draft videos
 
-A draft is `AulaVideo({ draft: true, … })`. `aula check`, `aula dev` and `aula build` skip it unless you pass `--include-drafts`.
+A draft is `AulaVideo({ draft: true, … })`. `aula check` and `aula build` skip it unless you pass `--include-drafts`.
 
 `draft: true` hides a video. It does not make it private. The site files still contain its code, because the entry module imports it. To keep a video out of a site, remove its import.
 
 ## The settings
 
-A host can prepare the cues of `theme.narration.preNarrators` before playback and override the initial narrator. With `aula dev` or a plain `aula build`, the player ignores this list and speaks on demand. If the initial narrator needs a host, the player shows an error and opens Narrator for a different pick.
+A host can prepare the cues of `theme.narration.preNarrators` before playback and override the initial narrator. With a plain `aula build`, the player ignores this list and speaks on demand. If the initial narrator needs a host, the player shows an error and opens Narrator for a different pick.
 
 The player has eight settings: narrator, captions, caption colours, spoken word, speed, pauses, music mix and mode. A setting has the video's value until the viewer picks another. It comes from the theme:
 
@@ -117,7 +111,6 @@ The bundle of a video has these files:
 
 - A bundle folder has the same bytes at every URL. Its code names no path of the site: the player gives it its packages. The site list gives the URL of each bundle folder, so a bundle can be at any path or on another host. A bundle on another host needs the CORS and `Cross-Origin-Resource-Policy: cross-origin` headers.
 - The player reads only a manifest of its format and its aula version. Another format or another version is an error: make the site again with the same aula.
-- `aula dev` serves the same bytes for each file of a bundle.
 
 ### A new version of a site
 
@@ -125,7 +118,6 @@ Each page of a site of `aula build` has the version of the site: a hash of the n
 
 - When the person opens another page of the site, the player compares the versions. The browser loads the page in full if they are different.
 - When a file is missing, the player compares the versions for the open page. The page loads again if they are different, with the same video, view and time (`?t=<seconds>` in the URL). If they are the same, the error screen gives the file.
-- The pages of `aula dev` have no version. A change goes to the open page, and a missing file shows the error screen.
 
 The host does not have to keep the files of an old version.
 
@@ -136,8 +128,6 @@ The host does not have to keep the files of an old version.
 | Each file with a `<hash>` in its name | `public, max-age=31536000, immutable` (`private` if a person must sign in to get it) |
 | The pages (`index.html`) and `llms.txt` | `no-cache` |
 
-`aula dev` sends these headers.
-
 ### Phonon voices on a static host
 
 A Phonon voice needs a cross-origin isolated page. A static host cannot send the headers, so a service worker (`isolation-<hash>.js`) adds them, and the page reloads once. When the page cannot be isolated, it shows an error screen and plays nothing.
@@ -146,8 +136,8 @@ A Phonon voice needs a cross-origin isolated page. A static host cannot send the
 
 The weight file of the narrator's aula voice (aula-voice, about 17 MB, Apache-2.0) and the music stems are not in the site or in an npm package.
 
-- The CLI downloads them into the asset cache ([Files](./cli.md#files)). A failed download stops the command.
-- `aula dev` serves them from the asset cache at `aula-cdn/<key>`, so it works offline after the first download.
+- `aula check`, `aula export` and `aula build --copy-cdn` download them into the asset cache ([Files](./cli.md#files)). A failed download stops the command.
+- The page of a plain `aula build` downloads them from aula's CDN.
 - `aula build --copy-cdn` copies them into `aula-cdn/<key>`: the default aula voice of the repository's language, the voices in `bundle.voices` of `aula.json` (including their aula voices), the files of the tagger of a pt-BR or es video, and the stems of the videos. A voice that a video uses and that `bundle.voices` does not list stops the command.
 - The page keeps each file in Cache Storage and checks its SHA-256. A page that is not a secure context (http on a LAN address) has no Cache Storage and does not check the SHA-256.
 - Only a page that plays a video downloads the weight file. A failed download stops the app. There is no fallback voice.

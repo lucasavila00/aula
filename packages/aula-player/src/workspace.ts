@@ -1,7 +1,7 @@
 // The state of the page's workspace (#806): the list of the videos of the module's files, the
 // chosen video, and the video of the page's URL. One state, and one pure function that changes it.
 //
-// The app (app.ts) sends each event here: a change of the module's files, a list that comes from
+// The app (app.ts) sends each event here: a list that comes from
 // the build, a click on a video, a move back or forward in the history, and an error that stops the
 // app. `next(state, event)` gives the new state and its effects. It is the only place that changes
 // the state. app.ts runs the effects: the build, the page, the player and the title.
@@ -12,8 +12,8 @@
 // - The URL is a video, or a page of the list: the landing page of a library, or the page
 //   of a series (`shownAt` of src/library.ts). On a page of the list the player hides, and no video is
 //   chosen until the viewer picks one: no video builds there.
-// - When the list comes, the video of the URL is chosen. A page of the list, an empty list or a
-//   list that failed chooses no video. An id that the list does not have is chosen as it is: its
+// - When the list comes, the video of the URL is chosen. A page of the list, an empty list
+//   chooses no video. An id that the list does not have is chosen as it is: its
 //   build shows that the list does not have it.
 // - A click on a video plays it, and the app puts its URL in the history. A click on the chosen
 //   video plays it, and the build does not start again.
@@ -25,19 +25,13 @@
 // - The title of the page follows its URL (`title`), as each page of a site has its own.
 // - The first error stops the app. No event changes the state after it.
 
-import type { Either, Listing, ViewName } from "aula-engine";
+import type { Listing, ViewName } from "aula-engine";
 import type { Crash } from "aula-ui/crash";
 import { shownAt } from "./library.ts";
 import { viewTitle } from "./views.ts";
 
-import type { ShownDiagnostic } from "./build/protocol.ts";
-
-/** The list of the videos of the module's files. A failed list's errors are the build worker's
- * `shown` diagnostics, with their texts. */
-export type List =
-  | { kind: "loading" }
-  | { kind: "listed"; listing: Listing }
-  | { kind: "failed"; errors: ShownDiagnostic[] };
+/** The list of the videos of the module's files. */
+type List = { kind: "loading" } | { kind: "listed"; listing: Listing };
 
 /** The chosen video, and whether it plays when it is chosen. */
 type Chosen = { kind: "none" } | { kind: "chosen"; name: string; play: boolean };
@@ -61,11 +55,8 @@ export type Workspace =
   | { kind: "crashed" };
 
 export type WorkspaceEvent =
-  /** The module's files changed. */
-  | { type: "module changed" }
-  /** What the site lists, or the diagnostics of its code; and the site's title (null: not
-   * known). */
-  | { type: "listed"; result: Either<ShownDiagnostic[], Listing>; site: string | null | undefined }
+  /** What the site lists; and the site's title (null: not known). */
+  | { type: "listed"; listing: Listing; site: string | null | undefined }
   /** The viewer clicked the video `name`: in the list, or "Next". */
   | { type: "chose"; name: string }
   /** The URL changed: back or forward, or a link. It has the id `name` (a video or a series; null:
@@ -76,10 +67,8 @@ export type WorkspaceEvent =
 
 /** What app.ts does after an event. */
 export type WorkspaceEffect =
-  /** The build makes its chapters again, from the chapter that plays. */
-  | { kind: "refresh" }
   /** The page shows the list that came. */
-  | { kind: "show"; list: Exclude<List, { kind: "loading" }> }
+  | { kind: "show"; listing: Listing }
   /** The page highlights the video `name`, and the player watches it: it plays or stays paused. */
   | { kind: "choose"; name: string; play: boolean }
   /** The player plays the video that it watches. */
@@ -173,19 +162,14 @@ export function next(state: Workspace, event: WorkspaceEvent, labelOf: ViewLabel
   switch (event.type) {
     case "crashed":
       return { state: { kind: "crashed" }, effects: [{ kind: "stop", crash: event.crash }] };
-    case "module changed":
-      // The build makes its chapters again, and the list stays.
-      return { state, effects: [{ kind: "refresh" }] };
     case "listed": {
       if (state.list.kind !== "loading") return { state, effects: [] };
-      const { result, site } = event;
-      const list: Exclude<List, { kind: "loading" }> =
-        result._tag === "Left" ? { kind: "failed", errors: result.left } : { kind: "listed", listing: result.right };
-      const chosen: Chosen = list.kind === "listed" ? choice(list.listing, state.url) : { kind: "none" };
-      const after: Open = { ...state, site, list, chosen };
+      const { listing, site } = event;
+      const chosen = choice(listing, state.url);
+      const after: Open = { ...state, site, list: { kind: "listed", listing }, chosen };
       return {
         state: after,
-        effects: [{ kind: "show", list }, ...reshow(state, after), ...watch(chosen), ...retitle(after, labelOf)],
+        effects: [{ kind: "show", listing }, ...reshow(state, after), ...watch(chosen), ...retitle(after, labelOf)],
       };
     }
     case "chose": {
@@ -205,7 +189,7 @@ export function next(state: Workspace, event: WorkspaceEvent, labelOf: ViewLabel
         const after: Open = { ...start(url, event.view), site: state.site };
         return { state: after, effects: reshow(state, after) };
       }
-      const shown = state.list.kind === "listed" ? shownAt(state.list.listing, url) : null;
+      const shown = shownAt(state.list.listing, url);
       const target = shown?.kind === "video" ? shown.video.id : shown == null ? url : null;
       const same = target == null || (state.chosen.kind === "chosen" && state.chosen.name === target);
       const chosen: Chosen = same ? state.chosen : { kind: "chosen", name: target, play: false };

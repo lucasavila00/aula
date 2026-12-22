@@ -1,21 +1,15 @@
 // Packs @beff/aula, @beff/aula-cli and @beff/aula-method (or reuses AULA_TGZ / CLI_TGZ /
 // METHOD_TGZ), installs them in a temp project, and checks:
-// - the packed @beff/aula (package.json, JS and .d.ts) has no import of `aula-engine`, nor of
-//   `mathjax-full`: it bundles the part of MathJax that it uses
+// - the packed @beff/aula (package.json and .d.ts) has no import of `aula-engine`, nor of
+//   `mathjax-full`
 // - each file of a `generated/` folder in the two tarballs is loaded by a shipped file, no source
 //   map has the generated glue in `sourcesContent`, and no wasm file has a `name` section or a
 //   path of the build machine (#1594, #1595)
-// - each runtime dependency of the packed @beff/aula is imported by a file of its dist
+// - each runtime dependency of the packed @beff/aula is imported by its types
 // - the packed @beff/aula-method has @beff/aula as a peer dependency, not a dependency, so a
 //   project has one engine (#1614)
 // - `tsc` passes on a chapter that uses the authoring API and imports a picture, and the import
 //   of each extension that aula loads is an `Asset` (#1127)
-// - a Vitest run with the config of reference/kits.md of aula-method (`aulaFiles()`) makes `m.Rectangle(...)`,
-//   `m.MathTex("x^2")` and `m.Tex("hello")` from the packed package in a run that the test opens
-//   (`videoRun(await nodeEngine())`), and `@beff/aula` exports no load function. MathJax loads at the first
-//   formula: the test file with no formula does not load it
-// - the plugin `aulaFiles()` of `@beff/aula/node` makes the module of an imported file: its
-//   default export is an Asset (#1127)
 // - `npx aula tokens --video consumer` reads a text with the lexicon of the video (a test of a
 //   reading), and `npx aula tokens --language en` without it
 // - `npx aula check --json` on that chapter gives findings, and the imported picture and the
@@ -23,7 +17,7 @@
 //   line of the cache file. With an older @beff/aula version, it stops with `version-mismatch`,
 //   and the out-of-date line is still the last line
 // It checks no list of export names: the package can add or remove exports on v0.
-// types-pack-check.ts checks that the types of the tarball match its JS.
+// types-pack-check.ts checks that the types of the tarball are those of the source.
 import { execFileSync, spawnSync } from "node:child_process";
 import { copyFileSync, mkdirSync, mkdtempDisposableSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -78,14 +72,14 @@ function noImportOf(module: string, includes: readonly string[]): void {
     throw new Error("grep failed while scanning the packed package");
   }
 }
-noImportOf("aula-engine", ["*.js", "*.d.ts", "*.json"]);
-noImportOf("mathjax-full", ["*.js", "*.d.ts"]);
-// Each runtime dependency of the packed @beff/aula is imported by its dist: a dependency that no
+noImportOf("aula-engine", ["*.d.ts", "*.json"]);
+noImportOf("mathjax-full", ["*.d.ts"]);
+// Each runtime dependency of the packed @beff/aula is imported by its types: a dependency that no
 // file imports only makes each install bigger (#1593).
 const packedJson: unknown = JSON.parse(readFileSync(join(packedRoot, "package.json"), "utf8"));
 const declared = typeof packedJson === "object" && packedJson != null ? Reflect.get(packedJson, "dependencies") : null;
 const dist = readdirSync(join(packedRoot, "dist"), { recursive: true, encoding: "utf8" })
-  .filter((file) => file.endsWith(".js"))
+  .filter((file) => file.endsWith(".d.ts"))
   .map((file) => readFileSync(join(packedRoot, "dist", file), "utf8"));
 for (const name of typeof declared === "object" && declared != null ? Object.keys(declared) : []) {
   const quoted = ['"', "'"].flatMap((q) => [`${q}${name}${q}`, `${q}${name}/`]);
@@ -271,78 +265,14 @@ writeFileSync(
   join(install, "file-types.ts"),
   [
     'import type { Asset } from "@beff/aula";',
-    'import { aulaFiles } from "@beff/aula/node";',
-    'export const plugin: { name: string; enforce?: "pre" | "post" } = aulaFiles();',
     ...ASSET_EXTENSIONS.map((extension, i) => `import file${String(i)} from "./missing/file.${extension}";`),
     `export const files: Asset[] = [${ASSET_EXTENSIONS.map((_, i) => `file${String(i)}`).join(", ")}];`,
     "",
   ].join("\n"),
 );
 
-// A kit's Vitest, as reference/kits.md of aula-method gives it: each test opens its run.
-writeFileSync(
-  join(install, "vitest.config.mjs"),
-  `import { aulaFiles } from "@beff/aula/node";
-import { defineConfig } from "vitest/config";
-export default defineConfig({
-plugins: [aulaFiles()],
-test: { include: ["*.test.mjs"] },
-});
-`,
-);
-// The files of MathJax that this Node process has loaded: `require` loads it at the first formula.
-const MATHJAX = `import { createRequire } from "node:module";
-const mathjax = () => Object.keys(createRequire(import.meta.url).cache).filter((file) => file.endsWith("tex-mathjax.js"));
-`;
-writeFileSync(
-  join(install, "kit.test.mjs"),
-  `import { expect, test } from "vitest";
-import * as aula from "@beff/aula";
-import { nodeEngine } from "@beff/aula/node";
-${MATHJAX}
-test("a shape and a formula, with no load call", async () => {
-await using run = await aula.videoRun(await nodeEngine());
-expect(Object.keys(aula).filter((name) => name.startsWith("load"))).toEqual([]);
-const { m } = aula;
-expect(m.Rectangle({ width: 1, height: 1 }).width).toBe(1);
-expect(mathjax()).toEqual([]);
-expect(m.MathTex("x^2").width).toBeGreaterThan(0);
-expect(mathjax().length).toBe(1);
-expect(m.Tex("hello").width).toBeGreaterThan(0);
-expect(() => m.MathTex("\\\\frac{")).toThrow(/does not parse/);
-});
-`,
-);
-writeFileSync(
-  join(install, "no-formula.test.mjs"),
-  `import { expect, test } from "vitest";
-import { m, videoRun } from "@beff/aula";
-import { nodeEngine } from "@beff/aula/node";
-${MATHJAX}
-test("a test file with no formula does not load MathJax", async () => {
-await using run = await videoRun(await nodeEngine());
-expect(m.Rectangle({ width: 1, height: 1 }).width).toBe(1);
-expect(mathjax()).toEqual([]);
-});
-`,
-);
-writeFileSync(
-  join(install, "assert-vite-plugin.mjs"),
-  `import { aulaFiles } from "@beff/aula/node";
-const source = aulaFiles().load("/kit/brand/logo.svg");
-const made = (await import("data:text/javascript," + encodeURIComponent(source))).default;
-if (made.file !== "/kit/brand/logo.svg" || made[Symbol.for("aula.asset")] !== true) {
-console.error("aulaFiles() did not make the Asset of the file");
-process.exit(1);
-}
-`,
-);
-
-run("npm", ["install", aulaTgz, cliTgz, methodTgz, "typescript@5.9.3", "vitest@5.1.2"], install);
+run("npm", ["install", aulaTgz, cliTgz, methodTgz, "typescript@5.9.3"], install);
 run("npx", ["tsc", "-p", "."], install);
-
-run("npx", ["vitest", "run"], install);
-run("node", ["assert-vite-plugin.mjs"], install);
 
 /** The phonemes of `text` from the packed `aula tokens`, with the arguments `args`. */
 function tokensOf(args: string[], text: string): string {

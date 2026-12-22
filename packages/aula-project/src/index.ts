@@ -1,5 +1,5 @@
 // aula-project: repositories, workspace, series, the bundler, the video load, the worker pool, the build
-// loop and its schedule. `./node` has the parts that need Node: the host and the video load.
+// loop and its schedule. `./program` has the parts that only the command uses: the host over the disk and the video load.
 export { BROWSERS, BROWSER_TARGETS } from "./browsers.ts";
 export {
   PROVIDED_IMPORTS,
@@ -15,29 +15,8 @@ export { partFindings, repositoryWarnings } from "./parts.ts";
 export { thumbnailModule, thumbnailScene } from "./thumbnail.ts";
 export { Parsers } from "./parsers.ts";
 export type { PageData } from "./parsers.ts";
-export {
-  PoolFailure,
-  WORKER_MEMORY,
-  browserSize,
-  createPool,
-  importModule,
-  phononWorkers,
-  physicalCores,
-  poolSize,
-  serveTasks,
-  taskRef,
-  transferables,
-} from "./pool.ts";
-export type {
-  ParentMessage,
-  Pool,
-  RunOptions,
-  TaskRef,
-  TaskRequest,
-  Transport,
-  WorkerListener,
-  WorkerMessage,
-} from "./pool.ts";
+export { PoolFailure, browserSize, createPool, phononWorkers, serveTasks, transferables } from "./pool.ts";
+export type { ParentMessage, Pool, RunOptions, TaskRef, WorkerMessage } from "./pool.ts";
 export { readyEnd, readyParts } from "./ready.ts";
 export type { ReadyChapter, Span } from "./ready.ts";
 export { NOT_LISTED_CODE, localVideos, videoBuild } from "./videos.ts";
@@ -58,7 +37,6 @@ export {
   loadBuiltVideos,
   loadedVideo,
   loadProject,
-  loadVideos,
   REPOSITORY_ENTRY,
   workspaceHost,
 } from "./workspace.ts";

@@ -8,7 +8,7 @@ const { GREY, HOST, INK, arrow, box, engineBox, label, timelineColumn, tag } = k
 
 const ENGINE = "../../packages/aula/src/engine.ts";
 const CHAPTERS = "../../packages/aula-method/reference/chapters.md";
-const PROJECT = "../../packages/aula-project/src/node.ts";
+const PROJECT = "../../packages/aula-project/src/program.ts";
 
 /** The AulaChapter call of fixtures/first-video-draft/double-the-side.ts, shortened. Its line
  * numbers start at the line of the call. */

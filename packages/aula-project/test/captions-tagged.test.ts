@@ -13,14 +13,14 @@ import type { ClockCapability } from "aula-engine/capability";
 import type { Speech } from "aula-voice";
 import { expect, test } from "vitest";
 
-import type { FsCapability } from "aula-voice/node";
+import type { FsCapability } from "aula-voice/program";
 import type { BuildState, VoiceCapability } from "../src/video-types.ts";
 import { loadFixture } from "./bundled-repository.ts";
 import { videoBuild } from "../src/videos.ts";
 import { localProject } from "../src/workspace.ts";
 import { listedOf } from "./listed.ts";
 import { videoRun } from "@beff/aula";
-import { nodeEngine } from "@beff/aula/node";
+import { pageEngine } from "aula-engine/test";
 
 import { fakeClock } from "./clock.ts";
 
@@ -28,7 +28,7 @@ const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 // The taggers of the captions of pt-BR and es videos, from the data of their crate, in the engine
 // of the tests. Their scope lives as long as the file.
 const taggerData = new URL("../../../crates/aula-voice-g2p/data/", import.meta.url);
-const tested = await nodeEngine();
+const tested = await pageEngine();
 /** The root bag of the tests: the hosted files of the taggers come from the data of their crate. */
 const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
   ...tested,
@@ -65,7 +65,7 @@ async function chapterLines(folder: string): Promise<string[][]> {
       voice: { speak: (cue) => Promise.resolve(speak(cue.words)), workers: () => 1 },
     }),
     { picked: null },
-    () => Promise.resolve({ _tag: "Right", right: listedOf([local]) }),
+    () => Promise.resolve(listedOf([local])),
     () => Promise.reject(new Error("the video has no music")),
   );
   built.rate(RATE);
@@ -114,7 +114,7 @@ test(
       { picked: null },
       () => {
         loads++;
-        return Promise.resolve({ _tag: "Right", right: listedOf([local]) });
+        return Promise.resolve(listedOf([local]));
       },
       () => Promise.reject(new Error("the video has no music")),
     );

@@ -18,7 +18,7 @@ Files can name each other in a circle, and a file can name itself. The hash of s
 | A name with a hash | `max-age=31536000, immutable`. It is `public`, or `private` if a person must sign in to get it. |
 | A fixed name: a page, `llms.txt`, or an answer that the server makes for a request | `no-cache`: the browser asks the server each time. `no-store` for data that the browser must not keep. |
 
-One function gives the header from the path: `cache_control` of `crates/aula-cdn`. `aula dev`, the Worker of aula-cloud and the upload to aula's CDN call it. An error always has the header of a fixed name.
+One function gives the header from the path: `cache_control` of `crates/aula-cdn`. The Worker of aula-cloud and the upload to aula's CDN call it. An error always has the header of a fixed name.
 
 GitHub Pages sets its own headers, so the public website does not have these rules. Its files have a hash too.
 
@@ -30,7 +30,7 @@ A file has a fixed name only if something outside aula must know the name.
 | --- | --- |
 | The pages: `index.html` of a site, a series, a video, an article, slides and the public website | People open and share these addresses. |
 | `llms.txt` | Agents look for this name. |
-| `aula-host.json`, the pages and actions of the web app, `/api/`, `/mcp`, `/git/`, sign-in and OAuth, and `/changes` of `aula dev` | The server makes the answer for each request. They are not files. |
+| `aula-host.json`, the pages and actions of the web app, `/api/`, `/mcp`, `/git/`, sign-in and OAuth | The server makes the answer for each request. They are not files. |
 
 `aula-host.json` and the tokens of OAuth are `no-store`.
 

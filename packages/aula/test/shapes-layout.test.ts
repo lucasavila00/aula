@@ -4,7 +4,7 @@
 import { expect, test } from "vitest";
 
 import { m, videoRun } from "../src/index.ts";
-import { nodeEngine } from "../src/node.ts";
+import { pageEngine } from "aula-engine/test";
 
 const BLUE: m.Color = "#58C4DD";
 const RED: m.Color = "#FC6255";
@@ -18,7 +18,7 @@ function style(mob: m.Mobject): string {
 }
 
 test("every shape takes Manim's style options", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   const shapes = {
     Circle: m.Circle({ radius: 1, color: BLUE, fillOpacity: 0.5 }),
     Square: m.Square({ fillColor: RED, fillOpacity: 1, strokeWidth: 0 }),
@@ -56,7 +56,7 @@ test("every shape takes Manim's style options", async () => {
 });
 
 test("Line takes buff and pathArc", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   const cut = m.Line([-2, 0], [2, 0], { buff: 0.5 });
   const bent = m.Line([2, 0], [-2, 0], { pathArc: m.PI });
   const both = m.Line([2, 0], [-2, 0], { pathArc: m.PI, buff: m.PI / 2 });
@@ -84,7 +84,7 @@ test("Line takes buff and pathArc", async () => {
 });
 
 test("nextTo and arrange take alignedEdge; arrange centers on the origin unless center is false", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   const box = m.Square({ sideLength: 2 });
   const tag = m.Square({ sideLength: 1 }).nextTo(box, m.RIGHT, { alignedEdge: m.UP });
   const list = m
@@ -121,7 +121,7 @@ const cells = (n: number): m.Mobject => m.VGroup(...Array.from({ length: n }, ()
 const grid = (g: m.Mobject): string => `${g.width.toFixed(2)} x ${g.height.toFixed(2)}`;
 
 test("arrangeInGrid takes rows, cols and buff as options, and computes a missing count", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   expect({
     square: grid(cells(6).arrangeInGrid()),
     rows: grid(cells(6).arrangeInGrid({ rows: 3, buff: 0 })),
@@ -139,7 +139,7 @@ test("arrangeInGrid takes rows, cols and buff as options, and computes a missing
 });
 
 test("alignTo takes a point; width and height are settable", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   const box = m.Square({ sideLength: 1 }).alignTo([2, 5], m.RIGHT);
   const wide = m.Rectangle({ width: 2, height: 1 });
   wide.width = 4;
@@ -165,7 +165,7 @@ test("alignTo takes a point; width and height are settable", async () => {
 });
 
 test("Arc takes arcCenter", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   const arc = m.Arc({ radius: 1, startAngle: 0, angle: m.PI, arcCenter: [2, 1] });
   expect([round(arc.getStart()), round(arc.getEnd())]).toMatchInlineSnapshot(`
     [
@@ -176,7 +176,7 @@ test("Arc takes arcCenter", async () => {
 });
 
 test("Text t2c colours each match, or a slice of the text with its spaces", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   const colours = (t: m.Mobject): string => t.submobjects.map((g) => (g.getFillColor() === BLUE ? "b" : ".")).join("");
   expect({
     word: colours(m.Text("a cab", { t2c: { ab: BLUE } })),

@@ -1,6 +1,6 @@
-// Short command output (#1973): a command prints each finding once with its fix, no line for a
-// clean video in a repository check, progress only on a terminal, and one result line. The CLI
-// runs as a process, with stderr a pipe: every run writes nothing to stderr.
+// Short command output (#1973): a command prints each finding once with its fix, progress only on a
+// terminal, and one result line. The CLI runs as a process, with stderr a pipe: every run writes nothing
+// to stderr. program/check.test.ts has the check of a repository with many videos.
 import { spawnSync } from "node:child_process";
 import * as fs from "node:fs/promises";
 import os from "node:os";
@@ -8,7 +8,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { expect, test } from "vitest";
-import { AULA, AULA_ARGS } from "./program.ts";
+import { AULA } from "./program.ts";
+import { writeFiles } from "./program/run.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const FIXTURES = path.join(ROOT, "fixtures");
@@ -18,18 +19,8 @@ function run(
   cwd: string,
   args: readonly string[],
 ): { status: number | null | undefined; stdout: string; stderr: string } {
-  const ran = spawnSync(AULA, [...AULA_ARGS, ...args], { cwd, encoding: "utf8" });
+  const ran = spawnSync(AULA, args, { cwd, encoding: "utf8" });
   return { status: ran.status, stdout: ran.stdout, stderr: ran.stderr };
-}
-
-/** Writes the files of a repository in `folder`, with `@beff/aula` linked. */
-async function writeRepository(folder: string, files: Record<string, string>): Promise<void> {
-  await fs.mkdir(path.join(folder, "node_modules/@beff"), { recursive: true });
-  await fs.symlink(path.join(ROOT, "packages/aula"), path.join(folder, "node_modules/@beff/aula"));
-  for (const [file, text] of Object.entries(files)) {
-    await fs.mkdir(path.dirname(path.join(folder, file)), { recursive: true });
-    await fs.writeFile(path.join(folder, file), text);
-  }
 }
 
 const AULA_JSON = '{"entry":"./index.ts","theme":"./theme.ts","language":"en"}';
@@ -48,7 +39,7 @@ export default AulaVideo({
 /** A repository with one video whose chapter has the rule of `theme`. */
 async function repositoryWithChapter(theme: string, chapter: string): Promise<string> {
   const folder = await fs.mkdtemp(path.join(os.tmpdir(), "aula-short-output-"));
-  await writeRepository(folder, {
+  await writeFiles(folder, {
     "aula.json": AULA_JSON,
     "theme.ts": theme,
     "thumbnail.ts": THUMBNAIL,
@@ -58,48 +49,11 @@ async function repositoryWithChapter(theme: string, chapter: string): Promise<st
   return folder;
 }
 
-test(
-  "aula check, timeline and preview on fixtures print the short output",
-  { timeout: 300_000, tags: "program" },
-  async () => {
-    await using temp = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-short-output-"));
-    const out = path.join(temp.path, "out");
-
-    const check = run(FIXTURES, ["check"]);
-    expect(check).toEqual({
-      status: 0,
-      stdout: `bank-funding-and-solvency/a-bank-in-two-columns.ts
-  229:13 warning[layout-frame]: out of the safe area: a Dot
-         fix: move it into the safe area: the frame less the margin of the camera modes on each side, and clear of the docked heading by the same margin (see Safe area in the Chapters page)
-bank-funding-and-solvency/how-a-run-feeds-itself.ts
-  339 note[unknown]: "Deutsche": no dictionary has it, and eSpeak NG says /dˈYʧ/
-      fix: give the word its reading with pronounce or in the video lexicon
-  339 note[unknown]: "Société": no dictionary has it, and eSpeak NG says /sˌQsɪˈAtˈA/
-  339 note[unknown]: "Générale": no dictionary has it, and eSpeak NG says /ɡˈAnAɹˌAl./
-bank-funding-and-solvency: 0 errors, 1 warnings, 0 open moves, 3 notes
-first-video-draft: 0 errors, 0 warnings, 3 open moves, 0 notes
-two-columns-draft: 0 errors, 0 warnings, 3 open moves, 0 notes
-voice-phonon/two-voices.ts
-  21 note[unknown]: "aula": no dictionary has it, and eSpeak NG says /ˈɔːlə/
-voice-phonon: 0 errors, 0 warnings, 0 open moves, 1 notes
-fixtures: 24 videos, 0 errors, 1 warnings, 6 open moves, 4 notes, 1 draft skipped
-next: aula timeline --video bank-funding-and-solvency
-`,
-      stderr: "",
-    });
-
-    const one = run(FIXTURES, ["check", "--video", "two-columns"]);
-    expect(one).toEqual({
-      status: 0,
-      stdout: `two-columns: 0 errors, 0 warnings, 0 open moves, 0 notes
-`,
-      stderr: "",
-    });
-
-    const timeline = run(FIXTURES, ["timeline", "--video", "two-columns"]);
-    expect(timeline).toEqual({
-      status: 0,
-      stdout: `# Two Columns
+test("aula timeline prints the items of each chapter and the pace", { timeout: 60_000, tags: "program" }, () => {
+  const timeline = run(FIXTURES, ["timeline", "--video", "two-columns"]);
+  expect(timeline).toEqual({
+    status: 0,
+    stdout: `# Two Columns
 
 A tiny example project for tests: one balance sheet, a few seconds of video. Colours: assets teal, liabilities blue, equity gold.
 
@@ -127,59 +81,9 @@ Pace: 115 words a minute (23 words in 11.9 s)
 
 two-columns: 0 errors, 0 warnings, 0 open moves, 0 notes
 `,
-      stderr: "",
-    });
-
-    const previewLight = run(FIXTURES, ["preview", out, "--video", "light-theme"]);
-    expect(previewLight).toEqual({
-      status: 0,
-      stdout: `${out}/title: stills/sheet-00.png, motion/sheet-00.png
-${out}/ink-on-paper: stills/sheet-00.png, motion/sheet-00..01.png
-${out}/thumbnail.png
-`,
-      stderr: "",
-    });
-  },
-);
-
-test(
-  "a repository with one error prints the finding once, the count line and the next line",
-  { timeout: 120_000, tags: "program" },
-  async () => {
-    const folder = await fs.mkdtemp(path.join(os.tmpdir(), "aula-short-output-"));
-    try {
-      await writeRepository(folder, {
-        "aula.json": AULA_JSON,
-        "theme.ts": "export default {};\n",
-        "thumbnail.ts": THUMBNAIL,
-        "index.ts": INDEX,
-        "chapter.ts": `import { AulaChapter, say } from "@beff/aula";
-
-export default AulaChapter({
-  id: "one",
-  heading: say\`One\`,
-  metaphor: "a square",
-  camera: "off",
-  timeline: () => [say\`Words before the paragraph.\`],
+    stderr: "",
+  });
 });
-`,
-      });
-      const ran = run(folder, ["check"]);
-      expect(ran).toEqual({
-        status: 1,
-        stdout: `chapter.ts
-  8:20 error[before-first-paragraph]: video one, chapter 1: say: called before the first paragraph()
-       fix: start the paragraph first: paragraph()
-one: 1 errors, 0 warnings, 0 open moves, 0 notes
-next: fix the first error of each file, then run aula check --video one
-`,
-        stderr: "",
-      });
-    } finally {
-      await fs.rm(folder, { recursive: true, force: true });
-    }
-  },
-);
 
 const CHAPTER = `import { AulaChapter, paragraph, say } from "@beff/aula";
 
@@ -209,34 +113,8 @@ const ruleTheme = (findings: number): string => `export default {
 `;
 
 test(
-  "a repository with 4 warnings of one code prints the fix once",
-  { timeout: 120_000, tags: "program" },
-  async () => {
-    const folder = await repositoryWithChapter(ruleTheme(4), CHAPTER);
-    try {
-      const ran = run(folder, ["check"]);
-      expect(ran).toEqual({
-        status: 0,
-        stdout: `chapter.ts
-  5:12 warning[layout-frame]: out of the safe area: dot 1
-       fix: move it into the safe area
-  5:12 warning[layout-frame]: out of the safe area: dot 2
-  5:12 warning[layout-frame]: out of the safe area: dot 3
-  5:12 warning[layout-frame]: out of the safe area: dot 4
-one: 0 errors, 4 warnings, 0 open moves, 0 notes
-next: aula timeline --video one
-`,
-        stderr: "",
-      });
-    } finally {
-      await fs.rm(folder, { recursive: true, force: true });
-    }
-  },
-);
-
-test(
-  "a repository with 6 findings of one code caps the code and names --json",
-  { timeout: 120_000, tags: "program" },
+  "a repository with 6 findings of one code prints the fix once, caps the code and names --json",
+  { timeout: 60_000, tags: "program" },
   async () => {
     const folder = await repositoryWithChapter(ruleTheme(6), CHAPTER);
     try {

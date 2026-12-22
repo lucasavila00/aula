@@ -1,7 +1,6 @@
-// `pnpm test`: the Rust tests, the tests of the build host and the aula program, then Vitest, with one summary. Vitest runs its three projects in
-// one run: "node", "dom" and "narration" (reproducibility, the series check on the pool, the same
-// word times of aula-voice in the CLI and in the browser, the clock of each cue is the clock of
-// its speech, and the rate of the estimate). The tests get the model and music files as a
+// `pnpm test`: the Rust tests, the tests of the build host and the aula program, then Vitest, with one
+// summary. Vitest runs its three projects in one run: "node", "dom" and "narration" (vitest.config.ts). The
+// tests get the model and music files as a
 // user's install does: the product's download puts a missing file in the asset cache (#1530).
 // Agents run this same command. Every suite runs, also after a failure.
 // `pnpm test <suite> [args]` runs one suite (rust, build-host or vitest), with the args added to its command:
@@ -11,6 +10,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 import { cargoEnv } from "../aula-engine/scripts/cargo-env.ts";
+import { TARGET_ARGS } from "./program-target.ts";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
 // The suite `rust` runs every crate's parallel suite and aula-bench's serial
@@ -25,8 +25,7 @@ const all: {
   args: string[];
   cwd: string;
 }[] = [
-  // The build host and the aula program have their own suite: they link V8, and their tests compare
-  // them with the Node CLI.
+  // The build host and the aula program have their own suite: they link V8.
   {
     id: "rust",
     name: "Rust",
@@ -40,7 +39,7 @@ const all: {
     // The program has the files of `build:bare` in it.
     before: "build:bare",
     command: "cargo",
-    args: ["test", "-p", "aula-build", "-p", "aula-cli", "--locked"],
+    args: ["test", "-p", "aula-build", "-p", "aula-cli", "--locked", ...TARGET_ARGS],
     cwd: root,
   },
   {

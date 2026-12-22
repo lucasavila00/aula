@@ -2,7 +2,7 @@
 // raw model (`model.safetensors` and `config.json`, pinned in aula-voice) and its ONNX
 // export, the reference of the engine in test/release.test.ts and test/audio-path.test.ts. aula
 // does not use the ONNX export, so it is pinned here. The tests get each file with the product's
-// download (`hostedFiles` of aula-voice/node, #1530): from the release into the asset
+// download (`hostedFiles` of aula-voice/program, #1530): from the release into the asset
 // cache, checked by its SHA-256.
 
 import { getEngine, type HostedFile } from "aula-engine";

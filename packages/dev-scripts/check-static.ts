@@ -8,7 +8,7 @@
 // prints it when the lane ends, so the output of two lanes does not mix.
 // The root is the current folder (`pnpm` runs scripts in the folder of the package.json). The
 // Rust checks run only when the root has a Cargo.toml.
-// The types, the lint, knip and the aula program read the engine and renderer components (`pnpm install`
+// The types, the lint, knip and the aula program read the engine component (`pnpm install`
 // or `pnpm build:engine` makes them). Without them, these checks would report false errors: outside
 // CI they are skipped, with a message. In CI the setup always makes the components.
 import { spawn } from "node:child_process";
@@ -32,7 +32,8 @@ const missing = hasCargo
   : [];
 const skipComponents = missing.length > 0 && (process.env["CI"] ?? "") === "";
 const pnpm = (script: string): Command => ({ command: "pnpm", args: ["--silent", script], cwd: root });
-const rustEnv = hasCargo ? cargoEnv(root, process.env) : {};
+// Clippy and rustdoc link nothing, so they use the target of the machine and need no library of V8.
+const rustEnv = hasCargo ? { ...cargoEnv(root, process.env), RUSTY_V8_SKIP_DOWNLOAD: "1" } : {};
 const cargo = (...args: string[]): Command => ({ command: "cargo", args, cwd: root, env: rustEnv });
 
 const rust: Check[] = hasCargo
@@ -54,7 +55,10 @@ const rust: Check[] = hasCargo
         name: "cargo doc",
         fix: "the errors above (cargo doc --workspace --no-deps)",
         commands: [
-          { ...cargo("doc", "--workspace", "--no-deps", "--locked"), env: { ...rustEnv, RUSTDOCFLAGS: "-D warnings" } },
+          {
+            ...cargo("doc", "--workspace", "--no-deps", "--locked"),
+            env: { ...rustEnv, RUSTDOCFLAGS: "-D warnings" },
+          },
         ],
         components: true,
       },

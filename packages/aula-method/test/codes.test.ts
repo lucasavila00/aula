@@ -5,10 +5,10 @@ import { expect, test } from "vitest";
 import { videoRun } from "@beff/aula";
 
 import { rules } from "../src/rules/index.ts";
-import { nodeEngine } from "@beff/aula/node";
+import { pageEngine } from "aula-engine/test";
 
 test("RULES.md tags each rule of the method with its code", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   const text = readFileSync(new URL("../RULES.md", import.meta.url), "utf8");
   expect(Object.keys(rules).filter((id) => !text.includes(`\`${id}\``))).toEqual([]);
 });

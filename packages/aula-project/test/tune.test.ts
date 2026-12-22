@@ -11,7 +11,7 @@ import { Capabilities } from "@beff/diy";
 import type { Speech } from "aula-voice";
 import { expect, test } from "vitest";
 
-import type { FsCapability } from "aula-voice/node";
+import type { FsCapability } from "aula-voice/program";
 import { loadFixture } from "./bundled-repository.ts";
 import type { BuildState, Tuning, VoiceCapability } from "../src/video-types.ts";
 import { getEngine, type TexCapability, type AssetsCapability, type RunStorageCapability } from "aula-engine";
@@ -19,13 +19,13 @@ import { videoBuild } from "../src/videos.ts";
 import { localProject } from "../src/workspace.ts";
 import { listedOf } from "./listed.ts";
 import { videoRun } from "@beff/aula";
-import { nodeEngine } from "@beff/aula/node";
+import { pageEngine } from "aula-engine/test";
 
 import { fakeClock } from "./clock.ts";
 import type { ClockCapability } from "aula-engine/capability";
 
 /** The engine of the tests. */
-const tested = await nodeEngine();
+const tested = await pageEngine();
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const catalog = getEngine(tested).site.catalog();
@@ -80,7 +80,7 @@ async function build() {
       },
     }),
     { picked: null },
-    () => Promise.resolve({ _tag: "Right", right: listedOf([local]) }),
+    () => Promise.resolve(listedOf([local])),
     () => Promise.resolve({ _tag: "Right", right: stems }),
   );
   built.rate(RATE);
@@ -118,7 +118,7 @@ const gaps = (cues: readonly { at: number; length: number }[]): number[] =>
   cues.slice(1).map((cue, i) => cue.at - ((cues[i]?.at ?? 0) + (cues[i]?.length ?? 0)));
 
 test("a new pause gives a narration with that pause, from the place that plays", { timeout: 60_000 }, async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   const { local, asked, chapter, tune } = await build();
   expect(local.pauses).toEqual({ paragraphPauseSeconds: 2, sentencePauseSeconds: 1 });
   const before = await chapter();
@@ -139,7 +139,7 @@ test("a new pause gives a narration with that pause, from the place that plays",
 });
 
 test("a new mix gives other music; aula's mix again gives the same samples", { timeout: 60_000 }, async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   const { chapter, tune } = await build();
   const before = await chapter();
   tune({ pauses: null, mix: { ...MIX, underVoiceLu: MIX.underVoiceLu + 10 } });

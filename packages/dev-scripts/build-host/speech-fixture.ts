@@ -32,7 +32,7 @@ await build({
 const bag = voiceBag(sharedStorage);
 const wasm = [
   ...Object.values(CORE),
-  // The build of `requirePhonon`: one thread.
+  // The build with one thread.
   import.meta.resolve("phonon-tts/wasm/phonon_tts_simd_bg.wasm"),
 ];
 for (const url of [...wasm, ...Object.values(G2P_DATA)]) {

@@ -1,0 +1,224 @@
+// The site of `aula build`: the pages of a library and a series, the imported files, the drafts, and a second
+// build in the same folder. commands.test.ts has the files of the site of one video, and the tests of
+// packages/web-tests open the pages.
+import * as fs from "node:fs/promises";
+import path from "node:path";
+
+import { expect, test } from "vitest";
+
+import { wrongHashes } from "../fixtures/hashed-names.ts";
+import { aulaJson, NO_THEME, videoModule, writtenRepository } from "./written.ts";
+
+const LOGO = '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>';
+/** The hash in the name of a file. */
+const HASHED = /-[0-9a-f]{8}(?=\.)/;
+const NONE = { head: "", fields: "", chapters: "" };
+/** A video that imports the logo of the kit. */
+const WITH_LOGO = { ...NONE, head: 'import logo from "a-kit";\nexport const picture = logo;' };
+
+const series = (ids: readonly string[]): string => `import { AulaSeries } from "@beff/aula";
+${ids.map((id) => `import ${id} from "./${id}/index.ts";`).join("\n")}
+export default AulaSeries({ id: "all", title: 'A & "B" <c>', videos: [${ids.join(", ")}] });
+`;
+
+test(
+  "a site has the pages of its series and videos and the files that they import, and a second build takes the others away",
+  { tags: ["program"], timeout: 60_000 },
+  async () => {
+    await using written = await writtenRepository({
+      "aula.json": aulaJson({}),
+      "theme.ts": NO_THEME,
+      // The order of the code is the order of the site.
+      "index.ts": `import { AulaLibrary, AulaSeries } from "@beff/aula";
+import one from "./one/index.ts";
+import two from "./two/index.ts";
+import wip from "./wip/index.ts";
+export default AulaLibrary({
+  id: "library",
+  title: "My videos",
+  series: [
+    AulaSeries({ id: "last", title: "The last series", videos: [two, wip] }),
+    AulaSeries({ id: "first", title: "The first series", videos: [one] }),
+  ],
+});
+`,
+      "one/index.ts": videoModule("one", WITH_LOGO),
+      "one/notes.md": "# Notes\n",
+      "two/index.ts": videoModule("two", { ...WITH_LOGO, fields: "theme: { page: { article: false } }," }),
+      "wip/index.ts": videoModule("wip", { ...NONE, fields: "draft: true," }),
+      "unlisted/index.ts": videoModule("unlisted", NONE),
+      "kit/package.json": '{ "name": "a-kit", "type": "module", "exports": "./index.ts" }',
+      "kit/index.ts": 'export { default } from "./brand/logo.svg";\n',
+      "kit/brand/logo.svg": LOGO,
+      "kit/brand/unused.svg": LOGO,
+    });
+    await fs.mkdir(path.join(written.cwd, "node_modules"));
+    await fs.symlink("../kit", path.join(written.cwd, "node_modules/a-kit"));
+    const out = written.at("site");
+    /** Builds the site: the exit code, the files that are not of the player, and all of them with their bytes. */
+    const build = async (...args: string[]) => {
+      const { code } = await written.run(["build", out, ...args]);
+      const files = new Map<string, Buffer>();
+      for await (const file of fs.glob("**/*", { cwd: out, withFileTypes: true }))
+        if (file.isFile())
+          files.set(
+            path.relative(out, path.join(file.parentPath, file.name)),
+            await fs.readFile(path.join(file.parentPath, file.name)),
+          );
+      const own = [...files.keys()].filter((name) => !name.startsWith("aula-npm/")).toSorted();
+      return { code, files, own, names: own.map((name) => name.replace(HASHED, "")) };
+    };
+
+    const library = await build("--base", "/videos/");
+    expect(library).toMatchObject({ code: 0 });
+    expect(library.names.filter((name) => !name.includes("/code/"))).toMatchInlineSnapshot(`
+      [
+        "first/index.html",
+        "index.html",
+        "isolation.js",
+        "last/index.html",
+        "llms.txt",
+        "one/article/index.html",
+        "one/aula-bundle.json",
+        "one/index.html",
+        "one/media/kit/brand/logo.svg",
+        "one/slides/index.html",
+        "site.json",
+        "two/aula-bundle.json",
+        "two/index.html",
+        "two/media/kit/brand/logo.svg",
+        "two/slides/index.html",
+      ]
+    `);
+    expect(String(library.files.get("llms.txt"))).toMatchInlineSnapshot(`
+      "# My videos
+
+      ## The first series
+
+      - [The video one](one/article/)
+      "
+    `);
+    const page = (name: string): string => String(library.files.get(name));
+    expect(page("last/index.html")).toContain("<title>The last series</title>");
+    expect(page("last/index.html")).toContain('<base href="/videos/" />');
+    expect(page("one/index.html")).toContain('<meta property="og:title" content="The video one" />');
+    const hashed = new Map([...library.files].filter(([file]) => library.own.includes(file) && HASHED.test(file)));
+    expect(await wrongHashes(hashed)).toEqual([]);
+
+    // A second build gives the same files. A new picture changes its name and the files that name it.
+    await written.write({ "kit/brand/logo.svg": LOGO.replace('width="1"', 'width="2"') });
+    const picture = await build("--base", "/videos/");
+    expect(picture.own.filter((name) => !library.own.includes(name)).map((name) => name.replace(HASHED, "")))
+      .toMatchInlineSnapshot(`
+      [
+        "one/aula-bundle.json",
+        "one/media/kit/brand/logo.svg",
+        "site.json",
+        "two/aula-bundle.json",
+        "two/media/kit/brand/logo.svg",
+      ]
+    `);
+
+    // A series has no page of its own: it is the root page. No file of the library stays.
+    await written.write({ "index.ts": series(["one", "wip"]) });
+    const one = await build("--include-drafts");
+    expect(one.names.filter((name) => !name.includes("/code/"))).toMatchInlineSnapshot(`
+      [
+        "index.html",
+        "isolation.js",
+        "llms.txt",
+        "one/article/index.html",
+        "one/aula-bundle.json",
+        "one/index.html",
+        "one/media/kit/brand/logo.svg",
+        "one/slides/index.html",
+        "site.json",
+        "wip/article/index.html",
+        "wip/aula-bundle.json",
+        "wip/index.html",
+        "wip/media/kit/brand/logo.svg",
+        "wip/slides/index.html",
+      ]
+    `);
+    expect(String(one.files.get("index.html"))).toContain("<title>A &amp; &quot;B&quot; &lt;c&gt;</title>");
+    expect(String(one.files.get("one/index.html"))).toContain('<base href="../" />');
+    const folders = (await fs.readdir(out, { recursive: true, withFileTypes: true })).filter((f) => f.isDirectory());
+    for (const folder of folders) expect(await fs.readdir(path.join(folder.parentPath, folder.name))).not.toEqual([]);
+  },
+);
+
+test(
+  "a site that aula cannot build is an error, and the old site stays",
+  { tags: ["program"], timeout: 60_000 },
+  async () => {
+    await using written = await writtenRepository({
+      "aula.json": aulaJson({ bundle: { voices: ["phonon/maeve"] } }),
+      "theme.ts": NO_THEME,
+      "index.ts": series(["one", "two"]),
+      "one/index.ts": videoModule("one", NONE),
+      "two/index.ts": videoModule("one", NONE),
+    });
+    const out = written.at("site");
+    await fs.mkdir(path.join(out, "old"), { recursive: true });
+    await fs.writeFile(path.join(out, "old/index.html"), "an old page");
+    const errors: string[] = [];
+    const build = async (folder: string, ...args: string[]): Promise<void> => {
+      const { code, stdout, stderr } = await written.run(["build", folder, ...args]);
+      errors.push(
+        `${stdout}${stderr}exit ${String(code)}`.replaceAll(written.cwd, "<repository>").replaceAll(out, "<site>"),
+      );
+    };
+    // Two videos with one id.
+    await build(out);
+    await written.write({
+      "two/index.ts": videoModule("two", { ...NONE, fields: 'theme: { narration: { narrator: "phonon/hugh" } },' }),
+    });
+    // A folder in the repository.
+    await build(path.join(written.cwd, "site"));
+    // A voice that the site does not copy.
+    await build(out, "--copy-cdn");
+    // Only a draft.
+    await written.write({
+      "index.ts": series(["wip"]),
+      "wip/index.ts": videoModule("wip", { ...NONE, fields: "draft: true," }),
+    });
+    await build(out);
+    // A cloud repository with a local narrator.
+    await written.write({
+      "aula.json": aulaJson({ cloud: "https://videos.example.com" }),
+      "index.ts": series(["one"]),
+    });
+    await build(out);
+    // A site list that names no files.
+    await written.write({ "aula.json": aulaJson({}) });
+    await fs.writeFile(path.join(out, "site-deadbeef.json"), JSON.stringify({ _tag: "Right", right: { videos: [] } }));
+    await build(out);
+    expect(errors.join("\n\n")).toMatchInlineSnapshot(`
+    "two/index.ts
+      3:16 error[id-duplicate]: two parts of the site have the id "one": the video "The video one" and the video "The video one"
+           fix: list each video and each series one time, and give each one its own id: the id is its URL
+    exit 1
+
+    repository: 2 videos, 0 errors, 0 warnings, 0 open moves, 0 notes
+    error[wrong-argument]: the output folder and the repository folder hold each other
+    fix: give an output folder that is outside the repository folder
+    exit 1
+
+    repository: 2 videos, 0 errors, 0 warnings, 0 open moves, 0 notes
+    error[wrong-argument]: video "two" starts with "phonon/hugh", but the site bundles only the voices in bundle.voices of aula.json, and "phonon/hugh" is not there
+    fix: add "phonon/hugh" to bundle.voices of aula.json
+    exit 1
+
+    exit 0
+
+    error[cloud-initial-narrator]: The video one needs a cloud initial narrator because aula.json sets cloud. Choose a cloud voice from the install with the voices tool.
+    exit 1
+
+    one: 0 errors, 0 warnings, 0 open moves, 0 notes
+    error[site-bundle]: the site list in the output folder does not list its files: an older aula wrote it
+    fix: remove the output folder, then run \`aula build\` again
+    exit 1"
+  `);
+    expect(await fs.readdir(out)).toEqual(["old", "site-deadbeef.json"]);
+  },
+);
