@@ -27,8 +27,6 @@
 // route answers `HEAD` too.
 
 import type { ClockCapability, LogCapability } from "aula-engine/capability";
-import { once } from "node:events";
-import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { dirname, join } from "node:path";
 
 import type { Capabilities } from "@beff/diy";
@@ -45,7 +43,15 @@ import {
 import type { LocalVideo } from "aula-project";
 
 import { nodeTree } from "../bundler.ts";
-import type { HostedFilesCapability, RepositoryModulesCapability, WatchCapability } from "../capabilities.ts";
+import type {
+  ServerAnswer,
+  AnswerStream,
+  HostedFilesCapability,
+  ListenCapability,
+  RepositoryModulesCapability,
+  ServerRequest,
+  WatchCapability,
+} from "../capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
 import { exists, host as repositoryFiles } from "../video.ts";
 import { type Resolved, type Site, siteFiles } from "../build.ts";
@@ -59,6 +65,7 @@ type DevCapabilities = Capabilities<
   | FsCapability
   | RepositoryModulesCapability
   | HostedFilesCapability
+  | ListenCapability
   | RunStorageCapability
   | LogCapability
   | WatchCapability
@@ -73,8 +80,8 @@ interface Changes {
   folder(folder: string): void;
   /** Starts watching the folder of a file. */
   served(file: string): void;
-  /** Answers a `GET /changes` request with an event stream. */
-  stream(response: ServerResponse): void;
+  /** The answer to a `GET /changes` request: an event stream. */
+  stream(): ServerAnswer;
   close(): void;
 }
 
@@ -83,11 +90,11 @@ function changes(
   fixed: Headers,
   onChange: (paths: readonly string[]) => void,
 ): Changes {
-  const streams = new Set<ServerResponse>();
+  const streams = new Set<AnswerStream>();
   const folders = new Set<string>();
   const files = watcher(capabilities, (paths) => {
     onChange(paths);
-    for (const response of streams) response.write("data: changed\n\n");
+    for (const stream of streams) stream.write("data: changed\n\n");
   });
   const follow = (folder: string): void => {
     if (folders.has(folder)) return;
@@ -99,18 +106,18 @@ function changes(
     served: (file) => {
       follow(dirname(file));
     },
-    stream: (response) => {
-      response.writeHead(200, {
-        "Content-Type": "text/event-stream",
-        ...fixed,
-      });
-      response.write(": watching\n\n");
-      streams.add(response);
-      response.on("close", () => streams.delete(response));
-    },
+    stream: () => ({
+      status: 200,
+      headers: { "Content-Type": "text/event-stream", ...fixed },
+      body: (stream) => {
+        stream.write(": watching\n\n");
+        streams.add(stream);
+        void stream.gone.then(() => streams.delete(stream));
+      },
+    }),
     close: () => {
       files.close();
-      for (const response of streams) response.end();
+      for (const stream of streams) stream.end();
       streams.clear();
     },
   };
@@ -151,7 +158,7 @@ const listedOf = (repository: string, projects: readonly LocalVideo[]): ChangeVi
   }));
 
 /** Serves the site of the folder on `<host>:<port>` (host defaults to `127.0.0.1`; port 0 picks a
- * free port) until `stop` aborts (the CLI aborts it on SIGINT or SIGTERM). */
+ * free port) until `stopped` resolves (on SIGINT or SIGTERM). */
 export async function serve(
   capabilities: DevCapabilities,
   options: {
@@ -159,7 +166,7 @@ export async function serve(
     port: number;
     host?: string | null | undefined;
     includeDrafts?: boolean | null | undefined;
-    stop: AbortSignal;
+    stopped: Promise<void>;
   },
 ): Promise<void> {
   const engine = await getEngineMemoized(capabilities);
@@ -233,98 +240,72 @@ export async function serve(
     ...Object.fromEntries(engine.site.isolationHeaders()),
     "Cache-Control": engine.site.cacheControl("", false),
   };
-  // The files of the site now: made when the server starts, and again after each change.
+  // The files of the site now: made when the server listens, and again after each change.
+  let site: Promise<Either<string, Site>> | null | undefined;
+  const current = (): Promise<Either<string, Site>> => (site ??= make(null));
   const watching = changes(capabilities, fixed, (paths) => {
     site = make(paths);
   });
-  let site = make(null);
   const files = async (): Promise<Either<string, Site["files"]>> => {
-    const made = await site;
+    const made = await current();
     return made._tag === "Right" ? { _tag: "Right", right: made.right.files } : made;
   };
-  const server = createServer((request, response) => {
-    answer(capabilities, fixed, watching, files, request, response).catch((error: unknown) => {
-      const text = errorText(error);
-      capabilities.log.err(`aula dev: ${request.url ?? ""}: ${text}`);
-      if (!response.headersSent) send(fixed, request, response, `${text}\n`, "text/plain", 500);
-      else response.destroy();
-    });
+  const server = await capabilities.listen(host, options.port, async (request) => {
+    const answered = await settled(answer(capabilities, fixed, watching, files, request));
+    if (answered._tag === "Right") return answered.right;
+    const text = errorText(answered.left);
+    capabilities.log.err(`aula dev: ${request.target}: ${text}`);
+    return bytes(fixed, request, `${text}\n`, "text/plain", 500);
   });
-  server.listen(options.port, host);
-  await once(server, "listening");
-  const address = server.address();
-  const port = typeof address === "object" && address != null ? address.port : options.port;
-  const open = `http://${engine.site.openHost(host)}:${String(port)}/`;
+  const open = `http://${engine.site.openHost(host)}:${String(server.port)}/`;
   const bindNote = host === "0.0.0.0" || host === "::" || host === "[::]" ? ` (listening on ${host})` : "";
+  void current();
   capabilities.log.out(`aula dev: open ${open} in a browser${bindNote} (Ctrl-C stops it)`);
-  // Stopping closes the server, the watcher and the requests held open; serve then resolves.
-  options.stop.addEventListener("abort", () => {
-    watching.close();
-    server.close();
-    server.closeAllConnections();
-  });
-  await once(server, "close");
+  await options.stopped;
+  // The watcher and the requests held open end with the server.
+  watching.close();
+  await server.close();
   // The initial build may still be in flight: finish it while the run is open, so it cannot
   // outlive the command and fail against a closed run.
-  await site;
+  await current();
 }
 
-function send(
+/** The answer to `request` with all of `body`. */
+function bytes(
   headers: Headers,
-  request: IncomingMessage,
-  response: ServerResponse,
+  request: ServerRequest,
   body: string | Uint8Array,
   kind: string,
   status: number,
-): void {
-  const data = typeof body === "string" ? Buffer.from(body) : body;
-  response.writeHead(status, {
-    "Content-Type": kind,
-    "Content-Length": data.length,
-    ...headers,
-  });
-  if (request.method === "HEAD") response.end();
-  else response.end(data);
+): ServerAnswer {
+  const data = typeof body === "string" ? new TextEncoder().encode(body) : body;
+  return {
+    status,
+    headers: { "Content-Type": kind, "Content-Length": String(data.length), ...headers },
+    body: request.method === "HEAD" ? new Uint8Array() : data,
+  };
 }
-
-const notFound = (fixed: Headers, request: IncomingMessage, response: ServerResponse): void => {
-  send(fixed, request, response, "Not found\n", "text/plain", 404);
-};
 
 async function answer(
   capabilities: Capabilities<RunStorageCapability>,
   fixed: Headers,
   watching: Changes,
   files: () => Promise<Either<string, Site["files"]>>,
-  request: IncomingMessage,
-  response: ServerResponse,
-): Promise<void> {
-  const path = new URL(request.url ?? "/", "http://localhost").pathname;
-  if (request.method !== "GET" && request.method !== "HEAD") {
-    notFound(fixed, request, response);
-    return;
-  }
-  if (path === "/changes") {
-    watching.stream(response);
-    return;
-  }
+  request: ServerRequest,
+): Promise<ServerAnswer> {
+  const path = new URL(request.target, "http://localhost").pathname;
+  const notFound = bytes(fixed, request, "Not found\n", "text/plain", 404);
+  if (request.method !== "GET" && request.method !== "HEAD") return notFound;
+  if (path === "/changes") return watching.stream();
   const made = await files();
-  if (made._tag === "Left") {
-    send(fixed, request, response, `${made.left}\n`, "text/plain", 500);
-    return;
-  }
+  if (made._tag === "Left") return bytes(fixed, request, `${made.left}\n`, "text/plain", 500);
   const site = made.right;
-  const candidates = getEngine(capabilities).site.urlFiles(path);
-  if (candidates != null) {
-    for (const file of candidates) {
-      const served = site.get(file);
-      if (served != null) {
-        const cache = getEngine(capabilities).site.cacheControl(file, false);
-        const headers = { ...fixed, "Cache-Control": cache };
-        send(headers, request, response, await served.read(), served.contentType, 200);
-        return;
-      }
-    }
+  for (const file of getEngine(capabilities).site.urlFiles(path) ?? []) {
+    const served = site.get(file);
+    if (served == null) continue;
+    const cache = getEngine(capabilities).site.cacheControl(file, false);
+    const headers = { ...fixed, "Cache-Control": cache };
+    return bytes(headers, request, await served.read(), served.contentType, 200);
   }
-  notFound(fixed, request, response);
+  return notFound;
 }

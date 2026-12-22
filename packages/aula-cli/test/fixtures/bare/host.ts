@@ -10,6 +10,7 @@ import vm from "node:vm";
 
 import { nodeEngine } from "@beff/aula/node";
 
+import { nodeListen } from "../../../src/dev/node-listen.ts";
 import type { Host } from "../../../src/bare/host.ts";
 import { pictures } from "../../../src/render-task.ts";
 import { testFs } from "../capabilities.ts";
@@ -110,12 +111,13 @@ const later: <A extends unknown[], R>(call: (...args: A) => Promise<R>) => (...a
 );
 /** What the contact sheets of the Node CLI use: they draw for this host. */
 const drawing = { ...(await nodeEngine()), fs: testFs };
-/** `call`, a request, with an error of the context, which has the same cause. */
+/** `call`, which gives a promise, with an error of the context, which has the same cause. */
 const inContextLater: <A extends unknown[], R>(call: (...args: A) => Promise<R>) => (...args: A) => Promise<R> =
   vm.runInContext(
     `(call) => async (...args) => {
       try { return await call(...args); }
-      catch ({ message, cause }) {
+      catch ({ message, code, cause }) {
+        if (cause == null) throw Object.assign(new Error(message), { code });
         throw new TypeError(message, { cause: Object.assign(new Error(cause?.message), { code: cause?.code }) });
       }
     }`,
@@ -186,6 +188,14 @@ const host: Host = {
       body: bytesOf(new Uint8Array(await response.arrayBuffer())),
     };
   }),
+  listen: inContextLater(nodeListen),
+  watch: (folder, changed) => {
+    if (!fs.existsSync(folder)) return { close: () => undefined };
+    const watcher = fs.watch(folder, (_event, file) => changed(file == null ? folder : path.join(folder, file)));
+    watcher.on("error", () => changed(folder));
+    return { close: () => watcher.close() };
+  },
+  stopped: () => new Promise((resolve) => void process.once("SIGINT", () => resolve())),
   importModule: async (url, source) => (await importModule(url, source)).namespace,
 };
 
