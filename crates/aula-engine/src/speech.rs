@@ -16,6 +16,7 @@ use std::collections::HashMap;
 
 use aula_script::narration::Spoken;
 use aula_script::pace::{SentenceSound, pace_cue, pace_speech};
+use aula_script::sentences;
 use aula_voice_tts::tokens::{self, MAX_CALL_PHONEMES, MAX_PHONEME_LENGTH};
 use aula_voice_tts::{Phone, align_words};
 
@@ -134,39 +135,19 @@ impl Reader for Readings {
     }
 }
 
-/// The words `[first, end)` of each sentence of a cue of `count` words whose sentences start at
-/// `starts`: `0` first, and in order.
-fn sentence_ranges(starts: &[u32], count: usize) -> Result<Vec<(usize, usize)>, Diagnostic> {
-    let starts: Vec<usize> = starts.iter().map(|&s| s as usize).collect();
-    let ordered = starts.windows(2).all(|w| w[0] < w[1]);
-    if starts.first() != Some(&0) || !ordered || starts.last().is_some_and(|&l| l >= count.max(1)) {
-        return Err(err_code(
-            format!("the sentence starts {starts:?} do not fit a cue of {count} words"),
-            None,
-            "speech-sentences",
-        ));
-    }
-    Ok(starts
-        .iter()
-        .enumerate()
-        .map(|(k, &s)| (s, starts.get(k + 1).copied().unwrap_or(count)))
-        .collect())
+/// The words `[first, end)` of each sentence of `cue`.
+fn sentence_ranges(cue: &Cue) -> Result<Vec<(usize, usize)>, Diagnostic> {
+    sentences::sentence_ranges(&cue.sentences, cue.words.len()).map_err(misfit)
 }
 
-/// The text of each sentence of `cue`, for a voice that reads text: its words that are not empty
-/// (a sign whose number has its words has no words of its own), with one space.
+/// The text of each sentence of `cue`, for a voice that reads text.
 pub(crate) fn sentence_texts(cue: &Cue) -> Result<Vec<String>, Diagnostic> {
-    Ok(sentence_ranges(&cue.sentences, cue.words.len())?
-        .into_iter()
-        .map(|(first, end)| {
-            cue.words[first..end]
-                .iter()
-                .filter(|w| !w.is_empty())
-                .cloned()
-                .collect::<Vec<_>>()
-                .join(" ")
-        })
-        .collect())
+    sentences::sentence_texts(&cue.words, &cue.sentences).map_err(misfit)
+}
+
+/// The error of sentence starts that do not fit their cue.
+fn misfit(message: String) -> Diagnostic {
+    err_code(message, None, "speech-sentences")
 }
 
 /// One sentence of a cue: its words, its phonemes, and the token ids and the phonemes of each of
@@ -187,7 +168,7 @@ fn prepare(
         return Ok(Err(NoSpeech::Phonemes));
     }
     let mut sentences = Vec::new();
-    for (first, end) in sentence_ranges(&cue.sentences, cue.words.len())? {
+    for (first, end) in sentence_ranges(cue)? {
         let phonemes = tokens::keep_vocab(&reader.phonemes(&cue.words[first..end].join(" "))?);
         let calls = tokens::batches(&phonemes, MAX_CALL_PHONEMES)
             .into_iter()
@@ -365,7 +346,7 @@ pub(crate) fn warped(
     reference: &[f32],
     clock: &Spoken,
 ) -> Result<(Vec<f32>, Spoken), Diagnostic> {
-    let ranges = sentence_ranges(&cue.sentences, cue.words.len())?;
+    let ranges = sentence_ranges(cue)?;
     let texts = sentence_texts(cue)?;
     let (samples, mut spoken) = pace_speech(sounds, &texts, None, cue.pause, RATE)
         .map_err(|m| err_code(m, None, "speech-no-sound"))?;
@@ -518,14 +499,6 @@ mod tests {
         let mut voice = Tones { frames: 1, calls: 0 };
         let error = time(&mut voice, &mut Letters, &cue("a b", &[1])).err().unwrap();
         assert!(error.message.contains("do not fit a cue of 2 words"), "{}", error.message);
-        assert!(sentence_texts(&cue("a b", &[0, 2])).is_err());
-    }
-
-    #[test]
-    fn the_text_of_a_sentence_has_no_empty_words() {
-        let mut c = cue("a x b. c", &[0, 3]);
-        c.words[1] = String::new();
-        assert_eq!(sentence_texts(&c).unwrap(), ["a b.", "c"]);
     }
 
     #[test]

@@ -32,7 +32,7 @@ Sign in to open these links. All paths below start at `<app>`. In this table, `P
 | `P/history`, `P/history/<version>`, `P/history/<version>/changes/<video>` | Published versions, one version and its changes to a video |
 | `P/tree`, `P/tree/<ref>/<path>`, `P/blob/<ref>/<path>` | Source tree, folder and file. Omit the folder path for the root of a ref. |
 | `/builds`, `/deployments`, `P/builds`, `P/deployments` | Lists for all projects or one project. Use `?before=<time>` for earlier entries. |
-| `/repositories/<repository>/pipelines/<commit>/<kind>/<n>` | One pipeline attempt |
+| `/projects/<repository>/builds/<commit>/<n>` | One build of a commit |
 
 For example, `/projects/finance/drafts/maria/two-columns` opens a draft. The code browser accepts `?tab=files` or `?tab=commits` on a tree URL. Use `/projects/finance/tree/main?tab=commits&commit=<commit>` to select a commit.
 

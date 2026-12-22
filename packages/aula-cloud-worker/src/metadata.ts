@@ -48,7 +48,7 @@ export function parseMetadata(text: string, version: string): Read<BuildMetadata
   return readMetadata(json.right, version);
 }
 
-/** The errors of the check of `aula build`, as the text of a failed pipeline: one line for each
+/** The errors of the check of `aula build`, as the text of a failed build: one line for each
  * error, with its video and chapter and its fix. */
 export function errorsText(errors: readonly BuildError[]): string {
   return errors

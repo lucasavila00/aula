@@ -5,7 +5,7 @@
 import type { OAuthHelpers } from "@cloudflare/workers-oauth-provider";
 import { isLimit, LIMIT_VARS, type Limits, type LimitVar, limitsOf } from "aula-cloud-core";
 
-import type { Pipeline, Publisher } from "./build.ts";
+import type { Builder, Publisher } from "./build.ts";
 import type { BuildGate } from "./gate.ts";
 
 declare global {
@@ -13,7 +13,7 @@ declare global {
     // The exports of the Worker, for ctx.exports (the entrypoints that the Container's requests go to).
     interface GlobalProps {
       mainModule: typeof import("./index.ts");
-      durableNamespaces: "Pipeline" | "Publisher" | "BuildGate";
+      durableNamespaces: "Builder" | "Publisher" | "BuildGate";
     }
   }
 }
@@ -48,15 +48,15 @@ export interface Env extends LimitEnv {
   /** The origin that the Worker gets a CDN file from when R2 does not have it: the fake CDN of
    * the cloud tests. Unset: aula's CDN (`hosted-origin` of the cloud component, hosted.ts). */
   readonly HOSTED_ORIGIN?: string | null | undefined;
-  /** The D1 database: the records of the pipelines (records.ts), the names of the drafts (drafts.ts),
+  /** The D1 database: the records of the builds (records.ts), the names of the drafts (drafts.ts),
    * the starts of the hourly MCP limits (rate.ts) and the preferences. */
   readonly DB: D1Database;
-  /** The sites, pipelines, players (`npm/`) and CDN files (`cdn/`). */
+  /** The sites, the results of the builds, the players (`npm/`) and the CDN files (`cdn/`). */
   readonly BUNDLES: R2Bucket;
   /** The source of the repositories: one git repository for each. */
   readonly ARTIFACTS: Artifacts;
-  /** The pipelines: a Durable Object with a Container for each (build.ts). */
-  readonly PIPELINE: DurableObjectNamespace<Pipeline>;
+  /** The builds: a Durable Object with a Container for each (build.ts). */
+  readonly BUILDER: DurableObjectNamespace<Builder>;
   /** The publish lock of each repository (build.ts). */
   readonly PUBLISHER: DurableObjectNamespace<Publisher>;
   /** The cache of git: the refs and the versions of each repository (cache.ts). */

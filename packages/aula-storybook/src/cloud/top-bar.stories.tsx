@@ -5,9 +5,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { TopBarData, TopBarLevel } from "aula-ui/data";
 
-import { Pipeline, Repository, Video, Version, Branch } from "../../../aula-cloud-client/src/pages.tsx";
+import { Build, Repository, Video, Version, Branch } from "../../../aula-cloud-client/src/pages.tsx";
 
-import { pipelineTypicalWriter, repositoryTypicalWriter, videoTypical } from "./fixtures.ts";
+import { buildTypicalWriter, repositoryTypicalWriter, videoTypical } from "./fixtures.ts";
 import { PageStory, storyCapabilities } from "./inertia.tsx";
 import { realDraftPassed, realVersionFirst } from "./real.ts";
 
@@ -60,10 +60,10 @@ export const DraftMenuOpen: Story = { ...DraftPage, play: openOptions };
 export const BuildPage: Story = {
   render: () => (
     <PageStory
-      component={Pipeline}
-      name="Pipeline"
+      component={Build}
+      name="Build"
       props={{
-        ...pipelineTypicalWriter,
+        ...buildTypicalWriter,
         capabilities: storyCapabilities,
         bar: bar([project]),
       }}

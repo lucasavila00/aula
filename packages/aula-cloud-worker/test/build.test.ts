@@ -5,7 +5,7 @@ import { expect, test } from "vitest";
 
 import { COMMANDS, readVideoThumbnails, THUMBNAILS } from "../src/build-steps.ts";
 
-test("the site step runs npm ci and aula build only", () => {
+test("the site is made by npm ci and aula build only", () => {
   expect(COMMANDS).toEqual({
     "npm ci": ["npm", "ci"],
     "aula build": [

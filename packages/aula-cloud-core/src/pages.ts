@@ -20,7 +20,7 @@ type RepositoryPageProps = PageProps & {
 };
 
 /** The result of the check of a commit: its build (npm ci, aula check, aula build). `none`: the
- * commit has no pipeline. `building`: its pipeline is not ended, and `step` says what it does. A build over
+ * commit has no build. `building`: its build is not ended, and `step` says what it does. A build over
  * `buildsPerPersonPerHour` is refused, with its message. A build whose cause is the install (it
  * did not start, its run stopped, or it passed its deadline) is stopped: retry it. */
 export type Check =
@@ -72,31 +72,26 @@ export type VideoLink = {
   readonly link: string;
 };
 
-/** The kind of work of a pipeline. */
-export type PipelineKind = "build";
-
-/** The state of a pipeline, the same for every kind (ADR 39): `accepted`, `queued` and `running` are not
+/** The state of a build (ADR 39): `accepted`, `queued` and `running` are not
  * ended; `passed`, `failed`, `refused` and `stopped` are ended. */
-export type PipelineState = "accepted" | "queued" | "running" | "passed" | "failed" | "refused" | "stopped";
+export type BuildState = "accepted" | "queued" | "running" | "passed" | "failed" | "refused" | "stopped";
 
-/** The time of one step of a pipeline. */
-export type PipelineStep = {
+/** The time of one step of a build. */
+export type BuildStep = {
   readonly step: string;
   readonly ms: number;
 };
 
-/** A pipeline row of the lists. */
-export type PipelineRow = {
+/** A build row of the lists. */
+export type BuildRow = {
   readonly id: string;
-  readonly kind: PipelineKind;
   readonly project: string;
   /** The name of the project: what people read. */
   readonly projectName: string;
   readonly branch: string;
   readonly commit: string;
-  readonly video: string | null | undefined;
   readonly n: number;
-  readonly state: PipelineState;
+  readonly state: BuildState;
   readonly step: string | null | undefined;
   readonly site: string | null | undefined;
   readonly error: string | null | undefined;
@@ -104,36 +99,26 @@ export type PipelineRow = {
   readonly queued_at: string | null | undefined;
   readonly ended_at: string | null | undefined;
   readonly time: string;
-  /** The number of the version of main that this pipeline is, or null. */
+  /** The number of the version of main that this build is, or null. */
   readonly version: number | null | undefined;
 };
 
-/** A deployment row of the lists: the build pipeline of a publish of main, and its draft. */
-export type DeploymentRow = PipelineRow & {
+/** A deployment row of the lists: the build of a publish of main, and its draft. */
+export type DeploymentRow = BuildRow & {
   /** The draft of the version, from the message of its commit. */
   readonly draft: string;
 };
 
-/** One pipeline: its record and what its pipeline JSON in R2 gives. */
-export type PipelineDetail = PipelineRow & {
+/** One build: its row and its result in R2. */
+export type BuildDetail = BuildRow & {
   readonly picks?:
     | Record<string, { readonly narrator: string; readonly preNarrators: readonly string[] }>
     | null
     | undefined;
-  readonly stages: readonly {
-    readonly name: "site" | "narration";
-    readonly state: "waiting" | "running" | "passed" | "failed" | "stopped";
-    readonly started_at: string | null | undefined;
-    readonly ended_at: string | null | undefined;
-    /** The seconds from its start to its end, when it ended. */
-    readonly seconds: number | null | undefined;
-    readonly error: string | null | undefined;
-    readonly copied_from: string | null | undefined;
-  }[];
   readonly endedTime: string | null | undefined;
   readonly errors: string | null | undefined;
   readonly videos: readonly VideoLink[];
-  readonly steps: readonly PipelineStep[] | null | undefined;
+  readonly steps: readonly BuildStep[] | null | undefined;
 };
 
 /** The state of a draft: open, or ended by a Publish or a Close. A push of new commits opens it
@@ -219,11 +204,11 @@ export type CommitRow = {
   readonly check: Check;
 };
 
-/** One commit and the links of its videos when its build passed: the pipelines of the commit, newest
- * first, and the newest pipeline that passed. */
+/** One commit and the links of its videos when its build passed: the builds of the commit, newest
+ * first, and the newest build that passed. */
 export type CommitDetail = CommitRow & {
   readonly videos: readonly VideoLink[];
-  readonly pipelines: readonly PipelineRow[];
+  readonly builds: readonly BuildRow[];
 };
 
 /** A version in the History tab: its changes in one line ("1 of 3 videos changed: 1 chapter
@@ -338,9 +323,9 @@ export type BranchProps = PageProps & {
   /** The version that published the head, or null. */
   readonly version: number | null | undefined;
   readonly check: Check;
-  /** The build pipelines of the head commit, newest first. */
-  readonly builds: readonly PipelineRow[];
-  /** Whether the newest pipeline of the head commit is ended: Retry is enabled then. */
+  /** The builds of the head commit, newest first. */
+  readonly builds: readonly BuildRow[];
+  /** Whether the newest build of the head commit is ended: Retry is enabled then. */
   readonly retryable: boolean;
   /** The commits that Publish squashes, oldest first. */
   readonly commits: readonly Squashed[];
@@ -373,15 +358,15 @@ export type CommitsProps = RepositoryPageProps & {
 /** The props of the page of one commit. */
 export type CommitProps = PageProps & {
   readonly repository: string;
-  /** The name of the draft of the newest pipeline of the commit, or `main`; null when it has no pipeline. */
+  /** The name of the draft of the newest build of the commit, or `main`; null when it has no build. */
   readonly name: string | null | undefined;
-  /** The branch of the newest pipeline of the commit; null when it has no pipeline. */
+  /** The branch of the newest build of the commit; null when it has no build. */
   readonly branch: string | null | undefined;
   readonly commit: CommitDetail;
   readonly changes: Changes | null | undefined;
   /** The warning when the build used an older aula than the app. */
   readonly behind?: string | null | undefined;
-  /** Whether the newest pipeline of the commit is ended: Retry is enabled then. */
+  /** Whether the newest build of the commit is ended: Retry is enabled then. */
   readonly retryable: boolean;
 };
 
@@ -429,12 +414,12 @@ export type CodeProps = PageProps & {
 /** The props of the page of all the builds. */
 export type BuildsProps = PageProps & {
   readonly repository: string | null | undefined;
-  readonly builds: readonly PipelineRow[];
+  readonly builds: readonly BuildRow[];
 };
 
 /** The props of the page of the builds of one repository. */
 export type RepositoryBuildsProps = RepositoryPageProps & {
-  readonly builds: readonly PipelineRow[];
+  readonly builds: readonly BuildRow[];
 };
 
 /** The props of the page of all the deployments. */
@@ -448,12 +433,12 @@ export type RepositoryDeploymentsProps = RepositoryPageProps & {
   readonly deployments: readonly DeploymentRow[];
 };
 
-/** The props of the page of one pipeline. */
-export type PipelineProps = PageProps & {
-  readonly pipeline: PipelineDetail;
-  /** The name of the draft of the pipeline, or `main`. */
+/** The props of the page of one build. */
+export type BuildProps = PageProps & {
+  readonly build: BuildDetail;
+  /** The name of the draft of the build, or `main`. */
   readonly name: string;
-  /** Whether the newest pipeline of the input is ended: Retry is enabled then. */
+  /** Whether the newest build of the commit is ended: Retry is enabled then. */
   readonly retryable: boolean;
 };
 

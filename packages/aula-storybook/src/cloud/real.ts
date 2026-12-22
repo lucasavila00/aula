@@ -6,7 +6,7 @@
 // The install has one draft (published) and one version. draft-published and version-first are
 // its pages, mapped to the props of this page shape: the author is the person who pushed, the time
 // is the start of the build of the head, and the builds, commits and version come from its Builds,
-// Pipeline and History pages. The other files are derived from them with the smallest change:
+// Build and History pages. The other files are derived from them with the smallest change:
 // draft-passed is the same draft before Publish (its 8 real commits), draft-building and
 // draft-failed are that draft with its build running or failed, and version-later is a version 2
 // that rewrites one line. `packages/dev-scripts/cloud-fixtures.ts` saves the pages again.

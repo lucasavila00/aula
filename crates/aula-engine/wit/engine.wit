@@ -2890,6 +2890,9 @@ world cloud {
   use types.{diagnostic};
   /// The `diff-snapshots` of `engine` (`aula diff`).
   export diff-snapshots: func(base: option<string>, head: string) -> result<string, diagnostic>;
+  /// The `sentence-texts` of `tts`: the text of each sentence of a cue with the plain words `words`,
+  /// whose sentences start at the words `starts`.
+  export sentence-texts: func(words: list<string>, starts: list<u32>) -> result<list<string>, diagnostic>;
   /// The `hosted-origin` of `site`: the origin of aula's host.
   export hosted-origin: func() -> string;
   /// The SHA-256 of the file `key` of aula's CDN, in hex; none for a key that the manifest of this

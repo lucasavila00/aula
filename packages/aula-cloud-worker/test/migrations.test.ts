@@ -9,7 +9,7 @@ import { expect, test } from "vitest";
 import { draftName } from "../src/drafts.ts";
 import { codeModeOf } from "../src/preferences.ts";
 import { limitMcpRequest } from "../src/rate.ts";
-import { archivedRepository, pipelineOf, stepsOf } from "../src/records.ts";
+import { acceptBuild, archivedRepository, buildOf } from "../src/records.ts";
 import { repositoryNames } from "../src/repository-names.ts";
 import { bindingsOf, clockAt, NOW } from "./capabilities.ts";
 import { d1Of, MIGRATIONS, migrations } from "./d1.ts";
@@ -35,9 +35,6 @@ test("the Worker reads the rows that an install had before the new migration fil
   const before = released().length === 0 ? all.length : released().length;
   for (const [, sql] of all.slice(0, before)) sqlite.exec(sql);
   sqlite.exec(`
-    INSERT INTO pipelines (id, kind, repository, branch, "commit", n, state, created_at)
-      VALUES ('finance@a/build/1', 'build', 'finance', 'ana', 'a', 1, 'accepted', '2026-12-19T13:20:00.000Z');
-    INSERT INTO pipeline_steps (pipeline, position, step, state) VALUES ('finance@a/build/1', 0, 'site', 'waiting');
     INSERT INTO archived_repositories (repository, archived_by, archived_at)
       VALUES ('finance', 'ana@acme.com', '2026-12-19T13:20:00.000Z');
     INSERT INTO repository_names (repository, name) VALUES ('finance', 'Finance');
@@ -51,8 +48,9 @@ test("the Worker reads the rows that an install had before the new migration fil
     ...clockAt(() => NOW),
     ...bindingsOf({ DB: d1Of(sqlite, async () => {}), TOOL_CALLS_PER_PERSON_PER_HOUR: 1 }),
   };
-  expect(await pipelineOf(bag, "finance@a/build/1")).toMatchObject({ repository: "finance", state: "accepted" });
-  expect(await stepsOf(bag, "finance@a/build/1")).toMatchObject([{ step: "site", state: "waiting" }]);
+  const build = { repository: "finance", branch: "ana", commit: "a", pushedBy: "ana@acme.com" };
+  expect(await acceptBuild(bag, build, 1, "2026-12-19T13:20:00.000Z")).toBe(true);
+  expect(await buildOf(bag, "finance@a/1")).toMatchObject({ repository: "finance", state: "accepted" });
   expect(await archivedRepository(bag, "finance")).toMatchObject({ archived_by: "ana@acme.com" });
   expect(await repositoryNames(bag)).toEqual(new Map([["finance", "Finance"]]));
   expect(await draftName(bag, "finance", "ana")).toBe("The intro");

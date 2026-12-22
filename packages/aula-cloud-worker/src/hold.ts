@@ -1,10 +1,10 @@
-// The hold of a pipeline that is not ended, in the storage of its Durable Object `Pipeline` (ADR 39). The
-// hold has the pipeline, its deadline `until` and whether a run took the pipeline. The Pipeline writes the hold
+// The hold of a build that is not ended, in the storage of its Durable Object `Builder` (ADR 39). The hold
+// has its deadline `until` and whether a run took the build. The Builder writes the hold
 // and sets its alarm before it writes the row of a state, so a row that is not ended always has a
-// hold and an alarm. The alarm wakes the Pipeline each minute. It ends the hold when the time is after
-// `until`, or when a run took the pipeline and no run is in the instance (a deploy, a crash, `wrangler
-// dev` stopped): its pipeline stops, its Container stops and its slot of the gate is free. No I/O here:
-// the Pipeline gives its storage, its clock and the end.
+// hold and an alarm. The alarm wakes the Builder each minute. It ends the hold when the time is after
+// `until`, or when a run took the build and no run is in the instance (a deploy, a crash, `wrangler
+// dev` stopped): its build stops, its Container stops and its slot of the gate is free. No I/O here:
+// the Builder gives its storage, its clock and the end.
 
 /** One holder at a time. */
 export interface Lock {
@@ -20,15 +20,14 @@ export async function locked<T>(lock: Lock, task: () => Promise<T>): Promise<T> 
   return await task();
 }
 
-/** The hold of a pipeline: its id, the time (ms) after which
- * the alarm ends it, and whether a run took the pipeline. */
+/** The hold of a build: the time (ms) after which the alarm ends it, and whether a run took the
+ * build. */
 export interface HoldState {
-  readonly pipeline: string;
   readonly until: number;
   readonly taken: boolean;
 }
 
-/** The hold in the storage of a Pipeline Durable Object, which outlives its instance. */
+/** The hold in the storage of a Builder Durable Object, which outlives its instance. */
 export interface HoldStore {
   /** The hold, or null when there is none. */
   read(): Promise<HoldState | null | undefined>;
@@ -45,13 +44,13 @@ export type HoldCause = "deadline" | "run stopped";
 
 /** What ends a hold. */
 export interface HoldEnd {
-  /** Ends the pipeline `pipeline` as `stopped` (or with its result in R2) when it is not ended. */
-  stopPipeline(pipeline: string, cause: HoldCause): Promise<void>;
-  /** Stops the Container of the Pipeline, then releases its slot (or its place in the queue). */
+  /** Ends the build as `stopped` (or with its result in R2) when it is not ended. */
+  stopBuild(cause: HoldCause): Promise<void>;
+  /** Stops the Container of the Builder, then releases its slot (or its place in the queue). */
   free(): Promise<void>;
 }
 
-/** The hold of one Pipeline Durable Object instance. */
+/** The hold of one Builder Durable Object instance. */
 export class Hold {
   private readonly store: HoldStore;
   private readonly end: HoldEnd;
@@ -82,12 +81,12 @@ export class Hold {
     await this.store.write(hold);
   }
 
-  /** Deletes the hold and the alarm: its pipeline ended. */
+  /** Deletes the hold and the alarm: its build ended. */
   async clear(): Promise<void> {
     await this.store.clear();
   }
 
-  /** Runs `work`, the run of the pipeline in this instance. While it runs, the alarm keeps the hold
+  /** Runs `work`, the run of the build in this instance. While it runs, the alarm keeps the hold
    * until its deadline. When `work` throws, the next alarm ends the hold. */
   async run<T>(work: () => Promise<T>): Promise<T> {
     this.running = true;
@@ -106,7 +105,7 @@ export class Hold {
     return this.endedLive;
   }
 
-  /** The alarm of the Pipeline. It sets the next alarm first, so an end that throws leaves an alarm. */
+  /** The alarm of the Builder. It sets the next alarm first, so an end that throws leaves an alarm. */
   async alarm(): Promise<void> {
     await this.store.wake();
     await locked(this.lock, async () => {
@@ -118,13 +117,9 @@ export class Hold {
       const late = this.now() > hold.until;
       if (!late && (this.running || !hold.taken)) return;
       if (this.running) this.endedLive = true;
-      await this.endHold(hold, late ? "deadline" : "run stopped");
+      await this.end.stopBuild(late ? "deadline" : "run stopped");
+      await this.end.free();
+      await this.store.clear();
     });
-  }
-
-  private async endHold(hold: HoldState, cause: HoldCause): Promise<void> {
-    await this.end.stopPipeline(hold.pipeline, cause);
-    await this.end.free();
-    await this.store.clear();
   }
 }

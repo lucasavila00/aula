@@ -22,9 +22,9 @@ import type {
   ErrorProps,
   HistoryProps,
   TabVideos,
-  PipelineDetail,
-  PipelineProps,
-  PipelineRow,
+  BuildDetail,
+  BuildProps,
+  BuildRow,
   PageProps,
   RepositoryBuildsProps,
   RepositoryDeploymentsProps,
@@ -438,24 +438,22 @@ export const branchesLongNames: BranchesProps = {
   ],
 };
 
-const pipelineRow = (
+const buildRow = (
   project: string,
   branch: string,
   commit: string,
   n: number,
-  state: PipelineRow["state"],
+  state: BuildRow["state"],
   time: string,
   step?: string | null | undefined,
   version?: number | null | undefined,
   error?: string | null | undefined,
-): PipelineRow => ({
-  id: `${project}@${commit}/build/${String(n)}`,
-  kind: "build",
+): BuildRow => ({
+  id: `${project}@${commit}/${String(n)}`,
   project,
   projectName: projectName(project),
   branch,
   commit,
-  video: null,
   n,
   state,
   step,
@@ -520,7 +518,7 @@ const draftHead = (repository: string, branch: string, commit: string) => ({
   author: "Maya Chen",
   time: "2026-12-18T14:05:00Z",
   version: null,
-  builds: [pipelineRow(repository, branch, commit, 1, "passed", "2 min ago")],
+  builds: [buildRow(repository, branch, commit, 1, "passed", "2 min ago")],
   retryable: true,
   commits: [
     { commit: "7c9d46d5a9f0e5d0c3b2a1f0e9d8c7b6a5f4e3d2", subject: "Retitle the first video" },
@@ -587,9 +585,9 @@ export const branchLongNames: BranchProps = {
 /** A draft whose build stopped: the cause is the install, and Retry builds it. */
 export const branchStopped: BranchProps = {
   ...branchTypicalWriter,
-  check: { state: "stopped", errors: "the build did not start: no push event came in 2 minutes. Retry the pipeline." },
+  check: { state: "stopped", errors: "the build did not start: no push event came in 2 minutes. Retry the build." },
   builds: [
-    pipelineRow(
+    buildRow(
       "demo-videos",
       "feature/add-docs",
       DEMO_FEATURE,
@@ -598,13 +596,13 @@ export const branchStopped: BranchProps = {
       "3 min ago",
       null,
       null,
-      "the build did not start: no push event came in 2 minutes. Retry the pipeline.",
+      "the build did not start: no push event came in 2 minutes. Retry the build.",
     ),
   ],
   videos: [],
   current: { ...typicalCurrent, commit: "7c9d46d5a9f0e5d0c3b2a1f0e9d8c7b6a5f4e3d2" },
 };
-/** A draft whose head commit has no pipeline. */
+/** A draft whose head commit has no build. */
 export const branchNotBuilt: BranchProps = {
   ...branchTypicalWriter,
   check: { state: "none" },
@@ -999,16 +997,7 @@ const commitVideos = [
   videoLink("publishing", "Upload and publish a video"),
 ];
 
-const typicalCommitPipeline = pipelineRow(
-  "demo-videos",
-  "feature/add-docs",
-  DEMO_FEATURE,
-  1,
-  "passed",
-  "2 min ago",
-  null,
-  4,
-);
+const typicalCommitBuild = buildRow("demo-videos", "feature/add-docs", DEMO_FEATURE, 1, "passed", "2 min ago", null, 4);
 
 export const commitTypicalWriter: CommitProps = {
   ...page(projectPath("demo-videos")),
@@ -1024,7 +1013,7 @@ export const commitTypicalWriter: CommitProps = {
     time: "2026-12-18T14:05:00Z",
     check: passed,
     videos: commitVideos,
-    pipelines: [typicalCommitPipeline],
+    builds: [typicalCommitBuild],
   },
 };
 export const commitFailedWriter: CommitProps = {
@@ -1041,8 +1030,8 @@ export const commitFailedWriter: CommitProps = {
     time: "2026-12-18T14:05:00Z",
     check: failed,
     videos: [],
-    pipelines: [
-      pipelineRow(
+    builds: [
+      buildRow(
         "demo-videos",
         "feature/add-docs",
         DEMO_FEATURE,
@@ -1070,7 +1059,7 @@ export const commitBuildingWriter: CommitProps = {
     time: "2026-12-18T14:05:00Z",
     check: { state: "building", step: "npm ci" },
     videos: [],
-    pipelines: [pipelineRow("demo-videos", "feature/add-docs", DEMO_FEATURE, 1, "running", "1 min ago", "npm ci")],
+    builds: [buildRow("demo-videos", "feature/add-docs", DEMO_FEATURE, 1, "running", "1 min ago", "npm ci")],
   },
 };
 export const commitOlderAula: CommitProps = {
@@ -1093,7 +1082,7 @@ export const commitCodeModeOff: CommitProps = {
     time: "2026-12-18T14:05:00Z",
     check: passed,
     videos: commitVideos,
-    pipelines: [typicalCommitPipeline],
+    builds: [typicalCommitBuild],
   },
 };
 export const commitChanges: CommitProps = { ...commitTypicalWriter, changes: scriptChanges };
@@ -1113,7 +1102,7 @@ export const commitLongNames: CommitProps = {
     time: "2026-12-18T14:05:00Z",
     check: passed,
     videos: [videoLink("long-video", longTitle)],
-    pipelines: [pipelineRow(longRepository, longBranchName, LONG_FEATURE, 1, "passed", "2 min ago")],
+    builds: [buildRow(longRepository, longBranchName, LONG_FEATURE, 1, "passed", "2 min ago")],
   },
 };
 
@@ -1145,9 +1134,9 @@ export const codeLongNames: CodeProps = {
   },
 };
 
-// The builds and pipeline pages.
-const typicalBuilds: PipelineRow[] = [
-  pipelineRow(
+// The builds and build pages.
+const typicalBuilds: BuildRow[] = [
+  buildRow(
     "demo-videos",
     "feature/add-docs",
     "7c9d46d5a9f0e5d0c3b2a1f0e9d8c7b6a5f4e3d2",
@@ -1157,7 +1146,7 @@ const typicalBuilds: PipelineRow[] = [
     null,
     4,
   ),
-  pipelineRow(
+  buildRow(
     "demo-videos",
     "feature/retitle",
     "a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0",
@@ -1166,7 +1155,7 @@ const typicalBuilds: PipelineRow[] = [
     "1 min ago",
     "npm ci",
   ),
-  pipelineRow(
+  buildRow(
     "product-launch",
     "feature/old-cut",
     "f0e1d2c3b4a5968778695a4b3c2d1e0f9a8b7c6d",
@@ -1179,8 +1168,8 @@ const typicalBuilds: PipelineRow[] = [
   ),
 ];
 
-const typicalPipelineDetail = (state: "passed" | "failed" | "running", project: string): PipelineDetail => {
-  const row = pipelineRow(
+const typicalBuildDetail = (state: "passed" | "failed" | "running", project: string): BuildDetail => {
+  const row = buildRow(
     project,
     "feature/add-docs",
     DEMO_FEATURE,
@@ -1193,26 +1182,6 @@ const typicalPipelineDetail = (state: "passed" | "failed" | "running", project: 
   );
   return {
     ...row,
-    stages: [
-      {
-        name: "site",
-        state,
-        started_at: null,
-        ended_at: null,
-        seconds: state === "running" ? null : 37,
-        error: state === "failed" ? "aula build failed:" : null,
-        copied_from: null,
-      },
-      {
-        name: "narration",
-        state: state === "passed" ? "passed" : "waiting",
-        started_at: null,
-        ended_at: null,
-        seconds: state === "passed" ? 12 : null,
-        error: null,
-        copied_from: null,
-      },
-    ],
     endedTime: state === "running" ? null : "2 min ago",
     errors: state === "failed" ? failed.errors : null,
     videos: state === "passed" ? [videoLink("intro", "Introducing the video catalog")] : [],
@@ -1248,18 +1217,18 @@ export const buildsTypicalWriter: BuildsProps = {
 export const buildsFailedBuild: BuildsProps = {
   ...page(homePath),
   repository: null,
-  builds: [typicalBuilds[2] ?? typicalBuilds[0]].filter((row): row is PipelineRow => row != null),
+  builds: [typicalBuilds[2] ?? typicalBuilds[0]].filter((row): row is BuildRow => row != null),
 };
 export const buildsBuilding: BuildsProps = {
   ...page(homePath),
   repository: null,
-  builds: [typicalBuilds[1] ?? typicalBuilds[0]].filter((row): row is PipelineRow => row != null),
+  builds: [typicalBuilds[1] ?? typicalBuilds[0]].filter((row): row is BuildRow => row != null),
 };
 export const buildsLongNames: BuildsProps = {
   ...page(homePath, { user: LONG_AUTHOR }),
   repository: longRepository,
   builds: [
-    pipelineRow(
+    buildRow(
       longRepository,
       longBranchName,
       LONG_FEATURE,
@@ -1302,7 +1271,7 @@ export const repositoryBuildsLongNames: RepositoryBuildsProps = {
   repository: longRepository,
   repositoryName: projectName(longRepository),
   builds: [
-    pipelineRow(
+    buildRow(
       longRepository,
       longBranchName,
       LONG_FEATURE,
@@ -1316,16 +1285,16 @@ export const repositoryBuildsLongNames: RepositoryBuildsProps = {
   ],
 };
 
-// The deployments: the build pipelines of main, one for each publish, with the draft of the version.
+// The deployments: the builds of main, one for each publish, with the draft of the version.
 const deploymentRow = (
   project: string,
   draft: string,
   commit: string,
-  state: PipelineRow["state"],
+  state: BuildRow["state"],
   time: string,
   version: number,
 ): DeploymentRow => ({
-  ...pipelineRow(project, "main", commit, 1, state, time, null, version),
+  ...buildRow(project, "main", commit, 1, state, time, null, version),
   draft,
 });
 
@@ -1368,31 +1337,31 @@ export const repositoryDeploymentsLongNames: RepositoryDeploymentsProps = {
   repositoryName: projectName(longRepository),
   deployments: [deploymentRow(longRepository, longBranchName, LONG_MAIN, "passed", "1 h ago", 2)],
 };
-export const pipelineTypicalWriter: PipelineProps = {
+export const buildTypicalWriter: BuildProps = {
   ...page(projectPath("demo-videos")),
-  pipeline: typicalPipelineDetail("passed", "demo-videos"),
+  build: typicalBuildDetail("passed", "demo-videos"),
   name: "Add the docs page and its screenshots",
   retryable: true,
 };
-export const pipelineFailedBuild: PipelineProps = {
+export const buildFailedBuild: BuildProps = {
   ...page(projectPath("demo-videos")),
-  pipeline: typicalPipelineDetail("failed", "demo-videos"),
+  build: typicalBuildDetail("failed", "demo-videos"),
   name: "Add the docs page and its screenshots",
   retryable: true,
 };
 /** A failed build outside code mode: one item, with its state, its errors and Retry. */
-export const pipelineFailedBuildPlain: PipelineProps = {
+export const buildFailedBuildPlain: BuildProps = {
   ...page(projectPath("demo-videos"), {
     codeMode: false,
   }),
-  pipeline: typicalPipelineDetail("failed", "demo-videos"),
+  build: typicalBuildDetail("failed", "demo-videos"),
   name: "Add the docs page and its screenshots",
   retryable: true,
 };
-export const pipelineStopped: PipelineProps = {
+export const buildStopped: BuildProps = {
   ...page(projectPath("demo-videos")),
-  pipeline: {
-    ...typicalPipelineDetail("failed", "demo-videos"),
+  build: {
+    ...typicalBuildDetail("failed", "demo-videos"),
     state: "stopped",
     step: null,
     error: "the build stopped:",
@@ -1401,10 +1370,10 @@ export const pipelineStopped: PipelineProps = {
   name: "Add the docs page and its screenshots",
   retryable: true,
 };
-export const pipelineNotStarted: PipelineProps = {
+export const buildNotStarted: BuildProps = {
   ...page(projectPath("demo-videos")),
-  pipeline: {
-    ...typicalPipelineDetail("running", "demo-videos"),
+  build: {
+    ...typicalBuildDetail("running", "demo-videos"),
     state: "accepted",
     step: "Not started",
     queued_at: null,
@@ -1412,24 +1381,24 @@ export const pipelineNotStarted: PipelineProps = {
   name: "Add the docs page and its screenshots",
   retryable: false,
 };
-export const pipelineQueued: PipelineProps = {
+export const buildQueued: BuildProps = {
   ...page(projectPath("demo-videos")),
-  pipeline: { ...typicalPipelineDetail("running", "demo-videos"), state: "queued", step: "In the queue" },
+  build: { ...typicalBuildDetail("running", "demo-videos"), state: "queued", step: "In the queue" },
   name: "Add the docs page and its screenshots",
   retryable: false,
 };
-export const pipelineBuilding: PipelineProps = {
+export const buildBuilding: BuildProps = {
   ...page(projectPath("demo-videos")),
-  pipeline: typicalPipelineDetail("running", "demo-videos"),
+  build: typicalBuildDetail("running", "demo-videos"),
   name: "Add the docs page and its screenshots",
   retryable: false,
 };
-export const pipelineLongNames: PipelineProps = {
+export const buildLongNames: BuildProps = {
   ...page(projectPath(longRepository), {
     user: LONG_AUTHOR,
   }),
-  pipeline: {
-    ...typicalPipelineDetail("failed", longRepository),
+  build: {
+    ...typicalBuildDetail("failed", longRepository),
     branch: longBranchName,
     commit: LONG_FEATURE,
     step: "aula check in chapter a-very-long-chapter-name",
@@ -1687,7 +1656,7 @@ const liquidityDraft = (count: number, codeMode: boolean): BranchProps => ({
   state: "open",
   version: null,
   check: passed,
-  builds: [pipelineRow("finance", LIQUIDITY_BRANCH, LIQUIDITY_HEAD, 1, "passed", "2 min ago")],
+  builds: [buildRow("finance", LIQUIDITY_BRANCH, LIQUIDITY_HEAD, 1, "passed", "2 min ago")],
   retryable: true,
   commits: liquidityCommits,
   videos: [],
@@ -1706,7 +1675,7 @@ const liquidityFailed = (codeMode: boolean): BranchProps => ({
       "  Fix: add the label to the reserve bar, or change the sentence.",
     ].join("\n"),
   },
-  builds: [pipelineRow("finance", LIQUIDITY_BRANCH, LIQUIDITY_HEAD, 1, "failed", "2 min ago")],
+  builds: [buildRow("finance", LIQUIDITY_BRANCH, LIQUIDITY_HEAD, 1, "failed", "2 min ago")],
   current: liquidityVideos(LIQUIDITY_OLDER, 3, "2026-12-20T16:40:00Z"),
   changes: null,
 });
@@ -1716,7 +1685,7 @@ export const designFailed: BranchProps = liquidityFailed(false);
 export const designBuilding: BranchProps = {
   ...liquidityDraft(3, false),
   check: building,
-  builds: [pipelineRow("finance", LIQUIDITY_BRANCH, LIQUIDITY_HEAD, 1, "running", "just now")],
+  builds: [buildRow("finance", LIQUIDITY_BRANCH, LIQUIDITY_HEAD, 1, "running", "just now")],
   current: liquidityVideos(LIQUIDITY_OLDER, 3, "2026-12-20T16:40:00Z"),
   changes: null,
 };

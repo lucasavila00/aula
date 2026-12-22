@@ -10,7 +10,7 @@ For example, a draft changes every video, and a person asks why. Code mode shows
 
 One rule decides what a page shows:
 
-> The regular mode shows names, videos, words, people and times. It shows no commit, no internal id and no pipeline detail.
+> The regular mode shows names, videos, words, people and times. It shows no commit, no internal id and no build detail.
 
 Code mode is off by default, and it usually stays off. A person turns it on in the profile menu, and the app keeps the setting for that person.
 
@@ -25,7 +25,7 @@ Code mode is off by default, and it usually stays off. A person turns it on in t
 | Changes of a draft or a version | The videos and chapters that changed, with their words | The code diff and the base commit |
 | Commits | Nothing: no list, no count, no hash, and no link to a commit page | The commits of a draft or a version, and the page of each commit |
 | State of a build | Whether it runs, passed or failed | The build number and the commit that it built |
-| Page of a build | The state, the failed step, the error text and **Retry** | The pipeline id, the full commit hash, the branch, each step with its time, and **Run from** a step |
+| Page of a build | The state, the failed step, the error text and **Retry** | The build id, the full commit hash, the branch and each step with its time |
 
 ## Rules
 
@@ -37,7 +37,7 @@ Code mode is off by default, and it usually stays off. A person turns it on in t
 
 ## The agent
 
-The agent always works in code mode. The MCP tools have no modes: they give the agent the branches, the commits, the pipeline ids and the errors, because it writes the code and pushes it with git.
+The agent always works in code mode. The MCP tools have no modes: they give the agent the branches, the commits, the build ids and the errors, because it writes the code and pushes it with git.
 
 The video card of the MCP tools is for the person in the chat. It always follows the regular mode, and it has no switch.
 
@@ -52,4 +52,4 @@ The video card of the MCP tools is for the person in the chat. It always follows
 
 Most people open the app to watch a video and decide if it is ready. A hash or a branch id does not help them decide, and it takes the place of the name that does. When a person does want to look below the videos, the app has it one switch away.
 
-One rule for all pages also decides each new page: if a value is an id, a commit or a pipeline detail, it goes in code mode.
+One rule for all pages also decides each new page: if a value is an id, a commit or a build detail, it goes in code mode.

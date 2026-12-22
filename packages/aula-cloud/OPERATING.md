@@ -106,7 +106,7 @@ Each install sets its limits in the required field `limits` of `aula-cloud.jsonc
 | `tokensPerPersonPerHour`    | The write tokens that `remote` gives one person in one hour                  |
 | `toolCallsPerPersonPerHour` | The MCP tool calls of one person in one hour                                 |
 
-- A push or a manual retry over `buildsPerPersonPerHour` starts no Container. The retry counts for the signed-in person who starts it. Its build pipeline has the state `refused` in `list` and on its pipeline page; the draft and commit pages show **Error**. With code mode on, the draft and commit pages also show this message:
+- A push or a manual retry over `buildsPerPersonPerHour` starts no Container. The retry counts for the signed-in person who starts it. Its build has the state `refused` in `list` and on its build page; the draft and commit pages show **Error**. With code mode on, the draft and commit pages also show this message:
 
   ```
   Build limit reached: 20 builds in one hour (buildsPerPersonPerHour) for ana@acme.com.
@@ -114,18 +114,18 @@ Each install sets its limits in the required field `limits` of `aula-cloud.jsonc
   git commit --allow-empty -m "Build again" && git push
   ```
 
-  A refused build is not built later by itself: push a new commit after the time, or retry the pipeline. The install counts the builds of each person that started in D1 (`pushed_by`, `queued_at`): a pipeline that stopped before it started does not count.
+  A refused build is not built later by itself: push a new commit after the time, or retry the build. The install counts the builds of each person that started in D1 (`pushed_by`, `queued_at`): a build that stopped before it started does not count.
 
-- A build pipeline waits `queued` when `buildsAtOnce` pipelines run in the install. The Worker gives the free slot to the oldest queued pipeline (the Durable Object `BuildGate`, keyed by the pipeline id).
-- Each pipeline that is not ended has a deadline ([ADR 39](../../docs/adr/39-cloud-pipeline-states.md)). At the deadline, the pipeline gets the state `stopped` with its cause in its error, its Container stops and its slot is free. Retry the pipeline: the app does not start it again by itself.
+- A build waits `queued` when `buildsAtOnce` builds run in the install. The Worker gives the free slot to the oldest queued build (the Durable Object `BuildGate`, keyed by the build id).
+- Each build that is not ended has a deadline ([ADR 39](../../docs/adr/39-cloud-build-states.md)). At the deadline, the build gets the state `stopped` with its cause in its error, its Container stops and its slot is free. Retry the build: the app does not start it again by itself.
 
   | State                                                                     | Deadline   | The error at the deadline                                                                      |
   | ------------------------------------------------------------------------- | ---------- | ---------------------------------------------------------------------------------------------- |
-  | `accepted`: the push came, and its push event did not start the build yet | 2 minutes  | `the build did not start: no push event came in 2 minutes. Retry the pipeline.`                     |
-  | `queued`: the build waits for a free slot of `buildsAtOnce`               | 60 minutes | `the build did not start: it waited 60 minutes for a free slot (buildsAtOnce). Retry the pipeline.` |
-  | `running`: the Container builds                                           | 60 minutes | `the build stopped: it ran for more than 60 minutes. Retry the pipeline.`                           |
+  | `accepted`: the push came, and its push event did not start the build yet | 2 minutes  | `the build did not start: no push event came in 2 minutes. Retry the build.`                     |
+  | `queued`: the build waits for a free slot of `buildsAtOnce`               | 60 minutes | `the build did not start: it waited 60 minutes for a free slot (buildsAtOnce). Retry the build.` |
+  | `running`: the Container builds                                           | 60 minutes | `the build stopped: it ran for more than 60 minutes. Retry the build.`                           |
 
-  A pipeline whose run stops before it ends (a deploy, a crash, `wrangler dev` stopped) does not wait for its deadline: within about one minute it gets the error `the build stopped before it ended: … Retry the pipeline.`
+  A build whose run stops before it ends (a deploy, a crash, `wrangler dev` stopped) does not wait for its deadline: within about one minute it gets the error `the build stopped before it ended: … Retry the build.`
 
 - A call of `remote` over `tokensPerPersonPerHour`, or an MCP tool call over `toolCallsPerPersonPerHour`, gets HTTP 429 with the message and the time to try again: one hour after the oldest call of the hour. The install counts the calls of each person in D1 (the table `starts`).
 
@@ -180,7 +180,7 @@ Make one Access for SaaS application with OIDC: `POST /accounts/<account>/access
 
 ## The web app
 
-The web app says project and draft. The page of a project is `/projects/<repository>`. The page of a draft is `/projects/<repository>/drafts/<branch>`. The Drafts page is one table of every draft. A draft is a branch with a name: the Drafts page and the draft page show the name, and the branch as the id. **Rename draft** in the menu of the top bar of a draft page changes the name, and no URL. A draft page and a version page have two tabs: **Changes**, the default, and **Videos** (`?view=videos`). On a draft page, a banner links to the build page while the newest build runs or when it failed. A change page has the **Open video** button. A page with a running build reloads its data until the build ends. The history of a draft is `/projects/<repository>/commits/<branch>`. One change is `/projects/<repository>/commit/<sha>`. The history is the first-parent log, newest first, 30 commits a page (`?offset=`). Each row shows the message, author and time. With code mode on, a row also shows the short hash and the state of the build. A commit page shows its message, the **Open video** button and, with code mode on, the pipelines of the commit newest first with **Retry** and its code diff against its parent. `/builds` lists the build pipelines and `/deployments` lists the publish pipelines (the build pipelines of main), newest first, in the same table (state, project, draft, commit and time); each row opens its pipeline page. Both tabs show only with code mode on. A pipeline page is `/repositories/<project>/pipelines/<commit>/<kind>/<n>`: its state, errors and **Retry**, which runs again from the first step that did not pass. With code mode on, it also shows each step with its state, its time, its error and **Run from <step>**. `POST /repositories/<project>/pipelines/<commit>/<kind>/<n>/retry` starts a new pipeline of the same kind and input. A commit has a list of builds; its links are of the newest that passed. The retry is disabled while the newest pipeline of that input is not ended (`accepted`, `queued` or `running`). There are no automatic retries: a failed, stopped, refused or passed pipeline can be retried by hand, and a new pipeline writes only the R2 objects that are missing.
+The web app says project and draft. The page of a project is `/projects/<repository>`. The page of a draft is `/projects/<repository>/drafts/<branch>`. The Drafts page is one table of every draft. A draft is a branch with a name: the Drafts page and the draft page show the name, and the branch as the id. **Rename draft** in the menu of the top bar of a draft page changes the name, and no URL. A draft page and a version page have two tabs: **Changes**, the default, and **Videos** (`?view=videos`). On a draft page, a banner links to the build page while the newest build runs or when it failed. A change page has the **Open video** button. A page with a running build reloads its data until the build ends. The history of a draft is `/projects/<repository>/commits/<branch>`. One change is `/projects/<repository>/commit/<sha>`. The history is the first-parent log, newest first, 30 commits a page (`?offset=`). Each row shows the message, author and time. With code mode on, a row also shows the short hash and the state of the build. A commit page shows its message, the **Open video** button and, with code mode on, the builds of the commit newest first with **Retry** and its code diff against its parent. `/builds` lists the builds and `/deployments` lists the publish builds (the builds of main), newest first, in the same table (state, project, draft, commit and time); each row opens its build page. Both tabs show only with code mode on. A build page is `/projects/<repository>/builds/<commit>/<n>`: its state, errors and **Retry**, which builds the commit again. With code mode on, it also shows the time of each step. A commit has a list of builds; its links are of the newest that passed. **Retry** is disabled while the newest build of the commit is not ended (`accepted`, `queued` or `running`). There are no automatic retries: a failed, stopped, refused or passed build can be retried by hand, and a new build writes only the R2 objects that are missing.
 
 A project has an id and a name. The id is `<repository>` in the URLs, and it never changes. The name is what the pages show: the D1 table `repository_names` keeps it, and a project with no row shows its id. **New project** asks for both. **Rename** in the menu of a project changes the name, and no URL.
 
@@ -202,11 +202,11 @@ To restore an archived repository, delete its row in D1. It keeps its name:
 npx wrangler d1 execute DB --remote --config .aula-cloud/wrangler.jsonc --command "DELETE FROM archived_repositories WHERE repository = '<repository id>'"
 ```
 
-To delete an archived repository for good, delete its git repository in Artifacts, its objects in R2 and its two rows in D1. `npx wrangler r2 bucket list` names the bucket of the Worker; the keys are `pipelines/<project>@<commit>/<kind>/<n>…`, the `sites/<id>.tar` and `sites/<id>.json` of its pipelines, and its thumbnails `stills/<project>/<video>-<hash>.png`:
+To delete an archived repository for good, delete its git repository in Artifacts, its objects in R2 and its two rows in D1. `npx wrangler r2 bucket list` names the bucket of the Worker; the keys are `builds/<project>@<commit>/<n>…`, the `sites/<id>.tar` and `sites/<id>.json` of its builds, and its thumbnails `stills/<project>/<video>-<hash>.png`:
 
 ```bash
 npx wrangler artifacts repos delete <repository id> --namespace default -y
-npx wrangler r2 object delete <bucket>/pipelines/<project>@<commit>/build/1.json
+npx wrangler r2 object delete <bucket>/builds/<project>@<commit>/1.json
 npx wrangler r2 object delete <bucket>/sites/<id>.tar
 npx wrangler r2 object delete <bucket>/sites/<id>.json
 npx wrangler r2 object delete <bucket>/stills/<project>/<video>-<hash>.png
@@ -232,7 +232,7 @@ In claude.ai, add a custom connector with the URL `<APP_URL>/mcp`, and nothing i
 
 To cut a person off, remove them from the policy of the issuer, or revoke their session there. Their client can still call the app until its access token expires: one hour at most.
 
-The MCP tools are `list`, `remote`, `publish`, `retry(pipeline)` and `show`. `list` shows each draft as `<name> (<branch>) @<commit>`. `publish` takes the branch id, the draft commit and the base shown by `list` (`none` for the first publish), and uses the draft name as the version title. `retry(pipeline)` starts a new pipeline with the same kind and input as the pipeline id `<project>@<commit>/<kind>/<n>`; it refuses while the newest pipeline of that input is not ended. Use it to retry a pipeline that stopped or failed because of the install, not one whose video has errors.
+The MCP tools are `list`, `remote`, `publish`, `retry(build)` and `show`. `list` shows each draft as `<name> (<branch>) @<commit>`. `publish` takes the branch id, the draft commit and the base shown by `list` (`none` for the first publish), and uses the draft name as the version title. `retry(build)` starts a new build of the commit of the build id `<project>@<commit>/<n>`; it refuses while the newest build of that commit is not ended. Use it to retry a build that stopped or failed because of the install, not one whose video has errors.
 
 ## The Cloudflare account
 
@@ -291,12 +291,12 @@ An install of Spanish videos that offers two voices:
 | A provider has no voice, or the list of providers is empty. | `npx aula-cloud wrangler` refuses the settings. |
 | A voice does not speak the language of the install. | `npx aula-cloud wrangler` refuses the settings and names the voice. |
 | A voice is not a voice of its provider, or it is in the list two times. | `npx aula-cloud wrangler` refuses the settings and names the voice. |
-| You remove a voice from the list. | A new build of a video that names the voice fails at the step `narration`, and the error lists the voices of the install. The builds that passed keep their narration, and they play as before. |
+| You remove a voice from the list. | A new build of a video that names the voice fails, and the error lists the voices of the install. The builds that passed keep their narration, and they play as before. |
 | You add a voice to the list. | The new builds can use the voice. |
 
 ### The cost
 
-Only the step `narration` calls the provider. It makes each cue one time for the whole install: the install keeps the cue in R2 at `aula-cue/<hash>`, and each repository, commit and retry that needs the same text in the same voice uses it again. So a retry and a new commit that does not change the text call the provider only for the new cues.
+Only a build calls the provider. It makes each cue one time for the whole install: the install keeps the cue in R2 at `aula-cue/<hash>`, and each repository, commit and retry that needs the same text in the same voice uses it again. So a retry and a new commit that does not change the text call the provider only for the new cues.
 
 ### The videos
 
@@ -448,7 +448,7 @@ A page reads the D1 database many times. When the database is far from the peopl
 
 | You want                   | Read                                                                                                                                                                                                                                                                                |
 | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The errors of one build    | The pipeline page of the build in the web app (from **Builds** with code mode on, or the **Builds** section of a draft or commit page with code mode on). The pipeline page shows the end of the output of the command that failed, and the draft and commit pages show it with code mode on. |
+| The errors of one build    | The build page of the build in the web app (from **Builds** with code mode on, or the **Builds** section of a draft or commit page with code mode on). The build page shows the end of the output of the command that failed, and the draft and commit pages show it with code mode on. |
 | The logs of the Worker     | `npx wrangler tail aula-cloud`, with the two Cloudflare settings in the environment.                                                                                                                                                                                                |
 | The logs of `wrangler dev` | Its output.                                                                                                                                                                                                                                                                         |
 
@@ -463,7 +463,7 @@ aula-cloud build finance@1a2b3c4: hosted files 0.3 s
 aula-cloud build finance@1a2b3c4: store 0.8 s
 ```
 
-The pipeline shows the time and result of each step. Retry from narration to reuse a passed site.
+The page of a build shows the time of each step. **Retry** makes the build again from the start, and makes only the audio that R2 does not have.
 
 | A build fails with                                                                                                      | Cause                                                                                                | Fix                                                                                            |
 | ----------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
@@ -474,17 +474,14 @@ The pipeline shows the time and result of each step. Retry from narration to reu
 | `aula <version> does not write contract 1: use @beff/aula-cli <first> or later`                                        | The repository pins an aula older than `<first>`, the first release that writes contract 1.        | Update `@beff/aula-cli` (and `@beff/aula`) in the repository to `<first>` or later, then push. |
 | `aula <version> writes contract <n>: this install reads up to <m>: update aula-cloud`                                   | The repository pins an aula with a newer contract.                                                   | Update `@beff/aula-cloud` to a release that reads that contract, then deploy.                  |
 
-A build has the deadlines of [Limits](#limits), and the app does not start it again by itself. A person or an agent retries a pipeline by hand with **Retry** on its page or the commit page, or with the MCP tool `retry(pipeline)`. The Worker logs a JSON line at the end of each step of a build (`"message": "aula-cloud build step"`, with the repository, the commit, the step and its milliseconds), and one at the end of the build (`"aula-cloud build ended"`). `wrangler tail` and the Workers logs show them. The Container has no Internet and no token: it reads only the commit, npm's registry and the hosted files through the Worker, and asks the Worker for the speech of the missing cues after the site is stored.
+A build has the deadlines of [Limits](#limits), and the app does not start it again by itself. A person or an agent retries a build by hand with **Retry** on its page or the commit page, or with the MCP tool `retry(build)`. The Worker logs a JSON line at the end of each step of a build (`"message": "aula-cloud build step"`, with the repository, the commit, the step and its milliseconds), and one at the end of the build (`"aula-cloud build ended"`). `wrangler tail` and the Workers logs show them. The Container has no Internet and no token: it reads only the commit, npm's registry and the hosted files through the Worker, and asks the Worker for the speech of the missing cues after the site is stored.
 
 ## What R2 holds
 
 | Key                                 | Is                                                                                                                                                                                       | If you delete it                                                                                       |
 | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
 | `sites/<id>.tar`, `sites/<id>.json` | The files of one build's site as one tar (but `aula-npm/` and `aula-cdn/`), and the index of its files (their offsets, sizes and content types) and the aula version. | Each link of that site stops, a published link too.                                                    |
-| `pipelines/<pipeline id>/steps/<step>.json` | The outcome of one step, its duration and the source of a copied step. | A retry cannot reuse a missing site result. |
-| `pipelines/<pipeline id>/site.snapshot.json` | The site snapshot saved before narration. | A retry must build the site again. |
-| `pipelines/<pipeline id>.json`                | The result of the pipeline: its site and videos, or its errors and its end state, and the time of each step.                                                                                  | The pipeline cannot be published or show its full errors; its row still has its state and first error line. |
-| `pipelines/<pipeline id>.snapshot.json`       | The snapshot of a passed build (`snapshot` of the metadata file of `aula build`). No diff is stored: the app diffs two snapshots on demand.                                              | The changes of that commit stop; the commit still plays and publishes.                                 |
+| `builds/<build id>.json`                | The result of the build: its site, videos, narrators and snapshot, or its errors and its end state, and the time of each step.                                                                                  | The build cannot be published or show its changes or its full errors; its row still has its state and first error line. |
 | `stills/<project>/<video>-<hash>.png` | The thumbnail of a video. The hash is the first 8 hex digits of the SHA-256 of the PNG. Each build of the project with the same picture uses it. | The pages show no picture for the video. |
 | `cdn/<key>` | A file of aula's CDN, at its key, with its SHA-256. | The Worker gets it from aula's CDN again the next time it needs it. |
 | `npm/<aula version>/<path>` | One file of the player of an aula version (`aula-npm/<path>` of a site). Each site with this aula uses it. | Each video with this aula stops. |
@@ -500,6 +497,6 @@ A build has the deadlines of [Limits](#limits), and the app does not start it ag
 | Edit `.aula-cloud/wrangler.jsonc`, or add a `wrangler.jsonc` to the install                                                                      | The Worker needs the bindings and classes of its release. `npx aula-cloud wrangler` writes the config again.                                         |
 | Delete or change an object of R2, a row of D1 or a repository of Artifacts by hand, except as [Archive a repository](#archive-a-repository) says | Links stop and builds fail, and the history of git is no longer the record. A person archives a repository or closes a draft in the web app.         |
 | Delete the R2 bucket or the D1 database                                                                                                          | They have the videos of the company.                                                                                                                 |
-| Delete the Worker and keep its D1 database                                                                                                       | The deadlines of the pipelines are in the storage of the Worker's Durable Objects: a pipeline that was not ended stays so. Delete D1 with the Worker (ADR 27). |
+| Delete the Worker and keep its D1 database                                                                                                       | The deadlines of the builds are in the storage of the Worker's Durable Objects: a build that was not ended stays so. Delete D1 with the Worker (ADR 27). |
 | Change the Worker in the Cloudflare dashboard                                                                                                    | The next deploy undoes it.                                                                                                                           |
 | Change `app`, `media` or `language` of a live install without the person                                                                         | Each link that people have starts with `app`, the tokens name it, and the repositories of the old language stop to build.                            |
