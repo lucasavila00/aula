@@ -67,7 +67,7 @@ export async function installProgram(
       flush: () => hash.close(),
     }),
   );
-  const run = async (cmd: readonly string[], given: ReadableStream<Uint8Array> | null): Promise<void> => {
+  const run = async (cmd: readonly string[], given: ReadableStream<Uint8Array> | null | undefined): Promise<void> => {
     const ran = await runCommand(container, cmd, { stderr: "combined", stdin: given, timeoutMs: COPY_TIMEOUT_MS });
     if (ran.code !== 0) throw new Error(`the Container could not get ${name}:\n${ran.output.trim()}`);
   };

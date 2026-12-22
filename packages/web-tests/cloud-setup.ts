@@ -318,6 +318,9 @@ export interface FakeReleases {
 /** A version of aula that npm does not have, and whose program has other bytes than its release says. */
 export const BAD_PROGRAM = "99.0.1";
 
+/** The archive of the program of aula `version`. */
+const archiveOf = (version: string): string => `aula-${version}-linux-x64.tar.gz`;
+
 /** Starts the fake GitHub at a free local port, with the program of the checkout in `folder`. */
 async function fakeReleases(
   folder: string,
@@ -330,13 +333,12 @@ async function fakeReleases(
   await runAsync("tar", ["-czf", `${program}.tar.gz`, program], folder);
   const archive = await readFile(join(folder, `${program}.tar.gz`));
   const sha256 = createHash("sha256").update(archive).digest("hex");
-  const base = "/lucasavila00/aula/releases/download";
-  const file = (of: string): string => `aula-${of}-linux-x64.tar.gz`;
+  const releases = "/lucasavila00/aula/releases/download";
   const files = new Map<string, string | Uint8Array>([
-    [`${base}/v${version}/SHA256SUMS`, `${sha256}  ${file(version)}\n`],
-    [`${base}/v${version}/${file(version)}`, archive],
-    [`${base}/v${BAD_PROGRAM}/SHA256SUMS`, `${sha256}  ${file(BAD_PROGRAM)}\n`],
-    [`${base}/v${BAD_PROGRAM}/${file(BAD_PROGRAM)}`, "other bytes"],
+    [`${releases}/v${version}/SHA256SUMS`, `${sha256}  ${archiveOf(version)}\n`],
+    [`${releases}/v${version}/${archiveOf(version)}`, archive],
+    [`${releases}/v${BAD_PROGRAM}/SHA256SUMS`, `${sha256}  ${archiveOf(BAD_PROGRAM)}\n`],
+    [`${releases}/v${BAD_PROGRAM}/${archiveOf(BAD_PROGRAM)}`, "other bytes"],
   ]);
   const requests: string[] = [];
   const server = createServer((request, response) => {

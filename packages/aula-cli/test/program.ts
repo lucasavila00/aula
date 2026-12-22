@@ -5,10 +5,13 @@ import path from "node:path";
 
 import { PROGRAM } from "../scripts/program-file.ts";
 
-/** The aula program. */
-export const AULA = PROGRAM;
+function made(file: string): string {
+  if (!existsSync(file)) throw new Error(`${file} is not there: run \`pnpm build:aula\``);
+  return file;
+}
 
-if (!existsSync(PROGRAM)) throw new Error(`${PROGRAM} is not there: run \`pnpm build:aula\``);
+/** The aula program. */
+export const AULA = made(PROGRAM);
 
 /** A program and its first arguments. */
 export type Command = readonly [string, ...string[]];
