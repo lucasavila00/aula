@@ -37,6 +37,7 @@ import type {
   HostedFilesCapability,
   RepositoryModulesCapability,
   ThreadCapability,
+  ListenCapability,
   WatchCapability,
 } from "./capabilities.ts";
 import type { Args, CommandName } from "./args.ts";
@@ -66,6 +67,13 @@ const { pooledNarrators } = await import("./aula-voice.ts");
 process.stdout.on("error", (e: NodeJS.ErrnoException) => {
   if (e.code !== "EPIPE") throw e;
 });
+
+/** The first SIGINT or SIGTERM from now on. The next one ends the process. */
+function stopped(): Promise<void> {
+  const signaled = Promise.withResolvers<void>();
+  for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, () => signaled.resolve());
+  return signaled.promise;
+}
 
 // The interface is made only when `tokens` reads it: made before the repository is loaded, the
 // piped stdin would run out and close before a line is read.
@@ -114,6 +122,7 @@ const nodeFs = {
 const cache = assetCache(process.env, os.homedir());
 const { cliVersion } = await import("./package.ts");
 const { nodeModules } = await import("./node-modules.ts");
+const { nodeListen } = await import("./dev/node-listen.ts");
 // The downloads of the asset cache try each address of the host, in the order of the system's
 // resolver, as a browser does (happy eyeballs): `localhost` of an aula-cloud dev install is ::1
 // first, where it may not listen. Node gives each attempt 250 ms by default, on a timer of this
@@ -135,6 +144,7 @@ type CliCapability =
   | FsCapability
   | HostedFilesCapability
   | HttpCapability
+  | ListenCapability
   | LogCapability
   | NarratorCapability
   | PhononCapability
@@ -190,6 +200,7 @@ const capabilities = Capabilities.create<CliCapability>({
   // The hosted files of a site, from the asset cache: `aula dev` serves them and `aula build
   // --copy-cdn` copies them.
   hostedFiles: (files): Promise<Uint8Array[]> => hostedFiles(capabilities, cache, files),
+  listen: nodeListen,
   // `aula dev` watches the folders of the files that the page reads.
   watch: (folder, changed) => {
     // A folder that is not there is not watched.
@@ -202,7 +213,7 @@ const capabilities = Capabilities.create<CliCapability>({
 });
 
 const { commandLine } = await import("./args.ts");
-const { repositoryOf, devOptions } = await import("./run.ts");
+const { repositoryOf } = await import("./run.ts");
 const { printInstall, runCommand, runLine, startCommand, withErrors } = await import("./program.ts");
 
 /** The working directory: the CLI names files from it. */
@@ -231,21 +242,8 @@ async function start(command: CommandName, args: Args): Promise<number> {
     here: fileURLToPath(import.meta.url),
     output,
     fetchLatest,
-    run: () => runHere(command, args),
+    run: () => runCommand(capabilities, cwd, command, args, { lines: readLines, stopped }),
   });
-}
-
-/** Runs the command `command` with its arguments `args`: the exit code. */
-async function runHere(command: CommandName, args: Args): Promise<number> {
-  if (command === "dev") {
-    const options = devOptions(cwd, args);
-    const { serve } = await import("./dev/server.ts");
-    const stop = new AbortController();
-    for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, () => stop.abort());
-    await serve(capabilities, { ...options, stop: stop.signal });
-    return 0;
-  }
-  return await runCommand(capabilities, cwd, command, args, readLines);
 }
 
 /** Runs the CLI in the run of its capabilities: print and version need no engine. */

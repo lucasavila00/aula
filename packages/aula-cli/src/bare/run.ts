@@ -4,8 +4,8 @@
 //
 // It is an entry, as cli.ts is: it makes the bag of the run from what the host gives, and runs the
 // same code (program.ts). The bundler is the browser build of esbuild-wasm, and the tasks of the worker
-// pool run in this isolate (`isolateThread`). It starts no process and no server: a command that needs
-// one is an error.
+// pool run in this isolate (`isolateThread`). It starts no process: a command that needs one is an
+// error.
 
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -35,8 +35,10 @@ import { pooledNarrators } from "../aula-voice.ts";
 import type {
   EnvCapability,
   HostedFilesCapability,
+  ListenCapability,
   RepositoryModulesCapability,
   ThreadCapability,
+  WatchCapability,
 } from "../capabilities.ts";
 import { getCloud } from "../cloud.ts";
 import { cliVersion, PACKAGE } from "../package.ts";
@@ -54,6 +56,7 @@ import { isolateThread } from "./isolate-thread.ts";
 const COMMANDS: readonly CommandName[] = [
   "build",
   "check",
+  "dev",
   "diff",
   "install",
   "narrate",
@@ -76,6 +79,7 @@ type HostCapability =
   | FsCapability
   | HostedFilesCapability
   | HttpCapability
+  | ListenCapability
   | LogCapability
   | NarratorCapability
   | PhononCapability
@@ -83,7 +87,8 @@ type HostCapability =
   | RunStorageCapability
   | SpawnCapability
   | TexCapability
-  | ThreadCapability;
+  | ThreadCapability
+  | WatchCapability;
 
 /** The modules of the tasks of the pool: they are in this bundle. */
 const TASKS: Readonly<Record<string, Record<string, unknown>>> = {
@@ -134,6 +139,8 @@ export async function run(args: readonly string[], host: Host, provided: Provide
     },
     hostedFiles: (files) => hostedFiles(capabilities, cache, files),
     http,
+    listen: host.listen,
+    watch: host.watch,
     phonon: () => fault("this aula makes no speech yet", "report it"),
     spawn: () => fault("this aula starts no process yet", "report it"),
     tex: { async: importTex },
@@ -150,7 +157,7 @@ export async function run(args: readonly string[], host: Host, provided: Provide
     clock: {
       now: () => performance.now(),
       wall: () => Date.now(),
-      timeout: () => fault("no command of this aula waits for a time", "report it"),
+      timeout: () => fault("no command of this aula has a time limit", "report it"),
       // The workers run in this isolate: they go on at each `await`.
       pause: () => Promise.resolve(),
       after: (seconds, then) => {
@@ -190,7 +197,7 @@ export async function run(args: readonly string[], host: Host, provided: Provide
       here: fileURLToPath(import.meta.url),
       output,
       fetchLatest: (url, ended) => Promise.race([http(url), stopped(ended)]),
-      run: () => runCommand(capabilities, cwd, command, given, lines),
+      run: () => runCommand(capabilities, cwd, command, given, { lines, stopped: host.stopped }),
     });
   };
   async function* lines(): AsyncGenerator<string> {

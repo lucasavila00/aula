@@ -36,15 +36,17 @@ import { argumentAt, type Args, type CommandLine, type CommandName } from "./arg
 import type {
   EnvCapability,
   HostedFilesCapability,
+  ListenCapability,
   RepositoryModulesCapability,
   ThreadCapability,
+  WatchCapability,
 } from "./capabilities.ts";
 import { startCloud } from "./cloud.ts";
 import { checkRepository, diffSnapshots, tokens } from "./commands.ts";
 import { cliVersion, PACKAGE } from "./package.ts";
 import { runJson } from "./problems.ts";
 import type { RunLog } from "./run-log.ts";
-import { buildOptions, checkOptions, diffOptions, repositoryOf, run } from "./run.ts";
+import { buildOptions, checkOptions, devOptions, diffOptions, repositoryOf, run } from "./run.ts";
 import { tokensFor } from "./tokens.ts";
 import { host } from "./video.ts";
 import { selectVideo, withRepository } from "./workspace-load.ts";
@@ -57,12 +59,14 @@ type CommandCapability =
   | FsCapability
   | HostedFilesCapability
   | HttpCapability
+  | ListenCapability
   | LogCapability
   | NarratorCapability
   | RepositoryModulesCapability
   | RunStorageCapability
   | SpawnCapability
-  | ThreadCapability;
+  | ThreadCapability
+  | WatchCapability;
 
 /** Runs `task` in the aula run of `capabilities`. An error that stops it goes to the log, and the
  * exit code is 1. */
@@ -204,16 +208,29 @@ export async function startCommand(
   return code;
 }
 
-/** Runs the command `command` with its arguments `args`: the exit code. `lines` gives the lines of
- * stdin (`tokens`). `install` and `dev` are the entry's. */
+/** What a command gets from the person who runs it. */
+export interface Person {
+  /** The lines of stdin (`tokens`). */
+  readonly lines: () => AsyncIterable<string>;
+  /** Resolves when the person stops the command: SIGINT or SIGTERM (`dev`). From this call on, the
+   * first signal does not end the program. */
+  readonly stopped: () => Promise<void>;
+}
+
+/** Runs the command `command` with its arguments `args`: the exit code. `install` is the entry's. */
 export async function runCommand(
   capabilities: Capabilities<CommandCapability>,
   cwd: string,
   command: CommandName,
   args: Args,
-  lines: () => AsyncIterable<string>,
+  { lines, stopped }: Person,
 ): Promise<number> {
   const engine = await getEngineMemoized(capabilities);
+  if (command === "dev") {
+    const { serve } = await import("./dev/server.ts");
+    await serve(capabilities, { ...devOptions(cwd, args), stopped: stopped() });
+    return 0;
+  }
   if (command === "build") {
     const { runBuild } = await import("./build.ts");
     const options = buildOptions(cwd, args);

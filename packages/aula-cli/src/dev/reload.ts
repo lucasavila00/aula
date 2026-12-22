@@ -24,26 +24,20 @@ export function watcher(
   reload: (paths: readonly string[]) => void,
 ): Watcher {
   /** The quiet time that the last change started. */
-  let quiet: AbortSignal | null | undefined = null;
+  let quiet: Disposable | null | undefined = null;
   /** The paths that changed since the last reload. */
   let paths = new Set<string>();
   const watched = new Map<string, { close(): void }>();
 
   const changed = (path: string): void => {
     paths.add(path);
-    const signal = capabilities.clock.timeout(QUIET);
-    quiet = signal;
-    signal.addEventListener(
-      "abort",
-      () => {
-        if (quiet !== signal) return;
-        quiet = null;
-        const batch = [...paths];
-        paths = new Set();
-        reload(batch);
-      },
-      { once: true },
-    );
+    quiet?.[Symbol.dispose]();
+    quiet = capabilities.clock.after(QUIET, () => {
+      quiet = null;
+      const batch = [...paths];
+      paths = new Set();
+      reload(batch);
+    });
   };
 
   return {
@@ -58,6 +52,7 @@ export function watcher(
       }
     },
     close: () => {
+      quiet?.[Symbol.dispose]();
       for (const handle of watched.values()) handle.close();
       watched.clear();
     },
