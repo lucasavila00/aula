@@ -19,10 +19,10 @@ import { oneNarrator, testFs } from "./fixtures/capabilities.ts";
 import { preview } from "../src/commands.ts";
 import type { TexCapability, AssetsCapability, RunStorageCapability } from "aula-engine";
 import { resolvedVideo } from "./test-inputs.ts";
-import { nodeEngine } from "@beff/aula/node";
+import { pageEngine } from "aula-engine/test";
 
 /** The root bag of a test. */
-const tested = await nodeEngine();
+const tested = await pageEngine();
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
@@ -57,7 +57,7 @@ function capabilitiesOf(temp: string, lines: string[]) {
     ...tested,
     clock: stillClock,
     draw: { ...testDrawing, pictures: () => Promise.reject(new Error("a thumbnail needs no contact sheet")) },
-    env: { variables: {}, temp, cores: 1, freeMemory: () => Number.POSITIVE_INFINITY },
+    env: { variables: {}, temp },
     fs: testFs,
     log: {
       out: (line: string) => {
@@ -71,7 +71,7 @@ function capabilitiesOf(temp: string, lines: string[]) {
 }
 
 test("aula preview <out> thumbnail writes the thumbnail as one PNG, and an invalid thumbnail is its error", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   await using temp = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-thumb-"));
   const lines: string[] = [];
   const out = path.join(temp.path, "out");

@@ -16,7 +16,7 @@ import { fileURLToPath } from "node:url";
 import { Capabilities } from "@beff/diy";
 import { type AssetsCapability, memoryStorage, type PinnedFile, type RunStorageCapability } from "aula-engine";
 import type { HttpCapability } from "aula-engine/capability";
-import { packagedFiles } from "aula-engine/node";
+import { diskFiles } from "aula-engine/test";
 import { assetCache, type FsCapability, hostedBytes } from "aula-voice/node";
 
 import { AULA } from "../aula-cli/test/program.ts";
@@ -92,7 +92,7 @@ if (groups == null || groups.has("cloud")) {
   const bag = Capabilities.create<AssetsCapability | FsCapability | HttpCapability | RunStorageCapability>({
     runStorage: memoryStorage(),
     assets: {
-      ...packagedFiles((url) => fs.readFile(url)),
+      ...diskFiles,
       hosted: (file: PinnedFile) =>
         Promise.resolve({ _tag: "Left" as const, left: `no hosted file here (${file.name})` }),
     },

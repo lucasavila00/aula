@@ -15,18 +15,17 @@ import { expect, test } from "vitest";
 import type { AssetsCapability, RunStorageCapability, TexCapability } from "aula-engine";
 import type { NarratorCapability } from "aula-voice";
 import type { FsCapability } from "aula-voice/node";
-import type { SpawnCapability } from "aula-project/node";
 import { videoRun } from "@beff/aula";
-import { nodeEngine } from "@beff/aula/node";
+import { pageEngine } from "aula-engine/test";
 import type { EnvCapability, RepositoryModulesCapability } from "../src/capabilities.ts";
 import { checkRepository } from "../src/commands.ts";
 import { collectingLog, oneNarrator, testFs } from "./fixtures/capabilities.ts";
 import { stillClock } from "./fixtures/clock.ts";
-import { nodeModules } from "../src/node-modules.ts";
+import { nodeModules } from "./fixtures/node-modules.ts";
 import { AULA } from "./program.ts";
 
 /** The root bag of a test. */
-const tested = await nodeEngine();
+const tested = await pageEngine();
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
@@ -47,18 +46,14 @@ async function checkSnapshot(
     | RepositoryModulesCapability
     | RunStorageCapability
     | LogCapability
-    | SpawnCapability
     | TexCapability
   >({
     ...tested,
     clock: stillClock,
-    env: { variables: {}, temp: work.path, cores: 4, freeMemory: () => Number.POSITIVE_INFINITY },
+    env: { variables: {}, temp: work.path },
     fs: testFs,
     repositoryModules: nodeModules,
     log: collectingLog(out, err),
-    spawn: () => {
-      throw new Error("check snapshot tests do not spawn");
-    },
   });
   const capabilities = Capabilities.extend(
     base,
@@ -197,7 +192,7 @@ async function readSnapshot(file: string): Promise<Snapshot> {
 const snapshotText = (file: string): Promise<string> => fs.readFile(file, "utf8");
 
 test("check --snapshot writes the same JSON bytes for two runs of the same fixture", { timeout: 120_000 }, async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   await using temp = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-snapshot-stable-"));
   const repository = await fixtureRepository(temp.path, "image-scene", false);
   const first = path.join(temp.path, "first.json");
@@ -247,7 +242,7 @@ test(
   "a changed word of one say changes the fingerprint and items of that chapter only",
   { timeout: 120_000 },
   async () => {
-    await using _run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await pageEngine());
     await using temp = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-snapshot-say-"));
     const repository = await fixtureRepository(temp.path, "image-scene", false);
     const before = path.join(temp.path, "before.json");
@@ -275,7 +270,7 @@ test(
 );
 
 test("a blank line added at the top of a chapter file changes nothing", { timeout: 120_000 }, async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   await using temp = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-snapshot-blank-"));
   const repository = await fixtureRepository(temp.path, "image-scene", false);
   const before = path.join(temp.path, "before.json");
@@ -288,7 +283,7 @@ test("a blank line added at the top of a chapter file changes nothing", { timeou
 });
 
 test("a changed colour of the kit changes fingerprints and no items", { timeout: 120_000 }, async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   await using temp = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-snapshot-colour-"));
   const repository = await fixtureRepository(temp.path, "image-scene", true);
   const before = path.join(temp.path, "before.json");
@@ -316,7 +311,7 @@ test(
   "a changed imported picture changes the fingerprint of the chapters that show it",
   { timeout: 120_000 },
   async () => {
-    await using _run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await pageEngine());
     await using temp = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-snapshot-picture-"));
     const repository = await fixtureRepository(temp.path, "image-scene", false);
     const before = path.join(temp.path, "before.json");
@@ -342,7 +337,7 @@ test(
   "a changed shape, a changed camera and a new notice change the snapshot, and no items",
   { timeout: 120_000 },
   async () => {
-    await using _run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await pageEngine());
     await using temp = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-snapshot-drawing-"));
     const repository = await fixtureRepository(temp.path, "image-scene", false);
     const snapshotOf = async (name: string): Promise<SnapshotVideoJSON | null | undefined> => {
@@ -376,7 +371,7 @@ test(
 );
 
 test("a check with an error writes no snapshot", { timeout: 120_000 }, async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   await using temp = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-snapshot-error-"));
   const repository = await fixtureRepository(temp.path, "image-scene", false);
   const source = path.join(repository, "pictures-in-a-scene.ts");
@@ -390,7 +385,7 @@ test("a check with an error writes no snapshot", { timeout: 120_000 }, async () 
 });
 
 test("a draft video is not in the snapshot, even with --include-drafts", { timeout: 120_000 }, async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   await using temp = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-snapshot-draft-"));
   const snapshot = path.join(temp.path, "snapshot.json");
   expect(await checkSnapshot(path.join(ROOT, "fixtures/series"), snapshot, true)).toMatchObject({ ok: true });
@@ -402,7 +397,7 @@ test(
   "aula diff shows the changed chapter and its narration, with no aula.json",
   { timeout: 120_000, tags: "program" },
   async () => {
-    await using _run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await pageEngine());
     await using temp = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-diff-"));
     const repository = await fixtureRepository(temp.path, "image-scene", false);
     const before = path.join(temp.path, "before.json");

@@ -20,10 +20,10 @@ import { clock } from "../fixtures/rules.ts";
 import { check } from "../../src/commands.ts";
 import type { TexCapability, AssetsCapability, RunStorageCapability } from "aula-engine";
 import { lazy, resolvedVideo } from "../test-inputs.ts";
-import { nodeEngine } from "@beff/aula/node";
+import { pageEngine } from "aula-engine/test";
 
 /** The root bag of a test. */
-const tested = await nodeEngine();
+const tested = await pageEngine();
 
 const theme = {
   rules: { "test-clock": clock },
@@ -86,7 +86,7 @@ function fakeClock(): Narrator {
 
 describe("aula check timing warnings", () => {
   test("a rule of the clock warns in aula check; the page has no .warnings", async () => {
-    await using _run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await pageEngine());
     const markup = await fs.readFile(
       path.join(path.dirname(fileURLToPath(import.meta.url)), "../../../aula-player/src/markup.ts"),
       "utf8",

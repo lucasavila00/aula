@@ -211,10 +211,6 @@ const EMPTY: ChapterText = {
   paragraphs: [],
 };
 
-/** Lets the event loop run (`setImmediate` in the CLI): between two chapters of the order pass, the
- * pool starts its workers and sends them the cues. */
-export type Pause = () => Promise<void>;
-
 /** The order pass and the clock of a project, at the same time (#1167). */
 export interface CheckedAndTimed<T> {
   checked: Checked;
@@ -228,8 +224,7 @@ export interface CheckedAndTimed<T> {
  * and checks the text of each that loaded: the code of the other chapters does not run. With no error in chapters `only` (all when null), it gives
  * the narration script to `time` (the clock of the cues) and, while the clock runs, runs their
  * moves in order with no clock (`checkChapter`), with the engine's checks and the rules of the
- * theme: their play, paragraph and chapter hooks run then, one time. The order pass needs no narration, and it calls `pause` before each
- * chapter, so the cues go to the narrator during it. With an error, the result of the clock is
+ * theme: their play, paragraph and chapter hooks run then, one time. The order pass needs no narration. With an error, the result of the clock is
  * dropped (a failed clock too: the error of the order pass is the one to report), and `timed` is
  * null. A chapter that does not load is an error finding and is not run. The findings are those
  * of chapters `only`; the engine joins and counts them. With every chapter, the findings of the
@@ -240,7 +235,6 @@ export async function checkTimed<T>(
   project: ResolvedVideo,
   host: Host,
   only: readonly number[] | null | undefined,
-  pause: Pause,
   time: (cues: ScriptCue[][]) => Promise<T>,
   parts: readonly Diagnostic[],
 ): Promise<CheckedAndTimed<T>> {
@@ -250,7 +244,6 @@ export async function checkTimed<T>(
   const reads = new Map<number, ReturnType<typeof readChapter>>();
   for (let index = 1; index <= project.chapters.length; index++) {
     if (!inScope(index)) continue;
-    await pause();
     reads.set(index, readChapter(project, index, { host }));
   }
   const unloaded = new Set<number>();
@@ -275,7 +268,6 @@ export async function checkTimed<T>(
     // The narrator never gets a text with an error of the read (a paragraph that is too long).
     timing = settled(time(cues));
     for (const index of targets) {
-      await pause();
       // The check runs the timeline again, on the text of the read: its diagnostics take the
       // place of the read's.
       const run = checkChapter(project, index, { host, text: reads.get(index)?.value });

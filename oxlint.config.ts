@@ -306,10 +306,8 @@ export default defineConfig({
           // The command of aula-cloud: its one top-level handler.
           "packages/aula-cloud/src/main.ts",
           "packages/aula-cli/src/commands.ts",
-          "packages/aula-cli/src/pool-node.ts",
           "packages/aula-cli/src/problems.ts",
-          "packages/aula-cli/src/renderer.ts",
-          "packages/aula-cli/test/fixtures/pool-tasks/kinds.ts",
+          "packages/aula-cli/test/fixtures/renderer.ts",
           "packages/aula-cli/test/manim-parity.ts#noPoints",
           "packages/aula-engine/src/user-code.ts",
           "packages/aula-engine/src/files.ts",
@@ -322,7 +320,6 @@ export default defineConfig({
           "packages/aula-project/src/node.ts",
           "packages/aula-project/src/pool.ts#serveTasks",
           "packages/aula-project/src/update.ts",
-          "packages/aula-project/src/effects.ts",
           "packages/aula-player/src/narrator/download.ts",
           "packages/aula-player/src/narrator/serve.ts",
           "packages/aula-player/src/wake.ts",
@@ -587,7 +584,6 @@ export default defineConfig({
     },
     {
       files: [
-        "packages/aula-cli/src/cli.ts",
         // The `aula` command of the npm package, and that of the checkout.
         "packages/aula-cli/src/proxy.ts",
         "packages/aula-cli/scripts/aula.ts",
@@ -596,30 +592,14 @@ export default defineConfig({
         "packages/aula-cli/src/bare/globals.ts",
         "packages/aula-cli/scripts/build-bare.ts",
         "packages/aula-cli/test/program.ts",
-        "packages/aula-cli/test/fixtures/bare/host.ts",
-        "packages/aula-cli/test/bare.test.ts",
-        "packages/aula-cli/test/bare-network.test.ts",
-        "packages/aula-cli/test/bare-dev.test.ts",
-        "packages/aula-cli/test/bare-export.test.ts",
-        "packages/aula-cli/test/fixtures/bare/commands.ts",
-        "packages/aula-cli/test/fixtures/bare/network.ts",
-        "packages/aula-cli/test/fixtures/bare/dev.ts",
-        "packages/aula-cli/test/fixtures/bare/export.ts",
-        "packages/aula-cli/test/fixtures/bare/ways.ts",
-        "packages/aula-project/test/compare-install.ts",
-        "packages/aula-cli/src/pool-worker.ts",
-        "packages/aula-cli/test/pool-node.test.ts",
+        "packages/aula-cli/test/program/*.ts",
         "packages/aula-cli/test/fixtures/test-pool.ts",
-        "packages/aula-cli/test/fixtures/pool-tasks/*.ts",
         "packages/aula-cli/test/export.test.ts",
-        "packages/aula-cli/test/export-host.test.ts",
-        "packages/aula-cli/test/fixtures/large-morph/preview.ts",
         "packages/aula-cli/test/check-pool.test.ts",
         "packages/aula-cli/test/dev/dev.test.ts",
         "packages/tts-tests/test/release.test.ts",
         "packages/aula-cli/test/manim-parity.test.ts",
         "packages/aula-cli/test/golden-frames.test.ts",
-        "packages/aula-cli/test/compile-cache.test.ts",
         "packages/aula-engine/scripts/engine-build.ts",
         "packages/aula-engine/scripts/components-cache.ts",
         "packages/aula-engine/scripts/rust-licenses.ts",
@@ -761,7 +741,6 @@ export default defineConfig({
     },
     {
       files: [
-        "packages/aula-cli/src/*-task.ts",
         "packages/aula-voice/src/cue-task.ts",
         "packages/aula-player/src/build/build-task.ts",
         "packages/aula-player/src/render/render-task.ts",
@@ -775,22 +754,17 @@ export default defineConfig({
               NO_REACT_CONTEXT,
               NO_MANUAL_MEMO,
               {
-                name: "node:child_process",
-                message:
-                  "A task never puts a task on the worker pool and waits for it (#938): a task module does not import the pool's Node transport or child_process.",
-              },
-              {
                 name: "aula-project",
                 message:
-                  "A task never puts a task on the worker pool and waits for it (#938): a task module does not import the pool's Node transport or child_process.",
+                  "A task never puts a task on the worker pool and waits for it (#938): a task module does not import the pool.",
                 allowTypeImports: true,
               },
             ],
             patterns: [
               {
-                group: ["**/pool-node.ts", "**/pool-worker.ts", "**/pool.ts", "**/pool-browser.ts"],
+                group: ["**/pool.ts", "**/pool-browser.ts"],
                 message:
-                  "A task never puts a task on the worker pool and waits for it (#938): a task module does not import the pool's Node transport or child_process.",
+                  "A task never puts a task on the worker pool and waits for it (#938): a task module does not import the pool.",
               },
             ],
           },

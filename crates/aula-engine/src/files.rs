@@ -1,5 +1,5 @@
 //! The engine's synchronous `files` import (#1755): the small files it reads and writes itself
-//! (kept cue times, the update check and the plan of `aula install`). The host gives the functions
+//! (kept cue times and the update check). The host gives the functions
 //! from its file system; the browser gives errors. Big files stay in TypeScript.
 
 use crate::bindings::aula::engine::files as host;

@@ -9,7 +9,7 @@ import {
   type VideoInputs,
   videoRun,
 } from "@beff/aula";
-import { nodeEngine } from "@beff/aula/node";
+import { pageEngine } from "aula-engine/test";
 
 /** The inputs of an English repository with no `aula.json` theme. */
 const EN: VideoInputs = {
@@ -20,7 +20,7 @@ const EN: VideoInputs = {
 
 /** `video` alone, resolved for `EN` in an aula run, with its chapters. */
 export async function resolvedVideo(video: AulaVideo): Promise<ResolvedVideo> {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   return await resolveChapters(resolveVideo(video, EN));
 }
 

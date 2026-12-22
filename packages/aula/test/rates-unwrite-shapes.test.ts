@@ -5,10 +5,10 @@ import { expect, test } from "vitest";
 import { AulaThumbnail, AulaVideo, m, renderChapter, say, videoRun } from "../src/index.ts";
 import { estimateNarration, narrationScript } from "aula-engine";
 import { resolvedVideo } from "./test-inputs.ts";
-import { nodeEngine } from "../src/node.ts";
+import { pageEngine } from "aula-engine/test";
 
 /** The root bag of the tests. */
-const tested = await nodeEngine();
+const tested = await pageEngine();
 
 const theme: m.ThemePart = {
   picture: {
@@ -58,7 +58,7 @@ async function frames(move: (s: m.Scene) => void, look: () => string) {
 const at = (f: m.RateFunc) => [0, 0.25, 0.5, 0.75, 1].map((t) => f(t).toFixed(3)).join(" ");
 
 test("the built-in rate functions are functions, with Manim's values", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   const all = {
     linear: m.linear,
     smooth: m.smooth,
@@ -145,7 +145,7 @@ test("the built-in rate functions are functions, with Manim's values", async () 
 });
 
 test("rateFunc takes any function: a built-in one, or (t) => number", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   const dot = m.Dot([0, 0]);
   const { seen, errors } = await frames(
     (s) => {
@@ -162,7 +162,7 @@ test("rateFunc takes any function: a built-in one, or (t) => number", async () =
 });
 
 test("a rate function that throws or returns no number fails the render with its own error", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   const throws = await frames(
     (s) => {
       s.play(
@@ -198,7 +198,7 @@ const drawn = (t: m.Mobject, full: readonly number[]) =>
   t.submobjects.map((g, i) => Math.round((9 * g.getPoints().length) / (full[i] ?? 1))).join("");
 
 test("Unwrite: Write backwards, the last part first; reverse: false starts at the first part and stays", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   const runs = [true, false].map(async (reverse) => {
     let onStage = false;
     // The text is made in the run of the chapter, at the first look.
@@ -232,7 +232,7 @@ test("Unwrite: Write backwards, the last part first; reverse: false starts at th
 });
 
 test("TransformMatchingShapes: parts with the same shape morph, at any place and size; the others fade", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   const source = m.VGroup(m.Square({ sideLength: 1 }), m.Rectangle({ width: 2, height: 1 }), m.Circle()).arrange();
   const target = m
     .VGroup(m.Rectangle({ width: 4, height: 2 }), m.Triangle(), m.Square({ sideLength: 3 }))

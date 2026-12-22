@@ -16,10 +16,10 @@ import type { FsCapability } from "aula-voice/node";
 import { collectingLog, testFs } from "./fixtures/capabilities.ts";
 import { hostedFiles } from "aula-voice/node";
 import { videoRun } from "@beff/aula";
-import { nodeEngine } from "@beff/aula/node";
+import { pageEngine } from "aula-engine/test";
 
 /** The root bag of the tests. */
-const tested = await nodeEngine();
+const tested = await pageEngine();
 
 const BYTES = new TextEncoder().encode("the bytes of a stem");
 const NAME = "pulse-0-ab12cd34.wav";
@@ -38,7 +38,7 @@ function stemOfRun(): { stem: StemFile; url: string } {
 }
 
 test("an HTTP 404 writes no line, asks once, and fails with the file and its URL", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   const { stem, url } = stemOfRun();
   const [file] = getEngine(tested).site.hostedFiles([stem], undefined);
   if (file == null) throw new Error("no hosted file");
@@ -64,7 +64,7 @@ test("an HTTP 404 writes no line, asks once, and fails with the file and its URL
 });
 
 test("a download that succeeds writes no line", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   const { stem } = stemOfRun();
   const [file] = getEngine(tested).site.hostedFiles([stem], undefined);
   if (file == null) throw new Error("no hosted file");

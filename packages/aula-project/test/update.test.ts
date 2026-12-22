@@ -9,11 +9,11 @@ import { expect, test } from "vitest";
 
 import { getEngine } from "aula-engine";
 import { videoRun } from "@beff/aula";
-import { nodeEngine } from "@beff/aula/node";
+import { pageEngine } from "aula-engine/test";
 
 import { type FetchLatest, LATEST_URL, refreshLatest } from "../src/update.ts";
 
-const files = await nodeEngine();
+const files = await pageEngine();
 
 /** The age of the cache file at which a run asks the registry again: 24 hours. */
 const DAY = 24 * 60 * 60 * 1000;

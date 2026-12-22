@@ -30,21 +30,18 @@ import { expect, test } from "vitest";
 import { KIND, LAYER, SLOT } from "./scene.ts";
 import type { FsCapability } from "aula-voice/node";
 import { texts } from "../../aula-video/src/chapters.ts";
-import { fixtureVideo } from "./fixture-video.ts";
-import { nodeEngine } from "@beff/aula/node";
-import type { RepositoryModulesCapability } from "../../aula-cli/src/capabilities.ts";
-import { nodeModules } from "../../aula-cli/src/node-modules.ts";
+import { loadFixture } from "../../aula-project/test/bundled-repository.ts";
+import { pageEngine } from "aula-engine/test";
 
 /** The root bag of a test. */
-const tested = await nodeEngine();
+const tested = await pageEngine();
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const capabilities = Capabilities.create<
-  AssetsCapability | FsCapability | RepositoryModulesCapability | RunStorageCapability | TexCapability
+  AssetsCapability | FsCapability | RunStorageCapability | TexCapability
 >({
   ...tested,
   fs: { ...fs, existsSync, readFileSync, statSync },
-  repositoryModules: nodeModules,
 });
 
 /** The tracks of a shape layer: their names, their error and their count of numbers (0: the
@@ -215,12 +212,12 @@ const folders = ["bank-funding-and-solvency", "image-scene"].map((name) => path.
 const mb = (bytes: number): string => (bytes / 1e6).toFixed(2);
 
 test("the fixture videos play the same from the pruned scene as from the full one", { timeout: 900_000 }, async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   expect(folders.length).toBe(2);
   const rows: string[] = [];
   for (const folder of folders) {
-    const loaded = await fixtureVideo(capabilities, ROOT, path.dirname(folder), path.basename(folder));
-    const project = loaded.video;
+    const loaded = await loadFixture(capabilities, path.dirname(folder), path.basename(folder));
+    const project = loaded.project;
     const h = loaded.host;
     const script = narrationScript(tested, project, texts(project, h));
     const total = { full: 0, pruned: 0, fullGzip: 0, prunedGzip: 0, fullKeys: 0, prunedKeys: 0, worst: 0 };

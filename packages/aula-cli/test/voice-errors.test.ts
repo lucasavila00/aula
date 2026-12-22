@@ -30,10 +30,10 @@ import notes from "./fixtures/notes/index.ts";
 import { voiceOption } from "../src/run.ts";
 import { resolvedVideo } from "./test-inputs.ts";
 import { videoRun } from "@beff/aula";
-import { nodeEngine } from "@beff/aula/node";
+import { pageEngine } from "aula-engine/test";
 
 /** The root bag of a test. */
-const tested = await nodeEngine();
+const tested = await pageEngine();
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const FIXTURE = "packages/aula-cli/test/fixtures/notes/index.ts";
@@ -44,7 +44,7 @@ const cloudVoice = () =>
 const unknownVoice = () => planned(tested, () => getEngine(tested).site.runVoice("nope", "aula/george", "en", false));
 
 test("--voice with a name that is not a voice is voice-unknown, and lists the voices", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   expect(voiceOption(new Map())).toBeUndefined();
   expect(voiceOption(new Map([["--voice", "aula/george"]]))).toBe("aula/george");
   // The engine checks the voice of the run (`run-voice`), as `aula export` does.
@@ -61,7 +61,7 @@ test("--voice with a name that is not a voice is voice-unknown, and lists the vo
 });
 
 test("--voice cloud-aura2/pandora is voice-cloud: only aula-cloud speaks it", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   expect(() =>
     planned(tested, () => getEngine(tested).site.runVoice(undefined, "cloud-custom/name", "en", false)),
   ).toThrow(
@@ -78,7 +78,7 @@ test("--voice cloud-aura2/pandora is voice-cloud: only aula-cloud speaks it", as
 });
 
 test("a voice file that answers 404 is voice-download at the AulaVideo call", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   await using runStorage = memoryStorage();
   const cache = await fs.mkdtemp(path.join(os.tmpdir(), "aula-voice-download-"));
   const asked: string[] = [];

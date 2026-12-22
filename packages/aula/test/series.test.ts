@@ -21,10 +21,10 @@ import {
 import { EN, resolvedVideo, lazy } from "./test-inputs.ts";
 import type { LazyVideo, VideoInputs } from "../src/video.ts";
 import type { Card } from "../src/index.ts";
-import { nodeEngine } from "../src/node.ts";
+import { pageEngine } from "aula-engine/test";
 
 /** The root bag of the tests. */
-const tested = await nodeEngine();
+const tested = await pageEngine();
 
 const video = (id: string, more: Partial<Parameters<typeof AulaVideo>[0]>): AulaVideo =>
   AulaVideo({
@@ -52,7 +52,7 @@ const of = (entry: AulaVideo | AulaSeries | AulaLibrary, id: string, inputs: Vid
 };
 
 test("a library has its series in order, and each video has the id of its series", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   const entry = AulaLibrary({
     id: "root",
     title: "Root",
@@ -82,7 +82,7 @@ test("a library has its series in order, and each video has the id of its series
 });
 
 test("each field comes from the video, else its series, else the library, else m.theme", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   const entry = AulaLibrary({
     id: "root",
     title: "Root",
@@ -134,7 +134,7 @@ test("each field comes from the video, else its series, else the library, else m
 });
 
 test("the font files and the words of the lexicon add up from the repository down; the nearest wins for one face or one word", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   const entry = AulaSeries({
     id: "root",
     title: "Root",
@@ -162,7 +162,7 @@ test("the font files and the words of the lexicon add up from the repository dow
 });
 
 test("the theme of aula.json applies under the theme parts: series parts and the video's own win per field (#1433)", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   const repositoryTheme: m.ThemePart = { picture: { background: "#101010", ink: "#111111" } };
   const entry = AulaLibrary({
     id: "root",
@@ -204,7 +204,7 @@ test("the theme of aula.json applies under the theme parts: series parts and the
 });
 
 test("the rules add up from the repository theme, the series and the video; the nearest part wins for one id", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   const [a, b, c] = [rule(), rule(), rule()];
   const aAgain = { ...a, options: { again: true } };
   const entry = AulaSeries({
@@ -219,7 +219,7 @@ test("the rules add up from the repository theme, the series and the video; the 
 });
 
 test("base is no longer a field: AulaVideo and AulaSeries reject it (#1433)", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   expect(() =>
     Reflect.apply(AulaVideo, undefined, [{ id: "v", title: say`V`, music: false, chapters: [], base: {} }]),
   ).toThrow("AulaVideo: a video has no field base");
@@ -229,7 +229,7 @@ test("base is no longer a field: AulaVideo and AulaSeries reject it (#1433)", as
 });
 
 test("warningsAreErrors is a field of aula.json, not of a video or a series (#1652)", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   expect(() =>
     Reflect.apply(AulaVideo, undefined, [
       {
@@ -258,14 +258,14 @@ test("warningsAreErrors is a field of aula.json, not of a video or a series (#16
 });
 
 test("a video has no other field than its own", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   expect(() =>
     Reflect.apply(AulaVideo, undefined, [{ id: "v", title: say`V`, music: false, chapters: [], bogus: true }]),
   ).toThrow("AulaVideo: a video has no field bogus");
 });
 
 test("a video alone has its own part over m.theme, and no part of a series", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   const alone = video("alone", { theme: { picture: { background: "#202020" } } });
   AulaSeries({ id: "root", title: "Root", theme: { narration: { narrator: "phonon/maeve" } }, videos: [alone] });
   const [only] = resolveVideos(alone, EN).videos;
@@ -277,7 +277,7 @@ test("a video alone has its own part over m.theme, and no part of a series", asy
 });
 
 test("a font file that is not an imported file is an error of the call, with the fix", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   const given = { picture: { fonts: [{ family: "C", file: "fonts/c.ttf" }] } };
   expect(() =>
     Reflect.apply(AulaSeries, undefined, [{ id: "root", title: "Root", theme: given, videos: [video("v", {})] }]),
@@ -285,7 +285,7 @@ test("a font file that is not an imported file is an error of the call, with the
 });
 
 test("a series whose narrator is not a voice keeps it as the recommendation of its videos, for aula check to report", async () => {
-  await using _opened = await videoRun(await nodeEngine());
+  await using _opened = await videoRun(await pageEngine());
   const nope = AulaSeries({
     id: "s",
     title: "S",
@@ -297,7 +297,7 @@ test("a series whose narrator is not a voice keeps it as the recommendation of i
 });
 
 test("a pause that is below 0 or not a finite number is pause-invalid at the define call", async () => {
-  await using _opened = await videoRun(await nodeEngine());
+  await using _opened = await videoRun(await pageEngine());
   for (const value of [-0.5, Number.NaN, Number.POSITIVE_INFINITY, "1"]) {
     const makes: (() => unknown)[] = [
       // @ts-expect-error a pause is a number.
@@ -326,7 +326,7 @@ test("a pause that is below 0 or not a finite number is pause-invalid at the def
 });
 
 test("an id is required, lowercase letters and digits in words joined by one -, for a video, a series and a chapter; a chapter is not title", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   expect(() =>
     // @ts-expect-error The id is required.
     AulaVideo({
@@ -358,7 +358,7 @@ test("an id is required, lowercase letters and digits in words joined by one -, 
 });
 
 test("a chapter has no field but its own: `rows` is not accepted (#1419)", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   expect(() =>
     Reflect.apply(AulaChapter, undefined, [
       { id: "c", heading: say`H`, metaphor: "m", camera: "off", timeline: () => [], rows: () => [] },
@@ -370,7 +370,7 @@ test("a chapter has no field but its own: `rows` is not accepted (#1419)", async
 });
 
 test("two chapters with one id, two videos or series with one id, or one video two times are errors", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   await expect(
     resolveChapters(
       resolveVideo(
@@ -410,7 +410,7 @@ test("two chapters with one id, two videos or series with one id, or one video t
 });
 
 test("a series takes only its fields and holds only videos; a library holds only series", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   // @ts-expect-error A series has no music: each video has its own.
   expect(() => AulaSeries({ id: "s", title: "S", music: false, videos: [video("v")] })).toThrow(
     "AulaSeries: a series has no field music",
@@ -436,7 +436,7 @@ test("a series takes only its fields and holds only videos; a library holds only
 });
 
 test("resolveChapters calls only the thunks of the chapters that it is asked for; a chapter that does not load keeps its place", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   const called: number[] = [];
   const chapter = (at: number) => () => {
     called.push(at);

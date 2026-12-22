@@ -25,10 +25,10 @@ import { stackFrames } from "aula-engine";
 import { rules } from "../../src/rules/index.ts";
 import { embedNoSentence } from "../../src/rules/story.ts";
 import { lazy, resolvedVideo } from "../test-inputs.ts";
-import { nodeEngine } from "@beff/aula/node";
+import { pageEngine } from "aula-engine/test";
 
 /** The root bag of the tests. */
-const tested = await nodeEngine();
+const tested = await pageEngine();
 
 const theme: ThemePart = {
   rules,
@@ -59,7 +59,7 @@ const codesOf = async (timeline: () => TimelineItem[], metaphor: string): Promis
 };
 
 test("a chapter with one say per show has no sparse-picture warning", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   expect(
     await codesOf(
       () => [
@@ -75,7 +75,7 @@ test("a chapter with one say per show has no sparse-picture warning", async () =
 });
 
 test("more than two spoken lines per picture is sparse-pictures", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   expect(
     await codesOf(
       () => [
@@ -92,7 +92,7 @@ test("more than two spoken lines per picture is sparse-pictures", async () => {
 });
 
 test("one bare say between shows is allowed", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   expect(
     await codesOf(
       () => [
@@ -109,7 +109,7 @@ test("one bare say between shows is allowed", async () => {
 });
 
 test("a paragraph with no move, and a chapter with no metaphor", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   expect(
     await codesOf(
       () => [
@@ -159,7 +159,7 @@ function embedFindings(p: ParagraphFacts): string[] {
 }
 
 test("an embed after a say that does not end a sentence warns at the embed", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   expect(embedFindings(withEmbed(["A line ends there."], 0))).toEqual([]);
   expect(embedFindings(withEmbed(["Watch the clip!"], 0))).toEqual([]);
   expect(embedFindings(withEmbed(["A line ends,"], 0))).toEqual(["9: embed: the say above does not end a sentence"]);

@@ -41,7 +41,7 @@ jobs:
           name: bench
           path: |
             .cache/bench/bench.json
-            .cache/bench/profiles/
+            .cache/bench/scene-build.cpuprofile
           if-no-files-found: ignore
 
   # The Rust benchmark (crates/aula-bench) at 15 and 60 fps. The tables go to the job summary. Its

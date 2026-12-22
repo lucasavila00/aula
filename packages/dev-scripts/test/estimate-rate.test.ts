@@ -36,14 +36,12 @@ import { type FsCapability } from "aula-voice/node";
 import { voiceNarrator } from "aula-voice";
 import { sharedStorage, voiceBag } from "../assets.ts";
 import { texts } from "../../aula-video/src/chapters.ts";
-import { fixtureVideo } from "./fixture-video.ts";
+import { loadFixture } from "../../aula-project/test/bundled-repository.ts";
 import { videoRun } from "@beff/aula";
-import { nodeEngine } from "@beff/aula/node";
-import type { RepositoryModulesCapability } from "../../aula-cli/src/capabilities.ts";
-import { nodeModules } from "../../aula-cli/src/node-modules.ts";
+import { pageEngine } from "aula-engine/test";
 
 /** The root bag of a test. */
-const tested = await nodeEngine();
+const tested = await pageEngine();
 
 /** The seconds of sound that the engine keeps before the first sound and after the last sound of a
  * cue (`LEAD_MARGIN` and `TRAIL_MARGIN` of crates/aula-script/src/pace.rs). */
@@ -52,11 +50,10 @@ const MARGINS = 0.15 + 0.2;
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
 const capabilities = Capabilities.create<
-  AssetsCapability | FsCapability | RepositoryModulesCapability | RunStorageCapability | TexCapability
+  AssetsCapability | FsCapability | RunStorageCapability | TexCapability
 >({
   ...tested,
   fs: { ...fs, existsSync, statSync, readFileSync },
-  repositoryModules: nodeModules,
 });
 
 // The one folder: the bank fixture, whose paragraphs are written as a real video's are (the
@@ -69,7 +66,7 @@ test(
   "the estimate of the paragraphs of the fixture videos is within 2 % of the narrator's clock",
   { timeout: 1_200_000 },
   async () => {
-    await using _run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await pageEngine());
     await using _lazies = Lazy.scope();
     const narrator = voiceNarrator(voiceBag(sharedStorage), "aula/george", "en");
     const found = projects();
@@ -81,8 +78,8 @@ test(
     let margins = 0;
     let estimated = 0;
     for (const folder of found) {
-      const loaded = await fixtureVideo(capabilities, ROOT, path.dirname(folder), path.basename(folder));
-      const project = loaded.video;
+      const loaded = await loadFixture(capabilities, path.dirname(folder), path.basename(folder));
+      const project = loaded.project;
       const script = narrationScript(tested, project, texts(project, loaded.host));
       // A sample of 20 paragraphs across the fixture: every third paragraph is left out, so the
       // rate is measured on the whole text with fewer model calls.

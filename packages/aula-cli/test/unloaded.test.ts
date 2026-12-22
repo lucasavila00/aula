@@ -19,10 +19,10 @@ import { collectingLog, fakeNarrator, oneNarrator, testFs } from "./fixtures/cap
 import { check, preview, timeline } from "../src/commands.ts";
 import unloaded from "./fixtures/unloaded/index.ts";
 import { lazy, resolvedVideo } from "./test-inputs.ts";
-import { nodeEngine } from "@beff/aula/node";
+import { pageEngine } from "aula-engine/test";
 
 /** The root bag of a test. */
-const tested = await nodeEngine();
+const tested = await pageEngine();
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
@@ -58,12 +58,12 @@ async function checkUnloaded(only: readonly string[]): Promise<{ ok: boolean; ou
 }
 
 test("check of a chapter by number: it prints the findings of that chapter, and does not run the chapter that does not load", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   expect(await checkUnloaded(["1"])).toMatchSnapshot();
 });
 
 test("check of the whole video: it reports the chapter that does not load, and checks the others", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   expect(await checkUnloaded([])).toMatchSnapshot();
 });
 
@@ -101,7 +101,7 @@ function recordingNarrator(timed: string[]): Narrator {
 }
 
 test("preview and timeline of a named chapter succeed when another chapter does not load, without timing the other chapters", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   await using workFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-unloaded-preview-"));
   const work = workFolder.path;
   const out: string[] = [];
@@ -119,7 +119,7 @@ test("preview and timeline of a named chapter succeed when another chapter does 
   >({
     ...tested,
     clock: stillClock,
-    env: { variables: {}, temp: work, cores: 2, freeMemory: () => Number.POSITIVE_INFINITY },
+    env: { variables: {}, temp: work },
     fs: testFs,
     log: collectingLog(out, out),
     narrator: oneNarrator(recordingNarrator(timed)),
@@ -159,7 +159,7 @@ test("preview and timeline of a named chapter succeed when another chapter does 
 });
 
 test("timeline of the whole video prints the chapter that does not load with its error, and no items", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   const out: string[] = [];
   const capabilities = Capabilities.create<
     | AssetsCapability
@@ -190,7 +190,7 @@ test("timeline of the whole video prints the chapter that does not load with its
 });
 
 test("parallel previews of separate chapters on one project succeed while a third chapter is broken", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   await using workFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-parallel-preview-"));
   const work = workFolder.path;
   const alpha = AulaChapter({
@@ -252,7 +252,7 @@ test("parallel previews of separate chapters on one project succeed while a thir
     >({
       ...tested,
       clock: stillClock,
-      env: { variables: {}, temp: work, cores: 2, freeMemory: () => Number.POSITIVE_INFINITY },
+      env: { variables: {}, temp: work },
       fs: testFs,
       log: collectingLog(out, out),
       narrator: oneNarrator(recordingNarrator(timed)),
@@ -273,7 +273,7 @@ test("parallel previews of separate chapters on one project succeed while a thir
 });
 
 test("check of a chapter by number does not call the timeline of another chapter", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   let called = 0;
   const named = AulaChapter({
     id: "named",
@@ -324,7 +324,7 @@ test("check of a chapter by number does not call the timeline of another chapter
 });
 
 test("timeline on a chapter with an unpronounceable paragraph prints the error under its item, with no seconds", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   const silent = AulaChapter({
     id: "silent",
     heading: say`Silent`,

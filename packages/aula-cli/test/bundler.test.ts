@@ -14,10 +14,10 @@ import { nodeBundler, nodeTree } from "../src/bundler.ts";
 import type { FsCapability } from "aula-voice/node";
 import { testFs } from "./fixtures/capabilities.ts";
 import { videoRun } from "@beff/aula";
-import { nodeEngine } from "@beff/aula/node";
+import { pageEngine } from "aula-engine/test";
 
 test("the close of a bundler stops its esbuild, also after a build error", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   let stops = 0;
   const esbuild = {
     build: () => Promise.reject(new Error("the build stopped")),
@@ -35,7 +35,7 @@ test("the close of a bundler stops its esbuild, also after a build error", async
 });
 
 test("a nested package is the copy the host loaded, in the tree and in diskPath", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   await using folder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-diskpath-"));
   const repository = folder.path;
   const nested = path.join(repository, "node_modules", "kit-a", "node_modules", "nested-copy-pkg");
@@ -45,7 +45,7 @@ test("a nested package is the copy the host loaded, in the tree and in diskPath"
   await fs.writeFile(path.join(nested, "logo.svg"), "nested");
   await fs.writeFile(path.join(top, "logo.svg"), "top");
   const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability>({
-    ...(await nodeEngine()),
+    ...(await pageEngine()),
     fs: testFs,
   });
   const tree = nodeTree(capabilities, repository);

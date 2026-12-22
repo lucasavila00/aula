@@ -1,17 +1,13 @@
-// The DIY capabilities of the aula tools: every effect (files, child processes, threads) is a
-// service that `cli.ts` provides once and tests replace with plain fakes. Values built from them
-// (the pool, the bundler, the source maps) are functions of the bag, kept in its `runStorage`. The time and the log are
+// The DIY capabilities of the aula tools: every effect (files, drawing, the network) is a
+// service that `bare/run.ts` provides once and tests replace with plain fakes. Values built from them
+// (the bundler, the source maps) are functions of the bag, kept in its `runStorage`. The time and the log are
 // root capabilities of aula-engine (`aula-engine/capability`).
 
-import type { Capabilities, Capability } from "@beff/diy";
-import type { Worker, WorkerOptions } from "node:worker_threads";
+import type { Capability } from "@beff/diy";
 
-import type { NarratorCapability } from "aula-voice";
-import type { FsCapability } from "aula-voice/node";
-import type { AssetsCapability, HostedFile, Overlay, RunStorageCapability, Sheet } from "aula-engine";
-import type { LogCapability } from "aula-engine/capability";
+import type { HostedFile, Overlay, Sheet } from "aula-engine";
 import type { ImportMap } from "aula-project";
-import type { LoadModule, SpawnCapability } from "aula-project/node";
+import type { LoadModule } from "aula-project/node";
 
 /** Watches the files directly in `folder`, not in its subfolders (`node:fs` `watch`): calls `changed` with
  * the path of the file each time a file is written, made, removed or renamed (a read is no change),
@@ -56,9 +52,6 @@ export type Listen = (
   answer: (request: ServerRequest) => Promise<ServerAnswer>,
 ) => Promise<{ readonly port: number; readonly close: () => Promise<void> }>;
 export type ListenCapability = Capability<"listen", Listen>;
-
-/** Starts a worker thread (`new Worker`): the Node transport of the worker pool. */
-export type ThreadCapability = Capability<"thread", (entry: URL, options: WorkerOptions) => Worker>;
 
 /** What the bundler uses of `esbuild-wasm`. */
 export type Esbuild = Pick<typeof import("esbuild-wasm"), "build" | "stop">;
@@ -135,21 +128,9 @@ export type FfmpegCapability = Capability<"ffmpeg", Ffmpeg>;
  * --copy-cdn` copies them into the site, and `aula dev` serves them. */
 export type HostedFilesCapability = Capability<"hostedFiles", (files: readonly HostedFile[]) => Promise<Uint8Array[]>>;
 
-/** The process environment that child processes inherit, the system's temporary folder (the
- * work files of one command), the cores that this process may use, and the free memory of the
- * machine now, in bytes: the pool reads it before it starts workers. */
+/** The environment variables, and the system's temporary folder (the work files of one command). */
 interface EnvLike {
   variables: Readonly<Record<string, string | undefined | null>>;
   temp: string;
-  cores: number;
-  freeMemory(): number;
 }
 export type EnvCapability = Capability<"env", EnvLike>;
-
-/** What a task of the worker pool may use in Node (pool-worker.ts gives it): aula's files and the
- * values of its worker (the renderer), files, the log, the narrator of its worker and child
- * processes (ffmpeg). It has no thread, so a task cannot make a
- * pool, put a task on it and wait for it. */
-export type TaskCapabilities = Capabilities<
-  AssetsCapability | FsCapability | LogCapability | NarratorCapability | RunStorageCapability | SpawnCapability
->;

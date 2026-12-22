@@ -10,7 +10,7 @@ use std::path::Path;
 use std::process::Command;
 use std::time::{Duration, Instant};
 
-use aula_build::{Disk, Files, Folders, Limits, RunError};
+use aula_build::{Disk, Folders, Limits, RunError};
 use aula_mobject::color::WHITE;
 use aula_mobject::shapes::square;
 use aula_scene::Recording;
@@ -67,92 +67,6 @@ fn an_import_finds_only_the_modules_of_the_program() {
         let fixed = format!("import {name:?}; export const run = () => 0");
         assert_eq!(message(run_with(&fixed, &[], LIMITS, folders(&[]))), expected, "{what}");
     }
-}
-
-#[test]
-fn modules_import_each_other() {
-    let main = "
-        import { a } from './lib/a.js';
-        import { b } from 'file:///b.js';
-        const own = import('./main.js');
-        export const run = async (args, host) => {
-            const lazy = await import('./lib/lazy.js');
-            const self = await own;
-            host.stdout([a, b, lazy.default, self === await import('./main.js'), import.meta.url].join());
-            return 0;
-        }";
-    let more = [
-        ("lib/a.js", "import { up } from '../up.js'; export const a = 'a' + up;"),
-        ("up.js", "export { a as again } from './lib/a.js'; export const up = 1;"),
-        ("b.js", "export const b = await Promise.resolve('b');"),
-        ("lib/lazy.js", "export default import.meta.url"),
-    ];
-    let (_, output) = run_with(main, &more, LIMITS, folders(&[])).expect("the run passes");
-    assert_eq!(*output.stdout.borrow(), "a1,b,file:///lib/lazy.js,true,file:///main.js");
-}
-
-#[test]
-fn code_runs_the_modules_that_it_makes() {
-    let main = "
-        export const count = { value: 0 };
-        const texts = {
-            'file:///made/entry.js': `
-                import { double } from './lib/double.js';
-                import { name } from 'made:@a/b';
-                import { count } from 'file:///main.js';
-                count.value += double(2);
-                export const run = async () => {
-                    const lazy = await import('./lib/lazy.js');
-                    return [name, lazy.value, import.meta.url].join();
-                };
-                export const missing = () => import('./missing.js');
-                export const file = () => import('/etc/passwd');`,
-            'file:///made/lib/double.js': 'export const double = (x) => 2 * x;',
-            'file:///made/lib/lazy.js': `import { double } from './double.js'; export const value = double(21);`,
-            'made:@a/b': `export const name = 'b';`,
-            'file:///made/fixed.js': `import './missing.js';`,
-            'file:///made/throws.js': `throw new Error('ran');`,
-            'file:///made/wrong.js': `export const = 1;`,
-        };
-        const asked = [];
-        const source = (url) => { asked.push(url); return texts[url]; };
-        const failure = (promise) => promise.then(() => 'no error', (error) => String(error));
-        export const run = async (args, { importModule, stdout }) => {
-            const made = await importModule('file:///made/entry.js', source);
-            const again = await importModule('file:///made/entry.js', source);
-            const text = [
-                await made.run(), await made.run(), count.value, made === again,
-                asked.length === new Set(asked).size,
-                await failure(made.missing()), await failure(made.file()),
-                await failure(importModule('file:///made/fixed.js', source)),
-                await failure(importModule('file:///made/throws.js', source)),
-                await failure(importModule('file:///made/throws.js', source)),
-                await failure(importModule('file:///made/wrong.js', source)),
-                await failure(importModule('file:///made/thrown.js', () => { throw new Error('mine'); })),
-            ];
-            stdout(text.join('\\n'));
-            return 0;
-        }";
-    let (_, output) = run_with(main, &[], LIMITS, folders(&[])).expect("the run passes");
-    let output = output.stdout.take();
-    let lines: Vec<_> = output.lines().collect();
-    assert_eq!(
-        lines,
-        [
-            "b,42,file:///made/entry.js",
-            "b,42,file:///made/entry.js",
-            "4",
-            "true",
-            "true",
-            "Error: there is no module file:///made/missing.js, which file:///made/entry.js imports",
-            "Error: there is no module file:///etc/passwd, which file:///made/entry.js imports",
-            "Error: there is no module file:///made/missing.js, which file:///made/fixed.js imports",
-            "Error: ran",
-            "Error: ran",
-            "SyntaxError: Unexpected token '='",
-            "Error: mine",
-        ]
-    );
 }
 
 #[test]
@@ -260,107 +174,6 @@ fn an_error_ends_the_run() {
     assert_eq!(failure("export const other = 1"), "main.js exports no function run");
 }
 
-#[test]
-fn the_web_functions_are_those_of_the_web() {
-    for (body, expected) in [
-        (
-            "return new TextDecoder().decode(new Uint8Array([0xEF, 0xBB, 0xBF, 104, 0xC3, 0xA9, 0xFF]))",
-            "hé\u{FFFD}",
-        ),
-        (
-            "return new TextDecoder('utf-16').decode(new Uint8Array([0xFF, 0xFE, 0xE9, 0, 0x3D, 0xD8, 0, 0xDE, 0x3D, 0xD8]))",
-            "é😀\u{FFFD}",
-        ),
-        (
-            "try { new TextDecoder('utf-8', { fatal: true }).decode(new Uint8Array([0xFF])) } catch (e) { return e.name }",
-            "TypeError",
-        ),
-        ("return new TextDecoder().decode(new Uint8Array(100).fill(97).subarray(98))", "aa"),
-        (
-            "const to = new Uint8Array(6); const n = new TextEncoder().encodeInto('aé😀', to.subarray(1)); return [n.read, n.written, ...to]",
-            "2,3,0,97,195,169,0,0",
-        ),
-        ("return new TextEncoder().encode('é\\ud800')", "195,169,239,191,189"),
-        (
-            "const u = new URL('../b.wasm?x#y', 'file:///a/c/d.js'); return [u.href, u.pathname, u.search, String(u)]",
-            "file:///a/b.wasm?x#y,/a/b.wasm,?x,file:///a/b.wasm?x#y",
-        ),
-        ("try { new URL('b') } catch (e) { return String(e) }", "TypeError: Invalid URL: b"),
-        (
-            "const r = crypto.getRandomValues(new Uint32Array(8)); return r.length + ':' + r.some((n) => n > 65535)",
-            "8:true",
-        ),
-        (
-            "const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('xabc').subarray(1)); return [hash instanceof ArrayBuffer, new Uint8Array(hash).toHex()]",
-            "true,ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
-        ),
-        (
-            "try { crypto.subtle.digest('SHA-1', new Uint8Array(1)) } catch (e) { return String(e) }",
-            "TypeError: crypto.subtle.digest: there is only SHA-256",
-        ),
-        (
-            "const at = []; const no = setTimeout(() => at.push('no'), 1); setTimeout((x) => at.push(x), 20, 'b'); setTimeout(() => at.push('a'), 5); clearTimeout(no); await new Promise((d) => setTimeout(d, 30)); return at",
-            "a,b",
-        ),
-        (
-            "const start = performance.now(); await new Promise((d) => setTimeout(d, 20)); return performance.now() - start >= 20",
-            "true",
-        ),
-    ] {
-        assert_eq!(text(body).as_deref(), Ok(expected), "{body}");
-    }
-}
-
-#[test]
-fn the_texts_of_intl_need_no_file() {
-    for (body, expected) in [
-        ("return 'é'.normalize('NFD').length", "2"),
-        ("return ['b', 'á', 'a'].sort((a, b) => a.localeCompare(b))", "a,á,b"),
-        ("return (1234.5).toLocaleString('en-US')", "1,234.5"),
-        ("return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC' }).format(0)", "1/1/1970"),
-        ("return [...new Intl.Segmenter('en').segment('a😀')].length", "2"),
-    ] {
-        assert_eq!(text(body).as_deref(), Ok(expected), "{body}");
-    }
-}
-
-#[test]
-fn webassembly_waits_for_a_promise() {
-    // (import "m" "f" (func (result i32))) (func (export "g") (result i32) (call 0))
-    let body = "
-        const bytes = new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 127, 2, 7, 1, 1, 109, 1,
-            102, 0, 0, 3, 2, 1, 0, 7, 5, 1, 1, 103, 0, 1, 10, 6, 1, 4, 0, 16, 0, 11]);
-        const f = new WebAssembly.Suspending(() => new Promise((done) => setTimeout(done, 5, 42)));
-        const { instance } = await WebAssembly.instantiate(bytes, { m: { f } });
-        return WebAssembly.promising(instance.exports.g)()";
-    assert_eq!(text(body).as_deref(), Ok("42"));
-}
-
-#[test]
-fn the_code_uses_the_host() {
-    let main = "export const run = async (args, host) => {
-        const { env } = host;
-        host.stdout(JSON.stringify([args, env, env.freeMemory()]));
-        host.stdout('|');
-        host.stdout([await host.readLine(), await host.readLine(), await host.readLine()].join());
-        host.stdout(JSON.stringify(host.install('/a', '1.0.0', false)));
-        try { host.install('/a', '1.0.0', true) } catch (error) { host.stdout(error.message) }
-        console.log('a', 1, { b: [2] }, null, undefined);
-        host.stderr('exact');
-        console.error(new Error('no').message);
-        return 3;
-    }";
-    let (code, output) = run_with(main, &[], LIMITS, folders(&[])).expect("the run passes");
-    assert_eq!(code, 3);
-    let env = r#"{"cwd":"/work","home":"/home/a","temp":"/tmp","cores":4,"terminal":true,"variables":{"NAME":"é"}}"#;
-    let installed = r#"{"lines":["/a 1.0.0"],"failed":[{"message":"no","code":"install-failed","hint":"do it"}]}this host does not install, install"#;
-    let expected = format!(
-        "[[\"first\",\"é\"],{env},21474836480]|one,é two,{installed}a 1 {{\"b\":[2]}} null undefined\n"
-    );
-    assert_eq!(*output.stdout.borrow(), expected);
-    assert_eq!(*output.stderr.borrow(), "exactno\n");
-}
-
 /// An empty folder of the test `name`, with the folders `in` and `out`.
 fn folder(name: &str) -> std::path::PathBuf {
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("folders").join(name);
@@ -373,17 +186,7 @@ fn folder(name: &str) -> std::path::PathBuf {
 
 #[test]
 fn the_code_uses_the_files_of_its_folders() {
-    use_files("in-folders", |one, two| folders(&[one, two]));
-}
-
-#[test]
-fn the_code_uses_the_files_of_the_disk() {
-    use_files("on-disk", |_, _| Disk);
-}
-
-/// Each function of `host.fs`, in the folders `in` and `out` of the test `name`.
-fn use_files<F: Files + 'static>(name: &str, files: impl FnOnce(&Path, &Path) -> F) {
-    let folder = folder(name);
+    let folder = folder("in-folders");
     let (one, two) = (folder.join("in"), folder.join("out"));
     for (target, link) in [("a/b", "link"), ("none", "dangling"), ("loop", "loop")] {
         symlink(target, one.join(link)).expect("the link is made");
@@ -410,7 +213,7 @@ fn use_files<F: Files + 'static>(name: &str, files: impl FnOnce(&Path, &Path) ->
         return seen.join(' ');"
     );
     let expected = r#"100000 1,2 [[{"name":"a","kind":"folder"},{"name":"dangling","kind":"link"},{"name":"link","kind":"link"},{"name":"loop","kind":"link"}],[{"name":"large","kind":"file"},{"name":"small","kind":"file"}]] ["file","folder",null,null,null] 2 folder true true 1,2  100000 dangling,loop"#;
-    assert_eq!(text_in(&body, files(&one, &two)).as_deref(), Ok(expected));
+    assert_eq!(text_in(&body, folders(&[&one, &two])).as_deref(), Ok(expected));
 }
 
 #[test]
@@ -461,40 +264,8 @@ fn an_error_of_a_file_is_that_of_node() {
         "ENOTDIR|ENOTDIR: not a directory, lstat '/f/x'",
         "ELOOP|ELOOP: too many symbolic links encountered, stat '/loop'",
     ];
-    let disk = text_in(&body, Disk).expect("the run passes");
-    assert_eq!(disk.lines().collect::<Vec<_>>(), expected);
     let folders = text_in(&body, folders(&[&root])).expect("the run passes");
     assert_eq!(folders.lines().collect::<Vec<_>>(), expected);
-}
-
-#[test]
-fn the_disk_has_the_links_of_a_repository() {
-    let folder = folder("links");
-    let (repository, elsewhere) = (folder.join("in"), folder.join("out"));
-    fs::create_dir_all(elsewhere.join("kit/lib")).expect("the folder is made");
-    fs::write(elsewhere.join("kit/lib/index.js"), "kit").expect("the file is made");
-    fs::write(repository.join("theme.js"), "theme").expect("the file is made");
-    fs::create_dir(repository.join("node_modules")).expect("the folder is made");
-    for (target, link) in [
-        (repository.join("theme.js"), "absolute.js"),
-        (elsewhere.join("kit"), "node_modules/linked"),
-        ("../../out/kit".into(), "node_modules/relative"),
-    ] {
-        symlink(target, repository.join(link)).expect("the link is made");
-    }
-    let body = format!(
-        "const {{ fs }} = host;
-        const [repository, elsewhere] = [{repository:?}, {elsewhere:?}];
-        const read = (at) => new TextDecoder().decode(fs.readFile(repository + at));
-        return [
-            read('/absolute.js'), read('/node_modules/linked/lib/index.js'), read('/node_modules/relative/lib/index.js'),
-            fs.readdir(repository + '/node_modules').map((one) => one.kind), fs.readdir(repository + '/node_modules/linked/lib')[0].name,
-            fs.realpath(repository + '/absolute.js') === repository + '/theme.js',
-            fs.realpath(repository + '/node_modules/linked/lib') === elsewhere + '/kit/lib',
-        ].join(' ');"
-    );
-    let expected = "theme kit kit link,link index.js true true";
-    assert_eq!(text_in(&body, Disk).as_deref(), Ok(expected));
 }
 
 #[test]
@@ -590,51 +361,6 @@ fn job_in(folder: &Path) -> String {
 }
 
 #[test]
-fn the_host_draws_while_the_code_goes_on() {
-    let folder = folder("draw");
-    write_scene(&folder.join("in/scene"));
-    fs::write(folder.join("in/text"), "no scene").expect("the file is made");
-    let body = format!(
-        "{}
-        const {{ draw, fs }} = host;
-        const order = [];
-        const drawn = [1, 2, 3].map((n) =>
-            draw.pictures(job({{ out: inside + '/' + n }})).then((sheet) => (order.push('drawn'), sheet)));
-        order.push('code');
-        const sheets = await Promise.all(drawn);
-        const png = await draw.firstFrame(fs.readFile(inside + '/scene'));
-        return [
-            sheets.join().replaceAll(inside, ''), order[0],
-            fs.readdir(inside + '/3/stills').map((one) => one.name),
-            png instanceof Uint8Array && String(png) === String(fs.readFile(inside + '/3/stills/a.png')),
-            await failure(draw.pictures(job({{ scene: inside + '/none' }}))),
-            await failure(draw.pictures(job({{ scene: inside }}))),
-            await failure(draw.pictures(job({{ out: inside + '/text' }}))),
-            await failure(draw.firstFrame(fs.readFile(inside + '/text'))),
-            (await failure(draw.pictures(job({{ page: {{ ...page, cols: 100000 }} }})))).split(': ')[0],
-            await failure((async () => draw.pictures({{ scene: 1 }}))()),
-        ].join('\\n');",
-        job_in(&folder)
-    );
-    let text = text_in(&body, Disk).expect("the run passes");
-    assert_eq!(
-        text.lines().collect::<Vec<_>>(),
-        [
-            "/1/stills/sheet.png,/2/stills/sheet.png,/3/stills/sheet.png",
-            "code",
-            "a.png,b.png,sheet.png",
-            "true",
-            "true|ENOENT|ENOENT: no such file or directory, open '/none'",
-            "true|EISDIR|EISDIR: illegal operation on a directory, read",
-            "true|ENOTDIR|ENOTDIR: not a directory, mkdir '/text/stills'",
-            "true||the bytes are not an aula scene",
-            "true||a defect of aula",
-            "true||draw.pictures: invalid type: integer `1`, expected a string at line 1 column 10",
-        ]
-    );
-}
-
-#[test]
 fn a_job_reaches_no_file_outside_the_folders() {
     let folder = folder("draw-outside");
     write_scene(&folder.join("in/scene"));
@@ -708,63 +434,6 @@ fn ffmpeg_in(folder: &Path) -> String {
     )
 }
 
-/// Runs `body` with the program `ffmpeg` as ffmpeg: the text that it returns.
-fn text_with(ffmpeg: Option<&'static str>, body: &str) -> String {
-    let main = format!(
-        "export async function run(args, host) {{
-            host.stdout(await (async () => {{ {body} }})());
-            return 0;
-        }}"
-    );
-    let ran = run_with_ffmpeg(ffmpeg, &main, &[], LIMITS, Disk).expect("the run passes");
-    ran.1.stdout.take()
-}
-
-#[test]
-fn ffmpeg_runs_while_the_code_goes_on() {
-    let folder = folder("ffmpeg");
-    write_scene(&folder.join("in/scene"));
-    let ffmpeg = ffmpeg_in(&folder);
-    let body = format!(
-        "{ffmpeg}
-        let order = [];
-        const first = sh('echo out; echo err >&2; exit 3').then((ran) => (order.push('ran'), ran));
-        order.push('code');
-        const both = 'head -c 300000 /dev/zero | tr \\\\0 a';
-        return [
-            await json(first), order, await json(sh('kill -9 $$')), await json(sh('cat')),
-            (await sh(both + '; ' + both + ' >&2')).stderr.length,
-            await json(clip('wc -c')), await json(clip('exit 3', {{ frames: Array(1000).fill(0) }})),
-            host.fs.readdir(inside + '/new').length,
-            await failure(clip('cat', {{ scene: inside + '/none' }})),
-            (await failure(clip('cat', {{ captions: [{{ from: 1, to: 2, commands: [1, 9], geometry: [] }}] }}))).split(': ')[0],
-            await failure((async () => host.ffmpeg('-i'))()),
-        ].join('\\n');"
-    );
-    assert_eq!(
-        text_with(Some("sh"), &body).lines().collect::<Vec<_>>(),
-        [
-            r#"{"code":3,"signal":null,"stdout":"out\n","stderr":"err\n"}"#,
-            "code,ran",
-            r#"{"code":null,"signal":"SIGKILL","stdout":"","stderr":""}"#,
-            r#"{"code":0,"signal":null,"stdout":"","stderr":""}"#,
-            "300000",
-            r#"{"code":0,"signal":null,"stdout":"9600\n","stderr":""}"#,
-            r#"{"code":3,"signal":null,"stdout":"","stderr":""}"#,
-            "0",
-            "true|ENOENT|ENOENT: no such file or directory, open '/none'",
-            "true||a defect of aula",
-            "true||ffmpeg: invalid type: string \"-i\", expected a sequence at line 1 column 4",
-        ]
-    );
-
-    let both = format!("{ffmpeg} return [await json(sh('')), await json(clip(''))].join();");
-    assert_eq!(text_with(Some("aula-no-such-program"), &both), "null,null");
-    let both = format!("{ffmpeg} return [await failure(sh('')), await failure(clip(''))].join();");
-    let refused = "true||cannot run ffmpeg: permission denied";
-    assert_eq!(text_with(None, &both), format!("{refused},{refused}"));
-}
-
 #[test]
 fn ffmpeg_ends_when_the_run_ends() {
     let folder = folder("ffmpeg-end");
@@ -801,11 +470,4 @@ fn ffmpeg_ends_when_the_run_ends() {
             assert!(!sent.status.success(), "{name}: the process {n} is there after the run");
         }
     }
-}
-
-#[test]
-fn the_renderer_has_one_name() {
-    let body = "const names = [await host.draw.renderer(), await host.draw.renderer()];
-        return [names[0].length, String(names[0]) === String(names[1])];";
-    assert_eq!(text(body).as_deref(), Ok("32,true"));
 }

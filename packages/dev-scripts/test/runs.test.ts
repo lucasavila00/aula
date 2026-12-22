@@ -30,19 +30,17 @@ import {
 import type { FsCapability } from "aula-voice/node";
 
 import { caseNamed, draw, hostOf } from "../stress-cases.ts";
-import { fixtureVideo } from "./fixture-video.ts";
+import { loadFixture } from "../../aula-project/test/bundled-repository.ts";
 import { lazy, resolvedVideo } from "./test-inputs.ts";
-import { nodeEngine } from "@beff/aula/node";
-import type { RepositoryModulesCapability } from "../../aula-cli/src/capabilities.ts";
-import { nodeModules } from "../../aula-cli/src/node-modules.ts";
+import { pageEngine } from "aula-engine/test";
 
 /** The root bag of the tests. */
-const tested = await nodeEngine();
+const tested = await pageEngine();
 
 const host = hostOf(tested);
 
 test("the engine memory after 20 chapters is that after 2", { timeout: 120_000 }, async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   const c = caseNamed("many-chapters");
   if (c == null) throw new Error("no case many-chapters");
   const memory: number[] = [];
@@ -60,7 +58,7 @@ test("the engine memory after 20 chapters is that after 2", { timeout: 120_000 }
 });
 
 test("an object of a run that ended is an error", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   let kept: m.Mobject | undefined | null;
   const chapter = (id: string, heading: SayTimelineItem) =>
     AulaChapter({
@@ -101,7 +99,7 @@ test("an object of a run that ended is an error", async () => {
 });
 
 test("a run that an error stops also frees its objects", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   let kept: m.Mobject | undefined | null;
   const chapter = (id: string, heading: SayTimelineItem, fail: boolean) =>
     AulaChapter({
@@ -144,27 +142,26 @@ test("two engine clients one after the other run chapters with objects of their 
   await using secondStorage = memoryStorage();
   const bag = (runStorage: typeof firstStorage) =>
     Capabilities.create<
-      AssetsCapability | FsCapability | RepositoryModulesCapability | RunStorageCapability | TexCapability
+      AssetsCapability | FsCapability | RunStorageCapability | TexCapability
     >({
       ...tested,
       fs: { ...fs, existsSync, statSync, readFileSync },
-      repositoryModules: nodeModules,
       runStorage,
     });
   const first = bag(firstStorage);
   const second = bag(secondStorage);
-  let loaded: Awaited<ReturnType<typeof fixtureVideo>>;
+  let loaded: Awaited<ReturnType<typeof loadFixture>>;
   {
     await using _run = await videoRun(first);
-    loaded = await fixtureVideo(first, ROOT, path.join(ROOT, "fixtures"), "two-columns");
-    const errors = checkChapter(loaded.video, 1, { host: loaded.host })
+    loaded = await loadFixture(first, path.join(ROOT, "fixtures"), "two-columns");
+    const errors = checkChapter(loaded.project, 1, { host: loaded.host })
       .diagnostics.filter((d) => d.severity === "error")
       .map((d) => d.message);
     expect(errors).toEqual([]);
   }
   {
     await using _run = await videoRun(second);
-    const errors = checkChapter(loaded.video, 1, { host: loaded.host })
+    const errors = checkChapter(loaded.project, 1, { host: loaded.host })
       .diagnostics.filter((d) => d.severity === "error")
       .map((d) => d.message);
     expect(errors).toEqual([]);

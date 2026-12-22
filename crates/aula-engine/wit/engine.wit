@@ -2175,59 +2175,6 @@ interface engine {
   host-file-name: func(repository: string, file: string, glue: list<string>) -> host-name;
 }
 
-/// The plan of `aula install` (#1758): the package manager of the lockfiles, the `tsconfig.json`
-/// of a new folder and the links of the skills of `@beff/aula-method`. It reads through `files`
-/// (lstat: a link is a link) and writes nothing: the TypeScript side applies the effects. The
-/// plan comes in two parts, because the skills are read after the packages are installed.
-interface install {
-  use types.{diagnostic};
-
-  /// A command of a package manager, in `cwd`.
-  record run { command: string, args: list<string>, cwd: string }
-  /// One change to the files or to a process. `write` is `(file, text)`; `link` is `(at,
-  /// target)`, with absolute paths.
-  variant effect {
-    run(run),
-    write(tuple<string, string>),
-    remove(string),
-    link(tuple<string, string>),
-  }
-  /// An effect and the text that describes it from the folder of the install:
-  /// `link .claude/skills/x to node_modules/…/x`.
-  record shown-effect { effect: effect, text: string }
-  /// Effects to apply in order. `hint` is for the error when one of them fails. `lines` are the
-  /// lines of the step of a real run that succeeded: `done: <text>` for each effect.
-  record apply { effects: list<shown-effect>, hint: string, lines: list<string> }
-  /// A step that the plan cannot do before the steps above it are applied.
-  record wait { does: string, failed: diagnostic }
-  /// One step of the plan: the effects to apply, a refused link, a step after the packages, or
-  /// the lines of a dry run.
-  variant install-step { apply(apply), refuse(diagnostic), wait(wait), lines(list<string>) }
-  /// The effect that failed in a step of a real install: its index in the effects and the reason.
-  record apply-failure { effect: u32, reason: string }
-  /// The result of a step of a real install: the lines to print and the errors of the step.
-  record step-result { lines: list<string>, failed: list<diagnostic> }
-  /// The result of the step `step` of a real install: its lines, and the error of the effect
-  /// `failure.effect` when the effect failed with `failure.reason` and no later effect ran.
-  step-outcome: func(step: install-step, failure: option<apply-failure>) -> step-result;
-  /// The reason of a `run` effect whose command is not on the PATH: `<command> is not on the PATH`.
-  run-missing: func(command: string) -> string;
-  /// The reason of a `run` effect that could not start: `cannot run <command>: <message>`.
-  run-error: func(command: string, message: string) -> string;
-  /// The reason of a `run` effect that stopped with exit code `code`: `it stopped with exit code`.
-  run-exit: func(code: u32) -> string;
-
-  /// The steps that install the three aula packages at `version` in `folder`, and write
-  /// `tsconfig.json` when there is none. It reads the lockfiles from `folder` up and
-  /// `tsconfig.json` through `files` (`kind`). With `dry-run`, each step has its lines.
-  install-packages: func(folder: string, version: string, dry-run: bool) -> list<install-step>;
-  /// The steps that link each skill of `node_modules/@beff/aula-method/skills` into
-  /// `.claude/skills` and `.agents/skills`. It reads the skills folder (`list` and `kind`) and
-  /// each link path (`kind`). Call it after `install-packages`, when the skills are installed.
-  /// With `dry-run`, each step has its lines.
-  install-skills: func(folder: string, dry-run: bool) -> list<install-step>;
-}
-
 /// The narrator aula-voice: its inference engine (crates/aula-voice-tts) and the speech of a cue,
 /// 24,000 samples a second. One thread; the same bytes on every run and on every machine. The
 /// language of a cue is the `language` of each call.
@@ -2878,7 +2825,6 @@ world aula {
   export tts;
   export music;
   export site;
-  export install;
 }
 
 /// The cloud component (crates/aula-cloud): everything that the aula-cloud Worker needs of the

@@ -64,7 +64,7 @@ import {
   type VideoTimeline,
   videoTimeline,
 } from "aula-video";
-import { PoolFailure, thumbnailModule, thumbnailScene } from "aula-project";
+import { thumbnailModule, thumbnailScene } from "aula-project";
 import { diskPath } from "aula-project/node";
 import type { FsCapability } from "aula-voice/node";
 import type { DrawCapability, EnvCapability, FfmpegCapability, RepositoryModulesCapability } from "./capabilities.ts";
@@ -222,7 +222,6 @@ async function modelOf(
     project,
     files ?? repositoryHost(capabilities, repository, folder),
     given,
-    () => capabilities.clock.pause(),
     [],
     false,
     false,
@@ -298,7 +297,6 @@ async function checkProjectLines(
     project,
     files ?? repositoryHost(capabilities, repository, folder),
     only,
-    () => capabilities.clock.pause(),
     parts,
     openMovesAreErrors,
   );
@@ -397,7 +395,7 @@ export async function checkRepository(
           const targets = targetChapters(capabilities, video, only, false);
           return { _tag: "Right", right: await resolveChapters(video, targets) };
         } catch (error: unknown) {
-          if (error instanceof PoolFailure || !(error instanceof Error)) throw error;
+          if (!(error instanceof Error)) throw error;
           return { _tag: "Left", left: error };
         }
       });
@@ -435,7 +433,6 @@ export async function checkRepository(
                 chapterLoad.right,
                 built.host,
                 only,
-                () => capabilities.clock.pause(),
                 parts.get(chapterLoad.right.id) ?? [],
                 false,
               )
@@ -445,7 +442,6 @@ export async function checkRepository(
                   chapterLoad.right,
                   built.host,
                   only,
-                  () => capabilities.clock.pause(),
                   parts.get(chapterLoad.right.id) ?? [],
                   false,
                 ),
@@ -474,7 +470,7 @@ export async function checkRepository(
             }
           }
         } catch (error: unknown) {
-          if (error instanceof PoolFailure || !(error instanceof Error)) throw error;
+          if (!(error instanceof Error)) throw error;
           await failedVideo(index, video.id, error);
         }
       };
@@ -651,7 +647,6 @@ export async function preview(
     project,
     files,
     only,
-    () => capabilities.clock.pause(),
     async (script) => {
       const narrator = await projectNarrator(capabilities, project, defaultVoice, files);
       const timed = await clockPredicted(capabilities, project.language, narrator, script, only);

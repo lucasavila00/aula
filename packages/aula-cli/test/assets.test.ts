@@ -56,13 +56,13 @@ import shot from "./fixtures/assets/files/shot.png";
 import subfolderWritten from "./fixtures/assets/subfolder/index.ts";
 import titleLogoWritten from "./fixtures/assets/title-logo/index.ts";
 import { lazy, resolvedVideo } from "./test-inputs.ts";
-import { nodeEngine } from "@beff/aula/node";
+import { pageEngine } from "aula-engine/test";
 import type { RepositoryModulesCapability } from "../src/capabilities.ts";
-import { nodeModules } from "../src/node-modules.ts";
+import { nodeModules } from "./fixtures/node-modules.ts";
 import { AULA } from "./program.ts";
 
 /** The root bag of a test. */
-const tested = await nodeEngine();
+const tested = await pageEngine();
 
 /** The sampler module: it reads the pictures of a scene. */
 const samplerModule = await getSamplerMemoized(tested);
@@ -123,7 +123,7 @@ const errors = (project: ResolvedVideo, index: number, hostFiles?: Host | null |
 
 describe("the title card (#922)", () => {
   test("a card in the project file draws a file that the project file imports", async () => {
-    await using _run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await pageEngine());
     expect(checkChapter(titleLogo, 0, { host: disk }).diagnostics).toEqual([]);
     expect(pictures(titleLogo, 0)).toEqual([fileSha(`${FIXTURES}/title-logo/brand/ay-logo.svg`)]);
   });
@@ -136,7 +136,7 @@ describe("a kit ships its files", () => {
     "the title card and a chapter card draw the file of the kit, not the project's file with the same path",
     { timeout: 60_000 },
     async () => {
-      await using _run = await videoRun(await nodeEngine());
+      await using _run = await videoRun(await pageEngine());
       // The series fixtures/kit-logo gives `talk` the card and the fonts of the kit.
       const loaded = await fixtureVideo("fixtures/kit-logo", "talk");
       expect(checkFonts(loaded.video, { host: loaded.host })).toEqual([]);
@@ -149,7 +149,7 @@ describe("a kit ships its files", () => {
   );
 
   test("a project replaces the file of the kit with a file that it imports", async () => {
-    await using _run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await pageEngine());
     const loaded = await fixtureVideo("fixtures/kit-logo", "own-logo");
     for (const index of [0, 1]) {
       expect(errors(loaded.video, index, loaded.host), `chapter ${String(index)}`).toEqual([]);
@@ -162,7 +162,7 @@ describe("a kit ships its files", () => {
 
 describe("an import starts at the file that has it", () => {
   test("a chapter in a subfolder finds its picture and its clip in its own folder", async () => {
-    await using _run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await pageEngine());
     expect(errors(subfolder, 1)).toEqual([]);
     expect(pictures(subfolder, 1)).toEqual([fileSha(`${FIXTURES}/subfolder/chapters/shot.png`)]);
     const [text] = texts(subfolder, disk);
@@ -171,7 +171,7 @@ describe("an import starts at the file that has it", () => {
   });
 
   test("a helper in another folder draws the file that its caller imports", async () => {
-    await using _run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await pageEngine());
     expect(errors(across, 1)).toEqual([]);
     expect(pictures(across, 1)).toEqual([fileSha(`${FIXTURES}/across/pictures/p.png`)]);
   });
@@ -246,20 +246,20 @@ describe("the errors of a file have the place of the line that uses it", () => {
     { code: "asset-missing", line: here(), move: () => m.Image(none), message: `no file "${FILES}/none.png"` },
   ];
   test.each(cases)("$code at line $line", async ({ code, line, move, message }) => {
-    await using _run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await pageEngine());
     const found = onlyError(await moveProject(move));
     expect(found).toMatchObject({ code, location: { file: THIS, line } });
     expect(found.message).toContain(message);
   });
 
   test("a string has the fix: the import of the path", async () => {
-    await using _run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await pageEngine());
     const found = onlyError(await moveProject(() => m.Image(notAFile("pictures/photo.png"))));
     expect(found.hint).toContain('import file from "./pictures/photo.png"');
   });
 
   test("a string in an embed is an error at the line of the embed, with the fix", async () => {
-    await using _run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await pageEngine());
     const found = onlyError(await projectOf(stringAsClip));
     expect(found).toMatchObject({ location: { file: THIS, line: STRING_LINE } });
     expect(found.message).toContain('embed: give an imported file, not the string "clips/demo.mp4"');
@@ -267,7 +267,7 @@ describe("the errors of a file have the place of the line that uses it", () => {
   });
 
   test("a picture as a clip is an error of the embed", async () => {
-    await using _run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await pageEngine());
     expect(onlyError(await projectOf(pictureAsClip))).toMatchObject({
       code: "asset-kind",
       location: { file: THIS, line: CLIP_LINE },
@@ -275,7 +275,7 @@ describe("the errors of a file have the place of the line that uses it", () => {
   });
 
   test("a missing font file is an error at the line of the video", async () => {
-    await using _run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await pageEngine());
     const line = here() + 2;
     const project = await resolvedVideo(
       AulaVideo({
@@ -339,7 +339,7 @@ describe("aula check of a card on the title card", () => {
     "the card of #922 passes aula check: the hooks of Node import its file",
     { timeout: 60_000, tags: "program" },
     async () => {
-      await using _run = await videoRun(await nodeEngine());
+      await using _run = await videoRun(await pageEngine());
       const ran = spawnSync(AULA, ["check"], {
         cwd: path.join(ROOT, FIXTURES, "title-logo"),
         encoding: "utf8",
@@ -353,7 +353,7 @@ describe("aula check of a card on the title card", () => {
     "a kit in node_modules that imports a file that it does not have: the error is at its line, named node_modules/<name>/…",
     { timeout: 60_000, tags: "program" },
     async () => {
-      await using _run = await videoRun(await nodeEngine());
+      await using _run = await videoRun(await pageEngine());
       const { status, out } = withKit("kit-missing", (folder) => checkText(folder));
       expect(status).toBe(1);
       expect(out).toContain('error[import-missing]: no file "./brand/missing.svg"');
@@ -363,7 +363,7 @@ describe("aula check of a card on the title card", () => {
   );
 
   test("a card that throws on the title card has a place", { timeout: 60_000, tags: "program" }, async () => {
-    await using _run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await pageEngine());
     const { status, findings } = withKit("kit-throws", (folder) => check(folder));
     expect(status).toBe(1);
     expect(findings[0]).toMatchObject({
@@ -399,7 +399,7 @@ describe("the import of a file in Node", () => {
     "a file that is not there is an error at the line of its import, with the fix",
     { timeout: 60_000, tags: "program" },
     async () => {
-      await using _run = await videoRun(await nodeEngine());
+      await using _run = await videoRun(await pageEngine());
       const { status, out } = await checkFolder({ "video/index.ts": importing("./pictures/gone.png") });
       expect(status).toBe(1);
       expect(out).toContain('error[import-missing]: no file "./pictures/gone.png"');
@@ -412,7 +412,7 @@ describe("the import of a file in Node", () => {
     "a file that is neither a module nor a file of a scene is an error at its import",
     { timeout: 60_000, tags: "program" },
     async () => {
-      await using _run = await videoRun(await nodeEngine());
+      await using _run = await videoRun(await pageEngine());
       const { status, out } = await checkFolder({
         "video/index.ts": importing("./notes.txt"),
         "video/notes.txt": "notes",
@@ -436,7 +436,7 @@ const glyphs = (project: ResolvedVideo, family: string, hostFiles?: Host | null 
 
 describe("fonts", () => {
   test("a font that a kit imports draws the text in its family", { timeout: 60_000 }, async () => {
-    await using _run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await pageEngine());
     const talk = await fixtureVideo("fixtures/kit-logo", "talk");
     const fonts = await fixtureVideo("fixtures", "video-fonts");
     // The kit's file is a copy of the mono file of fixtures/video-fonts.

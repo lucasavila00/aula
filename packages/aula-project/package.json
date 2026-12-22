@@ -14,12 +14,12 @@
   },
   "dependencies": {
     "@beff/aula": "workspace:*",
-    "aula-engine": "workspace:*",
-    "aula-voice": "workspace:*",
-    "aula-music": "workspace:*",
-    "aula-video": "workspace:*",
     "@beff/client": "^1.0.1",
     "@beff/diy": "^0.0.39",
+    "aula-engine": "workspace:*",
+    "aula-music": "workspace:*",
+    "aula-video": "workspace:*",
+    "aula-voice": "workspace:*",
     "esbuild-wasm": "^0.28.2"
   }
 }

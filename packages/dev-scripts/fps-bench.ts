@@ -41,7 +41,7 @@ import {
 } from "aula-engine";
 import { plainFrames } from "../aula-video/src/frames.ts";
 import { loadProject, loadVideos, workspaceHost } from "aula-project";
-import { packagedFiles, requireTex } from "aula-engine/node";
+import { diskFiles } from "aula-engine/test";
 import { voiceNarrator, narratedChapter } from "aula-voice";
 import { assetCache, hostedBytes, requirePhonon } from "aula-voice/node";
 import { writtenBundle } from "aula-project/node";
@@ -59,13 +59,13 @@ const effects = {
   log,
   fs: nodeFs,
   assets: {
-    ...packagedFiles((url) => fs.readFile(url)),
+    ...diskFiles,
     hosted: (file: PinnedFile) => hostedBytes(effects, models, null, file),
   },
   http: (url: string, init?: { readonly headers?: Record<string, string> | null | undefined } | null | undefined) =>
     fetch(url, init?.headers == null ? {} : { headers: init.headers }),
   phonon: requirePhonon,
-  tex: { sync: requireTex },
+  tex: importTex,
   clock: {
     now: () => performance.now(),
     wall: () => Date.now(),

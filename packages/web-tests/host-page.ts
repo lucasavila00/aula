@@ -6,7 +6,7 @@ import { join } from "node:path";
 
 import { expect, type FrameLocator, type Page } from "@playwright/test";
 import { getEngine, memoryStorage, type PinnedFile } from "aula-engine";
-import { packagedFiles, requireTex } from "aula-engine/node";
+import { diskFiles } from "aula-engine/test";
 
 import { videoRun } from "../aula/src/run-engine.ts";
 import { FIXTURES_SITE } from "./sites.ts";
@@ -65,10 +65,10 @@ export async function playerPage(
   const bag = {
     runStorage: memoryStorage(),
     assets: {
-      ...packagedFiles((url) => readFile(url)),
+      ...diskFiles,
       hosted: (file: PinnedFile) => Promise.resolve({ _tag: "Left" as const, left: `no hosted file (${file.name})` }),
     },
-    tex: { sync: requireTex },
+    tex: importTex,
   };
   await using _run = await videoRun(bag);
   const template = await readFile(join(player, "index.html"), "utf8");

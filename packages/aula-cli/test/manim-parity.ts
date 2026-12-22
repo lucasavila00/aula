@@ -11,7 +11,7 @@
 import { m, renderScene, type Leaf } from "@beff/aula";
 import { FPS } from "aula-engine";
 
-import { framePng } from "./frame-png.ts";
+import { drawFrame } from "./draw-frames.ts";
 import { type Bitmap, decodePng } from "./png.ts";
 
 const TRACE = 1e-3;
@@ -784,10 +784,10 @@ export function aulaReport(): ParityReport {
   };
 }
 
-/** PNG of frame 0 of each pixel case, at 854×480. */
-export function aulaPixels(): Record<string, Uint8Array> {
+/** Frame 0 of each pixel case, at 854×480. */
+export function aulaPixels(): Record<string, Bitmap> {
   const makers = stills();
-  const out: Record<string, Uint8Array> = {};
+  const out: Record<string, Bitmap> = {};
   for (const name of PIXEL_NAMES) {
     const make = makers[name];
     if (make == null) continue;
@@ -795,7 +795,7 @@ export function aulaPixels(): Record<string, Uint8Array> {
       s.add(make());
       s.wait(1 / FPS);
     }, {});
-    out[name] = framePng(run.scene, 0);
+    out[name] = drawFrame(run.scene, 0, 854, 480);
   }
   return out;
 }
@@ -1033,7 +1033,7 @@ export function bitmapMiss(aula: Bitmap, manim: Bitmap): { worst: number; count:
   return { worst, count };
 }
 
-/** `bitmapMiss` of two PNG files. */
-export function pixelMiss(aula: Uint8Array, manim: Uint8Array): { worst: number; count: number } {
-  return bitmapMiss(decodePng(aula), decodePng(manim));
+/** `bitmapMiss` of a frame and a PNG file. */
+export function pixelMiss(aula: Bitmap, manim: Uint8Array): { worst: number; count: number } {
+  return bitmapMiss(aula, decodePng(manim));
 }

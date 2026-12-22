@@ -20,12 +20,12 @@ import {
 } from "aula-engine";
 import type { Http, HttpCapability } from "aula-engine/capability";
 import { videoRun } from "@beff/aula";
-import { nodeEngine } from "@beff/aula/node";
+import { pageEngine } from "aula-engine/test";
 
 import { type FsCapability, cachedAsset, checkVoiceFiles, hostedBytes, placed } from "../src/node.ts";
 
 /** The root bag of a test. */
-const tested = await nodeEngine();
+const tested = await pageEngine();
 
 const BYTES = new TextEncoder().encode("the bytes of a stem");
 const FILE: PinnedFile = {

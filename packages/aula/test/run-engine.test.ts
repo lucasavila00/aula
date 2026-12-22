@@ -4,28 +4,28 @@ import { requireTex } from "aula-engine/node";
 import { expect, test } from "vitest";
 
 import { m, videoRun } from "../src/index.ts";
-import { nodeEngine } from "../src/node.ts";
+import { pageEngine } from "aula-engine/test";
 
 test("the authoring API works only in an open aula run", async () => {
   const outside = "the authoring API (m.*) ran outside an aula run";
   expect(() => m.Circle()).toThrow(outside);
   {
-    await using _run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await pageEngine());
     expect(m.Circle().width).toBeCloseTo(2);
   }
   expect(() => m.Circle()).toThrow(outside);
 });
 
 test("a run inside a run of the same engine keeps the engine until the outer run closes", async () => {
-  await using _outer = await videoRun(await nodeEngine());
+  await using _outer = await videoRun(await pageEngine());
   {
-    await using _inner = await videoRun(await nodeEngine());
+    await using _inner = await videoRun(await pageEngine());
   }
   expect(m.Square().width).toBeCloseTo(2);
 });
 
 test("a run of a second engine while a run is open is a fault", async () => {
-  const bag = await nodeEngine();
+  const bag = await pageEngine();
   await using _run = await videoRun(bag);
   await using _lazies = Lazy.scope();
   await using runStorage = memoryStorage();
@@ -34,7 +34,7 @@ test("a run of a second engine while a run is open is a fault", async () => {
 });
 
 test("a run calls its tex only at a formula, and a sync tex makes MathJax one time", async () => {
-  const bag = await nodeEngine();
+  const bag = await pageEngine();
   await using runStorage = memoryStorage();
   let calls = 0;
   const counted = Capabilities.create<AssetsCapability | RunStorageCapability | TexCapability>({
@@ -56,7 +56,7 @@ test("a run calls its tex only at a formula, and a sync tex makes MathJax one ti
 });
 
 test("a run awaits an async tex when it opens, and its formulas use that client", async () => {
-  const bag = await nodeEngine();
+  const bag = await pageEngine();
   await using runStorage = memoryStorage();
   let loads = 0;
   const loaded = Capabilities.create<AssetsCapability | RunStorageCapability | TexCapability>({

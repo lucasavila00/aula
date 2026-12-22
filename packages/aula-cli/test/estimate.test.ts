@@ -4,10 +4,10 @@ import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, readChapter, say, 
 import { estimateNarration, narrationScript } from "aula-engine";
 import type { ThemePart } from "@beff/aula";
 import { lazy, resolvedVideo } from "./test-inputs.ts";
-import { nodeEngine } from "@beff/aula/node";
+import { pageEngine } from "aula-engine/test";
 
 /** The root bag of the tests. */
-const tested = await nodeEngine();
+const tested = await pageEngine();
 
 const theme: ThemePart = {
   picture: {
@@ -27,7 +27,7 @@ const theme: ThemePart = {
 // (the title card is a chapter, so 1.5 s after the title), none after the last cue. Frames are
 // hundredths of a second.
 test("the estimated narration pauses after each cue as the narration does", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   const chapter = AulaChapter({
     id: "a-bank",
     heading: say`A bank`,
@@ -80,7 +80,7 @@ test("the estimated narration pauses after each cue as the narration does", asyn
 // language with no model run; `estimate-rate.test.ts` of dev-scripts measures the English rate
 // against the narrator's clock on each run.
 test("the estimate of a paragraph cue speaks at the rate of its language", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   const chapter = AulaChapter({
     id: "a-bank",
     heading: say`A bank`,

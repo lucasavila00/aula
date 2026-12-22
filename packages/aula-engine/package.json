@@ -14,7 +14,7 @@
     ".": "./src/index.ts",
     "./page-tokens": "./src/page-tokens.ts",
     "./mark": "./src/mark.ts",
-    "./node": "./src/node.ts",
+    "./test": "./test/page-engine.ts",
     "./lazy": "./src/lazy.ts",
     "./errors": "./src/errors.ts",
     "./capability": "./src/capability.ts",

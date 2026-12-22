@@ -21,10 +21,10 @@ import {
   videoRun,
 } from "../src/index.ts";
 import { resolvedVideo, lazy } from "./test-inputs.ts";
-import { nodeEngine } from "../src/node.ts";
+import { pageEngine } from "aula-engine/test";
 
 /** The root bag of the tests. */
-const tested = await nodeEngine();
+const tested = await pageEngine();
 
 /** The line of the call to `here`, in this file. */
 const here = (): number => {
@@ -96,7 +96,7 @@ async function diagnostics(timeline: () => TimelineItem[]): Promise<string[]> {
 }
 
 test("a clip after a say is read with its length, and a sound with a picture or alone is read", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   expect(
     await diagnostics(() => [
       paragraph({}, {}),
@@ -109,7 +109,7 @@ test("a clip after a say is read with its length, and a sound with a picture or 
 });
 
 test("a file that is missing, or that is not a clip, is an error at the embed line", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   expect(await diagnostics(clipRows("clips/missing.mp4"))).toEqual([
     `error ${String(CLIP_LINE)}: embed: no file "clips/missing.mp4"`,
   ]);
@@ -125,7 +125,7 @@ test("a file that is missing, or that is not a clip, is an error at the embed li
 });
 
 test("an embed with no say before it, or a second embed after one say, is an error", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   const beforeSayLine = here() + 1;
   expect(await diagnostics(() => [paragraph({}, {}), embed`a clip`(file("clips/demo.mp4")), say`Late.`])).toEqual([
     `error ${String(beforeSayLine)}: video timeline, chapter 1: embed: called before the first say of its paragraph`,

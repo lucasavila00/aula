@@ -4,7 +4,6 @@ import type { LogCapability } from "aula-engine/capability";
 import type { Capabilities } from "@beff/diy";
 
 import { type AssetsCapability, diagnosticsOf, getEngineMemoized, type RunStorageCapability } from "aula-engine";
-import { PoolFailure } from "aula-project";
 import type { FsCapability } from "aula-voice/node";
 
 import { host } from "./video.ts";
@@ -21,7 +20,7 @@ export async function runJson(
   try {
     return await run();
   } catch (error: unknown) {
-    if (error instanceof PoolFailure || !(error instanceof Error)) throw error;
+    if (!(error instanceof Error)) throw error;
     const engine = await getEngineMemoized(capabilities);
     const diagnostics = diagnosticsOf(capabilities, error, host(capabilities, cwd));
     capabilities.log.out(engine.engine.checkErrorJson(name, diagnostics));

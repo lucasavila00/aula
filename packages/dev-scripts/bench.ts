@@ -5,11 +5,10 @@
 //   the project module), the script, and `renderChapter` for every chapter, in this
 //   process, with a CPU profile. The chapters are narrated first, as the app narrates them,
 //   outside the timing;
-// - `aula preview` of one chapter and of one line (`<chapter>:<line>`): the steps of the command
-//   and a CPU profile of the CLI (the scene build) and of each render child (the PNG files);
+// - `aula preview` of one chapter and of one line (`<chapter>:<line>`): the steps of the command;
 // - the narration of one chapter with aula-voice on WebAssembly.
 // It writes a Markdown table to $GITHUB_STEP_SUMMARY (stdout when it is not set), the numbers to
-// `.cache/bench/bench.json` and the profiles to `.cache/bench/profiles/`. The workflow
+// `.cache/bench/bench.json` and the profile of the scene build to `.cache/bench/scene-build.cpuprofile`. The workflow
 // `.github/workflows/bench.yml` runs it by hand.
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync, statSync } from "node:fs";
@@ -34,16 +33,15 @@ import { plainFrames } from "../aula-video/src/frames.ts";
 import { writtenBundle } from "aula-project/node";
 import { assetCache, hostedBytes, requirePhonon } from "aula-voice/node";
 import { loadProject, loadVideos, workspaceHost } from "aula-project";
-import { packagedFiles, requireTex } from "aula-engine/node";
+import { diskFiles } from "aula-engine/test";
 import { withRepository } from "../aula-cli/src/workspace-load.ts";
 import { voiceNarrator, narratedChapter } from "aula-voice";
 import { videoRun } from "@beff/aula";
-import { nodeModules } from "../aula-cli/src/node-modules.ts";
+import { PROGRAM } from "../aula-cli/scripts/program-file.ts";
+import { nodeModules } from "../aula-cli/test/fixtures/node-modules.ts";
 
 const root = fileURLToPath(new URL("../..", import.meta.url)).replace(/\/$/, "");
-const CLI = path.join(root, "packages/aula-cli/src/cli.ts");
 const out = path.join(root, ".cache/bench");
-const profiles = path.join(out, "profiles");
 const log = { out: console.log, write: (text: string) => process.stdout.write(text), err: console.error };
 const models = assetCache(process.env, os.homedir());
 await using _lazies = Lazy.scope();
@@ -55,13 +53,13 @@ const effects = {
   fs: nodeFs,
   repositoryModules: nodeModules,
   assets: {
-    ...packagedFiles((url) => fs.readFile(url)),
+    ...diskFiles,
     hosted: (file: PinnedFile) => hostedBytes(effects, models, null, file),
   },
   http: (url: string, init?: { readonly headers?: Record<string, string> | null | undefined } | null | undefined) =>
     fetch(url, init?.headers == null ? {} : { headers: init.headers }),
   phonon: requirePhonon,
-  tex: { sync: requireTex },
+  tex: importTex,
   clock: {
     now: () => performance.now(),
     wall: () => Date.now(),
@@ -94,22 +92,12 @@ const DEFAULT_PROJECT = "fixtures/bank-funding-and-solvency";
 
 const since = (start: number): number => (performance.now() - start) / 1000;
 
-/** Runs `aula <args>` in the repository folder `cwd` to the end and prints its output. With `profile`, each Node process writes
- * a CPU profile into that folder. Returns the seconds, each stdout line with its time, and the
- * CLI's pid. */
-async function aula(
-  cwd: string,
-  args: string[],
-  profile: string | null | undefined,
-): Promise<{ seconds: number; lines: [string, number][]; pid: number }> {
+/** Runs `aula <args>` in the repository folder `cwd` to the end and prints its output. Returns the
+ * seconds, and each stdout line with its time. */
+async function aula(cwd: string, args: string[]): Promise<{ seconds: number; lines: [string, number][] }> {
   log.out(`\n== aula ${args.join(" ")}`);
-  const env = { ...process.env };
-  if (profile != null) {
-    await fs.mkdir(profile, { recursive: true });
-    env["NODE_OPTIONS"] = `${env["NODE_OPTIONS"] ?? ""} --cpu-prof --cpu-prof-dir=${profile}`.trim();
-  }
   const start = performance.now();
-  const child = spawn(process.execPath, [CLI, ...args], { cwd, env, stdio: ["ignore", "pipe", "inherit"] });
+  const child = spawn(PROGRAM, args, { cwd, stdio: ["ignore", "pipe", "inherit"] });
   const lines: [string, number][] = [];
   for await (const line of readline.createInterface({ input: child.stdout })) {
     log.out(line);
@@ -117,12 +105,7 @@ async function aula(
   }
   const code = await new Promise<number | null | undefined>((resolve) => child.on("close", resolve));
   if (code !== 0) throw new Error(`aula ${args.join(" ")} failed (exit ${String(code)})`);
-  return { seconds: since(start), lines, pid: child.pid ?? 0 };
-}
-
-/** A `.cpuprofile` file holds one `Profiler.Profile`. */
-function isProfile(value: unknown): value is Profiler.Profile {
-  return typeof value === "object" && value != null && "nodes" in value && Array.isArray(value.nodes);
+  return { seconds: since(start), lines };
 }
 
 /** CPU seconds: busy (not idle), and in WebAssembly code. */
@@ -143,27 +126,6 @@ function cpuOf(profile: Profiler.Profile): Cpu {
     if (frame.url.startsWith("wasm://")) wasm += us;
   });
   return { busy: busy / 1e6, wasm: wasm / 1e6 };
-}
-
-type Roles = Record<string, Cpu & { processes: number }>;
-
-/** The CPU of the profiles in `folder`, by role: the CLI (the scene build on the engine) and the
- * render children (the PNG files of the stills, the motion stills and the contact sheets). */
-async function rolesOf(folder: string, pid: number): Promise<Roles> {
-  const roles: Roles = {};
-  for (const name of await fs.readdir(folder)) {
-    if (!name.endsWith(".cpuprofile")) continue;
-    const profile: unknown = JSON.parse(await fs.readFile(path.join(folder, name), "utf8"));
-    if (!isProfile(profile)) throw new Error(`${name} is not a CPU profile`);
-    // Node names a profile CPU.<date>.<time>.<pid>.<thread>.<sequence>.cpuprofile.
-    const role = name.split(".")[3] === String(pid) ? "CLI: scene build" : "children: PNG files";
-    const cpu = cpuOf(profile);
-    const sum = (roles[role] ??= { busy: 0, wasm: 0, processes: 0 });
-    sum.busy += cpu.busy;
-    sum.wasm += cpu.wasm;
-    sum.processes += 1;
-  }
-  return roles;
 }
 
 /** The wall time of the steps of `aula preview`, from the lines it prints: the check (it runs
@@ -250,7 +212,7 @@ async function sceneBuild(
   }
   const render = since(start);
   const { profile } = await session.post("Profiler.stop");
-  await fs.writeFile(path.join(profiles, "scene-build.cpuprofile"), JSON.stringify(profile));
+  await fs.writeFile(path.join(out, "scene-build.cpuprofile"), JSON.stringify(profile));
   return {
     chapters: project.chapters,
     names: project.names,
@@ -284,7 +246,7 @@ async function narrate(cues: ScriptCue[]): Promise<{ seconds: number; audioSecon
 
 const project = process.argv[2] || DEFAULT_PROJECT;
 await fs.rm(out, { recursive: true, force: true });
-await fs.mkdir(profiles, { recursive: true });
+await fs.mkdir(out, { recursive: true });
 
 // The spawned commands run in the repository, the parent folder of the video (as in `sceneBuild`), with
 // `--video` for the video whose `AulaVideo` call is in the folder given.
@@ -311,15 +273,14 @@ const videoId = async (): Promise<string> => {
 };
 const at = ["--video", await videoId()];
 
-const check = await aula(repositoryFolder, ["check", ...at], null);
+const check = await aula(repositoryFolder, ["check", ...at]);
 const built = await sceneBuild(project);
 const chapter = firstChapter(built.script, built.names);
-const previews: { target: string; seconds: number; steps: Record<string, number>; cpu: Roles }[] = [];
-/** Runs `aula preview <out>/preview-<what> <target>` with a CPU profile and keeps its numbers. */
+const previews: { target: string; seconds: number; steps: Record<string, number> }[] = [];
+/** Runs `aula preview <out>/preview-<what> <target>` and keeps its numbers. */
 async function preview(what: string, target: string): Promise<void> {
-  const folder = path.join(profiles, `preview-${what}`);
-  const run = await aula(repositoryFolder, ["preview", path.join(out, `preview-${what}`), target, ...at], folder);
-  previews.push({ target, seconds: run.seconds, steps: previewSteps(run), cpu: await rolesOf(folder, run.pid) });
+  const run = await aula(repositoryFolder, ["preview", path.join(out, `preview-${what}`), target, ...at]);
+  previews.push({ target, seconds: run.seconds, steps: previewSteps(run) });
 }
 // `preview` names a chapter by its number (1 is the first after the title card) and a move by the
 // line of the chapter file that names its still (`stills/L<line>.png`): the first still of the
@@ -362,10 +323,6 @@ const rows: [string, string][] = [
   ...previews.flatMap((p): [string, string][] => [
     [`\`aula preview\` ${p.target}`, s(p.seconds)],
     ...Object.entries(p.steps).map(([step, t]): [string, string] => [`- ${step}`, s(t)]),
-    ...Object.entries(p.cpu).map(([role, cpu]): [string, string] => [
-      `- ${role} (processes: ${String(cpu.processes)})`,
-      cpuText(cpu),
-    ]),
   ]),
   ...Object.entries(narrations).map(([name, n]): [string, string] => [
     `Narration of ${chapter.name}, ${name} (${s(n.audioSeconds)} of audio)`,
@@ -385,4 +342,4 @@ const table = [
 const summary = process.env["GITHUB_STEP_SUMMARY"];
 if (summary) await fs.appendFile(summary, table);
 log.out(`\n${table}`);
-log.out(`Numbers: ${path.join(out, "bench.json")}; profiles: ${profiles}`);
+log.out(`Numbers: ${path.join(out, "bench.json")}; profile: ${path.join(out, "scene-build.cpuprofile")}`);

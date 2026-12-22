@@ -40,10 +40,10 @@ import { writtenBundle } from "aula-project/node";
 import type { NarratorAnswer } from "../../src/narrator/protocol.ts";
 import { type BuildWorkerIo, buildHost } from "../../src/build/host.ts";
 import { portNarrator } from "../../src/narrator/port.ts";
-import { nodeEngine } from "@beff/aula/node";
+import { pageEngine } from "aula-engine/test";
 
 /** The root bag of a test. */
-const tested = await nodeEngine();
+const tested = await pageEngine();
 
 /** The clock of the tests: the time stands still. */
 const stillClock = {
@@ -166,7 +166,7 @@ test(
     timeout: 240_000,
   },
   async () => {
-    await using _run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await pageEngine());
     const scratch = await fs.mkdtemp(path.join(os.tmpdir(), "aula-fonts-web-"));
     const asked: string[] = [];
     const scenes = new Map<number, Uint8Array>();

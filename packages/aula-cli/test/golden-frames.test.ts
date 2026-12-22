@@ -21,34 +21,28 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { renderChapter, videoRun } from "@beff/aula";
-import { narrationScript, type AssetsCapability, type RunStorageCapability } from "aula-engine";
+import { narrationScript, type AssetsCapability, type RunStorageCapability, type TexCapability } from "aula-engine";
 import { timeChapter, type Timing } from "aula-voice";
 import { texts } from "aula-video";
 import type { FsCapability } from "aula-voice/node";
-import { fixtureVideo } from "./repository-video.ts";
+import { loadFixture } from "../../aula-project/test/bundled-repository.ts";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
-import { getRendererMemoized } from "../src/renderer.ts";
+import { drawFrame } from "./draw-frames.ts";
 import { testFs } from "./fixtures/capabilities.ts";
 import { type Bitmap, decodePng, diff, encodePng } from "./png.ts";
-import { nodeEngine } from "@beff/aula/node";
-import type { RepositoryModulesCapability } from "../src/capabilities.ts";
-import { nodeModules } from "../src/node-modules.ts";
+import { pageEngine } from "aula-engine/test";
 
 /** The root bag of a test. */
-const tested = await nodeEngine();
-const render = await getRendererMemoized(tested);
+const tested = await pageEngine();
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const GOLDEN = fileURLToPath(new URL("fixtures/golden-frames/", import.meta.url));
 const RESULTS = path.join(ROOT, "test-results/golden-frames");
-const capabilities = Capabilities.create<
-  AssetsCapability | FsCapability | RepositoryModulesCapability | RunStorageCapability
->({
+const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
   ...tested,
   fs: testFs,
-  repositoryModules: nodeModules,
 });
 
 /** `AULA_GOLDEN=update` writes the files again instead of comparing. */
@@ -97,8 +91,8 @@ const clock = (words: readonly string[]): Timing => ({
 
 /** The scene of chapter `chapter` of the example `example`, on the clock of the fast narrator. */
 async function sceneOf(example: string, chapter: number): Promise<Uint8Array> {
-  const loaded = await fixtureVideo(capabilities, ROOT, path.join(ROOT, "fixtures"), example);
-  const project = loaded.video;
+  const loaded = await loadFixture(capabilities, path.join(ROOT, "fixtures"), example);
+  const project = loaded.project;
   const disk = loaded.host;
   const cues = narrationScript(tested, project, texts(project, disk))[chapter] ?? [];
   const narration = timeChapter(
@@ -111,21 +105,19 @@ async function sceneOf(example: string, chapter: number): Promise<Uint8Array> {
   return drawn.value.scene;
 }
 
-/** The golden frame `golden`, drawn by the export's renderer at WIDTH×HEIGHT. */
+/** The golden frame `golden`, drawn as `aula export` draws it, at WIDTH×HEIGHT. */
 async function draw(golden: Golden): Promise<Bitmap> {
-  const player = render.Player.load(await sceneOf(golden.example, golden.chapter));
-  expect(golden.frame, "the frame is in the scene").toBeLessThan(player.frames());
-  return { width: WIDTH, height: HEIGHT, rgba: player.rgba(golden.frame, WIDTH, HEIGHT, undefined) };
+  return drawFrame(await sceneOf(golden.example, golden.chapter), golden.frame, WIDTH, HEIGHT);
 }
 
 test.skipIf(UPDATE)("frames.json lists each golden file, and each golden file is listed", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   const files = (await fs.readdir(GOLDEN)).filter((f) => f.endsWith(".png")).toSorted();
   expect(files).toEqual(FRAMES.map((g) => `${g.name}.png`).toSorted());
 });
 
-test.each(FRAMES)("the export draws the golden frame $name: $shows", { timeout: 120_000 }, async (golden) => {
-  await using _run = await videoRun(await nodeEngine());
+test.each(FRAMES)("the export draws the golden frame $name: $shows", { tags: ["rust"], timeout: 120_000 }, async (golden) => {
+  await using _run = await videoRun(await pageEngine());
   const file = path.join(GOLDEN, `${golden.name}.png`);
   const actual = await draw(golden);
   if (UPDATE) {

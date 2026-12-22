@@ -8,7 +8,6 @@ import {
   effects,
   next,
   phononWorkers,
-  physicalCores,
   type Pool,
   PoolFailure,
   poolSize,
@@ -24,24 +23,19 @@ import {
   workersToStart,
 } from "../src/pool.ts";
 
-/** The memory limit of the pool in these tests. */
-const CAP = 1024;
-
 const states = (): WorkerState[] => [
   { kind: "warming" },
   { kind: "idle" },
   { kind: "running", job: 1 },
-  { kind: "retiring", why: "recycle" },
-  { kind: "retiring", why: "close" },
+  { kind: "retiring" },
   { kind: "dead", reason: "the worker stopped (exit 1)" },
 ];
 
 const events = (): WorkerEvent[] => [
   { type: "ready" },
   { type: "send", job: 2 },
-  { type: "answer", job: 1, memory: 1, recycleAt: CAP },
-  { type: "answer", job: 1, memory: CAP, recycleAt: CAP },
-  { type: "answer", job: 9, memory: 1, recycleAt: CAP },
+  { type: "answer", job: 1 },
+  { type: "answer", job: 9 },
   { type: "exit", code: 1, signal: null, stderr: ["no network"] },
   { type: "exit", code: null, signal: "SIGTERM", stderr: [] },
   { type: "spawn-error", message: "ENOENT" },
@@ -67,19 +61,11 @@ describe("the rules of one worker", () => {
     expect(effect.fail).toBeUndefined();
   });
 
-  test("a high memory after a job retires the worker; a low memory frees it", () => {
+  test("an answer frees the worker", () => {
     const running: WorkerState = { kind: "running", job: 1 };
-    const high = next(running, { type: "answer", job: 1, memory: CAP, recycleAt: CAP });
-    expect(high).toEqual({ kind: "retiring", why: "recycle" });
-    expect(effects({ kind: "open" }, running, high)).toEqual({
-      free: false,
-      lose: undefined,
-      stop: "kill",
-      fail: undefined,
-    });
-    const low = next(running, { type: "answer", job: 1, memory: 1, recycleAt: CAP });
-    expect(low).toEqual({ kind: "idle" });
-    expect(effects({ kind: "open" }, running, low).free).toBe(true);
+    const after = next(running, { type: "answer", job: 1 });
+    expect(after).toEqual({ kind: "idle" });
+    expect(effects({ kind: "open" }, running, after).free).toBe(true);
   });
 
   test("close during a job loses the job and stops the worker", () => {
@@ -145,7 +131,7 @@ describe("every state with every event", () => {
               "a job ends once: its answer or a loss",
               (effect.lose != null) ===
                 (state.kind === "running" &&
-                  (after.kind === "dead" || (after.kind === "retiring" && after.why === "close"))),
+                  (after.kind === "dead" || after.kind === "retiring")),
             ],
             [
               "no change, no effect",
@@ -216,12 +202,12 @@ function fakeTransport(): {
     finish(request, value) {
       const at = tasks.findIndex((t) => t.request === request);
       const [task] = tasks.splice(at, 1);
-      task?.listener.message({ kind: "result", id: request.id, value, memory: 1 });
+      task?.listener.message({ kind: "result", id: request.id, value });
     },
     fail(request, message) {
       const at = tasks.findIndex((t) => t.request === request);
       const [task] = tasks.splice(at, 1);
-      task?.listener.message({ kind: "fail", id: request.id, message, memory: 1 });
+      task?.listener.message({ kind: "fail", id: request.id, message });
     },
   };
 }
@@ -230,7 +216,7 @@ const TASK = taskRef<(capabilities: unknown, arg: number) => Promise<number>>(
   new URL("file:///tasks/double.js"),
   "double",
 );
-const options = { size: 4, recycleAt: CAP, inWorker: false, log: () => undefined };
+const options = { size: 4, inWorker: false, log: () => undefined };
 /** Lets the fake workers send their messages. */
 const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -439,16 +425,6 @@ describe("the size and the growth of a pool", () => {
     expect(poolSize(8, 2 * GB, GB / 2)).toBe(4);
     expect(poolSize(8, GB / 4, GB / 2)).toBe(1);
     expect(poolSize(1, 31 * GB, GB / 2)).toBe(1);
-  });
-
-  test("the cores of /proc/cpuinfo: one for each pair of physical id and core id", () => {
-    // 2 threads on each of 4 cores of one chip.
-    const one = [0, 1, 2, 3, 0, 1, 2, 3].map((core, i) => cpu(i, 0, core)).join("\n");
-    expect(physicalCores(one)).toBe(4);
-    // Two chips with the same core ids.
-    expect(physicalCores([cpu(0, 0, 0), cpu(1, 1, 0)].join("\n"))).toBe(2);
-    // No core ids (another system).
-    expect(physicalCores("processor\t: 0\nmodel name\t: ARM\n")).toBeUndefined();
   });
 
   test("the size is at most 2 workers (#1517), and otherwise one for each CPU less the page's thread, in half the memory, at least 1", () => {

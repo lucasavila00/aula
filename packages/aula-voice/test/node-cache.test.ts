@@ -8,14 +8,14 @@ import { Capabilities } from "@beff/diy";
 import { videoRun } from "@beff/aula";
 import { expect, test } from "vitest";
 
-import { nodeEngine } from "@beff/aula/node";
+import { pageEngine } from "aula-engine/test";
 import type { AssetsCapability, PinnedFile, RunStorageCapability } from "aula-engine";
 import type { Http, HttpCapability, LogCapability } from "aula-engine/capability";
 
 import { assetCache, type FsCapability, hostedBytes } from "../src/node.ts";
 
 /** The root bag of a test. */
-const tested = await nodeEngine();
+const tested = await pageEngine();
 
 const BYTES = new TextEncoder().encode("the bytes of a stem");
 const FILE: PinnedFile = {
@@ -47,7 +47,7 @@ const fetcher = (body: Uint8Array, urls: string[]) => (url: string) => {
 };
 
 test("a stem downloads from the host of the stems one time, and then comes from the cache by its SHA-256", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   await using cacheFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-music-"));
   const cache = cacheFolder.path;
   const urls: string[] = [];
@@ -64,7 +64,7 @@ test("the asset cache is AULA_CACHE, or ~/.cache/aula/assets", () => {
 });
 
 test("a stem with the wrong SHA-256 is an error, and is not kept", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   await using cacheFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-music-"));
   const cache = cacheFolder.path;
   const wrong = new TextEncoder().encode("other bytes of a stem");
@@ -77,7 +77,7 @@ test("a stem with the wrong SHA-256 is an error, and is not kept", async () => {
 });
 
 test("a compressed download is checked by its SHA-256, not by its Content-Length", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   await using cacheFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-music-"));
   const cache = cacheFolder.path;
   // The host sends gzip: its Content-Length is the length of the compressed bytes, and fetch gives
@@ -89,7 +89,7 @@ test("a compressed download is checked by its SHA-256, not by its Content-Length
 });
 
 test("a stem that cannot be moved in place is an error, and leaves no temporary folder", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   await using cacheFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-music-"));
   const cache = cacheFolder.path;
   // A disk where the last step of the write (the rename) fails.

@@ -11,7 +11,7 @@ const { FAINT, GREY, INK, arrow, label } = kit.aula;
 const RENDER = "../../crates/aula-render/src/lib.rs";
 const PLAYER = "../../crates/aula-render/src/player.rs";
 const SHEET = "../../crates/aula-render/src/sheet.rs";
-const RENDER_WIT = "../../crates/aula-render/wit/render.wit";
+const RENDER_WIT = "inside-the-rust-engine/render.wit";
 const SAMPLER = "../../crates/aula-scene/src/sample.rs";
 
 /** The colour of a background pixel. */

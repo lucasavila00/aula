@@ -7,10 +7,10 @@ import { expect, test } from "vitest";
 
 import { videoRun } from "@beff/aula";
 import { textTokens } from "../src/node.ts";
-import { nodeEngine } from "@beff/aula/node";
+import { pageEngine } from "aula-engine/test";
 
 /** The engine of the tests, as a capability. */
-const engineCapabilities = await nodeEngine();
+const engineCapabilities = await pageEngine();
 
 interface Fixture {
   probes: { text: string; batches: { phonemes: string; ids: number[] }[] }[];

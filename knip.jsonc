@@ -98,10 +98,6 @@
       // pack-check.sh runs scripts/rust-licenses.ts by its path.
       "entry": ["src/host.ts", "scripts/rust-licenses.ts"]
     },
-    "packages/aula-project": {
-      // The tests of crates/aula-cli run it.
-      "entry": ["test/compare-install.ts"]
-    },
     "packages/aula-player": {
       // The service worker of cross-origin isolation: vite.ts builds it by its path as
       // isolation-<hash>.js, and the page registers it by URL. The head script's request for the weight
@@ -111,22 +107,13 @@
       "ignoreDependencies": ["core-js"]
     },
     "packages/aula-cli": {
-      // The worker process of the pool: pool-node.ts starts it by its path. The task modules: a
-      // worker loads each one by the URL of its task (`taskRef`), and the test tasks too.
       // The check-series fixture: check-series.test.ts checks the folder by its path. Its
       // 04-unlisted video is in no series: the test shows that a series lists only its imports.
       "entry": [
-        "src/pool-worker.ts",
         // The `aula` command of the npm package: scripts/bundle.ts writes it by its path.
         "src/proxy.ts",
-        // The tests start the CLI in Node by its path.
-        "src/cli.ts",
-        // The commands with no Node: scripts/build-bare.ts bundles these by their paths, and
-        // bare.test.ts starts the host of the test. The tests of crates/aula-cli run commands.ts.
-        "src/bare/{run,globals,node-url,node-worker-threads}.ts",
-        "test/fixtures/bare/{host,commands}.ts",
-        "src/*-task.ts",
-        "test/fixtures/pool-tasks/*.ts",
+        // The commands of the aula program: scripts/build-bare.ts bundles these by their paths.
+        "src/bare/{run,globals,node-url}.ts",
         "test/fixtures/check-series/index.ts",
         "test/fixtures/check-series/04-unlisted/index.ts",
         // The fixture of chapter-static-import: check-series.test.ts and build.test.ts run it by its path.

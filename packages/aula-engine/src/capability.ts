@@ -5,15 +5,10 @@
 import type { Capability } from "@beff/diy";
 
 /** Time. `now()`: milliseconds, monotonic. `wall()`: the milliseconds of the wall clock
- * (`Date.now`). `timeout(seconds)`: an AbortSignal that fires then. `pause()`: a promise that
- * settles after the event loop ran (the long work of the main thread pauses so that the worker
- * pool can answer its workers). `after(seconds, then)`: calls `then` then, unless it is disposed
- * first. */
+ * (`Date.now`). `after(seconds, then)`: calls `then` then, unless it is disposed first. */
 export interface Clock {
   now(): number;
   wall(): number;
-  timeout(seconds: number): AbortSignal;
-  pause(): Promise<void>;
   after(seconds: number, then: () => void): Disposable;
 }
 export type ClockCapability = Capability<"clock", Clock>;

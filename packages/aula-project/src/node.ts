@@ -29,9 +29,6 @@ export type { FsCapability };
 
 export type { DeclaredRepository };
 export { type FetchLatest, refreshLatest } from "./update.ts";
-export { install } from "./install.ts";
-export { runShown } from "./effects.ts";
-export type { Outcome, SpawnCapability } from "./effects.ts";
 
 /** Imports a module by its URL (`import()` of the caller). */
 export type LoadModule = (url: string) => Promise<unknown>;

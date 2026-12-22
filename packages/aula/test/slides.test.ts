@@ -17,7 +17,7 @@ import {
 } from "../src/index.ts";
 import { checkChapter } from "../src/chapter-run.ts";
 import { resolvedVideo, lazy } from "./test-inputs.ts";
-import { nodeEngine } from "../src/node.ts";
+import { pageEngine } from "aula-engine/test";
 
 /** A project of two paragraphs: a dot appears, then (when `clears`) fades out in the last
  * paragraph's move, else holds. */
@@ -56,7 +56,7 @@ async function project(theme?: ThemePart | null | undefined) {
 }
 
 test("a paragraph that clears its picture in its last move is slide-empty, at that move", async () => {
-  await using _opened = await videoRun(await nodeEngine());
+  await using _opened = await videoRun(await pageEngine());
   const run = checkChapter(await project(), 1, {});
   const found = run.diagnostics.filter((d) => d.code === "slide-empty");
   expect(found).toHaveLength(1);
@@ -66,7 +66,7 @@ test("a paragraph that clears its picture in its last move is slide-empty, at th
 });
 
 test("with page.slides: false there is no slide-empty", async () => {
-  await using _opened = await videoRun(await nodeEngine());
+  await using _opened = await videoRun(await pageEngine());
   const run = checkChapter(await project({ page: { slides: false } }), 1, {});
   expect(run.diagnostics.filter((d) => d.code === "slide-empty")).toEqual([]);
 });

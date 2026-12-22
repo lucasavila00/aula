@@ -16,7 +16,7 @@ import {
   memoryStorage,
   type RunStorageCapability,
 } from "aula-engine";
-import { packagedFiles, requireTex } from "aula-engine/node";
+import { diskFiles } from "aula-engine/test";
 import { videoRun } from "../aula/src/run-engine.ts";
 
 /** Where a site with copies and `aula dev` serve `file`, from the site root (`site-paths` of the
@@ -31,11 +31,11 @@ async function siteUrlOf(capabilities: Capabilities<RunStorageCapability>, file:
 const bag = {
   runStorage: memoryStorage(),
   assets: {
-    ...packagedFiles((url) => readFile(url)),
+    ...diskFiles,
     hosted: (file: PinnedFile) =>
       Promise.resolve({ _tag: "Left" as const, left: `no hosted file in this test (${file.name})` }),
   },
-  tex: { sync: requireTex },
+  tex: importTex,
 };
 await using _run = await videoRun(bag);
 

@@ -13,7 +13,6 @@ mod command;
 mod convert;
 mod cues;
 mod files;
-mod install;
 mod lexicon;
 mod mobject;
 mod music;

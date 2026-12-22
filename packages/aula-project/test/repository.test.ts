@@ -15,10 +15,10 @@ import { videoRun } from "@beff/aula";
 import { getCatalogMemoized, Problems, settled, type AssetsCapability, type RunStorageCapability } from "aula-engine";
 import { declaredRepository } from "../src/node.ts";
 import type { FsCapability } from "aula-voice/node";
-import { nodeEngine } from "@beff/aula/node";
+import { pageEngine } from "aula-engine/test";
 
 /** The root bag of a test. */
-const tested = await nodeEngine();
+const tested = await pageEngine();
 
 const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability>({
   ...tested,
@@ -42,7 +42,7 @@ async function base(files: ReadonlyMap<string, string>, dirs: readonly string[])
 const AULA_JSON = `{"entry": "./main.ts", "theme": "./theme.ts", "language": "en"}`;
 
 test("entry and theme resolve from the folder of the file, in subfolders and above it", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   await using temp = await base(
     new Map([
       ["aula.json", `{"entry": "src/main.ts", "theme": "./theme.ts", "language": "en"}`],
@@ -60,7 +60,7 @@ test("entry and theme resolve from the folder of the file, in subfolders and abo
 });
 
 test("a trailing slash or a . segment of the folder given resolves the same", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   await using temp = await base(new Map([["aula.json", AULA_JSON]]), []);
   const repo = temp.path;
   expect((await declaredRepository(capabilities, repo, `${repo}/./`))?.folder).toBe(repo);
@@ -68,7 +68,7 @@ test("a trailing slash or a . segment of the folder given resolves the same", as
 });
 
 test("a theme package specifier stays as written for the bundler (#1444)", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   await using temp = await base(
     new Map([["aula.json", `{"entry": "./main.ts", "theme": "my-kit/theme", "language": "en"}`]]),
     [],
@@ -89,7 +89,7 @@ test("a theme package specifier stays as written for the bundler (#1444)", async
 });
 
 test("relative theme values are paths from the folder of aula.json (#1444)", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   await using temp = await base(
     new Map([
       ["aula.json", AULA_JSON],
@@ -123,7 +123,7 @@ const declared = async (bundle: string) => {
 };
 
 test('bundle.voices of aula.json is "all" or a list of voice ids; a wrong id lists every known id (#1560)', async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   expect((await declared(`{"voices": "all"}`))?.bundle).toEqual({ voices: "all" });
   expect((await declared(`{"voices": ["phonon/hugh"]}`))?.bundle).toEqual({ voices: ["phonon/hugh"] });
   const wrong = await settled(declared(`{"voices": ["phonon/nope"]}`));
@@ -149,7 +149,7 @@ const declaredWith = async (field: string) => {
 };
 
 test("warningsAreErrors of aula.json is true or false, and false when it is not set (#1652)", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   expect((await declaredWith(""))?.warningsAreErrors).toBe(false);
   expect((await declaredWith(`, "warningsAreErrors": true`))?.warningsAreErrors).toBe(true);
   expect((await declaredWith(`, "warningsAreErrors": false`))?.warningsAreErrors).toBe(false);

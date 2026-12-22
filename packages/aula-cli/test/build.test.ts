@@ -41,7 +41,6 @@ import type {
 import type { ClockCapability, Http, HttpCapability, LogCapability } from "aula-engine/capability";
 import { type BuildBuilt, cueHash, Parsers as CloudParsers, readMetadata } from "aula-cloud-core";
 import type { NarratorCapability } from "aula-voice";
-import type { SpawnCapability } from "aula-project/node";
 
 import { collectingLog, fakeNarrator, lineLog, oneNarrator, testFs } from "./fixtures/capabilities.ts";
 import { testDrawing } from "./fixtures/drawing.ts";
@@ -53,13 +52,13 @@ import { parseArgs } from "../src/args.ts";
 import { narrate } from "../src/cloud-narration.ts";
 import { buildSite, runBuild } from "../src/build.ts";
 import { withRepository } from "../src/workspace-load.ts";
-import { nodeEngine } from "@beff/aula/node";
-import { nodeModules } from "../src/node-modules.ts";
+import { pageEngine } from "aula-engine/test";
+import { nodeModules } from "./fixtures/node-modules.ts";
 import { AULA } from "./program.ts";
 
 /** The engine of the tests. */
 /** The root bag of a test. */
-const tested = await nodeEngine();
+const tested = await pageEngine();
 
 /** The engine's catalog, the English aula voice's weight file, and the voices of an English site. */
 const catalogNow = () => getEngine(tested).site.catalog();
@@ -347,7 +346,7 @@ test(
   "the site of fixtures/series: a site list and a bundle for each video, no tree/ or tree.json, drafts omitted",
   { timeout: 60_000 },
   async () => {
-    await using _run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await pageEngine());
     const { out, lines, ok } = await builtSeries();
     expect(ok).toBe(true);
     const { root, title, description, series, paths } = await listJson(out);
@@ -456,7 +455,7 @@ test(
 );
 
 test("every page of the site has aula's mark as its favicon, derived from its one source (#1532)", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   const { out } = await builtSeries();
   const source = await fs.readFile(fileURLToPath(import.meta.resolve("aula-engine/mark.svg")), "utf8");
   const icon = /<link rel="icon" type="image\/svg\+xml" href="([^"]+)"/;
@@ -474,7 +473,7 @@ test(
   "each video of fixtures/series has its page, with its title and Open Graph tags, at the site root",
   { timeout: 60_000 },
   async () => {
-    await using _run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await pageEngine());
     const { out } = await builtSeries();
     const start = await fs.readFile(path.join(out, "start-here/index.html"), "utf8");
     expect(start).toContain('<base href="../" />');
@@ -505,7 +504,7 @@ test(
   "each video of fixtures/series has its article page, but the one whose theme turns it off; no video has an article.json",
   { timeout: 60_000 },
   async () => {
-    await using _run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await pageEngine());
     const { out } = await builtSeries();
     const html = await fs.readFile(path.join(out, "start-here/article/index.html"), "utf8");
     const template = new Window().document.createElement("template");
@@ -538,7 +537,7 @@ test(
   "a site has no Markdown file and no alternate link, and llms.txt links the article of each video that has one",
   { timeout: 60_000 },
   async () => {
-    await using _run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await pageEngine());
     const { out } = await builtSeries();
     // The only Markdown files are the licenses of the player page.
     const files = await fs.readdir(out, { recursive: true });
@@ -561,7 +560,7 @@ test(
   "the stills of a video: the site writes no picture file, as the app paints them; its slides page is written",
   { timeout: 60_000 },
   async () => {
-    await using _run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await pageEngine());
     await using repositoryFolder = await temp();
     const repository = repositoryFolder.path;
     await write(repository, { ...ROOT_FILES, ...chapterProject("solo", undefined, undefined, "") });
@@ -588,7 +587,7 @@ test(
 // With `page.article: false` there is no article, and so no stills either (#1265); the slides
 // stay. With `page.slides: false` there is no slides page (#1262): its URL is the host's 404.
 test("page.article: false gives neither an article nor stills, but its slides stay", { timeout: 60_000 }, async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   await using repositoryFolder = await temp();
   const repository = repositoryFolder.path;
   await write(repository, { ...ROOT_FILES, ...chapterProject("solo", false, undefined, "") });
@@ -603,7 +602,7 @@ test(
   "page.slides: false gives no slides page and no Slides view; a rerun removes an older slides page",
   { timeout: 60_000 },
   async () => {
-    await using _run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await pageEngine());
     await using repositoryFolder = await temp();
     const repository = repositoryFolder.path;
     await write(repository, { ...ROOT_FILES, ...chapterProject("solo", undefined, undefined, "") });
@@ -628,7 +627,7 @@ test(
   "the site of fixtures: the list page, a page for each video, the site list, only the listed media files, and no other file",
   { timeout: 60_000 },
   async () => {
-    await using _run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await pageEngine());
     await using outFolder = await temp();
     const out = outFolder.path;
     expect(await buildSite(capabilities([]), { folder: FIXTURES, out, base: null })).toBe(true);
@@ -734,7 +733,7 @@ const library = (
 const playsVideo = (html: string): boolean => new RegExp(`<html[^>]*\\s${VIDEO_PAGE_MARK}[\\s>]`).test(html);
 
 test("a library: the order of the code, a series page for each series, nested package overrides, and the imported files without raw sources", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   await using repositoryFolder = await temp();
   const repository = repositoryFolder.path;
   await using outFolder = await temp();
@@ -805,7 +804,7 @@ test("a library: the order of the code, a series page for each series, nested pa
 // llms.txt of a library (#1642): the videos under the title of each series, as `##`; a series
 // that exports a series lists them with no heading (the site of fixtures/series).
 test("llms.txt of a library lists the videos under the title of each series", { timeout: 60_000 }, async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   await using repositoryFolder = await temp();
   const repository = repositoryFolder.path;
   await write(repository, {
@@ -831,7 +830,7 @@ test("llms.txt of a library lists the videos under the title of each series", { 
 // A repository that exports a series has its series page at the site root (#1642): the site has
 // no separate series page.
 test("a repository that exports a series has no separate series page; a rerun as a library writes them, and a rerun as a series removes them", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   await using repositoryFolder = await temp();
   const repository = repositoryFolder.path;
   await write(repository, {
@@ -853,7 +852,7 @@ test("a repository that exports a series has no separate series page; a rerun as
 });
 
 test("two videos with one id are an error that names both titles", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   await using repositoryFolder = await temp();
   const repository = repositoryFolder.path;
   await using outFolder = await temp();
@@ -869,7 +868,7 @@ test("two videos with one id are an error that names both titles", async () => {
 });
 
 test("draft: true videos stay out of the site list", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   await using repositoryFolder = await temp();
   const repository = repositoryFolder.path;
   await using outFolder = await temp();
@@ -890,7 +889,7 @@ test("draft: true videos stay out of the site list", async () => {
 });
 
 test("a video with a chapter that throws: no site is written, the error prints, and the site fails", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   await using repositoryFolder = await temp();
   const repository = repositoryFolder.path;
   await using outFolder = await temp();
@@ -925,7 +924,7 @@ test(
   "aula build stops on a chapter that an import statement brings in (chapter-static-import)",
   { timeout: 120_000, tags: "program" },
   async () => {
-    await using _run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await pageEngine());
     await using outFolder = await temp();
     const out = path.join(outFolder.path, "site");
     const folder = fileURLToPath(new URL("fixtures/static-chapter", import.meta.url));
@@ -940,7 +939,7 @@ test(
   "aula build runs aula check first: a check error means no site and exit 1",
   { timeout: 120_000, tags: "program" },
   async () => {
-    await using _run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await pageEngine());
     await using repositoryFolder = await temp();
     const repository = repositoryFolder.path;
     await using outFolder = await temp();
@@ -971,7 +970,7 @@ test(
 );
 
 test("only drafts: skip lines and no site files, --include-drafts keeps them", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   await using repositoryFolder = await temp();
   const repository = repositoryFolder.path;
   await using outFolder = await temp();
@@ -990,7 +989,7 @@ test("only drafts: skip lines and no site files, --include-drafts keeps them", a
 });
 
 test("a second run replaces the files of the first", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   await using repositoryFolder = await temp();
   const repository = repositoryFolder.path;
   await using outFolder = await temp();
@@ -1034,7 +1033,7 @@ async function filesIn(out: string): Promise<{ files: string[]; empty: string[] 
 }
 
 test("a second run into the same folder leaves only the files that it wrote, and no empty folder", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   await using repositoryFolder = await temp();
   const repository = repositoryFolder.path;
   await using outFolder = await temp();
@@ -1061,7 +1060,7 @@ test("a second run into the same folder leaves only the files that it wrote, and
 });
 
 test("each name in a site has the hash of the bytes of its file: the same on each run, and new after a change", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   await using repositoryFolder = await temp();
   const repository = repositoryFolder.path;
   await using outFolder = await temp();
@@ -1103,7 +1102,7 @@ test("each name in a site has the hash of the bytes of its file: the same on eac
 });
 
 test("a site list in the output folder that lists no files is an error, before the old site goes", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   await using repositoryFolder = await temp();
   const repository = repositoryFolder.path;
   await using outFolder = await temp();
@@ -1123,7 +1122,7 @@ test(
   "--copy-cdn: the site has the files of the default aula voice and the stems of each bed, and the page loads them from there",
   { timeout: 60_000 },
   async () => {
-    await using _run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await pageEngine());
     await using repositoryFolder = await temp();
     const repository = repositoryFolder.path;
     await using outFolder = await temp();
@@ -1180,7 +1179,7 @@ test(
 );
 
 test("--copy-cdn copies the Phonon files of the voices of bundle.voices, and the dialog lists only those (#1560)", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   await using repositoryFolder = await temp();
   const repository = repositoryFolder.path;
   await using outFolder = await temp();
@@ -1222,7 +1221,7 @@ test("--copy-cdn copies the Phonon files of the voices of bundle.voices, and the
 });
 
 test("--copy-cdn stops at a voice of a video that bundle.voices does not have; with no --copy-cdn, bundle does nothing (#1560)", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   await using repositoryFolder = await temp();
   const repository = repositoryFolder.path;
   await using outFolder = await temp();
@@ -1254,7 +1253,7 @@ test("--copy-cdn stops at a voice of a video that bundle.voices does not have; w
 });
 
 test("a folder with no aula.json, a missing folder and an output inside the folder stop the command", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   await using repositoryFolder = await temp();
   const repository = repositoryFolder.path;
   await write(repository, { "notes.md": "# Notes\n", "a/index.ts": emptyProject("a", "A", false) });
@@ -1273,7 +1272,7 @@ test("a folder with no aula.json, a missing folder and an output inside the fold
 });
 
 test("the title and the base path go into the page, escaped", { timeout: 60_000 }, async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   await using repositoryFolder = await temp();
   const repository = repositoryFolder.path;
   await using outFolder = await temp();
@@ -1294,7 +1293,7 @@ test("the title and the base path go into the page, escaped", { timeout: 60_000 
 });
 
 test("a site with music beds has no stems: the page loads them from their host", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   await using repositoryFolder = await temp();
   const repository = repositoryFolder.path;
   await using outFolder = await temp();
@@ -1312,7 +1311,7 @@ test("a site with music beds has no stems: the page loads them from their host",
 const PROJECT_FONTS = fileURLToPath(new URL("../../../fixtures/video-fonts", import.meta.url));
 
 test("the site of fixtures/video-fonts has its four font files in the media/ of its bundle", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   // A repository of the one video: its files and the packages of fixtures/, linked.
   await using repositoryFolder = await temp();
   const repository = repositoryFolder.path;
@@ -1358,7 +1357,7 @@ test(
   "the site of fixtures/kit-logo has each file of its linked kit one time, at the name that aula check gives it",
   { timeout: 120_000 },
   async () => {
-    await using _run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await pageEngine());
     await using outFolder = await temp();
     const out = outFolder.path;
     const folder = fileURLToPath(new URL("../../../fixtures/kit-logo", import.meta.url));
@@ -1430,7 +1429,7 @@ const kitVideo = (id: string): string =>
 
 // A `file:` kit in the repository, which 2 videos of a series use: node_modules/kit is a link to ./kit.
 test("a linked kit that 2 videos use: each file of the kit has one path in the media/ of each bundle", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   await using repositoryFolder = await temp();
   const repository = repositoryFolder.path;
   await using outFolder = await temp();
@@ -1462,7 +1461,7 @@ test("a linked kit that 2 videos use: each file of the kit has one path in the m
 // series of that one video go through the same code path, so their sites have the same site list
 // shape, the same videos and the same media.
 test("a repository that exports a video and a repository that is a series of that video give the same site list shape and media", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   const video = `import { AulaVideo, m, say } from "@beff/aula";\nimport a from "./pictures/a.svg";\nexport const picture = a;\nexport default AulaVideo({ thumbnail: () => import("./thumbnail.ts"), id: "solo", music: false, title: say\`Solo\`, chapters: [] });\n`;
   const picture = '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>';
   await using videoRepository = await temp();
@@ -1514,7 +1513,7 @@ test("a repository that exports a video and a repository that is a series of tha
 });
 
 test("each file of the built page, and each kind of media file, has a content type", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   const page = fileURLToPath(new URL("../web/site/", import.meta.url));
   const files = (await fs.readdir(page, { recursive: true, withFileTypes: true }))
     .filter((entry) => entry.isFile())
@@ -1573,7 +1572,7 @@ test(
   "a pt-BR and an es site (#1459, #1418, #1943): the lang of the repository, and the title of the video with no view label",
   { timeout: 60_000 },
   async () => {
-    await using _run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await pageEngine());
     for (const [repository, language] of [
       ["language-pt-br", "pt-BR"],
       ["language-es", "es"],
@@ -1660,7 +1659,6 @@ type BuildCaps =
   | LogCapability
   | NarratorCapability
   | RunStorageCapability
-  | SpawnCapability
   | TexCapability;
 
 /** The capabilities of an `aula build` test with the cloud options. */
@@ -1682,16 +1680,13 @@ function commandCapabilities(
     ...tested,
     clock,
     draw: testDrawing,
-    env: { variables: {}, temp: work, cores: 4, freeMemory: () => Number.POSITIVE_INFINITY },
+    env: { variables: {}, temp: work },
     fs: testFs,
     repositoryModules: nodeModules,
     hostedFiles: (files) => Promise.resolve(files.map((file) => new TextEncoder().encode(file.path))),
     log: collectingLog(lines, errLines),
     narrator: oneNarrator(fakeNarrator(2400)),
     http: (url, init) => service.http(url, init),
-    spawn: () => {
-      throw new Error("site tests do not spawn");
-    },
   });
 }
 
@@ -1699,24 +1694,11 @@ function commandCapabilities(
 const isPng = (bytes: Uint8Array): boolean =>
   bytes.length >= 8 && bytes[0] === 137 && bytes[1] === 80 && bytes[2] === 78 && bytes[3] === 71;
 
-test("aula build with no cloud option writes the site and no PNG", { timeout: 120_000 }, async () => {
-  await using _run = await videoRun(await nodeEngine());
-  await using folder = await temp();
-  const repository = await twoColumns(folder.path, false);
-  const out = path.join(folder.path, "out");
-  const caps = commandCapabilities(folder.path, narration(), [], []);
-  expect(await runBuild(caps, folder.path, { folder: repository, out, base: null })).toBe(true);
-  expect(existsSync(path.join(out, "index.html"))).toBe(true);
-  const pngs = (await fs.readdir(out, { recursive: true })).filter((name) => name.endsWith(".png"));
-  expect(pngs).toEqual([]);
-  await expect(fs.access(path.join(folder.path, "aula-build.json"))).rejects.toThrow("ENOENT");
-});
-
 test(
   "aula build --json-metadata writes the metadata file and the snapshot, with no PNG",
   { timeout: 120_000 },
   async () => {
-    await using _run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await pageEngine());
     await using folder = await temp();
     const repository = await twoColumns(folder.path, false);
     const out = path.join(folder.path, "out");
@@ -1734,24 +1716,11 @@ test(
   },
 );
 
-test("aula build --thumbnails writes a PNG of each video and no metadata file", { timeout: 120_000 }, async () => {
-  await using _run = await videoRun(await nodeEngine());
-  await using folder = await temp();
-  const repository = await twoColumns(folder.path, false);
-  const out = path.join(folder.path, "out");
-  const thumbs = path.join(folder.path, "thumbs");
-  const caps = commandCapabilities(folder.path, narration(), [], []);
-  expect(await runBuild(caps, folder.path, { folder: repository, out, base: null, thumbnails: thumbs })).toBe(true);
-  const png = await fs.readFile(path.join(thumbs, "two-columns.png"));
-  expect(isPng(png)).toBe(true);
-  await expect(fs.access(path.join(folder.path, "aula-build.json"))).rejects.toThrow("ENOENT");
-});
-
 test(
   "site lists keys without speech and narrate checks the list before making local and host cues",
   { timeout: 120_000 },
   async () => {
-    await using _run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await pageEngine());
     await using folder = await temp();
     const repository = await twoColumns(folder.path, false);
     const out = path.join(folder.path, "dist");
@@ -1861,77 +1830,10 @@ test(
 );
 
 test(
-  "aula build --json-metadata with a check error: a failed metadata file, exit is true, and no site is written",
-  { timeout: 120_000 },
-  async () => {
-    await using _run = await videoRun(await nodeEngine());
-    await using folder = await temp();
-    const repository = await twoColumns(folder.path, true);
-    const out = path.join(folder.path, "dist");
-    const metadataFile = path.join(folder.path, "aula-build.json");
-    const service = narration();
-    const caps = commandCapabilities(folder.path, service, [], []);
-    expect(
-      await runBuild(caps, folder.path, {
-        folder: repository,
-        out,
-        base: null,
-        jsonMetadata: metadataFile,
-      }),
-    ).toBe(true);
-    const metadata: unknown = JSON.parse(await fs.readFile(metadataFile, "utf8"));
-    expect(readMetadata(metadata, "")).toEqual({ value: metadata });
-    expect(metadata).toEqual({
-      contract: 1,
-      aula: expect.any(String),
-      result: "failed",
-      errors: [{ video: "two-columns", chapter: 1, message: expect.stringContaining("say"), fix: expect.any(String) }],
-      times: { check: expect.any(Number) },
-    });
-    expect(service.calls).toEqual([]);
-    await expect(fs.access(out)).rejects.toThrow("ENOENT");
-  },
-);
-
-test(
-  "aula build --json-metadata with a check error: the CLI writes a failed file and exits with 0",
-  { timeout: 120_000, tags: "program" },
-  async () => {
-    await using folder = await temp();
-    const repository = await twoColumns(folder.path, true);
-    const out = path.join(folder.path, "dist");
-    const metadataFile = path.join(folder.path, "aula-build.json");
-    const ran = spawnSync(AULA, ["build", out, "--json-metadata", metadataFile], {
-      cwd: repository,
-      encoding: "utf8",
-    });
-    expect(ran.status).toBe(0);
-    const metadata: unknown = JSON.parse(await fs.readFile(metadataFile, "utf8"));
-    expect(CloudParsers.BuildFailed.safeParse(metadata).success).toBe(true);
-    expect(readMetadata(metadata, "")).toEqual({ value: metadata });
-    expect(metadata).toEqual({
-      contract: 1,
-      aula: expect.any(String),
-      result: "failed",
-      errors: [
-        {
-          video: "two-columns",
-          chapter: 1,
-          message: expect.stringContaining("say"),
-          fix: expect.any(String),
-        },
-      ],
-      times: { check: expect.any(Number) },
-    });
-    expect(existsSync(out)).toBe(false);
-  },
-);
-
-test(
   "aula build --json-metadata with a thumbnail that cannot be drawn: result failed",
   { timeout: 120_000 },
   async () => {
-    await using _run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await pageEngine());
     await using folder = await temp();
     const repository = await twoColumns(folder.path, false);
     await fs.writeFile(
@@ -1981,7 +1883,7 @@ test("narrate owns the speech URL", () => {
 });
 
 test("each file of a site is in aula-npm/, in aula-cdn/ with --copy-cdn, or is user content", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   await using repositoryFolder = await temp();
   const repository = repositoryFolder.path;
   await using outFolder = await temp();
@@ -2018,7 +1920,7 @@ test("each file of a site is in aula-npm/, in aula-cdn/ with --copy-cdn, or is u
 });
 
 test("the aula-npm/ of two repositories has the same bytes", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   await using firstFolder = await temp();
   await using secondFolder = await temp();
   await using firstOut = await temp();
@@ -2047,7 +1949,7 @@ test("the aula-npm/ of two repositories has the same bytes", async () => {
 });
 
 test("aula.json with cloud requires a cloud initial narrator after theme inheritance, and no local pre-narrator", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   await using repository = await temp();
   await using out = await temp();
   await write(repository.path, {

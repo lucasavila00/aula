@@ -14,10 +14,10 @@ import { type AssetsCapability, type RunStorageCapability, memoryStorage } from 
 import type { HttpCapability, LogCapability } from "aula-engine/capability";
 
 import { type FsCapability, checkVoiceFiles } from "../src/node.ts";
-import { nodeEngine } from "@beff/aula/node";
+import { pageEngine } from "aula-engine/test";
 
 /** The root bag of a test. */
-const tested = await nodeEngine();
+const tested = await pageEngine();
 
 /** The bag of a test: a fetch that answers 404 and records each URL in `urls`, and a log that
  * records each line in `lines`. */
@@ -43,7 +43,7 @@ const fetched = (urls: readonly string[], file: string): number =>
   urls.filter((url) => (url.split("/").pop() ?? "").replace(/-[0-9a-f]{8}(?=\.)/, "") === file).length;
 
 test("two voices at the same time fetch aula-voice.avw once, with no downloading line", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   await using cacheFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-voice-files-"));
   const urls: string[] = [];
   const downloading: string[] = [];
@@ -59,7 +59,7 @@ test("two voices at the same time fetch aula-voice.avw once, with no downloading
 });
 
 test("two Phonon voices fetch the three shared model files once each", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   await using cacheFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-voice-files-"));
   const urls: string[] = [];
   await using runStorage = memoryStorage();

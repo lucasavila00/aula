@@ -37,13 +37,13 @@ import type { BuildState, VoiceCapability } from "../src/video-types.ts";
 import { videoBuild } from "../src/videos.ts";
 import { localProject } from "../src/workspace.ts";
 import { listedOf } from "./listed.ts";
-import { nodeEngine } from "@beff/aula/node";
+import { pageEngine } from "aula-engine/test";
 
 import { fakeClock } from "./clock.ts";
 import type { ClockCapability } from "aula-engine/capability";
 
 /** The engine of the tests. */
-const tested = await nodeEngine();
+const tested = await pageEngine();
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const catalog = getEngine(tested).site.catalog();
@@ -177,7 +177,7 @@ test.each(FIXTURES)(
   "%s: the web app and aula export give the same samples for each chapter",
   { timeout: 120_000 },
   async (folder, want, chapters) => {
-    await using _run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await pageEngine());
     const loaded = await loadFixture(
       capabilities,
       path.dirname(path.join(ROOT, folder)),

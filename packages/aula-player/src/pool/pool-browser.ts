@@ -17,8 +17,7 @@
 //   thread, and not more than half the device memory holds, where the browser gives it
 //   (`browserSize`): the narrator workers must not crowd out the page, the render worker and the
 //   audio worklet on a real machine. The pool grows by need up to it
-//   (`workersToStart` of the core). A browser frees
-//   the memory of a worker only when the worker ends, so no worker is recycled after a task.
+//   (`workersToStart` of the core).
 // - `run` in a worker of the pool throws `task-in-task`: a task never waits for another task.
 
 import type { Capabilities, Capability } from "@beff/diy";
@@ -151,7 +150,6 @@ export function browserPool(options: BrowserPoolOptions): Pool {
     },
     {
       size: Math.max(1, options.size),
-      recycleAt: Number.POSITIVE_INFINITY,
       inWorker,
       log: (line) => {
         options.log(line);

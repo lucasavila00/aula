@@ -15,10 +15,10 @@ import { check, timeline } from "../src/commands.ts";
 import project from "./fixtures/word-count/index.ts";
 import { resolvedVideo } from "./test-inputs.ts";
 import { videoRun } from "@beff/aula";
-import { nodeEngine } from "@beff/aula/node";
+import { pageEngine } from "aula-engine/test";
 
 /** The root bag of a test. */
-const tested = await nodeEngine();
+const tested = await pageEngine();
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
@@ -68,7 +68,7 @@ function capabilities(
 }
 
 test("check and timeline give the narrator's count of the spoken words", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   // The cues of the chapter: its heading and its paragraph, as the engine splits them.
   const heading = ["Spoken", "words."];
   const paragraph = Array.from({ length: 5 }, () => ["Node.js", "reads", "1,024", "GPU", "rows."]).flat();

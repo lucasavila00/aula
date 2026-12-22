@@ -16,10 +16,10 @@ import { check } from "../src/commands.ts";
 import project from "./fixtures/held-picture/index.ts";
 import { resolvedVideo } from "./test-inputs.ts";
 import { videoRun } from "@beff/aula";
-import { nodeEngine } from "@beff/aula/node";
+import { pageEngine } from "aula-engine/test";
 
 /** The root bag of a test. */
-const tested = await nodeEngine();
+const tested = await pageEngine();
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
@@ -29,7 +29,7 @@ const narrator = fakeNarrator(36_000);
 beforeAll(async () => {});
 
 test("the clock of a paragraph gives the start of each say from the narrator's word times", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   // The paragraph cue: the two says, as the engine splits them.
   const words = Array.from({ length: 2 }, () => ["Node.js", "reads", "1,024", "GPU", "rows."]).flat();
   const timed = await narrator.predict(words, {

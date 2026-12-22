@@ -9,7 +9,7 @@ use std::io::{self, BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, channel};
-use std::sync::{Arc, Barrier};
+use std::sync::Arc;
 use std::time::Duration;
 use std::{env, fs, process, thread};
 
@@ -149,50 +149,6 @@ fn an_answer_is_that_of_node() {
     assert_eq!(
         text(&url, "return failure('/loop')").as_deref(),
         Ok("TypeError | fetch failed | true |  | redirect count exceeded")
-    );
-}
-
-#[test]
-fn requests_run_at_the_same_time() {
-    // Each answer waits for the three requests.
-    let all = Barrier::new(3);
-    let url = serve(move |Got { line, .. }| {
-        all.wait();
-        format!("HTTP/1.1 200 OK\r\n\r\n{line}").into_bytes()
-    });
-    assert_eq!(
-        text(&url, "return (await Promise.all(['/a', '/b', '/c'].map((path) => get(path)))).map(text).join()").as_deref(),
-        Ok("GET /a HTTP/1.1,GET /b HTTP/1.1,GET /c HTTP/1.1")
-    );
-}
-
-#[test]
-fn a_failure_has_the_code_of_node() {
-    let closed = TcpListener::bind("127.0.0.1:0").and_then(|free| free.local_addr());
-    let closed = closed.expect("a free port");
-    assert_eq!(
-        text(&format!("http://{closed}"), "return failure('/')"),
-        Ok(format!(
-            "TypeError | fetch failed | true | ECONNREFUSED | connect ECONNREFUSED {closed}"
-        ))
-    );
-    // A label of a name has at most 63 characters: the system asks no server for this one.
-    let name = "a".repeat(64);
-    assert_eq!(
-        text(&format!("http://{name}"), "return failure('/')"),
-        Ok(format!("TypeError | fetch failed | true | ENOTFOUND | getaddrinfo ENOTFOUND {name}"))
-    );
-    let url = serve(|Got { line, .. }| {
-        if line.contains("/half") {
-            b"HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\nhalf".to_vec()
-        } else {
-            Vec::new()
-        }
-    });
-    let reset = "TypeError | fetch failed | true | ECONNRESET | read ECONNRESET";
-    assert_eq!(
-        text(&url, "return [await failure('/half'), await failure('/none')].join()"),
-        Ok(format!("{reset},{reset}"))
     );
 }
 

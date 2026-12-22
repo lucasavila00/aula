@@ -18,7 +18,7 @@ import {
   type TexCapability,
 } from "aula-engine";
 import type { HttpCapability, LogCapability } from "aula-engine/capability";
-import { packagedFiles, requireTex } from "aula-engine/node";
+import { diskFiles } from "aula-engine/test";
 import type { PhononCapability } from "aula-voice";
 import { assetCache, type FsCapability, hostedBytes, requirePhonon } from "aula-voice/node";
 
@@ -56,10 +56,10 @@ export function voiceBag(runStorage: RunStorage): VoiceBag {
   >({
     runStorage,
     assets: {
-      ...packagedFiles((url) => fs.readFile(url)),
+      ...diskFiles,
       hosted: (file) => hostedBytes(bag, ASSETS, null, file),
     },
-    tex: { sync: requireTex },
+    tex: importTex,
     fs: { ...fs, existsSync, statSync, readFileSync },
     http: (url, init) => fetch(url, init?.headers == null ? {} : { headers: init.headers }),
     log: {

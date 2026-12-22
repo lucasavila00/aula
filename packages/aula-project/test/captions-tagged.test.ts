@@ -20,7 +20,7 @@ import { videoBuild } from "../src/videos.ts";
 import { localProject } from "../src/workspace.ts";
 import { listedOf } from "./listed.ts";
 import { videoRun } from "@beff/aula";
-import { nodeEngine } from "@beff/aula/node";
+import { pageEngine } from "aula-engine/test";
 
 import { fakeClock } from "./clock.ts";
 
@@ -28,7 +28,7 @@ const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 // The taggers of the captions of pt-BR and es videos, from the data of their crate, in the engine
 // of the tests. Their scope lives as long as the file.
 const taggerData = new URL("../../../crates/aula-voice-g2p/data/", import.meta.url);
-const tested = await nodeEngine();
+const tested = await pageEngine();
 /** The root bag of the tests: the hosted files of the taggers come from the data of their crate. */
 const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
   ...tested,

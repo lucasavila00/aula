@@ -12,7 +12,7 @@
 //   of each extension that aula loads is an `Asset` (#1127)
 // - a Vitest run with the config of reference/kits.md of aula-method (`aulaFiles()`) makes `m.Rectangle(...)`,
 //   `m.MathTex("x^2")` and `m.Tex("hello")` from the packed package in a run that the test opens
-//   (`videoRun(await nodeEngine())`), and `@beff/aula` exports no load function. MathJax loads at the first
+//   (`videoRun(await pageEngine())`), and `@beff/aula` exports no load function. MathJax loads at the first
 //   formula: the test file with no formula does not load it
 // - the plugin `aulaFiles()` of `@beff/aula/node` makes the module of an imported file: its
 //   default export is an Asset (#1127)
@@ -298,10 +298,10 @@ writeFileSync(
   join(install, "kit.test.mjs"),
   `import { expect, test } from "vitest";
 import * as aula from "@beff/aula";
-import { nodeEngine } from "@beff/aula/node";
+import { pageEngine } from "aula-engine/test";
 ${MATHJAX}
 test("a shape and a formula, with no load call", async () => {
-await using run = await aula.videoRun(await nodeEngine());
+await using run = await aula.videoRun(await pageEngine());
 expect(Object.keys(aula).filter((name) => name.startsWith("load"))).toEqual([]);
 const { m } = aula;
 expect(m.Rectangle({ width: 1, height: 1 }).width).toBe(1);
@@ -317,10 +317,10 @@ writeFileSync(
   join(install, "no-formula.test.mjs"),
   `import { expect, test } from "vitest";
 import { m, videoRun } from "@beff/aula";
-import { nodeEngine } from "@beff/aula/node";
+import { pageEngine } from "aula-engine/test";
 ${MATHJAX}
 test("a test file with no formula does not load MathJax", async () => {
-await using run = await videoRun(await nodeEngine());
+await using run = await videoRun(await pageEngine());
 expect(m.Rectangle({ width: 1, height: 1 }).width).toBe(1);
 expect(mathjax()).toEqual([]);
 });

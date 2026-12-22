@@ -20,10 +20,10 @@ import {
 } from "../src/index.ts";
 import { narrationScript, stackFrames } from "aula-engine";
 import { resolvedVideo, lazy } from "./test-inputs.ts";
-import { nodeEngine } from "../src/node.ts";
+import { pageEngine } from "aula-engine/test";
 
 /** The root bag of the tests. */
-const tested = await nodeEngine();
+const tested = await pageEngine();
 
 /** The line of the call to `here`, in this file. */
 const here = (): number => stackFrames(tested, new Error("here"))[1]?.line ?? 0;
@@ -51,7 +51,7 @@ const project = async (chapter: AulaChapter, title: SayTimelineItem) =>
   );
 
 test("each cue has the text of each word for a text voice, and the first word of each sentence", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   const chapter = AulaChapter({
     id: "units",
     heading: say`Units`,
@@ -89,7 +89,7 @@ test("each cue has the text of each word for a text voice, and the first word of
 });
 
 test("a sentence over the limit is an error at the line of its say; a sentence at the limit is not", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   // The says have 22 words (SENTENCE_WORDS), then "Short." and 23 words.
   const sayLine = here() + 1;
   const tooLong = say`Short. Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word.`;
@@ -115,7 +115,7 @@ test("a sentence over the limit is an error at the line of its say; a sentence a
 });
 
 test("a word of the lexicon counts as its spoken words, and the error names it", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   // 21 written words; the lexicon reads "CPM" as "C P M": 22 + 1 spoken words.
   const chapter = AulaChapter({
     id: "lexicon",
@@ -145,7 +145,7 @@ test("a word of the lexicon counts as its spoken words, and the error names it",
 });
 
 test("a number counts as its words", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   // 19 words, and "250,000" is four more: "two hundred fifty thousand".
   const chapter = AulaChapter({
     id: "numbers",
@@ -163,7 +163,7 @@ test("a number counts as its words", async () => {
 });
 
 test("a title with a sentence over the limit is an error at the line of its say", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   // SENTENCE_WORDS + 1 words.
   const titleLine = here() + 1;
   const title = say`Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word.`;

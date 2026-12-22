@@ -17,10 +17,10 @@ import { check, timeline } from "../src/commands.ts";
 import long from "./fixtures/long-paragraph/index.ts";
 import { theme } from "./fixtures/errors/theme.ts";
 import { lazy, resolvedVideo } from "./test-inputs.ts";
-import { nodeEngine } from "@beff/aula/node";
+import { pageEngine } from "aula-engine/test";
 
 /** The root bag of a test. */
-const tested = await nodeEngine();
+const tested = await pageEngine();
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const FILE = "packages/aula-cli/test/fixtures/long-paragraph/long.ts";
@@ -59,7 +59,7 @@ const LIMIT = {
 };
 
 test("check: the long paragraph is an error at its line", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   const out: string[] = [];
   expect(await check(capabilities(out), ROOT, ROOT, await resolvedVideo(long), [], true, [])).toBe(false);
   // The one error of the paragraph: not also "no spoken words".
@@ -71,7 +71,7 @@ test("check: the long paragraph is an error at its line", async () => {
 });
 
 test("timeline: the long paragraph is its one error", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   const out: string[] = [];
   expect(await timeline(capabilities(out), ROOT, ROOT, await resolvedVideo(long), [], true)).toBe(false);
   const model: unknown = JSON.parse(out.join(""));
@@ -107,7 +107,7 @@ async function codesOfSay(count: number): Promise<(string | undefined | null)[]>
 }
 
 test("a paragraph of 4 096 tokens is read; one more token is the error", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   expect(await codesOfSay(4096)).not.toContain("limit-narration-text");
   expect(await codesOfSay(4097)).toEqual(["limit-narration-text"]);
 });

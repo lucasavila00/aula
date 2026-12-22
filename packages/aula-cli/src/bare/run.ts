@@ -2,9 +2,9 @@
 // its files and its exit code. It runs in a bare V8 context: scripts/build-bare.ts bundles it with no
 // import of Node.
 //
-// It is an entry, as cli.ts is: it makes the bag of the run from what the host gives, and runs the
+// It is an entry: it makes the bag of the run from what the host gives, and runs the
 // same code (program.ts). The bundler is the browser build of esbuild-wasm, and the tasks of the worker
-// pool run in this isolate (`isolateThread`).
+// pool run in this isolate (`isolateWorkers`).
 
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -23,13 +23,12 @@ import {
   type TexCapability,
 } from "aula-engine";
 import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
-import { packagedFiles } from "aula-engine/node";
-import { type NarratorCapability, type Narrators, type PhononCapability, voiceNarrator } from "aula-voice";
-import * as cueTask from "aula-voice/cue-task";
-import { assetCache, CUE_TASK, type FsCapability, hostedBytes, hostedFiles } from "aula-voice/node";
+import { diskFiles } from "aula-engine/test";
+import { type NarratorCapability, type Narrators, type PhononCapability } from "aula-voice";
+import { assetCache, type FsCapability, hostedBytes, hostedFiles } from "aula-voice/node";
 
 import { commandLine, type Args, type CommandName } from "../args.ts";
-import { pooledNarrators } from "../aula-voice.ts";
+import { keptNarrators } from "../aula-voice.ts";
 import type {
   DrawCapability,
   EnvCapability,
@@ -37,7 +36,6 @@ import type {
   HostedFilesCapability,
   ListenCapability,
   RepositoryModulesCapability,
-  ThreadCapability,
   WatchCapability,
 } from "../capabilities.ts";
 import { getCloud } from "../cloud.ts";
@@ -48,7 +46,6 @@ import { repositoryOf } from "../run.ts";
 import { hostHttp } from "./host-http.ts";
 import { hostFs } from "./host-fs.ts";
 import type { Host } from "./host.ts";
-import { isolateThread } from "./isolate-thread.ts";
 
 /** The scheme of the modules of `@beff/aula` and `@beff/aula-method` for the videos. */
 const PROVIDED = "aula-provided:";
@@ -73,11 +70,7 @@ type HostCapability =
   | RepositoryModulesCapability
   | RunStorageCapability
   | TexCapability
-  | ThreadCapability
   | WatchCapability;
-
-/** The modules of the tasks of the pool: they are in this bundle. */
-const TASKS: Readonly<Record<string, Record<string, unknown>>> = { [CUE_TASK.href]: { ...cueTask } };
 
 /** The text of a module that gives the exports `names` of the provided package `name`. The entry
  * exports `provided`, so the videos and the commands have one engine. */
@@ -97,20 +90,24 @@ async function stopped(ended: Promise<void>): Promise<never> {
 
 /** Runs `aula <args>` on `host`: the exit code. */
 export async function run(args: readonly string[], host: Host, provided: Provided): Promise<number> {
-  const { cwd, home, temp, cores, terminal, variables, freeMemory } = host.env;
+  const { cwd, home, temp, terminal, variables } = host.env;
   using output = runLog(host.stdout, host.stderr, terminal);
   await using runStorage = memoryStorage();
   const fs = hostFs(host.fs, (bytes) => void crypto.getRandomValues(bytes));
   const http = hostHttp(host);
   const cache = assetCache(variables, home);
-  const own = packagedFiles((url) => fs.readFile(url));
+  /** The files of aula's packages, and their compiled modules. */
+  const own: Pick<Assets, "packaged" | "wasm"> = {
+    packaged: (url) => fs.readFile(new URL(url.href)),
+    wasm: async (url) => WebAssembly.compile(await fs.readFile(new URL(url.href))),
+  };
   const source = (url: string): string => {
     if (!url.startsWith(PROVIDED)) return fs.readFileSync(fileURLToPath(url), "utf8");
     const name = url.slice(PROVIDED.length);
     return providedModule(name, Object.keys(provided[name] ?? fault(`aula provides no ${name}`, "report it")));
   };
-  const getPooledNarratorsMemoized = (): Narrators =>
-    once(capabilities, "pooledNarrators", () => pooledNarrators(capabilities, cache, path.join(cache, "cues")));
+  const getNarratorsMemoized = (): Narrators =>
+    once(capabilities, "narrators", () => keptNarrators(capabilities, cache, path.join(cache, "cues")));
 
   const capabilities: Capabilities<HostCapability> = Capabilities.create<HostCapability>({
     runStorage,
@@ -143,12 +140,12 @@ export async function run(args: readonly string[], host: Host, provided: Provide
     watch: host.watch,
     phonon: async () => {
       const runtime = await import("phonon-tts/raw");
-      // scripts/build-bare.ts puts the file of the build of `requirePhonon` (aula-voice) here.
+      // scripts/build-bare.ts puts the one-thread build here.
       await runtime.default({ module_or_path: await own.wasm(new URL("phonon_tts_simd_bg.wasm", import.meta.url)) });
       return runtime;
     },
     ffmpeg: host.ffmpeg,
-    tex: { async: importTex },
+    tex: importTex,
     repositoryModules: {
       folder: temp,
       provided: Object.fromEntries(Object.keys(provided).map((name) => [name, `${PROVIDED}${name}`])),
@@ -162,30 +159,17 @@ export async function run(args: readonly string[], host: Host, provided: Provide
     clock: {
       now: () => performance.now(),
       wall: () => Date.now(),
-      timeout: () => fault("no command of this aula has a time limit", "report it"),
-      // The workers run in this isolate: they go on at each `await`.
-      pause: () => Promise.resolve(),
       after: (seconds, then) => {
         const timeout = setTimeout(then, seconds * 1000);
         return { [Symbol.dispose]: () => clearTimeout(timeout) };
       },
     },
-    env: { variables, temp, cores, freeMemory },
+    env: { variables, temp },
     narrator: {
-      of: (voice, language) => getPooledNarratorsMemoized().of(voice, language),
-      files: (voice, language) => getPooledNarratorsMemoized().files(voice, language),
+      of: (voice, language) => getNarratorsMemoized().of(voice, language),
+      files: (voice, language) => getNarratorsMemoized().files(voice, language),
     },
-    thread: () => isolateThread(worker, async (url) => TASKS[url] ?? fault(`no task module ${url}`, "report it")),
   });
-  /** The bag of the tasks: a worker narrates itself, not on the pool. */
-  const worker: Capabilities<HostCapability> = {
-    ...capabilities,
-    narrator: {
-      of: (voice, language) => voiceNarrator(worker, voice, language),
-      files: (voice, language) => getPooledNarratorsMemoized().files(voice, language),
-    },
-  };
-
   const start = async (command: CommandName, given: Args): Promise<number> => {
     // `install` puts the three aula packages at one version: it runs on any versions.
     if (command === "install") {

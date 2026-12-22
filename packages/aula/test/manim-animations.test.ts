@@ -6,10 +6,10 @@ import { AulaThumbnail, AulaVideo, m, renderChapter, say, videoRun } from "../sr
 import { renderScene } from "../src/chapter-run.ts";
 import { estimateNarration, narrationScript } from "aula-engine";
 import { resolvedVideo } from "./test-inputs.ts";
-import { nodeEngine } from "../src/node.ts";
+import { pageEngine } from "aula-engine/test";
 
 /** The root bag of the tests. */
-const tested = await nodeEngine();
+const tested = await pageEngine();
 
 const theme: m.ThemePart = {
   picture: {
@@ -51,7 +51,7 @@ const fix = (x: number): string => (Math.abs(x) < 5e-3 ? 0 : x).toFixed(2);
 const at = (p: m.Point): string => `[${fix(p[0])}, ${fix(p[1])}]`;
 
 test("each new animation has Manim CE's default run time", async () => {
-  await using _opened = await videoRun(await nodeEngine());
+  await using _opened = await videoRun(await pageEngine());
   const lines = await run((s, log) => {
     const row = (name: string, make: () => m.Animation): void => {
       const start = s.time;
@@ -96,7 +96,7 @@ test("each new animation has Manim CE's default run time", async () => {
 });
 
 test("the ApplyMethod family morphs into a target that it makes when it begins", async () => {
-  await using _opened = await videoRun(await nodeEngine());
+  await using _opened = await videoRun(await pageEngine());
   const lines = await run((s, log) => {
     const box = m.Square({ sideLength: 1 });
     s.add(box);
@@ -157,7 +157,7 @@ test("the ApplyMethod family morphs into a target that it makes when it begins",
 });
 
 test("ApplyComplexFunction moves the points in straight lines, as Manim CE 0.22.1 does (#328)", async () => {
-  await using _opened = await videoRun(await nodeEngine());
+  await using _opened = await videoRun(await pageEngine());
   const lines = await run((s, log) => {
     const box = m.Square({ sideLength: 2, color: m.WHITE });
     const probe = m.Dot();
@@ -177,7 +177,7 @@ test("ApplyComplexFunction moves the points in straight lines, as Manim CE 0.22.
 });
 
 test("movement, rotation, numbers and updater animations end where Manim CE ends", async () => {
-  await using _opened = await videoRun(await nodeEngine());
+  await using _opened = await videoRun(await pageEngine());
   const lines = await run((s, log) => {
     const dot = m.Dot();
     s.play(m.MoveAlongPath(dot, m.Line([0, 0], [3, 1])));
@@ -228,7 +228,7 @@ test("movement, rotation, numbers and updater animations end where Manim CE ends
 });
 
 test("UntypeWithCursor leaves the cursor on the stage, as Manim CE does (#329)", async () => {
-  await using _opened = await videoRun(await nodeEngine());
+  await using _opened = await videoRun(await pageEngine());
   const lines = await run((s, log) => {
     const text = m.Text("II", { color: m.WHITE });
     const cursor = m.Rectangle({ width: 0.05, height: 0.4, color: m.WHITE });
@@ -244,7 +244,7 @@ test("UntypeWithCursor leaves the cursor on the stage, as Manim CE does (#329)",
 });
 
 test("creation and text animations show the parts as in Manim CE", async () => {
-  await using _opened = await videoRun(await nodeEngine());
+  await using _opened = await videoRun(await pageEngine());
   const lines = await run((s, log) => {
     const word = m.Text("abc");
     const anim = m.AddTextLetterByLetter(word, { timePerChar: 0.5 });
@@ -297,7 +297,7 @@ test("creation and text animations show the parts as in Manim CE", async () => {
 });
 
 test("updaters: always, fAlways, alwaysShift, alwaysRotate, turnAnimationIntoUpdater and TracedPath", async () => {
-  await using _opened = await videoRun(await nodeEngine());
+  await using _opened = await videoRun(await pageEngine());
   const lines = await run((s, log) => {
     const dot = m.Dot();
     const label = m.Text("x", { fontSize: 24 });
@@ -349,7 +349,7 @@ test("updaters: always, fAlways, alwaysShift, alwaysRotate, turnAnimationIntoUpd
 });
 
 test("cycleAnimation wraps to the start on the frame where the cycle ends, as in Manim CE (#330)", async () => {
-  await using _opened = await videoRun(await nodeEngine());
+  await using _opened = await videoRun(await pageEngine());
   const xs: number[] = [];
   renderScene((s) => {
     const square = m.Square({ sideLength: 1, color: m.WHITE });
@@ -370,7 +370,7 @@ test("cycleAnimation wraps to the start on the frame where the cycle ends, as in
 });
 
 test("Animation options and members: name, remover, introducer, rate functions, run time", async () => {
-  await using _opened = await videoRun(await nodeEngine());
+  await using _opened = await videoRun(await pageEngine());
   const box = m.Square();
   const a = m.FadeIn(box, { name: "in", runTime: 2 });
   const b = m.Uncreate(box);
@@ -430,7 +430,7 @@ test("Animation options and members: name, remover, introducer, rate functions, 
 });
 
 test("an animation that you write: extend m.Animation or m.TransformAnimation", async () => {
-  await using _opened = await videoRun(await nodeEngine());
+  await using _opened = await videoRun(await pageEngine());
   class Spin extends m.Animation {
     override interpolateMobject(alpha: number): void {
       const start = this.startingMobject;
@@ -462,7 +462,7 @@ test("an animation that you write: extend m.Animation or m.TransformAnimation", 
 });
 
 test("errors name the animation", async () => {
-  await using _opened = await videoRun(await nodeEngine());
+  await using _opened = await videoRun(await pageEngine());
   const box = m.Square();
   expect(() => m.ApplyMethod((v: m.Point): m.Mobject => box.shift(v), m.UP)).toThrowErrorMatchingInlineSnapshot(
     `[AulaError: ApplyMethod: method must be a method of a Mobject, such as mob.shift]`,
@@ -502,7 +502,7 @@ function offFrames(got: number[][], xs: number[]): string[] {
 }
 
 test("FadeTransformPieces follows its rate function, as Manim CE 0.22.1 does (#430)", async () => {
-  await using _opened = await videoRun(await nodeEngine());
+  await using _opened = await videoRun(await pageEngine());
   // Two squares fade into two circles. Manim's FadeTransformPieces is one transform: its
   // rate applies once to all the parts. The centre of the first square is 3 * rate(alpha),
   // and the second is 2 units to the right of it. Manim is not installed here: the values
@@ -532,7 +532,7 @@ test("FadeTransformPieces follows its rate function, as Manim CE 0.22.1 does (#4
 });
 
 test("Create and Uncreate half way keep Manim's curve of no length at the curve start", async () => {
-  await using _opened = await videoRun(await nodeEngine());
+  await using _opened = await videoRun(await pageEngine());
   // Manim's pointwise_become_partial keeps the curves from floor(a·n) to floor(b·n): a square
   // half drawn has three curves, the third one a point at the corner (-1, -1).
   for (const make of [m.Create, m.Uncreate]) {

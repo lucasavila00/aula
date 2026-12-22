@@ -1,10 +1,9 @@
 //! The plan of `aula install` (#1758): the lockfile of the package manager, the `tsconfig.json` of
-//! a new folder, and the links of the skills of `@beff/aula-method`. It reads through the engine's
-//! `files` import (`Files`) and writes nothing: the TypeScript side applies each effect.
+//! a new folder, and the links of the skills of `@beff/aula-method`. It reads through `Files` and
+//! writes nothing.
 //!
-//! It is a separate crate because the plan is logic, not I/O: TypeScript keeps the child process
-//! of a package manager and the file changes (`effects.ts`), and the engine gives the plan as
-//! `install-packages` and `install-skills`.
+//! It is a separate crate because the plan is logic, not I/O: the aula program (`crates/aula-cli`)
+//! has the child process of the package manager and the changes of the files.
 
 use aula_diagnostic::Diagnostic;
 
@@ -45,7 +44,7 @@ const TSCONFIG: &str = concat!(
 /// The code of an error of an install step.
 const CODE: &str = "install-failed";
 
-/// The kind of a path, as the `files` import's `kind` gives it (lstat: a link is not followed).
+/// The kind of a path, of `Files` (lstat: a link is not followed).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PathKind {
     /// A regular file.
@@ -58,7 +57,7 @@ pub enum PathKind {
     Nothing,
 }
 
-/// The reads of the `files` import that the plan uses: the kind of a path and the entries of a
+/// The reads of the plan: the kind of a path and the entries of a
 /// folder.
 pub trait Files {
     /// The kind of `path` (lstat: a link is not followed).

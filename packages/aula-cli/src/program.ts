@@ -17,7 +17,6 @@ import {
   Problems,
   type RunStorageCapability,
   settled,
-  type StepResult,
   type TexCapability,
 } from "aula-engine";
 import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
@@ -125,9 +124,15 @@ async function startVoice(
   await settled(capabilities.narrator.files(site.defaultVoice(declared.right.language), declared.right.language));
 }
 
+/** What the host gives of `aula install`: the lines to print, and the errors of the steps that failed. */
+export interface Installed {
+  readonly lines: readonly string[];
+  readonly failed: readonly Diagnostic[];
+}
+
 /** Prints each step of `aula install` that was done (or would be done, in a dry run), and throws an error
  * for each step that failed: the exit code. */
-export function printInstall(capabilities: Capabilities<LogCapability>, { lines, failed }: StepResult): number {
+export function printInstall(capabilities: Capabilities<LogCapability>, { lines, failed }: Installed): number {
   for (const line of lines) capabilities.log.out(line);
   if (failed.length > 0) throw new Problems([...failed]);
   return 0;

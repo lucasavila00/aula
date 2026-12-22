@@ -23,10 +23,10 @@ import {
 import { estimateNarration, narrationScript } from "aula-engine";
 import { EN, resolvedVideo, lazy } from "./test-inputs.ts";
 import type { ResolvedVideo } from "../src/video.ts";
-import { nodeEngine } from "../src/node.ts";
+import { pageEngine } from "aula-engine/test";
 
 /** The root bag of the tests. */
-const tested = await nodeEngine();
+const tested = await pageEngine();
 
 const LINE = Number(new Error().stack?.match(/rules\.test\.ts:(\d+)/)?.[1]);
 
@@ -89,7 +89,7 @@ const lines = (
 ) => found.map((d) => `${d.severity} ${String(d.code)} ${String((d.location?.line ?? 0) - LINE)}: ${d.message}`);
 
 test("aula check calls play after each animation, paragraph after its last move and chapter at its end", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   // The card's plays come first: the heading and its number, then the move of the chapter.
   const found = lines(checkChapter(await video({ "every-hook": every }), 1, {}).diagnostics);
   expect(found.filter((f) => !f.includes("play"))).toEqual([
@@ -100,7 +100,7 @@ test("aula check calls play after each animation, paragraph after its last move 
 });
 
 test("the clock calls timedMove for each move and timedChapter for the chapter", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   const project = await video({ "every-hook": every });
   const text = readChapter(project, 1, {}).value;
   if (text == null) throw new Error("the chapter did not read");
@@ -112,7 +112,7 @@ test("the clock calls timedMove for each move and timedChapter for the chapter",
 });
 
 test("a rule gives its severity; a finding at one place with one message is one finding", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   const twice: Rule = {
     summary: "A rule reports a finding.",
     severity: "error",
@@ -129,7 +129,7 @@ test("a rule gives its severity; a finding at one place with one message is one 
 });
 
 test("a hook that throws is an error at the line of the hook, and the other rules run", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   const throws: Rule = {
     summary: "A rule reports a finding.",
     options: {},
@@ -145,7 +145,7 @@ test("a hook that throws is an error at the line of the hook, and the other rule
 });
 
 test("the options of a rule go to create", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   const sized: Rule<{ least: number }> = {
     summary: "A rule reports a finding.",
     options: { least: 100 },
@@ -161,7 +161,7 @@ test("the options of a rule go to create", async () => {
 });
 
 test("the series hook gets the videos of the folder", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   const place = { file: "index.ts", line: 1, col: 1 };
   const counted: Rule = {
     summary: "A rule reports a finding.",
@@ -176,7 +176,7 @@ test("the series hook gets the videos of the folder", async () => {
 });
 
 test("the options of a rule come from its language defaults, then its defaults", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   const language: Rule<{ words: number }> = {
     summary: "A rule reports a finding.",
     options: { words: 45 },
@@ -232,7 +232,7 @@ function severityVideo(severity: "off" | "warn" | "error"): ReturnType<typeof Au
 }
 
 test('a rule with severity "off" gives no finding; "warn" and "error" do', async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   const expected = [
     { severity: "off", findings: [] },
     { severity: "warn", findings: [["warning", "probed", "fired"]] },

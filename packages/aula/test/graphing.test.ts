@@ -2,14 +2,14 @@
 import { expect, test } from "vitest";
 
 import { m, videoRun } from "../src/index.ts";
-import { nodeEngine } from "../src/node.ts";
+import { pageEngine } from "aula-engine/test";
 
 const r = (v: number): number => Math.round(v * 1000) / 1000;
 const rp = (p: readonly number[]): number[] => p.map(r);
 const fixed = (v: number): string => (Math.abs(v) < 5e-4 ? 0 : v).toFixed(3);
 
 test("NumberLine: scales, ticks, numbers, labels and a tip shape", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   const line = m.NumberLine({ xRange: [0, 4, 1], length: 4, includeTip: true, tipShape: m.StealthTip });
   const log = m.NumberLine({ xRange: [0, 3, 1], length: 3, scaling: m.LogBase(), includeNumbers: true });
   line.addNumbers([1, 2]).addLabels({ 3: "x" });
@@ -51,7 +51,7 @@ test("NumberLine: scales, ticks, numbers, labels and a tip shape", async () => {
 });
 
 test("planes: grid lines, complex numbers, polar labels and smooth maps", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   const plane = m.NumberPlane({ xRange: [-2, 2, 1], yRange: [-2, 2, 1], xLength: 4, yLength: 4 });
   const complex = m.ComplexPlane({ xRange: [-2, 2, 1], yRange: [-2, 2, 1], xLength: 4, yLength: 4 });
   const polar = m.PolarPlane({ radiusMax: 2, size: 4 }).addCoordinates();
@@ -93,7 +93,7 @@ test("planes: grid lines, complex numbers, polar labels and smooth maps", async 
 });
 
 test("Axes: plots, colour scales, areas, Riemann rectangles and line graphs", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   const axes = m.Axes({ xRange: [0, 4, 1], yRange: [0, 16, 4], xLength: 4, yLength: 4 });
   const graph = axes.plot((x) => x * x, { colorscale: [m.BLUE, m.RED] });
   const area = axes.getArea(graph, { xRange: [0, 2] });
@@ -127,7 +127,7 @@ test("Axes: plots, colour scales, areas, Riemann rectangles and line graphs", as
 });
 
 test("Axes: each line stops at the base of its tip, as in Manim (#285)", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   const axes = m.Axes({ xRange: [-2, 2, 1], yRange: [-2, 2, 1], axisConfig: { color: m.WHITE } });
   const leaves = axes.familyMembersWithPoints().map((leaf) => {
     const ps = leaf.getPoints();
@@ -155,7 +155,7 @@ test("Axes: each line stops at the base of its tip, as in Manim (#285)", async (
 });
 
 test("BarChart and SampleSpace", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   const chart = m.BarChart([1, 3, 2], { barNames: ["a", "b", "c"], yRange: [0, 4, 1] });
   const before = chart.bars.submobjects.map((b) => r(b.height));
   chart.changeBarValues([2, 2, 2]);
@@ -182,7 +182,7 @@ test("BarChart and SampleSpace", async () => {
 });
 
 test("Graph and DiGraph: layouts and edges", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   const g = m.Graph(
     [1, 2, 3, 4],
     [
@@ -221,7 +221,7 @@ test("Graph and DiGraph: layouts and edges", async () => {
 });
 
 test("ArrowVectorField: arrows and colours of a field", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   const field = m.ArrowVectorField(([x, y]) => [-y, x], { xRange: [-1, 1, 1], yRange: [-1, 1, 1] });
   const single = m.ArrowVectorField(([x]) => [x, 0], { xRange: [-1, 1], yRange: [0, 0], color: m.RED });
   const zero = field.getVector([0, 0]);
@@ -251,7 +251,7 @@ test("ArrowVectorField: arrows and colours of a field", async () => {
 });
 
 test("VectorField: nudge and movement", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   const field = m.VectorField(() => [1, 0]);
   const dot = m.Dot();
   field.nudge(dot, 2, 4);
@@ -274,7 +274,7 @@ test("VectorField: nudge and movement", async () => {
 });
 
 test("StreamLines: lines, flow and its end", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   const lines = m.StreamLines(([x, y]) => [-y, x], {
     xRange: [-1, 1, 1],
     yRange: [-1, 1, 1],
@@ -322,14 +322,14 @@ test("StreamLines: lines, flow and its end", async () => {
 // Manim's camera draws each point as a square of `strokeWidth` pixels of the frame: 4 of the 854
 // pixels of the width for a default `Point` (#319).
 test("a Point is a square of its stroke width in pixels", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   const point = m.Point([1, 0], { color: m.WHITE });
   expect(r((point.width * 854) / m.FRAME_WIDTH)).toBe(4);
   expect(r((point.height * 854) / m.FRAME_WIDTH)).toBe(4);
 });
 
 test("point clouds: points, colours and Point", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   const cloud = m.PMobject({ strokeWidth: 4 }).addPoints(
     [
       [0, 0],
@@ -386,7 +386,7 @@ test("point clouds: points, colours and Point", async () => {
 });
 
 test("ManimBanner: the logo, create and expand", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   const banner = m.ManimBanner();
   const width = banner.width;
   const create = banner.create();

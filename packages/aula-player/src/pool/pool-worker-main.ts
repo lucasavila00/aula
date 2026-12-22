@@ -3,7 +3,7 @@
 // of `@beff/aula` with the entry chunk `aula`, which the workspace's bundles import.
 //
 // It runs the task modules of the player (`TaskModules`): the cues of the narration (cue-task.ts of
-// aula-voice, the module of the CLI's pool), the build (build-task.ts) and the frames
+// aula-voice), the build (build-task.ts) and the frames
 // (render-task.ts). Each task gets the narrators of this worker: aula-voice and each Phonon voice,
 // each loaded on its first cue from the files that the page downloaded (`hostedFileName`). The worker of
 // the module `cue-threads` runs Phonon's thread build; the others its one-thread build. The page
@@ -194,11 +194,6 @@ const capabilities: Capabilities<BuildTaskIo | CloudCuesCapability | NarratorCap
     clock: {
       now: () => performance.now(),
       wall: () => Date.now(),
-      timeout: (seconds) => AbortSignal.timeout(Math.ceil(seconds * 1000)),
-      pause: () =>
-        new Promise<void>((done) => {
-          setTimeout(done, 0);
-        }),
       after: (seconds, then) => {
         const id = setTimeout(then, seconds * 1000);
         return {
@@ -208,7 +203,7 @@ const capabilities: Capabilities<BuildTaskIo | CloudCuesCapability | NarratorCap
         };
       },
     },
-    tex: { async: importTex },
+    tex: importTex,
     voice: {
       speak: async (cue, voice) => voiceOf(await whenOpened()).speak(cue, voice),
       workers: (provider) => {

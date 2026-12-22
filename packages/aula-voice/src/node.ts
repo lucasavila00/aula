@@ -5,18 +5,13 @@
 //   `assets.hosted` of each Node entry. With `cloud` (the `cloud` field of the root's aula.json),
 //   each file comes from that aula-cloud install, at the same key.
 // - The token path of `aula tokens` (`tokenBatches` of the engine).
-// - `requirePhonon`: the `phonon` of each Node entry, the one-thread build of the Phonon runtime.
 // - The checks of the files of a voice (`checkVoiceFiles`): `aula` reports a file that cannot be had
 //   as `voice-download`.
-// - The cue task (cue-task.ts, `CUE_TASK`): one cue on a worker of aula's worker pool, with the
-//   narrator of that worker.
 // - The kept cue times (`getCueTimeMemoized`): the result of timing a cue, a file in
 //   `<cache>/cues/`, kept between runs of one build of aula (`getCueBuildMemoized`).
 
 import type { existsSync, readFileSync, statSync } from "node:fs";
 import type * as fsPromises from "node:fs/promises";
-import { readFile } from "node:fs/promises";
-import { createRequire } from "node:module";
 import path from "node:path";
 
 import type { Capabilities, Capability } from "@beff/diy";
@@ -41,7 +36,6 @@ import type { HttpCapability } from "aula-engine/capability";
 
 import type { SpeechTiming } from "./aula-voice.ts";
 import { cueKeyOf, type TextCue, type VoiceDownload } from "./narrator.ts";
-import type { PhononRuntime } from "./phonon.ts";
 
 export type { Narrator, Narrators } from "./narrator.ts";
 
@@ -252,15 +246,6 @@ export function textTokens(
   };
 }
 
-/** The runtime of the Phonon voices in Node: the one-thread build with SIMD (no Relaxed SIMD: it
- * can give other bits on another CPU). Each Node entry gives it as `phonon`. */
-export async function requirePhonon(): Promise<PhononRuntime> {
-  const runtime = await import("phonon-tts/raw");
-  const wasm = createRequire(import.meta.url).resolve("phonon-tts/wasm/phonon_tts_simd_bg.wasm");
-  await runtime.default({ module_or_path: await readFile(wasm) });
-  return runtime;
-}
-
 /** The pinned file `pinned` in the asset cache `cache`, kept in `runStorage`: a file at its place
  * is there with no read (it got its place only after its SHA-256 was checked), and a missing file
  * is downloaded. A Left is the file that could not be had. */
@@ -298,10 +283,6 @@ export async function checkVoiceFiles(
   }
   return { _tag: "Right", right: undefined };
 }
-
-/** The module of the cue task (cue-task.ts) for aula's worker pool: the source in a checkout, the
- * compiled file next to the chunk of this module in the CLI's bundle. */
-export const CUE_TASK = new URL(import.meta.url.endsWith(".ts") ? "cue-task.ts" : "cue-task.js", import.meta.url);
 
 /** What the kept cue times use: aula's files (the build) and the values of the run. The file cache
  * of the cues is read and written by the engine, with the `fs` of the bag when it has one. */

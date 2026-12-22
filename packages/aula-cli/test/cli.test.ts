@@ -11,10 +11,10 @@ import { describe, expect, test } from "vitest";
 import { theme } from "./fixtures/errors/theme.ts";
 import { lazy, resolvedVideo } from "./test-inputs.ts";
 import { AULA } from "./program.ts";
-import { nodeEngine } from "@beff/aula/node";
+import { pageEngine } from "aula-engine/test";
 
 /** The root bag of the tests. */
-const tested = await nodeEngine();
+const tested = await pageEngine();
 
 /** Expects that a file argument is refused with one `wrong-argument` diagnostic. */
 const wrongArgument = (message: string, hint: string) =>
@@ -26,7 +26,7 @@ const exportPath = (cwd: string, out: string): string =>
 
 describe("aula CLI", () => {
   test("export file paths accept good endings and reject bad endings", async () => {
-    await using _run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await pageEngine());
     expect(exportPath("/work", "out/video.mp4")).toBe("/work/out/video.mp4");
     expect(exportPath("/work", "/abs/clip.mp4")).toBe("/abs/clip.mp4");
     expect(() => exportPath("/work", "out/video.mov")).toThrow(
@@ -36,7 +36,7 @@ describe("aula CLI", () => {
   });
 
   test("a project: its id and its chapter names", async () => {
-    await using _run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await pageEngine());
     const chapter = AulaChapter({
       id: "who-absorbs-the-loss",
       heading: say`Who absorbs the loss?`,
@@ -61,7 +61,7 @@ describe("aula CLI", () => {
     "--repository from another folder: the sources of a paragraph are paths from the repository, not from the working directory",
     { timeout: 60_000, tags: "program" },
     async () => {
-      await using _run = await videoRun(await nodeEngine());
+      await using _run = await videoRun(await pageEngine());
       // The sources of the bank fixture are paths from fixtures/; the command runs at the top of the checkout.
       const argv = ["check", "1", "--video", "bank-funding-and-solvency", "--json"];
       const ran = spawnSync(AULA, [...argv, "--repository", "fixtures"], {
@@ -79,7 +79,7 @@ describe("aula CLI", () => {
     "another version of @beff/aula stops each command with version-mismatch; --version still prints",
     { timeout: 60_000, tags: "program" },
     async () => {
-      await using _run = await videoRun(await nodeEngine());
+      await using _run = await videoRun(await pageEngine());
       await using temp = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-mismatch-"));
       const folder = path.join(temp.path, "node_modules", "@beff", "aula");
       await fs.mkdir(folder, { recursive: true });
@@ -112,7 +112,7 @@ describe("aula CLI", () => {
     "a closed output pipe does not stop a command: it runs to the end, with no error",
     { timeout: 60_000, tags: "program" },
     async () => {
-      await using _run = await videoRun(await nodeEngine());
+      await using _run = await videoRun(await pageEngine());
       // As `aula timeline --video first-video | head -0` in fixtures: the reader closes stdout before the first line.
       const child = spawn(AULA, ["timeline", "--video", "first-video"], {
         cwd: fileURLToPath(new URL("../../../fixtures", import.meta.url)),

@@ -7,10 +7,10 @@ import { Model } from "phonon-tts/raw";
 
 import { oneThreadRuntime, type ThreadBuild, threadRuntime } from "../../src/pool/phonon-runtime.ts";
 import { PHONON_WASM, sharedModule } from "../../src/pool/phonon-wasm.ts";
-import { nodeEngine } from "@beff/aula/node";
+import { pageEngine } from "aula-engine/test";
 
 /** The root bag of a test. */
-const tested = await nodeEngine();
+const tested = await pageEngine();
 
 /** The bag of a test with the Phonon runtime `phonon`: each hosted file is one byte. */
 const bagWith = (phonon: () => Promise<PhononRuntime>, runStorage: ReturnType<typeof memoryStorage>) => ({

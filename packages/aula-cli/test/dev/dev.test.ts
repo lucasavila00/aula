@@ -34,14 +34,14 @@ import { stillClock } from "../fixtures/clock.ts";
 import { lineLog, testFs } from "../fixtures/capabilities.ts";
 import { THUMBNAIL_MODULE } from "../fixtures/thumbnail-module.ts";
 import { buildSite } from "../../src/build.ts";
-import { nodeListen } from "../../src/dev/node-listen.ts";
+import { nodeListen } from "../fixtures/node-listen.ts";
 import { serve } from "../../src/dev/server.ts";
 import { videoRun } from "@beff/aula";
-import { nodeEngine } from "@beff/aula/node";
-import { nodeModules } from "../../src/node-modules.ts";
+import { pageEngine } from "aula-engine/test";
+import { nodeModules } from "../fixtures/node-modules.ts";
 
 /** The root bag of a test. */
-const tested = await nodeEngine();
+const tested = await pageEngine();
 
 /** The engine of the tests, its catalog and the English aula voice's weight file. */
 const catalogNow = () => getEngine(tested).site.catalog();
@@ -123,7 +123,7 @@ async function writeRepository(repository: string, entry: string): Promise<void>
 
 describe("aula dev", () => {
   test("a URL path is the candidates of a file of the site: a folder is its index.html", async () => {
-    await using _run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await pageEngine());
     const { site: engineSite } = getEngine(tested);
     expect(engineSite.urlFiles("/")).toEqual(["index.html"]);
     expect(engineSite.urlFiles("/demo/")).toEqual(["demo/index.html"]);
@@ -135,7 +135,7 @@ describe("aula dev", () => {
   });
 
   test("openHost maps all-interfaces binds to a loopback URL host", async () => {
-    await using _run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await pageEngine());
     const { site: engineSite } = getEngine(tested);
     expect(engineSite.openHost("127.0.0.1")).toBe("127.0.0.1");
     expect(engineSite.openHost("0.0.0.0")).toBe("127.0.0.1");
@@ -146,7 +146,7 @@ describe("aula dev", () => {
   });
 
   test("serves the files of the site: the pages, the site list and the bundle of each video, and 404 for each other path", async () => {
-    await using _run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await pageEngine());
     await using repositoryFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-dev-"));
     const repository = repositoryFolder.path;
     await fs.mkdir(path.join(repository, "01-demo", "pictures"), { recursive: true });
@@ -289,7 +289,7 @@ describe("aula dev", () => {
   });
 
   test("listens on --host and prints a loopback URL when binding 0.0.0.0", async () => {
-    await using _run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await pageEngine());
     await using repositoryFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-dev-host-"));
     const repository = repositoryFolder.path;
     await fs.mkdir(path.join(repository, "01-demo"), { recursive: true });
@@ -338,7 +338,7 @@ describe("aula dev", () => {
   });
 
   test("prints each change that it sees: the files of a video, a video added, a new order, a video removed", async () => {
-    await using _run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await pageEngine());
     await using repositoryFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-dev-changes-"));
     const repository = repositoryFolder.path;
     /** Writes the video `id` in the folder `folder`; its `index.ts` imports `intro.ts`. */
@@ -511,7 +511,7 @@ describe("aula dev in fixtures", () => {
   // It builds the site of fixtures two times (esbuild and the engine), for `aula build` and for the
   // server: more than the default 10 seconds of a hook on a CI runner.
   beforeAll(async () => {
-    suiteRun = await videoRun(await nodeEngine());
+    suiteRun = await videoRun(await pageEngine());
     const base = Capabilities.create<
       | AssetsCapability
       | FsCapability
@@ -556,7 +556,7 @@ describe("aula dev in fixtures", () => {
   });
 
   test("each file of the site of fixtures has the same bytes on aula dev, apart from the hosts of the pages, and only the pages and llms.txt are asked for again", async () => {
-    await using _run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await pageEngine());
     const paths = (await fs.readdir(out(), { recursive: true }))
       .filter((file) => statSync(path.join(out(), file)).isFile())
       .map((file) => file.split(path.sep).join("/"));
@@ -604,7 +604,7 @@ describe("aula dev in fixtures", () => {
   // `llms.txt`: the same bytes as `aula build` writes (the test above compares each file), served
   // as plain text. A video has no Markdown file (#1941): the article view makes its Markdown.
   test("llms.txt is served as plain text and links the article page; no Markdown file is served", async () => {
-    await using _run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await pageEngine());
     const list = await fetch(`${url}/llms.txt`);
     expect(list.status).toBe(200);
     expect(list.headers.get("content-type")).toBe("text/plain; charset=utf-8");
@@ -613,7 +613,7 @@ describe("aula dev in fixtures", () => {
   });
 
   test("the site list is JSON with the site; each file of the manifest of a bundle is served, and no other file of the folder", async () => {
-    await using _run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await pageEngine());
     const response = await fetch(`${url}/${await listNameAt(url)}`);
     expect(response.headers.get("content-type")).toBe("application/json");
     const json: SiteListJson = JSON.parse(await response.text());
@@ -635,7 +635,7 @@ describe("aula dev in fixtures", () => {
   });
 
   test("the app pages of the site are the pages of its paths (`paths` of its list), on aula build and on aula dev; each other path of a view of a video is 404 (#1281)", async () => {
-    await using _run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await pageEngine());
     const json: SiteListJson = JSON.parse(await fs.readFile(path.join(out(), await listFileIn(out())), "utf8"));
     const right = rightOf(json);
     const pages = [
@@ -667,7 +667,7 @@ describe("aula dev in fixtures", () => {
   });
 
   test("a path that is not a file of the site is 404: a name that is not a video, a missing asset, a missing file", async () => {
-    await using _run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await pageEngine());
     const others = [
       "/nothing/",
       "/nothing",
@@ -682,7 +682,7 @@ describe("aula dev in fixtures", () => {
   });
 
   test("the server serves the weight file of the asset cache, and has no narration routes", async () => {
-    await using _run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await pageEngine());
     // The CLI's npm package carries the build of the app (web/site/): no model file.
     expect(readdirSync(PAGE_ASSETS).filter((name) => /\.(avw|safetensors|onnx)$/.test(name))).toEqual([]);
     const response = await fetch(`${url}${servedAt(aulaVoiceWeights())}`);
@@ -696,7 +696,7 @@ describe("aula dev in fixtures", () => {
   // A bare video/article path, with no trailing slash, is the same page as with one, as a static
   // host serves it; a genuinely missing path is still 404.
   test("a video path without a trailing slash serves the same page as with one", async () => {
-    await using _run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await pageEngine());
     const video = await fetch(`${url}/start-here`);
     expect(video.status).toBe(200);
     expect(video.headers.get("content-type")).toBe("text/html; charset=utf-8");

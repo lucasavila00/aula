@@ -34,21 +34,18 @@ import { expect, test } from "vitest";
 
 import type { FsCapability } from "aula-voice/node";
 import { texts } from "../../aula-video/src/chapters.ts";
-import { fixtureVideos } from "./fixture-video.ts";
-import { nodeEngine } from "@beff/aula/node";
-import type { RepositoryModulesCapability } from "../../aula-cli/src/capabilities.ts";
-import { nodeModules } from "../../aula-cli/src/node-modules.ts";
+import { loadFixtures } from "../../aula-project/test/bundled-repository.ts";
+import { pageEngine } from "aula-engine/test";
 
 /** The root bag of a test. */
-const tested = await nodeEngine();
+const tested = await pageEngine();
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const capabilities = Capabilities.create<
-  AssetsCapability | FsCapability | RepositoryModulesCapability | RunStorageCapability | TexCapability
+  AssetsCapability | FsCapability | RunStorageCapability | TexCapability
 >({
   ...tested,
   fs: { ...fs, existsSync, readFileSync, statSync },
-  repositoryModules: nodeModules,
 });
 
 /** The errors of a number of a command, by what it is. */
@@ -453,12 +450,12 @@ function betweenTapeFrames(oracle: Uint8Array): Set<number> {
 }
 
 test("each chapter of the fixtures draws the frames of the oracle", { timeout: 900_000 }, async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   // The videos of fixtures/index.ts, drafts too.
-  const loaded = await fixtureVideos(capabilities, ROOT, path.join(ROOT, "fixtures"), true);
-  const projects = loaded.videos;
+  const loaded = await loadFixtures(capabilities, path.join(ROOT, "fixtures"));
+  const projects = loaded.projects;
   expect(projects.length).toBeGreaterThan(0);
-  const sampler = await getSamplerMemoized(await nodeEngine());
+  const sampler = await getSamplerMemoized(await pageEngine());
   const problems: string[] = [];
   const mine = new Flat();
   const theirs = new Flat();

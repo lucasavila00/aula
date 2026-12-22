@@ -9,7 +9,6 @@ import type { Capabilities } from "@beff/diy";
 
 import { instantiate } from "./generated/aula.js";
 import type * as EngineExports from "./generated/interfaces/aula-engine-engine.js";
-import type * as InstallExports from "./generated/interfaces/aula-engine-install.js";
 import type * as MusicExports from "./generated/interfaces/aula-engine-music.js";
 import type * as SiteExports from "./generated/interfaces/aula-engine-site.js";
 import type * as TtsExports from "./generated/interfaces/aula-engine-tts.js";
@@ -45,15 +44,13 @@ interface CoreMemory {
 }
 
 /** The engine component: its functions (`engine`), the narrator's inference engine (`tts`,
- * crates/aula-voice-tts), the music bed (`music`, crates/aula-stage/src/music.rs), the paths
- * of a site (`site`, the crate of the site paths) and the plan of `aula install` (`install`,
- * crates/aula-install). Each client is a new instance: two clients share no state. */
+ * crates/aula-voice-tts), the music bed (`music`, crates/aula-stage/src/music.rs) and
+ * the paths of a site (`site`, the crate of the site paths). Each client is a new instance: two clients share no state. */
 export interface EngineClient {
   readonly engine: typeof EngineExports;
   readonly tts: typeof TtsExports;
   readonly music: typeof MusicExports;
   readonly site: typeof SiteExports;
-  readonly install: typeof InstallExports;
   /** True when `value` is the error of the `diagnostic` that a WIT `result` of this engine
    * returned: each call of the engine throws that diagnostic as an AulaError. */
   isEngineError(value: unknown): value is Error & { readonly diagnostic: Diagnostic };
@@ -119,7 +116,6 @@ export async function engineClient(
     tts: surface(root.tts),
     music: surface(root.music),
     site: surface(root.site),
-    install: surface(root.install),
     isEngineError: (value): value is AulaError => value instanceof AulaError && thrown.has(value),
     memoryBytes: () => {
       let sum = 0;

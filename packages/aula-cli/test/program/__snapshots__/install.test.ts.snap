@@ -1,0 +1,1158 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`install in a closed folder 1`] = `
+{
+  "done": {
+    "status": 1,
+    "stderr": "a warning of <bin>/npm
+a warning of <bin>/npm
+error[install-failed]: cannot write tsconfig.json: EACCES: permission denied, open '<folder>/tsconfig.json'
+fix: ask the person to allow writes to <folder>
+error[install-failed]: cannot link .claude/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video: EACCES: permission denied, mkdir '<folder>/.claude'
+fix: read the skill at node_modules/@beff/aula-method/skills/aula-video/SKILL.md, or ask the person to allow writes to .claude/skills and run npx -y @beff/aula-cli@latest install again
+error[install-failed]: cannot link .agents/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video: EACCES: permission denied, mkdir '<folder>/.agents'
+fix: read the skill at node_modules/@beff/aula-method/skills/aula-video/SKILL.md, or ask the person to allow writes to .agents/skills and run npx -y @beff/aula-cli@latest install again
+error[install-failed]: cannot link .claude/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research: EACCES: permission denied, mkdir '<folder>/.claude'
+fix: read the skill at node_modules/@beff/aula-method/skills/aula-video-research/SKILL.md, or ask the person to allow writes to .claude/skills and run npx -y @beff/aula-cli@latest install again
+error[install-failed]: cannot link .agents/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research: EACCES: permission denied, mkdir '<folder>/.agents'
+fix: read the skill at node_modules/@beff/aula-method/skills/aula-video-research/SKILL.md, or ask the person to allow writes to .agents/skills and run npx -y @beff/aula-cli@latest install again
+",
+    "stdout": "<bin>/npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version> in <folder>
+<bin>/npm install -D typescript @types/node in <folder>
+done: run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
+done: run npm install -D typescript @types/node
+",
+  },
+  "dry": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "would run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
+would run npm install -D typescript @types/node
+would write tsconfig.json
+would link .claude/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
+would link .agents/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
+would link .claude/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research
+would link .agents/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research
+",
+  },
+  "files": {
+    "node_modules": "a folder",
+    "node_modules/@beff": "a folder",
+    "node_modules/@beff/aula-method": "a folder",
+    "node_modules/@beff/aula-method/skills": "a folder",
+    "node_modules/@beff/aula-method/skills/aula-video": "a folder",
+    "node_modules/@beff/aula-method/skills/aula-video-research": "a folder",
+  },
+}
+`;
+
+exports[`install in a closed folder above the links 1`] = `
+{
+  "done": {
+    "status": 1,
+    "stderr": "a warning of <bin>/npm
+a warning of <bin>/npm
+error[install-failed]: cannot link .agents/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video: EACCES: permission denied, mkdir '<folder>/.agents/skills'
+fix: read the skill at node_modules/@beff/aula-method/skills/aula-video/SKILL.md, or ask the person to allow writes to .agents/skills and run npx -y @beff/aula-cli@latest install again
+error[install-failed]: cannot link .agents/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research: EACCES: permission denied, mkdir '<folder>/.agents/skills'
+fix: read the skill at node_modules/@beff/aula-method/skills/aula-video-research/SKILL.md, or ask the person to allow writes to .agents/skills and run npx -y @beff/aula-cli@latest install again
+",
+    "stdout": "<bin>/npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version> in <folder>
+<bin>/npm install -D typescript @types/node in <folder>
+done: run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
+done: run npm install -D typescript @types/node
+done: write tsconfig.json
+done: link .claude/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
+done: link .claude/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research
+",
+  },
+  "dry": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "would run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
+would run npm install -D typescript @types/node
+would write tsconfig.json
+would link .claude/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
+would link .agents/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
+would link .claude/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research
+would link .agents/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research
+",
+  },
+  "files": {
+    ".agents": "a folder",
+    ".claude": "a folder",
+    ".claude/skills": "a folder",
+    ".claude/skills/aula-video": "link to ../../node_modules/@beff/aula-method/skills/aula-video",
+    ".claude/skills/aula-video-research": "link to ../../node_modules/@beff/aula-method/skills/aula-video-research",
+    "node_modules": "a folder",
+    "node_modules/@beff": "a folder",
+    "node_modules/@beff/aula-method": "a folder",
+    "node_modules/@beff/aula-method/skills": "a folder",
+    "node_modules/@beff/aula-method/skills/aula-video": "a folder",
+    "node_modules/@beff/aula-method/skills/aula-video-research": "a folder",
+    "tsconfig.json": "{
+  "compilerOptions": {
+    "module": "nodenext",
+    "target": "es2024",
+    "strict": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "types": [
+      "node"
+    ]
+  }
+}
+",
+  },
+}
+`;
+
+exports[`install in a file in place of the skills 1`] = `
+{
+  "done": {
+    "status": 1,
+    "stderr": "a warning of <bin>/npm
+/bin/mkdir: cannot create directory ‘node_modules/@beff/aula-method/skills’: Not a directory
+/bin/mkdir: cannot create directory ‘node_modules/@beff/aula-method/skills’: Not a directory
+a warning of <bin>/npm
+/bin/mkdir: cannot create directory ‘node_modules/@beff/aula-method/skills’: Not a directory
+/bin/mkdir: cannot create directory ‘node_modules/@beff/aula-method/skills’: Not a directory
+error[install-failed]: cannot run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>: it stopped with exit code 1
+fix: fix it and run npx -y @beff/aula-cli@latest install again
+error[install-failed]: cannot run npm install -D typescript @types/node: it stopped with exit code 1
+error[install-failed]: cannot read the skills in node_modules/@beff/aula-method/skills: ENOENT: no such file or directory, scandir '<folder>/node_modules/@beff/aula-method/skills'
+fix: @beff/aula-method is not installed: fix the errors above and run npx -y @beff/aula-cli@latest install again
+",
+    "stdout": "<bin>/npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version> in <folder>
+<bin>/npm install -D typescript @types/node in <folder>
+done: write tsconfig.json
+",
+  },
+  "dry": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "would run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
+would run npm install -D typescript @types/node
+would write tsconfig.json
+would link each skill of node_modules/@beff/aula-method/skills into .claude/skills and .agents/skills, after the steps above
+",
+  },
+  "files": {
+    "node_modules": "a folder",
+    "node_modules/@beff": "a folder",
+    "node_modules/@beff/aula-method": "a folder",
+    "node_modules/@beff/aula-method/skills": "",
+    "tsconfig.json": "{
+  "compilerOptions": {
+    "module": "nodenext",
+    "target": "es2024",
+    "strict": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "types": [
+      "node"
+    ]
+  }
+}
+",
+  },
+}
+`;
+
+exports[`install in a folder of a repository, by its path 1`] = `
+{
+  "done": {
+    "status": 0,
+    "stderr": "a warning of <bin>/pnpm
+a warning of <bin>/pnpm
+",
+    "stdout": "<bin>/pnpm add --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version> in <folder>/videos
+<bin>/pnpm add -D typescript @types/node in <folder>/videos
+done: run pnpm add --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
+done: run pnpm add -D typescript @types/node
+done: write tsconfig.json
+done: link .claude/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
+done: link .agents/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
+done: link .claude/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research
+done: link .agents/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research
+",
+  },
+  "dry": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "would run pnpm add --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
+would run pnpm add -D typescript @types/node
+would write tsconfig.json
+would link each skill of node_modules/@beff/aula-method/skills into .claude/skills and .agents/skills, after the steps above
+",
+  },
+  "files": {
+    "pnpm-lock.yaml": "",
+    "videos": "a folder",
+    "videos/.agents": "a folder",
+    "videos/.agents/skills": "a folder",
+    "videos/.agents/skills/aula-video": "link to ../../node_modules/@beff/aula-method/skills/aula-video",
+    "videos/.agents/skills/aula-video-research": "link to ../../node_modules/@beff/aula-method/skills/aula-video-research",
+    "videos/.claude": "a folder",
+    "videos/.claude/skills": "a folder",
+    "videos/.claude/skills/aula-video": "link to ../../node_modules/@beff/aula-method/skills/aula-video",
+    "videos/.claude/skills/aula-video-research": "link to ../../node_modules/@beff/aula-method/skills/aula-video-research",
+    "videos/node_modules": "a folder",
+    "videos/node_modules/@beff": "a folder",
+    "videos/node_modules/@beff/aula-method": "a folder",
+    "videos/node_modules/@beff/aula-method/skills": "a folder",
+    "videos/node_modules/@beff/aula-method/skills/aula-video": "a folder",
+    "videos/node_modules/@beff/aula-method/skills/aula-video-research": "a folder",
+    "videos/tsconfig.json": "{
+  "compilerOptions": {
+    "module": "nodenext",
+    "target": "es2024",
+    "strict": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "types": [
+      "node"
+    ]
+  }
+}
+",
+  },
+}
+`;
+
+exports[`install in a folder that is not there 1`] = `
+{
+  "done": {
+    "status": 1,
+    "stderr": "error[install-failed]: cannot run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>: npm is not on the PATH
+fix: fix it and run npx -y @beff/aula-cli@latest install again
+error[install-failed]: cannot run npm install -D typescript @types/node: npm is not on the PATH
+error[install-failed]: cannot read the skills in node_modules/@beff/aula-method/skills: ENOENT: no such file or directory, scandir '<folder>/none/node_modules/@beff/aula-method/skills'
+fix: @beff/aula-method is not installed: fix the errors above and run npx -y @beff/aula-cli@latest install again
+",
+    "stdout": "done: write tsconfig.json
+",
+  },
+  "dry": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "would run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
+would run npm install -D typescript @types/node
+would write tsconfig.json
+would link each skill of node_modules/@beff/aula-method/skills into .claude/skills and .agents/skills, after the steps above
+",
+  },
+  "files": {
+    "none": "a folder",
+    "none/tsconfig.json": "{
+  "compilerOptions": {
+    "module": "nodenext",
+    "target": "es2024",
+    "strict": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "types": [
+      "node"
+    ]
+  }
+}
+",
+  },
+}
+`;
+
+exports[`install in a folder with bun.lock 1`] = `
+{
+  "done": {
+    "status": 0,
+    "stderr": "a warning of <bin>/bun
+a warning of <bin>/bun
+",
+    "stdout": "<bin>/bun add --exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version> in <folder>
+<bin>/bun add -D typescript @types/node in <folder>
+done: run bun add --exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
+done: run bun add -D typescript @types/node
+done: write tsconfig.json
+done: link .claude/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
+done: link .agents/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
+done: link .claude/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research
+done: link .agents/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research
+",
+  },
+  "dry": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "would run bun add --exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
+would run bun add -D typescript @types/node
+would write tsconfig.json
+would link each skill of node_modules/@beff/aula-method/skills into .claude/skills and .agents/skills, after the steps above
+",
+  },
+  "files": {
+    ".agents": "a folder",
+    ".agents/skills": "a folder",
+    ".agents/skills/aula-video": "link to ../../node_modules/@beff/aula-method/skills/aula-video",
+    ".agents/skills/aula-video-research": "link to ../../node_modules/@beff/aula-method/skills/aula-video-research",
+    ".claude": "a folder",
+    ".claude/skills": "a folder",
+    ".claude/skills/aula-video": "link to ../../node_modules/@beff/aula-method/skills/aula-video",
+    ".claude/skills/aula-video-research": "link to ../../node_modules/@beff/aula-method/skills/aula-video-research",
+    "bun.lock": "",
+    "node_modules": "a folder",
+    "node_modules/@beff": "a folder",
+    "node_modules/@beff/aula-method": "a folder",
+    "node_modules/@beff/aula-method/skills": "a folder",
+    "node_modules/@beff/aula-method/skills/aula-video": "a folder",
+    "node_modules/@beff/aula-method/skills/aula-video-research": "a folder",
+    "tsconfig.json": "{
+  "compilerOptions": {
+    "module": "nodenext",
+    "target": "es2024",
+    "strict": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "types": [
+      "node"
+    ]
+  }
+}
+",
+  },
+}
+`;
+
+exports[`install in a folder with bun.lockb 1`] = `
+{
+  "done": {
+    "status": 0,
+    "stderr": "a warning of <bin>/bun
+a warning of <bin>/bun
+",
+    "stdout": "<bin>/bun add --exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version> in <folder>
+<bin>/bun add -D typescript @types/node in <folder>
+done: run bun add --exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
+done: run bun add -D typescript @types/node
+done: write tsconfig.json
+done: link .claude/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
+done: link .agents/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
+done: link .claude/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research
+done: link .agents/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research
+",
+  },
+  "dry": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "would run bun add --exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
+would run bun add -D typescript @types/node
+would write tsconfig.json
+would link each skill of node_modules/@beff/aula-method/skills into .claude/skills and .agents/skills, after the steps above
+",
+  },
+  "files": {
+    ".agents": "a folder",
+    ".agents/skills": "a folder",
+    ".agents/skills/aula-video": "link to ../../node_modules/@beff/aula-method/skills/aula-video",
+    ".agents/skills/aula-video-research": "link to ../../node_modules/@beff/aula-method/skills/aula-video-research",
+    ".claude": "a folder",
+    ".claude/skills": "a folder",
+    ".claude/skills/aula-video": "link to ../../node_modules/@beff/aula-method/skills/aula-video",
+    ".claude/skills/aula-video-research": "link to ../../node_modules/@beff/aula-method/skills/aula-video-research",
+    "bun.lockb": "",
+    "node_modules": "a folder",
+    "node_modules/@beff": "a folder",
+    "node_modules/@beff/aula-method": "a folder",
+    "node_modules/@beff/aula-method/skills": "a folder",
+    "node_modules/@beff/aula-method/skills/aula-video": "a folder",
+    "node_modules/@beff/aula-method/skills/aula-video-research": "a folder",
+    "tsconfig.json": "{
+  "compilerOptions": {
+    "module": "nodenext",
+    "target": "es2024",
+    "strict": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "types": [
+      "node"
+    ]
+  }
+}
+",
+  },
+}
+`;
+
+exports[`install in a folder with package-lock.json 1`] = `
+{
+  "done": {
+    "status": 0,
+    "stderr": "a warning of <bin>/npm
+a warning of <bin>/npm
+",
+    "stdout": "<bin>/npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version> in <folder>
+<bin>/npm install -D typescript @types/node in <folder>
+done: run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
+done: run npm install -D typescript @types/node
+done: write tsconfig.json
+done: link .claude/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
+done: link .agents/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
+done: link .claude/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research
+done: link .agents/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research
+",
+  },
+  "dry": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "would run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
+would run npm install -D typescript @types/node
+would write tsconfig.json
+would link each skill of node_modules/@beff/aula-method/skills into .claude/skills and .agents/skills, after the steps above
+",
+  },
+  "files": {
+    ".agents": "a folder",
+    ".agents/skills": "a folder",
+    ".agents/skills/aula-video": "link to ../../node_modules/@beff/aula-method/skills/aula-video",
+    ".agents/skills/aula-video-research": "link to ../../node_modules/@beff/aula-method/skills/aula-video-research",
+    ".claude": "a folder",
+    ".claude/skills": "a folder",
+    ".claude/skills/aula-video": "link to ../../node_modules/@beff/aula-method/skills/aula-video",
+    ".claude/skills/aula-video-research": "link to ../../node_modules/@beff/aula-method/skills/aula-video-research",
+    "node_modules": "a folder",
+    "node_modules/@beff": "a folder",
+    "node_modules/@beff/aula-method": "a folder",
+    "node_modules/@beff/aula-method/skills": "a folder",
+    "node_modules/@beff/aula-method/skills/aula-video": "a folder",
+    "node_modules/@beff/aula-method/skills/aula-video-research": "a folder",
+    "package-lock.json": "",
+    "tsconfig.json": "{
+  "compilerOptions": {
+    "module": "nodenext",
+    "target": "es2024",
+    "strict": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "types": [
+      "node"
+    ]
+  }
+}
+",
+  },
+}
+`;
+
+exports[`install in a folder with pnpm-lock.yaml 1`] = `
+{
+  "done": {
+    "status": 0,
+    "stderr": "a warning of <bin>/pnpm
+a warning of <bin>/pnpm
+",
+    "stdout": "<bin>/pnpm add --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version> in <folder>
+<bin>/pnpm add -D typescript @types/node in <folder>
+done: run pnpm add --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
+done: run pnpm add -D typescript @types/node
+done: write tsconfig.json
+done: link .claude/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
+done: link .agents/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
+done: link .claude/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research
+done: link .agents/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research
+",
+  },
+  "dry": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "would run pnpm add --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
+would run pnpm add -D typescript @types/node
+would write tsconfig.json
+would link each skill of node_modules/@beff/aula-method/skills into .claude/skills and .agents/skills, after the steps above
+",
+  },
+  "files": {
+    ".agents": "a folder",
+    ".agents/skills": "a folder",
+    ".agents/skills/aula-video": "link to ../../node_modules/@beff/aula-method/skills/aula-video",
+    ".agents/skills/aula-video-research": "link to ../../node_modules/@beff/aula-method/skills/aula-video-research",
+    ".claude": "a folder",
+    ".claude/skills": "a folder",
+    ".claude/skills/aula-video": "link to ../../node_modules/@beff/aula-method/skills/aula-video",
+    ".claude/skills/aula-video-research": "link to ../../node_modules/@beff/aula-method/skills/aula-video-research",
+    "node_modules": "a folder",
+    "node_modules/@beff": "a folder",
+    "node_modules/@beff/aula-method": "a folder",
+    "node_modules/@beff/aula-method/skills": "a folder",
+    "node_modules/@beff/aula-method/skills/aula-video": "a folder",
+    "node_modules/@beff/aula-method/skills/aula-video-research": "a folder",
+    "pnpm-lock.yaml": "",
+    "tsconfig.json": "{
+  "compilerOptions": {
+    "module": "nodenext",
+    "target": "es2024",
+    "strict": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "types": [
+      "node"
+    ]
+  }
+}
+",
+  },
+}
+`;
+
+exports[`install in a folder with yarn.lock 1`] = `
+{
+  "done": {
+    "status": 0,
+    "stderr": "a warning of <bin>/yarn
+a warning of <bin>/yarn
+",
+    "stdout": "<bin>/yarn add --exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version> in <folder>
+<bin>/yarn add -D typescript @types/node in <folder>
+done: run yarn add --exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
+done: run yarn add -D typescript @types/node
+done: write tsconfig.json
+done: link .claude/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
+done: link .agents/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
+done: link .claude/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research
+done: link .agents/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research
+",
+  },
+  "dry": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "would run yarn add --exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
+would run yarn add -D typescript @types/node
+would write tsconfig.json
+would link each skill of node_modules/@beff/aula-method/skills into .claude/skills and .agents/skills, after the steps above
+",
+  },
+  "files": {
+    ".agents": "a folder",
+    ".agents/skills": "a folder",
+    ".agents/skills/aula-video": "link to ../../node_modules/@beff/aula-method/skills/aula-video",
+    ".agents/skills/aula-video-research": "link to ../../node_modules/@beff/aula-method/skills/aula-video-research",
+    ".claude": "a folder",
+    ".claude/skills": "a folder",
+    ".claude/skills/aula-video": "link to ../../node_modules/@beff/aula-method/skills/aula-video",
+    ".claude/skills/aula-video-research": "link to ../../node_modules/@beff/aula-method/skills/aula-video-research",
+    "node_modules": "a folder",
+    "node_modules/@beff": "a folder",
+    "node_modules/@beff/aula-method": "a folder",
+    "node_modules/@beff/aula-method/skills": "a folder",
+    "node_modules/@beff/aula-method/skills/aula-video": "a folder",
+    "node_modules/@beff/aula-method/skills/aula-video-research": "a folder",
+    "tsconfig.json": "{
+  "compilerOptions": {
+    "module": "nodenext",
+    "target": "es2024",
+    "strict": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "types": [
+      "node"
+    ]
+  }
+}
+",
+    "yarn.lock": "",
+  },
+}
+`;
+
+exports[`install in a new folder 1`] = `
+{
+  "done": {
+    "status": 0,
+    "stderr": "a warning of <bin>/npm
+a warning of <bin>/npm
+",
+    "stdout": "<bin>/npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version> in <folder>
+<bin>/npm install -D typescript @types/node in <folder>
+done: run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
+done: run npm install -D typescript @types/node
+done: write tsconfig.json
+done: link .claude/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
+done: link .agents/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
+done: link .claude/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research
+done: link .agents/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research
+",
+  },
+  "dry": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "would run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
+would run npm install -D typescript @types/node
+would write tsconfig.json
+would link each skill of node_modules/@beff/aula-method/skills into .claude/skills and .agents/skills, after the steps above
+",
+  },
+  "files": {
+    ".agents": "a folder",
+    ".agents/skills": "a folder",
+    ".agents/skills/aula-video": "link to ../../node_modules/@beff/aula-method/skills/aula-video",
+    ".agents/skills/aula-video-research": "link to ../../node_modules/@beff/aula-method/skills/aula-video-research",
+    ".claude": "a folder",
+    ".claude/skills": "a folder",
+    ".claude/skills/aula-video": "link to ../../node_modules/@beff/aula-method/skills/aula-video",
+    ".claude/skills/aula-video-research": "link to ../../node_modules/@beff/aula-method/skills/aula-video-research",
+    "node_modules": "a folder",
+    "node_modules/@beff": "a folder",
+    "node_modules/@beff/aula-method": "a folder",
+    "node_modules/@beff/aula-method/skills": "a folder",
+    "node_modules/@beff/aula-method/skills/aula-video": "a folder",
+    "node_modules/@beff/aula-method/skills/aula-video-research": "a folder",
+    "tsconfig.json": "{
+  "compilerOptions": {
+    "module": "nodenext",
+    "target": "es2024",
+    "strict": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "types": [
+      "node"
+    ]
+  }
+}
+",
+  },
+}
+`;
+
+exports[`install in a package manager that a signal stops 1`] = `
+{
+  "done": {
+    "status": 1,
+    "stderr": "error[install-failed]: cannot run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>: it stopped with exit code 1
+fix: fix it and run npx -y @beff/aula-cli@latest install again
+error[install-failed]: cannot run npm install -D typescript @types/node: it stopped with exit code 1
+error[install-failed]: cannot read the skills in node_modules/@beff/aula-method/skills: ENOENT: no such file or directory, scandir '<folder>/node_modules/@beff/aula-method/skills'
+fix: @beff/aula-method is not installed: fix the errors above and run npx -y @beff/aula-cli@latest install again
+",
+    "stdout": "done: write tsconfig.json
+",
+  },
+  "dry": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "would run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
+would run npm install -D typescript @types/node
+would write tsconfig.json
+would link each skill of node_modules/@beff/aula-method/skills into .claude/skills and .agents/skills, after the steps above
+",
+  },
+  "files": {
+    "tsconfig.json": "{
+  "compilerOptions": {
+    "module": "nodenext",
+    "target": "es2024",
+    "strict": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "types": [
+      "node"
+    ]
+  }
+}
+",
+  },
+}
+`;
+
+exports[`install in a package manager that does not run 1`] = `
+{
+  "done": {
+    "status": 1,
+    "stderr": "error[install-failed]: cannot run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>: cannot run npm: spawn npm EACCES
+fix: fix it and run npx -y @beff/aula-cli@latest install again
+error[install-failed]: cannot run npm install -D typescript @types/node: cannot run npm: spawn npm EACCES
+error[install-failed]: cannot read the skills in node_modules/@beff/aula-method/skills: ENOENT: no such file or directory, scandir '<folder>/node_modules/@beff/aula-method/skills'
+fix: @beff/aula-method is not installed: fix the errors above and run npx -y @beff/aula-cli@latest install again
+",
+    "stdout": "done: write tsconfig.json
+",
+  },
+  "dry": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "would run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
+would run npm install -D typescript @types/node
+would write tsconfig.json
+would link each skill of node_modules/@beff/aula-method/skills into .claude/skills and .agents/skills, after the steps above
+",
+  },
+  "files": {
+    "tsconfig.json": "{
+  "compilerOptions": {
+    "module": "nodenext",
+    "target": "es2024",
+    "strict": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "types": [
+      "node"
+    ]
+  }
+}
+",
+  },
+}
+`;
+
+exports[`install in a package manager that fails 1`] = `
+{
+  "done": {
+    "status": 1,
+    "stderr": "a warning of <bin>/npm
+a warning of <bin>/npm
+error[install-failed]: cannot run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>: it stopped with exit code 3
+fix: fix it and run npx -y @beff/aula-cli@latest install again
+error[install-failed]: cannot run npm install -D typescript @types/node: it stopped with exit code 3
+",
+    "stdout": "<bin>/npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version> in <folder>
+<bin>/npm install -D typescript @types/node in <folder>
+done: write tsconfig.json
+done: link .claude/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
+done: link .agents/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
+done: link .claude/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research
+done: link .agents/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research
+",
+  },
+  "dry": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "would run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
+would run npm install -D typescript @types/node
+would write tsconfig.json
+would link .claude/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
+would link .agents/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
+would link .claude/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research
+would link .agents/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research
+",
+  },
+  "files": {
+    ".agents": "a folder",
+    ".agents/skills": "a folder",
+    ".agents/skills/aula-video": "link to ../../node_modules/@beff/aula-method/skills/aula-video",
+    ".agents/skills/aula-video-research": "link to ../../node_modules/@beff/aula-method/skills/aula-video-research",
+    ".claude": "a folder",
+    ".claude/skills": "a folder",
+    ".claude/skills/aula-video": "link to ../../node_modules/@beff/aula-method/skills/aula-video",
+    ".claude/skills/aula-video-research": "link to ../../node_modules/@beff/aula-method/skills/aula-video-research",
+    "node_modules": "a folder",
+    "node_modules/@beff": "a folder",
+    "node_modules/@beff/aula-method": "a folder",
+    "node_modules/@beff/aula-method/skills": "a folder",
+    "node_modules/@beff/aula-method/skills/aula-video": "a folder",
+    "node_modules/@beff/aula-method/skills/aula-video-research": "a folder",
+    "tsconfig.json": "{
+  "compilerOptions": {
+    "module": "nodenext",
+    "target": "es2024",
+    "strict": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "types": [
+      "node"
+    ]
+  }
+}
+",
+  },
+}
+`;
+
+exports[`install in a repository of another aula version, w… 1`] = `
+{
+  "done": {
+    "status": 0,
+    "stderr": "a warning of <bin>/npm
+a warning of <bin>/npm
+",
+    "stdout": "<bin>/npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version> in <folder>
+<bin>/npm install -D typescript @types/node in <folder>
+done: run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
+done: run npm install -D typescript @types/node
+done: write tsconfig.json
+done: link .claude/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
+done: link .agents/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
+done: link .claude/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research
+done: link .agents/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research
+",
+  },
+  "dry": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "would run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
+would run npm install -D typescript @types/node
+would write tsconfig.json
+would link each skill of node_modules/@beff/aula-method/skills into .claude/skills and .agents/skills, after the steps above
+",
+  },
+  "files": {
+    ".agents": "a folder",
+    ".agents/skills": "a folder",
+    ".agents/skills/aula-video": "link to ../../node_modules/@beff/aula-method/skills/aula-video",
+    ".agents/skills/aula-video-research": "link to ../../node_modules/@beff/aula-method/skills/aula-video-research",
+    ".claude": "a folder",
+    ".claude/skills": "a folder",
+    ".claude/skills/aula-video": "link to ../../node_modules/@beff/aula-method/skills/aula-video",
+    ".claude/skills/aula-video-research": "link to ../../node_modules/@beff/aula-method/skills/aula-video-research",
+    "aula.json": "{",
+    "node_modules": "a folder",
+    "node_modules/@beff": "a folder",
+    "node_modules/@beff/aula": "a folder",
+    "node_modules/@beff/aula-method": "a folder",
+    "node_modules/@beff/aula-method/skills": "a folder",
+    "node_modules/@beff/aula-method/skills/aula-video": "a folder",
+    "node_modules/@beff/aula-method/skills/aula-video-research": "a folder",
+    "node_modules/@beff/aula/package.json": "{"version":"0.1.0"}",
+    "tsconfig.json": "{
+  "compilerOptions": {
+    "module": "nodenext",
+    "target": "es2024",
+    "strict": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "types": [
+      "node"
+    ]
+  }
+}
+",
+  },
+}
+`;
+
+exports[`install in an old link 1`] = `
+{
+  "done": {
+    "status": 0,
+    "stderr": "a warning of <bin>/npm
+a warning of <bin>/npm
+",
+    "stdout": "<bin>/npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version> in <folder>
+<bin>/npm install -D typescript @types/node in <folder>
+done: run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
+done: run npm install -D typescript @types/node
+done: remove .claude/skills/aula-video
+done: link .claude/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
+done: link .agents/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
+done: link .claude/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research
+done: link .agents/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research
+",
+  },
+  "dry": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "would run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
+would run npm install -D typescript @types/node
+would remove .claude/skills/aula-video
+would link .claude/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
+would link .agents/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
+would link .claude/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research
+would link .agents/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research
+",
+  },
+  "files": {
+    ".agents": "a folder",
+    ".agents/skills": "a folder",
+    ".agents/skills/aula-video": "link to ../../node_modules/@beff/aula-method/skills/aula-video",
+    ".agents/skills/aula-video-research": "link to ../../node_modules/@beff/aula-method/skills/aula-video-research",
+    ".claude": "a folder",
+    ".claude/skills": "a folder",
+    ".claude/skills/aula-video": "link to ../../node_modules/@beff/aula-method/skills/aula-video",
+    ".claude/skills/aula-video-research": "link to ../../node_modules/@beff/aula-method/skills/aula-video-research",
+    "node_modules": "a folder",
+    "node_modules/@beff": "a folder",
+    "node_modules/@beff/aula-method": "a folder",
+    "node_modules/@beff/aula-method/skills": "a folder",
+    "node_modules/@beff/aula-method/skills/aula-video": "a folder",
+    "node_modules/@beff/aula-method/skills/aula-video-research": "a folder",
+    "tsconfig.json": "{}
+",
+  },
+}
+`;
+
+exports[`install in an old link in a closed folder 1`] = `
+{
+  "done": {
+    "status": 1,
+    "stderr": "a warning of <bin>/npm
+a warning of <bin>/npm
+error[install-failed]: cannot remove .claude/skills/aula-video: EACCES: permission denied, unlink '<folder>/.claude/skills/aula-video'
+fix: read the skill at node_modules/@beff/aula-method/skills/aula-video/SKILL.md, or ask the person to allow writes to .claude/skills and run npx -y @beff/aula-cli@latest install again
+error[install-failed]: cannot link .claude/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research: EACCES: permission denied, symlink '../../node_modules/@beff/aula-method/skills/aula-video-research' -> '<folder>/.claude/skills/aula-video-research'
+fix: read the skill at node_modules/@beff/aula-method/skills/aula-video-research/SKILL.md, or ask the person to allow writes to .claude/skills and run npx -y @beff/aula-cli@latest install again
+",
+    "stdout": "<bin>/npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version> in <folder>
+<bin>/npm install -D typescript @types/node in <folder>
+done: run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
+done: run npm install -D typescript @types/node
+done: link .agents/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
+done: link .agents/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research
+",
+  },
+  "dry": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "would run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
+would run npm install -D typescript @types/node
+would remove .claude/skills/aula-video
+would link .claude/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
+would link .agents/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
+would link .claude/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research
+would link .agents/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research
+",
+  },
+  "files": {
+    ".agents": "a folder",
+    ".agents/skills": "a folder",
+    ".agents/skills/aula-video": "link to ../../node_modules/@beff/aula-method/skills/aula-video",
+    ".agents/skills/aula-video-research": "link to ../../node_modules/@beff/aula-method/skills/aula-video-research",
+    ".claude": "a folder",
+    ".claude/skills": "a folder",
+    ".claude/skills/aula-video": "link to ../../somewhere",
+    "node_modules": "a folder",
+    "node_modules/@beff": "a folder",
+    "node_modules/@beff/aula-method": "a folder",
+    "node_modules/@beff/aula-method/skills": "a folder",
+    "node_modules/@beff/aula-method/skills/aula-video": "a folder",
+    "node_modules/@beff/aula-method/skills/aula-video-research": "a folder",
+    "tsconfig.json": "{}
+",
+  },
+}
+`;
+
+exports[`install in files in place of the folders of the li… 1`] = `
+{
+  "done": {
+    "status": 1,
+    "stderr": "a warning of <bin>/npm
+a warning of <bin>/npm
+error[install-failed]: cannot link .claude/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video: ENOTDIR: not a directory, mkdir '<folder>/.claude/skills'
+fix: read the skill at node_modules/@beff/aula-method/skills/aula-video/SKILL.md, or ask the person to allow writes to .claude/skills and run npx -y @beff/aula-cli@latest install again
+error[install-failed]: cannot link .agents/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video: EEXIST: file already exists, mkdir '<folder>/.agents/skills'
+fix: read the skill at node_modules/@beff/aula-method/skills/aula-video/SKILL.md, or ask the person to allow writes to .agents/skills and run npx -y @beff/aula-cli@latest install again
+error[install-failed]: cannot link .claude/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research: ENOTDIR: not a directory, mkdir '<folder>/.claude/skills'
+fix: read the skill at node_modules/@beff/aula-method/skills/aula-video-research/SKILL.md, or ask the person to allow writes to .claude/skills and run npx -y @beff/aula-cli@latest install again
+error[install-failed]: cannot link .agents/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research: EEXIST: file already exists, mkdir '<folder>/.agents/skills'
+fix: read the skill at node_modules/@beff/aula-method/skills/aula-video-research/SKILL.md, or ask the person to allow writes to .agents/skills and run npx -y @beff/aula-cli@latest install again
+",
+    "stdout": "<bin>/npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version> in <folder>
+<bin>/npm install -D typescript @types/node in <folder>
+done: run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
+done: run npm install -D typescript @types/node
+done: write tsconfig.json
+",
+  },
+  "dry": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "would run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
+would run npm install -D typescript @types/node
+would write tsconfig.json
+would link .claude/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
+would link .agents/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
+would link .claude/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research
+would link .agents/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research
+",
+  },
+  "files": {
+    ".agents": "a folder",
+    ".agents/skills": "",
+    ".claude": "",
+    "node_modules": "a folder",
+    "node_modules/@beff": "a folder",
+    "node_modules/@beff/aula-method": "a folder",
+    "node_modules/@beff/aula-method/skills": "a folder",
+    "node_modules/@beff/aula-method/skills/aula-video": "a folder",
+    "node_modules/@beff/aula-method/skills/aula-video-research": "a folder",
+    "tsconfig.json": "{
+  "compilerOptions": {
+    "module": "nodenext",
+    "target": "es2024",
+    "strict": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "types": [
+      "node"
+    ]
+  }
+}
+",
+  },
+}
+`;
+
+exports[`install in folders of links that are closed 1`] = `
+{
+  "done": {
+    "status": 1,
+    "stderr": "a warning of <bin>/npm
+a warning of <bin>/npm
+error[install-failed]: cannot link .claude/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video: EACCES: permission denied, symlink '../../node_modules/@beff/aula-method/skills/aula-video' -> '<folder>/.claude/skills/aula-video'
+fix: read the skill at node_modules/@beff/aula-method/skills/aula-video/SKILL.md, or ask the person to allow writes to .claude/skills and run npx -y @beff/aula-cli@latest install again
+error[install-failed]: cannot link .claude/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research: EACCES: permission denied, symlink '../../node_modules/@beff/aula-method/skills/aula-video-research' -> '<folder>/.claude/skills/aula-video-research'
+fix: read the skill at node_modules/@beff/aula-method/skills/aula-video-research/SKILL.md, or ask the person to allow writes to .claude/skills and run npx -y @beff/aula-cli@latest install again
+",
+    "stdout": "<bin>/npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version> in <folder>
+<bin>/npm install -D typescript @types/node in <folder>
+done: run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
+done: run npm install -D typescript @types/node
+done: write tsconfig.json
+done: link .agents/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
+done: link .agents/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research
+",
+  },
+  "dry": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "would run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
+would run npm install -D typescript @types/node
+would write tsconfig.json
+would link .claude/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
+would link .agents/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
+would link .claude/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research
+would link .agents/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research
+",
+  },
+  "files": {
+    ".agents": "a folder",
+    ".agents/skills": "a folder",
+    ".agents/skills/aula-video": "link to ../../node_modules/@beff/aula-method/skills/aula-video",
+    ".agents/skills/aula-video-research": "link to ../../node_modules/@beff/aula-method/skills/aula-video-research",
+    ".claude": "a folder",
+    ".claude/skills": "a folder",
+    "node_modules": "a folder",
+    "node_modules/@beff": "a folder",
+    "node_modules/@beff/aula-method": "a folder",
+    "node_modules/@beff/aula-method/skills": "a folder",
+    "node_modules/@beff/aula-method/skills/aula-video": "a folder",
+    "node_modules/@beff/aula-method/skills/aula-video-research": "a folder",
+    "tsconfig.json": "{
+  "compilerOptions": {
+    "module": "nodenext",
+    "target": "es2024",
+    "strict": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "types": [
+      "node"
+    ]
+  }
+}
+",
+  },
+}
+`;
+
+exports[`install in no package manager 1`] = `
+{
+  "done": {
+    "status": 1,
+    "stderr": "error[install-failed]: cannot run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>: npm is not on the PATH
+fix: fix it and run npx -y @beff/aula-cli@latest install again
+error[install-failed]: cannot run npm install -D typescript @types/node: npm is not on the PATH
+error[install-failed]: cannot read the skills in node_modules/@beff/aula-method/skills: ENOENT: no such file or directory, scandir '<folder>/node_modules/@beff/aula-method/skills'
+fix: @beff/aula-method is not installed: fix the errors above and run npx -y @beff/aula-cli@latest install again
+",
+    "stdout": "done: write tsconfig.json
+",
+  },
+  "dry": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "would run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
+would run npm install -D typescript @types/node
+would write tsconfig.json
+would link each skill of node_modules/@beff/aula-method/skills into .claude/skills and .agents/skills, after the steps above
+",
+  },
+  "files": {
+    "tsconfig.json": "{
+  "compilerOptions": {
+    "module": "nodenext",
+    "target": "es2024",
+    "strict": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "types": [
+      "node"
+    ]
+  }
+}
+",
+  },
+}
+`;
+
+exports[`install in skills of the person 1`] = `
+{
+  "done": {
+    "status": 1,
+    "stderr": "a warning of <bin>/npm
+a warning of <bin>/npm
+error[install-failed]: cannot link .claude/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video: .claude/skills/aula-video is a folder, not a link
+fix: remove or rename .claude/skills/aula-video, then run npx -y @beff/aula-cli@latest install again
+error[install-failed]: cannot link .agents/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research: .agents/skills/aula-video-research is a file, not a link
+fix: remove or rename .agents/skills/aula-video-research, then run npx -y @beff/aula-cli@latest install again
+",
+    "stdout": "<bin>/npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version> in <folder>
+<bin>/npm install -D typescript @types/node in <folder>
+done: run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
+done: run npm install -D typescript @types/node
+done: write tsconfig.json
+done: link .agents/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
+done: link .claude/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research
+",
+  },
+  "dry": {
+    "status": 1,
+    "stderr": "error[install-failed]: cannot link .claude/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video: .claude/skills/aula-video is a folder, not a link
+fix: remove or rename .claude/skills/aula-video, then run npx -y @beff/aula-cli@latest install again
+error[install-failed]: cannot link .agents/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research: .agents/skills/aula-video-research is a file, not a link
+fix: remove or rename .agents/skills/aula-video-research, then run npx -y @beff/aula-cli@latest install again
+",
+    "stdout": "would run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
+would run npm install -D typescript @types/node
+would write tsconfig.json
+would link .agents/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
+would link .claude/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research
+",
+  },
+  "files": {
+    ".agents": "a folder",
+    ".agents/skills": "a folder",
+    ".agents/skills/aula-video": "link to ../../node_modules/@beff/aula-method/skills/aula-video",
+    ".agents/skills/aula-video-research": "a file of the person
+",
+    ".claude": "a folder",
+    ".claude/skills": "a folder",
+    ".claude/skills/aula-video": "a folder",
+    ".claude/skills/aula-video-research": "link to ../../node_modules/@beff/aula-method/skills/aula-video-research",
+    "node_modules": "a folder",
+    "node_modules/@beff": "a folder",
+    "node_modules/@beff/aula-method": "a folder",
+    "node_modules/@beff/aula-method/skills": "a folder",
+    "node_modules/@beff/aula-method/skills/aula-video": "a folder",
+    "node_modules/@beff/aula-method/skills/aula-video-research": "a folder",
+    "tsconfig.json": "{
+  "compilerOptions": {
+    "module": "nodenext",
+    "target": "es2024",
+    "strict": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "types": [
+      "node"
+    ]
+  }
+}
+",
+  },
+}
+`;

@@ -11,7 +11,7 @@ import { readFile } from "node:fs/promises";
 
 import { videoRun } from "@beff/aula";
 import { memoryStorage } from "aula-engine";
-import { packagedFiles, requireTex } from "aula-engine/node";
+import { diskFiles } from "aula-engine/test";
 import * as ort from "onnxruntime-web";
 
 import { load, options, type Call } from "../src/narrator.ts";
@@ -23,11 +23,11 @@ if (onnxPath == null || weightsPath == null || cuesPath == null) {
 ort.env.wasm.numThreads = 1;
 const bag = {
   assets: {
-    ...packagedFiles((url) => readFile(url)),
+    ...diskFiles,
     hosted: () => Promise.resolve({ _tag: "Left" as const, left: "no hosted file" }),
   },
   runStorage: memoryStorage(),
-  tex: { sync: requireTex },
+  tex: importTex,
 };
 await using _run = await videoRun(bag);
 const weights = new Uint8Array(await readFile(weightsPath));

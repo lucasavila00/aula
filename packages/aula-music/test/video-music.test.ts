@@ -6,9 +6,9 @@ import { expect, test } from "vitest";
 
 import { seriesChecks } from "../src/video-music.ts";
 import { resolvedVideo } from "./test-inputs.ts";
-import { nodeEngine } from "@beff/aula/node";
+import { pageEngine } from "aula-engine/test";
 
-const tested = await nodeEngine();
+const tested = await pageEngine();
 
 /** A host that puts each project at line 1 of `index.ts`. */
 const host: Host = {
@@ -45,7 +45,7 @@ const video = (id: string, title: SayTimelineItem, music: false | { seed: string
   );
 
 test("the series hook of each rule runs one time with the facts of every video", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   const seen: VideoFacts[][] = [];
   const rule = keeping(seen);
   const videos = await Promise.all([
@@ -69,7 +69,7 @@ test("the series hook of each rule runs one time with the facts of every video",
 });
 
 test("videos with no rule give no finding", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   const videos = await Promise.all([video("a", say`a`, { seed: "same" }), video("b", say`b`, { seed: "same" })]);
   expect(seriesChecks(tested, videos, host)).toEqual([]);
 });

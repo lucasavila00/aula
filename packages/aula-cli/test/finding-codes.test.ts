@@ -18,10 +18,10 @@ import { missingGlyph } from "./fixtures/rules.ts";
 import unloaded from "./fixtures/unloaded/index.ts";
 import type { TexCapability, AssetsCapability, RunStorageCapability } from "aula-engine";
 import { lazy, resolvedVideo } from "./test-inputs.ts";
-import { nodeEngine } from "@beff/aula/node";
+import { pageEngine } from "aula-engine/test";
 
 /** The root bag of a test. */
-const tested = await nodeEngine();
+const tested = await pageEngine();
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
@@ -75,7 +75,7 @@ async function checkJson(project: Parameters<typeof check>[3], only: readonly st
 }
 
 test("every finding of aula check --json has a code", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   const results = await Promise.all([
     checkJson(await resolvedVideo(errors), []),
     checkJson(await resolvedVideo(unloaded), []),
@@ -92,7 +92,7 @@ test("every finding of aula check --json has a code", async () => {
 });
 
 test("the text of aula check shows the code of each finding: one finding per line (#1141)", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   for (const project of [errors, unloaded, notes]) {
     const fromJson = findingsOf(await checkJson(await resolvedVideo(project), [])).map(
       (finding) => `${String(finding.code)}: ${String(finding.message)}`,
@@ -108,7 +108,7 @@ test("the text of aula check shows the code of each finding: one finding per lin
 });
 
 test("an error of a rule of the theme fails aula check (#1330, #1392)", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   const chapter = AulaChapter({
     id: "missing-glyph",
     heading: say`Missing glyph`,
@@ -147,7 +147,7 @@ test("an error of a rule of the theme fails aula check (#1330, #1392)", async ()
 });
 
 test("check and timeline give the same findings and count line in the same order", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   for (const project of [errors, unloaded, notes]) {
     const checked: string[] = [];
     await check(capabilities(checked), ROOT, ROOT, await resolvedVideo(project), [], false, []);

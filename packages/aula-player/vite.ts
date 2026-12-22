@@ -20,7 +20,7 @@ import { faviconHref, getEngine, PAGE_DATA_ID, PAGE_STYLE } from "aula-engine";
 import { nameFiles, reactCompiler } from "aula-engine/web";
 import { KUMO_BODY } from "aula-ui/kumo";
 import { videoRun } from "@beff/aula";
-import { nodeEngine } from "@beff/aula/node";
+import { pageEngine } from "aula-engine/test";
 
 const here = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
 
@@ -362,7 +362,7 @@ function thirdPartyNotices(): Plugin {
 export async function appBuild(options: { root: string; outDir: string }): Promise<UserConfig> {
   // The headers of an isolated page, from the engine: the service worker adds them to each
   // response of a static site.
-  const bag = await nodeEngine();
+  const bag = await pageEngine();
   await using _run = await videoRun(bag);
   const isolationHeaders = getEngine(bag).site.isolationHeaders();
   return {

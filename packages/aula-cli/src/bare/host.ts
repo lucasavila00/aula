@@ -57,13 +57,9 @@ export interface Host {
     readonly home: string;
     /** The folder of the temporary files. */
     readonly temp: string;
-    /** The cores that this process may use. */
-    readonly cores: number;
     /** Whether stderr is a terminal. */
     readonly terminal: boolean;
     readonly variables: Readonly<Record<string, string>>;
-    /** The free memory of the machine now, in bytes. */
-    readonly freeMemory: () => number;
   };
   /** Writes the exact text: it adds no newline. */
   readonly stdout: (text: string) => void;

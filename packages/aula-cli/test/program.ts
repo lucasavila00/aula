@@ -12,9 +12,3 @@ function made(file: string): string {
 
 /** The aula program. */
 export const AULA = made(PROGRAM);
-
-/** A program and its first arguments. */
-export type Command = readonly [string, ...string[]];
-
-/** The CLI in Node. */
-export const NODE_CLI: Command = [process.execPath, path.join(import.meta.dirname, "../src/cli.ts")];

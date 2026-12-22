@@ -32,13 +32,13 @@ import {
   workspaceHost,
   type WorkspaceFiles,
 } from "../src/workspace.ts";
-import { nodeEngine } from "@beff/aula/node";
+import { pageEngine } from "aula-engine/test";
 
 /** The root bag of a test. */
-const tested = await nodeEngine();
+const tested = await pageEngine();
 
 /** The engine as a capability. */
-const engineCapabilities = await nodeEngine();
+const engineCapabilities = await pageEngine();
 
 /** A workspace in memory: the files `files`, by their paths. */
 const workspace = (files: Record<string, string>): WorkspaceFiles => ({
@@ -71,7 +71,7 @@ const unanswered = (): Promise<never> => new Promise(() => undefined);
 
 describe("loadVideos", () => {
   test("it tells when the engine is loaded, while the bundle is still in progress", async () => {
-    await using _run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await pageEngine());
     const loaded = Promise.withResolvers<void>();
     // A bundler that never answers: the load stays at the bundle, after the engine's load.
     void loadVideos(
@@ -93,7 +93,7 @@ describe("loadVideos", () => {
 
 describe("loadBuiltVideos", () => {
   test("loads the entry file of a prebuilt WorkspaceBundle without invoking any bundler", async () => {
-    await using _run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await pageEngine());
     const bundle = { entry: "course-abc.js" };
     const seen: string[] = [];
     let engineCalled = false;
@@ -147,7 +147,7 @@ describe("loadBuiltVideos", () => {
   });
 
   test("draft: true on AulaVideo is kept on the loaded project", async () => {
-    await using _run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await pageEngine());
     const bundle = { entry: "course-abc.js" };
     const loaded = await loadBuiltVideos(
       engineCapabilities,
@@ -176,7 +176,7 @@ describe("loadBuiltVideos", () => {
 
 describe("declaredModulesOf", () => {
   test("a bundle with no __aulaJson throws, and the record is read as written", async () => {
-    await using _run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await pageEngine());
     expect(() => declaredModulesOf({ default: [] })).toThrow("the bundle's __aulaJson does not have its format:");
     expect(declaredModulesOf({ __aulaJson: record })).toEqual({
       file: "aula.json",
@@ -199,7 +199,7 @@ describe("declaredModulesOf", () => {
   });
 
   test("a record that does not parse throws, naming __aulaJson and each failure", async () => {
-    await using _run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await pageEngine());
     expect(() => declaredModulesOf({ __aulaJson: { ...record, entryPath: 3 } })).toThrow(
       "the bundle's __aulaJson does not have its format: (entryPath) expected string, received: 3",
     );
@@ -221,7 +221,7 @@ describe("declaredModulesOf", () => {
   });
 
   test("loadBuiltVideos throws the bundle's __aulaJson fault", async () => {
-    await using _run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await pageEngine());
     const bundle = { entry: "course-abc.js" };
     await expect(
       loadBuiltVideos(
@@ -261,7 +261,7 @@ const broken = (id: string) =>
 
 describe("localProject", () => {
   test("chapters that throw: the script and the texts give the diagnostics of every one, each with its prefix", async () => {
-    await using _run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await pageEngine());
     const good = AulaChapter({
       id: "good",
       heading: say`Good`,
@@ -308,7 +308,7 @@ describe("localProject", () => {
 
 describe("loadProject", () => {
   test("a chapter module with no AulaChapter as its default export is an error of that chapter, at the AulaVideo call", async () => {
-    await using _run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await pageEngine());
     const video = resolveVideo(
       AulaVideo({
         thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),

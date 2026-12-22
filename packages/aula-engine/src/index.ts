@@ -144,13 +144,6 @@ export type { CoreModule, EngineClient, EngineModules, TaggerLanguage } from "./
 export type { Assets, AssetsCapability, EngineFs, EngineFsCapability, FileUrl } from "./files.ts";
 export type { BedPick } from "./generated/interfaces/aula-engine-music.js";
 export type {
-  ApplyFailure,
-  Effect,
-  InstallStep,
-  ShownEffect,
-  StepResult,
-} from "./generated/interfaces/aula-engine-install.js";
-export type {
   CueKey,
   CuePhonemes,
   KeptClock,

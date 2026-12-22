@@ -9,7 +9,7 @@ import { BG, RED, RENDER, code, frameBox } from "./parts.ts";
 const { ENGINE, GREY, INK, arrow, label } = kit.aula;
 
 const ENGINE_WIT = "../../crates/aula-engine/wit/engine.wit";
-const RENDER_WIT = "../../crates/aula-render/wit/render.wit";
+const RENDER_WIT = "inside-the-rust-engine/render.wit";
 const WASM = "../../crates/aula-engine/src/lib.rs";
 const AGENTS = "../../AGENTS.md";
 const COMPOSE = "../../crates/aula-compose/src/main.rs";
@@ -19,7 +19,7 @@ const ENGINE_BUILD = "../../packages/aula-engine/scripts/engine-build.ts";
 const ENGINE_IMPORTS = ["import host;", "import aula:espeak/espeak;"].join("\n");
 /** The exports of the same world. */
 const ENGINE_EXPORTS = ["export engine;", "export tts;", "export music;"].join("\n");
-/** The world of crates/aula-render/wit/render.wit. */
+/** The world of render.wit. */
 const RENDER_WORLD = ["world aula-render {", "  export render;", "}"].join("\n");
 
 /** A WIT tag: the door of a component, a small grey plate with the word WIT. */

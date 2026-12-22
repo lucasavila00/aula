@@ -6,17 +6,17 @@ import { expect, test } from "vitest";
 
 import { draw, redrawnWave } from "../stress-cases.ts";
 import { videoRun } from "@beff/aula";
-import { nodeEngine } from "@beff/aula/node";
+import { pageEngine } from "aula-engine/test";
 
 /** The root bag of the tests. */
-const tested = await nodeEngine();
+const tested = await pageEngine();
 
 setFlagsFromString("--expose-gc");
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the `gc` of `--expose-gc`
 const gc = runInNewContext("gc") as () => void;
 
 test("the JS heap of an alwaysRedraw of 2 500 points is the same at 2 s and at 8 s", async () => {
-  await using _run = await videoRun(await nodeEngine());
+  await using _run = await videoRun(await pageEngine());
   const heap = new Map<number, number>();
   const at = (phase: number): void => {
     // The phase goes from 0 to 5 in 10 s.

@@ -38,25 +38,22 @@ import { loadMusicBed, pickBed, musicStems } from "aula-music";
 import { type FsCapability } from "aula-voice/node";
 import { sharedStorage, voiceBag } from "../assets.ts";
 import { texts } from "../../aula-video/src/chapters.ts";
-import { fixtureVideo } from "./fixture-video.ts";
+import { loadFixture } from "../../aula-project/test/bundled-repository.ts";
 import { loudness } from "./loudness.ts";
-import { nodeEngine } from "@beff/aula/node";
-import type { RepositoryModulesCapability } from "../../aula-cli/src/capabilities.ts";
-import { nodeModules } from "../../aula-cli/src/node-modules.ts";
+import { pageEngine } from "aula-engine/test";
 
 /** The root bag of a test. */
-const tested = await nodeEngine();
+const tested = await pageEngine();
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 /** The seed of the bed. */
 const SEED = "warm-field";
 
 const capabilities = Capabilities.create<
-  AssetsCapability | FsCapability | RepositoryModulesCapability | RunStorageCapability | TexCapability
+  AssetsCapability | FsCapability | RunStorageCapability | TexCapability
 >({
   ...tested,
   fs: { ...fs, existsSync, statSync, readFileSync },
-  repositoryModules: nodeModules,
 });
 
 /** The samples of `samples` that are in `spans`, one after the other. */
@@ -103,12 +100,12 @@ test.each(VOICES)(
   "$voice: the bed is as far under it as the mix says, ducks, does not swell after the heading, and grows with the arc",
   { timeout: 1_200_000 },
   async ({ voice: id, language, folder, video, chapter, gains }) => {
-    await using _run = await videoRun(await nodeEngine());
+    await using _run = await videoRun(await pageEngine());
     const MIX = getEngine(tested).site.catalog().mix;
     await using _lazies = Lazy.scope();
-    const loaded = await fixtureVideo(capabilities, ROOT, path.join(ROOT, folder), video);
+    const loaded = await loadFixture(capabilities, path.join(ROOT, folder), video);
     // The heading card of the chapter and its paragraphs.
-    const cues = narrationScript(tested, loaded.video, texts(loaded.video, loaded.host))[chapter] ?? [];
+    const cues = narrationScript(tested, loaded.project, texts(loaded.project, loaded.host))[chapter] ?? [];
     expect(cues.length).toBeGreaterThan(2);
     const beds = [];
     for (const track of TRACKS) {

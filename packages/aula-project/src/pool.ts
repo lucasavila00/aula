@@ -1,8 +1,8 @@
 // The worker pool of aula (#938): one pool for each process, that runs tasks of any kind on N
 // workers. This module is its core, with no platform in it: the queue, the state of each worker,
 // the task protocol, the capabilities and the rules on errors. A transport gives it workers: in
-// Node a child process (@beff/aula-cli's pool-node.ts); in the browser a Web Worker (aula-player's
-// src/pool/pool-browser.ts, #939).
+// the aula program they are in its isolate (@beff/aula-cli's src/bare/isolate-worker.ts); in the browser each
+// one is a Web Worker (aula-player's src/pool/pool-browser.ts, #939).
 //
 // - A task names a module and an exported function (`taskRef`), and gives one argument. The
 //   function gets the argument and the capabilities of its worker (`TaskCapabilities` of the
@@ -33,10 +33,8 @@
 // - A task with an `affinity` runs on the one worker of its affinity, after the tasks of that
 //   affinity before it, and that worker runs no other task. So a task kind keeps its state in its
 //   worker (the canvas of the player's render worker). The worker of an affinity is not counted in
-//   the size, and it is never recycled. When it stops, the next task of the affinity starts a new
+//   the size. When it stops, the next task of the affinity starts a new
 //   worker, with no state.
-// - A worker whose memory is at or above `recycleAt` after a task is stopped; a new one starts
-//   when a task waits (WebAssembly memory never shrinks: only the end of a worker gives it back).
 // - A worker that stops during a task fails that task. A worker that stops before it is ready
 //   fails the pool: each task that waits fails with the reason and the last lines of its stderr,
 //   and the pool starts no more workers.
@@ -51,8 +49,7 @@
 // - `warming`: the worker started and did not send `ready` yet.
 // - `idle`: the worker waits for a task.
 // - `running`: the worker runs task `job`.
-// - `retiring`: the pool stops the worker. `why` is `recycle` (its memory is high after a task) or
-//   `close` (the pool closes or fails, or a caller stopped its task).
+// - `retiring`: the pool stops the worker: it closes or fails, or a caller stopped its task.
 // - `dead`: the worker ended. `reason` says why.
 
 import { AulaError, type Either } from "aula-engine";
@@ -128,16 +125,15 @@ export interface TaskRequest {
 export type ParentMessage = TaskRequest | { readonly kind: "shutdown" };
 
 /** One message from a worker: it is ready; the result of a task; or the error of a task (the
- * worker still runs). `memory` is the memory of the worker after the task, in bytes. */
+ * worker still runs). */
 export type WorkerMessage =
   | { readonly kind: "ready" }
-  | { readonly kind: "result"; readonly id: number; readonly value: unknown; readonly memory: number }
+  | { readonly kind: "result"; readonly id: number; readonly value: unknown }
   | {
       readonly kind: "fail";
       readonly id: number;
       readonly message: string;
       readonly stack?: string | null | undefined;
-      readonly memory: number;
     };
 
 /** How a worker ended: its exit, or that it could not start. */
@@ -177,8 +173,6 @@ export interface Transport {
 export interface PoolOptions {
   /** The most workers for the tasks with no affinity (`poolSize`). */
   size: number;
-  /** A worker whose memory is at or above this after a task is stopped. */
-  recycleAt: number;
   /** True in a worker: `run` throws `task-in-task`. */
   inWorker: boolean;
   /** Writes a line about the pool (a bad message of a worker). */
@@ -208,21 +202,6 @@ export function poolSize(cores: number, freeMemory: number, workerMemory: number
  * worker threads that narrate and render added about 3.0 GB to the process, about 380 MB each.
  * The estimate is 512 MB, above that, so that a burst of starts stays in the memory (#1221). */
 export const WORKER_MEMORY = 512 * 1024 * 1024;
-
-/** The cores of the machine in `/proc/cpuinfo` (Linux): the distinct pairs of `physical id` and
- * `core id`. Undefined when the text has no core ids (another system, or a CPU that does not list
- * them). */
-export function physicalCores(cpuinfo: string): number | undefined | null {
-  const cores = new Set<string>();
-  let chip = "0";
-  for (const line of cpuinfo.split("\n")) {
-    const [key = "", value = ""] = line.split(":").map((part) => part.trim());
-    if (key === "processor") chip = "0";
-    if (key === "physical id") chip = value;
-    if (key === "core id") cores.add(`${chip}:${value}`);
-  }
-  return cores.size === 0 ? undefined : cores.size;
-}
 
 /** The size of the pool for `cpus` (`navigator.hardwareConcurrency`) and `deviceMemory`
  * (`navigator.deviceMemory`, in GiB, where the browser gives it): at most 2 workers (#1517), and
@@ -366,7 +345,7 @@ export type WorkerState =
   | { readonly kind: "warming" }
   | { readonly kind: "idle" }
   | { readonly kind: "running"; readonly job: number }
-  | { readonly kind: "retiring"; readonly why: "recycle" | "close" }
+  | { readonly kind: "retiring" }
   | { readonly kind: "dead"; readonly reason: string };
 
 /** One event of a worker. */
@@ -375,9 +354,8 @@ export type WorkerEvent =
   | { readonly type: "ready" }
   /** The pool gives task `job` to the worker. */
   | { readonly type: "send"; readonly job: number }
-  /** The worker answered task `job` (a result or a fail), with its memory after the task, and the
-   * limit of the pool. */
-  | { readonly type: "answer"; readonly job: number; readonly memory: number; readonly recycleAt: number }
+  /** The worker answered task `job` (a result or a fail). */
+  | { readonly type: "answer"; readonly job: number }
   /** The worker ended. */
   | WorkerEnd
   /** The pool stops the worker. */
@@ -416,7 +394,7 @@ export function next(state: WorkerState, event: WorkerEvent): WorkerState {
     const stderr = event.type === "exit" ? event.stderr : [];
     return { kind: "dead", reason: [`the worker did not start (${ended(event)})`, ...stderr].join("\n") };
   }
-  if (event.type === "retire") return state.kind === "retiring" ? state : { kind: "retiring", why: "close" };
+  if (event.type === "retire") return state.kind === "retiring" ? state : { kind: "retiring" };
   switch (state.kind) {
     case "warming":
       return event.type === "ready" ? { kind: "idle" } : state;
@@ -424,7 +402,7 @@ export function next(state: WorkerState, event: WorkerEvent): WorkerState {
       return event.type === "send" ? { kind: "running", job: event.job } : state;
     case "running":
       if (event.type !== "answer" || event.job !== state.job) return state;
-      return event.memory >= event.recycleAt ? { kind: "retiring", why: "recycle" } : { kind: "idle" };
+      return { kind: "idle" };
     case "retiring":
       break;
   }
@@ -438,7 +416,7 @@ export function effects(pool: PoolState, before: WorkerState, after: WorkerState
   let lose: Effects["lose"];
   if (before.kind === "running" && after.kind === "dead") {
     lose = { job: before.job, message: after.reason };
-  } else if (before.kind === "running" && after.kind === "retiring" && after.why === "close") {
+  } else if (before.kind === "running" && after.kind === "retiring") {
     lose = { job: before.job, message: "the task stopped: the worker pool stopped" };
   }
   let stop: Effects["stop"];
@@ -474,7 +452,7 @@ interface Slot {
 
 /** The pool of `options.size` workers of `transport`. */
 export function createPool(transport: Transport, options: PoolOptions): Pool {
-  const { size, recycleAt, inWorker, log, memory } = options;
+  const { size, inWorker, log, memory } = options;
   /** The free memory now and the workers that it holds now. */
   const room = (): { free: number; workers: number } => {
     if (memory == null) return { free: Number.POSITIVE_INFINITY, workers: Number.POSITIVE_INFINITY };
@@ -643,9 +621,7 @@ export function createPool(transport: Transport, options: PoolOptions): Pool {
             if (message.stack != null) error.stack = message.stack;
             job.fail(error);
           }
-          // The worker of an affinity keeps its state: it is never recycled.
-          const limit = s.affinity == null ? recycleAt : Number.POSITIVE_INFINITY;
-          dispatch(s, { type: "answer", job: message.id, memory: message.memory, recycleAt: limit });
+          dispatch(s, { type: "answer", job: message.id });
         }),
       bad: (text) => log(`worker: bad message: ${text}`),
       end: (event) => later((s) => dispatch(s, event)),
@@ -759,21 +735,13 @@ export function createPool(transport: Transport, options: PoolOptions): Pool {
   };
 }
 
-/** The module at the URL `module`: its exports by name. */
-export function importModule(module: string): Promise<Record<string, unknown>> {
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a module namespace: its exports by name
-  return import(module) as Promise<Record<string, unknown>>;
-}
-
 /** The worker side of the pool: answers each task with the export `name` of its module (`load`
- * gives it: a lazy of the worker, so it loads once), called with `services` (the capabilities of a task on the platform). `send` writes a message to the pool, and
- * `memory` gives the memory of the worker. The tasks run one at a time, in the order they came. A
+ * gives it: a lazy of the worker, so it loads once), called with `services` (the capabilities of a task on the platform). `send` writes a message to the pool. The tasks run one at a time, in the order they came. A
  * `shutdown` message calls `stop` after the tasks before it, and each later message is dropped. A
  * task that throws answers with its message and stack. */
 export function serveTasks(
   services: unknown,
   send: (message: WorkerMessage) => void,
-  memory: () => number,
   load: (module: string) => Promise<Record<string, unknown>>,
   stop: () => void,
 ): (message: ParentMessage) => void {
@@ -785,7 +753,7 @@ export function serveTasks(
       const exported = (await load(module))[name];
       if (typeof exported !== "function") throw new Error(`the module ${module} has no task ${name}`);
       const value: unknown = await exported(services, arg);
-      send({ kind: "result", id, value, memory: memory() });
+      send({ kind: "result", id, value });
     } catch (error: unknown) {
       const e = error instanceof Error ? error : new Error(String(error), { cause: error });
       send({
@@ -793,7 +761,6 @@ export function serveTasks(
         id,
         message: e.message,
         ...(e.stack == null ? {} : { stack: e.stack }),
-        memory: memory(),
       });
     }
   };

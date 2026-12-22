@@ -7,10 +7,10 @@ import { getEngine, OP, OP_WORDS, type FrameCommands, getSamplerMemoized } from 
 import { expect, test } from "vitest";
 
 import { SLIDE_MOVE_SECONDS, slideMoveFrame, slideMoveShare, slideTextScene } from "../src/slide-text.ts";
-import { nodeEngine } from "@beff/aula/node";
+import { pageEngine } from "aula-engine/test";
 
 /** The root bag of the tests. */
-const tested = await nodeEngine();
+const tested = await pageEngine();
 
 /** The one size and the lines of each paragraph of a video of `paragraphs`, from the engine. */
 function slideLayout(paragraphs: string[]) {

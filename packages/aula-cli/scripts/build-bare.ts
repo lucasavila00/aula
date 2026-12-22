@@ -12,7 +12,7 @@
 // `crypto.getRandomValues`, `crypto.subtle.digest` (SHA-256) and `console`.
 //
 // A bare V8 context has no Node. So the build puts path-browserify in place of `node:path`, and
-// src/bare/ in place of `node:url` and `node:worker_threads`. A module of the CLI may
+// src/bare/node-url.ts in place of `node:url`. A module of the CLI may
 // import another part of Node for a function that the entry does not use: the bundler drops the function
 // and the import. An import of Node that stays stops this script.
 import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
@@ -26,7 +26,6 @@ const PACKAGE = fileURLToPath(new URL("..", import.meta.url));
 const NODE: Readonly<Record<string, string>> = {
   "node:path": fileURLToPath(import.meta.resolve("path-browserify")),
   "node:url": join(PACKAGE, "src/bare/node-url.ts"),
-  "node:worker_threads": join(PACKAGE, "src/bare/node-worker-threads.ts"),
 };
 const ENGINE = join(PACKAGE, "../aula-engine/src/generated");
 
@@ -63,8 +62,7 @@ export async function writeBare(out: string): Promise<void> {
             if (instead != null) return { path: instead };
             return { path, external: true, sideEffects: false };
           });
-          // The Phonon runtime writes a line about its model with `console.log`. The Node CLI has it in a
-          // worker, whose lines go to stderr: here it goes to stderr too.
+          // The Phonon runtime writes a line about its model with `console.log`: it goes to stderr.
           build.onLoad({ filter: /phonon_tts\.js$/ }, ({ path }) => ({
             contents: `const console = Object.create(globalThis.console, { log: { value: globalThis.console.error } });\n${readFileSync(path, "utf8")}`,
           }));

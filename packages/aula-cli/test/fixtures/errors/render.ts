@@ -20,7 +20,7 @@ import {
   type TexCapability,
 } from "aula-engine";
 import { Capabilities } from "@beff/diy";
-import { nodeEngine } from "@beff/aula/node";
+import { pageEngine } from "aula-engine/test";
 import type { FsCapability } from "aula-voice/node";
 import { host } from "../../../src/video.ts";
 import { pickVideo } from "../../../src/workspace-load.ts";
@@ -29,10 +29,10 @@ import errors from "./index.ts";
 import { theme } from "./theme.ts";
 import { resolvedVideo } from "../../test-inputs.ts";
 import type { RepositoryModulesCapability } from "../../../src/capabilities.ts";
-import { nodeModules } from "../../../src/node-modules.ts";
+import { nodeModules } from "../node-modules.ts";
 
 let printed: string[] = [];
-const tested = await nodeEngine();
+const tested = await pageEngine();
 const capabilities = Capabilities.create<
   AssetsCapability | FsCapability | RepositoryModulesCapability | RunStorageCapability | LogCapability | TexCapability
 >({
