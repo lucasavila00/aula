@@ -1,8 +1,8 @@
-// The browser transport of the worker pool (`aula-project`, #939): each worker is a
+// The transport of the worker pool (`aula-project`, #939): each worker is a
 // Web Worker (`type: "module"`, the entry pool-worker.ts) that lives for many tasks. The page and
 // a worker talk with `postMessage`; the buffers of the typed arrays, the ports, the canvases and
 // the bitmaps in a message move (transfer.ts). The core (the queue, the state of each worker, the
-// task protocol, the errors) is the one of the CLI.
+// task protocol, the errors) is in aula-project.
 //
 // - Shared values: a worker asks the page for a value by its name (`shared`) on its first use, for
 //   example the compiled modules of the engine (`getEngineModulesMemoized` of aula-engine) or the
@@ -140,10 +140,10 @@ export function browserPool(options: BrowserPoolOptions): Pool {
         return {
           send(message) {
             post(message);
-            if (message.kind === "shutdown") end({ type: "exit", code: 0, signal: null, stderr: [] });
+            if (message.kind === "shutdown") end({ type: "exit" });
           },
           kill() {
-            end({ type: "exit", code: null, signal: "terminate", stderr: [] });
+            end({ type: "exit" });
           },
         };
       },

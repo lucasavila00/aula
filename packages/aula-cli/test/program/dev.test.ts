@@ -14,6 +14,7 @@ import { expect, test } from "vitest";
 import { AULA } from "../program.ts";
 import { aula, NO_PROGRAMS, repositoryIn, temporary } from "./run.ts";
 import { startServer } from "./server.ts";
+import { aulaJson, NO_THEME, videoModule, writtenRepository } from "./written.ts";
 
 /** Sends a request with the target `target` as it is (`fetch` changes a path with `..`): the answer when
  * its headers came. */
@@ -153,6 +154,39 @@ test(
       changed,
       changed,
     ]);
+  },
+);
+
+test(
+  "aula dev names the videos that a change adds, moves and takes away",
+  { tags: ["program"], timeout: 60_000 },
+  async () => {
+    const none = { head: "", fields: "", chapters: "" };
+    const series = (ids: readonly string[]): string => `import { AulaSeries } from "@beff/aula";
+${ids.map((id) => `import ${id} from "./${id}/index.ts";`).join("\n")}
+export default AulaSeries({ id: "all", title: "All", videos: [${ids.join(", ")}] });
+`;
+    await using written = await writtenRepository({
+      "aula.json": aulaJson({}),
+      "theme.ts": NO_THEME,
+      "index.ts": series(["one", "two"]),
+      ...Object.fromEntries(["one", "two", "three"].map((id) => [`${id}/index.ts`, videoModule(id, none)])),
+    });
+    const child = spawn(AULA, ["dev", "--host", "0.0.0.0"], { cwd: written.cwd, stdio: ["ignore", "pipe", "ignore"] });
+    await using _stopped = { [Symbol.asyncDispose]: async () => void child.kill("SIGKILL") };
+    const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
+    /** The next line that `aula dev` prints. */
+    const line = async (): Promise<unknown> => (await lines.next()).value;
+    const first = String(await line());
+    expect(first).toMatch(/^aula dev: open http:\/\/127\.0\.0\.1:\d+\/ in a browser \(listening on 0\.0\.0\.0\)/);
+    // The first change comes after the first build.
+    expect((await ask(Number(/:(\d+)\//.exec(first)?.[1]), "GET", "/")).status).toBe(200);
+    const said: unknown[] = [];
+    for (const ids of [["one", "two", "three"], ["two", "one", "three"], ["two", "one"]]) {
+      await written.write({ "index.ts": series(ids) });
+      said.push(await line(), await line());
+    }
+    expect(said).toMatchInlineSnapshot();
   },
 );
 

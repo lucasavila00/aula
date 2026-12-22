@@ -76,7 +76,7 @@ import { Parsers } from "./parsers.ts";
 
 import { tempFolder } from "./temp.ts";
 import { repositoryHost } from "./video.ts";
-import { cliVersion, PACKAGE } from "./package.ts";
+import { cliVersion } from "./package.ts";
 import { repositoryLayoutWarnings, repositoryPartFindingsOf, withRepository } from "./workspace-load.ts";
 
 /** The capabilities of the commands that draw frames. */
@@ -538,7 +538,7 @@ export async function checkRepository(
               })),
             };
           });
-        const text = engine.engine.checkSnapshot(await cliVersion(capabilities, PACKAGE), videos);
+        const text = engine.engine.checkSnapshot(await cliVersion(capabilities), videos);
         await capabilities.fs.writeFile(snapshot, text);
       }
       if (thumbnails != null && end.ok) {

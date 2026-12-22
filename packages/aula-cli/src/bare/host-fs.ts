@@ -27,9 +27,9 @@ function later<A extends unknown[], R>(call: (...args: A) => R): (...args: A) =>
   return async (...args) => call(...args);
 }
 
-/** The file system of the commands on the files of `host`. `random` fills an array with random bytes:
- * the names of the temporary folders. */
-export function hostFs(host: HostFs, random: (bytes: Uint8Array<ArrayBuffer>) => void): Fs {
+/** The file system of the commands on the files of `host`. `name` gives a new name for a temporary
+ * folder. */
+export function hostFs(host: HostFs, name: () => string): Fs {
   const existsSync = (file: At): boolean => host.stat(pathOf(file)) != null;
   const statSync = (file: At, options?: { throwIfNoEntry?: boolean | null | undefined } | null | undefined) => {
     const at = pathOf(file);
@@ -43,45 +43,37 @@ export function hostFs(host: HostFs, random: (bytes: Uint8Array<ArrayBuffer>) =>
     // Node keeps a byte order mark.
     return encoding == null ? bytes : new TextDecoder("utf-8", { ignoreBOM: true }).decode(bytes);
   };
-  const writeFileSync = (file: At, data: Uint8Array | string): void =>
+  const writeFile = (file: At, data: Uint8Array | string): void =>
     host.writeFile(pathOf(file), typeof data === "string" ? new TextEncoder().encode(data) : data);
-  const mkdirSync = (folder: At): void => host.mkdir(pathOf(folder));
-  const mkdtempSync = (prefix: string): string => {
-    const bytes = new Uint8Array(8);
-    random(bytes);
-    const folder = prefix + Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+  const mkdir = (folder: At): void => host.mkdir(pathOf(folder));
+  const mkdtemp = (prefix: string): string => {
+    const folder = prefix + name();
     host.mkdir(folder);
     return folder;
   };
-  const readdirSync = (folder: At, options?: { withFileTypes?: boolean | null | undefined } | null | undefined) => {
+  const readdir = (folder: At, options?: { withFileTypes?: boolean | null | undefined } | null | undefined) => {
     const at = pathOf(folder);
     const entries = host.readdir(at);
     if (options?.withFileTypes !== true) return entries.map(({ name }) => name);
     return entries.map(({ name, kind }) => ({ name, parentPath: at, ...statOf(kind, 0) }));
   };
-  const rmSync = (file: At): void => host.rm(pathOf(file));
-  const renameSync = (from: At, to: At): void => host.rename(pathOf(from), pathOf(to));
-  const realpathSync = (file: At): string => host.realpath(pathOf(file));
+  const rm = (file: At): void => host.rm(pathOf(file));
+  const rename = (from: At, to: At): void => host.rename(pathOf(from), pathOf(to));
+  const realpath = (file: At): string => host.realpath(pathOf(file));
 
   const calls = {
     existsSync,
-    mkdirSync,
-    mkdtempSync,
-    readdirSync,
     readFileSync,
-    renameSync,
-    rmSync,
     statSync,
-    writeFileSync,
-    mkdir: later(mkdirSync),
-    mkdtemp: later(mkdtempSync),
-    readdir: later(readdirSync),
+    mkdir: later(mkdir),
+    mkdtemp: later(mkdtemp),
+    readdir: later(readdir),
     readFile: later(readFileSync),
-    realpath: later(realpathSync),
-    rename: later(renameSync),
-    rm: later(rmSync),
+    realpath: later(realpath),
+    rename: later(rename),
+    rm: later(rm),
     stat: later(statSync),
-    writeFile: later(writeFileSync),
+    writeFile: later(writeFile),
   };
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the calls that aula makes, not each overload of Node's types
   return calls as unknown as Fs;

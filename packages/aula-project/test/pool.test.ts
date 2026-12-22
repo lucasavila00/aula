@@ -10,7 +10,6 @@ import {
   phononWorkers,
   type Pool,
   PoolFailure,
-  poolSize,
   type PoolState,
   type TaskRequest,
   taskRef,
@@ -19,7 +18,6 @@ import {
   type WorkerEvent,
   type WorkerListener,
   type WorkerState,
-  memoryHolds,
   workersToStart,
 } from "../src/pool.ts";
 
@@ -28,7 +26,7 @@ const states = (): WorkerState[] => [
   { kind: "idle" },
   { kind: "running", job: 1 },
   { kind: "retiring" },
-  { kind: "dead", reason: "the worker stopped (exit 1)" },
+  { kind: "dead", reason: "the worker stopped" },
 ];
 
 const events = (): WorkerEvent[] => [
@@ -36,9 +34,7 @@ const events = (): WorkerEvent[] => [
   { type: "send", job: 2 },
   { type: "answer", job: 1 },
   { type: "answer", job: 9 },
-  { type: "exit", code: 1, signal: null, stderr: ["no network"] },
-  { type: "exit", code: null, signal: "SIGTERM", stderr: [] },
-  { type: "spawn-error", message: "ENOENT" },
+  { type: "exit" },
   { type: "error", message: "Uncaught Error: boom" },
   { type: "retire" },
 ];
@@ -46,18 +42,18 @@ const events = (): WorkerEvent[] => [
 const pools = (): PoolState[] => [{ kind: "open" }, { kind: "closed" }, { kind: "failed", reason: "x" }];
 
 describe("the rules of one worker", () => {
-  test("a worker that ends before ready fails the pool, with its exit and its stderr", () => {
-    const after = next({ kind: "warming" }, { type: "exit", code: 1, signal: null, stderr: ["no network"] });
-    expect(after).toEqual({ kind: "dead", reason: "the worker did not start (exit 1)\nno network" });
+  test("a worker that ends before ready fails the pool, with its error", () => {
+    const after = next({ kind: "warming" }, { type: "error", message: "no network" });
+    expect(after).toEqual({ kind: "dead", reason: "the worker did not start (no network)" });
     const effect = effects({ kind: "open" }, { kind: "warming" }, after);
-    expect(effect.fail).toBe("the worker did not start (exit 1)\nno network");
+    expect(effect.fail).toBe("the worker did not start (no network)");
   });
 
   test("a worker that ends during a job fails the job", () => {
     const before: WorkerState = { kind: "running", job: 4 };
-    const after = next(before, { type: "exit", code: null, signal: "SIGSEGV", stderr: [] });
+    const after = next(before, { type: "error", message: "out of memory" });
     const effect = effects({ kind: "open" }, before, after);
-    expect(effect.lose).toEqual({ job: 4, message: "the worker stopped (signal SIGSEGV)" });
+    expect(effect.lose).toEqual({ job: 4, message: "the worker stopped (out of memory)" });
     expect(effect.fail).toBeUndefined();
   });
 
@@ -90,10 +86,10 @@ describe("every state with every event", () => {
           const after = next(state, event);
           const effect = effects(pool, state, after);
           const name = `${pool.kind}: ${state.kind} + ${event.type} → ${after.kind}`;
-          const ends = event.type === "exit" || event.type === "spawn-error";
+          const ends = event.type === "exit" || event.type === "error";
           const rules: [string, boolean][] = [
             ["dead stays dead", state.kind !== "dead" || after === state],
-            ["an end of the process is dead", !ends || after.kind === "dead"],
+            ["an end of the worker is dead", !ends || after.kind === "dead"],
             ["retire stops", event.type !== "retire" || after.kind === "retiring" || after.kind === "dead"],
             [
               "only ready warms up",
@@ -181,10 +177,10 @@ function fakeTransport(): {
       return {
         send(message) {
           if (message.kind === "task") tasks.push({ request: message, listener });
-          else queueMicrotask(() => end({ type: "exit", code: 0, signal: null, stderr: [] }));
+          else queueMicrotask(() => end({ type: "exit" }));
         },
         kill() {
-          queueMicrotask(() => end({ type: "exit", code: null, signal: "SIGTERM", stderr: [] }));
+          queueMicrotask(() => end({ type: "exit" }));
         },
       };
     },
@@ -262,23 +258,6 @@ describe("the pool with fake workers", () => {
     },
   );
 
-  test("warm starts workers before the tasks, and each runs prepare first", async () => {
-    const fake = fakeTransport();
-    const pool = createPool(fake.transport, options);
-    const PREPARE = taskRef<(capabilities: unknown) => Promise<void>>(new URL("file:///tasks/double.js"), "prepare");
-    pool.warm(2, PREPARE);
-    expect(fake.started()).toBe(2);
-    await settle();
-    expect(fake.waiting().map((r) => r.name)).toEqual(["prepare", "prepare"]);
-    for (const request of fake.waiting()) fake.fail(request, "no model");
-    const result = pool.run(TASK, 1, {});
-    await settle();
-    for (const request of fake.waiting()) fake.finish(request, 2);
-    expect(await result).toBe(2);
-    expect(fake.started()).toBe(2);
-    await pool.close();
-  });
-
   test("a task goes to an idle worker that already ran a task of its module", async () => {
     const fake = fakeTransport();
     const pool = createPool(fake.transport, options);
@@ -286,8 +265,6 @@ describe("the pool with fake workers", () => {
       new URL("file:///tasks/other.js"),
       "other",
     );
-    pool.warm(2);
-    await settle();
     const first = pool.run(OTHER, 1, {});
     const second = pool.run(TASK, 2, {});
     await settle();
@@ -388,45 +365,10 @@ describe("the pool with fake workers", () => {
 });
 
 /** `workersToStart` with `live` workers, `starting` of them loading, and `waiting` tasks. */
-const at = (waiting: number, live: number, starting: number, size: number, room: number): number =>
-  workersToStart({ waiting, starting, live, size, room });
-
-const GB = 2 ** 30;
-const MB = 2 ** 20;
-
-/** One CPU of /proc/cpuinfo. */
-const cpu = (processor: number, chip: number, core: number): string =>
-  `processor\t: ${String(processor)}\nphysical id\t: ${String(chip)}\ncore id\t\t: ${String(core)}\n`;
-
-/** A fake timer of the wait for memory: `tick` runs the callbacks that are due, as 5 s pass. */
-function fakeTimer(): {
-  after: (seconds: number, then: () => void) => Disposable;
-  tick: () => void;
-  due: () => number;
-} {
-  let pending: Array<() => void> = [];
-  return {
-    after(_seconds, then) {
-      pending.push(then);
-      return { [Symbol.dispose]: () => void (pending = pending.filter((f) => f !== then)) };
-    },
-    tick() {
-      const now = pending;
-      pending = [];
-      for (const then of now) then();
-    },
-    due: () => pending.length,
-  };
-}
+const at = (waiting: number, live: number, starting: number, size: number): number =>
+  workersToStart({ waiting, starting, live, size });
 
 describe("the size and the growth of a pool", () => {
-  test("one worker for each core, not more than the free memory holds, at least one", () => {
-    expect(poolSize(8, 31 * GB, GB / 2)).toBe(8);
-    expect(poolSize(8, 2 * GB, GB / 2)).toBe(4);
-    expect(poolSize(8, GB / 4, GB / 2)).toBe(1);
-    expect(poolSize(1, 31 * GB, GB / 2)).toBe(1);
-  });
-
   test("the size is at most 2 workers (#1517), and otherwise one for each CPU less the page's thread, in half the memory, at least 1", () => {
     expect(browserSize(32)).toBe(2);
     expect(browserSize(16)).toBe(2);
@@ -457,163 +399,19 @@ describe("the size and the growth of a pool", () => {
   });
 
   test("a worker for each task that waits, up to the size (#1171)", () => {
-    expect(at(0, 0, 0, 8, Number.POSITIVE_INFINITY)).toBe(0);
-    expect(at(13, 0, 0, 8, Number.POSITIVE_INFINITY)).toBe(8);
-    expect(at(3, 0, 0, 8, Number.POSITIVE_INFINITY)).toBe(3);
-    expect(at(1, 0, 0, 8, Number.POSITIVE_INFINITY)).toBe(1);
+    expect(at(0, 0, 0, 8)).toBe(0);
+    expect(at(13, 0, 0, 8)).toBe(8);
+    expect(at(3, 0, 0, 8)).toBe(3);
+    expect(at(1, 0, 0, 8)).toBe(1);
     // A task waits while a worker loads: that worker takes it, so no second worker starts.
-    expect(at(1, 1, 1, 8, Number.POSITIVE_INFINITY)).toBe(0);
-    expect(at(3, 1, 1, 8, Number.POSITIVE_INFINITY)).toBe(2);
+    expect(at(1, 1, 1, 8)).toBe(0);
+    expect(at(3, 1, 1, 8)).toBe(2);
     // Busy workers count in the size.
-    expect(at(13, 6, 0, 8, Number.POSITIVE_INFINITY)).toBe(2);
-    expect(at(13, 8, 0, 8, Number.POSITIVE_INFINITY)).toBe(0);
-    expect(at(1000, 1, 0, 1, Number.POSITIVE_INFINITY)).toBe(0);
+    expect(at(13, 6, 0, 8)).toBe(2);
+    expect(at(13, 8, 0, 8)).toBe(0);
+    expect(at(1000, 1, 0, 1)).toBe(0);
   });
 
-  test("a worker of 512 MB only when the free memory keeps 1 GB after it (#1221)", () => {
-    expect(memoryHolds(GB + 512 * MB, 512 * MB)).toBe(1);
-    expect(memoryHolds(GB + 511 * MB, 512 * MB)).toBe(0);
-    expect(memoryHolds(GB + 3 * 512 * MB, 512 * MB)).toBe(3);
-    expect(memoryHolds(GB / 2, 512 * MB)).toBe(0);
-    // The memory holds 3 workers: 3 of 13 tasks get one.
-    expect(at(13, 0, 0, 8, 3)).toBe(3);
-    // The workers that load did not take their memory yet: they count against the room.
-    expect(at(13, 2, 2, 8, 3)).toBe(1);
-    expect(at(13, 3, 3, 8, 3)).toBe(0);
-    // Ready workers took their memory: the free memory of now has them already.
-    expect(at(13, 3, 0, 8, 2)).toBe(2);
-    // No room: no worker starts.
-    expect(at(13, 1, 0, 8, 0)).toBe(0);
-  });
-});
-
-describe("the pool with a free memory", () => {
-  test("it reads the free memory before it starts workers, not once (#1221)", async () => {
-    const fake = fakeTransport();
-    // The memory of the machine that other programs leave, less 512 MB for each started worker.
-    let others = GB + 2 * 512 * MB;
-    let reads = 0;
-    const free = (): number => {
-      reads += 1;
-      return others - fake.started() * 512 * MB;
-    };
-    const pool = createPool(fake.transport, {
-      ...options,
-      size: 8,
-      memory: { free, worker: 512 * MB, after: fakeTimer().after },
-    });
-    expect(reads).toBe(0);
-    const first = Array.from({ length: 6 }, (_, n) => pool.run(TASK, n, {}));
-    await settle();
-    // The memory holds 2 workers.
-    expect(fake.started()).toBe(2);
-    // Another program frees memory: the next start reads it, and the pool grows.
-    others = GB + 7 * 512 * MB;
-    const more = pool.run(TASK, 6, {});
-    await settle();
-    expect(fake.started()).toBe(7);
-    // Another program takes the memory: no worker starts; the tasks wait for the 7 workers.
-    others = GB;
-    const last = Array.from({ length: 3 }, (_, n) => pool.run(TASK, 7 + n, {}));
-    await settle();
-    expect(fake.started()).toBe(7);
-    while (fake.waiting().length > 0) {
-      for (const request of fake.waiting()) fake.finish(request, Number(request.arg) * 2);
-      await settle();
-    }
-    expect(await Promise.all([...first, more, ...last])).toEqual(Array.from({ length: 10 }, (_, n) => n * 2));
-    expect(fake.started()).toBe(7);
-    await pool.close();
-  });
-
-  test("the pool grows again when a task ends and the memory is free again", async () => {
-    const fake = fakeTransport();
-    // Other programs leave room for 1 worker; each started worker takes its 512 MB.
-    let others = GB + 512 * MB;
-    const free = (): number => others - fake.started() * 512 * MB;
-    const pool = createPool(fake.transport, {
-      ...options,
-      size: 8,
-      memory: { free, worker: 512 * MB, after: fakeTimer().after },
-    });
-    const results = [0, 1, 2, 3].map((n) => pool.run(TASK, n, {}));
-    await settle();
-    expect(fake.started()).toBe(1);
-    // The other programs end: no worker starts before an event of the pool.
-    others = GB + 8 * 512 * MB;
-    await settle();
-    expect(fake.started()).toBe(1);
-    // A task ends: its worker takes the next task, and 2 workers start for the other 2.
-    const [request] = fake.waiting();
-    if (request == null) throw new Error("no task runs");
-    fake.finish(request, Number(request.arg) * 2);
-    await settle();
-    expect(fake.started()).toBe(3);
-    while (fake.waiting().length > 0) {
-      for (const r of fake.waiting()) fake.finish(r, Number(r.arg) * 2);
-      await settle();
-    }
-    expect(await Promise.all(results)).toEqual([0, 2, 4, 6]);
-    await pool.close();
-  });
-
-  test("tasks, no worker and no room: it waits; memory free at 15 s starts the worker (#1221)", async () => {
-    const fake = fakeTransport();
-    const timer = fakeTimer();
-    let free = 0.9 * GB;
-    const lines: string[] = [];
-    const memory = { free: () => free, worker: 512 * MB, after: timer.after };
-    const pool = createPool(fake.transport, { ...options, size: 8, memory, log: (line) => lines.push(line) });
-    // Warm with no room starts no worker, and does not wait: no task waits.
-    pool.warm(4);
-    expect(timer.due()).toBe(0);
-    const results = [pool.run(TASK, 1, {}), pool.run(TASK, 2, {})];
-    await settle();
-    // Another task while it waits: still one tick.
-    results.push(pool.run(TASK, 3, {}));
-    expect(timer.due()).toBe(1);
-    timer.tick();
-    timer.tick();
-    expect(fake.started()).toBe(0);
-    free = 8 * GB;
-    timer.tick();
-    await settle();
-    expect(fake.started()).toBeGreaterThan(0);
-    expect(timer.due()).toBe(0);
-    const memoryNow = "0.9 GB free, a worker needs 0.5 GB and the system keeps 1 GB";
-    expect(lines).toEqual(
-      [0, 5, 10].map((s) => `aula: waiting for memory to start a worker: ${memoryNow} (${String(s)} s of 60 s)`),
-    );
-    while (fake.waiting().length > 0) {
-      for (const request of fake.waiting()) fake.finish(request, Number(request.arg) * 2);
-      await settle();
-    }
-    expect(await Promise.all(results)).toEqual([2, 4, 6]);
-    await pool.close();
-  });
-
-  test("with a worker that runs and no room, the tasks wait for that worker", async () => {
-    const fake = fakeTransport();
-    let free = GB + 512 * MB;
-    const pool = createPool(fake.transport, {
-      ...options,
-      size: 8,
-      memory: { free: () => free, worker: 512 * MB, after: fakeTimer().after },
-    });
-    const first = pool.run(TASK, 0, {});
-    await settle();
-    expect(fake.started()).toBe(1);
-    free = GB;
-    const results = [first, ...[1, 2, 3].map((n) => pool.run(TASK, n, {}))];
-    await settle();
-    while (fake.waiting().length > 0) {
-      for (const request of fake.waiting()) fake.finish(request, Number(request.arg) * 2);
-      await settle();
-    }
-    expect(await Promise.all(results)).toEqual([0, 2, 4, 6]);
-    expect(fake.started()).toBe(1);
-    await pool.close();
-  });
 });
 
 test("an error in the scope of a pool closes it: its workers stop, and it runs no more tasks", async () => {
@@ -622,7 +420,8 @@ test("an error in the scope of a pool closes it: its workers stop, and it runs n
   const work = async (): Promise<void> => {
     await using pool = createPool(fake.transport, options);
     kept = pool;
-    pool.warm(2);
+    void pool.tryRun(TASK, 1);
+    void pool.tryRun(TASK, 2);
     await settle();
     throw new Error("the command stopped");
   };

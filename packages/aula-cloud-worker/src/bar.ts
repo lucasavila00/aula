@@ -43,18 +43,14 @@ function pathOf(where: Where, names: ReadonlyMap<string, string>): readonly TopB
   ];
 }
 
-/** The commit of aula that this Worker was built from, or "" for a local build: scripts/build.ts
- * defines it. */
+/** The commit of aula that this Worker was built from: scripts/build.ts defines it. */
 declare const AULA_COMMIT_SHA: string;
 
-/** The app, for About: its version, and its commit when the build has one. */
+/** The app, for About: its version and its commit. */
 const about = (): TopBarAbout => ({
   name: "aula-cloud",
   version: cloudVersion(),
-  commit:
-    AULA_COMMIT_SHA === ""
-      ? null
-      : { hash: AULA_COMMIT_SHA, href: `https://github.com/lucasavila00/aula/commit/${AULA_COMMIT_SHA}` },
+  commit: { hash: AULA_COMMIT_SHA, href: `https://github.com/lucasavila00/aula/commit/${AULA_COMMIT_SHA}` },
 });
 
 /** The top bar of a page at `where`: its path, the other projects, the signed-in user, its email,

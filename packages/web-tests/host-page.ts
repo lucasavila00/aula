@@ -5,7 +5,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { expect, type FrameLocator, type Page } from "@playwright/test";
-import { getEngine, memoryStorage, type PinnedFile } from "aula-engine";
+import { importTex, getEngine, memoryStorage, type PinnedFile } from "aula-engine";
 import { diskFiles } from "aula-engine/test";
 
 import { videoRun } from "../aula/src/run-engine.ts";

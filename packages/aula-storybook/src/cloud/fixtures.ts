@@ -289,7 +289,7 @@ const page = (path: readonly TopBarLevel[], options?: PageOptions | null | undef
     user: options?.user ?? AUTHOR,
     email: options?.user ?? AUTHOR,
     codeMode: options?.codeMode ?? true,
-    about: { name: "aula-cloud", version: "0.43.2", commit: null },
+    about: { name: "aula-cloud", version: "0.43.2", commit: { hash: "0123456789abcdef0123456789abcdef01234567", href: "https://github.com/lucasavila00/aula/commit/0123456789abcdef0123456789abcdef01234567" } },
     signIn: null,
   },
 });

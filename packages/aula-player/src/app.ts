@@ -79,8 +79,7 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
   const splash = getSplashMemoized(capabilities);
   // The splash stays: the app's markup goes beside it.
   capabilities.document.body.insertAdjacentHTML("afterbegin", markup(strings));
-  // Vite's `appBuild` inlines the version tag and an optional commit SHA (the Pages and the npm
-  // workflows set `AULA_COMMIT_SHA`; a local build leaves it empty). The bug report names them.
+  // Vite's `appBuild` inlines the version tag and the commit. The bug report names them.
   const tagEnv = import.meta.env.AULA_BUILD_TAG;
   const commitEnv = import.meta.env.AULA_COMMIT_SHA;
   const tag = typeof tagEnv === "string" ? tagEnv : "";

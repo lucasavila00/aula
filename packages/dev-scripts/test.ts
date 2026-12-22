@@ -11,6 +11,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 import { cargoEnv } from "../aula-engine/scripts/cargo-env.ts";
+import { TARGET_ARGS } from "./program-target.ts";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
 // The suite `rust` runs every crate's parallel suite and aula-bench's serial
@@ -40,7 +41,7 @@ const all: {
     // The program has the files of `build:bare` in it.
     before: "build:bare",
     command: "cargo",
-    args: ["test", "-p", "aula-build", "-p", "aula-cli", "--locked"],
+    args: ["test", "-p", "aula-build", "-p", "aula-cli", "--locked", ...TARGET_ARGS],
     cwd: root,
   },
   {

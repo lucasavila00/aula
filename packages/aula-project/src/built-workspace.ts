@@ -123,7 +123,7 @@ export async function wordsReady(
   capabilities: Capabilities<AssetsCapability | RunStorageCapability | TexCapability>,
 ): Promise<void> {
   await getEngineMemoized(capabilities);
-  if ("async" in capabilities.tex) await capabilities.tex.async(capabilities);
+  await capabilities.tex(capabilities);
 }
 
 /** The listed projects of a snapshot of the page's files: the videos of the site list. A video

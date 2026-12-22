@@ -16,7 +16,7 @@ import * as host from "./host.ts";
 import { CORE, G2P_DATA } from "./capability.ts";
 import { diagnosticErrors } from "./engine-errors.ts";
 import { AulaError, fault } from "./errors.ts";
-import { browserFiles, nodeFiles, type EngineFileHost, type EngineFs, type AssetsCapability } from "./files.ts";
+import { browserFiles, type AssetsCapability, type EngineFiles } from "./files.ts";
 import type { Diagnostic, NarrationLanguage } from "./generated/interfaces/aula-engine-types.js";
 import { once, type RunStorageCapability } from "./run-storage.ts";
 
@@ -60,18 +60,16 @@ export interface EngineClient {
   memoryBytes(): number;
 }
 
-/** The capabilities that load the engine: its files, and, when its bag has them, the synchronous
- * file operations of `capabilities.fs` for its `files` import. A bag with no `fs` (a browser, a
- * test that reads no file) gets the browser's `files` import, whose calls return errors. */
+/** The capabilities that load the engine: its own files, and, in the bag of the program, `engineFiles`
+ * for its `files` import. A browser has none: its `files` import only returns errors. */
 type EngineCapabilities = Capabilities<AssetsCapability | RunStorageCapability>;
 
-/** Whether a capability bag has a file system: `fs` (a `FsCapability` or `EngineFsCapability`) is
- * not in every bag (a browser or a test that reads no file has none). */
-// diy-ignore-next-line -- checks the optional fs capability outside the declared union
-function hasEngineFs(capabilities: EngineCapabilities): capabilities is EngineCapabilities & {
-  readonly fs?: EngineFs | null | undefined;
+/** Whether the bag has the files of the engine: only that of the program has. */
+// diy-ignore-next-line -- checks the optional engineFiles capability outside the declared union
+function hasEngineFiles(capabilities: EngineCapabilities): capabilities is EngineCapabilities & {
+  readonly engineFiles: EngineFiles;
 } {
-  return "fs" in capabilities;
+  return "engineFiles" in capabilities;
 }
 
 /** The compiled core modules of the engine, by the `href` of each file (`getEngineModulesMemoized`). A
@@ -80,14 +78,12 @@ function hasEngineFs(capabilities: EngineCapabilities): capabilities is EngineCa
 export type EngineModules = Readonly<Record<string, unknown>>;
 
 /** A new instance of the engine from its compiled core modules (`getEngineModulesMemoized`) and its
- * `files` import (none: the browser's). It keeps no state outside the client.
+ * `files` import. It keeps no state outside the client.
  */
 export async function engineClient(
   modules: EngineModules,
-  files?: EngineFileHost | EngineFs | null | undefined,
+  files: EngineFiles,
 ): Promise<EngineClient> {
-  const source = files ?? browserFiles;
-  const fileHost: EngineFileHost = typeof source === "object" && "read" in source ? source : nodeFiles(source);
   const memories = new Set<CoreMemory>();
   const coreModule = (name: string): CoreModule => {
     const module = modules[CORE[name]?.href ?? name];
@@ -99,7 +95,7 @@ export async function engineClient(
   const root: Root = await Promise.resolve(
     instantiate(
       async (path) => coreModule(path),
-      { "aula:engine/files": fileHost, "aula:engine/host": host, "aula:engine/types": {} },
+      { "aula:engine/files": files, "aula:engine/host": host, "aula:engine/types": {} },
       async (module: CoreModule, imports?: Record<string, unknown> | null | undefined) => {
         const instance = await WebAssembly.instantiate(module, imports);
         for (const value of Object.values<unknown>(instance.exports)) {
@@ -151,8 +147,8 @@ export function getEngineModulesMemoized(capabilities: EngineCapabilities): Prom
 export function getEngineMemoized(capabilities: EngineCapabilities): Promise<EngineClient> {
   return once(capabilities, "engine", async () => {
     const modules = await getEngineModulesMemoized(capabilities);
-    const fs = hasEngineFs(capabilities) ? capabilities.fs : undefined;
-    const client = await engineClient(modules, fs == null ? browserFiles : nodeFiles(fs));
+    const files = hasEngineFiles(capabilities) ? capabilities.engineFiles : browserFiles;
+    const client = await engineClient(modules, files);
     capabilities.runStorage.set("engine:loaded", client);
     return client;
   });

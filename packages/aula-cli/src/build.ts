@@ -205,7 +205,7 @@ export async function siteFiles(
     ...(options.base == null ? {} : { base: options.base }),
     localAssets: options.copyCdn,
     host: options.host,
-    aula: await cliVersion(capabilities, PACKAGE),
+    aula: await cliVersion(capabilities),
   };
   const list = (
     videos: SiteSourceVideo[],
@@ -460,7 +460,7 @@ async function writeMetadata(
  * step. Without them, the command works as a plain site. With `--json-metadata`, a check error
  * or a thumbnail that cannot be drawn writes `result: "failed"` and the command is still true. */
 export async function runBuild(capabilities: BuildCapabilities, cwd: string, options: BuildOptions): Promise<boolean> {
-  const aula = await cliVersion(capabilities, PACKAGE);
+  const aula = await cliVersion(capabilities);
   const jsonMetadata = options.jsonMetadata;
   const thumbnails = options.thumbnails;
   const includeDrafts = options.includeDrafts ?? false;

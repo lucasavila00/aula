@@ -43,7 +43,7 @@ import type {
 } from "./capabilities.ts";
 import { startCloud } from "./cloud.ts";
 import { checkRepository, diffSnapshots, tokens } from "./commands.ts";
-import { cliVersion, PACKAGE } from "./package.ts";
+import { cliVersion } from "./package.ts";
 import { runJson } from "./problems.ts";
 import type { RunLog } from "./run-log.ts";
 import { buildOptions, checkOptions, devOptions, diffOptions, repositoryOf, run } from "./run.ts";
@@ -101,7 +101,7 @@ export async function runLine(
     return line.error ? 1 : 0;
   }
   if (line.kind === "version") {
-    capabilities.log.out(await cliVersion(capabilities, PACKAGE));
+    capabilities.log.out(await cliVersion(capabilities));
     return 0;
   }
   const { command, args } = line;
@@ -187,7 +187,7 @@ export async function startCommand(
     return 0;
   }
   const { engine } = await getEngineMemoized(capabilities);
-  const version = await cliVersion(capabilities, PACKAGE);
+  const version = await cliVersion(capabilities);
   // The hosted files of the command come from the aula-cloud install of its repository, when its
   // aula.json names one.
   const repository = repositoryOf(cwd, args);

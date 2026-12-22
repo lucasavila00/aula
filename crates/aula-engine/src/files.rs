@@ -18,8 +18,3 @@ pub(crate) fn write_atomic(path: &str, bytes: &[u8]) -> Result<(), String> {
 pub(crate) fn list(folder: &str) -> Result<Option<Vec<String>>, String> {
     host::list(folder)
 }
-
-/// The kind of `path` (lstat: a link is not followed).
-pub(crate) fn kind(path: &str) -> Result<host::PathKind, String> {
-    host::kind(path)
-}

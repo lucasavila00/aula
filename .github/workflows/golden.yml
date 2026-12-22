@@ -17,6 +17,8 @@ jobs:
   program:
     if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'golden frames'
     uses: ./.github/workflows/program.yml
+    with:
+      systems: '["linux-x64"]'
 
   player:
     needs: program

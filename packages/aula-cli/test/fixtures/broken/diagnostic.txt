@@ -1,3 +1,0 @@
-packages/aula-cli/test/fixtures/broken/index.ts
-  1 error[not-entry]: the default export of packages/aula-cli/test/fixtures/broken/index.ts is not an AulaVideo, an AulaSeries or an AulaLibrary, as packages/aula-cli/test/fixtures/broken/aula.json declares it as entry
-    fix: write `export default AulaVideo({ id, title, music, chapters })`, `export default AulaSeries({ id, title, videos })` or `export default AulaLibrary({ id, title, series })`

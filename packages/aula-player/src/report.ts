@@ -10,7 +10,7 @@ import { bugReport as report } from "aula-ui/report";
 export interface ReportFacts {
   /** The build tag of the page: the aula version and the aula-voice release. */
   tag: string;
-  /** The git commit of the build, or "" for a local build. */
+  /** The git commit of the build. */
   commit: string;
   /** The URL of the page: the project and the chapter. */
   url: string;
@@ -30,7 +30,7 @@ export function bugReport(facts: ReportFacts): string {
     facts: [
       [
         "aula",
-        `${facts.tag === "" ? "no build tag" : facts.tag}, commit ${facts.commit === "" ? "none (a local build)" : facts.commit}`,
+        `${facts.tag === "" ? "no build tag" : facts.tag}, commit ${facts.commit}`,
       ],
       ["page", facts.url],
       ["voice", facts.voice],

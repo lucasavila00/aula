@@ -10,7 +10,7 @@ Each Playwright project is a group of tests in one browser: `<group>-<browser>`,
 
 On a pull request, CI runs only the groups that the change can affect (`packages/dev-scripts/ci-jobs.ts`): a group runs when a change reaches one of its packages, or a package that they use. On main, all the groups run: Chromium in 3 shards of groups (`CHROMIUM_SHARDS`), Firefox and WebKit in 1 job each. A browser with no selected group has no job. The two cloud groups run in separate Chromium jobs, because they use the same ports.
 
-`AULA_PROGRAM=<file> pnpm test:web` builds the sites and serves `aula dev` with another aula program than the CLI in Node (`packages/aula-cli/test/program.ts`), for example `target/release/aula`.
+`AULA_PROGRAM=<file> pnpm test:web` builds the sites and serves `aula dev` with another aula program than the CLI in Node (`packages/aula-cli/test/program.ts`), for example `target/aula`.
 
 `tests/playback.spec.ts` goes through each path of the player (play, a click on a chapter, pause, seek, the end, a reload, an error, a slow network) and checks what the viewer sees: the loading indicator, the ring on the chapter that loads and the play button.
 

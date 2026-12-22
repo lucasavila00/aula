@@ -4,7 +4,7 @@ This file is for the contributor to aula. [README.md](README.md) has what aula i
 
 ## Setup
 
-Install Rust with [rustup](https://rustup.rs), and [sccache](https://github.com/mozilla/sccache) 0.20 or later (all worktrees then share `~/.cache/aula/sccache`). Then:
+Install Rust with [rustup](https://rustup.rs), and [sccache](https://github.com/mozilla/sccache) 0.20 or later (all worktrees then share `~/.cache/aula/sccache`). On Linux, install the C compiler of musl too (`musl-tools` on Debian and Ubuntu): the `aula` program is static. Then:
 
 ```bash
 corepack enable

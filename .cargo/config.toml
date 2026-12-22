@@ -2,3 +2,8 @@
 # with it (lucasavila00/aula#14). Node 26 and current browsers support it.
 [target.wasm32-unknown-unknown]
 rustflags = ["-C", "target-feature=+simd128"]
+
+# The threads that V8 starts get the default stack of the C library: 128 KB with musl, which is little
+# for its compilers. musl takes the default from the program: 8 MB, as with glibc.
+[target.'cfg(target_env = "musl")']
+rustflags = ["-C", "link-arg=-Wl,-z,stack-size=8388608"]

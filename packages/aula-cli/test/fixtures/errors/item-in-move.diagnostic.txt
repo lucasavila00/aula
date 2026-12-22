@@ -1,3 +1,0 @@
-packages/aula-cli/test/fixtures/errors/item-in-move.ts
-  13:10 error[api-error]: video errors, chapter 1: say: called while a move runs
-        fix: items are the entries of the list that timeline returns; a move only changes the picture

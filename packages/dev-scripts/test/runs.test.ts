@@ -29,29 +29,46 @@ import {
 
 import type { FsCapability } from "aula-voice/node";
 
-import { caseNamed, draw, hostOf } from "../stress-cases.ts";
 import { loadFixture } from "../../aula-project/test/bundled-repository.ts";
-import { lazy, resolvedVideo } from "./test-inputs.ts";
+import { drawChapters, lazy, resolvedVideo } from "./test-inputs.ts";
 import { pageEngine } from "aula-engine/test";
 
 /** The root bag of the tests. */
 const tested = await pageEngine();
 
-const host = hostOf(tested);
-
 test("the engine memory after 20 chapters is that after 2", { timeout: 120_000 }, async () => {
   await using _run = await videoRun(await pageEngine());
-  const c = caseNamed("many-chapters");
-  if (c == null) throw new Error("no case many-chapters");
-  const memory: number[] = [];
-  const drawn = draw(
-    tested,
-    c.build(20, 0),
-    0,
-    () => 0,
-    () => memory.push(getEngine(tested).memoryBytes()),
+  const project = await resolvedVideo(
+    AulaVideo({
+      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
+      id: "many-chapters",
+      music: false,
+      title: say`Many chapters`,
+      chapters: Array.from({ length: 20 }, (_, i) =>
+        lazy(
+          AulaChapter({
+            id: `chapter-${String(i)}`,
+            heading: say`A chapter`,
+            metaphor: "a text in a box",
+            camera: "off",
+            timeline: () => {
+              const text = m.Text("before the change");
+              return [
+                paragraph({}, {}),
+                say`The text changes.`,
+                show`the text morphs``25%`((s) => {
+                  s.play(m.Write(text));
+                  s.play(m.Transform(text, m.Text("after the change")));
+                }),
+              ];
+            },
+          }),
+        ),
+      ),
+    }),
   );
-  expect(drawn.error).toBeUndefined();
+  const memory: number[] = [];
+  drawChapters(tested, project, 3, () => memory.push(getEngine(tested).memoryBytes()));
   expect(memory).toHaveLength(20);
   const [second, last] = [memory[1] ?? 0, memory[19] ?? 0];
   expect(last).toBeLessThanOrEqual(1.1 * second);
@@ -86,15 +103,15 @@ test("an object of a run that ended is an error", async () => {
       chapters: [lazy(chapter("first", say`First`)), lazy(chapter("second", say`Second`))],
     }),
   );
-  expect(readChapter(project, 1, { host }).ok).toBe(true);
-  const second = readChapter(project, 2, { host });
+  expect(readChapter(project, 1, {}).ok).toBe(true);
+  const second = readChapter(project, 2, {});
   expect(second.ok).toBe(false);
   expect(second.diagnostics.map((d) => d.message)).toEqual([
     `video runs, chapter 2: ${kept?.name ?? ""}: this object was made by a run of a chapter that ended, and the engine freed it`,
   ]);
   // The objects of a new run work.
   kept = undefined;
-  const text = readChapter(project, 1, { host });
+  const text = readChapter(project, 1, {});
   expect(text.ok).toBe(true);
 });
 
@@ -127,10 +144,10 @@ test("a run that an error stops also frees its objects", async () => {
       chapters: [lazy(chapter("first", say`First`, true)), lazy(chapter("second", say`Second`, false))],
     }),
   );
-  const first = readChapter(project, 1, { host });
+  const first = readChapter(project, 1, {});
   expect(first.ok).toBe(false);
   expect(first.diagnostics.map((d) => d.message)).toEqual(["video runs, chapter 1: the rows stopped"]);
-  const second = readChapter(project, 2, { host });
+  const second = readChapter(project, 2, {});
   expect(second.diagnostics.map((d) => d.message)).toEqual([
     `video runs, chapter 2: ${kept?.name ?? ""}: this object was made by a run of a chapter that ended, and the engine freed it`,
   ]);

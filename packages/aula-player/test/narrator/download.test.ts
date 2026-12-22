@@ -108,7 +108,7 @@ function host(answers: Map<string, () => Response>) {
       asked.push(url);
       return Promise.resolve(answers.get(url)?.() ?? new Response(null, { status: 404 }));
     },
-    clock: { now: () => 0, wall: unused, timeout: unused, pause: unused, after: unused },
+    clock: { now: () => 0, wall: unused, after: unused },
     page: {
       frame: unused,
       holdWake: unused,

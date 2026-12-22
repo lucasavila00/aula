@@ -1,0 +1,97 @@
+errors/say-first.ts
+  8:20 error[before-first-paragraph]: video errors, chapter 1: say: called before the first paragraph()
+       fix: start the paragraph first: paragraph()
+errors/empty-paragraph.ts
+  8:20 error[paragraph-no-say]: video errors, chapter 2: the paragraph before has no say
+       fix: each paragraph is one narration cue: give it at least one say
+errors/show-first.ts
+  8:39 error[show-before-say]: video errors, chapter 3: show: called before the first say of its paragraph
+       fix: a move starts on the first word of the say above it: put this show below the first say
+errors/bad-heading.ts
+  5:12 error[pronounce-word]: pronounce: the written part must be one word: "lead pipes"
+       fix: give one word with no space and no square bracket, and put a space or a mark between it and the words around it
+  5:12 error[pronounce-symbols]: pronounce: the reading of "GB" has symbols that are not in Kokoro's token table: "/"
+       fix: write the phonemes with misaki's symbols (`A` = eɪ, `I` = aɪ, `Q` = əʊ, `W` = aʊ, `Y` = ɔɪ), as `aula tokens` shows them, or give the reading as { say: "…" }
+  5:12 error[pronounce-empty]: pronounce: the reading of "x" has no phonemes
+       fix: give the phonemes, or the words, that the narrator must say
+  5 note[reader]: "GB](/ɡ/b": it has no say, so a voice that reads text says it as written
+    fix: give the word its reading with pronounce or in the video lexicon
+errors/picture-as-clip.ts
+  10:52 error[asset-kind]: embed: "errors/shot.png" is not a clip: MP4 or WebM video, WAV or MP3 sound
+        fix: a picture goes with a sound: embed`note`(sound, { image: picture })
+errors/path-as-clip.ts
+  12:5 error[api-error]: video errors, chapter 6: embed: give an imported file, not the string "clips/demo.mp4"
+       fix: import the file at the top of the module, and give its default export: import file from "./clips/demo.mp4"
+errors: 8 errors, 0 warnings, 0 open moves, 1 notes
+move-errors/not-finite.ts
+  12:15 error[bad-argument]: video move-errors, chapter 1: Circle: radius must be a finite number; got the number NaN
+move-errors/updater-throws.ts
+  15:17 error[thrown]: video move-errors, chapter 2: the updater broke
+move-errors/kit-error.ts
+  14:13 error[thrown]: video move-errors, chapter 3: thing: no "colr"; use color or size
+move-errors/bad-latex.ts
+  12:15 error[api-error]: video move-errors, chapter 4: MathTex: part 2, "\frac{b}", does not parse: Missing argument for \frac
+        fix: each argument and each {{ }} group must be LaTeX that parses alone (MathJax); colour parts with setColorByTex
+move-errors/item-in-move.ts
+  13:7 error[api-error]: video move-errors, chapter 5: say: called while a move runs
+       fix: items are the entries of the list that timeline returns; a move only changes the picture
+move-errors/not-a-file.ts
+  13:15 error[asset-path]: video move-errors, chapter 6: m.Image: give an imported file, not the string "pictures/photo.png"
+        fix: import the file at the top of the module, and give its default export: import file from "./pictures/photo.png"
+move-errors/not-a-picture.ts
+  14:15 error[asset-kind]: video move-errors, chapter 7: m.Image: "move-errors/clip.mp4" is not a picture: PNG, JPEG, WebP, GIF or SVG
+        fix: give m.Image a picture: PNG, JPEG, WebP, GIF or SVG
+move-errors/broken-picture.ts
+  14:15 error[asset-file]: video move-errors, chapter 8: m.Image: "move-errors/broken.png" has an unknown format: aula draws PNG, JPEG, WebP, GIF (its first frame) or SVG
+move-errors: 8 errors, 0 warnings, 0 open moves, 0 notes
+unloaded/good.ts
+  13:9 warning[fixture-good-ran]: the good chapter ran
+unloaded/broken.ts
+  10:11 error[type-error]: video unloaded, chapter 2: m.Nothing is not a function
+        fix: run tsc: it finds wrong names before aula runs
+unloaded: 1 errors, 1 warnings, 0 open moves, 0 notes
+notes/decided.ts
+  13:9 error[test-missing-glyph]: no glyph for 日本: ok 日本
+note[unknown]: "vello": no dictionary has it, and eSpeak NG says /vˈɛlQ/
+notes/words.ts
+  6 note[reader]: "Lottie": it has no say, so a voice that reads text says it as written
+  10 note[unknown]: "Manim": no dictionary has it, and eSpeak NG says /mˈanɪm/
+  10 note[ambiguous]: "sin": the context decides its reading, and the lexicon says "sine"
+  16 note[ambiguous]: "GB": the context decides its reading, and the lexicon says "gigabytes"
+notes: 1 errors, 0 warnings, 0 open moves, 5 notes
+camera/none.ts
+  6:12 error[chapter-no-camera]: AulaChapter: the chapter has no camera mode
+       fix: give the chapter a camera mode, one of `push-in`, `drift`, `breathe`, `off`: AulaChapter({ heading, metaphor, camera: "push-in", timeline }); see Camera modes in the Chapters page
+camera: 1 errors, 0 warnings, 0 open moves, 0 notes
+long-paragraph/long.ts
+  16:5 error[limit-narration-text]: this paragraph is too long to narrate: "It starts here, word word word word word…" has 4 203 words and 4 204 tokens (words and marks); the narrator reads at most 4 096 tokens at one time
+       fix: split this paragraph into shorter ones: each paragraph is one narration cue
+long-paragraph: 1 errors, 0 warnings, 0 open moves, 0 notes
+held-picture/held.ts
+  5:12 warning[test-clock]: the chapter speaks 22 words
+  9:5 warning[test-clock]: 20 words in 9 s, word times true, says at 2.5 7.2 11.1
+  13:5 warning[test-clock]: the move runs 1.2 s, 1.0 s in Manim
+  9 note[unknown]: "Node.js": no dictionary has it, and eSpeak NG says /nˈQd dˈɒt ʤˌAˈɛs/
+held-picture: 0 errors, 3 warnings, 0 open moves, 1 notes
+voice-language/index.ts
+  6:16 error[voice-language]: AulaVideo: theme.narration.narrator: "phonon/debora" cannot speak a en video
+       fix: give a voice of en: "aula/george", "phonon/zoey", "phonon/juniper", "phonon/everly", "phonon/harper", "phonon/hadley", "phonon/delia", "phonon/easton", "phonon/micah", "phonon/trevor", "phonon/russell", "phonon/preston", "phonon/miles", "phonon/maeve", "phonon/freya", "phonon/pippa", "phonon/elodie-rose", "phonon/imogen", "phonon/lottie", "phonon/alfie", "phonon/hugh", "phonon/edwin", "phonon/spencer", "phonon/toby", "phonon/teddy", "phonon/bryony"
+voice-language: 1 errors, 0 warnings, 0 open moves, 0 notes
+bad-title/index.ts
+  9:10 error[pronounce-word]: pronounce: the written part must be one word: "lead pipes"
+  9:10 error[pronounce-symbols]: pronounce: the reading of "GB" has symbols that are not in Kokoro's token table: "/"
+  9:10 error[pronounce-empty]: pronounce: the reading of "x" has no phonemes
+note[reader]: "GB](/ɡ/b": it has no say, so a voice that reads text says it as written
+bad-title: 3 errors, 0 warnings, 0 open moves, 1 notes
+bad-lexicon/index.ts
+  4:16 error[lexicon-key]: lexicon: the key "two words" is not one word
+       fix: write one word with no space, no square bracket and no mark at its start or end: the match finds the marks around the word and a possessive `'s`
+bad-lexicon: 1 errors, 0 warnings, 0 open moves, 0 notes
+held-picture/index.ts
+  4:23 warning[repository-layout]: the module rules.ts is not in a video folder or shared/
+       fix: move it into shared/ or the folder of a video, or make it the entry or the theme
+  4:23 warning[repository-import]: video held-picture: the module held-picture/index.ts imports rules.ts, outside held-picture/ and shared/
+       fix: import only files of held-picture/, shared/ and packages
+findings: 10 videos, 25 errors, 6 warnings, 0 open moves, 8 notes, 1 draft skipped
+next: fix the first error of each file, then run aula check --video errors
+exit 1

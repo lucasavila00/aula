@@ -4,7 +4,6 @@ import { describe, expect, test } from "vitest";
 
 import type { WatchCapability } from "../../src/capabilities.ts";
 import { QUIET, watcher } from "../../src/dev/reload.ts";
-import { stillClock } from "../fixtures/clock.ts";
 
 /** A clock whose timers fire when the test calls `pass()`, and a watcher that the test drives
  * with `touch()`. */
@@ -15,13 +14,13 @@ function setup() {
   let listener: ((path: string) => void) | null | undefined = null;
   const capabilities = Capabilities.create<ClockCapability | WatchCapability>({
     clock: {
-      ...stillClock,
+      now: () => 0,
+      wall: () => 0,
       after: (seconds, then) => {
         const timer = { seconds, fire: then };
         timers.push(timer);
         return { [Symbol.dispose]: () => void (timers = timers.filter((one) => one !== timer)) };
       },
-      pause: () => Promise.resolve(),
     },
     watch: (folder, changed) => {
       folders.push(folder);

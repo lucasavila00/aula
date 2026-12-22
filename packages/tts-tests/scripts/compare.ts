@@ -13,7 +13,7 @@
 import { readFile } from "node:fs/promises";
 
 import { videoRun } from "@beff/aula";
-import { memoryStorage } from "aula-engine";
+import { importTex, memoryStorage } from "aula-engine";
 import { diskFiles } from "aula-engine/test";
 import * as ort from "onnxruntime-web";
 

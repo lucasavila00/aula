@@ -1,11 +1,11 @@
 // The Vite configuration of the app's one build (packages/aula-player, ADR 04): its
 // vite.config.ts calls `appBuild` with its folder and output.
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import { createRequire } from "node:module";
 import { basename, dirname, join, parse } from "node:path";
-import process from "node:process";
 import { fileURLToPath } from "node:url";
 
 import { AULA_VOICE_RELEASE } from "aula-voice";
@@ -34,12 +34,11 @@ function aulaPackageVersion(): string {
   return version;
 }
 
-/** The git commit SHA for the bug report: the Pages and the npm workflows set `AULA_COMMIT_SHA`. A
- * local build leaves it unset. */
-function commitSha(): string {
-  const value = process.env["AULA_COMMIT_SHA"];
-  return typeof value === "string" ? value : "";
-}
+/** The git commit of the checkout, for the bug report. It is in the hash of the files: the player in the
+ * aula program and the player of the npm package are two builds of one commit, and aula-cloud serves the
+ * files of the second to a page of the first. */
+const commitSha = (): string =>
+  execFileSync("git", ["rev-parse", "HEAD"], { cwd: here("."), encoding: "utf8" }).trim();
 
 /** The hash of `bytes` in the name of a file: 8 hex digits of its SHA-256. */
 const contentHash = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex").slice(0, 8);
@@ -370,7 +369,7 @@ export async function appBuild(options: { root: string; outDir: string }): Promi
     base: "./",
     appType: "mpa",
     // The footer build tag: aula from packages/aula/package.json, aula-voice from the pinned
-    // release, and an optional commit SHA (`AULA_COMMIT_SHA`; empty in a local build).
+    // release, and the commit (`commitSha`).
     define: {
       "import.meta.env.AULA_BUILD_TAG": JSON.stringify(buildTag(aulaPackageVersion(), AULA_VOICE_RELEASE)),
       "import.meta.env.AULA_COMMIT_SHA": JSON.stringify(commitSha()),

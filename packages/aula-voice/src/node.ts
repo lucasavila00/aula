@@ -19,7 +19,6 @@ import type { Lexicon, NarrationLanguage } from "@beff/aula";
 import {
   type CueKey,
   type Either,
-  type EngineFs,
   fault,
   type RunStorageCapability,
   lexiconEntries,
@@ -53,13 +52,11 @@ type FsLike = Pick<
   | "readdir"
   | "stat"
   | "realpath"
-  | "symlink"
-  | "lstat"
 > & {
   existsSync: typeof existsSync;
   statSync: typeof statSync;
   readFileSync: typeof readFileSync;
-} & Partial<Omit<EngineFs, "readFileSync">>;
+};
 export type FsCapability = Capability<"fs", FsLike>;
 
 /** What a download into the asset cache uses: the files and the network. */

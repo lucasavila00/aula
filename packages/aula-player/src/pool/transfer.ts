@@ -1,4 +1,4 @@
-// The objects of a message that the browser transport of the worker pool moves with
+// The objects of a message that the transport of the worker pool moves with
 // `postMessage`, in place of a copy: the one walker is `transferables` of
 // aula-project; this shell only names its result with the browser's `Transferable`.
 

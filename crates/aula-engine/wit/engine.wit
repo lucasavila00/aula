@@ -109,19 +109,12 @@ interface host {
 /// check. Synchronous, because the engine calls them from a synchronous export. Big files (sites,
 /// scenes, WAV, downloads) stay in TypeScript. A link is not followed by `kind` (lstat).
 interface files {
-  /// The kind of a path: a regular file, a folder, a symbolic link, or nothing.
-  enum path-kind { file, folder, link, nothing }
-
   /// The bytes of `path`, or none when there is no such file.
   read: func(path: string) -> result<option<list<u8>>, string>;
   /// Writes `bytes` to `path` atomically: a temporary sibling folder, then a rename into place.
   write-atomic: func(path: string, bytes: list<u8>) -> result<_, string>;
   /// The names of the entries of `folder`, or none when there is no such folder.
   %list: func(folder: string) -> result<option<list<string>>, string>;
-  /// Removes `path` and, when it is a folder, what it holds.
-  remove: func(path: string) -> result<_, string>;
-  /// The kind of `path` (lstat: a link is not followed).
-  kind: func(path: string) -> result<path-kind, string>;
 }
 
 interface engine {

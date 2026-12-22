@@ -3,8 +3,7 @@
 // import of Node.
 //
 // It is an entry: it makes the bag of the run from what the host gives, and runs the
-// same code (program.ts). The bundler is the browser build of esbuild-wasm, and the tasks of the worker
-// pool run in this isolate (`isolateWorkers`).
+// same code (program.ts). The bundler is the browser build of esbuild-wasm.
 
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -13,7 +12,9 @@ import { Capabilities } from "@beff/diy";
 import * as esbuild from "esbuild-wasm/esm/browser.js";
 
 import {
+  type Assets,
   type AssetsCapability,
+  type EngineFilesCapability,
   fault,
   importTex,
   memoryStorage,
@@ -23,7 +24,6 @@ import {
   type TexCapability,
 } from "aula-engine";
 import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
-import { diskFiles } from "aula-engine/test";
 import { type NarratorCapability, type Narrators, type PhononCapability } from "aula-voice";
 import { assetCache, type FsCapability, hostedBytes, hostedFiles } from "aula-voice/node";
 
@@ -39,13 +39,17 @@ import type {
   WatchCapability,
 } from "../capabilities.ts";
 import { getCloud } from "../cloud.ts";
-import { cliVersion, PACKAGE } from "../package.ts";
+import { cliVersion } from "../package.ts";
 import { printInstall, runCommand, runLine, startCommand, withErrors } from "../program.ts";
 import { runLog } from "../run-log.ts";
 import { repositoryOf } from "../run.ts";
+import { engineFiles } from "./engine-files.ts";
 import { hostHttp } from "./host-http.ts";
 import { hostFs } from "./host-fs.ts";
 import type { Host } from "./host.ts";
+
+/** The part of the WebAssembly API that aula uses: the types of this package have none. */
+declare const WebAssembly: { compile(bytes: Uint8Array): Promise<object> };
 
 /** The scheme of the modules of `@beff/aula` and `@beff/aula-method` for the videos. */
 const PROVIDED = "aula-provided:";
@@ -58,6 +62,7 @@ type HostCapability =
   | AssetsCapability
   | ClockCapability
   | DrawCapability
+  | EngineFilesCapability
   | EnvCapability
   | FfmpegCapability
   | FsCapability
@@ -82,6 +87,10 @@ const providedModule = (name: string, names: readonly string[]): string =>
     "",
   ].join("\n");
 
+/** A new name for a temporary file or folder. */
+const randomName = (): string =>
+  Array.from(crypto.getRandomValues(new Uint8Array(8)), (byte) => byte.toString(16).padStart(2, "0")).join("");
+
 /** Rejects when `ended` resolves. */
 async function stopped(ended: Promise<void>): Promise<never> {
   await ended;
@@ -93,7 +102,7 @@ export async function run(args: readonly string[], host: Host, provided: Provide
   const { cwd, home, temp, terminal, variables } = host.env;
   using output = runLog(host.stdout, host.stderr, terminal);
   await using runStorage = memoryStorage();
-  const fs = hostFs(host.fs, (bytes) => void crypto.getRandomValues(bytes));
+  const fs = hostFs(host.fs, randomName);
   const http = hostHttp(host);
   const cache = assetCache(variables, home);
   /** The files of aula's packages, and their compiled modules. */
@@ -112,6 +121,7 @@ export async function run(args: readonly string[], host: Host, provided: Provide
   const capabilities: Capabilities<HostCapability> = Capabilities.create<HostCapability>({
     runStorage,
     fs,
+    engineFiles: engineFiles(host.fs, randomName),
     draw: {
       pictures: host.draw.pictures,
       firstFrame: host.draw.firstFrame,
@@ -173,7 +183,7 @@ export async function run(args: readonly string[], host: Host, provided: Provide
   const start = async (command: CommandName, given: Args): Promise<number> => {
     // `install` puts the three aula packages at one version: it runs on any versions.
     if (command === "install") {
-      const version = await cliVersion(capabilities, PACKAGE);
+      const version = await cliVersion(capabilities);
       const { lines: done, failed } = host.install(repositoryOf(cwd, given), version, given.flags.has("--dry-run"));
       return printInstall(capabilities, {
         lines: [...done],

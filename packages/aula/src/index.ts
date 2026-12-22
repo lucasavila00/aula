@@ -91,7 +91,6 @@ export type {
   PinnedFile,
   TexCapability,
   TexClient,
-  TexSource,
 } from "aula-engine";
 export type { Asset } from "aula-engine";
 export { catalogLanguage, catalogVoice } from "aula-engine";

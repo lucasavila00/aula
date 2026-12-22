@@ -1,55 +1,29 @@
 // The cases of the stress bench (`pnpm bench:stress`, stress.ts): chapters in the shape of real
-// chapters, each made in code at a size `n` and a length `t` (the seconds of the cue of its main
-// move). Each case has its sizes, its lengths, the order of growth of its memory and, for a case
+// chapters, each made in code at a size `n` and a length `t` (about the seconds of the cue of its
+// main move). Each case has its sizes, its lengths, the order of growth of its memory and, for a case
 // with a bound (an engine limit), the point just above the limit and the text of the limit's
 // error. Refer to README.md, "The stress bench".
-import { readFileSync, statSync } from "node:fs";
-
-import type { Capabilities } from "@beff/diy";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-
-import {
-  AulaChapter,
-  AulaVideo,
-  embed,
-  m,
-  paragraph,
-  readChapter,
-  renderChapter,
-  resolveVideo,
-  say,
-  show,
-  type Asset,
-  type Host,
-  type ResolvedVideo,
-  type SayTimelineItem,
-  type ThemePart,
-  AulaThumbnail,
-} from "@beff/aula";
-import {
-  fileAsset,
-  stackFrames,
-  type ChapterText,
-  type Diagnostic,
-  type Narration,
-  chapterNarration,
-  narrationScript,
-  type RunStorageCapability,
-} from "aula-engine";
-import { EN } from "./test/test-inputs.ts";
+//
+// It is the code of a video: stress-repository.ts copies it into the repository of a point.
+import { AulaChapter, embed, m, paragraph, say, show, type Asset, type SayTimelineItem } from "@beff/aula";
 
 type TimelineItems = ReturnType<Parameters<typeof AulaChapter>[0]["timeline"]>;
 type TimelineItem = TimelineItems[number];
 
-/** A project of a case: `timed` has the paragraphs (from 1, in each chapter) whose cue lasts
- * `t` seconds. The cue of each other paragraph has 0.3 s for each word. */
-export interface Built {
-  readonly project: ResolvedVideo;
-  readonly timed: readonly number[];
+/** The files that an `embed` of a case plays: a video, a sound and the picture over the sound. */
+export interface Files {
+  readonly clip: Asset;
+  readonly tone: Asset;
+  readonly picture: Asset;
 }
 
-/** A case: the project at size `n` and length `t` (`t` is 0 for a case with no length). */
+/** A chapter of a case, without its id. */
+interface Built {
+  readonly heading: SayTimelineItem;
+  readonly timeline: () => TimelineItems;
+}
+
+/** A case: a chapter at size `n` and length `t` (`t` is 0 for a case with no length). */
 export interface StressCase {
   readonly name: string;
   /** What it builds, for the table of the docs. */
@@ -58,10 +32,10 @@ export interface StressCase {
   readonly sizes: readonly [number, number, number];
   /** The lengths ×1, ×2, ×4 in seconds, for a case with a length. */
   readonly lengths?: readonly [number, number, number] | null | undefined;
-  /** The order of the growth of the memory (and of the scene bytes) along n and along t. */
+  /** The order of the growth of the memory along n and along t. */
   readonly order: { readonly n: number; readonly t?: number | null | undefined };
-  /** The most scene bytes of a chapter at each point. */
-  readonly sceneBudget: number;
+  /** The size is the number of the chapters of the video: 1 chapter with no `chapters`. */
+  readonly chapters?: true | null | undefined;
   /** (b) cases: the point just above the limit, and the start of the error of the limit. */
   readonly limit?:
     | {
@@ -69,81 +43,35 @@ export interface StressCase {
         readonly n: number;
         readonly t: number;
         readonly message: string;
-        /** The project of the point above the limit, when it is not `build`. */
+        /** The chapter of the point above the limit, when it is not `build`. */
         readonly build?: ((n: number, t: number) => Built) | null | undefined;
       }
     | null
     | undefined;
-  readonly build: (n: number, t: number) => Built;
+  readonly build: (n: number, t: number, files: Files) => Built;
 }
 
-const MIB = 1024 * 1024;
-
-const theme: ThemePart = {
-  picture: {
-    background: "#000000",
-    heading: "#FFFFFF",
-    accent: "#FFFF00",
-    docked: "#888888",
-    headingSize: 52,
-    kickerSize: 20,
-    dockedSize: 24,
-    numberSize: 16,
-  },
-  // Stress cases are drawn for the engine, not watched: several end with no picture.
-  page: { slides: false },
+/** A case with its `build` for the point above the limit. */
+export const chapterOf = (
+  name: string,
+  id: string,
+  place: { readonly n: number; readonly t: number; readonly above: boolean },
+  files: Files,
+): AulaChapter => {
+  const found = CASES.find((one) => one.name === name);
+  if (found == null) throw new Error(`no stress case ${name}`);
+  const build = (place.above ? found.limit?.build : null) ?? found.build;
+  return AulaChapter({ id, metaphor: "a stress case", camera: "off", ...build(place.n, place.t, files) });
 };
 
-/** The files of `fixtures/embed-clip`, that the `embed`s of the cases play. */
-const CLIPS = fileURLToPath(new URL("../../fixtures/embed-clip/", import.meta.url));
+/** One sentence of about 1.6 seconds. */
+const SENTENCE = "The picture goes on.";
 
-/** The host of the cases on `engine`: V8 frames, and the files of an `embed` from
- * `fixtures/embed-clip` (the video folder of a case is this folder, which has no clips). */
-export const hostOf = (capabilities: Capabilities<RunStorageCapability>): Host => ({
-  frames: (made) => stackFrames(capabilities, made),
-  name: (file) => file,
-  exists: () => true,
-  media: (file) => {
-    const found = /(?:^|\/)((?:clips|samples)\/[^/]+)$/.exec(file);
-    if (found?.[1] == null) return undefined;
-    const at = path.join(CLIPS, found[1]);
-    return { size: statSync(at).size, read: () => new Uint8Array(readFileSync(at)) };
-  },
-});
-
-/** The file `name` of `fixtures/embed-clip`, as an import of it gives it. */
-const clip = (name: string): Asset => fileAsset(path.join(CLIPS, name));
-
-/** A project of the cases with `chapters`. */
-const project = (chapters: ResolvedVideo["chapters"]): ResolvedVideo => ({
-  ...resolveVideo(
-    AulaVideo({
-      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      id: "stress",
-      music: false,
-      title: say`Stress`,
-      theme,
-      chapters: [],
-    }),
-    EN,
-  ),
-  _tag: "ResolvedVideo",
-  chapters,
-  unloaded: new Set(),
-});
-
-/** The chapters made so far: each has its own id. */
-let chapters = 0;
-
-/** A chapter of the cases. */
-const chapter = (heading: SayTimelineItem, timeline: () => TimelineItems): ResolvedVideo["chapters"][number] =>
-  AulaChapter({ id: `chapter-${String(++chapters)}`, heading, metaphor: "a stress case", camera: "off", timeline });
-
-/** One chapter with `timeline`, and its paragraphs `timed` that last `t`. */
-const one = (heading: SayTimelineItem, timed: readonly number[], timeline: () => TimelineItems): Built => ({
-  project: project([chapter(heading, timeline)]),
-  timed,
-});
+/** A cue of about `t` seconds: `words`, then sentences up to that length. */
+const during = (t: number, words: string): SayTimelineItem => {
+  const text = [words, ...Array.from({ length: Math.max(0, Math.round(t / 1.6) - 1) }, () => SENTENCE)].join(" ");
+  return say(Object.assign([text], { raw: [text] }));
+};
 
 /** `count` short horizontal lines in a column at x `x`. */
 const column = (count: number, x: number, width: number): m.Mobject[] =>
@@ -168,6 +96,9 @@ const glyphs = (count: number, letters: string): m.Mobject => {
   for (let at = 0; at < text.length; at += 40) lines.push(text.slice(at, at + 40));
   return m.Paragraph(...lines, { fontSize: 14 }).scaleToFitHeight(Math.min(6.5, 0.2 * lines.length));
 };
+
+/** A chapter with `heading` and `timeline`. */
+const one = (heading: SayTimelineItem, timeline: () => TimelineItems): Built => ({ heading, timeline });
 
 /** The items of one paragraph of `crates/aula-bench/src/workload.rs`: a title, a box, a text
  * morph, a shift, shapes, and all fade out, on 3 says. */
@@ -219,17 +150,14 @@ const dots = (count: number): m.Mobject[] => {
 
 /** A curve of `count` points that `alwaysRedraw` makes again on each frame while a phase moves
  * from 0 to 5 in `t` seconds (the chapter of #885). The recording keeps one outline for each
- * frame: the point above the recording limit of `redraw`. `made` sees the phase of each redraw. */
-export const redrawnWave = (count: number, made: (phase: number) => void): Built =>
-  one(say`A wave that is drawn again on each frame`, [1], () => {
+ * frame: the point above the recording limit of `redraw`. */
+const redrawnWave = (count: number, t: number): Built =>
+  one(say`A wave that is drawn again on each frame`, () => {
     const phase = m.ValueTracker(0);
-    const curve = m.alwaysRedraw(() => {
-      made(phase.getValue());
-      return wave(count, phase.getValue());
-    });
+    const curve = m.alwaysRedraw(() => wave(count, phase.getValue()));
     return [
       paragraph({}, {}),
-      say`The wave moves while we talk about it for a long time.`,
+      during(t, "The wave moves while we talk about it for a long time."),
       show`the wave moves``100%`((s) => {
         s.add(curve);
         s.play(phase.animate({ rateFunc: m.linear }).setValue(5));
@@ -237,7 +165,18 @@ export const redrawnWave = (count: number, made: (phase: number) => void): Built
     ];
   });
 
+/** The case whose time and memory are subtracted from those of each point: it draws nothing. */
+export const BASELINE = "baseline";
+
 export const CASES: readonly StressCase[] = [
+  {
+    name: BASELINE,
+    builds: "One chapter with one `say` and no object.",
+    sizes: [1, 1, 1],
+    order: { n: 0 },
+    build: () =>
+      one(say`Baseline`, () => [paragraph({}, {}), say`Nothing moves.`, show`nothing changes``25%`(() => undefined)]),
+  },
   {
     name: "lines-to-path",
     builds:
@@ -245,9 +184,8 @@ export const CASES: readonly StressCase[] = [
     sizes: [300, 600, 1200],
     lengths: [5.5, 11, 22],
     order: { n: 1, t: 0 },
-    sceneBudget: 32 * MIB,
-    build: (n) =>
-      one(say`Lines to a path`, [2, 3], () => {
+    build: (n, t) =>
+      one(say`Lines to a path`, () => {
         const lines = m.VGroup(...column(n, -5, 1));
         const target = wave(600, 0);
         const ticks = m.VGroup(...column(n, 4, 0.2));
@@ -256,10 +194,10 @@ export const CASES: readonly StressCase[] = [
           say`A column of lines comes in.`,
           show`the lines fade in``25%`((s) => s.play(m.FadeIn(lines))),
           paragraph({}, {}),
-          say`The lines become one path.`,
+          during(t, "The lines become one path."),
           show`the lines morph into one path``100%`((s) => s.play(m.ReplacementTransform(lines, target))),
           paragraph({}, {}),
-          say`The same lines become a column of ticks.`,
+          during(t, "The same lines become a column of ticks."),
           show`the lines morph into ticks``100%`((s) => {
             s.remove(target);
             s.play(m.Transform(lines, ticks));
@@ -273,9 +211,8 @@ export const CASES: readonly StressCase[] = [
     sizes: [600, 1200, 2400],
     lengths: [5.5, 11, 22],
     order: { n: 1, t: 0 },
-    sceneBudget: 32 * MIB,
-    build: (n) =>
-      one(say`Lines to a long path`, [2], () => {
+    build: (n, t) =>
+      one(say`Lines to a long path`, () => {
         const lines = m.VGroup(...column(300, -5, 1));
         const target = wave(n, 0);
         return [
@@ -283,7 +220,7 @@ export const CASES: readonly StressCase[] = [
           say`A column of lines comes in.`,
           show`the lines fade in``25%`((s) => s.play(m.FadeIn(lines))),
           paragraph({}, {}),
-          say`The lines become one long path.`,
+          during(t, "The lines become one long path."),
           show`the lines morph into one path``100%`((s) => s.play(m.ReplacementTransform(lines, target))),
         ];
       }),
@@ -294,9 +231,8 @@ export const CASES: readonly StressCase[] = [
     sizes: [250, 500, 1000],
     lengths: [3, 6, 12],
     order: { n: 1, t: 0 },
-    sceneBudget: 32 * MIB,
-    build: (n) =>
-      one(say`A group to a group`, [2], () => {
+    build: (n, t) =>
+      one(say`A group to a group`, () => {
         const many = m.VGroup(...column(2 * n, -5, 0.5));
         const few = m.VGroup(...column(n, 3, 1));
         const label = m.Text("half as many", { fontSize: 24 }).toEdge(m.DOWN);
@@ -305,7 +241,7 @@ export const CASES: readonly StressCase[] = [
           say`Many short lines come in.`,
           show`the lines fade in``25%`((s) => s.play(m.FadeIn(many))),
           paragraph({}, {}),
-          say`They become half as many lines.`,
+          during(t, "They become half as many lines."),
           show`the lines morph into fewer lines``100%`((s) =>
             s.play(m.LaggedStart(m.ReplacementTransform(many, few), m.FadeIn(label), { lagRatio: 0.2 })),
           ),
@@ -319,9 +255,8 @@ export const CASES: readonly StressCase[] = [
     sizes: [300, 600, 1200],
     lengths: [4, 8, 16],
     order: { n: 1, t: 0 },
-    sceneBudget: 32 * MIB,
-    build: (n) =>
-      one(say`Bins as lines`, [2], () => {
+    build: (n, t) =>
+      one(say`Bins as lines`, () => {
         const bins = Array.from({ length: n }, (_, i) => {
           const x = -6 + (12 * i) / Math.max(n - 1, 1);
           return m.Line([x, -2], [x, -2 + 1 + Math.sin(i * 0.1)]).setStroke(m.GREEN, { width: 1 });
@@ -331,7 +266,7 @@ export const CASES: readonly StressCase[] = [
           say`The bins of one frame come in.`,
           show`the bins fade in``25%`((s) => s.play(...bins.map((b) => m.FadeIn(b)))),
           paragraph({}, {}),
-          say`The bins change their length four times.`,
+          during(t, "The bins change their length four times."),
           show`each bin changes its length four times``100%`((s) => {
             for (let k = 1; k <= 4; k++) {
               s.play(...bins.map((b, i) => b.animate.stretchToFitHeight(0.5 + 2 * Math.abs(Math.sin(i * 0.1 + k)))));
@@ -347,15 +282,14 @@ export const CASES: readonly StressCase[] = [
     sizes: [5000, 10000, 20000],
     lengths: [5, 10, 20],
     order: { n: 1, t: 0 },
-    sceneBudget: 32 * MIB,
     limit: {
       name: "shapes in a frame",
       n: 20001,
       t: 5,
       message: "this move shows 20 001 shapes at one time; the limit is 20 000",
     },
-    build: (n) =>
-      one(say`A grid of dots`, [2], () => {
+    build: (n, t) =>
+      one(say`A grid of dots`, () => {
         const grid = dots(n);
         const group = m.VGroup(...grid);
         return [
@@ -365,7 +299,7 @@ export const CASES: readonly StressCase[] = [
             s.play(m.LaggedStart(...grid.map((d) => m.FadeIn(d)), { lagRatio: 1 / n })),
           ),
           paragraph({}, {}),
-          say`The grid moves and gets smaller.`,
+          during(t, "The grid moves and gets smaller."),
           show`the grid shifts and scales``100%`((s) => s.play(group.animate.shift([0.5, -0.3]).scale(0.8))),
           paragraph({}, {}),
           say`Then the grid goes.`,
@@ -379,9 +313,8 @@ export const CASES: readonly StressCase[] = [
     sizes: [100, 200, 400],
     lengths: [3, 6, 12],
     order: { n: 1, t: 0 },
-    sceneBudget: 32 * MIB,
-    build: (n) =>
-      one(say`Axes and bars`, [2], () => {
+    build: (n, t) =>
+      one(say`Axes and bars`, () => {
         const values = (k: number): number[] =>
           Array.from({ length: n }, (_, i) => 1 + Math.abs(Math.sin(i * 0.3 + k)) * 8);
         const axes = m
@@ -401,7 +334,7 @@ export const CASES: readonly StressCase[] = [
           say`The axes and the bars come in.`,
           show`the axes and the chart fade in``25%`((s) => s.play(m.FadeIn(axes), m.FadeIn(chart))),
           paragraph({}, {}),
-          say`The bars grow to new values three times.`,
+          during(t, "The bars grow to new values three times."),
           show`the bars change three times``100%`((s) => {
             for (let k = 1; k <= 3; k++) s.play(m.Transform(chart, bars(k)));
           }),
@@ -415,21 +348,20 @@ export const CASES: readonly StressCase[] = [
     sizes: [25000, 50000, 100000],
     lengths: [5, 10, 20],
     order: { n: 1, t: 0 },
-    sceneBudget: 32 * MIB,
     limit: {
       name: "curves of an object",
       n: 100002,
       t: 5,
       message: "this VMobject has 100 001 curves; the limit is 100 000",
     },
-    build: (n) =>
-      one(say`A waveform`, [1], () => {
+    build: (n, t) =>
+      one(say`A waveform`, () => {
         const first = wave(n, 0);
         const second = wave(n, 1.5);
         const dot = m.Dot([-6, 0], { color: m.YELLOW });
         return [
           paragraph({}, {}),
-          say`The waveform is drawn from left to right.`,
+          during(t, "The waveform is drawn from left to right."),
           show`the waveform is drawn``100%`((s) => s.play(m.Create(first))),
           paragraph({}, {}),
           say`It changes into a second waveform.`,
@@ -447,21 +379,20 @@ export const CASES: readonly StressCase[] = [
     sizes: [500, 1000, 2000],
     lengths: [2, 4, 8],
     order: { n: 1, t: 0 },
-    sceneBudget: 32 * MIB,
-    build: (n) =>
-      one(say`A text to a text`, [1, 2, 3], () => {
+    build: (n, t) =>
+      one(say`A text to a text`, () => {
         const first = glyphs(n, "thequickbrownfoxjumpsoverthelazydog");
         const second = glyphs(n, "packmyboxwithfivedozenliquorjugs");
         const back = glyphs(n, "thequickbrownfoxjumpsoverthelazydog");
         return [
           paragraph({}, {}),
-          say`The text is written.`,
+          during(t, "The text is written."),
           show`the text is written``100%`((s) => s.play(m.Write(first))),
           paragraph({}, {}),
-          say`It becomes another text.`,
+          during(t, "It becomes another text."),
           show`the text morphs into another text``100%`((s) => s.play(m.Transform(first, second))),
           paragraph({}, {}),
-          say`The letters move back.`,
+          during(t, "The letters move back."),
           show`the letters move back into the first text``100%`((s) => s.play(m.TransformMatchingShapes(first, back))),
         ];
       }),
@@ -472,9 +403,8 @@ export const CASES: readonly StressCase[] = [
       "A text of n words (one `Text` for each word, in lines of 20). `Write`, then the colour of one word changes at each spoken word.",
     sizes: [250, 500, 1000],
     order: { n: 1 },
-    sceneBudget: 32 * MIB,
     build: (n) =>
-      one(say`A long text`, [], () => {
+      one(say`A long text`, () => {
         const words = Array.from({ length: n }, (_, i) =>
           m.Text(["one", "two", "three", "four"][i % 4] ?? "one", { fontSize: 14 }),
         );
@@ -503,9 +433,8 @@ export const CASES: readonly StressCase[] = [
       "A `Table` of n rows and 8 columns (text, and `MathTex` in one column). The rows come in with `LaggedStart`. A frame moves from row to row.",
     sizes: [25, 50, 100],
     order: { n: 1 },
-    sceneBudget: 32 * MIB,
     build: (n) =>
-      one(say`A big table`, [], () => {
+      one(say`A big table`, () => {
         const cells = Array.from({ length: n }, (_row, r) =>
           Array.from({ length: 8 }, (_cell, c) =>
             c === 7 ? m.MathTex(`x_{${String(r)}}^2`) : m.Text(`r${String(r)} c${String(c)}`, { fontSize: 20 }),
@@ -540,16 +469,15 @@ export const CASES: readonly StressCase[] = [
     sizes: [50, 100, 200],
     lengths: [4, 8, 16],
     order: { n: 1, t: 1 },
-    sceneBudget: 64 * MIB,
     limit: {
       name: "recording size",
       n: 25000,
       t: 20,
       message: "the recording of this chapter is over 1 GiB",
-      build: (n) => redrawnWave(n, () => undefined),
+      build: redrawnWave,
     },
-    build: (n) =>
-      one(say`Lines that follow dots`, [2], () => {
+    build: (n, t) =>
+      one(say`Lines that follow dots`, () => {
         const x = m.ValueTracker(-5);
         const chainOfDots = Array.from({ length: n + 1 }, () => m.Dot([0, 0], { radius: 0.03 }));
         chainOfDots.forEach((dot, i) => {
@@ -571,7 +499,7 @@ export const CASES: readonly StressCase[] = [
             s.play(...chainOfDots.map((d) => m.FadeIn(d)), ...lines.map((l) => m.FadeIn(l))),
           ),
           paragraph({}, {}),
-          say`The first dot moves, and the others follow it.`,
+          during(t, "The first dot moves, and the others follow it."),
           show`the chain moves to the right``100%`((s) => s.play(x.animate.setValue(-4))),
         ];
       }),
@@ -582,7 +510,6 @@ export const CASES: readonly StressCase[] = [
       "A chain of groups of depth n (`g = new VGroup(g, dot)` in a loop). `FadeIn`, a shift, a copy, a `Transform` into a second chain of the same depth, `FadeOut`.",
     sizes: [125, 250, 500],
     order: { n: 1 },
-    sceneBudget: 32 * MIB,
     limit: {
       name: "group depth",
       n: 501,
@@ -590,7 +517,7 @@ export const CASES: readonly StressCase[] = [
       message: "this VGroup is nested 501 levels deep; the limit is 500",
     },
     build: (n) =>
-      one(say`Nested groups`, [], () => {
+      one(say`Nested groups`, () => {
         const first = chain(n, -4);
         const second = chain(n, 3);
         return [
@@ -617,7 +544,6 @@ export const CASES: readonly StressCase[] = [
     builds: "`Succession` in `AnimationGroup` in `Succession`, to depth n, with one `FadeIn` at each level.",
     sizes: [25, 50, 100],
     order: { n: 1 },
-    sceneBudget: 32 * MIB,
     limit: {
       name: "animation depth",
       n: 101,
@@ -625,7 +551,7 @@ export const CASES: readonly StressCase[] = [
       message: "these animations are nested 101 levels deep; the limit is 100",
     },
     build: (n) =>
-      one(say`Nested animations`, [], () => {
+      one(say`Nested animations`, () => {
         const all = dots(n);
         return [
           paragraph({}, {}),
@@ -647,17 +573,15 @@ export const CASES: readonly StressCase[] = [
       "One chapter of n paragraphs. Each has 3 `say`s and the moves of the paragraph of `crates/aula-bench/src/workload.rs`: a title, a box, a text morph, a shift, shapes, and all fade out.",
     sizes: [25, 50, 100],
     order: { n: 1 },
-    sceneBudget: 32 * MIB,
-    build: (n) => one(say`A long chapter`, [], () => Array.from({ length: n }, (_, i) => workParagraph(i)).flat()),
+    build: (n) => one(say`A long chapter`, () => Array.from({ length: n }, (_, i) => workParagraph(i)).flat()),
   },
   {
     name: "many-cues",
     builds: "One chapter of n paragraphs, each with one short `say` and one small `show`.",
     sizes: [200, 400, 800],
     order: { n: 1 },
-    sceneBudget: 32 * MIB,
     build: (n) =>
-      one(say`Many cues`, [], () => {
+      one(say`Many cues`, () => {
         const square = m.Square({ sideLength: 1 });
         return Array.from({ length: n }, (_, i): TimelineItem[] => [
           paragraph({}, {}),
@@ -670,28 +594,19 @@ export const CASES: readonly StressCase[] = [
   },
   {
     name: "many-chapters",
-    builds:
-      "A project of n chapters of 4 paragraphs. One process renders them all, as `aula export` and `aula dev` do.",
+    builds: "A video of n chapters of 4 paragraphs. One command draws them all.",
     sizes: [10, 20, 40],
     order: { n: 0 },
-    sceneBudget: 32 * MIB,
-    build: (n) => ({
-      project: project(
-        Array.from({ length: n }, () =>
-          chapter(say`A chapter`, () => Array.from({ length: 4 }, (_row, i) => workParagraph(i)).flat()),
-        ),
-      ),
-      timed: [],
-    }),
+    chapters: true,
+    build: () => one(say`A chapter`, () => Array.from({ length: 4 }, (_row, i) => workParagraph(i)).flat()),
   },
   {
     name: "embeds",
     builds: "n `embed` items between `say`s, with the files of `fixtures/embed-clip`, over 20 objects that stay.",
     sizes: [10, 20, 40],
     order: { n: 1 },
-    sceneBudget: 32 * MIB,
-    build: (n) =>
-      one(say`Clips`, [], () => {
+    build: (n, _t, files) =>
+      one(say`Clips`, () => {
         const shapes = Array.from({ length: 20 }, (_, i) =>
           m.Square({ sideLength: 0.5 }).shift([-5 + (i % 10), i < 10 ? 1 : -1]),
         );
@@ -706,8 +621,8 @@ export const CASES: readonly StressCase[] = [
             paragraph({}, {}),
             say`Here is a clip.`,
             i % 2 === 0
-              ? embed`a test pattern with a tone`(clip("clips/demo.mp4"))
-              : embed`a tone over a picture`(clip("samples/tone.wav"), { image: clip("samples/tone.png") }),
+              ? embed`a test pattern with a tone`(files.clip)
+              : embed`a tone over a picture`(files.tone, { image: files.picture }),
             say`Then one square turns.`,
             show`one square turns``25%`((s) => s.play(m.Rotate(shape, Math.PI / 4))),
           );
@@ -716,74 +631,3 @@ export const CASES: readonly StressCase[] = [
       }),
   },
 ];
-
-/** The point `baseline`: one chapter with one `say` and no object. Its engine memory is
- * subtracted from the engine memory of each point. */
-export const baseline = (): Built =>
-  one(say`Baseline`, [], () => [paragraph({}, {}), say`Nothing moves.`, show`nothing changes``25%`(() => undefined)]);
-
-/** The case named `name`. */
-export const caseNamed = (name: string): StressCase | undefined | null => CASES.find((c) => c.name === name);
-
-/** The narration of chapter `text` of `built`: the cue of each paragraph of `built.timed` lasts
- * `t` seconds (when `t` is above 0), each other cue 0.3 s for each word. The words are spread
- * evenly over their cue. No narrator runs. */
-function narrate(
-  capabilities: Capabilities<RunStorageCapability>,
-  built: Built,
-  text: ChapterText,
-  t: number,
-): Narration {
-  const cues = narrationScript(capabilities, built.project, [text])[1] ?? [];
-  const spoken = cues.map((cue, i) => {
-    const seconds = t > 0 && built.timed.includes(i) ? t : Math.max(cue.words.length * 0.3, 0.6);
-    const step = seconds / Math.max(cue.words.length, 1);
-    return {
-      samples: Math.round(seconds * 1000),
-      words: Uint32Array.from(cue.words, (_, k) => Math.round(k * step * 1000)),
-    };
-  });
-  return chapterNarration(capabilities, cues, spoken, 1000);
-}
-
-/** The first error of `all`. */
-const firstError = (all: readonly Diagnostic[]): Diagnostic | undefined | null =>
-  all.find((d) => d.severity === "error");
-
-/** The drawing of all chapters of a point. */
-export interface Drawn {
-  /** The first error, when a chapter did not read or draw. */
-  readonly error?: Diagnostic | undefined | null;
-  /** The scene bytes of each chapter that was drawn. */
-  readonly scenes: readonly number[];
-  /** The seconds of `renderChapter`, all chapters. */
-  readonly seconds: number;
-}
-
-/** Reads and draws each chapter of `built` at length `t` on `engine`, as `aula preview` does:
- * `readChapter`, then `renderChapter` on the narration, inside an aula run. `scene` gets the scene
- * of each chapter (the stills of the bench). It stops at the first error. `now` is the clock in
- * milliseconds. */
-export function draw(
-  capabilities: Capabilities<RunStorageCapability>,
-  built: Built,
-  t: number,
-  now: () => number,
-  scene: (bytes: Uint8Array) => void,
-): Drawn {
-  const host = hostOf(capabilities);
-  const scenes: number[] = [];
-  let seconds = 0;
-  for (let index = 1; index <= built.project.chapters.length; index++) {
-    const read = readChapter(built.project, index, { host });
-    if (read.value == null || !read.ok) return { error: firstError(read.diagnostics), scenes, seconds };
-    const narration = narrate(capabilities, built, read.value, t);
-    const start = now();
-    const run = renderChapter(built.project, index, { voice: "aula/george", narration, host });
-    seconds += (now() - start) / 1000;
-    if (run.value == null || !run.ok) return { error: firstError(run.diagnostics), scenes, seconds };
-    scenes.push(run.value.scene.length);
-    scene(run.value.scene);
-  }
-  return { scenes, seconds };
-}

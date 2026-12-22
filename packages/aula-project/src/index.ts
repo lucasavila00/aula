@@ -17,11 +17,9 @@ export { Parsers } from "./parsers.ts";
 export type { PageData } from "./parsers.ts";
 export {
   PoolFailure,
-  WORKER_MEMORY,
   browserSize,
   createPool,
   phononWorkers,
-  poolSize,
   serveTasks,
   taskRef,
   transferables,
@@ -32,7 +30,6 @@ export type {
   RunOptions,
   TaskRef,
   TaskRequest,
-  Transport,
   WorkerListener,
   WorkerMessage,
 } from "./pool.ts";

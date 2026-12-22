@@ -1,21 +1,21 @@
 // The verdict of the stress bench (stress.ts): from the points of one case, the orders of growth
-// of its engine memory, scene bytes and time, along n and along t, and `pass` or the causes of
+// of its memory and time, along n and along t, and `pass` or the causes of
 // its failure. Pure: the runner and stress.test.ts call it.
 
 const MIB = 1024 * 1024;
 
 /** The budgets of each point. */
 export const BUDGET = {
-  /** Engine memory above `baseline`. */
+  /** Peak memory of the process above `baseline`. */
   memory: 512 * MIB,
-  /** Seconds of `renderChapter`. */
+  /** Seconds of the command above `baseline`. */
   seconds: 60,
 } as const;
 
 /** Below these values at ×4, a growth is not judged: the budgets judge the points. */
-const SMALL = { memory: 16 * MIB, scene: 1 * MIB, seconds: 2 } as const;
+const SMALL = { memory: 16 * MIB, seconds: 2 } as const;
 
-/** How much more than the order of the case the memory and the scene bytes can grow. */
+/** How much more than the order of the case the memory can grow. */
 const SLACK = 0.3;
 /** The largest order of the time, along n and along t. */
 const TIME_ORDER = 1.5;
@@ -25,9 +25,7 @@ export type Outcome =
   | { readonly kind: "ok" }
   /** An error diagnostic (for a point above a limit, the diagnostic of the limit is the pass). */
   | { readonly kind: "diagnostic"; readonly message: string }
-  /** A wasm trap or a stack overflow, with its message. */
-  | { readonly kind: "trap"; readonly message: string }
-  /** The process stopped with no result: its exit code or signal. */
+  /** The program stopped with no diagnostic (a panic, a stack overflow): its exit code or signal. */
   | { readonly kind: "exit"; readonly message: string }
   | { readonly kind: "timeout" };
 
@@ -43,16 +41,10 @@ export interface Place {
 /** One case at one `(n, t)`, measured. The measures are there when the point ran to its end. */
 export interface Point extends Place {
   readonly outcome: Outcome;
-  /** Engine memory above `baseline`, in bytes. */
+  /** Peak memory of the process above `baseline`, in bytes. */
   readonly memory?: number | null | undefined;
-  /** The most scene bytes of one chapter. */
-  readonly scene?: number | null | undefined;
-  /** Seconds of `renderChapter`, all chapters. */
+  /** Seconds of the command above `baseline`. */
   readonly seconds?: number | null | undefined;
-  /** Seconds of the three stills of each chapter. */
-  readonly stills?: number | null | undefined;
-  /** The peak resident memory of the process, in bytes (no budget). */
-  readonly rss?: number | null | undefined;
 }
 
 /** What a case expects. */
@@ -61,9 +53,8 @@ export interface Expected {
   readonly sizes: readonly [number, number, number];
   /** The lengths ×1, ×2, ×4, for a case with a length. */
   readonly lengths?: readonly [number, number, number] | undefined | null;
-  /** The order of the memory and the scene bytes along n and along t. */
+  /** The order of the memory along n and along t. */
   readonly order: { readonly n: number; readonly t?: number | undefined | null };
-  readonly sceneBudget: number;
   /** The start of the error of the limit, for a (b) case. */
   readonly limit?: string | undefined | null;
 }
@@ -79,7 +70,6 @@ interface Order {
 /** The orders of a case along one axis. */
 interface Orders {
   readonly memory?: Order | undefined | null;
-  readonly scene?: Order | undefined | null;
   readonly seconds?: Order | undefined | null;
 }
 
@@ -102,13 +92,9 @@ export function pointFailure(point: Point, expected: Expected): string | undefin
   }
   if (outcome.kind !== "ok") return `${at}: ${describe(outcome)}`;
   if ((point.memory ?? 0) > BUDGET.memory)
-    return `${at}: engine memory ${mib(point.memory ?? 0)} > ${mib(BUDGET.memory)}`;
-  if ((point.scene ?? 0) > expected.sceneBudget) {
-    return `${at}: scene ${mib(point.scene ?? 0)} > ${mib(expected.sceneBudget)}`;
-  }
-  if ((point.seconds ?? 0) > BUDGET.seconds) {
-    return `${at}: renderChapter ${(point.seconds ?? 0).toFixed(1)} s > ${String(BUDGET.seconds)} s`;
-  }
+    return `${at}: memory ${mib(point.memory ?? 0)} > ${mib(BUDGET.memory)}`;
+  if ((point.seconds ?? 0) > BUDGET.seconds)
+    return `${at}: ${(point.seconds ?? 0).toFixed(1)} s > ${String(BUDGET.seconds)} s`;
   return undefined;
 }
 
@@ -147,7 +133,6 @@ function orders(two: Point | undefined | null, four: Point | undefined | null): 
   const b = measured(four);
   return {
     memory: order(a?.memory, b?.memory, SMALL.memory),
-    scene: order(a?.scene, b?.scene, SMALL.scene),
     seconds: order(a?.seconds, b?.seconds, SMALL.seconds),
   };
 }
@@ -156,11 +141,9 @@ function orders(two: Point | undefined | null, four: Point | undefined | null): 
 function growth(axis: "n" | "t", found: Orders, expected: number | undefined | null): string[] {
   const causes: string[] = [];
   const most = (expected ?? 0) + SLACK;
-  for (const measure of ["memory", "scene"] as const) {
-    const o = found[measure];
-    if (o?.judged === true && o.value > most) {
-      causes.push(`${measure} grows with order ${o.value.toFixed(2)} along ${axis} > ${most.toFixed(1)}`);
-    }
+  const memory = found.memory;
+  if (memory?.judged === true && memory.value > most) {
+    causes.push(`memory grows with order ${memory.value.toFixed(2)} along ${axis} > ${most.toFixed(1)}`);
   }
   const time = found.seconds;
   if (time?.judged === true && time.value > TIME_ORDER) {

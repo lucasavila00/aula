@@ -1,7 +1,6 @@
 // The aula program of this checkout, which the tests start: `pnpm build:aula` makes it. A test of Vitest
 // that starts it has the tag `program`.
 import { existsSync } from "node:fs";
-import path from "node:path";
 
 import { PROGRAM } from "../scripts/program-file.ts";
 

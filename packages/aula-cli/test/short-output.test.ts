@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 
 import { expect, test } from "vitest";
 import { AULA } from "./program.ts";
+import { writeFiles } from "./program/run.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const FIXTURES = path.join(ROOT, "fixtures");
@@ -20,16 +21,6 @@ function run(
 ): { status: number | null | undefined; stdout: string; stderr: string } {
   const ran = spawnSync(AULA, args, { cwd, encoding: "utf8" });
   return { status: ran.status, stdout: ran.stdout, stderr: ran.stderr };
-}
-
-/** Writes the files of a repository in `folder`, with `@beff/aula` linked. */
-async function writeRepository(folder: string, files: Record<string, string>): Promise<void> {
-  await fs.mkdir(path.join(folder, "node_modules/@beff"), { recursive: true });
-  await fs.symlink(path.join(ROOT, "packages/aula"), path.join(folder, "node_modules/@beff/aula"));
-  for (const [file, text] of Object.entries(files)) {
-    await fs.mkdir(path.dirname(path.join(folder, file)), { recursive: true });
-    await fs.writeFile(path.join(folder, file), text);
-  }
 }
 
 const AULA_JSON = '{"entry":"./index.ts","theme":"./theme.ts","language":"en"}';
@@ -48,7 +39,7 @@ export default AulaVideo({
 /** A repository with one video whose chapter has the rule of `theme`. */
 async function repositoryWithChapter(theme: string, chapter: string): Promise<string> {
   const folder = await fs.mkdtemp(path.join(os.tmpdir(), "aula-short-output-"));
-  await writeRepository(folder, {
+  await writeFiles(folder, {
     "aula.json": AULA_JSON,
     "theme.ts": theme,
     "thumbnail.ts": THUMBNAIL,
@@ -148,7 +139,7 @@ test(
   async () => {
     const folder = await fs.mkdtemp(path.join(os.tmpdir(), "aula-short-output-"));
     try {
-      await writeRepository(folder, {
+      await writeFiles(folder, {
         "aula.json": AULA_JSON,
         "theme.ts": "export default {};\n",
         "thumbnail.ts": THUMBNAIL,

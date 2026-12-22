@@ -330,7 +330,6 @@ dependencies = [
  "jpeg-decoder",
  "png",
  "vello_cpu",
- "wit-bindgen",
 ]
 
 [[package]]

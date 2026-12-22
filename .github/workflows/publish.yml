@@ -1,29 +1,69 @@
 name: Publish to npm
 
-# A GitHub release with a tag `v*` (for example `v0.1.0`) publishes the five packages at the
-# versions in the tagged commit. `pnpm changeset version` sets them before the release. Refer to
-# .changeset/README.md.
+# A pushed tag `v<version>` (for example `v0.49.0`) makes the whole release: the three programs on GitHub
+# Releases and the four packages on npm, at the versions in the tagged commit. Refer to
+# .changeset/README.md. The jobs run in order, and the first one that fails stops the release. The npm
+# trusted publisher uses the name of this file.
 on:
-  release:
-    types: [published]
+  push:
+    tags: ["v*"]
 
 permissions:
   contents: read
 
 jobs:
-  publish:
-    if: ${{ startsWith(github.event.release.tag_name, 'v') }}
+  check:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    permissions:
-      contents: read
-      id-token: write # npm trusted publishing (OIDC) and provenance
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      # Rust builds the engine and renderer components in the install (the prepare script of
-      # packages/aula).
-      - run: rustup show active-toolchain || rustup toolchain install
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "26"
+      - run: bash packages/dev-scripts/release-check.sh "$GITHUB_REF_NAME"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  programs:
+    needs: check
+    uses: ./.github/workflows/program.yml
+    with:
+      systems: '["linux-x64", "linux-arm64", "macos-arm64"]'
+
+  # Build, pack and check the four npm packages (packages/dev-scripts/pack-check.sh), with the program of
+  # this release on the PATH. CI runs the same script on each pull request.
+  packages:
+    needs: programs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: ./.github/actions/setup
+      - uses: ./.github/actions/program
+      - name: Pack the npm packages and check the tarballs
+        run: bash packages/dev-scripts/pack-check.sh "$RUNNER_TEMP/packages"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: packages
+          path: ${{ runner.temp }}/packages/*.tgz
+          if-no-files-found: error
+
+  # The one job that can write. It runs no code of the repository. The programs are on GitHub before the
+  # packages are on npm: the proxy on npm points to them.
+  release:
+    needs: [programs, packages]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write # the GitHub release
+      id-token: write # npm trusted publishing (OIDC) and provenance, and the attestations
+      attestations: write
+    env:
+      GH_REPO: ${{ github.repository }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: "26"
@@ -38,20 +78,32 @@ jobs:
             npm install --global npm@11.21.3
             npm --version
           fi
-      - run: pnpm install --frozen-lockfile
-        timeout-minutes: 6
-      # Build, pack and check the four npm packages (packages/dev-scripts/pack-check.sh). CI runs
-      # the same script on each pull request. The builds write in `AULA_COMMIT_SHA`: About of the
-      # aula-cloud web app and the bug report of the player name it.
-      - name: Pack the npm packages and check the tarballs
-        timeout-minutes: 10
-        run: bash packages/dev-scripts/pack-check.sh "$RUNNER_TEMP"
-        env:
-          AULA_COMMIT_SHA: ${{ github.sha }}
-
-      - name: Publish with OIDC
-        timeout-minutes: 5
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: program-*
+          path: programs
+          merge-multiple: true
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: packages
+          path: packages
+      - name: Write the checksums of the three programs
+        working-directory: programs
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          sha256sum "aula-$version"-{linux-x64,linux-arm64,macos-arm64}.tar.gz > SHA256SUMS
+          cat SHA256SUMS
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: programs/*.tar.gz
+      - name: Make the draft of the release
+        run: >
+          gh release create "$GITHUB_REF_NAME" --verify-tag --draft --generate-notes
+          --title "$GITHUB_REF_NAME" programs/*.tar.gz programs/SHA256SUMS
+      - name: Publish to npm with OIDC
         run: |
           for package in aula aula-cli aula-method aula-cloud; do
-            npm publish "$RUNNER_TEMP/$package.tgz" --access public
+            npm publish "./packages/$package.tgz" --access public
           done
+      - name: Publish the release
+        run: gh release edit "$GITHUB_REF_NAME" --draft=false

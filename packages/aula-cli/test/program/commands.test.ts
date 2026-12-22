@@ -1,6 +1,6 @@
 // The files that the aula program writes and reads: `preview`, `build`, `tokens` and the notice of a new
 // version. The program runs with no other program on its PATH. short-output.test.ts has the text of `check` and
-// `timeline`, and check-snapshot.test.ts has `diff`.
+// `timeline`, and check.test.ts has `diff`.
 import * as fs from "node:fs/promises";
 import path from "node:path";
 
@@ -40,8 +40,8 @@ test("preview writes the pictures of each chapter", { tags: ["program"], timeout
     files: null,
   });
   const chapter = "a-bank-in-two-columns";
-  const times = (count: number): string[] =>
-    Array.from({ length: count }, (_, i) => `t${(i / 2).toFixed(1).padStart(5, "0")}s.png`);
+  const times = (count: number): `${string}.png`[] =>
+    Array.from({ length: count }, (_, i): `${string}.png` => `t${(i / 2).toFixed(1).padStart(5, "0")}s.png`);
   expect([...drawn.files.keys()].toSorted()).toEqual(
     [
       ...["sheet-00.png", "sheet-01.png", ...times(24)].map((name) => `${chapter}/motion/${name}`),
@@ -51,6 +51,14 @@ test("preview writes the pictures of each chapter", { tags: ["program"], timeout
       ...["sheet-00.png", "title.png"].map((name) => `title/stills/${name}`),
     ].toSorted(),
   );
+
+  const thumbnail = await good.run(["preview", good.out, "thumbnail"], "");
+  expect({ ...thumbnail, files: [...thumbnail.files.keys()] }).toEqual({
+    code: 0,
+    stdout: "<out>/thumbnail.png\n",
+    stderr: "",
+    files: ["thumbnail.png"],
+  });
 
   await using undrawable = await repository("undrawable");
   expect(await undrawable.run(["preview", undrawable.out, "1"], "")).toEqual({

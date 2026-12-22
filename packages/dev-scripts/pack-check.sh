@@ -12,8 +12,8 @@
 #   the texts of misaki, spaCy and the Rust crates of its wasm (rust-licenses.ts), and the player of
 #   @beff/aula-cli has the same texts and its third-party licenses; each tarball has
 #   LICENSE, and each manifest has keywords;
-# - the CLI from its tarball runs `aula check` and `aula timeline` on an example with its kit, in
-#   an empty folder without the workspace, and `aula --help` in a new folder;
+# - the CLI from its tarball runs `aula check`, `aula timeline` and `aula build` on an example with its kit,
+#   in an empty folder without the workspace; the player of the built site is the player of the package; and `aula --help` in a new folder;
 # - a copy of the example/ of aula-cloud, with aula-cloud from its tarball, passes
 #   `wrangler deploy --dry-run`;
 # - consumer-pack-check.ts: no aula-engine import in the files, the authoring API type-checks and runs,
@@ -138,6 +138,17 @@ cp -r fixtures/first-video examples/example-kit "$install/"
   cd first-video
   npx aula check
   npx aula timeline
+  # aula-cloud serves the player of @beff/aula-cli to the pages that the program builds: the two are the
+  # same files.
+  npx aula build site
+  node -e '
+    const { readdirSync, readFileSync } = require("fs");
+    const { files } = JSON.parse(readFileSync("../node_modules/@beff/aula-cli/package.json", "utf8")).aulaPlayer;
+    const built = readdirSync("site/aula-npm", { recursive: true, withFileTypes: true }).filter((e) => e.isFile());
+    const names = new Set(built.map((e) => `${e.parentPath}/${e.name}`.slice("site/aula-npm/".length)));
+    const other = [...names].filter((n) => !(n in files)).concat(Object.keys(files).filter((n) => !names.has(n)));
+    if (other.length > 0) throw new Error(`the player of the program is not the player of the package: ${other.join(", ")}`);
+  '
 )
 rm -rf "$install"
 

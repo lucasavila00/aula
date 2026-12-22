@@ -141,7 +141,7 @@ export {
   textEngine,
 } from "./load.ts";
 export type { CoreModule, EngineClient, EngineModules, TaggerLanguage } from "./load.ts";
-export type { Assets, AssetsCapability, EngineFs, EngineFsCapability, FileUrl } from "./files.ts";
+export type { Assets, AssetsCapability, EngineFiles, EngineFilesCapability, FileUrl } from "./files.ts";
 export type { BedPick } from "./generated/interfaces/aula-engine-music.js";
 export type {
   CueKey,
@@ -229,8 +229,8 @@ export {
   VIDEO_PAGE_MARK,
   WHITE,
 } from "./generated/constants.ts";
-export { importTex, texClientOf } from "./tex.ts";
-export type { TexCapability, TexClient, TexSource } from "./tex.ts";
+export { importTex } from "./tex.ts";
+export type { TexCapability, TexClient } from "./tex.ts";
 export {
   chapterNarration,
   estimateNarration,

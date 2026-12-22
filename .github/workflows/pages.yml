@@ -32,13 +32,8 @@ jobs:
           rust: "true"
       - uses: ./.github/actions/v8
         timeout-minutes: 2
-      # The page of the site, the aula program with it, the homepage, then the command for each language:
-      # it copies the root with its packages, and writes the page and the narrator's weight file.
-      # `AULA_COMMIT_SHA` is the commit in the bug report of the player.
-      - run: pnpm --filter @beff/aula-player build
-        timeout-minutes: 3
-        env:
-          AULA_COMMIT_SHA: ${{ github.sha }}
+      # The aula program, the homepage, then the command for each language: it copies the root with its
+      # packages, and writes the page and the narrator's weight file.
       - run: pnpm build:aula
         timeout-minutes: 8
       - run: pnpm --filter aula-homepage build "$GITHUB_WORKSPACE/site"

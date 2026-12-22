@@ -5,10 +5,8 @@
 // it serves them from its own `aula-cdn/`. Both fill the asset cache with the product's
 // download, and the page loads each file with its own code.
 
-import { readFile } from "node:fs/promises";
-
 import type { Capabilities } from "@beff/diy";
-import {
+import { importTex,
   catalogLanguage,
   catalogVoice,
   getEngine,

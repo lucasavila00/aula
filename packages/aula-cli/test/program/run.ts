@@ -64,6 +64,14 @@ export async function repositoryIn(folder: string, kind: "good" | "broken" | "un
   return folder;
 }
 
+/** Writes `files` in `folder`: their texts by their paths. */
+export async function writeFiles(folder: string, files: Readonly<Record<string, string>>): Promise<void> {
+  for (const [file, text] of Object.entries(files)) {
+    await fs.mkdir(path.dirname(path.join(folder, file)), { recursive: true });
+    await fs.writeFile(path.join(folder, file), text);
+  }
+}
+
 /** The files under `folder`. */
 async function filesOf(folder: string): Promise<Map<string, Buffer>> {
   const found = new Map<string, Buffer>();

@@ -29,8 +29,7 @@ export interface TopBarCommit {
 export interface TopBarAbout {
   readonly name: string;
   readonly version: string;
-  /** The commit, or null for a local build. */
-  readonly commit: TopBarCommit | null | undefined;
+  readonly commit: TopBarCommit;
 }
 
 /** What a top bar shows. A host makes it; the bar adds nothing. */

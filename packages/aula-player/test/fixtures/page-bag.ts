@@ -103,7 +103,7 @@ function taskWorker(render: FakeRender): Worker {
     postMessage: (message: ToWorker): void => {
       if (message.kind !== "task") return;
       void runTask(render, message.module, message.name, message.arg).then((value) => {
-        reply({ kind: "result", id: message.id, value, memory: 0 });
+        reply({ kind: "result", id: message.id, value });
       });
     },
     addEventListener: (type: string, listen: (event: MessageEvent<FromWorker>) => void): void => {
@@ -170,7 +170,7 @@ export function fakePageBag(given: FakePage): PageCapabilities {
     narrator: { speak: unused },
     http: unused,
     log: { out: () => undefined, write: () => undefined, err: () => undefined },
-    clock: { now: unused, wall: unused, timeout: unused, pause: unused, after: unused },
+    clock: { now: unused, wall: unused, after: unused },
     assets: { packaged: unused, wasm: unused, hosted: unused, cache: { caches: null, subtle: null } },
     audio: {
       resume: unused,

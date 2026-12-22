@@ -39,9 +39,7 @@ jobs:
         if: always()
         with:
           name: bench
-          path: |
-            .cache/bench/bench.json
-            .cache/bench/scene-build.cpuprofile
+          path: .cache/bench/bench.json
           if-no-files-found: ignore
 
   # The Rust benchmark (crates/aula-bench) at 15 and 60 fps. The tables go to the job summary. Its

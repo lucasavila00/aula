@@ -4,8 +4,8 @@
 // the Wrangler of an install bundles it again from node_modules. It writes in the version of
 // @beff/aula as AULA_VERSION (behind.ts) and the version of @beff/aula-cloud as AULA_CLOUD_VERSION:
 // the version of the Inertia pages (src/inertia.ts), and the favicon of those pages, from aula's mark, as
-// AULA_FAVICON. It writes in the commit of the environment variable AULA_COMMIT_SHA, which only
-// publish.yml sets, for About (src/bar.ts). It embeds the view of
+// AULA_FAVICON. It writes in the git commit of the checkout as AULA_COMMIT_SHA, for
+// About (src/bar.ts). It embeds the view of
 // the tool show (../aula-cloud-client/dist/card.html) as the constant CARD_HTML (src/show.ts). It copies the web app (../aula-cloud-client/dist/app/) into
 // dist/public/app/: the static assets of an install, served at /app/. The names of the script and
 // the style have a hash of their content: Vite's manifest gives them, for the constants APP_SCRIPT
@@ -14,6 +14,7 @@
 // package that the bundles inline goes into dist/licenses/: the client's licenses are copied, and
 // the license of each package that the Worker inlines is written. A package with no license file
 // gets a note of its license field; a package with neither stops the build.
+import { execFileSync } from "node:child_process";
 import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -64,7 +65,9 @@ const worker = await esbuild.build({
     CARD_HTML: JSON.stringify(card),
     AULA_VERSION: JSON.stringify(aulaVersion),
     AULA_CLOUD_VERSION: JSON.stringify(cloudVersion),
-    AULA_COMMIT_SHA: JSON.stringify(process.env["AULA_COMMIT_SHA"] ?? ""),
+    AULA_COMMIT_SHA: JSON.stringify(
+      execFileSync("git", ["rev-parse", "HEAD"], { cwd: PACKAGE, encoding: "utf8" }).trim(),
+    ),
     APP_SCRIPT: JSON.stringify(builtName("src/main.tsx")),
     APP_STYLE: JSON.stringify(builtName("app.css")),
     AULA_FAVICON: JSON.stringify(faviconLink(mark)),

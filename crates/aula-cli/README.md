@@ -26,6 +26,17 @@ at once.
 `aula --commit` prints the hash of the commit that the program is made from. It is the only argument
 that this crate reads.
 
+### Systems
+
+| System | CPU | The oldest version |
+| --- | --- | --- |
+| Linux | x64, arm64 | Each distribution: the program is static, with musl in it |
+| macOS | arm64 | macOS 15 |
+
+There is no program for Windows (WSL runs the Linux one) and none for a Mac with an Intel processor.
+`packages/dev-scripts/pack-program.sh` builds the program of a release for its system, and CI runs the
+tests of this crate and of `aula-build` on each system.
+
 ### Limits
 
 A person runs their own code, so a command has no time limit. The JavaScript heap has the limit that
@@ -36,12 +47,11 @@ WebAssembly memories have no limit, as in Node.
 
 ```sh
 pnpm install
-pnpm build:bare                  # writes crates/aula-cli/dist: the files of the release
-cargo build --release -p aula-cli
+pnpm build:aula                  # makes target/aula
 ```
 
-After a change to the JavaScript, the WebAssembly or the player, run the last two commands again. The
-build stops when `dist` is not there, or when git does not give the commit.
+It writes the files of the release into `crates/aula-cli/dist` (`pnpm build:bare`), and then it builds
+this crate. The build of the crate stops when `dist` is not there, or when git does not give the commit.
 
 `pnpm test build-host` makes the files and runs the tests: they compare each command with the Node
 CLI, and run the tests of the CLI that start it (the tag `program` of Vitest) with this program. No

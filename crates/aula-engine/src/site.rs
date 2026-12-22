@@ -2,7 +2,6 @@
 //! converts types; the crate has all the logic.
 
 use crate::Component;
-use crate::bindings::aula::engine::files::PathKind as WitPathKind;
 use crate::bindings::aula::engine::types::Diagnostic;
 use crate::bindings::aula::engine::types::NarrationLanguage;
 use crate::bindings::exports::aula::engine::site::{
@@ -325,7 +324,7 @@ impl Guest for Component {
     }
 
     fn earlier_files(out: String) -> Result<WitSiteRemoval, Diagnostic> {
-        use aula_site::out::{Folder, PathKind};
+        use aula_site::out::Folder;
         struct FolderHost;
         impl Folder for FolderHost {
             fn list(&self, folder: &str) -> Result<Option<Vec<String>>, String> {
@@ -333,14 +332,6 @@ impl Guest for Component {
             }
             fn read(&self, path: &str) -> Result<Option<Vec<u8>>, String> {
                 crate::files::read(path)
-            }
-            fn kind(&self, path: &str) -> Result<PathKind, String> {
-                Ok(match crate::files::kind(path)? {
-                    WitPathKind::File => PathKind::File,
-                    WitPathKind::Folder => PathKind::Folder,
-                    WitPathKind::Link => PathKind::Link,
-                    WitPathKind::Nothing => PathKind::Nothing,
-                })
             }
         }
         let removal = aula_site::out::earlier_files_in(&FolderHost, &out)

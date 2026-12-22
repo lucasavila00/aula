@@ -18,7 +18,8 @@ concurrency:
 # A failed job shows as "failure", and the other jobs run to their end: nothing cancels the run
 # (#966). On a pull request, a failed shard of the web matrix stops the other web shards
 # (`fail-fast`); they show as "cancelled". On main, all the jobs run to the end.
-# Jobs in parallel: the Rust tests, the tests of the build host, the Vitest tests (the narration
+# Jobs in parallel: the Rust tests, the tests of the build host on each system, the aula program of
+# each system, the Vitest tests (the narration
 # tests too), the lint and `aula check` with the npm packages from their tarballs, and the web player in Chromium in 3
 # shards and in Firefox and WebKit in 1 job each. Each job pays a fixed cost before its work
 # (the runner, the setup, the browser), and the account runs at most 20 jobs at once, so a short
@@ -47,8 +48,8 @@ concurrency:
 #   group, in one Chromium job. A change that reaches the fixtures or the example kit runs all of
 #   Vitest;
 # - the engine (the inputs of the components), .github/, .githooks/, packages/dev-scripts/, a
-#   root file that is not *.md, or a path with no rule: all the jobs. Only these run `rust` and
-#   `build-host`.
+#   root file that is not *.md, or a path with no rule: all the jobs. Only these run `rust`,
+#   `build-host`, `programs` and `systems`.
 # On main, all the jobs run. `checks` is the one result of the run.
 jobs:
   # The jobs that this run runs, from the changed paths of the pull request: `git diff` of the
@@ -149,6 +150,8 @@ jobs:
       ${{ !cancelled() && !failure() && (needs.changes.outputs.vitest != '' ||
       needs.changes.outputs.lint == 'true' || needs.changes.outputs.web != '') }}
     uses: ./.github/workflows/program.yml
+    with:
+      systems: '["linux-x64"]'
 
   # `pnpm test build-host`: the tests of crates/aula-build and crates/aula-cli. Its own job: they link
   # V8, and they need the Node packages and the engine components. The tests of the commands of the
@@ -175,6 +178,44 @@ jobs:
         timeout-minutes: 2
       - run: pnpm test build-host
         timeout-minutes: 8
+
+  # The aula program of the other systems of a release, built, packed and started.
+  programs:
+    needs: [changes, engine]
+    if: ${{ !cancelled() && !failure() && needs.changes.outputs.rust == 'true' }}
+    uses: ./.github/workflows/program.yml
+    with:
+      systems: '["linux-arm64", "macos-arm64"]'
+
+  # The tests of the build host and of the aula program on these systems. On Linux x64, `build-host` and
+  # `vitest` run them.
+  systems:
+    name: systems (${{ matrix.system }})
+    needs: [changes, programs]
+    if: ${{ !cancelled() && !failure() && needs.changes.outputs.rust == 'true' }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { system: linux-arm64, runner: ubuntu-24.04-arm }
+          - { system: macos-arm64, runner: macos-15 }
+    env:
+      CARGO_PROFILE_DEV_DEBUG: "0"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: ./.github/actions/setup
+        with:
+          rust: "true"
+      - uses: ./.github/actions/v8
+      - uses: ./.github/actions/program
+      - uses: ./.github/actions/asset-cache
+        with:
+          files: program
+      - uses: ./.github/actions/ffmpeg
+      - run: pnpm test build-host
+      - run: pnpm exec vitest run --tags-filter program
 
   # `pnpm test vitest`: the Vitest projects (node, dom, the narration tests and the kit) in one
   # run, so the long narration files share the workers with the other files. When the change
@@ -216,7 +257,7 @@ jobs:
   # was cancelled. A job that the change does not affect is skipped, and a skipped job passes.
   checks:
     if: always()
-    needs: [changes, engine, program, rust, build-host, vitest, lint, web]
+    needs: [changes, engine, program, programs, rust, build-host, systems, vitest, lint, web]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:

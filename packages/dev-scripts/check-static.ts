@@ -17,6 +17,7 @@ import path from "node:path";
 
 import { cargoEnv } from "../aula-engine/scripts/cargo-env.ts";
 import { COMPONENT_OUTPUTS } from "../aula-engine/scripts/components.ts";
+import { TARGET_ARGS } from "./program-target.ts";
 
 type Command = { command: string; args: string[]; cwd: string; env?: Record<string, string> | null | undefined };
 type Check = { name: string; fix: string; commands: Command[]; components?: true | null | undefined };
@@ -47,14 +48,17 @@ const rust: Check[] = hasCargo
       {
         name: "cargo clippy",
         fix: "the errors above (cargo clippy --workspace --all-targets)",
-        commands: [cargo("clippy", "--workspace", "--all-targets", "--locked", "--", "-D", "warnings")],
+        commands: [cargo("clippy", "--workspace", "--all-targets", "--locked", ...TARGET_ARGS, "--", "-D", "warnings")],
         components: true,
       },
       {
         name: "cargo doc",
         fix: "the errors above (cargo doc --workspace --no-deps)",
         commands: [
-          { ...cargo("doc", "--workspace", "--no-deps", "--locked"), env: { ...rustEnv, RUSTDOCFLAGS: "-D warnings" } },
+          {
+            ...cargo("doc", "--workspace", "--no-deps", "--locked", ...TARGET_ARGS),
+            env: { ...rustEnv, RUSTDOCFLAGS: "-D warnings" },
+          },
         ],
         components: true,
       },
