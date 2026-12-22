@@ -341,7 +341,7 @@ async fn a_project_with_a_version_and_a_draft() {
     let start = format!("http://media.test/s/{}/bonds/?grant=", &main[..8]);
     assert!(frame.starts_with(&start) && !frame.contains('&'), "{frame}");
     let (_, props) = install.page(&format!("/r/finance/@{second}/")).await;
-    assert_eq!((&props["video"], &props["title"]), (&json!(""), &json!("Finance course")));
+    assert_eq!(props["title"], "Finance course");
     assert_eq!(install.get("/r/finance/").await.0, StatusCode::SEE_OTHER);
     assert_eq!(install.get("/r/finance/none/").await.0, StatusCode::NOT_FOUND);
 

@@ -52,7 +52,6 @@ pub async fn video(
             return Ok(VideoProps {
                 bar: view.bar_of_project(repository),
                 repository: repository.to_owned(),
-                video: String::new(),
                 title: project.name,
                 frame: frame("").await?,
             });
@@ -72,7 +71,6 @@ pub async fn video(
     Ok(VideoProps {
         bar: view.bar_of_video(repository, draft, known.title.clone(), href),
         repository: repository.to_owned(),
-        video: known.id.clone(),
         title: known.title.clone(),
         frame: frame(&known.page).await?,
     })

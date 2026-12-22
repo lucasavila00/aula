@@ -898,7 +898,6 @@ data! {
     pub struct VideoProps {
         pub bar: TopBarData,
         pub repository: String,
-        pub video: String,
         pub title: String,
         /// The URL of the frame, with a single-use grant when the install or the visitor needs one.
         pub frame: String,

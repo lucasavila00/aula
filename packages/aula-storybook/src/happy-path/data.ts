@@ -488,7 +488,6 @@ export const drafts: BranchesProps = {
 export const video = (frame: string): VideoProps => ({
   ...page([...projectPath, { kind: "video", name: VIDEO_TITLE, href: videoLink(VIDEO) }]),
   repository: REPOSITORY,
-  video: VIDEO,
   title: VIDEO_TITLE,
   frame,
 });

@@ -233,7 +233,6 @@ for (const deploys of [true, false]) {
     let grant = 0;
     const props = (): VideoProps => ({
       ...videoTypical,
-      video: VIDEO,
       frame: `${media.url}${VIDEO}/?grant=${String(grant++)}`,
     });
     await using server = await appServer(app, { [VIDEO_PAGE]: { component: "Video", props } }, () => true);
@@ -330,7 +329,7 @@ test("the web app ignores the message of a player from another window and from a
     () => appUrl,
     () => true,
   );
-  const props = (): VideoProps => ({ ...videoTypical, video: VIDEO, frame: `${media.url}${VIDEO}/` });
+  const props = (): VideoProps => ({ ...videoTypical, frame: `${media.url}${VIDEO}/` });
   await using server = await appServer(app, { [VIDEO_PAGE]: { component: "Video", props } }, () => true);
   appUrl = server.url;
   await page.addInitScript(() => {

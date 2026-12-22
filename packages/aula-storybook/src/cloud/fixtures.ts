@@ -1488,7 +1488,6 @@ export const repositoryCodeModeOff: RepositoryProps = {
 export const videoTypical: VideoProps = {
   ...page(videoPath("demo-videos", "Introducing the video catalog"), { codeMode: false }),
   repository: "demo-videos",
-  video: "intro",
   title: "Introducing the video catalog",
   frame: "about:blank",
 };
@@ -1510,7 +1509,6 @@ export const videoOfDraft: VideoProps = {
     { codeMode: false },
   ),
   repository: "demo-videos",
-  video: "branch-review",
   title: "Review a branch before publishing",
   frame: "about:blank",
 };
@@ -1519,7 +1517,6 @@ export const videoLongNames: VideoProps = {
     user: LONG_AUTHOR,
   }),
   repository: longRepository,
-  video: "long-video",
   title: longTitle,
   frame: "about:blank",
 };
