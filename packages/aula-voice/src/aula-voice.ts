@@ -1,5 +1,5 @@
 // The aula-voice narrator (https://github.com/lucasavila00/aula-voice): the British voice
-// UK_George of Ming-3.0-tts, distilled into a small model (about 8.5M parameters, v0.0.1-george,
+// UK_George of Ming-3.0-tts, distilled into a small model (about 8.5M parameters, v0.0.2-george,
 // head convnext-src) that gives a duration for each token, with one model for each narration
 // language. The engine speaks a cue in one call (`speakCue` and `timeCue` of `aula-voice-tts.ts`):
 // the G2P of the language, the token batches, the model, the word times from the frames of the
@@ -24,19 +24,19 @@ export interface ModelFile {
 }
 
 /** The release of aula-voice with the raw model (its model card is MODEL_CARD.md there). */
-export const AULA_VOICE_RELEASE = "v0.0.1-george";
+export const AULA_VOICE_RELEASE = "v0.0.2-george";
 
 /** The raw model of the release: the float32 weights (`model.safetensors`), and the settings. */
 export const AULA_VOICE_FILES = {
   model: {
     name: "model.safetensors",
     bytes: 34_108_276,
-    sha256: "2dbc4687d52fda252850ed18615e60cb6384375f833c57d02a80011b401754a5",
+    sha256: "e929b3b5c0e84ee5b7e3fbb86c68ca99c620d052ccbd01ba950f424139f7e6f1",
   },
   config: {
     name: "config.json",
-    bytes: 2314,
-    sha256: "32c6d3f2e5f9310db83330b3c82037d1e6228857c022a74c325e91b460e46420",
+    bytes: 2343,
+    sha256: "7b150c260308e57b75a2da36a8662893c71498638cb5cd18122b1e5ca5c2578f",
   },
 } as const satisfies Record<string, ModelFile>;
 

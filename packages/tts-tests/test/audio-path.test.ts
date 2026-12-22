@@ -70,7 +70,7 @@ test(
     const [onnx] = await hostedFiles(capabilities, ASSETS, [releaseFile(tested, AULA_VOICE_ONNX, AULA_VOICE_RELEASE)]);
     if (!onnx) throw new Error("no ONNX export");
     // With its graph optimizations, ONNX Runtime drifts in phase from its own plain graph on this
-    // cue (log-mel 99th percentile 0.27 dB), so the reference is the plain graph.
+    // cue (its log-mel 99th percentile is above the gate), so the reference is the plain graph.
     const session = await ort.InferenceSession.create(onnx, {
       executionProviders: ["wasm"],
       graphOptimizationLevel: "disabled",

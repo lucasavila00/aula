@@ -53,6 +53,8 @@ pub struct Weights {
     pub vocab: usize,
     pub voices: usize,
     pub head_blocks: usize,
+    /// The highs of the unvoiced frames are noise only (`model::UNVOICED_NOISE`).
+    pub unvoiced_noise: bool,
     pub tensors: Vec<Vec<f32>>,
 }
 
@@ -183,7 +185,7 @@ impl Weights {
         let settings = header.get("student_config").ok_or_else(|| {
             bad("the header has no student_config (the settings of the model's config.json)")
         })?;
-        config::check(settings, vocab, head_blocks)?;
+        let unvoiced_noise = config::check(settings, vocab, head_blocks)?;
         let listed = header
             .get("tensors")
             .and_then(Value::as_array)
@@ -249,7 +251,7 @@ impl Weights {
                 file.len()
             )));
         }
-        Ok(Weights { vocab, voices, head_blocks, tensors })
+        Ok(Weights { vocab, voices, head_blocks, unvoiced_noise, tensors })
     }
 }
 

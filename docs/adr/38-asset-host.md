@@ -37,7 +37,7 @@ The host grows with each new file. Correct a mistake by publishing a new key. Ke
 | `source` | Where the same bytes come from: a URL, a file of this repository (`repo:<path>`), or a recipe of this page (`recipe:<name>`). |
 | `role` | `engine`: a registry of `crates/aula-site` names the file. `notice`: nothing loads it (a license file, a notice, `voices.jsonl`). |
 
-The manifest is append-only: a row is added, and no row is changed or removed. An object of the bucket whose key has another shape keeps its row for the bucket checks, and no registry names it.
+The manifest is append-only: a row is added, and no row is removed. Only a `role` changes: to `notice`, when no registry names the file any more. An object of the bucket whose key has another shape keeps its row for the bucket checks, and no registry names it.
 
 ### The licenses
 
@@ -88,11 +88,11 @@ uv run --frozen --project tools python -I tools/export_tagger.py es_core_news_sm
 
 #### aula-voice (`aula-voice/models/<family>/`)
 
-The weight file `aula-voice-<hash>.avw` (AVW2, 20,317,840 bytes) of each aula voice, with its `LICENSE` and `NOTICE`. Each is an asset of the model release of [aula-voice](https://github.com/lucasavila00/aula-voice) with the same bytes:
+The weight file `aula-voice-<hash>.avw` (AVW2, about 20.3 MB) of each aula voice, with its `LICENSE` and `NOTICE`. Each is an asset of the model release of [aula-voice](https://github.com/lucasavila00/aula-voice) with the same bytes:
 
 | Voice | Language | Family | Release |
 | --- | --- | --- | --- |
-| `aula/george` | en | `aula-voice-george` | `v0.0.1-george` |
+| `aula/george` | en | `aula-voice-george` | `v0.0.2-george` |
 | `aula/dora-pt` | pt-BR | `aula-voice-pt-br` | `v0.0.1-pt-br` |
 | `aula/dora-es` | es | `aula-voice-es-419` | `v0.0.2-es-419` |
 

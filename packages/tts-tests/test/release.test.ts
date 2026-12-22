@@ -5,7 +5,7 @@
 // checks that:
 // - the conversion gives the same bytes two times, and the pinned SHA-256 of both files;
 // - with the float32 file, both builds give the durations of ONNX Runtime Web on the release's ONNX
-//   export (`model.onnx`), and audio within the SNR limits below;
+//   export (`model.onnx`, with no graph optimizations), and audio within the limits below;
 // - the hosted file gives the durations and the word times of the float32 file, and audio within
 //   the quality gates below (`GATES`).
 //
@@ -23,21 +23,20 @@
 // Requiring `sameBytes` would force the engine to clone ORT's float64 path for no audible gain.
 // But a 50 dB floor against ORT would be too loose: that number already budgets for the
 // CPU-vs-CUDA gap, and the parity build is ~70 dB above it, so a real engine bug could still
-// clear 50 dB. The floors are therefore:
-// - parity build: equal durations, median frame SNR ≥ 100 dB (catches engine bugs the way
-//   `sameBytes` did), whole-call SNR ≥ 40 dB;
-// - optimized build: equal durations, median frame SNR ≥ 50 dB, whole-call SNR ≥ 40 dB.
+// clear 50 dB. The floors of both builds are therefore equal durations, median frame SNR ≥ 100 dB
+// (catches engine bugs the way `sameBytes` did) and whole-call SNR ≥ 40 dB.
 // An engine bug makes many frames bad, and the median finds it; the 40 dB floor finds a very
 // large error in a few frames.
 //
-// The English weights (v0.0.1-george) turn a rounding difference of one unit in the last place
-// into a drift of the phase at 5.0 to 5.1 kHz: PyTorch on the CPU against PyTorch on the GPU is
-// 18 to 47 dB SNR, with the same spectrum (log-mel mean 0.019 dB or less; the model card of the
-// release). The optimized build rounds differently from ONNX Runtime, so for this release its
-// gate is the log-mel gate of the hosted file: equal durations, log-mel mean ≤ 0.1 dB and 99th
-// percentile ≤ 0.25 dB. The parity build has the same drift on a smaller scale (median frame SNR
-// about 80 dB, log-mel about 0), so for this release its gate is equal durations and log-mel
-// 99th percentile ≤ 0.01 dB.
+// The English weights turn a rounding difference of one unit in the last place into a drift of the
+// phase at 5.0 to 5.1 kHz: PyTorch on the CPU against PyTorch on the GPU is 18 to 47 dB SNR, with
+// the same spectrum (log-mel mean 0.019 dB or less; the model card of v0.0.1-george). The engine
+// has the same drift on a smaller scale (median frame SNR about 80 dB), so for this voice the gate
+// of both builds is equal durations and log-mel 99th percentile ≤ 0.01 dB.
+//
+// The reference is ONNX Runtime's plain graph for both builds. Its optimized graph drifts from its
+// own plain graph (log-mel 99th percentile up to 0.27 dB on the cues of this test), so a
+// comparison with it measures ONNX Runtime and not the engine.
 //
 // The inputs are the token batches of real cues (the engine's `tokenBatches`: the G2P of the
 // language and Kokoro's token table).
@@ -129,8 +128,8 @@ function medianFrameSnr(ours: Float32Array, reference: Float32Array): number {
   const mid = snrs.length >> 1;
   return snrs.length % 2 === 1 ? (snrs[mid] ?? 0) : ((snrs[mid - 1] ?? 0) + (snrs[mid] ?? 0)) / 2;
 }
-/** The log-mel 99th percentile gate (dB) of the parity build on a release with a phase drift. */
-const PARITY_LOG_MEL_P99 = 0.01;
+/** The log-mel 99th percentile gate (dB) of the float32 file on a release with a phase drift. */
+const DRIFT_LOG_MEL_P99 = 0.01;
 
 /** The quality gates of the hosted (quantized) file against the float32 file of the same release. */
 const GATES = { medianFrameSnr: 30, wholeSnr: 25, logMelMean: LOG_MEL_GATES.mean, logMelP99: LOG_MEL_GATES.p99 };
@@ -163,7 +162,7 @@ test(
       {
         name: "en",
         files: AULA_VOICE_FILES,
-        f32: "a393ae1eabeafcf95d954aa1b9e33d5cb95bbf67c745ae68a91046f714fcccba",
+        f32: "6139e798fd8bd6fa12f9fbe7b0706056ec55a4b339f73271900428aba7845c8a",
         language: "en" as const,
         cues: CUES,
         onnxFile: AULA_VOICE_ONNX,
@@ -241,12 +240,12 @@ test(
       const results = [];
       /** The optimized build's output of each call, reused in the hosted comparison below. */
       const optimized: ReturnType<typeof model.speak>[] = [];
+      const session = await ort.InferenceSession.create(reference, {
+        executionProviders: ["wasm"],
+        graphOptimizationLevel: "disabled",
+      });
       for (const parity of [true, false]) {
         model.setParity(parity);
-        const session = await ort.InferenceSession.create(reference, {
-          executionProviders: ["wasm"],
-          graphOptimizationLevel: parity ? "disabled" : "all",
-        });
         for (const [index, ids] of calls.entries()) {
           const ours = model.speak(Uint32Array.from(ids), options({}));
           if (!parity) optimized[index] = ours;
@@ -265,21 +264,17 @@ test(
           const snr = equal ? difference(ours.audio, audio).snr : 0;
           const frameSnr = equal ? medianFrameSnr(Float32Array.from(ours.audio), audio) : 0;
           const mel = logMelDifference(ours.audio, audio);
-          const gates = parity
-            ? kase.phaseDrift
-              ? { logMelP99: mel.p99 <= PARITY_LOG_MEL_P99 }
-              : { medianFrameSnrAtLeast100: frameSnr >= 100, snrAtLeast40: snr >= 40 }
-            : kase.phaseDrift
-              ? { logMelMean: mel.mean <= GATES.logMelMean, logMelP99: mel.p99 <= GATES.logMelP99 }
-              : { medianFrameSnrAtLeast50: frameSnr >= 50, snrAtLeast40: snr >= 40 };
+          const gates = kase.phaseDrift
+            ? { logMelP99: mel.p99 <= DRIFT_LOG_MEL_P99 }
+            : { medianFrameSnrAtLeast100: frameSnr >= 100, snrAtLeast40: snr >= 40 };
           results.push({ build: parity ? "parity" : "optimized", tokens: ids.length, equalDurations: equal, ...gates });
           console.log(
             `${kase.name} ${parity ? "parity" : "optimized"}, ${String(ids.length)} tokens: median frame SNR ${frameSnr.toFixed(1)} dB, whole SNR ${snr.toFixed(1)} dB, log-mel ${mel.mean.toFixed(3)} / p99 ${mel.p99.toFixed(3)} dB` +
               (equal && sha256(ours.audio) === sha256(audio) ? ", same bytes" : ""),
           );
         }
-        await session.release();
       }
+      await session.release();
 
       // The hosted file against the float32 file: the same durations and word times, and audio
       // within `GATES`.

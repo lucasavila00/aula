@@ -2,7 +2,7 @@ The aula-voice narrator
 
 aula downloads the weight file of each aula voice from aula's host. Each file is an
 asset of its aula-voice release (https://github.com/lucasavila00/aula-voice/releases):
-v0.0.1-george (English), v0.0.1-pt-br (Brazilian Portuguese) and v0.0.2-es-419
+v0.0.2-george (English), v0.0.1-pt-br (Brazilian Portuguese) and v0.0.2-es-419
 (Spanish). The model card of each release (MODEL_CARD.md) is the reference for the
 data and the licenses.
 
