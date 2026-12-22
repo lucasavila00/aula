@@ -38,6 +38,7 @@
 //! | `env`, `stdout`, `stderr`, `readLine` | What the caller gives with the trait `Host` |
 //! | `fs` | The files that the caller gives |
 //! | `install(folder, version, dryRun)` | Installs aula in a folder, for `aula install`: the caller does it, or refuses |
+//! | `draw` | Draws the frames of a scene to PNG files, in native code |
 //! | `importModule(url, source)` | Runs a module that the code made, and gives a promise of its exports |
 //!
 //! ### `fs`
@@ -59,6 +60,15 @@
 //! that is already loaded, or that the caller gave, keeps its text: the made code and the code of the
 //! caller then share it.
 //!
+//! ### `draw`
+//!
+//! The engine gives the scene of a chapter: its draw commands over time. `aula-render` draws its frames
+//! here, on threads: the functions give a promise, and the code goes on while they draw. They read and
+//! write the files of `fs`, and no other file.
+//!
+//! The number of threads follows `Env::cores` and `Host::free_memory`. When the run ends, a job stops
+//! at its next picture, and the jobs that wait do not start.
+//!
 //! ## The limits
 //!
 //! | `Limits` | For | Memory | Time |
@@ -73,7 +83,8 @@
 //!   of a built-in function on a very large value can go over them before it ends.
 //! - V8 stops the process, and not only the isolate, when code asks for an array over its largest size
 //!   (`split("")` on a text of 268 million characters). Node does the same.
-//! - A `SharedArrayBuffer` is not counted.
+//! - A `SharedArrayBuffer` is not counted, and the memory of the threads that draw is not.
+//! - A picture that a thread draws at the end of the time is drawn first.
 //!
 //! So a server that builds code of other people runs each build in its own process, with a memory limit
 //! of the system, and kills the process at the deadline.
@@ -84,8 +95,10 @@
 //! speech of the isolate with those of the Node CLI. Cargo downloads the prebuilt library of V8 (40 MB)
 //! on the first build.
 
+mod draw;
 mod files;
 mod host;
+mod jobs;
 mod limits;
 mod modules;
 mod platform;
@@ -95,6 +108,7 @@ mod web;
 use std::collections::BTreeMap;
 use std::fmt;
 use std::io;
+use std::sync::Arc;
 use std::time::Duration;
 
 pub use files::{Disk, Files, Folders, Kind};
@@ -173,8 +187,8 @@ pub trait Host {
     ///
     /// This host does not install.
     fn install(&mut self, folder: &str, version: &str, dry_run: bool) -> io::Result<StepResult>;
-    /// The files of `host.fs`: `Disk` or `Folders`.
-    fn files(&self) -> &dyn Files;
+    /// The files of the run: `Disk` or `Folders`.
+    fn files(&self) -> Arc<dyn Files>;
 }
 
 /// The environment of a run.

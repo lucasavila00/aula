@@ -7,7 +7,7 @@ use vello_cpu::peniko::ImageAlphaType;
 use vello_cpu::{Pixels, Pixmap};
 
 /// `pixmap` as a PNG file.
-pub(crate) fn png(pixmap: Pixmap) -> Vec<u8> {
+pub fn png(pixmap: Pixmap) -> Vec<u8> {
     let (width, height) = (u32::from(pixmap.width()), u32::from(pixmap.height()));
     let (color, data) = match pixmap.try_take_rgb8(ImageAlphaType::Alpha) {
         Pixels::Rgb8(data) => (png::ColorType::Rgb, data),

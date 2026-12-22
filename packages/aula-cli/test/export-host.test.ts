@@ -37,12 +37,13 @@ import { getCueBuildMemoized, type NarratorCapability } from "aula-voice";
 import type { FsCapability } from "aula-voice/node";
 import { expect, test } from "vitest";
 
-import type { EnvCapability, ThreadCapability } from "../src/capabilities.ts";
+import type { DrawCapability, EnvCapability, ThreadCapability } from "../src/capabilities.ts";
 import { ffmpeg } from "../src/media.ts";
 import { run as runCommand } from "../src/run.ts";
 import { collectingLog, fakeNarrator, oneNarrator, testFs } from "./fixtures/capabilities.ts";
 import { stillClock } from "./fixtures/clock.ts";
 import { theme } from "./fixtures/errors/theme.ts";
+import { testDrawing } from "./fixtures/drawing.ts";
 import { threads } from "./fixtures/test-pool.ts";
 import { lazy, resolvedVideo } from "./test-inputs.ts";
 
@@ -131,6 +132,7 @@ function videoOf(first: ReturnType<typeof say>): Promise<ResolvedVideo> {
 type Used =
   | AssetsCapability
   | ClockCapability
+  | DrawCapability
   | EnvCapability
   | FsCapability
   | HttpCapability
@@ -146,6 +148,7 @@ const capabilitiesOf = (temp: string, out: string[]): Capabilities<Used> =>
   Capabilities.create<Used>({
     ...tested,
     clock: stillClock,
+    draw: testDrawing,
     env: { variables: {}, temp, cores: 2, freeMemory: () => Number.POSITIVE_INFINITY },
     fs: testFs,
     http: (url, init) =>

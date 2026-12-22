@@ -14,7 +14,7 @@ import { assetCache } from "aula-voice/node";
 import { expect, test } from "vitest";
 
 import { writeBare } from "../scripts/build-bare.ts";
-import { NO_PROGRAMS, NODE_CLI, nodeHost, type Ran, ran, repositoryIn } from "./fixtures/bare/ways.ts";
+import { compareRan, NO_PROGRAMS, NODE_CLI, nodeHost, type Ran, ran, repositoryIn } from "./fixtures/bare/ways.ts";
 import { speechWav } from "./fixtures/speech-wav.ts";
 
 /** What the server does with a request of a file: it gives the file, other bytes, or an error. */
@@ -86,7 +86,7 @@ test(
     await using work = await fs.mkdtempDisposable(path.join(await fs.realpath(os.tmpdir()), "aula-bare-"));
     const at = (name: string): string => path.join(work.path, name);
     const out = at("out");
-    const good = await repositoryIn(at("good"), false);
+    const good = await repositoryIn(at("good"), "good");
     await writeBare(at("package"));
     // The files of the CDN come from the asset cache of this machine: this build puts them there.
     const metadataFile = at("aula-build.json");
@@ -107,11 +107,12 @@ test(
     const both = async (args: readonly string[], cache: string): Promise<Ran & { requests: string[] }> => {
       const given = { cwd: good, out, input: "" };
       const env = { AULA_CACHE: cache };
-      const expected = { ...(await ran(NODE_CLI, args, { ...given, env })), requests: server.taken() };
-      const host = await ran(nodeHost(at("package")), args, { ...given, env: { ...env, ...NO_PROGRAMS } });
-      const bare = { ...host, requests: server.taken() };
-      expect(bare).toEqual(expected);
-      return expected;
+      const expected = await ran(NODE_CLI, args, { ...given, env });
+      const requests = server.taken();
+      const bare = await ran(nodeHost(at("package")), args, { ...given, env: { ...env, ...NO_PROGRAMS } });
+      compareRan(`aula ${args.join(" ")}`, bare, expected);
+      expect(server.taken()).toEqual(requests);
+      return { ...expected, requests };
     };
     // A cache in the folder of the results is empty at the start of each command.
     const cold = path.join(out, "cache");
@@ -122,7 +123,7 @@ test(
     expect(checked.requests[0]).toMatch(/^GET \/aula-cdn\/\S+ aula $/);
     const copied = await both(["build", path.join(out, "site"), "--copy-cdn"], cold);
     expect(copied.code).toBe(0);
-    expect(Object.keys(copied.files).filter((file) => file.startsWith("site/aula-cdn/")).length).toBeGreaterThan(0);
+    expect([...copied.files.keys()].filter((file) => file.startsWith("site/aula-cdn/")).length).toBeGreaterThan(0);
 
     const { cues }: BuildBuilt = JSON.parse(await fs.readFile(metadataFile, "utf8"));
     const key = cues[0]?.key;
@@ -138,7 +139,7 @@ test(
     const kept = assetCache(process.env, os.homedir());
     const narrated = await both(narrate, kept);
     expect(narrated.code).toBe(0);
-    expect(Object.keys(narrated.files)).toHaveLength(2);
+    expect(narrated.files.size).toBe(2);
     expect(narrated.requests).toEqual([expect.stringMatching(/^POST \/speech\?voice=\S+ text\/plain/)]);
 
     // One speech: the failure of one speech stops the others, at a point that is not fixed.

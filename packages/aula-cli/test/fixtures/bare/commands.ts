@@ -1,7 +1,7 @@
 // The commands of aula with no Node (`run(args, host)`) are the commands of the Node CLI: this runs each
-// command line on a host and in Node, and compares stdout, stderr, the exit code and the files. The host
-// is a command: `<host> <arg> …` is `aula <arg> …`. bare.test.ts gives the host in Node (host.ts), and
-// the tests of crates/aula-cli give the aula program: `node commands.ts <program>`.
+// command line on a host and in Node, and compares stdout, stderr, the exit code and the files: the
+// pictures by their pixels, and each other file by its bytes. bare.test.ts gives the host in Node
+// (host.ts), and the tests of crates/aula-cli give the aula program: `node commands.ts <program>`.
 import assert from "node:assert/strict";
 import * as fs from "node:fs/promises";
 import os from "node:os";
@@ -9,14 +9,15 @@ import path from "node:path";
 
 import { assetCache } from "aula-voice/node";
 
-import { type Command, NO_PROGRAMS, NODE_CLI, ran, repositoryIn } from "./ways.ts";
+import { type Command, compareRan, NO_PROGRAMS, NODE_CLI, ran, repositoryIn } from "./ways.ts";
 
 /** Compares the commands on `host` with those of the Node CLI. It throws at the first difference. */
 export async function compareCommands(host: Command): Promise<void> {
   await using work = await fs.mkdtempDisposable(path.join(await fs.realpath(os.tmpdir()), "aula-bare-"));
   const at = (name: string): string => path.join(work.path, name);
-  const good = await repositoryIn(at("good"), false);
-  const broken = await repositoryIn(at("broken"), true);
+  const good = await repositoryIn(at("good"), "good");
+  const broken = await repositoryIn(at("broken"), "broken");
+  const undrawable = await repositoryIn(at("undrawable"), "undrawable");
   const out = at("out");
 
   const inNode = (args: readonly string[], cwd: string, input: string) =>
@@ -45,6 +46,7 @@ export async function compareCommands(host: Command): Promise<void> {
     { args: ["check", "--video", "none", "--json"], cwd: good, code: 1, files: 0 },
     { args: ["timeline"], cwd: good, code: 0, files: 0 },
     { args: ["preview", out], cwd: good, code: 0, files: 40 },
+    { args: ["preview", out, "1"], cwd: undrawable, code: 1, files: 0 },
     { args: ["diff", snapshot], cwd: good, code: 0, files: 0 },
     { args: ["diff", at("none.json")], cwd: good, code: 1, files: 0 },
     { args: ["build", path.join(out, "site"), ...site], cwd: good, code: 0, files: 80 },
@@ -61,20 +63,20 @@ export async function compareCommands(host: Command): Promise<void> {
     const name = `aula ${args.join(" ")}`;
     const expected = await inNode(args, cwd, input ?? "");
     assert.equal(expected.code, code, `the exit code of ${name}`);
-    assert.ok(Object.keys(expected.files).length >= files, `the number of files of ${name}`);
-    assert.deepEqual({ name, ...(await inBare(args, cwd, input ?? "")) }, { name, ...expected });
+    assert.ok(expected.files.size >= files, `the number of files of ${name}`);
+    compareRan(name, await inBare(args, cwd, input ?? ""), expected);
   }
 
   assert.deepEqual(await inBare(["check", "--nope"], good, ""), {
     code: 1,
     stdout: "",
     stderr: "error[wrong-argument]: unknown option --nope\nfix: run `aula check --help`\n",
-    files: {},
+    files: new Map(),
   });
   const exported = await inBare(["export", path.join(out, "a.mp4")], good, "");
   assert.equal(exported.code, 1);
   assert.match(exported.stderr, /aula export does not run in this aula yet/);
-  assert.deepEqual(exported.files, {});
+  assert.equal(exported.files.size, 0);
 }
 
 if (import.meta.main) {

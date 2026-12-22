@@ -82,11 +82,11 @@ fn draw_fitted(out: &mut Pixmap, picture: &Picture, h: usize) {
 /// it on its background, or with `lines` as a card (the first line big), or `held` as it is when
 /// there is neither. The notice band, always reserved at the bottom edge, stays as `held` has
 /// it, and the picture fits above it: the notice shows under a clip too.
-pub(crate) fn still(
-    held: &Pixmap,
-    picture: Option<&[u8]>,
-    lines: &[&str],
-) -> Result<Pixmap, String> {
+///
+/// # Errors
+///
+/// `picture` does not decode.
+pub fn still(held: &Pixmap, picture: Option<&[u8]>, lines: &[&str]) -> Result<Pixmap, String> {
     if picture.is_none() && lines.is_empty() {
         return Ok(held.clone());
     }

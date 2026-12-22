@@ -3,7 +3,7 @@
 // crates/aula-cli/dist, for the `aula` program. It is a package folder as npm has it (its dist/ mirrors
 // this package):
 // - `dist/src/run.js`: the entry, with no import;
-// - `dist/src/*.wasm`: esbuild and the renderer; `dist/src/generated/`: the engine and the G2P data;
+// - `dist/src/esbuild.wasm`; `dist/src/generated/`: the engine and the G2P data;
 // - `dist/web/site/`: the player, for the site;
 // - `package.json`: the version.
 //
@@ -73,9 +73,6 @@ export async function writeBare(out: string): Promise<void> {
   const copy = (from: string, to: string): void => cpSync(from, join(out, to), { recursive: true });
   mkdirSync(join(src, "generated"), { recursive: true });
   copy(fileURLToPath(import.meta.resolve("esbuild-wasm/esbuild.wasm")), "dist/src/esbuild.wasm");
-  for (const name of readdirSync(join(PACKAGE, "src/generated"))) {
-    if (name.endsWith(".wasm")) copy(join(PACKAGE, "src/generated", name), join("dist/src", name));
-  }
   for (const name of readdirSync(ENGINE)) {
     if (/\.(wasm|bin)$/.test(name)) copy(join(ENGINE, name), join("dist/src/generated", name));
   }

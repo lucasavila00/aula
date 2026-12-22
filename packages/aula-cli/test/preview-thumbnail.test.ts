@@ -8,10 +8,10 @@ import { fileURLToPath } from "node:url";
 
 import { AulaThumbnail, AulaVideo, m, say, videoRun } from "@beff/aula";
 import { Capabilities } from "@beff/diy";
-import { fakeThreads } from "./fixtures/test-pool.ts";
+import { testDrawing } from "./fixtures/drawing.ts";
 import { expect, test } from "vitest";
 
-import type { EnvCapability, ThreadCapability } from "../src/capabilities.ts";
+import type { DrawCapability, EnvCapability } from "../src/capabilities.ts";
 import type { NarratorCapability } from "aula-voice";
 import type { FsCapability } from "aula-voice/node";
 import { stillClock } from "./fixtures/clock.ts";
@@ -41,21 +41,22 @@ const video = (thumbnail: AulaThumbnail) =>
     }),
   );
 
-/** The preview capabilities, with no narrator and no renderer: a thumbnail needs neither. */
+/** The preview capabilities, with no narrator and no contact sheet: a thumbnail needs neither. */
 function capabilitiesOf(temp: string, lines: string[]) {
   return Capabilities.create<
     | AssetsCapability
     | ClockCapability
+    | DrawCapability
     | EnvCapability
     | FsCapability
     | RunStorageCapability
     | LogCapability
     | NarratorCapability
-    | ThreadCapability
     | TexCapability
   >({
     ...tested,
     clock: stillClock,
+    draw: { ...testDrawing, pictures: () => Promise.reject(new Error("a thumbnail needs no contact sheet")) },
     env: { variables: {}, temp, cores: 1, freeMemory: () => Number.POSITIVE_INFINITY },
     fs: testFs,
     log: {
@@ -66,7 +67,6 @@ function capabilitiesOf(temp: string, lines: string[]) {
       err: () => undefined,
     },
     narrator: oneNarrator({ speak: refuse, time: refuse, tryTime: refuse, predict: refuse }),
-    ...fakeThreads(() => ({ kind: "fail", message: "a thumbnail needs no renderer" })).run,
   });
 }
 

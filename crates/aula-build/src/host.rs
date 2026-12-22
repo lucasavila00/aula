@@ -3,15 +3,17 @@
 
 use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use aula_install::StepResult;
 use nix::errno::Errno;
 
-use crate::Env;
 use crate::files::{Files, Kind};
+use crate::jobs::{self, Done};
 use crate::modules::import_module;
 use crate::run::{State, string};
 use crate::web::{IN_HEAP, bytes, method, number, throw_type};
+use crate::{Env, draw};
 
 type Scope<'a, 's, 'i> = &'a mut v8::PinScope<'s, 'i>;
 type Args<'s> = v8::FunctionCallbackArguments<'s>;
@@ -38,6 +40,11 @@ pub fn object<'s>(scope: &mut v8::PinScope<'s, '_>) -> v8::Local<'s, v8::Object>
     method(scope, fs, "rename", rename);
     method(scope, fs, "realpath", realpath);
     set(scope, host, "fs", fs.into());
+
+    let draw = v8::Object::new(scope);
+    method(scope, draw, "pictures", pictures);
+    method(scope, draw, "firstFrame", first_frame);
+    set(scope, host, "draw", draw.into());
     host
 }
 
@@ -68,16 +75,46 @@ fn env<'s>(scope: &mut v8::PinScope<'s, '_>) -> v8::Local<'s, v8::Object> {
     env
 }
 
-/// The value of `result`. With an error, `None`: V8 has it as the exception, with the `code` and the
-/// message of Node (`ENOENT: no such file or directory, open '/a'`). `call` is what failed.
+/// Why a function of the host failed: the JavaScript error, as another thread can make it.
+#[derive(Debug)]
+pub struct Failure {
+    code: Option<Errno>,
+    message: String,
+}
+
+impl Failure {
+    /// The failure of the work `call` on a file, with the `code` and the message of Node
+    /// (`ENOENT: no such file or directory, open '/a'`).
+    pub fn of_file(error: &io::Error, call: &str) -> Self {
+        Self { code: code_of(error), message: error_text(error, call) }
+    }
+
+    /// The JavaScript error.
+    pub fn error<'s>(&self, scope: &v8::PinScope<'s, '_>) -> v8::Local<'s, v8::Value> {
+        let error = v8::Exception::error(scope, string(scope, &self.message));
+        if let (Some(code), Ok(error)) = (self.code, error.try_cast()) {
+            set(scope, error, "code", string(scope, &format!("{code:?}")).into());
+        }
+        error
+    }
+}
+
+impl From<String> for Failure {
+    fn from(message: String) -> Self {
+        Self { code: None, message }
+    }
+}
+
+/// The value of `result`. With an error, `None`: V8 has it as the exception. `call` is what failed.
 pub fn give<T>(scope: &v8::PinScope<'_, '_>, result: io::Result<T>, call: &str) -> Option<T> {
+    settled(scope, result.map_err(|error| Failure::of_file(&error, call)))
+}
+
+/// As `give`, of a failure that is made.
+fn settled<T>(scope: &v8::PinScope<'_, '_>, result: Result<T, Failure>) -> Option<T> {
     result
-        .inspect_err(|error| {
-            let thrown = v8::Exception::error(scope, string(scope, &error_text(error, call)));
-            if let (Some(code), Ok(thrown)) = (code_of(error), thrown.try_cast()) {
-                set(scope, thrown, "code", string(scope, &format!("{code:?}")).into());
-            }
-            scope.throw_exception(thrown);
+        .inspect_err(|failure| {
+            scope.throw_exception(failure.error(scope));
         })
         .ok()
 }
@@ -142,7 +179,7 @@ fn with_path<T>(
     work: impl FnOnce(&dyn Files, &Path) -> io::Result<T>,
 ) -> Option<T> {
     let path = PathBuf::from(text(scope, args, 0)?);
-    let done = work(State::of(scope).host.files(), &path);
+    let done = work(&*State::of(scope).files, &path);
     give(scope, done, &format!("{call} '{}'", path.display()))
 }
 
@@ -208,15 +245,20 @@ fn install(scope: Scope<'_, '_, '_>, args: Args<'_>, mut given: Return<'_>) {
     given.set(result.into());
 }
 
+/// The bytes of the file `path`.
+pub fn read(files: &dyn Files, path: &str) -> Result<Vec<u8>, Failure> {
+    files.read(Path::new(path)).map_err(|error| {
+        // Node opens a folder, and then cannot read it.
+        let folder = error.kind() == ErrorKind::IsADirectory;
+        let call = if folder { "read".to_owned() } else { format!("open '{path}'") };
+        Failure::of_file(&error, &call)
+    })
+}
+
 fn read_file(scope: Scope<'_, '_, '_>, args: Args<'_>, mut given: Return<'_>) {
     let Some(path) = text(scope, &args, 0) else { return };
-    let file = State::of(scope).host.files().read(Path::new(&path));
-    // Node opens a folder, and then cannot read it.
-    let call = match &file {
-        Err(error) if error.kind() == ErrorKind::IsADirectory => "read".to_owned(),
-        _ => format!("open '{path}'"),
-    };
-    if let Some(file) = give(scope, file, &call)
+    let file = read(&*State::of(scope).files, &path);
+    if let Some(file) = settled(scope, file)
         && let Some(file) = bytes(scope, &file)
     {
         given.set(file.into());
@@ -290,18 +332,38 @@ fn rm(scope: Scope<'_, '_, '_>, args: Args<'_>, _: Return<'_>) {
 
 fn rename(scope: Scope<'_, '_, '_>, args: Args<'_>, _: Return<'_>) {
     if let (Some(from), Some(to)) = (text(scope, &args, 0), text(scope, &args, 1)) {
-        let done = State::of(scope).host.files().rename(Path::new(&from), Path::new(&to));
+        let done = State::of(scope).files.rename(Path::new(&from), Path::new(&to));
         give(scope, done, &format!("rename '{from}' -> '{to}'"));
     }
 }
 
 fn realpath(scope: Scope<'_, '_, '_>, args: Args<'_>, mut given: Return<'_>) {
     let Some(path) = text(scope, &args, 0) else { return };
-    let files = State::of(scope).host.files();
+    let files = Arc::clone(&State::of(scope).files);
     let real = files.real(Path::new(&path));
     // Node looks at a link, and then at its target.
     let call = if files.stat(Path::new(&path), false).is_ok() { "stat" } else { "lstat" };
     if let Some(real) = give(scope, real, &format!("{call} '{path}'")) {
         given.set(string(scope, &real.to_string_lossy()).into());
     }
+}
+
+/// `draw.pictures(job)`: a promise of the path of the contact sheet.
+fn pictures(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
+    let Some(job) = v8::json::stringify(scope, args.get(0)) else { return };
+    let job: draw::Pictures = match serde_json::from_str(&job.to_rust_string_lossy(scope)) {
+        Ok(job) => job,
+        Err(error) => return throw_type(scope, &format!("draw.pictures: {error}")),
+    };
+    let files = Arc::clone(&State::of(scope).files);
+    jobs::start(scope, given, move |stop| draw::pictures(&*files, &job, stop).map(Done::Text));
+}
+
+/// `draw.firstFrame(scene)`: a promise of the PNG file.
+fn first_frame(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
+    let Ok(scene) = v8::Local::<v8::Uint8Array>::try_from(args.get(0)) else {
+        return throw_type(scope, "draw.firstFrame: give a Uint8Array");
+    };
+    let scene = scene.get_contents(&mut [0; IN_HEAP]).to_vec();
+    jobs::start(scope, given, move |_| draw::first_frame(scene).map(Done::Bytes));
 }

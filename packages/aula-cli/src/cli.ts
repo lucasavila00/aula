@@ -33,6 +33,7 @@ import type { FsCapability } from "aula-voice/node";
 import type { SpawnCapability } from "aula-project/node";
 
 import type {
+  DrawCapability,
   EnvCapability,
   HostedFilesCapability,
   RepositoryModulesCapability,
@@ -140,6 +141,7 @@ const getPooledNarratorsMemoized = (): Narrators =>
 type CliCapability =
   | AssetsCapability
   | ClockCapability
+  | DrawCapability
   | EnvCapability
   | FsCapability
   | HostedFilesCapability
@@ -196,6 +198,11 @@ const capabilities = Capabilities.create<CliCapability>({
   narrator: {
     of: (voice, language) => getPooledNarratorsMemoized().of(voice, language),
     files: (voice, language) => getPooledNarratorsMemoized().files(voice, language),
+  },
+  // The pictures of a chapter are one task of the worker pool for each contact sheet.
+  draw: {
+    pictures: async (job): Promise<string> => (await import("./render.ts")).renderPictures(capabilities, job),
+    firstFrame: async (scene): Promise<Uint8Array> => (await import("./still-png.ts")).stillPng(capabilities, scene),
   },
   // The hosted files of a site, from the asset cache: `aula dev` serves them and `aula build
   // --copy-cdn` copies them.

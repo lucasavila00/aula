@@ -34,7 +34,11 @@ pub(crate) fn fill(ctx: &mut RenderContext, mob: &aula_mobject::Mob, offset: (f6
 
 /// One sheet that tiles `tiles` (name, picture) `cols`×`rows` with their names, the size of the
 /// first tile each, as a PNG file.
-pub(crate) fn tile(tiles: &[(&str, &Pixmap)], cols: u32, rows: u32) -> Result<Vec<u8>, String> {
+///
+/// # Errors
+///
+/// There is no tile, or the tiles do not fit.
+pub fn tile(tiles: &[(&str, &Pixmap)], cols: u32, rows: u32) -> Result<Vec<u8>, String> {
     let Some(&(_, first)) = tiles.first() else { return Err("no stills".into()) };
     if tiles.len() > (cols * rows) as usize {
         return Err(format!("{} stills do not fit in {cols}×{rows}", tiles.len()));

@@ -8,10 +8,10 @@ import { fileURLToPath } from "node:url";
 import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, say, show, videoRun } from "@beff/aula";
 import type { Narrator, NarratorCapability } from "aula-voice";
 import { Capabilities } from "@beff/diy";
-import { fakeThreads, renderReply } from "./fixtures/test-pool.ts";
+import { testDrawing } from "./fixtures/drawing.ts";
 import { expect, test } from "vitest";
 
-import type { EnvCapability, ThreadCapability } from "../src/capabilities.ts";
+import type { DrawCapability, EnvCapability } from "../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
 import type { TexCapability, AssetsCapability, RunStorageCapability } from "aula-engine";
 import { stillClock } from "./fixtures/clock.ts";
@@ -109,12 +109,12 @@ test("preview and timeline of a named chapter succeed when another chapter does 
   const capabilities = Capabilities.create<
     | AssetsCapability
     | ClockCapability
+    | DrawCapability
     | EnvCapability
     | FsCapability
     | RunStorageCapability
     | LogCapability
     | NarratorCapability
-    | ThreadCapability
     | TexCapability
   >({
     ...tested,
@@ -123,7 +123,7 @@ test("preview and timeline of a named chapter succeed when another chapter does 
     fs: testFs,
     log: collectingLog(out, out),
     narrator: oneNarrator(recordingNarrator(timed)),
-    ...fakeThreads(renderReply).run,
+    draw: testDrawing,
   });
 
   const outDir = path.join(work, "out");
@@ -242,12 +242,12 @@ test("parallel previews of separate chapters on one project succeed while a thir
     const capabilities = Capabilities.create<
       | AssetsCapability
       | ClockCapability
+      | DrawCapability
       | EnvCapability
       | FsCapability
       | RunStorageCapability
       | LogCapability
       | NarratorCapability
-      | ThreadCapability
       | TexCapability
     >({
       ...tested,
@@ -256,7 +256,7 @@ test("parallel previews of separate chapters on one project succeed while a thir
       fs: testFs,
       log: collectingLog(out, out),
       narrator: oneNarrator(recordingNarrator(timed)),
-      ...fakeThreads(renderReply).run,
+      draw: testDrawing,
     });
     const ok = await preview(capabilities, ROOT, ROOT, project, outDir, [chapter], false);
     return { ok, out, timed };

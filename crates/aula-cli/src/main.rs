@@ -42,6 +42,7 @@ mod release;
 use std::collections::BTreeMap;
 use std::io::{self, BufRead, ErrorKind, IsTerminal, Write};
 use std::path::Path;
+use std::sync::Arc;
 use std::{env, process, thread};
 
 use aula_build::{Env, Files, Host, Limits, Program};
@@ -76,8 +77,8 @@ impl Host for Terminal {
     fn install(&mut self, folder: &str, version: &str, dry_run: bool) -> io::Result<StepResult> {
         Ok(install::install(folder, version, dry_run))
     }
-    fn files(&self) -> &dyn Files {
-        &Release
+    fn files(&self) -> Arc<dyn Files> {
+        Arc::new(Release)
     }
 }
 

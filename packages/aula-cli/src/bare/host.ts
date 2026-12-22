@@ -3,7 +3,7 @@
 
 import type { Diagnostic } from "aula-engine";
 
-import type { Listen, Watch } from "../capabilities.ts";
+import type { Drawing, Listen, Watch } from "../capabilities.ts";
 
 /** What is at a path. */
 interface Entry {
@@ -71,6 +71,9 @@ export interface Host {
     readonly lines: readonly string[];
     readonly failed: readonly Pick<Diagnostic, "code" | "message" | "hint">[];
   };
+  /** Draws while the code goes on. It reads and writes the files of `fs`. A job that fails rejects with an
+   * `Error`: for a file, the one that the call of `fs` throws. */
+  readonly draw: Drawing;
   /** Sends one request, after redirects, and gives the answer with its whole body. A server that cannot be
    * reached and a body that stops rejects as `fetch` of Node does: a `TypeError` with the message
    * `fetch failed`, whose `cause` is an `Error` with the message and the `code` of the failure

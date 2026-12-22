@@ -8,8 +8,13 @@ import { createInterface } from "node:readline";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import vm from "node:vm";
 
+import { nodeEngine } from "@beff/aula/node";
+
 import { nodeListen } from "../../../src/dev/node-listen.ts";
 import type { Host } from "../../../src/bare/host.ts";
+import { pictures } from "../../../src/render-task.ts";
+import { stillPng } from "../../../src/still-png.ts";
+import { testFs } from "../capabilities.ts";
 
 const [release, ...args] = process.argv.slice(2);
 if (release == null) throw new Error("give the folder of the package");
@@ -96,6 +101,16 @@ const inContext: <A extends unknown[], R>(call: (...args: A) => R) => (...args: 
   }`,
   context,
 );
+/** As `inContext`, of a promise. */
+const later: <A extends unknown[], R>(call: (...args: A) => Promise<R>) => (...args: A) => Promise<R> = vm.runInContext(
+  `(call) => async (...args) => {
+      try { return await call(...args); }
+      catch (error) { throw Object.assign(new Error(error.message), { code: error.code }); }
+    }`,
+  context,
+);
+/** What the render tasks of the Node CLI use: they draw for this host. */
+const drawing = { ...(await nodeEngine()), fs: testFs };
 /** `call`, which gives a promise, with an error of the context, which has the same cause. */
 const inContextLater: <A extends unknown[], R>(call: (...args: A) => Promise<R>) => (...args: A) => Promise<R> =
   vm.runInContext(
@@ -148,6 +163,10 @@ const host: Host = {
   install: inContext(() => {
     throw new Error("this host does not install");
   }),
+  draw: {
+    pictures: later((job) => pictures(drawing, job)),
+    firstFrame: later(async (scene) => bytesOf(await stillPng(drawing, scene))),
+  },
   fetch: inContextLater(async (url, { method, headers, body }) => {
     const response = await fetch(url, { method, headers, body: body == null ? null : new Uint8Array(body) });
     return {

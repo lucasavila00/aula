@@ -124,7 +124,7 @@ async function used([program, ...given]: Command, cwd: string): Promise<unknown>
 test("run(args, host) serves aula dev as the Node CLI", { timeout: 300_000 }, async () => {
   await using work = await fs.mkdtempDisposable(path.join(await fs.realpath(os.tmpdir()), "aula-bare-"));
   const at = (name: string): string => path.join(work.path, name);
-  const good = await repositoryIn(at("good"), false);
+  const good = await repositoryIn(at("good"), "good");
   await writeBare(at("package"));
 
   const expected = await used(NODE_CLI, good);

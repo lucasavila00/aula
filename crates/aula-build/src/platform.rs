@@ -1,5 +1,5 @@
-//! V8 in this process: its start, the foreground tasks that its threads give to an isolate (the end of
-//! an asynchronous WebAssembly compilation), and the size of the WebAssembly memories, which is in no
+//! V8 in this process: its start, the work that other threads give to the thread of an isolate (the end
+//! of an asynchronous WebAssembly compilation, the result of a job), and the size of the WebAssembly memories, which is in no
 //! statistic of V8.
 
 use std::cell::RefCell;
@@ -10,9 +10,20 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Condvar, Mutex, MutexGuard, Once, PoisonError};
 use std::time::{Duration, Instant};
 
-/// The waiting tasks of each isolate, by its address.
-static TASKS: Mutex<Option<HashMap<usize, Vec<(Instant, v8::Task)>>>> = Mutex::new(None);
-/// A task arrived.
+use crate::host::Failure;
+use crate::jobs::Done;
+
+/// Work for the thread of an isolate.
+pub enum Arrival {
+    /// A task of V8.
+    Task(v8::Task),
+    /// The result of the job with this id.
+    Job(u32, Result<Done, Failure>),
+}
+
+/// The waiting work of each isolate, by its address, with the time when it can run.
+static ARRIVALS: Mutex<Option<HashMap<usize, Vec<(Instant, Arrival)>>>> = Mutex::new(None);
+/// Work arrived.
 static ARRIVED: Condvar = Condvar::new();
 
 /// The bytes of the WebAssembly memories of one isolate.
@@ -45,24 +56,23 @@ pub fn start() {
     });
 }
 
-fn tasks() -> MutexGuard<'static, Option<HashMap<usize, Vec<(Instant, v8::Task)>>>> {
-    TASKS.lock().unwrap_or_else(PoisonError::into_inner)
+fn arrivals() -> MutexGuard<'static, Option<HashMap<usize, Vec<(Instant, Arrival)>>>> {
+    ARRIVALS.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 fn reserved() -> MutexGuard<'static, Option<HashMap<usize, (Memories, usize)>>> {
     RESERVED.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// The tasks of `isolate` that can run now. With none, it waits for one until `until`, or with
-/// no end.
-pub fn wait(isolate: usize, until: Option<Instant>) -> Vec<v8::Task> {
-    let mut all = tasks();
+/// The work of `isolate` that can run now. With none, it waits for some until `until`, or with no end.
+pub fn wait(isolate: usize, until: Option<Instant>) -> Vec<Arrival> {
+    let mut all = arrivals();
     loop {
         let now = Instant::now();
         let mut next = until;
         if let Some(own) = all.as_mut().and_then(|all| all.get_mut(&isolate)) {
-            let ready: Vec<v8::Task> =
-                own.extract_if(.., |(due, _)| *due <= now).map(|(_, task)| task).collect();
+            let ready: Vec<Arrival> =
+                own.extract_if(.., |(due, _)| *due <= now).map(|(_, work)| work).collect();
             if !ready.is_empty() {
                 return ready;
             }
@@ -80,10 +90,21 @@ pub fn wait(isolate: usize, until: Option<Instant>) -> Vec<v8::Task> {
     }
 }
 
-/// Drops the tasks of an isolate that is gone.
+/// Drops the work of an isolate that is gone.
 pub fn forget(isolate: usize) {
-    let gone = tasks().as_mut().and_then(|all| all.remove(&isolate));
+    let gone = arrivals().as_mut().and_then(|all| all.remove(&isolate));
     drop(gone);
+}
+
+/// Gives `work` to the thread of `isolate`, which can do it from `due` on.
+fn post(isolate: usize, work: Arrival, due: Instant) {
+    arrivals().get_or_insert_default().entry(isolate).or_default().push((due, work));
+    ARRIVED.notify_all();
+}
+
+/// Gives the result of the job `id` to the thread of `isolate`.
+pub fn post_result(isolate: usize, id: u32, result: Result<Done, Failure>) {
+    post(isolate, Arrival::Job(id, result), Instant::now());
 }
 
 struct Tasks;
@@ -91,8 +112,7 @@ struct Tasks;
 impl Tasks {
     fn add(isolate: *mut c_void, task: v8::Task, delay: f64) {
         let due = Instant::now() + Duration::try_from_secs_f64(delay).unwrap_or_default();
-        tasks().get_or_insert_default().entry(isolate as usize).or_default().push((due, task));
-        ARRIVED.notify_all();
+        post(isolate as usize, Arrival::Task(task), due);
     }
 }
 
