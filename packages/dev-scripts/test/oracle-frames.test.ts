@@ -41,9 +41,7 @@ import { pageEngine } from "aula-engine/test";
 const tested = await pageEngine();
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
-const capabilities = Capabilities.create<
-  AssetsCapability | FsCapability | RunStorageCapability | TexCapability
->({
+const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
   ...tested,
   fs: { ...fs, existsSync, readFileSync, statSync },
 });

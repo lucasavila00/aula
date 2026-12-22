@@ -58,7 +58,7 @@ export type Esbuild = Pick<typeof import("esbuild-wasm"), "build" | "stop">;
 
 /** How a run bundles a repository and loads the modules of its bundle, which has one file for each
  * part. */
-export interface RepositoryModules {
+interface RepositoryModules {
   /** Starts esbuild. */
   readonly esbuild: () => Promise<Esbuild>;
   /** The folder where the files of each bundle get a folder of their own. */
@@ -72,7 +72,7 @@ export type RepositoryModulesCapability = Capability<"repositoryModules", Reposi
 
 /** One job of the renderer: one contact sheet of a chapter (`previewPlan` of the engine),
  * with its scene file and the folder of the pictures of the chapter. */
-export interface Pictures {
+interface Pictures {
   scene: string;
   out: string;
   page: Sheet;

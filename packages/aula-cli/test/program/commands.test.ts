@@ -27,6 +27,20 @@ async function repository(kind: Parameters<typeof repositoryIn>[1]) {
   };
 }
 
+/** The names of the first `count` motion stills. */
+const times = (count: number): `${string}.png`[] =>
+  Array.from({ length: count }, (_, i): `${string}.png` => `t${(i / 2).toFixed(1).padStart(5, "0")}s.png`);
+
+/** `aula build` with each file that it can write in the folder `out`. */
+const buildArgs = (out: string): string[] => [
+  "build",
+  path.join(out, "site"),
+  "--json-metadata",
+  path.join(out, "aula-build.json"),
+  "--thumbnails",
+  path.join(out, "thumbnails"),
+];
+
 test("preview writes the pictures of each chapter", { tags: ["program"], timeout: 60_000 }, async () => {
   await using good = await repository("good");
   const drawn = await good.run(["preview", good.out], "");
@@ -40,8 +54,6 @@ test("preview writes the pictures of each chapter", { tags: ["program"], timeout
     files: null,
   });
   const chapter = "a-bank-in-two-columns";
-  const times = (count: number): `${string}.png`[] =>
-    Array.from({ length: count }, (_, i): `${string}.png` => `t${(i / 2).toFixed(1).padStart(5, "0")}s.png`);
   expect([...drawn.files.keys()].toSorted()).toEqual(
     [
       ...["sheet-00.png", "sheet-01.png", ...times(24)].map((name) => `${chapter}/motion/${name}`),
@@ -75,15 +87,19 @@ two-columns: 1 errors, 0 warnings, 0 open moves, 0 notes
 // #861: a transform of a group of many objects into a path of many points stored the outline of each object
 // on each frame of the move, and the preview stopped. The fixture changes 301 lines into one polyline of 600
 // points over 6 s, then the same lines into 257 lines.
-test("preview draws 301 lines that become a polyline of 600 points", { tags: ["program"], timeout: 60_000 }, async () => {
-  await using temp = await temporary();
-  const out = temp.at("out");
-  const cwd = path.join(ROOT, "packages/aula-cli/test/fixtures/large-morph");
-  const drawn = await aula(["preview", out, "1"], { cwd, out, input: "", env: NO_PROGRAMS });
-  expect(drawn).toMatchObject({ code: 0, stderr: "" });
-  const sheets = ["stills/sheet-00.png", "motion/sheet-00.png", "motion/sheet-01.png", "motion/sheet-02.png"];
-  expect([...drawn.files.keys()]).toEqual(expect.arrayContaining(sheets.map((file) => `lines-into-a-wave/${file}`)));
-});
+test(
+  "preview draws 301 lines that become a polyline of 600 points",
+  { tags: ["program"], timeout: 60_000 },
+  async () => {
+    await using temp = await temporary();
+    const out = temp.at("out");
+    const cwd = path.join(ROOT, "packages/aula-cli/test/fixtures/large-morph");
+    const drawn = await aula(["preview", out, "1"], { cwd, out, input: "", env: NO_PROGRAMS });
+    expect(drawn).toMatchObject({ code: 0, stderr: "" });
+    const sheets = ["stills/sheet-00.png", "motion/sheet-00.png", "motion/sheet-01.png", "motion/sheet-02.png"];
+    expect([...drawn.files.keys()]).toEqual(expect.arrayContaining(sheets.map((file) => `lines-into-a-wave/${file}`)));
+  },
+);
 
 // Each chapter of fixtures/m-gallery draws one area of `m` and has one still, and `stills/` has its picture.
 // After an intended change, run `pnpm aula preview <out> --video m-gallery --no-guides` in fixtures/ and
@@ -95,7 +111,7 @@ test("preview draws the stills of m-gallery", { tags: ["program"], timeout: 300_
   const args = ["preview", out, "--video", "m-gallery", "--no-guides"];
   const drawn = await aula(args, { cwd: fixtures, out, input: "", env: NO_PROGRAMS });
   expect(drawn).toMatchObject({ code: 0, stderr: "" });
-  const stills = new Map(
+  const stills = new Map<string, Buffer>(
     [...drawn.files].flatMap(([file, bytes]) => {
       const chapter = /^(.*)\/stills\/L\d+\.png$/.exec(file)?.[1];
       return chapter == null ? [] : [[`${chapter}.png`, bytes] as const];
@@ -118,11 +134,7 @@ test("preview draws the stills of m-gallery", { tags: ["program"], timeout: 300_
 
 test("build writes the site, its metadata and the thumbnails", { tags: ["program"], timeout: 60_000 }, async () => {
   await using good = await repository("good");
-  const args = (out: string): string[] => [
-    ...["build", path.join(out, "site")],
-    ...["--json-metadata", path.join(out, "aula-build.json"), "--thumbnails", path.join(out, "thumbnails")],
-  ];
-  const built = await good.run(args(good.out), "");
+  const built = await good.run(buildArgs(good.out), "");
   expect([built.code, built.stderr]).toEqual([0, ""]);
   expect(built.stdout).toMatch(/^two-columns: 0 errors, .*\n<out>\/site: 1 videos, 0 files, \d+ kB\n$/);
   // The names without their hashes. The files of the player are those of its own build.
@@ -170,7 +182,7 @@ test("build writes the site, its metadata and the thumbnails", { tags: ["program
   });
 
   await using broken = await repository("broken");
-  const failed = await broken.run(args(broken.out), "");
+  const failed = await broken.run(buildArgs(broken.out), "");
   expect([failed.code, failed.stderr, [...failed.files.keys()]]).toEqual([0, "", ["aula-build.json"]]);
   expect(JSON.parse(String(failed.files.get("aula-build.json")))).toMatchObject({
     result: "failed",

@@ -211,7 +211,14 @@ const page = (path: PageProps["bar"]["path"]): PageProps => ({
     user: ANA,
     email: ANA,
     codeMode: false,
-    about: { name: "aula-cloud", version: "0.43.2", commit: { hash: "0123456789abcdef0123456789abcdef01234567", href: "https://github.com/lucasavila00/aula/commit/0123456789abcdef0123456789abcdef01234567" } },
+    about: {
+      name: "aula-cloud",
+      version: "0.43.2",
+      commit: {
+        hash: "0123456789abcdef0123456789abcdef01234567",
+        href: "https://github.com/lucasavila00/aula/commit/0123456789abcdef0123456789abcdef01234567",
+      },
+    },
     signIn: null,
   },
 });

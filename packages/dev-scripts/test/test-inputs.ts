@@ -17,7 +17,7 @@ import type { NarratedChapter } from "aula-voice";
 import { pageEngine } from "aula-engine/test";
 
 /** The inputs of an English repository with no `aula.json` theme. */
-export const EN: VideoInputs = {
+const EN: VideoInputs = {
   repositoryTheme: {},
   language: "en",
   warningsAreErrors: false,

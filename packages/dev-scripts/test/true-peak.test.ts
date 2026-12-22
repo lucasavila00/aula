@@ -49,9 +49,7 @@ const VOICES = [
   { voice: "aula/dora-pt", language: "pt-br", folder: "fixtures/language-pt-br", video: "language-pt-br" },
 ] as const;
 
-const capabilities = Capabilities.create<
-  AssetsCapability | FsCapability | RunStorageCapability | TexCapability
->({
+const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
   ...tested,
   fs: { ...fs, existsSync, statSync, readFileSync },
 });

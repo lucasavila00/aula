@@ -86,7 +86,7 @@ jobs:
           key: ${{ steps.components-cache.outputs.key }}
           lookup-only: true
 
-  # The engine and renderer components (`pnpm build:engine`), built once on a miss of their cache
+  # The engine component (`pnpm build:engine`), built once on a miss of their cache
   # and saved to it, before the jobs that use them start. It runs only when a job that sets up
   # the checkout runs.
   engine:
@@ -155,10 +155,13 @@ jobs:
 
   # `pnpm test build-host`: the tests of crates/aula-build and crates/aula-cli. Its own job: they link
   # V8, and they need the Node packages and the engine components. The tests of the commands of the
-  # program are in Vitest (the tag `program`).
+  # program are in Vitest (the tag `program`). The golden frames need a scene of the engine and a binary
+  # of crates/, so the job runs also for a change that only `vitest` sees.
   build-host:
     needs: [changes, engine]
-    if: ${{ !cancelled() && !failure() && needs.changes.outputs.rust == 'true' }}
+    if: >-
+      ${{ !cancelled() && !failure() &&
+      (needs.changes.outputs.rust == 'true' || needs.changes.outputs.vitest != '') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
@@ -178,6 +181,17 @@ jobs:
         timeout-minutes: 2
       - run: pnpm test build-host
         timeout-minutes: 8
+      # The tests that draw with a binary of crates/ (the tag `rust`): the golden frames of the export.
+      - run: pnpm exec vitest run --tags-filter rust
+        timeout-minutes: 3
+      # A golden frame of the export that changed (golden-frames.test.ts) writes its actual
+      # picture, the expected one and their diff.
+      - if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: golden-frames-export
+          path: test-results/golden-frames/
+          if-no-files-found: ignore
 
   # The aula program of the other systems of a release, built, packed and started.
   programs:
@@ -240,18 +254,10 @@ jobs:
       - run: |
           tag=$(git ls-remote --refs --sort=-v:refname origin 'refs/tags/v*' | head -n 1 | cut -f 2)
           git fetch --depth=1 origin "$tag:$tag"
-      - run: pnpm test vitest $FILTERS
+      - run: pnpm test vitest --tags-filter '!rust' $FILTERS
         timeout-minutes: 7
         env:
           FILTERS: ${{ needs.changes.outputs.vitest != 'all' && needs.changes.outputs.vitest || '' }}
-      # A golden frame of the export that changed (golden-frames.test.ts) writes its actual
-      # picture, the expected one and their diff.
-      - if: failure()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: golden-frames-export
-          path: test-results/golden-frames/
-          if-no-files-found: ignore
 
   # The one result of the run: it fails when `changes` did not pass, or when another job failed or
   # was cancelled. A job that the change does not affect is skipped, and a skipped job passes.

@@ -52,7 +52,7 @@ import {
   type RunVideo,
 } from "aula-engine";
 
-import { getBundlerMemoized, nodeTree, type NodeTree } from "./bundler.ts";
+import { getBundlerMemoized, diskTree, type DiskTree } from "./bundler.ts";
 import type { RepositoryModulesCapability } from "./capabilities.ts";
 
 import { tempFolder } from "./temp.ts";
@@ -72,14 +72,6 @@ export interface RepositoryLoadOptions {
   only?: string | null | undefined;
   /** True when the command needs one video. */
   one?: boolean | null | undefined;
-}
-
-/** What picks one video of a repository: the engine's `run-videos` only. */
-export interface VideoPickOptions {
-  command: string;
-  only?: string | null | undefined;
-  includeDrafts: boolean;
-  one: boolean;
 }
 
 /** The videos of a repository as `aula build`, `aula dev`, and every command load them: the bundle of
@@ -182,7 +174,7 @@ export async function invalidateRepository(
 async function prepareRepository(
   capabilities: Capabilities<AssetsCapability | FsCapability | RepositoryModulesCapability | RunStorageCapability>,
   folder: string,
-  tree: NodeTree,
+  tree: DiskTree,
   modules: DeclaredModules,
   key: string,
 ): Promise<Either<Diagnostic[], PreparedRepository>> {
@@ -230,7 +222,7 @@ async function prepareRepository(
 async function getPreparedRepository(
   capabilities: Capabilities<AssetsCapability | FsCapability | RepositoryModulesCapability | RunStorageCapability>,
   folder: string,
-  tree: NodeTree,
+  tree: DiskTree,
   treeRoot: string,
   modules: DeclaredModules,
 ): Promise<{ key: string; result: Either<Diagnostic[], PreparedRepository> }> {
@@ -276,7 +268,7 @@ export async function withRepository<T>(
   });
   if (plan.missing != null) return { _tag: "Left", left: [plan.missing] };
   const treeRoot = plan.treeRoot;
-  const tree = nodeTree(capabilities, treeRoot);
+  const tree = diskTree(capabilities, treeRoot);
   const rel = (at: string): string => path.relative(treeRoot, at).split(path.sep).join("/");
   const modules: DeclaredModules = {
     file: rel(declared.file),
@@ -393,35 +385,6 @@ export function selectVideo(built: Pick<BuiltRepository, "workspace" | "run">): 
   return found;
 }
 
-/** The one video of a command of `folder`, loaded through `withRepository` and picked by the engine's
- * `run-videos` only (`selectVideo`). Throws Problems when the repository or the pick fails. */
-export async function pickVideo(
-  capabilities: Capabilities<AssetsCapability | FsCapability | RepositoryModulesCapability | RunStorageCapability>,
-  repository: string,
-  folder: string,
-  options: RepositoryLoadOptions & VideoPickOptions,
-): Promise<LazyVideo> {
-  const found = await withRepository(
-    capabilities,
-    repository,
-    folder,
-    options.includeDrafts,
-    {
-      rules: options.rules,
-      folderLabel: options.folderLabel,
-      command: options.command,
-      only: options.only,
-      one: options.one,
-    },
-    async (built): Promise<Either<Diagnostic[], LazyVideo>> => ({
-      _tag: "Right",
-      right: selectVideo(built),
-    }),
-  );
-  if (found._tag === "Left") throw new Problems(found.left);
-  return found.right;
-}
-
 /** The findings of the lazy parts of the listed videos `ids` of an open repository, by id (ADR 16):
  * the `chapter-static-import` errors of the bundle (`partFindings`), the error of a thumbnail
  * module that does not load, and with `thumbnails` the errors of each thumbnail, drawn here
@@ -504,30 +467,6 @@ export async function repositoryLayoutWarnings(
     series: true,
     root: relative(built.declared.folder),
   });
-}
-
-/** The findings of the lazy parts of the listed videos `ids` of `repository`, by id (ADR 16):
- * `repositoryPartFindingsOf` on the bundle of `repository`. It loads the chapters of `ids` only. */
-export async function repositoryPartFindings(
-  capabilities: Capabilities<AssetsCapability | FsCapability | RepositoryModulesCapability | RunStorageCapability>,
-  repository: string,
-  includeDrafts: boolean,
-  ids: readonly string[],
-  thumbnails: boolean,
-): Promise<Map<string, Diagnostic[]>> {
-  const found = await withRepository(
-    capabilities,
-    repository,
-    repository,
-    includeDrafts,
-    { rules: false, folderLabel: repository },
-    async (built): Promise<Either<Diagnostic[], Map<string, Diagnostic[]>>> => ({
-      _tag: "Right",
-      right: await repositoryPartFindingsOf(capabilities, built, ids, thumbnails),
-    }),
-  );
-  if (found._tag === "Left") throw new Problems(found.left);
-  return found.right;
 }
 
 /** The videos of a repository and what it gives the site, after `resolveRepositoryProjects`. */

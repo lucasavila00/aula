@@ -7,7 +7,7 @@ import { aula, NO_PROGRAMS, type Ran, temporary, writeFiles } from "./run.ts";
 const THUMBNAIL_FIELD = 'thumbnail: () => import("./thumbnail.ts")';
 
 /** `files` (by their paths), with a thumbnail module next to each module of a video. */
-export function withThumbnails(files: Readonly<Record<string, string>>): Record<string, string> {
+function withThumbnails(files: Readonly<Record<string, string>>): Record<string, string> {
   const modules = Object.entries(files)
     .filter(([, text]) => text.includes(THUMBNAIL_FIELD))
     .map(([file]) => [

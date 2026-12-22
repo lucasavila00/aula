@@ -11,7 +11,8 @@ import os from "node:os";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
-import { importTex,
+import {
+  importTex,
   memoryStorage,
   type AssetsCapability,
   type RunStorage,
@@ -26,7 +27,7 @@ import { assetCache, type FsCapability, hostedBytes } from "aula-voice/node";
 /** aula's asset cache: the CLI and the tests keep the pinned files here. */
 export const ASSETS = assetCache(process.env, os.homedir());
 
-const PHONON_WASM = fileURLToPath(import.meta.resolve("phonon-tts/phonon_tts_simd_bg.wasm"));
+const PHONON_WASM = fileURLToPath(import.meta.resolve("phonon-tts/wasm/phonon_tts_simd_bg.wasm"));
 
 /** What a test that narrates uses. */
 export type VoiceBag = Capabilities<

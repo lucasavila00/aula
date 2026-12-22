@@ -42,7 +42,7 @@ import {
 } from "aula-engine";
 import type { LocalVideo } from "aula-project";
 
-import { nodeTree } from "../bundler.ts";
+import { diskTree } from "../bundler.ts";
 import type {
   ServerAnswer,
   AnswerStream,
@@ -172,7 +172,7 @@ export async function serve(
   const engine = await getEngineMemoized(capabilities);
   const host = options.host ?? engine.site.defaultHost();
   const includeDrafts = options.includeDrafts === true;
-  const tree = nodeTree(capabilities, options.repository);
+  const tree = diskTree(capabilities, options.repository);
   /** The projects of the folder, or the diagnostics of its code; it watches the folders of the
    * files that they read. */
   const resolve = async (): Promise<Resolved> => {

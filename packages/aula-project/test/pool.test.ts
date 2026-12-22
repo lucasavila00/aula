@@ -126,8 +126,7 @@ describe("every state with every event", () => {
             [
               "a job ends once: its answer or a loss",
               (effect.lose != null) ===
-                (state.kind === "running" &&
-                  (after.kind === "dead" || after.kind === "retiring")),
+                (state.kind === "running" && (after.kind === "dead" || after.kind === "retiring")),
             ],
             [
               "no change, no effect",
@@ -411,7 +410,6 @@ describe("the size and the growth of a pool", () => {
     expect(at(13, 8, 0, 8)).toBe(0);
     expect(at(1000, 1, 0, 1)).toBe(0);
   });
-
 });
 
 test("an error in the scope of a pool closes it: its workers stop, and it runs no more tasks", async () => {

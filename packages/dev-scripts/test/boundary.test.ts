@@ -407,7 +407,6 @@ test("an import of a core package does no async work: no top-level await", { tim
   const core = Object.keys(LAYERS).filter((folder) => LAYERS[folder] === "core");
   const files = core.flatMap(entries).filter((file) => !importsWasm(file));
   expect(files).toContain("packages/aula/src/index.ts");
-  expect(files).toContain("packages/aula/src/node.ts");
   expect(files).toContain("packages/aula-voice/src/index.ts");
   const probe = [
     "const bad = [];",

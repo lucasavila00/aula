@@ -39,8 +39,7 @@ let run: OpenRun | undefined | null;
 /** The catalog of the last run opened, or undefined before one. */
 let catalog: NarrationCatalog | null | undefined;
 
-const OUTSIDE_HINT =
-  "call it in the code of a chapter, which aula runs";
+const OUTSIDE_HINT = "call it in the code of a chapter, which aula runs";
 
 /** Opens an aula run on the engine and the MathJax of `capabilities` (it awaits
  * both before it opens): the authoring API (`m.*`) and the run functions (`readChapter`,

@@ -54,7 +54,12 @@ const seconds: Record<string, number> = {
   "aula preview 1": chapter,
   [`aula preview ${target}`]: move,
 };
-const machine = { platform: process.platform, arch: process.arch, cpus: os.availableParallelism(), cpu: os.cpus()[0]?.model };
+const machine = {
+  platform: process.platform,
+  arch: process.arch,
+  cpus: os.availableParallelism(),
+  cpu: os.cpus()[0]?.model,
+};
 await fs.writeFile(path.join(out, "bench.json"), `${JSON.stringify({ project, machine, seconds }, null, 2)}\n`);
 
 const table = [

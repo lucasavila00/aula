@@ -1,10 +1,10 @@
-// The Node-side bundler capability (`Bundler`) and workspace tree (`nodeTree`) shared by
-// `aula build`, `aula dev` and `aula check` (series repositories).
+// The bundler capability (`Bundler`) and the workspace tree (`diskTree`) of `aula build`, `aula dev`
+// and `aula check`.
 //
 // `getBundlerMemoized` is the bundler of the run, kept in its `runStorage`: it loads esbuild on the
 // first build, and the close of the run stops it, also after an error.
-// `nodeTree` reads workspace files relative to `folder` (so source maps stay
-// workspace-relative and never leak local disk paths); its `diskPath` is the `diskPath` of
+// `diskTree` reads workspace files relative to `folder` (so source maps stay
+// workspace-relative and never leak local disk paths); its `diskPath` is that of
 // aula-project/node, the one `aula export` uses, so a package in `node_modules` is the
 // copy the host really loaded in every command. A package that is a link to a folder in
 // `folder` has the real path of that folder (`real`, #1072).
@@ -20,35 +20,31 @@ import type { FsCapability } from "aula-voice/node";
 
 import type { Esbuild, RepositoryModulesCapability } from "./capabilities.ts";
 
-/** A Node `Bundler` that builds with the esbuild that `load` gives, loaded on its first build.
- * Its close stops that esbuild. */
-export function nodeBundler(load: () => Promise<Esbuild>): Bundler & AsyncDisposable {
-  let loaded: Promise<Esbuild> | null | undefined = null;
-  const esbuild = (): Promise<Esbuild> => (loaded ??= load());
-  return {
-    build: async (options) => (await esbuild()).build(options),
-    [Symbol.asyncDispose]: async () => {
-      if (loaded != null) await (await loaded).stop();
-    },
-  };
-}
-
 /** The bundler of this run: esbuild-wasm, stopped when the run closes. */
 export function getBundlerMemoized(
   capabilities: Capabilities<RepositoryModulesCapability | RunStorageCapability>,
 ): Bundler {
-  return once(capabilities, "bundler", () => nodeBundler(() => capabilities.repositoryModules.esbuild()));
+  return once(capabilities, "bundler", (): Bundler & AsyncDisposable => {
+    let loaded: Promise<Esbuild> | null | undefined = null;
+    const esbuild = (): Promise<Esbuild> => (loaded ??= capabilities.repositoryModules.esbuild());
+    return {
+      build: async (options) => (await esbuild()).build(options),
+      [Symbol.asyncDispose]: async () => {
+        if (loaded != null) await (await loaded).stop();
+      },
+    };
+  });
 }
 
 /** A `Tree` backed by `folder` on disk, plus `diskPath` to map workspace-relative paths (the
  * `diskPath` of aula-project/node) to their absolute paths. */
-export interface NodeTree extends Tree {
+export interface DiskTree extends Tree {
   diskPath(virtualPath: string): string;
 }
 
 /** Reads workspace files relative to `folder`. `real` gives the real path of a linked package
  * folder that is in `folder` (#1072). */
-export function nodeTree(capabilities: Capabilities<FsCapability | RunStorageCapability>, folder: string): NodeTree {
+export function diskTree(capabilities: Capabilities<FsCapability | RunStorageCapability>, folder: string): DiskTree {
   const repository = path.resolve(folder);
   const resolve = (virtualPath: string): string => diskPath(capabilities, repository, virtualPath);
 

@@ -49,9 +49,7 @@ const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 /** The seed of the bed. */
 const SEED = "warm-field";
 
-const capabilities = Capabilities.create<
-  AssetsCapability | FsCapability | RunStorageCapability | TexCapability
->({
+const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
   ...tested,
   fs: { ...fs, existsSync, statSync, readFileSync },
 });

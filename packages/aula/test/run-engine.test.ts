@@ -1,5 +1,12 @@
 import { Capabilities } from "@beff/diy";
-import { type AssetsCapability, type RunStorageCapability, Lazy, type TexCapability, importTex, memoryStorage } from "aula-engine";
+import {
+  type AssetsCapability,
+  type RunStorageCapability,
+  Lazy,
+  type TexCapability,
+  importTex,
+  memoryStorage,
+} from "aula-engine";
 import { expect, test } from "vitest";
 
 import { m, videoRun } from "../src/index.ts";

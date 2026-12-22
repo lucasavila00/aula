@@ -20,11 +20,11 @@ On a pull request, CI runs only the groups that the change can affect (`packages
 
 ## Golden frames
 
-`packages/aula-cli/test/fixtures/golden-frames/frames.json` lists the golden frames: 427×240 PNG files of the fixtures.
+`packages/dev-scripts/test/fixtures/golden-frames/frames.json` lists the golden frames: 427×240 PNG files of the fixtures.
 
 | Test                                           | Compares                                                                                                      |
 | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `packages/aula-cli/test/golden-frames.test.ts` | The export's frames, exactly.                                                                                 |
+| `packages/dev-scripts/test/golden-frames.test.ts` | The export's frames, exactly.                                                                                 |
 | `tests/golden.spec.ts`                         | The player's canvas with the baseline of each browser, exactly, and with the export within a small tolerance. |
 
 A failure writes the actual picture, the expected one and a diff. CI keeps them as artifacts (`golden-frames-export`, `web-results-<browser>-<shard>`). Look at them before you update.

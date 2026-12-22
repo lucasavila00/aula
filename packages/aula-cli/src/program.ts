@@ -313,17 +313,7 @@ export async function runCommand(
       const targets = command === "preview" ? args.positional.slice(1) : args.positional;
       const only = command === "export" ? null : targetChapters(capabilities, picked, targets, command === "preview");
       const video = await resolveChapters(picked, only);
-      const ok = await run(
-        capabilities,
-        cwd,
-        repository,
-        command,
-        video,
-        args.positional,
-        args.flags,
-        args.values,
-        built.host,
-      );
+      const ok = await run(capabilities, cwd, command, video, args.positional, args.flags, args.values, built.host);
       return { _tag: "Right", right: ok };
     },
   );

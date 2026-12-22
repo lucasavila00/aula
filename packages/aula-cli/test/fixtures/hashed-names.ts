@@ -1,4 +1,4 @@
-// The check of the names of the files that aula serves (ADR 44), for a site on the disk (build.test.ts)
+// The check of the names of the files that aula serves (ADR 44), for a site on the disk (program/site.test.ts)
 // and for a site of aula-cloud (packages/web-tests/tests/cloud.spec.ts).
 import { createHash } from "node:crypto";
 import path from "node:path";

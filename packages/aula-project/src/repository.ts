@@ -12,7 +12,14 @@ import type { Capabilities } from "@beff/diy";
 import type { NarrationLanguage } from "@beff/aula";
 import type { FsCapability } from "aula-voice/node";
 
-import { type AssetsCapability, engineCall, getEngineMemoized, Problems, type RunStorageCapability, settled } from "aula-engine";
+import {
+  type AssetsCapability,
+  engineCall,
+  getEngineMemoized,
+  Problems,
+  type RunStorageCapability,
+  settled,
+} from "aula-engine";
 
 /** The `aula.json` that governs a folder: the file, its folder (the declared repository), and the
  * entry and theme modules it declares (absolute paths, with the paths as written). */

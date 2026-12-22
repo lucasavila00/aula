@@ -54,8 +54,8 @@ export function hostFs(host: HostFs, name: () => string): Fs {
   const readdir = (folder: At, options?: { withFileTypes?: boolean | null | undefined } | null | undefined) => {
     const at = pathOf(folder);
     const entries = host.readdir(at);
-    if (options?.withFileTypes !== true) return entries.map(({ name }) => name);
-    return entries.map(({ name, kind }) => ({ name, parentPath: at, ...statOf(kind, 0) }));
+    if (options?.withFileTypes !== true) return entries.map((entry) => entry.name);
+    return entries.map((entry) => ({ name: entry.name, parentPath: at, ...statOf(entry.kind, 0) }));
   };
   const rm = (file: At): void => host.rm(pathOf(file));
   const rename = (from: At, to: At): void => host.rename(pathOf(from), pathOf(to));

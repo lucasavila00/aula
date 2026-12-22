@@ -157,15 +157,17 @@ test(
   },
 );
 
+/** The entry module of a series of the videos `ids`. */
+const series = (ids: readonly string[]): string => `import { AulaSeries } from "@beff/aula";
+${ids.map((id) => `import ${id} from "./${id}/index.ts";`).join("\n")}
+export default AulaSeries({ id: "all", title: "All", videos: [${ids.join(", ")}] });
+`;
+
 test(
   "aula dev names the videos that a change adds, moves and takes away",
   { tags: ["program"], timeout: 60_000 },
   async () => {
     const none = { head: "", fields: "", chapters: "" };
-    const series = (ids: readonly string[]): string => `import { AulaSeries } from "@beff/aula";
-${ids.map((id) => `import ${id} from "./${id}/index.ts";`).join("\n")}
-export default AulaSeries({ id: "all", title: "All", videos: [${ids.join(", ")}] });
-`;
     await using written = await writtenRepository({
       "aula.json": aulaJson({}),
       "theme.ts": NO_THEME,
@@ -182,7 +184,11 @@ export default AulaSeries({ id: "all", title: "All", videos: [${ids.join(", ")}]
     // The first change comes after the first build.
     expect((await ask(Number(/:(\d+)\//.exec(first)?.[1]), "GET", "/")).status).toBe(200);
     const said: unknown[] = [];
-    for (const ids of [["one", "two", "three"], ["two", "one", "three"], ["two", "one"]]) {
+    for (const ids of [
+      ["one", "two", "three"],
+      ["two", "one", "three"],
+      ["two", "one"],
+    ]) {
       await written.write({ "index.ts": series(ids) });
       said.push(await line(), await line());
     }

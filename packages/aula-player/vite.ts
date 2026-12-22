@@ -37,8 +37,7 @@ function aulaPackageVersion(): string {
 /** The git commit of the checkout, for the bug report. It is in the hash of the files: the player in the
  * aula program and the player of the npm package are two builds of one commit, and aula-cloud serves the
  * files of the second to a page of the first. */
-const commitSha = (): string =>
-  execFileSync("git", ["rev-parse", "HEAD"], { cwd: here("."), encoding: "utf8" }).trim();
+const commitSha = (): string => execFileSync("git", ["rev-parse", "HEAD"], { cwd: here("."), encoding: "utf8" }).trim();
 
 /** The hash of `bytes` in the name of a file: 8 hex digits of its SHA-256. */
 const contentHash = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex").slice(0, 8);

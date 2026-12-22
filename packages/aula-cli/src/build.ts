@@ -68,7 +68,7 @@ import type {
 } from "./capabilities.ts";
 import type { ClockCapability, LogCapability } from "aula-engine/capability";
 import type { FsCapability } from "aula-voice/node";
-import { nodeTree } from "./bundler.ts";
+import { diskTree } from "./bundler.ts";
 import { type CheckError, checkRepository } from "./commands.ts";
 import { listCues } from "./cloud-narration.ts";
 import { cliVersion, PACKAGE } from "./package.ts";
@@ -78,7 +78,7 @@ import { resolveRepositoryProjects } from "./workspace-load.ts";
 
 /** The options of `aula build`: absolute folders, the base path (null: none), whether draft
  * videos are included, and whether the site has the hosted files (`--copy-cdn`). */
-export interface BuildArguments {
+interface BuildArguments {
   folder: string;
   out: string;
   base: string | null | undefined;
@@ -220,7 +220,7 @@ export async function siteFiles(
     return filesOf(capabilities, listed, page, new Map());
   }
   const { projects, bundle, language } = resolved.right;
-  const tree = nodeTree(capabilities, folder);
+  const tree = diskTree(capabilities, folder);
   const source: SiteSource = {
     root: resolved.right.root,
     title: resolved.right.title,
@@ -316,24 +316,9 @@ function filesOf(
   return { files, copied, built };
 }
 
-/** `aula build`: writes the files of the site of the folder (`siteFiles`) into `out`. When a chapter
- * of any video fails, it writes nothing: it prints the diagnostics of every failed chapter on
- * stderr, and the result is false. */
-export async function buildSite(
-  capabilities: Capabilities<
-    | AssetsCapability
-    | RunStorageCapability
-    | FsCapability
-    | HostedFilesCapability
-    | LogCapability
-    | RepositoryModulesCapability
-  >,
-  options: BuildArguments,
-): Promise<boolean> {
-  return (await writeSite(capabilities, options)) != null;
-}
-
-/** `buildSite`, with what the engine says of the written site; null when a chapter fails. */
+/** `aula build`: writes the files of the site of the folder (`siteFiles`) into `out`: what the
+ * engine says of the written site. When a chapter of any video fails, it writes nothing: it prints the
+ * diagnostics of every failed chapter on stderr, and the result is null. */
 async function writeSite(
   capabilities: Capabilities<
     | AssetsCapability

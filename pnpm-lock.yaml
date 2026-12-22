@@ -615,6 +615,9 @@ importers:
       aula-project:
         specifier: workspace:*
         version: link:../aula-project
+      aula-video:
+        specifier: workspace:*
+        version: link:../aula-video
       aula-voice:
         specifier: workspace:*
         version: link:../aula-voice
