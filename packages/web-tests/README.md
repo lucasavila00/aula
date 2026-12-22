@@ -16,10 +16,11 @@ The tests build their sites with `target/aula`: run `pnpm build:aula` first.
 
 `tests/cloud.spec.ts` (Chromium only) runs a copy of the `example/` of `@beff/aula-cloud` with `wrangler dev` and a real Keycloak in Docker: it needs Docker. The [AGENTS.md](../aula-cloud/AGENTS.md) of `@beff/aula-cloud` says what they check and how to run its Keycloak alone. Its Containers create and remove networking interfaces while the browser runs, so on Linux `playwright.config.ts` preloads a small library (built with `cc`) that rejects Chromium's network-interface subscription and leaves its address tracker forced online; without `cc` the tests run without it.
 
-The project `cloud-server-chromium` runs the same `cloud.spec.ts` on the Docker image of [`aula-cloud-server`](../../crates/aula-cloud-server/README.md), up to the step `LAST_STEP` of `cloud-setup.ts`, `cloud-sign-in.spec.ts` and `cloud-git.spec.ts`. Build the image first:
+The project `cloud-server-chromium` runs the same `cloud.spec.ts` on the Docker image of [`aula-cloud-server`](../../crates/aula-cloud-server/README.md), with the voices of [`phonon-native-en`](../../crates/phonon-native-en/README.md), and `cloud-sign-in.spec.ts`. Build the two first:
 
 ```bash
 pnpm build:cloud-image
+pnpm build:phonon-native-en
 pnpm --filter web-tests exec playwright test --project=cloud-server-chromium
 ```
 

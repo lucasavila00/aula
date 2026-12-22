@@ -56,13 +56,13 @@
 //! ## Build and test it
 //!
 //! ```sh
-//! cargo build --release -p phonon-native-en --target x86_64-unknown-linux-musl \
-//!   --config crates/phonon-native-en/x86-64-v3.toml
+//! pnpm build:phonon-native-en
 //! pnpm test phonon-native-en
 //! ```
 //!
-//! The result is one static file. `x86-64-v3.toml` has the flags of the compiler that only this crate gets:
-//! the runtime selects its kernels when it is compiled. A build without them does not start.
+//! The result is one static file, `target/x86_64-unknown-linux-musl/release/phonon-native-en`.
+//! `x86-64-v3.toml` has the flags of the compiler that only this crate gets: the runtime selects its
+//! kernels when it is compiled. A build without them does not start.
 
 mod files;
 mod speech;

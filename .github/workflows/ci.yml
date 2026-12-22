@@ -197,10 +197,10 @@ jobs:
           if-no-files-found: ignore
 
   # `pnpm test phonon-native-en`: the speech server, with real requests. Its own job: it has its own flags of the
-  # compiler. It needs no Node packages and no engine components.
+  # compiler. It needs no Node packages and no engine components. The job `cloud-server` gets the program.
   phonon-native-en:
     needs: changes
-    if: needs.changes.outputs.rust == 'true'
+    if: needs.changes.outputs.rust == 'true' || contains(needs.changes.outputs.web, 'cloud-server')
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
@@ -221,6 +221,14 @@ jobs:
           node-version: "26"
       - run: pnpm test phonon-native-en
         timeout-minutes: 8
+      - run: pnpm build:phonon-native-en
+        timeout-minutes: 6
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: phonon-native-en
+          path: target/x86_64-unknown-linux-musl/release/phonon-native-en
+          if-no-files-found: error
+          retention-days: 1
 
   # `pnpm test vitest`: the Vitest projects (node, dom, the narration tests and the kit) in one
   # run, so the long narration files share the workers with the other files. When the change
@@ -450,9 +458,10 @@ jobs:
           if-no-files-found: ignore
 
   # The Docker image of the server of aula-cloud (crates/aula-cloud-server), built once here, and the
-  # aula-cloud tests on it: the group `cloud-server` of packages/web-tests/groups.ts.
+  # aula-cloud tests on it, with the voices of phonon-native-en: the group `cloud-server` of
+  # packages/web-tests/groups.ts.
   cloud-server:
-    needs: [changes, program]
+    needs: [changes, program, phonon-native-en]
     if: ${{ !cancelled() && !failure() && contains(needs.changes.outputs.web, 'cloud-server') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -475,11 +484,21 @@ jobs:
           browser: chromium
       - run: pnpm build:cloud-image
         timeout-minutes: 6
+      # The files of the voices.
+      - uses: ./.github/actions/asset-cache
+        with:
+          files: phonon-native-en
       # Two sites of the fixtures, and the hosted files that the fake host of the tests serves.
       - run: pnpm --filter web-tests sites
         timeout-minutes: 4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: phonon-native-en
+          path: target/x86_64-unknown-linux-musl/release
+      # An artifact does not keep the mode of a file.
+      - run: chmod +x target/x86_64-unknown-linux-musl/release/phonon-native-en
       - run: pnpm --filter web-tests exec playwright test $SELECT
-        timeout-minutes: 6
+        timeout-minutes: 7
       - if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
