@@ -27,19 +27,19 @@ async function notice(file: string, installed: string): Promise<string | null | 
 const NOW = 1_800_000_000_000;
 
 /** A fake `fetch` that keeps the URL of each call and gives `answer` to each. */
-function fakeFetch(answer: (signal: AbortSignal) => Promise<Response>) {
+function fakeFetch(answer: (ended: Promise<void>) => Promise<Response>) {
   const calls: string[] = [];
-  const fetch: FetchLatest = (url, init) => {
+  const fetch: FetchLatest = (url, ended) => {
     calls.push(url);
-    return answer(init.signal);
+    return answer(ended);
   };
   return { fetch, calls };
 }
 
 const answer = (body: unknown, status: number) => () => Promise.resolve(Response.json(body, { status }));
 
-/** A signal that nothing ends. */
-const open = new AbortController().signal;
+/** A command that does not end. */
+const open = new Promise<void>(() => undefined);
 
 async function folder() {
   const temp = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-update-"));
@@ -130,16 +130,17 @@ test("the end of the command ends a request that has no answer yet, and nothing 
   await using _run = await videoRun(files);
   const { temp, cache } = await folder();
   await using _ = temp;
-  // The fake keeps the request open, as `fetch` does, until its signal ends it.
+  // The fake keeps the request open, as `fetch` does, until the command ends.
   const started = Promise.withResolvers<void>();
-  const { fetch } = fakeFetch((signal) => {
+  const { fetch } = fakeFetch(async (ended) => {
     started.resolve();
-    return new Promise((_answer, fail) => signal.addEventListener("abort", () => fail(signal.reason)));
+    await ended;
+    throw new Error("the command ended");
   });
-  const ended = new AbortController();
-  const refreshed = refreshLatest(files, fetch, NOW, cache, ended.signal);
+  const { promise: ended, resolve: end } = Promise.withResolvers<void>();
+  const refreshed = refreshLatest(files, fetch, NOW, cache, ended);
   await started.promise;
-  ended.abort();
+  end();
   await refreshed;
   expect(existsSync(cache)).toBe(false);
 });
