@@ -72,6 +72,9 @@ function videoDifference(one: string, other: string): number {
  * it loads the model of Phonon, and the Node CLI of a checkout names the source line of an error. */
 const linesOf = (text: string): string[] => [...new Set(text.slice(Math.max(0, text.indexOf("error["))).split("\n"))];
 
+/** The files of an export but its video. */
+const others = ({ files }: Ran): Map<string, Buffer> => new Map([...files].filter(([file]) => file !== "a.mp4"));
+
 /** Compares what the export `name` gave on a host with what it gave in the Node CLI. */
 async function compareExport(name: string, actual: Ran, expected: Ran): Promise<void> {
   const { code, stdout } = expected;
@@ -79,7 +82,6 @@ async function compareExport(name: string, actual: Ran, expected: Ran): Promise<
     { name, code: actual.code, stdout: actual.stdout, stderr: linesOf(actual.stderr) },
     { name, code, stdout, stderr: linesOf(expected.stderr) },
   );
-  const others = ({ files }: Ran): Map<string, Buffer> => new Map([...files].filter(([file]) => file !== "a.mp4"));
   compareFiles(name, others(actual), others(expected));
   const video = expected.files.get("a.mp4");
   assert.equal(actual.files.has("a.mp4"), video != null, `the video of ${name}`);
