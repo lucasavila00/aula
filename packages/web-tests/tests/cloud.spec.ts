@@ -29,6 +29,7 @@ import {
   wranglerDev,
 } from "../cloud-setup.ts";
 import { wrongHashes } from "../../aula-cli/test/fixtures/hashed-names.ts";
+import { AULA, AULA_ARGS } from "../../aula-cli/test/program.ts";
 import { expectPlayingVoice, press } from "../controls.ts";
 import { HOSTED_ORIGIN } from "../hosts.ts";
 import { plays } from "../host-page.ts";
@@ -109,11 +110,8 @@ const HIGH_LIMITS = {
   toolCallsPerPersonPerHour: 1_000_000,
 };
 
-/** The CLI of this checkout. */
-const CLI = join(ROOT, "packages/aula-cli/src/cli.ts");
-
 /** The environment of a process with no route to aula's host, nor to any host but this
- * machine: Node's fetch sends every other request to a proxy that is not there. */
+ * machine: the fetch of Node and of the aula program sends every other request to a proxy that is not there. */
 const OFFLINE = {
   ...process.env,
   NODE_USE_ENV_PROXY: "1",
@@ -1368,7 +1366,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     );
     expect(blocked.status).toBe(3);
     const aula = (...args: string[]) => {
-      const done = spawnSync(process.execPath, [CLI, ...args], { cwd: root, env, encoding: "utf8", timeout: 300_000 });
+      const done = spawnSync(AULA, [...AULA_ARGS, ...args], { cwd: root, env, encoding: "utf8", timeout: 300_000 });
       expect(done.status, done.stdout + done.stderr).toBe(0);
     };
     aula("check");

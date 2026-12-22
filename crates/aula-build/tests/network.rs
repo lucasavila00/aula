@@ -5,10 +5,10 @@ mod runs;
 mod support;
 
 use std::collections::BTreeMap;
-use std::io::{BufRead, BufReader, Read, Write};
+use std::io::{self, BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
-use std::sync::mpsc::channel;
+use std::sync::mpsc::{Receiver, channel};
 use std::sync::{Arc, Barrier};
 use std::time::Duration;
 use std::{env, fs, process, thread};
@@ -267,6 +267,27 @@ fn serve_tls() -> (u16, String) {
     (port, certificate.pem())
 }
 
+/// Gets `url` with the variables `variables` and the files of `folder`: the text of the answer, or of the
+/// error with the reason, and stderr.
+fn got(url: &str, folder: &Path, variables: &[(&str, &str)]) -> (String, String) {
+    let main = format!(
+        "export async function run(args, host) {{
+            try {{
+                const {{ body }} = await host.fetch('{url}', {{ method: 'GET', headers: {{}}, body: null }});
+                host.stdout(new TextDecoder().decode(body));
+            }} catch (error) {{ host.stdout((error.cause ?? error).message); }}
+            return 0;
+        }}"
+    );
+    let (mut host, output) = support::host(Folders::open([folder]).expect("the folder opens"));
+    let variables = variables.iter().map(|(name, value)| ((*name).to_owned(), (*value).to_owned()));
+    host.variables.extend(variables);
+    let modules = BTreeMap::from([("main.js".to_owned(), main)]);
+    let program = Program { modules: &modules, entry: "main.js", limits: LIMITS };
+    assert_eq!(program.run(&[], host), Ok(0));
+    (output.stdout.take(), output.stderr.take())
+}
+
 #[test]
 fn the_variable_of_node_gives_more_certificates() {
     let (port, authority) = serve_tls();
@@ -277,27 +298,12 @@ fn the_variable_of_node_gives_more_certificates() {
     let broken = folder.join("broken.pem");
     let half = "-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n";
     fs::write(&broken, format!("{authority}{half}")).expect("the folder is open");
-    let main = format!(
-        "export async function run(args, host) {{
-            try {{
-                const {{ body }} = await host.fetch('https://127.0.0.1:{port}/', {{ method: 'GET', headers: {{}}, body: null }});
-                host.stdout(new TextDecoder().decode(body));
-            }} catch ({{ cause }}) {{ host.stdout(cause.message); }}
-            return 0;
-        }}"
-    );
-    let ran =
-        |variable: Option<&Path>| {
-            let files = Folders::open([&folder]).expect("the folder opens");
-            let (mut host, output) = support::host(files);
-            host.variables.extend(variable.map(|path| {
-                ("NODE_EXTRA_CA_CERTS".to_owned(), path.to_string_lossy().into_owned())
-            }));
-            let modules = BTreeMap::from([("main.js".to_owned(), main.clone())]);
-            let program = Program { modules: &modules, entry: "main.js", limits: LIMITS };
-            assert_eq!(program.run(&[], host), Ok(0));
-            (output.stdout.take(), output.stderr.take())
-        };
+    let url = format!("https://127.0.0.1:{port}/");
+    let ran = |path: Option<&Path>| {
+        let path = path.map(|path| path.to_string_lossy());
+        let variable = path.as_ref().map(|path| ("NODE_EXTRA_CA_CERTS", &**path));
+        got(&url, &folder, variable.as_slice())
+    };
     let unknown = "invalid peer certificate: UnknownIssuer".to_owned();
     assert_eq!(ran(None), (unknown.clone(), String::new()));
     assert_eq!(ran(Some(&own)), ("ok".to_owned(), String::new()));
@@ -313,5 +319,112 @@ fn the_variable_of_node_gives_more_certificates() {
             format!("Warning: Ignoring extra certs from `{}`, load failed: {why}", path.display());
         assert!(warning.starts_with(&start), "{warning}");
     }
+    fs::remove_dir_all(folder).expect("the folder goes");
+}
+
+/// Starts a proxy: its address, and the first line and the authorization of each request. It answers
+/// `proxied` to a request with an `http:` URL, and `CONNECT` to a port of this machine gives a tunnel. The
+/// host `closed.test` gets 403, `secret.test` 407, and `moved.test` a redirect.
+fn serve_proxy() -> (String, Receiver<String>) {
+    let (sender, seen) = channel();
+    let listener = TcpListener::bind("127.0.0.1:0").expect("a free port");
+    let address = listener.local_addr().expect("an address").to_string();
+    thread::spawn(move || {
+        for client in listener.incoming().map_while(Result::ok) {
+            let sender = sender.clone();
+            thread::spawn(move || {
+                let Some(Got { line, headers, .. }) = read(&client) else { return };
+                let user = headers.iter().find(|header| header.starts_with("proxy-authorization"));
+                let user = user.map(|user| format!(" {user}")).unwrap_or_default();
+                let _ = sender.send(format!("{line}{user}"));
+                let mut client = client;
+                let (status, body) = if line.contains("closed.test") {
+                    ("403 No", "")
+                } else if line.contains("secret.test") {
+                    ("407 Who", "")
+                } else if line.contains("moved.test") {
+                    ("302 Found\r\nLocation: http://aula.test/refused", "")
+                } else if let Some(to) = line.strip_prefix("CONNECT ") {
+                    let to = to.split(' ').next().unwrap_or_default();
+                    let mut server = TcpStream::connect(to).expect("the server is open");
+                    client.write_all(b"HTTP/1.1 200 OK\r\n\r\n").expect("the client is open");
+                    let (mut from, mut back) = (
+                        client.try_clone().expect("a socket"),
+                        server.try_clone().expect("a socket"),
+                    );
+                    thread::spawn(move || io::copy(&mut back, &mut client));
+                    let _ = io::copy(&mut from, &mut server);
+                    return;
+                } else {
+                    ("200 OK", "proxied")
+                };
+                let length = body.len();
+                let _ = write!(
+                    client,
+                    "HTTP/1.1 {status}\r\nConnection: close\r\nContent-Length: {length}\r\n\r\n{body}"
+                );
+            });
+        }
+    });
+    (address, seen)
+}
+
+#[test]
+fn the_variables_of_node_give_a_proxy() {
+    let (port, authority) = serve_tls();
+    let folder = env::temp_dir().join(format!("aula-build-proxy-{}", process::id()));
+    fs::create_dir_all(&folder).expect("the temporary folder is open");
+    let own = folder.join("own.pem");
+    fs::write(&own, authority).expect("the folder is open");
+    let own = ("NODE_EXTRA_CA_CERTS", &*own.to_string_lossy());
+    let direct = serve(|_| b"HTTP/1.1 200 OK\r\n\r\ndirect".to_vec());
+    let (address, seen) = serve_proxy();
+    let on = ("NODE_USE_ENV_PROXY", "1");
+    let proxy = &*format!("http://me:a%20b@{address}");
+    // `none`: no request came to the proxy.
+    let ran = |url: &str, variables: &[(&str, &str)]| {
+        let (text, warning) = got(url, &folder, variables);
+        assert_eq!(warning, "");
+        (text, seen.try_recv().unwrap_or_else(|_| "none".to_owned()))
+    };
+    let is = |text: &str, line: &str| (text.to_owned(), line.to_owned());
+    let user = "proxy-authorization: basic bwu6ysbi";
+
+    // The proxy, and not this machine, finds the host.
+    let sent = is("proxied", &format!("GET http://aula.test/a?b HTTP/1.1 {user}"));
+    let url = "http://aula.test/a?b";
+    assert_eq!(ran(url, &[on, ("HTTP_PROXY", proxy)]), sent);
+    assert_eq!(ran(url, &[on, ("http_proxy", proxy), ("HTTP_PROXY", "http://127.0.0.1:8")]), sent);
+
+    let secure = &*format!("https://127.0.0.1:{port}/");
+    let tunnel = is("ok", &format!("CONNECT 127.0.0.1:{port} HTTP/1.1 {user}"));
+    assert_eq!(ran(secure, &[on, own, ("HTTPS_PROXY", proxy)]), tunnel);
+    assert_eq!(ran(secure, &[on, own, ("HTTP_PROXY", proxy)]), tunnel);
+
+    let not = is("direct", "none");
+    assert_eq!(ran(&direct, &[("HTTP_PROXY", proxy)]), not);
+    assert_eq!(ran(&direct, &[on, ("HTTPS_PROXY", proxy)]), not);
+    assert_eq!(ran(&direct, &[on, ("http_proxy", ""), ("HTTP_PROXY", proxy)]), not);
+    let host = direct.trim_start_matches("http://");
+    for no in ["*", "127.0.0.1", "a.test, 127.0.0.1", "a.test 0.0.1", host] {
+        assert_eq!(ran(&direct, &[on, ("HTTP_PROXY", proxy), ("NO_PROXY", no)]), not, "{no}");
+    }
+    for no in ["ula.test", "*.aula.test", "aula.test:81", "b.aula.test"] {
+        assert_eq!(ran(url, &[on, ("HTTP_PROXY", proxy), ("NO_PROXY", no)]), sent, "{no}");
+    }
+
+    let why = |url: &str, proxy: &str| ran(url, &[on, ("HTTP_PROXY", proxy)]).0;
+    assert_eq!(why(url, "http://127.0.0.1:8"), "connect ECONNREFUSED 127.0.0.1:8");
+    assert_eq!(why(secure, "http://127.0.0.1:8"), "connect ECONNREFUSED 127.0.0.1:8");
+    assert_eq!(why("http://moved.test", proxy), "this run may not fetch http://aula.test/refused");
+    assert_eq!(why("http://secret.test", proxy), "Proxy Authentication Required (407)");
+    assert_eq!(
+        why("https://closed.test", proxy),
+        format!("the proxy {address}: tunnel error: unsuccessful")
+    );
+    assert_eq!(
+        why(url, "socks5://me:secret@a"),
+        "Invalid proxy URL: socks5: is not http: or https:"
+    );
     fs::remove_dir_all(folder).expect("the folder goes");
 }

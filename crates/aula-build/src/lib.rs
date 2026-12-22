@@ -93,6 +93,17 @@
 //! a PEM file of `Host::files` with more trusted certificates, as in Node: a server decides both. With a
 //! file that it cannot use, the run writes a warning and goes on.
 //!
+//! With the variable `NODE_USE_ENV_PROXY=1` of `Env`, the requests go through a proxy, by the rules of
+//! `fetch` in Node. The names in lower case are first.
+//!
+//! | Variable | Value |
+//! | --- | --- |
+//! | `HTTP_PROXY` | The URL of the proxy of `http:` URLs, for example `http://user:password@proxy:8080` |
+//! | `HTTPS_PROXY` | The URL of the proxy of `https:` URLs. Without it, they use the one of `HTTP_PROXY`. |
+//! | `NO_PROXY` | The hosts that need no proxy: names, addresses or `*`, each with a port or not. A name has the hosts below it. |
+//!
+//! `Host::may_fetch` gets the URL of the request, and not that of the proxy. A SOCKS proxy is an error.
+//!
 //! ## The limits
 //!
 //! | `Limits` | For | Memory | Time |
@@ -130,6 +141,7 @@ mod modules;
 mod network;
 mod outside;
 mod platform;
+mod proxy;
 mod run;
 mod web;
 

@@ -25,6 +25,9 @@ interface Cdn extends TestServer {
   taken(): string[];
 }
 
+/** An address that is not on this machine: only the server, as a proxy, answers for it. */
+const PROXIED = "http://cloud.test";
+
 /** The places in the asset cache of the files of aula's CDN, by their paths. */
 async function hostedFiles(): Promise<Map<string, string>> {
   const cache = assetCache(process.env, os.homedir());
@@ -42,10 +45,11 @@ async function startCdn(): Promise<Cdn> {
   const files = await hostedFiles();
   let requests: string[] = [];
   const answer = async (request: http.IncomingMessage, response: http.ServerResponse): Promise<void> => {
-    const url = request.url ?? "";
+    // A request to a proxy has the whole URL.
+    const url = (request.url ?? "").replace(PROXIED, "");
     const body = String(await buffer(request));
     const { "user-agent": agent, "content-type": type } = request.headers;
-    requests.push([request.method, url, url.startsWith("/aula-cdn/") ? agent : type, body].join(" "));
+    requests.push([request.method, request.url, url.startsWith("/aula-cdn/") ? agent : type, body].join(" "));
     if (state.mode === "down") return void response.writeHead(503).end("closed for today\n");
     if (url.startsWith("/speech")) return void response.end(speechWav(body));
     const file = files.get(url);
@@ -81,21 +85,29 @@ export async function compareNetwork(host: Command): Promise<void> {
   assert.deepEqual([made.code, made.stderr], [0, ""]);
 
   await using server = await startCdn();
-  await fs.writeFile(
-    path.join(good, "aula.json"),
-    JSON.stringify({ entry: "./index.ts", theme: "./theme.ts", language: "en", cloud: server.url }),
-  );
+  const setCloud = (cloud: string) =>
+    fs.writeFile(
+      path.join(good, "aula.json"),
+      JSON.stringify({ entry: "./index.ts", theme: "./theme.ts", language: "en", cloud }),
+    );
+  await setCloud(server.url);
   await fs.writeFile(
     path.join(good, "theme.ts"),
     'export default { narration: { narrator: "cloud-aura2/pandora" } };\n',
   );
-  /** Runs `aula <args>` both ways, with the asset cache `cache`: the same result, and the same requests. */
-  const both = async (args: readonly string[], cache: string): Promise<Ran & { requests: string[] }> => {
+  /** Runs `aula <args>` both ways, with the asset cache `cache` and the proxy `proxy`: the same result, and
+   * the same requests. */
+  const both = async (
+    args: readonly string[],
+    cache: string,
+    proxy?: string | null | undefined,
+  ): Promise<Ran & { requests: string[] }> => {
     const name = `aula ${args.join(" ")}`;
     const given = { cwd: good, out, input: "" };
-    const expected = await ran(NODE_CLI, args, { ...given, env: { AULA_CACHE: cache } });
+    const env = { AULA_CACHE: cache, ...(proxy == null ? {} : { NODE_USE_ENV_PROXY: "1", HTTP_PROXY: proxy }) };
+    const expected = await ran(NODE_CLI, args, { ...given, env });
     const requests = server.taken();
-    compareRan(name, await ran(host, args, { ...given, env: { AULA_CACHE: cache, ...NO_PROGRAMS } }), expected);
+    compareRan(name, await ran(host, args, { ...given, env: { ...env, ...NO_PROGRAMS } }), expected);
     assert.deepEqual(server.taken(), requests, `the requests of ${name}`);
     return { ...expected, requests };
   };
@@ -107,6 +119,11 @@ export async function compareNetwork(host: Command): Promise<void> {
   assert.match(checked.requests[0] ?? "", /^GET \/aula-cdn\/\S+ aula $/);
   const copied = await both(["build", path.join(out, "site"), "--copy-cdn"], cold);
   assert.equal(copied.code, 0);
+  await setCloud(PROXIED);
+  const proxied = await both(["check"], cold, server.url);
+  assert.deepEqual([proxied.code, proxied.stderr], [0, ""]);
+  assert.match(proxied.requests[0] ?? "", /^GET http:\/\/cloud\.test\/aula-cdn\/\S+ aula $/);
+  await setCloud(server.url);
   assert.ok([...copied.files.keys()].some((file) => file.startsWith("site/aula-cdn/")));
 
   const { cues }: BuildBuilt = JSON.parse(await fs.readFile(metadataFile, "utf8"));

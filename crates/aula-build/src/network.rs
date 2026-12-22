@@ -15,13 +15,14 @@ use reqwest::header::{
     ACCEPT_ENCODING, CONTENT_ENCODING, HeaderMap, HeaderName, HeaderValue, USER_AGENT,
 };
 use reqwest::redirect::{Attempt, Policy};
-use reqwest::{Method, Url};
+use reqwest::{Method, Proxy, StatusCode, Url};
 use rustls::crypto::aws_lc_rs;
 use rustls::pki_types::CertificateDer;
 use rustls::pki_types::pem::PemObject;
 use rustls::{ClientConfig, RootCertStore};
 
 use crate::host::{Failure, code_of, read};
+use crate::proxy::Proxies;
 use crate::{Files, MayFetch};
 
 /// The most redirects of a request, and the most time to connect and between two parts of an answer: those
@@ -50,11 +51,18 @@ pub struct Response {
 pub struct Client {
     http: reqwest::Client,
     may_fetch: MayFetch,
+    proxies: Arc<Proxies>,
 }
 
 impl Client {
     /// Trusts the certificates of Mozilla and `extra`.
-    pub fn new(may_fetch: MayFetch, extra: RootCertStore) -> Result<Self, Failure> {
+    pub fn new(
+        may_fetch: MayFetch,
+        extra: RootCertStore,
+        proxies: Proxies,
+    ) -> Result<Self, Failure> {
+        let proxies = Arc::new(proxies);
+        let chosen = Arc::clone(&proxies);
         let mut roots = extra;
         roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
         let tls = ClientConfig::builder_with_provider(Arc::new(aws_lc_rs::default_provider()))
@@ -66,7 +74,7 @@ impl Client {
         let http = reqwest::Client::builder()
             .tls_backend_preconfigured(tls)
             .dns_resolver(System)
-            .no_proxy()
+            .proxy(Proxy::custom(move |url| chosen.of(url).cloned()))
             .referer(false)
             .connect_timeout(CONNECT)
             .read_timeout(SILENCE)
@@ -81,7 +89,7 @@ impl Client {
             }))
             .build()
             .map_err(|error| error.to_string())?;
-        Ok(Self { http, may_fetch })
+        Ok(Self { http, may_fetch, proxies })
     }
 
     /// Sends `request`: the answer after redirects. The error is the cause of `fetch failed`.
@@ -102,13 +110,66 @@ impl Client {
         if let Some(body) = body {
             request = request.body(body);
         }
-        let response = request.send().await.map_err(|error| failure(&error, &url))?;
-        let status = response.status().as_u16();
+        let response = request.send().await.map_err(|error| self.failure(&error, &url))?;
+        let status = response.status();
+        let from = response.url();
+        if status == StatusCode::PROXY_AUTHENTICATION_REQUIRED
+            && from.scheme() == "http"
+            && self.proxies.of(from).is_some()
+        {
+            return Err("Proxy Authentication Required (407)".to_owned().into());
+        }
         let headers = response.headers().clone();
-        let body = response.bytes().await.map_err(|error| failure(&error, &url))?;
+        let body = response.bytes().await.map_err(|error| self.failure(&error, &url))?;
         let body = decoded(&headers, body.into())?;
         let headers = headers.keys().map(|name| (name.to_string(), value(&headers, name)));
-        Ok(Response { status, headers: headers.collect(), body })
+        Ok(Response { status: status.as_u16(), headers: headers.collect(), body })
+    }
+
+    /// Why the request to `url` failed, with the code and the message of Node.
+    fn failure(&self, error: &reqwest::Error, url: &Url) -> Failure {
+        // The connection is to the proxy, if there is one.
+        let url = error.url().unwrap_or(url);
+        let url = self.proxies.of(url).unwrap_or(url);
+        let call = if error.is_connect() {
+            let host = url.host_str().unwrap_or_default().trim_matches(['[', ']']);
+            let port = url.port_or_known_default().unwrap_or_default();
+            ("connect", format!(" {host}:{port}"))
+        } else {
+            ("read", String::new())
+        };
+        let coded = |code: &str| Failure {
+            code: Some(code.to_owned()),
+            message: format!("{} {code}{}", call.0, call.1),
+        };
+        let mut last: &(dyn Error + 'static) = error;
+        while let Some(source) = last.source() {
+            last = source;
+            if let Some(Unresolved(failure)) = last.downcast_ref() {
+                return failure.clone();
+            }
+            // A server that closes the connection before the end of its answer.
+            let closed = last
+                .downcast_ref::<hyper::Error>()
+                .is_some_and(hyper::Error::is_incomplete_message)
+                || last
+                    .downcast_ref::<io::Error>()
+                    .is_some_and(|error| error.kind() == ErrorKind::UnexpectedEof);
+            if closed {
+                return coded("ECONNRESET");
+            }
+            if let Some(code) = last.downcast_ref::<io::Error>().and_then(code_of) {
+                return coded(&format!("{code:?}"));
+            }
+        }
+        let why = last.to_string();
+        if error.is_timeout() {
+            coded("ETIMEDOUT")
+        } else if why.starts_with("tunnel error") {
+            format!("the proxy{}: {why}", call.1).into()
+        } else {
+            why.into()
+        }
     }
 }
 
@@ -148,42 +209,6 @@ fn decoded(headers: &HeaderMap, body: Vec<u8>) -> Result<Vec<u8>, String> {
         }
         other => Err(format!("the answer has the content encoding {other}, and not gzip")),
     }
-}
-
-/// Why the request to `url` failed, with the code and the message of Node.
-fn failure(error: &reqwest::Error, url: &Url) -> Failure {
-    let call = if error.is_connect() {
-        let url = error.url().unwrap_or(url);
-        let host = url.host_str().unwrap_or_default().trim_matches(['[', ']']);
-        let port = url.port_or_known_default().unwrap_or_default();
-        ("connect", format!(" {host}:{port}"))
-    } else {
-        ("read", String::new())
-    };
-    let coded = |code: &str| Failure {
-        code: Some(code.to_owned()),
-        message: format!("{} {code}{}", call.0, call.1),
-    };
-    let mut last: &(dyn Error + 'static) = error;
-    while let Some(source) = last.source() {
-        last = source;
-        if let Some(Unresolved(failure)) = last.downcast_ref() {
-            return failure.clone();
-        }
-        // A server that closes the connection before the end of its answer.
-        let closed =
-            last.downcast_ref::<hyper::Error>().is_some_and(hyper::Error::is_incomplete_message)
-                || last
-                    .downcast_ref::<io::Error>()
-                    .is_some_and(|error| error.kind() == ErrorKind::UnexpectedEof);
-        if closed {
-            return coded("ECONNRESET");
-        }
-        if let Some(code) = last.downcast_ref::<io::Error>().and_then(code_of) {
-            return coded(&format!("{code:?}"));
-        }
-    }
-    if error.is_timeout() { coded("ETIMEDOUT") } else { last.to_string().into() }
 }
 
 /// A host with no address.
