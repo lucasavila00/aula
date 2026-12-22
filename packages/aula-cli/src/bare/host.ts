@@ -2,7 +2,8 @@
 // that scripts/build-bare.ts lists. This type is the contract with the host.
 
 import type { Diagnostic } from "aula-engine";
-import type { Drawing } from "../capabilities.ts";
+
+import type { Drawing, Listen, Watch } from "../capabilities.ts";
 
 /** What is at a path. */
 interface Entry {
@@ -28,6 +29,15 @@ export interface HostFs {
   readonly rename: (from: string, to: string) => void;
   /** The path with no link in it. */
   readonly realpath: (path: string) => string;
+}
+
+/** The answer of a server. */
+export interface HostResponse {
+  readonly status: number;
+  /** The headers that came, by their names in lowercase, `content-encoding` too. */
+  readonly headers: Readonly<Record<string, string>>;
+  /** The whole body, with no content encoding (gzip) left on it. */
+  readonly body: Uint8Array;
 }
 
 export interface Host {
@@ -64,6 +74,25 @@ export interface Host {
   /** Draws while the code goes on. It reads and writes the files of `fs`. A job that fails rejects with an
    * `Error`: for a file, the one that the call of `fs` throws. */
   readonly draw: Drawing;
+  /** Sends one request, after redirects, and gives the answer with its whole body. A server that cannot be
+   * reached and a body that stops rejects as `fetch` of Node does: a `TypeError` with the message
+   * `fetch failed`, whose `cause` is an `Error` with the message and the `code` of the failure
+   * (`ECONNREFUSED`, `ENOTFOUND`, `ECONNRESET`). The host stops the requests that run when `run` ends. */
+  readonly fetch: (
+    url: string,
+    init: {
+      readonly method: "GET" | "POST" | "PUT";
+      readonly headers: Readonly<Record<string, string>>;
+      readonly body: Uint8Array | null | undefined;
+    },
+  ) => Promise<HostResponse>;
+  /** Serves HTTP for `aula dev`: `Listen` has the rules. The host does the socket and the protocol. */
+  readonly listen: Listen;
+  /** Watches one folder for `aula dev`: `Watch` has the rules. */
+  readonly watch: Watch;
+  /** Resolves on the first SIGINT or SIGTERM after this call; that signal does not end the program, and
+   * the next one does. With no call, a signal ends the program at once. */
+  readonly stopped: () => Promise<void>;
   /** Imports the ES module at `url` and gives its exports. `source` gives the text of the module at a
    * URL. The host resolves an `import` or `import()` of a module against the URL of that module, asks
    * `source` for each module one time, and gives the module of `run` for its own URL. */

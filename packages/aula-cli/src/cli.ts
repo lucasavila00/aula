@@ -22,7 +22,7 @@ import module from "node:module";
 import net from "node:net";
 import { Worker } from "node:worker_threads";
 import os from "node:os";
-import { join, sep } from "node:path";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createInterface } from "node:readline";
 
@@ -38,9 +38,10 @@ import type {
   HostedFilesCapability,
   RepositoryModulesCapability,
   ThreadCapability,
+  ListenCapability,
   WatchCapability,
 } from "./capabilities.ts";
-import { argumentAt, type Args, type CommandName } from "./args.ts";
+import type { Args, CommandName } from "./args.ts";
 import { PACKAGE } from "./package.ts";
 
 // Node's compile cache (its code cache, and the code of the TypeScript files without their
@@ -67,6 +68,13 @@ const { pooledNarrators } = await import("./aula-voice.ts");
 process.stdout.on("error", (e: NodeJS.ErrnoException) => {
   if (e.code !== "EPIPE") throw e;
 });
+
+/** The first SIGINT or SIGTERM from now on. The next one ends the process. */
+function stopped(): Promise<void> {
+  const signaled = Promise.withResolvers<void>();
+  for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, () => signaled.resolve());
+  return signaled.promise;
+}
 
 // The interface is made only when `tokens` reads it: made before the repository is loaded, the
 // piped stdin would run out and close before a line is read.
@@ -113,10 +121,9 @@ const nodeFs = {
 // or ~/.cache/aula/assets), and the kept cue times are in its `cues` folder. The tagger of each
 // language loads on its first use only.
 const cache = assetCache(process.env, os.homedir());
-const here = fileURLToPath(import.meta.url);
-const install = here.indexOf(`${sep}node_modules${sep}`);
 const { cliVersion } = await import("./package.ts");
 const { nodeModules } = await import("./node-modules.ts");
+const { nodeListen } = await import("./dev/node-listen.ts");
 // The downloads of the asset cache try each address of the host, in the order of the system's
 // resolver, as a browser does (happy eyeballs): `localhost` of an aula-cloud dev install is ::1
 // first, where it may not listen. Node gives each attempt 250 ms by default, on a timer of this
@@ -139,6 +146,7 @@ type CliCapability =
   | FsCapability
   | HostedFilesCapability
   | HttpCapability
+  | ListenCapability
   | LogCapability
   | NarratorCapability
   | PhononCapability
@@ -199,6 +207,7 @@ const capabilities = Capabilities.create<CliCapability>({
   // The hosted files of a site, from the asset cache: `aula dev` serves them and `aula build
   // --copy-cdn` copies them.
   hostedFiles: (files): Promise<Uint8Array[]> => hostedFiles(capabilities, cache, files),
+  listen: nodeListen,
   // `aula dev` watches the folders of the files that the page reads.
   watch: (folder, changed) => {
     // A folder that is not there is not watched.
@@ -211,67 +220,37 @@ const capabilities = Capabilities.create<CliCapability>({
 });
 
 const { commandLine } = await import("./args.ts");
-const { repositoryOf, devOptions } = await import("./run.ts");
-const { prepare, printInstall, runCommand, runLine, withErrors } = await import("./program.ts");
+const { repositoryOf } = await import("./run.ts");
+const { printInstall, runCommand, runLine, startCommand, withErrors } = await import("./program.ts");
 
 /** The working directory: the CLI names files from it. */
 const cwd = process.cwd();
 
-/** Runs the command `command` with its arguments `args` after the checks of the version: the
- * exit code. */
-async function start(command: CommandName, args: Args): Promise<number> {
-  const engine = await getEngineMemoized(capabilities);
-  if (command === "narrate") {
-    const { narrate } = await import("./cloud-narration.ts");
-    await narrate(capabilities, argumentAt(args, 0), argumentAt(args, 1), args.values.get("--narrator-url"));
-    return 0;
-  }
-  const plan = engine.engine.planCommand(command);
-  const version = await cliVersion(capabilities, PACKAGE);
-  const { refreshLatest } = await import("aula-project/node");
-  // `install` puts the three aula packages at one version: it runs on any versions.
-  if (!plan.checksVersion) {
-    const { install: installAula } = await import("aula-project/node");
-    return printInstall(
-      capabilities,
-      await installAula(capabilities, repositoryOf(cwd, args), version, args.flags.has("--dry-run")),
-    );
-  }
-  // The hosted files of the command come from the aula-cloud install of its repository, when its
-  // aula.json names one.
-  const { startCloud } = await import("./cloud.ts");
-  await startCloud(capabilities, cwd, repositoryOf(cwd, args));
-  // The cache file of the latest version. A source checkout of aula has no install: it has no
-  // cache file, and it asks nothing.
-  const latest =
-    install < 0 ? undefined : join(here.slice(0, install), "node_modules", ".cache", "aula", "update.json");
-  // The out-of-date notice is held before the command starts: it prints last, also after an error.
-  const outdated = latest == null ? undefined : engine.engine.updateNotice(command, latest, version);
-  if (outdated != null) output.notice(outdated);
-  await prepare(capabilities, cwd, command, args, version);
-  if (latest == null) return runHere(command, args);
-  // `dev` runs until it is stopped: its notice prints before it serves.
-  if (command === "dev") output.flush();
-  // The request of the latest version runs next to the command, and ends when the command ends.
-  const ended = new AbortController();
-  const [code] = await Promise.all([
-    runHere(command, args).finally(() => ended.abort()),
-    refreshLatest(capabilities, fetch, Date.now(), latest, ended.signal),
-  ]);
-  return code;
+/** The request of the latest version of aula. */
+function fetchLatest(url: string, ended: Promise<void>): Promise<Response> {
+  const stop = new AbortController();
+  void ended.then(() => stop.abort());
+  return fetch(url, { signal: stop.signal });
 }
 
 /** Runs the command `command` with its arguments `args`: the exit code. */
-async function runHere(command: CommandName, args: Args): Promise<number> {
-  if (command === "dev") {
-    const options = devOptions(cwd, args);
-    const { serve } = await import("./dev/server.ts");
-    const stop = new AbortController();
-    for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, () => stop.abort());
-    await serve(capabilities, { ...options, stop: stop.signal });
-    return 0;
+async function start(command: CommandName, args: Args): Promise<number> {
+  const { engine } = await getEngineMemoized(capabilities);
+  // `install` puts the three aula packages at one version: it runs on any versions.
+  if (!engine.planCommand(command).checksVersion) {
+    const { install } = await import("aula-project/node");
+    const version = await cliVersion(capabilities, PACKAGE);
+    return printInstall(
+      capabilities,
+      await install(capabilities, repositoryOf(cwd, args), version, args.flags.has("--dry-run")),
+    );
   }
-  return await runCommand(capabilities, cwd, command, args, readLines);
+  return await startCommand(capabilities, cwd, command, args, {
+    here: fileURLToPath(import.meta.url),
+    output,
+    fetchLatest,
+    run: () => runCommand(capabilities, cwd, command, args, { lines: readLines, stopped }),
+  });
 }
 
 /** Runs the CLI in the run of its capabilities: print and version need no engine. */

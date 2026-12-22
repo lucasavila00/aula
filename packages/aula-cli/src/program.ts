@@ -1,7 +1,7 @@
 // What the entries of the commands share: the Node CLI (cli.ts) and the entry with no Node
 // (bare/run.ts). Each entry makes the bag of the run. Here are the steps of a run on that bag.
 
-import { basename, relative } from "node:path";
+import { basename, join, relative, sep } from "node:path";
 
 import type { Capabilities } from "@beff/diy";
 
@@ -21,23 +21,33 @@ import {
   type TexCapability,
 } from "aula-engine";
 import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
-import { getDeclaredRepositoryMemoized, oneVersion, type SpawnCapability } from "aula-project/node";
+import {
+  type FetchLatest,
+  getDeclaredRepositoryMemoized,
+  oneVersion,
+  refreshLatest,
+  type SpawnCapability,
+} from "aula-project/node";
 import { targetChapters } from "aula-video";
 import type { NarratorCapability } from "aula-voice";
 import type { FsCapability } from "aula-voice/node";
 
-import type { Args, CommandLine, CommandName } from "./args.ts";
+import { argumentAt, type Args, type CommandLine, type CommandName } from "./args.ts";
 import type {
   DrawCapability,
   EnvCapability,
   HostedFilesCapability,
+  ListenCapability,
   RepositoryModulesCapability,
   ThreadCapability,
+  WatchCapability,
 } from "./capabilities.ts";
+import { startCloud } from "./cloud.ts";
 import { checkRepository, diffSnapshots, tokens } from "./commands.ts";
 import { cliVersion, PACKAGE } from "./package.ts";
 import { runJson } from "./problems.ts";
-import { buildOptions, checkOptions, diffOptions, repositoryOf, run } from "./run.ts";
+import type { RunLog } from "./run-log.ts";
+import { buildOptions, checkOptions, devOptions, diffOptions, repositoryOf, run } from "./run.ts";
 import { tokensFor } from "./tokens.ts";
 import { host } from "./video.ts";
 import { selectVideo, withRepository } from "./workspace-load.ts";
@@ -51,12 +61,14 @@ type CommandCapability =
   | FsCapability
   | HostedFilesCapability
   | HttpCapability
+  | ListenCapability
   | LogCapability
   | NarratorCapability
   | RepositoryModulesCapability
   | RunStorageCapability
   | SpawnCapability
-  | ThreadCapability;
+  | ThreadCapability
+  | WatchCapability;
 
 /** Runs `task` in the aula run of `capabilities`. An error that stops it goes to the log, and the
  * exit code is 1. */
@@ -126,7 +138,7 @@ export function printInstall(capabilities: Capabilities<LogCapability>, { lines,
  * version (`version` is the one of this package), or the command does not run (ADR 15). A command that
  * narrates starts the voice of the language of its repository at once: its load overlaps the load of
  * the videos. An error of the repository is the load's to give. */
-export async function prepare(
+async function prepare(
   capabilities: Capabilities<AssetsCapability | FsCapability | NarratorCapability | RunStorageCapability>,
   cwd: string,
   command: CommandName,
@@ -139,16 +151,88 @@ export async function prepare(
   if (engine.planCommand(command).narrates) void startVoice(capabilities, cwd, repository);
 }
 
-/** Runs the command `command` with its arguments `args`: the exit code. `lines` gives the lines of
- * stdin (`tokens`). `install`, `narrate` and `dev` are the entry's. */
+/** What an entry gives to a command, next to its bag. */
+export interface CommandEntry {
+  /** The path of the file that runs. */
+  readonly here: string;
+  readonly output: RunLog;
+  /** The request of the latest version (`refreshLatest`). */
+  readonly fetchLatest: FetchLatest;
+  /** Runs the command after the checks: the exit code. */
+  readonly run: () => Promise<number>;
+}
+
+/** Runs the command `command` with its arguments `args`: `narrate`, or a command of a repository with
+ * the checks before it and the out-of-date notice. The exit code. */
+export async function startCommand(
+  capabilities: Capabilities<
+    | AssetsCapability
+    | ClockCapability
+    | FsCapability
+    | HttpCapability
+    | LogCapability
+    | NarratorCapability
+    | RunStorageCapability
+  >,
+  cwd: string,
+  command: CommandName,
+  args: Args,
+  { here, output, fetchLatest, run: runHere }: CommandEntry,
+): Promise<number> {
+  if (command === "narrate") {
+    const { narrate } = await import("./cloud-narration.ts");
+    await narrate(capabilities, argumentAt(args, 0), argumentAt(args, 1), args.values.get("--narrator-url"));
+    return 0;
+  }
+  const { engine } = await getEngineMemoized(capabilities);
+  const version = await cliVersion(capabilities, PACKAGE);
+  // The hosted files of the command come from the aula-cloud install of its repository, when its
+  // aula.json names one.
+  await startCloud(capabilities, cwd, repositoryOf(cwd, args));
+  // The cache file of the latest version. A source checkout of aula has no install: it has no
+  // cache file, and it asks nothing.
+  const install = here.indexOf(`${sep}node_modules${sep}`);
+  const latest =
+    install < 0 ? undefined : join(here.slice(0, install), "node_modules", ".cache", "aula", "update.json");
+  // The out-of-date notice is held before the command starts: it prints last, also after an error.
+  const outdated = latest == null ? undefined : engine.updateNotice(command, latest, version);
+  if (outdated != null) output.notice(outdated);
+  await prepare(capabilities, cwd, command, args, version);
+  if (latest == null) return runHere();
+  // `dev` runs until it is stopped: its notice prints before it serves.
+  if (command === "dev") output.flush();
+  // The request of the latest version runs next to the command, and ends when the command ends.
+  const { promise: ended, resolve: end } = Promise.withResolvers<void>();
+  const [code] = await Promise.all([
+    runHere().finally(end),
+    refreshLatest(capabilities, fetchLatest, capabilities.clock.wall(), latest, ended),
+  ]);
+  return code;
+}
+
+/** What a command gets from the person who runs it. */
+export interface Person {
+  /** The lines of stdin (`tokens`). */
+  readonly lines: () => AsyncIterable<string>;
+  /** Resolves when the person stops the command: SIGINT or SIGTERM (`dev`). From this call on, the
+   * first signal does not end the program. */
+  readonly stopped: () => Promise<void>;
+}
+
+/** Runs the command `command` with its arguments `args`: the exit code. `install` is the entry's. */
 export async function runCommand(
   capabilities: Capabilities<CommandCapability>,
   cwd: string,
   command: CommandName,
   args: Args,
-  lines: () => AsyncIterable<string>,
+  { lines, stopped }: Person,
 ): Promise<number> {
   const engine = await getEngineMemoized(capabilities);
+  if (command === "dev") {
+    const { serve } = await import("./dev/server.ts");
+    await serve(capabilities, { ...devOptions(cwd, args), stopped: stopped() });
+    return 0;
+  }
   if (command === "build") {
     const { runBuild } = await import("./build.ts");
     const options = buildOptions(cwd, args);
