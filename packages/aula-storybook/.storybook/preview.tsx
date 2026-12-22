@@ -46,7 +46,7 @@ const preview: Preview = {
     (Story, context) => {
       document.documentElement.setAttribute("data-mode", context.globals["mode"] === "dark" ? "dark" : "light");
       // The font of the body of each app: the menus and dialogs of Kumo are children of the body.
-      const cloud = context.title.startsWith("Cloud/") || context.title.startsWith("aula-cloud ");
+      const cloud = ["Cloud/", "aula-cloud ", "Proposals/"].some((part) => context.title.startsWith(part));
       document.body.classList.toggle("font-app", cloud);
       document.body.classList.toggle("font-ui", !cloud);
       return <Story />;

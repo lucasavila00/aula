@@ -16,6 +16,7 @@
     "aula-engine": "workspace:*"
   },
   "devDependencies": {
+    "@cloudflare/kumo": "2.22.0",
     "@beff/aula": "workspace:*",
     "@beff/aula-method": "workspace:*",
     "@storybook/react-vite": "^11.0.5",
