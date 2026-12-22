@@ -43,6 +43,9 @@ impl Host for Terminal {
     fn files(&self) -> Arc<dyn Files> {
         Arc::new(Disk)
     }
+    fn ffmpeg(&self) -> io::Result<Command> {
+        Ok(Command::new("ffmpeg"))
+    }
 }
 
 /// Runs `aula <args>` with the code in the folder `package`.

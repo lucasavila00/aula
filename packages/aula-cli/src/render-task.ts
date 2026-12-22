@@ -13,9 +13,9 @@ import type { AssetsCapability, RunStorageCapability } from "aula-engine";
 import type { SpawnCapability } from "aula-project/node";
 import type { FsCapability } from "aula-voice/node";
 
-import type { Clip, Pictures } from "./capabilities.ts";
+import type { Clip, Pictures, Ran } from "./capabilities.ts";
 import type { Player } from "./generated/interfaces/exports/aula-render-render.js";
-import { ffmpegFed } from "./media.ts";
+import { run } from "./process.ts";
 import { getRendererMemoized } from "./renderer.ts";
 
 /** What the pictures use of `TaskCapabilities`: the files, and the renderer of the worker. */
@@ -78,15 +78,17 @@ async function write(stdin: Writable, chunk: Uint8Array): Promise<boolean> {
 /** Writes the frames of one chapter as an H.264 MP4 file at the size and the rate of `job`: the
  * scene frame of each video frame (`job.frames`), with the caption of that frame over it (the
  * engine's commands, drawn after the frame as the player draws them), encoded by ffmpeg with the
- * arguments that the engine's export plan gives (`job.ffmpeg`). */
-export async function clip(capabilities: ClipCapabilities, job: Clip): Promise<void> {
+ * arguments that the engine's export plan gives (`job.ffmpeg`). Gives how ffmpeg ended: null when it
+ * is not on the PATH. */
+export async function clip(capabilities: ClipCapabilities, job: Clip): Promise<Ran | null | undefined> {
   await capabilities.fs.mkdir(path.dirname(job.out), { recursive: true });
   using scene = await player(capabilities, job.scene);
   const { width, height } = job;
-  await ffmpegFed(capabilities, job.ffmpeg, async (stdin) => {
+  const feed = async (stdin: Writable): Promise<void> => {
     for (const [k, frame] of job.frames.entries()) {
       const over = job.captions.find((c) => c.from <= k && k < c.to)?.over;
       if (!(await write(stdin, scene.rgba(frame, width, height, over)))) return;
     }
-  });
+  };
+  return await run(capabilities, "ffmpeg", job.ffmpeg, { feed });
 }

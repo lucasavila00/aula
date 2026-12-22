@@ -1,7 +1,7 @@
 // What a host gives to the commands of aula (`run`, run.ts), next to the globals of a bare V8 context
 // that scripts/build-bare.ts lists. This type is the contract with the host.
 
-import type { Drawing } from "../capabilities.ts";
+import type { Clip, Drawing, Ffmpeg } from "../capabilities.ts";
 
 /** What is at a path. */
 interface Entry {
@@ -29,6 +29,17 @@ export interface HostFs {
   readonly realpath: (path: string) => string;
 }
 
+/** A `Clip` with plain arrays: a caption has the two lists of its draw commands (`Overlay`). */
+interface HostClip extends Omit<Clip, "frames" | "captions"> {
+  readonly frames: readonly number[];
+  readonly captions: readonly {
+    readonly from: number;
+    readonly to: number;
+    readonly commands: readonly number[];
+    readonly geometry: readonly number[];
+  }[];
+}
+
 export interface Host {
   readonly env: {
     readonly cwd: string;
@@ -51,7 +62,9 @@ export interface Host {
   readonly fs: HostFs;
   /** Draws while the code goes on. It reads and writes the files of `fs`. A job that fails rejects with an
    * `Error`: for a file, the one that the call of `fs` throws. */
-  readonly draw: Drawing;
+  readonly draw: Omit<Drawing, "clip"> & { readonly clip: (job: HostClip) => ReturnType<Drawing["clip"]> };
+  /** Runs ffmpeg while the code goes on. A host that starts no program rejects. */
+  readonly ffmpeg: Ffmpeg;
   /** Imports the ES module at `url` and gives its exports. `source` gives the text of the module at a
    * URL. The host resolves an `import` or `import()` of a module against the URL of that module, asks
    * `source` for each module one time, and gives the module of `run` for its own URL. */

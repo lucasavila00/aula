@@ -26,6 +26,10 @@ const CLI = fileURLToPath(new URL("../../../src/cli.ts", import.meta.url));
  * The largest that we measured is 1, on x86-64. */
 const ROUNDING = 2;
 
+/** As `ROUNDING`, of the frames of two videos: the encoder makes the difference larger. The largest that we
+ * measured is 5. Another frame, or a caption that is not there, differs by more than 100. */
+const ENCODED = 16;
+
 /** The result of a command. */
 interface Ran {
   code: number | null | undefined;
@@ -84,22 +88,15 @@ function compareFiles(name: string, actual: Map<string, Buffer>, expected: Map<s
   }
 }
 
-/** Compares the commands on `host` with those of the Node CLI. It throws at the first difference. */
-export async function compareCommands(host: Command): Promise<void> {
-  await using work = await fs.mkdtempDisposable(path.join(await fs.realpath(os.tmpdir()), "aula-bare-"));
-  const at = (name: string): string => path.join(work.path, name);
-  const good = await repositoryIn(at("good"), "good");
-  const broken = await repositoryIn(at("broken"), "broken");
-  const undrawable = await repositoryIn(at("undrawable"), "undrawable");
-  await writeBare(at("package"));
-  const out = at("out");
+type Env = Readonly<Record<string, string>>;
 
-  const ran = async (
-    [program, ...given]: Command,
-    cwd: string,
-    input: string,
-    env: Record<string, string>,
-  ): Promise<Ran> => {
+/** Makes the package of the commands in the folder `work`, and gives how a command runs in Node and on
+ * `host`: it writes its files to `out`. */
+async function commandsOf(host: Command, work: string) {
+  const at = (name: string): string => path.join(work, name);
+  const out = at("out");
+  await writeBare(at("package"));
+  const ran = async ([program, ...given]: Command, cwd: string, input: string, env: Env): Promise<Ran> => {
     await fs.mkdir(out);
     const { status, stdout, stderr } = spawnSync(program, given, {
       cwd,
@@ -111,23 +108,35 @@ export async function compareCommands(host: Command): Promise<void> {
     await fs.rm(out, { recursive: true });
     return { code: status, stdout, stderr, files };
   };
-  const inNode = (args: readonly string[], cwd: string, input: string) =>
-    ran([process.execPath, CLI, ...args], cwd, input, {});
-  const inBare = (args: readonly string[], cwd: string, input: string) =>
-    ran([...host, at("package"), ...args], cwd, input, {
-      AULA_CACHE: at("cache"),
-    });
+  const inNode = (args: readonly string[], cwd: string, input: string, env: Env) =>
+    ran([process.execPath, CLI, ...args], cwd, input, env);
+  const inBare = (args: readonly string[], cwd: string, input: string, env: Env) =>
+    ran([...host, at("package"), ...args], cwd, input, { AULA_CACHE: at("cache"), ...env });
+  /** Gives the host the files that the Node CLI put in the asset cache, and no kept cue times: it times
+   * the cues itself. */
+  const linkCache = async (): Promise<void> => {
+    const cache = assetCache(process.env, os.homedir());
+    await fs.mkdir(at("cache"));
+    for (const name of await fs.readdir(cache)) {
+      if (name !== "cues") await fs.symlink(path.join(cache, name), path.join(at("cache"), name));
+    }
+  };
+  return { at, out, inNode, inBare, linkCache };
+}
+
+/** Compares the commands on `host` with those of the Node CLI. It throws at the first difference. */
+export async function compareCommands(host: Command): Promise<void> {
+  await using work = await fs.mkdtempDisposable(path.join(await fs.realpath(os.tmpdir()), "aula-bare-"));
+  const { at, out, inNode, inBare, linkCache } = await commandsOf(host, work.path);
+  const good = await repositoryIn(at("good"), "good");
+  const broken = await repositoryIn(at("broken"), "broken");
+  const undrawable = await repositoryIn(at("undrawable"), "undrawable");
 
   // The first command of the CLI puts the files of the voice in the asset cache.
-  await inNode(["check"], good, "");
-  // The isolate has the same files, and no kept cue times: it times the cues itself.
-  const cache = assetCache(process.env, os.homedir());
-  await fs.mkdir(at("cache"));
-  for (const name of await fs.readdir(cache)) {
-    if (name !== "cues") await fs.symlink(path.join(cache, name), path.join(at("cache"), name));
-  }
+  await inNode(["check"], good, "", {});
+  await linkCache();
   const snapshot = at("snapshot.json");
-  await inNode(["check", "--snapshot", snapshot], good, "");
+  await inNode(["check", "--snapshot", snapshot], good, "", {});
 
   const site = ["--json-metadata", path.join(out, "aula-build.json"), "--thumbnails", path.join(out, "thumbnails")];
   const cases: { args: string[]; cwd: string; input?: string | null | undefined; code: number; files: number }[] = [
@@ -154,29 +163,136 @@ export async function compareCommands(host: Command): Promise<void> {
   ];
   for (const { args, cwd, input, code, files } of cases) {
     const name = `aula ${args.join(" ")}`;
-    const expected = await inNode(args, cwd, input ?? "");
+    const expected = await inNode(args, cwd, input ?? "", {});
     assert.equal(expected.code, code, `the exit code of ${name}`);
     assert.ok(expected.files.size >= files, `the number of files of ${name}`);
-    const actual = await inBare(args, cwd, input ?? "");
+    const actual = await inBare(args, cwd, input ?? "", {});
     assert.deepEqual({ name, ...actual, files: null }, { name, ...expected, files: null });
     compareFiles(name, actual.files, expected.files);
   }
 
-  assert.deepEqual(await inBare(["check", "--nope"], good, ""), {
+  assert.deepEqual(await inBare(["check", "--nope"], good, "", {}), {
     code: 1,
     stdout: "",
     stderr: "error[wrong-argument]: unknown option --nope\nfix: run `aula check --help`\n",
     files: new Map(),
   });
-  const exported = await inBare(["export", path.join(out, "a.mp4")], good, "");
-  assert.equal(exported.code, 1);
-  assert.match(exported.stderr, /aula export does not run in this aula yet/);
-  assert.equal(exported.files.size, 0);
+}
+
+/** The output of `program` with `args`. */
+function outputOf(program: string, args: readonly string[]): string {
+  const { status, stdout, stderr, error } = spawnSync(program, args, { encoding: "utf8", maxBuffer: 1 << 28 });
+  if (status !== 0) throw new Error(`${program}: ${stderr}`, { cause: error });
+  return stdout;
+}
+
+/** What is the same in two videos of one export: the streams with their lengths, the decoded sound and
+ * the captions. */
+function videoOf(file: string): unknown {
+  const stream = "codec_type,codec_name,profile,width,height,r_frame_rate,pix_fmt,sample_rate,channels,duration_ts";
+  const entries = `stream=${stream},nb_frames:stream_tags:stream_disposition=default:format=duration:format_tags`;
+  const read = (...args: string[]): string => outputOf("ffmpeg", ["-v", "error", "-i", file, ...args]);
+  const probed = outputOf("ffprobe", ["-v", "error", "-of", "json", "-show_entries", entries, file]);
+  const tracked = probed.includes('"subtitle"');
+  return {
+    streams: JSON.parse(probed),
+    sound: read("-map", "0:a", "-f", "md5", "-"),
+    captions: tracked ? read("-map", "0:s", "-f", "srt", "-") : null,
+  };
+}
+
+/** The largest difference of a value of the decoded frames (of 255) of two videos. */
+function videoDifference(one: string, other: string): number {
+  const filter = "[0:v][1:v]blend=all_mode=difference,signalstats,metadata=mode=print:file=-";
+  const lines = outputOf("ffmpeg", [
+    "-v",
+    "error",
+    "-i",
+    one,
+    "-i",
+    other,
+    "-filter_complex",
+    filter,
+    "-f",
+    "null",
+    "-",
+  ]);
+  const values = [...lines.matchAll(/signalstats\.[YUV]MAX=(\d+)/g)].map(([, value]) => Number(value));
+  assert.ok(values.length > 0, "the frames are compared");
+  return Math.max(...values);
+}
+
+/** `text` with each line one time, from its error when it has one: each worker of the Node CLI says that
+ * it loads the model of Phonon, and the Node CLI of a checkout names the source line of an error. */
+const linesOf = (text: string): string[] => [...new Set(text.slice(Math.max(0, text.indexOf("error["))).split("\n"))];
+
+/** Compares `aula export` on `host` with that of the Node CLI. It throws at the first difference. */
+export async function compareExports(host: Command): Promise<void> {
+  await using work = await fs.mkdtempDisposable(path.join(await fs.realpath(os.tmpdir()), "aula-bare-"));
+  const { at, out, inNode, inBare, linkCache } = await commandsOf(host, work.path);
+  // Programs with no ffmpeg, and with one that reads no frame and fails.
+  for (const folder of ["none", "failing"]) {
+    await fs.mkdir(at(folder));
+    await fs.symlink(process.execPath, path.join(at(folder), "node"));
+  }
+  const failing = '#!/bin/sh\nfor arg; do [ "$arg" = -version ] && exit 0; done\necho "no codec" >&2\nexit 3\n';
+  await fs.writeFile(path.join(at("failing"), "ffmpeg"), failing, { mode: 0o755 });
+
+  const mp4 = path.join(out, "a.mp4");
+  const cases: {
+    args: string[];
+    path?: string | null | undefined;
+    files: string[];
+    error?: RegExp | null | undefined;
+  }[] = [
+    // A voice of aula, a voice of Phonon, and the captions in the picture with each kind of clip.
+    { args: ["--video", "one-frame-streak"], files: ["a.mp4"] },
+    { args: ["--video", "voice-phonon", "--captions", "srt"], files: ["a.mp4", "a.srt"] },
+    { args: ["--video", "embed-clip", "--captions", "picture"], files: ["a.mp4"] },
+    { args: ["--video", "one-frame-streak"], path: "none", files: [], error: /ffmpeg is not on the PATH/ },
+    { args: ["--video", "one-frame-streak"], path: "failing", files: [], error: /ffmpeg failed: no codec/ },
+  ];
+  const runs = cases.map((one) => ({
+    ...one,
+    args: ["export", mp4, "--fps", "30", ...one.args],
+    env: one.path == null ? {} : { PATH: at(one.path) },
+  }));
+  const fixtures = path.join(ROOT, "fixtures");
+  const expected: Ran[] = [];
+  for (const { args, env } of runs) expected.push(await inNode(args, fixtures, "", env));
+  await linkCache();
+  for (const [index, { args, env, files, error }] of runs.entries()) {
+    const name = `aula ${args.join(" ")}`;
+    const wanted = expected[index];
+    assert.ok(wanted != null);
+    assert.equal(wanted.code, error == null ? 0 : 1, `${name}: ${wanted.stderr}`);
+    assert.deepEqual([...wanted.files.keys()].toSorted(), files);
+    if (error != null) assert.match(wanted.stderr, error);
+    const actual = await inBare(args, fixtures, "", env);
+    const { code, stdout } = wanted;
+    assert.deepEqual(
+      { name, code: actual.code, stdout: actual.stdout, stderr: linesOf(actual.stderr) },
+      { name, code, stdout, stderr: linesOf(wanted.stderr) },
+    );
+    const video = wanted.files.get("a.mp4");
+    if (video != null) {
+      const [own, node] = [at("own.mp4"), at("node.mp4")];
+      await fs.writeFile(own, actual.files.get("a.mp4") ?? "");
+      await fs.writeFile(node, video);
+      assert.deepEqual(videoOf(own), videoOf(node), `the video of ${name}`);
+      const difference = videoDifference(own, node);
+      assert.ok(difference <= ENCODED, `the frames of ${name} differ by ${String(difference)}`);
+      actual.files.delete("a.mp4");
+      wanted.files.delete("a.mp4");
+    }
+    compareFiles(name, actual.files, wanted.files);
+  }
 }
 
 if (import.meta.main) {
   const [host] = process.argv.slice(2);
   if (host == null) throw new Error("usage: node commands.ts <host>");
   await compareCommands([host]);
+  await compareExports([host]);
   console.log("each command gives the output, the files and the exit code of the Node CLI");
 }

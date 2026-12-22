@@ -1,18 +1,17 @@
 {
   "name": "@beff/aula-cli",
   "version": "0.48.0",
-  "type": "module",
   "description": "The aula command: checks narrated videos, writes PNG pictures for review, serves them in the web player, makes websites, and writes MP4 files with aula export.",
-  "license": "MIT AND GPL-3.0-or-later",
   "keywords": [
-    "manim",
-    "video",
     "animation",
-    "narration",
+    "cli",
     "explainer",
+    "manim",
+    "narration",
     "text-to-speech",
-    "cli"
+    "video"
   ],
+  "license": "MIT AND GPL-3.0-or-later",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/lucasavila00/aula.git",
@@ -26,15 +25,9 @@
     "README.md",
     "CHANGELOG.md"
   ],
+  "type": "module",
   "publishConfig": {
     "access": "public"
-  },
-  "engines": {
-    "node": ">=26"
-  },
-  "dependencies": {
-    "esbuild-wasm": "^0.28.2",
-    "phonon-tts": "0.8.5"
   },
   "scripts": {
     "prepare": "beff -p beff.json",
@@ -44,6 +37,10 @@
     "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo",
     "prepack": "node ../dev-scripts/prepack.ts",
     "postpack": "node ../dev-scripts/postpack.ts"
+  },
+  "dependencies": {
+    "esbuild-wasm": "^0.28.2",
+    "phonon-tts": "0.8.5"
   },
   "devDependencies": {
     "@beff/aula": "workspace:*",
@@ -56,5 +53,8 @@
     "aula-video": "workspace:*",
     "aula-voice": "workspace:*",
     "path-browserify": "^1.0.1"
+  },
+  "engines": {
+    "node": ">=26"
   }
 }

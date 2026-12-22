@@ -2,7 +2,7 @@
 // `node scripts/build-bare.ts <out>` writes one self-contained ES module and the files that it
 // reads at run time into `<out>`, a package folder as npm has it (dist/ mirrors this package):
 // - `dist/src/run.js`: the entry, with no import;
-// - `dist/src/esbuild.wasm`; `dist/src/generated/`: the engine and the G2P data;
+// - `dist/src/*.wasm`: esbuild and the Phonon runtime; `dist/src/generated/`: the engine and the G2P data;
 // - `dist/web/site/`: the player, for the site;
 // - `package.json`: the version.
 //
@@ -14,7 +14,7 @@
 // src/bare/ in place of `node:url` and `node:worker_threads`. A module of the CLI may
 // import another part of Node for a function that the entry does not use: the bundler drops the function
 // and the import. An import of Node that stays stops this script.
-import { cpSync, mkdirSync, readdirSync } from "node:fs";
+import { cpSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -62,6 +62,11 @@ export async function writeBare(out: string): Promise<void> {
             if (instead != null) return { path: instead };
             return { path, external: true, sideEffects: false };
           });
+          // The Phonon runtime writes a line about its model with `console.log`. The Node CLI has it in a
+          // worker, whose lines go to stderr: here it goes to stderr too.
+          build.onLoad({ filter: /phonon_tts\.js$/ }, ({ path }) => ({
+            contents: `const console = { ...globalThis.console, log: globalThis.console.error };\n${readFileSync(path, "utf8")}`,
+          }));
         },
       },
     ],
@@ -73,6 +78,8 @@ export async function writeBare(out: string): Promise<void> {
   mkdirSync(join(src, "generated"), { recursive: true });
   copy(join(PACKAGE, "package.json"), "package.json");
   copy(fileURLToPath(import.meta.resolve("esbuild-wasm/esbuild.wasm")), "dist/src/esbuild.wasm");
+  const phonon = "phonon_tts_simd_bg.wasm";
+  copy(fileURLToPath(import.meta.resolve(`phonon-tts/wasm/${phonon}`)), `dist/src/${phonon}`);
   for (const name of readdirSync(ENGINE)) {
     if (/\.(wasm|bin)$/.test(name)) copy(join(ENGINE, name), join("dist/src/generated", name));
   }

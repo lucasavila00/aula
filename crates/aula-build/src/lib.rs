@@ -38,7 +38,8 @@
 //! | --- | --- |
 //! | `env`, `stdout`, `stderr`, `readLine` | What the caller gives with the trait `Host` |
 //! | `fs` | The files that the caller gives |
-//! | `draw` | Draws the frames of a scene to PNG files, in native code |
+//! | `draw` | Draws the frames of a scene to PNG files and videos, in native code |
+//! | `ffmpeg(args)` | Runs ffmpeg, and gives a promise of its exit code and its output |
 //! | `importModule(url, source)` | Runs a module that the code made, and gives a promise of its exports |
 //!
 //! ### `fs`
@@ -69,6 +70,13 @@
 //! The number of threads follows `Env::cores` and `Host::free_memory`. When the run ends, a job stops
 //! at its next picture, and the jobs that wait do not start.
 //!
+//! ### `ffmpeg`
+//!
+//! ffmpeg is the one program that a run starts, for `ffmpeg(args)` and for the videos of `draw`. The
+//! caller gives it with `Host::ffmpeg`, or refuses it. It is a job, as the drawing is: the code goes on.
+//! When the run ends, for an error or a limit too, each ffmpeg is killed. A signal that kills the caller
+//! ends no run: Ctrl-C in a terminal goes to ffmpeg too, and any other signal does not.
+//!
 //! ## The two limits
 //!
 //! | Limit | What it counts |
@@ -83,7 +91,7 @@
 //!   on a very large value can go over the two limits before it ends.
 //! - V8 stops the process, and not only the isolate, when code asks for an array over its largest size
 //!   (`split("")` on a text of 268 million characters). Node does the same.
-//! - A `SharedArrayBuffer` is not counted, and the memory of the threads that draw is not.
+//! - A `SharedArrayBuffer` is not counted, and the memory of the threads that draw and of ffmpeg is not.
 //! - A picture that a thread draws at the end of the time is drawn first.
 //!
 //! So a server that builds code of other people runs each build in its own process, with a memory limit
@@ -96,6 +104,7 @@
 //! on the first build.
 
 mod draw;
+mod ffmpeg;
 mod files;
 mod host;
 mod jobs;
@@ -108,6 +117,7 @@ mod web;
 use std::collections::BTreeMap;
 use std::fmt;
 use std::io;
+use std::process::Command;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -164,6 +174,14 @@ pub trait Host {
     fn read_line(&mut self) -> io::Result<Option<String>>;
     /// The files of the run: `Disk` or `Folders`.
     fn files(&self) -> Arc<dyn Files>;
+    /// The command that starts ffmpeg, with no argument: `Command::new("ffmpeg")` for the one on the
+    /// PATH. The code gives the arguments, and with them ffmpeg reads and writes each file that this
+    /// process can. So a server that builds code of other people gives an error.
+    ///
+    /// # Errors
+    ///
+    /// The code starts no program: `ErrorKind::PermissionDenied`.
+    fn ffmpeg(&self) -> io::Result<Command>;
 }
 
 /// The environment of a run.

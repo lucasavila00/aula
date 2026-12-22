@@ -20,7 +20,7 @@ import {
   type TexCapability,
 } from "aula-engine";
 import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
-import { getDeclaredRepositoryMemoized, oneVersion, type SpawnCapability } from "aula-project/node";
+import { getDeclaredRepositoryMemoized, oneVersion } from "aula-project/node";
 import { targetChapters } from "aula-video";
 import type { NarratorCapability } from "aula-voice";
 import type { FsCapability } from "aula-voice/node";
@@ -29,9 +29,9 @@ import type { Args, CommandLine, CommandName } from "./args.ts";
 import type {
   DrawCapability,
   EnvCapability,
+  FfmpegCapability,
   HostedFilesCapability,
   RepositoryModulesCapability,
-  ThreadCapability,
 } from "./capabilities.ts";
 import { checkRepository, diffSnapshots, tokens } from "./commands.ts";
 import { cliVersion, PACKAGE } from "./package.ts";
@@ -47,15 +47,14 @@ type CommandCapability =
   | ClockCapability
   | DrawCapability
   | EnvCapability
+  | FfmpegCapability
   | FsCapability
   | HostedFilesCapability
   | HttpCapability
   | LogCapability
   | NarratorCapability
   | RepositoryModulesCapability
-  | RunStorageCapability
-  | SpawnCapability
-  | ThreadCapability;
+  | RunStorageCapability;
 
 /** Runs `task` in the aula run of `capabilities`. An error that stops it goes to the log, and the
  * exit code is 1. */

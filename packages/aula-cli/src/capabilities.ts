@@ -55,14 +55,20 @@ export interface Drawing {
   readonly pictures: (job: Pictures) => Promise<string>;
   /** The PNG file of the first frame of `scene`: a thumbnail. */
   readonly firstFrame: (scene: Uint8Array) => Promise<Uint8Array>;
+  /** Draws the frames of `job` and gives them to ffmpeg, which encodes them to the file `job.out`. Gives
+   * how ffmpeg ended, as `FfmpegCapability` does. */
+  readonly clip: (job: Clip) => Promise<Ran | null | undefined>;
+  /** Bytes that name the renderer: they change when the pictures of a scene can change. The hash of a
+   * chapter video has them. */
+  readonly renderer: () => Promise<Uint8Array>;
 }
 export type DrawCapability = Capability<"draw", Drawing>;
 
 /** One chapter video of `aula export`: its scene file, the MP4 file to write, the frame of the
  * scene for each of its video frames (`VideoChapter.frames`), the size to draw it at, the
  * captions to draw over its frames: each over the video frames `from..to` of the chapter
- * (`CaptionBlock`), as the engine's draw commands (`captionPicture`), and the arguments of
- * ffmpeg that encode the frames to the MP4 file (`ExportChapter.ffmpeg`). */
+ * (`CaptionBlock`), as the engine's draw commands (`captionPicture`), and all the arguments of
+ * ffmpeg, which reads the frames from its stdin (`ExportChapter.ffmpeg`). */
 export interface Clip {
   scene: string;
   out: string;
@@ -72,6 +78,18 @@ export interface Clip {
   captions: readonly { from: number; to: number; over: Overlay }[];
   ffmpeg: readonly string[];
 }
+
+/** How a program ended: its exit code (null after a signal) and its output. */
+export interface Ran {
+  code: number | null | undefined;
+  signal: string | null | undefined;
+  stdout: string;
+  stderr: string;
+}
+
+/** Runs ffmpeg with `args` and an empty stdin. Null when ffmpeg is not on the PATH. */
+export type Ffmpeg = (args: readonly string[]) => Promise<Ran | null | undefined>;
+export type FfmpegCapability = Capability<"ffmpeg", Ffmpeg>;
 
 /** The bytes of hosted files of aula's hosts (`hosted` of the paths of a site), from the asset
  * cache: the first call downloads each missing file and checks its SHA-256. `aula build

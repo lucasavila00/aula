@@ -35,7 +35,9 @@ import type { SpawnCapability } from "aula-project/node";
 import type {
   DrawCapability,
   EnvCapability,
+  FfmpegCapability,
   HostedFilesCapability,
+  Ran,
   RepositoryModulesCapability,
   ThreadCapability,
   WatchCapability,
@@ -136,6 +138,7 @@ type CliCapability =
   | ClockCapability
   | DrawCapability
   | EnvCapability
+  | FfmpegCapability
   | FsCapability
   | HostedFilesCapability
   | HttpCapability
@@ -191,11 +194,16 @@ const capabilities = Capabilities.create<CliCapability>({
     of: (voice, language) => getPooledNarratorsMemoized().of(voice, language),
     files: (voice, language) => getPooledNarratorsMemoized().files(voice, language),
   },
-  // The pictures of a chapter are one task of the worker pool for each contact sheet.
+  // One task of the worker pool draws one contact sheet, or the video of one chapter.
   draw: {
     pictures: async (job): Promise<string> => (await import("./render.ts")).renderPictures(capabilities, job),
     firstFrame: async (scene): Promise<Uint8Array> => (await import("./still-png.ts")).stillPng(capabilities, scene),
+    clip: async (job): Promise<Ran | null | undefined> => (await import("./render.ts")).renderClip(capabilities, job),
+    renderer: async (): Promise<Uint8Array> =>
+      new Uint8Array(await capabilities.assets.packaged((await import("./renderer.ts")).RENDERER)),
   },
+  ffmpeg: async (args): Promise<Ran | null | undefined> =>
+    (await import("./process.ts")).run(capabilities, "ffmpeg", args, {}),
   // The hosted files of a site, from the asset cache: `aula dev` serves them and `aula build
   // --copy-cdn` copies them.
   hostedFiles: (files): Promise<Uint8Array[]> => hostedFiles(capabilities, cache, files),

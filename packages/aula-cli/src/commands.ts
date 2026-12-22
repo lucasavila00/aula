@@ -65,15 +65,13 @@ import {
   videoTimeline,
 } from "aula-video";
 import { PoolFailure, thumbnailModule, thumbnailScene } from "aula-project";
-import { diskPath, type SpawnCapability } from "aula-project/node";
+import { diskPath } from "aula-project/node";
 import type { FsCapability } from "aula-voice/node";
-import type { DrawCapability, EnvCapability, RepositoryModulesCapability, ThreadCapability } from "./capabilities.ts";
+import type { DrawCapability, EnvCapability, FfmpegCapability, RepositoryModulesCapability } from "./capabilities.ts";
 
-import { duration, ffmpeg, hasAudio } from "./media.ts";
+import { duration, ffmpeg, hasAudio, quiet, succeeded } from "./media.ts";
 import { exportHost } from "./export-host.ts";
 import { narrate } from "./narrate.ts";
-import { renderClip } from "./render.ts";
-import { RENDERER } from "./renderer.ts";
 import { Parsers } from "./parsers.ts";
 
 import { tempFolder } from "./temp.ts";
@@ -173,7 +171,7 @@ async function drawChapter(
 /** The files of the clips of `video` on the disk (their paths are from `repository`, the working directory of the
  * run, as the host names them), and whether ffmpeg finds sound in each. */
 function clipFiles(
-  capabilities: Capabilities<FsCapability | RunStorageCapability | SpawnCapability>,
+  capabilities: Capabilities<FfmpegCapability | FsCapability | RunStorageCapability>,
   repository: string,
   video: TimedVideo,
 ): Promise<ExportClip[]> {
@@ -803,7 +801,7 @@ async function previewThumbnail(
  * `hostUrl` (`--host-url`), the speech of each cue is the finished cue of the host, and the host
  * keeps the video of each chapter by its hash: a chapter that it has is not drawn. */
 export async function exportVideo(
-  capabilities: Capabilities<Draw | HttpCapability | SpawnCapability | ThreadCapability>,
+  capabilities: Capabilities<Draw | DrawCapability | FfmpegCapability | HttpCapability>,
   repository: string,
   folder: string,
   project: ResolvedVideo,
@@ -900,7 +898,7 @@ export async function exportVideo(
       clips: await clipFiles(capabilities, repository, video),
     });
     await capabilities.fs.writeFile(plan.audio, engine.music.wavFile(samples, sampleRate));
-    const renderer = host == null ? null : new Uint8Array(await capabilities.assets.packaged(RENDERER));
+    const renderer = host == null ? null : await capabilities.draw.renderer();
     await Promise.all(
       plan.chapters.map(async (chapter, index) => {
         const scene = scenes[index] ?? "";
@@ -914,15 +912,16 @@ export async function exportVideo(
                 ffmpegVersion,
               );
         if (hash != null && (await host?.readChapter(hash, chapter.video)) === true) return;
-        await renderClip(capabilities, {
+        const encoded = await capabilities.draw.clip({
           captions: chapter.captions,
           scene,
           out: chapter.video,
           width: format.width,
           height: format.height,
           frames: chapter.frames,
-          ffmpeg: chapter.ffmpeg,
+          ffmpeg: quiet(chapter.ffmpeg),
         });
+        succeeded(encoded);
         if (hash != null) await host?.keepChapter(hash, chapter.video);
       }),
     );

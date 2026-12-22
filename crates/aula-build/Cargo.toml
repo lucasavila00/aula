@@ -11,9 +11,10 @@ license.workspace = true
 aula-render.workspace = true
 cap-std = "4"
 getrandom = "0.4"
-nix = { version = "0.32", default-features = false }
+nix = { version = "0.32", default-features = false, features = ["signal"] }
 serde = { version = "1", features = ["derive"] }
 serde_json.workspace = true
+sha2.workspace = true
 url = "2"
 # The version names the prebuilt library of V8 that the build downloads. CI pins its SHA-256
 # (.github/actions/v8): change the two together.

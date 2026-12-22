@@ -4,11 +4,11 @@
 use std::any::Any;
 use std::collections::HashMap;
 use std::panic::{AssertUnwindSafe, catch_unwind};
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::{self, JoinHandle};
 
+use crate::ffmpeg::Stop;
 use crate::host::Failure;
 use crate::platform;
 use crate::run::{State, string};
@@ -28,23 +28,13 @@ pub enum Done {
     Text(String),
     /// A `Uint8Array`.
     Bytes(Vec<u8>),
-}
-
-/// Whether the run ended.
-#[derive(Default)]
-pub struct Stop(AtomicBool);
-
-impl Stop {
-    /// An error when the run ended: a job asks between two steps, and gives the error up. No code gets
-    /// it.
-    pub fn check(&self) -> Result<(), Failure> {
-        if self.0.load(Ordering::Relaxed) { Err("the run ended".to_owned().into()) } else { Ok(()) }
-    }
+    /// The value of a JSON text.
+    Json(String),
 }
 
 type Work = Box<dyn FnOnce(&Stop) -> Result<Done, Failure> + Send>;
 
-/// The jobs of one isolate. The drop stops them and waits for their threads.
+/// The jobs of one isolate. The drop stops them and their processes, and waits for their threads.
 pub struct Jobs {
     isolate: usize,
     cores: u64,
@@ -94,7 +84,7 @@ impl Jobs {
 
 impl Drop for Jobs {
     fn drop(&mut self) {
-        self.stop.0.store(true, Ordering::Relaxed);
+        self.stop.end();
         self.queue = None;
         for thread in self.threads.drain(..) {
             let _ = thread.join();
@@ -153,6 +143,8 @@ pub fn finish(scope: &mut v8::PinScope<'_, '_>, id: u32, result: Result<Done, Fa
         Ok(Done::Bytes(file)) => bytes(scope, &file)
             .map(Into::into)
             .ok_or_else(|| "there is no memory for the result".to_owned().into()),
+        Ok(Done::Json(json)) => v8::json::parse(scope, string(scope, &json))
+            .ok_or_else(|| "the result is not JSON".to_owned().into()),
         Err(failure) => Err(failure),
     };
     match value {

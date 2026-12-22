@@ -6,7 +6,7 @@ import type { Capabilities } from "@beff/diy";
 import type { AssetsCapability, RunStorageCapability } from "aula-engine";
 import type { ClockCapability, LogCapability } from "aula-engine/capability";
 
-import type { Clip, EnvCapability, Pictures, ThreadCapability } from "./capabilities.ts";
+import type { Clip, EnvCapability, Pictures, Ran, ThreadCapability } from "./capabilities.ts";
 import { getPoolMemoized, nodeTask } from "./pool-node.ts";
 import type * as task from "./render-task.ts";
 
@@ -32,7 +32,7 @@ export function renderPictures(capabilities: RenderCapabilities, job: Pictures):
 }
 
 /** Writes the frames of one chapter as an H.264 MP4 file with no audio, at the size and rate of
- * its job (`ffmpeg`), on the worker pool. */
-export function renderClip(capabilities: RenderCapabilities, job: Clip): Promise<void> {
+ * its job (`ffmpeg`), on the worker pool. Gives how ffmpeg ended: null when it is not on the PATH. */
+export function renderClip(capabilities: RenderCapabilities, job: Clip): Promise<Ran | null | undefined> {
   return getPoolMemoized(capabilities).run(CLIP, job, {});
 }
