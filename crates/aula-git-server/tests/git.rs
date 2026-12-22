@@ -13,8 +13,8 @@ use std::thread;
 use std::time::Duration;
 
 use aula_git_server::{
-    Access, CommitId, Host, Permission, Publish, Published, Push, Repositories, RepositoryId,
-    router,
+    Access, CommitId, DraftState, EntryType, Host, Permission, Publish, Published, Push,
+    Repositories, RepositoryId, router,
 };
 use libtest_mimic::{Arguments, Trial};
 use tempfile::TempDir;
@@ -47,6 +47,7 @@ fn main() -> ExitCode {
         ("publish_after_a_merge_by_hand", publish_after_a_merge_by_hand),
         ("two_publishes_at_the_same_time", two_publishes_at_the_same_time),
         ("close_archives_a_draft", close_archives_a_draft),
+        ("the_pages_read_a_repository", the_pages_read_a_repository),
     ];
     let trials = tests
         .iter()
@@ -892,4 +893,97 @@ fn close_archives_a_draft() {
     }
     assert_eq!(site.archives("ana/rates", "closed").len(), 2);
     assert_eq!(site.archives("ana/rates", "published").len(), 1);
+}
+
+fn the_pages_read_a_repository() {
+    let site = Site::new();
+    let ana = site.clone("ana", "ana");
+    ana.git(&["switch", "-q", "-c", "ana/columns"]);
+    fs::create_dir(ana.0.join("videos")).unwrap();
+    fs::write(ana.0.join("videos/index.ts"), [0, 159, 146, 150]).unwrap();
+    std::os::unix::fs::symlink("videos/index.ts", ana.0.join("link")).unwrap();
+    let first = ana.commit("a.txt", "columns\n\nMore text.");
+    let second = ana.commit("a.txt", "more");
+    ana.git(&["push", "-q", "origin", "ana/columns"]);
+    let read = || site.repositories.read(&finance()).unwrap().unwrap();
+    let state = |draft: &str| {
+        let refs = read().refs().unwrap();
+        refs.state(&read().versions(&refs).unwrap(), draft, refs.branch(draft).unwrap())
+    };
+    assert_eq!(state("ana/columns"), DraftState::Open);
+    assert_eq!(read().refs().unwrap().main(), None);
+    assert_eq!(read().squashed(&id(&second), &[]).unwrap().len(), 2);
+
+    let one = site.publish("ana/columns", &second, None).unwrap().commit;
+    let third = ana.commit("a.txt", "third");
+    ana.git(&["push", "-q", "origin", "ana/columns"]);
+    let two = site.publish("ana/columns", &third, Some(one.as_str())).unwrap().commit;
+    assert_eq!(state("ana/columns"), DraftState::Published);
+    let fourth = ana.commit("a.txt", "fourth");
+    ana.git(&["push", "-q", "origin", "ana/columns"]);
+    assert_eq!(state("ana/columns"), DraftState::Open);
+    site.close("ana/columns", &fourth).unwrap();
+
+    // The maintenance of git packs the refs and the objects: the reads give the same.
+    for packed in [false, true] {
+        if packed {
+            Checkout(site.bare()).git(&["gc", "-q"]);
+        }
+        assert_eq!(site.repositories.ids().unwrap(), [finance()]);
+        assert_eq!(state("ana/columns"), DraftState::Closed);
+        let repository = read();
+        let refs = repository.refs().unwrap();
+        assert_eq!(refs.main(), Some(&two));
+        let branches: Vec<_> = refs.branches().map(|(name, _)| name).collect();
+        assert_eq!(branches, ["ana/columns", "main"]);
+
+        let versions = repository.versions(&refs).unwrap();
+        let [newest, oldest] = &versions[..] else { panic!("{versions:?}") };
+        assert_eq!((newest.number, &newest.commit, &newest.base), (2, &two, &Some(one.clone())));
+        assert_eq!((oldest.number, &oldest.commit, &oldest.base), (1, &one, &None));
+        assert_eq!((oldest.title.as_str(), oldest.draft.as_str()), ("Two columns", "ana/columns"));
+        assert_eq!((oldest.published_by.as_str(), oldest.aula.as_str()), (ANA, "0.48.0"));
+        assert_eq!(oldest.source.as_str(), second);
+        let squashed: Vec<_> = oldest
+            .squashed
+            .iter()
+            .map(|commit| (commit.commit.as_str(), commit.subject.as_str()))
+            .collect();
+        assert_eq!(squashed, [(first.as_str(), "columns"), (second.as_str(), "more")]);
+        assert_eq!(repository.base(&id(&fourth), &versions).unwrap(), Some(newest));
+        assert_eq!(repository.squashed(&id(&fourth), &versions).unwrap().len(), 1);
+
+        let log = |at: &str, offset, limit| -> Vec<String> {
+            let commits = repository.log(at, offset, limit).unwrap();
+            commits.iter().map(|commit| commit.id.to_string()).collect()
+        };
+        assert_eq!(log("ana/columns", 1, 2), [third.clone(), second.clone()]);
+        assert_eq!(log(&second, 0, 9), [second.clone(), first.clone()]);
+        assert_eq!(log("main", 0, 9), [two.to_string(), one.to_string()]);
+        assert!(log("none", 0, 9).is_empty());
+        let commit = repository.commit(&id(&first)).unwrap().unwrap();
+        assert_eq!(commit.message, "columns\n\nMore text.");
+        assert_eq!((commit.author.name.as_str(), commit.author.email.as_str()), ("ana", ANA));
+        assert_eq!(repository.commit(&id(&commit.tree)).unwrap(), None);
+
+        let entries = |id: &str| -> Vec<_> {
+            let tree = repository.tree(id).unwrap().unwrap();
+            tree.into_iter().map(|entry| (entry.name, entry.mode, entry.kind)).collect()
+        };
+        let root = [
+            ("a.txt".to_owned(), "100644", EntryType::Blob),
+            ("link".to_owned(), "120000", EntryType::Symlink),
+            ("videos".to_owned(), "40000", EntryType::Tree),
+        ];
+        assert_eq!(entries(&commit.tree), root);
+        assert_eq!(entries(&first), root);
+        let videos = repository.folder("ana/columns", "videos").unwrap().unwrap();
+        assert_eq!(entries(&videos).len(), 1);
+        assert_eq!(repository.folder("ana/columns", "a.txt").unwrap(), None);
+        let file = |path: &str| repository.file("main", path).unwrap();
+        assert_eq!(file("videos/index.ts").as_deref(), Some(&[0, 159, 146, 150][..]));
+        assert_eq!(file("link").as_deref(), Some(&b"videos/index.ts"[..]));
+        assert_eq!(file("videos"), None);
+        assert_eq!(file("videos/none"), None);
+    }
 }
