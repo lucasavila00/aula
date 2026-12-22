@@ -32,7 +32,6 @@ const metadata: SiteBuild = {
       thumbnail: "v-3f9a1c2b.png",
     },
   ],
-  npm: { id: "0".repeat(64), lite: "lite.html" },
   cdn: [],
   cues: [],
   snapshot: { aula: "1.2.3", videos: [] },
@@ -92,7 +91,7 @@ test("a site over the limit is refused with 413", async () => {
       controller.enqueue(chunk);
     },
   });
-  const stored = await storeSite(capabilitiesOf(bucket), body, "abcdefghijkl", metadata, "0".repeat(64));
+  const stored = await storeSite(capabilitiesOf(bucket), body, "abcdefghijkl", metadata);
   if (stored._tag === "Right") throw new Error("no refusal");
   expect(stored.left.status).toBe(413);
   expect(stored.left.message).toBe("the site is larger than 500 MB");
@@ -108,7 +107,7 @@ test("a site that is not a tar is refused with 400", async () => {
       controller.close();
     },
   });
-  const stored = await storeSite(capabilitiesOf(bucket), body, "abcdefghijkl", metadata, "0".repeat(64));
+  const stored = await storeSite(capabilitiesOf(bucket), body, "abcdefghijkl", metadata);
   if (stored._tag === "Right") throw new Error("no refusal");
   expect(stored.left.status).toBe(400);
   expect(stored.left.message).toBe("the site is not a tar of the folder of aula build (a header is not ustar)");
@@ -185,7 +184,7 @@ test("the site of a pipeline is stored one time: a second store keeps it and wri
   const bucket = new FakeR2();
   const capabilities = capabilitiesOf(bucket);
   expect(await keptSite(capabilities, id)).toBeNull();
-  const stored = await storeSite(capabilities, await siteTar(true), id, metadata, "0".repeat(64));
+  const stored = await storeSite(capabilities, await siteTar(true), id, metadata);
   expect(stored).toEqual({ _tag: "Right", right: { id, videos: ["v"] } });
   expect([...bucket.objects.keys()].toSorted()).toEqual([`sites/${id}.json`, `sites/${id}.tar`]);
   // The record keeps what the metadata file said.
@@ -195,8 +194,6 @@ test("the site of a pipeline is stored one time: a second store keeps it and wri
     aula: "1.2.3",
     site: metadata.site,
     videos: metadata.videos,
-    player: "0".repeat(64),
-    lite: "lite.html",
   });
   expect(Object.keys(Object(Reflect.get(Object(record), "files")))).toEqual(["v/index.html"]);
   const writes = bucket.writes;
@@ -205,7 +202,7 @@ test("the site of a pipeline is stored one time: a second store keeps it and wri
   expect(await keptSite(capabilities, id)).toEqual({ id, videos: ["v"] });
   // A tar with no index is of a store that stopped: R2 never replaces it.
   bucket.objects.delete(`sites/${id}.json`);
-  await expect(storeSite(capabilities, await siteTar(true), id, metadata, "0".repeat(64))).rejects.toThrow(
+  await expect(storeSite(capabilities, await siteTar(true), id, metadata)).rejects.toThrow(
     `R2 has sites/${id}.tar and no index of it`,
   );
   expect(bucket.writes).toBe(writes);
@@ -213,7 +210,7 @@ test("the site of a pipeline is stored one time: a second store keeps it and wri
 
 test("a site with no page of a video of the metadata file is refused", async () => {
   const bucket = new FakeR2();
-  const stored = await storeSite(capabilitiesOf(bucket), await siteTar(false), "x", metadata, "0".repeat(64));
+  const stored = await storeSite(capabilitiesOf(bucket), await siteTar(false), "x", metadata);
   if (stored._tag === "Right") throw new Error("no refusal");
   expect(stored.left.message).toBe("the site has no page v/index.html of the video v");
   expect(bucket.objects.has("sites/x.json")).toBe(false);
@@ -225,7 +222,7 @@ test("a site with a path in aula-npm/ or aula-cdn/ is refused", async () => {
     ["aula-cdn/aula-ost/stems/a/pad.wav", "aula-cdn/"],
   ] as const) {
     const bucket = new FakeR2();
-    const stored = await storeSite(capabilitiesOf(bucket), await siteTar(true, path), "x", metadata, "0".repeat(64));
+    const stored = await storeSite(capabilitiesOf(bucket), await siteTar(true, path), "x", metadata);
     if (stored._tag === "Right") throw new Error("no refusal");
     expect(stored.left.message).toBe(`the tar of the site has the path ${path}, in ${folder}`);
     expect(bucket.objects.has("sites/x.json")).toBe(false);

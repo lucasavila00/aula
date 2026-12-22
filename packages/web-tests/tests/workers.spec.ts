@@ -1,4 +1,4 @@
-import { type BrowserContext, expect, type Page, test } from "@playwright/test";
+import { type BrowserContext, expect, type Page } from "@playwright/test";
 import { CATALOG, ENGLISH_WEIGHTS, SITE_WEIGHTS } from "../hosts.ts";
 import { press } from "../controls.ts";
 import { fastNarrators } from "../fast-narrator.ts";
@@ -6,6 +6,7 @@ import { idleNarrators } from "../idle-narrator.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
 import { profileContext } from "../profile.ts";
 import { playerChunk } from "../site-names.ts";
+import { test } from "../test.ts";
 
 const STEMS = CATALOG.tracks.find((track) => track.id === "major-125")?.instruments.length ?? 0;
 

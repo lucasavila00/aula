@@ -44,7 +44,6 @@ const built = {
       preNarrators: ["aula/george"],
     },
   ],
-  npm: { id: "9".repeat(64), lite: "lite.html" },
   cdn: [{ key: `aula-ost/stems/${"4".repeat(64)}/pad-1.opus`, sha256: "4".repeat(64), bytes: 512_000 }],
   cues: [],
   snapshot,

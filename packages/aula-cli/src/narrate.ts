@@ -12,7 +12,7 @@ import { type AssetsCapability, getEngineMemoized, type RunStorageCapability, ty
 /** Narrates the script `chapters` with `narrator`: the audio and the narration of each chapter. */
 export async function narrate(
   capabilities: Capabilities<AssetsCapability | LogCapability | RunStorageCapability>,
-  narrator: Narrator,
+  narrator: Pick<Narrator, "speak">,
   chapters: readonly (readonly ScriptCue[])[],
 ): Promise<NarratedChapter[]> {
   const engine = await getEngineMemoized(capabilities);

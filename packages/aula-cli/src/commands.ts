@@ -11,7 +11,7 @@
 // `preview` draws on it; `export` draws on the narration. Work files (the scene files) go to a
 // temporary folder that the command removes. A result goes to the path that the command takes.
 
-import type { ClockCapability, LogCapability } from "aula-engine/capability";
+import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
 import path from "node:path";
 
 import { printErrors } from "@beff/client";
@@ -71,8 +71,9 @@ import type { FsCapability } from "aula-voice/node";
 import type { EnvCapability, ThreadCapability } from "./capabilities.ts";
 
 import { duration, ffmpeg, hasAudio } from "./media.ts";
+import { exportHost } from "./export-host.ts";
 import { narrate } from "./narrate.ts";
-import { renderClip, renderPictures } from "./render.ts";
+import { renderClip, RENDERER, renderPictures } from "./render.ts";
 import { Parsers } from "./parsers.ts";
 
 import { tempFolder } from "./temp.ts";
@@ -523,12 +524,17 @@ export async function checkRepository(
               checked: made.checked,
               description: made.snapshot.description,
               narrator: made.snapshot.narrator,
+              language: made.snapshot.language,
+              notice: made.snapshot.notice,
+              captions: made.snapshot.captions,
               music: made.snapshot.music,
               titleCard: made.snapshot.titleCard,
+              titleScript: made.snapshot.titleScript,
               thumbnail: made.thumbnail,
               chapters: made.snapshot.chapters.map((chapter) => ({
                 scene: chapter.scene,
                 script: chapter.script,
+                clips: chapter.clips,
                 files: chapter.files,
               })),
             };
@@ -788,9 +794,11 @@ async function previewThumbnail(
  * `--voice` (`givenVoice`) when given, else the initial narrator, checked by
  * `run-voice`. Its notice, and the notice of the video, are `run-notice`: the log prints the
  * notice of the voice when its licence needs one. The engine's `exportPlan` gives the files and
- * the ffmpeg arguments; the file has the notice in its `comment` and `copyright` tags. */
+ * the ffmpeg arguments; the file has the notice in its `comment` and `copyright` tags. With
+ * `hostUrl` (`--host-url`), the speech of each cue is the finished cue of the host, and the host
+ * keeps the video of each chapter by its hash: a chapter that it has is not drawn. */
 export async function exportVideo(
-  capabilities: Capabilities<Draw | NarratorCapability | SpawnCapability>,
+  capabilities: Capabilities<Draw | HttpCapability | NarratorCapability | SpawnCapability>,
   repository: string,
   folder: string,
   project: ResolvedVideo,
@@ -799,11 +807,12 @@ export async function exportVideo(
   captions: CaptionsMode | null | undefined,
   hostFiles?: Host | null | undefined,
   givenVoice?: string | null | undefined,
+  hostUrl?: string | null | undefined,
 ): Promise<boolean> {
   const engine = await getEngineMemoized(capabilities);
   const file = planned(capabilities, () => engine.engine.exportPath(repository, out));
   const chosen = planned(capabilities, () =>
-    engine.site.runVoice(givenVoice, project.theme.narration.narrator, project.language),
+    engine.site.runVoice(givenVoice, project.theme.narration.narrator, project.language, hostUrl != null),
   );
   const voice = chosen.id;
   if (chosen.notice != null) capabilities.log.out(chosen.notice);
@@ -820,11 +829,15 @@ export async function exportVideo(
   printCheckLines(capabilities, stop.lines);
   if (!stop.ok) return false;
   // Before the narration, which takes minutes.
-  await ffmpeg(capabilities, ["-version"]);
+  const ffmpegVersion = await ffmpeg(capabilities, ["-version"]);
+  const host = hostUrl == null ? null : exportHost(capabilities, hostUrl);
 
   return withWork(capabilities, async (work) => {
     const cues = narrationScript(capabilities, project, texts(project, files));
-    const narrator = await projectNarrator(capabilities, project, voice, files);
+    const narrator =
+      host == null
+        ? await projectNarrator(capabilities, project, voice, files)
+        : host.narrator(voice, project.language);
     const narrated = await narrate(capabilities, narrator, cues);
     const scenes = engine.engine.exportScenes(work, [...names]);
     const drawn: DrawnTimeline[] = [];
@@ -882,17 +895,30 @@ export async function exportVideo(
       clips: await clipFiles(capabilities, repository, video),
     });
     await capabilities.fs.writeFile(plan.audio, engine.music.wavFile(samples, sampleRate));
+    const renderer = host == null ? null : new Uint8Array(await capabilities.assets.packaged(RENDERER));
     await Promise.all(
       plan.chapters.map(async (chapter, index) => {
+        const scene = scenes[index] ?? "";
+        const hash =
+          renderer == null
+            ? null
+            : engine.engine.exportChapterHash(
+                chapter,
+                new Uint8Array(await capabilities.fs.readFile(scene)),
+                renderer,
+                ffmpegVersion,
+              );
+        if (hash != null && (await host?.readChapter(hash, chapter.video)) === true) return;
         await renderClip(capabilities, {
           captions: chapter.captions,
-          scene: scenes[index] ?? "",
+          scene,
           out: chapter.video,
           width: format.width,
           height: format.height,
           frames: chapter.frames,
           ffmpeg: chapter.ffmpeg,
         });
+        if (hash != null) await host?.keepChapter(hash, chapter.video);
       }),
     );
     await capabilities.fs.mkdir(path.dirname(file), { recursive: true });

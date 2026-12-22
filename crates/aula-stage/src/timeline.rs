@@ -57,7 +57,8 @@ pub struct Clip {
 pub struct ChapterTimeline {
     /// The clock of the chapter: the rate of its narration and the fps of its scene.
     pub clock: Clock,
-    /// The samples of the chapter: the narration and every wait.
+    /// The samples of the chapter: the narration and every wait, rounded up to a whole frame of
+    /// each frame rate of the export.
     pub samples: i64,
     /// The frames of its scene.
     pub frames: i64,
@@ -99,6 +100,16 @@ fn places(narration: &Narration, waits: &[(i64, i64)]) -> Vec<CuePlace> {
         .collect()
 }
 
+/// The least frame rate of `aula export`: a frame of 30 fps is two frames of 60 fps.
+const LEAST_FPS: f64 = 30.0;
+
+/// `samples` rounded up to a whole frame of each frame rate of the export. Each chapter of a video
+/// then starts on a frame, so the length of a chapter does not change the frames of the next one.
+fn whole(samples: i64, rate: f64) -> i64 {
+    let clock = Clock { rate, fps: LEAST_FPS };
+    clock.sample(clock.cover(clock.seconds(samples)))
+}
+
 impl Chapter {
     /// The timeline of the chapter (the render pass, after [`Chapter::finish`]).
     pub fn timeline(&self) -> ChapterTimeline {
@@ -106,7 +117,10 @@ impl Chapter {
         let clock = self.clock;
         ChapterTimeline {
             clock,
-            samples: self.narration.end_frame + waits.iter().map(|w| w.1).sum::<i64>(),
+            samples: whole(
+                self.narration.end_frame + waits.iter().map(|w| w.1).sum::<i64>(),
+                clock.rate,
+            ),
             frames: self.frames_drawn() as i64,
             narration: self.narration.delayed(&waits),
             cues: places(&self.narration, &waits),
@@ -377,6 +391,21 @@ mod tests {
         assert_eq!(out[delayed.cues[1].speech_start_frame as usize], 60.0);
         assert_eq!(out[37], 30.0);
         assert_eq!(out[36], 0.0);
+    }
+
+    #[test]
+    fn a_chapter_is_a_whole_number_of_frames_so_the_next_one_keeps_its_frames() {
+        assert_eq!([0, 1, 800, 801].map(|n| whole(n, 24_000.0)), [0, 800, 800, 1600]);
+        for fps in [30.0, 60.0] {
+            let frames = |before: i64| {
+                let before = drawn(24_000.0, whole(before, 24_000.0), 60);
+                let chapter = drawn(24_000.0, whole(23_700, 24_000.0), 59);
+                video(&[before, chapter], fps).chapters[1].frames.clone()
+            };
+            for before in [1, 24_399, 24_600, 25_001] {
+                assert_eq!(frames(before), frames(0));
+            }
+        }
     }
 
     fn drawn(rate: f64, samples: i64, frames: i64) -> Timed {

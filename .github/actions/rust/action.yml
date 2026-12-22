@@ -10,6 +10,27 @@ runs:
       run: rustup show active-toolchain || rustup toolchain install
     # Only main saves: pull requests restore main's cache and do not push it out of the cache limit.
     # The key is the job's id, so each job keeps the crates that its own commands compile.
-    - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+    - id: rust-cache
+      uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       with:
         save-if: ${{ github.ref == 'refs/heads/main' }}
+    # On a new key (a change of Cargo.lock or of a Cargo.toml), rust-cache restores the older cache,
+    # then deletes each crate that was compiled more than a week ago (`cleanTargetDir` of its
+    # restore.ts). Main compiles a dependency only when it changes, so all of them can be that old,
+    # and the job compiles them all again. This step puts them back: Cargo itself finds the crates
+    # that it cannot use. The paths must be those of rust-cache ("Cache Paths" in its log), or the
+    # cache is not found and the step fails. With a new toolchain there is no older cache, so no
+    # target folder and no step.
+    - if: steps.rust-cache.outputs.cache-hit != 'true' && hashFiles('target/CACHEDIR.TAG') != ''
+      uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      with:
+        path: |
+          /home/runner/.cargo/bin
+          /home/runner/.cargo/.crates.toml
+          /home/runner/.cargo/.crates2.json
+          /home/runner/.cargo/registry
+          /home/runner/.cargo/git
+          ${{ github.workspace }}/target
+        key: v0-rust-${{ github.job }}-Linux-x64-
+        restore-keys: v0-rust-${{ github.job }}-Linux-x64-
+        fail-on-cache-miss: true

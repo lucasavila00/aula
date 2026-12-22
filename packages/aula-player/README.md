@@ -23,7 +23,7 @@ The two pages share one code: the same components and the same `createApp` of `s
 | | Player full | Player lite |
 | --- | --- | --- |
 | Where | A site, `aula dev`, the web app of aula-cloud | The card of the tool `show` of aula-cloud in Claude |
-| Page | `index.html` (`src/main.ts`) | `lite-<hash>.html` (`src/main-lite.ts`), at `/aula-npm/<player id>/` of aula-cloud |
+| Page | `index.html` (`src/main.ts`) | `lite-<hash>.html` (`src/main-lite.ts`), at `/aula-npm/<aula version>/` of aula-cloud |
 | Narrator | Each pre-narrator of the video and the live voices of the site | Each pre-narrator of the video. The same Narrator row and "Use initial" choice as the full player |
 | Voice model (the weight file of the default aula voice) | Downloaded when a video uses the narrator's aula voice | Never: `src/narrator/weights.ts` is a dynamic import of `src/main.ts` only. `test/vite.test.ts` checks the chunks of the build |
 | Isolation, service worker, Cache Storage | Yes | None: an opaque origin, the HTTP cache only, settings in memory |

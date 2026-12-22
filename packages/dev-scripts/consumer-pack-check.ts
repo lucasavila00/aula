@@ -172,6 +172,8 @@ function checkShipped(tgz: string): void {
     if (path.endsWith(".wasm")) {
       const bytes = readFileSync(file);
       if (customSections(bytes).includes("name")) throw new Error(`${basename(tgz)}: ${path} has a name section`);
+      // The runtime of phonon-tts, as npm has it: aula does not build it.
+      if (/\/phonon_tts[^/]*\.wasm$/.test(path)) continue;
       const text = bytes.toString("latin1");
       for (const machinePath of ["/home/", ".cargo/registry"]) {
         if (text.includes(machinePath)) throw new Error(`${basename(tgz)}: ${path} has the path ${machinePath}`);

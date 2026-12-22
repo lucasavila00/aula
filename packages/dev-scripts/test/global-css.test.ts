@@ -3,7 +3,7 @@
 // `pnpm install` does not build, and reads the player that its prepare script built.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { mkdtempDisposable } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -60,16 +60,10 @@ test("every app ships the one Tailwind stylesheet byte for byte", { timeout: 180
   const storybookCss = join(STORYBOOK, "aula-app.css");
   same(readFileSync(storybookCss), storybookCss);
 
-  // The homepage, with the fake still that its build asks for.
+  // The homepage.
   await using temp = await mkdtempDisposable(join(tmpdir(), "aula-global-css-"));
-  const posters = join(temp.path, "posters");
-  const stills = join(posters, "en", "watch-then-ask", "stills");
-  mkdirSync(stills, { recursive: true });
-  for (let move = 1; move <= 6; move++) {
-    writeFileSync(join(stills, `L${String(move * 10).padStart(4, "0")}.png`), "still");
-  }
   const site = join(temp.path, "site");
-  run(process.execPath, [HOMEPAGE, site, posters]);
+  run(process.execPath, [HOMEPAGE, site]);
   const home = readFileSync(join(site, "index.html"), "utf8");
   const styles = [...home.matchAll(/<style>([\s\S]*?)<\/style>/g)].map((match) => match[1] ?? "");
   expect(styles).toContain(css.toString("utf8"));

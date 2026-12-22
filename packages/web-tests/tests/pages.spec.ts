@@ -3,8 +3,8 @@ import { join } from "node:path";
 import type { Browser, Page, Request, Route } from "@playwright/test";
 
 import { ASSET_CACHE } from "../../aula-player/src/asset-cache.ts";
-import { chaptersTab, openPlaylist, playlistItems, views, waitForPage } from "../test.ts";
-import { expect, test } from "@playwright/test";
+import { chaptersTab, openPlaylist, playlistItems, test, views, waitForPage } from "../test.ts";
+import { expect } from "@playwright/test";
 import { CATALOG, isSiteWeights } from "../hosts.ts";
 import { playerChunk } from "../site-names.ts";
 import { PAGES_SITE } from "../sites.ts";

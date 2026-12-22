@@ -1,6 +1,5 @@
 // A site in R2: its tar at sites/<id>.tar and its record at sites/<id>.json. The record keeps what
-// the metadata file of its build said (contract 1: the aula, the site, the videos, the page of the
-// lite player), the id of its player (`npm.id`, player-files.ts), and each file
+// the metadata file of its build said (contract 1: the aula, the site, the videos), and each file
 // of the site but `aula-npm/` and `aula-cdn/` with its offset and size in the tar and its content
 // type. The files of a
 // site never change, so readSite keeps the record in memory once it has read it. A file of a site
@@ -26,15 +25,12 @@ export interface StoredVideo extends BuildVideo {
 }
 
 /** What sites/<id>.json keeps: the contract and the aula of its build, what the site lists, its
- * videos, the id of its player (npm/<id>.json) and the path of its lite page in it,
- * and its files. */
+ * videos and its files. The version of aula is the id of the player (player-files.ts). */
 export interface SiteRecord {
   readonly contract: number;
   readonly aula: string;
   readonly site: BuildSite;
   readonly videos: readonly StoredVideo[];
-  readonly player: string;
-  readonly lite: string;
   readonly files: Readonly<Record<string, SiteTarFile>>;
 }
 

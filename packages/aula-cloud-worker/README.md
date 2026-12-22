@@ -23,8 +23,8 @@ The Cloudflare Worker of aula-cloud, as TypeScript with the Workers types. It is
 | `src/upload.ts` | The store of the site that `aula build` writes in a pipeline: one multipart upload of its tar into R2 and the checks of the site. The id of a site comes from the id of its pipeline (`siteId`). |
 | `src/r2.ts` | The put options of every R2 write (`ifAbsent`, `If-None-Match: *`): R2 is immutable (ADR 33). |
 | `src/tar.ts` | Reads a tar stream one file at a time, with the offset of each file's data in the archive. |
-| `src/site.ts` | The record of a site in R2 (`sites/<id>.json`: what the metadata file said, the player id and the index of the files): `readSite`, `fileBody` (a ranged get of `sites/<id>.tar`) and `byteRange`. |
-| `src/player-files.ts`, `src/mime.ts` | The players of the sites (`aula-npm/`), one copy of each file in R2 (`npm/blobs/<sha256>`, `npm/<player id>.json`), and the content type of each stored file. |
+| `src/site.ts` | The record of a site in R2 (`sites/<id>.json`: what the metadata file said and the index of the files): `readSite`, `fileBody` (a ranged get of `sites/<id>.tar`) and `byteRange`. |
+| `src/player-files.ts`, `src/mime.ts` | The players of the sites (`aula-npm/`), one for each aula version (`npm/<version>/<path>`, and the record `npm/<version>.json`), which the Worker gets from npm, and the content type of each stored file. |
 | `src/hosted.ts` | The mirror of aula's CDN at `cdn/<key>`: a file that R2 does not have comes from `<origin>/aula-cdn/<key>` of aula's CDN (`hosted-origin` of the cloud component), with its full SHA-256 checked, and a build mirrors each row of `cdn` of its metadata file. |
 | `src/repos.ts` | The repositories in Artifacts: their names, `remote` (a plain git URL and a write token that records its person's email in the KV `OAUTH_KV` for one hour, and a clone command that sets `user.name` and `user.email`), and the git of `publish`, `Close` and the guard (`pushRefs`, `historyOf`, `descends`, `tokenEmail`). |
 | `src/cache-control.ts` | The `Cache-Control` of each answer (ADR 44): a file from its path, and `no-cache` for each answer with no header. |

@@ -139,10 +139,9 @@
   --animate-ring: spin 0.9s linear infinite;
   --animate-making: making 0.8s linear infinite;
 
-  /* The fonts of the page, the app, the site and the code. */
+  /* The fonts of the page, the app and the code. */
   --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-app: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-site: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   --font-code: ui-monospace, SFMono-Regular, Menlo, monospace;
 
   /* Kumo takes aula's colours (ADR 37): its core tokens are the page tokens, so the cloud app and
