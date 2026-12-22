@@ -1,0 +1,50 @@
+//! The git server of aula-cloud: git's smart HTTP for `/git/<repository>.git`, the rules of a
+//! push, Publish and Close. Its contract is `docs/contracts/git.md`.
+//!
+//! It is a separate crate because it is only git. It has no database, no sign-in and no builds: the
+//! server that uses it says who a token is and what to do after a push (`Host`).
+//!
+//! It runs the program `/usr/bin/git`, with a clean environment and no configuration of the machine
+//! or the user. It never searches `PATH`. A repository is one bare repository in the folder of
+//! `Repositories`.
+//!
+//! # What the server that uses it does
+//!
+//! 1. Its `main` calls `pre_receive` first. Git starts the same program again as the `pre-receive`
+//!    hook of a push, and this call is then the whole program.
+//! 2. It merges `router` in its own router.
+//! 3. It calls `Repositories::publish` and `Repositories::close` where a thread can block
+//!    (`tokio::task::spawn_blocking`). One process serves the folder: a lock in the process gives
+//!    each publish its turn.
+//!
+//! ```no_run
+//! use std::process::ExitCode;
+//!
+//! fn main() -> ExitCode {
+//!     if let Some(code) = aula_git_server::pre_receive() {
+//!         return code;
+//!     }
+//!     // Start the server.
+//!     ExitCode::SUCCESS
+//! }
+//! ```
+//!
+//! # How a push is refused
+//!
+//! The hook checks the push while git keeps its new objects apart, so a refused push leaves nothing.
+//! Git's own answer to a refusal is only `pre-receive hook declined`. The hook writes the reason in a
+//! file of the request, and the server puts it in the answer, next to the name of the ref.
+
+mod git;
+mod hook;
+mod http;
+mod ids;
+mod pkt;
+mod publish;
+mod repositories;
+
+pub use hook::pre_receive;
+pub use http::{Access, Host, Permission, Push, router};
+pub use ids::{CommitId, RepositoryId};
+pub use publish::{Publish, Published};
+pub use repositories::{Error, Repositories};
