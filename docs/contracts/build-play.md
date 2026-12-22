@@ -57,6 +57,32 @@ Use the site and thumbnails only after exit code `0` and a valid `built` result.
 
 In the snapshot, the `head` of a video and the `fingerprint` of each of its chapters change when the video changes: what it shows, what it says, its captions, its notice and its music. Two builds with the same version of aula, the same `head` and the same list of fingerprints give the same MP4 for the narrator of the theme.
 
+### The program
+
+The package.json of `@beff/aula-cli` says how the version runs. The host reads it from `node_modules/@beff/aula-cli/package.json` after it installs the dependencies.
+
+| `aulaProgram` | What the version needs |
+| --- | --- |
+| There | The `aula` command of the package runs the native program `aula-<version>`, which must be on `PATH`. |
+| Not there | Nothing more: the package has the whole CLI. |
+
+```ts
+/** The field aulaProgram of package.json. */
+interface AulaProgram {
+  /** The commit of the build of the program. `aula-<version> --commit` prints it. The package refuses a program of another commit. */
+  commit: string;
+}
+```
+
+The program is in the release `v<version>` of aula on GitHub: `https://github.com/lucasavila00/aula/releases/download/v<version>/<file>`. `<version>` must be exactly `x.y.z`, with an optional prerelease.
+
+| File | What it is |
+| --- | --- |
+| `aula-<version>-<system>-<processor>.tar.gz` | An archive with one file: `aula-<version>`. The system is `linux` or `macos`. The processor is `x64` or `arm64`. |
+| `SHA256SUMS` | One line for each archive: its SHA-256 in lowercase hexadecimal, two spaces and its name. |
+
+The host checks the SHA-256 of the archive before it uses the program. A build fails when a file is not there or has another SHA-256.
+
 ### The narration step
 
 The CLI gives the host the cue keys of each video in `BuildBuilt.cues`. The host pairs each key with the voice ID of each pre-narrator of that video.

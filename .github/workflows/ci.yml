@@ -356,10 +356,7 @@ jobs:
       # lint step failed.
       - name: Pack the npm packages and check the tarballs
         if: ${{ !cancelled() && needs.changes.outputs.pack == 'true' }}
-        run: |
-          mkdir "$RUNNER_TEMP/bin"
-          ln -s "$PWD/target/aula" "$RUNNER_TEMP/bin/aula-$(target/aula --version)"
-          PATH="$RUNNER_TEMP/bin:$PATH" bash packages/dev-scripts/pack-check.sh "$RUNNER_TEMP/pack"
+        run: bash packages/dev-scripts/pack-check.sh "$RUNNER_TEMP/pack"
         timeout-minutes: 6
 
   # The web player in Chromium, Firefox and WebKit (the engine of Safari). Chromium runs every

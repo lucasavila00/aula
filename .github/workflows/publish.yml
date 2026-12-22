@@ -45,15 +45,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: ./.github/actions/setup
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          name: program-linux-x64
-          path: ${{ runner.temp }}/program
-      - name: Put the program on the PATH
-        run: |
-          mkdir "$RUNNER_TEMP/bin"
-          tar -xzf "$RUNNER_TEMP/program/aula-${GITHUB_REF_NAME#v}-linux-x64.tar.gz" -C "$RUNNER_TEMP/bin"
-          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - uses: ./.github/actions/program
       - name: Pack the npm packages and check the tarballs
         run: bash packages/dev-scripts/pack-check.sh "$RUNNER_TEMP/packages"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

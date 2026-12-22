@@ -6,6 +6,7 @@ import { copyFileSync, rmSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { PROGRAM } from "../aula-cli/scripts/program-file.ts";
 import { cargoEnv } from "../aula-engine/scripts/cargo-env.ts";
 import { PROGRAM_TARGET, TARGET_ARGS } from "./program-target.ts";
 
@@ -24,7 +25,6 @@ for (const [command, args] of [
   if (error != null) throw error;
   if (status !== 0) process.exit(status ?? 1);
 }
-const program = path.join(root, "target/aula");
 // A new file: the old one can be running.
-rmSync(program, { force: true });
-copyFileSync(path.join(root, "target", PROGRAM_TARGET ?? "", "release/aula"), program);
+rmSync(PROGRAM, { force: true });
+copyFileSync(path.join(root, "target", PROGRAM_TARGET ?? "", "release/aula"), PROGRAM);

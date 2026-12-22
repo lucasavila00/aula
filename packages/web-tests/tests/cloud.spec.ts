@@ -27,6 +27,7 @@ import {
   appToken,
   CLIENT_SECRET,
   wranglerDev,
+  BAD_PROGRAM,
 } from "../cloud-setup.ts";
 import { wrongHashes } from "../../aula-cli/test/fixtures/hashed-names.ts";
 import { AULA } from "../../aula-cli/test/program.ts";
@@ -636,7 +637,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
   });
   // `wrangler dev` starts while the test publishes the packed aula and CLI on the fake npm registry and
   // makes the repositories.
-  const devStart = wranglerDev(app, "wrangler-dev.log", cloud.host.url, cloud.npm.url);
+  const devStart = wranglerDev(app, "wrangler-dev.log", cloud.host.url, cloud.npm.url, cloud.releases.url);
   await using _stopped = {
     [Symbol.asyncDispose]: async () => {
       await (await devStart)[Symbol.asyncDispose]();
@@ -1138,10 +1139,11 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     for (const path of hostedPathsOfVoice("phonon/zoey")) cloud.host.corrupt.add(path);
     await branch("zoey", base, () => edit("aula.json", '"phonon/maeve"', '"phonon/zoey"'));
     // Code of the repository changes the player files of its site, or says that its aula has another
-    // version: one that npm does not have, or one that is not a version.
+    // version: one with no release, one whose program has other bytes, or one that is not a version.
     for (const [name, script] of [
       ["own-player", OWN_PLAYER_INSTALL],
       ["no-version", versionInstall("99.0.0")],
+      ["bad-program", versionInstall(BAD_PROGRAM)],
       ["bad-version", versionInstall("../x")],
     ] as const) {
       await branch(name, base, async () => {
@@ -1232,7 +1234,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       expect(line.split("\n")[0]).toMatch(/: building(: [a-zA-Z: ]+(, \d+\/\d+ cues)?, \d+ s)?$/);
     // After the build, the time of each step, from the push to the store of the site.
     const times =
-      /^ {4}wait \d+ s · Container start \d+ s · git checkout \d+ s · npm ci \d+ s · aula check \d+ s · aula build \d+ s · hosted files \d+ s · store \d+ s · narration \d+ s \(total \d+ s\)$/;
+      /^ {4}wait \d+ s · Container start \d+ s · git checkout \d+ s · npm ci \d+ s · aula program \d+ s · aula check \d+ s · aula build \d+ s · hosted files \d+ s · store \d+ s · narration \d+ s \(total \d+ s\)$/;
     const changes = /^ {4}changes \d+ videos?, \d+ chapters? · base none$/;
     for (const name of ["maria/two-columns", "bob/columns", "carol/columns"]) {
       const [line, changesLine, steps, draftPage] = (await listed("finance", name)).split("\n");
@@ -1306,14 +1308,25 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(await local.r2Has(`cdn/${wrong?.[1] ?? ""}`)).toBe(false);
     expect(zoey).not.toContain(`${APP}/r/`);
     const noVersion = await listed("finance", "no-version");
-    expect(noVersion).toContain("the player failed");
-    expect(noVersion).toContain("npm has no @beff/aula-cli@99.0.0");
+    expect(noVersion).toContain("aula 99.0.0 has no program: https://github.com/lucasavila00/aula/releases/download/");
     expect(noVersion).not.toContain(`${APP}/r/`);
+    const badProgram = await listed("finance", "bad-program");
+    expect(badProgram).toContain(
+      `aula-${BAD_PROGRAM}-linux-x64.tar.gz of the release of aula ${BAD_PROGRAM} does not have its SHA-256`,
+    );
+    expect(badProgram).not.toContain(`${APP}/r/`);
     expect(await local.r2Has("npm/99.0.0.json")).toBe(false);
     const badVersion = await listed("finance", "bad-version");
     expect(badVersion).toContain("the version of the installed @beff/aula-cli is not x.y.z");
     expect(badVersion).not.toContain("aula build failed");
-    expect(cloud.npm.requests.filter((one) => one.includes(".."))).toEqual([]);
+    expect([...cloud.npm.requests, ...cloud.releases.requests].filter((one) => one.includes(".."))).toEqual([]);
+    // An aula whose package has the whole CLI needs no program: the build asks for none.
+    for (const row of CONTRACT_ROWS) {
+      expect(
+        cloud.releases.requests.filter((one) => one.includes(`/v${row}/`)),
+        row,
+      ).toEqual([]);
+    }
     // Each file of the player is the file of npm's package, also in the site of the repository that changed
     // them.
     const ownPlayer = await frameUrlOf(preview("own-player", "two-columns"), session);
@@ -2175,7 +2188,9 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await expect(page.getByText("failed", { exact: true }).first()).toBeVisible();
     await expect(page.locator("dl").getByText("aula build", { exact: true })).toBeVisible();
     await expect(page.locator("pre")).toContainText("a broken chapter");
-    await expect(page.getByRole("region", { name: "Steps" })).toContainText(/npm ci\s*\d+ s\s*aula check\s*\d+ s/);
+    await expect(page.getByRole("region", { name: "Steps" })).toContainText(
+      /npm ci\s*\d+ s\s*aula program\s*\d+ s\s*aula check\s*\d+ s/,
+    );
     await expect(page.locator("dl").getByRole("link", { name: "finance", exact: true })).toHaveAttribute(
       "href",
       "/projects/finance",

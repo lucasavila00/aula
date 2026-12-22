@@ -1,7 +1,8 @@
 name: Get the aula program
 description: >
   `target/aula` of this commit for this system, from the workflow program.yml that the run called. It is
-  the program of a release, unpacked.
+  the program of a release, unpacked. PATH gets it as `aula-<version>`, for the `aula` command of the npm
+  package.
 
 runs:
   using: composite
@@ -16,6 +17,8 @@ runs:
         path: ${{ runner.temp }}/program
     - shell: bash
       run: |
-        mkdir -p target
+        mkdir -p target "$RUNNER_TEMP/bin"
         tar -xzOf "$RUNNER_TEMP"/program/*.tar.gz > target/aula
         chmod +x target/aula
+        ln -s "$PWD/target/aula" "$RUNNER_TEMP/bin/aula-$(target/aula --version)"
+        echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"

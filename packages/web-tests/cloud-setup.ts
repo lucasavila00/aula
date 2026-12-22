@@ -1,7 +1,8 @@
 // What the test of aula-cloud (tests/cloud.spec.ts) uses: a real Keycloak in Docker (the realm of
 // keycloak/), an install of the packed @beff/aula-cloud as a company has it (a copy of example/
 // of the package, `npm install`, `npx aula-cloud wrangler`), `wrangler dev` (cloud-dev.ts) with the local URLs in .dev.vars (Wrangler, with
-// its Containers in Docker), a fake of aula's CDN and a fake npm registry that has the packed aula, the sign-in of an MCP client at the OAuth server of the app, and the
+// its Containers in Docker), a fake of aula's CDN, a fake npm registry that has the packed aula, a fake GitHub that has the release of its
+// program, the sign-in of an MCP client at the OAuth server of the app, and the
 // calls of the MCP server.
 //
 // The ports are fixed: the realm puts the app's URL in the audience of its tokens, and
@@ -12,7 +13,7 @@ import { execFileSync, spawn, type SpawnOptions } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { once } from "node:events";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { cp, mkdtempDisposable, readFile, rename, writeFile } from "node:fs/promises";
+import { copyFile, cp, mkdtempDisposable, readFile, rename, writeFile } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
@@ -20,6 +21,8 @@ import process from "node:process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { type BrowserContext, expect, test as base } from "@playwright/test";
+
+import { AULA } from "../aula-cli/test/program.ts";
 
 export const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const REALMS = fileURLToPath(new URL("keycloak", import.meta.url));
@@ -96,12 +99,12 @@ const run = (command: string, args: string[], cwd: string) =>
 const WRANGLER_ENV = { ...process.env, WRANGLER_SEND_METRICS: "false", CI: "true" };
 
 /** Runs `wrangler dev` in the install `app` (cloud-dev.ts), with `host` (the fake aula host) as the
- * origin of aula's hosted files, and `npm` as npm's registry. Its output goes to `log` of the test's results (with the logs of the Worker
+ * origin of aula's hosted files, `npm` as npm's registry and `github` as GitHub. Its output goes to `log` of the test's results (with the logs of the Worker
  * and of the builds). */
-export async function wranglerDev(app: string, log: string, host: string, npm: string) {
+export async function wranglerDev(app: string, log: string, host: string, npm: string, github: string) {
   const dev = await started(
     process.execPath,
-    [fileURLToPath(new URL("cloud-dev.ts", import.meta.url)), app, host, npm],
+    [fileURLToPath(new URL("cloud-dev.ts", import.meta.url)), app, host, npm, github],
     { cwd: app, env: WRANGLER_ENV },
     "The cloud Worker is ready",
     () => undefined,
@@ -304,6 +307,51 @@ async function fakeNpm(): Promise<{ npm: FakeNpm; [Symbol.asyncDispose]: () => P
   return { npm: { url, requests, publish }, [Symbol.asyncDispose]: close };
 }
 
+/** The releases of aula on GitHub, for the cloud tests: the program of this checkout at its version, and
+ * a release `BAD_PROGRAM` whose program does not have its SHA-256. */
+export interface FakeReleases {
+  readonly url: string;
+  /** The paths requested, in order. */
+  readonly requests: string[];
+}
+
+/** A version of aula that npm does not have, and whose program has other bytes than its release says. */
+export const BAD_PROGRAM = "99.0.1";
+
+/** The archive of the program of aula `version`. */
+const archiveOf = (version: string): string => `aula-${version}-linux-x64.tar.gz`;
+
+/** Starts the fake GitHub at a free local port, with the program of the checkout in `folder`. */
+async function fakeReleases(
+  folder: string,
+): Promise<{ releases: FakeReleases; [Symbol.asyncDispose]: () => Promise<void> }> {
+  const { version }: { version: string } = JSON.parse(
+    await readFile(join(ROOT, "packages/aula-cli/package.json"), "utf8"),
+  );
+  const program = `aula-${version}`;
+  await copyFile(AULA, join(folder, program));
+  await runAsync("tar", ["-czf", `${program}.tar.gz`, program], folder);
+  const archive = await readFile(join(folder, `${program}.tar.gz`));
+  const sha256 = createHash("sha256").update(archive).digest("hex");
+  const releases = "/lucasavila00/aula/releases/download";
+  const files = new Map<string, string | Uint8Array>([
+    [`${releases}/v${version}/SHA256SUMS`, `${sha256}  ${archiveOf(version)}\n`],
+    [`${releases}/v${version}/${archiveOf(version)}`, archive],
+    [`${releases}/v${BAD_PROGRAM}/SHA256SUMS`, `${sha256}  ${archiveOf(BAD_PROGRAM)}\n`],
+    [`${releases}/v${BAD_PROGRAM}/${archiveOf(BAD_PROGRAM)}`, "other bytes"],
+  ]);
+  const requests: string[] = [];
+  const server = createServer((request, response) => {
+    const path = request.url ?? "";
+    requests.push(path);
+    const found = files.get(path);
+    response.writeHead(found == null ? 404 : 200);
+    response.end(found);
+  });
+  const { url, [Symbol.asyncDispose]: close } = await listening(server);
+  return { releases: { url, requests }, [Symbol.asyncDispose]: close };
+}
+
 /** Runs `command` in `cwd` to its end, with its output in the test's. */
 function runAsync(command: string, args: string[], cwd: string): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -393,10 +441,18 @@ async function pack(folder: string): Promise<Packed> {
 }
 
 /** The test of aula-cloud, with the fixture `cloud` of its worker: the packed packages, the fake
- * aula host, the fake npm registry, and Keycloak, which starts while they are packed. Both stop when the worker stops. */
+ * aula host, the fake npm registry, the fake releases, and Keycloak, which starts while they are packed. Both stop when the worker stops. */
 export const test = base.extend<
   object,
-  { cloud: { packed: Packed; issuer: Promise<{ output: string }>; host: FakeHost; npm: FakeNpm } }
+  {
+    cloud: {
+      packed: Packed;
+      issuer: Promise<{ output: string }>;
+      host: FakeHost;
+      npm: FakeNpm;
+      releases: FakeReleases;
+    };
+  }
 >({
   cloud: [
     // oxlint-disable-next-line no-empty-pattern -- Playwright reads the fixtures that a fixture uses from this pattern
@@ -407,7 +463,8 @@ export const test = base.extend<
       const packed = await pack(folder.path);
       await using fake = await fakeHost();
       await using registry = await fakeNpm();
-      await use({ packed, issuer, host: fake.host, npm: registry.npm });
+      await using github = await fakeReleases(folder.path);
+      await use({ packed, issuer, host: fake.host, npm: registry.npm, releases: github.releases });
     },
     { scope: "worker", timeout: 300_000 },
   ],
