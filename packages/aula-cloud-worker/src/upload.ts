@@ -14,7 +14,7 @@ import { settings } from "./env.ts";
 import { contentType } from "./mime.ts";
 import { concat } from "./pkt.ts";
 import { ifAbsent } from "./r2.ts";
-import { readSite, type SiteRecord, type SiteTarFile, type SiteVideo } from "./site.ts";
+import { readSite, type SiteRecord, type SiteTarFile, type StoredVideo } from "./site.ts";
 import { readTar, Refusal } from "./tar.ts";
 
 /** The parts of one multipart upload: the subset of R2MultipartUpload that a site tar uses. */
@@ -59,7 +59,7 @@ export interface StoredSite {
 }
 
 /** What the metadata file of a build said, with the name of the thumbnail of each video in R2. */
-export type SiteBuild = Omit<BuildBuilt, "videos"> & { readonly videos: readonly SiteVideo[] };
+export type SiteBuild = Omit<BuildBuilt, "videos"> & { readonly videos: readonly StoredVideo[] };
 
 /** The site `id` when R2 has its record: a pipeline whose site R2 has stores no new site (ADR 33). */
 export async function keptSite(

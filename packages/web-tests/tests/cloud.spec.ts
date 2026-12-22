@@ -2556,6 +2556,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
   await test.step("Publish in the web app requires a new review after main moves, and the version page shows what it changed", async () => {
     const original = commits["bob/columns"] ?? "";
     const previous = main();
+    await page.goto(`${APP}/projects/finance/drafts/bob/columns`);
     // The top bar of a draft shows the name of the project. The name of the draft is the subject of
     // its first commit. Rename it in the menu of the top bar, with the dialog that renames a project.
     const draftBar = page.locator(".aula-top-bar");

@@ -21,7 +21,7 @@ export interface SiteTarFile {
 
 /** A video of a site: what the metadata file said, with the name of its thumbnail in R2
  * (`<video>-<hash>.png`) in place of the path in the Container. */
-export interface SiteVideo extends BuildVideo {
+export interface StoredVideo extends BuildVideo {
   readonly thumbnail: string;
 }
 
@@ -32,7 +32,7 @@ export interface SiteRecord {
   readonly contract: number;
   readonly aula: string;
   readonly site: BuildSite;
-  readonly videos: readonly SiteVideo[];
+  readonly videos: readonly StoredVideo[];
   readonly player: string;
   readonly lite: string;
   readonly files: Readonly<Record<string, SiteTarFile>>;

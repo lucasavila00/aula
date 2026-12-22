@@ -3,6 +3,9 @@
   "private": true,
   "type": "module",
   "description": "The fixtures and test fixtures of aula: index.ts lists every video. The kit is its own package, in ../examples/example-kit.",
+  "exports": {
+    "./bank-funding-and-solvency": "./bank-funding-and-solvency/index.ts"
+  },
   "scripts": {
     "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo"
   },

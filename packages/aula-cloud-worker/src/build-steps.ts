@@ -4,7 +4,7 @@
 import type { BuildVideo } from "aula-cloud-core";
 
 import { hex } from "./hosted.ts";
-import type { SiteVideo } from "./site.ts";
+import type { StoredVideo } from "./site.ts";
 
 /** The folder in the Container where `aula build --thumbnails` writes each PNG. */
 export const THUMBNAILS = "/tmp/aula-thumbnails";
@@ -34,11 +34,11 @@ export async function readVideoThumbnails(
 ): Promise<
   | { readonly refused: string }
   | {
-      readonly videos: readonly SiteVideo[];
+      readonly videos: readonly StoredVideo[];
       readonly files: readonly { readonly name: string; readonly png: Uint8Array }[];
     }
 > {
-  const named: SiteVideo[] = [];
+  const named: StoredVideo[] = [];
   const files: { name: string; png: Uint8Array }[] = [];
   for (const video of videos) {
     if (video.thumbnail == null || video.thumbnail === "") {
