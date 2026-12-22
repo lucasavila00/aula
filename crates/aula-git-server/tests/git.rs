@@ -1,0 +1,895 @@
+//! The contract `docs/contracts/git.md`, with the real git client over HTTP.
+//!
+//! This program is the server and also its `pre-receive` hook, as the server of aula-cloud is.
+
+use std::collections::BTreeSet;
+use std::fs;
+use std::io::{Read as _, Write as _};
+use std::net::TcpStream;
+use std::path::{Path, PathBuf};
+use std::process::{Command, ExitCode};
+use std::sync::{Arc, Barrier, Condvar, Mutex};
+use std::thread;
+use std::time::Duration;
+
+use aula_git_server::{
+    Access, CommitId, Host, Permission, Publish, Published, Push, Repositories, RepositoryId,
+    router,
+};
+use libtest_mimic::{Arguments, Trial};
+use tempfile::TempDir;
+use tokio::runtime::Runtime;
+use url::Url;
+
+const ANA: &str = "ana@acme.com";
+const BOB: &str = "bob@acme.com";
+const MAIN: &str = "refs/heads/main";
+
+fn main() -> ExitCode {
+    if let Some(code) = aula_git_server::pre_receive() {
+        return code;
+    }
+    let tests: &[(&str, fn())] = &[
+        ("clone_fetch_and_push", clone_fetch_and_push),
+        ("a_large_push", a_large_push),
+        ("a_push_to_main_is_refused", a_push_to_main_is_refused),
+        ("only_one_branch_moves", only_one_branch_moves),
+        ("a_draft_only_grows", a_draft_only_grows),
+        ("the_committer_is_the_person", the_committer_is_the_person),
+        ("a_draft_is_a_commit", a_draft_is_a_commit),
+        ("tokens", tokens),
+        ("bad_urls", bad_urls),
+        ("a_push_with_no_side_band", a_push_with_no_side_band),
+        ("the_client_goes_away", the_client_goes_away),
+        ("two_pushes_at_the_same_time", two_pushes_at_the_same_time),
+        ("publish_makes_versions", publish_makes_versions),
+        ("publish_refusals", publish_refusals),
+        ("publish_after_a_merge_by_hand", publish_after_a_merge_by_hand),
+        ("two_publishes_at_the_same_time", two_publishes_at_the_same_time),
+        ("close_archives_a_draft", close_archives_a_draft),
+    ];
+    let trials = tests
+        .iter()
+        .map(|&(name, test)| {
+            Trial::test(name, move || {
+                test();
+                Ok(())
+            })
+        })
+        .collect();
+    libtest_mimic::run(&Arguments::from_args(), trials).exit_code()
+}
+
+/// What the server asked and told.
+#[derive(Default)]
+struct Pushes {
+    /// The number of requests that asked who has a token.
+    asked: Mutex<usize>,
+    asks: Condvar,
+    /// The pushes that moved a draft.
+    all: Mutex<Vec<Push>>,
+    added: Condvar,
+}
+
+/// The people of the tests: a token is the name of its person.
+struct People(Arc<Pushes>);
+
+impl Host for People {
+    async fn access(&self, repository: &RepositoryId, token: &str) -> Access {
+        *self.0.asked.lock().unwrap() += 1;
+        self.0.asks.notify_all();
+        let (email, permission) = match token {
+            _ if repository.as_str() == "old" => return Access::Archived,
+            "ana" => (ANA, Permission::Write),
+            "bob" => (BOB, Permission::Write),
+            "reader" => (ANA, Permission::Read),
+            _ => return Access::Expired,
+        };
+        Access::Granted { email: email.to_owned(), permission }
+    }
+
+    async fn pushed(&self, push: Push) {
+        self.0.all.lock().unwrap().push(push);
+        self.0.added.notify_all();
+    }
+}
+
+/// A server with the repository `finance`, and a folder for the clones.
+struct Site {
+    temp: TempDir,
+    app: String,
+    repositories: Repositories,
+    pushes: Arc<Pushes>,
+    _runtime: Runtime,
+}
+
+fn finance() -> RepositoryId {
+    RepositoryId::parse("finance").unwrap()
+}
+
+impl Site {
+    fn new() -> Self {
+        let temp = TempDir::new().unwrap();
+        let folder = temp.path().join("repositories");
+        fs::create_dir(&folder).unwrap();
+        let runtime = tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(2)
+            .enable_all()
+            .build()
+            .unwrap();
+        let listener = runtime.block_on(tokio::net::TcpListener::bind("127.0.0.1:0")).unwrap();
+        let app = format!("http://{}", listener.local_addr().unwrap());
+        let repositories = Repositories::open(&folder, Url::parse(&app).unwrap()).unwrap();
+        repositories.create(&finance()).unwrap();
+        let pushes = Arc::default();
+        let router = router(repositories.clone(), People(Arc::clone(&pushes))).unwrap();
+        runtime.spawn(async move { axum::serve(listener, router).await });
+        Self { temp, app, repositories, pushes, _runtime: runtime }
+    }
+
+    fn bare(&self) -> PathBuf {
+        self.temp.path().join("repositories/finance.git")
+    }
+
+    /// A clone of `finance` with the token and the email of a person.
+    fn clone(&self, folder: &str, person: &str) -> Checkout {
+        let clone = Checkout(self.temp.path().join(folder));
+        let output = git(self.temp.path())
+            .args(["clone", "-q"])
+            .args(["-c", &format!("{}={}", self.header(), bearer(person))])
+            .args(["-c", &format!("user.name={person}")])
+            // `git fsck` of a clone fails when the maintenance packs its objects at the same time.
+            .args(["-c", "maintenance.auto=false"])
+            .args(["-c", &format!("user.email={person}@acme.com")])
+            .arg(format!("{}/git/finance.git", self.app))
+            .arg(&clone.0)
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{output:?}");
+        clone
+    }
+
+    fn header(&self) -> String {
+        format!("http.{}/git/.extraHeader", self.app)
+    }
+
+    /// The commit of a ref on the server.
+    fn at(&self, reference: &str) -> Option<String> {
+        let (ok, output) = run(git(&self.bare()).args(["rev-parse", "--verify", "-q", reference]));
+        ok.then(|| output.trim().to_owned())
+    }
+
+    /// Each ref and each object of the repository on the server, and each folder where git keeps the
+    /// objects of a push apart. The maintenance that git starts after a push packs the objects and has
+    /// its own files at any time: they are not here.
+    fn state(&self) -> (String, BTreeSet<String>) {
+        let server = Checkout(self.bare());
+        let refs = server.git(&["for-each-ref"]);
+        let objects =
+            server.git(&["cat-file", "--batch-all-objects", "--batch-check=%(objectname)"]);
+        let apart = fs::read_dir(self.bare().join("objects"))
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+            .filter(|name| name.starts_with("tmp_objdir-"));
+        (refs, objects.lines().map(str::to_owned).chain(apart).collect())
+    }
+
+    /// Runs a push that must fail with `message`, and checks that nothing stays on the server.
+    fn refused(&self, clone: &Checkout, args: &[&str], message: &str) {
+        let before = self.state();
+        let events = self.pushes.all.lock().unwrap().len();
+        let (ok, output) = clone.try_git(&[&["push", "origin"], args].concat());
+        assert!(!ok, "git push {args:?} passed");
+        assert!(output.contains(message), "{output}\ndoes not have\n{message}");
+        assert_eq!(self.state(), before, "git push {args:?} left something");
+        assert_eq!(self.pushes.all.lock().unwrap().len(), events);
+    }
+
+    fn publish(&self, draft: &str, commit: &str, base: Option<&str>) -> Result<Published, String> {
+        let base = base.map(id);
+        self.repositories
+            .publish(
+                &finance(),
+                &Publish {
+                    draft,
+                    commit: &id(commit),
+                    base: base.as_ref(),
+                    title: "Two\ncolumns",
+                    published_by: ANA,
+                    aula: "0.48.0",
+                },
+            )
+            .map_err(|error| error.to_string())
+    }
+
+    fn close(&self, draft: &str, commit: &str) -> Result<(), String> {
+        self.repositories.close(&finance(), draft, &id(commit)).map_err(|error| error.to_string())
+    }
+
+    /// The archive refs of a draft that start with `kind`.
+    fn archives(&self, draft: &str, kind: &str) -> Vec<String> {
+        let start = format!("refs/archive/{draft}/{kind}-");
+        let (_, refs) = run(git(&self.bare()).args(["for-each-ref", "--format=%(refname)"]));
+        refs.lines().filter(|name| name.starts_with(&start)).map(str::to_owned).collect()
+    }
+}
+
+fn id(commit: &str) -> CommitId {
+    CommitId::parse(commit).unwrap()
+}
+
+fn bearer(token: &str) -> String {
+    format!("Authorization: Bearer {token}")
+}
+
+/// Git with no configuration of the machine.
+fn git(folder: &Path) -> Command {
+    let mut command = Command::new("/usr/bin/git");
+    command
+        .current_dir(folder)
+        .env_clear()
+        .env("GIT_CONFIG_NOSYSTEM", "1")
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .env("GIT_TERMINAL_PROMPT", "0");
+    command
+}
+
+/// Whether the command passed, and all of its output.
+fn run(command: &mut Command) -> (bool, String) {
+    let output = command.output().unwrap();
+    let text = [output.stdout, output.stderr].concat();
+    (output.status.success(), String::from_utf8_lossy(&text).into_owned())
+}
+
+struct Checkout(PathBuf);
+
+impl Checkout {
+    fn try_git(&self, args: &[&str]) -> (bool, String) {
+        run(git(&self.0).args(args))
+    }
+
+    /// A git command that must pass: its output.
+    fn git(&self, args: &[&str]) -> String {
+        let (ok, output) = self.try_git(args);
+        assert!(ok, "git {args:?}\n{output}");
+        output.trim().to_owned()
+    }
+
+    /// Commits a new text in `file`, and gives the commit.
+    fn commit(&self, file: &str, message: &str) -> String {
+        fs::write(self.0.join(file), message).unwrap();
+        self.git(&["add", "."]);
+        self.git(&["commit", "-q", "-m", message]);
+        self.git(&["rev-parse", "HEAD"])
+    }
+
+    /// A new draft from `start` with one commit, pushed.
+    fn draft(&self, name: &str, start: &[&str]) -> String {
+        self.git(&[&["switch", "-q", "-c", name], start].concat());
+        let commit = self.commit(&format!("{}.txt", name.replace('/', "-")), name);
+        self.git(&["push", "-q", "origin", name]);
+        commit
+    }
+}
+
+fn clone_fetch_and_push() {
+    let site = Site::new();
+    let ana = site.clone("ana", "ana");
+    let first = ana.draft("ana/columns", &[]);
+    let second = ana.commit("more.txt", "more");
+    ana.git(&["push", "-q", "origin", "ana/columns"]);
+    assert_eq!(site.at("refs/heads/ana/columns"), Some(second.clone()));
+    let moved = |old: Option<&str>, new: &str| Push {
+        repository: finance(),
+        reference: "refs/heads/ana/columns".to_owned(),
+        old: old.map(id),
+        new: id(new),
+        by: ANA.to_owned(),
+    };
+    assert_eq!(
+        *site.pushes.all.lock().unwrap(),
+        [moved(None, &first), moved(Some(&first), &second)]
+    );
+    // A push with nothing new moves nothing.
+    ana.git(&["push", "-q", "origin", "ana/columns"]);
+    assert_eq!(site.pushes.all.lock().unwrap().len(), 2);
+
+    let bob = site.clone("bob", "bob");
+    bob.git(&["switch", "-q", "ana/columns"]);
+    assert_eq!(bob.git(&["rev-parse", "HEAD"]), second);
+    let third = ana.commit("third.txt", "third");
+    ana.git(&["push", "-q", "origin", "ana/columns"]);
+    // A fetch with each version of the protocol.
+    for version in ["0", "1", "2"] {
+        let protocol = format!("protocol.version={version}");
+        bob.git(&["-c", &protocol, "fetch", "-q", "origin"]);
+        assert_eq!(bob.git(&["rev-parse", "origin/ana/columns"]), third);
+        bob.git(&["update-ref", "refs/remotes/origin/ana/columns", &second]);
+    }
+    // The commits of another person that the repository has are not new.
+    bob.git(&["fetch", "-q", "origin"]);
+    let onward = bob.draft("bob/columns", &["origin/ana/columns"]);
+    assert_eq!(site.at("refs/heads/bob/columns"), Some(onward));
+    // A fetch of many commits has a gzip body.
+    for number in 0..40 {
+        let commit = bob.commit("many.txt", &format!("many {number}"));
+        bob.git(&["push", "-q", "origin", "HEAD:refs/heads/many"]);
+        let copy = format!("refs/heads/many-{number}");
+        Checkout(site.bare()).git(&["update-ref", &copy, &commit]);
+    }
+    let (ok, trace) = run(git(&ana.0).args(["fetch", "-q", "origin"]).env("GIT_CURL_VERBOSE", "1"));
+    assert!(ok && trace.contains("Content-Encoding: gzip"), "{trace}");
+    assert_eq!(ana.git(&["rev-parse", "origin/many-39"]), bob.git(&["rev-parse", "HEAD"]));
+    bob.git(&["fsck", "--strict"]);
+}
+
+fn a_large_push() {
+    let site = Site::new();
+    let ana = site.clone("ana", "ana");
+    ana.git(&["switch", "-q", "-c", "recording"]);
+    // Bytes that do not compress: more than the 1 MB that git sends with a length, so this push
+    // comes in chunks.
+    let mut random = fs::File::open("/dev/urandom").unwrap().take(40_000_000);
+    let file = ana.0.join("recording.bin");
+    std::io::copy(&mut random, &mut fs::File::create(&file).unwrap()).unwrap();
+    let commit = ana.commit("text.txt", "a recording");
+    let (ok, output) = ana.try_git(&["push", "origin", "recording"]);
+    assert!(ok, "{output}");
+    assert_eq!(site.at("refs/heads/recording"), Some(commit));
+    let bob = site.clone("bob", "bob");
+    bob.git(&["switch", "-q", "recording"]);
+    assert!(fs::read(&file).unwrap() == fs::read(bob.0.join("recording.bin")).unwrap());
+    // The same size again, refused: git deletes the objects.
+    ana.git(&["config", "user.email", BOB]);
+    let mut random = fs::File::open("/dev/urandom").unwrap().take(40_000_000);
+    std::io::copy(&mut random, &mut fs::File::create(&file).unwrap()).unwrap();
+    ana.commit("text.txt", "another recording");
+    site.refused(&ana, &["recording"], "has the committer bob@acme.com");
+}
+
+const PROTECTED: &str =
+    "(main is protected: push a draft, and a person publishes it in the web app)";
+
+fn a_push_to_main_is_refused() {
+    let site = Site::new();
+    let ana = site.clone("ana", "ana");
+    let base = ana.draft("base", &[]);
+    let to_main = format!("! [remote rejected] HEAD -> main {PROTECTED}");
+    // Before the first publish and after it.
+    site.refused(&ana, &["HEAD:main"], &to_main);
+    site.refused(&ana, &["HEAD:refs/heads/main/x"], PROTECTED);
+    site.publish("base", &base, None).unwrap();
+    ana.commit("rates.txt", "rates");
+    site.refused(&ana, &["--force", "HEAD:main"], &to_main);
+    let deleted = format!("! [remote rejected] main {PROTECTED}");
+    site.refused(&ana, &[":main"], &deleted);
+}
+
+fn only_one_branch_moves() {
+    let site = Site::new();
+    let ana = site.clone("ana", "ana");
+    ana.draft("base", &[]);
+    ana.git(&["switch", "-q", "-c", "one"]);
+    ana.commit("one.txt", "one");
+    ana.git(&["switch", "-q", "-c", "two"]);
+    ana.commit("two.txt", "two");
+    let one_draft = "(push one draft at a time: git push origin <draft>)";
+    site.refused(&ana, &["one", "two"], one_draft);
+    site.refused(&ana, &["one", "HEAD:main"], one_draft);
+    let a_branch = "(push a draft: a ref of refs/heads/)";
+    site.refused(&ana, &["HEAD:refs/tags/v1"], a_branch);
+    site.refused(&ana, &["HEAD:refs/archive/base/published-1"], a_branch);
+    site.refused(
+        &ana,
+        &[":base"],
+        "! [remote rejected] base (a draft is never deleted: close it in the app)",
+    );
+}
+
+fn a_draft_only_grows() {
+    let site = Site::new();
+    let ana = site.clone("ana", "ana");
+    let head = ana.draft("rates", &[]);
+    let taken = "rates (the draft rates has commits that this push does not have: merge them (git pull --no-rebase) and push again, or push to a new name, for example rates-2)";
+    ana.git(&["commit", "-q", "--amend", "-m", "rewritten"]);
+    let forced = format!("! [remote rejected] rates -> {taken}");
+    site.refused(&ana, &["--force", "rates"], &forced);
+    // Another history on a name that is taken.
+    ana.git(&["switch", "-q", "--orphan", "other"]);
+    ana.commit("other.txt", "another draft");
+    let other = format!("! [remote rejected] HEAD -> {taken}");
+    site.refused(&ana, &["--force", "HEAD:refs/heads/rates"], &other);
+    // Git cannot have a branch and a branch below it.
+    let both = "(git cannot have the draft rates/x and the draft rates: push to a new name, for example rates-x)";
+    site.refused(&ana, &["HEAD:refs/heads/rates/x"], both);
+    // After a merge the push has the head of the draft, as a second parent.
+    ana.git(&["merge", "-q", "--allow-unrelated-histories", "--no-edit", &head]);
+    ana.git(&["push", "-q", "origin", "HEAD:refs/heads/rates"]);
+    assert_eq!(site.at("refs/heads/rates"), Some(ana.git(&["rev-parse", "HEAD"])));
+}
+
+fn the_committer_is_the_person() {
+    let site = Site::new();
+    let ana = site.clone("ana", "ana");
+    ana.draft("base", &[]);
+    ana.git(&["switch", "-q", "-c", "mail"]);
+    ana.git(&["config", "user.email", BOB]);
+    let wrong = ana.commit("bob.txt", "committed by bob");
+    ana.git(&["config", "user.email", ANA]);
+    // The wrong commit is not the head of the push.
+    ana.commit("ana.txt", "committed by ana");
+    let message = format!(
+        "commit {} has the committer {BOB}, but this token is for {ANA}.\nRun: git config user.email {ANA}, then amend the commit and push again.",
+        &wrong[..7]
+    );
+    site.refused(&ana, &["mail"], &message);
+    // The author is not checked.
+    ana.git(&["reset", "-q", "--hard", &wrong]);
+    let author = format!("Bob <{BOB}>");
+    ana.git(&["commit", "-q", "--amend", "--no-edit", "--author", &author]);
+    ana.git(&["push", "-q", "origin", "mail"]);
+}
+
+fn a_draft_is_a_commit() {
+    let site = Site::new();
+    let ana = site.clone("ana", "ana");
+    ana.draft("base", &[]);
+    fs::write(ana.0.join("blob.txt"), "only a file").unwrap();
+    let blob = ana.git(&["hash-object", "-w", "blob.txt"]);
+    ana.git(&["tag", "-a", "-m", "a tag", "v1"]);
+    let tag = ana.git(&["rev-parse", "v1"]);
+    // The git client refuses to send them to a branch, so this test sends the request.
+    for object in [blob, tag] {
+        let before = site.state();
+        let pack = Command::new("sh")
+            .current_dir(&ana.0)
+            .arg("-c")
+            .arg(format!("echo {object} | /usr/bin/git pack-objects --stdout -q"))
+            .output()
+            .unwrap()
+            .stdout;
+        let answer = raw_push(&site, &object, "report-status", &pack);
+        let reason = format!("ng refs/heads/raw commit {} of this push", &object[..7]);
+        assert!(answer.contains(&reason), "{answer}");
+        assert_eq!(site.state(), before);
+    }
+}
+
+const RECEIVE_PACK: &str = "/git/finance.git/git-receive-pack";
+
+/// The answer to a push of a new draft `raw` at `object`.
+fn raw_push(site: &Site, object: &str, features: &str, pack: &[u8]) -> String {
+    let body = push_body(object, features, pack);
+    request(site, "POST", RECEIVE_PACK, &[&bearer("ana")], &body)
+}
+
+/// The body of a push of a new draft `raw` at `object`.
+fn push_body(object: &str, features: &str, pack: &[u8]) -> Vec<u8> {
+    let zero = "0".repeat(40);
+    let command = format!("{zero} {object} refs/heads/raw\0{features}");
+    let mut body = format!("{:04x}{command}0000", command.len() + 4).into_bytes();
+    body.extend_from_slice(pack);
+    body
+}
+
+/// The whole answer to an HTTP request, as text.
+fn request(site: &Site, method: &str, path: &str, headers: &[&str], body: &[u8]) -> String {
+    let mut answer = Vec::new();
+    send(site, method, path, headers, body).read_to_end(&mut answer).unwrap();
+    String::from_utf8_lossy(&answer).into_owned()
+}
+
+/// Sends a whole HTTP request, and gives the connection with its answer.
+fn send(site: &Site, method: &str, path: &str, headers: &[&str], body: &[u8]) -> TcpStream {
+    let host = site.app.strip_prefix("http://").unwrap();
+    let mut stream = TcpStream::connect(host).unwrap();
+    let mut head = format!(
+        "{method} {path} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\nContent-Length: {}\r\n",
+        body.len()
+    );
+    for header in headers {
+        head.push_str(header);
+        head.push_str("\r\n");
+    }
+    head.push_str("\r\n");
+    stream.write_all(head.as_bytes()).unwrap();
+    stream.write_all(body).unwrap();
+    stream
+}
+
+fn a_push_with_no_side_band() {
+    let site = Site::new();
+    let ana = site.clone("ana", "ana");
+    let commit = ana.draft("base", &[]);
+    // A pack with no object: the repository has the commit.
+    let empty = ana.0.join("empty.sh");
+    fs::write(&empty, "/usr/bin/git pack-objects --stdout -q </dev/null").unwrap();
+    let pack = Command::new("sh").current_dir(&ana.0).arg(&empty).output().unwrap().stdout;
+    let answer = raw_push(&site, &commit, "report-status", &pack);
+    assert!(answer.contains("unpack ok\n") && answer.contains("ok refs/heads/raw\n"), "{answer}");
+    assert_eq!(site.at("refs/heads/raw"), Some(commit));
+    assert_eq!(site.pushes.all.lock().unwrap().len(), 2);
+}
+
+fn tokens() {
+    let site = Site::new();
+    let ana = site.clone("ana", "ana");
+    ana.draft("base", &[]);
+    ana.commit("more.txt", "more");
+    let key = site.header();
+    let fix = format!("then run: git config {key} \"Authorization: Bearer <the new token>\"");
+    let expired = format!(
+        "fatal: remote error: the aula-cloud token of this clone expired. Call the tool remote of aula-cloud with the repository \"finance\", {fix}"
+    );
+    let fetch_fails = |message: &str| {
+        let (ok, output) = ana.try_git(&["fetch", "origin"]);
+        assert!(!ok && output.contains(message), "{output}");
+    };
+    for wrong in [bearer("wrong"), "Authorization: Basic YW5h".to_owned(), "X-None: 1".to_owned()] {
+        ana.git(&["config", &key, &wrong]);
+        site.refused(&ana, &["base"], &expired);
+        fetch_fails(&expired);
+    }
+    // The two steps of the two services give the same message.
+    for (method, path, kind) in [
+        ("GET", "info/refs?service=git-upload-pack", "upload-pack-advertisement"),
+        ("GET", "info/refs?service=git-receive-pack", "receive-pack-advertisement"),
+        ("POST", "git-upload-pack", "upload-pack-result"),
+        ("POST", "git-receive-pack", "receive-pack-result"),
+    ] {
+        let answer = request(&site, method, &format!("/git/finance.git/{path}"), &[], b"0000");
+        assert!(answer.starts_with("HTTP/1.1 200 OK"), "{answer}");
+        assert!(
+            answer.contains(&format!("content-type: application/x-git-{kind}\r\n")),
+            "{answer}"
+        );
+        assert!(answer.contains("ERR the aula-cloud token of this clone expired."), "{answer}");
+    }
+    ana.git(&["config", &key, &bearer("reader")]);
+    ana.git(&["fetch", "-q", "origin"]);
+    site.refused(&ana, &["base"], "remote error: this token can only read the repository finance");
+
+    ana.git(&["config", &key, &bearer("ana")]);
+    ana.git(&["config", "--add", &key, &bearer("bob")]);
+    let two = format!(
+        "fatal: remote error: this request has two Authorization headers. A clone keeps one token: call the tool remote of aula-cloud with the repository \"finance\", {fix} (it replaces the old one), and do not also pass -c"
+    );
+    site.refused(&ana, &["base"], &two);
+    fetch_fails(&two);
+
+    site.repositories.create(&RepositoryId::parse("old").unwrap()).unwrap();
+    ana.git(&["config", "--unset-all", &key]);
+    ana.git(&["config", &key, &bearer("ana")]);
+    ana.git(&["remote", "set-url", "origin", &format!("{}/git/old.git", site.app)]);
+    fetch_fails("fatal: remote error: the repository old is archived");
+}
+
+fn bad_urls() {
+    let site = Site::new();
+    let long = "a".repeat(64);
+    for name in ["", ".", "..", "-x", "_x", "a.b", "a b", "a/b", "--upload-pack=x", "é", &long] {
+        assert_eq!(RepositoryId::parse(name), None, "{name}");
+    }
+    assert!(RepositoryId::parse(&"a".repeat(63)).is_some());
+    fs::create_dir(site.temp.path().join("outside.git")).unwrap();
+    let get = |path: &str| request(&site, "GET", path, &[&bearer("ana")], b"");
+    let service = "info/refs?service=git-upload-pack";
+    for path in [
+        format!("/git/../outside.git/{service}"),
+        format!("/git/%2e%2e%2foutside.git/{service}"),
+        format!("/git/-x.git/{service}"),
+        format!("/git/{long}.git/{service}"),
+        format!("/git/finance/{service}"),
+        "/git/finance.git/info/refs".to_owned(),
+        "/git/finance.git/info/refs?service=git-upload-archive".to_owned(),
+        "/git/finance.git/HEAD".to_owned(),
+        "/git/finance.git/git-upload-pack".to_owned(),
+    ] {
+        let answer = get(&path);
+        assert!(answer.starts_with("HTTP/1.1 404"), "{path}\n{answer}");
+        assert!(answer.ends_with("not a git URL of aula-cloud"), "{path}\n{answer}");
+    }
+    let answer = get(&format!("/git/safety.git/{service}"));
+    assert!(answer.starts_with("HTTP/1.1 404"), "{answer}");
+    assert!(answer.ends_with("there is no repository safety: call the tool remote"), "{answer}");
+}
+
+fn the_client_goes_away() {
+    let site = Site::new();
+    let ana = site.clone("ana", "ana");
+    ana.git(&["switch", "-q", "-c", "raw"]);
+    let commit = ana.commit("raw.txt", "raw");
+    let pack = Command::new("sh")
+        .current_dir(&ana.0)
+        .args(["-c", "echo HEAD | /usr/bin/git pack-objects --revs --stdout -q"])
+        .output()
+        .unwrap()
+        .stdout;
+    let body = push_body(&commit, "report-status side-band-64k", &pack);
+    let minute = Duration::from_secs(60);
+    let before = *site.pushes.asked.lock().unwrap();
+    let connection = send(&site, "POST", RECEIVE_PACK, &[&bearer("ana")], &body);
+    // A server that did not start the request can drop it with its connection. From here it runs.
+    let asked = site.pushes.asked.lock().unwrap();
+    let (asked, _) =
+        site.pushes.asks.wait_timeout_while(asked, minute, |asked| *asked == before).unwrap();
+    assert_eq!(*asked, before + 1, "the server did not start the push");
+    drop(asked);
+    // Nothing reads the answer.
+    drop(connection);
+    let pushes = site.pushes.all.lock().unwrap();
+    let (pushes, _) =
+        site.pushes.added.wait_timeout_while(pushes, minute, |all| all.is_empty()).unwrap();
+    assert_eq!(pushes.len(), 1, "the server told of no push");
+    drop(pushes);
+    assert_eq!(site.at("refs/heads/raw"), Some(commit.clone()));
+    // After another push, the first one still has one event.
+    let next = ana.draft("next", &[]);
+    let pushes = site.pushes.all.lock().unwrap();
+    let moved: Vec<&str> = pushes.iter().map(|push| push.new.as_str()).collect();
+    assert_eq!(moved, [&commit, &next]);
+}
+
+/// Runs the two at the same time.
+fn together<T: Send>(one: impl FnOnce() -> T + Send, two: impl FnOnce() -> T + Send) -> [T; 2] {
+    let barrier = Barrier::new(2);
+    thread::scope(|scope| {
+        let first = scope.spawn(|| {
+            barrier.wait();
+            one()
+        });
+        barrier.wait();
+        let second = two();
+        [first.join().unwrap(), second]
+    })
+}
+
+fn two_pushes_at_the_same_time() {
+    let site = Site::new();
+    let ana = site.clone("ana", "ana");
+    ana.draft("base", &[]);
+    let bob = site.clone("bob", "bob");
+    bob.git(&["switch", "-q", "base"]);
+    for round in 0..8 {
+        let clones = [&ana, &bob];
+        let commits =
+            clones.map(|clone| clone.commit("round.txt", &format!("{round} {:?}", clone.0)));
+        let events = site.pushes.all.lock().unwrap().len();
+        let pushed = together(
+            || ana.try_git(&["push", "origin", "base"]),
+            || bob.try_git(&["push", "origin", "base"]),
+        );
+        let winners: Vec<usize> = (0..2).filter(|&at| pushed[at].0).collect();
+        let [winner] = winners[..] else {
+            panic!("one push must win: {pushed:?}");
+        };
+        // The server refuses it, or the client does when it already sees the other push.
+        let loser = &pushed[1 - winner].1;
+        assert!(loser.contains("rejected]") && loser.contains(" base -> base ("), "{pushed:?}");
+        assert_eq!(site.at("refs/heads/base"), Some(commits[winner].clone()));
+        assert_eq!(site.pushes.all.lock().unwrap().len(), events + 1);
+        for clone in clones {
+            clone.git(&["fetch", "-q", "origin"]);
+            clone.git(&["reset", "-q", "--hard", "origin/base"]);
+        }
+    }
+}
+
+fn publish_makes_versions() {
+    let site = Site::new();
+    let ana = site.clone("ana", "ana");
+    let first = ana.draft("ana/columns", &[]);
+    ana.git(&["commit", "-q", "--allow-empty", "--allow-empty-message", "-m", ""]);
+    let empty = ana.git(&["rev-parse", "HEAD"]);
+    ana.git(&["push", "-q", "origin", "ana/columns"]);
+    let one = site.publish("ana/columns", &empty, None).unwrap();
+    assert_eq!(one.version, 1);
+    let one = one.commit.to_string();
+    assert_eq!(site.at(MAIN), Some(one.clone()));
+    assert_eq!(site.at("refs/heads/ana/columns"), Some(empty.clone()));
+    assert_eq!(site.at("refs/archive/ana/columns/published-1"), Some(empty.clone()));
+    let server = Checkout(site.bare());
+    let message = |commit: &str| {
+        let object = server.git(&["cat-file", "commit", commit]);
+        object.split_once("\n\n").unwrap().1.to_owned()
+    };
+    assert_eq!(
+        message(&one),
+        format!(
+            "Two columns\n\nDraft: ana/columns\nSource: {empty}\nBase: none\nPublished-by: {ANA}\nAula: 0.48.0\nSquashed: {first} ana/columns\nSquashed: {empty}"
+        )
+    );
+    let show = |format: &str, commit: &str| {
+        server.git(&["show", "-s", &format!("--format={format}"), commit])
+    };
+    assert_eq!(show("%P|%T", &one), format!("|{}", show("%T", &empty)));
+    assert_eq!(
+        show("%an <%ae> %cn <%ce>", &one),
+        format!("{ANA} <{ANA}> aula-cloud <aula-cloud@127.0.0.1>")
+    );
+    assert_eq!(show("%at %ai", &one), show("%ct %ci", &one));
+
+    // The draft goes on from its own commits. Its base is version 1: they have the same tree.
+    let third = ana.commit("third.txt", "third\nline\n\nbody");
+    ana.git(&["push", "-q", "origin", "ana/columns"]);
+    let two = site.publish("ana/columns", &third, Some(&one)).unwrap();
+    assert_eq!(two.version, 2);
+    let two = two.commit.to_string();
+    assert_eq!(show("%P", &two), one);
+    assert!(
+        message(&two).ends_with(&format!(
+            "Source: {third}\nBase: {one}\nPublished-by: {ANA}\nAula: 0.48.0\nSquashed: {third} third"
+        )),
+        "{}",
+        message(&two)
+    );
+    assert_eq!(site.at("refs/archive/ana/columns/published-2"), Some(third));
+
+    // A session with no email.
+    let fourth = ana.draft("subject", &["ana/columns"]);
+    let published = site
+        .repositories
+        .publish(
+            &finance(),
+            &Publish {
+                draft: "subject",
+                commit: &id(&fourth),
+                base: Some(&id(&two)),
+                title: "Subject",
+                published_by: "user-7",
+                aula: "0.48.0",
+            },
+        )
+        .unwrap();
+    let three = published.commit.to_string();
+    assert_eq!(show("%an <%ae>", &three), "user-7 <user-7@127.0.0.1>");
+    ana.git(&["fetch", "-q", "origin"]);
+    ana.git(&["fsck", "--strict"]);
+}
+
+fn publish_refusals() {
+    let site = Site::new();
+    let ana = site.clone("ana", "ana");
+    let first = ana.draft("one", &[]);
+    let other = ana.draft("two", &["one"]);
+    let before = site.state();
+    let refused = |draft: &str, commit: &str, base: Option<&str>, message: &str| {
+        assert_eq!(site.publish(draft, commit, base), Err(message.to_owned()));
+    };
+    let none = "the project has no such draft";
+    refused("three", &first, None, none);
+    refused("--all", &first, None, none);
+    let moved = "the draft moved: review its new changes, then publish it";
+    refused("two", &first, None, moved);
+    let main_moved = "main moved: merge main into the draft, then review the new diff";
+    refused("one", &first, Some(&first), main_moved);
+    assert_eq!(site.state(), before);
+
+    let one = site.publish("one", &first, None).unwrap().commit.to_string();
+    let before = site.state();
+    refused("main", &one, Some(&one), none);
+    refused("two", &other, None, main_moved);
+    refused("one", &first, Some(&one), "the draft has nothing new to publish: version 1 has it");
+    // A draft with no version in its history, although the page showed the newest main.
+    ana.git(&["switch", "-q", "--orphan", "alone"]);
+    let alone = ana.commit("alone.txt", "alone");
+    ana.git(&["push", "-q", "origin", "alone"]);
+    refused("alone", &alone, Some(&one), main_moved);
+    assert_eq!(site.at(MAIN), Some(one));
+    assert_ne!(site.state(), before);
+
+    let missing = RepositoryId::parse("safety").unwrap();
+    let error = site.repositories.close(&missing, "one", &id(&first)).unwrap_err();
+    assert_eq!(error.to_string(), "there is no repository safety");
+}
+
+fn publish_after_a_merge_by_hand() {
+    let site = Site::new();
+    let ana = site.clone("ana", "ana");
+    let base = ana.draft("base", &[]);
+    let one = site.publish("base", &base, None).unwrap().commit.to_string();
+    // Two drafts from the source of version 1.
+    let left = ana.draft("left", &["base"]);
+    let right = ana.draft("right", &["base"]);
+    let two = site.publish("left", &left, Some(&one)).unwrap().commit.to_string();
+    let moved = site.publish("right", &right, Some(&two));
+    assert!(moved.unwrap_err().starts_with("main moved: "));
+    ana.git(&["fetch", "-q", "origin"]);
+    ana.git(&["merge", "-q", "-m", "merge main", "--allow-unrelated-histories", "origin/main"]);
+    let merge = ana.git(&["rev-parse", "HEAD"]);
+    ana.git(&["push", "-q", "origin", "right"]);
+    let three = site.publish("right", &merge, Some(&two)).unwrap();
+    assert_eq!(three.version, 3);
+    let (_, message) = run(git(&site.bare()).args(["log", "-1", "--format=%B", "main"]));
+    let squashed: Vec<&str> =
+        message.lines().filter(|line| line.starts_with("Squashed: ")).collect();
+    assert_eq!(
+        squashed,
+        [format!("Squashed: {right} right"), format!("Squashed: {merge} merge main")]
+    );
+}
+
+fn two_publishes_at_the_same_time() {
+    let site = Site::new();
+    let ana = site.clone("ana", "ana");
+    let base = ana.draft("base", &[]);
+    let mut main = site.publish("base", &base, None).unwrap().commit.to_string();
+    for round in 0..8 {
+        let start = ["origin/main"];
+        ana.git(&["fetch", "-q", "origin"]);
+        let drafts = ["left", "right"].map(|side| format!("{side}-{round}"));
+        let commits = [ana.draft(&drafts[0], &start), ana.draft(&drafts[1], &start)];
+        let results = together(
+            || site.publish(&drafts[0], &commits[0], Some(&main)),
+            || site.publish(&drafts[1], &commits[1], Some(&main)),
+        );
+        let moved =
+            Err("main moved: merge main into the draft, then review the new diff".to_owned());
+        let winner = usize::from(results[0] == moved);
+        assert_eq!(results[1 - winner], moved, "{results:?}");
+        let published = results[winner].clone().unwrap();
+        assert_eq!(published.version, round + 2);
+        main = published.commit.to_string();
+        assert_eq!(site.at(MAIN), Some(main.clone()));
+        assert!(site.archives(&drafts[1 - winner], "published").is_empty());
+    }
+    // A publish and a push of its draft: main never has a commit that is not the reviewed one.
+    ana.git(&["fetch", "-q", "origin"]);
+    for round in 0..8 {
+        let draft = format!("race-{round}");
+        let reviewed = ana.draft(&draft, &["origin/main"]);
+        let next = ana.commit("next.txt", &draft);
+        let results = together(
+            || site.publish(&draft, &reviewed, Some(&main)).map(|_| ()),
+            || {
+                let (ok, output) = ana.try_git(&["push", "origin", &draft]);
+                if ok { Ok(()) } else { Err(output) }
+            },
+        );
+        if results[0].is_ok() {
+            assert_eq!(site.archives(&draft, "published").len(), 1);
+            main = site.at(MAIN).unwrap();
+        } else {
+            let moved = "the draft moved: review its new changes, then publish it";
+            assert_eq!(results[0], Err(moved.to_owned()));
+            assert!(site.archives(&draft, "published").is_empty());
+        }
+        assert_eq!(results[1], Ok(()));
+        assert_eq!(site.at(&format!("refs/heads/{draft}")), Some(next));
+        ana.git(&["fetch", "-q", "origin"]);
+    }
+}
+
+fn close_archives_a_draft() {
+    let site = Site::new();
+    let ana = site.clone("ana", "ana");
+    let first = ana.draft("ana/rates", &[]);
+    let moved = "the draft moved: load its page again".to_owned();
+    assert_eq!(site.close("ana/rates", &"1".repeat(40)), Err(moved));
+    let none = "the project has no such draft".to_owned();
+    assert_eq!(site.close("rates", &first), Err(none));
+    site.close("ana/rates", &first).unwrap();
+    // A second close of the same head changes nothing.
+    let closed = site.state();
+    site.close("ana/rates", &first).unwrap();
+    assert_eq!(site.state(), closed);
+    let archives = site.archives("ana/rates", "closed");
+    let [archive] = &archives[..] else {
+        panic!("one archive ref: {archives:?}");
+    };
+    let seconds = archive.rsplit_once('-').unwrap().1.parse::<u64>().unwrap();
+    assert!(seconds > 1_700_000_000);
+    assert_eq!(site.at(archive), Some(first.clone()));
+    assert_eq!(site.at("refs/heads/ana/rates"), Some(first));
+    // A later push reopens the draft, and it can be published.
+    let next = ana.commit("next.txt", "next");
+    ana.git(&["push", "-q", "origin", "ana/rates"]);
+    site.publish("ana/rates", &next, None).unwrap();
+    // A person can close the published draft at the same head.
+    // The name of the ref has whole seconds: a second close in the same second is refused.
+    while let Err(error) = site.close("ana/rates", &next) {
+        assert_eq!(error, "the draft could not be closed: close it again");
+    }
+    assert_eq!(site.archives("ana/rates", "closed").len(), 2);
+    assert_eq!(site.archives("ana/rates", "published").len(), 1);
+}

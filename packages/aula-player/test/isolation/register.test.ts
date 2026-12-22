@@ -68,6 +68,7 @@ function fakePage(
     },
     document: {
       baseURI: "https://example.org/videos/",
+      URL: "https://example.org/videos/",
       documentElement: {
         setAttribute: (name, value) => {
           attributes.set(name, value);
