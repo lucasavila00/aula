@@ -1,4 +1,4 @@
-// The functions of `node:url` for the build with no Node: scripts/build-files.ts puts this module in
+// The functions of `node:url` for the commands with no Node: scripts/build-bare.ts puts this module in
 // its place. The paths are POSIX paths, and `URL` is the host's.
 
 /** The path of the file at the `file:` URL `url`. */

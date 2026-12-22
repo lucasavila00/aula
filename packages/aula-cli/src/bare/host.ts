@@ -1,0 +1,54 @@
+// What a host gives to the commands of aula (`run`, run.ts), next to the globals of a bare V8 context
+// that scripts/build-bare.ts lists. This type is the contract with the host.
+
+/** What is at a path. */
+interface Entry {
+  readonly kind: "file" | "folder" | "link";
+  /** The bytes of a file. */
+  readonly size: number;
+}
+
+/** The files of the host. Each path is absolute, and each call is synchronous. A call that fails
+ * throws an `Error` with the `code` and the message of Node: `ENOENT` and
+ * `ENOENT: no such file or directory, open '/a/b'`. */
+export interface HostFs {
+  readonly readFile: (path: string) => Uint8Array;
+  /** Writes a file, over the one that is there. Its folder is there. */
+  readonly writeFile: (path: string, bytes: Uint8Array) => void;
+  readonly readdir: (path: string) => readonly { readonly name: string; readonly kind: Entry["kind"] }[];
+  /** What is at `path`, after its links: never a `link`. Null when nothing is there. */
+  readonly stat: (path: string) => Entry | null | undefined;
+  /** Makes a folder and the folders above it. A folder that is there is no error. */
+  readonly mkdir: (path: string) => void;
+  /** Removes a file, a link, or a folder with all that is in it. Nothing there is no error. */
+  readonly rm: (path: string) => void;
+  readonly rename: (from: string, to: string) => void;
+  /** The path with no link in it. */
+  readonly realpath: (path: string) => string;
+}
+
+export interface Host {
+  readonly env: {
+    readonly cwd: string;
+    readonly home: string;
+    /** The folder of the temporary files. */
+    readonly temp: string;
+    /** The cores that this process may use. */
+    readonly cores: number;
+    /** Whether stderr is a terminal. */
+    readonly terminal: boolean;
+    readonly variables: Readonly<Record<string, string>>;
+    /** The free memory of the machine now, in bytes. */
+    readonly freeMemory: () => number;
+  };
+  /** Writes the exact text: it adds no newline. */
+  readonly stdout: (text: string) => void;
+  readonly stderr: (text: string) => void;
+  /** The next line of stdin with no line end, or null at the end. */
+  readonly readLine: () => Promise<string | null | undefined>;
+  readonly fs: HostFs;
+  /** Imports the ES module at `url` and gives its exports. `source` gives the text of the module at a
+   * URL. The host resolves an `import` or `import()` of a module against the URL of that module, asks
+   * `source` for each module one time, and gives the module of `run` for its own URL. */
+  readonly importModule: (url: string, source: (url: string) => string) => Promise<unknown>;
+}
