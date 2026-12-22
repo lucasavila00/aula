@@ -90,7 +90,7 @@ function keycloak() {
 }
 
 /** Runs `command` in `cwd`, with its output in the test's. */
-export const run = (command: string, args: string[], cwd: string) =>
+const run = (command: string, args: string[], cwd: string) =>
   execFileSync(command, args, { cwd, stdio: "inherit", timeout: 180_000 });
 
 const WRANGLER_ENV = { ...process.env, WRANGLER_SEND_METRICS: "false", CI: "true" };

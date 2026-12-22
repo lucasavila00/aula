@@ -1,10 +1,11 @@
-import { spawnSync } from "node:child_process";
+import { execFile, spawnSync } from "node:child_process";
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { cp, mkdtempDisposable, readdir, readFile, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import process from "node:process";
+import { promisify } from "node:util";
 
 import { expect, type Locator } from "@playwright/test";
 import { CDN_FOLDER, CONTRACT_AULA } from "aula-cloud-core";
@@ -19,7 +20,6 @@ import {
   MEDIA,
   mcp,
   ROOT,
-  run,
   findHosted,
   signIn,
   webSession,
@@ -367,7 +367,12 @@ async function testRepository(
   };
   await writeFile(join(repository, "package.json"), JSON.stringify(manifest, null, 2) + "\n");
   await writeFile(join(repository, ".gitignore"), "node_modules/\n");
-  run("npm", ["install", "--package-lock-only", "--no-audit", "--no-fund", "--registry", registry], repository);
+  // Not `run`: the fake registry answers from this process.
+  await promisify(execFile)(
+    "npm",
+    ["install", "--package-lock-only", "--no-audit", "--no-fund", "--registry", registry],
+    { cwd: repository, timeout: 180_000 },
+  );
   // A file of 2 MiB that does not compress: a push over 1 MiB.
   await writeFile(join(repository, "recording.bin"), randomBytes(2 * 1024 * 1024));
   return repository;

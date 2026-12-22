@@ -1,8 +1,8 @@
 // `node cloud-dev.ts <install> <CDN origin> <npm registry>`: `wrangler dev` of the cloud tests
-// (cloud-setup.ts), in the folder of the install. The command `wrangler dev` cannot give the Worker
-// another network, so this uses the API of Wrangler under it: each request of the Worker goes through
-// `outboundService`, which sends those of npm's registry to the registry of the tests. The Worker does not
-// know it.
+// (cloud-setup.ts). It runs in the folder of the install, where Wrangler finds its config and .dev.vars.
+// The command `wrangler dev` cannot give the Worker another network, so this uses the API of Wrangler
+// under it: each request of the Worker goes through `outboundService`, which sends those of npm's
+// registry to the registry of the tests. The Worker does not know it.
 import { join } from "node:path";
 import process from "node:process";
 import { pathToFileURL } from "node:url";
@@ -15,7 +15,6 @@ if (typeof start !== "function") throw new Error("Wrangler's API has no unstable
 
 const worker: unknown = await Reflect.apply(start, wrangler, [
   {
-    config: join(install, ".aula-cloud/wrangler.jsonc"),
     bindings: { HOSTED_ORIGIN: { type: "plain_text", value: cdn } },
     dev: {
       server: { hostname: "127.0.0.1", port: 8787 },
@@ -25,11 +24,12 @@ const worker: unknown = await Reflect.apply(start, wrangler, [
       // not the host of the first route of the generated config.
       inferOriginFromRoutes: false,
       containerBuildId: String(process.pid),
-      outboundService: (request: Request) => {
-        const url = new URL(request.url);
-        const to = url.host === "registry.npmjs.org" ? `${npm}${url.pathname}${url.search}` : url.href;
+      outboundService: ({ url: asked, method, headers, body }: Request) => {
+        const { host, pathname, search } = new URL(asked);
+        const sent = new Headers([...headers].filter(([name]) => name !== "host"));
         // The Worker follows a redirect itself.
-        return fetch(to, new Request(request, { redirect: "manual" }));
+        const init = { method, headers: sent, body, redirect: "manual", duplex: "half" } as const;
+        return fetch(host === "registry.npmjs.org" ? `${npm}${pathname}${search}` : asked, init);
       },
     },
   },
