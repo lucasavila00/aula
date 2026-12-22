@@ -8,17 +8,18 @@
 # - no tarball has tests or TypeScript sources (only declarations), each tarball has its
 #   CHANGELOG.md, and no file breaks the rule of pack-sizes-check.ts;
 # - the `aula` command of @beff/aula-cli runs the program of this commit;
-# - the license files and fields: the engine has eSpeak NG (GPL-3.0-or-later), Skia PathOps and
-#   the texts of misaki, spaCy and the Rust crates of its wasm (rust-licenses.ts), and the player of
-#   @beff/aula-cli has the same texts and its third-party licenses; each tarball has
-#   LICENSE, and each manifest has keywords;
+# - @beff/aula has only its types and its texts, and @beff/aula-method has no JavaScript: the code is in
+#   the program;
+# - the license files and fields: the player of @beff/aula-cli has the texts of eSpeak NG
+#   (GPL-3.0-or-later), Skia PathOps, misaki, spaCy and the Rust crates of its wasm, and its
+#   third-party licenses; each tarball has LICENSE, and each manifest has keywords;
 # - the CLI from its tarball runs `aula check`, `aula timeline` and `aula build` on an example with its kit,
 #   in an empty folder without the workspace; the player of the built site is the player of the package; and `aula --help` in a new folder;
 # - a copy of the example/ of aula-cloud, with aula-cloud from its tarball, passes
 #   `wrangler deploy --dry-run`;
-# - consumer-pack-check.ts: no aula-engine import in the files, the authoring API type-checks and runs,
+# - consumer-pack-check.ts: no aula-engine import in the files, `tsc` passes on a chapter,
 #   and `aula check` works, also under version skew;
-# - types-pack-check.ts: the types of the tarball match its JS, and their comments have no issue
+# - types-pack-check.ts: the types of the tarball are those of the source, and their comments have no issue
 #   number and name no private package.
 # PATH must have the program of this commit as `aula-<version>`: the `aula` command of the package runs it.
 # `aula timeline` narrates with aula-voice: the CLI downloads the model on first use.
@@ -70,22 +71,19 @@ done
 # or from the asset cache (pack-sizes.ts).
 node packages/dev-scripts/pack-sizes-check.ts "$out/aula.tgz" "$out/aula-cli.tgz" "$out/aula-method.tgz" \
   "$out/aula-cloud.tgz"
-# The packages that ship the engine have its license files: eSpeak NG (with the license field "MIT AND
+# What a repository imports from @beff/aula and @beff/aula-method is in the program: the packages give the types.
+if tar -tzf "$out/aula.tgz" | grep -vxE 'package/(package\.json|README\.md|CHANGELOG\.md|LICENSE|dist/.*\.d\.ts)'; then exit 1; fi
+if tar -tzf "$out/aula-method.tgz" | grep -E '\.(js|map|wasm)$'; then exit 1; fi
+# @beff/aula-cli ships the engine in the player, so it has the license files of the engine: eSpeak NG (with the license field "MIT AND
 # GPL-3.0-or-later"), Skia PathOps, and misaki (Apache-2.0) and spaCy (MIT), whose data the engine has
-# (gb_gold.bin, gb_silver.bin, tagger.bin). @beff/aula-cli has them in the player, with the hash of the
-# file in the name.
+# (gb_gold.bin, gb_silver.bin, tagger.bin). The name of each file has the hash of the file.
 license() { tar -xOzf "$out/$1.tgz" package/package.json | node -p 'JSON.parse(require("fs").readFileSync(0, "utf8")).license'; }
 player=package/dist/web/site/aula-npm
 for file in espeak-ng-COPYING skia-pathops-NOTICE misaki-LICENSE spacy-LICENSE spacy-en_core_web_sm-LICENSE rust-crates-LICENSES; do
-  tar -tzf "$out/aula.tgz" | grep -x "package/dist/licenses/$file.txt" > /dev/null
-  hash=$(tar -xOzf "$out/aula.tgz" "package/dist/licenses/$file.txt" | sha256sum | cut -c1-8)
-  tar -tzf "$out/aula-cli.tgz" | grep -x "$player/third-party-licenses/$file-$hash.txt" > /dev/null
+  tar -tzf "$out/aula-cli.tgz" | grep -Ex "$player/third-party-licenses/$file-[0-9a-f]{8}\.txt" > /dev/null
 done
-for package in aula aula-cli; do [ "$(license "$package")" = "MIT AND GPL-3.0-or-later" ]; done
-[ "$(license aula-method)" = "MIT" ]
-[ "$(license aula-cloud)" = "MIT" ]
-# The license texts of every Rust crate compiled into the engine wasm (#1609).
-node packages/aula-engine/scripts/rust-licenses.ts --check "$out/aula.tgz"
+[ "$(license aula-cli)" = "MIT AND GPL-3.0-or-later" ]
+for package in aula aula-method aula-cloud; do [ "$(license "$package")" = "MIT" ]; done
 tar -tzf "$out/aula-cli.tgz" | grep -Ex "$player/third-party-licenses-[0-9a-f]{8}\.md" > /dev/null
 # The names of the player's files.
 tar -tzf "$out/aula-cli.tgz" | grep -x 'package/dist/web/site/.player.json' > /dev/null
@@ -124,7 +122,8 @@ cloud=$(mktemp -d)
 )
 rm -rf "$cloud"
 
-# The CLI from its tarball, in an empty folder: an example with its kit. The kit is a plain
+# The CLI from its tarball, in an empty folder: an example with its kit, and the
+# theme of @beff/aula-method. The kit is a plain
 # folder here: its workspace dependency comes from the install.
 install=$(mktemp -d)
 cp -r fixtures/first-video examples/example-kit "$install/"
@@ -132,7 +131,7 @@ cp -r fixtures/first-video examples/example-kit "$install/"
   cd "$install"
   echo '{ "private": true, "type": "module" }' > package.json
   echo '{ "entry": "./index.ts", "theme": "./theme.ts", "language": "en" }' > first-video/aula.json
-  printf 'const theme = {};\nexport default theme;\n' > first-video/theme.ts
+  printf 'import { method } from "@beff/aula-method";\nexport default method;\n' > first-video/theme.ts
   (cd example-kit && npm pkg delete dependencies)
   npm install "$out/aula.tgz" "$out/aula-cli.tgz" "$out/aula-method.tgz" ./example-kit
   cd first-video

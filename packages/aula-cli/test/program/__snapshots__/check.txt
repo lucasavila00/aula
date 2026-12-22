@@ -85,7 +85,7 @@ voice-language/index.ts
 voice-language: 1 errors, 0 warnings, 0 open moves, 0 notes
 bad-font/index.ts
   6:16 error[font-file]: fonts: "bad-font/notes.ttf" is not a font file: aula reads TTF and OTF files
-       fix: give each face of a family one TTF or OTF file: fonts: [{ family, path, weight, style }]
+       fix: give each face of a family one TTF or OTF file: fonts: [{ family, file, weight, style }]
 bad-font: 1 errors, 0 warnings, 0 open moves, 0 notes
 bad-title/index.ts
   9:10 error[pronounce-word]: pronounce: the written part must be one word: "lead pipes"

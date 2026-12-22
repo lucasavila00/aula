@@ -10,10 +10,8 @@
 // V8 that its library has, at the commits of its submodules), for that one version, so a new version stops the build until
 // someone checks its license again. Any other crate with no license file stops the build.
 // - engine-build.ts writes the file (`writeRustLicenses`) next to the engine component, so it
-//   always matches the wasm; @beff/aula and the player copy it.
+//   always matches the wasm; the player copies it.
 // - program-licenses.ts of dev-scripts writes the file of the program into its release archive.
-// - `node rust-licenses.ts --check <tgz>...` (pack-check.sh): fails if a tarball has no file, or
-//   if a crate of the build has no entry in it.
 import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
@@ -163,19 +161,4 @@ export function writeRustLicenses(root: string, path: string, shipped: Shipped):
     throw new Error(`These crates have no license file in their source: ${missing.join(", ")}`);
   }
   writeFileSync(path, shipped.intro + entries.join("\n"));
-}
-
-if (process.argv[1] === fileURLToPath(import.meta.url) && process.argv[2] === "--check") {
-  const root = fileURLToPath(new URL("../../..", import.meta.url));
-  const crates = shippedCrates(root, WASM);
-  for (const tgz of process.argv.slice(3)) {
-    const text = execFileSync("tar", ["-xOzf", tgz, `package/dist/licenses/${RUST_LICENSES_FILE}`], {
-      encoding: "utf8",
-      maxBuffer: 256 * 1024 * 1024,
-    });
-    const lines = new Set(text.split("\n"));
-    const absent = crates.filter((crate) => !lines.has(header(crate))).map((c) => `${c.name} ${c.version}`);
-    if (absent.length > 0) throw new Error(`${tgz}: ${RUST_LICENSES_FILE} has no entry for ${absent.join(", ")}`);
-    console.log(`${tgz}: ${RUST_LICENSES_FILE} has the ${String(crates.length)} crates of the engine wasm`);
-  }
 }

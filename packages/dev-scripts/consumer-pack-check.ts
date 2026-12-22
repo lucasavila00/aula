@@ -1,11 +1,11 @@
 // Packs @beff/aula, @beff/aula-cli and @beff/aula-method (or reuses AULA_TGZ / CLI_TGZ /
 // METHOD_TGZ), installs them in a temp project, and checks:
-// - the packed @beff/aula (package.json, JS and .d.ts) has no import of `aula-engine`, nor of
-//   `mathjax-full`: it bundles the part of MathJax that it uses
+// - the packed @beff/aula (package.json and .d.ts) has no import of `aula-engine`, nor of
+//   `mathjax-full`
 // - each file of a `generated/` folder in the two tarballs is loaded by a shipped file, no source
 //   map has the generated glue in `sourcesContent`, and no wasm file has a `name` section or a
 //   path of the build machine (#1594, #1595)
-// - each runtime dependency of the packed @beff/aula is imported by a file of its dist
+// - each runtime dependency of the packed @beff/aula is imported by its types
 // - the packed @beff/aula-method has @beff/aula as a peer dependency, not a dependency, so a
 //   project has one engine (#1614)
 // - `tsc` passes on a chapter that uses the authoring API and imports a picture, and the import
@@ -17,7 +17,7 @@
 //   line of the cache file. With an older @beff/aula version, it stops with `version-mismatch`,
 //   and the out-of-date line is still the last line
 // It checks no list of export names: the package can add or remove exports on v0.
-// types-pack-check.ts checks that the types of the tarball match its JS.
+// types-pack-check.ts checks that the types of the tarball are those of the source.
 import { execFileSync, spawnSync } from "node:child_process";
 import { copyFileSync, mkdirSync, mkdtempDisposableSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -72,14 +72,14 @@ function noImportOf(module: string, includes: readonly string[]): void {
     throw new Error("grep failed while scanning the packed package");
   }
 }
-noImportOf("aula-engine", ["*.js", "*.d.ts", "*.json"]);
-noImportOf("mathjax-full", ["*.js", "*.d.ts"]);
-// Each runtime dependency of the packed @beff/aula is imported by its dist: a dependency that no
+noImportOf("aula-engine", ["*.d.ts", "*.json"]);
+noImportOf("mathjax-full", ["*.d.ts"]);
+// Each runtime dependency of the packed @beff/aula is imported by its types: a dependency that no
 // file imports only makes each install bigger (#1593).
 const packedJson: unknown = JSON.parse(readFileSync(join(packedRoot, "package.json"), "utf8"));
 const declared = typeof packedJson === "object" && packedJson != null ? Reflect.get(packedJson, "dependencies") : null;
 const dist = readdirSync(join(packedRoot, "dist"), { recursive: true, encoding: "utf8" })
-  .filter((file) => file.endsWith(".js"))
+  .filter((file) => file.endsWith(".d.ts"))
   .map((file) => readFileSync(join(packedRoot, "dist", file), "utf8"));
 for (const name of typeof declared === "object" && declared != null ? Object.keys(declared) : []) {
   const quoted = ['"', "'"].flatMap((q) => [`${q}${name}${q}`, `${q}${name}/`]);

@@ -3,7 +3,7 @@
   "version": "0.48.0",
   "type": "module",
   "description": "Write narrated explainer videos in TypeScript with a Manim-style API; the aula command is in @beff/aula-cli.",
-  "license": "MIT AND GPL-3.0-or-later",
+  "license": "MIT",
   "keywords": [
     "manim",
     "video",
@@ -30,13 +30,9 @@
     "access": "public",
     "exports": {
       ".": {
-        "types": "./dist/index.d.ts",
-        "default": "./dist/index.js"
+        "types": "./dist/index.d.ts"
       }
     }
-  },
-  "engines": {
-    "node": ">=26"
   },
   "scripts": {
     "prepare": "node scripts/palette.ts",
@@ -49,7 +45,6 @@
     "@beff/diy": "^0.0.39"
   },
   "devDependencies": {
-    "rolldown": "^1.4.0",
     "typescript": "5.9.3",
     "aula-engine": "workspace:*"
   }

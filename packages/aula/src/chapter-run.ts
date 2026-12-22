@@ -229,7 +229,7 @@ export function checkFonts(project: FontProject, options: ReadOptions): Diagnost
     ...problems.engine.map((problem) =>
       error(`fonts: ${problem}`, {
         location,
-        hint: "give each face of a family one TTF or OTF file: fonts: [{ family, path, weight, style }]",
+        hint: "give each face of a family one TTF or OTF file: fonts: [{ family, file, weight, style }]",
         code: "font-file",
       }),
     ),

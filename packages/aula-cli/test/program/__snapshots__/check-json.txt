@@ -507,7 +507,7 @@
         "col": 16
       },
       "stack": [],
-      "hint": "give each face of a family one TTF or OTF file: fonts: [{ family, path, weight, style }]",
+      "hint": "give each face of a family one TTF or OTF file: fonts: [{ family, file, weight, style }]",
       "related": []
     }
   ],

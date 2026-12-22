@@ -97,9 +97,8 @@
       "entry": ["scripts/*.ts"]
     },
     "packages/aula-engine": {
-      // The generated engine component imports it for the WIT interface `aula:engine/host`. The
-      // pack-check.sh runs scripts/rust-licenses.ts by its path.
-      "entry": ["src/host.ts", "scripts/rust-licenses.ts"]
+      // The generated engine component imports it for the WIT interface `aula:engine/host`.
+      "entry": ["src/host.ts"]
     },
     "packages/aula-player": {
       // The service worker of cross-origin isolation: vite.ts builds it by its path as

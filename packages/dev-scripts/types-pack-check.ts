@@ -3,7 +3,6 @@
 // runs it in CI and before a publish.
 // - The names that `dist/index.d.ts` exports are the names that `src/index.ts` exports, values
 //   and types.
-// - The value names of `dist/index.d.ts` are the keys of `dist/index.js`.
 // - `dist/index.d.ts` documents as many of its names (the names of the index and of `m`) as
 //   `src/index.ts` does.
 // - Each name that a declaration of the package shows (a type, a class, a key) can be imported:
@@ -32,7 +31,7 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import process from "node:process";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 
 import ts from "typescript";
 
@@ -202,16 +201,6 @@ for (const [name, value] of source) {
 for (const name of dts.keys()) {
   if (!source.has(name)) problems.push(`dist/index.d.ts exports ${name}, src/index.ts does not`);
 }
-const js: unknown = await import(pathToFileURL(join(modules, "@beff/aula/dist/index.js")).href);
-if (typeof js !== "object" || js == null) throw new Error("dist/index.js is not a module");
-const jsNames = new Set(Object.keys(js));
-for (const name of jsNames) {
-  if (dts.get(name) !== true) problems.push(`dist/index.js exports ${name}, dist/index.d.ts has no value ${name}`);
-}
-for (const [name, value] of dts) {
-  if (value && !jsNames.has(name)) problems.push(`dist/index.d.ts declares the value ${name}, dist/index.js has none`);
-}
-
 // The comments of the declarations are the hover texts of the user: no issue number (`#1409`) and
 // no name of a private package of the workspace.
 const privateNames = readdirSync(join(ROOT, "packages"))
@@ -316,6 +305,4 @@ if (problems.length > 0) {
   console.error(problems.join("\n"));
   process.exit(1);
 }
-console.log(
-  `types pack check ok: ${String(dts.size)} names, ${String(jsNames.size)} values, ${String(dtsTypes.documented)} documented public names`,
-);
+console.log(`types pack check ok: ${String(dts.size)} names, ${String(dtsTypes.documented)} documented public names`);

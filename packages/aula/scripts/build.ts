@@ -1,13 +1,10 @@
-// Bundles the public entry of @beff/aula with aula-engine inlined
-// (Rolldown),
-// and emits one .d.ts for each module, with the declarations of aula-engine in dist/engine/, so
-// the types do not import the private package. Copies the engine wasm and G2P data.
+// Writes what the package @beff/aula ships: its types, one .d.ts for each module, with the declarations
+// of aula-engine in dist/engine/, so the types do not import the private package. The code of the
+// engine is in the aula program, not in this package.
 import { execFileSync } from "node:child_process";
-import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { cpSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-
-import { rolldown } from "rolldown";
 
 function stringProp(obj: object, key: string): string {
   const v = Reflect.get(obj, key);
@@ -16,39 +13,22 @@ function stringProp(obj: object, key: string): string {
 }
 
 const PACKAGE = fileURLToPath(new URL("..", import.meta.url));
-const ROOT = join(PACKAGE, "../..");
 const ENGINE = join(PACKAGE, "../aula-engine");
 const DIST = join(PACKAGE, "dist");
 
-rmSync(DIST, { recursive: true, force: true });
-mkdirSync(DIST, { recursive: true });
+for (const folder of [DIST, join(ENGINE, "dist")]) rmSync(folder, { recursive: true, force: true });
 
 execFileSync("pnpm", ["exec", "tsc", "-p", "tsconfig.build.json"], { cwd: ENGINE, stdio: "inherit" });
-cpSync(join(ENGINE, "src/generated"), join(ENGINE, "dist/generated"), { recursive: true });
-
-{
-  await using bundle = await rolldown({
-    input: { index: join(PACKAGE, "src/index.ts") },
-    platform: "node",
-    // A dependency of the package: the project and aula share one copy of DIY.
-    external: ["@beff/diy"],
-  });
-  await bundle.write({
-    dir: DIST,
-    format: "esm",
-    entryFileNames: "[name].js",
-    chunkFileNames: "[name]-[hash].js",
-    sourcemap: true,
-  });
-}
+// tsc does not copy the declarations that jco generates.
+cpSync(join(ENGINE, "src/generated"), join(ENGINE, "dist/generated"), {
+  recursive: true,
+  filter: (from) => statSync(from).isDirectory() || from.endsWith(".d.ts"),
+});
 
 // One .d.ts for each module of src/ (tsc, with the `@internal` declarations stripped), and the
 // declarations of aula-engine in dist/engine/, which the "aula-engine" imports name.
 execFileSync("pnpm", ["exec", "tsc", "-p", "tsconfig.build.json"], { cwd: PACKAGE, stdio: "inherit" });
-cpSync(join(ENGINE, "dist"), join(DIST, "engine"), {
-  recursive: true,
-  filter: (from) => statSync(from).isDirectory() || from.endsWith(".d.ts"),
-});
+cpSync(join(ENGINE, "dist"), join(DIST, "engine"), { recursive: true });
 for (const file of readdirSync(DIST, { recursive: true, encoding: "utf8" })) {
   if (!file.endsWith(".d.ts")) continue;
   const at = join(DIST, file);
@@ -85,44 +65,6 @@ for (let pruned = true; pruned;) {
 // The modules of the imported files (`import logo from "./logo.svg"`), which src/index.ts references.
 cpSync(join(PACKAGE, "src/files.d.ts"), join(DIST, "files.d.ts"));
 
-// The files that the engine loads next to the bundle (its wasm, the G2P data). The JS glue of the
-// engine is inlined in the bundle, so it does not ship on its own.
-const LOADED = /\.(wasm|bin)$/;
-mkdirSync(join(DIST, "generated"), { recursive: true });
-for (const name of readdirSync(join(ENGINE, "src/generated"))) {
-  if (LOADED.test(name)) cpSync(join(ENGINE, "src/generated", name), join(DIST, "generated", name));
-}
-// The source maps keep the code of aula, not the generated glue of the engine (megabytes of
-// machine-made JS that no one reads).
-for (const file of readdirSync(DIST)) {
-  if (!file.endsWith(".js.map")) continue;
-  const map: unknown = JSON.parse(readFileSync(join(DIST, file), "utf8"));
-  if (typeof map !== "object" || map == null) throw new Error(`${file} is not an object`);
-  const sources: unknown = Reflect.get(map, "sources");
-  const contents: unknown = Reflect.get(map, "sourcesContent");
-  if (!Array.isArray(sources) || !Array.isArray(contents)) continue;
-  const kept = contents.map((content: unknown, i) => (/\/generated\//.test(String(sources[i])) ? null : content));
-  writeFileSync(join(DIST, file), JSON.stringify({ ...map, sourcesContent: kept }));
-}
-
-const LICENSES: Record<string, string> = {
-  "aula-voice-g2p-NOTICE.txt": "crates/aula-voice-g2p/NOTICE",
-  "espeak-ng-COPYING.txt": "crates/aula-voice-g2p/espeak/COPYING",
-  "misaki-LICENSE.txt": "crates/aula-voice-g2p/LICENSE-misaki",
-  "spacy-LICENSE.txt": "crates/aula-voice-g2p/LICENSE-spacy",
-  "spacy-en_core_web_sm-LICENSE.txt": "crates/aula-voice-g2p/LICENSE-en_core_web_sm",
-  "skia-pathops-NOTICE.txt": "crates/aula-mobject/NOTICE-skia",
-  "fonts-OFL-NunitoSans.txt": "crates/aula-mobject/fonts/OFL.txt",
-  "fonts-OFL-JetBrainsMono.txt": "crates/aula-mobject/fonts/OFL-JetBrainsMono.txt",
-  "fonts-OFL-NotoSans.txt": "crates/aula-mobject/fonts/OFL-NotoSans.txt",
-  "mathjax-LICENSE.txt": "packages/aula-engine/node_modules/mathjax-full/LICENSE",
-  // The Rust crates of the engine wasm (packages/aula-engine/scripts/rust-licenses.ts).
-  "rust-crates-LICENSES.txt": "packages/aula-engine/src/generated/rust-crates-LICENSES.txt",
-};
-for (const [name, from] of Object.entries(LICENSES)) {
-  cpSync(join(ROOT, from), join(DIST, "licenses", name));
-}
-
 const pkgRaw: unknown = JSON.parse(readFileSync(join(PACKAGE, "package.json"), "utf8"));
 if (typeof pkgRaw !== "object" || pkgRaw == null) throw new Error("package.json is not an object");
 const pkg = {
@@ -133,7 +75,6 @@ const pkg = {
   license: stringProp(pkgRaw, "license"),
   keywords: Reflect.get(pkgRaw, "keywords"),
   repository: Reflect.get(pkgRaw, "repository"),
-  engines: Reflect.get(pkgRaw, "engines"),
 };
 const published = {
   name: pkg.name,
@@ -145,10 +86,9 @@ const published = {
   repository: pkg.repository,
   files: ["dist", "README.md", "CHANGELOG.md"],
   exports: {
-    ".": { types: "./dist/index.d.ts", default: "./dist/index.js" },
+    ".": { types: "./dist/index.d.ts" },
   },
   dependencies: Reflect.get(pkgRaw, "dependencies"),
-  engines: pkg.engines,
   publishConfig: { access: "public" },
 };
 writeFileSync(join(PACKAGE, "package.publish.json"), JSON.stringify(published, null, 2) + "\n");
@@ -156,7 +96,6 @@ writeFileSync(join(PACKAGE, "package.publish.json"), JSON.stringify(published, n
 for (const file of readdirSync(DIST, { recursive: true, encoding: "utf8" })) {
   const at = join(DIST, file);
   if (!statSync(at).isFile()) continue;
-  if (!file.endsWith(".js") && !file.endsWith(".d.ts") && file !== "package.publish.json") continue;
   const body = readFileSync(at, "utf8");
   if (body.includes('"aula-engine"')) throw new Error(`${file} still imports aula-engine`);
 }
