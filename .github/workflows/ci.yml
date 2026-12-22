@@ -18,8 +18,8 @@ concurrency:
 # A failed job shows as "failure", and the other jobs run to their end: nothing cancels the run
 # (#966), the other shards of the web matrix too.
 # Jobs in parallel: the Rust tests, the tests of the build host, the aula program, the Vitest tests (the narration
-# tests too), the lint and `aula check` with the npm packages from their tarballs, and the web player in Chromium in 3
-# shards and in Firefox and WebKit in 1 job each. Each job pays a fixed cost before its work
+# tests too), the lint and `aula check` with the npm packages from their tarballs, the web player in Chromium in 3
+# shards and in Firefox and WebKit in 1 job each, and the Docker image of aula-cloud. Each job pays a fixed cost before its work
 # (the runner, the setup, the browser), and the account runs at most 20 jobs at once, so a short
 # suite is a step of a job, not a job of its own (#1177). The Rust tests and Vitest are 2 jobs:
 # each uses the 4 cores of its runner for minutes (a Rust build with no cache takes about 4
@@ -222,7 +222,7 @@ jobs:
   # was cancelled. A job that the change does not affect is skipped, and a skipped job passes.
   checks:
     if: always()
-    needs: [changes, engine, program, rust, build-host, vitest, lint, web]
+    needs: [changes, engine, program, rust, build-host, vitest, lint, web, cloud-server]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
@@ -338,7 +338,7 @@ jobs:
   web:
     name: web (${{ matrix.browser }} ${{ matrix.shard }}/${{ matrix.shards }})
     needs: [changes, program]
-    if: ${{ !cancelled() && !failure() && needs.changes.outputs.web != '' }}
+    if: ${{ !cancelled() && !failure() && needs.changes.outputs.webJobs != '[]' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     strategy:
@@ -392,6 +392,47 @@ jobs:
           name: web-results-${{ matrix.browser }}-${{ matrix.shard }}
           path: |
             packages/web-tests/test-results/**/*.png
+            packages/web-tests/test-results/**/trace.zip
+            packages/web-tests/test-results/**/error-context.md
+          if-no-files-found: ignore
+
+  # The Docker image of the server of aula-cloud (crates/aula-cloud-server), built once here, and the
+  # aula-cloud tests on it: the group `cloud-server` of packages/web-tests/groups.ts.
+  cloud-server:
+    needs: [changes, program]
+    if: ${{ !cancelled() && !failure() && contains(needs.changes.outputs.web, 'cloud-server') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      SELECT: --project=cloud-server-chromium
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: ./.github/actions/setup
+        timeout-minutes: 7
+        with:
+          rust: "true"
+      # musl-gcc: the server has C code (SQLite and aws-lc-rs).
+      - uses: ./.github/actions/v8
+        timeout-minutes: 2
+      - uses: ./.github/actions/program
+        timeout-minutes: 2
+      - uses: ./.github/actions/playwright
+        timeout-minutes: 4
+        with:
+          browser: chromium
+      - run: pnpm build:cloud-image
+        timeout-minutes: 6
+      # Two sites of the fixtures, and the hosted files that the fake host of the tests serves.
+      - run: pnpm --filter web-tests sites
+        timeout-minutes: 4
+      - run: pnpm --filter web-tests exec playwright test $SELECT
+        timeout-minutes: 6
+      - if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: cloud-server-results
+          path: |
+            packages/web-tests/test-results/**/*.log
             packages/web-tests/test-results/**/trace.zip
             packages/web-tests/test-results/**/error-context.md
           if-no-files-found: ignore

@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 
 import { defineConfig, devices } from "@playwright/test";
 
+import type { CloudServer } from "./cloud-setup.ts";
 import { type Browser, GROUPS, runsIn, selectedGroups } from "./groups.ts";
 import {
   BASE_PATH,
@@ -52,6 +53,8 @@ const previewConfig = fileURLToPath(new URL("vite-preview.config.ts", import.met
 //   example/ and `aula-cloud wrangler`, runs `wrangler dev` with a Keycloak in Docker, pushes a repository in git, which the
 //   app builds in Containers, plays the links and publishes it. It is one of the first groups: the
 //   slowest.
+// - "cloud-server": the same spec on the Docker image of the server in Rust (`pnpm build:cloud-image`), and
+//   cloud-sign-in.spec.ts, the sign-in of that server.
 // - "base": the site of fixtures/series, served under a base path (`--base`). routes.spec.ts
 //   opens the URL of each video, and moves back and forward between the list and the videos;
 //   deep-links.spec.ts opens the links to a chapter and a time.
@@ -79,6 +82,7 @@ const BROWSERS: readonly [Browser, (typeof devices)[string]][] = [
 /** The server of each group (groups.ts has its files, its browsers and the packages it tests). */
 const SERVERS: Readonly<Record<string, { port: number | string; path?: string | null | undefined }>> = {
   cloud: { port: site },
+  "cloud-server": { port: site },
   player: { port: site },
   pages: { port: pages },
   site: { port: site },
@@ -153,9 +157,9 @@ function networkChangePreload(): string | null | undefined {
 
 /** The cloud group starts Docker Containers during its test: Chromium must ignore the machine's
  * interface changes (groups.ts runs the cloud group in a shard of its own for the same reason). */
-const CLOUD_PRELOAD = usesServerOf("cloud") ? networkChangePreload() : undefined;
+const CLOUD_PRELOAD = usesServerOf("cloud", "cloud-server") ? networkChangePreload() : undefined;
 
-export default defineConfig({
+export default defineConfig<object, { server: CloudServer }>({
   testDir: "tests",
   // A stuck test fails after 1 minute. The slowest test with no limit of its own takes about 40 s
   // in CI; a test that needs more (a build from scratch, a long playback) sets its own limit.
@@ -187,7 +191,8 @@ export default defineConfig({
           use: {
             ...device,
             baseURL: `http://127.0.0.1:${String(port)}${path ?? "/"}`,
-            ...(name === "cloud" && browser === "chromium" && CLOUD_PRELOAD != null
+            ...(name === "cloud-server" ? { server: "image" } : {}),
+            ...(name.startsWith("cloud") && browser === "chromium" && CLOUD_PRELOAD != null
               ? {
                   launchOptions: {
                     env: {

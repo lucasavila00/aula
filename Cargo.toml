@@ -12,7 +12,8 @@
 # aula-engine (the engine component), aula-cloud (the cloud component: what the aula-cloud
 # Worker needs of the engine), aula-build (the build host: V8 that runs the build of a release),
 # aula-cli (the aula program: the commands and the files of a release in one executable file),
-# aula-git-server (the git server of aula-cloud, a native library).
+# aula-git-server (the git server of aula-cloud, a native library), aula-cloud-server (the server of
+# aula-cloud outside Cloudflare).
 [workspace]
 resolver = "3"
 members = ["crates/*"]
@@ -32,6 +33,7 @@ aula-mobject = { path = "crates/aula-mobject" }
 aula-diagnostic = { path = "crates/aula-diagnostic" }
 aula-stage = { path = "crates/aula-stage" }
 aula-voice-g2p = { path = "crates/aula-voice-g2p" }
+aula-git-server = { path = "crates/aula-git-server" }
 aula-highlight = { path = "crates/aula-highlight" }
 aula-install = { path = "crates/aula-install" }
 aula-kernels = { path = "crates/aula-kernels" }

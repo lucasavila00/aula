@@ -8,13 +8,20 @@ Each Playwright project is a group of tests in one browser: `<group>-<browser>`,
 
 `groups.ts` lists the groups: their spec files, their browsers and the workspace packages that each group tests. Firefox and WebKit run only the files where the browser engine changes the result (`BROWSERS_OF`); every other file runs only in Chromium.
 
-On a pull request, CI runs only the groups that the change can affect (`packages/dev-scripts/ci-jobs.ts`): a group runs when a change reaches one of its packages, or a package that they use. On main, all the groups run: Chromium in 3 shards of groups (`CHROMIUM_SHARDS`), Firefox and WebKit in 1 job each. A browser with no selected group has no job. The two cloud groups run in separate Chromium jobs, because they use the same ports.
+On a pull request, CI runs only the groups that the change can affect (`packages/dev-scripts/ci-jobs.ts`): a group runs when a change reaches one of its packages, or a package that they use. On main, all the groups run: Chromium in 3 shards of groups (`CHROMIUM_SHARDS`), Firefox and WebKit in 1 job each. A browser with no selected group has no job. The two cloud groups run in separate jobs, because they use the same ports: `cloud` in a Chromium shard, and `cloud-server` in the job `cloud-server`, which builds its Docker image.
 
 The tests build their sites with `target/aula`: run `pnpm build:aula` first.
 
 `tests/playback.spec.ts` goes through each path of the player (play, a click on a chapter, pause, seek, the end, a reload, an error, a slow network) and checks what the viewer sees: the loading indicator, the ring on the chapter that loads and the play button.
 
 `tests/cloud.spec.ts` (Chromium only) runs a copy of the `example/` of `@beff/aula-cloud` with `wrangler dev` and a real Keycloak in Docker: it needs Docker. The [AGENTS.md](../aula-cloud/AGENTS.md) of `@beff/aula-cloud` says what they check and how to run its Keycloak alone. Its Containers create and remove networking interfaces while the browser runs, so on Linux `playwright.config.ts` preloads a small library (built with `cc`) that rejects Chromium's network-interface subscription and leaves its address tracker forced online; without `cc` the tests run without it.
+
+The project `cloud-server-chromium` runs the same `cloud.spec.ts` on the Docker image of [`aula-cloud-server`](../../crates/aula-cloud-server/README.md), up to the step `LAST_STEP` of `cloud-setup.ts`, and `cloud-sign-in.spec.ts`. Build the image first:
+
+```bash
+pnpm build:cloud-image
+pnpm --filter web-tests exec playwright test --project=cloud-server-chromium
+```
 
 `tests/golden.spec.ts` shows the golden frames in the player and compares the canvas with its baseline of each browser and with the export's frame.
 

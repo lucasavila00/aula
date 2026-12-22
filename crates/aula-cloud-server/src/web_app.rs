@@ -1,0 +1,58 @@
+//! The built files of the web app: `/app/<path>`, on both origins, for anyone.
+
+use std::io::ErrorKind;
+use std::path::Path;
+use std::sync::Arc;
+
+use axum::extract::{Path as Route, State};
+use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, header};
+use axum::response::{IntoResponse as _, Response};
+use sha2::{Digest as _, Sha256};
+
+use crate::answer::{Failure, ISOLATION};
+use crate::files::inside;
+use crate::server::Server;
+
+/// The file at `/app/<path>`.
+pub async fn file(
+    State(server): State<Arc<Server>>,
+    Route(path): Route<String>,
+    method: Method,
+    headers: HeaderMap,
+) -> Result<Response, Failure> {
+    let Some(file) = inside(&server.web_app, &path) else {
+        return Ok(StatusCode::NOT_FOUND.into_response());
+    };
+    let bytes = match tokio::fs::read(&file).await {
+        Ok(bytes) => bytes,
+        Err(error) if matches!(error.kind(), ErrorKind::NotFound | ErrorKind::IsADirectory) => {
+            return Ok(StatusCode::NOT_FOUND.into_response());
+        }
+        Err(error) => return Err(error.into()),
+    };
+    if method != Method::GET && method != Method::HEAD {
+        return Ok(StatusCode::METHOD_NOT_ALLOWED.into_response());
+    }
+    let etag = format!("\"{:x}\"", Sha256::digest(&bytes));
+    let known = headers
+        .get(header::IF_NONE_MATCH)
+        .is_some_and(|tag| tag == etag.as_str() || tag == format!("W/{etag}").as_str());
+    let mut answer =
+        if known { StatusCode::NOT_MODIFIED.into_response() } else { bytes.into_response() };
+    let headers = answer.headers_mut();
+    headers.insert(header::ETAG, HeaderValue::from_str(&etag)?);
+    let kept = HeaderValue::from_static(aula_cdn::cache_control(&path, false));
+    headers.insert(header::CACHE_CONTROL, kept);
+    headers.insert(header::CONTENT_TYPE, HeaderValue::from_static(content_type(&file)));
+    headers.extend(ISOLATION);
+    Ok(answer)
+}
+
+/// The type of a file that the build of the web app writes.
+fn content_type(path: &Path) -> &'static str {
+    match path.extension().and_then(|extension| extension.to_str()) {
+        Some("js") => "text/javascript; charset=utf-8",
+        Some("css") => "text/css; charset=utf-8",
+        _ => "application/octet-stream",
+    }
+}
