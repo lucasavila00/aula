@@ -46,11 +46,11 @@ The test uses only the included amounts.
 
 ## 2. The install
 
-Do steps 1, 2 and 4 to 7 of [The first install](../OPERATING.md#the-first-install) of OPERATING.md, in a folder `videos-app`, with `@beff/aula-cloud@<V>` in place of `@latest`, the values above, `"language": "en"` and the token of [Before you start](#before-you-start).
+Do steps 1 and 2 of [The first install](../OPERATING.md#the-first-install) of OPERATING.md, and then [Deploy from a computer](../OPERATING.md#deploy-from-a-computer), in a folder `videos-app`, with `@beff/aula-cloud@<V>` in place of `@latest`, the values above, `"language": "en"` and the token of [Before you start](#before-you-start).
 
 | Check                                                                                                                                              | Expected                                                                                                       |
 | -------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| The output of `wrangler deploy`                                                                                                                    | It made the R2 bucket and the D1 database, and lists the hosts of `APP_URL` and `MEDIA_URL` as custom domains. |
+| The output of the commands                                                                                                                         | They made the D1 database, its tables and the R2 bucket, and `wrangler deploy` lists the hosts of `APP_URL` and `MEDIA_URL` as custom domains. |
 | `curl -s -o /dev/null -w "%{http_code}\n" <MEDIA_URL>/aula-npm/0.0.0/` | `404`: R2 has no player of this version. The certificate of a new custom domain can take some minutes.                    |
 | [Check a deploy](../OPERATING.md#check-a-deploy) of OPERATING.md                                                                                   | Each result as it shows.                                                                                       |
 
@@ -160,8 +160,8 @@ npx aula check
 | The Custom Domains                            | `GET /accounts/<ACCOUNT_ID>/workers/domains`, then `DELETE` each of the Worker.                                                                                                                                                   |
 | The Worker, its Durable Objects and Container | `npx wrangler delete --name aula-cloud`                                                                                                                                                                                           |
 | The images of the Container                   | `npx wrangler containers images list`, then `npx wrangler containers images delete` for each of aula-cloud.                                                                                                                       |
-| D1                                            | `npx wrangler d1 list` names the database that the first deploy made. `npx wrangler d1 delete <name> -y`                                                                                                                          |
-| R2                                            | `npx wrangler r2 bucket list` names the bucket that the first deploy made. Delete each of its objects (`GET`, then `DELETE /accounts/<ACCOUNT_ID>/r2/buckets/<name>/objects/<key>`), then `npx wrangler r2 bucket delete <name>`. |
+| D1                                            | `npx wrangler d1 delete aula-cloud-db -y`                                                                                                                                                                                         |
+| R2                                            | `npx wrangler r2 bucket list` names the bucket that the deploy made.   Delete each of its objects (`GET`, then `DELETE /accounts/<ACCOUNT_ID>/r2/buckets/<name>/objects/<key>`), then `npx wrangler r2 bucket delete <name>`. |
 | Access                                        | `DELETE` the application, then the policy.                                                                                                                                                                                        |
 | The API token                                 | `DELETE /accounts/<ACCOUNT_ID>/tokens/<id>`                                                                                                                                                                                       |
 

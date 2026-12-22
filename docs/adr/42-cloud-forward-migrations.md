@@ -7,7 +7,7 @@ The database is the D1 database of an aula-cloud install. A migration is a numbe
 1. A change of the database is a new migration file. A released file never changes.
 2. A migration goes only forward. There is no file that undoes a migration. To undo a change, write a new migration.
 3. A migration first adds. A later release removes a table or a column, when no server code uses it.
-4. A deploy applies the migrations before the new server code. Only the first deploy applies them after the server code, because that deploy creates the database.
+4. Each deploy applies the migrations before the new server code. The first deploy does too: the script of a deploy creates the database, if there is none, before the migrations.
 
 ## Rules that apply from v1
 

@@ -19,10 +19,12 @@
     "directory": "../node_modules/@beff/aula-cloud/dist/public",
     "run_worker_first": ["/*", "!/app/*"],
   },
-  // With no name and no ID, the first deploy makes the bucket, the database and the namespace.
+  // With no name and no ID, `wrangler deploy` makes the bucket and the namespaces.
   "r2_buckets": [{ "binding": "BUNDLES" }],
-  // `wrangler d1 migrations apply` applies the files of migrations_dir, which make the tables.
-  "d1_databases": [{ "binding": "DB", "migrations_dir": "../node_modules/@beff/aula-cloud/migrations" }],
+  // The deploy script makes the database of this name before the deploy (example/.github/workflows/deploy.yml),
+  // and `wrangler deploy` binds it. `wrangler d1 migrations apply` applies the files of migrations_dir,
+  // which make the tables.
+  "d1_databases": [{ "binding": "DB", "database_name": "aula-cloud-db", "migrations_dir": "../node_modules/@beff/aula-cloud/migrations" }],
   // The clients, grants and tokens of the OAuth server of the MCP clients, and the cache of git
   // (the refs and the versions of each repository).
   "kv_namespaces": [{ "binding": "OAUTH_KV" }, { "binding": "CACHE" }],

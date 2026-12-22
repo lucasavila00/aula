@@ -1,6 +1,6 @@
 # aula-cloud infrastructure
 
-An install of aula-cloud runs on one Cloudflare account. This document lists each Cloudflare product that an install uses, and the resources that `wrangler deploy` makes. `wrangler d1 migrations apply` makes the tables of the D1 database. The Wrangler config of the release (`packages/aula-cloud/wrangler.base.jsonc`) declares all of them.
+An install of aula-cloud runs on one Cloudflare account. This document lists each Cloudflare product that an install uses, and the resources that a deploy makes. `wrangler d1 create` makes the D1 database, `wrangler d1 migrations apply` makes its tables, and `wrangler deploy` makes the other resources ([the commands of a deploy](../../packages/aula-cloud/OPERATING.md#the-commands-of-a-deploy)). The Wrangler config of the release (`packages/aula-cloud/wrangler.base.jsonc`) declares all of them.
 
 ## Terms
 
@@ -8,7 +8,7 @@ An install of aula-cloud runs on one Cloudflare account. This document lists eac
 | --- | --- | --- |
 | install | One deploy of aula-cloud: the settings of a company and the resources on its Cloudflare account. | `videos.example.com` |
 | binding | The name with which the code of the Worker reaches a resource. | `BUNDLES` |
-| resource name | The name of the resource on the Cloudflare account. The first deploy makes the resource with this name, because its binding has no name and no ID. | `aula-cloud-bundles` |
+| resource name | The name of the resource on the Cloudflare account. The Wrangler config gives the name of the D1 database. Wrangler makes the names of the R2 bucket and the KV namespaces from the names of the Worker and the binding. | `aula-cloud-bundles` |
 
 ## The products
 

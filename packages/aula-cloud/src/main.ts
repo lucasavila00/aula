@@ -2,7 +2,7 @@
 // it writes .aula-cloud/wrangler.jsonc from the base config of this release and aula-cloud.jsonc
 // (with `--dev`, the binding `AI` is the entrypoint `DevAI` of the Worker, narration-worker.ts),
 // and points Wrangler at it with .wrangler/deploy/config.json (Wrangler's redirected config). Then
-// `wrangler deploy`, `wrangler dev` and `wrangler secret put` read the generated file.
+// `wrangler deploy` and `wrangler dev` read the generated file.
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
