@@ -9,7 +9,6 @@
 //! need of the Worker is a new function of the world `cloud`.
 
 use aula_diagnostic as d;
-use aula_script as _;
 
 /// The bindings that wit-bindgen generates from the world `cloud` of `engine.wit`.
 #[allow(unsafe_code, missing_docs, dead_code, clippy::all)]

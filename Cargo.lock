@@ -70,7 +70,6 @@ version = "0.1.0"
 dependencies = [
  "aula-cdn",
  "aula-diagnostic",
- "aula-script",
  "aula-site",
  "wit-bindgen",
 ]

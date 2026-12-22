@@ -13,7 +13,6 @@ crate-type = ["rlib"]
 [dependencies]
 aula-cdn.workspace = true
 aula-diagnostic.workspace = true
-aula-script.workspace = true
 aula-site.workspace = true
 wit-bindgen = "0.46"
 
