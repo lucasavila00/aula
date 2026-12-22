@@ -10,7 +10,7 @@ import { useState } from "react";
 
 import type { CloudInertiaCapability } from "./capabilities.ts";
 import { pageLink } from "./links.ts";
-import { SURFACE } from "./surface.ts";
+import { SURFACE } from "aula-ui/surface";
 
 /** An id of code mode: a video id, a chapter id or a commit hash. */
 export function CodeId({ children }: { readonly children: string }) {

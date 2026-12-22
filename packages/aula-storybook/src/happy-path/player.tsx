@@ -1,4 +1,4 @@
-// The real player, stopped at a fixed moment: the page of a video that `aula build` wrote
+// The real player, stopped at a fixed moment: a page of a site that `aula build` wrote
 // (build-player-site.ts), in a frame. The frame is of the same origin, so the story does what a
 // viewer does: it moves the seek bar and clicks the buttons of the player. The player has no code
 // for the stories.
@@ -7,10 +7,9 @@ import { SETTINGS, siteStore } from "../../../aula-player/src/settings.ts";
 import { playerFile } from "./data.ts";
 import type { Mode } from "./overview.tsx";
 
-/** The root of the site of the player, and the page of the video that the stories show. The URL names
- * `index.html`: the server of `pnpm storybook` does not find it for a folder. */
+/** The root of the site of the player, and the folder of the video that the stories show. */
 const SITE = playerFile("site/");
-const PAGE = new URL("bank-funding-and-solvency/index.html", SITE).href;
+const VIDEO = "bank-funding-and-solvency/";
 
 /** Waits until `test` is true of the document `page`. Each change of an attribute or an element
  * asks again. */
@@ -28,6 +27,10 @@ function until(page: Document, test: () => boolean): Promise<void> {
   }
   return promise;
 }
+
+/** Waits until the page has an element for `selector`. */
+const shows = (page: Document, selector: string): Promise<void> =>
+  until(page, () => page.querySelector(selector) != null);
 
 /** The build of the player is `state` (`data-build` of its `main`). */
 const build = (page: Document, state: "running" | "done"): Promise<void> =>
@@ -59,32 +62,53 @@ async function seekFar(page: Document, seconds: number): Promise<void> {
 /** A second in the middle of the third chapter, with a full picture and a caption. */
 const MIDDLE = 225;
 
-/** What each moment does after the player has built the start of the video, paused at 0:00. */
+/** Opens the row `row` of the settings menu, in the middle of the video. */
+async function openRow(page: Document, row: string): Promise<void> {
+  await seekFar(page, MIDDLE);
+  click(page, ".settings-button");
+  await shows(page, `[data-item=${row}]`);
+  click(page, `[data-item=${row}]`);
+}
+
+/** A moment: the folder of its page in the site, and what it does there. */
+interface MomentPage {
+  readonly folder: string;
+  readonly show?: ((page: Document) => Promise<void>) | null | undefined;
+}
+
+/** A moment of the page of the video: `show` runs after the player has built the start of the video,
+ * paused at 0:00. */
+const inVideo = (show: (page: Document) => Promise<void>): MomentPage => ({
+  folder: VIDEO,
+  show: async (page) => {
+    await build(page, "done");
+    await show(page);
+  },
+});
+
 const MOMENTS = {
+  allVideos: { folder: "" },
+  playlist: { folder: "how-banks-work/" },
   // The title card fades in from an empty picture: at this second it is complete.
-  ready: async (page: Document) => seek(page, 1.5),
-  playing: (page: Document) => seekFar(page, MIDDLE),
-  chapters: async (page: Document) => {
+  ready: inVideo(async (page) => seek(page, 1.5)),
+  playing: inVideo((page) => seekFar(page, MIDDLE)),
+  transcript: inVideo(async (page) => {
     await seekFar(page, MIDDLE);
-    // The list of the videos of the series is closed, so the chapters have the side column.
-    const list = page.querySelector(".playlist > button");
-    if (list?.getAttribute("aria-expanded") === "true") click(page, ".playlist > button");
-  },
-  settings: async (page: Document) => {
+    click(page, "[data-tab=transcript]");
+  }),
+  settings: inVideo(async (page) => {
     await seekFar(page, MIDDLE);
     click(page, ".settings-button");
-  },
-  info: async (page: Document) => {
-    await seekFar(page, MIDDLE);
-    click(page, ".settings-button");
-    await until(page, () => page.querySelector("[data-item=info]") != null);
-    click(page, "[data-item=info]");
-  },
-  end: async (page: Document) => {
+  }),
+  voices: inVideo((page) => openRow(page, "narrator")),
+  info: inVideo((page) => openRow(page, "info")),
+  article: { folder: `${VIDEO}article/` },
+  slides: { folder: `${VIDEO}slides/` },
+  end: inVideo(async (page) => {
     await seekFar(page, Number.MAX_SAFE_INTEGER);
     click(page, ".controls .play");
-  },
-} satisfies Record<string, (page: Document) => Promise<void>>;
+  }),
+} satisfies Record<string, MomentPage>;
 
 export type Moment = keyof typeof MOMENTS;
 
@@ -94,14 +118,14 @@ export function PlayerAt({ moment, mode }: { readonly moment: Moment; readonly m
   const open = (frame: HTMLIFrameElement | null | undefined): void => {
     if (frame == null) return;
     siteStore(localStorage, SITE).setItem(SETTINGS.mode.key, JSON.stringify(SETTINGS.mode.keep(mode)));
-    const show = async (): Promise<void> => {
+    const { folder, show }: MomentPage = MOMENTS[moment];
+    const start = async (): Promise<void> => {
       const page = frame.contentDocument;
-      if (page == null) return;
-      await build(page, "done");
-      await MOMENTS[moment](page);
+      if (page != null) await show?.(page);
     };
-    frame.addEventListener("load", () => void show(), { once: true });
-    frame.src = PAGE;
+    frame.addEventListener("load", () => void start(), { once: true });
+    // The URL names `index.html`: the server of `pnpm storybook` does not find it for a folder.
+    frame.src = new URL(`${folder}index.html`, SITE).href;
   };
   return <iframe key={`${moment} ${mode}`} ref={open} title="The player" className="block h-dvh w-full border-0" />;
 }

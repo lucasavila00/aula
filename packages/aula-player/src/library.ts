@@ -37,33 +37,9 @@ export function shownAt(listing: Listing, id: string | null | undefined): Shown 
   return null;
 }
 
-/** Formats the place of a video in its series ("Video 3 of 5"), as the caller resolved it in the
- * language of its repository (#1459). */
-export type PlaceLabel = (place: string, total: string) => string;
-
 /** Formats the label of the next video's link ("Next: 4. Its title"), as the caller resolved it
  * in the language of its repository (#1459). */
 export type NextLabel = (position: string, title: string) => string;
-
-/** The title block of the video `id`: its title ("3. Its title"; a series of one video has no
- * number), the title of its series and its place in it (`place`, #1459). Empty for a video that
- * the site does not list. */
-export function titleOf(
-  listing: Listing,
-  id: string | null | undefined,
-  place: PlaceLabel,
-): { title: string; series: string; meta: string } {
-  const shown = id == null ? null : shownAt(listing, id);
-  if (shown?.kind !== "video") return { title: "", series: "", meta: "" };
-  const { video, series, index } = shown;
-  const many = series.videos.length > 1;
-  const at = String(index + 1);
-  return {
-    title: many ? `${at}. ${video.title}` : video.title,
-    series: series.title,
-    meta: many ? place(at, String(series.videos.length)) : "",
-  };
-}
 
 /** The video after the video `id`, with the label of its link (`label`, #1459): the next video
  * of its series, else the first video of the next series. Null for the last one. */

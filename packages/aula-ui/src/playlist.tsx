@@ -1,14 +1,12 @@
-// The playlist of videos (#2155): one row for each series, with its title, its count of videos
-// and "See the series", then the cards of its videos in one line that scrolls sideways when they
-// do not fit. A card has a 16:9 thumbnail, the number of the video in its series, its title and
-// its count of chapters. The component takes the data and the links as props: no host state and
-// no router. A host gives a still URL for each video, or paints its own thumbnails through
-// `renderThumbnail` (the player does: its build draws each thumbnail and the render task paints
-// it). A plain click on a video or a series link calls the host's callback when it gives one; a
-// click with a key or another button is the browser's.
-//
-// The component is from the landing page of the player (#1642): its look, its stills and its
-// strings win. `aula-cloud-client` draws the home page and the project page with it too.
+// The playlists of a site or of a project (#2155): one row for each, with its title and its count of
+// videos on the left, and the cards of its videos on the right, in one line that scrolls sideways
+// when they do not fit. On a narrow screen the title is above the cards. A card has a 16:9 thumbnail,
+// the number of the video in its playlist, its title and its count of chapters. The component takes
+// the data and the links as props: no host state and no router. A host gives a still URL for each
+// video, or paints its own thumbnails through `renderThumbnail` (the player does: its build draws
+// each thumbnail and the render task paints it). A plain click on a video or on the title of a
+// playlist calls the host's callback when it gives one; a click with a key or another button is the
+// browser's.
 
 import { type MouseEvent, type ReactNode, type Ref, type RefCallback, type RefObject, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -38,14 +36,9 @@ export interface PlaylistSeries {
 
 /** The strings of a playlist, in the language of its host. */
 export interface PlaylistStrings {
-  readonly play: string;
-  readonly playFirst: string;
-  readonly seeSeries: string;
-  readonly nextSeries: string;
   /** The names of the two arrows of a row. */
   readonly previousVideos: (series: string) => string;
   readonly moreVideos: (series: string) => string;
-  readonly seriesCount: (count: number) => string;
   readonly videosCount: (count: number) => string;
   readonly chaptersCount: (count: number) => string;
 }
@@ -54,36 +47,32 @@ export interface PlaylistStrings {
 export interface PlaylistProps {
   readonly series: readonly PlaylistSeries[];
   readonly strings: PlaylistStrings;
-  /** Whether each series shows its heading, its count and "See the series" (default: true). */
+  /** Whether each row shows the title of its series and its count (default: true). */
   readonly showSeriesTitles?: boolean | null | undefined;
-  /** The heading of each series title: 2 (default) or 3, when the row sits in a parent that has
-   * a title. At 3 the title uses `text-row font-semibold`. */
+  /** The heading of each series title: 2 (default) or 3, when the rows sit in a parent that has a
+   * title. */
   readonly headingLevel?: 2 | 3 | null | undefined;
-  /** The size of the cards. Without it, a card is 240 px wide, and 288 px in the medium layout. At
-   * "small" it is 240 px in each layout, and its title is smaller, in two lines at most. */
-  readonly size?: "small" | null | undefined;
   /** Called on a plain click on a video card: the host plays the video (the browser's link
    * stays in the `href`). */
   readonly onPlay?: ((video: PlaylistVideo) => void) | null | undefined;
-  /** Called on a plain click on a series title or "See the series". */
+  /** Called on a plain click on a series title. */
   readonly onSeries?: ((series: PlaylistSeries) => void) | null | undefined;
   /** Paints the thumbnail of `video` in the 16:9 box, with the extra classes `className`. Without
    * it, the box shows the image at `video.still`, when there is one. */
   readonly renderThumbnail?: ((video: PlaylistVideo, className: string) => ReactNode) | null | undefined;
-  readonly className?: string | null | undefined;
 }
 
-/** The look of the round button of the list: "Play the first video" and "Play". */
-export const PLAY_BUTTON =
-  "play inline-flex h-11 items-center justify-center gap-aula-2 rounded-round bg-accent pr-[22px] pl-aula-4 text-row font-bold text-page-bg no-underline hover:opacity-90";
+/** The click handler of a link that gives a plain click (the left button with no key held) to
+ * `activate`. A click with a key or another button is the browser's. */
+export const onPlainClick =
+  (activate: () => void) =>
+  (event: MouseEvent<HTMLAnchorElement>): void => {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    activate();
+  };
 
-/** True for a plain click: the left button with no key held. */
-function plainClick(event: MouseEvent<HTMLAnchorElement>): boolean {
-  return event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
-}
-
-/** An anchor whose plain click the host may take: `onActivate` prevents the browser's move when
- * it is there, and a click with a key or another button is the browser's. */
+/** An anchor that gives its plain click to `onActivate`, when the host gives it. */
 function Anchor({
   href,
   className,
@@ -97,13 +86,13 @@ function Anchor({
   readonly dataId?: string | null | undefined;
   readonly children: ReactNode;
 }) {
-  const click = (event: MouseEvent<HTMLAnchorElement>): void => {
-    if (onActivate == null || !plainClick(event)) return;
-    event.preventDefault();
-    onActivate();
-  };
   return (
-    <a href={href} className={className ?? ""} onClick={click} {...(dataId == null ? {} : { "data-id": dataId })}>
+    <a
+      href={href}
+      className={className ?? ""}
+      {...(onActivate == null ? {} : { onClick: onPlainClick(onActivate) })}
+      {...(dataId == null ? {} : { "data-id": dataId })}
+    >
       {children}
     </a>
   );
@@ -166,14 +155,12 @@ function Card({
   video,
   at,
   strings,
-  small,
   renderThumbnail,
   onPlay,
 }: {
   readonly video: PlaylistVideo;
   readonly at: number;
   readonly strings: PlaylistStrings;
-  readonly small: boolean;
   readonly renderThumbnail?: PlaylistProps["renderThumbnail"] | null | undefined;
   readonly onPlay?: PlaylistProps["onPlay"] | null | undefined;
 }) {
@@ -185,7 +172,7 @@ function Card({
       renderThumbnail(video, "rounded-lg")
     );
   return (
-    <li className={`flex w-60 flex-none snap-start ${small ? "" : "medium:w-72"}`}>
+    <li className="flex w-60 flex-none snap-start">
       <PlayLink
         video={video.id}
         href={video.href}
@@ -200,11 +187,7 @@ function Card({
       >
         {thumbnail}
         <span className="flex flex-col gap-aula-1">
-          <span
-            className={`title leading-title ${small ? "line-clamp-2 text-[14px] font-medium" : "text-row font-semibold"}`}
-          >
-            {title}
-          </span>
+          <span className="title line-clamp-2 text-[14px] leading-title font-medium">{title}</span>
           <span className="text-meta text-page-fg-2">{strings.chaptersCount(video.chapters)}</span>
         </span>
       </PlayLink>
@@ -217,14 +200,12 @@ function Card({
 function Arrow({
   side,
   ref,
-  small,
   label,
   shown,
   list,
 }: {
   readonly side: "left" | "right";
   readonly ref: Ref<HTMLButtonElement>;
-  readonly small: boolean;
   readonly label: string;
   readonly shown: boolean;
   readonly list: RefObject<HTMLOListElement | null | undefined>;
@@ -233,7 +214,7 @@ function Arrow({
     <button
       ref={ref}
       type="button"
-      className={`${side === "left" ? "previous left-aula-2" : "more right-aula-2"} absolute ${small ? "top-[46px]" : "top-[59px]"} flex size-11 cursor-pointer items-center justify-center rounded-round border border-page-line bg-page-bg p-0 text-page-fg hover:bg-page-hover max-medium:hidden`}
+      className={`${side === "left" ? "previous left-aula-2" : "more right-aula-2"} absolute top-[46px] flex size-11 cursor-pointer items-center justify-center rounded-round border border-page-line bg-page-bg p-0 text-page-fg hover:bg-page-hover max-medium:hidden`}
       aria-label={label}
       hidden={!shown}
       onClick={() => {
@@ -247,14 +228,13 @@ function Arrow({
   );
 }
 
-/** The row of a series: its title (a link to its page), its count of videos and "See the series",
- * then its cards in one line that scrolls sideways when they do not fit. */
+/** The row of a series: its title (a link to its page) and its count of videos, then its cards in one
+ * line that scrolls sideways when they do not fit. */
 function Row({
   series,
   strings,
   showTitle,
   headingLevel,
-  small,
   renderThumbnail,
   onPlay,
   onSeries,
@@ -263,7 +243,6 @@ function Row({
   readonly strings: PlaylistStrings;
   readonly showTitle: boolean;
   readonly headingLevel: 2 | 3;
-  readonly small: boolean;
   readonly renderThumbnail?: PlaylistProps["renderThumbnail"] | null | undefined;
   readonly onPlay?: PlaylistProps["onPlay"] | null | undefined;
   readonly onSeries?: PlaylistProps["onSeries"] | null | undefined;
@@ -315,6 +294,7 @@ function Row({
       row.removeEventListener("scroll", update);
     };
   };
+  const Heading = headingLevel === 3 ? "h3" : "h2";
   const heading = `series-${series.id}`;
   const href = series.href;
   const activateSeries =
@@ -327,39 +307,26 @@ function Row({
     href == null || href === "" ? (
       series.title
     ) : (
-      <Anchor href={href} className="text-page-fg no-underline hover:underline" onActivate={activateSeries}>
+      <Anchor href={href} className="series-link text-inherit no-underline hover:underline" onActivate={activateSeries}>
         {series.title}
       </Anchor>
     );
   return (
     <section
-      className="series-row flex min-w-0 flex-col gap-aula-3"
+      className={`series-row grid gap-x-8 border-t border-kumo-interact py-6 pl-6 first:border-t-0 upto900:grid-cols-1 upto900:gap-y-3 upto640:py-4 upto640:pl-4 ${
+        showTitle ? "grid-cols-[208px_minmax(0,1fr)]" : "grid-cols-1"
+      }`}
       {...(showTitle ? { "aria-labelledby": heading } : { "aria-label": series.title })}
     >
       {showTitle ? (
-        <div className="flex flex-wrap items-baseline gap-aula-3">
-          {headingLevel === 3 ? (
-            <h3 id={heading} className="m-0 text-row font-semibold">
-              {title}
-            </h3>
-          ) : (
-            <h2 id={heading} className="m-0 text-title leading-title font-bold">
-              {title}
-            </h2>
-          )}
-          <span className="text-meta text-page-fg-2">{strings.videosCount(series.videos.length)}</span>
-          {href == null || href === "" ? null : (
-            <Anchor
-              href={href}
-              className="see-series ml-auto text-switch font-semibold text-accent no-underline hover:underline"
-              onActivate={activateSeries}
-            >
-              {strings.seeSeries}
-            </Anchor>
-          )}
+        <div className="flex min-w-0 flex-col gap-1 upto900:flex-row upto900:flex-wrap upto900:items-baseline upto900:gap-x-3 upto900:pr-4">
+          <Heading id={heading} className="m-0 text-[17px] leading-6 font-semibold wrap-anywhere text-kumo-default">
+            {title}
+          </Heading>
+          <p className="m-0 text-kumo-subtle">{strings.videosCount(series.videos.length)}</p>
         </div>
       ) : null}
-      <div className="relative">
+      <div className="relative min-w-0">
         <ol
           ref={track}
           className="cards -m-[5px] flex snap-x snap-proximity scroll-pl-[5px] gap-aula-4 overflow-x-auto p-[5px] [scrollbar-width:none]"
@@ -370,62 +337,38 @@ function Row({
               video={video}
               at={at}
               strings={strings}
-              small={small}
               renderThumbnail={renderThumbnail}
               onPlay={onPlay}
             />
           ))}
         </ol>
-        <Arrow
-          side="left"
-          ref={left}
-          small={small}
-          label={strings.previousVideos(series.title)}
-          shown={pastLeft}
-          list={list}
-        />
-        <Arrow
-          side="right"
-          ref={right}
-          small={small}
-          label={strings.moreVideos(series.title)}
-          shown={pastRight}
-          list={list}
-        />
+        <Arrow side="left" ref={left} label={strings.previousVideos(series.title)} shown={pastLeft} list={list} />
+        <Arrow side="right" ref={right} label={strings.moreVideos(series.title)} shown={pastRight} list={list} />
       </div>
     </section>
   );
 }
 
-/** The playlist: one row for each series. */
+/** The playlists: one row for each series, with a line between two rows. The host gives the box. */
 export function Playlist({
   series,
   strings,
   showSeriesTitles,
   headingLevel,
-  size,
   onPlay,
   onSeries,
   renderThumbnail,
-  className,
 }: PlaylistProps) {
-  const showTitle = showSeriesTitles !== false;
-  const level = headingLevel === 3 ? 3 : 2;
-  return (
-    <div className={`flex flex-col gap-9 medium:gap-10 ${className ?? ""}`}>
-      {series.map((one) => (
-        <Row
-          key={one.id}
-          series={one}
-          strings={strings}
-          showTitle={showTitle}
-          headingLevel={level}
-          small={size === "small"}
-          renderThumbnail={renderThumbnail}
-          onPlay={onPlay}
-          onSeries={onSeries}
-        />
-      ))}
-    </div>
-  );
+  return series.map((one) => (
+    <Row
+      key={one.id}
+      series={one}
+      strings={strings}
+      showTitle={showSeriesTitles !== false}
+      headingLevel={headingLevel === 3 ? 3 : 2}
+      renderThumbnail={renderThumbnail}
+      onPlay={onPlay}
+      onSeries={onSeries}
+    />
+  ));
 }

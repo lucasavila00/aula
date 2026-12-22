@@ -1,8 +1,9 @@
-// The shared playlist of aula-ui (#2155): the look of the landing page of the player, used by the
+// The shared playlist of aula-ui (#2155): the rows of the page of all videos of the player, used by the
 // player and by the web app of aula-cloud.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import { Playlist, type PlaylistSeries, type PlaylistStrings } from "../../../aula-ui/src/playlist.tsx";
+import { SURFACE } from "../../../aula-ui/src/surface.ts";
 
 const still = (label: string): string =>
   `data:image/svg+xml,${encodeURIComponent(
@@ -36,13 +37,8 @@ const SERIES: PlaylistSeries[] = [
 ];
 
 const STRINGS: PlaylistStrings = {
-  play: "Play",
-  playFirst: "Play the first video",
-  seeSeries: "See the series",
-  nextSeries: "Next series",
   previousVideos: (series) => `Previous videos of ${series}`,
   moreVideos: (series) => `Next videos of ${series}`,
-  seriesCount: (count) => `${String(count)} ${count === 1 ? "series" : "series"}`,
   videosCount: (count) => `${String(count)} ${count === 1 ? "video" : "videos"}`,
   chaptersCount: (count) => `${String(count)} ${count === 1 ? "chapter" : "chapters"}`,
 };
@@ -53,8 +49,10 @@ const meta = {
   parameters: { layout: "fullscreen" },
   args: { series: SERIES, strings: STRINGS },
   render: (args) => (
-    <div className="mx-auto max-w-[1360px] p-10">
-      <Playlist {...args} />
+    <div className="min-h-dvh bg-page-canvas p-10 font-app text-[14px] leading-5 text-kumo-default">
+      <div className={`mx-auto max-w-[1360px] overflow-hidden rounded-xl ${SURFACE}`}>
+        <Playlist {...args} />
+      </div>
     </div>
   ),
 } satisfies Meta<typeof Playlist>;

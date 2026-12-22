@@ -36,7 +36,6 @@ const COURSE = seriesListing("Course", [video("intro", "Intro", ["video", "artic
 function loadedPage() {
   const bag = pageShell({ intro: LOADED }, null, [], "en");
   shown(() => {
-    bag.page.siteTitle("Course");
     bag.page.videos(COURSE);
     bag.page.pick("intro");
     bag.page.chapters(

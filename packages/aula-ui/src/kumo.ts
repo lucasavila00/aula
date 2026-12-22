@@ -4,16 +4,21 @@
  * the danger buttons, the table rows, the sidebar, the charts). These classes set them again in
  * `@layer utilities`, which wins, on the body, so Kumo's portals get them too.
  *
- * The last class makes the hover of an emphasis button darker, not lighter: Kumo's hover top
- * (its brand with 30% white) has white text at 3.31:1 on aula's accent, under WCAG AA. `!`: Kumo
- * sets the variable in the button's `style`. */
+ * The last classes are of the emphasis buttons, which have white text. The fill of the primary
+ * button is `--aula-accent-fill`, which has a contrast of 4.5:1 or more with white in both modes, for
+ * each theme of a video. The fill is flat: the top of Kumo's gradient (15% white) has less contrast.
+ * The hover makes the button darker, not lighter (Kumo's hover top is 30% white). `!`: Kumo sets the
+ * variables in the button's `style`. */
 export const KUMO_BODY = [
   "[--color-kumo-brand:var(--aula-accent)]",
   "[--color-kumo-base:var(--aula-page-bg)]",
+  "[--color-kumo-elevated:var(--aula-page-elevated)]",
   "[--color-kumo-tint:var(--aula-page-hover)]",
   "[--color-kumo-line:var(--aula-page-line)]",
   "[--text-color-kumo-default:var(--aula-page-fg)]",
   "[--text-color-kumo-subtle:var(--aula-page-fg-2)]",
   "[--color-kumo-danger:var(--aula-error)]",
+  "[&_[data-kumo-component$=Button]]:[--color-kumo-brand:var(--aula-accent-fill)]",
+  "[&_[data-kumo-component$=Button]]:[--kumo-button-emphasis-gradient-start:var(--kumo-button-emphasis-gradient-end)]!",
   "[&_[data-kumo-component$=Button]:hover]:[--kumo-button-emphasis-bg:var(--kumo-button-emphasis-ring)]!",
 ].join(" ");

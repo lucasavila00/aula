@@ -1,14 +1,14 @@
 import { pageVoices } from "../fixtures/catalog.ts";
 import type { VoiceChoice } from "aula-voice";
 import type { Either } from "aula-engine";
-import { afterEach, expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 
 import { openPage, shown, type TestPage } from "../fixtures/page.ts";
 import { MENU_ROWS, readSettings, SETTINGS, type SettingStore, type Speed, VIDEO, viewer } from "../../src/settings.ts";
 import type { Outside } from "../../src/ui/edge.ts";
 import { isItem, ITEMS, type Panel, setting } from "../../src/ui/state.ts";
 
-// The settings menu, the dialog of the voices and the Info dialog (src/pages/settings.tsx) in
+// The settings menu, the dialog of the voices and the Info dialog (src/pages/settings.tsx, dialogs.tsx) in
 // happy-dom: their roles, accessible names, checked and current states, and their keyboard
 // interaction (open and close, arrows, submenu back, a pick, Escape, focus return), on the
 // whole page (the player island and React in its portal in the player box). The rules of the
@@ -153,11 +153,15 @@ const press = (target: HTMLElement, key: string): boolean => {
   return event.defaultPrevented;
 };
 
-/** The dialogs of the page, by their class. */
-const dialog = (name: "voices" | "info"): HTMLDialogElement => {
-  const found = document.querySelector<HTMLDialogElement>(`dialog.${name}`);
-  if (found == null) throw new Error(`the page has no dialog ${name}`);
-  return found;
+/** Clicks the row `row` of the settings menu, and gives its dialog when its file is loaded. */
+const openDialog = async (row: "narrator" | "info"): Promise<HTMLElement> => {
+  click(settingsButton());
+  click(item(row));
+  return await vi.waitFor(() => {
+    const found = document.querySelector<HTMLElement>(".dialogs [role=dialog]");
+    if (found == null) throw new Error(`the page has no dialog ${row}`);
+    return found;
+  });
 };
 
 /** The rows of the dialog of the voices. */
@@ -180,11 +184,9 @@ const currentVoices = (): (string | null | undefined)[] =>
 const heading = (section: Element | undefined | null): string | null | undefined =>
   section && document.getElementById(section.getAttribute("aria-labelledby") ?? "")?.textContent;
 
-test("the menu and its dialogs are in the player box (their portal), and each row of the table has one row in its panel, with its label", async () => {
+test("the menu is in the player box, and each row of the table has one row in its panel, with its label", async () => {
   const { page } = await settingsPage(memory(), pageVoices("en"));
   expect(menu().closest(".player")).toBe(page.box);
-  expect(dialog("voices").closest(".player")).toBe(page.box);
-  expect(dialog("info").closest(".player")).toBe(page.box);
   for (const [id, { label, panel: panelId }] of Object.entries(MENU_ROWS)) {
     expect(isItem(id)).toBe(true);
     const element = item(id);
@@ -459,13 +461,16 @@ test("the Narrator row shows the setting: 'Auto · <initial>', or the name of th
 test("Use initial is absent when the site does not offer the video's local voice", async () => {
   const { page } = await settingsPage(memory(), ["aula/george"]);
   onMaeve(page);
+  await openDialog("narrator");
   expect(voiceRows().map((row) => row.dataset["voice"])).toEqual(["aula/george"]);
 });
 
 test("the dialog lists 'Use initial', then British English with George first, then American English", async () => {
   const { page } = await settingsPage(memory(), pageVoices("en"));
   onMaeve(page);
-  const list = dialog("voices").querySelector(".voices-list");
+  const dialog = await openDialog("narrator");
+  expect(dialog.closest(".player")).toBe(document.querySelector(".player"));
+  const list = dialog.querySelector(".voices-list");
   if (list == null) throw new Error("the dialog has no list");
   expect(voiceRows()[0]?.getAttribute("aria-label")).toBe("Use initial (Maeve)");
   const sections = [...list.querySelectorAll("section")];
@@ -498,7 +503,9 @@ test("a pt-BR video lists Dora and the Phonon 40M voices, each marked non-commer
   shown(() => {
     page.send({ type: "video", name: "pt", theme: { ...maeveTheme, narrator: "aula/dora-pt", language: "pt-br" } });
   });
-  const list = dialog("voices").querySelector(".voices-list");
+  const dialog = await openDialog("narrator");
+  expect(dialog.closest(".player")).toBe(document.querySelector(".player"));
+  const list = dialog.querySelector(".voices-list");
   if (list == null) throw new Error("the dialog has no list");
   expect([...list.querySelectorAll("section")].map(heading)).toEqual(["Brazilian Portuguese"]);
   expect(voiceRows()).toHaveLength(14);
@@ -513,7 +520,9 @@ test("an es video lists Dora and the Phonon 40M es voices, Latin America first, 
   shown(() => {
     page.send({ type: "video", name: "es", theme: { ...maeveTheme, narrator: "aula/dora-es", language: "es" } });
   });
-  const list = dialog("voices").querySelector(".voices-list");
+  const dialog = await openDialog("narrator");
+  expect(dialog.closest(".player")).toBe(document.querySelector(".player"));
+  const list = dialog.querySelector(".voices-list");
   if (list == null) throw new Error("the dialog has no list");
   expect([...list.querySelectorAll("section")].map(heading)).toEqual(["Spanish (Latin America)", "Spanish (Spain)"]);
   expect(voiceRows()).toHaveLength(27);
@@ -526,6 +535,7 @@ test("an es video lists Dora and the Phonon 40M es voices, Latin America first, 
 test("the row of the setting is the current one", async () => {
   const { page } = await settingsPage(memory(), pageVoices("en"));
   onMaeve(page);
+  await openDialog("narrator");
   expect(currentVoices()).toEqual(["Use initial (Maeve)"]);
   shown(() => {
     page.send({

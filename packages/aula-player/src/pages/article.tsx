@@ -11,7 +11,7 @@
 // figure of a still keeps its 16:9 box while its picture is painted (stills.ts), so the text
 // below it does not move. The notice of the video (`BuildState.theme.notice`) is in the title block
 // of the side column and, as a bordered box, at the top of the article before its title, on the
-// screen and in a print (a print leaves the side column out). At `#markdown` (the MD segment of
+// screen and in a print (a print leaves the side column out). At `#markdown` (the last tab of
 // the view switch), the article shows the text of the video as Markdown in place of its
 // sections: the build makes it in the browser with the engine (`BuildState.markdown`), from the
 // same chapter texts. The player is hidden and paused here, and `main` has
@@ -22,7 +22,9 @@ import { useSelector } from "@tanstack/react-store";
 import { shallow } from "@tanstack/store";
 import { Suspense, use, useRef, useState } from "react";
 
-import { PAGE_FOCUS } from "../focus.ts";
+import { SURFACE } from "aula-ui/surface";
+
+import { PAGE_PART } from "../focus.ts";
 import type { Shell } from "../shell.ts";
 
 /** The picture of the still of paragraph `paragraph` of chapter `chapter`, once it is painted. */
@@ -90,34 +92,46 @@ export function Article({ shell }: { shell: Pick<Shell, ArticleShell> }) {
   const title = chapters[0]?.title ?? "";
   return (
     <div
-      className={`pr-gutter-right pb-end-6 pl-gutter-left medium:mx-auto medium:w-(--aula-column) medium:px-0 wide:col-start-1 wide:row-start-1 wide:w-full wide:bg-page-bg wide:pt-aula-6 wide:pr-aula-6 wide:pl-wide-left ${PAGE_FOCUS}`}
+      className={`wide:col-start-1 wide:row-start-1 wide:min-w-0 wide:py-3 wide:pr-3 wide:pl-panel-left print:p-0! ${PAGE_PART}`}
     >
-      <article ref={shows} className="article mx-auto max-w-reading text-reading leading-reading">
+      <article
+        ref={shows}
+        className={`article px-6 pt-10 pb-end-12 wide:min-h-full wide:rounded-xl wide:pb-10 upto640:px-4 upto640:pt-6 print:border-0! ${SURFACE} max-wide:border-0 max-wide:border-t`}
+      >
         {asMarkdown ? (
-          <pre id="markdown" className="markdown mt-aula-6 mb-0 font-mono break-words whitespace-pre-wrap">
+          <pre
+            id="markdown"
+            className="markdown m-0 mx-auto max-w-[70ch] font-code text-[14px] leading-6 wrap-break-word whitespace-pre-wrap"
+          >
             {markdown}
           </pre>
         ) : (
-          <>
+          <div className="mx-auto max-w-[66ch] text-[17px] leading-7">
             {notice == null ? null : (
-              <p className="notice mt-aula-6 mb-0 w-full rounded-lg border border-page-line px-aula-3 py-aula-2 text-note text-page-fg-2">
+              <p className="notice mt-0 mb-6 w-full rounded-lg border border-kumo-line px-3 py-2 text-[13px] leading-5 text-kumo-subtle">
                 {notice}
               </p>
             )}
-            <h1 id="c0" className="mt-aula-6 mb-0 text-display leading-tight">
+            <h1
+              id="c0"
+              className="m-0 scroll-mt-6 text-[32px] leading-10 font-bold tracking-tight wrap-anywhere max-wide:sr-only print:not-sr-only!"
+            >
               {title}
             </h1>
             {chapters.slice(1).map((chapter, at) => {
               const id = `c${String(at + 1)}`;
               return (
                 <section key={id} aria-labelledby={id}>
-                  <h2 id={id} className="mt-aula-6 mb-aula-2 text-heading leading-title">
+                  <h2
+                    id={id}
+                    className={`mb-3 scroll-mt-6 text-[24px] leading-8 font-bold tracking-tight ${at === 0 ? "mt-10 max-wide:mt-0" : "mt-10"}`}
+                  >
                     {`${String(at + 1)}. ${chapter.title}`}
                   </h2>
                   {(paragraphs[at + 1] ?? []).map((paragraph, p) => (
-                    <div key={p} id={`${id}p${String(p + 1)}`} className="print:break-inside-avoid">
-                      <p className="mt-0 mb-aula-4">{paragraph}</p>
-                      <figure className="m-0 mb-aula-4 aspect-video w-full">
+                    <div key={p} id={`${id}p${String(p + 1)}`} className="mb-6 scroll-mt-6 print:break-inside-avoid">
+                      <p className="m-0">{paragraph}</p>
+                      <figure className="m-0 mt-4 aspect-video w-full overflow-hidden rounded-lg">
                         <Suspense>
                           <Still shell={shell} video={video} chapter={at} paragraph={p} />
                         </Suspense>
@@ -127,7 +141,7 @@ export function Article({ shell }: { shell: Pick<Shell, ArticleShell> }) {
                 </section>
               );
             })}
-          </>
+          </div>
         )}
       </article>
     </div>

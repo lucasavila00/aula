@@ -146,6 +146,7 @@ export function render(dom: UiDom, state: UiState, writes: Writes, strings: UiSt
   // build loads a video, `PAGE_TOKENS` (aula-engine) has them; a write of "" restores it.
   const colors = pageColors(state);
   writes.style(root, "--aula-accent", colors?.accent ?? "");
+  writes.style(root, "--aula-accent-fill", colors?.fill ?? "");
   writes.style(dom.player, "--aula-stage", colors?.stage ?? "");
   const { on } = setting(state, "captions");
   writes.attribute(dom.captions, "aria-pressed", String(on));
@@ -164,7 +165,7 @@ export function render(dom: UiDom, state: UiState, writes: Writes, strings: UiSt
 
 /** The controls over the picture: shown or hidden (one attribute, written only when it changes, so
  * a move of the mouse writes nothing), the kind of the input, the center buttons and the full
- * screen button. The tabs and the playlist box are in the side column (src/pages/side.tsx). */
+ * screen button. The tabs are in the side column (src/pages/side.tsx). */
 function paintControls(dom: UiDom, state: UiState, writes: Writes): void {
   writes.attribute(dom.player, "data-controls", controlsShown(state) ? "shown" : "hidden");
   writes.attribute(dom.player, "data-input", state.controls.input);
@@ -180,11 +181,11 @@ const inputOf = (event: PointerEvent): Input => (event.pointerType === "touch" ?
 /** True when `target` is in a control, a field, the menu or a dialog: there a key is its own, not
  * a shortcut. */
 const ownsKeys = (target: EventTarget | null | undefined): boolean =>
-  target instanceof Element && target.closest("button, input, select, textarea, a, [role=menu], dialog") != null;
+  target instanceof Element && target.closest("button, input, select, textarea, a, [role=menu], .dialogs") != null;
 
 /** Sends a `UiEvent` for each event of the viewer on `dom`; `now` is the time of the page's clock,
- * in milliseconds. The settings menu and its dialogs send their events from React
- * (src/pages/settings.tsx). A shortcut key does not do its default action. */
+ * in milliseconds. The settings menu and the dialogs send their events from React
+ * (src/pages/settings.tsx, src/pages/dialogs.tsx). A shortcut key does not do its default action. */
 export function listen(dom: UiDom, send: (event: UiEvent) => void, now: () => number): void {
   const document = dom.player.ownerDocument;
   listenControls(dom, send, now);
@@ -222,7 +223,7 @@ export function listen(dom: UiDom, send: (event: UiEvent) => void, now: () => nu
   // browser's; in a dialog and on a link it is the browser's (to copy a text or a link, or to open
   // the link in a new window).
   dom.player.addEventListener("contextmenu", (event) => {
-    if (event.target instanceof Element && event.target.closest("dialog, a") != null) return;
+    if (event.target instanceof Element && event.target.closest(".dialogs, a") != null) return;
     event.preventDefault();
     const box = dom.player.getBoundingClientRect();
     send({ type: "context menu", x: event.clientX - box.left, y: event.clientY - box.top });

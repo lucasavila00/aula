@@ -20,14 +20,14 @@ const paintPlayer = async ({ canvasElement }: { canvasElement: HTMLElement }) =>
   const styles = [...owner.querySelectorAll("link[rel=stylesheet], style")].map((node) => node.outerHTML).join("");
   doc.open();
   doc.write(
-    `<!doctype html><html lang="en"><head>${styles}<style>body{margin:0}</style></head><body class="min-h-dvh bg-page-bg font-ui text-page-fg">${markup(uiStrings("en"))}</body></html>`,
+    `<!doctype html><html lang="en"><head>${styles}<style>body{margin:0}</style></head><body class="min-h-dvh bg-page-canvas font-ui text-page-fg">${markup(uiStrings("en"))}</body></html>`,
   );
   doc.close();
-  // The side column of the wide player: its right edge is the right edge of the playlist.
+  // The panel of the wide player: its right edge is 12 px from the edge of the page.
   const side = doc.createElement("div");
-  side.className =
-    "side mt-aula-2 flex shrink-0 grow flex-col pr-gutter-right pl-gutter-left medium:mx-auto medium:w-(--aula-column) medium:px-0 wide:sticky wide:top-0 wide:col-start-2 wide:row-start-1 wide:m-0 wide:h-dvh wide:w-auto wide:overflow-hidden wide:border-l wide:border-page-line wide:pt-aula-3 wide:pr-wide-right wide:pb-aula-6 wide:pl-aula-2";
-  side.textContent = "Playlist";
+  side.className = "side wide:col-start-2 wide:row-start-1 wide:h-dvh wide:py-3 wide:pr-panel-right";
+  side.innerHTML =
+    '<div class="h-full bg-kumo-base p-4 wide:rounded-xl wide:border wide:border-page-fg-2/40">Chapters</div>';
   doc.querySelector("main")?.append(side);
 };
 

@@ -1,7 +1,7 @@
 // The player island (#1039, #1281): the player's controls and pictures and the "Next" button at the
 // end of a video. markup.ts holds its markup, with its Tailwind classes. The UI state
 // (src/ui/) shows or hides the controls over the picture. React renders the rest of the page
-// (src/pages/): the island keeps what the side column shows (the title of the site, the list of
+// (src/pages/): the island keeps what the side column shows (the list of the
 // videos, the chosen one, the errors, the chapters, the transcript and the place in them) in the
 // store `side`; the side column reads the UI state from its one store (`ui.store`). The island never starts again: a move to
 // another video or view keeps it, and another view than the player hides it.
@@ -21,14 +21,14 @@ import type { ShownDiagnostic } from "./build/protocol.ts";
 import { NOTICE_BAND_SHARE, type NarrationCatalog, type NarrationLanguage } from "@beff/aula";
 import { type BuildState, type BuiltChapter, readyEnd, type Span, type TimelineChapter } from "aula-project";
 import { fill, plural, type UiStrings } from "./ui-catalog/index.ts";
-import { nextOf, shownAt } from "./library.ts";
+import { nextOf } from "./library.ts";
 import type { PlayerPage } from "./capabilities.ts";
 import type { RenderLike } from "./render/client.ts";
 import type { ToRender } from "./render/protocol.ts";
 import type { WaitReason } from "./playback.ts";
 import type { CaptionPlace, Clip, Moment, Player, Transcribed, View } from "./player.ts";
 import { barStep, chapterAt, clock } from "./timeline.ts";
-import { type SideFocus, type SideState, type Shell } from "./shell.ts";
+import type { SideState, Shell } from "./shell.ts";
 import type { PageView } from "./workspace.ts";
 
 import { Writes } from "./writes.ts";
@@ -53,31 +53,14 @@ function focusOn(element: HTMLElement | null | undefined, target: FocusTarget): 
 }
 
 /** Moves the focus in the player box `player` to `target` (#1554): the settings button, an item
- * of the menu, the current voice of the dialog of the voices, or the first item of the context
- * menu. The UI state asks for it right after it sets the new state, in the event that changed it:
- * `flushSync` commits React's render of that state first (the menu or the dialog that shows, which
- * `useDialog` of pages/dom-effects.ts opens), so the element is in the DOM. */
+ * of the menu, or the first item of the context menu. The UI state asks for it right after it sets the
+ * new state, in the event that changed it: `flushSync` commits React's render of that state first, so
+ * the element is in the DOM. */
 export function focusPlayer(player: HTMLElement, target: FocusTarget): void {
   flushSync(() => undefined);
   if (target === "settings") focusOn(player.querySelector<HTMLElement>(".settings-button"), target);
-  else if (target === "current voice")
-    focusOn(player.querySelector<HTMLElement>('.voices-list [aria-current="true"]'), target);
   else if (target === "context") focusOn(player.querySelector<HTMLElement>(".context-menu [role=menuitem]"), target);
   else focusOn(player.querySelector<HTMLElement>(`[data-item="${target}"]`), target);
-}
-
-/** Moves the focus in the side column of `main` to `target` (#1554), as `focusPlayer` does in the
- * player: the header of the playlist box, its current video (else its list), or a tab. */
-export function focusSide(main: HTMLElement, target: SideFocus): void {
-  flushSync(() => undefined);
-  if (target === "playlist") focusOn(main.querySelector<HTMLElement>(".side .series"), target);
-  else if (target === "current video")
-    focusOn(
-      main.querySelector<HTMLElement>(".side .playlist-list [aria-current]") ??
-        main.querySelector<HTMLElement>(".side .playlist-list"),
-      target,
-    );
-  else focusOn(main.querySelector<HTMLElement>(`.side [data-tab="${target.slice("tab:".length)}"]`), target);
 }
 
 /** Seconds that a playing clip can differ from the player's clock before the page seeks it. */
@@ -243,10 +226,9 @@ export class Page implements View {
    * text changes. */
   private tipWidth = { text: "", width: 0 };
   /** The UI state of the controls (src/ui/, #1049): the settings menu, the captions, the sound,
-   * the voice setting and its dialog, the banner and the toast, and the tab and the playlist box
-   * of the side column. Its store is the one copy of the state. */
+   * the voice setting and its dialog, the banner and the toast, and the tab of the side column. Its store is the one copy of the state. */
   readonly ui: Ui;
-  /** The voice that speaks the video, in the Info dialog (pages/settings.tsx):
+  /** The voice that speaks the video, in the Info dialog (pages/dialogs.tsx):
    * null before its first build. */
   readonly voiceInUse = createStore<string | null | undefined>(null);
   /** The chapters of the transcript, with their caption blocks. */
@@ -359,7 +341,7 @@ export class Page implements View {
   /** The shell of the page: this island, and what the app gives in `app`. */
   shell(app: Pick<Shell, "changes" | "slides" | "splash" | "stills">): Shell {
     return {
-      mounts: { main: this.main, player: this.box },
+      mounts: { main: this.main, player: this.box, dialogs: find(this.box, ".dialogs", HTMLElement) },
       strings: this.strings,
       side: this.side,
       ui: {
@@ -457,23 +439,17 @@ export class Page implements View {
         const player = this.wired();
         player.seek(Math.min(Math.max(player.position() + seconds, 0), Number(this.seekBar.max)));
       },
-      sideFocus: (target: SideFocus) => {
-        focusSide(this.main, target);
-      },
-      playerFocus: (target: FocusTarget) => {
+      focus: (target) => {
         focusPlayer(this.box, target);
       },
     });
     this.ui = createUi(dom, edge, startState(language, voices, page, null, hostNarrator), this.strings);
     // A page with no hover is touch until the first pointer says otherwise. A browser that does
-    // not allow full screen (an iPhone) has no full screen button. The playlist box starts open
-    // in the two columns of the wide layout, where the side column has room: there, and only
-    // there, the classes of `main` make it a grid.
+    // not allow full screen (an iPhone) has no full screen button.
     this.send({
       type: "browser",
       touch: view?.matchMedia("(hover: none)").matches ?? false,
       fullscreen: document.fullscreenEnabled,
-      columns: view?.getComputedStyle(this.main).display === "grid",
     });
     // The browser's mode: Auto of the Appearance setting (#1214), at the start and at each change.
     const dark = view?.matchMedia("(prefers-color-scheme: dark)");
@@ -888,11 +864,6 @@ export class Page implements View {
     this.publish({ current: { chapter: this.current, block: index, word } });
   }
 
-  /** Shows the title of the site: the name of the series, in the header of the playlist box. */
-  siteTitle(title: string): void {
-    this.publish({ site: title });
-  }
-
   /** Keeps the engine's catalog (`SiteList.catalog`): the names and the groups of the voices. */
   catalog(catalog: NarrationCatalog): void {
     this.send({ type: "catalog", catalog });
@@ -1129,27 +1100,18 @@ export class Page implements View {
   /** Shows the loading state of the list of videos while it loads. */
   listing(loading: boolean): void {
     if (!loading) return;
-    this.send({ type: "videos", many: true });
     this.publish({ listing: null });
   }
 
-  /** What the site lists (null: it failed): the side column lists the videos of the series of the
-   * chosen video, and a click on one calls `onViewerChoice` with its name (`choose`). A series of
-   * one video has no playlist box. */
+  /** What the site lists (null: it failed): the pages of the list show it, and a click on a video there
+   * calls `onViewerChoice` with its name (`choose`). */
   videos(listing: Listing | null | undefined): void {
     this.listed = listing;
     this.publish({ listing: listing ?? { root: "series", title: "", description: null, series: [] } });
-    this.manyVideos();
     this.nextVideo();
   }
 
-  /** Shows the playlist box when the series of the chosen video has more than one video. */
-  private manyVideos(): void {
-    const shown = this.listed == null ? null : shownAt(this.listed, this.selected);
-    this.send({ type: "videos", many: shown?.kind !== "video" || shown.series.videos.length > 1 });
-  }
-
-  /** Shows the video `name` as the chosen one: its row in the list is marked, the controls work,
+  /** Shows the video `name` as the chosen one: the controls work,
    * the title block names it, and "Next" names the video after it. */
   pick(name: string): void {
     this.selected = name;
@@ -1157,7 +1119,6 @@ export class Page implements View {
     this.playButton.disabled = false;
     this.seekBar.disabled = false;
     if (!this.ui.state.chosen) this.send({ type: "chosen" });
-    this.manyVideos();
     this.nextVideo();
   }
 

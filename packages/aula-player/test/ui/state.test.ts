@@ -10,13 +10,10 @@ import {
   items,
   pageColors,
   pageMode,
-  type ListPanel,
   reduce,
   rowShown,
   setting,
   start as startOn,
-  type Step,
-  type TabKey,
   type UiEvent,
   type UiState,
   voiceChoice,
@@ -158,8 +155,6 @@ test("the start state: the menu closed, each setting at the video's value (the c
       focused: false,
     },
     tab: "chapters",
-    manyVideos: true,
-    playlist: false,
     canFullscreen: false,
     chosen: false,
   });
@@ -695,7 +690,7 @@ class Clock {
 /** A page with a mouse and full screen, where a video is chosen and plays. */
 const playing = (touch: boolean): Clock =>
   new Clock(start("en"))
-    .send({ type: "browser", touch, fullscreen: true, columns: false })
+    .send({ type: "browser", touch, fullscreen: true })
     .send({ type: "chosen" })
     .send({ type: "playing", playing: true });
 
@@ -781,46 +776,11 @@ test("the shortcut keys do nothing before a video is chosen; F does nothing wher
   expect(none.effects).toEqual([]);
   expect(none.state.controls.timer).toBe(false);
   const noScreen = new Clock(start("en"))
-    .send({ type: "browser", touch: true, fullscreen: false, columns: false })
+    .send({ type: "browser", touch: true, fullscreen: false })
     .send({ type: "chosen" })
     .send({ type: "shortcut", key: "f", at: 0 });
   expect(noScreen.effects).toEqual([]);
   expect(noScreen.state.canFullscreen).toBe(false);
-});
-
-/** The step of the key `pressed` on the tab `at`. */
-const tabKey = (at: ListPanel, pressed: TabKey, state: UiState): Step =>
-  reduce(state, { type: "tab key", key: pressed, at });
-
-/** The tab that the key `pressed` on the tab `at` selects, and the effects. */
-const tabStep = (at: ListPanel, pressed: TabKey): [ListPanel, readonly UiEffect[]] => {
-  const { state, effects } = tabKey(at, pressed, start("en"));
-  return [state.tab, effects];
-};
-
-test("the keys of the tab list select at once and move the focus between the two tabs of the video: Left and Right wrap, Home and End go to the ends", () => {
-  expect(tabStep("chapters", "ArrowRight")).toEqual(["transcript", [{ kind: "focus", target: "tab:transcript" }]]);
-  expect(tabStep("transcript", "ArrowRight")).toEqual(["chapters", [{ kind: "focus", target: "tab:chapters" }]]);
-  expect(tabStep("chapters", "ArrowLeft")).toEqual(["transcript", [{ kind: "focus", target: "tab:transcript" }]]);
-  expect(tabStep("transcript", "Home")).toEqual(["chapters", [{ kind: "focus", target: "tab:chapters" }]]);
-  expect(tabStep("chapters", "End")).toEqual(["transcript", [{ kind: "focus", target: "tab:transcript" }]]);
-});
-
-/** The playlist box after the first "browser" event, in the wide layout (`columns`) or not. */
-const startedOpen = (columns: boolean): boolean =>
-  reduce(start("en"), { type: "browser", touch: false, fullscreen: true, columns }).state.playlist;
-
-test("the playlist box starts open in the wide layout, and closed in the others", () => {
-  expect(startedOpen(true)).toBe(true);
-  expect(startedOpen(false)).toBe(false);
-});
-
-test("a list of one video has no playlist box: an open box closes", () => {
-  const open = reduce(start("en"), { type: "playlist click" }).state;
-  const one = reduce(open, { type: "videos", many: false }).state;
-  expect(one.manyVideos).toBe(false);
-  expect(one.playlist).toBe(false);
-  expect(reduce(open, { type: "videos", many: true }).state.playlist).toBe(true);
 });
 
 test("the context menu opens at its point with the focus on Info, and closes with a click out of it or Escape; Info opens the Info dialog", () => {
@@ -888,12 +848,12 @@ test("the colours of the page follow the theme of the video: the accent of its m
     background: "#F6F1E7",
   };
   const shown = after(loaded.state, { type: "video", name: "paper", theme: paper }).state;
-  expect(pageColors(shown)).toEqual({ accent: "#B4432C", stage: "#F6F1E7" });
+  expect(pageColors(shown)).toEqual({ accent: "#B4432C", fill: "#B4432C", stage: "#F6F1E7" });
   const dark = reduce(shown, { type: "scheme", mode: "dark" }).state;
-  expect(pageColors(dark)).toEqual({ accent: "#F0A080", stage: "#F6F1E7" });
+  expect(pageColors(dark)).toEqual({ accent: "#F0A080", fill: "#B4432C", stage: "#F6F1E7" });
   // The next video keeps the colours while it loads, then takes its own.
   const loading = reduce(dark, { type: "video", name: "next", theme: null }).state;
-  expect(pageColors(loading)).toEqual({ accent: "#F0A080", stage: "#F6F1E7" });
+  expect(pageColors(loading)).toEqual({ accent: "#F0A080", fill: "#B4432C", stage: "#F6F1E7" });
   const next = reduce(loading, { type: "video", name: "next", theme: base }).state;
-  expect(pageColors(next)).toEqual({ accent: "#8AB4F8", stage: "#0F1318" });
+  expect(pageColors(next)).toEqual({ accent: "#8AB4F8", fill: "#0B57D0", stage: "#0F1318" });
 });

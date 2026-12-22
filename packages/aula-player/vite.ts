@@ -11,13 +11,14 @@ import { fileURLToPath } from "node:url";
 import { AULA_VOICE_RELEASE } from "aula-voice";
 import { BROWSER_TARGETS, BROWSERS } from "aula-project";
 import compat from "core-js-compat";
-import { createServer, type Plugin, type UserConfig } from "vite";
+import { type Plugin, type UserConfig } from "vite";
 
 import { buildTag } from "./src/build-tag.ts";
 import { versionScript, voiceScript } from "./early.ts";
-import { byLanguage, SPLASH_STYLE, splashScript } from "./src/splash/markup.ts";
+import { byLanguage, SPLASH_STYLE, splashMarkup, splashScript } from "./src/splash/markup.ts";
 import { faviconHref, getEngine, PAGE_DATA_ID, PAGE_STYLE } from "aula-engine";
 import { reactCompiler } from "aula-engine/web";
+import { KUMO_BODY } from "aula-ui/kumo";
 import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
 
@@ -80,30 +81,7 @@ function stylesheet(): Plugin {
  * language, and shows the text of its `lang` (#1943). The player lite (`lite.html`,
  * src/main-lite.ts) fills its data itself, downloads no voice and keeps no setting: it has none of
  * these two scripts, and its splash reads no kept mode. */
-/** The splash HTML, with aula's mark from `Icon`. Vite loads `html.ts`, because Node cannot load
- * the `.tsx` of aula-ui. */
-async function splashHtml(): Promise<string> {
-  const server = await createServer({
-    configFile: false,
-    root: here("."),
-    appType: "custom",
-    logLevel: "error",
-    server: { middlewareMode: true },
-  });
-  try {
-    const loaded: unknown = await server.ssrLoadModule(here("./src/splash/html.ts"));
-    if (typeof loaded !== "object" || loaded == null) throw new Error("the splash HTML module is not an object");
-    const markup: unknown = Reflect.get(loaded, "splashMarkup");
-    if (typeof markup !== "function") throw new Error("the splash HTML module has no splashMarkup");
-    const html: unknown = markup();
-    if (typeof html !== "string") throw new Error("splashMarkup did not return a string");
-    return html;
-  } finally {
-    await server.close();
-  }
-}
-
-function splash(html: string): Plugin {
+function splash(): Plugin {
   return {
     name: "aula-splash",
     transformIndexHtml: (_, context) => [
@@ -134,10 +112,7 @@ function splash(html: string): Plugin {
           ]),
       {
         tag: "script",
-        children: splashScript(
-          byLanguage((strings) => strings.splash.appDidNotLoad),
-          !context.filename.endsWith("/lite.html"),
-        ),
+        children: splashScript(!context.filename.endsWith("/lite.html")),
         injectTo: "head-prepend",
       },
       // The page tokens first (#1270): PAGE_STYLE has the one copy of the page colours, and
@@ -146,10 +121,16 @@ function splash(html: string): Plugin {
       { tag: "style", children: PAGE_STYLE, injectTo: "head-prepend" },
       { tag: "style", children: SPLASH_STYLE, injectTo: "head-prepend" },
       { tag: "link", attrs: { rel: "icon", type: "image/svg+xml", href: faviconHref(MARK) }, injectTo: "head" },
-      { tag: "div", attrs: { id: "splash" }, children: html, injectTo: "body-prepend" },
+      { tag: "div", attrs: { id: "splash" }, children: splashMarkup(), injectTo: "body-prepend" },
     ],
   };
 }
+
+/** The body of the pages has the classes that give Kumo aula's colours (ADR 37). */
+const kumoBody: Plugin = {
+  name: "aula-kumo-body",
+  transformIndexHtml: (html) => html.replace("%KUMO_BODY%", () => KUMO_BODY),
+};
 
 /** The default WebAssembly file of each build of `phonon-tts` (#934): its `init` loads
  * `phonon_tts_bg.wasm` (no SIMD) when it gets no module. The app always gives the SIMD file
@@ -405,7 +386,6 @@ export async function appBuild(options: { root: string; outDir: string }): Promi
   const bag = await nodeEngine();
   await using _run = await videoRun(bag);
   const isolationHeaders = getEngine(bag).site.isolationHeaders();
-  const html = await splashHtml();
   return {
     root: options.root,
     base: "./",
@@ -422,7 +402,8 @@ export async function appBuild(options: { root: string; outDir: string }): Promi
     plugins: [
       reactCompiler(),
       stylesheet(),
-      splash(html),
+      splash(),
+      kumoBody,
       polyfills(),
       importHelper(),
       isolationWorker(),

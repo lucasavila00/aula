@@ -32,6 +32,7 @@
     "@beff/aula": "workspace:*",
     "@beff/client": "^1.0.1",
     "@beff/diy": "^0.0.39",
+    "@cloudflare/kumo": "2.22.0",
     "@tanstack/react-router": "^1.171.0",
     "@tanstack/react-store": "^0.11.4",
     "@tanstack/store": "^0.11.3",

@@ -1,39 +1,40 @@
-// The side column of the page (#1202, #1260, #1281, #1393): one set of components for each view. It has
-// the link "All videos" (back to the root of the site), the playlist box (the videos of the
-// series of the video), then the title block of the video (its title, its notice when it has one (`BuildState.theme.notice`),
-// then the view switch with its MD segment), the errors, then the parts of the video: in the player, the tabs
-// (Chapters, Transcript) and the panel of the selected tab; in the article, the list of its
-// chapters, each a link to its section. The island (view.ts) keeps what it shows in the store
-// `side` of the page's shell, and the UI state (src/ui/state.ts) has the tab and the playlist box: each
-// component selects the fields that it shows (`useSelector`).
+// The side column of the page (#1202, #1281, #1393): one panel for each view, beside the player or
+// the view, and under it on a narrow screen (the article has the panel first). It has the link up to the
+// page of the playlist, the title of the video, its notice when it has one (`BuildState.theme.notice`), the view
+// switch and the errors, then the parts of the video: in the player, the tabs (Chapters, Transcript)
+// and the panel of the selected tab; in another view, the list of the chapters, each a link to its
+// section or its slide. The other videos of the playlist are on its page (library.tsx), not here. The
+// island (view.ts) keeps what it shows in the store `side` of the page's shell, and the UI state
+// (src/ui/state.ts) has the tab: each component selects the fields that it shows (`useSelector`).
 //
-// In the player, the panel is the one box with its own scroll. It scrolls itself (never the page)
-// to keep the current chapter, block or video in view (`useReveal` of dom-effects.ts). The list of
-// the article is a part of the page, but in the two columns of the wide layout (`ArticleChapters`).
-// Each element has its look in Tailwind classes, from the tokens of the one stylesheet (#2156);
-// the class names without a utility (`side`, `row`, `playlist`…) name the parts for the tests.
+// The controls are Kumo's (ADR 37): `Tabs` moves the focus between the tabs, and the UI state or the
+// URL has the tab that is open. In the player, the panel is the one box with its own scroll. It
+// scrolls itself (never the page) to keep the current chapter or block in view (`useReveal` of
+// dom-effects.ts). The class names without a utility (`side`, `chapters`, `cue`…) name the parts for
+// the tests.
 
-import { Link, useMatches } from "@tanstack/react-router";
+import { Banner, Button, TableOfContents, Tabs } from "@cloudflare/kumo";
+import { Link, useLocation, useMatches } from "@tanstack/react-router";
 import { useSelector } from "@tanstack/react-store";
 import { shallow } from "@tanstack/store";
-import { Fragment, type KeyboardEvent, type ReactNode, type Ref, useRef } from "react";
+import { Fragment, type ReactElement, type Ref, useRef, useState } from "react";
 
 import type { Video, ViewName } from "aula-engine";
 import { Icon } from "aula-ui/icon";
 import { VIEWS } from "aula-project";
-import { shownAt, titleOf } from "../library.ts";
-import { chapterLabel, chapterNumber, viewOf } from "../views.ts";
-import { plural, fill, type UiStrings } from "../ui-catalog/index.ts";
+import { shownAt } from "../library.ts";
+import { chapterLabel, viewOf } from "../views.ts";
+import { fill, type UiStrings } from "../ui-catalog/index.ts";
 
 import type { Shell } from "../shell.ts";
 import type { Transcribed } from "../player.ts";
 import { clock } from "../timeline.ts";
 import { diagnosticText } from "../build/protocol.ts";
-import { isTabKey, type ListPanel, TABS } from "../ui/state.ts";
-import { PAGE_FOCUS } from "../focus.ts";
+import { type ListPanel, TABS } from "../ui/state.ts";
+import { PAGE_PART } from "../focus.ts";
 import { useReveal } from "./dom-effects.ts";
-import { AllVideos } from "./library.tsx";
 import type { ViewData } from "./router.tsx";
+import { UpLink } from "./up-link.tsx";
 
 /** The view of the URL, its video and its data: the route that matches last has them (router.tsx). */
 function shownView(leaf: { params: object; loaderData?: ViewData | undefined | null } | undefined | null): {
@@ -49,232 +50,56 @@ function shownView(leaf: { params: object; loaderData?: ViewData | undefined | n
 /** The route path of the view `view` of a video. */
 const routeOf = (view: ViewName) => `/$video/${viewOf(view).path}` as const;
 
-/** A link of a view is current (`aria-current="page"`, the router's own) on the URL of its view,
- * at any section. */
-const EXACT = { exact: true, includeHash: false };
+/** The look of a tab of the view switch: on a phone, 40 px high. The space at its sides (8 px) shrinks to
+ * 4 px before the names of the views get a scroll: in Spanish they fill the panel with a wide font. */
+const VIEW_TAB =
+  "min-w-0 justify-center px-1 before:w-1 before:min-w-0 before:content-[''] after:w-1 after:min-w-0 after:content-['']";
 
-/** A link to a section of the article is current on the URL of that section. */
-const SECTION = { exact: true, includeHash: true };
-
-/** The look of each row of a list (a video or a chapter): a lead (a number), a title on one line,
- * a second line, and a trail (the length of a chapter). The chosen row (`aria-current`) is in the
- * accent on the soft accent. */
-const ROW =
-  "row group grid min-h-12 w-full cursor-pointer grid-cols-(--aula-row-columns) items-center gap-x-aula-3 rounded-m px-aula-3 py-aula-1 text-left text-row leading-tight no-underline hover:not-aria-[current]:bg-page-hover aria-[current]:bg-accent-soft aria-[current]:font-semibold aria-[current]:text-accent";
-
-/** The inside of a row: the lead `lead`, the title, the line `sub` under it (none: no line), and
- * the trail `trail` (none: none). */
-function RowInside(props: {
-  lead: string;
-  title: string;
-  sub?: ReactNode | null | undefined;
-  trail?: string | null | undefined;
-}) {
-  return (
-    <>
-      <span className="lead text-page-fg-2 tabular-nums group-aria-[current]:text-inherit">
-        {props.lead === "" ? null : <span className="number">{props.lead}</span>}
-      </span>
-      <span className="text flex min-w-0 flex-col">
-        <span className="title truncate">{props.title}</span>
-        {props.sub}
-      </span>
-      {props.trail == null ? null : (
-        <span className="trail text-meta text-page-fg-2 tabular-nums group-aria-[current]:text-inherit">
-          {props.trail}
-        </span>
-      )}
-    </>
-  );
-}
-
-/** The look of the line under the title of a row, but its colour; in the chosen row it has the
- * colour of the row. */
-const SUB = "sub truncate text-note group-aria-[current]:text-inherit";
-
-/** The rows of the videos `videos` of a series, with the chosen video marked; `currentRef` gets
- * the row of the chosen video. Each row has the number of the video in its series, its title and
- * its count of chapters. A row is a button in the player (a click plays the video there), and a
- * link in another view: to the same view of the video, else to its player. */
-function VideoItems({
-  shell,
-  videos,
-  chosen: picked,
-  view,
-  currentRef,
-}: {
-  shell: Pick<Shell, "strings" | "playback">;
-  videos: readonly Video[];
-  chosen: string | null | undefined;
-  view: ViewName;
-  currentRef: { current: HTMLElement | null | undefined };
-}) {
-  /** Keeps the row of the chosen video. */
-  const keep = (element: HTMLElement | null | undefined): void => {
-    currentRef.current = element;
-  };
-  return videos.map((video, index) => {
-    const lead = `${String(index + 1)}.`;
-    const label = `${lead} ${video.title}`;
-    const described = `video-chapters-${String(index)}`;
-    const chosen = video.id === picked;
-    const inside = (
-      <RowInside
-        lead={lead}
-        title={video.title}
-        sub={
-          <span className={`${SUB} chapters-count text-page-fg-2`} aria-hidden="true" id={described}>
-            {fill(plural(shell.strings.library.chaptersCount, video.chapters, shell.strings.language), {
-              count: video.chapters,
-            })}
-          </span>
-        }
-      />
-    );
-    return (
-      <li key={video.id}>
-        {view === "video" ? (
-          <button
-            type="button"
-            ref={chosen ? keep : undefined}
-            className={ROW}
-            data-id={video.id}
-            aria-label={label}
-            aria-describedby={described}
-            aria-current={chosen ? "true" : undefined}
-            onClick={() => {
-              shell.playback.choose(video.id);
-            }}
-          >
-            {inside}
-          </button>
-        ) : (
-          <Link
-            to={routeOf(video.views.includes(view) ? view : "video")}
-            params={{ video: video.id }}
-            activeOptions={EXACT}
-            ref={chosen ? keep : undefined}
-            className={ROW}
-            data-id={video.id}
-            aria-label={label}
-            aria-describedby={described}
-          >
-            {inside}
-          </Link>
-        )}
-      </li>
-    );
-  });
-}
-
-/** The look of a link of the view switch: the open view is filled in the accent. */
-const SEGMENT =
-  "flex min-h-control items-center justify-center border-page-line text-switch font-bold text-page-fg no-underline not-first:border-l focus-visible:-outline-offset-2 hover:not-aria-[current]:bg-page-hover aria-[current=page]:bg-accent aria-[current=page]:text-page-bg";
-
-/** The view switch of `video` (#1260): a link for each of its views, then the MD segment (#1263),
- * a link to the Markdown of its article (`#markdown` of the article, made in the browser), current
- * when the article shows it. None for a video with one view. The link of the open view is the
- * router's active link. */
-function ViewSwitch({ shell, video }: { shell: Pick<Shell, "strings">; video: Video }) {
+/** The view switch of `video` (#1260): a link for each of its views, then the Markdown of its article
+ * (#1263: `#markdown` of the article, made in the browser). None for a video with one view. The
+ * arrow keys move the focus, and the URL has the open view. */
+function ViewSwitch({ shell, video, view }: { shell: Pick<Shell, "strings">; video: Video; view: ViewName }) {
+  const markdown = useLocation({ select: (location) => location.hash === "markdown" }) && view === "article";
   if (video.views.length < 2) return null;
-  return (
-    <nav
-      className="views mt-aula-3 flex overflow-hidden rounded-round border border-page-line"
-      aria-label={shell.strings.side.views}
-    >
-      {VIEWS.filter((view) => video.views.includes(view.name)).map(({ name }) => (
-        <Link
-          key={name}
-          to={routeOf(name)}
-          params={{ video: video.id }}
-          activeOptions={EXACT}
-          className={`${SEGMENT} flex-1 px-aula-4`}
-        >
-          {shell.strings.views[name]}
-        </Link>
-      ))}
-      {video.views.includes("article") ? (
+  const names = shell.strings.views;
+  const params = { video: video.id };
+  const tabs = VIEWS.filter(({ name }) => video.views.includes(name)).map(({ name }) => ({
+    value: name as string,
+    label: names[name],
+    className: VIEW_TAB,
+    nativeButton: false,
+    // Only one link is the current page: the Markdown is a section of the article.
+    render: (
+      <Link
+        to={routeOf(name)}
+        params={params}
+        activeOptions={{ exact: true, includeHash: name === "article" && markdown }}
+      />
+    ),
+  }));
+  if (video.views.includes("article"))
+    tabs.push({
+      value: "markdown",
+      label: names.markdown,
+      className: `markdown ${VIEW_TAB}`,
+      nativeButton: false,
+      render: (
         <Link
           to={routeOf("article")}
-          params={{ video: video.id }}
+          params={params}
           hash="markdown"
-          activeOptions={SECTION}
-          className={`markdown ${SEGMENT} w-12 flex-none`}
-        >
-          MD
-        </Link>
-      ) : null}
-    </nav>
-  );
-}
-
-/** The playlist box (#1260): the series of the chosen video. Its header (the title of the
- * series and the place of the video in it) opens and closes the list of its videos, in the box,
- * under it, with its own scroll. A series of one video has no box. */
-function Playlist({
-  shell,
-  view,
-  series,
-  meta,
-}: {
-  shell: Pick<Shell, "side" | "ui" | "strings" | "playback">;
-  view: ViewName;
-  series: string;
-  meta: string;
-}) {
-  const { listing, chosen } = useSelector(shell.side, (side) => ({ listing: side.listing, chosen: side.chosen }), {
-    compare: shallow,
-  });
-  const { playlist, manyVideos } = useSelector(
-    shell.ui.state,
-    (ui) => ({ playlist: ui.playlist, manyVideos: ui.manyVideos }),
-    { compare: shallow },
-  );
-  const listRef = useRef<HTMLElement>(null);
-  const currentRef = useRef<HTMLElement>(null);
-  const shown = listing == null ? null : shownAt(listing, chosen);
-  const listed = shown?.kind === "video" ? shown.series.videos : [];
-  // The open list shows the current video: when it opens, and when the video or its list changes.
-  useReveal(listRef, currentRef, playlist ? JSON.stringify([chosen, listed.length]) : null);
+          activeOptions={{ exact: true, includeHash: true }}
+        />
+      ),
+    });
   return (
-    <div
-      className="playlist mt-aula-3 flex-none overflow-hidden rounded-lg border border-page-line bg-page-bg"
-      hidden={!manyVideos}
-    >
-      <button
-        type="button"
-        className="series group flex min-h-control w-full cursor-pointer items-center gap-aula-2 bg-page-hover px-aula-3 text-left text-page-fg focus-visible:-outline-offset-2"
-        aria-expanded={playlist}
-        aria-controls="panel-videos"
-        onClick={() => {
-          shell.ui.send({ type: "playlist click" });
-        }}
-      >
-        <span className="series-name min-w-0 truncate font-bold empty:hidden">{series}</span>
-        <span className="video-meta flex-none text-meta text-page-fg-2 empty:hidden">{meta}</span>
-        <Icon name="caret-down" className="ml-auto size-[18px] group-aria-expanded:rotate-180" />
-      </button>
-      <section
-        ref={listRef}
-        className="playlist-list max-h-(--aula-playlist-height) overflow-y-auto overscroll-contain border-t border-page-line py-aula-1 focus-visible:-outline-offset-2"
-        id="panel-videos"
-        aria-label={shell.strings.side.videos}
-        tabIndex={-1}
-        hidden={!playlist}
-      >
-        <nav aria-label={shell.strings.side.videos}>
-          <output className="loading muted m-aula-4 block text-page-fg-2" aria-live="polite" hidden={listing != null}>
-            {shell.strings.side.loadingVideos}
-          </output>
-          <p className="empty muted m-aula-4 text-page-fg-2" hidden={listing == null || listed.length > 0}>
-            {shell.strings.side.noVideosYet}
-          </p>
-          <ol aria-label={shell.strings.side.videos}>
-            <VideoItems shell={shell} videos={listed} chosen={chosen} view={view} currentRef={currentRef} />
-          </ol>
-        </nav>
-      </section>
-    </div>
+    <Tabs
+      aria-label={shell.strings.side.views}
+      value={markdown ? "markdown" : view}
+      className="views max-w-full self-start max-wide:h-10 max-wide:[&>[data-kumo-part=track]]:h-10"
+      listClassName="max-wide:h-10"
+      tabs={tabs}
+    />
   );
 }
 
@@ -282,55 +107,108 @@ function Playlist({
  * The basis is a length (`0px`), not the `0%` of Tailwind's `flex-1`: in the narrow and medium
  * layouts `main` has only a min-height, so a percentage basis against that indefinite height
  * takes the size of the content, and the panel grows with the page instead of scrolling. */
-const PANEL = "panel min-h-60 flex-[1_1_0px] overflow-y-auto overscroll-contain focus-visible:-outline-offset-2";
+const PANEL =
+  "panel min-h-60 flex-[1_1_0px] overflow-y-auto overscroll-contain p-4 pb-end-6 focus-visible:-outline-offset-2 wide:pb-4";
 
-/** The rows of the chapters of the player: the number of each (the number of its card: the title
- * card is 0), its title, its start under the title and its length. A click plays from its start.
- * The chapter at the position is the current one (`currentRef` gets its row), and the chapter that
- * the player waits for has a ring in place of its length. */
-function ChapterRows({
-  shell,
+/** A row of a list of chapters. */
+interface ChapterRow {
+  readonly title: string;
+  /** The start of the chapter, or null in a list with no times. */
+  readonly start?: string | null | undefined;
+  /** The player waits for the chapter: a ring shows in place of its start. */
+  readonly busy?: boolean | null | undefined;
+  /** The control of the row: a button or a link. */
+  readonly control: ReactElement;
+}
+
+/** The list of the chapters: the number of each (the number of its card: the title card is 0), its
+ * title and its start. The row at `current` is the current one, and `currentRef` gets it. */
+function ChapterList({
+  label,
+  rows,
+  current,
   currentRef,
 }: {
-  shell: Pick<Shell, "side" | "playback">;
-  currentRef: Ref<HTMLButtonElement>;
+  label: string;
+  rows: readonly ChapterRow[];
+  current: number;
+  currentRef?: Ref<HTMLAnchorElement> | null | undefined;
 }) {
+  return (
+    <TableOfContents aria-label={label}>
+      <TableOfContents.List className="chapters m-0 list-none gap-0 p-0">
+        {rows.map(({ title, start, busy, control }, at) => (
+          <TableOfContents.Item
+            key={at}
+            {...(at === current && currentRef != null ? { ref: currentRef } : {})}
+            active={at === current}
+            render={control}
+            aria-label={chapterLabel(at, title, start)}
+            {...(busy === true ? { "aria-busy": true } : {})}
+            className={`row cursor-pointer overflow-visible border-y-0 border-r-0 bg-transparent py-2 pr-2 pl-3 text-[14px] whitespace-normal hover:bg-kumo-tint hover:font-normal focus-visible:-outline-offset-2 max-wide:py-3 ${
+              at === current ? "bg-kumo-tint font-semibold hover:font-semibold" : ""
+            }`}
+          >
+            <span className="flex items-baseline gap-2">
+              <span className="number w-4 flex-none tabular-nums">{at}</span>
+              <span className="title min-w-0 flex-1 wrap-anywhere text-kumo-default">{title}</span>
+              {busy === true ? (
+                <span className="size-ring flex-none animate-ring self-center rounded-full border-2 border-accent border-b-page-line border-l-page-line motion-reduce:animate-none" />
+              ) : start == null ? null : (
+                <span className="at flex-none font-normal text-kumo-subtle tabular-nums">{start}</span>
+              )}
+            </span>
+          </TableOfContents.Item>
+        ))}
+      </TableOfContents.List>
+    </TableOfContents>
+  );
+}
+
+/** The Chapters panel of the player: a click on a chapter plays from its start. The chapter at the
+ * position is the current one. */
+function Chapters({ shell, hidden }: { shell: Pick<Shell, "side" | "strings" | "playback">; hidden: boolean }) {
+  const panel = useRef<HTMLDivElement>(null);
+  const row = useRef<HTMLAnchorElement>(null);
   const {
     chapters,
-    duration,
-    chapter: at,
+    chapter: current,
     busy,
-  } = useSelector(
-    shell.side,
-    (side) => ({ chapters: side.chapters, duration: side.duration, chapter: side.current.chapter, busy: side.busy }),
-    { compare: shallow },
-  );
-  return chapters.map((chapter, index) => {
-    const end = chapters[index + 1]?.start ?? duration;
-    return (
-      <li key={index}>
-        <button
-          type="button"
-          ref={index === at ? currentRef : undefined}
-          className={`${ROW} aria-busy:after:size-ring aria-busy:after:animate-ring aria-busy:after:rounded-full aria-busy:after:border-2 aria-busy:after:border-t-accent aria-busy:after:border-r-accent aria-busy:after:border-b-page-line aria-busy:after:border-l-page-line motion-reduce:aria-busy:after:animate-none`}
-          aria-label={chapterLabel(index, chapter.title, clock(chapter.start))}
-          aria-current={index === at ? "true" : undefined}
-          aria-busy={index === busy ? "true" : undefined}
-          onClick={() => {
-            shell.playback.seek(chapter.start);
-          }}
-        >
-          <RowInside
-            lead={chapterNumber(index)}
-            title={chapter.title}
-            sub={<span className={`${SUB} at text-accent`}>{clock(chapter.start)}</span>}
-            // The chapter that loads: a small ring in place of its length.
-            {...(index === busy ? {} : { trail: clock(end - chapter.start) })}
-          />
-        </button>
-      </li>
-    );
+  } = useSelector(shell.side, (side) => ({ chapters: side.chapters, chapter: side.current.chapter, busy: side.busy }), {
+    compare: shallow,
   });
+  // The panel follows the chapter at the position, and shows it at once when its tab is selected.
+  useReveal(panel, row, hidden || current < 0 ? null : current);
+  return (
+    <div
+      ref={panel}
+      className={PANEL}
+      role="tabpanel"
+      id="panel-chapters"
+      aria-labelledby="tab-chapters"
+      tabIndex={0}
+      hidden={hidden}
+    >
+      <ChapterList
+        label={shell.strings.side.chapters}
+        current={current}
+        currentRef={row}
+        rows={chapters.map((chapter, at) => ({
+          title: chapter.title,
+          start: clock(chapter.start),
+          busy: at === busy,
+          control: (
+            <button
+              type="button"
+              onClick={() => {
+                shell.playback.seek(chapter.start);
+              }}
+            />
+          ),
+        }))}
+      />
+    </div>
+  );
 }
 
 /** A chapter of the transcript: its title as a heading, then a paragraph for each of its caption
@@ -352,8 +230,8 @@ function TranscriptChapter({
   cueRef: Ref<HTMLParagraphElement>;
 }) {
   return (
-    <section>
-      <h3 className="mt-aula-4 mb-1.5 text-body leading-heading font-semibold text-page-fg">{chapter.title}</h3>
+    <section className="flex flex-col gap-1">
+      <h2 className="m-0 px-2 pb-1 text-[14px] leading-5 font-semibold">{chapter.title}</h2>
       {chapter.blocks.map((one, j) => {
         const block = chapter.timed ? one : null;
         const here = j === at;
@@ -361,12 +239,12 @@ function TranscriptChapter({
           <p
             key={j}
             ref={here ? cueRef : undefined}
-            className={`cue mt-0 mb-2.5 grid grid-cols-(--aula-cue-columns) gap-x-1.5 rounded-s text-row leading-reading aria-[current]:bg-accent-soft ${block ? "" : "untimed text-page-fg-2"}`}
+            className={`cue m-0 grid grid-cols-[2.25rem_minmax(0,1fr)] gap-x-2 rounded-md px-2 py-1 leading-[22px] aria-[current]:bg-kumo-tint ${block ? "" : "untimed text-kumo-subtle"}`}
             aria-current={here ? "true" : undefined}
           >
             <button
               type="button"
-              className="at -mt-px min-h-7 cursor-pointer self-start rounded-s px-aula-1 text-left text-small text-accent tabular-nums hover:bg-accent-soft"
+              className="at cursor-pointer self-start rounded-s border-0 bg-transparent p-0 text-left text-[13px] leading-[22px] text-kumo-subtle tabular-nums hover:text-kumo-default hover:underline"
               hidden={!block}
               aria-label={block ? fill(shell.strings.side.playFrom, { clock: clock(block.start.seconds) }) : undefined}
               onClick={() => {
@@ -435,27 +313,29 @@ function Transcript({ shell, hidden }: { shell: Pick<Shell, "side" | "strings" |
   return (
     <div
       ref={panel}
-      className={`${PANEL} transcript px-aula-2 pt-0 pb-end-12`}
+      className={`${PANEL} transcript`}
       role="tabpanel"
       id="panel-transcript"
       aria-labelledby="tab-transcript"
       tabIndex={0}
       hidden={hidden}
     >
-      {transcript.map((chapter, index) => {
-        const start = starts[index] ?? 0;
-        const inside = block >= start && block < start + chapter.blocks.length;
-        return (
-          <TranscriptChapter
-            key={keys[index]}
-            shell={shell}
-            chapter={chapter}
-            block={inside ? block - start : -1}
-            word={inside ? word : -1}
-            cueRef={cue}
-          />
-        );
-      })}
+      <div className="flex flex-col gap-5">
+        {transcript.map((chapter, index) => {
+          const start = starts[index] ?? 0;
+          const inside = block >= start && block < start + chapter.blocks.length;
+          return (
+            <TranscriptChapter
+              key={keys[index]}
+              shell={shell}
+              chapter={chapter}
+              block={inside ? block - start : -1}
+              word={inside ? word : -1}
+              cueRef={cue}
+            />
+          );
+        })}
+      </div>
     </div>
   );
 }
@@ -466,211 +346,203 @@ const tabNames = (strings: UiStrings): Record<ListPanel, string> => ({
   transcript: strings.side.transcript,
 });
 
-/** The tab list of the video (the WAI-ARIA tabs pattern, with automatic activation) and the panel
- * of each tab: Chapters and Transcript. */
-function Tabs({ shell }: { shell: Pick<Shell, "side" | "ui" | "strings" | "playback"> }) {
+/** The tabs of the video and the panel of each: Chapters and Transcript. The two panels stay in the
+ * page, and the one of the other tab is hidden. */
+function Lists({ shell }: { shell: Pick<Shell, "side" | "ui" | "strings" | "playback"> }) {
   const tab = useSelector(shell.ui.state, (ui) => ui.tab);
-  const chapter = useSelector(shell.side, (side) => side.current.chapter);
-  const chapters = useRef<HTMLDivElement>(null);
-  const row = useRef<HTMLButtonElement>(null);
-  // The panel follows the chapter at the position, and shows it at once when its tab is selected.
-  useReveal(chapters, row, tab !== "chapters" || chapter < 0 ? null : chapter);
-  const key = (event: KeyboardEvent, at: ListPanel): void => {
-    const { key: pressed } = event;
-    if (!isTabKey(pressed)) return;
-    // A tab is a button: the shortcut keys of the player do not see the key.
-    event.preventDefault();
-    shell.ui.send({ type: "tab key", key: pressed, at });
-  };
+  const names = tabNames(shell.strings);
   return (
     <>
-      <div
-        className="tabs mt-aula-3 flex border-b border-page-line"
-        role="tablist"
+      <Tabs
+        variant="underline"
         aria-label={shell.strings.side.lists}
-      >
-        {TABS.map((id) => (
-          <button
-            key={id}
-            type="button"
-            role="tab"
-            id={`tab-${id}`}
-            data-tab={id}
-            aria-controls={`panel-${id}`}
-            aria-selected={tab === id}
-            tabIndex={tab === id ? 0 : -1}
-            className="min-h-control min-w-0 flex-1 cursor-pointer rounded-t-m px-aula-2 text-small font-semibold tracking-caps text-page-fg-2 uppercase hover:bg-page-hover focus-visible:-outline-offset-2 aria-selected:text-accent aria-selected:shadow-tab"
-            onClick={() => {
-              shell.ui.send({ type: "tab click", tab: id });
-            }}
-            onKeyDown={(event) => {
-              key(event, id);
-            }}
-          >
-            {tabNames(shell.strings)[id]}
-          </button>
-        ))}
-      </div>
-      <div
-        ref={chapters}
-        className={`${PANEL} pb-end-2`}
-        role="tabpanel"
-        id="panel-chapters"
-        aria-labelledby="tab-chapters"
-        tabIndex={0}
-        hidden={tab !== "chapters"}
-      >
-        <ol className="chapters" aria-label={shell.strings.side.chapters}>
-          <ChapterRows shell={shell} currentRef={row} />
-        </ol>
-      </div>
+        activateOnFocus
+        value={tab}
+        onValueChange={(value) => {
+          const picked = TABS.find((id) => id === value);
+          if (picked != null) shell.ui.send({ type: "tab click", tab: picked });
+        }}
+        className="tabs flex-none"
+        // The line of the open tab is over the background of its hover.
+        indicatorClassName="z-3"
+        listClassName="h-10 gap-1 border-kumo-line px-2 pb-0 max-wide:h-11"
+        tabs={TABS.map((id) => ({
+          value: id,
+          label: names[id],
+          className: "px-2 py-0 text-[14px] leading-5 font-medium text-kumo-subtle aria-selected:text-kumo-strong",
+          render: <button type="button" id={`tab-${id}`} aria-controls={`panel-${id}`} data-tab={id} />,
+        }))}
+      />
+      <Chapters shell={shell} hidden={tab !== "chapters"} />
       <Transcript shell={shell} hidden={tab !== "transcript"} />
     </>
   );
 }
 
-/** The list of the chapters of the article: the rows of the player (the titles of its timeline:
- * the title card first, then each heading, #1283), with no times, each a link to
- * its section. It is a part of the page: a wheel or a swipe over it scrolls the page. Only in the
- * two columns of the wide layout (`columns`), where the side column is as high as the viewport, is
- * it a panel with its own scroll. */
-function ArticleChapters({
+/** The list of the chapters of the article or of the slides (the titles of the timeline: the title
+ * card first, #1283), with no times, each a link to its section or to its slide. The section of the
+ * URL is the current one, and so is the chapter of a paragraph in it. On a narrow screen the text of the
+ * article is under the panel, so its list opens with a button; it is then a part of the page. */
+function ViewChapters({
   shell,
   video,
-  titles,
+  view,
 }: {
-  shell: Pick<Shell, "strings">;
+  shell: Pick<Shell, "side" | "strings">;
   video: string;
-  titles: readonly string[];
+  view: "article" | "slides";
 }) {
+  const chapters = useSelector(shell.side, (side) => side.chapters);
+  const current = useLocation({
+    select: (location) => Number(/^c(\d+)(?:p\d+)?$/.exec(location.hash)?.[1] ?? "-1"),
+  });
+  const [open, setOpen] = useState(false);
+  const panel = useRef<HTMLDivElement>(null);
+  const row = useRef<HTMLAnchorElement>(null);
+  useReveal(panel, row, current < 0 ? null : current);
+  const name = shell.strings.side.chapters;
+  const article = view === "article";
   return (
-    <div
-      className="article-chapters mt-aula-3 pb-end-2 columns:min-h-60 columns:flex-1 columns:overflow-y-auto columns:overscroll-contain"
-      id="panel-chapters"
-    >
-      <ol className="chapters" aria-label={shell.strings.side.chapters}>
-        {titles.map((title, at) => (
-          <li key={at}>
-            <Link
-              to={routeOf("article")}
-              params={{ video }}
-              hash={`c${String(at)}`}
-              activeOptions={SECTION}
-              className={ROW}
-              aria-label={chapterLabel(at, title, null)}
-            >
-              <RowInside lead={chapterNumber(at)} title={title} />
-            </Link>
-          </li>
-        ))}
-      </ol>
-    </div>
+    <>
+      {article ? (
+        <Button
+          variant="ghost"
+          aria-expanded={open}
+          aria-controls="panel-chapters"
+          onClick={() => {
+            setOpen(!open);
+          }}
+          className="chapters-button h-11 w-full flex-none justify-between rounded-none border-t border-kumo-line px-4 wide:hidden"
+        >
+          {name}
+          <Icon name="caret-down" className={`size-4 ${open ? "rotate-180" : ""}`} />
+        </Button>
+      ) : null}
+      <h2
+        className={`m-0 flex h-10 flex-none items-center border-b border-kumo-line px-4 text-[14px] leading-5 font-medium max-wide:h-11 ${article ? "max-wide:hidden" : ""}`}
+      >
+        {name}
+      </h2>
+      <div
+        ref={panel}
+        id="panel-chapters"
+        className={
+          article
+            ? `article-chapters p-4 columns:min-h-60 columns:flex-[1_1_0px] columns:overflow-y-auto columns:overscroll-contain ${open ? "" : "max-wide:hidden"}`
+            : `slide-chapters ${PANEL}`
+        }
+      >
+        <ChapterList
+          label={name}
+          current={current}
+          currentRef={row}
+          rows={chapters.map((chapter, at) => ({
+            title: chapter.title,
+            control: (
+              <Link
+                to={routeOf(view)}
+                params={{ video }}
+                hash={`c${String(at)}`}
+                activeOptions={{ exact: true, includeHash: true }}
+              />
+            ),
+          }))}
+        />
+      </div>
+    </>
   );
 }
 
-/** The list of the chapters of the slides (#1262): the rows of the article (the titles of
- * its timeline, the title card first), each a link to its chapter slide (`#c<n>` of the
- * slides page), which the fragment follows by replace as the carousel moves. */
-function SlideChapters({
-  shell,
-  video,
-  titles,
-}: {
-  shell: Pick<Shell, "strings">;
-  video: string;
-  titles: readonly string[];
-}) {
-  return (
-    <div
-      className="slide-chapters mt-aula-3 pb-end-2 columns:min-h-60 columns:flex-1 columns:overflow-y-auto columns:overscroll-contain"
-      id="panel-chapters"
-    >
-      <ol className="chapters" aria-label={shell.strings.side.chapters}>
-        {titles.map((title, at) => (
-          <li key={at}>
-            <Link
-              to={routeOf("slides")}
-              params={{ video }}
-              hash={`c${String(at)}`}
-              activeOptions={SECTION}
-              className={ROW}
-              aria-label={chapterLabel(at, title, null)}
-            >
-              <RowInside lead={chapterNumber(at)} title={title} />
-            </Link>
-          </li>
-        ))}
-      </ol>
-    </div>
-  );
-}
-
-/** The errors under the title block: the message, and the text of each diagnostic. */
+/** The errors under the title: the message, and the text of each diagnostic. */
 function Errors({ shell }: { shell: Pick<Shell, "side"> }) {
   const error = useSelector(shell.side, (side) => side.error);
   return (
-    <div className="error mt-aula-4 text-error" role="alert" hidden={error == null}>
+    <div className="error" role="alert" hidden={error == null}>
       {error == null ? null : (
-        <>
-          <p>{error.message}</p>
-          {error.diagnostics.length > 0 ? (
-            <pre className="rounded-m bg-page-hover p-aula-3 text-small whitespace-pre-wrap text-error">
-              {error.diagnostics.map((d) => diagnosticText(d)).join("\n")}
-            </pre>
-          ) : null}
-        </>
+        <Banner
+          variant="error"
+          size="sm"
+          title={error.message}
+          {...(error.diagnostics.length > 0
+            ? {
+                description: (
+                  <span className="diagnostics block font-code text-[12px] wrap-anywhere whitespace-pre-wrap">
+                    {error.diagnostics.map((d) => diagnosticText(d)).join("\n")}
+                  </span>
+                ),
+              }
+            : {})}
+        />
       )}
     </div>
   );
 }
+
+/** The link up of the video `id`: to the page of its playlist, or to the root of the site when that
+ * is the page of the playlist. The video of a root has none. */
+function Up({ shell, id }: { shell: Pick<Shell, "side">; id: string | null | undefined }) {
+  const listing = useSelector(shell.side, (side) => side.listing);
+  const shown = listing == null ? null : shownAt(listing, id);
+  if (listing == null || listing.root === "video" || shown?.kind !== "video") return null;
+  return listing.root === "library" ? (
+    <UpLink to="/$video/" params={{ video: shown.series.id }}>
+      {shown.series.title}
+    </UpLink>
+  ) : (
+    <UpLink to="/">{shown.series.title}</UpLink>
+  );
+}
+
+/** The panel is as wide as the player over it, and in the wide layout as its column. */
+const COLUMN = "medium:mx-auto medium:w-(--aula-column) short:mx-auto short:w-(--aula-column)";
 
 /** What the side column uses. */
 export type SideColumnShell = "side" | "ui" | "strings" | "playback";
 
 /** The side column of the view of the URL. */
 export function Side({ shell }: { shell: Pick<Shell, SideColumnShell> }) {
-  const { listing, chosen, chapters, notice } = useSelector(
+  const { listing, chosen, notice } = useSelector(
     shell.side,
-    (side) => ({
-      listing: side.listing,
-      chosen: side.chosen,
-      chapters: side.chapters,
-      notice: side.notice,
-    }),
+    (side) => ({ listing: side.listing, chosen: side.chosen, notice: side.notice }),
     { compare: shallow },
   );
   const shown = shownView(useMatches({ select: (matches) => matches.at(-1) }));
   const { view } = shown.data;
-  const at = listing == null ? null : shownAt(listing, chosen);
+  const at = listing == null || chosen == null ? null : shownAt(listing, chosen);
   const video = at?.kind === "video" ? at.video : null;
-  const { title, series, meta } =
-    listing == null
-      ? { title: "", series: "", meta: "" }
-      : titleOf(listing, chosen, (place, total) => fill(shell.strings.title.place, { place, total }));
-  const Title = view === "video" ? "h1" : "p";
-  // The layouts of main: narrow, medium (`medium`), wide (`wide`: the side column at the
-  // right, as high as the viewport) and short (`short`: a landscape phone, over the others). In
-  // another view than the player, the side column is above the view, but in the wide layout, and a
-  // print has the view only.
+  // The article has its own `h1`.
+  const Title = view === "article" ? "p" : "h1";
+  // The layouts of main: narrow, medium (`medium`), wide (`wide`: the panel at the right, as high as
+  // the viewport) and short (`short`: a landscape phone, over the others). A print of another view than
+  // the player has the view only.
+  const place =
+    view === "video"
+      ? COLUMN
+      : view === "article"
+        ? "max-wide:order-first max-wide:flex-none short:order-first short:h-auto print:hidden!"
+        : `${COLUMN} short:h-auto print:hidden!`;
   return (
     <aside
-      className={`side mt-aula-2 flex shrink-0 grow flex-col pr-gutter-right pl-gutter-left medium:mx-auto medium:w-(--aula-column) medium:px-0 wide:sticky wide:top-0 wide:col-start-2 wide:row-start-1 wide:m-0 wide:h-dvh wide:w-auto wide:overflow-hidden wide:border-l wide:border-page-line wide:pt-aula-3 wide:pr-wide-right wide:pb-aula-6 wide:pl-aula-2 short:static short:mx-auto short:mt-aula-2 short:mb-0 short:max-h-none short:w-(--aula-column) short:border-0 short:p-0 ${view === "video" ? "" : "max-wide:order-first max-wide:flex-none short:h-auto short:overflow-visible print:hidden!"} ${PAGE_FOCUS}`}
+      className={`side flex shrink-0 grow flex-col wide:sticky wide:top-0 wide:col-start-2 wide:row-start-1 wide:m-0 wide:h-dvh wide:w-auto wide:py-3 wide:pr-panel-right short:static short:p-0 ${place} ${PAGE_PART}`}
     >
-      <AllVideos shell={shell} />
-      <Playlist shell={shell} view={view} series={series} meta={meta} />
-      <div className="title-block wide:px-aula-3">
-        <Title className="video-title mt-aula-4 text-title leading-title font-bold">{title}</Title>
-        {notice == null ? null : <p className="notice m-0 text-note text-page-fg-2">{notice}</p>}
-        {video == null ? null : <ViewSwitch shell={shell} video={video} />}
+      <div className="flex min-h-0 flex-1 flex-col bg-kumo-base wide:overflow-hidden wide:rounded-xl wide:border wide:border-page-fg-2/40 short:rounded-none short:border-0">
+        <header className="title-block flex flex-none flex-col gap-3 px-4 pt-2 pb-4">
+          <div className="flex min-w-0 flex-col gap-1">
+            <Up shell={shell} id={chosen} />
+            <Title className="video-title m-0 text-[20px] leading-7 font-bold tracking-tight wrap-anywhere">
+              {video?.title ?? ""}
+            </Title>
+            {notice == null ? null : <p className="notice m-0 text-[13px] text-kumo-subtle">{notice}</p>}
+          </div>
+          {video == null ? null : <ViewSwitch shell={shell} video={video} view={view} />}
+          <Errors shell={shell} />
+        </header>
+        {view === "video" ? (
+          <Lists shell={shell} />
+        ) : (
+          <ViewChapters key={shown.video} shell={shell} video={shown.video ?? ""} view={view} />
+        )}
       </div>
-      <Errors shell={shell} />
-      {shown.data.view === "video" ? (
-        <Tabs shell={shell} />
-      ) : shown.data.view === "slides" ? (
-        <SlideChapters shell={shell} video={shown.video ?? ""} titles={chapters.map((chapter) => chapter.title)} />
-      ) : (
-        <ArticleChapters shell={shell} video={shown.video ?? ""} titles={chapters.map((chapter) => chapter.title)} />
-      )}
     </aside>
   );
 }

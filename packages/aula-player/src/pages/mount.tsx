@@ -2,7 +2,7 @@
 // the site. The player island (the app) is in `main` before React starts; the root route puts the
 // view of the URL and the side column beside it (root.tsx). An edit of the files (`aula dev`) loads
 // the data of the route again. The player lite (src/main-lite.ts) plays one video: it has no
-// router, and its React part is only the settings menu and its dialogs in the player box.
+// router, and its React part is only the settings menu and the dialogs in the player box.
 
 import { RouterProvider } from "@tanstack/react-router";
 import { type ReactNode, StrictMode } from "react";
@@ -10,7 +10,8 @@ import { createRoot, type Root } from "react-dom/client";
 
 import type { Shell } from "../shell.ts";
 import type { SiteRouter } from "./router.tsx";
-import { type DialogsShell, PlayerDialogs } from "./settings.tsx";
+import type { DialogsShell } from "./dialogs.tsx";
+import { PlayerControls } from "./settings.tsx";
 
 /** Renders the views of `router` in `document`, beside the player; the root of React. */
 export function mountPages(shell: Pick<Shell, "changes">, document: Document, router: SiteRouter): Root {
@@ -25,13 +26,13 @@ export function mountPages(shell: Pick<Shell, "changes">, document: Document, ro
   );
 }
 
-/** Renders the settings menu and its dialogs of `shell` in the player box of `document`: the React
+/** Renders the settings menu and the dialogs of `shell` in the player box of `document`: the React
  * part of the player lite. */
-export const mountDialogs = (shell: Pick<Shell, DialogsShell>, document: Document): Root =>
+export const mountControls = (shell: Pick<Shell, DialogsShell>, document: Document): Root =>
   render(
     document,
     <StrictMode>
-      <PlayerDialogs shell={shell} />
+      <PlayerControls shell={shell} />
     </StrictMode>,
   );
 

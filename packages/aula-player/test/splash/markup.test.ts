@@ -60,7 +60,7 @@ test("the splash has no colour of its own: it uses the page tokens (#1270)", () 
  * light. */
 const splashMode = (store: SettingStore, baseURI: string, kept: boolean): string | null | undefined => {
   let mode: string | null | undefined;
-  runInNewContext(splashScript({ en: "The app did not load. Reload the page." }, kept), {
+  runInNewContext(splashScript(kept), {
     URL,
     localStorage: store,
     matchMedia: () => ({ matches: false }),

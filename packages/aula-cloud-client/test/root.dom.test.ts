@@ -3,6 +3,7 @@
 // the bug report of the web app (the aula-cloud version, the page URL, the browser). The first error
 // shows the screen; each later error goes into its report.
 import { createElement } from "react";
+import { flushSync } from "react-dom";
 import { expect, test } from "vitest";
 
 import { appRoot } from "../src/root.tsx";
@@ -36,7 +37,12 @@ const page = () => {
 };
 
 const screen = () => document.querySelector("#app .crash[role=alert]");
-const report = () => screen()?.querySelector("details.report pre")?.textContent ?? "";
+/** The text of the bug report: a click opens its block. */
+const report = (): string => {
+  const block = screen()?.querySelector(".report");
+  if (block?.querySelector("pre") == null) flushSync(() => block?.querySelector("button")?.click());
+  return block?.querySelector("pre")?.textContent ?? "";
+};
 
 /** Runs `change`, then waits until React has painted: the root renders as in the browser. */
 const settle = async (change: () => void): Promise<void> => {

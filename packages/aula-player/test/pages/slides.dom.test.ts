@@ -30,7 +30,6 @@ const COURSE = seriesListing("Course", [
 async function loaded(path: string, held: number[], text: LoadedText): Promise<TestPage> {
   const page = await openPage(path, { intro: text }, undefined, held, "en");
   shown(() => {
-    page.page.siteTitle("Course");
     page.page.videos(COURSE);
     page.page.pick("intro");
     page.page.chapters(
@@ -140,7 +139,7 @@ test("after a click on Next, a progress dot, Previous and a Chapters-list link, 
   expect(pressOn(previous, "ArrowLeft")).toBe(false);
   await settled("c2");
   // Click a link of the Chapters list: Right and Left step from the link.
-  const chapterLink = [...document.querySelectorAll<HTMLAnchorElement>(".slide-chapters ol.chapters a")].find(
+  const chapterLink = [...document.querySelectorAll<HTMLAnchorElement>(".slide-chapters .chapters a")].find(
     (one) => one.getAttribute("href") === "/site/intro/slides/#c1",
   );
   if (chapterLink == null) throw new Error("the c1 chapter link is not there");
@@ -251,7 +250,7 @@ test("on the last slide of a video that is not the last (#1348): Next is disable
   // is the same next-slide button as elsewhere, disabled — never a link onwards.
   const next = section().querySelector<HTMLButtonElement>(".next-slide");
   expect(next?.disabled).toBe(true);
-  expect([next?.textContent, next?.getAttribute("aria-label")]).toEqual(["›", "Next slide"]);
+  expect([next?.textContent, next?.getAttribute("aria-label")]).toEqual(["", "Next slide"]);
   expect(section().querySelector(".next-video")).toBeNull();
   // No link to the next video's slides anywhere on the slides page.
   const hrefs = [...document.querySelectorAll("a")].map((a) => a.getAttribute("href"));
@@ -278,15 +277,15 @@ test("a chapter slide is its card frame with the chrome, and the Chapters list l
   const shownNow = open.slid.shown.at(-1);
   expect(shownNow?.chrome).toBe(true);
   expect(shownNow?.textKey).toBeNull();
-  const rows = [...document.querySelectorAll(".slide-chapters ol.chapters a")].map((a) => [
+  const rows = [...document.querySelectorAll(".slide-chapters .chapters a")].map((a) => [
     a.textContent,
     a.getAttribute("href"),
     a.getAttribute("aria-current"),
   ]);
   expect(rows).toEqual([
-    ["0.Intro", "/site/intro/slides/#c0", null],
-    ["1.A dot appears", "/site/intro/slides/#c1", null],
-    ["2.Two dots", "/site/intro/slides/#c2", "page"],
+    ["0Intro", "/site/intro/slides/#c0", null],
+    ["1A dot appears", "/site/intro/slides/#c1", null],
+    ["2Two dots", "/site/intro/slides/#c2", "page"],
   ]);
 });
 
