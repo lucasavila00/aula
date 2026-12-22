@@ -5,6 +5,7 @@ use std::sync::Arc;
 use axum::Json;
 use axum::body::Bytes;
 use axum::extract::State;
+use axum::extract::rejection::BytesRejection;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse as _, Response};
 use serde::{Deserialize, Serialize};
@@ -66,8 +67,9 @@ struct Display {
 /// `/register`: keeps the client, and gives its id and its secret.
 pub async fn register(
     State(server): State<Arc<Server>>,
-    body: Bytes,
+    body: Result<Bytes, BytesRejection>,
 ) -> Result<Response, OAuthError> {
+    let body = body.map_err(|error| OAuthError::unread(&error))?;
     let json: serde_json::Value = serde_json::from_slice(&body)
         .map_err(|_| OAuthError::new("invalid_request", "Invalid JSON payload"))?;
     let asked: Registration =

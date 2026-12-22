@@ -7,6 +7,7 @@ use std::sync::Arc;
 use axum::Json;
 use axum::body::Bytes;
 use axum::extract::State;
+use axum::extract::rejection::BytesRejection;
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse as _, Response};
 use base64::Engine as _;
@@ -33,8 +34,9 @@ type Form = HashMap<String, String>;
 pub async fn token(
     State(server): State<Arc<Server>>,
     headers: HeaderMap,
-    body: Bytes,
+    body: Result<Bytes, BytesRejection>,
 ) -> Result<Response, OAuthError> {
+    let body = body.map_err(|error| OAuthError::unread(&error))?;
     let form = form(&headers, &body)?;
     let client = client(&server, &headers, &form).await?;
     let grant_type = form.get("grant_type").map(String::as_str);
@@ -44,8 +46,8 @@ pub async fn token(
         end(&server, &client, token).await?;
         return Ok((StatusCode::OK, NOT_KEPT).into_response());
     };
-    if let Some(resource) = form.get("resource").filter(|resource| !server.is_mcp(resource)) {
-        let reason = format!("The resource {resource} is not one of this server");
+    if !server.asks_for_mcp(&body) {
+        let reason = "The resource is not the one of this server";
         return Err(OAuthError::new("invalid_target", reason));
     }
     let answer = match grant_type {
@@ -59,7 +61,7 @@ pub async fn token(
 
 const UNSUPPORTED: &str = "Grant type not supported";
 
-/// The fields of the body, each one time.
+/// The fields of the body, each one time. Only `resource` can come again (RFC 8707).
 fn form(headers: &HeaderMap, body: &[u8]) -> Result<Form, OAuthError> {
     let kind = headers.get(header::CONTENT_TYPE).and_then(|kind| kind.to_str().ok());
     let kind = kind.and_then(|kind| kind.split(';').next()).unwrap_or_default().trim();
@@ -69,11 +71,13 @@ fn form(headers: &HeaderMap, body: &[u8]) -> Result<Form, OAuthError> {
     }
     let mut form = Form::new();
     for (name, value) in form_urlencoded::parse(body) {
-        if form.insert(name.to_string(), value.into_owned()).is_some() {
+        if form.insert(name.to_string(), value.into_owned()).is_some() && name != "resource" {
             let reason = format!("The parameter {name} must not be repeated");
             return Err(OAuthError::new("invalid_request", reason));
         }
     }
+    // A parameter with no value is as one that is not there (RFC 6749).
+    form.retain(|_, value| !value.is_empty());
     Ok(form)
 }
 
@@ -89,6 +93,12 @@ async fn client(server: &Server, headers: &HeaderMap, form: &Form) -> Result<Cli
     let posted = form.get("client_secret");
     if basic.is_some() && posted.is_some() {
         let reason = "Only one client authentication method is allowed";
+        return Err(OAuthError::new("invalid_request", reason));
+    }
+    if let (Some(Some((id, _))), Some(posted)) = (&basic, form.get("client_id"))
+        && id != posted
+    {
+        let reason = "client_id is not the client of the Authorization header";
         return Err(OAuthError::new("invalid_request", reason));
     }
     let (id, secret, method) = match (&basic, posted) {
@@ -132,6 +142,7 @@ async fn of_code(
     form: &Form,
 ) -> Result<serde_json::Value, OAuthError> {
     let refused = |reason| Err(OAuthError::new("invalid_grant", reason));
+    let wrong = |reason| Err(OAuthError::new("invalid_request", reason));
     let code = form.get("code");
     let code =
         code.ok_or_else(|| OAuthError::new("invalid_request", "Authorization code is required"))?;
@@ -158,9 +169,9 @@ async fn of_code(
     }
     let redirect_uri = form.get("redirect_uri").and_then(|uri| Url::parse(uri).ok());
     match (&grant.code_challenge, form.get("code_verifier")) {
-        (Some(_), None) => return refused("code_verifier is required for PKCE"),
+        (Some(_), None) => return wrong("code_verifier is required for PKCE"),
         (None, Some(_)) => {
-            return refused("code_verifier provided for a flow that did not use PKCE");
+            return wrong("code_verifier provided for a flow that did not use PKCE");
         }
         (Some(challenge), Some(verifier))
             if *challenge != BASE64_URL_SAFE_NO_PAD.encode(Sha256::digest(verifier)) =>
@@ -168,7 +179,7 @@ async fn of_code(
             return refused("Invalid PKCE code_verifier");
         }
         (None, None) if redirect_uri.is_none() => {
-            return refused("redirect_uri is required when not using PKCE");
+            return wrong("redirect_uri is required when not using PKCE");
         }
         _ => {}
     }
@@ -333,11 +344,15 @@ fn answer(
 }
 
 impl Server {
-    /// Whether `resource` is the MCP server of the app (RFC 8707).
-    pub fn is_mcp(&self, resource: &str) -> bool {
+    /// Whether each `resource` of a form or of a query is the MCP server of the app (RFC 8707).
+    pub fn asks_for_mcp(&self, form: &[u8]) -> bool {
         let app = &self.settings.app.root;
-        Url::parse(resource).is_ok_and(|url| {
-            url.origin() == app.origin() && url.path() == "/mcp" && url.fragment().is_none()
+        let mut resources = form_urlencoded::parse(form)
+            .filter(|(name, value)| name == "resource" && !value.is_empty());
+        resources.all(|(_, resource)| {
+            Url::parse(&resource).is_ok_and(|url| {
+                url.origin() == app.origin() && url.path() == "/mcp" && url.fragment().is_none()
+            })
         })
     }
 }
