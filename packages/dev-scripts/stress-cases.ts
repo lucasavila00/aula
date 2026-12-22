@@ -5,7 +5,7 @@
 // error. Refer to README.md, "The stress bench".
 //
 // It is the code of a video: stress-repository.ts copies it into the repository of a point.
-import { AulaChapter, embed, m, paragraph, say, show, type Asset, type SayTimelineItem } from "@beff/aula";
+import { type AulaChapter, embed, m, paragraph, say, show, type Asset, type SayTimelineItem } from "@beff/aula";
 
 type TimelineItems = ReturnType<Parameters<typeof AulaChapter>[0]["timeline"]>;
 type TimelineItem = TimelineItems[number];
@@ -51,17 +51,16 @@ export interface StressCase {
   readonly build: (n: number, t: number, files: Files) => Built;
 }
 
-/** A case with its `build` for the point above the limit. */
-export const chapterOf = (
+/** The heading and the timeline of the chapter of the case `name` at `place`. */
+export const partsOf = (
   name: string,
-  id: string,
   place: { readonly n: number; readonly t: number; readonly above: boolean },
   files: Files,
-): AulaChapter => {
+): Built => {
   const found = CASES.find((one) => one.name === name);
   if (found == null) throw new Error(`no stress case ${name}`);
   const build = (place.above ? found.limit?.build : null) ?? found.build;
-  return AulaChapter({ id, metaphor: "a stress case", camera: "off", ...build(place.n, place.t, files) });
+  return build(place.n, place.t, files);
 };
 
 /** One sentence of about 1.6 seconds. */

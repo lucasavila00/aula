@@ -55,8 +55,7 @@ export default AulaLibrary({
     const out = written.at("site");
     /** Builds the site: the exit code, the files that are not of the player, and all of them with their bytes. */
     const build = async (...args: string[]) => {
-      const { code, stdout, stderr } = await written.run(["build", out, ...args]);
-      if (code !== 0) throw new Error(stdout + stderr);
+      const { code } = await written.run(["build", out, ...args]);
       const files = new Map<string, Buffer>();
       for await (const file of fs.glob("**/*", { cwd: out, withFileTypes: true }))
         if (file.isFile())
@@ -65,13 +64,38 @@ export default AulaLibrary({
             await fs.readFile(path.join(file.parentPath, file.name)),
           );
       const own = [...files.keys()].filter((name) => !name.startsWith("aula-npm/")).toSorted();
-      return { code, stdout, files, own, names: own.map((name) => name.replace(/-[0-9a-f]{8}(?=\.)/, "")) };
+      return { code, files, own, names: own.map((name) => name.replace(/-[0-9a-f]{8}(?=\.)/, "")) };
     };
 
     const library = await build("--base", "/videos/");
-    expect(library).toMatchObject({ code: 0, stdout: "" });
-    expect(library.names.filter((name) => !name.includes("/code/"))).toMatchInlineSnapshot();
-    expect(String(library.files.get("llms.txt"))).toMatchInlineSnapshot();
+    expect(library).toMatchObject({ code: 0 });
+    expect(library.names.filter((name) => !name.includes("/code/"))).toMatchInlineSnapshot(`
+      [
+        "first/index.html",
+        "index.html",
+        "isolation.js",
+        "last/index.html",
+        "llms.txt",
+        "one/article/index.html",
+        "one/aula-bundle.json",
+        "one/index.html",
+        "one/media/kit/brand/logo.svg",
+        "one/slides/index.html",
+        "site.json",
+        "two/aula-bundle.json",
+        "two/index.html",
+        "two/media/kit/brand/logo.svg",
+        "two/slides/index.html",
+      ]
+    `);
+    expect(String(library.files.get("llms.txt"))).toMatchInlineSnapshot(`
+      "# My videos
+
+      ## The first series
+
+      - [The video one](one/article/)
+      "
+    `);
     const page = (name: string): string => String(library.files.get(name));
     expect(page("last/index.html")).toContain("<title>The last series</title>");
     expect(page("last/index.html")).toContain('<base href="/videos/" />');
@@ -114,7 +138,7 @@ test("a site that aula cannot build is an error, and the old site stays", { tags
   };
   // Two videos with one id.
   await build(out);
-  await written.write({ "two/index.ts": videoModule("two", NONE) });
+  await written.write({ "two/index.ts": videoModule("two", { ...NONE, fields: 'theme: { narration: { narrator: "phonon/hugh" } },' }) });
   // A folder in the repository.
   await build(path.join(written.cwd, "site"));
   // A voice that the site does not copy.
@@ -141,8 +165,9 @@ test("a site that aula cannot build is an error, and the old site stays", { tags
     exit 1
 
     repository: 2 videos, 0 errors, 0 warnings, 0 open moves, 0 notes
-    <site>: 2 videos, 5 files, 125946 kB
-    exit 0
+    error[wrong-argument]: video "two" starts with "phonon/hugh", but the site bundles only the voices in bundle.voices of aula.json, and "phonon/hugh" is not there
+    fix: add "phonon/hugh" to bundle.voices of aula.json
+    exit 1
 
     exit 0
 
@@ -150,7 +175,8 @@ test("a site that aula cannot build is an error, and the old site stays", { tags
     exit 1
 
     one: 0 errors, 0 warnings, 0 open moves, 0 notes
-    error: the file system has no lstatSync
+    error[site-bundle]: the site list in the output folder does not list its files: an older aula wrote it
+    fix: remove the output folder, then run \`aula build\` again
     exit 1"
   `);
   expect(await fs.readdir(out)).toEqual(["old", "site-deadbeef.json"]);

@@ -523,7 +523,7 @@
 }
 {
   "name": "bad-lexicon",
-  "errors": 1,
+  "errors": 2,
   "warnings": 0,
   "openMoves": 0,
   "findings": [
@@ -538,6 +538,19 @@
       },
       "stack": [],
       "hint": "write one word with no space, no square bracket and no mark at its start or end: the match finds the marks around the word and a possessive `'s`",
+      "related": []
+    },
+    {
+      "severity": "error",
+      "code": "thumbnail-invalid",
+      "message": "video bad-lexicon, thumbnail: the thumbnail does not give a mobject: its module gives no AulaThumbnail, or its function no mobject",
+      "location": {
+        "file": "bad-lexicon/thumbnail.ts",
+        "line": 4,
+        "col": 16
+      },
+      "stack": [],
+      "hint": "write `export default AulaThumbnail((theme) => ...)` and give one mobject: m.VGroup(a, b) for more",
       "related": []
     }
   ],

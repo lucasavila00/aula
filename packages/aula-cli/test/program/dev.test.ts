@@ -186,7 +186,16 @@ export default AulaSeries({ id: "all", title: "All", videos: [${ids.join(", ")}]
       await written.write({ "index.ts": series(ids) });
       said.push(await line(), await line());
     }
-    expect(said).toMatchInlineSnapshot();
+    expect(said).toMatchInlineSnapshot(`
+      [
+        "aula dev: video added: three",
+        "aula dev: changed, no video uses it: index.ts",
+        "aula dev: the list of videos changed: order",
+        "aula dev: changed, no video uses it: index.ts",
+        "aula dev: video removed: three",
+        "aula dev: changed, no video uses it: index.ts",
+      ]
+    `);
   },
 );
 

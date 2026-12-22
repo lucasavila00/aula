@@ -41,11 +41,17 @@ export default AulaVideo({
   for (const [i, { name, place }] of chapters.entries())
     await write(
       `chapter-${String(i)}.ts`,
-      `import { chapterOf } from "./stress-cases.ts";
+      `import { AulaChapter } from "@beff/aula";
+import { partsOf } from "./stress-cases.ts";
 import clip from "./demo.mp4";
 import picture from "./tone.png";
 import tone from "./tone.wav";
-export default chapterOf(${JSON.stringify(name)}, "${name}-${String(i)}", ${JSON.stringify(place)}, { clip, tone, picture });
+export default AulaChapter({
+  id: "${name}-${String(i)}",
+  metaphor: "a stress case",
+  camera: "off",
+  ...partsOf("${name}", ${JSON.stringify(place)}, { clip, tone, picture }),
+});
 `,
     );
 }

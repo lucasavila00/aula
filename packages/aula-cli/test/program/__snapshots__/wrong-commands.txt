@@ -83,3 +83,14 @@ $ aula tokens --language en --video notes --repository <findings>
 error[wrong-argument]: aula tokens --language en takes no --video
 fix: run `aula tokens --help`
 exit 1
+
+$ aula export out/a.mp4 --video first-video-draft --repository <fixtures>
+<fixtures>/first-video-draft/double-the-side.ts
+  11:5 error[show-open-move]: show: the move "a yellow unit square fades in, with its area under it" has no animation yet
+       fix: give the show its move, show`note``25%`((s) => { … }), or make it a hold, show`note``25%`(() => {})
+  15:5 error[show-open-move]: show: the move "three more unit squares grow beside it, into a square of side two" has no animation yet
+  17:5 error[show-open-move]: show: the move "the area under the square changes from one to four" has no animation yet
+first-video-draft: 3 errors, 0 warnings, 3 open moves, 0 notes
+next: fix the first error of each file, then run aula check --video first-video-draft
+export first-video-draft: stopped at check: fix the errors above
+exit 1

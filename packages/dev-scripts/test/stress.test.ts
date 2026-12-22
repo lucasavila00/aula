@@ -175,5 +175,8 @@ test("each case draws at a small size with no diagnostic", { tags: "program", ti
     CASES.map(({ name }) => ({ name, place: { n: 8, t: 0.5, above: false } })),
   );
   const ran = spawnSync(AULA, ["check"], { cwd: folder.path, encoding: "utf8" });
-  expect({ code: ran.status, output: ran.stdout + ran.stderr }).toEqual({ code: 0, output: "" });
+  expect({ code: ran.status, output: ran.stdout + ran.stderr }).toEqual({
+    code: 0,
+    output: "stress: 0 errors, 0 warnings, 0 open moves, 0 notes\n",
+  });
 });
