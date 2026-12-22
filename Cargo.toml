@@ -15,7 +15,8 @@
 # aula-git-server (the git server of aula-cloud, a native library), aula-cloud-build (the build runner of
 # aula-cloud: the packages, the program and the limits of one build),
 # aula-inertia (the server half of Inertia for axum: the pages and the actions of a web app),
-# aula-cloud-server (the server of aula-cloud outside Cloudflare).
+# aula-cloud-server (the server of aula-cloud outside Cloudflare),
+# phonon-native-en (the speech server: a program of its own, that no other crate uses).
 [workspace]
 resolver = "3"
 members = ["crates/*"]

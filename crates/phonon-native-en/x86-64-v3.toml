@@ -1,0 +1,9 @@
+# The flags of the compiler for phonon-native-en only: `cargo --config crates/phonon-native-en/x86-64-v3.toml`.
+# `xn` selects its q8 kernels when it is compiled. x86-64-v3 is the level of the CPUs with AVX2.
+[target.x86_64-unknown-linux-musl]
+rustflags = ["-C", "target-cpu=x86-64-v3"]
+
+# The C code (the allocator, the cryptography) stays for each x86-64 CPU: the allocator runs before
+# the check of the CPU in `main`.
+[env]
+CFLAGS_x86_64_unknown_linux_musl = { value = "-march=x86-64", force = true }
