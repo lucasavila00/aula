@@ -53,7 +53,7 @@ fn resolve(specifier: &str, referrer: &str) -> String {
 
 fn throw_missing(scope: &v8::PinScope<'_, '_>, url: &str, referrer: Option<&str>) {
     let by = referrer.map_or_else(String::new, |referrer| format!(", which {referrer} imports"));
-    let message = string(scope, &format!("the build has no module {url}{by}"));
+    let message = string(scope, &format!("there is no module {url}{by}"));
     scope.throw_exception(v8::Exception::error(scope, message));
 }
 

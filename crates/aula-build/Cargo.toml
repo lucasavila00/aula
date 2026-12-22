@@ -1,6 +1,6 @@
 [package]
 name = "aula-build"
-description = "The build host of aula: runs the JavaScript and WebAssembly of a build in a V8 isolate that reaches only its own files."
+description = "The build host of aula: runs the JavaScript and WebAssembly of a release in a V8 isolate that reaches only its own folders."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -8,6 +8,7 @@ publish.workspace = true
 license.workspace = true
 
 [dependencies]
+cap-std = "4"
 getrandom = "0.4"
 url = "2"
 # The version names the prebuilt library of V8 that the build downloads. CI pins its SHA-256

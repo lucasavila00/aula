@@ -9,7 +9,7 @@ use std::sync::{Arc, OnceLock};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use crate::BuildError;
+use crate::RunError;
 use crate::platform::{self, Memories};
 
 /// The time between two looks at the memory.
@@ -25,7 +25,7 @@ struct Shared {
     memories: Memories,
     isolate: v8::IsolateHandle,
     /// The limit that the run went over.
-    over: OnceLock<BuildError>,
+    over: OnceLock<RunError>,
     /// A `look_at_memory` waits for the isolate.
     asked: AtomicBool,
 }
@@ -37,7 +37,7 @@ impl Shared {
         heap.used_heap_size() + heap.external_memory() + self.memories.load(Ordering::Relaxed)
     }
 
-    fn end(&self, error: BuildError) {
+    fn end(&self, error: RunError) {
         let _ = self.over.set(error);
         self.isolate.terminate_execution();
     }
@@ -70,7 +70,7 @@ impl Limits {
             while stopped.recv_timeout(LOOK) == Err(RecvTimeoutError::Timeout) {
                 // Again until the run is over: code that a callback calls after the first end runs.
                 if watched.over.get().is_some() || Instant::now() >= deadline {
-                    watched.end(BuildError::Time(time));
+                    watched.end(RunError::Time(time));
                 } else if !watched.asked.swap(true, Ordering::AcqRel) {
                     watched.isolate.request_interrupt(look_at_memory, pointer(&watched));
                 }
@@ -82,13 +82,13 @@ impl Limits {
     /// Whether the run must end: it is over one of its limits.
     pub fn ended(&self) -> bool {
         if Instant::now() >= self.deadline {
-            let _ = self.shared.over.set(BuildError::Time(self.time));
+            let _ = self.shared.over.set(RunError::Time(self.time));
         }
         self.shared.over.get().is_some()
     }
 
     /// The limit that the run went over.
-    pub fn over(&self) -> Option<BuildError> {
+    pub fn over(&self) -> Option<RunError> {
         self.shared.over.get().cloned()
     }
 }
@@ -120,7 +120,7 @@ unsafe extern "C" fn look_at_memory(isolate: v8::UnsafeRawIsolatePtr, data: *mut
     }
     isolate.low_memory_notification();
     if shared.held(&mut isolate) > shared.memory {
-        shared.end(BuildError::Memory(shared.memory));
+        shared.end(RunError::Memory(shared.memory));
     }
 }
 
@@ -130,6 +130,6 @@ unsafe extern "C" fn look_at_memory(isolate: v8::UnsafeRawIsolatePtr, data: *mut
 unsafe extern "C" fn near_heap_limit(data: *mut c_void, limit: usize, _first: usize) -> usize {
     // SAFETY: as in `look_at_memory`.
     let shared = unsafe { &*data.cast::<Shared>() };
-    shared.end(BuildError::Memory(shared.memory));
+    shared.end(RunError::Memory(shared.memory));
     limit + LAST_ROOM
 }

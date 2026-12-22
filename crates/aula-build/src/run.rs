@@ -1,14 +1,11 @@
-//! One run: the isolate, the call of the function, and the loop that runs its promises and timers.
+//! One run: the isolate, the call of `run`, and the loop that runs its promises and timers.
 
 use std::collections::BTreeMap;
 use std::time::Instant;
 
 use crate::limits::Limits;
 use crate::modules::{self, Modules};
-use crate::{Build, BuildError, Files, platform, web};
-
-/// The function that gets each line of `console`.
-pub type Log = Box<dyn FnMut(&str)>;
+use crate::{Host, Program, RunError, host, platform, web};
 
 /// A `setTimeout` that waits: its function and the arguments of the call.
 pub struct Timer {
@@ -19,7 +16,7 @@ pub struct Timer {
 /// What the callbacks of an isolate use: V8 keeps it in a slot of the isolate.
 pub struct State {
     pub start: Instant,
-    pub log: Log,
+    pub host: Box<dyn Host>,
     pub modules: Modules,
     /// The waiting timers, by their time and their id.
     pub timers: BTreeMap<(Instant, u32), Timer>,
@@ -51,15 +48,15 @@ macro_rules! thrown {
     };
 }
 
-pub fn run(build: &Build<'_>, files: Files, log: Log) -> Result<Files, BuildError> {
+pub fn run(program: &Program<'_>, args: &[String], host: Box<dyn Host>) -> Result<i32, RunError> {
     platform::start();
     let limits;
     let address;
     let made = {
         let params =
-            v8::CreateParams::default().heap_limits(0, build.memory).allow_atomics_wait(false);
+            v8::CreateParams::default().heap_limits(0, program.memory).allow_atomics_wait(false);
         let isolate = &mut v8::Isolate::new(params);
-        limits = Limits::watch(isolate, build.memory, build.time);
+        limits = Limits::watch(isolate, program.memory, program.time);
         address = address_of(isolate);
         isolate.set_microtasks_policy(v8::MicrotasksPolicy::Explicit);
         isolate.set_host_import_module_dynamically_callback(modules::import_dynamically);
@@ -68,8 +65,8 @@ pub fn run(build: &Build<'_>, files: Files, log: Log) -> Result<Files, BuildErro
         isolate.add_message_listener(keep_uncaught);
         isolate.set_slot(State {
             start: Instant::now(),
-            log,
-            modules: Modules::new(build.modules.iter().map(|(k, v)| (k.clone(), v.clone()))),
+            host,
+            modules: Modules::new(program.modules.iter().map(|(k, v)| (k.clone(), v.clone()))),
             timers: BTreeMap::new(),
             last_timer: 0,
             uncaught: None,
@@ -78,10 +75,10 @@ pub fn run(build: &Build<'_>, files: Files, log: Log) -> Result<Files, BuildErro
         v8::scope!(let scope, isolate);
         let context = v8::Context::new(scope, v8::ContextOptions::default());
         let scope = &mut v8::ContextScope::new(scope, context);
-        call(scope, build, files, &limits, address)
+        call(scope, program.entry, args, &limits, address)
     };
     platform::forget(address);
-    made.map_err(|error| limits.over().unwrap_or(BuildError::Code(error)))
+    made.map_err(|error| limits.over().unwrap_or(RunError::Code(error)))
 }
 
 /// The address of `isolate`: V8 names an isolate with it when it posts a task.
@@ -91,15 +88,14 @@ fn address_of(isolate: &v8::Isolate) -> usize {
     unsafe { std::mem::transmute::<v8::UnsafeRawIsolatePtr, usize>(isolate.as_raw_isolate_ptr()) }
 }
 
-/// Loads the entry, calls the function and reads the files that it gives.
+/// Loads the module `entry` and calls its function `run`: the exit code.
 fn call(
     scope: &mut v8::PinScope<'_, '_>,
-    build: &Build<'_>,
-    files: Files,
+    entry: &str,
+    args: &[String],
     limits: &Limits,
     isolate: usize,
-) -> Result<Files, String> {
-    let Build { entry, function, .. } = *build;
+) -> Result<i32, String> {
     web::install(scope);
     v8::tc_scope!(let tc, scope);
     let Some((module, loaded)) = modules::load(tc, &modules::url_of(entry), None, None) else {
@@ -107,44 +103,27 @@ fn call(
     };
     settle(tc, loaded, limits, isolate)?;
     let namespace = module.get_module_namespace().cast::<v8::Object>();
-    let key = string(tc, function).into();
-    let called = namespace
+    let key = string(tc, "run").into();
+    let run = namespace
         .get(tc, key)
         .and_then(|value| v8::Local::<v8::Function>::try_from(value).ok())
-        .ok_or_else(|| format!("{entry} exports no function {function}"))?;
+        .ok_or_else(|| format!("{entry} exports no function run"))?;
 
-    let given = v8::Map::new(tc);
-    for (path, bytes) in files {
-        let path = string(tc, &path).into();
-        let bytes = web::bytes(tc, &bytes).ok_or("no memory for the files")?.into();
-        given.set(tc, path, bytes);
-    }
-    let host = v8::Object::new(tc);
-    web::method(tc, host, "importModule", modules::import_module);
+    let args: Vec<v8::Local<'_, v8::Value>> =
+        args.iter().map(|arg| string(tc, arg).into()).collect();
+    let args = v8::Array::new_with_elements(tc, &args).into();
+    let host = host::object(tc).into();
     let nothing = v8::undefined(tc).into();
-    let Some(result) = called.call(tc, nothing, &[given.into(), host.into()]) else {
+    let Some(result) = run.call(tc, nothing, &[args, host]) else {
         return Err(thrown!(tc));
     };
     let result = match v8::Local::<v8::Promise>::try_from(result) {
         Ok(promise) => settle(tc, promise, limits, isolate)?,
         Err(_) => result,
     };
-    read_files(tc, result)
-        .ok_or_else(|| format!("{function} of {entry} gave no Map of Uint8Array by path"))
-}
-
-/// The files of a `Map` of `Uint8Array` by path.
-fn read_files(scope: &mut v8::PinScope<'_, '_>, map: v8::Local<'_, v8::Value>) -> Option<Files> {
-    let entries = v8::Local::<v8::Map>::try_from(map).ok()?.as_array(scope);
-    let mut files = Files::new();
-    for i in (0..entries.length()).step_by(2) {
-        let path = v8::Local::<v8::String>::try_from(entries.get_index(scope, i)?).ok()?;
-        let view = v8::Local::<v8::Uint8Array>::try_from(entries.get_index(scope, i + 1)?).ok()?;
-        let mut bytes = vec![0; view.byte_length()];
-        view.copy_contents(&mut bytes);
-        files.insert(path.to_rust_string_lossy(scope), bytes);
-    }
-    Some(files)
+    v8::Local::<v8::Int32>::try_from(result)
+        .map(|code| code.value())
+        .map_err(|_| format!("run of {entry} gave no exit code"))
 }
 
 /// Runs the promises, the tasks of V8 and the timers until `promise` has its value.
@@ -192,7 +171,7 @@ fn settle<'s>(
                 fire(scope, key);
             }
         } else if !working {
-            return Err("the build waits for a promise that nothing settles".to_owned());
+            return Err("the run waits for a promise that nothing settles".to_owned());
         }
     }
 }

@@ -1,10 +1,11 @@
-//! The functions of the web that the code of a build uses. Each is as the web has it, or it is an
-//! error: a part that no build uses is not here.
+//! The functions of the web that the code uses. Each is as the web has it, or it is an
+//! error: a part that no code uses is not here.
 
 use std::time::{Duration, Instant};
 
 use url::Url;
 
+use crate::host::give;
 use crate::run::{State, Timer, string, text_of};
 
 type Scope<'a, 's, 'i> = &'a mut v8::PinScope<'s, 'i>;
@@ -12,7 +13,7 @@ type Args<'s> = v8::FunctionCallbackArguments<'s>;
 type Return<'s> = v8::ReturnValue<'s>;
 
 /// The largest array that V8 keeps in its heap (`v8::TYPED_ARRAY_MAX_SIZE_IN_HEAP`).
-const IN_HEAP: usize = 64;
+pub const IN_HEAP: usize = 64;
 
 /// The name of UTF-16 in the web.
 const UTF_16: &str = "utf-16le";
@@ -23,8 +24,11 @@ pub fn install(scope: &mut v8::PinScope<'_, '_>) {
     let global = scope.get_current_context().global(scope);
 
     let console = v8::Object::new(scope);
-    for name in ["debug", "error", "info", "log", "warn"] {
+    for name in ["debug", "info", "log"] {
         method(scope, console, name, log);
+    }
+    for name in ["error", "warn"] {
+        method(scope, console, name, warn);
     }
     put(scope, global, "console", console.into());
 
@@ -50,6 +54,7 @@ pub fn install(scope: &mut v8::PinScope<'_, '_>) {
     method(scope, url, "toJSON", href);
 }
 
+/// Gives `on` the property `name`, which a loop over it does not see.
 fn put(
     scope: &v8::PinScope<'_, '_>,
     on: v8::Local<'_, v8::Object>,
@@ -104,9 +109,16 @@ fn class<'s>(
         .expect("a class has a prototype")
 }
 
-fn throw_type(scope: &v8::PinScope<'_, '_>, message: &str) {
+/// Throws a `TypeError`.
+pub fn throw_type(scope: &v8::PinScope<'_, '_>, message: &str) {
     let error = v8::Exception::type_error(scope, string(scope, message));
     scope.throw_exception(error);
+}
+
+/// A JavaScript number.
+#[expect(clippy::cast_precision_loss, reason = "a size in bytes is less than 2^53")]
+pub fn number<'s>(scope: &v8::PinScope<'s, '_>, number: u64) -> v8::Local<'s, v8::Number> {
+    v8::Number::new(scope, number as f64)
 }
 
 fn throw_range(scope: &v8::PinScope<'_, '_>, message: &str) {
@@ -125,8 +137,22 @@ pub fn bytes<'s>(
     Some(array)
 }
 
-/// `console.log(…)`: one line of the log. An object is its JSON.
+/// `console.log(…)`: one line of the output.
 fn log(scope: Scope<'_, '_, '_>, args: Args<'_>, _: Return<'_>) {
+    let line = line_of(scope, &args);
+    let written = State::of(scope).host.stdout(&line);
+    give(scope, written);
+}
+
+/// `console.warn(…)`: one line of the messages.
+fn warn(scope: Scope<'_, '_, '_>, args: Args<'_>, _: Return<'_>) {
+    let line = line_of(scope, &args);
+    let written = State::of(scope).host.stderr(&line);
+    give(scope, written);
+}
+
+/// The line of a call of `console`. An object is its JSON.
+fn line_of(scope: Scope<'_, '_, '_>, args: &Args<'_>) -> String {
     let parts: Vec<String> = (0..args.length())
         .map(|i| {
             let value = args.get(i);
@@ -140,7 +166,7 @@ fn log(scope: Scope<'_, '_, '_>, args: Args<'_>, _: Return<'_>) {
             json.unwrap_or_else(|| text_of(scope, value))
         })
         .collect();
-    (State::of(scope).log)(&parts.join(" "));
+    parts.join(" ") + "\n"
 }
 
 /// `performance.now()`: the milliseconds since the start of the run.
@@ -243,8 +269,7 @@ fn encode_into(scope: Scope<'_, '_, '_>, args: Args<'_>, mut given: Return<'_>) 
     write(view.into(), &buffer[..written]);
     let result = v8::Object::new(scope);
     for (name, count) in [("read", read), ("written", written)] {
-        #[expect(clippy::cast_precision_loss, reason = "a length of V8 is less than 2^53")]
-        let count = v8::Number::new(scope, count as f64).into();
+        let count = number(scope, count as u64).into();
         let key = string(scope, name).into();
         result.create_data_property(scope, key, count);
     }

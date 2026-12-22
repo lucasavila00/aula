@@ -1,50 +1,59 @@
 //! What code in the isolate can do, and what it cannot.
 
-use std::cell::RefCell;
+mod support;
+
 use std::collections::BTreeMap;
-use std::rc::Rc;
+use std::fs;
+use std::path::Path;
 use std::time::{Duration, Instant};
 
-use aula_build::{Build, BuildError, Files};
+use aula_build::{Program, RunError};
+use support::{Output, host};
 
 const MEMORY: usize = 256 << 20;
 const TIME: Duration = Duration::from_secs(10);
 
-/// The modules `main.js`, with the source `main`, and `more`.
+/// Runs the modules `main.js`, with the source `main`, and `more`: the exit code and the output.
 fn run_with(
     main: &str,
     more: &[(&str, &str)],
-    memory: usize,
     time: Duration,
-) -> Result<Files, BuildError> {
+    roots: &[&Path],
+) -> Result<(i32, Output), RunError> {
     let modules: BTreeMap<String, String> = more
         .iter()
         .chain(&[("main.js", main)])
         .map(|(name, source)| ((*name).to_owned(), (*source).to_owned()))
         .collect();
-    let build = Build { modules: &modules, entry: "main.js", function: "build", memory, time };
-    build.run(Files::new(), |_| ())
+    let program = Program { modules: &modules, entry: "main.js", memory: MEMORY, time };
+    let (host, output) = host(roots);
+    let args = ["first".to_owned(), "é".to_owned()];
+    program.run(&args, host).map(|code| (code, output))
 }
 
-/// Runs `body` as the body of `build`: the text that it returns.
-fn text(body: &str) -> Result<String, BuildError> {
+/// Runs `body` as the body of `run`, with the folders `roots`: the text that it returns.
+fn text_in(body: &str, roots: &[&Path]) -> Result<String, RunError> {
     let main = format!(
-        "export async function build() {{
-            const text = await (async () => {{ {body} }})();
-            return new Map([['text', new TextEncoder().encode(String(text))]]);
+        "export async function run(args, host) {{
+            host.stdout(String(await (async () => {{ {body} }})()));
+            return 0;
         }}"
     );
-    run_with(&main, &[], MEMORY, TIME)
-        .map(|files| String::from_utf8(files["text"].clone()).expect("UTF-8"))
+    run_with(&main, &[], TIME, roots).map(|(_, output)| output.stdout.take())
+}
+
+/// Runs `body` as the body of `run`: the text that it returns.
+fn text(body: &str) -> Result<String, RunError> {
+    text_in(body, &[])
 }
 
 /// The message of the error of `result`, with no stack.
-fn message(result: Result<impl std::fmt::Debug, BuildError>) -> String {
-    let error = result.expect_err("the build fails").to_string();
+fn message(result: Result<impl std::fmt::Debug, RunError>) -> String {
+    let error = result.expect_err("the run fails").to_string();
     error.lines().next().unwrap_or_default().to_owned()
 }
 
-/// The host runs a build.
+/// The host runs other code.
 fn the_host_continues() {
     assert_eq!(text("return 1 + 1").as_deref(), Ok("2"));
 }
@@ -64,7 +73,7 @@ fn code_has_no_way_out() {
 }
 
 #[test]
-fn an_import_finds_only_the_modules_of_the_build() {
+fn an_import_finds_only_the_modules_of_the_program() {
     for (what, name, url) in [
         ("a file", "/etc/passwd", "file:///etc/passwd"),
         ("a file", "file:///etc/passwd", "file:///etc/passwd"),
@@ -74,12 +83,11 @@ fn an_import_finds_only_the_modules_of_the_build() {
         ("a connection", "https://example.com/a.js", "https://example.com/a.js"),
         ("a process", "node:child_process", "node:child_process"),
     ] {
-        let expected =
-            format!("Error: the build has no module {url}, which file:///main.js imports");
+        let expected = format!("Error: there is no module {url}, which file:///main.js imports");
         let dynamic = text(&format!("return import({name:?})"));
         assert_eq!(message(dynamic), expected, "{what}");
-        let fixed = format!("import {name:?}; export const build = () => new Map()");
-        assert_eq!(message(run_with(&fixed, &[], MEMORY, TIME)), expected, "{what}");
+        let fixed = format!("import {name:?}; export const run = () => 0");
+        assert_eq!(message(run_with(&fixed, &[], TIME, &[])), expected, "{what}");
     }
 }
 
@@ -89,10 +97,11 @@ fn modules_import_each_other() {
         import { a } from './lib/a.js';
         import { b } from 'file:///b.js';
         const own = import('./main.js');
-        export const build = async () => {
+        export const run = async (args, host) => {
             const lazy = await import('./lib/lazy.js');
             const self = await own;
-            return new Map([[[a, b, lazy.default, self === await import('./main.js'), import.meta.url].join(), new Uint8Array()]]);
+            host.stdout([a, b, lazy.default, self === await import('./main.js'), import.meta.url].join());
+            return 0;
         }";
     let more = [
         ("lib/a.js", "import { up } from '../up.js'; export const a = 'a' + up;"),
@@ -100,13 +109,12 @@ fn modules_import_each_other() {
         ("b.js", "export const b = await Promise.resolve('b');"),
         ("lib/lazy.js", "export default import.meta.url"),
     ];
-    let files = run_with(main, &more, MEMORY, TIME).expect("the build passes");
-    let names: Vec<_> = files.keys().map(String::as_str).collect();
-    assert_eq!(names, ["a1,b,file:///lib/lazy.js,true,file:///main.js"]);
+    let (_, output) = run_with(main, &more, TIME, &[]).expect("the run passes");
+    assert_eq!(*output.stdout.borrow(), "a1,b,file:///lib/lazy.js,true,file:///main.js");
 }
 
 #[test]
-fn a_build_runs_the_modules_that_it_makes() {
+fn code_runs_the_modules_that_it_makes() {
     let main = "
         export const count = { value: 0 };
         const texts = {
@@ -131,7 +139,7 @@ fn a_build_runs_the_modules_that_it_makes() {
         const asked = [];
         const source = (url) => { asked.push(url); return texts[url]; };
         const failure = (promise) => promise.then(() => 'no error', (error) => String(error));
-        export const build = async (files, { importModule }) => {
+        export const run = async (args, { importModule, stdout }) => {
             const made = await importModule('file:///made/entry.js', source);
             const again = await importModule('file:///made/entry.js', source);
             const text = [
@@ -144,10 +152,12 @@ fn a_build_runs_the_modules_that_it_makes() {
                 await failure(importModule('file:///made/wrong.js', source)),
                 await failure(importModule('file:///made/thrown.js', () => { throw new Error('mine'); })),
             ];
-            return new Map([[text.join('\\n'), new Uint8Array()]]);
+            stdout(text.join('\\n'));
+            return 0;
         }";
-    let files = run_with(main, &[], MEMORY, TIME).expect("the build passes");
-    let lines: Vec<_> = files.keys().flat_map(|name| name.lines()).collect();
+    let (_, output) = run_with(main, &[], TIME, &[]).expect("the run passes");
+    let output = output.stdout.take();
+    let lines: Vec<_> = output.lines().collect();
     assert_eq!(
         lines,
         [
@@ -156,9 +166,9 @@ fn a_build_runs_the_modules_that_it_makes() {
             "4",
             "true",
             "true",
-            "Error: the build has no module file:///made/missing.js, which file:///made/entry.js imports",
-            "Error: the build has no module file:///etc/passwd, which file:///made/entry.js imports",
-            "Error: the build has no module file:///made/missing.js, which file:///made/fixed.js imports",
+            "Error: there is no module file:///made/missing.js, which file:///made/entry.js imports",
+            "Error: there is no module file:///etc/passwd, which file:///made/entry.js imports",
+            "Error: there is no module file:///made/missing.js, which file:///made/fixed.js imports",
             "Error: ran",
             "Error: ran",
             "SyntaxError: Unexpected token '='",
@@ -189,7 +199,7 @@ fn a_run_over_its_memory_fails_and_the_host_continues() {
         ),
         ("promises", "const all = []; for (;;) { all.push(new Uint8Array(1e5)); await null }"),
     ] {
-        assert_eq!(text(body), Err(BuildError::Memory(MEMORY)), "{what}");
+        assert_eq!(text(body), Err(RunError::Memory(MEMORY)), "{what}");
         the_host_continues();
     }
 }
@@ -219,15 +229,16 @@ fn a_run_over_its_time_fails_and_the_host_continues() {
         ("a pattern", "return /(a+)+b/.test('a'.repeat(100))"),
     ] {
         let start = Instant::now();
-        let main = format!("export async function build() {{ {body} }}");
-        assert_eq!(run_with(&main, &[], MEMORY, time), Err(BuildError::Time(time)), "{what}");
+        let main = format!("export async function run() {{ {body} }}");
+        let ran = run_with(&main, &[], time, &[]).map(|(code, _)| code);
+        assert_eq!(ran, Err(RunError::Time(time)), "{what}");
         assert!(start.elapsed() < Duration::from_secs(5), "{what}");
         the_host_continues();
     }
 }
 
 #[test]
-fn an_error_ends_the_build() {
+fn an_error_ends_the_run() {
     for (body, expected) in [
         ("throw new TypeError('no')", "TypeError: no"),
         ("throw 'text'", "text"),
@@ -240,7 +251,7 @@ fn an_error_ends_the_build() {
             "Error: micro",
         ),
         ("Promise.reject(new Error('lost')); await new Promise(() => {})", "Error: lost"),
-        ("await new Promise(() => {})", "the build waits for a promise that nothing settles"),
+        ("await new Promise(() => {})", "the run waits for a promise that nothing settles"),
         ("return new Function('return (')", "SyntaxError: Unexpected token '}'"),
         ("const f = () => f(); f()", "RangeError: Maximum call stack size exceeded"),
     ] {
@@ -248,10 +259,9 @@ fn an_error_ends_the_build() {
     }
     let handled = "const p = Promise.reject(1); try { await p } catch (e) { return e }";
     assert_eq!(text(handled).as_deref(), Ok("1"));
-    let nothing = run_with("export const build = () => 1", &[], MEMORY, TIME);
-    assert_eq!(message(nothing), "build of main.js gave no Map of Uint8Array by path");
-    let none = run_with("export const other = 1", &[], MEMORY, TIME);
-    assert_eq!(message(none), "main.js exports no function build");
+    let failure = |main| message(run_with(main, &[], TIME, &[]).map(|(code, _)| code));
+    assert_eq!(failure("export const run = () => 'a'"), "run of main.js gave no exit code");
+    assert_eq!(failure("export const other = 1"), "main.js exports no function run");
 }
 
 #[test]
@@ -323,27 +333,136 @@ fn webassembly_waits_for_a_promise() {
 }
 
 #[test]
-fn the_host_gets_the_lines_of_the_console() {
-    let modules = BTreeMap::from([(
-        "main.js".to_owned(),
-        "export const build = () => {
-            console.log('a', 1, { b: [2] }, null, undefined);
-            console.error(new Error('no').message);
-            return new Map();
-        }"
-        .to_owned(),
-    )]);
-    let build = Build {
-        modules: &modules,
-        entry: "main.js",
-        function: "build",
-        memory: MEMORY,
-        time: TIME,
-    };
-    let lines = Rc::new(RefCell::new(Vec::new()));
-    let log = Rc::clone(&lines);
-    build
-        .run(Files::new(), move |line| log.borrow_mut().push(line.to_owned()))
-        .expect("the build passes");
-    assert_eq!(*lines.borrow(), ["a 1 {\"b\":[2]} null undefined", "no"]);
+fn the_code_uses_the_host() {
+    let main = "export const run = async (args, host) => {
+        const { env } = host;
+        host.stdout(JSON.stringify([args, env, env.freeMemory()]));
+        host.stdout('|');
+        host.stdout([await host.readLine(), await host.readLine(), await host.readLine()].join());
+        console.log('a', 1, { b: [2] }, null, undefined);
+        host.stderr('exact');
+        console.error(new Error('no').message);
+        return 3;
+    }";
+    let (code, output) = run_with(main, &[], TIME, &[]).expect("the run passes");
+    assert_eq!(code, 3);
+    let env = r#"{"cwd":"/work","home":"/home/a","temp":"/tmp","cores":4,"terminal":true,"variables":{"NAME":"é"}}"#;
+    let expected = format!(
+        "[[\"first\",\"é\"],{env},21474836480]|one,é two,a 1 {{\"b\":[2]}} null undefined\n"
+    );
+    assert_eq!(*output.stdout.borrow(), expected);
+    assert_eq!(*output.stderr.borrow(), "exactno\n");
+}
+
+/// An empty folder of the test `name`, with the folders `in` and `out`.
+fn folder(name: &str) -> std::path::PathBuf {
+    let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("folders").join(name);
+    let _ = fs::remove_dir_all(&folder);
+    for name in ["in", "out"] {
+        fs::create_dir_all(folder.join(name)).expect("the folder is made");
+    }
+    folder.canonicalize().expect("the folder is there")
+}
+
+#[test]
+fn the_code_uses_the_files_of_its_folders() {
+    let folder = folder("inside");
+    let (one, two) = (folder.join("in"), folder.join("out"));
+    let body = format!(
+        "const {{ fs }} = host;
+        const [one, two] = [{one:?}, {two:?}];
+        const seen = [];
+        fs.mkdir(one + '/a/b');
+        fs.mkdir(one + '/a/b');
+        fs.writeFile(one + '/a/b/large', new Uint8Array(100000).fill(7));
+        fs.writeFile(one + '/a/b/small', new Uint8Array([9, 1, 2, 9]).subarray(1, 3));
+        fs.symlink('a/b', one + '/link');
+        seen.push(fs.readFile(one + '/link/large').length, fs.readFile(one + '/a/../link/small'));
+        seen.push(JSON.stringify([fs.readdir(one), fs.readdir(one + '/link')]));
+        seen.push(JSON.stringify(['/a/b/small', '/link', '/no', '/a/b/small/no'].map((at) => fs.stat(one + at))));
+        seen.push(fs.stat(one).kind, fs.realpath(one + '/link/small') === one + '/a/b/small', fs.realpath(one) === one);
+        fs.rename(one + '/a/b/small', two + '/moved');
+        seen.push(fs.readFile(two + '/moved'), fs.stat(one + '/a/b/small'));
+        fs.rm(one + '/link');
+        seen.push(fs.stat(one + '/a/b/large').size);
+        fs.rm(one + '/a');
+        fs.rm(one + '/a');
+        seen.push(fs.readdir(one).length);
+        return seen.join(' ');"
+    );
+    let expected = r#"100000 1,2 [[{"name":"a","kind":"folder"},{"name":"link","kind":"link"}],[{"name":"large","kind":"file"},{"name":"small","kind":"file"}]] [{"kind":"file","size":2},{"kind":"link","size":3},null,null] folder true true 1,2  100000 0"#;
+    assert_eq!(text_in(&body, &[&one, &two]).as_deref(), Ok(expected));
+}
+
+#[test]
+fn the_code_reaches_no_file_outside_its_folders() {
+    let folder = folder("outside");
+    let (inside, outside) = (folder.join("in"), folder.join("out"));
+    let secret = outside.join("secret");
+    fs::write(&secret, "secret").expect("the file is made");
+    fs::write(inside.join("own"), "own").expect("the file is made");
+    fs::create_dir(inside.join("sub")).expect("the folder is made");
+    fs::create_dir(folder.join("in-too")).expect("the folder is made");
+    fs::write(folder.join("in-too/secret"), "secret").expect("the file is made");
+    #[cfg(unix)]
+    for (target, link) in [
+        (secret.as_path(), "absolute"),
+        (Path::new("../out/secret"), "relative"),
+        (Path::new("../out"), "folder"),
+        (Path::new("../out/new"), "dangling"),
+        (Path::new("sub/../../out/secret"), "through"),
+    ] {
+        std::os::unix::fs::symlink(target, inside.join(link)).expect("the link is made");
+    }
+
+    let paths = [
+        "/etc/passwd".to_owned(),
+        "etc/passwd".to_owned(),
+        "../out/secret".to_owned(),
+        String::new(),
+        secret.display().to_string(),
+        format!("{}/../out/secret", inside.display()),
+        format!("{}/./../out/secret", inside.display()),
+        format!("{}-too/secret", inside.display()),
+        format!("{}/absolute", inside.display()),
+        format!("{}/relative", inside.display()),
+        format!("{}/folder/secret", inside.display()),
+        format!("{}/folder/../out/secret", inside.display()),
+        format!("{}/dangling", inside.display()),
+        format!("{}/through", inside.display()),
+        format!("/proc/self/root{}", secret.display()),
+    ];
+    let own = inside.join("own");
+    for path in &paths {
+        for call in [
+            "readFile(path)",
+            "writeFile(path, new Uint8Array(1))",
+            "readdir(path)",
+            "realpath(path)",
+            "mkdir(path + '/made')",
+            "rename(own, path + '/made')",
+            "symlink('a', path + '/made')",
+            "stat(path + '/..')",
+            "rm(path + '/../secret')",
+        ] {
+            let body = format!(
+                "const [path, own] = [{path:?}, {own:?}];
+                try {{ host.fs.{call} }} catch (error) {{ return error.constructor.name }}
+                return 'no error'"
+            );
+            let result = text_in(&body, &[&inside]);
+            assert_eq!(result.as_deref(), Ok("Error"), "{call} of {path}");
+        }
+    }
+    // A link itself is in the folder: to remove it does not touch its target.
+    let body = format!(
+        "host.fs.rm({:?}); host.fs.rm({:?})",
+        inside.join("folder"),
+        inside.join("relative")
+    );
+    text_in(&body, &[&inside]).expect("the links go");
+    let list = |folder: &Path| fs::read_dir(folder).expect("the folder reads").count();
+    assert_eq!((list(&outside), list(&inside)), (1, 5));
+    assert_eq!(fs::read(&secret).expect("the file is there"), b"secret");
+    assert_eq!(fs::read(&own).expect("the file is there"), b"own");
 }

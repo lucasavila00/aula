@@ -35,16 +35,16 @@
     },
     "packages/dev-scripts": {
       // pack-check.sh runs these files by their paths, and a person runs phonon-voices.ts and
-      // cloud-fixtures.ts. The tests of crates/aula-build run build-host/fixture.ts, which bundles
-      // entry.ts. Knip finds the files that the root package.json and oxlint.config.ts run.
+      // cloud-fixtures.ts. The tests of crates/aula-build run build-host/speech-fixture.ts, which
+      // bundles speech.ts. Knip finds the files that the root package.json and oxlint.config.ts run.
       "entry": [
         "consumer-pack-check.ts",
         "pack-sizes-check.ts",
         "types-pack-check.ts",
         "phonon-voices.ts",
         "cloud-fixtures.ts",
-        "build-host/fixture.ts",
-        "build-host/entry.ts"
+        "build-host/speech.ts",
+        "build-host/speech-fixture.ts"
       ]
     },
     "packages/aula-cloud": {
