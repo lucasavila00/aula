@@ -1,7 +1,8 @@
 // `pnpm build:cloud-image`: makes the Docker image `aula-cloud` of this checkout
 // (crates/aula-cloud-server/Dockerfile). It builds the web app and the static server, puts the two in
 // target/cloud-image/, and builds the image from that folder. app.json has what the server says of the web
-// app: its versions, its commit, and the HTML document of its pages (crates/aula-cloud-server/src/web_app.rs).
+// app: its versions, its commit, the HTML document of its pages, and the HTML of the cards
+// (crates/aula-cloud-server/src/web_app.rs).
 import { execFileSync, spawnSync } from "node:child_process";
 import { copyFileSync, cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -70,6 +71,7 @@ const about = {
   aula: textOf("packages/aula/package.json", "version"),
   commit: execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim(),
   document: pageDocument(),
+  card: readFileSync(path.join(root, "packages/aula-cloud-client/dist/card.html"), "utf8"),
 };
 writeFileSync(path.join(context, "app.json"), JSON.stringify(about));
 run("docker", ["build", "--tag", "aula-cloud", "--file", "crates/aula-cloud-server/Dockerfile", context]);

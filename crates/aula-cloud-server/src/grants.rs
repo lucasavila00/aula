@@ -68,7 +68,6 @@ pub async fn frame_url(server: &Server, site: &str, path: &str) -> Result<String
 
 /// The URL of `path` of a site, for the card of a chat. The token is in the path, so each file of the
 /// site has it.
-#[cfg_attr(not(test), expect(dead_code, reason = "the tool `watch` uses it"))]
 pub fn card_url(server: &Server, site: &str, path: &str) -> Result<String, Failure> {
     let token = sign(server, Kind::MediaCard, site)?;
     Ok(format!("{}/card/{token}/s/{site}/{path}", server.settings.media.url))

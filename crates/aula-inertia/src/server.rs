@@ -100,10 +100,16 @@ struct Shown<A> {
     run: Box<dyn Fn(&str) -> Option<Run<A>> + Send + Sync>,
 }
 
+/// An action of the web app: the fields of its body, and its handler.
+struct Acted<A> {
+    fields: Vec<String>,
+    run: Box<dyn Fn(A, Request, Value) -> Answer + Send + Sync>,
+}
+
 /// The pages and the actions of a web app, with their handlers.
 pub struct Inertia<A> {
     pages: Vec<Shown<A>>,
-    actions: HashMap<&'static str, Box<dyn Fn(A, Request, Value) -> Answer + Send + Sync>>,
+    actions: HashMap<&'static str, Acted<A>>,
 }
 
 impl<A: App> Default for Inertia<A> {
@@ -174,7 +180,7 @@ impl<A: App> Inertia<A> {
         F: Fn(A, Request, B) -> R + Send + Sync + 'static,
         R: Future<Output = Result<Reply, Reply>> + Send + 'static,
     {
-        needed::<B>();
+        let fields = needed::<B>();
         let run = move |app, request, body: Value| -> Answer {
             match read_body(&body) {
                 Ok(body) => {
@@ -184,13 +190,18 @@ impl<A: App> Inertia<A> {
                 Err(message) => Box::pin(async { Reply(Kind::Refused(message)) }),
             }
         };
-        self.actions.insert(action.path, Box::new(run));
+        self.actions.insert(action.path, Acted { fields, run: Box::new(run) });
         self
     }
 
     /// The path and the component of each page, for a test that compares them with those of the client.
     pub fn pages(&self) -> impl Iterator<Item = (&'static str, &'static str)> {
         self.pages.iter().map(|page| (page.path, page.component))
+    }
+
+    /// The path of each action and the fields that its body needs, for the same test.
+    pub fn actions(&self) -> impl Iterator<Item = (&'static str, &[String])> {
+        self.actions.iter().map(|(path, action)| (*path, action.fields.as_slice()))
     }
 
     /// The answer of the page or the action at the path of `request`, or `None` when it is no path of the
@@ -223,7 +234,7 @@ impl<A: App> Inertia<A> {
             };
             let json: &[u8] = if bytes.is_empty() { b"{}" } else { &bytes };
             match serde_json::from_slice(json) {
-                Ok(body) => action(app.clone(), request.clone(), body).await,
+                Ok(body) => (action.run)(app.clone(), request.clone(), body).await,
                 Err(error) => Reply(Kind::Refused(error.to_string())),
             }
         } else if let Some(run) = self.pages.iter().find_map(|page| (page.run)(pathname)) {

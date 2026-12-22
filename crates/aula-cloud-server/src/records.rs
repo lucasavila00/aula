@@ -161,6 +161,46 @@ impl Server {
         .await?;
         Ok(())
     }
+
+    /// Changes the name of a draft. `name` is one line (`clean_name`).
+    pub async fn rename_draft(&self, repository: &str, branch: &str, name: &str) -> Result<()> {
+        sqlx::query!(
+            "INSERT INTO drafts (repository, branch, name) VALUES (?, ?, ?)
+                   ON CONFLICT (repository, branch) DO UPDATE SET name = excluded.name",
+            repository,
+            branch,
+            name,
+        )
+        .execute(&self.database)
+        .await?;
+        Ok(())
+    }
+
+    /// Archives a repository.
+    pub async fn archive(&self, repository: &str, user: &str) -> Result<()> {
+        sqlx::query!(
+            "INSERT INTO archived_repositories (repository, archived_by, archived_at)
+             VALUES (?, ?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) ON CONFLICT DO NOTHING",
+            repository,
+            user,
+        )
+        .execute(&self.database)
+        .await?;
+        Ok(())
+    }
+
+    /// Turns the code mode of a person on or off.
+    pub async fn set_code_mode(&self, user: &str, on: bool) -> Result<()> {
+        sqlx::query!(
+            r#"INSERT INTO preferences ("user", code_mode) VALUES (?, ?)
+               ON CONFLICT ("user") DO UPDATE SET code_mode = excluded.code_mode"#,
+            user,
+            on,
+        )
+        .execute(&self.database)
+        .await?;
+        Ok(())
+    }
 }
 
 /// The name to show for `id`: the one of `names`, or the id when it has none.

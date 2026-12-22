@@ -148,6 +148,11 @@ impl View {
         name_of(&self.names, repository)
     }
 
+    /// The key of the data of the person who asks. The guard lets only a person through.
+    pub fn user(&self) -> &str {
+        self.person.as_ref().map_or("", |person| &person.user)
+    }
+
     pub fn is_archived(&self, repository: &str) -> bool {
         self.archived.contains(repository)
     }

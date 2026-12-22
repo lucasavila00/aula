@@ -18,7 +18,8 @@ use tokio::time::timeout;
 
 use crate::answer::Failure;
 use crate::making::make;
-use crate::records::Build;
+use crate::pages::view::reading;
+use crate::records::{Build, current};
 use crate::server::Server;
 use crate::steps::Steps;
 use crate::stored::{BuildResult, End};
@@ -104,6 +105,42 @@ pub async fn retry(
     Ok(Err(format!(
         "{repository}@{commit} has a newer build: call list, and retry its newest build"
     )))
+}
+
+/// Gives the commit of `main` that published `source` the build of `source`: the two have the same tree.
+/// Nothing when it has a build.
+pub async fn copy_to_main(
+    server: &Server,
+    repository: &RepositoryId,
+    source: &CommitId,
+    main: &CommitId,
+) -> Result<(), Failure> {
+    let builds = server.builds_of(repository.as_str(), source.as_str()).await?;
+    let build = current(&builds).ok_or_else(|| format!("{source} has no build that passed"))?;
+    let result = server.result(build)?;
+    let result = result.ok_or_else(|| format!("the build {} has no result", build.id))?;
+    let id = Order {
+        repository: repository.clone(),
+        branch: "main".to_owned(),
+        commit: main.clone(),
+        n: 1,
+    }
+    .id();
+    reading(|| server.files.keep_result(&id, BuildResult { steps: Vec::new(), ..result }))?;
+    let (repository, main) = (repository.as_str(), main.as_str());
+    sqlx::query!(
+        r#"INSERT INTO builds (id, repository, branch, "commit", n, state, site, created_at, queued_at, ended_at)
+           SELECT ?1, ?2, 'main', ?3, 1, 'passed', ?4, now.at, now.at, now.at
+           FROM (SELECT strftime('%Y-%m-%dT%H:%M:%fZ', 'now') AS at) AS now
+           WHERE TRUE ON CONFLICT DO NOTHING"#,
+        id,
+        repository,
+        main,
+        build.site,
+    )
+    .execute(&server.database)
+    .await?;
+    Ok(())
 }
 
 /// The build `id` when it is ended.

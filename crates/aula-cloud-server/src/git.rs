@@ -102,7 +102,8 @@ impl Server {
         builds::accept(self, pushed).await
     }
 
-    /// Does what follows a push for each draft that misses it: a crash can lose it. Call it at the start.
+    /// Does what follows a push or a publish for each branch that misses it: a crash can lose it. Call it
+    /// at the start.
     pub async fn take_lost_pushes(self: &Arc<Self>) -> Result<(), Failure> {
         let archived = self.archived().await?;
         for repository in reading(|| self.repositories.ids())? {
@@ -111,6 +112,13 @@ impl Server {
             }
             let names = self.draft_names(repository.as_str()).await?;
             let Some(project) = self.project(&repository, String::new())? else { continue };
+            if let Some(version) = project.versions()?.first() {
+                let builds = self.builds_of(repository.as_str(), version.commit.as_str()).await?;
+                if builds.is_empty() {
+                    let (source, main) = (&version.source, &version.commit);
+                    builds::copy_to_main(self, &repository, source, main).await?;
+                }
+            }
             for (branch, commit) in project.refs.branches().filter(|(branch, _)| *branch != "main")
             {
                 if !names.contains_key(branch) {
