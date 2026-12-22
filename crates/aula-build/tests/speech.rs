@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
 
-use aula_build::{Disk, Program};
+use aula_build::{Disk, Limits, Program};
 use support::host;
 
 /// The files in `folder`, by their name.
@@ -42,8 +42,7 @@ fn the_voices_speak_as_in_node() {
     let program = Program {
         modules: &modules,
         entry: "speech.js",
-        memory: 2 << 30,
-        time: Duration::from_secs(120),
+        limits: Limits::Run { memory: 2 << 30, time: Duration::from_secs(120) },
     };
     let args = ["files", "isolate"].map(|name| out.join(name).display().to_string());
     let (host, output) = host(Disk);

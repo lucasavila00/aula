@@ -115,7 +115,7 @@ jobs:
           path: ${{ steps.components-cache.outputs.paths }}
           key: ${{ steps.components-cache.outputs.key }}
 
-  # `pnpm test rust`: `cargo test --workspace` without aula-build. It needs no Node packages and no
+  # `pnpm test rust`: `cargo test --workspace` without aula-build and aula-cli. It needs no Node packages and no
   # engine components, so it sets up only Rust and Node. No debug info: the tests build about 10% faster,
   # and the target folder (the Rust cache) is 4 times smaller. A failed test still names its file
   # and line.
@@ -141,8 +141,8 @@ jobs:
       - run: pnpm test rust
         timeout-minutes: 7
 
-  # `pnpm test build-host`: the tests of crates/aula-build. Its own job: it links V8, and it needs
-  # the Node packages and the engine components, to compare the isolate with the Node CLI.
+  # `pnpm test build-host`: the tests of crates/aula-build and crates/aula-cli. Its own job: they link
+  # V8, and they need the Node packages and the engine components, to compare them with the Node CLI.
   build-host:
     needs: [changes, engine]
     if: ${{ !cancelled() && !failure() && needs.changes.outputs.rust == 'true' }}
