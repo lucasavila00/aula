@@ -24,6 +24,11 @@ fn the_downloads_and_narrate_are_those_of_the_node_cli() {
 }
 
 #[test]
+fn export_is_that_of_the_node_cli() {
+    compare("aula-cli/test/fixtures/bare/export.ts");
+}
+
+#[test]
 fn dev_is_that_of_the_node_cli() {
     compare("aula-cli/test/fixtures/bare/dev.ts");
 }

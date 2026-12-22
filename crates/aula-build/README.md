@@ -39,7 +39,8 @@ import finds only the modules of the caller: any other import is an error that n
 | `env`, `stdout`, `stderr`, `readLine` | What the caller gives with the trait `Host` |
 | `fs` | The files that the caller gives |
 | `install(folder, version, dryRun)` | Installs aula in a folder, for `aula install`: the caller does it, or refuses |
-| `draw` | Draws the frames of a scene to PNG files, in native code |
+| `draw` | Draws the frames of a scene to PNG files and videos, in native code |
+| `ffmpeg(args)` | Runs ffmpeg, and gives a promise of its exit code and its output |
 | `fetch(url, { method, headers, body })` | Sends a request to a URL that the caller permits |
 | `listen`, `watch`, `stopped` | A server, the changes of a folder, and the signal that stops the program, for `aula dev`: the caller does them, or refuses |
 | `importModule(url, source)` | Runs a module that the code made, and gives a promise of its exports |
@@ -71,6 +72,13 @@ write the files of `fs`, and no other file.
 
 The number of threads follows `Env::cores` and `Host::free_memory`. When the run ends, a job stops
 at its next picture, and the jobs that wait do not start.
+
+#### `ffmpeg`
+
+ffmpeg is the one program that a run starts, for `ffmpeg(args)` and for the videos of `draw`. The
+caller gives it with `Host::ffmpeg`, or refuses it. It is a job, as the drawing is: the code goes on.
+When the run ends, for an error or a limit too, each ffmpeg is killed. A signal that kills the caller
+ends no run: Ctrl-C in a terminal goes to ffmpeg too, and any other signal does not.
 
 #### `fetch`
 
@@ -111,7 +119,7 @@ that has a defect. They are not a wall against code that attacks the host:
   of a built-in function on a very large value can go over them before it ends.
 - V8 stops the process, and not only the isolate, when code asks for an array over its largest size
   (`split("")` on a text of 268 million characters). Node does the same.
-- A `SharedArrayBuffer` is not counted, and the memory of the threads that draw is not.
+- A `SharedArrayBuffer` is not counted, and the memory of the threads that draw and of ffmpeg is not.
 - The body of an answer is counted only when the code has it.
 - A picture that a thread draws at the end of the time is drawn first.
 

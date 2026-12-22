@@ -3,7 +3,7 @@
 
 import type { Diagnostic } from "aula-engine";
 
-import type { Drawing, Listen, Watch } from "../capabilities.ts";
+import type { Clip, Drawing, Ffmpeg, Listen, Watch } from "../capabilities.ts";
 
 /** What is at a path. */
 interface Entry {
@@ -29,6 +29,17 @@ export interface HostFs {
   readonly rename: (from: string, to: string) => void;
   /** The path with no link in it. */
   readonly realpath: (path: string) => string;
+}
+
+/** A `Clip` with plain arrays: a caption has the two lists of its draw commands (`Overlay`). */
+interface HostClip extends Omit<Clip, "frames" | "captions"> {
+  readonly frames: readonly number[];
+  readonly captions: readonly {
+    readonly from: number;
+    readonly to: number;
+    readonly commands: readonly number[];
+    readonly geometry: readonly number[];
+  }[];
 }
 
 /** The answer of a server. */
@@ -73,7 +84,9 @@ export interface Host {
   };
   /** Draws while the code goes on. It reads and writes the files of `fs`. A job that fails rejects with an
    * `Error`: for a file, the one that the call of `fs` throws. */
-  readonly draw: Drawing;
+  readonly draw: Omit<Drawing, "clip"> & { readonly clip: (job: HostClip) => ReturnType<Drawing["clip"]> };
+  /** Runs ffmpeg while the code goes on. A host that starts no program rejects. */
+  readonly ffmpeg: Ffmpeg;
   /** Sends one request, after redirects, and gives the answer with its whole body. A server that cannot be
    * reached and a body that stops rejects as `fetch` of Node does: a `TypeError` with the message
    * `fetch failed`, whose `cause` is an `Error` with the message and the `code` of the failure

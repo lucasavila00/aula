@@ -7,10 +7,8 @@ import * as fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
-import { assetCache } from "aula-voice/node";
-
 import { type Command, NODE_CLI } from "../../program.ts";
-import { compareRan, NO_PROGRAMS, ran, repositoryIn } from "./ways.ts";
+import { compareRan, linkCache, NO_PROGRAMS, ran, repositoryIn } from "./ways.ts";
 
 const CLI_PACKAGE = new URL("../../../package.json", import.meta.url);
 
@@ -30,12 +28,7 @@ export async function compareCommands(host: Command): Promise<void> {
 
   // The first command of the CLI puts the files of the voice in the asset cache.
   await inNode(["check"], good, "");
-  // The isolate has the same files, and no kept cue times: it times the cues itself.
-  const cache = assetCache(process.env, os.homedir());
-  await fs.mkdir(at("cache"));
-  for (const name of await fs.readdir(cache)) {
-    if (name !== "cues") await fs.symlink(path.join(cache, name), path.join(at("cache"), name));
-  }
+  await linkCache(at("cache"));
   const snapshot = at("snapshot.json");
   await inNode(["check", "--snapshot", snapshot], good, "");
 
@@ -91,10 +84,6 @@ export async function compareCommands(host: Command): Promise<void> {
     stderr: "error[wrong-argument]: unknown option --nope\nfix: run `aula check --help`\n",
     files: new Map(),
   });
-  const exported = await inBare(["export", path.join(out, "a.mp4")], good, "");
-  assert.equal(exported.code, 1);
-  assert.match(exported.stderr, /aula export does not run in this aula yet/);
-  assert.equal(exported.files.size, 0);
 }
 
 if (import.meta.main) {

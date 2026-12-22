@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 use std::io;
 use std::net::SocketAddr;
 use std::path::Path;
+use std::process::Command;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -25,6 +26,8 @@ pub struct TestHost {
     output: Output,
     lines: Vec<&'static str>,
     pub variables: BTreeMap<String, String>,
+    /// The program that is ffmpeg.
+    pub ffmpeg: Option<&'static str>,
 }
 
 /// A host whose code reaches `files`.
@@ -36,6 +39,7 @@ pub fn host(files: impl Files + 'static) -> (TestHost, Output) {
             output: output.clone(),
             lines: vec!["é two", "one"],
             variables: [("NAME".to_owned(), "é".to_owned())].into(),
+            ffmpeg: None,
         },
         output,
     )
@@ -75,6 +79,9 @@ impl Host for TestHost {
     }
     fn files(&self) -> Arc<dyn Files> {
         Arc::clone(&self.files)
+    }
+    fn ffmpeg(&self) -> io::Result<Command> {
+        self.ffmpeg.map(Command::new).ok_or_else(|| io::ErrorKind::PermissionDenied.into())
     }
     fn may_fetch(&self) -> MayFetch {
         Arc::new(|url| !url.contains("refused"))

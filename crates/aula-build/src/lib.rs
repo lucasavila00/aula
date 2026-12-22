@@ -38,7 +38,8 @@
 //! | `env`, `stdout`, `stderr`, `readLine` | What the caller gives with the trait `Host` |
 //! | `fs` | The files that the caller gives |
 //! | `install(folder, version, dryRun)` | Installs aula in a folder, for `aula install`: the caller does it, or refuses |
-//! | `draw` | Draws the frames of a scene to PNG files, in native code |
+//! | `draw` | Draws the frames of a scene to PNG files and videos, in native code |
+//! | `ffmpeg(args)` | Runs ffmpeg, and gives a promise of its exit code and its output |
 //! | `fetch(url, { method, headers, body })` | Sends a request to a URL that the caller permits |
 //! | `listen`, `watch`, `stopped` | A server, the changes of a folder, and the signal that stops the program, for `aula dev`: the caller does them, or refuses |
 //! | `importModule(url, source)` | Runs a module that the code made, and gives a promise of its exports |
@@ -70,6 +71,13 @@
 //!
 //! The number of threads follows `Env::cores` and `Host::free_memory`. When the run ends, a job stops
 //! at its next picture, and the jobs that wait do not start.
+//!
+//! ### `ffmpeg`
+//!
+//! ffmpeg is the one program that a run starts, for `ffmpeg(args)` and for the videos of `draw`. The
+//! caller gives it with `Host::ffmpeg`, or refuses it. It is a job, as the drawing is: the code goes on.
+//! When the run ends, for an error or a limit too, each ffmpeg is killed. A signal that kills the caller
+//! ends no run: Ctrl-C in a terminal goes to ffmpeg too, and any other signal does not.
 //!
 //! ### `fetch`
 //!
@@ -110,7 +118,7 @@
 //!   of a built-in function on a very large value can go over them before it ends.
 //! - V8 stops the process, and not only the isolate, when code asks for an array over its largest size
 //!   (`split("")` on a text of 268 million characters). Node does the same.
-//! - A `SharedArrayBuffer` is not counted, and the memory of the threads that draw is not.
+//! - A `SharedArrayBuffer` is not counted, and the memory of the threads that draw and of ffmpeg is not.
 //! - The body of an answer is counted only when the code has it.
 //! - A picture that a thread draws at the end of the time is drawn first.
 //!
@@ -124,6 +132,7 @@
 //! prebuilt library of V8 (40 MB) on the first build.
 
 mod draw;
+mod ffmpeg;
 mod files;
 mod host;
 mod jobs;
@@ -142,6 +151,7 @@ use std::fmt;
 use std::io;
 use std::net::SocketAddr;
 use std::path::Path;
+use std::process::Command;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -247,6 +257,14 @@ pub trait Host {
     ///
     /// No person can stop this host.
     fn stopped(&mut self, then: Box<dyn FnOnce() + Send>) -> io::Result<()>;
+    /// The command that starts ffmpeg, with no argument: `Command::new("ffmpeg")` for the one on the
+    /// PATH. The code gives the arguments, and with them ffmpeg reads and writes each file that this
+    /// process can. So a server that builds code of other people gives an error.
+    ///
+    /// # Errors
+    ///
+    /// The code starts no program: `ErrorKind::PermissionDenied`.
+    fn ffmpeg(&self) -> io::Result<Command>;
 }
 
 /// Whether the code can send a request to a URL, which has its scheme and its host in lower case. It is

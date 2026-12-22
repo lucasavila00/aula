@@ -27,7 +27,6 @@ import {
   latestFile,
   oneVersion,
   refreshLatest,
-  type SpawnCapability,
 } from "aula-project/node";
 import { targetChapters } from "aula-video";
 import type { NarratorCapability } from "aula-voice";
@@ -37,6 +36,7 @@ import { argumentAt, type Args, type CommandLine, type CommandName } from "./arg
 import type {
   DrawCapability,
   EnvCapability,
+  FfmpegCapability,
   HostedFilesCapability,
   ListenCapability,
   RepositoryModulesCapability,
@@ -59,6 +59,7 @@ type CommandCapability =
   | ClockCapability
   | DrawCapability
   | EnvCapability
+  | FfmpegCapability
   | FsCapability
   | HostedFilesCapability
   | HttpCapability
@@ -67,7 +68,6 @@ type CommandCapability =
   | NarratorCapability
   | RepositoryModulesCapability
   | RunStorageCapability
-  | SpawnCapability
   | ThreadCapability
   | WatchCapability;
 

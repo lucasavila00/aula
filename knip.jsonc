@@ -145,9 +145,8 @@
         // The theme modules that the aula.json of a fixture repository names.
         "test/fixtures/**/repository-theme.ts"
       ],
-      // phonon-tts: the bundle in dist/ (built, ignored by Git) imports it.
       // asset-error-kit: assets.test.ts installs it in node_modules of its fixtures.
-      "ignoreDependencies": ["asset-error-kit", "phonon-tts"]
+      "ignoreDependencies": ["asset-error-kit"]
     },
     "packages/web-tests": {
       // The harness of pool.spec.ts: pool-harness/serve.ts bundles the page and the worker by their

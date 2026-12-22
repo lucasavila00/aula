@@ -17,13 +17,25 @@ pub fn run_with(
     limits: Limits,
     files: impl Files + 'static,
 ) -> Result<(i32, Output), RunError> {
+    run_with_ffmpeg(None, main, more, limits, files)
+}
+
+/// As `run_with`. `ffmpeg` is the program that is ffmpeg.
+pub fn run_with_ffmpeg(
+    ffmpeg: Option<&'static str>,
+    main: &str,
+    more: &[(&str, &str)],
+    limits: Limits,
+    files: impl Files + 'static,
+) -> Result<(i32, Output), RunError> {
     let modules: BTreeMap<String, String> = more
         .iter()
         .chain(&[("main.js", main)])
         .map(|(name, source)| ((*name).to_owned(), (*source).to_owned()))
         .collect();
     let program = Program { modules: &modules, entry: "main.js", limits };
-    let (host, output) = host(files);
+    let (mut host, output) = host(files);
+    host.ffmpeg = ffmpeg;
     let args = ["first".to_owned(), "é".to_owned()];
     program.run(&args, host).map(|code| (code, output))
 }

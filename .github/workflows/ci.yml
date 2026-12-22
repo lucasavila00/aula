@@ -163,6 +163,8 @@ jobs:
       - uses: ./.github/actions/asset-cache
         with:
           files: program
+      - uses: ./.github/actions/ffmpeg
+        timeout-minutes: 2
       - run: pnpm test build-host
         timeout-minutes: 8
 

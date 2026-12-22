@@ -53,11 +53,32 @@ async function serverVersion(page: VersionPage, id: string, url: string): Promis
   return versionIn(template.content, id);
 }
 
+/** The URL of a page with no fragment: the address that a load asks for. */
+const addressOf = (url: string): string | null | undefined => url.split("#")[0];
+
+/** Loads the page again at its URL, which keeps `moment` (`?t=<seconds>`). */
+function loadAgain(page: VersionPage, site: OpenSite, moment: Moment | null | undefined): void {
+  const { document, sessionStorage } = page;
+  if (moment != null) {
+    const next = new URL(document.URL);
+    next.searchParams.set("t", moment.seconds.toFixed(1));
+    page.history.replaceState(page.history.state, "", next);
+  }
+  const paused = siteKey(site.root, PAUSED);
+  if (moment == null || moment.plays) sessionStorage.removeItem(paused);
+  else sessionStorage.setItem(paused, "1");
+  document.documentElement.setAttribute(RELOAD_MARK, document.URL);
+  page.location.reload();
+}
+
 /** Asks the server for the page at the URL of `page`, and loads it in full when the server has
  * another version of the site than the open page. True when the page loads again.
  *
  * It loads one time for each version of the server: when the page still has the old version after
- * that, it stays as it is. The URL keeps `moment` (`?t=<seconds>`); with no moment it stays. */
+ * that, it stays as it is. The URL keeps `moment` (`?t=<seconds>`); with no moment it stays.
+ *
+ * The page works until the answer of its load comes. When the person opens another page in that time,
+ * the load is for the page before it, so the page loads again at the new URL. */
 export async function loadNewVersion(
   page: VersionPage,
   site: OpenSite,
@@ -65,11 +86,19 @@ export async function loadNewVersion(
 ): Promise<boolean> {
   const { document, sessionStorage } = page;
   const url = document.URL;
+  /** True when the page loads again already: at the URL that it has now. */
+  const loads = (): boolean => {
+    const asked = document.documentElement.getAttribute(RELOAD_MARK);
+    if (asked == null) return false;
+    if (addressOf(asked) !== addressOf(document.URL)) loadAgain(page, site, moment());
+    return true;
+  };
+  if (loads()) return true;
   const server = await serverVersion(page, site.pageDataId, url);
   const open = versionIn(document, site.pageDataId);
-  if (document.documentElement.hasAttribute(RELOAD_MARK)) return true;
+  if (loads()) return true;
   // The person opened another page during the question: its answer counts.
-  if (document.URL.split("#")[0] !== url.split("#")[0]) return loadNewVersion(page, site, moment);
+  if (addressOf(document.URL) !== addressOf(url)) return loadNewVersion(page, site, moment);
   if (server == null || open == null) return false;
   const loadedFor = siteKey(site.root, LOADED_FOR);
   if (server === open) {
@@ -78,15 +107,7 @@ export async function loadNewVersion(
   }
   if (sessionStorage.getItem(loadedFor) === server) return false;
   sessionStorage.setItem(loadedFor, server);
-  const at = moment();
-  if (at != null) {
-    const next = new URL(document.URL);
-    next.searchParams.set("t", at.seconds.toFixed(1));
-    if (!at.plays) sessionStorage.setItem(siteKey(site.root, PAUSED), "1");
-    page.history.replaceState(page.history.state, "", next);
-  }
-  document.documentElement.setAttribute(RELOAD_MARK, "");
-  page.location.reload();
+  loadAgain(page, site, moment());
   return true;
 }
 
