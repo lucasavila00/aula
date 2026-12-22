@@ -21,7 +21,8 @@ import type { TexCapability, AssetsCapability, RunStorageCapability } from "aula
 import { stillClock } from "./fixtures/clock.ts";
 import { collectingLog, testFs } from "./fixtures/capabilities.ts";
 import { check, preview, timeline } from "../src/commands.ts";
-import { fixtureVideo } from "./repository-video.ts";
+import notes from "./fixtures/notes/index.ts";
+import { resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
 import { nodeModules } from "../src/node-modules.ts";
 
@@ -30,21 +31,9 @@ const tested = await nodeEngine();
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
-/** The video `voice-phonon` of the repository `fixtures/` (its theme narrator is `phonon/maeve`), loaded
- * as the CLI loads a repository: this shell package may not import the userspace example
- * (boundary.test.ts), so the repository goes through its bundle and no import names it. */
-async function voicePhonon(): Promise<ResolvedVideo> {
-  const caps = Capabilities.create<
-    AssetsCapability | FsCapability | RepositoryModulesCapability | RunStorageCapability | TexCapability
-  >({
-    ...tested,
-    fs: testFs,
-    repositoryModules: nodeModules,
-  });
-  const project = (await fixtureVideo(caps, ROOT, path.join(ROOT, "fixtures"), "voice-phonon")).video;
-  expect(project.theme.narration.narrator).toBe("phonon/maeve");
-  return project;
-}
+/** The video `notes` of the fixtures, with `narrator` in its theme. */
+const videoOf = (narrator: string): Promise<ResolvedVideo> =>
+  resolvedVideo({ ...notes, theme: m.mergeTheme(notes.theme, { narration: { narrator } }) });
 
 /** The clock of a cue from the length of its words. */
 const timing = (words: readonly string[]): Timing => ({
@@ -122,9 +111,9 @@ function expectPredictorOnly(state: ReturnType<typeof counting>): void {
   expect(state.predicted).toBeGreaterThan(0);
 }
 
-test("check, timeline and preview of voice-phonon ask only for aula-voice and never speak", async () => {
+test("check, timeline and preview of a video with a Phonon narrator ask only for aula-voice and never speak", async () => {
   await using _run = await videoRun(await nodeEngine());
-  const phonon = await voicePhonon();
+  const phonon = await videoOf("phonon/maeve");
   await using work = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-predictor-only-"));
 
   const checked = counting();
@@ -144,13 +133,9 @@ test("check, timeline and preview of voice-phonon ask only for aula-voice and ne
 
 test("check and timeline give the same result with a Phonon narrator in the theme and with none", async () => {
   await using _run = await videoRun(await nodeEngine());
-  const phonon = await voicePhonon();
-  // The example recommends `phonon/maeve` in its theme. With no narrator in the theme, the voice
-  // is aula-voice, the default of `m.theme`: the same theme with `aula/george` in that place.
-  const noPhonon: ResolvedVideo = {
-    ...phonon,
-    theme: m.mergeTheme(phonon.theme, { narration: { narrator: "aula/george" } }),
-  };
+  const phonon = await videoOf("phonon/maeve");
+  // `aula/george` is the default narrator of `m.theme`: the voice of a theme that names none.
+  const noPhonon = await videoOf("aula/george");
   await using work = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-predictor-same-"));
 
   const checkWith = async (project: ResolvedVideo): Promise<string> => {
