@@ -339,8 +339,8 @@ impl Install {
         let answer = request.send().await.unwrap();
         let (status, text) = (answer.status(), answer.text().await.unwrap());
         let json = text.lines().map(|line| line.strip_prefix("data: ").unwrap_or(line));
-        let json = json.filter_map(|line| serde_json::from_str::<Value>(line).ok());
-        let result = json.last().map(|mut answer| answer["result"].take());
+        let mut json = json.filter_map(|line| serde_json::from_str::<Value>(line).ok());
+        let result = json.next_back().map(|mut answer| answer["result"].take());
         (status, result.unwrap_or(json!(text)))
     }
 
