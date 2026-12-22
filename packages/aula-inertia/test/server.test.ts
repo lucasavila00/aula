@@ -1,9 +1,11 @@
 // The server of the library: the requests of crates/aula-inertia/tests/requests.json, which the test of
 // the Rust server sends too. Then the links that `href` writes and `linkAt` reads.
+/// <reference types="node" />
+import { readFileSync } from "node:fs";
+
 import type { Capabilities, Capability } from "@beff/diy";
 import { expect, test } from "vitest";
 
-import requests from "../../../crates/aula-inertia/tests/requests.json" with { type: "json" };
 import { away, createServer, failure, pageAt, redirect } from "../src/server.ts";
 
 import { app } from "./app.ts";
@@ -63,6 +65,15 @@ const server = createServer<Capability<"clock", { wall(): number }>>()(app, {
 });
 
 const HEADERS = ["content-type", "location", "set-cookie", "vary", "x-inertia", "x-inertia-location"];
+
+const requests: {
+  name: string;
+  method: string;
+  path: string;
+  headers?: Record<string, string> | null | undefined;
+  body?: unknown;
+  answer: { status: number; headers: Record<string, string>; body?: unknown };
+}[] = JSON.parse(readFileSync(new URL("../../../crates/aula-inertia/tests/requests.json", import.meta.url), "utf8"));
 
 test.each(requests)("$name", async ({ method, path, headers, body, answer }) => {
   const response =
