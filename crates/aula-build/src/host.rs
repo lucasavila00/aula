@@ -4,6 +4,7 @@
 use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 
+use aula_install::StepResult;
 use nix::errno::Errno;
 
 use crate::Env;
@@ -25,6 +26,7 @@ pub fn object<'s>(scope: &mut v8::PinScope<'s, '_>) -> v8::Local<'s, v8::Object>
     method(scope, host, "stderr", stderr);
     method(scope, host, "readLine", read_line);
     method(scope, host, "importModule", import_module);
+    method(scope, host, "install", install);
 
     let fs = v8::Object::new(scope);
     method(scope, fs, "readFile", read_file);
@@ -71,21 +73,30 @@ fn env<'s>(scope: &mut v8::PinScope<'s, '_>) -> v8::Local<'s, v8::Object> {
 pub fn give<T>(scope: &v8::PinScope<'_, '_>, result: io::Result<T>, call: &str) -> Option<T> {
     result
         .inspect_err(|error| {
-            // `Folders` refuses a path with no error of the system.
-            let refused = error.kind() == ErrorKind::PermissionDenied;
-            let code = error.raw_os_error().or(refused.then_some(Errno::EACCES as i32));
-            let code = code.map(Errno::from_raw);
-            let message = match code {
-                Some(code) => format!("{code:?}: {}, {call}", message_of(code)),
-                None => format!("{error}, {call}"),
-            };
-            let thrown = v8::Exception::error(scope, string(scope, &message));
-            if let (Some(code), Ok(thrown)) = (code, thrown.try_cast()) {
+            let thrown = v8::Exception::error(scope, string(scope, &error_text(error, call)));
+            if let (Some(code), Ok(thrown)) = (code_of(error), thrown.try_cast()) {
                 set(scope, thrown, "code", string(scope, &format!("{code:?}")).into());
             }
             scope.throw_exception(thrown);
         })
         .ok()
+}
+
+/// The error of the system that `error` is.
+fn code_of(error: &io::Error) -> Option<Errno> {
+    // `Folders` refuses a path with no error of the system.
+    let refused = error.kind() == ErrorKind::PermissionDenied;
+    error.raw_os_error().or(refused.then_some(Errno::EACCES as i32)).map(Errno::from_raw)
+}
+
+/// The message that Node gives for `error`: `ENOENT: no such file or directory, open '/a'`. `call` is
+/// what failed.
+#[must_use]
+pub fn error_text(error: &io::Error, call: &str) -> String {
+    match code_of(error) {
+        Some(code) => format!("{code:?}: {}, {call}", message_of(code)),
+        None => format!("{error}, {call}"),
+    }
 }
 
 /// The text of Node for `code`. It is the text of the system in lower case, but for some codes.
@@ -167,6 +178,34 @@ fn read_line(scope: Scope<'_, '_, '_>, _: Args<'_>, mut given: Return<'_>) {
     };
     promise.resolve(scope, line);
     given.set(promise.get_promise(scope).into());
+}
+
+/// `install(folder, version, dryRun)`: the lines, and the code, the message and the fix of each error.
+fn install(scope: Scope<'_, '_, '_>, args: Args<'_>, mut given: Return<'_>) {
+    let (Some(folder), Some(version)) = (text(scope, &args, 0), text(scope, &args, 1)) else {
+        return;
+    };
+    let done = State::of(scope).host.install(&folder, &version, args.get(2).is_true());
+    let Some(StepResult { lines, failed }) = give(scope, done, "install") else { return };
+    let lines: Vec<v8::Local<'_, v8::Value>> =
+        lines.iter().map(|line| string(scope, line).into()).collect();
+    let failed: Vec<v8::Local<'_, v8::Value>> = failed
+        .into_iter()
+        .map(|one| {
+            let error = v8::Object::new(scope);
+            set(scope, error, "message", string(scope, &one.message).into());
+            for (name, value) in [("code", one.code), ("hint", one.hint)] {
+                if let Some(value) = value {
+                    set(scope, error, name, string(scope, &value).into());
+                }
+            }
+            error.into()
+        })
+        .collect();
+    let result = v8::Object::new(scope);
+    set(scope, result, "lines", v8::Array::new_with_elements(scope, &lines).into());
+    set(scope, result, "failed", v8::Array::new_with_elements(scope, &failed).into());
+    given.set(result.into());
 }
 
 fn read_file(scope: Scope<'_, '_, '_>, args: Args<'_>, mut given: Return<'_>) {

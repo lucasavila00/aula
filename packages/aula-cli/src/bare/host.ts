@@ -1,6 +1,8 @@
 // What a host gives to the commands of aula (`run`, run.ts), next to the globals of a bare V8 context
 // that scripts/build-bare.ts lists. This type is the contract with the host.
 
+import type { Diagnostic } from "aula-engine";
+
 /** What is at a path. */
 interface Entry {
   readonly kind: "file" | "folder" | "link";
@@ -47,6 +49,17 @@ export interface Host {
   /** The next line of stdin with no line end, or null at the end. */
   readonly readLine: () => Promise<string | null | undefined>;
   readonly fs: HostFs;
+  /** Installs aula at `version` in `folder` (`aula install`): the lines to print, and an error for each
+   * step that failed. With `dryRun`, it changes nothing and gives what it would do. A host that does not
+   * install throws. */
+  readonly install: (
+    folder: string,
+    version: string,
+    dryRun: boolean,
+  ) => {
+    readonly lines: readonly string[];
+    readonly failed: readonly Pick<Diagnostic, "code" | "message" | "hint">[];
+  };
   /** Imports the ES module at `url` and gives its exports. `source` gives the text of the module at a
    * URL. The host resolves an `import` or `import()` of a module against the URL of that module, asks
    * `source` for each module one time, and gives the module of `run` for its own URL. */
