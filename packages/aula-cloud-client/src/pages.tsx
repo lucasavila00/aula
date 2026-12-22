@@ -64,6 +64,7 @@ import {
   type RepositoryDeploymentsProps,
   type RepositoryProps,
   type Squashed,
+  type TopBarData,
   type VersionProps,
   type VideoDiffProps,
   type VideoProps,
@@ -72,7 +73,7 @@ import {
 import type { Link as LinkOf } from "aula-inertia";
 import { Link, navigate, useAction } from "aula-inertia/react";
 import { useState, type MouseEvent, type ReactNode } from "react";
-import { TopBar, type TopBarAction, type TopBarData } from "aula-ui";
+import { TopBar, type TopBarAction } from "aula-ui";
 import { Icon, type IconName } from "aula-ui/icon";
 
 import {

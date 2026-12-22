@@ -3,24 +3,7 @@
 // the player share. No I/O and no React.
 export { cloudApp } from "./app.ts";
 export type { CloudDecl } from "./app.ts";
-export type {
-  ArchiveProject,
-  CloseDraft,
-  CodeSearch,
-  CommitsSearch,
-  CreateProject,
-  BuildParams,
-  BuildsSearch,
-  PublishDraft,
-  RenameDraft,
-  RetryBuild,
-  SetCodeMode,
-  SignOut,
-  VersionParams,
-  VersionVideoParams,
-  VideoSearch,
-  ViewSearch,
-} from "./actions.ts";
+export type * from "./generated/contract.ts";
 export { appArtifactsUrl, ARTIFACTS_API } from "./artifacts.ts";
 export {
   CONTRACT,
@@ -52,7 +35,6 @@ export type {
   PlayerMessage,
   Watched,
 } from "./parsers.ts";
-export type { Card } from "./card.ts";
 export type { Snapshot } from "./snapshot.ts";
 export {
   changesLine,
@@ -65,53 +47,4 @@ export {
   shortTime,
   videoChangesLine,
   videoRowLine,
-} from "./pages.ts";
-export type {
-  AuthorizeProps,
-  BranchProps,
-  BranchesProps,
-  BranchRow,
-  BranchVideo,
-  BuildsProps,
-  Check,
-  CodeLocation,
-  ChapterChange,
-  Changes,
-  CodeProps,
-  CommitDetail,
-  CommitProps,
-  CommitRow,
-  CommitsProps,
-  DeploymentRow,
-  DeploymentsProps,
-  TabVideo,
-  TabVideos,
-  DraftState,
-  ErrorProps,
-  PageView,
-  HistoryProps,
-  BuildDetail,
-  BuildProps,
-  BuildRow,
-  BuildState,
-  BuildStep,
-  PageProps,
-  Published,
-  RepositoryBuildsProps,
-  RepositoryDeploymentsProps,
-  RepositoryProps,
-  RepositoryRow,
-  ChangeSpan,
-  ParagraphChange,
-  Series,
-  Squashed,
-  Video,
-  VideoChange,
-  VideoLink,
-  VideoDiffProps,
-  VideoProps,
-  VideosProps,
-  Version,
-  VersionProps,
-  VersionRow,
 } from "./pages.ts";

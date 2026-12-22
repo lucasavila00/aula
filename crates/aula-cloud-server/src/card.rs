@@ -2,11 +2,13 @@
 //!
 //! `show` gives a card for each link, and its line of text for the agent. A click on Play in a card calls
 //! `watch`: the URL of the player, and the video with a token of one hour. The view of the cards is
-//! `packages/aula-cloud-client/src/card.ts`, and `packages/aula-cloud-core` has the types of the two.
+//! `packages/aula-cloud-client/src/card.ts`. The type of the cards is in `aula-cloud-contract`, and the type
+//! of the answer of `watch` (`Watched`) in `packages/aula-cloud-core/src/parsers.ts`.
 
 use std::collections::BTreeSet;
 
 use aula_cloud_build::CONTRACT;
+use aula_cloud_contract::{Card, Shown};
 use aula_git_server::{CommitId, RepositoryId};
 use serde_json::{Value, json};
 use url::Url;
@@ -55,9 +57,9 @@ pub async fn show(server: &Server, links: &[String]) -> Result<Result<Told, Stri
     for link in links {
         match read(server, link).await? {
             Ok(linked) => {
-                let Told { text, data } = card(server, link, linked).await?;
-                lines.push(text);
-                cards.push(data);
+                let (line, card) = card(server, link, linked).await?;
+                lines.push(line);
+                cards.push(card);
             }
             Err(why) => refused.push(why),
         }
@@ -65,7 +67,7 @@ pub async fn show(server: &Server, links: &[String]) -> Result<Result<Told, Stri
     if !refused.is_empty() {
         return Ok(Err(refused.join("\n")));
     }
-    Ok(Ok(Told { text: lines.join("\n"), data: json!({ "cards": cards }) }))
+    Ok(Ok(Told { text: lines.join("\n"), data: serde_json::to_value(Shown { cards })? }))
 }
 
 /// What plays the video of `link` in its card, or the state of its build.
@@ -167,7 +169,7 @@ fn parts(path: &str) -> Option<(RepositoryId, Option<CommitId>, &str)> {
 }
 
 /// The card of a link. Its line has the ids of git, which the card does not show.
-async fn card(server: &Server, link: &str, linked: Linked) -> Result<Told, Failure> {
+async fn card(server: &Server, link: &str, linked: Linked) -> Result<(String, Card), Failure> {
     let Linked { repository, commit, video, state } = linked;
     let id = repository.as_str();
     let name = name_of(&server.repository_names().await?, id);
@@ -181,13 +183,10 @@ async fn card(server: &Server, link: &str, linked: Linked) -> Result<Told, Failu
         None => &video,
     };
     let Some(commit) = commit else {
-        return Ok(Told {
-            text: format!("{title} ({name}, published): {link}"),
-            data: json!({
-                "kind": "main", "link": link, "title": title,
-                "repository": id, "repositoryName": name,
-            }),
-        });
+        let line = format!("{title} ({name}, published): {link}");
+        let (title, repository) = (title.clone(), id.to_owned());
+        let link = link.to_owned();
+        return Ok((line, Card::Main { link, title, repository, repository_name: name }));
     };
     let project = server.project(&repository, name.clone())?;
     let branches = match &project {
@@ -211,13 +210,10 @@ async fn card(server: &Server, link: &str, linked: Linked) -> Result<Told, Failu
     };
     let base = base.as_deref().unwrap_or("none");
     let warning = behind.as_ref().map(|behind| format!("\n{behind}")).unwrap_or_default();
-    Ok(Told {
-        text: format!("{title} ({name} · {state} · base {base}): {link}{warning}"),
-        data: json!({
-            "kind": "commit", "link": link, "title": title,
-            "repository": id, "repositoryName": name, "drafts": drafts, "behind": behind,
-        }),
-    })
+    let line = format!("{title} ({name} · {state} · base {base}): {link}{warning}");
+    let (title, repository) = (title.clone(), id.to_owned());
+    let link = link.to_owned();
+    Ok((line, Card::Commit { link, title, repository, repository_name: name, drafts, behind }))
 }
 
 /// The drafts whose head is `commit`, by name.

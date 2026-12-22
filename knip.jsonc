@@ -11,7 +11,7 @@
     // The engine build asks rustc for its sysroot, to remap the paths of the standard library.
     "rustc",
     // The table of the voices (dev-scripts/phonon-voices.ts) is Rust, formatted by rustfmt.
-    "rustfmt"
+    "rustfmt",
   ],
   // What Git ignores too (.gitignore): Claude Code's checkouts. Knip reads .gitignore by default;
   // listing them keeps them out even without it.
@@ -22,16 +22,16 @@
     // and a test reads a fixture's export by name; dead code in a video breaks nothing. Knip still
     // checks the dependencies of these packages.
     "projects/*": {
-      "entry": ["**/*.ts"]
+      "entry": ["**/*.ts"],
     },
     "fixtures": {
-      "entry": ["**/*.ts"]
+      "entry": ["**/*.ts"],
     },
     "fixtures/kit-logo/logo-kit": {
-      "entry": ["**/*.ts"]
+      "entry": ["**/*.ts"],
     },
     "examples/*": {
-      "entry": ["**/*.ts"]
+      "entry": ["**/*.ts"],
     },
     "packages/dev-scripts": {
       // pack-check.sh and pack-program.sh run these files by their paths, and a person runs phonon-voices.ts and
@@ -45,30 +45,30 @@
         "phonon-voices.ts",
         "cloud-fixtures.ts",
         "build-host/speech.ts",
-        "build-host/speech-fixture.ts"
-      ]
+        "build-host/speech-fixture.ts",
+      ],
     },
     "packages/aula-cloud-client": {
       // scripts/build.ts bundles the view of show by its path, and vite.config.ts names the web
       // app's entry (src/main.tsx). Its Kumo block is a `kumo add` copy with aula's patches.
       "entry": ["src/card.ts"],
-      "ignore": ["src/kumo/**"]
+      "ignore": ["src/kumo/**"],
     },
-    "packages/aula-ui": {
-      // The Beff parser in generated/ imports @beff/client/runtime; knip ignores generated/.
-      "ignoreDependencies": ["@beff/client"]
+    "packages/aula-cloud-core": {
+      // Its prepare script reads the types that the prepare script of aula-engine writes: this gives the order.
+      "ignoreDependencies": ["aula-engine"],
     },
     "packages/aula-homepage": {
       // build.ts reads the stylesheet that the prepare script of aula-ui builds.
-      "ignoreDependencies": ["aula-ui"]
+      "ignoreDependencies": ["aula-ui"],
     },
     "packages/aula-storybook": {
       // `aula build` loads the videos of the stories by their folder path (build-player-site.ts).
-      "entry": ["videos/index.ts", "videos/theme.ts"]
+      "entry": ["videos/index.ts", "videos/theme.ts"],
     },
     "packages/tts-tests": {
       // Scripts that a person runs by their paths, on the model files.
-      "entry": ["scripts/*.ts"]
+      "entry": ["scripts/*.ts"],
     },
     "packages/aula-method": {
       // `aula check` loads the fixtures by their folder paths; no module imports them. The
@@ -83,16 +83,16 @@
         "test/check-video/strict-playlist/theme.ts",
         "test/check-video/intro/index.ts",
         // The theme modules that the aula.json of a fixture repository names.
-        "test/check-video/*/repository-theme.ts"
-      ]
+        "test/check-video/*/repository-theme.ts",
+      ],
     },
     "packages/aula": {
       // The build scripts. Knip finds the public entries in the exports of package.json.
-      "entry": ["scripts/*.ts"]
+      "entry": ["scripts/*.ts"],
     },
     "packages/aula-engine": {
       // The generated engine component imports it for the WIT interface `aula:engine/host`.
-      "entry": ["src/host.ts"]
+      "entry": ["src/host.ts"],
     },
     "packages/aula-player": {
       // The service worker of cross-origin isolation: vite.ts builds it by its path as
@@ -100,7 +100,7 @@
       // file: early.ts bundles it by its path into the page's head.
       "entry": ["src/isolation/isolation-worker.ts", "src/narrator/voice-request.ts"],
       // The module `virtual:polyfills` of vite.ts imports the modules of core-js by their paths.
-      "ignoreDependencies": ["core-js"]
+      "ignoreDependencies": ["core-js"],
     },
     "packages/aula-cli": {
       "entry": [
@@ -113,13 +113,13 @@
         "test/fixtures/findings/wip/index.ts",
         "test/fixtures/large-morph/{index,repository-theme}.ts",
         // The site of the web tests' offline.spec.ts: `aula build` makes it by its folder path.
-        "test/fixtures/offline-site/{index,repository-theme}.ts"
-      ]
+        "test/fixtures/offline-site/{index,repository-theme}.ts",
+      ],
     },
     "packages/web-tests": {
       // The harness of pool.spec.ts: pool-harness/serve.ts bundles the page and the worker by their
       // path, and the worker loads the test tasks by name.
-      "entry": ["pool-harness/page.ts", "pool-harness/worker.ts", "pool-harness/tasks.ts"]
-    }
-  }
+      "entry": ["pool-harness/page.ts", "pool-harness/worker.ts", "pool-harness/tasks.ts"],
+    },
+  },
 }

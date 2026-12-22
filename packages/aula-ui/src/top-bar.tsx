@@ -9,11 +9,11 @@
 // mode switch, About (about-dialog.tsx) and, when the host has it, sign out.
 
 import { DropdownMenu, LayerDialog, Switch } from "@cloudflare/kumo";
+import type { TopBarData, TopBarKind, TopBarLevel } from "aula-cloud-core";
 import { type MouseEvent, type ReactNode, useState } from "react";
 
 import { AboutDialog } from "./about-dialog.tsx";
 import { Icon } from "./icon.tsx";
-import type { TopBarData, TopBarKind, TopBarLevel } from "./parsers.ts";
 
 /** An action of the page in the menu: its label and what it does. */
 export interface TopBarAction {
@@ -354,5 +354,3 @@ export function TopBar(props: TopBarProps): ReactNode {
     </>
   );
 }
-
-export { Parsers, type TopBarData, type TopBarKind, type TopBarLevel, type TopBarProject } from "./parsers.ts";

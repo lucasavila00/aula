@@ -1,42 +1,44 @@
 //! The contract between the server and the web app of aula-cloud: the path of each page and of each
-//! action, and the types of their data. `aula-cloud-server` uses the types, and the program of this
-//! crate writes them as TypeScript with [ts-rs](https://github.com/Aleph-Alpha/ts-rs).
+//! action, and the types of their data. It is the one source of both sides: `aula-cloud-server` uses the
+//! types, and the program of this crate writes them as TypeScript with
+//! [ts-rs](https://github.com/Aleph-Alpha/ts-rs).
 //!
 //! `pnpm install` and `pnpm build:engine` run the program and write
 //! `packages/aula-cloud-core/src/generated/contract.ts`. Git does not keep that file. It has:
 //!
-//! | Type | Contents |
+//! | Part | Contents |
 //! | --- | --- |
-//! | `Pages` | The component, the type of the path parameters and the type of the query of each path |
-//! | `Components` | The type of the props of each component |
-//! | `Actions` | The type of the body of each action |
-//! | The other types | One for each type of this crate, with its comment |
+//! | The types | One for each type of this crate, with its comment |
+//! | The parsers | One for the props of each component, the path and the query of each page, and the body of each action. Beff makes their code from the types. |
+//! | `declaration` | The components, the pages and the actions, with their parsers. `cloudApp` of `aula-cloud-core` is made from it. |
 //!
-//! The web app does not use the file yet (#2573): it has its own types, and no test compares the two. To
-//! compare them by hand, open the file next to `pages.ts` and `actions.ts` of `packages/aula-cloud-core/src`.
+//! The crate also has the cards of the videos in a chat (`Shown`), which the tool `show` of the MCP server
+//! answers.
 //!
 //! # Change a page or an action
 //!
-//! 1. Change the type here, and in `packages/aula-cloud-core/src`.
-//! 2. Run `pnpm build:engine`, and compare the two by hand.
-//!
-//! A new page is a line of `pages!`, a new component a line of `components!`, and a new action a line of
-//! `actions!`.
+//! 1. Change the type here. A new page is a line of `pages!`, a new component a line of `components!`, and a
+//!    new action a line of `actions!`.
+//! 2. Give a new page or action its handler in `Pages` or `Actions`, in `aula-cloud-server`. One that has no
+//!    handler does not compile.
+//! 3. Run `pnpm install`. `pnpm check:static` then gives an error for each place in the web app that does not
+//!    agree with the change.
 //!
 //! # The types
 //!
 //! | Rust | TypeScript |
 //! | --- | --- |
 //! | A number, also `i64` and `usize` | `number` |
-//! | `Option<T>` | `T \| null` |
-//! | `Option<T>` with `#[serde(default, skip_serializing_if = "Option::is_none")]`: the server leaves `None` out | `field?: T \| null` |
-//! | `Option<T>` with `#[ts(optional = nullable)]`: the server writes `null`, and the web app also takes a missing field | `field?: T \| null` |
+//! | `Vec<T>` | `ReadonlyArray<T>` |
+//! | `Option<T>` | `T \| null \| undefined`: the server writes `null` |
+//! | `Option<T>` with `#[serde(default, skip_serializing_if = "Option::is_none")]`: the server leaves `None` out | `field?: T \| null \| undefined` |
+//! | `Option<T>` with `#[ts(optional = nullable)]`: the server writes `null`, and the web app can leave the field out in its own data | `field?: T \| null \| undefined` |
 
 #![expect(missing_docs, reason = "the comment of a type says what its fields are")]
 
 use std::collections::BTreeMap;
 
-use aula_inertia::{Action, Page, Props};
+use aula_inertia::{Action, ActionHandler, App, Inertia, Page, PageHandler, Props};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -61,7 +63,7 @@ macro_rules! components {
         $(impl Props for $props { const COMPONENT: &'static str = $component; })*
 
         fn write_components(file: &mut typescript::File) {
-            $(let props = file.name::<$props>(); file.field($component, &props);)*
+            $(file.line::<$props>($component);)*
         }
     };
 }
@@ -71,8 +73,17 @@ macro_rules! pages {
     ($($name:ident: $path:literal ($params:ty, $query:ty) -> $props:ident,)*) => {
         $(pub const $name: Page<$params, $query, $props> = Page::new($path);)*
 
-        /// The path and the component of each page.
-        pub const PAGES: &[(&str, &str)] = &[$(($path, $props::COMPONENT),)*];
+        /// The handler of each page.
+        #[expect(non_snake_case, reason = "a field has the name of its page")]
+        pub struct Pages<A> {
+            $(pub $name: PageHandler<A, $params, $query, $props>,)*
+        }
+
+        impl<A: App> Pages<A> {
+            fn add_to(self, inertia: Inertia<A>) -> Inertia<A> {
+                inertia$(.page($name, self.$name))*
+            }
+        }
 
         fn write_pages(file: &mut typescript::File) {
             $(file.page::<$params, $query>($path, $props::COMPONENT);)*
@@ -85,10 +96,28 @@ macro_rules! actions {
     ($($name:ident: $path:literal ($body:ident),)*) => {
         $(pub const $name: Action<$body> = Action::new($path);)*
 
+        /// The handler of each action.
+        #[expect(non_snake_case, reason = "a field has the name of its action")]
+        pub struct Actions<A> {
+            $(pub $name: ActionHandler<A, $body>,)*
+        }
+
+        impl<A: App> Actions<A> {
+            fn add_to(self, inertia: Inertia<A>) -> Inertia<A> {
+                inertia$(.action($name, self.$name))*
+            }
+        }
+
         fn write_actions(file: &mut typescript::File) {
-            $(let body = file.name::<$body>(); file.field($path, &body);)*
+            $(file.line::<$body>($path);)*
         }
     };
+}
+
+/// The web app. A page or an action with no handler is an error of the compiler.
+#[must_use]
+pub fn web_app<A: App>(pages: Pages<A>, actions: Actions<A>) -> Inertia<A> {
+    actions.add_to(pages.add_to(Inertia::new()))
 }
 
 pages! {
@@ -676,6 +705,37 @@ data! {
         pub n: i64,
         pub time: String,
         pub videos: Vec<TabVideo>,
+    }
+
+    // The cards of the videos in a chat.
+    /// The `structuredContent` of the tool `show`: a card for each link.
+    pub struct Shown {
+        pub cards: Vec<Card>,
+    }
+    /// The card of a video: of a commit, or of the published video.
+    #[serde(tag = "kind", rename_all_fields = "camelCase")]
+    pub enum Card {
+        Commit {
+            link: String,
+            title: String,
+            /// The id of the repository.
+            repository: String,
+            /// The name of the repository: what people read.
+            repository_name: String,
+            /// The names of the drafts at the commit, each one time: two drafts can have one name.
+            drafts: Vec<String>,
+            /// The warning when the build used an older aula than the app.
+            #[ts(optional = nullable)]
+            behind: Option<String>,
+        },
+        Main {
+            link: String,
+            title: String,
+            /// The id of the repository.
+            repository: String,
+            /// The name of the repository: what people read.
+            repository_name: String,
+        },
     }
 
     // The props of the pages.
